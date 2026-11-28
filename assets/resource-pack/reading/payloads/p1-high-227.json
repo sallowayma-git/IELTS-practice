@@ -16,7 +16,7 @@
       {
         "blockId": "passage-main",
         "kind": "html",
-        "html": "<h2>READING PASSAGE 1</h2>\n<p>You should spend about 20 minutes on Questions 1-13, which are based on Reading Passage 1 below.</p>\n<h3>The Whale Goes to Court</h3>\n<p><em>A remarkable legal drama in the U.S.A.</em></p>\n<p>In 1818 a whale became the subject of a controversial court case in New York City. The case involved an old law requiring those who sold fish oil to pay a fee in order to have their barrels inspected by city officials, and certified. However, an oil merchant named Samuel Judd refused to pay the inspection fee on three barrels of oil, claiming that no inspection was necessary because it was whale oil, and whales were not fish. The state disagreed, and so a date was set for a court to decide not a point of law, but the answer to a more fundamental question: is a whale a fish?</p>\n<p>As simple as that question may appear today, the answer was far from obvious in the early nineteenth century. Indeed, the public debate in New York sparked off by the trial was sensational. At stake was nothing less than what most regarded as the order of nature. According to the commonly accepted scheme of things, if an animal was not a beast or a bird, it was a fish, regardless of whether it breathed air or suckled its young. For as long as anyone could remember, all non-human creatures had been organised according to the categories of birds, beasts and fish. For the average person the answer seemed perfectly obvious: whales swam in the sea and therefore they were fish.</p>\n<p>Against this traditional framework stood the new Linnaean system of classification, which sought to introduce more scientific values into the classification of living things. Barely half a century old in 1818, the Linnaean system controversially classified whales as mammals because they shared two mammalian characteristics: they were warm-blooded and breathed air.</p>\n<p>So the trial began in December 1818. Judd's defence lawyers chose as their star witness one of New York's most prominent figures, the congressman Samuel Mitchill. Referred to as a 'living encyclopaedia' and a 'walking library', Mitchill was a renowned natural history lecturer at the college of Physicians and Surgeons who liked to dare his students to test his knowledge of the natural world. 'Show me the fin, and I will name the fish,' he boasted. Scientifically, it was an open-and-shut case, and Judd's defence lawyers believed they only had to do one simple thing to win the trial: insist that it be decided by biology alone. Mitchill seemed fully qualified for this role.</p>\n<p>But this is where the case becomes interesting, and is the reason why the trial of the whale is not some dusty nineteenth-century obscurity. For rather than debate Mitchill on his area of expertise, lawyers for the New York City fish-oil inspectors chose a different tack. Lead counsel William Sampson turned the trial into a contest between scientific learning and common sense, by asking plain-spoken whalers to make their case before the jury.</p>\n<p>The crux of Sampson's case was the trial's implication with regard to humans, should Judd be found not guilty. Sampson told jury members that if they accepted Mitchill's testimony on whales, they were obliged to accept a lower place for their own kind in the natural order. As a result, Mitchill's day in court did not go smoothly, not least because he was forced to acknowledge serious disputes among his peers regarding exactly how to classify biological organisms. Sampson then took aim at Mitchill himself and what he represented: privileged aristocrats from the scientific community who had lost touch with reality. The smooth-talking Sampson then claimed Mitchill's beliefs had their origin in Europe – something he rightly judged would infuriate the citizens of always-independent New York. This revolutionary new thinking Sampson claimed, was something that honest working New Yorkers could do without. No longer was this a case about barrels of oil but the proper place of scientific knowledge in the U.S.A.</p>\n<p>Ultimately, what won the case for Samuel Judd were not Mitchill's scientific arguments, but testimony from a different sphere altogether. In New York's markets, the merchants implicitly understood that whale oil and fish oil were not the same: whale oil could be used as a fuel for lamps because it could be burned without giving off smoke; fish oil, on the other hand, was nasty, impure stuff used primarily in tanning leather. In the end it was this testimony that led to Judd's victory.</p>\n<p>The trial of the whale still has relevance today, when the court of public opinion remains easily swayed by sceptics. The 1818 trial was really about this question: who gets to decide on the place of the natural world in the human world – scientific experts or public opinion? Whether the issue today is the effects of human activity on the climate of this planet, or one of many other contemporary topics, the legacy of Judd's case continues to be of relevance.</p>"
+        "html": "<h2>READING PASSAGE 1</h2>\n<p>You should spend about 20 minutes on Questions 1-13, which are based on Reading Passage 1 below.</p>\n<h3>The Whale Goes to Court</h3>\n<p id=\"p1-high-227-p1\"><em>A remarkable legal drama in the U.S.A.</em></p>\n<p id=\"p1-high-227-p2\">In 1818 a whale became the subject of a controversial court case in New York City. The case involved an old law requiring those who sold fish oil to pay a fee in order to have their barrels inspected by city officials, and certified. However, an oil merchant named Samuel Judd refused to pay the inspection fee on three barrels of oil, claiming that no inspection was necessary because it was whale oil, and whales were not fish. The state disagreed, and so a date was set for a court to decide not a point of law, but the answer to a more fundamental question: is a whale a fish?</p>\n<p id=\"p1-high-227-p3\">As simple as that question may appear today, the answer was far from obvious in the early nineteenth century. Indeed, the public debate in New York sparked off by the trial was sensational. At stake was nothing less than what most regarded as the order of nature. According to the commonly accepted scheme of things, if an animal was not a beast or a bird, it was a fish, regardless of whether it breathed air or suckled its young. For as long as anyone could remember, all non-human creatures had been organised according to the categories of birds, beasts and fish. For the average person the answer seemed perfectly obvious: whales swam in the sea and therefore they were fish.</p>\n<p id=\"p1-high-227-p4\">Against this traditional framework stood the new Linnaean system of classification, which sought to introduce more scientific values into the classification of living things. Barely half a century old in 1818, the Linnaean system controversially classified whales as mammals because they shared two mammalian characteristics: they were warm-blooded and breathed air.</p>\n<p id=\"p1-high-227-p5\">So the trial began in December 1818. Judd's defence lawyers chose as their star witness one of New York's most prominent figures, the congressman Samuel Mitchill. Referred to as a 'living encyclopaedia' and a 'walking library', Mitchill was a renowned natural history lecturer at the college of Physicians and Surgeons who liked to dare his students to test his knowledge of the natural world. 'Show me the fin, and I will name the fish,' he boasted. Scientifically, it was an open-and-shut case, and Judd's defence lawyers believed they only had to do one simple thing to win the trial: insist that it be decided by biology alone. Mitchill seemed fully qualified for this role.</p>\n<p id=\"p1-high-227-p6\">But this is where the case becomes interesting, and is the reason why the trial of the whale is not some dusty nineteenth-century obscurity. For rather than debate Mitchill on his area of expertise, lawyers for the New York City fish-oil inspectors chose a different tack. Lead counsel William Sampson turned the trial into a contest between scientific learning and common sense, by asking plain-spoken whalers to make their case before the jury.</p>\n<p id=\"p1-high-227-p7\">The crux of Sampson's case was the trial's implication with regard to humans, should Judd be found not guilty. Sampson told jury members that if they accepted Mitchill's testimony on whales, they were obliged to accept a lower place for their own kind in the natural order. As a result, Mitchill's day in court did not go smoothly, not least because he was forced to acknowledge serious disputes among his peers regarding exactly how to classify biological organisms. Sampson then took aim at Mitchill himself and what he represented: privileged aristocrats from the scientific community who had lost touch with reality. The smooth-talking Sampson then claimed Mitchill's beliefs had their origin in Europe – something he rightly judged would infuriate the citizens of always-independent New York. This revolutionary new thinking Sampson claimed, was something that honest working New Yorkers could do without. No longer was this a case about barrels of oil but the proper place of scientific knowledge in the U.S.A.</p>\n<p id=\"p1-high-227-p8\">Ultimately, what won the case for Samuel Judd were not Mitchill's scientific arguments, but testimony from a different sphere altogether. In New York's markets, the merchants implicitly understood that whale oil and fish oil were not the same: whale oil could be used as a fuel for lamps because it could be burned without giving off smoke; fish oil, on the other hand, was nasty, impure stuff used primarily in tanning leather. In the end it was this testimony that led to Judd's victory.</p>\n<p id=\"p1-high-227-p9\">The trial of the whale still has relevance today, when the court of public opinion remains easily swayed by sceptics. The 1818 trial was really about this question: who gets to decide on the place of the natural world in the human world – scientific experts or public opinion? Whether the issue today is the effects of human activity on the climate of this planet, or one of many other contemporary topics, the legacy of Judd's case continues to be of relevance.</p>"
       }
     ]
   },
@@ -119,32 +119,58 @@
     },
     "passageNotes": [
       {
-        "label": "Paragraph A",
-        "text": "1818 年，一头鲸鱼成为纽约市一场备受争议的法庭案件的主角。该案涉及一项古老的法律，要求卖鱼油的人必须付费，以便让城市官员检查并认证他们的油桶。然而，一位名叫塞缪尔・贾德的油商拒绝为三桶油支付检查费，他声称无需检查，因为那是鲸油，而鲸鱼不是鱼。州政府则持相反意见，因此法院确定了一个日期，要裁决的不是一个法律问题，而是一个更根本的问题的答案：鲸鱼是鱼吗？"
+        "label": "导语译文",
+        "text": "美国一场非同寻常的法庭风波。",
+        "paragraphId": "p1-high-227-p1",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph B",
-        "text": "尽管这个问题在今天看来似乎很简单，但在 19 世纪初，答案远非显而易见。事实上，这场审判在纽约引发的公众辩论轰动一时。争论的焦点几乎触及了大多数人眼中的自然秩序。根据普遍接受的分类体系，如果一种动物不是兽类或鸟类，那它就是鱼，无论它是否呼吸空气或哺育幼崽。从有记忆以来，所有非人类生物都被分为鸟类、兽类和鱼类三大类。对普通人来说，答案似乎显而易见：鲸鱼在海里游泳，因此它们就是鱼。"
+        "label": "Paragraph 1",
+        "text": "1818 年，一头鲸鱼成为纽约市一场备受争议的法庭案件的主角。该案涉及一项古老的法律，要求卖鱼油的人必须付费，以便让城市官员检查并认证他们的油桶。然而，一位名叫塞缪尔・贾德的油商拒绝为三桶油支付检查费，他声称无需检查，因为那是鲸油，而鲸鱼不是鱼。州政府则持相反意见，因此法院确定了一个日期，要裁决的不是一个法律问题，而是一个更根本的问题的答案：鲸鱼是鱼吗？",
+        "paragraphId": "p1-high-227-p2",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph C",
-        "text": "与这一传统框架相对立的是新的林奈分类系统，该系统试图将更科学的价值观引入生物分类。林奈系统在 1818 年仅有不到半个世纪的历史，却颇具争议地将鲸鱼归类为哺乳动物，因为它们具有两个哺乳动物特征：它们是温血动物且呼吸空气。"
+        "label": "Paragraph 2",
+        "text": "尽管这个问题在今天看来似乎很简单，但在 19 世纪初，答案远非显而易见。事实上，这场审判在纽约引发的公众辩论轰动一时。争论的焦点几乎触及了大多数人眼中的自然秩序。根据普遍接受的分类体系，如果一种动物不是兽类或鸟类，那它就是鱼，无论它是否呼吸空气或哺育幼崽。从有记忆以来，所有非人类生物都被分为鸟类、兽类和鱼类三大类。对普通人来说，答案似乎显而易见：鲸鱼在海里游泳，因此它们就是鱼。",
+        "paragraphId": "p1-high-227-p3",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph D",
-        "text": "审判于 1818 年 12 月开始。贾德的辩护律师选择了纽约最著名的人物之一、国会议员塞缪尔・米切尔作为他们的明星证人。米切尔被称为“活百科全书”和“行走的图书馆”，是内外科医学院一位著名的自然史讲师，喜欢挑战学生测试他对自然世界的知识。他夸口说：“给我看鳍，我就能说出鱼的名字。”从科学角度看，这本是一个一目了然的案件，贾德的辩护律师认为他们只需做一件简单的事就能赢得审判：坚持让案件只由生物学来决定。米切尔似乎完全胜任这一角色。"
+        "label": "Paragraph 3",
+        "text": "与这一传统框架相对立的是新的林奈分类系统，该系统试图将更科学的价值观引入生物分类。林奈系统在 1818 年仅有不到半个世纪的历史，却颇具争议地将鲸鱼归类为哺乳动物，因为它们具有两个哺乳动物特征：它们是温血动物且呼吸空气。",
+        "paragraphId": "p1-high-227-p4",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph E",
-        "text": "但这正是案件变得有趣的地方，也是鲸鱼审判并非某个尘封的 19 世纪冷门事件的原因。纽约市鱼油检查员一方的律师没有在米切尔的专业领域与他辩论，而是选择了另一种策略。首席律师威廉・桑普森将审判变成了一场科学知识与常识之间的较量，他请直言不讳的捕鲸者在陪审团面前陈述他们的观点。桑普森案件的核心在于，如果贾德被判无罪，对人类会产生什么影响。桑普森告诉陪审团成员，如果他们接受米切尔关于鲸鱼的证词，他们就必须在自然秩序中接受自己物种的较低地位。因此，米切尔在法庭上的日子并不顺利，部分原因是他不得不承认同行们在如何分类生物方面存在严重分歧。桑普森随后将矛头指向米切尔本人及其所代表的群体：来自科学界、脱离现实的特权贵族。能言善辩的桑普森随后声称米切尔的信仰源于欧洲 —— 他正确地判断出这一点会激怒一贯独立自主的纽约市民。桑普森声称，这种革命性的新思维是诚实工作的纽约人所不需要的。这不再是一个关于油桶的案件，而是关于科学知识在美国的适当位置。"
+        "label": "Paragraph 4",
+        "text": "审判于 1818 年 12 月开始。贾德的辩护律师选择了纽约最著名的人物之一、国会议员塞缪尔・米切尔作为他们的明星证人。米切尔被称为“活百科全书”和“行走的图书馆”，是内外科医学院一位著名的自然史讲师，喜欢挑战学生测试他对自然世界的知识。他夸口说：“给我看鳍，我就能说出鱼的名字。”从科学角度看，这本是一个一目了然的案件，贾德的辩护律师认为他们只需做一件简单的事就能赢得审判：坚持让案件只由生物学来决定。米切尔似乎完全胜任这一角色。",
+        "paragraphId": "p1-high-227-p5",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph F",
-        "text": "最终，为塞缪尔・贾德赢得案件的并非米切尔的科学论点，而是来自完全不同领域的证词。在纽约的市场中，商人们心照不宣地明白，鲸油和鱼油并不相同：鲸油可以用作灯的燃料，因为它燃烧时不会冒烟；而鱼油则是肮脏、不纯的物质，主要用于皮革鞣制。最终，正是这些证词让贾德获得了胜利。"
+        "label": "Paragraph 5",
+        "text": "但这正是案件变得有趣的地方，也是鲸鱼审判并非某个尘封的 19 世纪冷门事件的原因。纽约市鱼油检查员一方的律师没有在米切尔的专业领域与他辩论，而是选择了另一种策略。首席律师威廉・桑普森将审判变成了一场科学知识与常识之间的较量，他请直言不讳的捕鲸者在陪审团面前陈述他们的观点。",
+        "paragraphId": "p1-high-227-p6",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph G",
-        "text": "鲸鱼的审判在今天仍然具有现实意义，因为舆论法庭仍然很容易被怀疑论者左右。1818 年的审判真正关乎的问题是：由谁来决定自然世界在人类世界中的位置 —— 是科学专家还是公众舆论？无论今天争论的议题是人类活动对这个星球气候的影响，还是许多其他当代话题之一，贾德案件的遗产都仍然具有现实意义。"
+        "label": "Paragraph 6",
+        "text": "桑普森案件的核心在于，如果贾德被判无罪，对人类会产生什么影响。桑普森告诉陪审团成员，如果他们接受米切尔关于鲸鱼的证词，他们就必须在自然秩序中接受自己物种的较低地位。因此，米切尔在法庭上的日子并不顺利，部分原因是他不得不承认同行们在如何分类生物方面存在严重分歧。桑普森随后将矛头指向米切尔本人及其所代表的群体：来自科学界、脱离现实的特权贵族。能言善辩的桑普森随后声称米切尔的信仰源于欧洲 —— 他正确地判断出这一点会激怒一贯独立自主的纽约市民。桑普森声称，这种革命性的新思维是诚实工作的纽约人所不需要的。这不再是一个关于油桶的案件，而是关于科学知识在美国的适当位置。",
+        "paragraphId": "p1-high-227-p7",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "最终，为塞缪尔・贾德赢得案件的并非米切尔的科学论点，而是来自完全不同领域的证词。在纽约的市场中，商人们心照不宣地明白，鲸油和鱼油并不相同：鲸油可以用作灯的燃料，因为它燃烧时不会冒烟；而鱼油则是肮脏、不纯的物质，主要用于皮革鞣制。最终，正是这些证词让贾德获得了胜利。",
+        "paragraphId": "p1-high-227-p8",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "鲸鱼的审判在今天仍然具有现实意义，因为舆论法庭仍然很容易被怀疑论者左右。1818 年的审判真正关乎的问题是：由谁来决定自然世界在人类世界中的位置 —— 是科学专家还是公众舆论？无论今天争论的议题是人类活动对这个星球气候的影响，还是许多其他当代话题之一，贾德案件的遗产都仍然具有现实意义。",
+        "paragraphId": "p1-high-227-p9",
+        "blockId": "passage-main"
       }
     ],
     "questionExplanations": [

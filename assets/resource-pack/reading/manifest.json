@@ -64,7 +64,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "3c7e6ed49216bad8d6bcd72e2d68f0dd11f66a7127c900d9c78d6544ec616f1e"
+      "sha256": "dad4cebb3f0652ca1077ccdbaae8cb3bc1c3fbe6dbafb97d8cbf1186abfcdd54"
     },
     {
       "examId": "p1-high-194",
@@ -82,7 +82,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "3338a3000ce32e739862f31f717d5bc2fdb0f32b11fbddc6216099e023fa83ef"
+      "sha256": "0a5da44854ac5ae86248b7d65570f530b1cd6552968b127eee5d569fc53d6f5d"
     },
     {
       "examId": "p1-high-211",
@@ -91,7 +91,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "b69eb7d199142040c8f11a31732d28164ba4e74de3061c727697f5378a0d8ce0"
+      "sha256": "e424f13eea40de5e28ed1bdf4c377edca03b4ef60d8cb32f71a7196163797ca3"
     },
     {
       "examId": "p1-high-216",
@@ -99,8 +99,8 @@
       "title": "Australia’s cane toad problem 澳洲蟾蜍",
       "category": "P1",
       "difficulty": null,
-      "frequency": "high",
-      "sha256": "0bd220ef6e38a9e7b892b790538c2b0e58ac5822becdda02e72b1114e4161e71"
+      "frequency": "low",
+      "sha256": "31d4f235be31ec1f4f4bea623c851d66a29dded43340e5c26d72b11390bd22bf"
     },
     {
       "examId": "p1-high-227",
@@ -109,7 +109,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "81381e9c33277a0eb9eaa6d6f1902982f807b2d41ea81afd86e53331971637db"
+      "sha256": "38fbd855a4afb5bb4adda51f46dec955682c0bdae2c90e2619524dacb4bcf1ad"
     },
     {
       "examId": "p1-high-229",
@@ -163,7 +163,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "8ac2e15655f08b03c462f6146aae5ff3f8c84b8a23caf65e4eadcc9e936461b7"
+      "sha256": "a13d4912850ce33db1ec624fc7ed4e42bb59bef097d050872e28545f0f885370"
     },
     {
       "examId": "p1-high-31",
@@ -262,7 +262,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "low",
-      "sha256": "dea54538300391b05190a35090040809fd6c47da7e1d6b9709685a8bb5885f5e"
+      "sha256": "aaedeedf23268d01725464ac7953aca4bc331dc71c7faabc621af14f421e4286"
     },
     {
       "examId": "p1-low-111",
@@ -289,7 +289,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "low",
-      "sha256": "77e34eff8b7e94b3c2481134ff2b9512f3091fcd16e1cd7a40581d40afa5eea9"
+      "sha256": "111c0649b4e72d883a5174013edbbebb06212c4e92186eb8c76328b1fdb88681"
     },
     {
       "examId": "p1-low-114",
@@ -307,7 +307,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "low",
-      "sha256": "ed5e5c267bb0830c69a75bc7a773d91f3b1e9d6699fd394fe66bbe6b80ede485"
+      "sha256": "6339debadfff2431025a54fec3f02b3686bcfea8ef095528e05c2a49a8718927"
     },
     {
       "examId": "p1-low-127",
@@ -334,7 +334,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "low",
-      "sha256": "649ddbe8e382b26aabc4a3dab692fa83920585c7b228349c6a5a3e1fc7653072"
+      "sha256": "02585467b97a539d47693cd2dbbbc544ffcefe1023a8deb4ab732e9ff1a15280"
     },
     {
       "examId": "p1-low-149",
@@ -370,7 +370,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "medium",
-      "sha256": "09636c567a3b3010dc0848b4f3323f0c87b7707ca036c6de933eb0e3e4d82b9d"
+      "sha256": "b7b78d3e5312087bcb537211bb35a42c965b37bf368cae86145e82335c8043a2"
     },
     {
       "examId": "p1-low-34",
@@ -397,7 +397,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "low",
-      "sha256": "0820484a252182c36df17a9a84ffecfbbd6caa037836ab3fb46c5ef931a4e8f3"
+      "sha256": "896f46475ac49005286c04cb5b52b5e6fd0dd0d716f35f3c0402ced3dd1ff869"
     },
     {
       "examId": "p1-low-45",
@@ -406,7 +406,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "57a65abf4621690ccd955033928da82d83221c3b541e8ec242bc8f72cdf03e06"
+      "sha256": "8b61bd2da2d36986cd954722f0268e46143298cc325748c918b4ba35f8d8dd67"
     },
     {
       "examId": "p1-low-46",
@@ -414,8 +414,8 @@
       "title": "Sydney Opera House 悉尼歌剧院",
       "category": "P1",
       "difficulty": null,
-      "frequency": "high",
-      "sha256": "111cd21f8415190a86f96414f842c9b00b36cbd6159a937a32a968b8ba9e448a"
+      "frequency": "medium",
+      "sha256": "8a4601126c273f90da29ee556366ef79f2dbecf58e01e3f27e6e3964cef98ae1"
     },
     {
       "examId": "p1-low-47",
@@ -423,8 +423,8 @@
       "title": "The Burgess Shale fossils 伯吉斯页岩",
       "category": "P1",
       "difficulty": null,
-      "frequency": "high",
-      "sha256": "ae9dc1183048f02fce3471d70cc97764d81166898bcc097e323528d9b842879f"
+      "frequency": "low",
+      "sha256": "d1cc606b3478766dde1c9c1245306711abbc1d664c05cb2bc9a46d71d21daa21"
     },
     {
       "examId": "p1-low-48",
@@ -433,7 +433,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "low",
-      "sha256": "89cebc0ad5e829c1d7bb22b2893ecdab8370668b4c6d9964ce443315ed73dd2f"
+      "sha256": "0eb17486899633ca5be96caf857d2d80e0c7f197c351a1cb2afa702f1d348ac8"
     },
     {
       "examId": "p1-low-52",
@@ -505,7 +505,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "low",
-      "sha256": "84a7ac36efcb972792db0d23c221495b6125880d2af4e31961a7a0916a13bf84"
+      "sha256": "54459a651d5ce0f5d2681e2280b28f23ee75092cd2024288a28b44f841736db4"
     },
     {
       "examId": "p1-low-80",
@@ -532,7 +532,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "medium",
-      "sha256": "366820f42715a24bc8f4a141e9ceeeb6dac31c711d1432b751599cfad94878e6"
+      "sha256": "0606bcce7ec0a7c1494093a6b3ac76462eba8a510664e078063f2547da6a057d"
     },
     {
       "examId": "p1-low-99",
@@ -549,8 +549,8 @@
       "title": "Tunnelling under the Thames",
       "category": "P1",
       "difficulty": null,
-      "frequency": "high",
-      "sha256": "9a39c9131f10664ee1355a55a536c812ec3cf4514ed86b6da4c266efcd88ba7b"
+      "frequency": "medium",
+      "sha256": "35ad1cddbb5ee191d872558552a400b06fe4e1aba73e9075cd0acef65e4c5a5d"
     },
     {
       "examId": "p1-medium-117",
@@ -567,8 +567,8 @@
       "title": "Wood 新西兰木材产业",
       "category": "P1",
       "difficulty": null,
-      "frequency": "low",
-      "sha256": "dd260102e2dee5af6ff80c1a96ccf72013cfd43ff736eab18308c5134f326984"
+      "frequency": "medium",
+      "sha256": "74d64c2fec566d194a2ec073bb3ff32b81285480236b221668077abbe3e992eb"
     },
     {
       "examId": "p1-medium-182",
@@ -586,7 +586,7 @@
       "category": "P1",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "f9a27651766fdbf2392a1858faca6fe7a993e84b51b9600c4af3092a6c0e9a3f"
+      "sha256": "b65858f59de99d87f9a5c72d16084496ae6d8f720be01f22dda8f66647f6735a"
     },
     {
       "examId": "p1-medium-246",
@@ -676,7 +676,7 @@
       "category": "P2",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "2b156b25d96ab80334029f89edb39933eb168afca0365fb33e22e86470da4d35"
+      "sha256": "4b60739204a06230fc242b266cf6d6feb298e7c08116a896e5d22f8a55653b8d"
     },
     {
       "examId": "p2-high-120",
@@ -748,7 +748,7 @@
       "category": "P2",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "443d87d4a02fdf7a47d30c96ece75da686efd9376b9c2359e79557b131eb94a0"
+      "sha256": "28f1f9e4a95c184625b7466f8684082150751c047c4b06e5feb68ccbac2980fb"
     },
     {
       "examId": "p2-high-136",
@@ -847,7 +847,7 @@
       "category": "P2",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "a75b99ef9b6668e40a0b5b18dbd31a9bf8c3996e66291765cc1c756e08de003c"
+      "sha256": "fd77191e609e4d56418cf5bc48e1f8f7306ecfae0c9e845f7b68f17b866b29a7"
     },
     {
       "examId": "p2-high-21",
@@ -1315,7 +1315,7 @@
       "category": "P2",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "042f739bea754732644a3c8c6ae61bf0b1d160cf385f4a4953b0d4857c0475a3"
+      "sha256": "b5e96771607681c7a38dd12b018c365ef42d5535cf599231d381e76f5209ebf4"
     },
     {
       "examId": "p2-medium-209",
@@ -1333,7 +1333,7 @@
       "category": "P2",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "c59ac5a5eb222ca87683a0a1c40484a2bd67676c915e4019998354335560b512"
+      "sha256": "962670469e3125a90b40f793befe80b2dc78b5fde8bf575cb44b064258193892"
     },
     {
       "examId": "p2-medium-217",
@@ -1432,7 +1432,7 @@
       "category": "P3",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "534de0e4ff3aef6ab264d19b524e360f83d3e44165eb38ca28e4da4245c64e52"
+      "sha256": "444021ef36dad12010259f8242051e50222520d1a2dab4092683cfa42c563ab8"
     },
     {
       "examId": "p3-high-156",
@@ -1504,7 +1504,7 @@
       "category": "P3",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "211a8e3c042851fa2f0ea6f0095d5abaa43f5fbf9939a7c42d91ca1b8478ace5"
+      "sha256": "cb53c17b670f39cb377b1d760092a8e27b7a43f9c3f741f52b6a2d51590cc210"
     },
     {
       "examId": "p3-high-174",
@@ -1558,7 +1558,7 @@
       "category": "P3",
       "difficulty": null,
       "frequency": "high",
-      "sha256": "ad472eea2e6eca41e9e4e85241ab06e9f35c093f4fa284d0ab84fd423b7eb894"
+      "sha256": "28457b2beec63d718cce40badbdfd10a1aaa497d180b35b2dc5a396c8bde81af"
     },
     {
       "examId": "p3-high-192",
@@ -1737,8 +1737,8 @@
       "title": "Life on Mars_ 火星地球化改造",
       "category": "P3",
       "difficulty": null,
-      "frequency": "low",
-      "sha256": "568f4ea7de0f702cd9064191e6c36395c2c6f87e6b572830f2e2749826728fe9"
+      "frequency": "high",
+      "sha256": "f9d7e3293ef32d8a2f1e69d2a20344f84779703c917c80373f58ba75406d9cde"
     },
     {
       "examId": "p3-low-172",
@@ -1881,8 +1881,8 @@
       "title": "Improving Patient Safety 药品包装设计",
       "category": "P3",
       "difficulty": null,
-      "frequency": "medium",
-      "sha256": "c27c56a739cef1ce32ed4ab2a3963e2f407a6cb23f1261211ebc0326a3283d6b"
+      "frequency": "high",
+      "sha256": "bcf3f76af1d372ea47ce20b1a7b013f33f40a9d9039a800c30cebd5bc16e0a9d"
     },
     {
       "examId": "p3-low-56",
@@ -2017,7 +2017,7 @@
       "category": "P3",
       "difficulty": null,
       "frequency": "medium",
-      "sha256": "e808f716a2f5fbfb802f809931e1bbcc8edc4561c281e9ae0b2cdc37bcda2910"
+      "sha256": "b06ad45d203d98e4be1df0de0669f6e0f20deb536e83e41196cf70b993483a1a"
     },
     {
       "examId": "p3-medium-155",

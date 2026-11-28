@@ -1063,6 +1063,8 @@ const officialPassageNotes = computed(() => {
   return Array.isArray(notes)
     ? notes
         .map((note, index) => ({
+          paragraphId: note?.paragraphId,
+          blockId: note?.blockId,
           label: String(note?.label || `第 ${index + 1} 段`).trim(),
           text: String(note?.text || '').trim()
         }))
@@ -2032,7 +2034,7 @@ function normalizeOfficialQuestionExplanationSection(section, index) {
       if (!Number.isFinite(questionNumber) || !text) return null
       return {
         questionNumber,
-        questionId: normalizeQuestionId(item?.questionId || questionNumber),
+        questionId: normalizeQuestionId(item?.questionId),
         text
       }
     })
@@ -2082,11 +2084,15 @@ function getGroupOfficialExplanations(group) {
   const questionNumbers = getGroupOfficialQuestionNumbers(group)
   if (!questionNumbers.length) return []
   const splitMode = EXPLANATION_SPLIT_KINDS.has(String(group?.kind || ''))
+  const questionIds = new Set((group.questionIds || []).map(normalizeQuestionId))
   return officialQuestionExplanationSections.value
-    .filter((section) => sectionOverlapsOfficialNumbers(section, questionNumbers))
     .map((section) => {
-      const matchedItems = (section.items || []).filter((item) => questionNumbers.includes(Number(item.questionNumber)))
-      const groupMode = section.mode === 'group' || (!splitMode && section.text)
+      const matchedItems = (section.items || []).filter((item) => item.questionId
+        ? questionIds.has(item.questionId) : questionNumbers.includes(Number(item.questionNumber)))
+      const belongs = section.items.length ? matchedItems.length > 0 : sectionOverlapsOfficialNumbers(section, questionNumbers)
+      if (!belongs) return { ...section, text: '', items: [] }
+      const groupMode = (section.mode === 'group' || (!splitMode && section.text))
+        && (!section.items.length || matchedItems.length === section.items.length)
       return {
         ...section,
         text: groupMode || (!matchedItems.length && section.text) ? section.text : '',

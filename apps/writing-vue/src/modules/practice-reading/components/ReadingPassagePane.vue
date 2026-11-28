@@ -2,7 +2,7 @@
   <main id="left" ref="pane" class="pane reading-pane passage-panel">
     <p v-if="materialError" data-study-extra role="alert">{{ materialError }} <button type="button" class="btn-text" @click="$emit('retry-material')">重试</button></p>
     <article class="reading-html passage-html" ref="original">
-      <section v-for="block in safeBlocks" :key="block.blockId" class="passage-block" v-html="block.html" />
+      <section v-for="block in safeBlocks" :key="block.blockId" :data-block-id="block.blockId" class="passage-block" v-html="block.html" />
     </article>
     <details v-if="material?.parts?.length" class="reading-html study-translations" data-study-transcript data-study-extra>
       <summary>{{ $slots['sentence-actions'] ? '逐句翻译与收藏' : '逐句翻译' }}</summary>
@@ -21,12 +21,14 @@
       </section>
     </details>
     <section
-      v-if="officialPassageNotes.length"
+      v-if="unmatchedPassageNotes.length"
       class="reading-explanation-panel reading-passage-explanations"
       data-reading-official-passage-explanations
+      data-study-extra
     >
+      <p role="status">以下译文的段落位置无法确认，暂列于此供对照。</p>
       <div
-        v-for="note in officialPassageNotes"
+        v-for="note in unmatchedPassageNotes"
         :key="note.label + note.text"
         class="reading-explanation-card reading-passage-explanation"
       >
@@ -39,6 +41,7 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import { mountPassageNotes } from '../passageNotes.js'
 
 const props = defineProps({
   passageBlocks: { type: Array, default: () => [] },
@@ -51,6 +54,7 @@ const props = defineProps({
 defineEmits(['retry-material'])
 const original = ref(null)
 const pane = ref(null)
+const unmatchedPassageNotes = ref([])
 
 function readingPosition() {
   if (!pane.value) return null
@@ -121,8 +125,13 @@ function stripLegacySkeleton(html) {
 }
 
 const safeBlocks = computed(() =>
-  props.passageBlocks.map((block) => ({ ...block, html: stripLegacySkeleton(block.html) }))
+  props.passageBlocks.map((block) => ({ ...block, html: stripLegacySkeleton(block.html || block.bodyHtml || '') }))
 )
+
+watch([original, safeBlocks, () => props.officialPassageNotes], () => {
+  unmatchedPassageNotes.value = original.value
+    ? mountPassageNotes(original.value, props.officialPassageNotes) : []
+}, { flush: 'post' })
 </script>
 
 <style scoped>

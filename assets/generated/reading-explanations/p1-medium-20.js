@@ -17,27 +17,57 @@
   "passageNotes": [
     {
       "label": "Paragraph 1",
-      "text": "新版 PDF 直接说第一批塑料是作为天然橡胶替代品开发的。橡胶本身是聚合物，许多小单元反复连接成大分子；同一种聚合原则也是化学工业制造大量塑料的基础。"
+      "text": "第一批塑料是作为天然橡胶替代品开发的。橡胶本身是聚合物，许多小单元反复连接成大分子；同一种聚合原则也是化学工业制造大量塑料的基础。",
+      "paragraphId": "p1-medium-20-p1",
+      "blockId": "passage-main"
     },
     {
       "label": "Paragraph 2",
-      "text": "第一种塑料源自美国一场替代象牙台球材料的竞赛。John Wesley Hyatt 用 celluloid 获胜。新版 PDF 说 celluloid 来自植物纤维素、樟脑和乙醇溶液，随后用于刀柄、可拆领口和袖口等日用品；最著名产品是 photographic film。"
+      "text": "第一种塑料源自美国一场替代象牙台球材料的竞赛。John Wesley Hyatt 用 celluloid 获胜。celluloid 来自植物纤维素、樟脑和乙醇溶液，随后用于刀柄、可拆领口和袖口等日用品；最著名产品是 photographic film。",
+      "paragraphId": "p1-medium-20-p2",
+      "blockId": "passage-main"
     },
     {
       "label": "Paragraph 3",
-      "text": "Celluloid 可被反复加热软化并重塑，是 thermoplastic。1907 年，Leo Baekeland 在美国发明 Bakelite；它属于 thermosets，可热铸模，但定型后不能再被热软化。新版 PDF 强调 Bakelite 是良好绝缘体，耐水耐酸，用于 electrical switches 和各种家用品。"
+      "text": "Celluloid 可被反复加热软化并重塑，是 thermoplastic。1907 年，Leo Baekeland 在美国发明 Bakelite；它属于 thermosets，可热铸模，但定型后不能再被热软化。Bakelite 是良好绝缘体，耐水耐酸，用于 electrical switches 和各种家用品。",
+      "paragraphId": "p1-medium-20-p3",
+      "blockId": "passage-main"
     },
     {
       "label": "Paragraph 4",
-      "text": "随着塑料种类增加，英国化学家在 1930 年代发现乙烯可聚合成 polythene；1950 年代出现 polypropylene，两者都用于瓶子、管道和塑料袋。改变化学起始材料得到 rigid PVC，它是 fireproof，适合排水沟槽；soft PVC 可用于 waterproof clothing；Teflon/PTFE 摩擦很小，适合不粘锅。"
+      "text": "随着塑料种类增加，英国化学家在 1930 年代发现乙烯可聚合成 polythene；1950 年代出现 polypropylene，两者都用于瓶子、管道和塑料袋。改变化学起始材料得到 rigid PVC，它是 fireproof，适合排水沟槽；soft PVC 可用于 waterproof clothing；Teflon/PTFE 摩擦很小，适合不粘锅。",
+      "paragraphId": "p1-medium-20-p4",
+      "blockId": "passage-main"
     },
     {
       "label": "Paragraph 5",
-      "text": "Polystyrene 在 1930 年代于德国开发，是硬质、透明、像玻璃的材料，用于 food containers 和 toys。Expanded polystyrene 是 rigid，用于包装和保温。Polyurethane 同样在德国开发，通常制成 foam，用于 insulating materials。新版 PDF 随后介绍 nylon：Wallace Carothers 在杜邦工作，尼龙先用于二战降落伞，战后取代丝袜中的丝。"
+      "text": "Polystyrene 在 1930 年代于德国开发，是硬质、透明、像玻璃的材料，用于 food containers 和 toys。Expanded polystyrene 是 rigid，用于包装和保温。Polyurethane 同样在德国开发，通常制成 foam，用于 insulating materials。",
+      "paragraphId": "p1-medium-20-p5",
+      "blockId": "passage-main"
     },
     {
       "label": "Paragraph 6",
-      "text": "塑料有巨大用途，但最大缺点来自它的 indestructibility。全球海滩都有难以破坏的塑料瓶。回收也不容易，因为同一物品里常有不同种类塑料，处理方式不同。加入 starch 可让塑料被细菌攻击后分解；加入会在阳光中衰变的材料时，瓶子必须避光储存，避免使用前解体。"
+      "text": "20世纪30年代，第一种人造纤维尼龙诞生了。它的发明者是美国杜邦公司的化学家华莱士·卡罗瑟斯（1896—1937）。他发现，在适当条件下，两种特定化学品会形成聚合物；这种聚合物可以从小孔中挤出，再拉成长而有光泽的丝线，像丝绸一样用于纺织。尼龙最初用于制作第二次世界大战期间美军的降落伞。战后，它在长筒袜制造中完全取代了丝。",
+      "paragraphId": "p1-medium-20-p6",
+      "blockId": "passage-main"
+    },
+    {
+      "label": "Paragraph 7",
+      "text": "继尼龙之后，又出现了许多其他合成纤维，包括奥纶、阿克利纶和涤纶。今天，大多数衣物都由棉、羊毛等天然纤维与人造纤维混纺而成，使织物更容易护理。",
+      "paragraphId": "p1-medium-20-p7",
+      "blockId": "passage-main"
+    },
+    {
+      "label": "Paragraph 8",
+      "text": "塑料有巨大用途，但最大缺点来自它的 indestructibility。全球海滩都有难以破坏的塑料瓶。回收也不容易，因为同一物品里常有不同种类塑料，处理方式不同。",
+      "paragraphId": "p1-medium-20-p8",
+      "blockId": "passage-main"
+    },
+    {
+      "label": "Paragraph 9",
+      "text": "加入 starch 可让塑料被细菌攻击后分解；加入会在阳光中衰变的材料时，瓶子必须避光储存，避免使用前解体。",
+      "paragraphId": "p1-medium-20-p9",
+      "blockId": "passage-main"
     }
   ],
   "questionExplanations": [

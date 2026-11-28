@@ -60,6 +60,33 @@ test('shipped carnivorous-plants payload and manifest match a fresh export byte 
   assert.deepEqual(shippingManifest.entries.find((item) => item.examId === examId), entry)
 })
 
+test('32 repaired sources preserve original questions and explanations and ship the reviewed paragraph pairs', () => {
+  const alignment = readJson(path.join(root, 'developer/tests/fixtures/reading-source-alignment.json'))
+  const hash = value => createHash('sha256').update(value).digest('hex')
+  assert.equal(alignment.exams.length, 32)
+  assert.equal(alignment.originalUnresolved, 171)
+  for (const expected of alignment.exams) {
+    const item = manifest.entries.find(item => item.examId === expected.examId)
+    const payload = readJson(path.join(generatedPack, item.file))
+    assert.deepEqual(fs.readFileSync(path.join(shippingPack, item.file)), fs.readFileSync(path.join(generatedPack, item.file)))
+    const registered = {}
+    vm.runInNewContext(fs.readFileSync(path.join(root, `assets/generated/reading-exams/${expected.examId}.js`), 'utf8'), {
+      __READING_EXAM_DATA__: { register(id, data) { registered[id] = data } }
+    })
+    const source = JSON.parse(JSON.stringify(registered[expected.examId]))
+    const { passage, ...unchanged } = source
+    assert.equal(hash(JSON.stringify(unchanged)), expected.unchangedExamSha256, `${expected.examId}: questions, answers and metadata preserved`)
+    const block = passage.blocks[0]
+    const originalHtml = (block.html || block.bodyHtml).replace(/ id="(?:p[123]-[a-z]+-\d+)-(?:p\d+|heading-\d+)"/g, '')
+    assert.equal(hash(originalHtml), expected.originalHtmlSha256, `${expected.examId}: original markup changes only by anchors`)
+    assert.equal(hash(JSON.stringify(payload.reviewExplanations.questionExplanations)), expected.questionExplanationsSha256,
+      `${expected.examId}: official question explanations are untouched`)
+    assert.deepEqual(payload.reviewExplanations.passageNotes, expected.alignedParagraphs.map(({label, text, paragraphId, blockId}) =>
+      ({label, text, paragraphId, blockId})))
+    assert.equal(new Set(payload.reviewExplanations.passageNotes.map(n => n.paragraphId)).size, expected.alignedParagraphs.length)
+  }
+})
+
 test('local diagram media is embedded byte for byte in the hashed shipping payload', () => {
   const media = new Map(fs.readdirSync(path.join(root, 'assets/generated/reading-exams/media'))
     .map((name) => [name, fs.readFileSync(path.join(root, 'assets/generated/reading-exams/media', name)).toString('base64')]))
@@ -83,7 +110,7 @@ test('local diagram media is embedded byte for byte in the hashed shipping paylo
 function reviewGetters(payloadValue) {
   const page = fs.readFileSync(path.join(root, 'apps/writing-vue/src/views/PracticeReadingPage.vue'), 'utf8')
   const getters = page.slice(page.indexOf('const officialReviewExplanations ='), page.indexOf('const suiteSequence ='))
-  const normalizers = page.slice(page.indexOf('function normalizeOfficialQuestionExplanationSection('), page.indexOf('function getQuestionOfficialNumber('))
+  const normalizers = page.slice(page.indexOf('function normalizeOfficialQuestionExplanationSection('), page.indexOf('function resolveAnswerAliases('))
   assert.ok(getters && normalizers, 'Atlas review getters and normalizers must be present')
   const idsSource = fs.readFileSync(path.join(root, 'apps/writing-vue/src/modules/practice-reading/readingQuestionIds.ts'), 'utf8')
   const idsModule = { exports: {} }
@@ -91,9 +118,10 @@ function reviewGetters(payloadValue) {
   new Function('exports', compiled)(idsModule.exports)
   const reviewMode = ref(false)
   const getValues = new Function('computed', 'reviewMode', 'payload', 'normalizeQuestionId', `
+    const EXPLANATION_SPLIT_KINDS = new Set(['true_false_not_given'])
     ${normalizers}
     ${getters}
-    return { officialPassageNotes, officialQuestionExplanationSections }
+    return { officialPassageNotes, officialQuestionExplanationSections, getGroupOfficialExplanations }
   `)
   return { reviewMode, ...getValues(computed, reviewMode, ref(payloadValue), idsModule.exports.normalizeQuestionId) }
 }
@@ -123,4 +151,38 @@ test('Atlas still accepts reading payloads without official explanations', () =>
   review.reviewMode.value = true
   assert.deepEqual(review.officialPassageNotes.value, [])
   assert.deepEqual(review.officialQuestionExplanationSections.value, [])
+})
+
+test('official explanations follow internal question IDs even when parts repeat display numbers', () => {
+  const review = reviewGetters({
+    questionDisplayMap: { q1: '1', q2: '1' },
+    reviewExplanations: { questionExplanations: [{
+      mode: 'group', text: 'First and second part explanations',
+      items: [
+        { questionId: 'q2', questionNumber: 1, text: 'Second part only' },
+        { questionId: 'q1', questionNumber: 1, text: 'First part only' }
+      ]
+    }] }
+  })
+  review.reviewMode.value = true
+  for (const [id, expected] of [['q1', 'First part only'], ['q2', 'Second part only']]) {
+    const sections = review.getGroupOfficialExplanations({ questionIds: [id], kind: 'sentence_completion' })
+    assert.equal(sections.length, 1)
+    assert.equal(sections[0].text, '', 'mixed-group text cannot leak another part')
+    assert.deepEqual(sections[0].items.map(item => item.text), [expected])
+  }
+})
+
+test('legacy explanations without IDs use display numbers and explicit paragraph anchors survive normalization', () => {
+  const review = reviewGetters({
+    questionDisplayMap: { q1: '14' },
+    reviewExplanations: {
+      passageNotes: [{ label: 'Paragraph A', text: '译文', paragraphId: 'para-A', blockId: 'part-2' }],
+      questionExplanations: [{ items: [{ questionNumber: 14, text: 'Legacy explanation' }] }]
+    }
+  })
+  review.reviewMode.value = true
+  assert.equal(review.getGroupOfficialExplanations({ questionIds: ['q1'] })[0].items[0].text, 'Legacy explanation')
+  assert.equal(review.officialPassageNotes.value[0].paragraphId, 'para-A')
+  assert.equal(review.officialPassageNotes.value[0].blockId, 'part-2')
 })

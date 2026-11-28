@@ -1393,7 +1393,7 @@
     "script": "./p1-low-46.js",
     "title": "Sydney Opera House 悉尼歌剧院",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/14. P1 - Sydney Opera House 悉尼歌剧院/",
     "filename": "14. P1 - Sydney Opera House 悉尼歌剧院.html",
@@ -1401,7 +1401,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/14. P1 - Sydney Opera House 悉尼歌剧院.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-11",
     "zyzPassageId": "passage.b002.p1-017.sydney-opera-house",
     "questionTypes": [
       "true-false-not-given",
@@ -1422,7 +1422,7 @@
     "script": "./p1-low-47.js",
     "title": "The Burgess Shale fossils 伯吉斯页岩",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "低频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/140. P1 - The Burgess Shale fossils 伯吉斯页岩/",
     "filename": "140. P1 - The Burgess Shale fossils 伯吉斯页岩.html",
@@ -1430,7 +1430,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/140. P1 - The Burgess Shale fossils 伯吉斯页岩.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-11",
     "zyzPassageId": "passage.b002.p1-013.burgess-shale",
     "questionTypes": [
       "true-false-not-given",
@@ -1455,7 +1455,7 @@
     "script": "./p1-low-48.js",
     "title": "The history of the guitar 吉他的历史",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "低频",
     "difficultyScore": null,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/141. P1 - The history of the guitar 吉他的历史/",
     "filename": "141. P1 - The history of the guitar 吉他的历史.html",
@@ -1474,7 +1474,8 @@
       "table-completion": [
         "text_entry"
       ]
-    }
+    },
+    "frequencyMonth": "2026-11"
   },
   "p2-low-49": {
     "examId": "p2-low-49",
@@ -1669,7 +1670,7 @@
     "script": "./p3-low-55.js",
     "title": "Improving Patient Safety 药品包装设计",
     "category": "P3",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/148. P3 - Improving Patient Safety 药品包装设计/",
     "filename": "148. P3 - Improving Patient Safety 药品包装设计.html",
@@ -1677,7 +1678,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/148. P3 - Improving Patient Safety 药品包装设计.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-11",
     "zyzPassageId": "passage.b006.p3-032.patient-safety",
     "questionTypes": [
       "matching-features",
@@ -3497,7 +3498,7 @@
     "script": "./p1-medium-115.js",
     "title": "Tunnelling under the Thames",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 2,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】/",
     "filename": "29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.html",
@@ -3505,7 +3506,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/29. P1 - Tunnelling under the Thames 泰晤士河隧道.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-11",
     "zyzPassageId": "passage.b002.p1-022.tunnelling-thames",
     "questionTypes": [
       "true-false-not-given",
@@ -3613,7 +3614,7 @@
     "script": "./p1-medium-119.js",
     "title": "Wood 新西兰木材产业",
     "category": "P1",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 2,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/32. P1 - Wood 新西兰木材产业【次】/",
     "filename": "32. P1 - Wood 新西兰木材产业【次】.html",
@@ -3621,7 +3622,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/32. P1 - Wood 新西兰木材产业.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-11",
     "zyzPassageId": "passage.b003.p1-053.wood",
     "questionTypes": [
       "true-false-not-given",
@@ -5096,7 +5097,7 @@
     "script": "./p3-low-166.js",
     "title": "Life on Mars_ 火星地球化改造",
     "category": "P3",
-    "frequency": "low",
+    "frequency": "高频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/75. P3 - Life on Mars_ 火星地球化改造/",
     "filename": "75. P3 - Life on Mars_ 火星地球化改造.html",
@@ -5119,7 +5120,8 @@
       "summary-completion": [
         "text_entry"
       ]
-    }
+    },
+    "frequencyMonth": "2026-11"
   },
   "p3-high-167": {
     "examId": "p3-high-167",
@@ -6005,7 +6007,7 @@
     "script": "./p1-high-216.js",
     "title": "Australia’s cane toad problem 澳洲蟾蜍",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "低频",
     "difficultyScore": 2.5,
     "path": "三月/1.P1 高频/",
     "filename": "216. P1 - Australia’s cane toad problem 澳洲蟾蜍【高】.html",
@@ -6013,7 +6015,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/216. P1 - Australia’s cane toad problem 澳洲蟾蜍.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-11",
     "zyzPassageId": "passage.b002.p1-005.cane-toad",
     "questionTypes": [
       "note-completion",
