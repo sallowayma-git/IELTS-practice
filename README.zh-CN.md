@@ -20,7 +20,7 @@
 
 ## 分支概览
 
-以下列出主要产品版本。本文介绍在 `opensource` 上维护的静态版；其他产品的部署方式与功能范围请以对应分支文档为准。
+本项目目前维护三个主要分支，分别面向不同使用场景和技术需求：
 
 | 分支 | 说明 | 状态 | 完成度 | 技术特征 |
 |------|------|------|--------|----------|
@@ -32,25 +32,6 @@
 |:--------:|------|------|----------|
 | [IELTS-&#8288;Project (IELTMPS)](https://github.com/k-undurkhaan-2/IELTS-Project) | 为独立web服务器开发的集成式解决方案，覆盖完整的后台、路由、数据库与安全基础设施 | ![状态](https://img.shields.io/badge/状态-开发中-orange) | ![技术：Docker Compose、PostgreSQL](assets/images/ieltmps-tech.svg) |
 
-### IELTS Multi-Device
-
-`product/multi-device` 面向个人 NAS、私人服务器和可信局域网。单个 Node.js 24 后端提供网页与 API，PostgreSQL 16 保存账号、设备会话和练习记录。可以通过 Docker Compose 部署，也可以直接运行 Node.js 后端并连接自行准备的 PostgreSQL。
-
-- **账号与设备**：各设备访问同一部署并登录同一账号，默认仅允许注册第一个账号。浏览器已有记录时，先在设置页点击“备份并合并本地记录，启用同步”。
-- **记录同步**：同步已保存的阅读、听力和套题记录，包括答案、笔记、高亮、套题子记录等回顾数据。记录修改与删除也会同步；发生冲突时暂停同步，由用户选择保留的版本。
-- **本地数据与资源**：题库、音频、PDF、词汇、偏好设置、备份和进行中的草稿不通过练习记录 API 同步。资源需另行准备，未完成的单次练习或套题不能通过本后端在另一设备接续。
-
-首次部署请从产品分支获取源码：
-
-```bash
-git clone --branch product/multi-device --single-branch https://github.com/sallowayma-git/IELTS-practice.git
-cd IELTS-practice
-```
-
-按照[产品部署指南](https://github.com/sallowayma-git/IELTS-practice/blob/product/multi-device/README.md#多设备后端部署)创建 `backend/.env`、替换数据库密码和会话密钥并启动服务。应用默认绑定 `127.0.0.1`；其他设备访问时需配置合适的 `APP_BIND_ADDRESS` 和网络访问范围。本文顶部的静态运行 ZIP 不包含这套后端部署。
-
-从静态版迁入时，先在原页面导出数据，再在后端地址导入、登录并合并记录。静态版的 [OneDrive 文件夹同步](ONEDRIVE_SYNC.md) 有独立的配置方式和数据范围。账号使用、升级、数据库备份及可选 Tor 入口见[产品 README](https://github.com/sallowayma-git/IELTS-practice/blob/product/multi-device/README.md)，后端相关贡献见该分支的[贡献指南](https://github.com/sallowayma-git/IELTS-practice/blob/product/multi-device/CONTRIBUTING.md)。两个版本的前端功能分别演进。
-
 ## 项目概述
 
 IELTS Atlas 是一个面向雅思阅读练习，并支持可选本地听力扩展的纯前端练习系统。当前主入口为 `index.html`，应用运行依赖静态 HTML、CSS、JavaScript bundle 和本地题库资源，不需要后端服务。
@@ -58,8 +39,6 @@ IELTS Atlas 是一个面向雅思阅读练习，并支持可选本地听力扩�
 系统提供题库浏览、阅读练习、可选听力练习、套题练习、练习记录、成绩统计、错题分析、数据备份、题库导入、词汇辅助、阅读背题和成就系统等功能。数据默认保存在浏览器本地存储中，支持在 `file://` 协议下直接运行，也支持部署到静态网页空间。
 
 ## 快速开始
-
-如需在多台电脑间同步学习记录，请参阅 [OneDrive 文件夹同步](ONEDRIVE_SYNC.md)。如需供手机、平板和电脑共同访问的自托管账号与练习记录服务，请参阅 [IELTS Multi-Device](#ielts-multi-device)。
 
 ![首次启动、学习总览与题库浏览的实际画面](.github/assets/quick-start.gif)
 
