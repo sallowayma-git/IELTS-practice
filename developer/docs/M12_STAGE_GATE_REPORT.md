@@ -1,7 +1,7 @@
 # M12 Stage Gate Report
 
 日期：2026-08-16
-基线：`IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md` 第 M12 章（行 9204-9384）
+基线：[v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md) 第 M12 章（行 9204-9384）
 
 ## M12 交付结论
 
@@ -79,7 +79,7 @@ M12     ⚠️ CONTRACT VALIDATED（受控线程合同通过，不代表前置�
 
 ## Round 3 Post-Audit Addendum（2026-08-31）
 
-上面的阶段表已按 Round 3 审计改为“契约验证”口径。它不构成 M0-M12 产品级整体 Go；尤其 M6 产品门为 No-Go，M7-M12 的后续交付不能追溯性地把该门改写为通过。当前产品状态必须同时参考代码生产调用路径、各阶段“诚实限制”、[Round 3 审计报告](PLAN_V1.3_ADVERSARIAL_AUDIT_ROUND3_REPORT.md) 和 [后端审计发现](../../.planning/agent_backend_audit_20260824/findings.md)。
+上面的阶段表已按 Round 3 审计改为“契约验证”口径。它不构成 M0-M12 产品级整体 Go；尤其 M6 产品门为 No-Go，M7-M12 的后续交付不能追溯性地把该门改写为通过。当前产品状态必须同时参考代码生产调用路径、各阶段“诚实限制”、[Round 3 审计报告](PLAN_V1.3_ADVERSARIAL_AUDIT_ROUND3_REPORT.md) 和 [后端审计发现](https://github.com/sallowayma-git/IELTS-practice/blob/2acf8cac5224e79c105bc2dcac479dd307ba8cb2/.planning/agent_backend_audit_20260824/findings.md)。
 
 ## 默认工作区产品整改验证（2026-10-01）
 

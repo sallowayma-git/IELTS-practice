@@ -1,6 +1,6 @@
 # IELTS Atlas Agent Plan v1.3 对抗审计报告（Round 3 · 逐章 + 跨域并发）
 
-- **审计对象**: `developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md`（11248 行，26 章）
+- **审计对象**: [v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md)（11248 行，26 章）
 - **审计方式**: 18 个独立审计代理并发执行——14 个逐章对抗审计（第 1-26 章全覆盖）+ 4 个跨域审计（四链数据流、三条业务闭环、计划 vs 实现偏差、跨章命名/契约一致性）
 - **审计基准**: 仓库实际代码（crates/、src-tauri/、agent-runtime-python/、apps/writing-vue/、migrations 0001-0022）、ADR-M2.1..M12、M3-M12 STAGE_GATE_REPORT、git 历史（tip `7928d75c`，2026-08-31）
 - **审计日期**: 2026-08-31
@@ -166,7 +166,7 @@
 ### 第四层：文档换血（与上并行）
 11. v1.3 顶部加冻结横幅，此后零编辑；新建 `developer/docs/INDEX.md`（里程碑→ADR→gate report→migration→代码入口映射，声明冲突优先级 ADR > gate report > 任务书）
 12. 23.14/23.15/23.16、十二原则、21.7/21.10、7 章边界合同——原封保留为权威
-13. gate report 补 post-audit addendum（链接 `.planning/agent_backend_audit_20260824/findings.md`），措辞"功能完成"→"契约验证完成"
+13. gate report 补 post-audit addendum（链接 [后端审计原始记录](https://github.com/sallowayma-git/IELTS-practice/blob/2acf8cac5224e79c105bc2dcac479dd307ba8cb2/.planning/agent_backend_audit_20260824/findings.md)），措辞"功能完成"→"契约验证完成"
 14. run_static_suite.py 加静态 drift check：校验 ADR/gate report 引用的 migration 文件名与 Tauri 命令真实存在
 15. 下一个大版本（Post-M12 / v2）开新文件，不续写这一份
 

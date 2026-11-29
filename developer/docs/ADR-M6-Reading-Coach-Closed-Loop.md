@@ -2,7 +2,7 @@
 
 日期：2026-08-16
 状态：Accepted
-基线：`IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md` 第 M6 章（行 7875-8186）
+基线：[v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md) 第 M6 章（行 7875-8186）
 
 ## Context
 

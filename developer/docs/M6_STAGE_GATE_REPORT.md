@@ -1,7 +1,7 @@
 # M6 Stage Gate Report
 
 日期：2026-08-16
-基线：`IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md` 第 M6 章（行 7875-8186）
+基线：[v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md) 第 M6 章（行 7875-8186）
 
 ## M6 交付结论
 
@@ -95,4 +95,4 @@ M6 Reading + Coach First Closed Loop 阶段契约验证完成（产品级 Go/No-
 
 ## Round 3 Post-Audit Addendum（2026-08-31）
 
-本报告的“阶段契约验证完成”只表示列出的确定性测试、持久化和边界合同通过，不表示生产级 PersonalizedCoach 已接通，也不替代产品 Go/No-Go。Round 3 审计确认：当前 Rust baseline 仍是唯一用户可见 Coach，Python PersonalizedCoach 尚未进入 shadow→canary→default 的生产调用链；因此 M6 产品级 Go/No-Go 保持 **No-Go**。下游阶段不能把本报告原来的“全部完成”解读为 Coach 闭环已验收。详见 [Round 3 审计报告](PLAN_V1.3_ADVERSARIAL_AUDIT_ROUND3_REPORT.md) 与 [后端审计发现](../../.planning/agent_backend_audit_20260824/findings.md)。
+本报告的“阶段契约验证完成”只表示列出的确定性测试、持久化和边界合同通过，不表示生产级 PersonalizedCoach 已接通，也不替代产品 Go/No-Go。Round 3 审计确认：当前 Rust baseline 仍是唯一用户可见 Coach，Python PersonalizedCoach 尚未进入 shadow→canary→default 的生产调用链；因此 M6 产品级 Go/No-Go 保持 **No-Go**。下游阶段不能把本报告原来的“全部完成”解读为 Coach 闭环已验收。详见 [Round 3 审计报告](PLAN_V1.3_ADVERSARIAL_AUDIT_ROUND3_REPORT.md) 与 [后端审计发现](https://github.com/sallowayma-git/IELTS-practice/blob/2acf8cac5224e79c105bc2dcac479dd307ba8cb2/.planning/agent_backend_audit_20260824/findings.md)。
