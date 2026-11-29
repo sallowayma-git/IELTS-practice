@@ -1422,13 +1422,21 @@
       .map(function (v) { return String(v).trim().toUpperCase(); }).filter(function (v) { return /^[A-Z]$/.test(v); });
   }
 
+  function replayControlQuestion(el) {
+    // Legacy collectors accept data-q as well as name; unrelated DOM ids or
+    // names must not hide a valid question identifier.
+    return [el.name, el.getAttribute('data-q'), el.id].find(function (key) {
+      return /^q?\d+(?:[_-]\d+)?$/i.test(key || '');
+    }) || '';
+  }
+
   function applyListeningReplay(payload) {
     var doc = window.document;
     var entry = payload && payload.entry;
     if (!entry || typeof entry !== 'object' || !doc || typeof doc.querySelectorAll !== 'function') return false;
     var root = (doc.getElementById && doc.getElementById('questionsPage')) || doc;
-    Array.prototype.forEach.call(root.querySelectorAll('input[type="text"], textarea:not(#notes-textarea), select'), function (el) {
-      var key = el.name || el.id || '';
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="text"], input:not([type]), textarea:not(#notes-textarea), select'), function (el) {
+      var key = replayControlQuestion(el);
       if (!/^q?\d+$/i.test(key)) return;
       var value = replayAnswer(entry, key);
       el.value = Array.isArray(value) ? value.join(', ') : String(value == null ? '' : value);
@@ -1436,7 +1444,7 @@
       else el.readOnly = true;
     });
     Array.prototype.forEach.call(root.querySelectorAll('input[type="radio"], input[type="checkbox"]'), function (el) {
-      var key = el.name || '';
+      var key = replayControlQuestion(el);
       var pair = key.match(/^q?(\d+)[_-](\d+)$/i);
       var value;
       if (pair) {
@@ -1534,6 +1542,49 @@
     var studio = window.__listeningReviewStudio;
     if (studio && typeof studio.applyReplayRecord === 'function') return studio.applyReplayRecord(payload, result) === true;
     return Boolean(host);
+  }
+
+  function applyListeningReviewContext(context) {
+    var doc = window.document;
+    if (!state.reviewMode || !doc.body || !context.reviewSessionId
+      || String(context.examId || '') !== String(state.examId || '')) return;
+    var index = context.currentIndex;
+    var total = context.total;
+    if (!Number.isInteger(index) || !Number.isInteger(total) || index < 0 || index >= total) return;
+    var nav = doc.getElementById('listening-review-nav');
+    if (!nav) {
+      nav = doc.createElement('nav');
+      nav.id = 'listening-review-nav';
+      nav.setAttribute('aria-label', '历史套题导航');
+      doc.body.insertBefore(nav, doc.body.firstChild);
+    }
+    nav.hidden = total <= 1;
+    nav.textContent = '';
+    var label = doc.createElement('span');
+    label.textContent = '历史条目 ' + (index + 1) + ' / ' + total + ' · ' + (context.title || state.examId);
+    nav.appendChild(label);
+    ['prev', 'next'].forEach(function (direction) {
+      var button = doc.createElement('button');
+      var targetIndex = index + (direction === 'prev' ? -1 : 1);
+      button.type = 'button';
+      button.dataset.reviewNav = direction;
+      button.textContent = direction === 'prev' ? '上一条' : '下一条';
+      button.disabled = targetIndex < 0 || targetIndex >= total
+        || !(direction === 'prev' ? context.canPrev : context.canNext);
+      button.addEventListener('click', function () {
+        if (button.disabled || !state.reviewMode) return;
+        // An absolute index makes repeated clicks on the same rendered entry
+        // idempotent. Navigation carries no editable answers or annotations.
+        sendMessage('REVIEW_NAVIGATE', {
+          examId: state.examId,
+          sessionId: state.sessionId,
+          reviewSessionId: context.reviewSessionId,
+          currentIndex: index,
+          targetIndex: targetIndex
+        });
+      });
+      nav.appendChild(button);
+    });
   }
 
   function initMessageListener() {
@@ -1643,7 +1694,7 @@
       } else if (type === 'REVIEW_CONTEXT') {
         var reviewContext = data.data || data;
         if (!isAuthenticatedHostEvent(event, data, reviewContext)) return;
-        // Listening history currently has no cross-entry context UI.
+        applyListeningReviewContext(reviewContext);
       } else if (type === 'PRACTICE_SUBMIT_ACK' || type === 'PRACTICE_SUBMIT_FAILED') {
         var outcome = data.data || data;
         if (!isAuthenticatedHostEvent(event, data, outcome)) return;

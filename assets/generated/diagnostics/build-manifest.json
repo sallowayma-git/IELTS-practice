@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:486f7876be23801f4c18890e4db93d56f2a9cb376a9d834914fe00da340ca370",
+  "buildId": "sha256:8b34ed869d5059b49be5e9688474f797d35f80cebbc78cde57fe02663b81be11",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -570,7 +570,7 @@
     },
     {
       "path": "js/bundles/listening-record-bridge.bundle.js",
-      "sha256": "0be21e8860f0641b9e3060865b9545cfecaa072c8bb033f05840f72fcbe3bab8"
+      "sha256": "10571af8dd39b3cb0c217d7877014c7e2a5529833903cec2b059e7dd6e882937"
     },
     {
       "path": "js/bundles/listening-wrapper.bundle.js",
@@ -1716,7 +1716,7 @@
       {
         "source": "js/listeningRecordBridge.js",
         "startLine": 16362,
-        "endLine": 18105,
+        "endLine": 18156,
         "sourceStartLine": 1
       }
     ],

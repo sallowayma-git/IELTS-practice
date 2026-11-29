@@ -60,6 +60,82 @@ def snapshot(host):
     return host.evaluate("async()=>await AppData.practice.list({projection:'full'})")
 
 
+def verify_suite_navigation(context, host, base, source, mode):
+    legacy = source.with_name("legacy.html")
+    legacy.write_text('''<!doctype html><meta charset="utf-8"><title>Legacy data-q listening</title>
+<input data-q="31"><input type="text" id="unrelated" data-q="q32">
+<input name="q33"><input type="text" name="unrelated" data-q="34">
+<textarea id="notes-textarea"></textarea><input id="unrelated-search" value="keep">
+<script>window.CONFIG_DATA={answerKey:{text:{q31:'changed',q32:'changed',q33:'changed',q34:'changed'}}};</script>
+<script src="''' + base + 'js/bundles/listening-record-bridge.bundle.js"></script>', encoding="utf-8")
+    suite_id = host.evaluate("""async ({url,path})=>{
+      window.__legacyExam={...__fixtureExam,id:'listening-legacy-fixture',filename:'legacy.html',path};
+      const originalPath=window.buildResourcePath;
+      window.buildResourcePath=(exam)=>exam.id===__legacyExam.id?url:originalPath(exam);
+      window.resolveExamForPracticeRecord=async(entry)=>entry.examId===__legacyExam.id?__legacyExam:__fixtureExam;
+      const entry=(examId,values,noteText)=>({examId,answers:values,noteText,duration:70,
+        answerComparison:Object.fromEntries(Object.entries(values).map(([q,userAnswer])=>[q,{userAnswer,correctAnswer:userAnswer,isCorrect:true}])),
+        scoreInfo:{correct:4,total:4},type:'listening'});
+      const record={id:'listening-suite-review',examId:__fixtureExam.id,type:'listening',status:'completed',
+        startTime:'2026-11-29T10:00:00Z',scoreInfo:{correct:12,total:12},suiteEntries:[
+          entry(__fixtureExam.id,{q1:'first',q2:'A',q3:'A',q4:'B'},'studio note'),
+          entry(__legacyExam.id,{q31:'accommodation',q32:'saved',q33:'named',q34:'fallback'},'second note'),
+          entry(__legacyExam.id,{q31:'',q32:'last',q33:'',q34:'final'},'third note')]};
+      await AppData.practice.completeAttempt({record,operationId:'fixture-suite-review'});
+      return record.id;
+    }""", {"url": base + legacy.relative_to(ROOT).as_posix(), "path": legacy.parent.relative_to(ROOT).as_posix() + "/"})
+    before = snapshot(host)
+    with context.expect_page() as reopened:
+        host.evaluate("async id=>window.app.openPracticeRecordReplay(await AppData.practice.get(id,{projection:'full'}))", suite_id)
+    page = reopened.value
+
+    def current_frame():
+        page.wait_for_load_state()
+        if mode == "http":
+            page.wait_for_selector("#listening-practice-frame")
+            return page.query_selector("#listening-practice-frame").content_frame()
+        return page
+
+    frame = current_frame()
+    frame.wait_for_function("()=>document.getElementById('listening-review-nav')?.textContent.includes('1 / 3')")
+    assert frame.locator('[data-review-nav="prev"]').is_disabled()
+    frame.locator('[data-review-nav="next"]').click()
+    # Different exams reuse the popup and reload its frame/document.
+    page.wait_for_function("()=>window.__listeningBridgeGetState?.().examId==='listening-legacy-fixture'")
+    frame = current_frame()
+    frame.wait_for_function("()=>document.getElementById('listening-review-nav')?.textContent.includes('2 / 3')")
+    assert frame.evaluate("()=>!window.__listeningReviewStudio"), "exercise basic fallback, not Studio"
+    for selector, value in [('[data-q="31"]', 'accommodation'), ('[data-q="q32"]', 'saved'), ('[name="q33"]', 'named'), ('[data-q="34"]', 'fallback')]:
+        assert frame.locator(selector).input_value() == value
+        assert frame.locator(selector).evaluate("el=>el.readOnly")
+    assert frame.locator('#unrelated-search').input_value() == 'keep'
+    assert not frame.locator('#unrelated-search').evaluate("el=>el.readOnly")
+    frame.evaluate("""()=>{
+      const s=__listeningBridgeGetState();
+      window.dispatchEvent(new MessageEvent('message',{source:window.opener||window.parent,
+        origin:s.parentOrigin,data:{source:'exam_host',type:'REVIEW_CONTEXT',data:{
+          examId:s.examId,windowSessionToken:'invalid',reviewSessionId:'forged',currentIndex:8,total:9,canNext:true}}}));
+    }""")
+    assert '2 / 3' in frame.locator('#listening-review-nav').inner_text()
+    # Repeated clicks target the same absolute index; no skipped entries.
+    frame.locator('[data-review-nav="next"]').evaluate("el=>{el.click();el.click();}")
+    frame.wait_for_function("()=>document.getElementById('listening-review-nav')?.textContent.includes('3 / 3')")
+    assert frame.locator('[data-review-nav="next"]').is_disabled()
+    assert frame.locator('[data-q="31"]').input_value() == ''
+    assert frame.locator('[name="q33"]').input_value() == ''
+    assert frame.locator('#notes-textarea').input_value() == 'third note'
+    frame.locator('[data-review-nav="prev"]').click()
+    frame.wait_for_function("()=>document.getElementById('listening-review-nav')?.textContent.includes('2 / 3')")
+    assert frame.locator('[data-q="31"]').input_value() == 'accommodation'
+    frame.locator('[data-review-nav="prev"]').click()
+    page.wait_for_function("()=>window.__listeningBridgeGetState?.().examId==='listening-review-fixture'")
+    frame = current_frame()
+    frame.wait_for_function("()=>document.getElementById('listening-review-nav')?.textContent.includes('1 / 3')")
+    assert frame.locator('[name="q1"]').input_value() == 'first'
+    assert snapshot(host) == before, "entry navigation must not save, alter or duplicate history"
+    page.close()
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -180,7 +256,9 @@ def main():
                 }""", first[0]["id"])
                 host.wait_for_function("()=>window.__replayLaunches===2")
                 host.evaluate("()=>{window.open=__originalOpen;window.app.openPracticeRecordReplay=__originalReplay;}")
-                results.append({"mode": mode, "records": 2, "replayWrites": 0, "status": "passed"})
+                replay.close()
+                verify_suite_navigation(context, host, base, source, mode)
+                results.append({"mode": mode, "records": 2, "suiteEntries": 3, "replayWrites": 0, "status": "passed"})
                 context.close()
             browser.close()
     finally:
