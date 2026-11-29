@@ -293,6 +293,12 @@ impl CoachService {
         let mut metadata = serde_json::to_value(&response).map_err(|error| ApplicationError::new("coach.trace_invalid", error.to_string(), false))?;
         metadata["retryCount"] = json!(retry_count);
         let parsed = parse_answer(&response.content).map(|(answer, mut payload)| {
+            // Presets/follow-ups are not the learner's own preference.
+            if !learner_free_input {
+                if let Some(object) = payload.as_object_mut() {
+                    object.remove("remember");
+                }
+            }
             let rejected = keep_teaching_notes(&mut payload, learner_free_input);
             if rejected > 0 {
                 metadata["teachingNotesRejected"] = json!(rejected);
@@ -525,11 +531,18 @@ fn history_window_start(rounds: &[Round], budget: u32) -> usize {
 /// Turns that are not learner free input keep none: the learner said nothing there.
 fn keep_teaching_notes(payload: &mut Value, learner_free_input: bool) -> usize {
     let raw = payload.get("teachingNotes");
-    let review = if learner_free_input {
+    let mut review = if learner_free_input {
         review_teaching_notes(raw)
     } else {
         reject_all_teaching_notes(raw)
     };
+    if let Some(remember) = payload.get("remember").and_then(Value::as_str) {
+        let before = review.notes.len();
+        let remembered = preference_identity(remember);
+        review.notes.retain(|note| note.kind != crate::teaching_notes::TeachingNoteKind::Preference
+            || preference_identity(&note.text) != remembered);
+        review.rejected += before - review.notes.len();
+    }
     if let Some(object) = payload.as_object_mut() {
         object.remove("teachingNotes");
         if !review.notes.is_empty() {
@@ -537,6 +550,12 @@ fn keep_teaching_notes(payload: &mut Value, learner_free_input: bool) -> usize {
         }
     }
     review.rejected
+}
+
+/// Match the card's text identity, without guessing semantic equivalence:
+/// independent preferences in the same reply must remain eligible for cards.
+fn preference_identity(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
 /// Models routinely put a literal newline inside a JSON string (a multi-line
@@ -1748,7 +1767,8 @@ Why?"));
         assert_eq!(request.messages[0].content, coach_system_prompt());
         let again = build_request(&[], None, &some_profile(), "Anything else?").unwrap();
         assert_eq!(request.messages[0], again.messages[0], "context and profile never change the system bytes");
-        assert!(request.messages[0].content.starts_with("You are an IELTS reading coach"));
+        assert!(request.messages[0].content.starts_with(ielts_domain::TEACHER_IDENTITY));
+        assert!(request.messages[0].content.contains("IELTS reading coach"));
     }
 
     #[test]

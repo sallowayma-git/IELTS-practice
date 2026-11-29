@@ -51,6 +51,8 @@ use crate::sqlite::DbResult;
 
 /// A statement longer than this is skipped, never cut mid-sentence.
 const MAX_STATEMENT_CHARS: usize = 300;
+const MAX_GLOBAL_MEMORIES: usize = 2;
+const MAX_MODULE_MEMORIES: usize = PROFILE_MAX_MEMORIES - MAX_GLOBAL_MEMORIES;
 
 /// Header of the profile message that follows the evidence. It also says how
 /// the entries are to be read, so the Soul settings actually change the answer.
@@ -111,8 +113,9 @@ fn build_coach_system_context_for_activity_at(conn: &Connection, user_id: &str, 
 
     let mut learned = memory_rows(conn, user_id, scope, false, now)?;
     let mut global = memory_rows(conn, user_id, "global", false, now)?;
-    global.truncate(2);
-    learned.truncate(PROFILE_MAX_MEMORIES - global.len());
+    global.truncate(MAX_GLOBAL_MEMORIES);
+    let global_count = global.len();
+    learned.truncate(MAX_MODULE_MEMORIES);
     learned.extend(global);
     let mut memories = observed;
     memories.extend(learned);
@@ -121,7 +124,7 @@ fn build_coach_system_context_for_activity_at(conn: &Connection, user_id: &str, 
     let recent_signals = recent_signals_for_activity(conn, now, scope.trim_start_matches("activity:"))?;
     let teaching_notes = crate::coach::teaching_note_lines(conn)?;
     let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, teaching_notes };
-    Ok(fit(profile, PROFILE_TOKEN_BUDGET))
+    Ok(fit(profile, PROFILE_TOKEN_BUDGET, global_count))
 }
 
 fn tokens(profile: &LearnerProfileSnapshot) -> u32 {
@@ -129,20 +132,26 @@ fn tokens(profile: &LearnerProfileSnapshot) -> u32 {
 }
 
 /// Deterministic shrink to the budget: recent signals go first (the least
-/// certain entries), then learned memories, weak skills and preferences, each
-/// from its tail. Soul entries lead their lists, so they are the last thing to go.
-fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapshot {
+/// certain entries), teaching notes, non-global memories, weak skills and
+/// preferences. The trailing global memories survive until all other lists
+/// are exhausted. Within each group, remove the lowest-priority tail first.
+fn fit(mut profile: LearnerProfileSnapshot, budget: u32, global_count: usize) -> LearnerProfileSnapshot {
     while tokens(&profile) > budget {
         if profile.recent_signals.pop().is_none()
             && profile.teaching_notes.pop().is_none()
-            && profile.memories.pop().is_none()
+            && pop_before_globals(&mut profile.memories, global_count).is_none()
             && profile.weak_skills.pop().is_none()
             && profile.preferences.pop().is_none()
+            && profile.memories.pop().is_none()
         {
             break;
         }
     }
     profile
+}
+
+fn pop_before_globals(memories: &mut Vec<ProfileStatement>, global_count: usize) -> Option<ProfileStatement> {
+    memories.len().checked_sub(global_count + 1).map(|index| memories.remove(index))
 }
 
 fn accept(statement: String) -> Option<String> {
@@ -297,12 +306,12 @@ mod tests {
             ..Default::default()
         };
         let lists = |p: &LearnerProfileSnapshot| (p.recent_signals.len(), p.memories.len(), p.weak_skills.len(), p.preferences.len());
-        assert_eq!(lists(&fit(full.clone(), u32::MAX)), (2, 1, 1, 1));
+        assert_eq!(lists(&fit(full.clone(), u32::MAX, 0)), (2, 1, 1, 1));
 
         let mut shrinking = full;
         let mut seen = vec![lists(&shrinking)];
         for budget in (0..tokens(&shrinking)).rev() {
-            shrinking = fit(shrinking, budget);
+            shrinking = fit(shrinking, budget, 0);
             if seen.last() != Some(&lists(&shrinking)) {
                 seen.push(lists(&shrinking));
             }

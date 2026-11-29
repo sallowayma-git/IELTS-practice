@@ -5,6 +5,9 @@ use ielts_db::*;
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 
+#[path="../../../developer/tests/rust/wr2_profile_budget.rs"]
+mod wr2_budget;
+
 fn open() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("system-context.db"))).unwrap();
