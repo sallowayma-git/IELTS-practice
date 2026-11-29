@@ -163,6 +163,9 @@ fn fixture() -> (tempfile::TempDir, Store, CoachThread) {
 #[path="../../../developer/tests/rust/coach_evidence_flow.rs"]
 mod evidence_flow;
 
+#[path="../../../developer/tests/rust/wr2_coach_contract.rs"]
+mod wr2_contract;
+
 fn command(thread: &CoachThread, selector: Option<Value>) -> RunCoachCommand {
     RunCoachCommand {
         thread_id: thread.id.clone(),
@@ -1028,7 +1031,7 @@ async fn consecutive_turns_on_a_real_thread_share_a_byte_identical_prefix_throug
     for request in requests.iter() {
         assert_eq!(request.messages[..3], requests[0].messages[..3]);
         // Failure rows never enter the prompt.
-        assert!(request.messages.iter().all(|m| m.role != "system" || m.content.starts_with("You are an IELTS reading coach")));
+        assert!(request.messages.iter().all(|m| m.role != "system" || m.content.starts_with(ielts_domain::TEACHER_IDENTITY)));
     }
     // The failed turn left its question in history, unanswered, and the next
     // turn carried on from it without disturbing anything before it.
