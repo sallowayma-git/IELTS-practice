@@ -95,7 +95,7 @@ impl AttemptAnswer {
     }
 }
 
-fn answer_value_is_given(value: &serde_json::Value) -> bool {
+pub fn answer_value_is_given(value: &serde_json::Value) -> bool {
     use serde_json::Value;
     match value {
         Value::Null => false,

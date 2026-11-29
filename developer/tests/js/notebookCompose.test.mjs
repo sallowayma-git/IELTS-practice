@@ -591,7 +591,8 @@ test('the source of the daily path has no model call, no network and no host cal
   assert.deepEqual(calls, [])
 
   const allowed = {
-    'compose.js': new Set(['./phrasing.js', './insight.js', '../agent-console/format.js']),
+    'compose.js': new Set(['./daily.js', './phrasing.js', './insight.js', '../agent-console/format.js']),
+    'daily.js': new Set(['../learner/labels.js', '../practice-listening/listeningTags.js']),
     'insight.js': new Set(['../agent-console/format.js']),
     'phrasing.js': new Set()
   }

@@ -51,6 +51,18 @@ MOCK = r"""
       attemptsCount: 1, timeSpentMs: 1260000,
       writingEvalSummary: { completed: 0, degraded: 0, averageBand: null }, skillDeltas: [] }),
   };
+  if (window.__notebookDaily) {
+    const make = (activity, route, count, points) => ({
+      activity, route, count, focusLabel: '', points, nextStep: null, review: null, recovered: 0
+    });
+    const question = (day, correct) => ({day, label: 'P2', result: {kind: 'questions', correct, total: 6, unanswered: 1}});
+    const current = '2026-10-02';
+    journals[current].facts.dailyReview = {version: 1, findings: [
+      make('reading', 'previous', 1, [question('2026-09-30', 3), question(current, 5)]),
+      make('listening', 'record', 1, [question(current, 4)]),
+      make('writing', 'record', 1, [])
+    ]};
+  }
   // Week scenario: a fortnight-old first page, a long gap, then six practice days
   // (one of them quiet) so consecutive entries can be read side by side.
   if (window.__notebookWeek) {
@@ -94,6 +106,10 @@ MOCK = r"""
       return { ok: true, data: null };
     }
     switch (command) {
+      case 'dream_run_daily':
+        if (window.__notebookDailyFail) return {ok: false, error: {message: 'fixture failure'}};
+        return {ok: true, data: journalShell(args.query.day, {dailyReview: {version: 1, findings: []}})};
+
       case 'background_job_status': if (window.__notebookWeek) return { ok: true, data: Object.keys(journals).map(date =>
         job('job-' + date, 'daily_journal', 'completed', 'daily_journal:local:' + date)) };
         return { ok: true, data: [
@@ -565,6 +581,44 @@ def check_week_entry(name, scenario, week):
             raise AssertionError(f"{where}: memory changes not shown: {week['memoryChanges']}")
 
 
+def check_daily_review(browser, width: int):
+    page = browser.new_page(viewport={"width": width, "height": 840}, reduced_motion="reduce")
+    page.add_init_script("window.__notebookDaily = true")
+    page.add_init_script(MOCK)
+    page.goto(f"{BASE_URL}/#/notebook", wait_until="networkidle")
+    card = page.locator("[data-notebook-day='2026-10-02']")
+    card.click()
+    panel = page.locator("[data-notebook-daily]")
+    panel.wait_for()
+    if panel.locator("[data-daily-finding]:visible").count() != 1:
+        raise AssertionError("the daily sheet expanded more than one subject")
+    if "5 / 6" not in panel.locator("figure").inner_text():
+        raise AssertionError("the daily chart omitted its text alternative")
+    summary = panel.locator("summary").first
+    summary.focus()
+    page.keyboard.press("Enter")
+    panel.locator("details[open] [data-daily-finding='listening']").wait_for()
+    if panel.evaluate("(node) => node.scrollWidth > node.clientWidth + 1"):
+        raise AssertionError("daily sheet content overflows the viewport")
+    capture_state(page, f"notebook-daily-{width}")
+    page.keyboard.press("Escape")
+    panel.wait_for(state="hidden")
+
+    tidy = page.locator("[data-notebook-tidy]")
+    tidy.click()
+    panel.wait_for()
+    if panel.locator("figure").count():
+        raise AssertionError("empty day rendered a comparison chart")
+    page.keyboard.press("Escape")
+    panel.wait_for(state="hidden")
+    page.evaluate("window.__notebookDailyFail = true")
+    tidy.click()
+    page.get_by_text("今天暂时整理不了，稍后会自动整理。").wait_for()
+    if panel.is_visible():
+        raise AssertionError("failed tidy opened the daily sheet")
+    page.close()
+
+
 def main():
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     report = []
@@ -592,6 +646,9 @@ def main():
                     capture_state(page, "notebook-empty-desktop")
                 report.append({"name": name, "entries": data["entries"], "sections": sheet["sections"]})
                 page.close()
+            for width in (1440, 390):
+                check_daily_review(browser, width)
+                report.append({"name": f"daily-review-{width}", "status": "passed"})
             report.append({"name": "week", "entries": check_week(browser)})
             for scenario, width in WEEKLY_CASES:
                 report.append({"name": f"weekly-{scenario}-{width}", "weeks": check_weekly(browser, scenario, width)})
