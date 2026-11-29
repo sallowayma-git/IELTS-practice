@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from webdriver_select import DriverSelectionError, installed_webview2_version, select_native_driver
@@ -226,7 +226,7 @@ FLOW_CHECKS = (
     "historyRetentionBoundary", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "listeningIpc", "listeningView",
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
-    "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe",
+    "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
 )
 
@@ -1131,10 +1131,57 @@ def close_native_app(driver: Driver, app: Path):
 
 
 def seed_closed_daily_attempt(app_data: Path, day: str):
-    stamp = f"{day}T12:00:00Z"
+    previous = (date.fromisoformat(day) - timedelta(days=2)).isoformat()
     with closing(database_connection(app_data, writable=True)) as conn, conn:
-        conn.execute("INSERT INTO attempts(id,activity,mode,status,started_at,submitted_at,completed_at,duration_ms,schema_version,created_at,updated_at) VALUES(?, 'reading','single','completed',?,?,?,0,2,?,?)",
-                     ("packaged-daily-yesterday", stamp, stamp, stamp, stamp, stamp))
+        graded = [("packaged-daily-previous", previous, 2), ("packaged-daily-yesterday", day, 4)]
+        for attempt, observed, correct in graded:
+            stamp = datetime.fromisoformat(observed).replace(hour=12).astimezone(timezone.utc).isoformat()
+            asset = f"{attempt}-asset"
+            conn.execute(
+                "INSERT INTO practice_assets (id,activity,source_kind,title,category,schema_version,fingerprint,created_at,updated_at) "
+                "VALUES (?, 'reading','imported','Daily reading','P2',1,'daily-fixture',?,?)",
+                (asset, stamp, stamp),
+            )
+            conn.execute(
+                "INSERT INTO attempts (id,activity,asset_id,mode,status,started_at,submitted_at,completed_at,"
+                "schema_version,created_at,updated_at) VALUES (?, 'reading',?,'single','completed',?,?,?,2,?,?)",
+                (attempt, asset, stamp, stamp, stamp, stamp, stamp),
+            )
+            conn.executemany(
+                "INSERT INTO attempt_answers (attempt_id,question_id,answer_json,is_correct,question_kind) "
+                "VALUES (?,?,?,?, 'tfng')",
+                ((attempt, f"q{i}", json.dumps("True"), i < correct) for i in range(5)),
+            )
+        for activity in ("listening", "writing"):
+            stamp = datetime.fromisoformat(day).replace(hour=13).astimezone(timezone.utc).isoformat()
+            conn.execute(
+                "INSERT INTO attempts (id,activity,mode,status,started_at,submitted_at,completed_at,"
+                "schema_version,created_at,updated_at) VALUES (?, ?, 'single','completed',?,?,?,2,?,?)",
+                (f"packaged-daily-{activity}", activity, stamp, stamp, stamp, stamp, stamp),
+            )
+
+
+def check_notebook_day(driver: Driver, day: str, sparse_day: str):
+    driver.script("location.hash = '#/notebook'; return true")
+    for displayed_day in (day, sparse_day):
+        selector = f"[data-notebook-day='{displayed_day}']"
+        wait_for_value(driver, f"return Boolean(document.querySelector({selector!r}))")
+        driver.script("document.querySelector(arguments[0]).click(); return true", [selector])
+        wait_for_value(driver, "return Boolean(document.querySelector('[data-notebook-daily]'))")
+        if displayed_day == day:
+            wait_for_value(driver, """
+                const panel = document.querySelector('[data-notebook-daily]');
+                const other = [...panel.querySelectorAll('details')];
+                return Boolean(panel.querySelector(':scope > [data-daily-finding="reading"] .daily-chart')
+                    && other.length === 2 && other.every(item => !item.open));
+            """, label="daily reading comparison with listening and writing folded")
+            driver.script("document.querySelector('[data-notebook-daily] summary').click(); return true")
+            wait_for_value(driver, "return Boolean(document.querySelector('[data-notebook-daily] details[open]'))")
+        else:
+            require(driver.script("return !document.querySelector('[data-notebook-daily] .daily-chart')"),
+                    "sparse daily journal rendered a comparison chart")
+        driver.script("document.querySelector('[data-notebook-sheet] button').click(); return true")
+        wait_for_value(driver, "return !document.querySelector('[data-notebook-sheet]')")
 
 
 def model_calls(provider) -> int:
@@ -1153,7 +1200,7 @@ def daily_receipts(app_data: Path, day: str, today: str):
                             (f"daily_journal:local:{day}",)).fetchall()
         today_jobs = conn.execute("SELECT COUNT(*) FROM background_jobs WHERE dedupe_key LIKE ?",
                                   (f"%:local:{today}",)).fetchone()[0]
-        require(today_jobs == 0, "automatic Daily enqueued an open UTC day")
+        require(today_jobs == 0, "automatic Daily enqueued an open local day")
         require(conn.execute("SELECT COUNT(*) FROM background_jobs WHERE job_kind='daily_dream'").fetchone()[0] == 0,
                 "automatic Daily enqueued a daily_dream job")
         if len(jobs) != 1 or jobs[0]["status"] != "completed":
@@ -1167,7 +1214,12 @@ def daily_receipts(app_data: Path, day: str, today: str):
                                 (day, binding.get("journalId"))).fetchall()
         require(len(journals) == 1, "Daily journal missing or duplicated")
         journal = journals[0]
-        require(json.loads(journal["facts_json"])["attemptsCount"] == 1, "Daily journal did not read the yesterday fixture")
+        facts = json.loads(journal["facts_json"])
+        require(facts["attemptsCount"] == 3, "Daily journal did not read the three-subject fixture")
+        findings = facts["dailyReview"]["findings"]
+        require(findings[0]["activity"] == "reading" and findings[0]["route"] == "previous"
+                and {item["activity"] for item in findings} == {"reading", "listening", "writing"},
+                "Daily journal did not persist the selected three-subject findings")
         expected = {"jobId": job["id"], "day": day, "userId": "local",
                     "journalId": journal["id"], "sourceHash": journal["source_hash"]}
         require(all(binding.get(k) == v for k, v in expected.items()) and binding.get("workerId"), "Daily checkpoint binding mismatch")
@@ -2638,8 +2690,8 @@ def main() -> int:
         saved = driver.script("return window.__TAURI_INTERNALS__.invoke('upsert_setting', {cmd:{namespace:'frontend-preferences', key:'restartMarker', value:arguments[0]}})", [marker])
         if not isinstance(saved, dict) or not saved.get("ok"): raise RuntimeError(f"upsert_setting failed: {saved}")
         close_native_app(driver, runtime_app)
-        utc_day = datetime.now(timezone.utc).date()
-        yesterday, today = (utc_day - timedelta(days=1)).isoformat(), utc_day.isoformat()
+        local_day = date.today()
+        yesterday, today = (local_day - timedelta(days=1)).isoformat(), local_day.isoformat()
         seed_closed_daily_attempt(Path(isolated_app_data.name), yesterday)
         provider_counts = (model_calls(fake_agent_provider), model_calls(fake_coach_provider))
         driver.create(str(runtime_app))
@@ -2667,6 +2719,9 @@ def main() -> int:
                     f"last agent request: {json.dumps(fake_agent_provider.requests[-1], ensure_ascii=False)[:600]}")
             time.sleep(0.25)
         checks["dailyRestartDedupe"] = "passed"
+        check_notebook_day(driver, yesterday, (date.fromisoformat(yesterday) - timedelta(days=2)).isoformat())
+        checks["dailyNotebook"] = "passed"
+
         listed_ids = (item.get("id") or item.get("assetId") or item.get("asset_id") for item in assets)
         asset_ids = list(dict.fromkeys([str(asset_id), *(str(item) for item in listed_ids if item)]))
         app_data = Path(isolated_app_data.name)

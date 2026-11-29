@@ -124,6 +124,7 @@ mod tests {
                     source_hash: "fake-hash".into(),
                     today_observation_ids: Vec::new(),
                     memory_events: Vec::new(),
+                    daily_review: None,
                 }))
         }
 
@@ -187,6 +188,7 @@ mod tests {
             source_hash: hash.into(),
             today_observation_ids: Vec::new(),
             memory_events: Vec::new(),
+            daily_review: None,
         }
     }
 
@@ -245,6 +247,7 @@ mod tests {
             source_hash: "hash-1".into(),
             today_observation_ids: Vec::new(),
             memory_events: Vec::new(),
+            daily_review: None,
         };
         let journal = service.insert_journal(&facts, Some("# Markdown")).unwrap();
         assert_eq!(journal.version, 1);

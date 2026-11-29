@@ -27,6 +27,7 @@
 
         <div class="notebook-sheet__body">
           <slot name="weekly" />
+          <slot name="daily" />
           <section v-if="$slots.observations" class="notebook-sheet__section">
             <h3><span class="notebook-mark" aria-hidden="true">§</span>观察</h3>
             <slot name="observations" />
@@ -121,7 +122,7 @@ function close() {
 }
 
 function keepFocus(event) {
-  const nodes = [...sheetRef.value.querySelectorAll('button:not(:disabled), a[href], input, select, textarea, [tabindex="0"]')]
+  const nodes = [...sheetRef.value.querySelectorAll('button:not(:disabled), a[href], summary, input, select, textarea, [tabindex="0"]')]
     .filter((node) => node.getClientRects().length)
   const first = nodes[0], last = nodes.at(-1)
   if (event.shiftKey && (document.activeElement === first || document.activeElement === sheetRef.value)) {

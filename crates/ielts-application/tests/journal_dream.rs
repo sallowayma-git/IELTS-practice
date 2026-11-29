@@ -31,6 +31,7 @@ impl JournalStore for FakeJournalStore {
             source_hash: "fake-hash".into(),
             today_observation_ids: Vec::new(),
             memory_events: Vec::new(),
+            daily_review: None,
         }))
     }
 

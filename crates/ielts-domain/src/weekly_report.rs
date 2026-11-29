@@ -92,10 +92,13 @@ impl BlockKind {
 /// A route the page can open: a vue-router location `{name, params}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
 pub struct PracticeLink {
     pub name: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub params: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub query: BTreeMap<String, String>,
 }
 
 impl PracticeLink {
@@ -124,10 +127,11 @@ impl PracticeLink {
         Self::new("PracticeLibrary", &[])
     }
 
-    fn new(name: &str, params: &[(&str, &str)]) -> Self {
+    pub fn new(name: &str, params: &[(&str, &str)]) -> Self {
         Self {
             name: name.to_owned(),
             params: params.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
+            query: BTreeMap::new(),
         }
     }
 }
