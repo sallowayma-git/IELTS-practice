@@ -13,8 +13,8 @@
   if (global.__LISTENING_REVIEW_STUDIO_LOADED__) return;
   global.__LISTENING_REVIEW_STUDIO_LOADED__ = true;
 
-  var STORAGE_LEFT_WIDTH = 'lrs_left_width_pct';
-  var STORAGE_SCRIPT_SIZE = 'lrs_script_font_px';
+  var scriptUrl = global.document && global.document.currentScript && global.document.currentScript.src;
+
   var MIN_SCRIPT_SIZE = 13;
   var MAX_SCRIPT_SIZE = 22;
   var DEFAULT_SCRIPT_SIZE = 16;
@@ -48,27 +48,20 @@
     return { start: start, end: start + 9 };
   }
 
-  function readStorage(key, fallback) {
-    try {
-      var val = global.localStorage && global.localStorage.getItem(key);
-      return val != null ? val : fallback;
-    } catch (_) {
-      return fallback;
-    }
-  }
-
-  function writeStorage(key, value) {
-    try {
-      if (global.localStorage) global.localStorage.setItem(key, String(value));
-    } catch (_) { }
-  }
-
   function bootstrap() {
     var doc = global.document;
     if (!doc || !doc.body || typeof doc.querySelector !== 'function' || typeof doc.getElementById !== 'function') return;
     var shell = doc.querySelector('main.shell');
     var questionsPage = doc.getElementById('questionsPage');
     if (!shell || !questionsPage) return;
+
+    if (scriptUrl && !doc.querySelector('link[data-listening-review-studio]')) {
+      var style = doc.createElement('link');
+      style.rel = 'stylesheet';
+      style.dataset.listeningReviewStudio = 'true';
+      style.href = new URL(/\/bundles\//.test(scriptUrl) ? '../../css/listening-review-studio.css' : '../css/listening-review-studio.css', scriptUrl).href;
+      (doc.head || doc.documentElement).appendChild(style);
+    }
 
     var config = global.CONFIG_DATA || (global.App && global.App.config) || {};
     var isFullTest = Boolean(config.isFullTest || doc.querySelector('.part-panel[data-part-panel="2"]'));
@@ -95,7 +88,7 @@
       filterMode: 'all', // 'all' | 'wrong'
       onlyWrongMarks: false,
       hideMarksPreSubmit: false,
-      scriptFontPx: clampScriptSize(Number(readStorage(STORAGE_SCRIPT_SIZE, DEFAULT_SCRIPT_SIZE))),
+      scriptFontPx: DEFAULT_SCRIPT_SIZE,
       scanZoomPct: 100,
       mobilePane: 'questions',
       searchOpen: false,
@@ -106,13 +99,11 @@
       grading: null, // { rows, byQ, units, mistakes, correctCount, totalCount, percentage, band }
       mistakeCursor: -1,
       isHistoricalReplay: false,
-      replayMeta: null,
-      lastReplaySignature: ''
+      replayMeta: null
     };
 
     doc.body.classList.add('lrs-enabled');
     doc.body.dataset.lrsMobilePane = state.mobilePane;
-    applySavedSplitWidth(doc);
     applyScriptFontSize(doc, state.scriptFontPx);
 
     // Build split workspace DOM inside main.shell
@@ -140,18 +131,10 @@
       focusQuestion: function (q) { focusQuestion(doc, ui, state, q, { openSplit: true, scrollLeft: true, scrollRight: true }); },
       setFilterMode: function (mode) { setFilterMode(doc, ui, state, mode); },
       setViewMode: function (mode) { setViewMode(doc, ui, state, mode); },
-      applyReplayRecord: function (payload) { return applyReplayRecord(doc, ui, state, payload); }
+      applyReplayRecord: function (payload, result) { return applyReplayRecord(doc, ui, state, payload, result); }
     };
 
-    global.addEventListener('listeningReplayRecord', function (ev) {
-      if (ev && ev.detail) {
-        applyReplayRecord(doc, ui, state, ev.detail);
-      }
-    });
 
-    if (global.__pendingListeningReplay) {
-      applyReplayRecord(doc, ui, state, global.__pendingListeningReplay);
-    }
   }
 
   function clampScriptSize(value) {
@@ -161,13 +144,6 @@
 
   function applyScriptFontSize(doc, px) {
     doc.documentElement.style.setProperty('--lrs-script-size', px + 'px');
-  }
-
-  function applySavedSplitWidth(doc) {
-    var saved = Number(readStorage(STORAGE_LEFT_WIDTH, '50'));
-    if (Number.isFinite(saved) && saved >= 30 && saved <= 70) {
-      doc.documentElement.style.setProperty('--lrs-left-width', saved.toFixed(1) + '%');
-    }
   }
 
   function parseTranscriptData(doc, config, isFullTest) {
@@ -603,14 +579,14 @@
       if (unit && unit.isPair) {
         if (renderedPairs[unit.key]) return;
         renderedPairs[unit.key] = true;
-        var cls = unit.status === 'correct' ? ' is-correct' : (unit.status === 'partial' ? ' is-partial' : ' is-incorrect');
+        var cls = unit.status === 'unknown' ? '' : unit.status === 'correct' ? ' is-correct' : (unit.status === 'partial' ? ' is-partial' : ' is-incorrect');
         var activeCls = state.focusedUnitKey === unit.key ? ' is-active' : '';
         pills.push('<button type="button" class="lrs-q-pill' + cls + activeCls + '" data-lrs-jump-q="' + unit.primaryQ + '" data-answer-ignore="true" title="定位 Q' + unit.label + '">' + escapeHtml(unit.shortLabel) + '</button>');
         return;
       }
       var statusCls = '';
       if (unit) {
-        statusCls = unit.status === 'correct' ? ' is-correct' : ' is-incorrect';
+        statusCls = unit.status === 'unknown' ? '' : unit.status === 'correct' ? ' is-correct' : ' is-incorrect';
       }
       var active = unit && state.focusedUnitKey === unit.key ? ' is-active' : '';
       pills.push('<button type="button" class="lrs-q-pill' + statusCls + active + '" data-lrs-jump-q="' + qNum + '" data-answer-ignore="true" title="定位第 ' + qNum + ' 题">Q' + qNum + '</button>');
@@ -657,7 +633,13 @@
   function buildGradingModel(doc, result) {
     var config = global.CONFIG_DATA || (global.App && global.App.config) || {};
     var ak = config.answerKey || {};
-    var mult = ak.multiple || {};
+    var historical = Boolean(result && result.scoreInfo);
+    var mult = historical ? Object.create(null) : (ak.multiple || {});
+    if (historical) {
+      Array.prototype.forEach.call(doc.querySelectorAll('input[type="checkbox"][name]'), function (el) {
+        if (/^q\d+_\d+$/.test(el.name)) mult[el.name] = [];
+      });
+    }
     var rows = Array.isArray(result && result.rows) ? result.rows : [];
     var byQ = Object.create(null);
     var units = [];
@@ -676,7 +658,7 @@
     });
 
     rows.forEach(function (row) {
-      var qNum = Number(row.q);
+      var qNum = parseInt(row.q, 10);
       var pair = pairByQ[qNum];
       if (pair) {
         if (seenPair[pair.key]) return;
@@ -684,8 +666,21 @@
         var checked = Array.prototype.slice.call(doc.querySelectorAll('input[name="' + pair.key + '"]:checked'))
           .map(function (el) { return String(el.value || '').trim().toUpperCase(); })
           .sort();
-        var hits = checked.filter(function (v) { return pair.correct.indexOf(v) >= 0; }).length;
-        var status = hits === 2 ? 'correct' : (hits === 1 ? 'partial' : 'incorrect');
+        var hits;
+        if (historical) {
+          var savedRows = rows.filter(function (r) { return [pair.q1, pair.q2].indexOf(parseInt(r.q, 10)) >= 0; });
+          pair.correct = Array.from(new Set(savedRows.flatMap(function (r) {
+            return (Array.isArray(r.correctAnswer) ? r.correctAnswer : String(r.correctAnswer || '').split(/[\s,;/、]+/))
+              .map(function (v) { return String(v).trim().toUpperCase(); }).filter(Boolean);
+          })));
+          hits = savedRows.length === 1 && /-/.test(String(savedRows[0].q))
+            ? (savedRows[0].isCorrect === true ? 2 : 0)
+            : savedRows.filter(function (r) { return r.isCorrect === true; }).length;
+        } else {
+          hits = checked.filter(function (v) { return pair.correct.indexOf(v) >= 0; }).length;
+        }
+        if (historical && savedRows.some(function (r) { return r.isCorrect === null; })) hits = null;
+        var status = hits === null ? 'unknown' : hits === 2 ? 'correct' : (hits === 1 ? 'partial' : 'incorrect');
         var userRich = checked.length
           ? checked.map(function (l) { return formatLetterWithText(doc, pair.q1, l, pair.pairAttr, 32); }).join('、')
           : '';
@@ -702,7 +697,7 @@
           pairAttr: pair.pairAttr,
           hits: hits,
           status: status,
-          isCorrect: hits === 2,
+          isCorrect: hits === null ? null : hits === 2,
           userRaw: checked.join(', '),
           correctRaw: pair.correct.join(', '),
           userDisplay: userRich,
@@ -732,8 +727,8 @@
         label: String(qNum),
         shortLabel: 'Q' + qNum,
         fbKey: String(qNum),
-        status: row.isCorrect ? 'correct' : 'incorrect',
-        isCorrect: Boolean(row.isCorrect),
+        status: row.isCorrect === null ? 'unknown' : (row.isCorrect ? 'correct' : 'incorrect'),
+        isCorrect: row.isCorrect === null ? null : Boolean(row.isCorrect),
         userRaw: userRaw,
         correctRaw: correctRaw,
         userDisplay: userDisplay,
@@ -743,9 +738,13 @@
       units.push(unit);
     });
 
-    var mistakes = units.filter(function (u) { return !u.isCorrect; });
+    var mistakes = units.filter(function (u) { return u.isCorrect === false; });
     var correctCount = rows.filter(function (r) { return r.isCorrect; }).length;
     var totalCount = rows.length;
+    if (historical) {
+      if (Number.isFinite(result.scoreInfo.correct)) correctCount = result.scoreInfo.correct;
+      if (Number.isFinite(result.scoreInfo.total)) totalCount = result.scoreInfo.total;
+    }
     var percentage = totalCount ? Math.round((correctCount / totalCount) * 100) : 0;
 
     return {
@@ -755,7 +754,8 @@
       mistakes: mistakes,
       correctCount: correctCount,
       totalCount: totalCount,
-      wrongCount: totalCount - correctCount,
+      wrongCount: rows.filter(function (r) { return r.isCorrect === false; }).length,
+      unknownCount: rows.filter(function (r) { return r.isCorrect === null; }).length,
       percentage: percentage,
       band: result && result.band ? result.band : null
     };
@@ -843,19 +843,24 @@
 
       if (anchor) {
         if (anchor.classList.contains('question-block') || anchor.classList.contains('matching-item')) {
-          anchor.classList.add(unit.isCorrect ? 'lrs-q-correct' : 'lrs-q-incorrect');
+          if (unit.isCorrect !== null) anchor.classList.add(unit.isCorrect ? 'lrs-q-correct' : 'lrs-q-incorrect');
         } else {
           // Blank inside <li> or <tr>
           var line = anchor.closest('li, tr');
-          if (line && !line.closest('#results-card')) {
+          if (line && unit.isCorrect !== null && !line.closest('#results-card')) {
             var info = containerLines.get(line) || { hasWrong: false };
-            if (!unit.isCorrect) info.hasWrong = true;
+            if (unit.isCorrect === false) info.hasWrong = true;
             containerLines.set(line, info);
           }
         }
       }
 
       if (!fb) return;
+      if (unit.isCorrect === null) {
+        fb.className = 'inline-feedback';
+        fb.textContent = '历史记录未保存判分';
+        return;
+      }
 
       if (unit.isPair) {
         if (unit.status === 'correct') {
@@ -901,7 +906,7 @@
       if (!rowData) return;
       tr.dataset.jumpQ = String(rowData.q);
       tr.classList.toggle('lrs-row-correct', Boolean(rowData.isCorrect));
-      tr.classList.toggle('lrs-row-incorrect', !rowData.isCorrect);
+      tr.classList.toggle('lrs-row-incorrect', rowData.isCorrect === false);
       tr.title = '点击定位第 ' + rowData.q + ' 题和原文依据';
     });
   }
@@ -912,7 +917,9 @@
 
     var wrongCount = g.wrongCount;
     var mistakeUnitsCount = g.mistakes.length;
-    var summaryHtml = wrongCount === 0
+    var summaryHtml = g.unknownCount > 0
+      ? '<span class="lrs-mistake-summary">' + g.unknownCount + ' 题未保存判分</span>'
+      : wrongCount === 0
       ? '<span class="lrs-mistake-summary"><strong class="is-ok">全部正确 🎉</strong></span>'
       : '<span class="lrs-mistake-summary">错题 / 未答 <strong class="is-err">' + wrongCount + '</strong> 题</span>';
 
@@ -925,8 +932,9 @@
       var chips = [1, 2, 3, 4].map(function (p) {
         var pRows = g.rows.filter(function (r) { return partOfQuestion(r.q) === p; });
         var pOk = pRows.filter(function (r) { return r.isCorrect; }).length;
-        var pWrong = pRows.length - pOk;
-        var badge = pWrong > 0
+        var pWrong = pRows.filter(function (r) { return r.isCorrect === false; }).length;
+        var pUnknown = pRows.some(function (r) { return r.isCorrect === null; });
+        var badge = pUnknown ? '<span>判分不完整</span>' : pWrong > 0
           ? '<span class="lrs-part-chip-err">' + pWrong + '错</span>'
           : '<span class="lrs-part-chip-ok">全对</span>';
         return '<button type="button" class="lrs-part-chip' + (p === state.activePart ? ' active' : '') +
@@ -950,7 +958,7 @@
       var metaBits = [];
       if (meta.dateLabel) metaBits.push('完成于 ' + meta.dateLabel);
       if (meta.durationLabel) metaBits.push('用时 ' + meta.durationLabel);
-      metaBits.push('只读复盘 · 音频已解锁可自由回听');
+      metaBits.push('只读复盘 · 保留当时判分');
       replayBannerHtml = [
         '<div class="lrs-replay-banner" id="lrs-replay-banner">',
         '  <div class="lrs-replay-banner-left">',
@@ -1011,14 +1019,14 @@
         mark.classList.add('is-' + status);
         var badge = mark.querySelector('.lrs-ev-badge');
         if (badge) {
-          var icon = status === 'correct' ? '✓ ' : (status === 'partial' ? '◐ ' : '✗ ');
+          var icon = status === 'correct' ? '✓ ' : (status === 'partial' ? '◐ ' : (status === 'unknown' ? '? ' : '✗ '));
           badge.textContent = icon + (mark.dataset.qLabel || ('Q' + primaryQ));
         }
 
         if (status === 'incorrect') blockHasErr = true;
         else if (status === 'partial') blockHasPartial = true;
 
-        if (!unit.isCorrect) {
+        if (unit.isCorrect === false) {
           lastBlockByUnitKey[unit.key] = { block: block, unit: unit };
         }
       });
@@ -1069,7 +1077,7 @@
       [1, 2, 3, 4].forEach(function (p) {
         var dot = ui.rightPane.querySelector('[data-lrs-tab-err="' + p + '"]');
         if (!dot) return;
-        var wrongInPart = g.rows.filter(function (r) { return partOfQuestion(r.q) === p && !r.isCorrect; }).length;
+        var wrongInPart = g.rows.filter(function (r) { return partOfQuestion(r.q) === p && r.isCorrect === false; }).length;
         if (wrongInPart > 0) {
           dot.textContent = wrongInPart + '错';
           dot.hidden = false;
@@ -1108,7 +1116,7 @@
 
     var unit = state.grading && state.grading.byQ[n];
     state.focusedUnitKey = unit ? unit.key : ('q:' + n);
-    if (state.grading && unit && !unit.isCorrect) {
+    if (state.grading && unit && unit.isCorrect === false) {
       var idx = state.grading.mistakes.indexOf(unit);
       if (idx >= 0) {
         state.mistakeCursor = idx;
@@ -1328,7 +1336,6 @@
       var pct = ((clientX - rect.left) / rect.width) * 100;
       pct = Math.min(70, Math.max(30, pct));
       doc.documentElement.style.setProperty('--lrs-left-width', pct.toFixed(1) + '%');
-      writeStorage(STORAGE_LEFT_WIDTH, pct.toFixed(1));
     }
 
     ui.resizer.addEventListener('pointerdown', function (e) {
@@ -1357,21 +1364,18 @@
 
     ui.resizer.addEventListener('dblclick', function () {
       doc.documentElement.style.setProperty('--lrs-left-width', '50%');
-      writeStorage(STORAGE_LEFT_WIDTH, '50');
     });
 
     ui.resizer.addEventListener('keydown', function (e) {
-      var current = Number(readStorage(STORAGE_LEFT_WIDTH, '50')) || 50;
+      var current = parseFloat(doc.documentElement.style.getPropertyValue('--lrs-left-width')) || 50;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         var leftNext = Math.max(30, current - 3);
         doc.documentElement.style.setProperty('--lrs-left-width', leftNext + '%');
-        writeStorage(STORAGE_LEFT_WIDTH, leftNext);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         var rightNext = Math.min(70, current + 3);
         doc.documentElement.style.setProperty('--lrs-left-width', rightNext + '%');
-        writeStorage(STORAGE_LEFT_WIDTH, rightNext);
       }
     });
   }
@@ -1410,7 +1414,6 @@
       ui.fontDec.addEventListener('click', function () {
         state.scriptFontPx = clampScriptSize(state.scriptFontPx - 1);
         applyScriptFontSize(doc, state.scriptFontPx);
-        writeStorage(STORAGE_SCRIPT_SIZE, state.scriptFontPx);
         if (ui.fontReadout) ui.fontReadout.textContent = state.scriptFontPx + 'px';
       });
     }
@@ -1419,7 +1422,6 @@
       ui.fontInc.addEventListener('click', function () {
         state.scriptFontPx = clampScriptSize(state.scriptFontPx + 1);
         applyScriptFontSize(doc, state.scriptFontPx);
-        writeStorage(STORAGE_SCRIPT_SIZE, state.scriptFontPx);
         if (ui.fontReadout) ui.fontReadout.textContent = state.scriptFontPx + 'px';
       });
     }
@@ -1648,6 +1650,7 @@
     if (app && typeof app.finishTest === 'function') {
       var origFinish = app.finishTest;
       var wrappedFinish = function () {
+        if (state.isHistoricalReplay) return false;
         var res = origFinish.apply(this, arguments);
         try { enterReviewMode(doc, ui, state, res); } catch (err) { console.error('[ListeningReviewStudio] enterReviewMode failed:', err); }
         return res;
@@ -1658,6 +1661,7 @@
     if (app && typeof app.resetTest === 'function') {
       var origReset = app.resetTest;
       app.resetTest = async function () {
+        if (state.isHistoricalReplay) return false;
         var res = await origReset.apply(this, arguments);
         if (!app.state || !app.state.isReviewing) {
           exitReviewMode(doc, ui, state);
@@ -1682,7 +1686,7 @@
     var resultsCard = doc.getElementById('results-card');
     if (resultsCard && typeof global.MutationObserver === 'function') {
       var observer = new global.MutationObserver(function () {
-        if (state.isReviewing && !resultsCard.classList.contains('show')) {
+        if (!state.isHistoricalReplay && state.isReviewing && !resultsCard.classList.contains('show')) {
           exitReviewMode(doc, ui, state);
         }
       });
@@ -1727,61 +1731,6 @@
     var secs = rounded % 60;
     if (mins <= 0) return secs + '秒';
     return mins + '分' + (secs > 0 ? (secs + '秒') : '');
-  }
-
-  function readReplayAnswer(answers, comparison, qNum) {
-    var keys = ['q' + qNum, String(qNum), 'Q' + qNum];
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
-      if (answers && Object.prototype.hasOwnProperty.call(answers, k) && answers[k] != null) {
-        var val = answers[k];
-        if (Array.isArray(val) ? val.length > 0 : String(val).trim() !== '') {
-          return val;
-        }
-      }
-    }
-    for (var j = 0; j < keys.length; j++) {
-      var ck = keys[j];
-      var cmp = comparison && comparison[ck];
-      if (cmp && cmp.userAnswer != null) {
-        var raw = String(cmp.userAnswer).trim();
-        if (raw && raw !== '未作答' && raw.toLowerCase() !== 'unanswered') {
-          return cmp.userAnswer;
-        }
-      }
-    }
-    return '';
-  }
-
-  function collectPairReplayLetters(answers, comparison, pairKey, q1, q2) {
-    var chosen = Object.create(null);
-    var sources = [
-      answers && answers[pairKey],
-      answers && answers['q' + q1 + '-' + q2],
-      answers && answers[q1 + '_' + q2],
-      answers && answers[q1 + '-' + q2],
-      answers && answers['q' + q1],
-      answers && answers['q' + q2],
-      answers && answers[String(q1)],
-      answers && answers[String(q2)],
-      comparison && comparison[pairKey] && comparison[pairKey].userAnswer,
-      comparison && comparison['q' + q1 + '-' + q2] && comparison['q' + q1 + '-' + q2].userAnswer,
-      comparison && comparison['q' + q1] && comparison['q' + q1].userAnswer,
-      comparison && comparison['q' + q2] && comparison['q' + q2].userAnswer,
-      comparison && comparison[String(q1)] && comparison[String(q1)].userAnswer,
-      comparison && comparison[String(q2)] && comparison[String(q2)].userAnswer
-    ];
-    sources.forEach(function (raw) {
-      if (raw == null) return;
-      var tokens = Array.isArray(raw) ? raw : String(raw).split(/[\s,;/、]+/);
-      tokens.forEach(function (tok) {
-        var clean = String(tok || '').trim().toUpperCase();
-        if (/^[A-Z]$/.test(clean)) {
-          chosen[clean] = true;
-        }
-      });
-    });
-    return chosen;
   }
 
   function syncNativeAnswerUi(doc, config) {
@@ -1842,112 +1791,17 @@
     }
   }
 
-  function lockHistoricalReplayControls(doc, locked) {
-    doc.body.classList.toggle('lrs-historical-replay', Boolean(locked));
-    Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="text"], #questionsPage textarea')).forEach(function (el) {
-      el.readOnly = Boolean(locked);
-    });
-    Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="radio"], #questionsPage input[type="checkbox"], #questionsPage select')).forEach(function (el) {
-      el.disabled = Boolean(locked);
-    });
-    var notesEl = doc.getElementById('notes-textarea');
-    if (notesEl) {
-      notesEl.readOnly = Boolean(locked);
-    }
-  }
-
-  function applyReplayRecord(doc, ui, state, replayPayload) {
-    if (!replayPayload || typeof replayPayload !== 'object') return false;
-    var entry = (replayPayload.entry && typeof replayPayload.entry === 'object') ? replayPayload.entry : replayPayload;
-    var sig = [
-      replayPayload.reviewSessionId || '',
-      replayPayload.recordId || '',
-      Number.isInteger(replayPayload.reviewEntryIndex) ? replayPayload.reviewEntryIndex : 0,
-      entry.examId || '',
-      entry.endTime || entry.startTime || ''
-    ].join('|');
-    if (sig && state.lastReplaySignature === sig && state.isHistoricalReplay && state.isReviewing) {
-      return true;
-    }
-    state.lastReplaySignature = sig;
-
-    var config = global.CONFIG_DATA || (global.App && global.App.config) || {};
-    var ak = config.answerKey || {};
-    var answers = (entry.answers && typeof entry.answers === 'object') ? entry.answers : {};
-    var comparison = (entry.answerComparison && typeof entry.answerComparison === 'object') ? entry.answerComparison : {};
-
-    // Temporarily unlock & reset form controls before restoring saved answers
-    lockHistoricalReplayControls(doc, false);
-    Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="text"], #questionsPage textarea')).forEach(function (el) {
-      el.value = '';
-    });
-    Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="radio"], #questionsPage input[type="checkbox"]')).forEach(function (el) {
-      el.checked = false;
-    });
-
-    // 1. Restore fill-in-the-blank text inputs
-    Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="text"][name]')).forEach(function (el) {
-      var m = String(el.name || '').match(/^q(\d+)$/i);
-      if (!m) return;
-      var val = readReplayAnswer(answers, comparison, Number(m[1]));
-      el.value = Array.isArray(val) ? val.join(', ') : String(val || '');
-    });
-
-    // 2. Restore single-choice & matching radios
-    Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="radio"][name]')).forEach(function (el) {
-      var m = String(el.name || '').match(/^q(\d+)$/i);
-      if (!m) return;
-      var val = String(readReplayAnswer(answers, comparison, Number(m[1])) || '').trim().toUpperCase();
-      el.checked = Boolean(val) && String(el.value || '').trim().toUpperCase() === val;
-    });
-
-    // 3. Restore Choose-TWO multi-choice pair checkboxes
-    var pairKeys = Object.create(null);
-    Object.keys(ak.multiple || {}).forEach(function (k) { pairKeys[k] = true; });
-    Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="checkbox"][name]')).forEach(function (cb) {
-      if (/^q\d+_\d+$/i.test(cb.name)) pairKeys[cb.name] = true;
-    });
-    Object.keys(pairKeys).forEach(function (pairKey) {
-      var m = pairKey.match(/^q(\d+)_(\d+)$/i);
-      if (!m) return;
-      var chosen = collectPairReplayLetters(answers, comparison, pairKey, Number(m[1]), Number(m[2]));
-      Array.prototype.slice.call(doc.querySelectorAll('#questionsPage input[type="checkbox"][name="' + pairKey + '"]')).forEach(function (cb) {
-        cb.checked = Boolean(chosen[String(cb.value || '').trim().toUpperCase()]);
-      });
-    });
-
-    // 4. Restore scratchpad notes if saved
-    var notesEl = doc.getElementById('notes-textarea');
-    if (notesEl) {
-      notesEl.value = typeof entry.noteText === 'string' ? entry.noteText : '';
-      var notesBtn = doc.getElementById('toggle-notes-btn');
-      if (notesBtn && notesEl.value.trim()) {
-        notesBtn.dataset.hasSavedNotes = 'true';
-        notesBtn.textContent = 'Notes •';
-        notesBtn.title = '查看本次练习保存的笔记';
-      }
-    }
-
-    syncNativeAnswerUi(doc, config);
-
-    // 5. Mark historical replay metadata BEFORE calling finishTest() so renderReviewBar includes the replay banner
+  function applyReplayRecord(doc, ui, state, payload, result) {
+    if (!payload || !payload.entry || !result || !result.rows.length) return false;
+    var entry = payload.entry;
     state.isHistoricalReplay = true;
     state.replayMeta = {
-      recordId: replayPayload.recordId ? String(replayPayload.recordId) : '',
       dateLabel: formatReplayDate(entry.endTime || entry.date || entry.startTime),
       durationLabel: formatReplayDuration(entry.duration)
     };
-
-    // 6. Trigger native grading & Review Studio split-screen (PRACTICE_COMPLETE is suppressed by listeningRecordBridge in reviewMode)
-    if (global.App && typeof global.App.finishTest === 'function') {
-      global.App.finishTest();
-    } else if (typeof global.finishTest === 'function') {
-      global.finishTest();
-    }
-
-    // 7. Lock answers read-only (while keeping audio, transcript, search, font zoom, notes & navigation interactive)
-    lockHistoricalReplayControls(doc, true);
-
+    doc.body.classList.add('lrs-historical-replay');
+    syncNativeAnswerUi(doc, global.CONFIG_DATA || (global.App && global.App.config) || {});
+    enterReviewMode(doc, ui, state, result);
     return true;
   }
 

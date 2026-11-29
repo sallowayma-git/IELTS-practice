@@ -56,6 +56,10 @@ function createHarness(options = {}) {
             }
         }
     };
+    if (options.nativeControls) {
+        defaultApp.finishTest = function () { this.state.isReviewing = true; };
+        defaultApp.resetTest = function () { if (options.cancelReset) return false; this.state.isReviewing = false; answerInput.value = ''; this.resetCount = (this.resetCount || 0) + 1; };
+    }
     if (options.multiSuite) {
         defaultApp.finishSuite = function finishSuite(suiteId) {
             this.lastFinishedSuiteId = suiteId;
@@ -127,6 +131,7 @@ function createHarness(options = {}) {
         parentWindow,
         posted,
         timers,
+        answerInput,
         dispatch(type, data, overrides = {}) {
             messageListeners[0]({
                 source: overrides.source || parentWindow,
@@ -152,7 +157,7 @@ function latestActiveTimer(harness, delay) {
 }
 
 async function verifyRestartAfterSave() {
-    const harness = createHarness();
+    const harness = createHarness({ nativeControls: true });
     const bridge = harness.window;
     const init = {
         examId: 'listening-protocol',
@@ -185,6 +190,10 @@ async function verifyRestartAfterSave() {
     harness.dispatch('INIT_SESSION', { ...init, sessionId: 'second-attempt', windowSessionToken: 'second-token' });
     assert.strictEqual(await restarted, true);
     assert.strictEqual(bridge.__listeningBridgeGetState().completed, false);
+    bridge.App.state.isReviewing = false;
+    await bridge.App.resetTest();
+    harness.answerInput.value = 'second';
+    bridge.App.state.isReviewing = true;
     assert.strictEqual(bridge.__listeningBridgeComplete({ allowGenerated: true }), true);
     const second = messagesOf(harness, 'PRACTICE_COMPLETE').at(-1).message.data;
     assert.strictEqual(second.sessionId, 'second-attempt');
@@ -356,7 +365,7 @@ function verifyHistoricalReplayProtocol() {
         applyReplayRecord(payload) {
             appliedPayloads.push(payload);
             // Simulate finishTest running during replay
-            replayHarness.window.App.finishTest();
+            assert.strictEqual(replayHarness.window.__listeningBridgeComplete({ allowGenerated: true }), false);
             return true;
         }
     };
@@ -432,12 +441,76 @@ function verifyHistoricalReplayProtocol() {
         0,
         'reviewMode replay must never emit PRACTICE_COMPLETE'
     );
+
+    // Failed rendering must not produce a receipt or poison the idempotency key.
+    const retryPayload = { ...trustedReplay, recordId: 'failed-render' };
+    let attempts = 0;
+    replayHarness.window.__listeningReviewStudio.applyReplayRecord = () => {
+        attempts++;
+        if (attempts === 1) throw new Error('render failed');
+        return attempts >= 3;
+    };
+    replayHarness.dispatch('REPLAY_PRACTICE_RECORD', retryPayload);
+    replayHarness.dispatch('REPLAY_PRACTICE_RECORD', retryPayload);
+    assert.strictEqual(messagesOf(replayHarness, 'REPLAY_APPLIED').length, 2, 'throw and false must not ACK');
+    replayHarness.dispatch('REPLAY_PRACTICE_RECORD', retryPayload);
+    assert.strictEqual(attempts, 3, 'same payload remains retryable until applied');
+    assert.strictEqual(messagesOf(replayHarness, 'REPLAY_APPLIED').length, 3);
+}
+
+async function verifyNativeResetCaptureBarrier() {
+    const harness = createHarness({ nativeControls: true });
+    const init = { examId: 'listening-protocol', sessionId: 'native-1', windowSessionToken: 'native-token', parentOrigin: 'null' };
+    harness.dispatch('INIT_SESSION', init);
+    harness.window.App.finishTest();
+    const reset = harness.window.App.resetTest();
+    assert.strictEqual(harness.answerInput.value, 'accommodation', 'reset waits before clearing queued answers');
+    const saved = messagesOf(harness, 'PRACTICE_COMPLETE').at(-1).message.data;
+    assert.strictEqual(saved.answers.q1, 'accommodation');
+    harness.dispatch('PRACTICE_SUBMIT_ACK', saved);
+    harness.dispatch('INIT_SESSION', { ...init, sessionId: 'native-2', windowSessionToken: 'next-token' });
+    await reset;
+    assert.strictEqual(harness.window.App.resetCount, 1);
+    assert.strictEqual(harness.answerInput.value, '');
+    harness.answerInput.value = 'second answer';
+    harness.window.App.finishTest();
+    latestActiveTimer(harness, 500).callback();
+    const second = messagesOf(harness, 'PRACTICE_COMPLETE').at(-1).message.data;
+    assert.strictEqual(second.sessionId, 'native-2');
+    assert.notStrictEqual(second.submissionId, saved.submissionId);
+    assert.strictEqual(saved.answers.q1, 'accommodation', 'the previous snapshot remains immutable');
+
+    const cancelled = createHarness({ nativeControls: true, cancelReset: true });
+    cancelled.dispatch('INIT_SESSION', init);
+    cancelled.window.App.finishTest();
+    const cancelledReset = cancelled.window.App.resetTest();
+    const original = messagesOf(cancelled, 'PRACTICE_COMPLETE').at(-1).message.data;
+    cancelled.dispatch('PRACTICE_SUBMIT_ACK', original);
+    cancelled.dispatch('INIT_SESSION', { ...init, sessionId: 'cancelled-2', windowSessionToken: 'cancelled-token' });
+    assert.strictEqual(await cancelledReset, false);
+    assert.strictEqual(cancelled.window.__listeningBridgeComplete({ allowGenerated: true }), false, 'cancelled reset cannot resubmit old results under new identity');
+
+    const late = createHarness({ nativeControls: true });
+    late.dispatch('INIT_SESSION', init);
+    late.window.App.finishTest();
+    const timedOut = late.window.App.resetTest();
+    const lateSaved = messagesOf(late, 'PRACTICE_COMPLETE').at(-1).message.data;
+    late.dispatch('PRACTICE_SUBMIT_ACK', lateSaved);
+    latestActiveTimer(late, 10000).callback();
+    assert.strictEqual(await timedOut, false);
+    late.dispatch('INIT_SESSION', { ...init, sessionId: 'late-2', windowSessionToken: 'late-token' });
+    assert.strictEqual(late.window.__listeningBridgeComplete({ allowGenerated: true }), false, 'late INIT cannot republish old results after timeout');
+    await late.window.App.resetTest();
+    late.answerInput.value = 'after explicit reset';
+    late.window.App.state.isReviewing = true;
+    assert.strictEqual(late.window.__listeningBridgeComplete({ allowGenerated: true }), true);
 }
 
 try {
     run();
     verifyHistoricalReplayProtocol();
     await verifyRestartAfterSave();
+    await verifyNativeResetCaptureBarrier();
 } catch (error) {
     console.error(error);
     process.exitCode = 1;

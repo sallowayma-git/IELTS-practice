@@ -1806,7 +1806,7 @@ function setupPracticeHistoryInteractions() {
     };
 
     const openRecordReplayFromHistory = async (recordId, event) => {
-        if (!recordId) return;
+        if (!recordId || (event && event.type === 'click' && Number(event.detail) > 1)) return;
         clearPendingDetails();
         if (event) {
             if (typeof event.preventDefault === 'function') event.preventDefault();
@@ -2001,7 +2001,7 @@ function setupPracticeHistoryInteractions() {
         if (!target || typeof target.closest !== 'function') {
             return;
         }
-        if (target.closest('[data-record-action="delete"], [data-record-action="review"], input[type="checkbox"], .delete-record-btn, .review-record-btn')) {
+        if (target.closest('[data-record-action="replay"], [data-record-action="delete"], [data-record-action="review"], input[type="checkbox"], .delete-record-btn, .review-record-btn')) {
             return;
         }
         const item = target.closest('.practice-history-list .history-item, #history-list .history-item');

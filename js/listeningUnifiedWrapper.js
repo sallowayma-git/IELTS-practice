@@ -25,27 +25,7 @@
         }
     }
 
-    function resolveReviewStudioCssUrl() {
-        var doc = global.document;
-        var currentScriptSrc = doc && doc.currentScript && doc.currentScript.src;
-        try {
-            if (currentScriptSrc) {
-                var currentScriptUrl = new URL(currentScriptSrc, global.location.href);
-                if (/\/listening-wrapper\.bundle\.js$/i.test(currentScriptUrl.pathname)) {
-                    return new URL('../../css/listening-review-studio.css', currentScriptUrl).href;
-                }
-                if (/\/listeningUnifiedWrapper\.js$/i.test(currentScriptUrl.pathname)) {
-                    return new URL('../css/listening-review-studio.css', currentScriptUrl).href;
-                }
-            }
-            return new URL('../../../css/listening-review-studio.css', global.location.href).href;
-        } catch (_) {
-            return '../../../css/listening-review-studio.css';
-        }
-    }
-
     var BRIDGE_SCRIPT_URL = resolveBridgeScriptUrl();
-    var REVIEW_STUDIO_CSS_URL = resolveReviewStudioCssUrl();
     var ADAPTER_STYLE_ID = 'listening-unified-wrapper-adapter-style';
     var TIMER_INTERVAL_MS = 1000;
     var CANDIDATE_CODE_PATTERN = /^\d{6}$/;
@@ -871,23 +851,11 @@
         (doc.head || doc.documentElement).appendChild(style);
     }
 
-    function ensureReviewStudioStyle(doc) {
-        if (!doc || !doc.body || typeof doc.querySelector !== 'function' || typeof doc.getElementById !== 'function') return;
-        if (!doc.querySelector('main.shell') || !doc.getElementById('questionsPage')) return;
-        if (doc.querySelector('link[data-listening-review-studio="true"], link[href*="listening-review-studio.css"]')) return;
-        var link = doc.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = REVIEW_STUDIO_CSS_URL;
-        link.dataset.listeningReviewStudio = 'true';
-        (doc.head || doc.documentElement).appendChild(link);
-    }
-
     function adaptFrameUi() {
         var doc = getFrameDocument();
         if (!doc || !doc.body) return;
         doc.body.classList.add('listening-unified-ui');
         ensureAdapterStyle(doc);
-        ensureReviewStudioStyle(doc);
         ensureListeningLayout(doc);
         var timer = doc.getElementById('timer');
         if (timer && !timer.dataset.wrapperTimerBound) {

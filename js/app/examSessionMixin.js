@@ -3111,7 +3111,7 @@
                         break;
                     case 'PRACTICE_COMPLETE':
                     case 'PRACTICE_RESULT': {
-                        if (windowInfo && windowInfo.reviewMode) {
+                        if (windowInfo && (windowInfo.reviewMode || windowInfo.readOnly)) {
                             console.info('[ReviewReplay] 回顾模式忽略 PRACTICE_COMPLETE:', examId);
                             break;
                         }

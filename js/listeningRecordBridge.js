@@ -904,14 +904,7 @@
     };
     if (contentSuiteId) payload.suiteId = contentSuiteId;
     if (totalSuites) payload.totalSuites = totalSuites;
-    try {
-      var noteEl = window.document && typeof window.document.getElementById === 'function'
-        ? window.document.getElementById('notes-textarea')
-        : null;
-      if (noteEl && typeof noteEl.value === 'string' && noteEl.value.trim()) {
-        payload.noteText = noteEl.value;
-      }
-    } catch (_) {}
+    if (typeof context.noteText === 'string') payload.noteText = context.noteText;
     return payload;
   }
 
@@ -942,6 +935,7 @@
   }
 
   function onComplete(options) {
+    if (resetAwaitingNative) return false;
     if (state.reviewMode || state.readOnly) {
       log('review/readOnly mode active, skipping PRACTICE_COMPLETE');
       return false;
@@ -978,12 +972,15 @@
       return false;
     }
 
+    var noteEl = window.document && typeof window.document.getElementById === 'function'
+      ? window.document.getElementById('notes-textarea') : null;
     state.pendingCompletions[completionKey] = {
       completionKey: completionKey,
       suiteId: suiteId || null,
       totalSuites: suiteId ? countSuiteContainers(window.document) : 0,
       submissionId: createSubmissionId(suiteId),
       details: details,
+      noteText: noteEl && typeof noteEl.value === 'string' ? noteEl.value : undefined,
       options: Object.assign({}, options),
       payload: null
     };
@@ -997,6 +994,7 @@
   }
 
   var practiceRestart = null;
+  var resetAwaitingNative = false;
   function finishPracticeRestart(success) {
     if (!practiceRestart) return;
     var restart = practiceRestart;
@@ -1007,6 +1005,7 @@
 
   function requestRestartAfterSave() {
     if (!practiceRestart || practiceRestart.previousSessionId || !isCompletionSettled('default')) return;
+    resetAwaitingNative = true;
     practiceRestart.previousSessionId = state.sessionId;
     if (!sendMessage('PRACTICE_RESET_REQUEST', {
       reason: 'listening-retry',
@@ -1019,6 +1018,11 @@
   function restartPractice() {
     if (state.reviewMode || state.readOnly) return Promise.resolve(false);
     if (!state.parentWindow || state.suiteSessionId || resolveCompletionSuiteId({})) return Promise.resolve(true);
+    // A native Finish may still have its capture queued. Preserve those answers
+    // before allowing a reset to clear the form.
+    if (!resetAwaitingNative && completionDebounceTimers.default && !onComplete(completionDebounceOptions.default)) {
+      return Promise.resolve(false);
+    }
     if (!state.pendingCompletions.default && !isCompletionSettled('default')) return Promise.resolve(true);
     if (practiceRestart) return practiceRestart.promise;
     var restart = { previousSessionId: null };
@@ -1064,7 +1068,7 @@
   }
 
   function debouncedOnComplete(delay, options) {
-    if (state.reviewMode || state.readOnly) return;
+    if (state.reviewMode || state.readOnly || resetAwaitingNative) return;
     options = Object.assign({}, options || {});
     var suiteId = resolveCompletionSuiteId(options);
     if (suiteId) options.suiteId = suiteId;
@@ -1084,6 +1088,8 @@
 
   function hookAppFinish() {
     var app = window.App;
+    hookPracticeReset(app, 'resetTest');
+    hookPracticeReset(window, 'resetTest');
     if (app) {
       var methods = ['finishTest', 'gradeAnswers', 'enterReviewMode', 'finishSuite'];
       for (var mi = 0; mi < methods.length; mi++) {
@@ -1093,6 +1099,7 @@
             var original = app[m];
             if (original._bridgeOriginal) return;
             app[m] = function () {
+              if (state.reviewMode || state.readOnly) return false;
               var suiteId = m === 'finishSuite' ? normalizeSuiteId(arguments[0]) : '';
               var result = original.apply(this, arguments);
               debouncedOnComplete(500, {
@@ -1114,6 +1121,7 @@
       var origWindowFinish = window.finishTest;
       if (!origWindowFinish._bridgeOriginal) {
         window.finishTest = function () {
+          if (state.reviewMode || state.readOnly) return false;
           var result = origWindowFinish.apply(this, arguments);
           debouncedOnComplete(500, { allowGenerated: true });
           return result;
@@ -1126,6 +1134,7 @@
       var origGrade = window.gradeAnswers;
       if (!origGrade._bridgeOriginal) {
         window.gradeAnswers = function () {
+          if (state.reviewMode || state.readOnly) return false;
           var result = origGrade.apply(this, arguments);
           debouncedOnComplete(500, { allowGenerated: true });
           return result;
@@ -1133,6 +1142,69 @@
         window.gradeAnswers._bridgeOriginal = origGrade;
       }
     }
+  }
+
+  function hookPracticeReset(owner, name) {
+    var original = owner && owner[name];
+    if (typeof original !== 'function' || original._bridgeResetOriginal) return;
+    var pendingReset = null;
+    owner[name] = function () {
+      if (pendingReset) return pendingReset;
+      var receiver = this;
+      var args = arguments;
+      if (state.reviewMode || state.readOnly) return false;
+      if (!state.pendingCompletions.default && !isCompletionSettled('default') && !completionDebounceTimers.default) {
+        var result = original.apply(receiver, args);
+        confirmNativeReset(result);
+        return result;
+      }
+      pendingReset = restartPractice().then(function (ready) {
+        if (ready) return Promise.resolve(original.apply(receiver, args)).then(function (result) {
+          confirmNativeReset(result);
+          return result;
+        });
+        warn('Reset deferred: the previous save or new session is not confirmed');
+        return false;
+      }).finally(function () {
+        pendingReset = null;
+      });
+      return pendingReset;
+    };
+    owner[name]._bridgeResetOriginal = original;
+  }
+
+  function confirmNativeReset(result) {
+    // Cancelled/failed resets and late INIT replies must not make old result
+    // DOM eligible for a new completion. Keep the fence until reset succeeds.
+    var appState = window.App && window.App.state;
+    if (result !== false && (appState ? appState.isReviewing === false : !hasReviewArtifacts(window.document))) {
+      resetAwaitingNative = false;
+    }
+  }
+
+  function hookButtonReset() {
+    var replayingClick = false;
+    var pendingClick = false;
+    window.document.addEventListener('click', function (event) {
+      var button = event.target && event.target.closest && event.target.closest(
+        '#clear-btn, #reset-btn, #resetBtn, [data-action="reset"], button[type="reset"], input[type="reset"]'
+      );
+      if (!button || replayingClick) return;
+      if (!state.reviewMode && !state.readOnly && !state.pendingCompletions.default
+        && !isCompletionSettled('default') && !completionDebounceTimers.default && !resetAwaitingNative) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (state.reviewMode || state.readOnly || pendingClick) return;
+      pendingClick = true;
+      // Also gates native handlers which close over resetTest rather than App.resetTest.
+      restartPractice().then(function (ready) {
+        if (!ready || !button.isConnected) return;
+        replayingClick = true;
+        try { button.click(); confirmNativeReset(); } finally { replayingClick = false; }
+      }).finally(function () {
+        pendingClick = false;
+      });
+    }, true);
   }
 
   function areCoreFinishHooksReady() {
@@ -1324,120 +1396,144 @@
     syncLegacyCompletionState();
   }
 
-  function extractReplayAnswerValue(entry, qNum) {
-    var answers = (entry && entry.answers && typeof entry.answers === 'object') ? entry.answers : {};
-    var comparison = (entry && entry.answerComparison && typeof entry.answerComparison === 'object') ? entry.answerComparison : {};
-    var candidates = ['q' + qNum, String(qNum), 'Q' + qNum];
-    for (var i = 0; i < candidates.length; i++) {
-      var k = candidates[i];
-      if (Object.prototype.hasOwnProperty.call(answers, k) && answers[k] != null && String(answers[k]).trim() !== '') {
-        return answers[k];
-      }
-    }
-    for (var j = 0; j < candidates.length; j++) {
-      var ck = candidates[j];
-      var cmp = comparison[ck];
-      if (cmp && cmp.userAnswer != null && String(cmp.userAnswer).trim() !== '' && String(cmp.userAnswer).trim() !== '未作答') {
-        return cmp.userAnswer;
-      }
-    }
-    return '';
+  function replayKeys(question) {
+    var q = String(question).replace(/^q/i, '').replace(/_/g, '-');
+    return ['q' + q.replace(/-/g, '_'), 'q' + q, q.replace(/-/g, '_'), q, 'Q' + q];
   }
 
-  function applyBasicListeningReplayFallback(replayPayload) {
-    if (window.__listeningReviewStudio && typeof window.__listeningReviewStudio.applyReplayRecord === 'function') {
-      window.__listeningReviewStudio.applyReplayRecord(replayPayload);
-      return;
+  function replayValue(map, question) {
+    var keys = replayKeys(question);
+    for (var i = 0; i < keys.length; i++) {
+      if (map && Object.prototype.hasOwnProperty.call(map, keys[i])) return map[keys[i]];
     }
+    return undefined;
+  }
+
+  function replayAnswer(entry, question) {
+    var answer = replayValue(entry.answers, question);
+    if (answer !== undefined) return answer; // An explicit blank is an answer.
+    var comparison = replayValue(entry.answerComparison, question);
+    var fallback = comparison && comparison.userAnswer;
+    return /^(?:未作答|unanswered)$/i.test(String(fallback || '').trim()) ? '' : (fallback == null ? '' : fallback);
+  }
+
+  function replayLetters(value) {
+    return (Array.isArray(value) ? value : String(value == null ? '' : value).split(/[\s,;/、]+/))
+      .map(function (v) { return String(v).trim().toUpperCase(); }).filter(function (v) { return /^[A-Z]$/.test(v); });
+  }
+
+  function applyListeningReplay(payload) {
     var doc = window.document;
-    if (!doc || typeof doc.querySelectorAll !== 'function') return;
-    var entry = (replayPayload && replayPayload.entry) || replayPayload || {};
-    var answers = (entry.answers && typeof entry.answers === 'object') ? entry.answers : {};
-    var comparison = (entry.answerComparison && typeof entry.answerComparison === 'object') ? entry.answerComparison : {};
-
-    Array.prototype.slice.call(doc.querySelectorAll('input[type="text"], textarea:not(#notes-textarea)')).forEach(function (el) {
-      var m = String(el.name || el.id || '').match(/^q?(\d+)$/i);
-      if (!m) return;
-      var val = extractReplayAnswerValue(entry, Number(m[1]));
-      el.value = Array.isArray(val) ? val.join(', ') : String(val || '');
+    var entry = payload && payload.entry;
+    if (!entry || typeof entry !== 'object' || !doc || typeof doc.querySelectorAll !== 'function') return false;
+    var root = (doc.getElementById && doc.getElementById('questionsPage')) || doc;
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="text"], textarea:not(#notes-textarea), select'), function (el) {
+      var key = el.name || el.id || '';
+      if (!/^q?\d+$/i.test(key)) return;
+      var value = replayAnswer(entry, key);
+      el.value = Array.isArray(value) ? value.join(', ') : String(value == null ? '' : value);
+      if (el.tagName === 'SELECT') el.disabled = true;
+      else el.readOnly = true;
     });
-
-    Array.prototype.slice.call(doc.querySelectorAll('input[type="radio"]')).forEach(function (el) {
-      var m = String(el.name || '').match(/^q?(\d+)$/i);
-      if (!m) return;
-      var val = String(extractReplayAnswerValue(entry, Number(m[1])) || '').trim().toUpperCase();
-      el.checked = !!val && String(el.value || '').trim().toUpperCase() === val;
-    });
-
-    var pairNames = Object.create(null);
-    Array.prototype.slice.call(doc.querySelectorAll('input[type="checkbox"][name]')).forEach(function (el) {
-      if (/^q\d+_\d+$/i.test(el.name)) pairNames[el.name] = true;
-    });
-    Object.keys(pairNames).forEach(function (pairName) {
-      var m = pairName.match(/^q(\d+)_(\d+)$/i);
-      if (!m) return;
-      var q1 = Number(m[1]);
-      var q2 = Number(m[2]);
-      var chosen = Object.create(null);
-      [answers[pairName], answers['q' + q1 + '-' + q2], answers['q' + q1], answers['q' + q2],
-       answers[String(q1)], answers[String(q2)],
-       comparison['q' + q1] && comparison['q' + q1].userAnswer,
-       comparison['q' + q2] && comparison['q' + q2].userAnswer].forEach(function (raw) {
-        if (raw == null) return;
-        var list = Array.isArray(raw) ? raw : String(raw).split(/[\s,;/、]+/);
-        list.forEach(function (tok) {
-          var clean = String(tok || '').trim().toUpperCase();
-          if (/^[A-Z]$/.test(clean)) chosen[clean] = true;
-        });
-      });
-      Array.prototype.slice.call(doc.querySelectorAll('input[type="checkbox"][name="' + pairName + '"]')).forEach(function (cb) {
-        cb.checked = !!chosen[String(cb.value || '').trim().toUpperCase()];
-      });
-    });
-
-    if (typeof entry.noteText === 'string' && typeof doc.getElementById === 'function') {
-      var noteEl = doc.getElementById('notes-textarea');
-      if (noteEl) noteEl.value = entry.noteText;
-    }
-
-    try {
-      if (window.App && typeof window.App.finishTest === 'function') {
-        window.App.finishTest();
-      } else if (typeof window.finishTest === 'function') {
-        window.finishTest();
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="radio"], input[type="checkbox"]'), function (el) {
+      var key = el.name || '';
+      var pair = key.match(/^q?(\d+)[_-](\d+)$/i);
+      var value;
+      if (pair) {
+        // Prefer the saved group as a whole. Never union it with stale aliases.
+        value = replayValue(entry.answers, key);
+        if (value === undefined) {
+          var first = replayValue(entry.answers, pair[1]);
+          var second = replayValue(entry.answers, pair[2]);
+          if (first !== undefined || second !== undefined) value = replayLetters(first).concat(replayLetters(second));
+          else {
+            var group = replayValue(entry.answerComparison, key);
+            value = group ? group.userAnswer : replayLetters(replayAnswer(entry, pair[1])).concat(replayLetters(replayAnswer(entry, pair[2])));
+          }
+        }
+      } else {
+        if (!/^q?\d+$/i.test(key)) return;
+        value = replayAnswer(entry, key);
       }
-    } catch (err) {
-      warn('fallback finishTest failed during replay:', err);
-    }
-
-    Array.prototype.slice.call(doc.querySelectorAll('input[type="text"], textarea:not(#notes-textarea)')).forEach(function (el) {
-      el.readOnly = true;
-    });
-    Array.prototype.slice.call(doc.querySelectorAll('input[type="radio"], input[type="checkbox"], select')).forEach(function (el) {
+      el.checked = replayLetters(value).indexOf(String(el.value || '').trim().toUpperCase()) >= 0;
       el.disabled = true;
     });
-  }
-
-  function dispatchListeningReplay(replayPayload) {
-    window.__pendingListeningReplay = replayPayload;
-    if (window.__listeningReviewStudio && typeof window.__listeningReviewStudio.applyReplayRecord === 'function') {
-      try {
-        window.__listeningReviewStudio.applyReplayRecord(replayPayload);
-        return;
-      } catch (err) {
-        warn('ListeningReviewStudio.applyReplayRecord failed, falling back:', err);
+    var notes = doc.getElementById && doc.getElementById('notes-textarea');
+    if (notes) {
+      notes.value = typeof entry.noteText === 'string' ? entry.noteText : '';
+      notes.readOnly = true;
+      var notesButton = doc.getElementById('toggle-notes-btn');
+      if (notesButton) {
+        notesButton.dataset.hasSavedNotes = String(Boolean(notes.value.trim()));
+        notesButton.textContent = notes.value.trim() ? 'Notes •' : 'Notes';
       }
     }
-    try {
-      if (typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(new window.CustomEvent('listeningReplayRecord', { detail: replayPayload }));
+    Array.prototype.forEach.call(doc.querySelectorAll('#finish-btn, #submit-btn, #clear-btn, #reset-btn, [data-action="reset"], [data-action="submit"]'), function (el) {
+      el.disabled = true;
+    });
+
+    // Host already normalizes historical records. This transient view is the
+    // only extra representation; no native submit, regrade or storage write.
+    var questions = new Set();
+    [entry.answers, entry.answerComparison, entry.correctAnswerMap || entry.correctAnswers].forEach(function (map) {
+      Object.keys(map || {}).forEach(function (key) {
+        var q = key.replace(/^q/i, '').replace(/_/g, '-');
+        if (/^\d+(?:-\d+)?$/.test(q)) questions.add(q);
+      });
+    });
+    var rows = Array.from(questions).filter(function (q) {
+      var pair = q.split('-');
+      // A saved group selection supplements the two scored rows; it is not
+      // a third question. Old records with only a group row still render it.
+      return pair.length !== 2 || !pair.every(function (part) { return questions.has(part); });
+    }).sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); }).map(function (q) {
+      var comparison = replayValue(entry.answerComparison, q) || {};
+      var correct = comparison.correctAnswer;
+      if (correct == null) correct = replayValue(entry.correctAnswerMap || entry.correctAnswers, q);
+      return { q: q, userAnswer: replayAnswer(entry, q), correctAnswer: correct == null ? '' : correct,
+        isCorrect: typeof comparison.isCorrect === 'boolean' ? comparison.isCorrect : null };
+    });
+    if (!rows.length) return false;
+    var result = { rows: rows, scoreInfo: entry.scoreInfo || {} };
+    var host = doc.getElementById && doc.getElementById('results-table-host');
+    if (!host) {
+      host = doc.getElementById && doc.getElementById('listening-replay-results');
+      if (!host && doc.body) {
+        host = doc.createElement('section');
+        host.id = 'listening-replay-results';
+        doc.body.appendChild(host);
       }
-    } catch (_) {}
-    setTimeout(function () {
-      if (!window.__listeningReviewStudio || typeof window.__listeningReviewStudio.applyReplayRecord !== 'function') {
-        applyBasicListeningReplayFallback(replayPayload);
-      }
-    }, 150);
+    }
+    if (host) {
+      host.textContent = '';
+      var title = doc.createElement('h3');
+      title.textContent = '历史原卷复盘 · 只读';
+      host.appendChild(title);
+      var table = doc.createElement('table');
+      table.className = 'results-table';
+      var body = doc.createElement('tbody');
+      rows.forEach(function (row) {
+        var tr = doc.createElement('tr');
+        [row.q, row.userAnswer, row.correctAnswer, row.isCorrect === null ? '未保存判分' : (row.isCorrect ? '✓' : '✗')].forEach(function (value) {
+          var cell = doc.createElement('td');
+          cell.textContent = Array.isArray(value) ? value.join(', ') : String(value == null ? '' : value);
+          tr.appendChild(cell);
+        });
+        body.appendChild(tr);
+        Array.prototype.forEach.call(doc.querySelectorAll('.q-nav-item[data-qnum="' + row.q + '"]'), function (nav) {
+          nav.classList.toggle('correct', row.isCorrect === true);
+          nav.classList.toggle('incorrect', row.isCorrect === false);
+        });
+      });
+      table.appendChild(body);
+      host.appendChild(table);
+      var card = doc.getElementById('results-card');
+      if (card) card.classList.add('show');
+    }
+    if (window.App && window.App.state) window.App.state.isReviewing = true;
+    var studio = window.__listeningReviewStudio;
+    if (studio && typeof studio.applyReplayRecord === 'function') return studio.applyReplayRecord(payload, result) === true;
+    return Boolean(host);
   }
 
   function initMessageListener() {
@@ -1528,9 +1624,13 @@
           (replayPayload.entry && replayPayload.entry.examId) || state.examId || ''
         ].join('|');
         if (replaySig !== state.lastReplaySignature) {
+          try {
+            if (!applyListeningReplay(replayPayload)) return;
+          } catch (error) {
+            warn('Historical replay failed; retaining retry eligibility:', error);
+            return;
+          }
           state.lastReplaySignature = replaySig;
-          log('REPLAY_PRACTICE_RECORD received — recordId=' + (replayPayload.recordId || 'unknown'));
-          dispatchListeningReplay(replayPayload);
         }
         sendMessage('REPLAY_APPLIED', {
           examId: state.examId,
@@ -1543,7 +1643,7 @@
       } else if (type === 'REVIEW_CONTEXT') {
         var reviewContext = data.data || data;
         if (!isAuthenticatedHostEvent(event, data, reviewContext)) return;
-        window.__listeningReviewContext = reviewContext;
+        // Listening history currently has no cross-entry context UI.
       } else if (type === 'PRACTICE_SUBMIT_ACK' || type === 'PRACTICE_SUBMIT_FAILED') {
         var outcome = data.data || data;
         if (!isAuthenticatedHostEvent(event, data, outcome)) return;
@@ -1613,6 +1713,7 @@
     hookAppFinish();
     startHookSync();
     hookButtonFinish();
+    hookButtonReset();
 
     if (window.document.body) {
       hookMutationObserver();
