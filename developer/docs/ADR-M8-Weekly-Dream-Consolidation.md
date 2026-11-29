@@ -2,9 +2,9 @@
 
 日期：2026-08-16
 状态：Accepted
-基线：`IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md` 第 M8 章（行 8396-8666）
+基线：[v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md) 第 M8 章（行 8396-8666）
 
-> **2026-10-05 修订**：weekly 调度已改为仅本地周末、自上次完成起的窗口（≤28 天）、有界重试，幂等键为周末所在 ISO 周，不再是“上一个已完成 ISO 周”。以 [v1.4 Amendment](IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.4_Amendment.md) 第 2.3 节为准。
+> **2026-10-05 修订**：weekly 调度已改为仅本地周末、自上次完成起的窗口（≤28 天）、有界重试，幂等键为周末所在 ISO 周，不再是“上一个已完成 ISO 周”。当前运行合同（含每个周末的失败上限）见 [v1.5 日记、周记与札记](IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.5.md#日记周记与札记)。
 
 ## Context
 
