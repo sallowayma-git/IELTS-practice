@@ -9,8 +9,135 @@ import { mergeListeningStudyMaterial } from '../../../apps/writing-vue/src/modul
 const require = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
 const { computed, ref } = require('vue')
 const ts = require('typescript')
-const read = path => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8')
+const read = path => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const script = path => read(path).split('<script setup>')[1].split('</script>')[0].replace(/^import .*$/gm, '')
+
+function jiufenApi(invoke) {
+  const source = read('apps/writing-vue/src/api/jiufen.js').replace(/^import .*$/gm, '').replace(/export /g, '')
+  return new Function('invoke', `${source}; return jiufen`)(invoke)
+}
+
+test('cold Jiufen practice and review requests share restoration before authenticated commands', async () => {
+  const calls = []
+  let restored = false
+  let finishRestore
+  const api = jiufenApi(async (command, args) => {
+    calls.push([command, args])
+    if (command === 'jiufen_is_connected') return restored
+    if (command === 'jiufen_restore') {
+      await new Promise(resolve => { finishRestore = resolve })
+      restored = true
+      return true
+    }
+    assert.equal(restored, true, `${command} ran before the saved session was restored`)
+    return args
+  })
+  // A child route can request its payload before App.onMounted starts catalog sync.
+  const requests = [
+    api.payload('jiufen-native-reading'),
+    api.payload('jiufen-native-listening'),
+    api.review('jiufen-native-reading', 'reading-attempt'),
+    api.review('jiufen-native-listening', 'listening-attempt'),
+    api.listeningAudio('jiufen-native-listening'),
+    api.studyMaterial('jiufen-native-listening', 'listening', 'listening-attempt'),
+    api.openUnit('unit', 'reading'),
+    api.submit('reading', { assetId:'jiufen-native-reading', attemptId:'reading-attempt' }),
+    api.restore(),
+  ]
+  await Promise.resolve()
+  assert.equal(calls.filter(([command]) => command === 'jiufen_restore').length, 1)
+  assert.ok(calls.every(([command]) => ['jiufen_is_connected', 'jiufen_restore'].includes(command)))
+  finishRestore()
+  const results = await Promise.all(requests)
+  assert.deepEqual(results[0], { assetId:'jiufen-native-reading' })
+  assert.deepEqual(results[1], { assetId:'jiufen-native-listening' })
+  assert.deepEqual(results[2], { assetId:'jiufen-native-reading', attemptId:'reading-attempt' })
+  assert.deepEqual(results[3], { assetId:'jiufen-native-listening', attemptId:'listening-attempt' })
+  assert.equal(calls.filter(([command]) => command === 'jiufen_restore').length, 1)
+  assert.equal(calls.filter(([command]) => command !== 'jiufen_is_connected').length, 9)
+})
+
+test('failed Jiufen restoration blocks the request and allows a later retry', async () => {
+  const calls = []
+  let offline = true
+  const api = jiufenApi(async command => {
+    calls.push(command)
+    if (command === 'jiufen_is_connected') return false
+    if (command === 'jiufen_restore' && offline) throw new Error('renewal offline')
+    return true
+  })
+  await assert.rejects(api.payload('jiufen-native-reading'), /renewal offline/)
+  assert.deepEqual(calls, ['jiufen_is_connected', 'jiufen_restore'])
+  offline = false
+  await api.payload('jiufen-native-reading')
+  assert.deepEqual(calls, ['jiufen_is_connected', 'jiufen_restore', 'jiufen_is_connected', 'jiufen_restore', 'jiufen_asset_payload'])
+})
+
+test('Jiufen login and local drafts do not wait for renewal, and logout is not cached as connected', async () => {
+  const calls = []
+  let connected = true
+  const api = jiufenApi(async command => {
+    calls.push(command)
+    if (command === 'jiufen_is_connected') return connected
+    if (command === 'jiufen_restore') return connected
+    if (command === 'jiufen_disconnect') connected = false
+    if (command === 'jiufen_asset_payload' && !connected) throw new Error('请先登录九分学长')
+  })
+  await api.connected()
+  await api.draftAssets('reading')
+  await api.send('learner@example.invalid')
+  await api.login('learner@example.invalid', 'fixture-code')
+  assert.deepEqual(calls, ['jiufen_is_connected', 'jiufen_draft_assets', 'jiufen_send_code', 'jiufen_login'])
+  await api.payload('jiufen-native-reading')
+  await api.logout()
+  await assert.rejects(api.payload('jiufen-native-reading'), /请先登录九分学长/)
+  assert.equal(calls.filter(command => command === 'jiufen_restore').length, 1)
+})
+
+test('an active Jiufen session serves requests while background renewal is pending or offline', async () => {
+  let rejectRenewal
+  const api = jiufenApi(async command => {
+    if (command === 'jiufen_is_connected') return true
+    if (command === 'jiufen_restore') return new Promise((_, reject) => { rejectRenewal = reject })
+    return 'cached-or-foreground-result'
+  })
+  const background = assert.rejects(api.restore(), /renewal offline/)
+  try {
+    for (const request of [
+      api.payload('jiufen-native-reading'),
+      api.review('jiufen-native-listening', 'attempt'),
+      api.studyMaterial('jiufen-native-reading', 'reading', 'attempt'),
+      api.openUnit('unit', 'reading'),
+      api.submit('reading', { assetId:'jiufen-native-reading', attemptId:'attempt' }),
+    ]) {
+      assert.equal(await request, 'cached-or-foreground-result')
+    }
+  } finally {
+    rejectRenewal(new Error('renewal offline'))
+    await background
+  }
+  assert.equal(await api.payload('jiufen-native-reading'), 'cached-or-foreground-result')
+})
+
+test('catalog sync retains the saved catalog when session renewal is offline', async () => {
+  const row = { id:'r1', channel:'reading', parts:['P1'] }
+  const calls = []
+  const api = jiufenApi(async (command, args) => {
+    calls.push(command)
+    if (command === 'jiufen_restore') throw new Error('renewal offline')
+    if (command === 'jiufen_is_connected') return true
+    assert.equal(command, 'jiufen_library')
+    assert.deepEqual(args, { refresh:false })
+    return [row]
+  })
+  const source = read('plug/jiufen/library.js').replace(/^import .*$/gm, '').replace(/export /g, '')
+  const state = new Function('computed', 'ref', 'jiufen', `${source}; return {syncLibrary,rows,libraryError,connected}`)(computed, ref, api)
+  await state.syncLibrary()
+  assert.deepEqual(state.rows.value, [row])
+  assert.equal(state.connected.value, true)
+  assert.equal(state.libraryError.value, 'renewal offline')
+  assert.deepEqual(calls, ['jiufen_restore', 'jiufen_is_connected', 'jiufen_library'])
+})
 
 test('failed autosave keeps the draft dirty and a manual retry writes the latest answers', async () => {
   let answer = 'A'
