@@ -16,7 +16,7 @@
       {
         "blockId": "passage-main",
         "kind": "html",
-        "html": "<h2>READING PASSAGE 1</h2>\n            <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n            \n            <h3>Why good ideas fail</h3>\n            <h4>As part of a marketing course, two marketing experts comment on a hypothetical case study involving TF, a fictional retail giant specializing in home furnishing. The experts give concrete solutions and advice to assist students.</h4>\n            \n            <h4>Hypothetical case study:</h4>\n            <p>TF became a retail success in the 1970s when it succeeded in spotting homeware trends and meeting the needs of its then trendy young customers. However, by 2004, the TF stores were failing and a rethink was clearly necessary. Tibal Fisher, TF's founder and CEO, decided to change its focus under a new brand name, TF's Nextstage. His aim was to recapture the now ageing customers that had given him his early success and target consumers aged 60+ with devices and gadgets specifically designed to assist them with the problems associated with ageing: mobile phones with screens that were easy to read; kitchen gadgets with comfortable grips; electronic devices that were easy to set and adjust. TF's market research proved to be very positive, showing strong consumer support for the products.</p>\n            <p>In 2007, the stores were remodelled at a cost of US $40 million, and the new brand was launched. Each store was made more comfortable and featured a coffee shop to help increase traffic. Tibal had predicted that if they could get customers into the stores, then the products would sell themselves. However, by 2009 it was clear that the idea was a failure, and the stores consistently remained empty. Customers complained that the new stores felt like a senior center and reminded them that they were growing old.</p>\n            \n            <h4>Feedback from experts:</h4>\n            <p><strong>Expert 1: Donna Sturgess, global head of innovation, GlaxoSmithKline</strong></p>\n            <p>The team's customer research efforts are a classic case of missing the subconscious associations at work in consumers' minds. Tibal and his executives looked only at surface attitudes. Since those attitudes make up a relatively small part of the total consumer response, the executives are clueless about the reason for the poor sales. It's critical for companies to understand that every customer relates to a brand emotionally, and it's those emotions that trigger — or block — purchases.</p>\n            <p>That's why we've focused on using emotional strategies behind branding for a number of years now. A great example is Alli (pronounced 'ally'), a drug to aid weight loss. The product deals with a highly emotional issue, so in marketing it, we faced the same challenge that the new TF stores are facing: the very thought of buying the product reminds customers that they have problems they feel negatively about. In the case of TF's Nextstage, the problems are age and infirmity. In the case of Alli, the problems are excessive weight and its consequences. There's always a risk that consumers' negative feelings will discourage them from starting or staying on a diet. So, after extensive market research, we took a number of steps to inject emotions into the whole process of using the product.</p>\n            <p>First, we came up with a name that sounds like a helpful partner. We also aimed to make the container both beautiful and functional — something that didn't just hold pills but could later be used to store diet guides and recipes. Traditional market research is unlikely to uncover ideas like this, so we use a wide variety of techniques. Even simple techniques, such as one-on-one interviews, or ethnographic observation that involves going into people's houses to examine their behaviour, can provide valuable data.</p>\n            \n            <p><strong>Expert 2: Alex Lee, president of OXO International, maker of OXO Good Grips household products</strong></p>\n            <p>This retailer can get back on track by remembering a principle that applies to consumers in general, and those aged 60+ in particular: they're attracted by brands they associate with the type of people they'd like to be — not the type they really are. That's why marketing campaigns for surf gear feature surfers, not the city dwellers who will wear the products while doing their shopping.</p>\n            <p>I was reminded of this principle a few years ago when we wanted to find out how far we could apply our design philosophy of making things easier to use in order to move from our core business, kitchen tools, into other products. We conducted what are known as focus groups, where participants were asked to look at photos of people and pick those they perceived to be users and non-users of our products. Consistently, they picked people who looked fit as the sort who would use our products, and people who looked old and boring as the sort who wouldn't. Yet the participants, all owners of our products, looked a lot more like the latter than the former.</p>\n            <p>Although the needs of elderly users and those with deteriorating vision or dexterity are very much taken into consideration when we develop new designs, we try to offer products that appeal to 20- and 30-year-olds. We believe that referring to these products as helping tools would serve only to harm the brand in our customers' eyes. That's why our philosophy of universal design, which involves creating products that are comfortably useable by the largest possible range of people, is never explicitly stated as part of our marketing position.</p>\n            <p>We've found that market research does not need to be very sophisticated. For instance, we have conducted simple surveys in the lobby of our building, offering free products in exchange for people's opinions. Some may call this unscientific, but we have uncovered great insights this way. Sometimes the most important signals come from an executive's own instincts. In Tibal Fisher's case, this could have told him what his surveys and focus groups didn't: 60-plus-year-olds won't support a business that expects them to act their age.</p>\n            \n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
+        "html": "<h2>READING PASSAGE 1</h2>\n            <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n            \n            <h3>Why good ideas fail</h3>\n            <h4>As part of a marketing course, two marketing experts comment on a hypothetical case study involving TF, a fictional retail giant specializing in home furnishing. The experts give concrete solutions and advice to assist students.</h4>\n            \n            <h4>Hypothetical case study:</h4>\n            <p id=\"p1-low-84-p1\">TF became a retail success in the 1970s when it succeeded in spotting homeware trends and meeting the needs of its then trendy young customers. However, by 2004, the TF stores were failing and a rethink was clearly necessary. Tibal Fisher, TF's founder and CEO, decided to change its focus under a new brand name, TF's Nextstage. His aim was to recapture the now ageing customers that had given him his early success and target consumers aged 60+ with devices and gadgets specifically designed to assist them with the problems associated with ageing: mobile phones with screens that were easy to read; kitchen gadgets with comfortable grips; electronic devices that were easy to set and adjust. TF's market research proved to be very positive, showing strong consumer support for the products.</p>\n            <p id=\"p1-low-84-p2\">In 2007, the stores were remodelled at a cost of US $40 million, and the new brand was launched. Each store was made more comfortable and featured a coffee shop to help increase traffic. Tibal had predicted that if they could get customers into the stores, then the products would sell themselves. However, by 2009 it was clear that the idea was a failure, and the stores consistently remained empty. Customers complained that the new stores felt like a senior center and reminded them that they were growing old.</p>\n            \n            <h4>Feedback from experts:</h4>\n            <p id=\"p1-low-84-p3\"><strong>Expert 1: Donna Sturgess, global head of innovation, GlaxoSmithKline</strong></p>\n            <p id=\"p1-low-84-p4\">The team's customer research efforts are a classic case of missing the subconscious associations at work in consumers' minds. Tibal and his executives looked only at surface attitudes. Since those attitudes make up a relatively small part of the total consumer response, the executives are clueless about the reason for the poor sales. It's critical for companies to understand that every customer relates to a brand emotionally, and it's those emotions that trigger — or block — purchases.</p>\n            <p id=\"p1-low-84-p5\">That's why we've focused on using emotional strategies behind branding for a number of years now. A great example is Alli (pronounced 'ally'), a drug to aid weight loss. The product deals with a highly emotional issue, so in marketing it, we faced the same challenge that the new TF stores are facing: the very thought of buying the product reminds customers that they have problems they feel negatively about. In the case of TF's Nextstage, the problems are age and infirmity. In the case of Alli, the problems are excessive weight and its consequences. There's always a risk that consumers' negative feelings will discourage them from starting or staying on a diet. So, after extensive market research, we took a number of steps to inject emotions into the whole process of using the product.</p>\n            <p id=\"p1-low-84-p6\">First, we came up with a name that sounds like a helpful partner. We also aimed to make the container both beautiful and functional — something that didn't just hold pills but could later be used to store diet guides and recipes. Traditional market research is unlikely to uncover ideas like this, so we use a wide variety of techniques. Even simple techniques, such as one-on-one interviews, or ethnographic observation that involves going into people's houses to examine their behaviour, can provide valuable data.</p>\n            \n            <p id=\"p1-low-84-p7\"><strong>Expert 2: Alex Lee, president of OXO International, maker of OXO Good Grips household products</strong></p>\n            <p id=\"p1-low-84-p8\">This retailer can get back on track by remembering a principle that applies to consumers in general, and those aged 60+ in particular: they're attracted by brands they associate with the type of people they'd like to be — not the type they really are. That's why marketing campaigns for surf gear feature surfers, not the city dwellers who will wear the products while doing their shopping.</p>\n            <p id=\"p1-low-84-p9\">I was reminded of this principle a few years ago when we wanted to find out how far we could apply our design philosophy of making things easier to use in order to move from our core business, kitchen tools, into other products. We conducted what are known as focus groups, where participants were asked to look at photos of people and pick those they perceived to be users and non-users of our products. Consistently, they picked people who looked fit as the sort who would use our products, and people who looked old and boring as the sort who wouldn't. Yet the participants, all owners of our products, looked a lot more like the latter than the former.</p>\n            <p id=\"p1-low-84-p10\">Although the needs of elderly users and those with deteriorating vision or dexterity are very much taken into consideration when we develop new designs, we try to offer products that appeal to 20- and 30-year-olds. We believe that referring to these products as helping tools would serve only to harm the brand in our customers' eyes. That's why our philosophy of universal design, which involves creating products that are comfortably useable by the largest possible range of people, is never explicitly stated as part of our marketing position.</p>\n            <p id=\"p1-low-84-p11\">We've found that market research does not need to be very sophisticated. For instance, we have conducted simple surveys in the lobby of our building, offering free products in exchange for people's opinions. Some may call this unscientific, but we have uncovered great insights this way. Sometimes the most important signals come from an executive's own instincts. In Tibal Fisher's case, this could have told him what his surveys and focus groups didn't: 60-plus-year-olds won't support a business that expects them to act their age.</p>\n            \n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
       }
     ]
   },
@@ -119,36 +119,70 @@
     },
     "passageNotes": [
       {
-        "label": "Case Background",
-        "text": "案例先回顾 TF 的历史：公司在 1970 年代因准确抓住家居潮流而成功，但到 2004 年门店衰退。创始人 Tibal Fisher 将品牌转为 TF's Nextstage，目标重新抓住老化中的原有客户，并聚焦 60+ 人群，推出“更易读、更易握、更易操作”的产品。市场调研当时给出积极信号。"
+        "label": "Paragraph 1",
+        "text": "TF在20世纪70年代成为零售业的成功企业，因为它准确把握了家居用品潮流，满足了当时追求时尚的年轻顾客的需求。但到2004年，门店经营不善，显然需要重新思考。创始人兼首席执行官Tibal Fisher决定以新品牌TF’s Nextstage调整重心，希望重新吸引那些曾带来早期成功、如今逐渐年长的顾客。他面向60岁以上消费者，推出专门帮助他们应对衰老相关问题的设备和小工具，包括屏幕易读的手机、握柄舒适的厨房工具，以及易于设置和调节的电子设备。市场调查结果十分积极，显示消费者大力支持这些产品。",
+        "paragraphId": "p1-low-84-p1",
+        "blockId": "passage-main"
       },
       {
-        "label": "Failure Outcome",
-        "text": "2007 年门店斥资 4000 万美元改造并上线新品牌，门店更舒适并加入咖啡区，管理层预期“只要把人引进店里就会成交”。但到 2009 年模式失败，门店持续冷清。用户反馈是：新店像“老年活动中心”，不断提醒他们“自己正在变老”。"
+        "label": "Paragraph 2",
+        "text": "2007年，公司花费4000万美元改造门店，推出新品牌。每家店变得更舒适，并设有咖啡馆以增加客流。Tibal预测，只要把顾客吸引进店，产品自然会卖出去。但到2009年，这个想法显然失败了，门店一直空荡荡的。顾客抱怨新店像老年活动中心，提醒他们自己正在衰老。",
+        "paragraphId": "p1-low-84-p2",
+        "blockId": "passage-main"
       },
       {
-        "label": "Expert 1 - Core Diagnosis",
-        "text": "Donna Sturgess 认为 TF 的关键失误是只看“表层态度”，忽视消费者潜意识联想与情绪机制。她强调消费者与品牌的关系本质上是情绪性的，情绪会触发或阻断购买，因此只靠显性问卷很容易误判。"
+        "label": "专家介绍译文",
+        "text": "专家1：Donna Sturgess，葛兰素史克全球创新负责人。",
+        "paragraphId": "p1-low-84-p3",
+        "blockId": "passage-main"
       },
       {
-        "label": "Expert 1 - Parallel Case",
-        "text": "她以减重药 Alli 为例：这类产品同样触发用户负面自我感受，若处理不好，用户会因羞耻或抗拒而放弃购买/使用。应对方式是把情绪策略嵌入全流程，包括命名和包装。"
+        "label": "Paragraph 3",
+        "text": "这个团队的顾客研究，是忽略消费者头脑中潜意识联想的典型案例。Tibal和管理层只看到了表面态度。由于这些态度只占消费者整体反应的一小部分，管理层不明白销量不佳的原因。企业必须理解，每位顾客都会在情感上与品牌建立联系，正是这些情感触发或阻碍购买。",
+        "paragraphId": "p1-low-84-p4",
+        "blockId": "passage-main"
       },
       {
-        "label": "Expert 1 - Research Methods",
-        "text": "她说明研究方法不必复杂但要更贴近真实情境，例如一对一访谈、入户观察消费者行为等。重点是抓住“行为和情绪线索”，而非只收集口头态度。"
+        "label": "Paragraph 4",
+        "text": "因此，多年来我们一直重视品牌背后的情感策略。辅助减重药物Alli（发音同“ally”，意为伙伴）就是一个好例子。它涉及一个高度情绪化的问题，所以营销时，我们遇到了与TF新门店相同的挑战：仅仅想到购买产品，就会提醒顾客自己有不愿面对的问题。TF’s Nextstage涉及年龄和体弱，Alli则涉及超重及其后果。消费者的负面感受可能使他们不愿开始或坚持节食。因此，经过广泛市场调查后，我们采取多项措施，在整个产品使用过程中融入情感因素。",
+        "paragraphId": "p1-low-84-p5",
+        "blockId": "passage-main"
       },
       {
-        "label": "Expert 2 - Branding Principle",
-        "text": "Alex Lee 给出的原则是：消费者（尤其 60+）倾向购买与“理想中的自己”相匹配的品牌，而不是“现实中的自己”。这与冲浪装备广告总拍冲浪者而非普通购物者是同一逻辑。"
+        "label": "Paragraph 5",
+        "text": "首先，我们选了一个听起来像热心伙伴的名字。我们还希望容器既美观又实用，不仅能装药，之后还能用于存放饮食指南和食谱。传统市场研究不太可能揭示这类想法，所以我们采用各种方法。即使是一对一访谈，或走进人们家中观察行为的民族志观察等简单方法，也能提供有价值的数据。",
+        "paragraphId": "p1-low-84-p6",
+        "blockId": "passage-main"
       },
       {
-        "label": "Expert 2 - OXO Practice",
-        "text": "OXO 通过 focus groups 发现，用户会把品牌和“健康、活力”形象关联。尽管产品设计确实照顾老年人与视力/手部能力下降人群，公司也避免在营销中直接把产品定义成“辅助工具”，以免损伤品牌吸引力。"
+        "label": "专家介绍译文",
+        "text": "专家2：Alex Lee，OXO International总裁，该公司生产OXO Good Grips家居用品。",
+        "paragraphId": "p1-low-84-p7",
+        "blockId": "passage-main"
       },
       {
-        "label": "Expert 2 - Practical Research Advice",
-        "text": "他强调调研不必过度复杂，简单大厅问卷也能挖到洞见；同时管理者的商业直觉仍有价值。对于 TF，直觉本可提示：60+ 人群并不愿支持一个要求他们“按年龄行事”的品牌。"
+        "label": "Paragraph 6",
+        "text": "这家零售商只要牢记一条适用于一般消费者、尤其适用于60岁以上人群的原则，就能重回正轨：吸引他们的是与自己希望成为的那类人相联系的品牌，而不是与实际的自己相联系的品牌。因此，冲浪装备广告展示的是冲浪者，而不是穿着这些产品去购物的城市居民。",
+        "paragraphId": "p1-low-84-p8",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "几年前，我们想了解“让物品更易用”的设计理念能在多大程度上帮助公司从核心的厨房工具业务拓展至其他产品，这让我再次想到这条原则。我们组织焦点小组，让参与者看人物照片，挑出他们认为会使用和不会使用我们产品的人。大家始终把看起来健康的人归为用户，把显老、无趣的人归为非用户。但这些本身都拥有我们产品的参与者，外表其实更像后一类人。",
+        "paragraphId": "p1-low-84-p9",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "开发新设计时，我们充分考虑老年用户以及视力或手部灵活性下降者的需求，但仍努力提供能吸引二十多岁和三十多岁人群的产品。我们认为，把产品称作辅助工具，只会损害品牌在顾客心中的形象。因此，我们追求让尽可能广泛的人群都能舒适使用产品的“通用设计”理念，却从不在营销定位中明确宣扬它。",
+        "paragraphId": "p1-low-84-p10",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 9",
+        "text": "我们发现，市场调查不必非常复杂。例如，我们在办公楼大堂进行简单调查，用免费产品换取人们的意见。有人可能说这不科学，但我们用这种方式获得过很好的洞见。有时，最重要的信号来自管理者自身的直觉。对Tibal Fisher而言，直觉本可告诉他调查和焦点小组未能揭示的事情：60岁以上的人，不会支持一家期待他们按年龄行事的企业。",
+        "paragraphId": "p1-low-84-p11",
+        "blockId": "passage-main"
       }
     ],
     "questionExplanations": [

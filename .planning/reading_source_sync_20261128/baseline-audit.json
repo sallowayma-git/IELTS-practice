@@ -1,0 +1,338 @@
+{
+  "checks": 282,
+  "total": 1617,
+  "mapped": 1446,
+  "unresolved": [
+    {
+      "id": "p1-high-171",
+      "labels": [
+        "Paragraph 5-6",
+        "段落 6"
+      ]
+    },
+    {
+      "id": "p1-high-200",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D",
+        "Paragraph E"
+      ]
+    },
+    {
+      "id": "p1-high-211",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-high-216",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D",
+        "Paragraph E",
+        "Paragraph F"
+      ]
+    },
+    {
+      "id": "p1-high-227",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D",
+        "Paragraph E",
+        "Paragraph F",
+        "Paragraph G"
+      ]
+    },
+    {
+      "id": "p1-high-27",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-low-11",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-low-113",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D",
+        "Paragraph E",
+        "Paragraph F",
+        "Paragraph G"
+      ]
+    },
+    {
+      "id": "p1-low-116",
+      "labels": [
+        "段落 1"
+      ]
+    },
+    {
+      "id": "p1-low-138",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4",
+        "Paragraph 5",
+        "Paragraph 6",
+        "Paragraph 7",
+        "Paragraph 8",
+        "Paragraph 9"
+      ]
+    },
+    {
+      "id": "p1-low-30",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-low-40",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-low-45",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-low-46",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4",
+        "Paragraph 5",
+        "Paragraph 6",
+        "Paragraph 7",
+        "Paragraph 8",
+        "Paragraph 9",
+        "Paragraph 10"
+      ]
+    },
+    {
+      "id": "p1-low-47",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-low-48",
+      "labels": [
+        "第一段",
+        "第二段",
+        "第三段",
+        "第四段",
+        "第五段",
+        "第六段",
+        "第七段",
+        "第八段",
+        "第九段",
+        "第十段"
+      ]
+    },
+    {
+      "id": "p1-low-72",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D"
+      ]
+    },
+    {
+      "id": "p1-low-84",
+      "labels": [
+        "Case Background",
+        "Failure Outcome",
+        "Expert 1 - Core Diagnosis",
+        "Expert 1 - Parallel Case",
+        "Expert 1 - Research Methods",
+        "Expert 2 - Branding Principle",
+        "Expert 2 - OXO Practice",
+        "Expert 2 - Practical Research Advice"
+      ]
+    },
+    {
+      "id": "p1-medium-115",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D",
+        "Paragraph E"
+      ]
+    },
+    {
+      "id": "p1-medium-119",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4",
+        "Paragraph 5",
+        "Paragraph 6",
+        "Paragraph 7",
+        "Paragraph 8-9"
+      ]
+    },
+    {
+      "id": "p1-medium-20",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4",
+        "Paragraph 5",
+        "Paragraph 6"
+      ]
+    },
+    {
+      "id": "p2-high-09",
+      "labels": [
+        "段落 1"
+      ]
+    },
+    {
+      "id": "p2-high-134",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C"
+      ]
+    },
+    {
+      "id": "p2-high-201",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D",
+        "Paragraph E",
+        "Paragraph F"
+      ]
+    },
+    {
+      "id": "p2-medium-146",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4",
+        "Paragraph 5",
+        "Paragraph 6"
+      ]
+    },
+    {
+      "id": "p2-medium-213",
+      "labels": [
+        "Paragraph A",
+        "Paragraph B",
+        "Paragraph C",
+        "Paragraph D",
+        "Paragraph E",
+        "Paragraph F",
+        "Paragraph G"
+      ]
+    },
+    {
+      "id": "p3-high-150",
+      "labels": [
+        "Paragraph 1（Description of the Study）",
+        "Paragraph 2-3（Methodological Issues）",
+        "Paragraph 4-6（Lessons to consider）",
+        "Paragraph 7（Conclusion）"
+      ]
+    },
+    {
+      "id": "p3-high-173",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4"
+      ]
+    },
+    {
+      "id": "p3-high-189",
+      "labels": [
+        "段落 1",
+        "Paragraph 5"
+      ]
+    },
+    {
+      "id": "p3-low-166",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4",
+        "Paragraph 5",
+        "Paragraph 6",
+        "Paragraph 7"
+      ]
+    },
+    {
+      "id": "p3-low-55",
+      "labels": [
+        "Packaging",
+        "Design considerations",
+        "Safety and compliance",
+        "Design principles and guidelines",
+        "Innovation"
+      ]
+    },
+    {
+      "id": "p3-medium-154",
+      "labels": [
+        "Paragraph 1",
+        "Paragraph 2",
+        "Paragraph 3",
+        "Paragraph 4",
+        "Paragraph 5",
+        "Paragraph 6",
+        "Paragraph 7",
+        "Paragraph 8",
+        "Paragraph 9",
+        "Paragraph 10"
+      ]
+    }
+  ]
+}

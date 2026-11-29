@@ -266,6 +266,9 @@ def run(browser, base):
         expect(page.locator('.reading-passage-explanation')).to_have_count(9)
         assert page.locator('.reading-passage-explanation .reading-explanation-card__label').all_text_contents() == [
             f'Paragraph {letter}' for letter in 'ABCDEFGHI']
+        assert page.locator('[data-reading-inline-note]').evaluate_all('''nodes => nodes.every(node =>
+            node.closest('.passage-block') && node.previousElementSibling.tagName === 'P')'''), 'translations must follow original paragraphs'
+        expect(page.locator('[data-reading-official-passage-explanations]')).to_have_count(0)
         page.locator('#exit-btn').click()
         page.wait_for_url(f'{base}/#/')
     print('PASS: timer pause/resume persistence, all paragraph explanations, and Exit navigation')

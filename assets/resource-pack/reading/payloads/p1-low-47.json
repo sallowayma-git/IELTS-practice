@@ -4,19 +4,19 @@
   "meta": {
     "title": "The Burgess Shale fossils 伯吉斯页岩",
     "category": "P1",
-    "frequency": "high",
+    "frequency": "low",
     "pdfFilename": "140. P1 - The Burgess Shale fossils 伯吉斯页岩.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/140. P1 - The Burgess Shale fossils 伯吉斯页岩/",
     "legacyFilename": "140. P1 - The Burgess Shale fossils 伯吉斯页岩.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-11"
   },
   "passage": {
     "blocks": [
       {
         "blockId": "passage-main",
         "kind": "html",
-        "html": "<h2>READING PASSAGE 1</h2>\n            <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n            \n            <h3>The Burgess Shale fossils</h3>\n            <h4>Fauna vanished with a whimper, not a bang</h4>\n            \n            <p>Some discoveries are so unusual it takes decades and sometimes even centuries to understand their full significance. One such discovery is the fossil bed known as the Burgess Shale, which contains a record of bizarre creatures that lived 505 million years ago. It was discovered in the Canadian Rockies over a century ago, and was popularized in 1989 in a book, <em>Wonderful Life</em>, by Stephen Jay Gould, an American paleontologist.</p>\n            <p>The Burgess Shale fossils were created at a time when the future Canadian land mass was situated near the Earth's equator. The creatures were preserved when an entire marine ecosystem was buried in mud that eventually hardened and became exposed hundreds of millions of years later in an outcrop of the Rocky Mountains. American paleontologist Charles Walcott, following reports of fabulous fossil finds by construction workers on a Canadian railway who were digging in the mountains in the late 19th century, is said to have tripped over a block of shale in 1909 that revealed the area's remarkable supply of specimens. It has long been believed that the curious fauna that lived there vanished in a series of extinctions because the fossil record ends abruptly. But that no longer appears to be the case.</p>\n            <p>The Burgess Shale began to form soon after a period known as the Cambrian explosion, when most major groups of complex animals arose over a surprisingly short period. Before 560 million years ago, most living things were either individual cells or simple colonies of cells. Then, and for reasons that remain a mystery, life massively diversified and became ever more complex as the rate of evolution increased. An unusual feature of the Burgess Shale is that it is one of the earliest fossil beds to contain impressions of soft body parts alongside the remains of bones and shells, which is highly unusual.</p>\n            <p>Although the fossil bed was discovered on a mountain, these animals originally existed below an ocean, the bed of which was later pushed up to create the Rockies. Nobody knows exactly why they were so well preserved. One possibility is that the creatures were buried quickly and in conditions that were hostile to the bacteria that cause decomposition of soft body parts.</p>\n            <p>Those who first worked on the Burgess Shale, unearthing 65,000 specimens over a 14-year period up to 1924, assumed that the fossils came from extinct members of groups of animals in existence today. This turned out to be misleading because many of the creatures are so unusual that they are still difficult to classify.</p>\n            <p>One such example is Opabinia, a creature that grew to about 8 cm (3 inches), had five eyes, a body that was a series of lobes, a tail in the shape of a fan, and that ate using a proboscis.</p>\n            <p>The proboscis had a set of grasping claws on the end, with which it grabbed food and stuffed it into its mouth. Nectocaris, meanwhile, could be mistaken for a leech, but with fins and tentacles. Weirdest of all was Hallucigenia, described by paleontologist Simon Conway Morris, when he re-examined Walcott's specimens in 1979. With its multiplicity of spines and tentacles, little about Hallucigenia made sense, but scientists hypothesized that the spines were legs that helped it move and the tentacles were for feeding. Like an abstract painting, its orientation is a mystery at first, making it difficult to work out which way up it went, which hole food went into, and which hole food came out of.</p>\n            <p>Paleontologists had long thought that many of the Burgess Shale animals were examples of experiments in evolution. In other words, entirely new forms of life that did not survive or lead to other groups or species. Hallucigenia, ironically, turned out to be the exception that proved the rule. It is now thought to be an ancestor of the modern group of arthropods, which includes everything from flies and butterflies to centipedes and crabs.</p>\n            <p>Now another misconception has been quashed. Writing in <em>Nature</em> recently, Peter Van Roy of Yale University in the United States and his colleagues suggest that the sudden absence of such crazy soft-bodied fossils does not indicate a mass extinction, but merely an end to the unusual local circumstances that caused the creatures to be preserved. In an area of the Atlas Mountains of Morocco, Van Roy's team of researchers has found another diverse (and sometimes bizarre) assemblage of soft-bodied organisms from a period after the Burgess Shale was formed. One discovery includes something that may be a stalked barnacle. This suggests that the evolution of such complex life went on uninterrupted. For its part, the Burgess Shale continues to produce an astonishing array of indefinable creatures faster than paleontologists can examine them. The world still has plenty to learn about this wonderful life.</p>\n            \n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
+        "html": "<h2>READING PASSAGE 1</h2>\n            <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n            \n            <h3>The Burgess Shale fossils</h3>\n            <h4>Fauna vanished with a whimper, not a bang</h4>\n            \n            <p id=\"p1-low-47-p1\">Some discoveries are so unusual it takes decades and sometimes even centuries to understand their full significance. One such discovery is the fossil bed known as the Burgess Shale, which contains a record of bizarre creatures that lived 505 million years ago. It was discovered in the Canadian Rockies over a century ago, and was popularized in 1989 in a book, <em>Wonderful Life</em>, by Stephen Jay Gould, an American paleontologist.</p>\n            <p id=\"p1-low-47-p2\">The Burgess Shale fossils were created at a time when the future Canadian land mass was situated near the Earth's equator. The creatures were preserved when an entire marine ecosystem was buried in mud that eventually hardened and became exposed hundreds of millions of years later in an outcrop of the Rocky Mountains. American paleontologist Charles Walcott, following reports of fabulous fossil finds by construction workers on a Canadian railway who were digging in the mountains in the late 19th century, is said to have tripped over a block of shale in 1909 that revealed the area's remarkable supply of specimens. It has long been believed that the curious fauna that lived there vanished in a series of extinctions because the fossil record ends abruptly. But that no longer appears to be the case.</p>\n            <p id=\"p1-low-47-p3\">The Burgess Shale began to form soon after a period known as the Cambrian explosion, when most major groups of complex animals arose over a surprisingly short period. Before 560 million years ago, most living things were either individual cells or simple colonies of cells. Then, and for reasons that remain a mystery, life massively diversified and became ever more complex as the rate of evolution increased. An unusual feature of the Burgess Shale is that it is one of the earliest fossil beds to contain impressions of soft body parts alongside the remains of bones and shells, which is highly unusual.</p>\n            <p id=\"p1-low-47-p4\">Although the fossil bed was discovered on a mountain, these animals originally existed below an ocean, the bed of which was later pushed up to create the Rockies. Nobody knows exactly why they were so well preserved. One possibility is that the creatures were buried quickly and in conditions that were hostile to the bacteria that cause decomposition of soft body parts.</p>\n            <p id=\"p1-low-47-p5\">Those who first worked on the Burgess Shale, unearthing 65,000 specimens over a 14-year period up to 1924, assumed that the fossils came from extinct members of groups of animals in existence today. This turned out to be misleading because many of the creatures are so unusual that they are still difficult to classify.</p>\n            <p id=\"p1-low-47-p6\">One such example is Opabinia, a creature that grew to about 8 cm (3 inches), had five eyes, a body that was a series of lobes, a tail in the shape of a fan, and that ate using a proboscis.</p>\n            <p id=\"p1-low-47-p7\">The proboscis had a set of grasping claws on the end, with which it grabbed food and stuffed it into its mouth. Nectocaris, meanwhile, could be mistaken for a leech, but with fins and tentacles. Weirdest of all was Hallucigenia, described by paleontologist Simon Conway Morris, when he re-examined Walcott's specimens in 1979. With its multiplicity of spines and tentacles, little about Hallucigenia made sense, but scientists hypothesized that the spines were legs that helped it move and the tentacles were for feeding. Like an abstract painting, its orientation is a mystery at first, making it difficult to work out which way up it went, which hole food went into, and which hole food came out of.</p>\n            <p id=\"p1-low-47-p8\">Paleontologists had long thought that many of the Burgess Shale animals were examples of experiments in evolution. In other words, entirely new forms of life that did not survive or lead to other groups or species. Hallucigenia, ironically, turned out to be the exception that proved the rule. It is now thought to be an ancestor of the modern group of arthropods, which includes everything from flies and butterflies to centipedes and crabs.</p>\n            <p id=\"p1-low-47-p9\">Now another misconception has been quashed. Writing in <em>Nature</em> recently, Peter Van Roy of Yale University in the United States and his colleagues suggest that the sudden absence of such crazy soft-bodied fossils does not indicate a mass extinction, but merely an end to the unusual local circumstances that caused the creatures to be preserved. In an area of the Atlas Mountains of Morocco, Van Roy's team of researchers has found another diverse (and sometimes bizarre) assemblage of soft-bodied organisms from a period after the Burgess Shale was formed. One discovery includes something that may be a stalked barnacle. This suggests that the evolution of such complex life went on uninterrupted. For its part, the Burgess Shale continues to produce an astonishing array of indefinable creatures faster than paleontologists can examine them. The world still has plenty to learn about this wonderful life.</p>\n            \n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
       }
     ]
   },
@@ -126,20 +126,58 @@
     },
     "passageNotes": [
       {
-        "label": "Paragraph A",
-        "text": "伯吉斯页岩是加拿大落基山脉中最著名的化石遗址之一。它于 1909 年由美国古生物学家查尔斯・都利特・沃尔科特发现。该遗址包含了 5 亿多年前寒武纪时期的海洋生物化石，为了解早期动物生命提供了独特的窗口。"
+        "label": "Paragraph 1",
+        "text": "有些发现十分奇特，需要几十年甚至几个世纪才能充分理解其意义。伯吉斯页岩化石层就是其中之一，它记录了生活在5.05亿年前的奇异生物。这个化石层一个多世纪前发现于加拿大落基山脉，1989年，美国古生物学家斯蒂芬·杰伊·古尔德的《奇妙的生命》一书使它广为人知。",
+        "paragraphId": "p1-low-47-p1",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph B",
-        "text": "伯吉斯页岩的特殊之处在于它保存了软体组织的化石。大多数化石只保存了骨骼、壳或牙齿等硬部分，但伯吉斯页岩的化石条件异常优越，使得生物的软部分也被保存下来。这为科学家提供了关于寒武纪生物形态和行为的宝贵信息。"
+        "label": "Paragraph 2",
+        "text": "伯吉斯页岩化石形成时，后来成为加拿大的陆块位于地球赤道附近。整个海洋生态系统被泥土掩埋，泥土最终硬化，数亿年后在落基山脉的岩石露头中显现出来，生物因而得以保存。19世纪末，加拿大铁路工人在山中挖掘时报告了惊人的化石发现。美国古生物学家查尔斯·沃尔科特据此前往考察，据说他于1909年被一块页岩绊倒，从而发现了当地丰富的标本。因为化石记录突然中断，人们长期认为，这些奇特动物在一系列灭绝事件中消失了。但现在看来，情况似乎并非如此。",
+        "paragraphId": "p1-low-47-p2",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph C",
-        "text": "在伯吉斯页岩中发现的许多生物与现代生物完全不同。例如，欧巴宾海蝎有五个眼睛和一个像吸尘器喷嘴一样的长鼻子。奇虾是一种大型捕食者，体长可达一米，是当时海洋中的顶级掠食者。这些奇特的生物展示了寒武纪生命大爆发期间的生物多样性。"
+        "label": "Paragraph 3",
+        "text": "伯吉斯页岩开始形成于“寒武纪大爆发”之后不久。在那一时期，大多数复杂动物的主要类群在短得惊人的时间里出现。5.6亿年前，大部分生物仍是单细胞或简单的细胞群落。随后，由于至今不明的原因，进化速度加快，生命大幅分化并变得越来越复杂。伯吉斯页岩的特别之处在于，它是最早同时含有软体部分印痕以及骨骼、外壳遗存的化石层之一，这极为罕见。",
+        "paragraphId": "p1-low-47-p3",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph D",
-        "text": "伯吉斯页岩的发现对进化生物学产生了深远影响。它支持了寒武纪生命大爆发的理论，即在相对较短的地质时间内，大多数主要动物门突然出现。这一发现挑战了达尔文渐进进化的观点，并引发了关于进化速率的持续辩论。"
+        "label": "Paragraph 4",
+        "text": "虽然化石层是在山上发现的，这些动物最初却生活在海洋之下；后来海床隆起，形成了落基山脉。没有人确切知道它们为何保存得如此完好。一种可能是，生物很快被掩埋，而当时的环境又不利于分解软组织的细菌生存。",
+        "paragraphId": "p1-low-47-p4",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "最早研究伯吉斯页岩的人在截至1924年的14年中挖出了65000件标本。他们以为这些化石属于现存动物类群中已经灭绝的成员。后来发现，这个假设具有误导性，因为其中许多生物太过奇特，至今仍难以分类。",
+        "paragraphId": "p1-low-47-p5",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "欧巴宾海蝎就是一例。它长约8厘米（3英寸），有五只眼睛，身体由一系列叶状部分组成，尾巴呈扇形，并用长吻取食。",
+        "paragraphId": "p1-low-47-p6",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "这条长吻末端有一组抓握用的爪，能抓住食物并塞入口中。与此同时，Nectocaris看起来像水蛭，却有鳍和触手。最奇怪的是怪诞虫：古生物学家西蒙·康威·莫里斯于1979年重新检查沃尔科特的标本时描述了它。它有众多棘刺和触手，身体结构令人费解。科学家猜测，棘刺是帮助移动的腿，而触手用于进食。它就像一幅抽象画，最初连朝向都无法确定，更难判断哪边朝上、食物从哪个孔进入、又从哪个孔排出。",
+        "paragraphId": "p1-low-47-p7",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "古生物学家长期认为，许多伯吉斯页岩动物是进化实验的例子，也就是一些未能存活下来、也没有演化成其他类群或物种的全新生命形式。具有讽刺意味的是，怪诞虫成了一个反证式的例外。人们如今认为，它是现代节肢动物类群的祖先之一，这个类群包括苍蝇、蝴蝶、蜈蚣和螃蟹等动物。",
+        "paragraphId": "p1-low-47-p8",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 9",
+        "text": "现在，另一个误解也被推翻了。美国耶鲁大学的彼得·范·罗伊及其同事近日在《自然》上指出，这些奇异软体动物的化石突然消失，并不表示发生了大灭绝，而只是使它们得以保存的特殊地方环境结束了。范·罗伊的研究团队在摩洛哥阿特拉斯山脉的一个地区，发现了伯吉斯页岩形成之后的另一批多样且有时古怪的软体生物化石，其中一件可能是有柄藤壶。这说明，此类复杂生命的进化一直在持续。伯吉斯页岩本身也仍在不断提供数量惊人、难以归类的生物，其发现速度超过了古生物学家的研究速度。对于这些奇妙的生命，世界仍有许多东西需要了解。",
+        "paragraphId": "p1-low-47-p9",
+        "blockId": "passage-main"
       }
     ],
     "questionExplanations": [

@@ -16,7 +16,7 @@
       {
         "blockId": "passage-main",
         "kind": "html",
-        "html": "<h2>READING PASSAGE 2</h2>\n            <p>You should spend about 20 minutes on Questions 14–26, which are based on Reading Passage 2 below.</p>\n            \n            <h3>Early Approaches to Organisational Design</h3>\n            <h5>A review of the classical and neoclassical theories of organisational structures</h5>\n            \n            <p>Determining the 'best' type of organisational structure for a particular situation has long been an important task for managers in all types of organisations. All structures have advantages and disadvantages and managers face the challenge of developing the most appropriate design for changing circumstances.</p>\n            \n            <h4>The Classical Approach</h4>\n            <p>Early management writers attempted to approach organisational design using a set of principles that would make an organisational structure perform efficiently in most situations, independent of external conditions and internal objectives. The sociologist Max Weber and management writers Frederick Taylor and Henri Fayol were major contributors to this so-called classical approach. They believed that the most efficient organisations had a legalised, formal and hierarchical structure called a ‘bureaucracy'. Members of the organisation were guided by a sense of duty to the organisation and by a set of rational rules and regulations. According to Weber, such organisations were characterised by the specialisation of tasks, appointment by merit, and an impersonal climate.</p>\n            <p>Today the word 'bureaucracy' sometimes has negative connotations. Early management writers, however, commended bureaucracy as an organisational design for its rationality, rules for decision-making, clear chain of command, and promotion of people based on ability and experience, rather than favouritism or whim. Weber also believed that clearly specified authority and responsibility made performance easier to evaluate and reward.</p>\n            \n            <h4>Criticism of the Classical Approach</h4>\n            <p>Weber, Taylor and Fayol developed their theories when organisations that resembled this bureaucratic model were modern and efficient. It became evident, however, that some of the major advantages of the bureaucratic structure could become disadvantages if the theory were applied dogmatically. For example, the safeguards against favouritism could be rigidly imposed by adhering excessively to rules, resulting in both managers and subordinates becoming depersonalised.</p>\n            <p>The classical approach has been criticised from two major perspectives. First, the theory may not have a basis in reality. Have organisations like those described by Weber and the others ever existed? Second, it claims that organisations designed and managed according to bureaucratic principles will enjoy the predicted benefits. But critics argue that the world no longer fits the assumptions in Weber's model (if it ever did), and so a bureaucracy might not yield beneficial results.</p>\n            <p>Early human relations researchers and behavioural scientists attempted to deal with the major inadequacy of the classical bureaucratic model: neglect of the human element. They argued that an industrial organisation has two objectives: economic effectiveness and employee satisfaction. They also wrote that the bureaucratic structure could be improved by permitting more subordinate participation in decision-making. Because these researchers tried to improve, and not reject, the classical model, they are sometimes called neoclassical theorists and include Douglas McGregor, Chris Argyris and Rensis Likert.</p>\n            \n            <h4>The Neoclassical Approach</h4>\n            <p>McGregor believed that the vertical division of labour that characterised bureaucratic organisations was derived from negative and false assumptions about workers which he called Theory X. Managers assume lower-level employees lack ambition and need orders to work effectively. The rigid formal hierarchy is designed to maintain managers' power over subordinates. Decision-making takes place at upper levels of management while the decisions are carried out by people at lower levels. McGregor argued that organisations based instead on Theory Y assumptions use their members' potential. Theory Y assumes that most people find work satisfying, commit themselves willingly to organisational goals and seek responsibility. Members have more independence than in bureaucratic organisations and lower-level participation in decision-making is encouraged.</p>\n            <p>Argyris was concerned that managers in bureaucratic organisations had near-total responsibility for controlling their subordinates' work. He argued that managerial domination makes subordinates passive and dependent, and decreases their sense of responsibility and self-control. Argyris argued for an alternative organisational design that acknowledged human needs and feelings, and increased workers' satisfaction. Like McGregor, he favoured giving subordinates more independence and decision-making power to create a more informal organisational culture.</p>\n            <p>Likert shared the perspectives of McGregor and Argyris. In his research, he found that managers who encouraged their subordinates could motivate them more than traditional authoritarian managers. Likert based his model of four possible systems on these findings. In System 1, power and authority are distributed strictly according to the classical management subordinate relationship: a manager gives orders to lower-level members. In System 4 organisations, by contrast, there is extensive participation in decision-making and problem-solving groups. Some individuals in each group also belong to other work groups to ensure communication between them. System 4 represents Likert's view of an ideal organisation.</p>\n\n            <h4>Criticisms of the Neoclassical Approach</h4>\n            <p>The neoclassical approach to organisational design compensates for limitations in the traditional classical model, but it has also been criticised. First, the neoclassicists share the classical assumption that there is one best way to design an organisation. They overlook environmental, technological, and other variables that might affect an organisation's design, and overemphasise psychological and behavioural variables. Second, Theories X and Y oversimplify human motivation and neglect individual differences. Not everyone is motivated by the non-monetary aspects of work, nor is all work satisfying. Finally, the coordination of work groups to achieve organisational goals may be more difficult than the neoclassicists suggest, particularly when the objectives of lower-level employees are not consistent with those of upper-level managers.</p>\n            \n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
+        "html": "<h2>READING PASSAGE 2</h2>\n            <p>You should spend about 20 minutes on Questions 14–26, which are based on Reading Passage 2 below.</p>\n            \n            <h3>Early Approaches to Organisational Design</h3>\n            <h5 id=\"p2-high-09-heading-1\">A review of the classical and neoclassical theories of organisational structures</h5>\n            \n            <p id=\"p2-high-09-p1\">Determining the 'best' type of organisational structure for a particular situation has long been an important task for managers in all types of organisations. All structures have advantages and disadvantages and managers face the challenge of developing the most appropriate design for changing circumstances.</p>\n            \n            <h4 id=\"p2-high-09-heading-2\">The Classical Approach</h4>\n            <p id=\"p2-high-09-p2\">Early management writers attempted to approach organisational design using a set of principles that would make an organisational structure perform efficiently in most situations, independent of external conditions and internal objectives. The sociologist Max Weber and management writers Frederick Taylor and Henri Fayol were major contributors to this so-called classical approach. They believed that the most efficient organisations had a legalised, formal and hierarchical structure called a ‘bureaucracy'. Members of the organisation were guided by a sense of duty to the organisation and by a set of rational rules and regulations. According to Weber, such organisations were characterised by the specialisation of tasks, appointment by merit, and an impersonal climate.</p>\n            <p id=\"p2-high-09-p3\">Today the word 'bureaucracy' sometimes has negative connotations. Early management writers, however, commended bureaucracy as an organisational design for its rationality, rules for decision-making, clear chain of command, and promotion of people based on ability and experience, rather than favouritism or whim. Weber also believed that clearly specified authority and responsibility made performance easier to evaluate and reward.</p>\n            \n            <h4 id=\"p2-high-09-heading-3\">Criticism of the Classical Approach</h4>\n            <p id=\"p2-high-09-p4\">Weber, Taylor and Fayol developed their theories when organisations that resembled this bureaucratic model were modern and efficient. It became evident, however, that some of the major advantages of the bureaucratic structure could become disadvantages if the theory were applied dogmatically. For example, the safeguards against favouritism could be rigidly imposed by adhering excessively to rules, resulting in both managers and subordinates becoming depersonalised.</p>\n            <p id=\"p2-high-09-p5\">The classical approach has been criticised from two major perspectives. First, the theory may not have a basis in reality. Have organisations like those described by Weber and the others ever existed? Second, it claims that organisations designed and managed according to bureaucratic principles will enjoy the predicted benefits. But critics argue that the world no longer fits the assumptions in Weber's model (if it ever did), and so a bureaucracy might not yield beneficial results.</p>\n            <p id=\"p2-high-09-p6\">Early human relations researchers and behavioural scientists attempted to deal with the major inadequacy of the classical bureaucratic model: neglect of the human element. They argued that an industrial organisation has two objectives: economic effectiveness and employee satisfaction. They also wrote that the bureaucratic structure could be improved by permitting more subordinate participation in decision-making. Because these researchers tried to improve, and not reject, the classical model, they are sometimes called neoclassical theorists and include Douglas McGregor, Chris Argyris and Rensis Likert.</p>\n            \n            <h4 id=\"p2-high-09-heading-4\">The Neoclassical Approach</h4>\n            <p id=\"p2-high-09-p7\">McGregor believed that the vertical division of labour that characterised bureaucratic organisations was derived from negative and false assumptions about workers which he called Theory X. Managers assume lower-level employees lack ambition and need orders to work effectively. The rigid formal hierarchy is designed to maintain managers' power over subordinates. Decision-making takes place at upper levels of management while the decisions are carried out by people at lower levels. McGregor argued that organisations based instead on Theory Y assumptions use their members' potential. Theory Y assumes that most people find work satisfying, commit themselves willingly to organisational goals and seek responsibility. Members have more independence than in bureaucratic organisations and lower-level participation in decision-making is encouraged.</p>\n            <p id=\"p2-high-09-p8\">Argyris was concerned that managers in bureaucratic organisations had near-total responsibility for controlling their subordinates' work. He argued that managerial domination makes subordinates passive and dependent, and decreases their sense of responsibility and self-control. Argyris argued for an alternative organisational design that acknowledged human needs and feelings, and increased workers' satisfaction. Like McGregor, he favoured giving subordinates more independence and decision-making power to create a more informal organisational culture.</p>\n            <p id=\"p2-high-09-p9\">Likert shared the perspectives of McGregor and Argyris. In his research, he found that managers who encouraged their subordinates could motivate them more than traditional authoritarian managers. Likert based his model of four possible systems on these findings. In System 1, power and authority are distributed strictly according to the classical management subordinate relationship: a manager gives orders to lower-level members. In System 4 organisations, by contrast, there is extensive participation in decision-making and problem-solving groups. Some individuals in each group also belong to other work groups to ensure communication between them. System 4 represents Likert's view of an ideal organisation.</p>\n\n            <h4 id=\"p2-high-09-heading-5\">Criticisms of the Neoclassical Approach</h4>\n            <p id=\"p2-high-09-p10\">The neoclassical approach to organisational design compensates for limitations in the traditional classical model, but it has also been criticised. First, the neoclassicists share the classical assumption that there is one best way to design an organisation. They overlook environmental, technological, and other variables that might affect an organisation's design, and overemphasise psychological and behavioural variables. Second, Theories X and Y oversimplify human motivation and neglect individual differences. Not everyone is motivated by the non-monetary aspects of work, nor is all work satisfying. Finally, the coordination of work groups to achieve organisational goals may be more difficult than the neoclassicists suggest, particularly when the objectives of lower-level employees are not consistent with those of upper-level managers.</p>\n            \n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
       }
     ]
   },
@@ -141,8 +141,94 @@
     },
     "passageNotes": [
       {
-        "label": "段落 1",
-        "text": "古典与新古典组织结构理论的回顾\n为特定情况确定“最佳”类型的组织结构，长期以来一直是各类组织管理者的重要任务。所有结构都有其优缺点，管理者面临着为不断变化的环境设计最合适结构的挑战。\n古典方法\n早期的管理学者试图用一套原则来处理组织设计，这些原则将使组织结构在大多数情况下高效运作，而不受外部条件和内部目标的影响。社会学家马克斯·韦伯以及管理学者弗雷德里克·泰勒和亨利·法约尔是这种所谓古典方法的主要贡献者。他们认为，最有效的组织拥有一个合法化、正式化和等级化的结构，称为“官僚制”。组织的成员受对组织的责任感以及一套理性的规章制度的指导。根据韦伯的说法，这类组织的特点是任务专业化、择优任命和非个人化的氛围。\n今天，“官僚制”这个词有时带有负面含义。然而，早期的管理学者称赞官僚制作为一种组织设计的合理性、决策规则、清晰的指挥链，以及基于能力和经验而非偏袒或心血来潮的人员晋升。韦伯还认为，明确规定的权力和责任使绩效更容易评估和奖励。\n对古典方法的批评\n韦伯、泰勒和法约尔是在类似于这种官僚模型的组织既现代又高效的时代发展他们的理论的。然而，后来变得明显的是，如果该理论被教条地应用，官僚结构的一些主要优点可能会变成缺点。例如，反对偏袒的保障措施可能会因为过度遵守规则而变得僵化，导致管理者和下属都变得非人性化。\n古典方法受到了两个主要角度的批评。首先，该理论可能没有现实基础。像韦伯和其他人描述的那样的组织是否真的存在过？其次，它声称根据官僚原则设计和管理的组织将享有预期的好处。但批评者认为，世界不再符合韦伯模型中的假设（如果曾经符合过的话），因此官僚制可能不会产生有益的结果。\n早期的人际关系研究者和行为科学家试图处理古典官僚模型的主要不足之处：对人的因素的忽视。他们认为，一个工业组织有两个目标：经济效益和员工满意度。他们还写道，通过允许下属更多地参与决策，可以改进官僚结构。因为这些研究者试图改进而非拒绝古典模型，他们有时被称为新古典理论家，其中包括道格拉斯·麦格雷戈、克里斯·阿吉里斯和伦西斯·利克特。\n新古典方法\n麦格雷戈认为，官僚组织特有的垂直劳动分工源于对工人的消极和错误假设，他称之为X理论。管理者假设下层员工缺乏抱负，需要命令才能有效工作。僵化的正式等级制度旨在维持管理者对下属的权力。决策在管理高层进行，而决策则由下层人员执行。麦格雷戈认为，基于Y理论假设的组织则利用其成员的潜力。Y理论假设大多数人认为工作是令人满意的，愿意为组织目标做出承诺，并寻求责任。成员比在官僚组织中拥有更多的独立性，并鼓励下层参与决策。\n阿吉里斯关心的是，在官僚组织中，管理者几乎拥有控制下属工作的全部责任。他认为，管理上的支配使下属变得被动和依赖，并降低了他们的责任感和自我控制感。阿吉里斯主张采用一种替代性的组织设计，该设计承认人的需求和感受，并增加工人的满意度。像麦格雷戈一样，他赞成给予下属更多的独立性和决策权，以创造一个更非正式的组织文化。\n对新古典方法的批评\n利克特分享了麦格雷戈和阿吉里斯的观点。在他的研究中，他发现鼓励下属的管理者比传统的权威型管理者更能激励他们。利克特基于这些发现建立了他可能的四种系统模型。在系统1中，权力和权威严格按照古典的管理下属关系进行分配：管理者向下层成员下达命令。相比之下，在系统4组织中，决策和解决问题的小组中有广泛的参与。每个小组中的一些个体也属于其他工作小组，以确保它们之间的沟通。系统4代表了利克特对理想组织的看法。\n新古典的组织设计方法弥补了传统古典模型的局限，但也受到了批评。首先，新古典主义者与古典主义者一样，都认为存在一种设计组织的最佳方式。他们忽略了可能影响组织设计的环境、技术和其他变量，并过分强调心理和行为变量。其次，X理论和Y理论过分简化了人类动机，并忽略了个体差异。并非每个人都受到工作的非金钱方面的激励，也并非所有工作都是令人满意的。最后，协调工作小组以实现组织目标可能比新古典主义者建议的要困难得多，特别是当下层员工的目标与上层管理者的目标不一致时。"
+        "label": "小标题译文",
+        "text": "古典与新古典组织结构理论的回顾",
+        "paragraphId": "p2-high-09-heading-1",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 1",
+        "text": "为特定情况确定“最佳”类型的组织结构，长期以来一直是各类组织管理者的重要任务。所有结构都有其优缺点，管理者面临着为不断变化的环境设计最合适结构的挑战。",
+        "paragraphId": "p2-high-09-p1",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "小标题译文",
+        "text": "古典方法",
+        "paragraphId": "p2-high-09-heading-2",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 2",
+        "text": "早期的管理学者试图用一套原则来处理组织设计，这些原则将使组织结构在大多数情况下高效运作，而不受外部条件和内部目标的影响。社会学家马克斯·韦伯以及管理学者弗雷德里克·泰勒和亨利·法约尔是这种所谓古典方法的主要贡献者。他们认为，最有效的组织拥有一个合法化、正式化和等级化的结构，称为“官僚制”。组织的成员受对组织的责任感以及一套理性的规章制度的指导。根据韦伯的说法，这类组织的特点是任务专业化、择优任命和非个人化的氛围。",
+        "paragraphId": "p2-high-09-p2",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 3",
+        "text": "今天，“官僚制”这个词有时带有负面含义。然而，早期的管理学者称赞官僚制作为一种组织设计的合理性、决策规则、清晰的指挥链，以及基于能力和经验而非偏袒或心血来潮的人员晋升。韦伯还认为，明确规定的权力和责任使绩效更容易评估和奖励。",
+        "paragraphId": "p2-high-09-p3",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "小标题译文",
+        "text": "对古典方法的批评",
+        "paragraphId": "p2-high-09-heading-3",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 4",
+        "text": "韦伯、泰勒和法约尔是在类似于这种官僚模型的组织既现代又高效的时代发展他们的理论的。然而，后来变得明显的是，如果该理论被教条地应用，官僚结构的一些主要优点可能会变成缺点。例如，反对偏袒的保障措施可能会因为过度遵守规则而变得僵化，导致管理者和下属都变得非人性化。",
+        "paragraphId": "p2-high-09-p4",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "古典方法受到了两个主要角度的批评。首先，该理论可能没有现实基础。像韦伯和其他人描述的那样的组织是否真的存在过？其次，它声称根据官僚原则设计和管理的组织将享有预期的好处。但批评者认为，世界不再符合韦伯模型中的假设（如果曾经符合过的话），因此官僚制可能不会产生有益的结果。",
+        "paragraphId": "p2-high-09-p5",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "早期的人际关系研究者和行为科学家试图处理古典官僚模型的主要不足之处：对人的因素的忽视。他们认为，一个工业组织有两个目标：经济效益和员工满意度。他们还写道，通过允许下属更多地参与决策，可以改进官僚结构。因为这些研究者试图改进而非拒绝古典模型，他们有时被称为新古典理论家，其中包括道格拉斯·麦格雷戈、克里斯·阿吉里斯和伦西斯·利克特。",
+        "paragraphId": "p2-high-09-p6",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "小标题译文",
+        "text": "新古典方法",
+        "paragraphId": "p2-high-09-heading-4",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "麦格雷戈认为，官僚组织特有的垂直劳动分工源于对工人的消极和错误假设，他称之为X理论。管理者假设下层员工缺乏抱负，需要命令才能有效工作。僵化的正式等级制度旨在维持管理者对下属的权力。决策在管理高层进行，而决策则由下层人员执行。麦格雷戈认为，基于Y理论假设的组织则利用其成员的潜力。Y理论假设大多数人认为工作是令人满意的，愿意为组织目标做出承诺，并寻求责任。成员比在官僚组织中拥有更多的独立性，并鼓励下层参与决策。",
+        "paragraphId": "p2-high-09-p7",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "阿吉里斯关心的是，在官僚组织中，管理者几乎拥有控制下属工作的全部责任。他认为，管理上的支配使下属变得被动和依赖，并降低了他们的责任感和自我控制感。阿吉里斯主张采用一种替代性的组织设计，该设计承认人的需求和感受，并增加工人的满意度。像麦格雷戈一样，他赞成给予下属更多的独立性和决策权，以创造一个更非正式的组织文化。",
+        "paragraphId": "p2-high-09-p8",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 9",
+        "text": "利克特分享了麦格雷戈和阿吉里斯的观点。在他的研究中，他发现鼓励下属的管理者比传统的权威型管理者更能激励他们。利克特基于这些发现建立了他可能的四种系统模型。在系统1中，权力和权威严格按照古典的管理下属关系进行分配：管理者向下层成员下达命令。相比之下，在系统4组织中，决策和解决问题的小组中有广泛的参与。每个小组中的一些个体也属于其他工作小组，以确保它们之间的沟通。系统4代表了利克特对理想组织的看法。",
+        "paragraphId": "p2-high-09-p9",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "小标题译文",
+        "text": "对新古典方法的批评",
+        "paragraphId": "p2-high-09-heading-5",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 10",
+        "text": "新古典的组织设计方法弥补了传统古典模型的局限，但也受到了批评。首先，新古典主义者与古典主义者一样，都认为存在一种设计组织的最佳方式。他们忽略了可能影响组织设计的环境、技术和其他变量，并过分强调心理和行为变量。其次，X理论和Y理论过分简化了人类动机，并忽略了个体差异。并非每个人都受到工作的非金钱方面的激励，也并非所有工作都是令人满意的。最后，协调工作小组以实现组织目标可能比新古典主义者建议的要困难得多，特别是当下层员工的目标与上层管理者的目标不一致时。",
+        "paragraphId": "p2-high-09-p10",
+        "blockId": "passage-main"
       }
     ],
     "questionExplanations": [

@@ -4,19 +4,19 @@
   "meta": {
     "title": "Tunnelling under the Thames",
     "category": "P1",
-    "frequency": "high",
+    "frequency": "medium",
     "pdfFilename": "29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】/",
     "legacyFilename": "29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.html",
     "questionIntroHtml": "<h3>Questions 1–13</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-11"
   },
   "passage": {
     "blocks": [
       {
         "blockId": "passage-main",
         "kind": "html",
-        "html": "<h2>READING PASSAGE 1</h2>\n<p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n<h3>Tunnelling under the Thames</h3>\n<p>The first tunnel ever to be built under a major river was the tunnel under London’s River Thames</p>\n<p>At the beginning of the 19th century, the port of London was the busiest in the world. Cargoes that had travelled thousands of miles and survived all the hazards of the sea were unloaded on the banks of the Thames, only for their owners to discover that the most frustrating portion of their journey lay ahead. Consignments intended for the southern parts of Britain had to be lifted onto horse carts, pulled through the docks and across London Bridge, built in the 12th century and as impractical as its early date implies. By 1820, London Bridge had become the centre of the world’s largest traffic jam.</p>\n<p>It was an intolerable situation, and it was clear that if private enterprise could build another crossing closer to the docks, there would be good money to be made in tolls paid by users. Another bridge was out of the question, as this would deny sailing ships access to the city centre, and ambitious men turned their thoughts to tunnelling beneath the Thames instead. This was not such an obvious idea as it might appear. Although increasing demand for coal had meant a great many tunnels had been dug in mines in Britain, working methods remained primitive. Tunnels were dug by men with simple tools, by candlelight. However, in 1807, a group of businessmen got themselves up as the Thames Archway Company. Their ambition was to tunnel below the Thames, but there was little to guide them as there had been no previous attempt to do this. Their chief engineer was Richard Trevithick, designer of the world’s first high-pressure steam engine. His men made progress at the beginning, but then things began to go disastrously wrong, with muddy soil pouring into the tunnel. Eventually the Thames Archway Company had had enough. Its funds were exhausted, Trevithick was sick from exposure to the river water, and its efforts had proved only that a passage under the river exceeded the limits of contemporary mining technology.</p>\n<p>At that time, the only machines used in mines were pumps. It took a man of genius to recognise that a different sort of machine was needed, a machine that could prevent the roof and walls of a tunnel from collapsing. This man was Marc Brunel, a Frenchman who had become one of the most prominent engineers in Britain. Not long after the failure of the Thames Archway Company, Brunel saw a rotten piece of wood lying on the river bank. Examining the wood through a magnifying glass, he observed it was infested with something that looked like a worm. Brunel realised that as it tunnelled through the wood, it would push chewed wood into its mouth and digest it, then excrete a hard substance that lined the new tunnel. Brunel realised that the worm’s digging technique could be adapted to produce a new way of tunnelling. His realisation led him to invent a device that has been used in one form or another in most major tunnels built since: the tunnelling shield. It consisted of a series of iron frames that could be pressed against the tunnel face and supported on a set of horizontal wooden planks that would prevent the face from collapsing. It was a complex machine and not easy to use, but it seemed that it would protect the miners. Brunel’s team examined earth samples taken from beneath the riverbed, and subsequently decided to dig the tunnel close to the muddy river bottom, where he could expect to find clay. This would be a more solid and safe substance to dig through than the sand that was found deeper down.</p>\n<p>Brunel began work on his tunnel in 1825, but the problems of such an operation soon became apparent. Although the shield itself worked well, water began to drip into the tunnel. This was more of an annoyance than a danger while the pump was working, but this machine proved unreliable and sometimes failed altogether, meaning that floods began to occur with increasing regularity. The miners often had to run for their lives. Even when Brunel’s men were able to work, they complained of frequent headaches, because the air underground was dirty and contaminated due to the lack of an adequate ventilation system. There were other problems too. Illuminating the tunnels was a constant challenge. Lamps gave off only a weak glow, and there were a number of accidents because the miners could not see what they were doing. Lastly, a number of Brunel’s miners walked off the job because they could not tolerate the excessive temperatures that developed in the cramped conditions underground.</p>\n<p>Despite all the setbacks, the tunnel finally emerged on the opposite river bank on August 12, 1841. Brunel’s triumph, however, was only partial. The small payment of a penny per person made by the thousands of visitors hardly paid the interest on the government loan he had required to complete the project. As a result, there was never enough funding to make it accessible to horse-drawn vehicles, as intended. Instead, the passageways were filled with souvenir-sellers by day and the homeless at night, before it was finally closed.</p>\n<p>It was only when the underground railway came to London in the 1860s that the Thames Tunnel achieved a measure of real usefulness. It was bought in 1869 by the East London Railway, who found it to be in such excellent condition that it was immediately pressed into service as a route for passenger trains heading east. The tunnel became, and remains, part of the London Underground network.</p>"
+        "html": "<h2>READING PASSAGE 1</h2>\n<p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n<h3>Tunnelling under the Thames</h3>\n<p id=\"p1-medium-115-p1\">The first tunnel ever to be built under a major river was the tunnel under London’s River Thames</p>\n<p id=\"p1-medium-115-p2\">At the beginning of the 19th century, the port of London was the busiest in the world. Cargoes that had travelled thousands of miles and survived all the hazards of the sea were unloaded on the banks of the Thames, only for their owners to discover that the most frustrating portion of their journey lay ahead. Consignments intended for the southern parts of Britain had to be lifted onto horse carts, pulled through the docks and across London Bridge, built in the 12th century and as impractical as its early date implies. By 1820, London Bridge had become the centre of the world’s largest traffic jam.</p>\n<p id=\"p1-medium-115-p3\">It was an intolerable situation, and it was clear that if private enterprise could build another crossing closer to the docks, there would be good money to be made in tolls paid by users. Another bridge was out of the question, as this would deny sailing ships access to the city centre, and ambitious men turned their thoughts to tunnelling beneath the Thames instead. This was not such an obvious idea as it might appear. Although increasing demand for coal had meant a great many tunnels had been dug in mines in Britain, working methods remained primitive. Tunnels were dug by men with simple tools, by candlelight. However, in 1807, a group of businessmen got themselves up as the Thames Archway Company. Their ambition was to tunnel below the Thames, but there was little to guide them as there had been no previous attempt to do this. Their chief engineer was Richard Trevithick, designer of the world’s first high-pressure steam engine. His men made progress at the beginning, but then things began to go disastrously wrong, with muddy soil pouring into the tunnel. Eventually the Thames Archway Company had had enough. Its funds were exhausted, Trevithick was sick from exposure to the river water, and its efforts had proved only that a passage under the river exceeded the limits of contemporary mining technology.</p>\n<p id=\"p1-medium-115-p4\">At that time, the only machines used in mines were pumps. It took a man of genius to recognise that a different sort of machine was needed, a machine that could prevent the roof and walls of a tunnel from collapsing. This man was Marc Brunel, a Frenchman who had become one of the most prominent engineers in Britain. Not long after the failure of the Thames Archway Company, Brunel saw a rotten piece of wood lying on the river bank. Examining the wood through a magnifying glass, he observed it was infested with something that looked like a worm. Brunel realised that as it tunnelled through the wood, it would push chewed wood into its mouth and digest it, then excrete a hard substance that lined the new tunnel. Brunel realised that the worm’s digging technique could be adapted to produce a new way of tunnelling. His realisation led him to invent a device that has been used in one form or another in most major tunnels built since: the tunnelling shield. It consisted of a series of iron frames that could be pressed against the tunnel face and supported on a set of horizontal wooden planks that would prevent the face from collapsing. It was a complex machine and not easy to use, but it seemed that it would protect the miners. Brunel’s team examined earth samples taken from beneath the riverbed, and subsequently decided to dig the tunnel close to the muddy river bottom, where he could expect to find clay. This would be a more solid and safe substance to dig through than the sand that was found deeper down.</p>\n<p id=\"p1-medium-115-p5\">Brunel began work on his tunnel in 1825, but the problems of such an operation soon became apparent. Although the shield itself worked well, water began to drip into the tunnel. This was more of an annoyance than a danger while the pump was working, but this machine proved unreliable and sometimes failed altogether, meaning that floods began to occur with increasing regularity. The miners often had to run for their lives. Even when Brunel’s men were able to work, they complained of frequent headaches, because the air underground was dirty and contaminated due to the lack of an adequate ventilation system. There were other problems too. Illuminating the tunnels was a constant challenge. Lamps gave off only a weak glow, and there were a number of accidents because the miners could not see what they were doing. Lastly, a number of Brunel’s miners walked off the job because they could not tolerate the excessive temperatures that developed in the cramped conditions underground.</p>\n<p id=\"p1-medium-115-p6\">Despite all the setbacks, the tunnel finally emerged on the opposite river bank on August 12, 1841. Brunel’s triumph, however, was only partial. The small payment of a penny per person made by the thousands of visitors hardly paid the interest on the government loan he had required to complete the project. As a result, there was never enough funding to make it accessible to horse-drawn vehicles, as intended. Instead, the passageways were filled with souvenir-sellers by day and the homeless at night, before it was finally closed.</p>\n<p id=\"p1-medium-115-p7\">It was only when the underground railway came to London in the 1860s that the Thames Tunnel achieved a measure of real usefulness. It was bought in 1869 by the East London Railway, who found it to be in such excellent condition that it was immediately pressed into service as a route for passenger trains heading east. The tunnel became, and remains, part of the London Underground network.</p>"
       }
     ]
   },
@@ -119,24 +119,46 @@
     },
     "passageNotes": [
       {
-        "label": "Paragraph A",
-        "text": "有史以来在主要河流下方建造的第一条隧道，是伦敦泰晤士河下方的隧道。十九世纪初，伦敦港是世界上最繁忙的港口。货物历经数千英里航程、躲过海上重重危险后被卸在泰晤士河岸边，然而货主们却发现，旅程中最令人沮丧的部分还在后头。运往英国南部的货物必须被装上马车，穿过码头区，再通过建于十二世纪的伦敦桥——其通行能力与其古老年代所暗示的一样捉襟见肘。到1820年，伦敦桥已成为世界上最大交通拥堵的中心。"
+        "label": "导语译文",
+        "text": "世界上第一条建于大型河流下方的隧道，是伦敦泰晤士河隧道。",
+        "paragraphId": "p1-medium-115-p1",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph B",
-        "text": "这种局面令人无法忍受，显然，如果有私营企业能在更靠近码头的地方建造另一座过河通道，向通行者收取的过河费将带来丰厚收入。再建一座桥已无可能，因为那会阻挡帆船驶入市中心，于是有志之士转而考虑在泰晤士河下方开凿隧道。这个想法并不像看上去那么理所当然。尽管对煤炭日益增长的需求意味着英国矿井中已挖掘了大量隧道，但施工方法仍然十分原始；隧道靠工人用简单工具、借着烛光挖掘而成。"
+        "label": "Paragraph 1",
+        "text": "十九世纪初，伦敦港是世界上最繁忙的港口。货物历经数千英里航程、躲过海上重重危险后被卸在泰晤士河岸边，然而货主们却发现，旅程中最令人沮丧的部分还在后头。运往英国南部的货物必须被装上马车，穿过码头区，再通过建于十二世纪的伦敦桥——其通行能力与其古老年代所暗示的一样捉襟见肘。到1820年，伦敦桥已成为世界上最大交通拥堵的中心。",
+        "paragraphId": "p1-medium-115-p2",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph C",
-        "text": "然而，1807年一群商人成立了泰晤士拱道公司。他们的目标是在泰晤士河下方开凿隧道，但由于此前从未有人尝试过，几乎没有什么经验可以借鉴。他们的总工程师是理查德·特里维西克，世界首台高压蒸汽机的设计者。他的工人起初取得了进展，但随后隧道开始渗水。"
+        "label": "Paragraph 2",
+        "text": "这种局面令人无法忍受，显然，如果有私营企业能在更靠近码头的地方建造另一座过河通道，向通行者收取的过河费将带来丰厚收入。再建一座桥已无可能，因为那会阻挡帆船驶入市中心，于是有志之士转而考虑在泰晤士河下方开凿隧道。这个想法并不像看上去那么理所当然。尽管对煤炭日益增长的需求意味着英国矿井中已挖掘了大量隧道，但施工方法仍然十分原始；隧道靠工人用简单工具、借着烛光挖掘而成。然而，1807年，一群商人成立了泰晤士拱道公司，希望在河底开凿隧道。此前无人尝试，因而几乎没有可借鉴的经验。总工程师理查德·特里维西克是世界首台高压蒸汽机的设计者。工人起初进展顺利，但随后泥土涌入隧道，情况急转直下。最终，公司决定放弃：资金已经耗尽，特里维西克因接触河水而患病，这次尝试只证明了河底通道超出了当时采矿技术的能力。",
+        "paragraphId": "p1-medium-115-p3",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph D",
-        "text": "下一次尝试更为成功。1825年，一家新公司成立，由法裔工程师马克·布鲁内尔担任总工程师。布鲁内尔注意到一种船蛆在木材中凿洞的方式，于是设计了一种隧道盾构来保护河底下的工人。他的隧道是第一条采用这种方法在河流下方建造的隧道。不幸的是，他在1828年资金耗尽，隧道就此搁置未完工。"
+        "label": "Paragraph 3",
+        "text": "当时矿井里使用的机器只有水泵。要意识到还需要另一种能防止隧道顶面和侧壁坍塌的机器，必须有天才般的洞察力。法国人马克·布鲁内尔就是这样的人，他已成为英国最杰出的工程师之一。泰晤士拱道公司失败后不久，他在河岸发现一块腐木。用放大镜观察时，他发现里面有一种像虫子的生物。这种生物在木头中钻行时，把咬碎的木屑推入口中消化，再排出坚硬物质，衬在新钻出的通道内壁。布鲁内尔意识到，可以借用这种挖掘技术。他由此发明了隧道盾构，此后大多数大型隧道都以某种形式使用这种装置。它由一系列铁架组成，铁架可压向开挖面，并由一组水平木板支撑，防止开挖面坍塌。机器复杂且不易操作，但似乎能保护矿工。团队检查了河床下取得的土样，决定在靠近泥质河底、预期有黏土的位置挖掘，因为黏土比更深处的沙层坚实、安全。",
+        "paragraphId": "p1-medium-115-p4",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph E",
-        "text": "1835年，泰晤士隧道公司收购了该隧道及其设备，1836年在布鲁内尔的监督下工程重新开工。隧道终于在1843年竣工，向行人开放后迅速成为热门景点。"
+        "label": "Paragraph 4",
+        "text": "布鲁内尔于1825年开始施工，但问题很快显现。盾构本身运作良好，隧道却开始渗水。水泵工作时，这只是麻烦而非危险；可是水泵并不可靠，有时完全失灵，淹水越来越频繁，矿工常常必须逃命。即使能够工作，他们也抱怨经常头痛，因为通风系统不足，地下空气污浊。照明也是持续的难题：灯光微弱，矿工看不清操作，造成多次事故。最后，一些矿工还因为地下狭窄空间温度过高而离职。",
+        "paragraphId": "p1-medium-115-p5",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "尽管屡遭挫折，隧道终于在1841年8月12日贯通到对岸。不过，布鲁内尔只取得了部分成功。数千名游客每人支付的一便士门票，几乎不足以偿还竣工所需政府贷款的利息。因此，始终没有足够资金把隧道改建成原计划供马车通行的道路。相反，通道白天挤满纪念品摊贩，夜间由无家可归者占据，最后终于关闭。",
+        "paragraphId": "p1-medium-115-p6",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "直到19世纪60年代伦敦出现地下铁路，泰晤士隧道才真正发挥一定作用。东伦敦铁路公司于1869年将其买下，发现隧道状况极佳，立即将它投入向东行驶的客运列车使用。它由此成为伦敦地铁网络的一部分，并一直保留至今。",
+        "paragraphId": "p1-medium-115-p7",
+        "blockId": "passage-main"
       }
     ],
     "questionExplanations": [

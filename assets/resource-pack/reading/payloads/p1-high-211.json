@@ -12,7 +12,7 @@
       {
         "blockId": "passage-main",
         "kind": "text",
-        "bodyHtml": "<h2>READING PASSAGE 1</h2>\n    <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n    \n    <h3>Ahead of its time</h3>\n    <p><em>A chance discovery in New Zealand has challenged the country's recorded history.</em></p>\n  \n    <p>One October afternoon, a young New Zealander, Sam Tobin, called his dogs and went for a walk down to the nearby Ruamahanga River. Having been very high for days, the river had at last fallen, and Tobin was eager to see what changes the floods had brought. The family farm borders the river, and a four-metre-high flood bank testifies to its natural tendency to flood.</p>\n\n    <p>Tobin stepped out onto a broad shoulder of river sand, where he noticed what he initially took to be a whitish rock, lit by the sun. Then, getting closer, he realised it was a bone. Such a thing was not uncommon in these parts - he had often come home with fragments, or even whole skeletons, of cows and sheep. But as he scraped aside a stone he realised that it was a human bone, something quite new in his experience. As he picked it up, he saw it was a skull, discoloured with age.</p>\n\n    <p>Tobin replaced the skull and hurried home to tell his mother what the river had delivered to their doorstep. It would prove to be a spectacular find, setting in motion an investigation by some of the country's most respected specialists, and ultimately challenging our most firmly held assertions about the human settlement of New Zealand.</p>\n\n    <p>The police were immediately called, but despite a thorough search they could find nothing that might shed light on the identity of the Ruamahanga skull, or the circumstances of its sudden appearance. The skull was then taken north to be examined by forensic pathologist Dr Fetvis at Auckland Hospital. Despite being hampered by its damaged and incomplete condition - the jawbone and lower left portion of the cranium were missing - Dr Fetvis determined that the skull was that of a female. He'd then consulted with a colleague, Dr Koelmeyer, who believed that the deterioration of the bone placed the time of dead 'before living memory' and, most significantly as it would turn out, the skull appeared to be European in origin.</p>\n\n    <p>Wellington-based forensic anthropologist Dr Watt also examined the skull, and suggested it belonged to a 40–45-year-old. He believed that it could be the remains of an old farm burial, but was not certain, and proposed the use of radiocarbon dating to make sure it wasn't a recent death. As a result, the Institute of Geological and Nuclear Sciences (GNS) in Lower Hutt was contacted, and provided with a sample of bone that had originated in the top of the skull. In a little over three weeks, the seemingly astonishing results from the GNS laboratory came back. Cutting through the bewildering complexity of the scientific analysis was a single line reading: conventional radiocarbon age approximately 296 years. This was staggering, for the skull was about 200 years older than Dr Koelmeyer had believed.</p>\n\n    <p>Of course, a skull of this age wasn't particularly unusual in New Zealand. The Maori people have been living in the country for at least 800 years and scientists frequently come across human remains of considerable age. The fascinating question, however, was how a skull of this race, let alone this gender, had reached these remote islands in the South Pacific at such a time, long before the arrival of the explorer Captain Cook in 1769, and perhaps even before the very first European landfall - the fleeting visit of the Dutch explorer Tasman in 1642 - neither of whom had women among their crews.</p>\n\n    <p>The first known European women in the Pacific came with a doomed colonising venture which sailed from Peru in 1595 under the command of Spanish captain Mendana. However, it is unlikely the Ruamahanga skull originated from this expedition because no evidence of Mendana's ships has ever been found in New Zealand, while a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels dating from the 16th century.</p>\n\n    <p>Two centuries were to pass before the first recorded European females arrived in New Zealand, both having escaped from prison in Australia. Kathleen Hagerty and Charlotte Edgar are known to have reached the country in 1806. How then do we account for the Ruamahanga skull, which appears to be about 100 years older than that? It is impossible to say with certainty, but the most likely explanation is that a Spanish or Portuguese trading ship was washed onto these wild shores as a result of a shipwreck and a woman got ashore. Implausible, perhaps, but the Ruamahanga skull, today resting in the Wellington Museum, could be the kind of concrete evidence that demands such a drastic re-evaluation of history.</p>\n    \n    <p>&nbsp;</p> <!-- Final padding -->\n  </section>\n\n  <!-- Draggable Divider -->\n  <div id=\"divider\" title=\"Drag to resize\"></div>\n\n  <!-- Right Pane: Questions and Controls -->"
+        "bodyHtml": "<h2>READING PASSAGE 1</h2>\n    <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n    \n    <h3>Ahead of its time</h3>\n    <p id=\"p1-high-211-p1\"><em>A chance discovery in New Zealand has challenged the country's recorded history.</em></p>\n  \n    <p id=\"p1-high-211-p2\">One October afternoon, a young New Zealander, Sam Tobin, called his dogs and went for a walk down to the nearby Ruamahanga River. Having been very high for days, the river had at last fallen, and Tobin was eager to see what changes the floods had brought. The family farm borders the river, and a four-metre-high flood bank testifies to its natural tendency to flood.</p>\n\n    <p id=\"p1-high-211-p3\">Tobin stepped out onto a broad shoulder of river sand, where he noticed what he initially took to be a whitish rock, lit by the sun. Then, getting closer, he realised it was a bone. Such a thing was not uncommon in these parts - he had often come home with fragments, or even whole skeletons, of cows and sheep. But as he scraped aside a stone he realised that it was a human bone, something quite new in his experience. As he picked it up, he saw it was a skull, discoloured with age.</p>\n\n    <p id=\"p1-high-211-p4\">Tobin replaced the skull and hurried home to tell his mother what the river had delivered to their doorstep. It would prove to be a spectacular find, setting in motion an investigation by some of the country's most respected specialists, and ultimately challenging our most firmly held assertions about the human settlement of New Zealand.</p>\n\n    <p id=\"p1-high-211-p5\">The police were immediately called, but despite a thorough search they could find nothing that might shed light on the identity of the Ruamahanga skull, or the circumstances of its sudden appearance. The skull was then taken north to be examined by forensic pathologist Dr Fetvis at Auckland Hospital. Despite being hampered by its damaged and incomplete condition - the jawbone and lower left portion of the cranium were missing - Dr Fetvis determined that the skull was that of a female. He'd then consulted with a colleague, Dr Koelmeyer, who believed that the deterioration of the bone placed the time of dead 'before living memory' and, most significantly as it would turn out, the skull appeared to be European in origin.</p>\n\n    <p id=\"p1-high-211-p6\">Wellington-based forensic anthropologist Dr Watt also examined the skull, and suggested it belonged to a 40–45-year-old. He believed that it could be the remains of an old farm burial, but was not certain, and proposed the use of radiocarbon dating to make sure it wasn't a recent death. As a result, the Institute of Geological and Nuclear Sciences (GNS) in Lower Hutt was contacted, and provided with a sample of bone that had originated in the top of the skull. In a little over three weeks, the seemingly astonishing results from the GNS laboratory came back. Cutting through the bewildering complexity of the scientific analysis was a single line reading: conventional radiocarbon age approximately 296 years. This was staggering, for the skull was about 200 years older than Dr Koelmeyer had believed.</p>\n\n    <p id=\"p1-high-211-p7\">Of course, a skull of this age wasn't particularly unusual in New Zealand. The Maori people have been living in the country for at least 800 years and scientists frequently come across human remains of considerable age. The fascinating question, however, was how a skull of this race, let alone this gender, had reached these remote islands in the South Pacific at such a time, long before the arrival of the explorer Captain Cook in 1769, and perhaps even before the very first European landfall - the fleeting visit of the Dutch explorer Tasman in 1642 - neither of whom had women among their crews.</p>\n\n    <p id=\"p1-high-211-p8\">The first known European women in the Pacific came with a doomed colonising venture which sailed from Peru in 1595 under the command of Spanish captain Mendana. However, it is unlikely the Ruamahanga skull originated from this expedition because no evidence of Mendana's ships has ever been found in New Zealand, while a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels dating from the 16th century.</p>\n\n    <p id=\"p1-high-211-p9\">Two centuries were to pass before the first recorded European females arrived in New Zealand, both having escaped from prison in Australia. Kathleen Hagerty and Charlotte Edgar are known to have reached the country in 1806. How then do we account for the Ruamahanga skull, which appears to be about 100 years older than that? It is impossible to say with certainty, but the most likely explanation is that a Spanish or Portuguese trading ship was washed onto these wild shores as a result of a shipwreck and a woman got ashore. Implausible, perhaps, but the Ruamahanga skull, today resting in the Wellington Museum, could be the kind of concrete evidence that demands such a drastic re-evaluation of history.</p>\n    \n    <p>&nbsp;</p> <!-- Final padding -->\n  </section>\n\n  <!-- Draggable Divider -->\n  <div id=\"divider\" title=\"Drag to resize\"></div>\n\n  <!-- Right Pane: Questions and Controls -->"
       }
     ]
   },
@@ -110,20 +110,58 @@
     },
     "passageNotes": [
       {
-        "label": "Paragraph A",
-        "text": "新西兰的一次偶然发现挑战了该国的历史记录。十月的一个下午，一位年轻的西兰人萨姆・托宾叫上他的狗，沿着附近的鲁阿马汉加河散步。河水已经连续几天很高，终于下降了，托宾渴望看到洪水带来了什么变化。家庭农场与河流接壤，四米高的防洪堤证明了它天然的洪水倾向。托宾走到一片宽阔的河沙肩上，在那里他注意到一块被阳光照亮的白色岩石。然后，走近后，他意识到那是一块骨头。这种东西在这些地方并不罕见——他经常带着牛和羊的碎片甚至整具骨架回家。但当他刮开一块石头时，他意识到那是一块人骨，这在他的经验中是全新的。当他捡起它时，他看到那是一个因年代久远而变色的头骨。托宾重新放置了头骨，匆忙回家告诉母亲河流给他们家门口带来了什么。这将证明是一个壮观的发现，引发了一些该国最受尊敬的专家的调查，并最终挑战了我们对人类定居新西兰的最坚定断言。"
+        "label": "导语译文",
+        "text": "新西兰的一次偶然发现挑战了该国的历史记录。",
+        "paragraphId": "p1-high-211-p1",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph B",
-        "text": "警方立即被叫来，但经过彻底搜索，他们找不到任何可能揭示鲁阿马汉加头骨身份或其突然出现情况的线索。然后头骨被带到北边，由奥克兰医院的法医病理学家费特维斯博士检查。尽管受到其损坏和不完整状况的阻碍——下颌骨和颅骨左下部分缺失——费特维斯博士确定该头骨属于一名女性。然后他与同事科尔迈耶博士协商，后者认为骨骼的退化将死亡时间置于生前记忆之前，最重要的是，头骨似乎起源于欧洲。惠灵顿的法医人类学家瓦特博士也检查了头骨，并认为它属于一个 40-45 岁的人。他认为这可能是旧农场埋葬的遗骸，但不确定，并建议使用放射性碳测年来确保这不是最近的死亡。因此，下哈特的地质与核科学研究所（GNS）被联系，并提供了源自头骨顶部的骨骼样本。"
+        "label": "Paragraph 1",
+        "text": "十月的一个下午，一位年轻的新西兰人萨姆・托宾叫上他的狗，沿着附近的鲁阿马汉加河散步。河水已经连续几天很高，终于下降了，托宾渴望看到洪水带来了什么变化。家庭农场与河流接壤，四米高的防洪堤证明了它天然的洪水倾向。",
+        "paragraphId": "p1-high-211-p2",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph C",
-        "text": "在三周多一点的时间内，GNS 实验室的看似惊人的结果回来了。穿透令人困惑的科学分析复杂性的是单行读数：传统放射性碳年龄约 296 年。这是令人震惊的，因为头骨比科尔迈耶博士认为的年龄大约 200 年。当然，这个年龄的头骨在新西兰并不特别不寻常。毛利人至少在这个国家生活了 800 年，科学家经常发现相当年龄的人类遗骸。然而，令人着迷的问题是，这个种族的头骨，更不用说这个性别，是如何在如此早的时候到达南太平洋的这些偏远岛屿的，远在库克船长 1769 年到达之前，甚至可能在最早的欧洲人登陆之前——荷兰探险家塔斯曼 1642 年的短暂访问——他们的船员中都没有女性。"
+        "label": "Paragraph 2",
+        "text": "托宾走到一片宽阔的河沙肩上，在那里他注意到一块被阳光照亮的白色岩石。然后，走近后，他意识到那是一块骨头。这种东西在这些地方并不罕见——他经常带着牛和羊的碎片甚至整具骨架回家。但当他刮开一块石头时，他意识到那是一块人骨，这在他的经验中是全新的。当他捡起它时，他看到那是一个因年代久远而变色的头骨。",
+        "paragraphId": "p1-high-211-p3",
+        "blockId": "passage-main"
       },
       {
-        "label": "Paragraph D",
-        "text": "第一批已知的欧洲女性是在 1595 年随西班牙船长门达纳指挥的从秘鲁出发的殖民探险来到太平洋的。然而，鲁阿马汉加头骨不太可能源于这次探险，因为从未在新西兰发现门达纳船只的证据，而 1979 年在所罗门群岛工作的考古学家团队确实发现了 16 世纪欧洲船只的遗骸。两个世纪后，第一批有记录的欧洲女性才到达新西兰，两人都从澳大利亚的监狱逃脱。凯瑟琳・哈格蒂和夏洛特・埃德加已知于 1806 年到达该国。那么我们如何解释鲁阿马汉加头骨，它似乎比那早约 100 年？不可能确定地说，但最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上这些野生海岸，一名女性上了岸。也许难以置信，但今天放置在惠灵顿博物馆的鲁阿马汉加头骨可能是需要如此彻底重新评估历史的具体证据。"
+        "label": "Paragraph 3",
+        "text": "托宾重新放置了头骨，匆忙回家告诉母亲河流给他们家门口带来了什么。这将证明是一个壮观的发现，引发了一些该国最受尊敬的专家的调查，并最终挑战了我们对人类定居新西兰的最坚定断言。",
+        "paragraphId": "p1-high-211-p4",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 4",
+        "text": "警方立即被叫来，但经过彻底搜索，他们找不到任何可能揭示鲁阿马汉加头骨身份或其突然出现情况的线索。然后头骨被带到北边，由奥克兰医院的法医病理学家费特维斯博士检查。尽管受到其损坏和不完整状况的阻碍——下颌骨和颅骨左下部分缺失——费特维斯博士确定该头骨属于一名女性。然后他与同事科尔迈耶博士协商，后者认为骨骼的退化将死亡时间置于早于现存人们所能记得的年代，最重要的是，头骨似乎起源于欧洲。",
+        "paragraphId": "p1-high-211-p5",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "惠灵顿的法医人类学家瓦特博士也检查了头骨，并认为它属于一个 40-45 岁的人。他认为这可能是旧农场埋葬的遗骸，但不确定，并建议使用放射性碳测年来确保这不是最近的死亡。因此，下哈特的地质与核科学研究所（GNS）被联系，并提供了源自头骨顶部的骨骼样本。在三周多一点的时间内，GNS 实验室的看似惊人的结果回来了。穿透令人困惑的科学分析复杂性的是单行读数：传统放射性碳年龄约 296 年。这是令人震惊的，因为头骨的年代比科尔迈耶博士原先估计的还要早约200年。",
+        "paragraphId": "p1-high-211-p6",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "当然，这个年龄的头骨在新西兰并不特别不寻常。毛利人至少在这个国家生活了 800 年，科学家经常发现相当年龄的人类遗骸。然而，令人着迷的问题是，这个种族的头骨，更不用说这个性别，是如何在如此早的时候到达南太平洋的这些偏远岛屿的，远在库克船长 1769 年到达之前，甚至可能在最早的欧洲人登陆之前——荷兰探险家塔斯曼 1642 年的短暂访问——他们的船员中都没有女性。",
+        "paragraphId": "p1-high-211-p7",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "第一批已知的欧洲女性是在 1595 年随西班牙船长门达纳指挥的从秘鲁出发的殖民探险来到太平洋的。然而，鲁阿马汉加头骨不太可能源于这次探险，因为从未在新西兰发现门达纳船只的证据，而 1979 年在所罗门群岛工作的考古学家团队确实发现了 16 世纪欧洲船只的遗骸。",
+        "paragraphId": "p1-high-211-p8",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "两个世纪后，第一批有记录的欧洲女性才到达新西兰，两人都从澳大利亚的监狱逃脱。凯瑟琳・哈格蒂和夏洛特・埃德加已知于 1806 年到达该国。那么我们如何解释鲁阿马汉加头骨，它似乎比那早约 100 年？不可能确定地说，但最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上这些野生海岸，一名女性上了岸。也许难以置信，但今天放置在惠灵顿博物馆的鲁阿马汉加头骨可能是需要如此彻底重新评估历史的具体证据。",
+        "paragraphId": "p1-high-211-p9",
+        "blockId": "passage-main"
       }
     ],
     "questionExplanations": [

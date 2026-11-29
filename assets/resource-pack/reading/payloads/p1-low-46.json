@@ -4,19 +4,19 @@
   "meta": {
     "title": "Sydney Opera House 悉尼歌剧院",
     "category": "P1",
-    "frequency": "high",
+    "frequency": "medium",
     "pdfFilename": "14. P1 - Sydney Opera House 悉尼歌剧院.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/14. P1 - Sydney Opera House 悉尼歌剧院/",
     "legacyFilename": "14. P1 - Sydney Opera House 悉尼歌剧院.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-11"
   },
   "passage": {
     "blocks": [
       {
         "blockId": "passage-main",
         "kind": "html",
-        "html": "<h2>READING PASSAGE 1</h2>\n            <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n            \n            <h3>Sydney Opera House</h3>\n            <p>Sydney Opera House is an example of late modern architecture; it is admired internationally and treasured by the people of Australia.</p>\n            <p>In 1956 the Premier of New South Wales, Australia, announced an international competition for the design of an opera house for Sydney. It attracted more than 200 entries from around the world and was won by Jørn Utzon, a relatively little-known architect from Denmark. The story goes that during the judging of the competition, one judge, American architect Eero Saarinen, arrived in Sydney after the other three judges had started assessing the entries. He looked through their rejected entries and stopped at the Utzon design, declaring it to be outstanding.</p>\n            <p>It was Utzon's life and travels that had shaped his design for the Sydney Opera House. Though he had never visited the site, he used his maritime background to study naval charts of Sydney Harbour. His early exposure to shipbuilding provided the inspiration for the design of the roof, which is a series of curved ‘shells' that look like the sails of a sailing ship billowing in the wind. From his travels to Mexico, he had the idea of placing his building on a wide horizontal platform.</p>\n            <p>Construction of the platform began in 1959, and throughout the early 1960s Utzon amended his original designs in order to develop a way to build the large ‘shells' that cover the two main halls. The construction of the roof brought together some of the world's best engineers and craftsmen, devising innovative techniques to create a major visual impact in accordance with Utzon's vision. The design was one of the first examples of the use of computer-aided design for complex shapes.</p>\n            <p>Although Utzon had spectacular plans for the interior, he was unable to realise them. Cost overruns contributed to criticism of the project and, after a change of government, the Minister of Works began questioning Utzon's schedules and cost estimates. Payments to Utzon were stopped and he was forced to withdraw as chief architect in 1966. Following his resignation, there were protests through the streets led by prominent architect Harry Seidler and others, demanding that Utzon be reinstated as architect. However, Utzon was not reinstated and left Australia in 1966. He never returned, and new architects were appointed to complete the building in his absence. The original cost estimate for the Opera House was $7 million, with the completion date set for 26 January 1963. However, the Opera House was not formally completed until 1973, having cost $102 million.</p>\n            <p>Since its opening in 1973, Sydney Opera House has earned a reputation as a world-class performing-arts centre and become a symbol of both Sydney and Australia. Situated at Bennelong Point on Sydney Harbour, it consists of a series of large precast 'shells' made of concrete, each composed of sections of a sphere of 75.2 metres radius, forming the roofs of the structure, set on a monumental platform. The building is 183 metres long and 120 metres wide at its widest point. It is supported on 588 concrete piers, which are sunk approximately 25 metres below sea level.</p>\n            <p>Although the roof structures are commonly referred to as 'shells', they are precast concrete panels supported by concrete ribs. The ‘shells' are covered with 1,056,006 white and cream-coloured tiles manufactured in a factory in Sweden that generally produced stoneware tiles for the paper-mill industry. The design solution and construction of the shell structure took eight years to complete, and the development of the special ceramic tiles took over three years. Apart from the tiles covering the ‘shells', the building's exterior is mostly clad with granite quarried in Australia.</p>\n            <p>Contrary to its name, Sydney Opera House includes multiple performance venues. It is among the busiest performing-arts centres in the world, holding over 1,500 performances each year. It hosts a large number of performing-arts companies, including the four resident companies: Opera Australia, the Australian Ballet, the Sydney Theatre Company and the Sydney Symphony Orchestra.</p>\n            <p>With its grand setting and cathedral-like atmosphere, the Concert Hall is Sydney Opera House's most prestigious performance space. The largest of all interior venues, it delivers outstanding acoustics thanks to its high ceiling and wood panelling. There is a sizeable outdoor forecourt from which people ascend to the main entrance. The steps, which lead up from the forecourt to the main performance venues, are nearly 100 metres wide.</p>\n            <p>In 1999 Utzon was re-engaged to develop a set of design principles to act as a guide for future changes to the building. All of this design work he did from his base in Europe. These principles help to ensure that the building's architectural integrity is maintained. The first alteration to the exterior was the addition of a new colonnade, which shades nine large glass openings in the previously solid exterior wall. This Utzon-led project, completed in 2006, enabled theatre patrons to see the harbour for the first time from the theatre foyers. The design also incorporates the first public lift and interior escalators to assist less-mobile patrons.</p>\n            <p>Since 2007, the cultural, heritage and architectural importance of Sydney Opera House has been protected by its inclusion on the World Heritage List.</p>\n\n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
+        "html": "<h2>READING PASSAGE 1</h2>\n            <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n            \n            <h3>Sydney Opera House</h3>\n            <p id=\"p1-low-46-p1\">Sydney Opera House is an example of late modern architecture; it is admired internationally and treasured by the people of Australia.</p>\n            <p id=\"p1-low-46-p2\">In 1956 the Premier of New South Wales, Australia, announced an international competition for the design of an opera house for Sydney. It attracted more than 200 entries from around the world and was won by Jørn Utzon, a relatively little-known architect from Denmark. The story goes that during the judging of the competition, one judge, American architect Eero Saarinen, arrived in Sydney after the other three judges had started assessing the entries. He looked through their rejected entries and stopped at the Utzon design, declaring it to be outstanding.</p>\n            <p id=\"p1-low-46-p3\">It was Utzon's life and travels that had shaped his design for the Sydney Opera House. Though he had never visited the site, he used his maritime background to study naval charts of Sydney Harbour. His early exposure to shipbuilding provided the inspiration for the design of the roof, which is a series of curved ‘shells' that look like the sails of a sailing ship billowing in the wind. From his travels to Mexico, he had the idea of placing his building on a wide horizontal platform.</p>\n            <p id=\"p1-low-46-p4\">Construction of the platform began in 1959, and throughout the early 1960s Utzon amended his original designs in order to develop a way to build the large ‘shells' that cover the two main halls. The construction of the roof brought together some of the world's best engineers and craftsmen, devising innovative techniques to create a major visual impact in accordance with Utzon's vision. The design was one of the first examples of the use of computer-aided design for complex shapes.</p>\n            <p id=\"p1-low-46-p5\">Although Utzon had spectacular plans for the interior, he was unable to realise them. Cost overruns contributed to criticism of the project and, after a change of government, the Minister of Works began questioning Utzon's schedules and cost estimates. Payments to Utzon were stopped and he was forced to withdraw as chief architect in 1966. Following his resignation, there were protests through the streets led by prominent architect Harry Seidler and others, demanding that Utzon be reinstated as architect. However, Utzon was not reinstated and left Australia in 1966. He never returned, and new architects were appointed to complete the building in his absence. The original cost estimate for the Opera House was $7 million, with the completion date set for 26 January 1963. However, the Opera House was not formally completed until 1973, having cost $102 million.</p>\n            <p id=\"p1-low-46-p6\">Since its opening in 1973, Sydney Opera House has earned a reputation as a world-class performing-arts centre and become a symbol of both Sydney and Australia. Situated at Bennelong Point on Sydney Harbour, it consists of a series of large precast 'shells' made of concrete, each composed of sections of a sphere of 75.2 metres radius, forming the roofs of the structure, set on a monumental platform. The building is 183 metres long and 120 metres wide at its widest point. It is supported on 588 concrete piers, which are sunk approximately 25 metres below sea level.</p>\n            <p id=\"p1-low-46-p7\">Although the roof structures are commonly referred to as 'shells', they are precast concrete panels supported by concrete ribs. The ‘shells' are covered with 1,056,006 white and cream-coloured tiles manufactured in a factory in Sweden that generally produced stoneware tiles for the paper-mill industry. The design solution and construction of the shell structure took eight years to complete, and the development of the special ceramic tiles took over three years. Apart from the tiles covering the ‘shells', the building's exterior is mostly clad with granite quarried in Australia.</p>\n            <p id=\"p1-low-46-p8\">Contrary to its name, Sydney Opera House includes multiple performance venues. It is among the busiest performing-arts centres in the world, holding over 1,500 performances each year. It hosts a large number of performing-arts companies, including the four resident companies: Opera Australia, the Australian Ballet, the Sydney Theatre Company and the Sydney Symphony Orchestra.</p>\n            <p id=\"p1-low-46-p9\">With its grand setting and cathedral-like atmosphere, the Concert Hall is Sydney Opera House's most prestigious performance space. The largest of all interior venues, it delivers outstanding acoustics thanks to its high ceiling and wood panelling. There is a sizeable outdoor forecourt from which people ascend to the main entrance. The steps, which lead up from the forecourt to the main performance venues, are nearly 100 metres wide.</p>\n            <p id=\"p1-low-46-p10\">In 1999 Utzon was re-engaged to develop a set of design principles to act as a guide for future changes to the building. All of this design work he did from his base in Europe. These principles help to ensure that the building's architectural integrity is maintained. The first alteration to the exterior was the addition of a new colonnade, which shades nine large glass openings in the previously solid exterior wall. This Utzon-led project, completed in 2006, enabled theatre patrons to see the harbour for the first time from the theatre foyers. The design also incorporates the first public lift and interior escalators to assist less-mobile patrons.</p>\n            <p id=\"p1-low-46-p11\">Since 2007, the cultural, heritage and architectural importance of Sydney Opera House has been protected by its inclusion on the World Heritage List.</p>\n\n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
       }
     ]
   },
@@ -120,43 +120,69 @@
     "passageNotes": [
       {
         "label": "Paragraph 1",
-        "text": "悉尼歌剧院是晚期现代主义建筑的代表，享誉国际且被澳大利亚人珍视。1956 年，澳大利亚新南威尔士州州长宣布举办悉尼歌剧院设计国际竞赛，吸引全球 200 多份参赛作品，最终由丹麦鲜为人知的建筑师约恩・乌松（Jørn Utzon）夺冠。传闻评审期间，美国建筑师埃罗・沙里宁（Eero Saarinen）晚到悉尼，在其他三位评委的淘汰作品中发现乌松的设计，称其极具特色。"
+        "text": "悉尼歌剧院是晚期现代主义建筑的代表，享誉国际且被澳大利亚人珍视。",
+        "paragraphId": "p1-low-46-p1",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 2",
-        "text": "乌松的人生经历与旅行经历塑造了悉尼歌剧院的设计。尽管他从未到访过建筑选址，却凭借航海背景研究悉尼港的海图；早年接触造船业的经历为屋顶设计提供灵感，屋顶由一系列弧形壳体构成，形似风中鼓起的船帆；从墨西哥旅行中，他获得将建筑置于宽阔水平平台上的想法。"
+        "text": "1956 年，澳大利亚新南威尔士州州长宣布举办悉尼歌剧院设计国际竞赛，吸引全球 200 多份参赛作品，最终由丹麦鲜为人知的建筑师约恩・乌松（Jørn Utzon）夺冠。传闻评审期间，美国建筑师埃罗・沙里宁（Eero Saarinen）晚到悉尼，在其他三位评委的淘汰作品中发现乌松的设计，称其极具特色。",
+        "paragraphId": "p1-low-46-p2",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 3",
-        "text": "1959 年，歌剧院平台开始施工。20 世纪 60 年代初，乌松不断修改原始方案，以找到建造覆盖两个主厅的大型壳体结构的方法。屋顶施工汇集了全球顶尖工程师和工匠，并催生了多项创新技术；这也是复杂曲面早期采用计算机辅助设计的代表性案例之一。"
+        "text": "乌松的人生经历与旅行经历塑造了悉尼歌剧院的设计。尽管他从未到访过建筑选址，却凭借航海背景研究悉尼港的海图；早年接触造船业的经历为屋顶设计提供灵感，屋顶由一系列弧形壳体构成，形似风中鼓起的船帆；从墨西哥旅行中，他获得将建筑置于宽阔水平平台上的想法。",
+        "paragraphId": "p1-low-46-p3",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 4",
-        "text": "乌松虽有宏伟室内设计计划，却未能亲自完成。预算超支引发争议，政府更替后工程部长质疑其进度和成本估算，并停止付款，乌松于 1966 年被迫辞去总建筑师。哈里・塞德勒（Harry Seidler）等人曾组织街头抗议要求其复职，但未成功。乌松离开澳大利亚后再未返回。歌剧院原预算 700 万美元、原定 1963 年完工，最终 1973 年落成，耗资 1.02 亿美元。"
+        "text": "1959 年，歌剧院平台开始施工。20 世纪 60 年代初，乌松不断修改原始方案，以找到建造覆盖两个主厅的大型壳体结构的方法。屋顶施工汇集了全球顶尖工程师和工匠，并催生了多项创新技术；这也是复杂曲面早期采用计算机辅助设计的代表性案例之一。",
+        "paragraphId": "p1-low-46-p4",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 5",
-        "text": "1973 年启用后，悉尼歌剧院成为世界级表演艺术中心和澳大利亚象征。建筑位于悉尼港班尼朗角，由一系列预制混凝土壳体构成，壳体来自半径 75.2 米球体的截面。整座建筑长 183 米、最宽 120 米，底部由 588 根混凝土墩支撑，桩基下沉约 25 米。"
+        "text": "乌松虽有宏伟室内设计计划，却未能亲自完成。预算超支引发争议，政府更替后工程部长质疑其进度和成本估算，并停止付款，乌松于 1966 年被迫辞去总建筑师。哈里・塞德勒（Harry Seidler）等人曾组织街头抗议要求其复职，但未成功。乌松离开澳大利亚后再未返回。歌剧院原预算 700 万美元、原定 1963 年完工，最终 1973 年落成，耗资 1.02 亿美元。",
+        "paragraphId": "p1-low-46-p5",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 6",
-        "text": "被称作壳体的屋面并非薄壳，而是由混凝土肋和预制板组合而成。其表面覆盖 1,056,006 块白色和米色瓷砖，瓷砖产自瑞典一家原本生产工业陶砖的工厂。壳体方案设计与施工耗时 8 年，特种瓷砖开发超过 3 年。除壳体瓷砖外，外立面主要覆盖澳大利亚采石花岗岩。"
+        "text": "1973 年启用后，悉尼歌剧院成为世界级表演艺术中心和澳大利亚象征。建筑位于悉尼港班尼朗角，由一系列预制混凝土壳体构成，壳体来自半径 75.2 米球体的截面。整座建筑长 183 米、最宽 120 米，底部由 588 根混凝土墩支撑，桩基下沉约 25 米。",
+        "paragraphId": "p1-low-46-p6",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 7",
-        "text": "虽然名为“歌剧院”，但建筑内部包含多个表演场地。它是全球最繁忙的表演艺术中心之一，每年举办 1500 多场演出，常驻四大机构分别是澳大利亚歌剧院、澳大利亚芭蕾舞团、悉尼剧院公司和悉尼交响乐团。"
+        "text": "被称作壳体的屋面并非薄壳，而是由混凝土肋和预制板组合而成。其表面覆盖 1,056,006 块白色和米色瓷砖，瓷砖产自瑞典一家原本生产工业陶砖的工厂。壳体方案设计与施工耗时 8 年，特种瓷砖开发超过 3 年。除壳体瓷砖外，外立面主要覆盖澳大利亚采石花岗岩。",
+        "paragraphId": "p1-low-46-p7",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 8",
-        "text": "音乐厅是歌剧院最负盛名的空间，因宏伟氛围、高天花板和木质装饰而具备优秀声学效果。主入口前设有大型室外前院（forecourt），从前院通往主要演出空间的台阶近 100 米宽。"
+        "text": "虽然名为“歌剧院”，但建筑内部包含多个表演场地。它是全球最繁忙的表演艺术中心之一，每年举办 1500 多场演出，常驻四大机构分别是澳大利亚歌剧院、澳大利亚芭蕾舞团、悉尼剧院公司和悉尼交响乐团。",
+        "paragraphId": "p1-low-46-p8",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 9",
-        "text": "1999 年，乌松受邀从欧洲远程制定后续改造原则，以保障建筑完整性。2006 年完成的首个外部改造项目是增设柱廊，为原实心外墙开出的 9 个大型玻璃开口遮阳。改造后观众可首次从剧院前厅看到海港景观，同时新增了首个公共电梯和室内自动扶梯，改善行动不便者通行。"
+        "text": "音乐厅是歌剧院最负盛名的空间，因宏伟氛围、高天花板和木质装饰而具备优秀声学效果。主入口前设有大型室外前院（forecourt），从前院通往主要演出空间的台阶近 100 米宽。",
+        "paragraphId": "p1-low-46-p9",
+        "blockId": "passage-main"
       },
       {
         "label": "Paragraph 10",
-        "text": "2007 年，悉尼歌剧院因文化、遗产和建筑价值被列入世界遗产名录，获得长期保护。"
+        "text": "1999 年，乌松受邀从欧洲远程制定后续改造原则，以保障建筑完整性。2006 年完成的首个外部改造项目是增设柱廊，为原实心外墙开出的 9 个大型玻璃开口遮阳。改造后观众可首次从剧院前厅看到海港景观，同时新增了首个公共电梯和室内自动扶梯，改善行动不便者通行。",
+        "paragraphId": "p1-low-46-p10",
+        "blockId": "passage-main"
+      },
+      {
+        "label": "Paragraph 11",
+        "text": "2007 年，悉尼歌剧院因文化、遗产和建筑价值被列入世界遗产名录，获得长期保护。",
+        "paragraphId": "p1-low-46-p11",
+        "blockId": "passage-main"
       }
     ],
     "questionExplanations": [
