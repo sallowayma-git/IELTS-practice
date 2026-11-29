@@ -4939,89 +4939,83 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
     function setupSegmentedControls() {
         if (global.__segmentedControlsInitialized) return;
 
-        function syncIndicator(control) {
-            // indicator 可能在 innerHTML='' 后被销毁，必须每次检查重建
-            var indicator = control.querySelector('.shui-segmented-indicator');
-            if (!indicator) {
-                indicator = document.createElement('div');
-                indicator.className = 'shui-segmented-indicator';
-                control.insertBefore(indicator, control.firstChild);
-            }
-
-            var activeBtn = control.querySelector('.shui-segmented-btn.active') || control.querySelector('.shui-segmented-btn[aria-pressed="true"]');
-            if (activeBtn && activeBtn.offsetWidth > 0) {
-                indicator.style.width = activeBtn.offsetWidth + 'px';
-                indicator.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
-                indicator.style.opacity = '1';
-            } else {
-                indicator.style.opacity = '0';
-            }
-        }
+        var pendingFrame = null;
 
         function syncAll() {
+            pendingFrame = null;
             var controls = document.querySelectorAll('.shui-segmented-control');
+            var measurements = [];
             for (var i = 0; i < controls.length; i++) {
-                syncIndicator(controls[i]);
+                var control = controls[i];
+                if (resizeObserver) resizeObserver.observe(control);
+                var button = control.querySelector('.shui-segmented-btn.active')
+                    || control.querySelector('.shui-segmented-btn[aria-pressed="true"]');
+                // Read every control before changing any indicator. Hidden
+                // controls are measured again when their view becomes active.
+                var width = button ? button.offsetWidth : 0;
+                measurements.push({ control: control, width: width,
+                    left: width > 0 ? button.offsetLeft : 0 });
             }
+            measurements.forEach(function (item) {
+                var indicator = item.control.querySelector('.shui-segmented-indicator');
+                if (!indicator) {
+                    indicator = document.createElement('div');
+                    indicator.className = 'shui-segmented-indicator';
+                    item.control.insertBefore(indicator, item.control.firstChild);
+                }
+                var width = item.width + 'px';
+                var transform = 'translateX(' + item.left + 'px)';
+                var opacity = item.width > 0 ? '1' : '0';
+                if (indicator.style.width !== width) indicator.style.width = width;
+                if (indicator.style.transform !== transform) indicator.style.transform = transform;
+                if (indicator.style.opacity !== opacity) indicator.style.opacity = opacity;
+            });
         }
 
-        // 点击任何 segmented btn 时立即同步
-        document.addEventListener('click', function(e) {
-            if (e.target && e.target.closest && e.target.closest('.shui-segmented-btn')) {
-                setTimeout(syncAll, 10);
-                setTimeout(syncAll, 60);
-            }
-        });
+        function scheduleSync() {
+            if (pendingFrame !== null) return;
+            pendingFrame = global.requestAnimationFrame(syncAll);
+        }
 
-        // 监听 DOM 变更：browseController 重建按钮时 childList 会变更
-        var observer = new MutationObserver(function(mutations) {
-            var needsSync = false;
+        // One pass per frame replaces repeated timer-based layout reads.
+        var observer = new MutationObserver(function (mutations) {
             for (var i = 0; i < mutations.length; i++) {
                 var mutation = mutations[i];
                 var target = mutation.target;
-                // childList 变更直接在 segmented-control 容器上
-                if (mutation.type === 'childList' && target.classList && target.classList.contains('shui-segmented-control')) {
-                    needsSync = true;
-                    break;
+                if (mutation.type === 'attributes') {
+                    if (target.matches && target.matches('.shui-segmented-btn, .view')) {
+                        scheduleSync();
+                        return;
+                    }
+                } else if (target.closest && target.closest('.shui-segmented-control')) {
+                    // Ignore the indicator we just inserted ourselves.
+                    var changed = Array.prototype.slice.call(mutation.addedNodes)
+                        .concat(Array.prototype.slice.call(mutation.removedNodes));
+                    if (changed.some(function (node) {
+                        return !node.classList || !node.classList.contains('shui-segmented-indicator');
+                    })) {
+                        scheduleSync();
+                        return;
+                    }
+                } else if (Array.prototype.some.call(mutation.addedNodes, function (node) {
+                    return node.nodeType === 1 && (node.matches('.shui-segmented-control')
+                        || node.querySelector('.shui-segmented-control'));
+                })) {
+                    scheduleSync();
+                    return;
                 }
-                // class 属性变更在 segmented-btn 上（active 切换）
-                if (mutation.type === 'attributes' && target.classList && target.classList.contains('shui-segmented-btn')) {
-                    needsSync = true;
-                    break;
-                }
-                // 向上查找（safety net）
-                if (target.closest && target.closest('.shui-segmented-control')) {
-                    needsSync = true;
-                    break;
-                }
-            }
-            if (needsSync) {
-                setTimeout(syncAll, 15);
-            }
-        });
-
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-        global.addEventListener('resize', syncAll);
-
-        // 视图切换时重新同步（view 从 display:none 变为可见后 offsetLeft 才有效）
-        document.addEventListener('click', function(e) {
-            var navBtn = e.target && e.target.closest && e.target.closest('.hero-nav__btn');
-            if (navBtn) {
-                // 视图切换动画完成后同步
-                setTimeout(syncAll, 50);
-                setTimeout(syncAll, 200);
-                setTimeout(syncAll, 500);
             }
         });
-
-        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
-            document.fonts.ready.then(syncAll);
+        observer.observe(document.body, { childList: true, subtree: true,
+            attributes: true, attributeFilter: ['class', 'aria-pressed'] });
+        global.addEventListener('resize', scheduleSync);
+        if (typeof global.ResizeObserver === 'function') {
+            var resizeObserver = new global.ResizeObserver(scheduleSync);
         }
-
-        setTimeout(syncAll, 50);
-        setTimeout(syncAll, 300);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleSync);
+        scheduleSync();
         global.__segmentedControlsInitialized = true;
-        global.updateSegmentedIndicators = syncAll;
+        global.updateSegmentedIndicators = scheduleSync;
     }
 
     function getLicenseModal() {

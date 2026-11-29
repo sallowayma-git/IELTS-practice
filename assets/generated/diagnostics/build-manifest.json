@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:c07e9d8d1d40d914d91c8bf8f8eefc6ba8389e0d01398bd41292c908ebab4087",
+  "buildId": "sha256:da7cda925cfd39b6077eba48e8627faccf43befa47029bb87225800441515bc0",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -522,7 +522,7 @@
     },
     {
       "path": "css/heroui-bridge.css",
-      "sha256": "5f534a709d0b48df3d6bb49c52144d0184af18487c99a7d12737491ca722852f"
+      "sha256": "826ed22afb7a36e8d82ddb55f7161c8772a63b3e96fe15a94df1d81faa8b1302"
     },
     {
       "path": "css/incident-center.css",
@@ -554,7 +554,7 @@
     },
     {
       "path": "js/bundles/browse.bundle.js",
-      "sha256": "e50c73e4cff21bf33f5fcbe1f689d6016843ffc51ea8600989bcce6bb49ba3c0"
+      "sha256": "441f11554a0a17710a6394a0772b963e193577d0073252d074f19eb0998fd885"
     },
     {
       "path": "js/bundles/core-foundation.bundle.js",
@@ -618,7 +618,7 @@
     },
     {
       "path": "js/bundles/ui-shell.bundle.js",
-      "sha256": "5ff44410d93c4c0332a649fdeec02b20d7eeb055a5aa1bc42f7cb81c55f7c2bd"
+      "sha256": "c47b54681ac3e528aed98d9c456ed97b4dd56e6b959e24d210bf0a681fa13cf9"
     },
     {
       "path": "js/bundles/vocabulary.bundle.js",
@@ -942,13 +942,13 @@
       {
         "source": "js/presentation/indexInteractions.js",
         "startLine": 4499,
-        "endLine": 5140,
+        "endLine": 5134,
         "sourceStartLine": 1
       },
       {
         "source": "js/presentation/emojiIconizer.js",
-        "startLine": 5144,
-        "endLine": 5524,
+        "startLine": 5138,
+        "endLine": 5518,
         "sourceStartLine": 1
       }
     ],
@@ -982,109 +982,109 @@
       {
         "source": "js/services/readingAnalytics.js",
         "startLine": 172,
-        "endLine": 441,
+        "endLine": 450,
         "sourceStartLine": 1
       },
       {
         "source": "js/components/virtualScroller.js",
-        "startLine": 445,
-        "endLine": 780,
+        "startLine": 454,
+        "endLine": 789,
         "sourceStartLine": 1
       },
       {
         "source": "js/views/legacyViewBundle.js",
-        "startLine": 784,
-        "endLine": 5241,
+        "startLine": 793,
+        "endLine": 5286,
         "sourceStartLine": 1
       },
       {
         "source": "js/data/practiceRecordSource.js",
-        "startLine": 5245,
-        "endLine": 5443,
+        "startLine": 5290,
+        "endLine": 5488,
         "sourceStartLine": 1
       },
       {
         "source": "js/app/examActions.js",
-        "startLine": 5447,
-        "endLine": 7607,
+        "startLine": 5492,
+        "endLine": 7652,
         "sourceStartLine": 1
       },
       {
         "source": "js/app/spellingErrorCollector.js",
-        "startLine": 7611,
-        "endLine": 8921,
+        "startLine": 7656,
+        "endLine": 8966,
         "sourceStartLine": 1
       },
       {
         "source": "js/app/examSessionMixin.js",
-        "startLine": 8925,
-        "endLine": 16285,
+        "startLine": 8970,
+        "endLine": 16330,
         "sourceStartLine": 1
       },
       {
         "source": "js/app/practiceReviewFlow.js",
-        "startLine": 16289,
-        "endLine": 16586,
+        "startLine": 16334,
+        "endLine": 16631,
         "sourceStartLine": 1
       },
       {
         "source": "js/app/browseController.js",
-        "startLine": 16590,
-        "endLine": 17260,
+        "startLine": 16635,
+        "endLine": 17305,
         "sourceStartLine": 1
       },
       {
         "source": "js/components/PDFHandler.js",
-        "startLine": 17264,
-        "endLine": 17696,
+        "startLine": 17309,
+        "endLine": 17741,
         "sourceStartLine": 1
       },
       {
         "source": "js/components/BrowseStateManager.js",
-        "startLine": 17700,
-        "endLine": 18262,
+        "startLine": 17745,
+        "endLine": 18307,
         "sourceStartLine": 1
       },
       {
         "source": "js/utils/suiteBackGuard.js",
-        "startLine": 18266,
-        "endLine": 18435,
+        "startLine": 18311,
+        "endLine": 18480,
         "sourceStartLine": 1
       },
       {
         "source": "js/utils/answerMatchCore.js",
-        "startLine": 18439,
-        "endLine": 18653,
+        "startLine": 18484,
+        "endLine": 18698,
         "sourceStartLine": 1
       },
       {
         "source": "js/utils/answerComparisonUtils.js",
-        "startLine": 18657,
-        "endLine": 19428,
+        "startLine": 18702,
+        "endLine": 19473,
         "sourceStartLine": 1
       },
       {
         "source": "js/utils/BrowsePreferencesUtils.js",
-        "startLine": 19432,
-        "endLine": 20464,
+        "startLine": 19477,
+        "endLine": 20509,
         "sourceStartLine": 1
       },
       {
         "source": "js/components/browseLearningControls.js",
-        "startLine": 20468,
-        "endLine": 20729,
+        "startLine": 20513,
+        "endLine": 20774,
         "sourceStartLine": 1
       },
       {
         "source": "js/components/interruptedPracticeHistory.js",
-        "startLine": 20733,
-        "endLine": 20938,
+        "startLine": 20778,
+        "endLine": 20983,
         "sourceStartLine": 1
       },
       {
         "source": "js/main.js",
-        "startLine": 20942,
-        "endLine": 26704,
+        "startLine": 20987,
+        "endLine": 26749,
         "sourceStartLine": 1
       }
     ],

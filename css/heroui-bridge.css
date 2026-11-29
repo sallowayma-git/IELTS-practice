@@ -214,11 +214,10 @@ body.hero-body[data-bg-theme="floral-bloom"] {
         inset 0 -2px 5px rgba(255, 255, 255, 0.2),
         inset 0 0 10px rgba(255, 255, 255, 0.4),
         0 4px 12px rgba(0, 0, 0, 0.06);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
     opacity: 0;
-    transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.15),
-                opacity 0.22s ease;
+    /* The navigation already blurs its backdrop. A second moving blur
+       repaints the same surface throughout every tab transition. */
+    transition: transform 180ms ease-out, opacity 120ms ease-out;
     will-change: transform;
 }
 
@@ -1615,7 +1614,7 @@ body.hero-body[data-bg-theme="floral-bloom"] {
         inset 0 1px 1px rgba(255, 255, 255, 1),
         inset 0 -1px 1px rgba(255, 255, 255, 0.4);
     border: 1px solid rgba(255, 255, 255, 0.8);
-    transition: transform 0.4s cubic-bezier(0.25, 1, 0.3, 1), width 0.4s cubic-bezier(0.25, 1, 0.3, 1), opacity 0.2s ease;
+    transition: transform 180ms ease-out, opacity 120ms ease-out;
     z-index: 0;
     pointer-events: none;
 }

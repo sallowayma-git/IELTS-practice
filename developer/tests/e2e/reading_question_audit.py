@@ -56,6 +56,7 @@ READING_AUDIT_HOST_HTML = """<!doctype html>
           window.__readingAuditSend('INIT_SESSION', {
             examId: config.examId,
             sessionId: config.sessionId,
+            libraryConfigurationId: null,
             suiteSessionId: null,
             practiceMode: 'single',
             parentOrigin: 'null'

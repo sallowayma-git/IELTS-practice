@@ -990,7 +990,6 @@ window.__APP_INDEX_HTML_SNAPSHOT__ = `<!doctype html>
         </div>
 
         <!-- 启动与懒加载工具 -->
-        <script src="assets/vendor/three.min.js"></script>
         <script src="js/bundles/runtime-entry.bundle.js"></script>
 
         <!-- 基础环境与日志 -->

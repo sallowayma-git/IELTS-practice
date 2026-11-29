@@ -3066,6 +3066,7 @@
             return false;
         }
 
+        if (this._cancelBatchRender) this._cancelBatchRender();
         var loadingSelector = options.loadingSelector || this.loadingSelector;
         var loadingIndicator = this._getLoadingIndicator(loadingSelector);
 
@@ -3102,28 +3103,63 @@
     LegacyExamListView.prototype._renderBatched = function _renderBatched(exams, listElement, options) {
         var view = this;
         var index = 0;
+        var frame = null;
+        var timer = null;
+        var cancelled = false;
+        var owner = listElement.closest ? listElement.closest('.view') : null;
+        var observer = null;
+        var now = global.performance && typeof global.performance.now === 'function'
+            ? function () { return global.performance.now(); } : Date.now;
+
+        function cancel() {
+            cancelled = true;
+            if (frame !== null) global.cancelAnimationFrame(frame);
+            if (timer !== null) global.clearTimeout(timer);
+            if (observer) observer.disconnect();
+            document.removeEventListener('visibilitychange', schedule);
+            if (view._cancelBatchRender === cancel) view._cancelBatchRender = null;
+        }
+
+        function schedule() {
+            if (cancelled || frame !== null || timer !== null) return;
+            if (listElement.isConnected === false) { cancel(); return; }
+            if (document.hidden || (owner && !owner.classList.contains('active'))) return;
+            // Let the selected view paint before building another small slice.
+            frame = global.requestAnimationFrame(function () {
+                frame = null;
+                timer = global.setTimeout(processBatch, 0);
+            });
+        }
 
         function processBatch() {
-            if (listElement.isConnected === false) return;
+            timer = null;
+            if (cancelled) return;
+            if (listElement.isConnected === false) { cancel(); return; }
+            if (document.hidden || (owner && !owner.classList.contains('active'))) return;
             var endIndex = Math.min(index + view.batchSize, exams.length);
             var fragment = document.createDocumentFragment();
+            var started = now();
 
-            for (var i = index; i < endIndex; i += 1) {
-                var element = view._createExamElement(exams[i], i, options);
+            do {
+                var element = view._createExamElement(exams[index], index, options);
                 if (element) {
                     fragment.appendChild(element);
                 }
-            }
+                index += 1;
+            } while (index < endIndex && now() - started < 6);
 
             listElement.appendChild(fragment);
-            index = endIndex;
-
-            if (index < exams.length) {
-                requestAnimationFrame(processBatch);
-            }
+            if (index < exams.length) schedule();
+            else cancel();
         }
 
-        requestAnimationFrame(processBatch);
+        view._cancelBatchRender = cancel;
+        if (owner && typeof global.MutationObserver === 'function') {
+            observer = new global.MutationObserver(schedule);
+            observer.observe(owner, { attributes: true, attributeFilter: ['class'] });
+        }
+        document.addEventListener('visibilitychange', schedule);
+        schedule();
     };
 
     LegacyExamListView.prototype._createExamElement = function _createExamElement(exam, index, options) {
