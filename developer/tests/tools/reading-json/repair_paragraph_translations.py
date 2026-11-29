@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = Path('F:/workspace/IELTS Atlas/assets/generated')
-PLAN = ROOT / '.planning/reading_source_sync_20261128'
+FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'source-sync-20261128'
 RECIPES = {}
 
 
@@ -278,10 +278,10 @@ RECIPES['p1-low-138']['paragraphs'][7] = RECIPES['p1-low-138']['paragraphs'][7].
 
 
 def apply():
-    baseline = json.loads((PLAN / 'baseline-audit.json').read_text(encoding='utf-8'))
+    baseline = json.loads((FIXTURES / 'baseline-audit.json').read_text(encoding='utf-8'))
     expected = {row['id'] for row in baseline['unresolved']}
     assert set(RECIPES) == expected, (set(RECIPES) ^ expected)
-    for entry in json.loads((PLAN / 'source-sync.json').read_text(encoding='utf-8')):
+    for entry in json.loads((FIXTURES / 'source-sync.json').read_text(encoding='utf-8')):
         assert hashlib.sha256(Path(entry['source']).read_bytes()).hexdigest() == entry['sourceSha256'], entry['source']
     report = {'source': str(SOURCE), 'exams': [], 'originalUnresolved': sum(len(x['labels']) for x in baseline['unresolved'])}
     for exam_id, recipe in RECIPES.items():
