@@ -27,6 +27,41 @@ fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
 }
 
 #[tauri::command]
+pub fn suite_prepare(db: State<'_, AppDb>, cmd: ielts_db::PrepareSuiteCommand) -> CommandResponse<ielts_db::PreparedSuite> {
+    match db.with_conn(|conn| ielts_db::prepare_suite(conn, &cmd)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn suite_start(db: State<'_, AppDb>, cmd: ielts_db::StartSuiteCommand) -> CommandResponse<ReadingSuiteSession> {
+    match db.with_conn(|conn| ielts_db::start_suite(conn, &cmd)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn suite_save_progress(db: State<'_, AppDb>, cmd: ielts_db::SuiteProgressCommand) -> CommandResponse<ReadingSuiteSession> {
+    match db.with_conn(|conn| ielts_db::save_suite_progress(conn, &cmd)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn suite_submit_all(db: State<'_, AppDb>, cmd: ielts_db::SubmitSuiteCommand) -> CommandResponse<ReadingSuiteSession> {
+    match db.with_conn(|conn| ielts_db::submit_suite_all(conn, &cmd)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn suite_list_active(db: State<'_, AppDb>) -> CommandResponse<Vec<ReadingSuiteSession>> {
+    match db.with_conn(ielts_db::list_active_suites) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
 pub fn suite_create(
     db: State<'_, AppDb>,
     cmd: CreateSuiteCommand,
@@ -169,4 +204,38 @@ pub fn timer_elapsed_seconds(timer: TimerState, now_ms: i64) -> CommandResponse<
 #[tauri::command]
 pub fn timer_should_auto_submit(timer: TimerState, now_ms: i64) -> CommandResponse<bool> {
     CommandResponse::success(timer.should_auto_submit(now_ms))
+}
+
+#[tauri::command]
+pub fn suite_get_review(db: State<'_, AppDb>, suite_id: String) -> CommandResponse<serde_json::Value> {
+    match db.with_conn(|conn| ielts_db::get_suite_review(conn, &suite_id)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn suite_compare(db: State<'_, AppDb>, suite_id: String) -> CommandResponse<serde_json::Value> {
+    match db.with_conn(|conn| ielts_db::compare_suites(conn, &suite_id)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn suite_get_ai_review(db: State<'_, AppDb>, suite_id: String) -> CommandResponse<serde_json::Value> {
+    match db.with_conn(|conn| ielts_db::suite_ai_review(conn, &suite_id)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn suite_restart(db: State<'_, AppDb>, cmd: ielts_db::RestartSuiteCommand) -> CommandResponse<ReadingSuiteSession> {
+    match db.with_conn(|conn| ielts_db::restart_suite(conn, &cmd)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+#[tauri::command]
+pub fn reading_suite_owner(db: State<'_, AppDb>, attempt_id: String) -> CommandResponse<Option<String>> {
+    match db.with_conn(|conn| ielts_db::suite_for_attempt(conn, &attempt_id)) {
+        Ok(v) => CommandResponse::success(v), Err(e) => CommandResponse::failure(map_err(e)),
+    }
 }

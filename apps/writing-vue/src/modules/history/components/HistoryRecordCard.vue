@@ -39,7 +39,7 @@
 
     <footer v-if="!selecting" class="history-card__footer">
       <!-- No handler of its own: the click (or Enter/Space) bubbles to the card. -->
-      <button type="button" class="btn btn-ghost btn-sm history-card__open">查看详情</button>
+      <button type="button" class="btn btn-ghost btn-sm history-card__open">{{ record.raw?.suiteId && record.id === record.raw.suiteId ? (record.status === 'active' ? '继续练习' : '整套复盘') : '查看详情' }}</button>
     </footer>
   </div>
 </template>

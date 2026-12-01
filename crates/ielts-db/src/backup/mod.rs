@@ -1204,6 +1204,7 @@ const NULLABLE_COLUMN_ADDITIONS: &[(&str, &str, i64)] = &[
     ("attempts", "submitted_asset_fingerprint", 26),
     ("coach_threads", "learner_profile_json", 31),
     ("practice_assets", "question_kinds_json", 34),
+    ("reading_suites", "workflow_json", 43),
 ];
 
 // Pre-0037 canonical backups use the original review table. Apply the same conversion as 0037,

@@ -204,18 +204,30 @@ pub fn list_history(conn: &Connection, query: &ListHistoryQuery) -> DbResult<Lis
     list_history_capped(conn, query, LIST_HISTORY_UI_MAX)
 }
 
+/// The learner sees one completed paper. Statistics still read canonical
+/// attempts through list_history, so grouping creates no new learning fact.
+pub fn list_history_records(conn: &Connection, query: &ListHistoryQuery) -> DbResult<ListHistoryPage> {
+    list_history_projection(conn, query, LIST_HISTORY_UI_MAX, true)
+}
+
 /// Internal list with a configurable max limit (export / bulk full scan).
 fn list_history_capped(
     conn: &Connection,
     query: &ListHistoryQuery,
     max_limit: u32,
 ) -> DbResult<ListHistoryPage> {
+    list_history_projection(conn, query, max_limit, false)
+}
+
+fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limit: u32, grouped: bool) -> DbResult<ListHistoryPage> {
     let filter = HistoryFilter::from(query);
-    let (where_sql, binds) = build_where(&filter)?;
+    let (mut where_sql, binds) = build_where(&filter)?;
+    if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, "(lower(status) IN ('completed','cancelled','failed','interrupted') OR (mode='suite' AND status='active' AND id=suite_id))"); }
     let limit = query.limit.max(1).min(max_limit.max(1));
     let offset = query.offset;
 
-    let count_sql = format!("SELECT COUNT(*) FROM attempts {where_sql}");
+    let source = if grouped { HISTORY_RECORDS_SOURCE } else { "attempts" };
+    let count_sql = format!("SELECT COUNT(*) FROM {source} {where_sql}");
     let total: u32 = {
         let mut stmt = conn.prepare(&count_sql)?;
         let params_iter = params_from_iter(binds.iter().map(|b| b.as_ref()));
@@ -226,7 +238,7 @@ fn list_history_capped(
         "SELECT id, activity, asset_id, mode, suite_id, status, started_at, submitted_at, completed_at,
                 duration_ms, score_value, score_scale, correct_count, question_count, title_snapshot,
                 prompt_snapshot, content_text, schema_version, task_type
-         FROM attempts
+         FROM {source}
          {where_sql}
          ORDER BY COALESCE(submitted_at, started_at) DESC, id DESC
          LIMIT ? OFFSET ?"
@@ -243,7 +255,13 @@ fn list_history_capped(
     let mut items = Vec::new();
     for row in rows {
         let attempt = row?;
-        items.push(history_item_from_attempt(&attempt));
+        let mut item=history_item_from_attempt(&attempt);
+        if grouped && attempt.suite_id.as_ref()==Some(&attempt.id) {
+            let session=crate::get_suite_session(conn,&attempt.id)?;
+            item.suite_progress=Some(session.aggregate.submitted_passages);
+            if let Some(workflow)=session.workflow {item.duration_ms=workflow.elapsed_ms;}
+        }
+        items.push(item);
     }
 
     let next_cursor = if offset + limit < total {
@@ -261,42 +279,20 @@ fn list_history_capped(
     })
 }
 
-/// Page through history using the export max until exhausted (or `requested_limit` hit).
-fn list_history_all(
-    conn: &Connection,
-    query: &ListHistoryQuery,
-    requested_limit: u32,
-) -> DbResult<Vec<HistoryListItemVm>> {
-    let hard_cap = requested_limit.max(1).min(LIST_HISTORY_EXPORT_MAX);
-    // Export pages can be large; do not reuse the UI page size of 200.
-    let page_size = hard_cap.max(1);
-    let mut items = Vec::new();
-    let mut offset = 0u32;
-
-    loop {
-        if items.len() as u32 >= hard_cap {
-            break;
-        }
-        let remaining = hard_cap - items.len() as u32;
-        let mut page_query = query.clone();
-        page_query.limit = page_size.min(remaining);
-        page_query.offset = offset;
-        let page = list_history_capped(conn, &page_query, LIST_HISTORY_EXPORT_MAX)?;
-        if page.items.is_empty() {
-            break;
-        }
-        offset = offset.saturating_add(page.items.len() as u32);
-        items.extend(page.items);
-        if items.len() as u32 >= page.total || items.len() as u32 >= hard_cap {
-            break;
-        }
-    }
-
-    if items.len() as u32 > hard_cap {
-        items.truncate(hard_cap as usize);
-    }
-    Ok(items)
-}
+const HISTORY_RECORDS_SOURCE: &str = "(
+ SELECT a.* FROM attempts a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
+ UNION ALL
+ SELECT s.id, 'reading', NULL, 'suite', s.id, s.status, s.created_at,
+   COALESCE(s.completed_at,s.updated_at), s.completed_at,
+   COALESCE(SUM(CASE WHEN a.status='completed' THEN a.duration_ms ELSE 0 END),0),
+   CASE WHEN s.status='completed' AND COUNT(a.id)=3 AND SUM(a.question_count)>0 THEN SUM(a.correct_count)*1.0/SUM(a.question_count) END,
+   'ratio', CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.correct_count) END,
+   CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.question_count) END,
+   '阅读套题 · ' || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT title FROM reading_suite_items WHERE suite_id=s.id ORDER BY item_index)),s.id),
+   NULL, NULL, 1, s.created_at, s.updated_at, NULL, NULL
+ FROM reading_suites s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
+ GROUP BY s.id
+)";
 
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
     let attempt = load_attempt(conn, attempt_id)?;
@@ -466,7 +462,7 @@ pub fn export_history(
     // Export must not inherit the UI list hard-cap of 200.
     let requested = q.limit.max(1).min(LIST_HISTORY_EXPORT_MAX);
     q.offset = 0;
-    let items = list_history_all(conn, &q, requested)?;
+    let items = list_history_projection(conn, &q, requested, true)?.items;
     let body = match format {
         HistoryExportFormat::Csv => render_csv(&items),
         HistoryExportFormat::Markdown => render_markdown(&items),
@@ -482,6 +478,8 @@ pub fn export_history(
 }
 
 pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
+    let suite: Option<String> = conn.query_row("SELECT s.id FROM reading_suites s LEFT JOIN attempts a ON a.suite_id=s.id WHERE (s.id=?1 OR a.id=?1) LIMIT 1", [attempt_id], |r| r.get(0)).optional()?;
+    if let Some(id) = suite { return Ok(delete_history_attempts(conn, &[id])? > 0); }
     let tx = conn.unchecked_transaction()?;
     let deleted = delete_attempt_graph_in_transaction(&tx, attempt_id)?;
     if deleted {
@@ -495,7 +493,7 @@ pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
 /// many of its ids are erasable now. Hosts take a snapshot only when this is
 /// non-zero, so a rejected or empty request never evicts a restore point.
 pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let ids = normalized_history_ids(attempt_ids)?;
+    let ids = expand_history_targets(conn, attempt_ids)?;
     let mut count = 0;
     for id in &ids {
         ensure_history_attempt(conn, id)?;
@@ -515,7 +513,7 @@ pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String
 /// bulk operation into a half-deleted list, and it must not be able to erase a
 /// draft/reviewing workflow that history intentionally hides.
 pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let ids = normalized_history_ids(attempt_ids)?;
+    let ids = expand_history_targets(conn, attempt_ids)?;
     if ids.is_empty() {
         return Ok(0);
     }
@@ -536,12 +534,33 @@ pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbR
     Ok(deleted)
 }
 
+fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<Vec<String>> {
+    let mut expanded = std::collections::BTreeSet::new();
+    for id in normalized_history_ids(ids)? {
+        let status: Option<String> = conn.query_row("SELECT status FROM reading_suites WHERE id=?1", [&id], |row| row.get(0)).optional()?;
+        if let Some(status) = status {
+            if status == "active" { return Err(DbError::Validation("进行中的套题不能从历史删除".into())); }
+            let mut stmt = conn.prepare("SELECT id FROM attempts WHERE suite_id=?1")?;
+            expanded.extend(stmt.query_map([&id], |row| row.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?);
+        } else {
+            let suite: Option<(String,String)> = conn.query_row("SELECT s.id,s.status FROM attempts a JOIN reading_suites s ON s.id=a.suite_id WHERE a.id=?1", [&id], |r| Ok((r.get(0)?,r.get(1)?))).optional()?;
+            if let Some((suite_id,status)) = suite {
+                if status == "active" { return Err(DbError::Validation("进行中的套题记录不能删除".into())); }
+                let mut stmt = conn.prepare("SELECT id FROM attempts WHERE suite_id=?1")?;
+                expanded.extend(stmt.query_map([suite_id], |r|r.get::<_,String>(0))?.collect::<Result<Vec<_>,_>>()?);
+            } else { expanded.insert(id); }
+        }
+    }
+    Ok(expanded.into_iter().collect())
+}
+
 /// The attempts `clear_history` would erase: terminal history of `activity`
 /// (`None` = every activity). Unfinished input is never clearable.
 fn clearable_attempt_ids(conn: &Connection, activity: Option<Activity>) -> DbResult<Vec<String>> {
     let mut sql = format!(
         "SELECT id FROM attempts
-         WHERE mode != 'memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}"
+         WHERE mode != 'memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}
+           AND NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='active')"
     );
     let activity = activity.map(|activity| activity_str(activity).to_string());
     if activity.is_some() {
@@ -599,6 +618,8 @@ fn normalized_history_ids(input: &[String]) -> DbResult<Vec<String>> {
 }
 
 fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
+    let active_suite: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM attempts a JOIN reading_suites s ON s.id=a.suite_id WHERE a.id=?1 AND s.status='active')", [attempt_id], |r|r.get(0))?;
+    if active_suite { return Err(DbError::Validation("进行中的套题记录不能删除".into())); }
     let row: Option<(String, String)> = conn
         .query_row(
             "SELECT mode, status FROM attempts WHERE id = ?1",
@@ -709,16 +730,24 @@ pub fn restore_legacy_history_retention_policy(conn: &Connection) -> DbResult<()
 
 /// The terminal attempts beyond the newest `limit`, oldest last.
 fn terminal_attempt_ids_beyond(conn: &Connection, limit: u32) -> DbResult<Vec<String>> {
-    let select_sql = format!(
-        "SELECT id
-         FROM attempts
-         WHERE mode != 'memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}
-         ORDER BY COALESCE(completed_at, submitted_at, started_at, created_at) DESC, id DESC
-         LIMIT -1 OFFSET ?1"
-    );
-    let mut statement = conn.prepare(&select_sql)?;
-    let rows = statement.query_map(params![i64::from(limit)], |row| row.get::<_, String>(0))?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    // Keep a completed paper as one retention unit at its completion time.
+    // This also protects a late P3 from deleting its older P1 on finalization.
+    let sql = format!("SELECT id, CASE WHEN EXISTS(SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id) THEN suite_id ELSE id END AS unit,
+        COALESCE((SELECT completed_at FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='completed'), completed_at, submitted_at, started_at, created_at) AS occurred
+        FROM attempts WHERE mode!='memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}
+        AND NOT EXISTS(SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='active')
+        ORDER BY occurred DESC, unit DESC, id DESC");
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?)))?;
+    let mut units = std::collections::HashMap::new();
+    let mut removed = Vec::new();
+    for row in rows {
+        let (id, unit) = row?;
+        let count = units.len();
+        let keep = *units.entry(unit).or_insert(count < limit as usize);
+        if !keep { removed.push(id); }
+    }
+    Ok(removed)
 }
 
 /// Apply the policy the user chose, after a product path has made an attempt
@@ -781,7 +810,7 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
         params![attempt_id],
     )?;
     conn.execute(
-        "UPDATE reading_suite_items SET attempt_id = NULL WHERE attempt_id = ?1",
+        "UPDATE reading_suite_items SET attempt_id = NULL, score_json = NULL WHERE attempt_id = ?1",
         params![attempt_id],
     )?;
     conn.execute(
@@ -818,6 +847,9 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
         params![attempt_id],
     )?;
     let deleted = conn.execute("DELETE FROM attempts WHERE id = ?1", params![attempt_id])?;
+    conn.execute("DELETE FROM mode_idempotency WHERE entity_id IN (SELECT id FROM reading_suites s WHERE s.status!='active' AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id=s.id))", [])?;
+    conn.execute("DELETE FROM reading_suite_items WHERE suite_id IN (SELECT id FROM reading_suites s WHERE s.status!='active' AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id=s.id))", [])?;
+    conn.execute("DELETE FROM reading_suites WHERE status!='active' AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id=reading_suites.id)", [])?;
     Ok(deleted > 0)
 }
 

@@ -72,7 +72,7 @@ function testVueRoutesAndShell() {
   const readingPage = read('apps/writing-vue/src/views/PracticeReadingPage.vue')
   const readingReview = read('apps/writing-vue/src/modules/practice-reading/components/ReadingReviewPanel.vue')
   const learningRepository = read('apps/writing-vue/src/api/learning-repository.js')
-  has(readingPage, ':attempt-review-enabled="featureFlags.readingAttemptReviewV1"', 'Attempt Review UI flag gate')
+  has(readingPage, ':attempt-review-enabled="featureFlags.readingAttemptReviewV1 && !embeddedSuiteReview"', 'Attempt Review UI flag gate')
   has(readingReview, 'v-if="attemptReviewEnabled"', 'Attempt Review panel flag gate')
   for (const command of ['learning_compare_attempts', 'agent_run_attempt_review', 'agent_get_run']) {
     has(learningRepository, command, 'Attempt Review Tauri repository command')

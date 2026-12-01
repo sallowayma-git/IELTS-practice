@@ -36,6 +36,12 @@
         >
           <span class="writing-coach__role">{{ isUser(message) ? '你' : '教练' }}</span>
           <p class="writing-coach__text">{{ messageText(message) }}</p>
+          <ReadingCoachMemoryCard
+            v-if="memoryCards[message.id]"
+            :card="memoryCards[message.id]"
+            @confirm="decideMemoryCard($event.messageId, $event.text)"
+            @dismiss="decideMemoryCard($event.messageId)"
+          />
         </div>
       </div>
 
@@ -66,6 +72,9 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { practiceCoach } from '@/api/practice-client.js'
+import { confirmCoachMemoryCard, dismissCoachMemoryCard } from '@/api/memory-repository.js'
+import ReadingCoachMemoryCard from '@/modules/practice-reading/components/ReadingCoachMemoryCard.vue'
+import { memoryCardViews, normalizeCoachTranscript } from '@/modules/practice-reading/useReadingCoach'
 
 const props = defineProps({
   attemptId: { type: String, required: true },
@@ -85,6 +94,30 @@ const sending = ref(false)
 const sendError = ref('')
 const remembered = ref(null)
 const forgetError = ref('')
+
+const memoryCardLocal = ref({})
+const memoryCards = computed(() =>
+  memoryCardViews(normalizeCoachTranscript(messages.value, messages.value.length), memoryCardLocal.value)
+)
+
+async function decideMemoryCard(messageId, text) {
+  const card = memoryCards.value[messageId]
+  if (!card || card.busy || card.state !== 'pending') return
+  memoryCardLocal.value[messageId] = { status: 'saving' }
+  try {
+    if (text === undefined) {
+      await dismissCoachMemoryCard(messageId, card.noteIndex)
+      memoryCardLocal.value[messageId] = { status: 'dismissed' }
+    } else {
+      await confirmCoachMemoryCard(messageId, card.noteIndex, text)
+      memoryCardLocal.value[messageId] = { status: 'confirmed', text }
+    }
+  } catch (error) {
+    memoryCardLocal.value[messageId] = error?.code === 'memory_card.already_confirmed'
+      ? { status: 'confirmed' }
+      : { status: 'failed', error: error?.message || '操作失败，请稍后重试' }
+  }
+}
 
 const canSend = computed(() => Boolean(draft.value.trim()))
 

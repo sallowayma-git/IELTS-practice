@@ -268,6 +268,8 @@ pub trait CoachStore: Send + Sync {
     fn begin_trace(&self, thread: &str, user_message: &str, request: &Value, provider: &str, model: &str, budget: u32) -> Result<String, ApplicationError>;
     fn complete_trace(&self, run: &str, thread: &str, answer: &str, payload: Value, response: &Value) -> Result<CoachMessage, ApplicationError>;
     fn fail_trace(&self, run: &str, error: &Value, response: Option<&Value>) -> Result<(), ApplicationError>;
+    /// Counts this turn's memories as recalled in the run's trace. The default records nothing.
+    fn record_turn_memories(&self, _run_id: &str, _memory_ids: &[String]) -> Result<(), ApplicationError> { Ok(()) }
     fn resolve_context(
         &self,
         thread_id: &str,
@@ -309,6 +311,18 @@ pub trait CoachStore: Send + Sync {
         thread_id: &str,
         activity: ielts_domain::Activity,
     ) -> Result<ielts_db::LearnerProfileSnapshot, ApplicationError>;
+
+    /// Question-type memories for the questions the learner is asking about this
+    /// turn. Never frozen with the thread profile: the caller places them in the
+    /// volatile final message. The default offers none.
+    fn question_type_memories(
+        &self,
+        _thread_id: &str,
+        _activity: ielts_domain::Activity,
+        _question_ids: &[String],
+    ) -> Result<Vec<ielts_db::ProfileStatement>, ApplicationError> {
+        Ok(Vec::new())
+    }
 
     /// Persist a long-term teaching preference the learner stated explicitly
     /// and clear the thread's frozen profile so the next turn re-freezes with it.

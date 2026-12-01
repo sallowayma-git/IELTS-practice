@@ -127,9 +127,16 @@ pub fn list_history(
     db: State<'_, AppDb>,
     query: ListHistoryQuery,
 ) -> CommandResponse<ListHistoryPage> {
-    match db.with_conn(|conn| ielts_db::list_history(conn, &query)) {
+    match db.with_conn(|conn| ielts_db::list_history_records(conn, &query)) {
         Ok(page) => CommandResponse::success(page),
         Err(e) => CommandResponse::failure(map_db_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn list_history_attempts(db: State<'_, AppDb>, query: ListHistoryQuery) -> CommandResponse<ListHistoryPage> {
+    match db.with_conn(|conn| ielts_db::list_history(conn, &query)) {
+        Ok(page) => CommandResponse::success(page), Err(e) => CommandResponse::failure(map_db_err(e)),
     }
 }
 

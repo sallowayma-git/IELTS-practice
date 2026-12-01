@@ -7,6 +7,10 @@ export function normalizeCategory(category) {
 }
 
 export function normalizeFrequency(source) {
+  const explicit = source?.frequency ?? source?.metadata?.frequency
+  if (explicit != null) {
+    return ({ high: 'high', medium: 'medium', low: 'low', 高频: 'high', 次高频: 'medium', 低频: 'low' })[String(explicit).trim().toLowerCase()] || 'unknown'
+  }
   const value = [
     source?.metadata?.frequency,
     source?.frequency,

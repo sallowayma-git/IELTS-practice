@@ -121,6 +121,30 @@ fn resolve_reading_selector(
     thread_id: &str,
     selector: Selector,
 ) -> DbResult<ResolvedCoachContext> {
+    let thread = get_thread(conn, thread_id)?;
+    if thread.kind.starts_with("suite_review.") {
+        let attempt = thread.attempt_id.as_ref().ok_or_else(||invalid("suite thread has no evidence"))?;
+        let id = crate::suite_for_attempt(conn,attempt)?.ok_or_else(||invalid("suite owner is missing"))?;
+        let review = crate::get_suite_review(conn,&id)?;
+        if review["suite"]["status"] != "completed" || review["passages"].as_array().is_none_or(|p|p.len()!=3||p.iter().any(|p|p["detail"].is_null())) { return Err(invalid("complete suite evidence required")); }
+        if selector.session_id.as_ref().is_some_and(|requested| requested!=&id) { return Err(invalid("suite identity conflict")); }
+        let mut passages=Vec::new();
+        for p in review["passages"].as_array().unwrap() {
+            let child=load_attempt(conn,p["entry"]["attemptId"].as_str().ok_or_else(||invalid("child missing"))?)?;
+            let correct=retained_correct_answers(conn,&child.id)?;
+            passages.push(json!({"identity":p["entry"],"displayMap":p["displayMap"],
+                "result":{"attemptId":child.id,"correctCount":child.correct_count,"questionCount":child.question_count,"durationMs":child.duration_ms,
+                    "answers":evidence_answers(&child.answers,correct.as_ref())?},
+                "analysis":p["detail"]["singleAttemptAnalysis"],"resourceAvailable":p["resourceAvailable"]}));
+        }
+        let metadata=json!({"activity":"reading","suiteId":id,"mode":"suite","surface":"suite_review","action":"review_set"});
+        let comparison=crate::compare_suites(conn,&id)?;
+        let recent=comparison["attempts"].as_array().map(|a|a.iter().take(5).cloned().collect::<Vec<_>>()).unwrap_or_default();
+        let evidence=json!({"identity":{"suiteId":id,"mode":"suite"},"result":review["suite"]["aggregate"],"passages":passages,"comparison":{"attempts":recent,"repeatFamiliarityWarning":true}});
+        let request=json!({"controls":metadata,"selectionIsEvidence":false,"selectionQuote":""});
+        ensure_context_bounded(&evidence,&request)?;
+        return Ok(ResolvedCoachContext{activity:Activity::Reading,evidence,request,message_metadata:metadata});
+    }
     resolve_practice_selector(conn, thread_id, selector, None)
 }
 

@@ -40,13 +40,14 @@ const route = useRoute()
 const framelessRouteNames = new Set([
   'PracticeReading',
   'PracticeReadingSuite',
+  'PracticeReadingSuiteReview',
   'PracticeReadingReview',
   'PracticeListening',
   'PracticeListeningReview'
 ])
 // The reading exam routes own their whole viewport under the unified IELTS
 // skin; neither shell skin applies, so they run under a neutral root class.
-const unifiedExamRouteNames = new Set(['PracticeReading', 'PracticeReadingReview', 'PracticeListening', 'PracticeListeningReview'])
+const unifiedExamRouteNames = new Set(['PracticeReading', 'PracticeReadingReview', 'PracticeReadingSuiteReview', 'PracticeListening', 'PracticeListeningReview'])
 const shellSkinClass = computed(() => {
   if (unifiedExamRouteNames.has(route.name)) return 'atlas-unified'
   return showShellNav.value ? 'atlas-paper' : 'atlas-exam'

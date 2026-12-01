@@ -214,7 +214,7 @@
                 :aria-label="`${customSuiteDraft ? '选择' : asset.practiceKind === 'material' ? '开始精读' : '开始练习'} ${asset.title}`"
                 @click="$emit('browse-primary-action', asset)"
               >
-                {{ asset.available === false ? '暂无权限' : customSuiteDraft ? '选择此题' : asset.practiceKind === 'material' ? '开始精读' : '开始练习' }}
+                {{ asset.available === false ? '暂无权限' : customSuiteDraft ? (customSuitePickedByCategory[asset.category]?.id === asset.id ? '已选择' : customSuitePickedByCategory[asset.category] ? `替换 ${asset.category}` : '选择此题') : asset.practiceKind === 'material' ? '开始精读' : '开始练习' }}
               </button>
             </template>
           </footer>
@@ -227,19 +227,21 @@
         data-custom-suite-selection
       >
         <div class="custom-suite-selection-main">
-          <strong>套题自选</strong>
-          <span>请选择 {{ customSuiteCurrentCategory }} 阅读题目</span>
+          <strong>自由组卷 · {{ Object.keys(customSuitePickedByCategory).length }}/3</strong>
+          <button type="button" class="btn-text" :aria-expanded="!selectionCollapsed" aria-controls="custom-suite-slots" @click="selectionCollapsed = !selectionCollapsed">{{ selectionCollapsed ? '展开已选题' : '收起' }}</button>
         </div>
-        <div class="custom-suite-picked-list" aria-label="已选择套题">
-          <span
+        <div v-show="!selectionCollapsed" id="custom-suite-slots" class="custom-suite-picked-list" aria-label="已选择套题">
+          <span>每个 Part 选择一篇，可随时删除或替换</span>
+          <div
             v-for="category in customSuiteCategories"
             :key="category"
             class="custom-suite-picked-chip"
             :class="{ filled: Boolean(customSuitePickedByCategory[category]) }"
             :data-custom-suite-category="category"
           >
-            {{ category }} · {{ customSuitePickedByCategory[category]?.title || '待选' }}
-          </span>
+            <button type="button" class="btn-text" @click="$emit('focus-custom-suite', category)">{{ category }} · {{ customSuitePickedByCategory[category]?.title || '待选' }}</button>
+            <button v-if="customSuitePickedByCategory[category]" type="button" class="btn-text" :aria-label="`删除 ${category} 已选题`" @click="$emit('remove-custom-suite', category)">删除</button>
+          </div>
         </div>
         <div class="custom-suite-selection-actions">
           <button
@@ -249,7 +251,7 @@
             :disabled="!customSuiteReady || creatingSuite"
             @click="$emit('confirm-custom-suite-selection', $event)"
           >
-            确认套题
+            开始 · 选择练习模式
           </button>
           <button
             class="btn btn-secondary btn-lg"
@@ -268,9 +270,12 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { normalizeCategory, normalizeFrequency } from '../browseFilters.js'
 import { questionKindTags } from '../readingTags.js'
+
+const selectionCollapsed = ref(false)
 
 defineProps({
   activeView: { type: String, required: true },
@@ -324,7 +329,9 @@ const emit = defineEmits([
   'browse-primary-action',
   'view-pdf',
   'confirm-custom-suite-selection',
-  'cancel-custom-suite-selection'
+  'cancel-custom-suite-selection',
+  'remove-custom-suite',
+  'focus-custom-suite'
 ])
 
 function handleBrowseRememberPositionChange(event) {
@@ -334,6 +341,16 @@ function handleBrowseRememberPositionChange(event) {
 </script>
 
 <style scoped>
+#custom-suite-selection-bar { position: fixed; right: 24px; bottom: 24px; width: min(390px, calc(100vw - 32px)); z-index: 80; padding: 18px; background: var(--anth-surface-raised, white); border: 1px solid var(--anth-card-border); box-shadow: var(--anth-shadow-2); max-height: 50dvh; overflow: auto; }
+#custom-suite-selection-bar .custom-suite-picked-list { display: grid; gap: 12px; }
+#custom-suite-selection-bar .custom-suite-selection-main { display: flex; justify-content: space-between; gap: 12px; }
+#custom-suite-selection-bar .custom-suite-picked-chip { display: flex; justify-content: space-between; gap: 12px; }
+#custom-suite-selection-bar .custom-suite-picked-chip { min-width: 0; width: 100%; padding: 8px 0; }
+#custom-suite-selection-bar .btn-text { text-align: left; overflow-wrap: anywhere; white-space: normal; height: auto; }
+#custom-suite-selection-bar .custom-suite-picked-chip > button:first-child { min-width: 0; flex: 1; }
+#custom-suite-selection-bar .custom-suite-picked-chip > button:last-child:not(:first-child) { flex: none; }
+#browse-view:has(#custom-suite-selection-bar) .reading-card-grid { padding-bottom: 280px; }
+
 .browse-question-kind {
   display: flex;
   align-items: center;

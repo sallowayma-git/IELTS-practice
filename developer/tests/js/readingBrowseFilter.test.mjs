@@ -55,6 +55,7 @@ async function browseState(t, {
     }),
     useReadingLibrary: () => ({ loadReadingAssets: async () => ({ data: assets }) }),
     useReadingSuite: () => ({}),
+    suiteWorkflow: { active: async () => [] },
     formatTodayLabel: () => 'Today'
   }
   const state = scope.run(() => new Function(...Object.keys(deps), `${script}

@@ -38,7 +38,7 @@
                 class="reading-explanation-card reading-question-explanation-item"
                 :data-reading-official-question-explanation="normalizeQuestionId(item.questionId || item.questionNumber)"
               >
-                <div class="reading-explanation-card__label">Q{{ item.questionNumber }} 讲解</div>
+                <div class="reading-explanation-card__label">Q{{ getDisplayLabel(item.questionId || normalizeQuestionId(item.questionNumber)) }} 讲解</div>
                 <template v-if="payload.studyMaterial?.questions?.[item.questionId]?.analyses?.length">
                   <div v-for="(analysis, index) in payload.studyMaterial.questions[item.questionId].analyses" :key="index" class="reading-explanation-card__text">
                     <strong v-if="analysis.label">{{ analysis.label }}</strong>

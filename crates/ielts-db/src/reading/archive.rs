@@ -31,6 +31,8 @@ pub struct ReadingArchiveSnapshot {
     pub exported_at: String,
     pub count: usize,
     pub submissions: Vec<AttemptRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suites: Vec<crate::modes::ReadingSuiteSession>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +83,7 @@ pub fn export_reading_archive(conn: &Connection) -> DbResult<ReadingArchiveSnaps
              WHERE activity = 'reading'
                AND mode != 'memorize'
                AND lower(status) NOT IN ('draft', 'active')
+               AND NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id AND s.workflow_json IS NOT NULL AND s.status='active')
              ORDER BY COALESCE(submitted_at, started_at) DESC, id DESC",
         )?;
         let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
@@ -95,14 +98,20 @@ pub fn export_reading_archive(conn: &Connection) -> DbResult<ReadingArchiveSnaps
     for id in ids {
         submissions.push(load_attempt(&tx, &id)?);
     }
+    let suite_ids: HashSet<_> = submissions.iter().filter_map(|a| a.suite_id.as_deref()).collect();
+    let suites = suite_ids.into_iter().filter_map(|id| crate::modes::get_suite_session(&tx, id).ok())
+        .filter(|suite| suite.status == ielts_domain::domain::SuiteStatus::Completed
+            && suite.sequence.iter().all(|entry| entry.attempt_id.as_ref().is_some_and(|id| submissions.iter().any(|a| &a.id == id))))
+        .collect::<Vec<_>>();
     drop(tx);
 
     Ok(ReadingArchiveSnapshot {
         activity: "reading".into(),
-        schema_version: READING_ARCHIVE_SCHEMA_VERSION.into(),
+        schema_version: if suites.is_empty() { READING_ARCHIVE_SCHEMA_VERSION } else { "practice-history-archive.v3" }.into(),
         exported_at: Utc::now().to_rfc3339(),
         count: submissions.len(),
         submissions,
+        suites,
     })
 }
 
@@ -113,10 +122,29 @@ pub fn import_reading_archive_value(
     conn: &Connection,
     doc: &Value,
 ) -> DbResult<ReadingArchiveImportResult> {
-    let attempts = match validate_archive(conn, doc) {
+    let mut attempts = match validate_archive(conn, doc) {
         Ok(attempts) => attempts,
         Err(result) => return Ok(result),
     };
+
+    let suites = match validate_archive_suites(conn, doc, &attempts) {
+        Ok(suites) => suites,
+        Err(error) => return Ok(ReadingArchiveImportResult::rejected(attempts.len(), vec![report_entry(None, "suite_invalid", error.to_string())])),
+    };
+
+    // v1/v2 archives contain finished passages without their suite owner.
+    // Preserve an existing owner on an in-place restore; portable orphaned
+    // passages become ordinary single history records, never dangling links.
+    for attempt in &mut attempts {
+        if let Some(id) = &attempt.suite_id {
+            let owner_exists = suites.iter().any(|suite| &suite.session_id == id)
+                || conn.query_row("SELECT EXISTS(SELECT 1 FROM reading_suites WHERE id=?1 UNION ALL SELECT 1 FROM endless_sessions WHERE id=?1)", [id], |r| r.get::<_, bool>(0))?;
+            if !owner_exists {
+                attempt.suite_id = None;
+                if attempt.mode == AttemptMode::Suite { attempt.mode = AttemptMode::Single; }
+            }
+        }
+    }
 
     let attempt_ids = attempts.iter().map(|attempt| attempt.id.clone()).collect();
     let tx = conn.unchecked_transaction()?;
@@ -131,6 +159,11 @@ pub fn import_reading_archive_value(
                     format!("导入已回滚：{error}"),
                 )],
             ));
+        }
+    }
+    for suite in &suites {
+        if let Err(error) = crate::modes::suite::persist_suite(&tx, suite) {
+            return Ok(ReadingArchiveImportResult::rejected(attempts.len(), vec![report_entry(None, "suite_restore_failed", error.to_string())]));
         }
     }
     if let Err(error) = tx.commit() {
@@ -185,7 +218,7 @@ fn validate_archive(
     let schema_version = root.get("schemaVersion");
     let canonical = schema_version
         .and_then(Value::as_str)
-        .is_some_and(|version| version == READING_ARCHIVE_SCHEMA_VERSION);
+        .is_some_and(|version| version == READING_ARCHIVE_SCHEMA_VERSION || version == "practice-history-archive.v3");
     if !canonical && !is_supported_legacy_schema(schema_version) {
         return Err(ReadingArchiveImportResult::rejected(
             records.len(),
@@ -263,6 +296,46 @@ fn is_supported_legacy_schema(value: Option<&Value>) -> bool {
         Some(Value::String(version)) => version == "practice-history-archive.v1",
         _ => false,
     }
+}
+
+fn validate_archive_suites(conn: &Connection, doc: &Value, attempts: &[AttemptRecord]) -> crate::sqlite::DbResult<Vec<crate::modes::ReadingSuiteSession>> {
+    use crate::sqlite::DbError;
+    if doc["schemaVersion"] != "practice-history-archive.v3" { return Ok(Vec::new()); }
+    let mut suites: Vec<crate::modes::ReadingSuiteSession> = serde_json::from_value(doc["suites"].clone()).map_err(|e| DbError::Validation(e.to_string()))?;
+    let mut seen = HashSet::new();
+    for suite in &mut suites {
+        if !seen.insert(suite.session_id.clone()) || suite.status != ielts_domain::domain::SuiteStatus::Completed || suite.sequence.len() != 3 {
+            return Err(DbError::Validation("套题必须是完整且不重复的三篇记录".into()));
+        }
+        let workflow = suite.workflow.as_ref();
+        if workflow.is_some_and(|w| w.version != 2 || w.passages.len() != 3) { return Err(DbError::Validation("套题流程版本无效".into())); }
+        if suite.sequence.iter().map(|e| &e.asset_id).collect::<HashSet<_>>().len() != 3
+            || suite.sequence.iter().filter_map(|e| e.attempt_id.as_ref()).collect::<HashSet<_>>().len() != 3 {
+            return Err(DbError::Validation("套题不能重复引用同一篇记录".into()));
+        }
+        for (index, entry) in suite.sequence.iter().enumerate() {
+            let attempt = attempts.iter().find(|a| Some(&a.id) == entry.attempt_id.as_ref()).ok_or_else(|| DbError::Validation("套题子记录缺失".into()))?;
+            if entry.index != index as u32 || entry.category != format!("P{}", index + 1) || workflow.is_some_and(|w| w.passages[index].asset_id != entry.asset_id)
+                || attempt.suite_id.as_deref() != Some(&suite.session_id) || attempt.asset_id.as_deref() != Some(&entry.asset_id)
+                || attempt.mode != AttemptMode::Suite || attempt.status != AttemptStatus::Completed {
+                return Err(DbError::Validation("套题子记录身份不一致".into()));
+            }
+        }
+        if let Ok(existing) = crate::modes::get_suite_session(conn, &suite.session_id) {
+            if existing.status != ielts_domain::domain::SuiteStatus::Completed || existing.sequence.iter().map(|e| (&e.asset_id, &e.attempt_id)).ne(suite.sequence.iter().map(|e| (&e.asset_id, &e.attempt_id))) {
+                return Err(DbError::Validation("导入套题与现有会话冲突".into()));
+            }
+        }
+        for entry in &mut suite.sequence {
+            let attempt = attempts.iter().find(|a| Some(&a.id) == entry.attempt_id.as_ref()).unwrap();
+            entry.status = crate::modes::PassageStatus::Submitted;
+            entry.score_info = Some(serde_json::json!({ "correct": attempt.correct_count, "totalQuestions": attempt.question_count,
+                "percentage": attempt.score_value.map(|v| (v*100.0).round()), "duration": attempt.duration_ms/1000 }));
+        }
+        suite.aggregate = crate::modes::suite::recompute_aggregate(&suite.sequence);
+        suite.timer.running = false;
+    }
+    Ok(suites)
 }
 
 fn validate_canonical_header(

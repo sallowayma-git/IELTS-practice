@@ -18,6 +18,8 @@ use crate::sqlite::{DbError, DbResult};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetIndexEntry {
+    #[serde(default)]
+    pub source_kind: String,
     pub id: String,
     pub title: String,
     pub category: Option<String>,
@@ -227,7 +229,7 @@ pub fn list_assets(
     activity: Option<Activity>,
 ) -> DbResult<Vec<AssetIndexEntry>> {
     let mut sql = String::from(
-        "SELECT id, title, category, difficulty, frequency, fingerprint, schema_version, content_ref, pdf_only, question_kinds_json, activity, json_extract(metadata_json, '$.parts')
+        "SELECT id, title, category, difficulty, frequency, fingerprint, schema_version, content_ref, pdf_only, question_kinds_json, activity, json_extract(metadata_json, '$.parts'), source_kind
          FROM practice_assets WHERE id NOT LIKE 'jiufen-native-%'",
     );
     if activity.is_some() {
@@ -239,6 +241,7 @@ pub fn list_assets(
         let content_ref: Option<String> = row.get(7)?;
         let question_kinds_json: Option<String> = row.get(9)?;
         Ok(AssetIndexEntry {
+            source_kind: row.get(12)?,
             id: row.get(0)?,
             title: row.get(1)?,
             category: row.get(2)?,
@@ -828,6 +831,18 @@ pub fn load_controls(payload: &Value) -> serde_json::Map<String, Value> {
         for (k, v) in obj {
             if let Some(control) = v.get("control") {
                 map.insert(normalize_qid(k), control.clone());
+            }
+        }
+    }
+    // ReadingExamSourceV1 declares controls on its question groups. Arrays in
+    // other kinds remain alternative answers, not multi-select mark ranges.
+    if let Some(groups) = payload.get("questionGroups").and_then(Value::as_array) {
+        for group in groups {
+            if group.get("kind").and_then(Value::as_str) != Some("multi_choice") { continue; }
+            if let Some(ids) = group.get("questionIds").and_then(Value::as_array) {
+                for id in ids.iter().filter_map(Value::as_str) {
+                    map.entry(normalize_qid(id)).or_insert_with(|| Value::String("checkbox".into()));
+                }
             }
         }
     }

@@ -2,15 +2,17 @@
 //! the Notebook, and refused by the store itself when unsafe.
 
 use ielts_db::{
-    delete_explicit_preference, list_explicit_preferences, memory_context_preview, migrate,
-    open_connection, upsert_explicit_preference, DbError, DbOpenOptions,
+    coach_preference_source, delete_explicit_preference, ensure_coach_thread, forget_coach_preference,
+    list_explicit_preferences, memory_context_preview, migrate, open_connection,
+    remember_teaching_preference, upsert_explicit_preference, DbError, DbOpenOptions,
+    EnsureCoachThreadCommand,
 };
 use ielts_domain::{
     Activity, ExplicitPreferenceDelete, ExplicitPreferenceUpsert, MemoryContextQuery,
     MemoryContextSource, MAX_PREFERENCE_TEXT_CHARS, MAX_USER_NOTE_PREFERENCES,
 };
-use rusqlite::Connection;
-use serde_json::json;
+use rusqlite::{params, Connection};
+use serde_json::{json, Value};
 use tempfile::tempdir;
 
 fn open_db() -> (tempfile::TempDir, Connection) {
@@ -126,4 +128,99 @@ fn note_count_is_capped_but_edits_still_work_at_the_cap() {
         &ExplicitPreferenceUpsert { value: json!("example_first"), ..note("teaching.explanation_style", "") },
     )
     .unwrap();
+}
+
+fn coach_thread(conn: &Connection, id: &str) -> String {
+    ensure_coach_thread(
+        conn,
+        &EnsureCoachThreadCommand { thread_id: Some(id.into()), attempt_id: None, asset_id: None, kind: "chat".into() },
+    )
+    .unwrap()
+    .id
+}
+
+fn coach_message(conn: &Connection, id: &str, thread: &str, role: &str, content: &str, payload: Option<Value>, sequence: i64) {
+    conn.execute(
+        "INSERT INTO coach_messages (id, thread_id, role, content, structured_payload, status, created_at, sequence)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'completed', '2026-11-30T09:00:00Z', ?6)",
+        params![id, thread, role, content, payload.map(|value| value.to_string()), sequence],
+    )
+    .unwrap();
+}
+
+fn payload_of(conn: &Connection, message_id: &str) -> Value {
+    let raw: String = conn
+        .query_row("SELECT structured_payload FROM coach_messages WHERE id=?1", [message_id], |row| row.get(0))
+        .unwrap();
+    serde_json::from_str(&raw).unwrap()
+}
+
+#[test]
+fn a_remembered_preference_is_traced_back_to_the_learner_words() {
+    let (_dir, conn) = open_db();
+    let thread = coach_thread(&conn, "coach-src");
+    coach_message(&conn, "cmsg-u1", &thread, "user", "以后都先给例子，记住", None, 1);
+    coach_message(&conn, "cmsg-a1", &thread, "assistant", "好的，我会先给例子。", Some(json!({"remember": "先给例子"})), 2);
+
+    let remembered = remember_teaching_preference(&conn, &thread, "先给例子").unwrap();
+
+    let source = coach_preference_source(&conn, &remembered.key).unwrap().unwrap();
+    assert_eq!(source.thread_id, thread);
+    assert_eq!(source.assistant_message_id, "cmsg-a1");
+    assert_eq!(source.user_message_id.as_deref(), Some("cmsg-u1"));
+    assert_eq!(source.quote.as_deref(), Some("以后都先给例子，记住"));
+    let payload = payload_of(&conn, "cmsg-a1");
+    assert_eq!(payload["rememberedKey"], json!(remembered.key));
+    assert_eq!(payload["remember"], json!("先给例子"));
+}
+
+#[test]
+fn a_quote_is_cut_to_120_characters_without_splitting_a_char() {
+    let (_dir, conn) = open_db();
+    let thread = coach_thread(&conn, "coach-long");
+    let long = "例".repeat(150);
+    coach_message(&conn, "cmsg-u1", &thread, "user", &long, None, 1);
+    coach_message(&conn, "cmsg-a1", &thread, "assistant", "好。", Some(json!({"remember": "先给例子"})), 2);
+
+    let remembered = remember_teaching_preference(&conn, &thread, "先给例子").unwrap();
+
+    let source = coach_preference_source(&conn, &remembered.key).unwrap().unwrap();
+    assert_eq!(source.quote, Some("例".repeat(120)));
+}
+
+#[test]
+fn a_mismatched_remember_text_is_saved_but_not_stamped() {
+    let (_dir, conn) = open_db();
+    let thread = coach_thread(&conn, "coach-mismatch");
+    coach_message(&conn, "cmsg-u1", &thread, "user", "先给例子吧", None, 1);
+    coach_message(&conn, "cmsg-a1", &thread, "assistant", "好。", Some(json!({"remember": "别的话"})), 2);
+
+    let remembered = remember_teaching_preference(&conn, &thread, "先给例子").unwrap();
+
+    assert!(coach_preference_source(&conn, &remembered.key).unwrap().is_none());
+    assert!(payload_of(&conn, "cmsg-a1").get("rememberedKey").is_none());
+    assert_eq!(
+        list_explicit_preferences(&conn, "local").unwrap().iter().filter(|p| p.preference_key == remembered.key).count(),
+        1
+    );
+}
+
+#[test]
+fn an_unknown_preference_key_has_no_source() {
+    let (_dir, conn) = open_db();
+    assert!(coach_preference_source(&conn, "coach.teaching.000000000000").unwrap().is_none());
+}
+
+#[test]
+fn forgetting_leaves_the_answer_payload_untouched() {
+    let (_dir, conn) = open_db();
+    let thread = coach_thread(&conn, "coach-forget");
+    coach_message(&conn, "cmsg-u1", &thread, "user", "以后都先给例子，记住", None, 1);
+    coach_message(&conn, "cmsg-a1", &thread, "assistant", "好。", Some(json!({"remember": "先给例子"})), 2);
+    let remembered = remember_teaching_preference(&conn, &thread, "先给例子").unwrap();
+    let before = payload_of(&conn, "cmsg-a1");
+
+    assert!(forget_coach_preference(&conn, &thread, &remembered.key).unwrap());
+
+    assert_eq!(payload_of(&conn, "cmsg-a1"), before);
 }

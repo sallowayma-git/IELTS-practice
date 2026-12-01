@@ -1,5 +1,6 @@
 //! The coach's single assembly point for Soul, preferences, memories and weak
 //! skills (`build_coach_system_context`), against real SQLite.
+use chrono::{Duration, Utc};
 use ielts_db::soul::soul_update;
 use ielts_db::*;
 use rusqlite::{params, Connection};
@@ -24,12 +25,27 @@ fn ids(statements: &[ProfileStatement]) -> Vec<&str> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn memory(conn: &Connection, id: &str, namespace: &str, content: &str, source: &str, importance: f64, status: &str) {
+fn memory_in(conn: &Connection, scope: &str, id: &str, namespace: &str, content: &str, source: &str, importance: f64, status: &str) {
     conn.execute(
         "INSERT INTO memory_items (id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
            source_class,confidence,importance,sensitivity,created_by,content_hash,created_at,updated_at)
-         VALUES (?1,?2,'activity:reading','semantic',?1,?1,?3,?4,?5,0.8,?6,'normal','test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
-        params![id, namespace, content, status, source, importance],
+         VALUES (?1,?2,?3,'semantic',?1,?1,?4,?5,?6,0.8,?7,'normal','test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
+        params![id, namespace, scope, content, status, source, importance],
+    )
+    .unwrap();
+}
+
+#[allow(clippy::too_many_arguments)]
+fn memory(conn: &Connection, id: &str, namespace: &str, content: &str, source: &str, importance: f64, status: &str) {
+    memory_in(conn, "activity:reading", id, namespace, content, source, importance, status);
+}
+
+/// A global memory that consolidates `source` (a `supports_consolidation` edge, as cross_module writes it).
+fn consolidates(conn: &Connection, source: &str, global: &str) {
+    conn.execute(
+        "INSERT INTO memory_relations (id,source_memory_id,target_memory_id,relation_kind,created_at)
+         VALUES (?1,?2,?3,'supports_consolidation','2026-10-01T00:00:00Z')",
+        params![format!("mrel-{source}-{global}"), source, global],
     )
     .unwrap();
 }
@@ -199,4 +215,135 @@ fn without_soul_or_hypotheses_it_matches_the_selection_the_coach_used_before() {
     )
     .unwrap();
     assert_eq!(profile(&conn), select_learner_profile(&conn).unwrap());
+}
+
+fn statements(list: &[ProfileStatement]) -> Vec<&str> {
+    list.iter().map(|entry| entry.statement.as_str()).collect()
+}
+
+fn coach_thread(conn: &Connection) -> String {
+    ensure_coach_thread(conn, &EnsureCoachThreadCommand { thread_id: None, attempt_id: None, asset_id: None, kind: "chat".into() })
+        .unwrap()
+        .id
+}
+
+/// An assistant answer carrying one preference teaching note, `minutes` ago.
+fn recent_preference_note(conn: &Connection, thread: &str, text: &str, minutes: i64) {
+    let created_at = (Utc::now() - Duration::minutes(minutes)).to_rfc3339();
+    let message = append_coach_message(
+        conn,
+        &AppendCoachMessageCommand {
+            thread_id: thread.into(),
+            role: "assistant".into(),
+            content: "x".into(),
+            structured_payload: Some(json!({"answer": "x", "teachingNotes": [{"kind": "preference", "text": text}]})),
+            status: "completed".into(),
+        },
+    )
+    .unwrap();
+    conn.execute("UPDATE coach_messages SET created_at=?1 WHERE id=?2", params![created_at, message.id]).unwrap();
+}
+
+#[test]
+fn a_teaching_preference_renders_its_bare_value_and_other_keys_keep_their_key() {
+    let (_dir, conn) = open();
+    preference(&conn, "coach.teaching.3fa9c1d2e8b7", json!("先给例子"));
+    preference(&conn, "coach.tone", json!("brief"));
+    let snapshot = profile(&conn);
+    // Rows sort by key, and "coach.teaching." sorts before "coach.tone".
+    assert_eq!(statements(&snapshot.preferences), vec!["先给例子", "coach.tone: brief"]);
+    assert_eq!(ids(&snapshot.preferences), vec!["preference:global:coach.teaching.3fa9c1d2e8b7", "preference:global:coach.tone"]);
+}
+
+/// Said order is: this activity's memories, then preference rows, then global
+/// memories. So the user_explicit memory is seen first and survives; the
+/// direct-saved preference with the same text is the one dropped.
+#[test]
+fn the_same_text_saved_as_a_preference_and_a_memory_is_offered_once_as_the_memory() {
+    let (_dir, conn) = open();
+    preference(&conn, "coach.teaching.3fa9c1d2e8b7", json!("先给例子"));
+    memory(&conn, "mem-said", "preference", "先给例子", "user_explicit", 0.5, "active");
+    let snapshot = profile(&conn);
+    assert_eq!(ids(&snapshot.preferences), vec!["mem-said"]);
+    assert!(snapshot.memories.is_empty());
+}
+
+/// The duplicate sorts first, so without dedupe-before-truncate it would take
+/// one of the five slots and push the sixth distinct statement out.
+#[test]
+fn a_duplicate_preference_does_not_consume_one_of_the_five_slots() {
+    let (_dir, conn) = open();
+    preference(&conn, "coach.teaching.000000000000", json!("第一条。"));
+    for (i, text) in ["第一条", "第二条", "第三条", "第四条", "第五条", "第六条"].iter().enumerate() {
+        preference(&conn, &format!("coach.teaching.00000000000{}", i + 1), json!(text));
+    }
+    let snapshot = profile(&conn);
+    assert_eq!(statements(&snapshot.preferences), vec!["第一条。", "第二条", "第三条", "第四条", "第五条"]);
+}
+
+#[test]
+fn an_inferred_memory_repeating_a_kept_preference_is_not_offered() {
+    let (_dir, conn) = open();
+    preference(&conn, "coach.teaching.000000000001", json!("Give Examples First"));
+    memory(&conn, "mem-guess", "strategy", "give examples, first!", "inferred", 0.9, "active");
+    memory(&conn, "mem-other", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    let snapshot = profile(&conn);
+    assert_eq!(ids(&snapshot.memories), vec!["mem-other"]);
+}
+
+#[test]
+fn a_recent_signal_repeating_a_kept_preference_is_not_offered() {
+    let (_dir, conn) = open();
+    let thread = coach_thread(&conn);
+    recent_preference_note(&conn, &thread, "先给例子", 30);
+    assert_eq!(statements(&profile(&conn).recent_signals), vec!["先给例子"], "the note is a signal on its own");
+
+    preference(&conn, "coach.teaching.000000000001", json!("先给例子"));
+    let snapshot = profile(&conn);
+    assert!(snapshot.recent_signals.is_empty(), "{:?}", statements(&snapshot.recent_signals));
+    assert_eq!(statements(&snapshot.preferences), vec!["先给例子"]);
+}
+
+/// A provenance edge cannot hide distinct global content.
+#[test]
+fn a_global_with_distinct_content_survives_a_consolidation_edge() {
+    let (_dir, conn) = open();
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory_in(&conn, "global", "mem-g", "strategy", "Rereads the question stem twice. / Misses qualifiers.", "consolidated", 0.9, "active");
+    consolidates(&conn, "mem-r", "mem-g");
+    assert_eq!(ids(&profile(&conn).memories), vec!["mem-g", "mem-r"]);
+}
+
+/// The same global is useful where its source is not injected: writing does not
+/// inject the reading memory, so the consolidated global stays.
+#[test]
+fn the_same_global_is_kept_in_a_session_where_its_source_is_not_injected() {
+    let (_dir, conn) = open();
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory_in(&conn, "global", "mem-g", "strategy", "Rereads the question stem twice. / Misses qualifiers.", "consolidated", 0.9, "active");
+    consolidates(&conn, "mem-r", "mem-g");
+    let writing = ielts_db::system_context::build_coach_system_context_for_activity(&conn, "local", ielts_domain::Activity::Writing).unwrap();
+    assert_eq!(ids(&writing.memories), vec!["mem-g"]);
+}
+
+/// A true text duplicate is removed before allocating global slots.
+#[test]
+fn a_dropped_consolidating_global_frees_its_slot_for_the_next_global() {
+    let (_dir, conn) = open();
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory_in(&conn, "global", "mem-g1", "strategy", "Rereads the question stem twice.", "consolidated", 1.0, "active");
+    memory_in(&conn, "global", "mem-g2", "strategy", "Plans time per passage.", "consolidated", 0.5, "active");
+    memory_in(&conn, "global", "mem-g3", "strategy", "Checks spelling last.", "consolidated", 0.4, "active");
+    consolidates(&conn, "mem-r", "mem-g1");
+    assert_eq!(ids(&profile(&conn).memories), vec!["mem-g2", "mem-g3", "mem-r"]);
+}
+
+/// A global whose text equals an injected activity memory's text (no relation)
+/// is the duplicate: the activity memory is the more specific copy and wins.
+#[test]
+fn on_a_text_collision_the_activity_memory_beats_the_global_copy() {
+    let (_dir, conn) = open();
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory_in(&conn, "global", "mem-g", "strategy", "Rereads the question stem twice.", "consolidated", 0.9, "active");
+    assert_eq!(ids(&profile(&conn).memories), vec!["mem-r"]);
 }

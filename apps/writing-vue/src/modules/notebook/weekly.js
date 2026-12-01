@@ -263,7 +263,7 @@ function volumeBlock(data) {
   const max = Math.max(1, ...days.map((day) => day.values[0] + day.values[1]))
   return {
     stats: [
-      stat('阅读', `${count(data.readingAttempts)} 篇`, previousNote(previous, 'readingAttempts', ' 篇')),
+      stat('阅读', data.readingSessions != null ? `${count(data.readingSuites)} 套 · ${count(data.readingSingles)} 篇单篇` : `${count(data.readingAttempts)} 篇`, previousNote(previous, 'readingAttempts', ' 篇')),
       stat('写作', `${count(data.writingEssays)} 篇`, previousNote(previous, 'writingEssays', ' 篇')),
       stat('练习天数', `${count(data.activeDays)} 天`, previousNote(previous, 'activeDays', ' 天')),
       stat('阅读用时', `${count(data.minutes)} 分钟`, previousNote(previous, 'minutes', ' 分钟'))
@@ -439,7 +439,7 @@ function readExamples(value) {
       key: `${index}:${example.label}`,
       label: text(example.label),
       detail: text(example.detail),
-      link: { name: String(example.link.name), params: { ...(example.link.params || {}) } }
+      link: { name: String(example.link.name), params: { ...(example.link.params || {}) }, ...(example.link.query ? { query: { ...example.link.query } } : {}) }
     }))
 }
 

@@ -414,6 +414,7 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
                     }
                 }
                 Ok(None) => {
+                    crate::commands::memory_card::save_due_notebook_preferences(db.inner(), chrono::Utc::now());
                     if last_operational_prune.is_none_or(|last| last.elapsed() >= OPERATIONAL_PRUNE_INTERVAL) {
                         last_operational_prune = Some(Instant::now());
                         prune_operational(&db);

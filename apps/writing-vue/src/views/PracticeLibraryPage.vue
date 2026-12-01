@@ -39,7 +39,7 @@
             :disabled="creatingSuite"
             @click="openSuiteModeSelector"
           >
-            {{ creatingSuite ? '创建中' : '套题模式' }}
+            {{ creatingSuite ? '创建中' : '阅读组卷' }}
           </button>
         </div>
       </div>
@@ -50,6 +50,10 @@
 
     <div class="library-body">
     <JiufenDrafts channel="reading" />
+    <section v-if="activeSuites.length" class="surface" style="padding:16px" aria-label="未完成套题">
+      <strong>继续套题</strong>
+      <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="{ name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
+    </section>
     <DashboardOverview
       v-if="activeView === 'overview'"
       @mood="overviewMood = $event"
@@ -102,8 +106,15 @@
       @view-pdf="viewPdf"
       @confirm-custom-suite-selection="confirmCustomSuiteSelection"
       @cancel-custom-suite-selection="cancelCustomSuiteSelection"
+      @remove-custom-suite="removeCustomSuiteAsset"
+      @focus-custom-suite="selectedCategory = $event"
     >
       <LibraryFilters v-if="!customSuiteDraft" v-model:part="selectedCategory" v-model:source="sourceFilter" :parts="customSuiteCategories" :extra-sources="[{value:'idictation',label:'爱听写精读'},{value:'idictation-exam',label:'爱听写真题'}]" />
+      <div v-if="customSuiteDraft" class="suite-library-filters">
+        <label>题源 <select v-model="suiteSourceScope"><option value="all">全部本地</option><option value="builtin">内置题库</option><option value="imported">已导入题库</option></select></label>
+        <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? '全部' : part }}</button>
+      </div>
+      <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" @click="openSuiteModeSelector">组卷</button>
       <ReaderFilters v-if="!customSuiteDraft && sourceFilter === 'idictation'" />
       <div v-if="!customSuiteDraft && sourceFilter === 'idictation-exam'">
         <button type="button" class="btn btn-secondary" :disabled="readingBusy" @click="loadReadingCatalog">
@@ -120,15 +131,10 @@
       @open-reading-memorize="openReadingMemorize"
     />
 
-    <ReadingSuiteSelector
-      :suite-mode-selector-open="suiteModeSelectorOpen"
-      :suite-flow-options="suiteFlowOptions"
-      :selected-suite-flow-mode="selectedSuiteFlowMode"
-      :suite-frequency-options="suiteFrequencyOptions"
-      v-model:selected-suite-frequency-scope="selectedSuiteFrequencyScope"
-      @close-suite-mode-selector="closeSuiteModeSelector"
-      @select-suite-flow-mode="selectSuiteFlowMode"
-    />
+    <SuiteComposer :open="suiteModeSelectorOpen" :prepared="preparedSuite" :busy="creatingSuite" :error="suiteError"
+      v-model:frequency="selectedSuiteFrequencyScope" v-model:source="suiteSourceScope" v-model:mode="selectedSuiteFlowMode"
+      @close="closeSuiteModeSelector" @custom="startCustomSuiteSelection" @prepare="prepareRandomSuite"
+      @back="backToSuiteSelection" @start="startReadingSuite" />
 
     <div
       id="fullscreen-clock-overlay"
@@ -184,7 +190,8 @@ import ReadingBrowsePanel from '@/modules/practice-reading/components/ReadingBro
 import ReadingMoreToolsPanel from '@/modules/practice-reading/components/ReadingMoreToolsPanel.vue'
 import DashboardOverview from '@/modules/dashboard/components/DashboardOverview.vue'
 import { formatTodayLabel } from '@/modules/dashboard/dashboardCore.js'
-import ReadingSuiteSelector from '@/modules/practice-reading/components/ReadingSuiteSelector.vue'
+import SuiteComposer from '@/modules/practice-reading/components/SuiteComposer.vue'
+import { suiteWorkflow } from '@/api/suite-workflow.js'
 import {
   buildBrowseTitle,
   filterReadingAssets,
@@ -195,7 +202,6 @@ import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAss
 import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
 import { LIBRARY_LOAD_FAILURE, libraryFailureMessage } from '@/modules/practice-reading/libraryFailure'
 import { useReadingLibrary } from '@/modules/practice-reading/useReadingLibrary'
-import { useReadingSuite } from '@/modules/practice-reading/useReadingSuite'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { createEndless, createMemorize } from '@/api/modes-repository.js'
 import { getReadingPdfDataUrl, pickReadingPracticeAsset } from '@/api/reading-repository.js'
@@ -204,7 +210,6 @@ const router = useRouter()
 const route = useRoute()
 const preferences = useTauriPreferences()
 const { loadReadingAssets } = useReadingLibrary()
-const { createReadingSuite } = useReadingSuite()
 const SUITE_FLOW_MODE_STORAGE_KEY = 'suite_flow_mode'
 const SUITE_FREQUENCY_SCOPE_STORAGE_KEY = 'suite_frequency_scope'
 const SUITE_AUTO_ADVANCE_STORAGE_KEY = 'suite_auto_advance_after_submit'
@@ -241,8 +246,7 @@ const suiteFlowOptions = [
 const suiteFrequencyOptions = [
   { value: 'high_medium', label: '高频 + 次高频' },
   { value: 'high', label: '仅高频' },
-  { value: 'all', label: '全部频率（默认）' },
-  { value: 'custom', label: '自选套题（P1/P2/P3）' }
+  { value: 'all', label: '全部频率（默认）' }
 ]
 
 const customSuiteCategories = ['P1', 'P2', 'P3']
@@ -270,6 +274,11 @@ const suiteModeSelectorOpen = ref(false)
 const selectedSuiteFlowMode = ref(resolveSuitePreference().flowMode)
 const selectedSuiteFrequencyScope = ref(resolveSuitePreference().frequencyScope)
 const customSuiteDraft = ref(null)
+const preparedSuite = ref(null)
+const suiteSourceScope = ref('all')
+const activeSuites = ref([])
+let suiteCreateKey = ''
+let suiteSelectionMode = 'random'
 const readingAssets = ref([])
 // Counts are only real once the index has been read; until then they are unknown, not zero.
 const libraryLoaded = ref(false)
@@ -298,7 +307,7 @@ const questionKindLabel = computed(() => QUESTION_KIND_LABELS[questionKind.value
 
 const filteredReadingAssets = computed(() => {
   const local = readingAssets.value.filter(a => !a.id.startsWith('jiufen-reading-') && !a.id.startsWith('idictation-reading-'))
-  const cards = customSuiteDraft.value ? local : [...local, ...onlineReading.value, ...readerCards.value, ...examCards.value].filter(a => sourceFilter.value === 'all' || (a.provider || 'local') === sourceFilter.value)
+  const cards = customSuiteDraft.value ? local.filter(a => hasReadingPracticePayload(a) && ['P1','P2','P3'].includes(a.category) && (suiteSourceScope.value === 'all' || a.sourceKind === suiteSourceScope.value)) : [...local, ...onlineReading.value, ...readerCards.value, ...examCards.value].filter(a => sourceFilter.value === 'all' || (a.provider || 'local') === sourceFilter.value)
   return filterReadingAssets(cards, {
     questionKind: questionKind.value,
     keyword: keyword.value,
@@ -314,7 +323,7 @@ const htmlAssetCount = computed(() => readingAssets.value.filter(hasReadingPract
 const pdfAssetCount = computed(() => readingAssets.value.filter((asset) => Boolean(asset?.pdfOnly)).length)
 const latestAssetReadLabel = computed(() => latestAssetReadAt.value ? latestAssetReadAt.value.toLocaleString() : '尚未读取')
 const customSuitePickedByCategory = computed(() => customSuiteDraft.value?.pickedByCategory || {})
-const customSuiteCurrentCategory = computed(() => customSuiteCategories[customSuiteDraft.value?.stageIndex || 0] || 'P1')
+const customSuiteCurrentCategory = computed(() => customSuiteCategories.find(part => !customSuitePickedByCategory.value[part]) || 'P1')
 const customSuiteReady = computed(() => customSuiteCategories.every((category) => Boolean(customSuitePickedByCategory.value[category]?.id)))
 
 const todayLabel = formatTodayLabel()
@@ -333,6 +342,8 @@ onMounted(async () => {
   const suitePreference = resolveSuitePreference()
   selectedSuiteFlowMode.value = suitePreference.flowMode
   selectedSuiteFrequencyScope.value = suitePreference.frequencyScope
+  suiteSourceScope.value = preferences.get('suite_source_scope', 'all')
+  suiteWorkflow.active().then(items => { activeSuites.value = items }).catch(failure => { suiteError.value = failure.message })
   syncViewFromRoute()
   loadAssets()
   updateSegmentedIndicators()
@@ -736,165 +747,93 @@ function closeSuiteModeSelector() {
   suiteModeSelectorOpen.value = false
 }
 
-function selectSuiteFlowMode(mode, options = {}) {
-  const normalized = normalizeSuiteFlowMode(mode)
-  if (!normalized) return
-  selectedSuiteFlowMode.value = normalized
-  if (options.start) {
-    if (selectedSuiteFrequencyScope.value === 'custom') {
-      startCustomSuiteSelection()
-    } else {
-      void startReadingSuite()
-    }
-  }
-}
-
-function buildCustomSuiteExamEntry(asset) {
-  if (!asset?.id) return null
-  return {
-    id: String(asset.id),
-    assetId: String(asset.id),
-    examId: String(asset.examId || asset.id),
-    title: String(asset.title || asset.id),
-    category: normalizeCategory(asset.category),
-    frequency: normalizeFrequency(asset),
-    type: 'reading'
-  }
-}
-
 function startCustomSuiteSelection() {
-  const preference = persistSuitePreference({
-    flowMode: selectedSuiteFlowMode.value,
-    frequencyScope: 'custom'
-  })
-  const missingCategory = customSuiteCategories.find((category) => !readingAssets.value.some((asset) => (
-    asset?.id
-    && asset.activity === 'reading'
-    && hasReadingPracticePayload(asset)
-    && normalizeCategory(asset.category) === category
-  )))
-  if (missingCategory) {
-    suiteError.value = `当前题库缺少 ${missingCategory} 阅读题目，无法启动自选流程。`
-    return
-  }
-  customSuiteDraft.value = {
-    status: 'selecting',
-    stageIndex: 0,
-    categories: customSuiteCategories.slice(),
-    pickedByCategory: {},
-    pickedOrder: [],
-    flowMode: preference.flowMode,
-    frequencyScope: 'custom',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }
+  suiteSelectionMode = 'custom'
+  customSuiteDraft.value ||= { pickedByCategory: {} }
+  preparedSuite.value = null
   suiteModeSelectorOpen.value = false
   suiteError.value = ''
-  selectedCategory.value = 'P1'
+  selectedCategory.value = 'all'
   selectedType.value = 'reading'
-  frequencyFilter.value = 'all'
-  hotlistOnly.value = false
-  keyword.value = ''
   activeView.value = 'browse'
 }
 
 function selectCustomSuiteAsset(asset) {
-  const entry = buildCustomSuiteExamEntry(asset)
-  if (!entry || !hasReadingPracticePayload(asset)) {
-    showLocalMessage('自选套题只能选择可练习的阅读题目。')
-    return
-  }
-  const expectedCategory = customSuiteCurrentCategory.value
-  if (entry.category !== expectedCategory) {
-    showLocalMessage(`当前需要选择 ${expectedCategory} 阅读题目。`)
-    return
-  }
-  const draft = customSuiteDraft.value
-  if (!draft) return
-  const pickedByCategory = {
-    ...(draft.pickedByCategory || {}),
-    [expectedCategory]: entry
-  }
-  const pickedOrder = customSuiteCategories
-    .map((category) => pickedByCategory[category])
-    .filter(Boolean)
-  const nextStageIndex = Math.min(pickedOrder.length, customSuiteCategories.length - 1)
-  customSuiteDraft.value = {
-    ...draft,
-    status: pickedOrder.length === customSuiteCategories.length ? 'ready' : 'selecting',
-    stageIndex: nextStageIndex,
-    pickedByCategory,
-    pickedOrder,
-    updatedAt: new Date().toISOString()
-  }
-  const nextCategory = customSuiteCategories[nextStageIndex]
-  if (nextCategory && pickedOrder.length < customSuiteCategories.length) {
-    selectedCategory.value = nextCategory
-    selectedType.value = 'reading'
-  }
-  showLocalMessage(pickedOrder.length === customSuiteCategories.length
-    ? '三篇自选已完成，请确认套题。'
-    : `已选择 ${expectedCategory}，继续选择 ${nextCategory}。`)
+  if (!customSuiteDraft.value || !hasReadingPracticePayload(asset)) return
+  const category = asset.category
+  if (!customSuiteCategories.includes(category)) return
+  customSuiteDraft.value = { pickedByCategory: { ...customSuitePickedByCategory.value, [category]: asset } }
+  preparedSuite.value = null
+}
+
+function removeCustomSuiteAsset(category) {
+  const pickedByCategory = { ...customSuitePickedByCategory.value }
+  delete pickedByCategory[category]
+  customSuiteDraft.value = { pickedByCategory }
+  preparedSuite.value = null
+}
+
+async function prepareComposition(sequence = []) {
+  if (creatingSuite.value) return
+  creatingSuite.value = true
+  suiteError.value = ''
+  try {
+    preparedSuite.value = await suiteWorkflow.prepare({
+      sequence: sequence.map(assetId => ({ assetId })),
+      frequencyScope: sequence.length ? 'all' : selectedSuiteFrequencyScope.value,
+      sourceScope: sequence.length ? 'all' : suiteSourceScope.value
+    })
+    suiteCreateKey = `suite-start-${crypto.randomUUID()}`
+    suiteModeSelectorOpen.value = true
+  } catch (failure) { suiteError.value = failure?.message || String(failure) }
+  finally { creatingSuite.value = false }
+}
+
+async function prepareRandomSuite() {
+  suiteSelectionMode = 'random'
+  await prepareComposition()
 }
 
 async function confirmCustomSuiteSelection() {
-  const draft = customSuiteDraft.value
-  const pickedOrder = Array.isArray(draft?.pickedOrder) ? draft.pickedOrder : []
-  if (!draft || !customSuiteReady.value || pickedOrder.length !== customSuiteCategories.length) {
-    showLocalMessage('当前尚未完成三篇自选，请继续选择后再确认。')
-    return
-  }
-  await startReadingSuite(null, {
-    sequence: customSuiteCategories.map((category) => customSuitePickedByCategory.value[category].assetId),
-    frequencyScope: 'custom',
-    closeSelector: false
-  })
+  if (!customSuiteReady.value) return
+  suiteSelectionMode = 'custom'
+  await prepareComposition(customSuiteCategories.map(part => customSuitePickedByCategory.value[part].id))
+}
+
+function backToSuiteSelection() {
+  preparedSuite.value = null
+  if (suiteSelectionMode === 'custom') suiteModeSelectorOpen.value = false
 }
 
 function cancelCustomSuiteSelection() {
   customSuiteDraft.value = null
+  preparedSuite.value = null
   selectedCategory.value = 'all'
   selectedType.value = 'all'
-  activeView.value = 'browse'
-  showLocalMessage('已取消自选套题。')
 }
 
-async function startReadingSuite(event, options = {}) {
-  event?.preventDefault?.()
-  event?.stopImmediatePropagation?.()
+async function startReadingSuite() {
+  if (!preparedSuite.value || creatingSuite.value) return
   creatingSuite.value = true
   suiteError.value = ''
   try {
-    const preference = persistSuitePreference({
+    const suite = await suiteWorkflow.start({
       flowMode: selectedSuiteFlowMode.value,
-      frequencyScope: options.frequencyScope || selectedSuiteFrequencyScope.value
+      frequencyScope: suiteSelectionMode === 'custom' ? 'all' : selectedSuiteFrequencyScope.value,
+      sourceScope: suiteSelectionMode === 'custom' ? 'all' : suiteSourceScope.value,
+      selectionMode: suiteSelectionMode,
+      sequence: preparedSuite.value.sequence,
+      fingerprints: Object.fromEntries(preparedSuite.value.passages.map(p => [p.assetId, p.fingerprint])),
+      idempotencyKey: `${suiteCreateKey}:${selectedSuiteFlowMode.value}`
     })
-    const createPayload = {
-      flowMode: preference.flowMode,
-      frequencyScope: preference.frequencyScope
-    }
-    if (Array.isArray(options.sequence) && options.sequence.length) {
-      createPayload.sequence = options.sequence
-    }
-    const suite = await createReadingSuite(createPayload)
-    const sessionId = String(suite?.sessionId || '').trim()
-    if (!sessionId) {
-      throw new Error('套题未返回有效会话')
-    }
-    if (options.closeSelector !== false) {
-      suiteModeSelectorOpen.value = false
-    }
+    persistSuitePreference({ flowMode: selectedSuiteFlowMode.value, frequencyScope: selectedSuiteFrequencyScope.value })
+    preferences.set('suite_source_scope', suiteSourceScope.value)
+    await router.push({ name: 'PracticeReading', params: { assetId: suite.sequence[0].assetId }, query: { suiteSessionId: suite.sessionId, suiteStart: '1' } })
     customSuiteDraft.value = null
-    router.push({
-      name: 'PracticeReadingSuite',
-      params: { sessionId }
-    })
-  } catch (createError) {
-    console.error('创建阅读套题失败:', createError)
-    suiteError.value = libraryFailureMessage('阅读套题创建失败', createError)
-  } finally {
-    creatingSuite.value = false
-  }
+    preparedSuite.value = null
+    suiteModeSelectorOpen.value = false
+  } catch (failure) { suiteError.value = failure?.message || String(failure) }
+  finally { creatingSuite.value = false }
 }
 
 async function viewPdf(asset) {

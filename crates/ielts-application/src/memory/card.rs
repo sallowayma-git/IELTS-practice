@@ -38,6 +38,11 @@ pub trait MemoryCardStore {
 
     /// Write `memoryCardState` (`confirmed` | `dismissed`) into the message payload.
     fn record_card_state(&self, message_id: &str, state: &str) -> Result<(), ApplicationError>;
+
+    /// Tag the card's memory with its note's question type, when the note names a skill.
+    fn tag_card_subject(&self, _memory_id: &str, _message_id: &str, _note_index: usize) -> Result<(), ApplicationError> {
+        Ok(())
+    }
 }
 
 pub struct MemoryCardService<'a> {
@@ -59,6 +64,10 @@ impl<'a> MemoryCardService<'a> {
             Some(existing) => existing,
             None => self.create(user_id, message_id, note_index, &key, &text, card)?,
         };
+        // The subject is a label, not the decision: a failure here never fails the confirm.
+        if let Err(error) = self.cards.tag_card_subject(&memory_id, message_id, note_index) {
+            tracing::warn!(code = %error.code, "memory card subject tagging failed");
+        }
         self.cards.record_card_state(message_id, CARD_CONFIRMED)?;
         Ok(memory_id)
     }

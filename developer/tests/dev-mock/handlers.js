@@ -878,6 +878,10 @@ export function createHandlers(state, host) {
     coach_list_feedback: ({ threadId }) => clone(coachFeedback.filter((row) => row.threadId === threadId).map((row) => row.record)),
     // Preference cards: confirm writes one user_explicit preference (idempotent per message and note) and the
     // decision sticks; dismiss only records the decision and cannot undo a confirmed card.
+    coach_notebook_preference_queue: ({ action }) => {
+      if (action.kind === 'enable') state.notebookAutoSave = action.enabled
+      return { enabled: Boolean(state.notebookAutoSave), cards: [] }
+    },
     coach_confirm_memory_card: ({ messageId, noteIndex, text }) => {
       const clean = String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
       if (!clean) throw fail('memory_card.invalid_text', '请先写下要记住的偏好。')

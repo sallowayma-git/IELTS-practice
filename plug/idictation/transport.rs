@@ -116,13 +116,21 @@ const OPERATIONS: &[&str] = &[
 /// Internal closed operation set: callers cannot supply a URL, signing fields,
 /// payment request, script, or arbitrary body from the main frontend.
 pub async fn read(app: &AppHandle, operation: &'static str, body: Value) -> Result<Value, String> {
+    read_with(app, operation, body, false).await
+}
+
+pub(super) async fn read_wordbook(app: &AppHandle, operation: &'static str, body: Value) -> Result<Value, String> {
+    read_with(app, operation, body, true).await
+}
+
+async fn read_with(app: &AppHandle, operation: &'static str, body: Value, prefer_direct: bool) -> Result<Value, String> {
     if !OPERATIONS.contains(&operation) {
         return Err("不支持的爱听写读取操作".into());
     }
     let window = window(app)?;
     let slot = format!("__atlas_read_{}", uuid::Uuid::new_v4().simple());
     let slot_json = json!(slot).to_string();
-    let start = format!("(()=>{{{ARTICLE_AUDIO};{BRIDGE};return startIdictationRead({slot_json},{},{});}})()",
+    let start = format!("(()=>{{{ARTICLE_AUDIO};{BRIDGE};return startIdictationRead({slot_json},{},{},{prefer_direct});}})()",
         json!(operation), body);
     let mut cleanup = RequestSlot { window: &window, key: slot_json.clone(), keep_audio:false };
     tokio::time::timeout(Duration::from_secs(10), async {
@@ -147,6 +155,9 @@ pub async fn read(app: &AppHandle, operation: &'static str, body: Value) -> Resu
     }).await.map_err(|_| "爱听写读取超时，未重试请求".to_owned()).and_then(|r| r);
     let response = result?;
     if response["ok"] == true {
+        if let Some(transport @ ("direct" | "official")) = response["transport"].as_str() {
+            tracing::info!(operation, transport, "idictation wordbook request completed");
+        }
         cleanup.keep_audio = matches!(operation,"trainingAudio"|"articleAudio");
         return Ok(response["value"].clone());
     }
@@ -155,6 +166,7 @@ pub async fn read(app: &AppHandle, operation: &'static str, body: Value) -> Resu
     }
     Err(match response["error"].as_str() {
         Some("expired") => "爱听写会话已过期，请在登录窗口重新登录",
+        Some("restricted") => "原站限制了本次词书读取，请检查账号权限或稍后再试",
         Some("version") => "爱听写页面版本已变化，请更新适配器",
         Some("account") => "爱听写账号已改变，已停止写入，请重新连接",
         Some("writingImage") => "原站图表暂无法安全加载，本次未加入题库",

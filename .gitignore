@@ -24,6 +24,10 @@
 /tmp/
 /.tmp/
 /.cache/
+/.planning/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 /.electron/
 /.electron-builder/
 builder-debug.yml

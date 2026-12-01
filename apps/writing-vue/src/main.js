@@ -75,6 +75,12 @@ const router = createRouter({
             redirect: (to) => ({ name: 'PracticeReading', params: { assetId: to.params.assetId } })
         },
         {
+            path: '/reading-suite/:sessionId/review',
+            name: 'PracticeReadingSuiteReview',
+            component: () => import('./views/PracticeReadingSuiteReviewPage.vue'),
+            props: true
+        },
+        {
             path: '/reading-suite/:sessionId',
             name: 'PracticeReadingSuite',
             component: () => import('./views/PracticeReadingSuitePage.vue'),

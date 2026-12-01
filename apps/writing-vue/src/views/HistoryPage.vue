@@ -429,8 +429,8 @@ const summary = computed(() => (
 // Header chips: the total, then one chip per activity in scope.
 const statChips = computed(() => {
   if (!summaryReady.value || scope.value.records.length === 0) return []
-  const total = { key: 'total', label: `共 ${scope.value.records.length} 条`, detail: '' }
-  return [total, ...summaryStats(scope.value.records).map((stat) => ({ key: stat.activity, ...stat }))]
+  const recordCount = { key: 'total', label: `共 ${total.value} 条记录`, detail: '' }
+  return [recordCount, ...summaryStats(scope.value.records).map((stat) => ({ key: stat.activity, ...stat }))]
 })
 const trendSeries = computed(() => (
   scopeReady.value ? buildTrendSeries(scope.value.records).filter((series) => series.data.length >= 2) : []

@@ -173,6 +173,7 @@ pub fn run() {
             commands::diagnostics::get_query_plan_baselines,
             commands::paths::get_app_data_paths,
             commands::history::list_history,
+            commands::history::list_history_attempts,
             commands::history::get_history_detail,
             commands::history::history_writing_statistics,
             commands::history::export_history,
@@ -366,7 +367,17 @@ pub fn run() {
             commands::listening::listening_get_open_draft,
             commands::listening::listening_submit_attempt,
             commands::modes::suite_create,
+            commands::modes::suite_prepare,
+            commands::modes::suite_start,
+            commands::modes::suite_save_progress,
+            commands::modes::suite_submit_all,
+            commands::modes::suite_list_active,
             commands::modes::suite_get,
+            commands::modes::suite_get_review,
+            commands::modes::suite_compare,
+            commands::modes::suite_get_ai_review,
+            commands::modes::suite_restart,
+            commands::modes::reading_suite_owner,
             commands::modes::suite_submit_passage,
             commands::modes::suite_save_passage_draft,
             commands::modes::suite_cancel,
@@ -396,6 +407,7 @@ pub fn run() {
             commands::enrichment::coach_ensure_thread,
             commands::enrichment::coach_list_messages,
             commands::enrichment::coach_run,
+            commands::enrichment::suite_run_ai_review,
             commands::enrichment::coach_forget_preference,
             #[cfg(feature = "learning-observation-v1")]
             commands::coach_feedback::coach_record_feedback,
@@ -403,6 +415,7 @@ pub fn run() {
             commands::coach_feedback::coach_list_feedback,
             #[cfg(feature = "memory-core-v1")]
             commands::memory_card::coach_confirm_memory_card,
+            commands::memory_card::coach_notebook_preference_queue,
             #[cfg(feature = "memory-core-v1")]
             commands::memory_card::coach_dismiss_memory_card,
             #[cfg(feature = "learning-observation-v1")]

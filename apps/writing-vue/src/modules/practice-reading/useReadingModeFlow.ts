@@ -1,11 +1,13 @@
 import { nextTick, unref, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { Router } from 'vue-router'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
+import { suiteWorkflow } from '@/api/suite-workflow.js'
 import {
   cancelEndless as tauriCancelEndless,
   createMemorize as tauriCreateMemorize,
   finishMemorize as tauriFinishMemorize,
   getEndless as tauriGetEndless,
+  getSuite as tauriGetSuite,
   submitEndless as tauriSubmitEndless,
   submitSuitePassage as tauriSubmitSuitePassage
 } from '@/api/modes-repository.js'
@@ -266,17 +268,25 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
   }
 
   function maybeAdvanceSuitePassage() {
-    if (!activeSuiteSessionId() || !resolveSource(options.suiteAutoAdvance)) {
+    const session = resolveSource(options.suiteSession)
+    const automatic = session?.flowMode === 'classic' || (!session?.workflow && session?.flowMode === 'simulation')
+    if (!activeSuiteSessionId() || !automatic) {
+      return
+    }
+    if (session?.status === 'completed') {
+      options.submitting.value = false
+      void options.router.push({ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId() } })
       return
     }
     const nextPassage = findNextSuitePassage()
     if (!nextPassage?.assetId) {
       return
     }
+    options.submitting.value = false
     options.router.push({
       name: 'PracticeReading',
       params: { assetId: nextPassage.assetId },
-      query: { suiteSessionId: activeSuiteSessionId() }
+      query: { suiteSessionId: activeSuiteSessionId(), suiteContinue: '1' }
     })
   }
 
@@ -286,6 +296,24 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
 
   function clearSubmissionSnapshot() {
     // No-op: sessionStorage submission cache removed.
+  }
+
+  async function recoverSuiteSubmission() {
+    if (!activeSuiteSessionId() || !isTauriRuntime()) return false
+    const { session } = await tauriGetSuite(activeSuiteSessionId())
+    const entry = session?.sequence?.find((item: any) => item.assetId === asset()?.id)
+    if (session?.status !== 'completed' && entry?.status !== 'submitted') return false
+    options.suiteSession.value = session
+    options.submitting.value = false
+    options.submitError.value = ''
+    if (session.status === 'completed') {
+      await options.router.push({ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId() } })
+    } else {
+      // The page's leave guard uses the authoritative submitted entry. Load a
+      // real review DTO on the destination instead of fabricating one here.
+      await options.router.replace({ name: 'PracticeReadingReview', params: { assetId: entry.assetId, sessionId: entry.attemptId }, query: { suiteSessionId: activeSuiteSessionId() } })
+    }
+    return true
   }
 
   async function submitAnswers() {
@@ -298,8 +326,17 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     options.flushActiveQuestionVisit()
     options.stopPracticeTimer()
     try {
+      if (await recoverSuiteSubmission()) return
       if (options.flushDraft && !await options.flushDraft()) {
-        options.startPracticeTimer()
+        if (!activeSuiteSessionId()) options.startPracticeTimer()
+        return
+      }
+      const suite = resolveSource(options.suiteSession)
+      if (suite?.workflow && suite.flowMode === 'simulation') {
+        options.suiteSession.value = await suiteWorkflow.submit(activeSuiteSessionId())
+        options.submitting.value = false
+        options.leaving.value = true
+        await options.router.push({ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId() } })
         return
       }
       const currentAsset = asset()
@@ -338,6 +375,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
           durationMs: Math.round((durationSec || 0) * 1000),
           titleSnapshot: currentAsset.title || currentAsset.name || null,
           timerSnapshot: attempt.timerSnapshot || null
+          ,idempotencyKey: `${activeSuiteSessionId()}:${currentAsset.id}:submit`
         })
         const rawSub = suiteResult.result && suiteResult.result.submission
         result = {
@@ -420,15 +458,20 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       const completedDuration = Number(options.submission.value?.duration ?? durationSec)
       options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
       snapshotSubmission()
-      maybeAdvanceSuitePassage()
+      if (result?.suiteSession?.flowMode === 'stationary') {
+        options.submitting.value = false
+        const index=result.suiteSession.sequence.findIndex((entry: any)=>entry.assetId===currentAsset.id)
+        await options.router.push({name:'PracticeReadingSuiteReview',params:{sessionId:activeSuiteSessionId()},query:{suiteSessionId:activeSuiteSessionId(),part:String(index)}})
+      } else maybeAdvanceSuitePassage()
       await scheduleEndlessNext(result?.nextEndlessAssetId || null)
     } catch (submitFailure: any) {
+      try { if (await recoverSuiteSubmission()) return } catch { /* Keep the saved draft available for an explicit retry. */ }
       console.error('提交阅读练习失败:', submitFailure)
       const message = typeof submitFailure === 'string' ? submitFailure : submitFailure?.message
       options.submitError.value = message
         ? `阅读提交失败：${message}`
         : '阅读提交失败，请稍后重试'
-      if (!reviewMode()) {
+      if (!reviewMode() && !activeSuiteSessionId()) {
         options.startPracticeTimer()
       }
     } finally {

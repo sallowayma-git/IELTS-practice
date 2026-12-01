@@ -76,7 +76,7 @@ fn volume_facts(facts: &mut BTreeMap<String, WeeklyFact>, data: &Value) {
         facts,
         "volume.total",
         "本周练习总数",
-        json!(reading.as_u64().unwrap_or(0) + writing.as_u64().unwrap_or(0)),
+        json!(data.get("readingSessions").and_then(Value::as_u64).unwrap_or(reading.as_u64().unwrap_or(0)) + writing.as_u64().unwrap_or(0)),
         FactFormat::Number,
         "volume",
         default(),

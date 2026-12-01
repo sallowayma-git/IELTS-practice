@@ -1,6 +1,6 @@
 // Runs only inside the separate, same-origin product window. No cookies,
 // credentials, signing implementation or generic local IPC cross this boundary.
-function startIdictationRead(slot, operation, input) {
+function startIdictationRead(slot, operation, input, preferDirect = false) {
   const origin = 'https://www.idictation.cn'
   const versions = {
     '/assets/index-119a4b05.js': { hash:'51d0c314236baeb59da92c76d2f551b92a7420d15894440e3a24e7d3992823eb', post:'c$', fold:'aP', numbers:'aQ', sentenceScore:'gF' },
@@ -73,12 +73,13 @@ function startIdictationRead(slot, operation, input) {
     trainingMastery: '/api/study/lexicon/v1/mastery/short-term/count'
   }
   if (window.top !== window || location.origin !== origin || !Object.hasOwn(allowed, operation)) return false
+  const directVocabulary = preferDirect && ['account', 'books', 'chapters', 'words'].includes(operation)
   const scripts = [...document.querySelectorAll('script[type="module"][src]')]
     .map(script => script.src).filter(src => src.startsWith(origin + '/assets/index-') && src.endsWith('.js'))
-  if (!scripts.length) return 'loading'
+  if (!scripts.length && !directVocabulary) return 'loading'
   const entry = scripts.find(src => Object.hasOwn(versions, src.slice(origin.length)))
-  if (!entry) return 'version'
-  const version = versions[entry.slice(origin.length)]
+  if (!entry && !directVocabulary) return 'version'
+  const version = entry ? versions[entry.slice(origin.length)] : null
   const pick = (row, fields) => Object.fromEntries(fields.filter(k => Object.hasOwn(row, k)).map(k => [k, row[k]]))
   const expandPrompt = html => {
     if (typeof html !== 'string' || !html.trim() || html.length > 24000) throw {atlasCode:'request'}
@@ -460,7 +461,38 @@ function startIdictationRead(slot, operation, input) {
     }
     return {prompt:prompt.text,image}
   }
-  loadPinned(entry, version.hash).then(async module => {
+  let transport = 'official'
+  async function loadOfficial() {
+    if (!version) throw {atlasCode:'version'}
+    return loadPinned(entry, version.hash)
+  }
+  async function requestDirectVocabulary() {
+    const response = await fetch(origin + allowed[operation], {
+      method: 'POST', credentials: 'same-origin', redirect: 'error',
+      cache: 'no-store', headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+      body: JSON.stringify(input), signal: controller.signal
+    })
+    ensureActive()
+    if (!response.ok) throw {status: response.status}
+    const payload = await response.json()
+    if (payload?.status !== 0 || !Object.hasOwn(payload, 'values')) throw {status: payload?.status}
+    const value = project(payload.values)
+    if (operation === 'account' && value.id == null) throw {status: 401}
+    return value
+  }
+  async function read() {
+    if (directVocabulary) {
+      try {
+        const value = await requestDirectVocabulary()
+        transport = 'direct'
+        return value
+      } catch (error) {
+        ensureActive()
+        // Do not retry an explicit access/rate restriction.
+        if ([403, 429, 468].includes(Number(error?.status)) || !version) throw error
+      }
+    }
+    const module = await loadOfficial()
     ensureActive()
     if (Object.hasOwn(synonym, operation)) {
       if (!version.synonym) throw { atlasCode: 'version' }
@@ -611,13 +643,16 @@ function startIdictationRead(slot, operation, input) {
       return post({url:allowed.trainingAnswer,data:body,signal:controller.signal}).then(()=>({correct}))
     }
     return post({ url: allowed[operation], data: input, signal: controller.signal })
-  }).then(value => {
+  }
+  read().then(value => {
     ensureActive()
-    state.result = { ok: true, value: project(value) }
+    state.result = { ok: true, value: transport === 'direct' ? value : project(value) }
+    if (directVocabulary) state.result.transport = transport
   }).catch(error => {
     const status = Number(error?.status)
     state.result = { ok: false, error: error?.atlasCode === 'version' ? 'version'
       : status === 401 || /^\/login(?:\/|$)/.test(location.pathname || '') ? 'expired'
+      : [403, 429, 468].includes(status) && directVocabulary ? 'restricted'
       : error?.atlasCode === 'account' ? 'account'
       : ['readerProgress','readerAnnotationSave','readerAnnotationDelete'].includes(operation) &&
         error?.values?.code === 'CONFLICT' ? 'readerConflict'

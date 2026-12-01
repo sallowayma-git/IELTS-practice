@@ -224,7 +224,7 @@ FLOW_CHECKS = (
     "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
     "historyRetentionBoundary", "readingView", "readingPerformance", "notesDialog",
-    "readingSubmitBoundary", "listeningIpc", "listeningView",
+    "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
@@ -2638,6 +2638,15 @@ def main() -> int:
         if isinstance(negative, dict) and negative.get("resolved") and (negative.get("value") or {}).get("ok"):
             raise RuntimeError("reading_submit_attempt accepted forbidden client payload/answerKey")
         checks["readingSubmitBoundary"] = "passed"
+        from reading_suite_workflow import check_reading_suites
+        suite_ai_config_id=str(uuid.uuid4())
+        try:
+            config=invoke_data(driver,"ai_upsert_config",{"cmd":{"id":suite_ai_config_id,"configName":"Packaged Suite Review E2E","provider":"openai","baseUrl":fake_coach_provider.base_url,"defaultModel":"packaged-coach-requested","isEnabled":True,"apiKey":"packaged-local-only-key"}})
+            invoke_data(driver,"ai_set_default_config",{"id":config["id"]})
+            metadata["readingSuiteWorkflow"] = check_reading_suites(driver, invoke_data, wait_for_value, require, REPORT.parent, database_connection, Path(isolated_app_data.name), fake_coach_provider)
+        finally:
+            cleanup_test_ai_config(driver,suite_ai_config_id)
+        checks["readingSuiteWorkflow"] = "passed"
         listening_exam = listening_fixture()["exam"]
         metadata["listeningIpc"] = check_listening_ipc(driver)
         checks["listeningIpc"] = "passed"
@@ -2699,6 +2708,8 @@ def main() -> int:
         restored = driver.script("return window.__TAURI_INTERNALS__.invoke('list_settings', {namespace:'frontend-preferences'})")
         values = (restored or {}).get("data", []) if isinstance(restored, dict) else []
         checks["sqliteRestart"] = "passed" if any(x.get("key") == "restartMarker" and x.get("value") == marker for x in values) else "failed"
+        from reading_suite_workflow import check_suite_restart
+        check_suite_restart(driver, invoke_data, wait_for_value, require, metadata["readingSuiteWorkflow"])
         daily = wait_daily_receipts(Path(isolated_app_data.name), yesterday, today)
         require(provider_counts == (model_calls(fake_agent_provider), model_calls(fake_coach_provider)),
                 f"Daily called a model provider: {provider_counts} -> {(model_calls(fake_agent_provider), model_calls(fake_coach_provider))}")

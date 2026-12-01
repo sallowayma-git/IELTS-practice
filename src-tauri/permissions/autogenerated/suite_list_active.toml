@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suite-list-active"
+description = "Enables the suite_list_active command without any pre-configured scope."
+commands.allow = ["suite_list_active"]
+
+[[permission]]
+identifier = "deny-suite-list-active"
+description = "Denies the suite_list_active command without any pre-configured scope."
+commands.deny = ["suite_list_active"]

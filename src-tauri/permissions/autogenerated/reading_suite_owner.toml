@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reading-suite-owner"
+description = "Enables the reading_suite_owner command without any pre-configured scope."
+commands.allow = ["reading_suite_owner"]
+
+[[permission]]
+identifier = "deny-reading-suite-owner"
+description = "Denies the reading_suite_owner command without any pre-configured scope."
+commands.deny = ["reading_suite_owner"]

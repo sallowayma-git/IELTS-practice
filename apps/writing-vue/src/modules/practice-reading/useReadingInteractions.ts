@@ -56,6 +56,7 @@ interface AssignAnswerOptions {
 const DROPZONE_ELEMENT_SELECTOR = '.paragraph-dropzone, .match-dropzone, .drop-target-summary, .dropzone'
 
 interface ReadingInteractionsOptions {
+  displayMapSource?: MaybeRefOrGetter<Record<string, string> | undefined>
   payloadSource?: MaybeRefOrGetter<ReadingInteractionPayload | null | undefined>
   readOnlyModeSource?: MaybeRefOrGetter<boolean | undefined>
   getAnswerValue: (questionId: string) => string
@@ -97,7 +98,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
   }
 
   function getDisplayLabel(questionId: string): string {
-    return payload()?.questionDisplayMap?.[questionId] || String(questionId).replace(/^q/i, '')
+    return resolveSource(options.displayMapSource)?.[questionId] || payload()?.questionDisplayMap?.[questionId] || String(questionId).replace(/^q/i, '')
   }
 
   function isChoiceControl(questionId: string): boolean {

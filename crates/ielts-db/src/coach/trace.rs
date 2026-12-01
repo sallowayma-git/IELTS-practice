@@ -179,7 +179,7 @@ pub fn complete_traced_coach(
     if let Some(object) = payload.as_object_mut() {
         // `strategy` is the model's raw claim, now replaced by the validated `strategyId`;
         // the card fields are the host's to write.
-        for untrusted in ["skillsAddressed", "memoryIdsUsed", "contextSnapshotId", "strategy", "memoryCard", "memoryCardState"] {
+        for untrusted in ["skillsAddressed", "memoryIdsUsed", "contextSnapshotId", "strategy", "memoryCard", "memoryCardState", "rememberedKey", "memoryCardSeenAt", "memoryCardAutoSaved"] {
             object.remove(untrusted);
         }
     }
@@ -256,6 +256,68 @@ pub fn fail_coach_trace(
     close_trace(&tx, run_id, response, Some(error), None)?;
     tx.execute("UPDATE agent_runs SET result_json=json_set(result_json,'$.failureMessageId',?1) WHERE id=?2",params![message.id,run_id])?;
     tx.commit()?;
+    Ok(())
+}
+
+/// Counts a turn's question-type memories as recalled and records them on the
+/// run's context snapshot. Only `mem-` ids count; a run with no snapshot writes
+/// nothing, so a missing trace never fails the turn.
+pub fn record_turn_memories(conn: &Connection, run_id: &str, memory_ids: &[String]) -> DbResult<()> {
+    let snapshot = format!("context-{run_id}");
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM agent_context_snapshots WHERE id=?1)",
+        [&snapshot],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        return Ok(());
+    }
+    let tx = conn.unchecked_transaction()?;
+    let now = chrono::Utc::now().to_rfc3339();
+    for memory_id in memory_ids.iter().filter(|id| id.starts_with("mem-")) {
+        record_turn_memory(&tx, &snapshot, memory_id, &now)?;
+    }
+    tx.execute(
+        "UPDATE agent_runs SET result_json=json_set(result_json,'$.memoryIdsUsed',
+            json((SELECT json_group_array(item_id) FROM
+                  (SELECT item_id FROM agent_context_items
+                   WHERE snapshot_id=?2 AND item_type='ACTIVE_MEMORY' ORDER BY rank))))
+         WHERE id=?1 AND status='running'",
+        params![run_id, snapshot],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// One recall plus one context row, skipped when this snapshot already holds the memory.
+fn record_turn_memory(conn: &Connection, snapshot: &str, memory_id: &str, now: &str) -> DbResult<()> {
+    let present: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM agent_context_items WHERE snapshot_id=?1 AND item_type='ACTIVE_MEMORY' AND item_id=?2)",
+        params![snapshot, memory_id],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    conn.execute(
+        "UPDATE memory_items SET recall_count=recall_count+1,last_recalled_at=?1 WHERE id=?2",
+        params![now, memory_id],
+    )?;
+    let rank: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(rank),0)+1 FROM agent_context_items WHERE snapshot_id=?1",
+        [snapshot],
+        |row| row.get(0),
+    )?;
+    conn.execute(
+        "INSERT INTO agent_context_items (snapshot_id,item_type,item_id,rank,score,estimated_tokens,inclusion_reason,provenance_json)
+        VALUES (?1,'ACTIVE_MEMORY',?2,?3,1,0,'question-type memory for this turn',?4)",
+        params![
+            snapshot,
+            memory_id,
+            rank,
+            json!({"sourceKind":"coach_question_type_memory","sourceId":memory_id,"sensitivity":"normal"}).to_string()
+        ],
+    )?;
     Ok(())
 }
 

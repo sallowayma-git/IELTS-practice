@@ -474,7 +474,7 @@ fn merge_suites(attempts: Vec<Attempt>) -> Vec<Unit> {
             scoring_policy: None,
             breakdown: if qualified { breakdown } else { Vec::new() },
             review: Some(PracticeLink::new(
-                "PracticeReadingSuite",
+                "PracticeReadingSuiteReview",
                 &[("sessionId", &id)],
             )),
         });

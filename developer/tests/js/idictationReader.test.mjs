@@ -98,6 +98,7 @@ test('late memorize and endless responses cannot navigate over a new Reader', as
   const navigation=[]
   const {useReadingModeFlow}=moduleFrom('apps/writing-vue/src/modules/practice-reading/useReadingModeFlow.ts', {
     'vue':vue,'@/api/tauri-bridge.js':{isTauriRuntime:()=>true},
+    '@/api/suite-workflow.js': { suiteWorkflow: {} },
     '@/api/modes-repository.js':{createMemorize:()=>new Promise(done=>resolve=done),getEndless:()=>new Promise(done=>resolve=done)},
     './readingModeFlowCore.js':{buildEndlessNextRoute:id=>({params:{assetId:id}})}
   })

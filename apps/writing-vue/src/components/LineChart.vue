@@ -50,7 +50,7 @@
           :class="{ 'is-active': hoverIndex === index }"
           @mouseenter="hoverIndex = index"
         >
-          <title>{{ visibleHistoryData[index].date }}: {{ formatPointValue(visibleHistoryData[index].score) }}</title>
+          <title>{{ visibleHistoryData[index].date }} {{ visibleHistoryData[index].practiceLabel || '' }}: {{ formatPointValue(visibleHistoryData[index].score) }}</title>
         </circle>
         <!-- Wider invisible hit targets: r=3 is hard to aim at. -->
         <circle
@@ -71,7 +71,7 @@
       :style="tipStyle"
       role="status"
     >
-      <span class="chart-tip__date">{{ visibleHistoryData[hoverIndex].date }}</span>
+      <span class="chart-tip__date">{{ visibleHistoryData[hoverIndex].date }} {{ visibleHistoryData[hoverIndex].practiceLabel || '' }}</span>
       <span class="chart-tip__value">{{ formatPointValue(visibleHistoryData[hoverIndex].score) }}</span>
     </div>
     <div v-if="historyData.length === 0" class="empty-chart">

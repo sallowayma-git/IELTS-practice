@@ -292,6 +292,7 @@ pub fn list_weekly_reports_page(
     };
     let mut reports: Vec<WeeklyReport> =
         best.into_values().filter(|candidate| !superseded(candidate)).map(|candidate| candidate.report).collect();
+    for report in &mut reports {super::adapt_suite_links(conn,report)?;}
     reports.sort_by_key(|report| Reverse(window_order(report)));
     Ok(reports.into_iter().skip(offset as usize).take(limit.clamp(1, MAX_PAGE_SIZE) as usize).collect())
 }

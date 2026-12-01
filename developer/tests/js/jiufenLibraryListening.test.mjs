@@ -341,7 +341,7 @@ function readingReviewHarness() {
     answers:{q1:'A',q2:''}, answerComparison:{q1:{isCorrect:false,correctAnswer:null}} }
   const answers = {}
   const noop = () => {}
-  const context = { ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
+  const context = { suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),locatedSentences:ref([]),

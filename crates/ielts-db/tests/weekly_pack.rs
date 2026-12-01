@@ -267,7 +267,7 @@ fn a_signal_says_how_often_on_how_many_passages_and_over_which_days() {
         ]
     );
     let promoted: Vec<_> = pack.signals.iter().map(PackSignal::earns_promotion).collect();
-    assert_eq!(promoted, vec![true, true, false], "remembered+durable and repeated-on-two-passages earn it; a remark does not");
+    assert_eq!(promoted, vec![false, true, false], "a preference is the learner's to confirm; repeated-on-two-passages earns it; a remark does not");
 
     // Every signal names the learner messages behind it; the repeated one names all three answers' questions.
     let repeated = &pack.signals[1];
@@ -278,12 +278,12 @@ fn a_signal_says_how_often_on_how_many_passages_and_over_which_days() {
     }
     assert!(pack.signals.iter().all(|signal| signal.ids.iter().all(|id| pack.evidence_ids().contains(id))));
     // The host holds the model to the promotion rule through these two sets: the learner messages
-    // behind any signal, and those behind a signal that earns it. (The remark and the remembered
-    // wish were said in the same answer, so that learner message is behind a strong signal too.)
+    // behind any signal, and those behind a signal that earns it. The remembered wish is a
+    // preference, which only the learner confirms, so only the repeated difficulty is strong.
     let (behind_any, behind_strong) = pack.signal_ids();
     let behind = |signal: &PackSignal| signal.ids.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     assert_eq!(behind_any, pack.signals.iter().flat_map(behind).collect());
-    assert_eq!(behind_strong, behind(&pack.signals[0]).into_iter().chain(behind(&pack.signals[1])).collect());
+    assert_eq!(behind_strong, behind(&pack.signals[1]));
     // The notes are not retold on a coach line, and a signal's ids add no score observation.
     assert!(pack.lines.iter().all(|line| line.kind != "coach"));
     let value = pack.to_value();
@@ -541,7 +541,7 @@ fn an_inferred_memory_shows_when_it_was_last_observed_and_whether_the_learner_im
 #[test]
 fn a_signal_earns_promotion_by_its_own_request_or_by_repetition_on_several_passages() {
     let signal = |remember: bool, horizon: &'static str, repeat_count: usize, distinct_assets: usize| PackSignal {
-        kind: "preference",
+        kind: "difficulty",
         skill: None,
         strategy: None,
         outcome: None,
@@ -562,6 +562,11 @@ fn a_signal_earns_promotion_by_its_own_request_or_by_repetition_on_several_passa
     assert!(!signal(false, "recent", 1, 2).earns_promotion(), "{}", "one answer cannot span two passages");
     assert!(!signal(false, "recent", 2, 0).earns_promotion(), "answers in threads with no passage prove nothing");
     assert_eq!((PROMOTE_MIN_REPEATS, PROMOTE_MIN_ASSETS), (2, 2));
+    // A preference only ever becomes memory through the learner: a direct save of
+    // their own long-term words, or a card they confirmed.
+    let preference = |remember, horizon, repeats, assets| PackSignal { kind: "preference", ..signal(remember, horizon, repeats, assets) };
+    assert!(!preference(true, "durable", 1, 1).earns_promotion(), "asked and durable is still a card");
+    assert!(!preference(false, "recent", 3, 3).earns_promotion(), "repetition does not confirm a wish");
 }
 
 #[test]

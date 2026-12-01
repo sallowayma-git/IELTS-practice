@@ -13,6 +13,10 @@
       <div
         class="part-nav-info"
         :class="{ 'is-linked': part.link }"
+        :role="part.link ? 'button' : undefined"
+        :tabindex="part.link ? 0 : undefined"
+        @keydown.enter="part.link && $emit('open-part', part.link)"
+        @keydown.space.prevent="part.link && $emit('open-part', part.link)"
         @click="part.link && $emit('open-part', part.link)"
       >
         <button
@@ -206,8 +210,11 @@ const partSections = computed(() => (
       key,
       index: sectionIndex + 1,
       placeholder: false,
-      answeredCount: questions.filter((question) => props.hasAnswer(question.questionId)).length,
-      total: questions.length,
+      answeredCount: questions.filter((question) => props.hasAnswer(question.questionId)).reduce((count, question) => {
+        const range = String(question.label).match(/^(\d+)\s*[-–]\s*(\d+)$/)
+        return count + (props.partSummaries && range ? Number(range[2]) - Number(range[1]) + 1 : 1)
+      }, 0),
+      total: props.partSummaries?.[key]?.total ?? questions.length,
       link: null,
       questions
     }

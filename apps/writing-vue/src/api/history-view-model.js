@@ -84,6 +84,8 @@ export function normalizeHistoryViewModel(raw) {
     assetId,
     sessionId,
     suiteId,
+    ...(item.suiteProgress != null ? { suiteProgress: item.suiteProgress } : {}),
+    ...(item.questionCount != null ? { questionCount: item.questionCount, correctCount: item.correctCount } : {}),
     metadata,
     source: 'tauri'
   }

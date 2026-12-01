@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
+  COACH_PREFERENCE_PREFIX,
   MAX_PREFERENCE_CHARS,
   MAX_PREFERENCE_NOTES,
   newPreferenceKey,
@@ -39,7 +40,7 @@ test('only the learner\'s own active text notes are listed', () => {
     { preferenceKey: 'user_note.b2', scope: 'global', value: true, status: 'active' },
     { preferenceKey: 'user_note.c3', scope: 'global', value: '解释用中文', status: 'disabled' }
   ])
-  assert.deepEqual(notes, [{ id: 'global:user_note.a1', key: 'user_note.a1', scope: 'global', text: '先给我看例句', updatedAt: 't1' }])
+  assert.deepEqual(notes, [{ id: 'global:user_note.a1', key: 'user_note.a1', scope: 'global', text: '先给我看例句', updatedAt: 't1', origin: 'learner' }])
   assert.deepEqual(userPreferenceNotes(null), [])
   // The same key in two scopes is two notes with distinct identities.
   const scoped = userPreferenceNotes([
@@ -48,6 +49,22 @@ test('only the learner\'s own active text notes are listed', () => {
   ])
   assert.deepEqual(scoped.map((note) => note.id), ['global:user_note.a1', 'activity:reading:user_note.a1'])
   assert.ok(component.includes(':key="note.id"') && !/busy\.has\(note\.key\)|editingKey === note\.key/.test(component))
+})
+
+test('coach-saved teaching preferences are listed with origin coach, in input order', () => {
+  const notes = userPreferenceNotes([
+    { preferenceKey: 'coach.teaching.0a1b2c3d4e5f', scope: 'global', value: ' 讲解时先给例句 ', status: 'active', updatedAt: 't2' },
+    { preferenceKey: 'user_note.a1', scope: 'global', value: '解释用中文', status: 'active', updatedAt: 't1' },
+    { preferenceKey: 'coach.teaching.111111111111', scope: 'global', value: '', status: 'active' },
+    { preferenceKey: 'coach.teaching.222222222222', scope: 'global', value: 'old', status: 'archived' },
+    { preferenceKey: 'coach.tone', scope: 'global', value: 'warm', status: 'active' },
+    { preferenceKey: 'soul.tone', scope: 'global', value: 'calm', status: 'active' }
+  ])
+  assert.deepEqual(notes, [
+    { id: 'global:coach.teaching.0a1b2c3d4e5f', key: 'coach.teaching.0a1b2c3d4e5f', scope: 'global', text: '讲解时先给例句', updatedAt: 't2', origin: 'coach' },
+    { id: 'global:user_note.a1', key: 'user_note.a1', scope: 'global', text: '解释用中文', updatedAt: 't1', origin: 'learner' }
+  ])
+  assert.equal(COACH_PREFERENCE_PREFIX, 'coach.teaching.')
 })
 
 test('new keys satisfy the host key rule', () => {

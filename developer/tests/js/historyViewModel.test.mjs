@@ -126,7 +126,7 @@ assert.equal(Object.keys(writingUnknown).some((key) => key.includes('_')), false
 // ── Unified record shape: every activity goes through the same adapter table ──
 const readingRecord = toRecord(reading)
 assert.deepEqual(Object.keys(readingRecord).sort(), [
-  'activity', 'detailRoute', 'durationSec', 'id', 'kind', 'meta', 'occurredAt', 'raw', 'score', 'subtitle', 'title'
+  'activity', 'detailRoute', 'durationSec', 'id', 'kind', 'meta', 'occurredAt', 'raw', 'score', 'status', 'subtitle', 'title'
 ])
 assert.equal(readingRecord.subtitle, '阅读 · 套题')
 assert.equal(readingRecord.durationSec, 305)
@@ -331,3 +331,17 @@ assert.deepEqual(toListQuery(parseView({ activity: 'reading', q: ' coral ', min:
 })
 
 console.log('history view model: ok')
+
+// Presentation counts and trends consume suite units; question evidence stays
+// weighted so a 43-mark suite and a 10-mark passage cannot average as equals.
+{
+  const paper=toRecord(normalizeHistoryViewModel({id:'suite',suiteId:'suite',activity:'reading',status:'completed',scoreValue:.5,correctCount:20,questionCount:40}))
+  const passage=toRecord(normalizeHistoryViewModel({id:'single',activity:'reading',status:'completed',scoreValue:1,correctCount:10,questionCount:10}))
+  const active=toRecord(normalizeHistoryViewModel({id:'pending',suiteId:'pending',activity:'reading',status:'active',suiteProgress:1}))
+  assert.equal(paper.detailRoute.name,'PracticeReadingSuiteReview')
+  assert.equal(active.detailRoute.name,'PracticeReadingSuite')
+  assert.match(active.subtitle,/进行中 1\/3/)
+  assert.equal(summaryStats([paper,passage,active])[0].label,'阅读 1 套 · 1 篇单篇')
+  assert.equal(summaryStats([paper,passage,active])[0].detail,'平均正确率 60%')
+  assert.equal(buildTrendSeries([paper,passage,active])[0].total,2)
+}

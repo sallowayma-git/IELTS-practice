@@ -17,6 +17,7 @@ use ielts_domain::{
     RECENT_MEMORY_VALIDITY_DAYS, USER_NOTE_PREFERENCE_PREFIX,
 };
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -715,6 +716,7 @@ pub fn remember_teaching_preference(
             source: "user".into(),
         },
     )?;
+    stamp_remembered_key(&tx, thread_id, text, &key)?;
     tx.execute(
         "UPDATE coach_threads SET learner_profile_json=NULL WHERE id=?1",
         [thread_id],
@@ -725,6 +727,66 @@ pub fn remember_teaching_preference(
         scope: "global".into(),
         text: text.into(),
     })
+}
+
+/// Link the newest coach answer that asked to remember `text` to the preference
+/// `key`. Only an exact `$.remember` match is stamped; anything else is a no-op.
+fn stamp_remembered_key(conn: &Connection, thread_id: &str, text: &str, key: &str) -> DbResult<()> {
+    conn.execute(
+        "UPDATE coach_messages
+            SET structured_payload = json_set(structured_payload, '$.rememberedKey', ?2)
+          WHERE id = (SELECT id FROM coach_messages
+                       WHERE thread_id = ?1 AND role = 'assistant'
+                       ORDER BY sequence DESC LIMIT 1)
+            AND CASE WHEN json_valid(structured_payload)
+                     THEN json_extract(structured_payload, '$.remember') END = ?3",
+        params![thread_id, key, text],
+    )?;
+    Ok(())
+}
+
+/// Where a remembered teaching preference was said: the coach answer that
+/// stamped it, and the learner message that answer responded to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoachPreferenceSource {
+    pub thread_id: String,
+    pub assistant_message_id: String,
+    /// The closest earlier learner message in the same thread, when there is one.
+    pub user_message_id: Option<String>,
+    /// That learner message, trimmed and cut to at most 120 characters.
+    pub quote: Option<String>,
+}
+
+/// The coach answer that remembered preference `preference_key`, with the learner
+/// words behind it. `None` when no answer carries that key. Read-only.
+pub fn coach_preference_source(conn: &Connection, preference_key: &str) -> DbResult<Option<CoachPreferenceSource>> {
+    let answer: Option<(String, String, i64)> = conn
+        .query_row(
+            "SELECT id, thread_id, sequence FROM coach_messages
+              WHERE role = 'assistant' AND structured_payload LIKE '%rememberedKey%'
+                AND CASE WHEN json_valid(structured_payload)
+                         THEN json_extract(structured_payload, '$.rememberedKey') END = ?1
+              ORDER BY created_at DESC, sequence DESC LIMIT 1",
+            [preference_key],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((assistant_message_id, thread_id, sequence)) = answer else { return Ok(None) };
+    let question: Option<(String, String)> = conn
+        .query_row(
+            "SELECT id, content FROM coach_messages
+              WHERE thread_id = ?1 AND role = 'user' AND sequence < ?2
+              ORDER BY sequence DESC LIMIT 1",
+            params![thread_id, sequence],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let (user_message_id, quote) = match question {
+        Some((id, content)) => (Some(id), Some(content.trim().chars().take(120).collect())),
+        None => (None, None),
+    };
+    Ok(Some(CoachPreferenceSource { thread_id, assistant_message_id, user_message_id, quote }))
 }
 
 /// Undo one remembered teaching preference and clear the thread's frozen
@@ -1566,15 +1628,20 @@ fn insert_active_memory(
     make_room_for_insert(tx, command, candidate, namespace, scope, now)?;
     let memory_id = format!("mem-{}", Uuid::new_v4());
     let content_hash = hash_text(statement);
+    let subject_key = match scope.storage_key().strip_prefix("activity:") {
+        Some(activity) => crate::question_type::subject_key_for(tx, canonical_key)?
+            .filter(|key| key.split_once('.').is_some_and(|(owner, _)| owner == activity)),
+        None => None,
+    };
     let (confidence, source_trust) = source_weights(candidate.source_class);
     tx.execute(
         "INSERT INTO memory_items (
            id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
            source_class,confidence,importance,source_trust,sensitivity,improvement_state,
            first_observed_at,last_observed_at,version,supersedes_id,created_by,content_hash,
-           created_at,updated_at,valid_to
+           created_at,updated_at,valid_to,subject_key
          ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'active',?9,?10,0.5,?11,'normal','baseline',
-                   ?12,?12,1,?13,?14,?15,?12,?12,?16)",
+                   ?12,?12,1,?13,?14,?15,?12,?12,?16,?17)",
         params![
             memory_id,
             candidate.user_id,
@@ -1592,6 +1659,7 @@ fn insert_active_memory(
             command.actor_id.as_deref().unwrap_or(&command.actor_type),
             content_hash,
             valid_to,
+            subject_key,
         ],
     )?;
     let after = memory_state_json(tx, &memory_id)?.unwrap_or_else(|| "{}".into());

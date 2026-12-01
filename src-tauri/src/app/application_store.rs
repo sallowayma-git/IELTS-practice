@@ -108,6 +108,9 @@ impl CoachStore for ApplicationStore<'_> {
     fn fail_trace(&self, run: &str, error: &Value, response: Option<&Value>) -> Result<(), ApplicationError> {
         self.db.with_conn(|conn| ielts_db::fail_coach_trace(conn, run, error, response)).map_err(enrichment_error)
     }
+    fn record_turn_memories(&self, run: &str, memory_ids: &[String]) -> Result<(), ApplicationError> {
+        self.db.with_conn(|conn| ielts_db::record_turn_memories(conn, run, memory_ids)).map_err(enrichment_error)
+    }
     fn resolve_context(
         &self,
         thread_id: &str,
@@ -177,6 +180,19 @@ impl CoachStore for ApplicationStore<'_> {
             .with_conn(|conn| {
                 ielts_db::learner_projections_refresh(conn)?;
                 ielts_db::freeze_coach_learner_profile_for_activity(conn, thread_id, activity)
+            })
+            .map_err(enrichment_error)
+    }
+
+    fn question_type_memories(
+        &self,
+        thread_id: &str,
+        activity: ielts_domain::Activity,
+        question_ids: &[String],
+    ) -> Result<Vec<ielts_db::ProfileStatement>, ApplicationError> {
+        self.db
+            .with_conn(|conn| {
+                ielts_db::question_type_memories(conn, "local", thread_id, activity, question_ids, chrono::Utc::now())
             })
             .map_err(enrichment_error)
     }

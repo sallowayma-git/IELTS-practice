@@ -93,6 +93,8 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
     return Math.max(0, Math.floor(elapsedSeconds.value))
   })
   const formattedTimer = computed(() => formatClock(timerDisplaySeconds.value))
+  const timerExpired = computed(() => runtimeTimer.value?.mode === 'countdown'
+    && runtimeTimer.value.limitSeconds != null && elapsedSeconds.value >= runtimeTimer.value.limitSeconds)
 
   function createLocalTimer(anchorMs = Date.now()): TimerState {
     return {
@@ -160,7 +162,7 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
       ])
       if (!enabled.value || runtimeTimer.value !== timer) return
       elapsedSeconds.value = elapsed
-      if (expired && !autoSubmitTriggered && !reviewMode.value) {
+      if (expired && timer.running && !autoSubmitTriggered && !reviewMode.value) {
         autoSubmitTriggered = true
         stopPracticeTimer()
         await options.onAutoSubmit?.()
@@ -225,7 +227,7 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
   watch(enabled, (active) => { if (!active) stopPracticeTimer() }, { flush: 'sync' })
 
   return {
-    elapsedSeconds, timerRunning, startedAt, suiteTimerState, timerDisplaySeconds, formattedTimer,
+    elapsedSeconds, timerRunning, timerExpired, startedAt, suiteTimerState, timerDisplaySeconds, formattedTimer,
     applySuiteTimerState, applyPracticeTimerState, getPracticeTimerSnapshot, resolvePracticeTiming, startPracticeTimer,
     stopPracticeTimer, toggleTimer, resetPracticeTimerClock, setPracticeTimerElapsedSeconds
   }

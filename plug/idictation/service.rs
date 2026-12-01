@@ -49,9 +49,21 @@ pub struct ConnectionStatus {
 }
 
 pub(super) async fn verify(app: &AppHandle, session: &mut Session) -> Result<ConnectionStatus, String> {
+    verify_account(app, session, false).await
+}
+
+async fn verify_vocabulary(app: &AppHandle, session: &mut Session) -> Result<ConnectionStatus, String> {
+    verify_account(app, session, true).await
+}
+
+async fn verify_account(app: &AppHandle, session: &mut Session, wordbook: bool) -> Result<ConnectionStatus, String> {
     let result = async {
         transport::ensure_open(app).await?;
-        transport::read(app, "account", json!({})).await
+        if wordbook {
+            transport::read_wordbook(app, "account", json!({})).await
+        } else {
+            transport::read(app, "account", json!({})).await
+        }
     }.await;
     let value = match result {
         Ok(value) => value,
@@ -94,7 +106,7 @@ pub async fn idictation_open_login(app: AppHandle, account: State<'_, Account>) 
 #[tauri::command]
 pub async fn idictation_connect(app: AppHandle, account: State<'_, Account>) -> Result<ConnectionStatus, String> {
     let mut session = account.0.lock().await;
-    let status = verify(&app, &mut session).await?;
+    let status = verify_vocabulary(&app, &mut session).await?;
     transport::hide(&app)?;
     Ok(status)
 }
@@ -137,19 +149,19 @@ fn accessible_book(session: &Session, book_id: &str) -> Result<SourceBook, Strin
 pub async fn idictation_books(app: AppHandle, account: State<'_, Account>, scope: String) -> Result<Vec<CatalogBook>, String> {
     let scene = match scope.as_str() { "mine" => 2, "ielts" => 158, _ => return Err("不支持的词书分类".into()) };
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
-    let value = transport::read(&app, "books", json!({"s_id":scene,"check_data":1,"scene_type":1})).await?;
-    verify(&app, &mut session).await?;
+    verify_vocabulary(&app, &mut session).await?;
+    let value = transport::read_wordbook(&app, "books", json!({"s_id":scene,"check_data":1,"scene_type":1})).await?;
+    verify_vocabulary(&app, &mut session).await?;
     catalog(&mut session, value)
 }
 
 #[tauri::command]
 pub async fn idictation_chapters(app: AppHandle, account: State<'_, Account>, book_id: String) -> Result<Vec<CatalogChapter>, String> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    verify_vocabulary(&app, &mut session).await?;
     let book = accessible_book(&session, &book_id)?;
-    let value = transport::read(&app, "chapters", json!({"g_id":book.id})).await?;
-    verify(&app, &mut session).await?;
+    let value = transport::read_wordbook(&app, "chapters", json!({"g_id":book.id})).await?;
+    verify_vocabulary(&app, &mut session).await?;
     let chapters: Chapters = serde_json::from_value(value).map_err(|_| "章节目录格式异常")?;
     let mut additions = HashMap::new();
     let mut output = Vec::new();
@@ -172,14 +184,14 @@ pub async fn idictation_sync_chapter(app: AppHandle, account: State<'_, Account>
     book_id: String, chapter_id: String) -> Result<books::ImportResult, String>
 {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    verify_vocabulary(&app, &mut session).await?;
     let book = accessible_book(&session, &book_id)?;
     let (chapter, position) = session.chapters.get(&(book_id, chapter_id))
         .cloned().ok_or("请先从当前词书目录选择章节")?;
     // Matches the product's special-book table in index-f5cb0b84.js (fa/or).
     let compact = if [947261, 947262, 947263, 947264, 947265].contains(&book.id.as_u64().unwrap_or(0)) { 0 } else { 1 };
-    let value = transport::read(&app, "words", json!({"c_id":chapter.id,"compact":compact,"pagesize":9999})).await?;
-    verify(&app, &mut session).await?;
+    let value = transport::read_wordbook(&app, "words", json!({"c_id":chapter.id,"compact":compact,"pagesize":9999})).await?;
+    verify_vocabulary(&app, &mut session).await?;
     let page: WordPage = serde_json::from_value(value).map_err(|_| "词条返回不完整")?;
     let input = vocabulary::convert_unit(session.owner.as_deref().ok_or("尚未连接账号")?, &book, &chapter, position, page)?;
     db.with_conn(|conn| books::import_unit(conn, &input)).map_err(|e| e.to_string())

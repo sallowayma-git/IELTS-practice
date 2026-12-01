@@ -64,7 +64,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
             "historyRetentionBoundary", "readingView", "readingPerformance", "notesDialog",
-            "readingSubmitBoundary", "listeningIpc", "listeningView",
+            "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
             "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
             "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",

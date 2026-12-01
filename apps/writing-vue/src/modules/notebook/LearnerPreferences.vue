@@ -3,6 +3,8 @@
     <h3 id="learner-prefs-title" class="learner-prefs__title">你告诉我们的</h3>
     <p class="field-help">这些是你亲自写下的偏好，教练讲解时会优先照做。随时可以修改或删掉。</p>
 
+    <NotebookPreferenceQueue />
+
     <p v-if="notice" class="inline-message inline-message-success" role="status" data-preference-notice>{{ notice }}</p>
     <p v-if="error" class="inline-message inline-message-error" role="alert" data-preference-error>{{ error }}</p>
 
@@ -39,11 +41,12 @@
         </form>
         <template v-else>
           <p class="learner-prefs__text">
-            <span class="tag tag-accent learner-prefs__badge">你写的</span>
+            <span v-if="note.origin === 'coach'" class="tag learner-prefs__badge learner-prefs__origin" data-preference-origin>Coach 记下的</span>
+            <span v-else class="tag tag-accent learner-prefs__badge">你写的</span>
             <span data-preference-text>{{ note.text }}</span>
           </p>
           <div class="learner-prefs__actions">
-            <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-edit @click="startEdit(note)">修改</button>
+            <button v-if="note.origin !== 'coach'" class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-edit @click="startEdit(note)">修改</button>
             <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-delete @click="remove(note)">删除</button>
           </div>
         </template>
@@ -52,7 +55,7 @@
     <p v-else-if="!loadFailed" class="section-meta" data-preference-empty>还没有写下偏好。比如「先给我看例句」「解释用中文」。</p>
 
     <form
-      v-if="!loading && !loadFailed && notes.length < MAX_PREFERENCE_NOTES"
+      v-if="!loading && !loadFailed && learnerNoteCount < MAX_PREFERENCE_NOTES"
       class="field learner-prefs__add"
       data-preference-add-form
       @submit.prevent="add"
@@ -82,6 +85,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
+import NotebookPreferenceQueue from './NotebookPreferenceQueue.vue'
 import {
   deleteExplicitPreference,
   listExplicitPreferences,
@@ -109,6 +113,8 @@ const editText = ref('')
 const editInput = ref(null)
 const busy = ref(new Set())
 
+// Only the learner's own notes count toward the add limit; coach-saved ones do not.
+const learnerNoteCount = computed(() => notes.value.filter((note) => note.origin !== 'coach').length)
 const draftLength = computed(() => preferenceLength(draft.value))
 const draftTooLong = computed(() => draftLength.value > MAX_PREFERENCE_CHARS)
 const editLength = computed(() => preferenceLength(editText.value))
@@ -246,6 +252,10 @@ onMounted(load)
 .learner-prefs__badge {
   flex: none;
   font-family: var(--anth-font-sans);
+}
+
+.learner-prefs__origin {
+  color: var(--anth-ink-muted);
 }
 
 .learner-prefs__actions {

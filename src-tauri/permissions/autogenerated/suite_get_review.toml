@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suite-get-review"
+description = "Enables the suite_get_review command without any pre-configured scope."
+commands.allow = ["suite_get_review"]
+
+[[permission]]
+identifier = "deny-suite-get-review"
+description = "Denies the suite_get_review command without any pre-configured scope."
+commands.deny = ["suite_get_review"]

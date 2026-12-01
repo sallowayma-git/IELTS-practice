@@ -283,6 +283,32 @@ pub async fn coach_run(
     }
 }
 
+/// Suite diagnosis shares the provider boundary and durable coaching messages.
+#[tauri::command]
+pub async fn suite_run_ai_review(
+    account: State<'_, crate::jiufen::service::Account>,
+    db: State<'_, AppDb>,
+    vault: State<'_, AppVault>,
+    suite_id: String,
+) -> Result<CommandResponse<serde_json::Value>, ErrorEnvelope> {
+    let data=match db.with_conn(|conn|ielts_db::suite_ai_review(conn,&suite_id)) {
+        Ok(v)=>v,Err(e)=>return Ok(CommandResponse::failure(map_err(e)))
+    };
+    if data["messages"].as_array().is_some_and(|m|m.iter().any(|m|m["role"]=="assistant"&&m["status"]=="completed")) {
+        return Ok(CommandResponse::success(data));
+    }
+    let thread_id=data["thread"]["id"].as_str().unwrap_or_default().to_owned();
+    // CoachService owns the per-thread turn gate and replays completed
+    // review_set results after acquiring it, including concurrent page opens.
+    let cmd=RunCoachCommand{thread_id,content:"请复盘这份完整阅读套题。依据三篇作答证据，说明整体表现、P1/P2/P3 用时和得分、题型弱点、具体错题及下一步训练建议。有同套历次记录时比较变化，并提示重复练习熟悉度。引用题目时注明 Part、原始 questionId 和整套显示题号。不要推测缺失证据。".into(),question_context:Some(serde_json::json!({"activity":"reading","sessionId":suite_id,"mode":"suite","surface":"suite_review","action":"review_set"}))};
+    let result=coach_run(account,db.clone(),vault,cmd,OptionalChannel(None)).await;
+    match result {
+        Ok(response) if response.ok => match db.with_conn(|conn|ielts_db::suite_ai_review(conn,&suite_id)) {Ok(v)=>Ok(CommandResponse::success(v)),Err(e)=>Ok(CommandResponse::failure(map_err(e)))},
+        Ok(response)=>Ok(CommandResponse::failure(response.error.unwrap_or_else(||ErrorEnvelope::new("coach.error","整套复盘失败",true)))),
+        Err(error)=>Err(error),
+    }
+}
+
 #[cfg(test)]
 mod coach_stream_tests {
     use super::CoachStreamEvent;
