@@ -2962,7 +2962,12 @@ class MarkdownExporter {
     // Export-only views: never migrate, persist, or rewrite the saved record.
     prepareExportRecord(record) {
         const source = record || {};
-        const realData = source.realData || source.rawData || {};
+        const rawData = this.isAnswerMap(source.rawData) ? source.rawData : {};
+        const realData = {
+            ...(this.isAnswerMap(rawData.realData) ? rawData.realData : {}),
+            ...rawData,
+            ...(this.isAnswerMap(source.realData) ? source.realData : {})
+        };
         const passages = source.suiteEntries || realData.suiteEntries || source.metadata?.suiteEntries;
         return { ...source, realData, answerDetails: source.answerDetails || realData.answerDetails,
             suiteEntries: Array.isArray(passages)
@@ -2985,22 +2990,36 @@ class MarkdownExporter {
 
     resolveDuration(record) {
         const rd = record.realData || {};
+        const raw = record.rawData || {};
         const score = record.scoreInfo || rd.scoreInfo || {};
         const values = [record.duration, rd.duration, record.durationSeconds, record.duration_seconds,
             record.elapsedSeconds, record.elapsed_seconds, record.timeSpent, record.time_spent,
-            rd.durationSeconds, rd.elapsedSeconds, rd.timeSpent, score.duration, score.timeSpent];
+            rd.durationSeconds, rd.elapsedSeconds, rd.timeSpent, score.duration, score.timeSpent,
+            raw.duration, raw.durationSeconds, raw.elapsedSeconds, raw.timeSpent];
+        let saved = null;
         for (const value of values) {
             if ((typeof value === 'number' || (typeof value === 'string' && value.trim()))
-                && Number.isFinite(Number(value)) && Number(value) >= 0) return Number(value);
+                && Number.isFinite(Number(value)) && Number(value) >= 0) {
+                saved = Number(value);
+                break;
+            }
         }
+        if (saved > 0) return { seconds: saved, source: 'record' };
         const passages = this.getExportPassages(record);
         const durations = passages.map(passage => this.resolveDuration(passage));
-        return passages.length && durations.every(value => value !== null)
-            ? durations.reduce((sum, value) => sum + value, 0) : null;
+        if (passages.length && durations.every(value => value !== null)) {
+            const seconds = durations.reduce((sum, value) => sum + value.seconds, 0);
+            // AppData's summary defaults missing root duration to zero. Its full
+            // projection cannot distinguish that default from an explicit zero.
+            // Label a complete child sum as derived, never as a saved root time.
+            if (saved === null || seconds > 0) return { seconds, source: 'passages' };
+        }
+        return saved === null ? null : { seconds: saved, source: 'record' };
     }
 
-    formatDuration(seconds) {
-        return seconds === null ? '未知（未保存）' : `${seconds}秒`;
+    formatDuration(duration) {
+        if (duration === null) return '未知（未保存）';
+        return `${duration.seconds}秒${duration.source === 'passages' ? '（各篇合计）' : ''}`;
     }
 
     escapeMarkdownText(value) {

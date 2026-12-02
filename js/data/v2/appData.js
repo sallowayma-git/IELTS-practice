@@ -591,7 +591,8 @@
             if (ANNOTATION_FIELDS.has(key)) annotations[key] = withoutRawData(value);
             else if (key === 'suiteEntries') detail.suiteEntries = asArray(value).map((entry) => {
                 const next = Object.assign({}, asObject(entry));
-                const replaySource = Object.assign({}, asObject(next.rawData), asObject(next.realData));
+                const rawReplay = asObject(next.rawData);
+                const replaySource = Object.assign({}, asObject(rawReplay.realData), rawReplay, asObject(next.realData));
                 for (const replayKey of [
                     'answers', 'correctAnswerMap', 'answerComparison', 'answerDetails', 'scoreInfo', 'questionTypePerformance', 'readingTiming',
                     'startTime', 'startedAt', 'endTime', 'completedAt', 'timestamp', 'date',
