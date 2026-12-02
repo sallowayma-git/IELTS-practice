@@ -1,0 +1,3530 @@
+{
+  "sourceSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+  "month": "2026-12",
+  "sourcePassages": 184,
+  "existingPassages": 239,
+  "applied": true,
+  "matches": [
+    {
+      "examId": "p1-medium-63",
+      "passageId": "passage.b002.p1-021.humans-food",
+      "title": "A Brief History of Humans and Food",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-021.notes.q06-13",
+          "questionIds": [
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Early methods included smoking, drying and combining food with acid or ________.",
+            "Appert’s method produced food with the same taste and ________ as fresh food.",
+            "Peter Durand introduced cans which were ________ and hard to break.",
+            "An old can of ________ was still edible after more than a hundred years."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-105",
+      "passageId": "passage.b002.p1-003.survivor-story",
+      "title": "A survivor’s story",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-003.notes.q08-13",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Feathers with fringes enable quiet flight."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-211",
+      "passageId": "passage.b002.p1-007.ahead-of-its-time",
+      "title": "Ahead of its time",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-007.flow.q05-09",
+          "questionIds": [
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "missingContent": [
+            "Dr Fetvis believed the skull belonged to a female."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.b002.p1-007.notes.q10-13",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Evidence of the Mendana expedition was found elsewhere by ________.",
+            "The skull may have reached New Zealand after a ________."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-127",
+      "passageId": "passage.matching-variants.features-main.ambergris",
+      "title": "Ambergris",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-69",
+      "passageId": "passage.b003.p1-043.important-language-development",
+      "title": "An important language development",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-200",
+      "passageId": "passage.b002.p1-030.airborne-dentists",
+      "title": "Australia’s Airborne Dentists",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-030.notes.q08-13",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "problems offering some services, for example fitting ________"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-216",
+      "passageId": "passage.b002.p1-005.cane-toad",
+      "title": "Australia’s cane toad problem",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-114",
+      "passageId": "passage.b007.p1-052.triumph-of-the-city",
+      "title": "Book review: Triumph of the City",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-247",
+      "passageId": "passage.castle",
+      "title": "Building a castle",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b001.castle.multiple-choice.q05-07",
+          "questionIds": [
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "missingContent": [
+            "The list below gives reasons why the castle may be taking a long time to build."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-52",
+      "passageId": "passage.b003.p1-047.caral",
+      "title": "Caral: an ancient South American city",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-61",
+      "passageId": "passage.b003.p1-041.carnivorous-plants",
+      "title": "Carnivorous plants",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-70",
+      "passageId": "passage.b007.p1-058.deep-sea-discovery",
+      "title": "Deep sea discovery",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-92",
+      "passageId": "passage.b002.p1-027.dust-american-west",
+      "title": "Dust and the American West",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-027.notes.q08-13",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Neff examined the dust for its chemical content as well as its ________.",
+            "dust brings in ________ that are not normally found there"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-40",
+      "passageId": "passage.b003.p1-054.dyes-fabric-dyeing",
+      "title": "Dyes and fabric dyeing",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-223",
+      "passageId": "passage.b003.p1-051.effect-and-cause",
+      "title": "Effect and Cause",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-171",
+      "passageId": "passage.b002.p1-010.fishbourne-roman-palace",
+      "title": "Fishbourne Roman Palace",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-010.notes.q07-13",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Sallustius Lucullus may have lived there until approximately ________ AD."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-27",
+      "passageId": "passage.b007.p1-033.footprints-in-the-mud",
+      "title": "Footprints in the Mud",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-72",
+      "passageId": "passage.b003.p1-042.food-desert",
+      "title": "How to find your way out of a food desert",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-30",
+      "passageId": "passage.b002.p1-034.investing-in-the-future",
+      "title": "Investing in the Future",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-05",
+      "passageId": "passage.b002.p1-006.katherine-mansfield",
+      "title": "Katherine Mansfield",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-006.notes.q07-13",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Her first paid writing work was in a publication based in ________.",
+            "She spent time with distinguished ________."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-182",
+      "passageId": "passage.b007.p1-039.listening-to-the-ocean",
+      "title": "Listening to the Ocean",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-229",
+      "passageId": "passage.giraffe",
+      "title": "New Understanding of Giraffes in the Wild",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b001.giraffes.table.q08-13",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Giraffes: body structure"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-67",
+      "passageId": "passage.b008.p1-063.scented-plants",
+      "title": "Scented Plants",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-45",
+      "passageId": "passage.b008.p1-011.sleep-study",
+      "title": "Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-246",
+      "passageId": "passage.socotra-island",
+      "title": "Socotra Island",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-60",
+      "passageId": "passage.b007.p1-024.sorry-who-are-you",
+      "title": "Sorry—who are you?",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-46",
+      "passageId": "passage.b002.p1-017.sydney-opera-house",
+      "title": "Sydney Opera House",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-57",
+      "passageId": "passage.b008.p1-031.blockbuster-phenomenon",
+      "title": "The Blockbuster Phenomenon",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-47",
+      "passageId": "passage.b002.p1-013.burgess-shale",
+      "title": "The Burgess Shale fossils",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-68",
+      "passageId": "passage.b008.p1-045.clipper-races",
+      "title": "The Clipper Races",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-20",
+      "passageId": "passage.plastics",
+      "title": "The Development of Plastics",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b001.plastics.table.q01-07",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "missingContent": [
+            "• food containers\n• toys",
+            "• ________\n• household objects"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-79",
+      "passageId": "passage.b003.p1-038.silk-industry",
+      "title": "The Development of The Silk Industry",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-53",
+      "passageId": "passage.olive-oil",
+      "title": "The Early History of Olive Oil",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-29",
+      "passageId": "passage.b008.p1-037.extinction-cave-bear",
+      "title": "The extinction of the cave bear",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b008.p1-037.notes.q07-13",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [
+        {
+          "questionId": "q11",
+          "before": "seasons",
+          "after": "Europe"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-99",
+      "passageId": "passage.b002.p1-035.history-bar-code",
+      "title": "The history of the bar code",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-194",
+      "passageId": "passage.b003.p1-050.british-wool-industry",
+      "title": "The history of the British wool industry",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-230",
+      "passageId": "passage.b002.pencil.standard",
+      "title": "The History of the Pencil",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-231",
+      "passageId": "passage.b002.pencil.flow-chart",
+      "title": "The History of the Pencil",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.pencil.flow-chart.flow.q09-13",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "the whole assembly is cut into individual pencils"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-106",
+      "passageId": "passage.b003.p1-036.business-cards",
+      "title": "The Importance of Business Cards",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-113",
+      "passageId": "passage.b007.p1-061.the-last-man-who-knew-everything",
+      "title": "The last man who knew everything",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-240",
+      "passageId": "passage.b002.p1-026.weather-forecasting",
+      "title": "The Origins of Weather Forecasting",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-33",
+      "passageId": "passage.b007.p1-028.the-pyramid-of-cestius",
+      "title": "The Pyramid of Cestius",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-111",
+      "passageId": "passage.b008.p1-064.rise-fall-detective-stories",
+      "title": "The Rise and Fall of Detective Stories",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-34",
+      "passageId": "passage.b003.p1-040.slow-food-organization",
+      "title": "The Slow Food Organization",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b003.p1-040.short-answer.q10-13",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [
+        {
+          "questionId": "q11",
+          "before": "4/four",
+          "after": [
+            "four",
+            "4"
+          ]
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-112",
+      "passageId": "passage.b008.p1-065.tuatara-new-zealand",
+      "title": "The Tuatara of New Zealand",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-80",
+      "passageId": "passage.b003.p1-048.unsung-sense",
+      "title": "The unsung sense",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-227",
+      "passageId": "passage.b002.p1-025.whale-goes-to-court",
+      "title": "The Whale Goes to Court",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-82",
+      "passageId": "passage.b007.p1-055.think-small",
+      "title": "Think Small",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-115",
+      "passageId": "passage.b002.p1-022.tunnelling-thames",
+      "title": "Tunnelling under the Thames",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-117",
+      "passageId": "passage.b002.p1-018.what-lucy-taught-us",
+      "title": "What Lucy Taught Us",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b002.p1-018.notes.q06-13",
+          "questionIds": [
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Long arms.",
+            "Lucy probably moved to the ________ in search of food."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-84",
+      "passageId": "passage.b003.p1-049.why-good-ideas-fail",
+      "title": "Why good ideas fail",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-119",
+      "passageId": "passage.b003.p1-053.wood",
+      "title": "Wood: A Valuable Resource in New Zealand’s Economy",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-217",
+      "passageId": "passage.b007.p2-055.a-mechanical-friend-for-children",
+      "title": "A mechanical friend for children",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-120",
+      "passageId": "passage.b004.p2-014.talbot-park",
+      "title": "A new look for Talbot Park",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-10",
+      "passageId": "passage.b004.p2-017.western-celebrity",
+      "title": "A study of western celebrity",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-121",
+      "passageId": "passage.b004.p2-002.golden-textile",
+      "title": "A unique golden textile",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-93",
+      "passageId": "passage.b005.p2-047.antarctic-research",
+      "title": "Antarctic research",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-91",
+      "passageId": "passage.b004.p2-028.camouflaged-creatures",
+      "title": "Australia’s camouflaged creatures",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-06",
+      "passageId": "passage.b005.p2-052.biomimicry",
+      "title": "Biomimicry",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-122",
+      "passageId": "passage.b005.p2-040.biophilic-design",
+      "title": "Biophilic Design",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-123",
+      "passageId": "passage.b004.p2-010.bird-migration",
+      "title": "Bird Migration",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-49",
+      "passageId": "passage.b008.p2-062.born-to-trade",
+      "title": "Born to Trade",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-240",
+      "passageId": "passage.b005.p2-045.coins-first-money",
+      "title": "Coins - the first form of money",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-124",
+      "passageId": "passage.b007.p2-008.corporate-social-responsibility",
+      "title": "Corporate social responsibility",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b007.p2-008.headings.q14-20",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "missingContent": [
+            "CSR in every aspect of a company’s business",
+            "A CSR initiative without direct financial gain",
+            "Lack of action by the state in social issues",
+            "Current pressures forcing companies to address CSR",
+            "The past shows us businesses are responsible for future outcomes",
+            "Companies should be selective in their choice of CSR",
+            "The reasons business and society depend on each other"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.b007.p2-008.summary.q21-22",
+          "questionIds": [
+            "q8",
+            "q9"
+          ],
+          "missingContent": [
+            "First we need to accept the interrelationship between business and society. Productivity increases if employees are healthy, educated and given ________. Restrictions imposed by government can stop both businesses and consumers from being treated unfairly. Improved conditions reduce the number of ________ in the workplace. Similarly, society benefits as businesses develop."
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.b007.p2-008.features.q23-26",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "the disposal of waste",
+            "the way a company purchases its goods",
+            "helping the underprivileged",
+            "ensuring educators have the latest information"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [
+        {
+          "questionId": "q8",
+          "before": "equal opportunity",
+          "after": "equal opportunities"
+        },
+        {
+          "questionId": "q9",
+          "before": "internal costs",
+          "after": "accidents"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-209",
+      "passageId": "passage.b005.p2-049.decision-fatigue",
+      "title": "Decision Fatigue",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-09",
+      "passageId": "passage.b004.p2-029.organisational-design",
+      "title": "Early Approaches to Organisational Design",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-213",
+      "passageId": "passage.b004.p2-025.growing-more-for-less",
+      "title": "Growing more for less",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b004.p2-025.choice-set.q21-22",
+          "questionIds": [
+            "q8",
+            "q9"
+          ],
+          "missingContent": [],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [
+        {
+          "questionId": "q8",
+          "before": "B",
+          "after": "D"
+        },
+        {
+          "questionId": "q9",
+          "before": "D",
+          "after": "B"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-17",
+      "passageId": "passage.b005.p2-039.herbal-medicines",
+      "title": "Herbal Medicines",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-234",
+      "passageId": "passage.b004.p2-020.plants-talk",
+      "title": "How do plants talk to each other",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-39",
+      "passageId": "passage.b005.p2-042.how-to-be-happy",
+      "title": "How to be Happy",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-128",
+      "passageId": "passage.b007.p2-050.how-well-do-people-concentrate",
+      "title": "How well do people concentrate?",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b007.p2-050.information.q14-18",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5"
+          ],
+          "missingContent": [
+            "a reference to a domestic situation in the past when people did not multitask",
+            "a possible explanation of why people change tasks so frequently in the workplace",
+            "practical suggestions for dealing with the problems associated with multitasking",
+            "an example of an activity which may increase creativity",
+            "a situation when the consequence of multitasking may be dangerous"
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.b007.p2-050.features.q19-23",
+          "questionIds": [
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10"
+          ],
+          "missingContent": [
+            "We can only concentrate on a limited number of objects when we are presented with a range of options.",
+            "Increased speed in carrying out a task does not mean it is performed better.",
+            "We never do two things at the same time though we may appear to do so.",
+            "The causes of multitasking lie in our surroundings.",
+            "When people are multitasking it takes them more time to finish complex problem-solving activities."
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.b007.p2-050.sentence.q24-26",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "A term used to describe how people sound when they are multitasking and talking on the telephone is ________.",
+            "The ________ is the specific area of the brain which controls multitasking.",
+            "A suggested solution to the problem of multitasking at work is not to allow cellphones at ________."
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [
+        {
+          "questionId": "q4",
+          "before": "C",
+          "after": "A"
+        },
+        {
+          "questionId": "q9",
+          "before": "D",
+          "after": "E"
+        },
+        {
+          "questionId": "q10",
+          "before": "E",
+          "after": "C"
+        },
+        {
+          "questionId": "q13",
+          "before": "group meetings",
+          "after": "meetings"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-58",
+      "passageId": "passage.b005.p2-053.insect-decision-making",
+      "title": "Insect Decision-Making",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-129",
+      "passageId": "passage.b007.p2-058.intelligent-behaviour-in-birds",
+      "title": "Intelligent behaviour in birds",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-130",
+      "passageId": "passage.b008.p2-063.investment-shares-versus-other-assets",
+      "title": "Investment in shares versus investment in other assets",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-50",
+      "passageId": "passage.b007.p2-022.jellyfish-dominant-species",
+      "title": "Jellyfish – The Dominant Species",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-37",
+      "passageId": "passage.b007.p2-012.keeping-the-water-away",
+      "title": "Keeping the water away",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-131",
+      "passageId": "passage.b004.p2-007.learning-from-the-romans",
+      "title": "Learning from the Romans",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-77",
+      "passageId": "passage.b008.p2-023.mammoth-kill",
+      "title": "Mammoth Kill",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-19",
+      "passageId": "passage.b004.p2-021.mind-music",
+      "title": "Mind Music",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-201",
+      "passageId": "passage.b007.p2-031.multi-tasking-and-the-brain",
+      "title": "Multi-tasking and the brain",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-239",
+      "passageId": "passage.b005.p2-038.nanotechnology",
+      "title": "Nanotechnology: the science of the very small",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-64",
+      "passageId": "passage.filter",
+      "title": "New filter promises clean water for millions",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-133",
+      "passageId": "passage.b004.p2-006.playing-soccer",
+      "title": "Playing soccer",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-134",
+      "passageId": "passage.diagram.roller",
+      "title": "Roller coaster: the great fairground attraction",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-104",
+      "passageId": "passage.b004.p2-024.stop-eating-meat",
+      "title": "Should we stop eating meat",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-136",
+      "passageId": "passage.b004.p2-011.waste-disposal",
+      "title": "Solving the problem of waste disposal",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-21",
+      "passageId": "passage.b007.p2-061.stress-less",
+      "title": "Stress Less",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-137",
+      "passageId": "passage.b005.p2-046.surviving-city-life",
+      "title": "Surviving city life",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-139",
+      "passageId": "passage.b005.p2-033.malaria-italy",
+      "title": "The conquest of malaria in Italy",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-23",
+      "passageId": "passage.b007.p2-030.the-constant-evolution-of-the-humble-tomato",
+      "title": "The Constant Evolution of the Humble Tomato",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b007.p2-030.sentence.q22-26",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "In regard to genetic similarities, the ________ tomato is the nearest to the earliest type of tomato."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-140",
+      "passageId": "passage.b008.p2-064.the-dingo-debate",
+      "title": "The dingo debate",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b008.p2-064.information.q14-20",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "missingContent": [
+            "a description of a barrier designed to stop dingoes, which also divides two kinds of non-native animals"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-141",
+      "passageId": "passage.b004.p2-009.attine-ants",
+      "title": "The Fascinating World of Attine Ants",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-142",
+      "passageId": "passage.b004.p2-018.fashion-industry",
+      "title": "The fashion industry",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-143",
+      "passageId": "passage.b005.p2-051.invasive-species",
+      "title": "The impact of invasive species",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b005.p2-051.sentence.q24-26",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "The effect of invasive jellyfish in the Black Sea was greater than that of ________ from factories."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-94",
+      "passageId": "passage.b005.p2-048.importance-being-playful",
+      "title": "The importance of being playful",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-16",
+      "passageId": "passage.b004.p2-015.the-importance-of-law",
+      "title": "The Importance of Law",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-243",
+      "passageId": "passage.b005.p2-054.internal-body-clock",
+      "title": "The internal body clock",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-41",
+      "passageId": "passage.b005.p2-043.myth-eight-hour-sleep",
+      "title": "The Myth of the Eight-hour Sleep",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-232",
+      "passageId": "passage.origin-and-development-of-applause",
+      "title": "The origin and development of applause",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-144",
+      "passageId": "passage.b005.p2-034.asteroid-earth",
+      "title": "The plan to bring an asteroid to Earth",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-73",
+      "passageId": "passage.b005.p2-036.power-of-smell",
+      "title": "The Power of Smell",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-225",
+      "passageId": "passage.graffiti",
+      "title": "The problem of graffiti",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-145",
+      "passageId": "passage.b005.p2-035.return-monkey-life",
+      "title": "The Return of Monkey Life",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-235",
+      "passageId": "passage.b004.p2-013.ferret",
+      "title": "The return of the black-footed ferret",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-146",
+      "passageId": "passage.b004.p2-003.tasmanian-tiger",
+      "title": "The Tasmanian Tiger",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b004.p2-003.summary.q14-18",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5"
+          ],
+          "missingContent": [
+            "The thylacine was a dog-like animal which had a ________ coat and was carnivorous. It was originally spread widely throughout the mainland of ________. However, the number of thylacines decreased in that area around ________ ago because of climate change."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.b004.p2-003.single.q25-26",
+          "questionIds": [
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Hans Naarding’s sighting of a Tasmanian tiger resulted in"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-245",
+      "passageId": "passage.climate",
+      "title": "Understanding climate change",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b001.climate.mcq.q22-23",
+          "questionIds": [
+            "q9",
+            "q10"
+          ],
+          "missingContent": [
+            "Below is a list of problems concerning the interpretation of early ships’ logbooks."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-86",
+      "passageId": "passage.b005.p2-037.urban-regeneration",
+      "title": "Urban Regeneration: an award-winning redevelopment project in Berlin",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b005.p2-037.choice-aims.q22-23",
+          "questionIds": [
+            "q9",
+            "q10"
+          ],
+          "missingContent": [
+            "The list below identifies some of the possible aims of urban redevelopment projects."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-242",
+      "passageId": "passage.b004.p2-001.walking-and-shoes",
+      "title": "Walking and shoes in eighteenth-century London",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-236",
+      "passageId": "passage.b005.p2-044.war-of-the-plants",
+      "title": "War of the Plants",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-low-147",
+      "passageId": "passage.b005.p2-041.who-wrote-shakespeare",
+      "title": "Who wrote Shakespeare's plays?",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-25",
+      "passageId": "passage.b004.p2-004.eating-less",
+      "title": "Will Eating Less Make You Live Longer?",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-206",
+      "passageId": "passage.b006.p3-002.australian-landscapes",
+      "title": "200 Years of Australian Landscapes at the Royal Academy in London",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-150",
+      "passageId": "passage.b006.p3-005.verbal-messages",
+      "title": "A closer examination of a study on verbal and non-verbal messages",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b006.p3-005.single.q36-40",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [
+            "It is leading to an undervaluing of language.",
+            "It may help the understanding of non-verbal messages."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-229",
+      "passageId": "passage.b006.p3-004.all-in-family",
+      "title": "All in the family",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b006.p3-004.summary.q35-40",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [
+            "Annette Henderson suggests that young children’s interactions with older siblings involve ________. Also, a Cambridge study found that siblings still enjoy ________ even when they have a tendency to fight. Research conducted in 2003 suggests that children develop ________ as a result of seeking attention. Another factor is the trend for smaller families, which may mean today’s siblings enjoy ________ as adults. A 2010 American study linked having a sister with ________ among children aged 10–14. Finally, having a sibling may promote ________ according to the same study."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-197",
+      "passageId": "passage.b006.p3-040.megafauna",
+      "title": "Australia’s Megafauna Controversy",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-151",
+      "passageId": "passage.b008.p3-064.book-review-the-discovery-of-slowness",
+      "title": "Book Review: The Discovery of Slowness",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-152",
+      "passageId": "passage.b006.p3-018.charles-darwin-evolutionary-psychology",
+      "title": "Charles Darwin and Evolutionary Psychology",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-198",
+      "passageId": "passage.matching-variants.features-main.childs-play",
+      "title": "Child’s Play in Medieval England",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-212",
+      "passageId": "passage.b006.p3-009.childrens-literature",
+      "title": "Children’s literature studies today",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-155",
+      "passageId": "passage.b006.p3-024.class-size",
+      "title": "Does class size matter?",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-157",
+      "passageId": "passage.b006.p3-021.flower-power",
+      "title": "Flower Power",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-28",
+      "passageId": "passage.b006.p3-051.images-and-places",
+      "title": "Images and Places",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-55",
+      "passageId": "passage.b006.p3-032.patient-safety",
+      "title": "Improving Patient Safety",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-161",
+      "passageId": "passage.b006.p3-044.insect-inspired-robots",
+      "title": "Insect-inspired robots",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-59",
+      "passageId": "passage.b007.p3-048.inside-the-mind-of-a-fan",
+      "title": "Inside the mind of a fan",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-162",
+      "passageId": "passage.b006.p3-025.jean-piaget",
+      "title": "Jean Piaget",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-167",
+      "passageId": "passage.b006.p3-037.living-dunes",
+      "title": "Living dunes",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b006.p3-037.summary.q37-40",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [],
+          "answerChanged": false,
+          "wordLimitChanged": true
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-244",
+      "passageId": "passage.b006.p3-053.look-who-was-talking",
+      "title": "Look who was talking",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b006.p3-053.people-theories.q27-32",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "missingContent": [
+            "Noam Chomsky",
+            "Etienne Bonnot de Condillac"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-89",
+      "passageId": "passage.b006.p3-050.ancient-rome",
+      "title": "Looking at daily life in ancient Rome",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-168",
+      "passageId": "passage.b006.p3-045.marketing-information-age",
+      "title": "Marketing and the information age",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b006.p3-045.summary.q37-40",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [
+            "Developed through: • ________ • marketing intelligence activities • the research process"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-66",
+      "passageId": "passage.mercator-the-map-maker",
+      "title": "Mercator - The Map Maker",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-22",
+      "passageId": "passage.b006.p3-034.neanderthal-technology",
+      "title": "Neanderthal Technology",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-228",
+      "passageId": "passage.b006.p3-019.on-art-and-artists",
+      "title": "On art and artists",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-170",
+      "passageId": "passage.b008.p3-065.pacific-navigation-and-voyaging",
+      "title": "Pacific Navigation and Voyaging",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-98",
+      "passageId": "passage.b006.p3-023.petrol-power",
+      "title": "Petrol power an eco-revolution",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-172",
+      "passageId": "passage.b006.p3-010.rebranding-art-museums",
+      "title": "Rebranding art museums",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-38",
+      "passageId": "passage.b006.p3-027.research-teaching-styles",
+      "title": "Research into the effects of different teaching styles",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-999",
+      "passageId": "passage.b006.p3-035.risk-taking",
+      "title": "Risk taking",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-173",
+      "passageId": "passage.b006.p3-008.robert-louis-stevenson",
+      "title": "Robert Louis Stevenson",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-71",
+      "passageId": "passage.b006.p3-054.sea-change-salinity",
+      "title": "Sea Change for Salinity",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-174",
+      "passageId": "passage.b006.p3-012.headphones",
+      "title": "Some views on the use of headphones",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-07",
+      "passageId": "passage.b006.p3-038.star-performers",
+      "title": "Star Performers",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-36",
+      "passageId": "passage.b006.p3-007.mona",
+      "title": "Tasmania’s Museum of Old and New Art",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-175",
+      "passageId": "passage.b006.p3-026.termite-mounds",
+      "title": "Termite Mounds",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-221",
+      "passageId": "passage.b006.p3-055.animal-connection",
+      "title": "The Animal Connection",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-177",
+      "passageId": "passage.b006.p3-014.art-of-deception",
+      "title": "The Art of Deception",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-218",
+      "passageId": "passage.b006.p3-042.causes-linguistic-change",
+      "title": "The Causes of Linguistic Change",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-78",
+      "passageId": "passage.b007.p3-049.the-costs-of-brand-loyalty",
+      "title": "The Costs of Brand Loyalty",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-183",
+      "passageId": "passage.b008.p3-066.the-hazards-of-multitasking",
+      "title": "The hazards of multitasking",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-184",
+      "passageId": "passage.authoring.margaret",
+      "title": "The New Zealand writer Margaret Mahy",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-219",
+      "passageId": "passage.b006.p3-020.origin-language",
+      "title": "The origin of language",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-42",
+      "passageId": "passage.b006.p3-047.peopling-patagonia",
+      "title": "The Peopling of Patagonia",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.b006.p3-047.summary.q36-40",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [
+            "Building remains and other evidence have been found in ________ at the Chinchihuapi Creek site, and because of this it has been possible to date them to around 12,500 years ago. However, the ________ of the samples taken from Los Toldos means that this site is of doubtful value. El Ceibo is a more promising dig, where the examination of artefacts would be beneficial in order to confirm the usefulness of discoveries there. The remains found at the Arroyo Feo site show ________ and date from around 9,000 years ago. Unfortunately, no ________ can be made between the samples taken from Las Buitreras and human presence. The findings of the work carried out at Cueva Fell cannot provide useful information beyond the ________. In conclusion, though the evidence is mixed, it is believed that the human population of Patagonia began about 11,000 years ago."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-185",
+      "passageId": "passage.b008.p3-067.the-piraha-people-of-brazil",
+      "title": "The Pirahã people of Brazil",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-186",
+      "passageId": "passage.b007.p3-046.the-robbers-cave-study",
+      "title": "The Robbers Cave Study",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [
+        {
+          "taskId": "task.b007.p3-046.summary.q29-34",
+          "questionIds": [
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8"
+          ],
+          "missingContent": [],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [
+        {
+          "questionId": "q5",
+          "before": "equal scores",
+          "after": "equal"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-95",
+      "passageId": "passage.b006.p3-006.strange-world-sight",
+      "title": "The strange world of sight",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-189",
+      "passageId": "passage.b006.p3-031.tuatara",
+      "title": "The tuatara – past and future",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b006.p3-031.single.q27-31",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5"
+          ],
+          "missingContent": [
+            "What did Ian Crook conclude from his research?"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-192",
+      "passageId": "passage.b006.p3-001.voynich-manuscript",
+      "title": "Voynich Manuscript",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-15",
+      "passageId": "passage.b006.p3-033.whale-culture",
+      "title": "Whale Culture",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-43",
+      "passageId": "passage.b006.p3-039.social-history",
+      "title": "What is social history",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-03",
+      "passageId": "passage.b006.p3-015.musical-expert",
+      "title": "What makes a musical expert?",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-204",
+      "passageId": "passage.b006.p3-016.deaf-to-music",
+      "title": "When people are ‘deaf’ to music",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-241",
+      "passageId": "passage.b006.p3-036.who-looks-after-children",
+      "title": "Who looks after the children in today's Britain",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-04",
+      "passageId": "passage.b008.p3-068.yawning",
+      "title": "Yawning",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-107",
+      "passageId": "passage.b010.p1-079.the-life-of-beatrix-potter",
+      "title": "The life of Beatrix Potter",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-233",
+      "passageId": "passage.b009.p2-073.why-don-t-we-sleep",
+      "title": "Why don’t we sleep",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b009.p2-073.summary.q14-04",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4"
+          ],
+          "missingContent": [
+            "Last year the high number of ________ doctors gave their patients highlighted the fact that insomnia is a serious issue in the USA. It is evidently responsible for a number of serious traffic ________, and has a considerable effect on company ________. A lack of sleep can also have a harmful effect on different relationships, although there are no statistics on this. Unfortunately, there is insufficient official funding given to research into sleep problems, and the ________ given at medical school is also insufficient to deal with insomnia."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.b009.p2-073.features.q24-13",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "Robert Stickgold"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-01",
+      "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+      "title": "A Brief History of Tea",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-24",
+      "passageId": "passage.b011.new-006.rubber",
+      "title": "Rubber",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b011.new-006.true-false-not-given.q01-06",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "missingContent": [],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [
+        {
+          "questionId": "q2",
+          "before": "NOT GIVEN",
+          "after": "TRUE"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-low-109",
+      "passageId": "passage.b011.new-010.the-origin-of-paper",
+      "title": "The Origin of Paper",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-medium-248",
+      "passageId": "passage.b011.new-014.introduction-to-a-book-about-the-assessment-of-carbon-footprints",
+      "title": "Introduction to a book about the assessment of carbon footprints",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-188",
+      "passageId": "passage.b011.new-018.the-significant-role-of-mother-tongue-in-education",
+      "title": "The Significant Role of Mother Tongue in Education",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.b011.new-018.yes-no-not-given.q36-40",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [
+            "The Foyer program is to be adopted by the French education system."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-medium-248",
+      "passageId": "passage.b009.p3-073.marketing-and-mind-control",
+      "title": "Marketing and Mind Control",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-249",
+      "passageId": "passage.b009.p1-070.mystery-drawing",
+      "title": "Mystery Drawing",
+      "matchMethod": "passageId",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "中频",
+      "changedGroups": [],
+      "passageChanged": false,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p2-high-250",
+      "passageId": "passage.b007.p2-060.seeing-in-the-sea",
+      "title": "Seeing in the Sea",
+      "matchMethod": "passageId",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-medium-251",
+      "passageId": "passage.b009.p1-069.learning-by-example-evidence-from-studies-of-rats-and-birds",
+      "title": "Learning by example",
+      "matchMethod": "passageId",
+      "frequencyBefore": "低频",
+      "frequencyAfter": "低频",
+      "changedGroups": [],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-high-159",
+      "passageId": "passage.owner.20261005.adjudication.f34",
+      "title": "Grimms’ Fairy Tales",
+      "matchMethod": "normalized-title",
+      "frequencyBefore": "low",
+      "frequencyAfter": "低频",
+      "changedGroups": [
+        {
+          "taskId": "task.owner.20261005.adjudication.f34.g01",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "missingContent": [
+            "The Grimms believed that one day they would achieve international fame.",
+            "The Grimms were forced to do much of their work in secret.",
+            "Some parents still believe that the tales of the Grimms are unsuitable for their children.",
+            "The Grimms sold more copies of the first edition of their book in England than in Germany.",
+            "Adults have different reasons from children for liking Grimms’ Fairy Tales.",
+            "Adults have different reasons from children for liking ",
+            "The Grimms based the story of ‘Cinderella’ on the life of Dorothea Viehmann."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.owner.20261005.adjudication.f34.g02",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "missingContent": [
+            "According to the fourth paragraph, what change took place in the 19th century?",
+            "Literacy levels amongst the population increased.",
+            "Developments in technology made book publishing easier.",
+            "There was an expansion in the availability of nursery schools.",
+            "Economic development meant people could afford to buy books.",
+            "According to the writer, what changes did the Grimms make to their folktales for later editions?",
+            "They illustrated the stories.",
+            "They made the stories less violent.",
+            "They gave the characters English names.",
+            "How did Marie Hassenpflug contribute to the Grimms’ collection of folktales?",
+            "She told the Grimms the story of Cinderella.",
+            "She helped write notes about the different origins of the stories.",
+            "She wrote some of the stories for the second edition of the book.",
+            "She told the Grimms stories that were based on Italian fairy tales."
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.owner.20261005.adjudication.f34.g03",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [
+            "reflect how life was when the tales were first told.",
+            "help readers deal with their problems.",
+            "are mostly based on Italian fairy stories.",
+            "show an appreciation of unsophisticated life in the countryside.",
+            "encourage readers to believe they can do anything.",
+            "illustrate economic conditions in 19th-century Germany.",
+            "appeal more to children than to adults.",
+            "avoid giving details of locations and characters’ appearance.",
+            "Heinz Rölleke believes Grimms’ fairy tales are typically German because they",
+            "According to Heinz Rölleke, stories in which children are abandoned and witches burned at the stake",
+            "Bernhard Lauer notes that in their writing the Grimms",
+            "Jack Zipes has argued that Grimms’ fairy tales",
+            "Bruno Bettelheim has suggested that Grimms’ fairy tales"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p1-high-118",
+      "passageId": "passage.owner.20261005.adjudication.n066",
+      "title": "William Gilbert and magnetism",
+      "matchMethod": "normalized-title",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.owner.20261005.adjudication.n066.g01",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "missingContent": [
+            "A change of focus for Gilbert",
+            "Developments in chemistry",
+            "Encouragement from his family",
+            "What Gilbert discovered about magnetism",
+            "Gilbert gains professional and social recognition",
+            "Pioneers of modern science",
+            "Galileo's influence on Gilbert",
+            "Questioning traditional astronomical beliefs",
+            "Applications of magnetism in daily life",
+            "Gilbert's early years",
+            "What was new about Gilbert's scientific method"
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.owner.20261005.adjudication.n066.g02",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10"
+          ],
+          "missingContent": [
+            "YES",
+            "Gilbert was famous as a doctor before he was employed by Queen Elizabeth.",
+            "Gilbert lost faith in the medical theories of the time."
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.owner.20261005.adjudication.n066.g03",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "missingContent": [
+            "One metal can be transformed into another.",
+            "Garlic can deactivate a magnet.",
+            "Pieces of metal can be magnetised.",
+            "The stars are at different distances from the Earth.",
+            "Electric charges can be positive or negative.",
+            "Which THREE of the following statements reflect Gilbert's conclusions?"
+          ],
+          "answerChanged": false,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [
+        {
+          "questionId": "q1",
+          "before": "v",
+          "after": "vi"
+        },
+        {
+          "questionId": "q2",
+          "before": "i",
+          "after": "x"
+        },
+        {
+          "questionId": "q3",
+          "before": "vi",
+          "after": "v"
+        },
+        {
+          "questionId": "q4",
+          "before": "x",
+          "after": "i"
+        },
+        {
+          "questionId": "q5",
+          "before": "ix",
+          "after": "iv"
+        },
+        {
+          "questionId": "q6",
+          "before": "iv",
+          "after": "viii"
+        },
+        {
+          "questionId": "q7",
+          "before": "ii",
+          "after": "xi"
+        },
+        {
+          "questionId": "q8",
+          "before": "TRUE",
+          "after": "YES"
+        },
+        {
+          "questionId": "q9",
+          "before": "TRUE",
+          "after": "YES"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-166",
+      "passageId": "passage.owner.20261005.adjudication.n097",
+      "title": "LIFE ON MARS?",
+      "matchMethod": "normalized-title",
+      "frequencyBefore": "高频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.owner.20261005.adjudication.n097.g01",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "missingContent": [
+            "evidence that a rock found on Earth originated on Mars",
+            "a plan to analyse material on Mars",
+            "the reason Mars is no longer similar to Earth",
+            "an observation suggesting that there is currently water on Mars",
+            "a claim that construction had taken place on Mars",
+            "a possibility that humans and Martians could share the same origins"
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.owner.20261005.adjudication.n097.g02",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9",
+            "q10"
+          ],
+          "missingContent": [
+            "The 18th-century astronomer William Herschel believed that",
+            "the Martians were physically similar to humans.",
+            "the Martian environment resembled that of Earth.",
+            "members of the Martian race were extremely primitive.",
+            "the climatic conditions on Mars were very dry.",
+            "At the end of the 19th century, the public’s ideas about Martians changed because of",
+            "scientific discussion.",
+            "media reports.",
+            "a work of literature.",
+            "a magazine illustration.",
+            "What does the writer say happened in the 1960s?",
+            "The appearance of some regions of Mars changed.",
+            "Evidence of organisms was found on Mars.",
+            "The Martian atmosphere was tested scientifically.",
+            "Earlier beliefs about Mars were disproven.",
+            "The study of extremophiles suggests that",
+            "organisms can survive on Mars.",
+            "organisms on Earth are like those found on Mars.",
+            "Martian conditions resemble those in Earth’s volcanoes.",
+            "Martian crystals can survive acid conditions."
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.owner.20261005.adjudication.n097.g03",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [
+            "TRUE",
+            "FALSE",
+            "NOT GIVEN",
+            "Lowell believed that Martian technology was more developed than human technology.",
+            "Information gained from Viking probes remains unchallenged.",
+            "There is evidence that there has been significant climate change on Mars.",
+            "Spanish scientists plan to launch space probes if DNA is found on Mars."
+          ],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [
+        {
+          "questionId": "q1",
+          "before": "NO",
+          "after": "D"
+        },
+        {
+          "questionId": "q2",
+          "before": "NOT GIVEN",
+          "after": "G"
+        },
+        {
+          "questionId": "q3",
+          "before": "YES",
+          "after": "E"
+        },
+        {
+          "questionId": "q4",
+          "before": "NO",
+          "after": "F"
+        },
+        {
+          "questionId": "q5",
+          "before": "YES",
+          "after": "A"
+        },
+        {
+          "questionId": "q6",
+          "before": "D",
+          "after": "H"
+        },
+        {
+          "questionId": "q7",
+          "before": "A",
+          "after": "B"
+        },
+        {
+          "questionId": "q9",
+          "before": "C",
+          "after": "D"
+        },
+        {
+          "questionId": "q10",
+          "before": "I",
+          "after": "A"
+        },
+        {
+          "questionId": "q11",
+          "before": "A",
+          "after": "TRUE"
+        },
+        {
+          "questionId": "q12",
+          "before": "C",
+          "after": "FALSE"
+        },
+        {
+          "questionId": "q13",
+          "before": "B",
+          "after": "TRUE"
+        },
+        {
+          "questionId": "q14",
+          "before": "D",
+          "after": "NOT GIVEN"
+        }
+      ],
+      "contentStatus": "aligned"
+    },
+    {
+      "examId": "p3-low-76",
+      "passageId": "passage.owner.20261004.intake2.f13",
+      "title": "Sign, baby, sign!",
+      "matchMethod": "normalized-title",
+      "frequencyBefore": "中频",
+      "frequencyAfter": "高频",
+      "changedGroups": [
+        {
+          "taskId": "task.owner.20261004.intake2.f13.g01",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "missingContent": [],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        },
+        {
+          "taskId": "task.owner.20261004.intake2.f13.g02",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "missingContent": [],
+          "answerChanged": true,
+          "wordLimitChanged": false
+        }
+      ],
+      "passageChanged": true,
+      "answerChanges": [
+        {
+          "questionId": "q1",
+          "before": "A",
+          "after": "H"
+        },
+        {
+          "questionId": "q3",
+          "before": "G",
+          "after": "H"
+        },
+        {
+          "questionId": "q12",
+          "before": "NOT GIVEN",
+          "after": "FALSE"
+        }
+      ],
+      "contentStatus": "aligned"
+    }
+  ],
+  "unmatchedSource": [
+    {
+      "passageId": "passage.owner.20261005.overnight.n046",
+      "title": "Goya's portraits"
+    },
+    {
+      "passageId": "passage.owner.20261005.overnight.n094-n122",
+      "title": "IQ Scores"
+    },
+    {
+      "passageId": "passage.owner.20261005.overnight.n063",
+      "title": "Traditional Maori Fish Hooks"
+    },
+    {
+      "passageId": "passage.owner.20261004.intake2.f14",
+      "title": "Songs of Ourselves"
+    },
+    {
+      "passageId": "passage.owner.20261004.intake2.f16",
+      "title": "The controversy about the origins of money – did it really originate from bartering?"
+    },
+    {
+      "passageId": "passage.owner.20261005.adjudication.n062",
+      "title": "The Sunlight Soap Story"
+    }
+  ],
+  "unmatchedExisting": [
+    {
+      "examId": "p1-low-02",
+      "title": "Maori Fish Hooks 毛利鱼钩"
+    },
+    {
+      "examId": "p2-low-08",
+      "title": "How the Petri dish supports scientific advances 培养皿"
+    },
+    {
+      "examId": "p1-low-11",
+      "title": "Bovids 牛科动物"
+    },
+    {
+      "examId": "p3-low-12",
+      "title": "Humanities and the health professional 人文医学"
+    },
+    {
+      "examId": "p1-low-13",
+      "title": "Report on a university drama project 大学戏剧项目报告"
+    },
+    {
+      "examId": "p2-high-14",
+      "title": "Should space be explored by robots or by humans 人机太空探索"
+    },
+    {
+      "examId": "p3-medium-18",
+      "title": "Unlocking the mystery of dreams 梦的解析"
+    },
+    {
+      "examId": "p1-high-31",
+      "title": "Dolls through the ages 玩偶的变迁史"
+    },
+    {
+      "examId": "p3-high-32",
+      "title": "Science and Filmmaking 电影科学(CGI)"
+    },
+    {
+      "examId": "p1-low-35",
+      "title": "Sweet Trouble 澳洲制糖产业"
+    },
+    {
+      "examId": "p3-low-44",
+      "title": "Conformity 从众心理"
+    },
+    {
+      "examId": "p1-low-48",
+      "title": "The history of the guitar 吉他的历史"
+    },
+    {
+      "examId": "p2-low-51",
+      "title": "The gender gap in New Zealand’s high school examination results 新西兰考试成绩的性别差异"
+    },
+    {
+      "examId": "p3-low-54",
+      "title": "Movement Underwater 水下运动"
+    },
+    {
+      "examId": "p3-low-56",
+      "title": "Learning to be bilingual 双语学习"
+    },
+    {
+      "examId": "p2-low-62",
+      "title": "The purpose of facial expressions 面部表情"
+    },
+    {
+      "examId": "p2-low-65",
+      "title": "Boring Buildings 无聊建筑"
+    },
+    {
+      "examId": "p3-low-74",
+      "title": "The Placebo Effect5 安慰剂效应"
+    },
+    {
+      "examId": "p2-low-75",
+      "title": "Lean Production Innovation 精益生产"
+    },
+    {
+      "examId": "p1-low-81",
+      "title": "Salt  盐的历史"
+    },
+    {
+      "examId": "p3-low-83",
+      "title": "1018纸笔 Looking for inspiration 寻找灵感"
+    },
+    {
+      "examId": "p3-low-85",
+      "title": "Music soothes and awes 音乐疗愈"
+    },
+    {
+      "examId": "p2-low-87",
+      "title": "1025纸笔Speaking of Nothing [Pretest] 闲聊的意义"
+    },
+    {
+      "examId": "p3-low-88",
+      "title": "1025纸笔Translating a key to international understanding 翻译的艺术"
+    },
+    {
+      "examId": "p1-high-90",
+      "title": "The History of Tea 茶叶的历史"
+    },
+    {
+      "examId": "p2-low-96",
+      "title": "[Pretest] Why Do We Need Sleep 睡眠的目的"
+    },
+    {
+      "examId": "p3-low-97",
+      "title": "Saving languages 拯救濒危语言"
+    },
+    {
+      "examId": "p3-low-100",
+      "title": "Mirror 镜子研究"
+    },
+    {
+      "examId": "p1-high-101",
+      "title": "The Impact of the Potato 土豆的影响"
+    },
+    {
+      "examId": "p2-low-102",
+      "title": "The power of music 音乐的力量"
+    },
+    {
+      "examId": "p2-low-103",
+      "title": "The economic effect of climate 气候对经济的影响"
+    },
+    {
+      "examId": "p1-low-108",
+      "title": "The nature of Yawning 打哈欠的本质"
+    },
+    {
+      "examId": "p1-high-110",
+      "title": "The Pearls 珍珠"
+    },
+    {
+      "examId": "p1-low-116",
+      "title": "Advertising Needs Attention 广告的吸引力"
+    },
+    {
+      "examId": "p2-low-125",
+      "title": "Egypt’s ancient boat-builders 古埃及造船"
+    },
+    {
+      "examId": "p2-medium-126",
+      "title": "How are deserts formed 沙漠成因"
+    },
+    {
+      "examId": "p2-low-132",
+      "title": "Orientation of Birds 鸟类的定位能力"
+    },
+    {
+      "examId": "p2-low-135",
+      "title": "Skyscraper Farming 摩天大楼种植"
+    },
+    {
+      "examId": "p1-low-138",
+      "title": "Australian artist Margaret Preston 澳大利亚艺术家"
+    },
+    {
+      "examId": "p2-low-148",
+      "title": "Why do we need the arts_ 艺术的意义"
+    },
+    {
+      "examId": "p1-low-149",
+      "title": "Categorizing societies 社会分类"
+    },
+    {
+      "examId": "p3-low-153",
+      "title": "Crossing the Threshold 奥克兰美术馆"
+    },
+    {
+      "examId": "p3-medium-154",
+      "title": "Decisions, Decisions 决策之间"
+    },
+    {
+      "examId": "p3-high-156",
+      "title": "Elephant Communication 大象交流"
+    },
+    {
+      "examId": "p3-low-158",
+      "title": "Game theory 博弈论"
+    },
+    {
+      "examId": "p1-low-160",
+      "title": "Chili peppers 辣椒的历史"
+    },
+    {
+      "examId": "p3-low-163",
+      "title": "Keeping the Fun in Funfairs 游乐场设计科学"
+    },
+    {
+      "examId": "p3-high-164",
+      "title": "Language Strategy in Multinational Companies 跨国公司语言策略"
+    },
+    {
+      "examId": "p3-low-165",
+      "title": "Let’s teach them how to teach 教他们如何教学"
+    },
+    {
+      "examId": "p3-medium-169",
+      "title": "（无题目）  Music Language We All Speak 音乐语言"
+    },
+    {
+      "examId": "p3-medium-176",
+      "title": "The Analysis of Fear 猴子恐惧实验"
+    },
+    {
+      "examId": "p3-high-178",
+      "title": "The benefits of learning an instrument 学乐器的好处"
+    },
+    {
+      "examId": "p3-medium-179",
+      "title": "The Exploration of Mars 火星探索"
+    },
+    {
+      "examId": "p3-high-180",
+      "title": "The fluoridation controversy 氟化水争议"
+    },
+    {
+      "examId": "p3-high-181",
+      "title": "The Fruit Book 果实之书"
+    },
+    {
+      "examId": "p3-low-187",
+      "title": "The science of sleep 睡眠的科学"
+    },
+    {
+      "examId": "p3-low-190",
+      "title": "The value of literary prizes 文学奖项的价值"
+    },
+    {
+      "examId": "p3-medium-191",
+      "title": "Video Games’ Unexpected Benefits to the Human Brain 电子游戏的好处"
+    },
+    {
+      "examId": "p2-low-222",
+      "title": "Ideal Homes 理想居所"
+    },
+    {
+      "examId": "p3-low-078",
+      "title": "P3 (ds做出来的) - Music Language We All Speak 音乐语言"
+    },
+    {
+      "examId": "p3-low-240",
+      "title": "How a prehistoric predator took to the skies 翼龙飞行"
+    }
+  ],
+  "contentReviewRequired": [],
+  "summary": {
+    "matched": 178,
+    "frequencyChanged": 47,
+    "contentUpdated": 65,
+    "reviewRequired": 0,
+    "unmatchedSource": 6,
+    "unmatchedExisting": 61
+  }
+}

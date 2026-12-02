@@ -48,6 +48,8 @@
         parentOrigin: '',
         parentOriginIsOpaque: false,
         windowSessionToken: '',
+        reviewMode: false,
+        fixedDurationSeconds: null,
         timerInterval: null,
         lastTimerText: ''
     };
@@ -278,7 +280,7 @@
     }
 
     function handleExpired(doc, preferences) {
-        if (state.expiryHandled) return;
+        if (state.reviewMode || state.expiryHandled) return;
         state.expiryHandled = true;
         if (preferences.expiryAction === 'auto-submit') {
             var button = findFinishButton(doc);
@@ -511,7 +513,9 @@
             actions.appendChild(submitButton);
         }
         if (notesButton) {
-            notesButton.textContent = 'Notes';
+            if (notesButton.dataset.hasSavedNotes !== 'true') {
+                notesButton.textContent = 'Notes';
+            }
             notesButton.classList.add('nav-action-btn');
             actions.appendChild(notesButton);
         }
@@ -670,6 +674,9 @@
         Array.prototype.slice.call(nav.querySelectorAll('.listening-part-nav-section'))
             .forEach(function updatePart(section) {
                 var questions = Array.prototype.slice.call(section.querySelectorAll('.q-nav-item:not(.listening-placeholder-q)'));
+                questions.forEach(function syncEachColumn(item) {
+                    syncQuestionColumnState(item.closest('.q-column.listening-question-column'), item);
+                });
                 var answered = questions.filter(function isAnswered(item) {
                     return item.classList.contains('answered')
                         || item.classList.contains('correct')
@@ -705,6 +712,19 @@
         updatePartNavigationStatus(doc);
         var timer = ensureWrapperTimer(doc);
         if (!timer) return;
+        if (state.reviewMode) {
+            var fixedSecs = Number.isFinite(state.fixedDurationSeconds) ? state.fixedDurationSeconds : 0;
+            var fixedText = formatSeconds(fixedSecs);
+            if (timer.textContent !== fixedText) {
+                timer.textContent = fixedText;
+                state.lastTimerText = fixedText;
+            }
+            timer.title = '历史练习用时（复盘模式）';
+            timer.classList.remove('timer-expired');
+            timer.classList.add('paused');
+            timer.dataset.timerMode = 'review';
+            return;
+        }
         var preferences = readTimerPreferences();
         var elapsed = elapsedSeconds();
         var displaySeconds = elapsed;
@@ -813,6 +833,8 @@
             'body.dark-mode.listening-unified-ui .part-nav-status { color: #94a3b8; }',
             'body.dark-mode.listening-unified-ui .q-bar-segment { background-color: #334155; }',
             'body.dark-mode.listening-unified-ui .q-bar-segment.answered { background-color: #3b82f6; }',
+            'body.dark-mode.listening-unified-ui .q-bar-segment.correct { background-color: #22c55e; }',
+            'body.dark-mode.listening-unified-ui .q-bar-segment.incorrect { background-color: #ef4444; }',
             'body.dark-mode.listening-unified-ui .q-nav-item, body.dark-mode.listening-unified-ui .q-item { color: #64748b; }',
             'body.dark-mode.listening-unified-ui .q-nav-item:hover, body.dark-mode.listening-unified-ui .q-item:hover { background-color: #334155; color: #f8fafc; }',
             'body.dark-mode.listening-unified-ui .q-nav-item.answered, body.dark-mode.listening-unified-ui .q-nav-item.correct, body.dark-mode.listening-unified-ui .q-nav-item.incorrect { color: #e2e8f0; }',
@@ -840,6 +862,7 @@
             timer.dataset.wrapperTimerBound = 'true';
             timer.title = 'Click to pause or resume timer display';
             timer.addEventListener('click', function toggleTimer() {
+                if (state.reviewMode) return;
                 updateClockPause(!state.running);
                 updateTimerDisplay();
             });
@@ -948,9 +971,26 @@
             }
             state.windowSessionToken = incomingToken;
             state.examId = normalizeSafeId(payload.examId, state.examId || 'listening-unknown');
-            state.sessionId = normalizeSafeId(payload.sessionId, state.sessionId || (state.examId + '_' + Date.now()));
+            var nextSessionId = normalizeSafeId(payload.sessionId, state.sessionId || (state.examId + '_' + Date.now()));
+            var timerRestarted = state.sessionId && nextSessionId !== state.sessionId
+                && Number.isFinite(payload.startTime);
+            state.sessionId = nextSessionId;
             state.suiteSessionId = normalizeSafeId(payload.suiteSessionId, state.suiteSessionId || '');
             state.startTime = Number.isFinite(Number(payload.startTime)) ? Number(payload.startTime) : state.startTime;
+            state.reviewMode = Boolean(payload.reviewMode || payload.readOnly);
+            if (state.reviewMode) {
+                updateClockPause(false);
+                state.expiryHandled = false;
+                updateTimerDisplay();
+            } else if (timerRestarted) {
+                state.pausedAtMs = null;
+                state.pausedOffsetMs = 0;
+                state.running = true;
+                state.expiryHandled = false;
+                var doc = getFrameDocument();
+                if (doc?.body?.classList.contains('listening-timer-locked')) setLocked(doc, false);
+                updateTimerDisplay();
+            }
             diagnostics?.connect(state, payload);
         } else {
             var messagePayload = message && message.data || {};
@@ -961,6 +1001,15 @@
                 : Boolean(state.parentOrigin && messageOrigin === state.parentOrigin);
             if (!state.parentWindow || source !== state.parentWindow || message.source !== 'exam_host'
                 || !originMatches || !state.windowSessionToken || messageToken !== state.windowSessionToken) return;
+            if (type === 'REPLAY_PRACTICE_RECORD') {
+                state.reviewMode = true;
+                updateClockPause(false);
+                var replayDuration = Number(messagePayload && messagePayload.entry && messagePayload.entry.duration);
+                if (Number.isFinite(replayDuration) && replayDuration >= 0) {
+                    state.fixedDurationSeconds = Math.round(replayDuration);
+                }
+                updateTimerDisplay();
+            }
         }
         forwardToIframe(message);
         if (type === 'SUITE_NAVIGATE') diagnostics?.step('suite-navigation', 'succeeded');

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/129. P1 - The Slow Food Organization 慢食运动组织/",
     "legacyFilename": "129. P1 - The Slow Food Organization 慢食运动组织.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -52,14 +52,15 @@
     },
     {
       "groupId": "group-3",
-      "kind": "sentence_completion",
+      "kind": "short_answer",
       "questionIds": [
         "q10",
         "q11",
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q10-11-12-13-anchor\">\n                <h4>Questions 10–13</h4>\n                <p>Answer the questions below.</p>\n                <p>Choose <strong>ONE WORD AND/OR A NUMBER</strong> from the passage for each answer.</p>\n                \n                <div class=\"question-item\">\n                    <p><strong>10</strong> What were farmers in the USA given so that they could raise endangered turkeys?</p>\n                    <input type=\"text\" id=\"q10_input\" name=\"q10\">\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>11</strong> How many varieties of endangered turkey benefited from the project?</p>\n                    <input type=\"text\" id=\"q11_input\" name=\"q11\">\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>12</strong> Who was not happy with the size of the turkeys?</p>\n                    <input type=\"text\" id=\"q12_input\" name=\"q12\">\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>13</strong> Who liked the taste of the endangered turkeys?</p>\n                    <input type=\"text\" id=\"q13_input\" name=\"q13\">\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 10–13</h4><p>Answer the questions. Write ONE WORD AND/OR A NUMBER from the text for each answer.</p><p>What were farmers in the USA given so that they could raise endangered turkeys? <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"></p><p>How many varieties of endangered turkey benefited from the project? <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"></p><p>Who was not happy with the size of the turkeys? <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"></p><p>Who liked the taste of the endangered turkeys? <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"></p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -73,14 +74,29 @@
     "q8": "limited",
     "q9": "unchanging",
     "q10": "eggs",
-    "q11": "4/four",
+    "q11": [
+      "four",
+      "4"
+    ],
     "q12": "chefs",
     "q13": "consumers"
   },
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/129. P1 - The Slow Food Organization 慢食运动组织/129. P1 - The Slow Food Organization 慢食运动组织.html",
     "pdf": "ReadingPractice/PDF/129. P1 - The Slow Food Organization 慢食运动组织.pdf",
-    "ieltsHtml": "IELTS/P1/The Slow Food Organization.html"
+    "ieltsHtml": "IELTS/P1/The Slow Food Organization.html",
+    "passageRelease": {
+      "passageId": "passage.b003.p1-040.slow-food-organization",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-040.slow-food-organization.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.267fb562f2a6bedd345dfb2bb590571777d6a1791e7380a31fb58d285160e671.official-instructions-20261007-r2.3b4ba33528952004ac32c7f8fd2374cc5d0984f0f023798d038bb75f110726f6",
+        "partId": "part.b003.p1-040",
+        "sourcePackageSha256": "25e72bd9e61ee00cc1e0688754385ce80716d687202dc8ca7a6894fe23260cd8"
+      },
+      "semanticSha256": "111eacc748c8b10e83a02de542d1d41f0dcd1c68482bd577b13564718e8aa78c"
+    }
   },
   "audit": {
     "matchStatus": "matched",

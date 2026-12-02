@@ -12,124 +12,110 @@
     "category": "P1",
     "sourceDoc": "211. P1 - Ahead of its time 新西兰头骨.pdf",
     "noteType": "总结",
-    "matchedTitle": "Ahead of its time 新西兰头骨"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph A",
-      "text": "新西兰的一次偶然发现挑战了该国的历史记录。十月的一个下午，一位年轻的西兰人萨姆・托宾叫上他的狗，沿着附近的鲁阿马汉加河散步。河水已经连续几天很高，终于下降了，托宾渴望看到洪水带来了什么变化。家庭农场与河流接壤，四米高的防洪堤证明了它天然的洪水倾向。托宾走到一片宽阔的河沙肩上，在那里他注意到一块被阳光照亮的白色岩石。然后，走近后，他意识到那是一块骨头。这种东西在这些地方并不罕见——他经常带着牛和羊的碎片甚至整具骨架回家。但当他刮开一块石头时，他意识到那是一块人骨，这在他的经验中是全新的。当他捡起它时，他看到那是一个因年代久远而变色的头骨。托宾重新放置了头骨，匆忙回家告诉母亲河流给他们家门口带来了什么。这将证明是一个壮观的发现，引发了一些该国最受尊敬的专家的调查，并最终挑战了我们对人类定居新西兰的最坚定断言。"
-    },
-    {
-      "label": "Paragraph B",
-      "text": "警方立即被叫来，但经过彻底搜索，他们找不到任何可能揭示鲁阿马汉加头骨身份或其突然出现情况的线索。然后头骨被带到北边，由奥克兰医院的法医病理学家费特维斯博士检查。尽管受到其损坏和不完整状况的阻碍——下颌骨和颅骨左下部分缺失——费特维斯博士确定该头骨属于一名女性。然后他与同事科尔迈耶博士协商，后者认为骨骼的退化将死亡时间置于生前记忆之前，最重要的是，头骨似乎起源于欧洲。惠灵顿的法医人类学家瓦特博士也检查了头骨，并认为它属于一个 40-45 岁的人。他认为这可能是旧农场埋葬的遗骸，但不确定，并建议使用放射性碳测年来确保这不是最近的死亡。因此，下哈特的地质与核科学研究所（GNS）被联系，并提供了源自头骨顶部的骨骼样本。"
-    },
-    {
-      "label": "Paragraph C",
-      "text": "在三周多一点的时间内，GNS 实验室的看似惊人的结果回来了。穿透令人困惑的科学分析复杂性的是单行读数：传统放射性碳年龄约 296 年。这是令人震惊的，因为头骨比科尔迈耶博士认为的年龄大约 200 年。当然，这个年龄的头骨在新西兰并不特别不寻常。毛利人至少在这个国家生活了 800 年，科学家经常发现相当年龄的人类遗骸。然而，令人着迷的问题是，这个种族的头骨，更不用说这个性别，是如何在如此早的时候到达南太平洋的这些偏远岛屿的，远在库克船长 1769 年到达之前，甚至可能在最早的欧洲人登陆之前——荷兰探险家塔斯曼 1642 年的短暂访问——他们的船员中都没有女性。"
-    },
-    {
-      "label": "Paragraph D",
-      "text": "第一批已知的欧洲女性是在 1595 年随西班牙船长门达纳指挥的从秘鲁出发的殖民探险来到太平洋的。然而，鲁阿马汉加头骨不太可能源于这次探险，因为从未在新西兰发现门达纳船只的证据，而 1979 年在所罗门群岛工作的考古学家团队确实发现了 16 世纪欧洲船只的遗骸。两个世纪后，第一批有记录的欧洲女性才到达新西兰，两人都从澳大利亚的监狱逃脱。凯瑟琳・哈格蒂和夏洛特・埃德加已知于 1806 年到达该国。那么我们如何解释鲁阿马汉加头骨，它似乎比那早约 100 年？不可能确定地说，但最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上这些野生海岸，一名女性上了岸。也许难以置信，但今天放置在惠灵顿博物馆的鲁阿马汉加头骨可能是需要如此彻底重新评估历史的具体证据。"
+    "matchedTitle": "Ahead of its time 新西兰头骨",
+    "passageReleaseSource": {
+      "packageId": "package.b002.p1-007.ahead-of-its-time.v2.wave1c",
+      "contentVersion": "1.0.0-b002.wave1c.t76r1.instructions-20261007-r1.7dca48d87e5d971e33e66cd11b7051ca4d0f5c271d04494e556ccc98c211af8b.official-instructions-20261007-r2.448f5c3a65722ac6deb6d96261f080768017d09469531c089522696d6941467c.catalog-20261201-r1",
+      "partId": "part.b002.p1-007",
+      "sourcePackageSha256": "af3b08c8a84048a72ca23020e0ded4e6b2046d7c19aa01eee8de02ef588b8eea"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断正误（Questions 1–4）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 1,
-          "text": "（1）题目 1：The Ruamahanga River often floods.\n题目翻译：鲁阿马汉加河经常泛滥。\n答案：TRUE\n解析：定位 Paragraph A 中 a four-metre-high flood bank testifies to its natural tendency to flood。四米高的防洪堤证明了它天然的洪水倾向，与题干一致，因此答案为 TRUE。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 2,
-          "text": "（2）题目 2：When Tobin first found the object in the river, he mistook it for something else.\n题目翻译：当托宾最初在河中发现该物体时，他误认为是其他东西。\n答案：TRUE\n解析：定位 Paragraph A 中 he noticed what he initially took to be a whitish rock。他最初认为那是一块白色岩石，与题干一致，因此答案为 TRUE。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 3,
-          "text": "（3）题目 3：Tobin could not decide what part of the body the bone came from.\n题目翻译：托宾无法确定骨头来自身体的哪个部位。\n答案：FALSE\n解析：定位 Paragraph A 中 as he picked it up, he saw it was a skull。他捡起它时看到那是一个头骨，说明他能够确定部位，与题干矛盾，因此答案为 FALSE。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 4,
-          "text": "（4）题目 4：Tobin's mother was surprised that the skull caused debate among specialists.\n题目翻译：托宾的母亲对头骨在专家中引起辩论感到惊讶。\n答案：NOT GIVEN\n解析：文中提及托宾匆忙回家告诉母亲他的发现，但未提及母亲对专家辩论的反应，因此答案为 NOT GIVEN。",
-          "questionId": "q4"
-        }
-      ],
+      "sectionTitle": "Questions 1–4",
       "questionRange": {
         "start": 1,
         "end": 4
       },
-      "text": "题目 1：鲁阿马汉加河经常泛滥。\n答案：TRUE\n解析：定位 Paragraph A 中 a four-metre-high flood bank testifies to its natural tendency to flood。四米高的防洪堤证明了它天然的洪水倾向，与题干一致，因此答案为 TRUE。\n题目 2：当托宾最初在河中发现该物体时，他误认为是其他东西。\n答案：TRUE\n解析：定位 Paragraph A 中 he noticed what he initially took to be a whitish rock。他最初认为那是一块白色岩石，与题干一致，因此答案为 TRUE。\n题目 3：托宾无法确定骨头来自身体的哪个部位。\n答案：FALSE\n解析：定位 Paragraph A 中 as he picked it up, he saw it was a skull。他捡起它时看到那是一个头骨，说明他能够确定部位，与题干矛盾，因此答案为 FALSE。\n题目 4：托宾的母亲对头骨在专家中引起辩论感到惊讶。\n答案：NOT GIVEN\n解析：文中提及托宾匆忙回家告诉母亲他的发现，但未提及母亲对专家辩论的反应，因此答案为 NOT GIVEN。"
-    },
-    {
-      "sectionTitle": "2. 流程图填空（Questions 5–9）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 5,
-          "text": "（1）题目 5：The ______ were initially involved in trying to explain the presence of the skull.\n题目翻译：______ 最初参与试图解释头骨的出现。\n答案：police\n解析：定位 Paragraph B 中 The police were immediately called, but despite a thorough search they could find nothing。警方最初被叫来试图解释头骨的出现，因此答案为 police。",
-          "questionId": "q5"
+          "questionId": "q1",
+          "questionNumber": 1,
+          "text": "第1题\n答案：true\n对应内容：TRUE\n定位：正文第1段，末句\n原文：a four-metre-high flood bank testifies to its natural tendency to flood\n译文：一条四米高的防洪堤证明这条河天然容易泛滥。\n解析：natural tendency to flood 表明洪水不是偶发事件；四米高的防洪堤也进一步佐证其经常泛滥，因此答案为 TRUE。"
         },
         {
-          "questionNumber": 6,
-          "text": "（2）题目 6：Dr Koelmeyer suggested it was a ______ skull.\n题目翻译：科尔迈耶博士认为这是一个 ______ 头骨。\n答案：European\n解析：定位 Paragraph B 中 the skull appeared to be European in origin。科尔迈耶博士认为头骨似乎起源于欧洲，因此答案为 European。",
-          "questionId": "q6"
+          "questionId": "q2",
+          "questionNumber": 2,
+          "text": "第2题\n答案：true\n对应内容：TRUE\n定位：正文第2段，第1至2句\n原文：he noticed what he initially took to be a whitish rock, lit by the sun. Then, getting closer, he realised it was a bone.\n译文：他先把那个物体当成被阳光照亮的灰白色岩石，走近后才意识到那是一块骨头。\n解析：initially took to be a whitish rock 直接对应 mistook it for something else，之后才发现是骨头，因此答案为 TRUE。"
         },
         {
-          "questionNumber": 7,
-          "text": "（3）题目 7：Dr Watt recommended ______ to establish the skull's age.\n题目翻译：瓦特博士推荐 ______ 来确定头骨的年龄。\n答案：radiocarbon dating\n解析：定位 Paragraph B 中 proposed the use of radiocarbon dating to make sure it was not a recent death。瓦特博士建议使用放射性碳测年，因此答案为 radiocarbon dating。",
-          "questionId": "q7"
+          "questionId": "q3",
+          "questionNumber": 3,
+          "text": "第3题\n答案：false\n对应内容：FALSE\n定位：正文第2段，末句\n原文：As he picked it up, he saw it was a skull, discoloured with age.\n译文：他把它捡起来时，看出那是一具因年代久远而变色的头骨。\n解析：原文明确说 he saw it was a skull，说明 Tobin 能确定它是头骨；题干说不能确定，二者矛盾，因此答案为 FALSE。"
         },
         {
-          "questionNumber": 8,
-          "text": "（4）题目 8：A bone ______ was sent to the GNS.\n题目翻译：一个骨骼 ______ 被送到 GNS。\n答案：sample\n解析：定位 Paragraph B 中 provided with a sample of bone that had originated in the top of the skull。提供了源自头骨顶部的骨骼样本，因此答案为 sample。",
-          "questionId": "q8"
-        },
-        {
-          "questionNumber": 9,
-          "text": "（5）题目 9：The age of the skull was about ______ years.\n题目翻译：头骨的年龄约为 ______ 年。\n答案：296\n解析：定位 Paragraph C 中 conventional radiocarbon age approximately 296 years。传统放射性碳年龄约 296 年，因此答案为 296。",
-          "questionId": "q9"
+          "questionId": "q4",
+          "questionNumber": 4,
+          "text": "第4题\n答案：not given\n对应内容：NOT GIVEN\n定位：正文第3段，第1句\n原文：Tobin replaced the skull and hurried home to tell his mother what the river had delivered to their doorstep.\n译文：Tobin 把头骨放回原处，赶回家告诉母亲河水把什么送到了他们家门口。\n解析：原文只写 Tobin 告诉母亲，并未交代母亲的反应，更没有说明她是否因专家争论而惊讶，因此答案为 NOT GIVEN。"
         }
       ],
+      "text": "第1题\n答案：true\n对应内容：TRUE\n定位：正文第1段，末句\n原文：a four-metre-high flood bank testifies to its natural tendency to flood\n译文：一条四米高的防洪堤证明这条河天然容易泛滥。\n解析：natural tendency to flood 表明洪水不是偶发事件；四米高的防洪堤也进一步佐证其经常泛滥，因此答案为 TRUE。\n\n第2题\n答案：true\n对应内容：TRUE\n定位：正文第2段，第1至2句\n原文：he noticed what he initially took to be a whitish rock, lit by the sun. Then, getting closer, he realised it was a bone.\n译文：他先把那个物体当成被阳光照亮的灰白色岩石，走近后才意识到那是一块骨头。\n解析：initially took to be a whitish rock 直接对应 mistook it for something else，之后才发现是骨头，因此答案为 TRUE。\n\n第3题\n答案：false\n对应内容：FALSE\n定位：正文第2段，末句\n原文：As he picked it up, he saw it was a skull, discoloured with age.\n译文：他把它捡起来时，看出那是一具因年代久远而变色的头骨。\n解析：原文明确说 he saw it was a skull，说明 Tobin 能确定它是头骨；题干说不能确定，二者矛盾，因此答案为 FALSE。\n\n第4题\n答案：not given\n对应内容：NOT GIVEN\n定位：正文第3段，第1句\n原文：Tobin replaced the skull and hurried home to tell his mother what the river had delivered to their doorstep.\n译文：Tobin 把头骨放回原处，赶回家告诉母亲河水把什么送到了他们家门口。\n解析：原文只写 Tobin 告诉母亲，并未交代母亲的反应，更没有说明她是否因专家争论而惊讶，因此答案为 NOT GIVEN。"
+    },
+    {
+      "sectionTitle": "Questions 5–9",
       "questionRange": {
         "start": 5,
         "end": 9
       },
-      "text": "题目 5：______ 最初参与试图解释头骨的出现。\n答案：police\n解析：定位 Paragraph B 中 The police were immediately called, but despite a thorough search they could find nothing。警方最初被叫来试图解释头骨的出现，因此答案为 police。\n题目 6：科尔迈耶博士认为这是一个 ______ 头骨。\n答案：European\n解析：定位 Paragraph B 中 the skull appeared to be European in origin。科尔迈耶博士认为头骨似乎起源于欧洲，因此答案为 European。\n题目 7：瓦特博士推荐 ______ 来确定头骨的年龄。\n答案：radiocarbon dating\n解析：定位 Paragraph B 中 proposed the use of radiocarbon dating to make sure it was not a recent death。瓦特博士建议使用放射性碳测年，因此答案为 radiocarbon dating。\n题目 8：一个骨骼 ______ 被送到 GNS。\n答案：sample\n解析：定位 Paragraph B 中 provided with a sample of bone that had originated in the top of the skull。提供了源自头骨顶部的骨骼样本，因此答案为 sample。\n题目 9：头骨的年龄约为 ______ 年。\n答案：296\n解析：定位 Paragraph C 中 conventional radiocarbon age approximately 296 years。传统放射性碳年龄约 296 年，因此答案为 296。"
-    },
-    {
-      "sectionTitle": "3. 笔记填空（Questions 10–13）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 10,
-          "text": "（1）题目 10：Ruamahanga skull surprising because of its age, ______ and gender.\n题目翻译：鲁阿马汉加头骨因其年龄、______ 和性别而令人惊讶。\n答案：race\n解析：定位 Paragraph C 中 how a skull of this race, let alone this gender, had reached these remote islands。头骨的种族和性别都令人惊讶，因此答案为 race。",
-          "questionId": "q10"
+          "questionId": "q5",
+          "questionNumber": 5,
+          "text": "第5题\n答案：police\n对应内容：police\n定位：正文第4段，第1句\n原文：The police were immediately called\n译文：警方立刻被叫来。\n解析：流程图强调 initially involved，原文最先被叫来的是 police；专家是在后续鉴定环节介入，因此填 police。"
         },
         {
-          "questionNumber": 11,
-          "text": "（2）题目 11：evidence of this expedition found elsewhere by ______.\n题目翻译：这次探险的证据在别处被 ______ 发现。\n答案：archaeologists\n解析：定位 Paragraph D 中 a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels。考古学家团队在所罗门群岛发现了欧洲船只遗骸，因此答案为 archaeologists。",
-          "questionId": "q11"
+          "questionId": "q6",
+          "questionNumber": 6,
+          "text": "第6题\n答案：european\n对应内容：European\n定位：正文第4段，末句\n原文：the skull appeared to be European in origin\n译文：这具头骨看起来具有欧洲起源。\n解析：原文 European in origin 在题干中改写为 a ______ skull，所问的是头骨的来源属性。"
         },
         {
-          "questionNumber": 12,
-          "text": "（3）题目 12：Hagerty and Edgar arrived in 1806 from ______, where they had been imprisoned.\n题目翻译：哈格蒂和埃德加于 1806 年从 ______ 到达，她们曾在那里被监禁。\n答案：Australia\n解析：定位 Paragraph D 中 both having escaped from prison in Australia。两人都从澳大利亚的监狱逃脱，因此答案为 Australia。",
-          "questionId": "q12"
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：radiocarbon dating\n对应内容：radiocarbon dating\n定位：正文第5段，第2句\n原文：proposed the use of radiocarbon dating to make sure it wasn’t a recent death\n译文：他建议使用放射性碳测年，以确认这不是近期死亡事件。\n解析：establish the skull’s age 对应原文 make sure it wasn’t a recent death；原文推荐的方法是 radiocarbon dating。"
         },
         {
-          "questionNumber": 13,
-          "text": "（4）题目 13：Ruamahanga skull may have reached New Zealand in 17th century after a ______.\n题目翻译：鲁阿马汉加头骨可能在 17 世纪在一次 ______ 后到达新西兰。\n答案：shipwreck\n解析：定位 Paragraph D 中 the most likely explanation is that a Spanish or Portuguese trading ship was washed onto these wild shores as a result of a shipwreck。最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上岸，因此答案为 shipwreck。",
-          "questionId": "q13"
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：sample\n对应内容：sample\n定位：正文第5段，第3句\n原文：provided with a sample of bone that had originated in the top of the skull\n译文：他们得到一份取自头骨顶部的骨样本。\n解析：题干把 a sample of bone 重组为 A bone ______，空格所问的是中心名词 sample。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：296\n对应内容：296\n定位：正文第5段，倒数第2句\n原文：conventional radiocarbon age approximately 296 years\n译文：常规放射性碳测定年龄约为296年。\n解析：原文测定结果是 approximately 296 years，题干 about 与 approximately 对应。"
         }
       ],
+      "text": "第5题\n答案：police\n对应内容：police\n定位：正文第4段，第1句\n原文：The police were immediately called\n译文：警方立刻被叫来。\n解析：流程图强调 initially involved，原文最先被叫来的是 police；专家是在后续鉴定环节介入，因此填 police。\n\n第6题\n答案：european\n对应内容：European\n定位：正文第4段，末句\n原文：the skull appeared to be European in origin\n译文：这具头骨看起来具有欧洲起源。\n解析：原文 European in origin 在题干中改写为 a ______ skull，所问的是头骨的来源属性。\n\n第7题\n答案：radiocarbon dating\n对应内容：radiocarbon dating\n定位：正文第5段，第2句\n原文：proposed the use of radiocarbon dating to make sure it wasn’t a recent death\n译文：他建议使用放射性碳测年，以确认这不是近期死亡事件。\n解析：establish the skull’s age 对应原文 make sure it wasn’t a recent death；原文推荐的方法是 radiocarbon dating。\n\n第8题\n答案：sample\n对应内容：sample\n定位：正文第5段，第3句\n原文：provided with a sample of bone that had originated in the top of the skull\n译文：他们得到一份取自头骨顶部的骨样本。\n解析：题干把 a sample of bone 重组为 A bone ______，空格所问的是中心名词 sample。\n\n第9题\n答案：296\n对应内容：296\n定位：正文第5段，倒数第2句\n原文：conventional radiocarbon age approximately 296 years\n译文：常规放射性碳测定年龄约为296年。\n解析：原文测定结果是 approximately 296 years，题干 about 与 approximately 对应。"
+    },
+    {
+      "sectionTitle": "Questions 10–13",
       "questionRange": {
         "start": 10,
         "end": 13
       },
-      "text": "题目 10：鲁阿马汉加头骨因其年龄、______ 和性别而令人惊讶。\n答案：race\n解析：定位 Paragraph C 中 how a skull of this race, let alone this gender, had reached these remote islands。头骨的种族和性别都令人惊讶，因此答案为 race。\n题目 11：这次探险的证据在别处被 ______ 发现。\n答案：archaeologists\n解析：定位 Paragraph D 中 a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels。考古学家团队在所罗门群岛发现了欧洲船只遗骸，因此答案为 archaeologists。\n题目 12：哈格蒂和埃德加于 1806 年从 ______ 到达，她们曾在那里被监禁。\n答案：Australia\n解析：定位 Paragraph D 中 both having escaped from prison in Australia。两人都从澳大利亚的监狱逃脱，因此答案为 Australia。\n题目 13：鲁阿马汉加头骨可能在 17 世纪在一次 ______ 后到达新西兰。\n答案：shipwreck\n解析：定位 Paragraph D 中 the most likely explanation is that a Spanish or Portuguese trading ship was washed onto these wild shores as a result of a shipwreck。最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上岸，因此答案为 shipwreck。"
+      "items": [
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：race\n对应内容：race\n定位：正文第6段，第3句\n原文：how a skull of this race, let alone this gender, had reached these remote islands\n译文：这样一种族的头骨，更不用说还是这种性别，究竟如何到达这些偏远岛屿。\n解析：题干并列 age、空格、gender；原文对应并列信息是 race 与 gender，因此填 race。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：archaeologists\n对应内容：archaeologists\n定位：正文第7段，末句\n原文：a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels\n译文：1979年在所罗门群岛工作的一支考古学家团队确实发现了欧洲船只的遗骸。\n解析：by 后询问发现遗迹的执行者；原文执行者是 archaeologists。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：australia\n对应内容：Australia\n定位：正文第8段，第1至2句\n原文：both having escaped from prison in Australia. Kathleen Hagerty and Charlotte Edgar are known to have reached the country in 1806.\n译文：两人都从澳大利亚的监狱逃出；Kathleen Hagerty 和 Charlotte Edgar 于1806年到达新西兰。\n解析：where they had been imprisoned 对应 prison in Australia，所以出发地应填 Australia。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：shipwreck\n对应内容：shipwreck\n定位：正文第8段，倒数第2句\n原文：a Spanish or Portuguese trading ship was washed onto these wild shores as a result of a shipwreck\n译文：一艘西班牙或葡萄牙商船可能因沉船事故被冲到这些荒凉海岸。\n解析：after a 要求填导致到岸的事件，原文明确是 as a result of a shipwreck，因此填 shipwreck。"
+        }
+      ],
+      "text": "第10题\n答案：race\n对应内容：race\n定位：正文第6段，第3句\n原文：how a skull of this race, let alone this gender, had reached these remote islands\n译文：这样一种族的头骨，更不用说还是这种性别，究竟如何到达这些偏远岛屿。\n解析：题干并列 age、空格、gender；原文对应并列信息是 race 与 gender，因此填 race。\n\n第11题\n答案：archaeologists\n对应内容：archaeologists\n定位：正文第7段，末句\n原文：a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels\n译文：1979年在所罗门群岛工作的一支考古学家团队确实发现了欧洲船只的遗骸。\n解析：by 后询问发现遗迹的执行者；原文执行者是 archaeologists。\n\n第12题\n答案：australia\n对应内容：Australia\n定位：正文第8段，第1至2句\n原文：both having escaped from prison in Australia. Kathleen Hagerty and Charlotte Edgar are known to have reached the country in 1806.\n译文：两人都从澳大利亚的监狱逃出；Kathleen Hagerty 和 Charlotte Edgar 于1806年到达新西兰。\n解析：where they had been imprisoned 对应 prison in Australia，所以出发地应填 Australia。\n\n第13题\n答案：shipwreck\n对应内容：shipwreck\n定位：正文第8段，倒数第2句\n原文：a Spanish or Portuguese trading ship was washed onto these wild shores as a result of a shipwreck\n译文：一艘西班牙或葡萄牙商船可能因沉船事故被冲到这些荒凉海岸。\n解析：after a 要求填导致到岸的事件，原文明确是 as a result of a shipwreck，因此填 shipwreck。"
     }
   ]
 });

@@ -1,0 +1,599 @@
+{
+  "baseCommit": "deded0df37ba81a5520a52d7029e60d39974869e",
+  "branch": "opensource",
+  "sourceDataAudit": "passage-2026-12-01-r2-sync.json",
+  "unitChecks": {
+    "importerContracts": 7,
+    "generatedDataRegressions": 10,
+    "catalogIdentity": 4,
+    "readingDataIntegrity": "pass",
+    "changedExplanationQuality": {
+      "answerKeyMismatches": 0,
+      "placeholderHits": 0,
+      "conclusionMismatches": 0,
+      "nonPdfSourceDocs": 0,
+      "missingExamFiles": 0,
+      "parseFailures": 0,
+      "missingExplanationFiles": 0,
+      "filesWithIncompleteQuestionCoverage": 0,
+      "missingExplanationItems": 0,
+      "duplicateExplanationItems": 0,
+      "unknownExplanationItems": 0
+    },
+    "dataKernelV2": "pass after reusing installed Playwright dependency",
+    "gitDiffCheck": "pass"
+  },
+  "browser": {
+    "expected": 65,
+    "audited": 65,
+    "passed": 65,
+    "results": [
+      {
+        "examId": "p1-medium-63",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-105",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-211",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-low-69",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-200",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-216",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-medium-247",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-92",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-low-223",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-171",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-05",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-229",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-medium-246",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-medium-20",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-medium-29",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-194",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-230",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-231",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-low-34",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-medium-117",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-medium-217",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-124",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-medium-209",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-medium-213",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-128",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-131",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-201",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-239",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-23",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-low-140",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-low-143",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-232",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-medium-146",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-medium-245",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-medium-86",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p3-high-206",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-high-150",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-high-229",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-medium-197",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-medium-152",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-198",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-high-212",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-high-167",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-medium-244",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-medium-168",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-999",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-71",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-175",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-high-184",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-219",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-42",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-186",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-high-189",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-high-204",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-medium-241",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p1-low-107",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p2-high-233",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-high-24",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p3-medium-188",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p2-high-250",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p1-medium-251",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p3-high-159",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p1-high-118",
+        "status": "pass",
+        "scoreCorrect": 13,
+        "scoreTotal": 13
+      },
+      {
+        "examId": "p3-low-166",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      },
+      {
+        "examId": "p3-low-76",
+        "status": "pass",
+        "scoreCorrect": 14,
+        "scoreTotal": 14
+      }
+    ],
+    "fullReset": "pass",
+    "suitePractice": "pass"
+  },
+  "repeatAudit": {
+    "matched": 178,
+    "frequencyChanged": 0,
+    "contentUpdated": 0,
+    "reviewRequired": 0,
+    "unmatchedSource": 6,
+    "unmatchedExisting": 61
+  },
+  "fullExplanationQuality": {
+    "baseline": {
+      "answerKeyMismatches": 55,
+      "placeholderHits": 2,
+      "conclusionMismatches": 0,
+      "nonPdfSourceDocs": 113,
+      "missingExamFiles": 0,
+      "parseFailures": 0,
+      "missingExplanationFiles": 1,
+      "filesWithIncompleteQuestionCoverage": 35,
+      "missingExplanationItems": 354,
+      "duplicateExplanationItems": 0,
+      "unknownExplanationItems": 0
+    },
+    "after": {
+      "answerKeyMismatches": 49,
+      "placeholderHits": 2,
+      "conclusionMismatches": 0,
+      "nonPdfSourceDocs": 113,
+      "missingExamFiles": 0,
+      "parseFailures": 0,
+      "missingExplanationFiles": 1,
+      "filesWithIncompleteQuestionCoverage": 29,
+      "missingExplanationItems": 317,
+      "duplicateExplanationItems": 0,
+      "unknownExplanationItems": 0
+    },
+    "introducedBlockingIssues": []
+  },
+  "fullStaticSuite": {
+    "status": "fail",
+    "passed": 133,
+    "total": 139,
+    "failures": [
+      {
+        "name": "index.html CSS 收敛守卫",
+        "detail": {
+          "cssLinks": [
+            "css/main.css",
+            "css/folder-sync.css",
+            "css/heroui-bridge.css",
+            "css/theme-switcher-scroll.css",
+            "css/onboarding.css",
+            "css/vocab-reader.css"
+          ],
+          "unexpectedCssLinks": [
+            "css/folder-sync.css"
+          ],
+          "missingRequiredCssLinks": []
+        }
+      },
+      {
+        "name": "bundle 产物原文同步守卫",
+        "detail": {
+          "exitCode": 1,
+          "output": "存量符号冲突 8 处（历史债务，暂不阻断构建）:\n符号冲突: js/bundles/browse.bundle.js\n  \"__browseFilterMode\" 同时写入于:\n    - js/app/examActions.js\n    - js/app/browseController.js\n    - js/main.js\n符号冲突: js/bundles/browse.bundle.js\n  \"__browsePath\" 同时写入于:\n    - js/app/examActions.js\n    - js/app/browseController.js\n    - js/main.js\n符号冲突: js/bundles/browse.bundle.js\n  \"__readingMemorizeBrowseMode\" 同时写入于:\n    - js/app/examActions.js\n    - js/main.js\n符号冲突: js/bundles/browse.bundle.js\n  \"__browseMemorizeFilterMode\" 同时写入于:\n    - js/app/examActions.js\n    - js/main.js\n符号冲突: js/bundles/browse.bundle.js\n  \"pdfHandler\" 同时写入于:\n    - js/components/PDFHandler.js\n    - js/main.js\n符号冲突: js/bundles/browse.bundle.js\n  \"browseStateManager\" 同时写入于:\n    - js/components/BrowseStateManager.js\n    - js/main.js\n符号冲突: js/bundles/browse.bundle.js\n  \"clearPendingBrowseAutoScroll\" 同时写入于:\n    - js/utils/BrowsePreferencesUtils.js\n    - js/main.js\n符号冲突: js/bundles/practice-page-enhancer.bundle.js\n  \"spellingErrorCollector\" 同时写入于:\n    - js/app/spellingErrorCollector.js\n    - js/practice-page-enhancer.js\nStale or missing bundles:\n  - js/bundles/core-foundation.bundle.js\n  - js/bundles/reading-page.bundle.js\n  - js/bundles/practice-page-enhancer.bundle.js\n  - js/bundles/listening-record-bridge.bundle.js\n  - js/bundles/listening-wrapper.bundle.js\n  - index.html\n  - assets/generated/reading-exams/reading-practice-unified.html\n  - assets/generated/listening-exams/listening-practice-unified.html\n  - templates/template_base.html\n  - assets/generated/diagnostics/bootstrap-inline.js\n  - assets/generated/diagnostics/build-manifest.json"
+        }
+      },
+      {
+        "name": "v2 数据架构唯一入口守卫",
+        "detail": {
+          "bundleErrors": [],
+          "sourceErrors": [
+            "js/components/bookshelfView.js:1071:legacy-state:global.examIndex",
+            "js/components/bookshelfView.js:1072:legacy-state:global.examIndex",
+            "js/data/v2/appData.js:2882:raw-storage:localStorage:",
+            "js/data/v2/appData.js:2888:raw-storage:global.localStorage.",
+            "js/data/v2/appData.js:2889:raw-storage:localStorage[",
+            "js/data/v2/appData.js:2920:raw-storage:global.localStorage.",
+            "js/data/v2/appData.js:2923:raw-storage:global.localStorage.",
+            "js/data/v2/readingViewCache.js:22:raw-storage:global.indexedDB.",
+            "js/services/syncFolderAdapter.js:17:raw-storage:global.indexedDB.",
+            "js/services/syncFolderAdapter.js:35:raw-storage:global.indexedDB.",
+            "js/services/syncService.js:95:old-global:global.ExternalBackupService"
+          ],
+          "testStateErrors": [
+            "developer/tests/e2e/diagnostic_export.node.js:63:raw-storage:indexedDB.",
+            "developer/tests/e2e/diagnostic_performance.node.js:32:raw-storage:indexedDB.",
+            "developer/tests/e2e/diagnostic_startup.node.js:134:raw-storage:indexedDB.",
+            "developer/tests/e2e/navigation_frames.node.js:50:old-global:window.ExternalBackupService",
+            "developer/tests/e2e/navigation_performance.node.js:113:raw-storage:indexedDB.",
+            "developer/tests/e2e/navigation_performance.node.js:128:old-global:window.ExternalBackupService",
+            "developer/tests/e2e/reading_txt_release.node.js:343:raw-storage:sessionStorage.",
+            "developer/tests/e2e/reading_txt_release.node.js:344:raw-storage:sessionStorage.",
+            "developer/tests/e2e/reading_txt_release.node.js:345:raw-storage:localStorage.",
+            "developer/tests/e2e/reading_txt_release.node.js:379:raw-storage:localStorage.",
+            "developer/tests/e2e/reading_txt_release.node.js:380:raw-storage:localStorage.",
+            "developer/tests/js/bookshelfRemoveVocabIsolation.test.js:25:raw-storage:localStorage:",
+            "developer/tests/js/folderSyncPersistence.test.js:433:old-global:window.ExternalBackupService",
+            "developer/tests/js/helpers/readingVocabReaderHarness.js:14:raw-storage:localStorage.",
+            "developer/tests/js/practiceReviewScheduling.test.js:188:raw-storage:sessionStorage:",
+            "developer/tests/js/readingDataBackupAuthority.test.js:62:raw-storage:localStorage.",
+            "developer/tests/js/readingDataBackupAuthority.test.js:63:raw-storage:localStorage.",
+            "developer/tests/js/readingLegacyRecovery.test.js:32:raw-storage:indexedDB.",
+            "developer/tests/js/readingLegacyRecovery.test.js:73:raw-storage:indexedDB.",
+            "developer/tests/js/readingViewCachePersistence.test.js:52:raw-storage:indexedDB.",
+            "developer/tests/js/readingVocabReaderSafety.test.js:75:raw-storage:localStorage.",
+            "developer/tests/js/readingVocabReaderSafety.test.js:90:raw-storage:localStorage.",
+            "developer/tests/js/readingVocabSourceResolution.test.js:27:legacy-state:window.examIndex",
+            "developer/tests/js/readingVocabularyPersistence.test.js:132:raw-storage:indexedDB.",
+            "developer/tests/js/readingVocabularyPersistence.test.js:170:raw-storage:localStorage.",
+            "developer/tests/js/readingVocabularyPersistence.test.js:486:raw-storage:localStorage.",
+            "developer/tests/js/readingVocabularyPersistence.test.js:487:raw-storage:localStorage.",
+            "developer/tests/js/readingVocabularyPersistence.test.js:626:raw-storage:localStorage.",
+            "developer/tests/js/readingVocabularyPersistence.test.js:638:raw-storage:localStorage,",
+            "developer/tests/js/readingVocabularyPersistence.test.js:640:raw-storage:localStorage.",
+            "developer/tests/js/readingVocabularyPersistence.test.js:660:raw-storage:localStorage,",
+            "developer/tests/js/readingVocabularyPersistence.test.js:665:raw-storage:localStorage.",
+            "developer/tests/js/suiteFinalizationRecovery.test.js:485:raw-storage:sessionStorage.",
+            "developer/tests/js/suiteFinalizationRecovery.test.js:494:raw-storage:sessionStorage."
+          ],
+          "htmlErrors": [],
+          "errorCounts": {
+            "bundle": 0,
+            "source": 11,
+            "tests": 34,
+            "html": 0
+          },
+          "listeningWrapperGuard": true
+        }
+      },
+      {
+        "name": "设置按钮覆盖",
+        "detail": {
+          "dom": [
+            "backup-list-btn",
+            "clear-cache-btn",
+            "create-backup-btn",
+            "export-data-btn",
+            "external-backup-entry-btn",
+            "folder-sync-entry-btn",
+            "import-data-btn",
+            "library-manager-btn",
+            "practice-settings-entry-btn",
+            "show-onboarding-btn",
+            "theme-switcher-btn-entry"
+          ],
+          "config": [
+            "backup-list-btn",
+            "clear-cache-btn",
+            "create-backup-btn",
+            "export-data-btn",
+            "external-backup-entry-btn",
+            "import-data-btn",
+            "library-manager-btn",
+            "practice-settings-entry-btn",
+            "show-onboarding-btn",
+            "theme-switcher-btn-entry"
+          ],
+          "domOnly": [
+            "folder-sync-entry-btn"
+          ],
+          "configOnly": []
+        }
+      },
+      {
+        "name": "DataKernel v2 行为测试",
+        "detail": "执行失败: node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package 'playwright' imported from F:\\workspace\\IELTS-Atlas-OpenSource\\developer\\tests\\js\\dataKernelV2.test.js\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:784:25)\n    at moduleResolve (node:internal/modules/esm/resolve:873:18)\n    at defaultResolve (node:internal/modules/esm/resolve:1006:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:704:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:724:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:762:56)\n    at #resolve (node:internal/modules/esm/loader:686:17)\n    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:606:35)\n    at ModuleJob.syncLink (node:internal/modules/esm/module_job:164:33) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.4.0\nCommand '['node', 'F:\\\\workspace\\\\IELTS-Atlas-OpenSource\\\\developer\\\\tests\\\\js\\\\dataKernelV2.test.js']' returned non-zero exit status 1."
+      },
+      {
+        "name": "Reading 逐题自动排查（quick）",
+        "detail": "执行超时（480秒）"
+      }
+    ],
+    "followup": "Missing Playwright dependency resolved; DataKernel v2 behavior test passed separately. Other guards reference unchanged runtime files; legacy quick UI audit timed out. Changed-passage UI uses real host and passes 65/65."
+  }
+}

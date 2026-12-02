@@ -9,12 +9,12 @@
   "meta": {
     "title": "Wood 新西兰木材产业",
     "category": "P1",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "32. P1 - Wood 新西兰木材产业.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/32. P1 - Wood 新西兰木材产业【次】/",
     "legacyFilename": "32. P1 - Wood 新西兰木材产业【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -77,7 +77,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/32. P1 - Wood 新西兰木材产业【次】/32. P1 - Wood 新西兰木材产业【次】.html",
     "pdf": "ReadingPractice/PDF/32. P1 - Wood 新西兰木材产业.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b003.p1-053.wood",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-053.wood.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.861b4d7ef878b4753fbe6d373db5ae96b94fd2faad42c906c060704eecf891e2.official-instructions-20261007-r2.b42741107294f2a3bc63adb1ad1060740a0fc53933ab54823555e89a62c8503f.accepted-export-20261116-r1.3cbb5e6f4e2380aa.catalog-20261201-r1",
+        "partId": "part.b003.p1-053",
+        "sourcePackageSha256": "dd0d3054c22c2e557dca5983cfd5c2a4cedf5bd14844ab4036d34401d5774d45"
+      },
+      "semanticSha256": "3db16f5abe4bdc3c79aa6571412b5215fbcf351e3defa4a30aaa687a96a13fc6"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

@@ -14,7 +14,7 @@
     "legacyPath": "/Users/hissin/工程/lelts-new/",
     "legacyFilename": "P2 - Coins.docx",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -79,7 +79,19 @@
     "q13": "inflation"
   },
   "sourceRefs": {
-    "docx": "/Users/hissin/工程/lelts-new/P2 - Coins.docx"
+    "docx": "/Users/hissin/工程/lelts-new/P2 - Coins.docx",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-045.coins-first-money",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-045.coins-first-money.v2.wave1",
+        "contentVersion": "1.0.0-b005.wave1.review-v039.t76r1.instructions-20261007-r1.ddb3076862a2c1ae5c93ef5dc33d7461ac4e70553e45e7e7b470f29b30df83b6.official-instructions-20261007-r2.447c04e8b490bd14f54d4467939bed081578f6f5266cbaba57ccbfffe4b2f92e",
+        "partId": "part.b005.p2-045",
+        "sourcePackageSha256": "2a1bb76309503d7983641874f093e4e69579b89235041d01ca8feabf1e9dbb0a"
+      },
+      "semanticSha256": "e7d9eda8eac0cf2a4f1f5e4210e28459aff1effbb3c3a3b414139bfd01c7d42a"
+    }
   },
   "audit": {
     "matchStatus": "extracted",

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/9. P1 - Listening to the Ocean 海洋探测【次】/",
     "legacyFilename": "9. P1 - Listening to the Ocean 海洋探测【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/9. P1 - Listening to the Ocean 海洋探测【次】/9. P1 - Listening to the Ocean 海洋探测【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/9. P1 - Listening to the Ocean 海洋探测【次】/9. P1 - Listening to the Ocean 海洋探测【次】.pdf",
-    "ieltsHtml": "IELTS/P1/Listening to the Ocean.html"
+    "ieltsHtml": "IELTS/P1/Listening to the Ocean.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p1-039.listening-to-the-ocean",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-039.listening-to-the-ocean.v2.wave2",
+        "contentVersion": "1.0.0-b007.wave2.instructions-20261007-r1.331339828626a7da42cd949357b667ddbb2a3835d263ed86388eacb5326d756f.official-instructions-20261007-r2.c15a4e0d5ac95b402271ce0b6652498f316b8fe3c98cd94497efc8cc06a0f79c",
+        "partId": "part.b007.p1-039",
+        "sourcePackageSha256": "206edd30d63aebb99dfd75e7a15d352c92e14cc88105cf8d3574e213a3bc8d31"
+      },
+      "semanticSha256": "5e2116eb61c4d3420da9c021cd6e73366fdc6a01d18f09ffc340fe50c5b93ce9"
+    }
   },
   "audit": {
     "matchStatus": "matched",

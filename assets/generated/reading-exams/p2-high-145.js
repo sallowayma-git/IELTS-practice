@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/56. P2 - The return of monkey life 猴群回归【高】/",
     "legacyFilename": "56. P2 - The return of monkey life 猴群回归【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/56. P2 - The return of monkey life 猴群回归【高】/56. P2 - The return of monkey life 猴群回归【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/56. P2 - The return of monkey life 猴群回归【高】/56. P2 - The return of monkey life 猴群回归【高】.pdf",
-    "ieltsHtml": "IELTS/P2/The return of monkey life.html"
+    "ieltsHtml": "IELTS/P2/The return of monkey life.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-035.return-monkey-life",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-035.return-monkey-life.v2.wave4",
+        "contentVersion": "1.0.0-b005.wave4.t76r1.instructions-20261007-r1.6b8f17314406185ad70992402731df396704ea0eae0760ee0f69af6f9e7fad91.official-instructions-20261007-r2.8c568c78d85075b3be071285bd9f051655d6be045f00da0ad6dfbdc22637e2c7",
+        "partId": "part.b005.p2-035",
+        "sourcePackageSha256": "88b7dd81d75f2f5cac110bf422ddaefab89994b236d8174318b91a5c5390521d"
+      },
+      "semanticSha256": "1995be94b7c0976d3e04f592e7d496d8a5b9694b46a60e8c2974765cd8aa1fc3"
+    }
   },
   "audit": {
     "matchStatus": "matched",

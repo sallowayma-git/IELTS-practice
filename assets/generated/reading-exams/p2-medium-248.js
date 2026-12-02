@@ -9,12 +9,12 @@
   "meta": {
     "title": "Introduction to a book about the assessment of carbon footprints 碳足迹",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "",
     "legacyPath": "",
     "legacyFilename": "",
     "questionIntroHtml": "<h3>Questions 14–26</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -85,7 +85,19 @@
     "q13": "products"
   },
   "sourceRefs": {
-    "pdf": ""
+    "pdf": "",
+    "passageRelease": {
+      "passageId": "passage.b011.new-014.introduction-to-a-book-about-the-assessment-of-carbon-footprints",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b011.new-014.b011-wave1-new-014-carbon-footprints.202609-r1",
+        "contentVersion": "1.0.0-202609.integration-r1.t76r1.instructions-20261007-r1.f79a76cbb947dbe6f9e9349e29f5cb81131b719a9232effea2e75f2137b8988f.official-instructions-20261007-r2.ae2234d1be1fa5d3e44afd0edfb301ad3e86a17af71a5c4f6cdcb9ba78facd81.catalog-20261201-r1",
+        "partId": "part.b011.new-014",
+        "sourcePackageSha256": "de381cb1688020a0556f11cb6b1b89936bb8e4ec5780ba11c96a2a00b60b61fb"
+      },
+      "semanticSha256": "9ff32ff034782ebe18592715efcdb8da7556cb5fb077fc1e3937500aad60bcaa"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "228. P3 - On art and artists 艺术与艺术家.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -84,7 +84,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/228. P3 - On art and artists 艺术与艺术家/228. P3 - On art and artists 艺术与艺术家.html",
     "pdf": "ReadingPractice/PDF/228. P3 - On art and artists 艺术与艺术家.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b006.p3-019.on-art-and-artists",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-019.on-art-and-artists.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.t76r1.instructions-20261007-r1.03333f8327aa4e49f80ef49dc17e4091d838391415595353d7c15082f92467bf.official-instructions-20261007-r2.61a1b6d331e7ed8ef073a2b2c07205fd149f6d36bce5c1b4d780d46ffa6a32e7",
+        "partId": "part.b006.p3-019",
+        "sourcePackageSha256": "220fb8135cb8e4bfa7801824ab4c4b9fafbd2c650f5ede51dba1f921b168a7af"
+      },
+      "semanticSha256": "05d00d6e98fb2ce2987a89f701c8d6d1f1fd2e147688902e4e11c3a30f5bcd55"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

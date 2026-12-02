@@ -9,12 +9,12 @@
   "meta": {
     "title": "Biophilic Design 亲自然设计",
     "category": "P2",
-    "frequency": "high",
+    "frequency": "medium",
     "pdfFilename": "35. P2 - Biophilic Design 亲自然设计.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/35. P2 - Biophilic Design 亲自然设计/",
     "legacyFilename": "35. P2 - Biophilic Design 亲自然设计.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/35. P2 - Biophilic Design 亲自然设计/35. P2 - Biophilic Design 亲自然设计.html",
     "pdf": "ReadingPractice/PDF/35. P2 - Biophilic Design 亲自然设计.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b005.p2-040.biophilic-design",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-040.biophilic-design.v2.wave4",
+        "contentVersion": "1.0.0-b005.wave4.t76r1.instructions-20261007-r1.986d6d94e59445301f8281c1a640005fdf72521b1d546601350c74010bcd5025.official-instructions-20261007-r2.f315e5d09d3771948e50672c5dbe0b74612ea496b41e47c1db5b37b2fb55d129.catalog-20261201-r1",
+        "partId": "part.b005.p2-040",
+        "sourcePackageSha256": "96da9cc6f41d728b1628f61057aaca2f148fd11515711cf1e185a1ceafd9fa32"
+      },
+      "semanticSha256": "86526e307c5f94cb081c98f3aa0fb1a81a9c67e606d1e87fe5d31dfe8d44a239"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

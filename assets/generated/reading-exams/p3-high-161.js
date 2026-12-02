@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/70. P3 - Insect-inspired robots 昆虫机器人【高】/",
     "legacyFilename": "70. P3 - Insect-inspired robots 昆虫机器人【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -92,7 +92,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/70. P3 - Insect-inspired robots 昆虫机器人【高】/70. P3 - Insect-inspired robots 昆虫机器人【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/70. P3 - Insect-inspired robots 昆虫机器人【高】/70. P3 - Insect-inspired robots 昆虫机器人【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Insect-inspired robots.html"
+    "ieltsHtml": "IELTS/P3/Insect-inspired robots.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-044.insect-inspired-robots",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-044.insect-inspired-robots.v2.wave6",
+        "contentVersion": "1.0.1-b006.wave6.v0215.review-v039.t48r1.t76r1.instructions-20261007-r1.ce295919133c94dbe90f000a008b51b782f77b85b0a0676bda7b1966db7c7e61.official-instructions-20261007-r2.11fd44cd9d685a3e1bea939192942b585c2195ca053973497474fc11e30e3dd5",
+        "partId": "part.b006.p3-044",
+        "sourcePackageSha256": "d4a4bc9cb2efbcf2d67890f6ee922b28c345637ea144073dfc29b39780916713"
+      },
+      "semanticSha256": "6e25c27e7e991805103441b937d339fb15fe677acc26f42c1b7d655226ff17c1"
+    }
   },
   "audit": {
     "matchStatus": "matched",

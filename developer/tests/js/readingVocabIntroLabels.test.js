@@ -69,8 +69,10 @@ test('intro labelling keeps every reading asset block identical to the pre-chang
             const idsOf = id => results.find(result => result.id === id).blocks.map(block => block.id);
             const nine = Array.from({ length: 9 }, (_, index) => `p-${index + 1}`);
             for (const id of ['p1-medium-251', 'p2-high-250']) {
-                assert.deepEqual(labelsOf(id), ['Intro 1', 'Intro 2', ...'ABCDEFG'.split('').map(letter => `Para ${letter}`)], id);
-                assert.deepEqual(idsOf(id), nine, `${id}: keeps p-1 through p-9`);
+                // December sources put their short lead in the subtitle and
+                // supply seven explicitly labelled body paragraphs.
+                assert.deepEqual(labelsOf(id), 'ABCDEFG'.split('').map(letter => `Para ${letter}`), id);
+                assert.deepEqual(idsOf(id), Array.from({ length: 7 }, (_, index) => `p-${index + 1}`), `${id}: seven source paragraphs`);
             }
             // #234: the body clock's lead sentence stays a plain block, so its
             // paragraphs read Intro, Para A–H on the same p-1 through p-9.
@@ -83,7 +85,15 @@ test('intro labelling keeps every reading asset block identical to the pre-chang
                 assert.deepEqual(labels.slice(1), labels.slice(1).map((_, index) => `Para ${String.fromCharCode(65 + index)}`), id);
             }
             const withIntro = results.filter(result => result.blocks.some(block => block.introLabel)).map(result => result.id).sort();
-            assert.deepEqual(withIntro, ['p1-medium-251', 'p2-high-250', ...singleLead].sort(), 'only the affected assets gain intro labels');
+            const decemberIntroSources = ['p2-high-233', 'p2-low-140', 'p3-low-175', 'p3-low-71'];
+            assert.deepEqual(withIntro, [...decemberIntroSources, ...singleLead].sort(), 'only the approved source paragraphs gain intro labels');
+            for (const [id, letters] of Object.entries({
+                'p2-low-252': 'ABCDEFG', 'p2-low-253': 'ABCDEF',
+                'p1-high-254': 'ABCDEFG', 'p3-high-255': 'ABCDE',
+                'p3-high-256': 'ABCDEF', 'p1-high-257': 'ABCDEFGH'
+            })) {
+                assert.deepEqual(labelsOf(id), letters.split('').map(letter => `Para ${letter}`), `${id}: new source sections`);
+            }
         });
     } finally {
         await page.close();

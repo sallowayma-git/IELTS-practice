@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "225. P2 - The problem of graffiti 涂鸦之困.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -88,7 +88,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/225. P2 - The problem of graffiti 涂鸦之困/225. P2 - The problem of graffiti 涂鸦之困.html",
     "pdf": "ReadingPractice/PDF/225. P2 - The problem of graffiti 涂鸦之困.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.graffiti",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.graffiti.p2.complete.v2",
+        "contentVersion": "1.0.0-graffiti.complete.v0215.v0216.review-v039.t76r1.instructions-20261007-r1.23e8ab1f1cff96ca4987f77634a4010b975e41ce0a6deb07ce482dd58626722a.official-instructions-20261007-r2.94e2deb64be3d061f07b9f88182efa938fa217efe1eee0d6d605a27b5fe1dd5b",
+        "partId": "part.graffiti.p2.complete",
+        "sourcePackageSha256": "a8a964d4fd39235a12dac55f7e45d7e6023b8d4569941893685da678fb7aa161"
+      },
+      "semanticSha256": "dc5eec7f036f6394d04e8eedd9a352122a109d3f1b4c08b8a88e294a6ee32fef"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

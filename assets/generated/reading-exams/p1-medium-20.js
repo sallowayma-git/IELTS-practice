@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "116. P1 - The Development of Plastics 塑料的发展史.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -38,8 +38,8 @@
         "q6",
         "q7"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q1-2-3-4-5-6-7-anchor\">\n<h4>Questions 1-7</h4>\n<p>Complete the table below.</p>\n<p>Choose <strong>NO MORE THAN THREE WORDS</strong> from the passage for each answer.</p>\n<p>Write your answers in boxes 1-7 on your answer sheet.</p>\n<table class=\"table-completion\">\n<thead><tr><th colspan=\"5\">Early types of plastic</th></tr><tr><th>Name</th><th>Date</th><th>Country of origin</th><th>Properties</th><th>Common uses</th></tr></thead>\n<tbody>\n<tr><td><em>Celluloid</em></td><td>1860s</td><td>USA</td><td>can be soften and reshaped by heat</td><td>billiard balls (original use)<br>cutlery<br>clothing<br><strong>1</strong> <input type=\"text\" name=\"q1\"></td></tr>\n<tr><td><strong>2</strong> <input type=\"text\" name=\"q2\"></td><td>1907</td><td>USA</td><td>can't be softened after setting; good insulator; resistant to water and acid</td><td><strong>3</strong> <input type=\"text\" name=\"q3\"><br>household object</td></tr>\n<tr><td><em>Polythene</em></td><td>1930s</td><td><strong>4</strong> <input type=\"text\" name=\"q4\"></td><td>can be softened and reshaped by heat</td><td>bottles<br>pipes<br>plastic bags</td></tr>\n<tr><td><em>Polypropylene</em></td><td>1950s</td><td></td><td></td><td>bottles<br>pipes<br>plastic bags</td></tr>\n<tr><td><em><strong>Rigid</strong> PVC</em></td><td></td><td></td><td>is <strong>5</strong> <input type=\"text\" name=\"q5\"></td><td>external piping</td></tr>\n<tr><td><em>Soft PVC</em></td><td></td><td></td><td></td><td>outdoor clothing</td></tr>\n<tr><td><em>Polystyrene</em></td><td>1930s</td><td>Germany</td><td>resembles <strong>6</strong> <input type=\"text\" name=\"q6\"></td><td>food containers<br>toy</td></tr>\n<tr><td><em>Polyurethane</em></td><td></td><td>Germany</td><td>usually manufactured as a <strong>7</strong> <input type=\"text\" name=\"q7\"></td><td>insulation</td></tr>\n</tbody>\n</table>\n</div>",
-      "leadHtml": "<h3>Questions</h3>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 1–7</h4><p>Complete the table. Write NO MORE THAN THREE WORDS from the text for each answer.</p><table><caption>Early types of plastic</caption><tr><th colspan=\"1\" rowspan=\"1\">Name</th><th colspan=\"1\" rowspan=\"1\">Date</th><th colspan=\"1\" rowspan=\"1\">Country of origin</th><th colspan=\"1\" rowspan=\"1\">Properties</th><th colspan=\"1\" rowspan=\"1\">Common uses</th></tr><tr><th colspan=\"1\" rowspan=\"1\">Celluloid</th><td colspan=\"1\" rowspan=\"1\">1860s</td><td colspan=\"1\" rowspan=\"1\">USA</td><td colspan=\"1\" rowspan=\"1\">can be softened and reshaped by heat</td><td colspan=\"1\" rowspan=\"1\">• billiard balls (original use)\n• cutlery\n• clothing\n• <strong>1</strong> <input type=\"text\" name=\"q1\" id=\"q1\" aria-label=\"Question 1\" autocomplete=\"off\"></td></tr><tr><th colspan=\"1\" rowspan=\"1\"><strong>2</strong> <input type=\"text\" name=\"q2\" id=\"q2\" aria-label=\"Question 2\" autocomplete=\"off\"></th><td colspan=\"1\" rowspan=\"1\">1907</td><td colspan=\"1\" rowspan=\"1\">USA</td><td colspan=\"1\" rowspan=\"1\">can’t be softened after setting; good insulator; resistant to water and acid</td><td colspan=\"1\" rowspan=\"1\">• <strong>3</strong> <input type=\"text\" name=\"q3\" id=\"q3\" aria-label=\"Question 3\" autocomplete=\"off\">\n• household objects</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Polythene</th><td colspan=\"1\" rowspan=\"1\">1930s</td><td colspan=\"1\" rowspan=\"1\"><strong>4</strong> <input type=\"text\" name=\"q4\" id=\"q4\" aria-label=\"Question 4\" autocomplete=\"off\"></td><td colspan=\"1\" rowspan=\"1\">can be softened and reshaped by heat</td><td colspan=\"1\" rowspan=\"1\">• bottles\n• pipes\n• plastic bags</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Polypropylene</th><td colspan=\"1\" rowspan=\"1\">1950s</td><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\">• bottles\n• pipes\n• plastic bags</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Rigid PVC</th><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\">is <strong>5</strong> <input type=\"text\" name=\"q5\" id=\"q5\" aria-label=\"Question 5\" autocomplete=\"off\"></td><td colspan=\"1\" rowspan=\"1\">• external piping</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Soft PVC</th><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\">• outdoor clothing</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Polystyrene</th><td colspan=\"1\" rowspan=\"1\">1930s</td><td colspan=\"1\" rowspan=\"1\">Germany</td><td colspan=\"1\" rowspan=\"1\">resembles <strong>6</strong> <input type=\"text\" name=\"q6\" id=\"q6\" aria-label=\"Question 6\" autocomplete=\"off\"></td><td colspan=\"1\" rowspan=\"1\">• food containers\n• toys</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Polyurethane</th><td colspan=\"1\" rowspan=\"1\"></td><td colspan=\"1\" rowspan=\"1\">Germany</td><td colspan=\"1\" rowspan=\"1\">usually manufactured as a <strong>7</strong> <input type=\"text\" name=\"q7\" id=\"q7\" aria-label=\"Question 7\" autocomplete=\"off\"></td><td colspan=\"1\" rowspan=\"1\">• insulation</td></tr></table></div>",
+      "allowOptionReuse": false
     },
     {
       "groupId": "group-2",
@@ -75,7 +75,19 @@
     "pdf": "ReadingPractice/PDF/116. P1 - The Development of Plastics 塑料的发展史.pdf",
     "previousShuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/116. P1 - The Development of Plastics 塑料的发展史【次】/116. P1 - The Development of Plastics 塑料的发展史【次】.html",
     "previousShuiPdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/116. P1 - The Development of Plastics 塑料的发展史【次】/116. P1 - The Development of Plastics 塑料的发展史【次】.pdf",
-    "ieltsHtml": "IELTS/P1/The Development of Plastics.html"
+    "ieltsHtml": "IELTS/P1/The Development of Plastics.html",
+    "passageRelease": {
+      "passageId": "passage.plastics",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.plastics.p1.v2.wave1",
+        "contentVersion": "1.0.0-b001.wave1.t76r1.instructions-20261007-r1.63ee9ad3d0a1e55d712bef7d9f6c376768c32059c44a957c182a2246fe9bee22.official-instructions-20261007-r2.25582f4b2bf90464de132bb6a5ca3e86a3db86413e66760d3c77f9dd06b197bb",
+        "partId": "part.b001.plastics.p1",
+        "sourcePackageSha256": "def1cb8762073152b3852b342f7497bc8abdea79d3a1753285f43f9604b3bcd0"
+      },
+      "semanticSha256": "3e8d2e66e34cc4530f603971bd7d2a6a45d54aa0e327ec167c2b5e8d4ed75fa7"
+    }
   },
   "audit": {
     "matchStatus": "word_docx_visual_answer_verified",

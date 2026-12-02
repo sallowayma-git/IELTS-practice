@@ -1,0 +1,466 @@
+{
+  "date": "2026-12-02",
+  "newSourcesBrowser": {
+    "expected": 6,
+    "audited": 6,
+    "results": [
+      {
+        "examId": "p2-low-252",
+        "status": "pass",
+        "fillFailures": [],
+        "uiResult": {
+          "scoreText": "得分 13 / 13 · 100%",
+          "scoreCorrect": 13,
+          "scoreTotal": 13,
+          "rowsCount": 13,
+          "unansweredRows": [],
+          "incorrectRows": []
+        },
+        "translatedParagraphs": 8,
+        "explanationItems": 13,
+        "pdfAvailable": false
+      },
+      {
+        "examId": "p2-low-253",
+        "status": "pass",
+        "fillFailures": [],
+        "uiResult": {
+          "scoreText": "得分 13 / 13 · 100%",
+          "scoreCorrect": 13,
+          "scoreTotal": 13,
+          "rowsCount": 13,
+          "unansweredRows": [],
+          "incorrectRows": []
+        },
+        "translatedParagraphs": 8,
+        "explanationItems": 13,
+        "pdfAvailable": false
+      },
+      {
+        "examId": "p1-high-254",
+        "status": "pass",
+        "fillFailures": [],
+        "uiResult": {
+          "scoreText": "得分 13 / 13 · 100%",
+          "scoreCorrect": 13,
+          "scoreTotal": 13,
+          "rowsCount": 13,
+          "unansweredRows": [],
+          "incorrectRows": []
+        },
+        "translatedParagraphs": 8,
+        "explanationItems": 13,
+        "pdfAvailable": false
+      },
+      {
+        "examId": "p3-high-255",
+        "status": "pass",
+        "fillFailures": [],
+        "uiResult": {
+          "scoreText": "得分 14 / 14 · 100%",
+          "scoreCorrect": 14,
+          "scoreTotal": 14,
+          "rowsCount": 14,
+          "unansweredRows": [],
+          "incorrectRows": []
+        },
+        "translatedParagraphs": 10,
+        "explanationItems": 14,
+        "pdfAvailable": false
+      },
+      {
+        "examId": "p3-high-256",
+        "status": "pass",
+        "fillFailures": [],
+        "uiResult": {
+          "scoreText": "得分 14 / 14 · 100%",
+          "scoreCorrect": 14,
+          "scoreTotal": 14,
+          "rowsCount": 14,
+          "unansweredRows": [],
+          "incorrectRows": []
+        },
+        "translatedParagraphs": 6,
+        "explanationItems": 14,
+        "pdfAvailable": false
+      },
+      {
+        "examId": "p1-high-257",
+        "status": "pass",
+        "fillFailures": [],
+        "uiResult": {
+          "scoreText": "得分 13 / 13 · 100%",
+          "scoreCorrect": 13,
+          "scoreTotal": 13,
+          "rowsCount": 13,
+          "unansweredRows": [],
+          "incorrectRows": []
+        },
+        "translatedParagraphs": 9,
+        "explanationItems": 13,
+        "pdfAvailable": false
+      }
+    ]
+  },
+  "incidentNotifications": [
+    {
+      "mode": "file",
+      "scenario": "direct-dismiss-hides-notice-retains-history-and-allows-new-incidents",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "legacy-success-and-timeout-cannot-dismiss-critical-incident",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "keyboard-trap-queue-escape-restores-original-focus-without-saving",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "identity-aggregation-window-and-malicious-technical-details",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "bounded-dialog-and-notice-capacity-preserves-history-and-lookup",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "safe-operation-retry-single-flight-and-verified-outcomes",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "pending-retry-survives-member-1-split-and-fulfilled-settlement",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "pending-retry-survives-member-1-split-and-rejected-settlement",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "pending-retry-survives-member-2-split-and-fulfilled-settlement",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "pending-retry-survives-member-2-split-and-rejected-settlement",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "enrichment-refreshes-open-details-and-revokes-stale-retry-controls",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "enriched-aggregate-member-1-gets-its-own-reference-and-save-warning",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "enriched-aggregate-member-2-gets-its-own-reference-and-save-warning",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "transient-escalation-requires-explicit-dismissal-and-preserves-that-acknowledgement",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "not-committed-persistent-details-and-real-passive-download",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "clipboard-and-download-fallback-remain-inside-focus-boundary",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "broken-rich-ui-and-exporter-retain-actionable-text-and-export",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "partial-dialog-construction-restores-page-and-minimal-actions",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "startup-export-has-priority-and-recovery-resumes-unresolved-dialog",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "replaced-notification-container-restores-details-and-history",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "notice-bursts-batch-dom-and-reuse-focused-accessible-controls",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "text-only-fallback-remains-bounded-during-render-failure-storm",
+      "passed": true
+    },
+    {
+      "mode": "file",
+      "scenario": "responsive-details-actions-and-no-window-or-navigation-side-effects",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "direct-dismiss-hides-notice-retains-history-and-allows-new-incidents",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "legacy-success-and-timeout-cannot-dismiss-critical-incident",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "keyboard-trap-queue-escape-restores-original-focus-without-saving",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "identity-aggregation-window-and-malicious-technical-details",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "bounded-dialog-and-notice-capacity-preserves-history-and-lookup",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "safe-operation-retry-single-flight-and-verified-outcomes",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "pending-retry-survives-member-1-split-and-fulfilled-settlement",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "pending-retry-survives-member-1-split-and-rejected-settlement",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "pending-retry-survives-member-2-split-and-fulfilled-settlement",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "pending-retry-survives-member-2-split-and-rejected-settlement",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "enrichment-refreshes-open-details-and-revokes-stale-retry-controls",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "enriched-aggregate-member-1-gets-its-own-reference-and-save-warning",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "enriched-aggregate-member-2-gets-its-own-reference-and-save-warning",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "transient-escalation-requires-explicit-dismissal-and-preserves-that-acknowledgement",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "not-committed-persistent-details-and-real-passive-download",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "clipboard-and-download-fallback-remain-inside-focus-boundary",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "broken-rich-ui-and-exporter-retain-actionable-text-and-export",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "partial-dialog-construction-restores-page-and-minimal-actions",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "startup-export-has-priority-and-recovery-resumes-unresolved-dialog",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "replaced-notification-container-restores-details-and-history",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "notice-bursts-batch-dom-and-reuse-focused-accessible-controls",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "text-only-fallback-remains-bounded-during-render-failure-storm",
+      "passed": true
+    },
+    {
+      "mode": "http",
+      "scenario": "responsive-details-actions-and-no-window-or-navigation-side-effects",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "direct-dismiss-hides-notice-retains-history-and-allows-new-incidents",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "legacy-success-and-timeout-cannot-dismiss-critical-incident",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "keyboard-trap-queue-escape-restores-original-focus-without-saving",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "identity-aggregation-window-and-malicious-technical-details",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "bounded-dialog-and-notice-capacity-preserves-history-and-lookup",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "safe-operation-retry-single-flight-and-verified-outcomes",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "pending-retry-survives-member-1-split-and-fulfilled-settlement",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "pending-retry-survives-member-1-split-and-rejected-settlement",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "pending-retry-survives-member-2-split-and-fulfilled-settlement",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "pending-retry-survives-member-2-split-and-rejected-settlement",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "enrichment-refreshes-open-details-and-revokes-stale-retry-controls",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "enriched-aggregate-member-1-gets-its-own-reference-and-save-warning",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "enriched-aggregate-member-2-gets-its-own-reference-and-save-warning",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "transient-escalation-requires-explicit-dismissal-and-preserves-that-acknowledgement",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "not-committed-persistent-details-and-real-passive-download",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "clipboard-and-download-fallback-remain-inside-focus-boundary",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "broken-rich-ui-and-exporter-retain-actionable-text-and-export",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "partial-dialog-construction-restores-page-and-minimal-actions",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "startup-export-has-priority-and-recovery-resumes-unresolved-dialog",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "replaced-notification-container-restores-details-and-history",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "notice-bursts-batch-dom-and-reuse-focused-accessible-controls",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "text-only-fallback-remains-bounded-during-render-failure-storm",
+      "passed": true
+    },
+    {
+      "mode": "subpath",
+      "scenario": "responsive-details-actions-and-no-window-or-navigation-side-effects",
+      "passed": true
+    }
+  ],
+  "unitChecks": {
+    "importerContracts": 10,
+    "generatedDataRegressions": 10,
+    "catalogIdentity": 4,
+    "readerLabels": 7,
+    "readingIntegrity": "pass; 245 assets",
+    "changedExplanationQuality": "pass; 71 assets",
+    "incidentCenter": "pass",
+    "fullReset": "pass",
+    "suitePractice": "pass",
+    "bundleRebuild": "complete",
+    "gitDiffCheck": "pass"
+  },
+  "fullStaticSuite": "Previous full suite had unrelated baseline guard failures and a legacy quick-audit timeout; not represented as fully green."
+}

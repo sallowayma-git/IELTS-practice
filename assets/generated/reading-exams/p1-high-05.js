@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/102. P1 - Katherine Mansfield 新西兰作家【高】/",
     "legacyFilename": "102. P1 - Katherine Mansfield 新西兰作家【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -42,7 +42,7 @@
     },
     {
       "groupId": "group-2",
-      "kind": "short_answer",
+      "kind": "summary_completion",
       "questionIds": [
         "q7",
         "q8",
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\">\n                <h4>Questions 7–13</h4>\n                <p>Complete the notes below</p>\n                <p>Choose <strong>ONE WORD AND/OR A NUMBER</strong> from the passage for each answer</p>\n                <p>Write your answers in boxes 7–13 on your answer sheet</p>\n                \n                <div class=\"notes-section\">\n                    <h4 style=\"text-align: center; margin-bottom: 20px;\">Katherine Mansfield’s adult years</h4>\n                    <p class=\"bullet-point\">• <input name=\"q7\" class=\"blank\" data-answer=\"1906\" style=\"width: 80px; text-align: center;\"> <br> – moved from England back to New Zealand</p>\n                    <p class=\"bullet-point\" style=\"margin-left: 20px;\">– first paid writing work was in a publication based in 8 <input name=\"q8\" class=\"blank\" data-answer=\"Australia\"></p>\n                    <p class=\"bullet-point\" style=\"margin-left: 20px;\">– her 9 <input name=\"q9\" class=\"blank\" data-answer=\"family\"> and the New Zealand way of life made her feel dissatisfied</p>\n                    \n                    <p class=\"bullet-point\">• 1908<br> – returned to London</p>\n                    \n                    <p class=\"bullet-point\">• 1911–1919<br> – met John Middleton Murry in 1911</p>\n                    <p class=\"bullet-point\" style=\"margin-left: 20px;\">– 10 <input name=\"q10\" class=\"blank\" data-answer=\"bankruptcy\"> prevented Mansfield and Murry from staying longer in Paris</p>\n                    <p class=\"bullet-point\" style=\"margin-left: 20px;\">– spent time with distinguished 11 <input name=\"q11\" class=\"blank\" data-answer=\"writers\"></p>\n                    <p class=\"bullet-point\" style=\"margin-left: 20px;\">– from 1918, tuberculosis restricted the time she spent in London</p>\n\n                    <p class=\"bullet-point\">• 1920<br> – her 12 <input name=\"q12\" class=\"blank\" data-answer=\"reputation\"> was consolidated when <em>Bliss and Other Stories</em> was published</p>\n                    <p class=\"bullet-point\" style=\"margin-left: 20px;\">– wrote several stories at ‘The Villa Isola Bella’</p>\n\n                    <p class=\"bullet-point\">• 1923–1924<br> – Mansfield’s 13 <input name=\"q13\" class=\"blank\" data-answer=\"husband\"> published more of her works after her death</p>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 7–13</h4><p>Complete the notes. Write ONE WORD AND/OR A NUMBER from the text for each answer.</p><h5>Katherine Mansfield’s adult years</h5><p><strong>7</strong> <input type=\"text\" name=\"q7\" id=\"q7\" aria-label=\"Question 7\" autocomplete=\"off\"></p><p>moved from England back to New Zealand</p><p>Her first paid writing work was in a publication based in <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\">.</p><p>Her <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"> and the New Zealand way of life made her feel dissatisfied.</p><p>1908</p><p>returned to London</p><p>1911–1919</p><p>met John Middleton Murry in 1911</p><p><strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"> prevented Mansfield and Murry from staying longer in Paris.</p><p>She spent time with distinguished <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\">.</p><p>from 1918, tuberculosis restricted the time she spent in London</p><p>1920</p><p>Her <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> was consolidated when Bliss and Other Stories was published.</p><p>wrote several stories at ‘The Villa Isola Bella’</p><p>1923–1924</p><p>Mansfield’s <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> published more of her works after her death.</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -73,7 +74,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/102. P1 - Katherine Mansfield 新西兰作家【高】/102. P1 - Katherine Mansfield 新西兰作家【高】.html",
     "pdf": "ReadingPractice/PDF/102. P1 - Katherine Mansfield 新西兰作家.pdf",
-    "ieltsHtml": "IELTS/P1/Katherine Mansfield.html"
+    "ieltsHtml": "IELTS/P1/Katherine Mansfield.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-006.katherine-mansfield",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-006.katherine-mansfield.v2.wave2b",
+        "contentVersion": "1.0.0-b002.wave2b.v0215.t76r1.instructions-20261007-r1.f85a179478387dcf19bf5574c626dce662448e06ce177be4d9126e09bd1c19b9.official-instructions-20261007-r2.98ccf15bc4f84fd95086311ec0686570c4139b27b339566b9d77f3260a18d61b",
+        "partId": "part.b002.p1-006",
+        "sourcePackageSha256": "8f8569f1b91ccb2773403f78c43567f687317df0e739b472efd88b247b56d6df"
+      },
+      "semanticSha256": "9bdfab29bca26931be66bbd0eb13ce2e7effbf95e6c4545c8eaf71627f64367a"
+    }
   },
   "audit": {
     "matchStatus": "matched",

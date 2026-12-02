@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/85. P3 - The Art of Deception 欺骗的艺术【次】/",
     "legacyFilename": "85. P3 - The Art of Deception 欺骗的艺术【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/85. P3 - The Art of Deception 欺骗的艺术【次】/85. P3 - The Art of Deception 欺骗的艺术【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/85. P3 - The Art of Deception 欺骗的艺术【次】/85. P3 - The Art of Deception 欺骗的艺术【次】.pdf",
-    "ieltsHtml": "IELTS/P3/The Art of Deception.html"
+    "ieltsHtml": "IELTS/P3/The Art of Deception.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-014.art-of-deception",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-014.art-of-deception.v2.wave3",
+        "contentVersion": "1.0.0-b006.wave3.instructions-20261007-r1.3de039f7749f82d18b2e6c9f7b4e2b27934695e561636b720f2519413cf550bf.official-instructions-20261007-r2.fdbd0c04961dba9c15f17a71405f555622aebdc6b67baaddb213865d1c648eab",
+        "partId": "part.b006.p3-014",
+        "sourcePackageSha256": "fef36a680d1499db386f1750e4c1f2dc779949b5ce6923cce236563346413490"
+      },
+      "semanticSha256": "c6c5a056affe843d1c27e63be15426f7cad0f7c63ee4a30052f89997432d568c"
+    }
   },
   "audit": {
     "matchStatus": "matched",

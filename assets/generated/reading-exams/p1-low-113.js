@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/27. P1 - Thomas Young The last man who knew everything 托马斯·杨/",
     "legacyFilename": "27. P1 - Thomas Young The last man who knew everything 托马斯·杨.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/27. P1 - Thomas Young The last man who knew everything 托马斯·杨/27. P1 - Thomas Young The last man who knew everything 托马斯·杨.html",
     "pdf": "ReadingPractice/PDF/27. P1 - Thomas Young The last man who knew everything 托马斯·杨.pdf",
-    "ieltsHtml": "IELTS/P1/Thomas Young The last man who knew everything.html"
+    "ieltsHtml": "IELTS/P1/Thomas Young The last man who knew everything.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p1-061.the-last-man-who-knew-everything",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-061.the-last-man-who-knew-everything.v2.wave6",
+        "contentVersion": "1.0.0-b007.wave6.v0215.t76r1.instructions-20261007-r1.6869f9f536b7bd0b8197681f7d85ef8c51578844a9a55cc04dd1d4eb453202e7.official-instructions-20261007-r2.bfb5036324236e516cacb71584605d7bb05d567cb2e8dfbca4462b9f8c684ace",
+        "partId": "part.b007.p1-061",
+        "sourcePackageSha256": "00b0f024e15907e167b6fd1d4718ec568235bf290691452cbfa8dfd33ffe5c53"
+      },
+      "semanticSha256": "7eac268b0714e5402b686fdc9102edad81c1431767cb59cfa81f4f231abd6896"
+    }
   },
   "audit": {
     "matchStatus": "matched",

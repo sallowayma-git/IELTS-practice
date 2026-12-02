@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/172. P1 - Think Small 微观科学【高】/",
     "legacyFilename": "172. P1 - Think Small 微观科学.html",
     "questionIntroHtml": "<h3>Questions 1–7</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/172. P1 - Think Small 微观科学【高】/172. P1 - Think Small 微观科学.html",
     "pdf": "ReadingPractice/PDF/172. P1 - Think Small 微观科学.pdf",
-    "ieltsHtml": "IELTS/P1/Think Small.html"
+    "ieltsHtml": "IELTS/P1/Think Small.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p1-055.think-small",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-055.think-small.v2.wave3",
+        "contentVersion": "1.0.0-b007.wave3.t76r1.instructions-20261007-r1.9c810eb9e035f48076d03340bf17661f1b87436533b50e19796b9c0aa6ec9a0d.official-instructions-20261007-r2.c07eb8c4a54a715bddec1d073a1d703cb10d5895b967e94baf1fcad22b3f366b",
+        "partId": "part.b007.p1-055",
+        "sourcePackageSha256": "7901595d1af7b53b4953db2794713b04571fc7f474cb7a876e2aeda6ef099ea4"
+      },
+      "semanticSha256": "0278d79f998833c615b1bb83cb8a21e71d467113cef4d45acad96daccf1ac907"
+    }
   },
   "audit": {
     "matchStatus": "matched",

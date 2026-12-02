@@ -9,12 +9,12 @@
   "meta": {
     "title": "The history of the bar code 条形码的历史",
     "category": "P1",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "188. P1 - The history of the bar code 条形码的历史.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/188. P1 - The history of the bar code 条形码的历史/",
     "legacyFilename": "188. P1 - The history of the bar code 条形码的历史.html",
     "questionIntroHtml": "<h3>Questions 1–8</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/188. P1 - The history of the bar code 条形码的历史/188. P1 - The history of the bar code 条形码的历史.html",
     "pdf": "ReadingPractice/PDF/188. P1 - The history of the bar code 条形码的历史.pdf",
-    "ieltsHtml": "IELTS/P1/The history of the bar code.html"
+    "ieltsHtml": "IELTS/P1/The history of the bar code.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-035.history-bar-code",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-035.history-bar-code.v2.wave3b",
+        "contentVersion": "1.0.0-b002.wave3b.t76r1.instructions-20261007-r1.fa5fbf9b2f27a33e0e26507680ef146ac02a6c4bf5c2ed305a28c6d0cecf5033.official-instructions-20261007-r2.a8dea343607c1bdbbe47da94d0264b2c3c25aa9cef652a23e7e5fca68e20e3fc.catalog-20261201-r1",
+        "partId": "part.b002.p1-035",
+        "sourcePackageSha256": "e67e0a9036910e1d0511bfe24316f1e7f43cf512cf00bfc7dcf8ae823d390658"
+      },
+      "semanticSha256": "9e7ab50d6421a6b3603a131810a5ec6c9970ceca3eacaf24415f3ea842e16d67"
+    }
   },
   "audit": {
     "matchStatus": "matched",

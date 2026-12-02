@@ -14,6 +14,7 @@ const bundles = {
         'js/presentation/threeBackground.js',
         'js/runtime/bootScreen.js',
         'js/runtime/lazyLoader.js',
+        'js/utils/wordPronunciation.js',
         'js/utils/suitePreference.js',
         'js/presentation/app-actions.js'
     ],
@@ -59,6 +60,7 @@ const bundles = {
         'js/presentation/message-center.js',
         'js/components/diagnosticSettingsPanel.js',
         'js/utils/practiceTimerPreferences.js',
+        'js/utils/vocabShortcutPreferences.js',
         'js/components/practiceSettingsPanel.js',
         'js/components/libraryManagerPanel.js',
         'js/app/main-entry.js',
@@ -84,8 +86,6 @@ const bundles = {
         'js/components/PDFHandler.js',
         'js/components/BrowseStateManager.js',
         'js/utils/suiteBackGuard.js',
-        'js/utils/answerMatchCore.js',
-        'js/utils/answerComparisonUtils.js',
         'js/utils/BrowsePreferencesUtils.js',
         'js/components/browseLearningControls.js',
         'js/components/interruptedPracticeHistory.js',
@@ -100,6 +100,9 @@ const bundles = {
     ],
     'js/bundles/practice.bundle.js': [
         'js/app/spellingErrorCollector.js',
+        // History and cold exports need the same resolver without loading Browse.
+        'js/utils/answerMatchCore.js',
+        'js/utils/answerComparisonUtils.js',
         'js/utils/markdownExporter.js',
         'js/components/practiceRecordModal.js',
         'js/components/practiceHistoryEnhancer.js',
@@ -139,6 +142,7 @@ const bundles = {
         'js/runtime/dictionaryLoader.js',
         'js/runtime/reviewHighlightDictionary.js',
         'js/utils/practiceTimerPreferences.js',
+        'js/utils/wordPronunciation.js',
         'js/components/readingVocabContent.js',
         'js/components/readingVocabAnchors.js',
         'js/components/readingVocabReader.js',
@@ -201,6 +205,7 @@ const bundles = {
          'js/utils/answerMatchCore.js',
          'js/app/spellingErrorCollector.js',
          'js/utils/safeObjectLiteralParser.js',
+         'js/listeningReviewStudio.js',
          'js/listeningRecordBridge.js'
      ],
     'js/bundles/listening-wrapper.bundle.js': [

@@ -9,12 +9,12 @@
   "meta": {
     "title": "Why good ideas fail TF公司",
     "category": "P1",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "174. P1 - Why good ideas fail TF公司.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/174. P1 - Why good ideas fail TF公司/",
     "legacyFilename": "174. P1 - Why good ideas fail TF公司.html",
     "questionIntroHtml": "<h3>Questions 1–5</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/174. P1 - Why good ideas fail TF公司/174. P1 - Why good ideas fail TF公司.html",
     "pdf": "ReadingPractice/PDF/174. P1 - Why good ideas fail TF公司.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b003.p1-049.why-good-ideas-fail",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-049.why-good-ideas-fail.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.ce6798af9531524a9297aaac8f7ecc1fe6f7ec82111315d3155c145a25b1d292.official-instructions-20261007-r2.369fed575e035507d0460fa53b37f9e99828a6e3679983ad05da53c267b533bd.catalog-20261201-r1",
+        "partId": "part.b003.p1-049",
+        "sourcePackageSha256": "ca0b245268a3494f8a5707f51786e2d95701233c3a21e27b31f80bddbe4acd01"
+      },
+      "semanticSha256": "1827fc352cb124472f6b28c5e3e3675268db2e2beb24efea6d907b69eeaf67a6"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

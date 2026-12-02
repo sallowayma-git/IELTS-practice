@@ -12,7 +12,13 @@
     "category": "P3",
     "sourceDoc": "P3 解析+1202高频_副本.md",
     "noteType": "总结",
-    "matchedTitle": "Living dunes 流动沙丘"
+    "matchedTitle": "Living dunes 流动沙丘",
+    "passageReleaseSource": {
+      "packageId": "package.b006.p3-037.living-dunes.v2.wave6",
+      "contentVersion": "1.0.0-b006.wave6.review-v039.t76r1.instructions-20261007-r1.23346c8030282176960958cbe0a1def5d2c9622a12904418ee341b7f6366cc81.official-instructions-20261007-r2.d81c9d407100dcb77ff465ee9dc15ceea63e4ae3a541bd0f6e10ff668091237f",
+      "partId": "part.b006.p3-037",
+      "sourcePackageSha256": "6f42bb9d53514ff71eaade6bc95f879e669be7150a111aabd10b2dc35177b1fd"
+    }
   },
   "passageNotes": [
     {
@@ -46,54 +52,56 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 段落标题匹配（Questions 27–33：Choose the correct heading）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 27,
-          "text": "（1）题目 27：Paragraph A\n答案：iv（A potential threat to industry and communications，对工业和交通的潜在威胁）\n解析：Paragraph A 强调 “沙丘移动若阻挡油田、铁路会造成严重后果”，核心是 “威胁工业与交通”，与标题 iv 一致，因此选 iv。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 28,
-          "text": "（2）题目 28：Paragraph B\n答案：viii（The commonest type of dune，最常见的沙丘类型）\n解析：Paragraph B 指出 “线形沙丘占沙覆盖区超一半”，核心是 “最常见类型”，与标题 viii 一致，因此选 viii。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 29,
-          "text": "（3）题目 29：Paragraph C\n答案：vi（Needing a specific combination of conditions，需要特定条件组合）\n解析：Paragraph C 说明 “新月形沙丘仅形成于‘单向风、沙漠边缘、近海’环境”，核心是 “特定形成条件”，与标题 vi 一致，因此选 vi。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 30,
-          "text": "（4）题目 30：Paragraph D\n答案：vii（A continuous cycle，持续循环）\n解析：Paragraph D 描述 “沙粒‘上坡 - 滑落 - 重现’的循环推动沙丘移动”，核心是 “循环过程”，与标题 vii 一致，因此选 vii。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 31,
-          "text": "（5）题目 31：Paragraph E\n答案：v（Dunes coming together and re-forming，沙丘相撞后重新形成）\n解析：Paragraph E 提到 “两沙丘相撞后快速恢复原状”，核心是 “相撞与重组”，与标题 v 一致，因此选 v。",
-          "questionId": "q5"
-        },
-        {
-          "questionNumber": 32,
-          "text": "（6）题目 32：Paragraph F\n答案：ix（Old superstitions demystified，旧迷信被解开）\n解析：Paragraph F 用科学解释取代 “恶灵发声” 的传说，核心是 “破除迷信”，与标题 ix 一致，因此选 ix。",
-          "questionId": "q6"
-        },
-        {
-          "questionNumber": 33,
-          "text": "（7）题目 33：Paragraph G\n答案：ii（Recreating the process in a laboratory，在实验室重现过程）\n解析：Paragraph G 描述 “实验室复制沙丘发声”，核心是 “实验室重现”，与标题 ii 一致，因此选 ii。",
-          "questionId": "q7"
-        }
-      ],
+      "sectionTitle": "Questions 27–33",
       "questionRange": {
         "start": 27,
         "end": 33
       },
-      "text": "答案：iv（A potential threat to industry and communications，对工业和交通的潜在威胁）\n解析：Paragraph A 强调 “沙丘移动若阻挡油田、铁路会造成严重后果”，核心是 “威胁工业与交通”，与标题 iv 一致，因此选 iv。\n答案：viii（The commonest type of dune，最常见的沙丘类型）\n解析：Paragraph B 指出 “线形沙丘占沙覆盖区超一半”，核心是 “最常见类型”，与标题 viii 一致，因此选 viii。\n答案：vi（Needing a specific combination of conditions，需要特定条件组合）\n解析：Paragraph C 说明 “新月形沙丘仅形成于‘单向风、沙漠边缘、近海’环境”，核心是 “特定形成条件”，与标题 vi 一致，因此选 vi。\n答案：vii（A continuous cycle，持续循环）\n解析：Paragraph D 描述 “沙粒‘上坡 - 滑落 - 重现’的循环推动沙丘移动”，核心是 “循环过程”，与标题 vii 一致，因此选 vii。\n答案：v（Dunes coming together and re-forming，沙丘相撞后重新形成）\n解析：Paragraph E 提到 “两沙丘相撞后快速恢复原状”，核心是 “相撞与重组”，与标题 v 一致，因此选 v。\n答案：ix（Old superstitions demystified，旧迷信被解开）\n解析：Paragraph F 用科学解释取代 “恶灵发声” 的传说，核心是 “破除迷信”，与标题 ix 一致，因此选 ix。\n答案：ii（Recreating the process in a laboratory，在实验室重现过程）\n解析：Paragraph G 描述 “实验室复制沙丘发声”，核心是 “实验室重现”，与标题 ii 一致，因此选 ii。"
+      "items": [
+        {
+          "questionNumber": 27,
+          "text": "（1）题目 27：Paragraph A\n答案：iv\n解析：Paragraph A 强调 “沙丘移动若阻挡油田、铁路会造成严重后果”，核心是 “威胁工业与交通”，与标题 iv 一致，因此选 iv。",
+          "questionId": "q1"
+        },
+        {
+          "questionNumber": 28,
+          "text": "（2）题目 28：Paragraph B\n答案：viii\n解析：Paragraph B 指出 “线形沙丘占沙覆盖区超一半”，核心是 “最常见类型”，与标题 viii 一致，因此选 viii。",
+          "questionId": "q2"
+        },
+        {
+          "questionNumber": 29,
+          "text": "（3）题目 29：Paragraph C\n答案：vi\n解析：Paragraph C 说明 “新月形沙丘仅形成于‘单向风、沙漠边缘、近海’环境”，核心是 “特定形成条件”，与标题 vi 一致，因此选 vi。",
+          "questionId": "q3"
+        },
+        {
+          "questionNumber": 30,
+          "text": "（4）题目 30：Paragraph D\n答案：vii\n解析：Paragraph D 描述 “沙粒‘上坡 - 滑落 - 重现’的循环推动沙丘移动”，核心是 “循环过程”，与标题 vii 一致，因此选 vii。",
+          "questionId": "q4"
+        },
+        {
+          "questionNumber": 31,
+          "text": "（5）题目 31：Paragraph E\n答案：v\n解析：Paragraph E 提到 “两沙丘相撞后快速恢复原状”，核心是 “相撞与重组”，与标题 v 一致，因此选 v。",
+          "questionId": "q5"
+        },
+        {
+          "questionNumber": 32,
+          "text": "（6）题目 32：Paragraph F\n答案：ix\n解析：Paragraph F 用科学解释取代 “恶灵发声” 的传说，核心是 “破除迷信”，与标题 ix 一致，因此选 ix。",
+          "questionId": "q6"
+        },
+        {
+          "questionNumber": 33,
+          "text": "（7）题目 33：Paragraph G\n答案：ii\n解析：Paragraph G 描述 “实验室复制沙丘发声”，核心是 “实验室重现”，与标题 ii 一致，因此选 ii。",
+          "questionId": "q7"
+        }
+      ],
+      "text": "（1）题目 27：Paragraph A\n答案：iv\n解析：Paragraph A 强调 “沙丘移动若阻挡油田、铁路会造成严重后果”，核心是 “威胁工业与交通”，与标题 iv 一致，因此选 iv。\n\n（2）题目 28：Paragraph B\n答案：viii\n解析：Paragraph B 指出 “线形沙丘占沙覆盖区超一半”，核心是 “最常见类型”，与标题 viii 一致，因此选 viii。\n\n（3）题目 29：Paragraph C\n答案：vi\n解析：Paragraph C 说明 “新月形沙丘仅形成于‘单向风、沙漠边缘、近海’环境”，核心是 “特定形成条件”，与标题 vi 一致，因此选 vi。\n\n（4）题目 30：Paragraph D\n答案：vii\n解析：Paragraph D 描述 “沙粒‘上坡 - 滑落 - 重现’的循环推动沙丘移动”，核心是 “循环过程”，与标题 vii 一致，因此选 vii。\n\n（5）题目 31：Paragraph E\n答案：v\n解析：Paragraph E 提到 “两沙丘相撞后快速恢复原状”，核心是 “相撞与重组”，与标题 v 一致，因此选 v。\n\n（6）题目 32：Paragraph F\n答案：ix\n解析：Paragraph F 用科学解释取代 “恶灵发声” 的传说，核心是 “破除迷信”，与标题 ix 一致，因此选 ix。\n\n（7）题目 33：Paragraph G\n答案：ii\n解析：Paragraph G 描述 “实验室复制沙丘发声”，核心是 “实验室重现”，与标题 ii 一致，因此选 ii。"
     },
     {
-      "sectionTitle": "2. 单选题（Questions 34–36：Choose A–D）",
-      "mode": "per_question",
+      "sectionTitle": "Questions 34–36",
+      "questionRange": {
+        "start": 34,
+        "end": 36
+      },
       "items": [
         {
           "questionNumber": 34,
@@ -111,42 +119,37 @@
           "questionId": "q10"
         }
       ],
-      "questionRange": {
-        "start": 34,
-        "end": 36
-      },
-      "text": "答案：C（They develop in a recognisable shape. 形成可识别的形状）\n解析：定位 Paragraph B 中 “These form in a long curving wave”，“长弯曲波形” 对应 “可识别的形状”，因此选 C。A “单向风形成” 错误（线形沙丘由多方向风形成）；B “年移 100 米” 错误（线形沙丘静止）；D“占全球沙漠 20%” 错误（20% 是沙漠中沙覆盖区比例）。\n答案：B（the particular composition of the dunes. 沙丘的特定构成）\n解析：定位 Paragraph D 中 “his answer hinges on the fact that dunes aren’t solid, but granular. Bagnold figured out how barchan dunes are able to move grain by grain”，“由沙粒构成而非固体” 对应 “特定构成”，因此选 B。\n答案：D（Its outline stays the same even after a period of movement. 移动后仍保持轮廓不变）\n解析：定位 Paragraph E 中 “the dune can regulate its own shape, and maintain it as it moves... Even when two dunes collide, they quickly take on their distinctive shapes again”，“保持并恢复形态” 对应 “轮廓不变”，因此选 D。"
+      "text": "（1）题目 34：What are we told about linear dunes?（关于线形沙丘，文中提到什么？）\n答案：C（They develop in a recognisable shape. 形成可识别的形状）\n解析：定位 Paragraph B 中 “These form in a long curving wave”，“长弯曲波形” 对应 “可识别的形状”，因此选 C。A “单向风形成” 错误（线形沙丘由多方向风形成）；B “年移 100 米” 错误（线形沙丘静止）；D“占全球沙漠 20%” 错误（20% 是沙漠中沙覆盖区比例）。\n\n（2）题目 35：Bagnold discovered that movement in barchans was caused by（巴格诺尔德发现新月形沙丘移动的原因是？）\n答案：B（the particular composition of the dunes. 沙丘的特定构成）\n解析：定位 Paragraph D 中 “his answer hinges on the fact that dunes aren’t solid, but granular. Bagnold figured out how barchan dunes are able to move grain by grain”，“由沙粒构成而非固体” 对应 “特定构成”，因此选 B。\n\n（3）题目 36：Why does Dr Douady compare a barchan dune to a living organism?（杜阿迪博士为何将新月形沙丘比作生命体？）\n答案：D（Its outline stays the same even after a period of movement. 移动后仍保持轮廓不变）\n解析：定位 Paragraph E 中 “the dune can regulate its own shape, and maintain it as it moves... Even when two dunes collide, they quickly take on their distinctive shapes again”，“保持并恢复形态” 对应 “轮廓不变”，因此选 D。"
     },
     {
-      "sectionTitle": "3. 摘要填空（Questions 37–40：ONE WORD ONLY）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 37,
-          "text": "（1）题目 37：Singing dunes, which belong to the type of dunes known as \\___\\___.（发声沙丘属于被称为_\\___\\__的沙丘类型。）\n答案：barchans（新月形沙丘）\n解析：定位 Paragraph F 中 “some barchans actually sing”，明确提到 “发声沙丘是新月形沙丘”，因此答案为 “barchans”。",
-          "questionId": "q11"
-        },
-        {
-          "questionNumber": 38,
-          "text": "（2）题目 38：Researchers have worked out that sand grains fall down the dune and start vibrating against other grains... Research proves that the individual grains have a similar .（研究者发现沙粒沿沙丘滑落并与其他颗粒振动…… 研究证明单个沙粒具有相似的。）\n答案：shape（形状）\n解析：定位 Paragraph G 中 “Their studies show the grains are a uniform shape”，“uniform shape” 对应 “similar shape”，因此答案为 “shape”。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 39,
-          "text": "（3）题目 39：but the differences in dimensions alter the \\___\\___ of the ‘song’.（但尺寸差异会改变 “歌声” 的_\\___\\__。）\n答案：tone（音调）\n解析：定位 Paragraph G 中 “the variations in size affect the tone”，明确提到 “尺寸影响音调”，因此答案为 “tone”。",
-          "questionId": "q13"
-        },
-        {
-          "questionNumber": 40,
-          "text": "（4）题目 40：Each grain is covered with a mixture of different \\___\\___, and this is vital to the sound production.（每个沙粒表面覆盖不同_\\___\\__的混合物，这对发声至关重要。）\n答案：minerals（矿物）\n解析：定位 Paragraph G 中 “the grains are coated with a special veneer... made from a precise combination of minerals”，明确提到 “矿物混合物”，因此答案为 “minerals”。",
-          "questionId": "q14"
-        }
-      ],
+      "sectionTitle": "Questions 37–40",
       "questionRange": {
         "start": 37,
         "end": 40
       },
-      "text": "答案：barchans（新月形沙丘）\n解析：定位 Paragraph F 中 “some barchans actually sing”，明确提到 “发声沙丘是新月形沙丘”，因此答案为 “barchans”。\n答案：shape（形状）\n解析：定位 Paragraph G 中 “Their studies show the grains are a uniform shape”，“uniform shape” 对应 “similar shape”，因此答案为 “shape”。\n答案：tone（音调）\n解析：定位 Paragraph G 中 “the variations in size affect the tone”，明确提到 “尺寸影响音调”，因此答案为 “tone”。\n答案：minerals（矿物）\n解析：定位 Paragraph G 中 “the grains are coated with a special veneer... made from a precise combination of minerals”，明确提到 “矿物混合物”，因此答案为 “minerals”。"
+      "items": [
+        {
+          "questionId": "q11",
+          "questionNumber": 37,
+          "text": "第37题\n答案：barchans\n对应内容：barchans\n定位：正文 F 段，首句\n原文：Douady and his colleagues have also been studying an even odder phenomenon than moving dunes: some barchans actually sing.\n译文：Douady 和同事还在研究一种比沙丘移动更加奇异的现象：有些新月形沙丘真的会歌唱。\n解析：F 段说 some barchans actually sing，直接说明会唱歌的沙丘属于 barchans；C 段虽介绍这一名称和形态，却没有说明“会唱歌”的关系。空格前为 known as，原文名词 barchans 可直接填入；barchan dunes 也是原文连续短语，语法成立且不超过两词。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 38,
+          "text": "第38题\n答案：shape\n对应内容：shape\n定位：正文 G 段，前部\n原文：Their studies show the grains are a uniform shape\n译文：研究表明，这些沙粒具有一致的形状。\n解析：题干 similar 对应 uniform，所缺名词直接是 shape。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 39,
+          "text": "第39题\n答案：tone\n对应内容：tone\n定位：正文 G 段，前部\n原文：the variations in size affect the tone\n译文：尺寸差异会影响音调。\n解析：alter 对应 affect，空格对应 tone。"
+        },
+        {
+          "questionId": "q14",
+          "questionNumber": 40,
+          "text": "第40题\n答案：minerals\n对应内容：minerals\n定位：正文 G 段，中部\n原文：made from a precise combination of minerals from surrounding rocks\n译文：它由周围岩石中的多种矿物按精确比例组成。\n解析：mixture of different 对应 combination of，核心名词为 minerals。"
+        }
+      ],
+      "text": "第37题\n答案：barchans\n对应内容：barchans\n定位：正文 F 段，首句\n原文：Douady and his colleagues have also been studying an even odder phenomenon than moving dunes: some barchans actually sing.\n译文：Douady 和同事还在研究一种比沙丘移动更加奇异的现象：有些新月形沙丘真的会歌唱。\n解析：F 段说 some barchans actually sing，直接说明会唱歌的沙丘属于 barchans；C 段虽介绍这一名称和形态，却没有说明“会唱歌”的关系。空格前为 known as，原文名词 barchans 可直接填入；barchan dunes 也是原文连续短语，语法成立且不超过两词。\n\n第38题\n答案：shape\n对应内容：shape\n定位：正文 G 段，前部\n原文：Their studies show the grains are a uniform shape\n译文：研究表明，这些沙粒具有一致的形状。\n解析：题干 similar 对应 uniform，所缺名词直接是 shape。\n\n第39题\n答案：tone\n对应内容：tone\n定位：正文 G 段，前部\n原文：the variations in size affect the tone\n译文：尺寸差异会影响音调。\n解析：alter 对应 affect，空格对应 tone。\n\n第40题\n答案：minerals\n对应内容：minerals\n定位：正文 G 段，中部\n原文：made from a precise combination of minerals from surrounding rocks\n译文：它由周围岩石中的多种矿物按精确比例组成。\n解析：mixture of different 对应 combination of，核心名词为 minerals。"
     }
   ]
 }

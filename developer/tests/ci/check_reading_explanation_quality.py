@@ -100,7 +100,10 @@ def equivalent_answers(expected: Any, actual: str) -> bool:
 
     if isinstance(expected, list):
         options = {normalize_answer(item) for item in expected}
-        return actual_norm in options
+        # Arrays also represent a collapsed multi-answer question (e.g. 38–40).
+        # Accept its complete declared set as well as a single text alternative.
+        actual_parts = {part.strip() for part in re.split(r"[,/|]", actual_norm) if part.strip()}
+        return actual_norm in options or actual_parts == options
 
     canonical_expected = canonicalize_judgement(expected_norm)
     canonical_actual = canonicalize_judgement(actual_norm)

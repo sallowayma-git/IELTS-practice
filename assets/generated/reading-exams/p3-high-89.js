@@ -9,12 +9,12 @@
   "meta": {
     "title": "Looking at daily life in ancient Rome  古罗马的日常",
     "category": "P3",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "179. P3 - Looking at daily life in ancient Rome  古罗马的日常.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/179. P3 - Looking at daily life in ancient Rome  古罗马的日常【高】/",
     "legacyFilename": "179. P3 - Looking at daily life in ancient Rome  古罗马的日常.html",
     "questionIntroHtml": "",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/179. P3 - Looking at daily life in ancient Rome  古罗马的日常【高】/179. P3 - Looking at daily life in ancient Rome  古罗马的日常.html",
     "pdf": "ReadingPractice/PDF/179. P3 - Looking at daily life in ancient Rome  古罗马的日常.pdf",
-    "ieltsHtml": "IELTS/P3/Looking at daily life in ancient Rome.html"
+    "ieltsHtml": "IELTS/P3/Looking at daily life in ancient Rome.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-050.ancient-rome",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-050.ancient-rome.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.instructions-20261007-r1.ac4cd731f6c8fdf998cb8e12d09a4de8f05cb65cd19632330c66b5ca8f3990a0.official-instructions-20261007-r2.06d12dfd747e8978646a0171601730125ebbfd63c3c6ee50564a93b1d59e1fc1.catalog-20261201-r1",
+        "partId": "part.b006.p3-050",
+        "sourcePackageSha256": "b27590d9386fa5c60a5a86da36d8eea17ff6e1b8ee59b01e653c2999e4a564b0"
+      },
+      "semanticSha256": "f20d2f22ed3b09f1704a58ac0c0e8103df25af070a3a214a2a5b65b01fa8cb0a"
+    }
   },
   "audit": {
     "matchStatus": "matched",

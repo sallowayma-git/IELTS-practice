@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/139. P1 - Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions 部落睡眠研究/",
     "legacyFilename": "139. P1 - Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions 部落睡眠研究.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/139. P1 - Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions 部落睡眠研究/139. P1 - Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions 部落睡眠研究.html",
     "pdf": "ReadingPractice/PDF/139. P1 - Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions 部落睡眠研究.pdf",
-    "ieltsHtml": "IELTS/P1/Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions.html"
+    "ieltsHtml": "IELTS/P1/Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions.html",
+    "passageRelease": {
+      "passageId": "passage.b008.p1-011.sleep-study",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p1-011.sleep-study.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.review-v039.t76r1.instructions-20261007-r1.7b2a97f2c87158f635c70f46a700eed8b3464b6191ffdb1d28121072f3d8b71b.official-instructions-20261007-r2.c97f01c115e6c2bad89545aadb5a7019d50bb8dd2d4bbf7e77178a7f1c3add8d",
+        "partId": "part.b008.p1-011",
+        "sourcePackageSha256": "6d9e80ed08d3ceab35998920ffa2ff70fb4ee65b92f4d4bb85ada13f43e42713"
+      },
+      "semanticSha256": "3d4b9305ad9c3bb1981ab4b3e292e4e4e0283ccd4e575e6d62e2e18349da3833"
+    }
   },
   "audit": {
     "matchStatus": "matched",

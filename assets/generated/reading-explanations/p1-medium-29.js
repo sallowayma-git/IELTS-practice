@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "P1 1-32之_副本.md",
     "noteType": "翻译",
-    "matchedTitle": "The extinction of the cave bear 洞熊的灭绝"
+    "matchedTitle": "The extinction of the cave bear 洞熊的灭绝",
+    "passageReleaseSource": {
+      "packageId": "package.b008.p1-037.extinction-cave-bear.v2",
+      "contentVersion": "1.0.0-b008.user-reviewed.review-v039.t76r1.instructions-20261007-r1.793108df89bc10f1ab198e9fcba0e22d3e05f24f0ca6f0d29efe295e24b65d20.official-instructions-20261007-r2.ed3581124ef3b6a83d054e80608c46d1bc8e553800471e154f1ebcbd7e39a44a",
+      "partId": "part.b008.p1-037",
+      "sourcePackageSha256": "a4aefe59de9f738b00ab29143002ed7e2082c45050e1e6b9f8c08b0ceff946da"
+    }
   },
   "passageNotes": [
     {
@@ -54,8 +60,11 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断题（Questions 1–6）",
-      "mode": "per_question",
+      "sectionTitle": "Questions 1–6",
+      "questionRange": {
+        "start": 1,
+        "end": 6
+      },
       "items": [
         {
           "questionNumber": 1,
@@ -88,57 +97,52 @@
           "questionId": "q6"
         }
       ],
-      "questionRange": {
-        "start": 1,
-        "end": 6
-      },
-      "text": "答案：FALSE\n解析：第一段描述他的方法是“dissolves... bones”（溶解骨骼）并分析其“chemical components”（化学成分），而非测量长度。\n答案：NOT GIVEN\n解析：第一段说他“is at the forefront of research”（处在研究前沿），但这不等于他是“the first person”（第一个人）。\n答案：TRUE\n解析：第一段明确指出洞熊是“a European species that died out 25,000 years ago”。\n答案：TRUE\n解析：第一段提到在中世纪，“the massive skulls were attributed to dragons”。\n答案：FALSE\n解析：第二段说洞熊雄性比最大的现代灰熊“50 per cent more”（重50%），所以大小不相似。\n答案：NOT GIVEN\n解析：文章描述了两者与洞熊的共存和互动，但并未对他们理解洞熊行为的深浅进行比较。"
+      "text": "(1) 题目 1：Bocherens' findings on cave bears involve measuring the length of complete bones. （博赫伦斯对洞熊的发现涉及测量完整骨骼的长度。）\n答案：FALSE\n解析：第一段描述他的方法是“dissolves... bones”（溶解骨骼）并分析其“chemical components”（化学成分），而非测量长度。\n\n(2) 题目 2：Bocherens was the first person to conduct analytical research on cave bears in a laboratory. （博赫伦斯是第一个在实验室对洞熊进行分析研究的人。）\n答案：NOT GIVEN\n解析：第一段说他“is at the forefront of research”（处在研究前沿），但这不等于他是“the first person”（第一个人）。\n\n(3) 题目 3：Cave bears have been extinct for 25,000 years. （洞熊已经灭绝了25,000年。）\n答案：TRUE\n解析：第一段明确指出洞熊是“a European species that died out 25,000 years ago”。\n\n(4) 题目 4：At one time, people thought the excavated remains of bears were those of dragons. （曾几何时，人们认为挖掘出的熊的遗骸是龙的。）\n答案：TRUE\n解析：第一段提到在中世纪，“the massive skulls were attributed to dragons”。\n\n(5) 题目 5：Modern grizzly bears are similar in size to cave bears. （现代灰熊与洞熊大小相似。）\n答案：FALSE\n解析：第二段说洞熊雄性比最大的现代灰熊“50 per cent more”（重50%），所以大小不相似。\n\n(6) 题目 6：Neanderthals understood cave bear behaviour better than modern humans did. （尼安德特人比现代人更了解洞熊的行为。）\n答案：NOT GIVEN\n解析：文章描述了两者与洞熊的共存和互动，但并未对他们理解洞熊行为的深浅进行比较。"
     },
     {
-      "sectionTitle": "2. 笔记填空（Questions 7–13）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 7,
-          "text": "(1) 题目 7：Over a hundred 7 \\___\\___ of cave bears, together with paw prints, were found on the floor of the cave. （超过一百具洞熊的7 \\___\\___和爪印在洞穴地面上被发现。）\n答案：skeletons\n解析：第三段说洞穴地面上覆盖着“150 cave bear skeletons”。",
-          "questionId": "q7"
-        },
-        {
-          "questionNumber": 8,
-          "text": "(2) 题目 8：The 8 \\___\\___ of a cave bear was found in a prominent position in the cave. （一个洞熊的8 \\___\\___被发现在洞穴一个显眼的位置。）\n答案：skull\n解析：第三段描述“a cave bear skull was perched on a stone slab in the center of one chamber”。",
-          "questionId": "q8"
-        },
-        {
-          "questionNumber": 9,
-          "text": "(3) 题目 9：Bones and tools found in the cave indicate it provided 9 \\___\\___ for both bears and humans. （洞穴中发现的骨骼和工具表明它为熊和人都提供了9 \\___\\___。）\n答案：shelter\n解析：第四段说洞熊和人类曾在此“sought shelter here from winter weather”。",
-          "questionId": "q9"
-        },
-        {
-          "questionNumber": 10,
-          "text": "(4) 题目 10：Isotopes from the bones indicate that 10 \\___\\___ were the cave bears' preferred food. （骨骼中的同位素表明10 \\___\\___是洞熊偏爱的食物。）\n答案：plants\n解析：第七段，博赫伦斯的研究发现“cave bears ate mainly plants”。",
-          "questionId": "q10"
-        },
-        {
-          "questionNumber": 11,
-          "text": "(5) 题目 11：The Ice Age changed vegetation growth in 11 \\___\\___ （冰河时代改变了11 \\___\\___的植被生长。）\n答案：seasons\n解析：第八段说冰期“shortened or eliminated growing seasons”。",
-          "questionId": "q11"
-        },
-        {
-          "questionNumber": 12,
-          "text": "(6) 题目 12：Support for the above explanation comes from a study of changes in the DNA in the 12 \\___\\___ of the population of cave bears near the Danube River at this time. （上述解释的支撑来自于一项对当时多瑙河附近洞熊种群12 \\___\\___中DNA变化的研究。）\n答案：teeth\n解析：第八段提到DNA分析是基于“teeth found near the Danube River”。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 13,
-          "text": "(7) 题目 13：Competition from Neanderthals and modern humans for caves may have reduced opportunities for cave bears to 13 \\___\\___. （与尼安德特人和现代人对洞穴的竞争可能减少了洞熊13 \\___\\___的机会。）\n答案：hibernate\n解析：第九段说洞熊“had fewer safe places to hibernate”。",
-          "questionId": "q13"
-        }
-      ],
+      "sectionTitle": "Questions 7–13",
       "questionRange": {
         "start": 7,
         "end": 13
       },
-      "text": "答案：skeletons\n解析：第三段说洞穴地面上覆盖着“150 cave bear skeletons”。\n答案：skull\n解析：第三段描述“a cave bear skull was perched on a stone slab in the center of one chamber”。\n答案：shelter\n解析：第四段说洞熊和人类曾在此“sought shelter here from winter weather”。\n答案：plants\n解析：第七段，博赫伦斯的研究发现“cave bears ate mainly plants”。\n答案：seasons\n解析：第八段说冰期“shortened or eliminated growing seasons”。\n答案：teeth\n解析：第八段提到DNA分析是基于“teeth found near the Danube River”。\n答案：hibernate\n解析：第九段说洞熊“had fewer safe places to hibernate”。"
+      "items": [
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：skeletons\n对应内容：skeletons\n定位：正文第 3 段\n原文：the floor is covered with 150 cave bear skeletons, and its soft clay still holds paw prints\n译文：洞穴地面覆盖着 150 具洞熊骨架，软泥中仍留有爪印。\n解析：Over a hundred 概括 150，所填复数名词为 skeletons。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：skull\n对应内容：skull\n定位：正文第 3 段\n原文：a cave bear skull was perched on a stone slab in the center of one chamber\n译文：一具洞熊头骨被放在洞室中央的一块石板上。\n解析：prominent position 对应中央石板，答案 skull。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：shelter\n对应内容：shelter\n定位：正文第 4 段\n原文：cave bears and human beings sought shelter here from winter weather\n译文：洞熊与人类都在这里躲避冬季天气。\n解析：provided 对应 sought，所需名词为 shelter。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：plants\n对应内容：plants\n定位：正文第 7 段\n原文：Bocherens has found that cave bears ate mainly plants\n译文：Bocherens 发现洞熊主要吃植物。\n解析：preferred food 对应 ate mainly，答案 plants。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：Europe\n对应内容：Europe\n定位：正文第 8 段\n原文：This Ice Age shortened or eliminated growing seasons, and altered the distributions of plant species across Europe\n译文：这次冰期缩短或消除了植物生长季，并改变了欧洲各地植物物种的分布。\n解析：空格前的 in 要求地点，Europe 取自同一句，填入后形成自然完整的 vegetation growth in Europe。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：teeth\n对应内容：teeth\n定位：正文第 8 段\n原文：according to a DNA analysis of teeth found near the Danube River\n译文：依据对多瑙河附近发现的牙齿所做的 DNA 分析。\n解析：DNA analysis of teeth 直接对应，填 teeth。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：hibernate\n对应内容：hibernate\n定位：正文第 9 段\n原文：cave bears had fewer safe places to hibernate\n译文：洞熊可安全冬眠的地点减少。\n解析：opportunities to 对应 places to，动词为 hibernate。"
+        }
+      ],
+      "text": "第7题\n答案：skeletons\n对应内容：skeletons\n定位：正文第 3 段\n原文：the floor is covered with 150 cave bear skeletons, and its soft clay still holds paw prints\n译文：洞穴地面覆盖着 150 具洞熊骨架，软泥中仍留有爪印。\n解析：Over a hundred 概括 150，所填复数名词为 skeletons。\n\n第8题\n答案：skull\n对应内容：skull\n定位：正文第 3 段\n原文：a cave bear skull was perched on a stone slab in the center of one chamber\n译文：一具洞熊头骨被放在洞室中央的一块石板上。\n解析：prominent position 对应中央石板，答案 skull。\n\n第9题\n答案：shelter\n对应内容：shelter\n定位：正文第 4 段\n原文：cave bears and human beings sought shelter here from winter weather\n译文：洞熊与人类都在这里躲避冬季天气。\n解析：provided 对应 sought，所需名词为 shelter。\n\n第10题\n答案：plants\n对应内容：plants\n定位：正文第 7 段\n原文：Bocherens has found that cave bears ate mainly plants\n译文：Bocherens 发现洞熊主要吃植物。\n解析：preferred food 对应 ate mainly，答案 plants。\n\n第11题\n答案：Europe\n对应内容：Europe\n定位：正文第 8 段\n原文：This Ice Age shortened or eliminated growing seasons, and altered the distributions of plant species across Europe\n译文：这次冰期缩短或消除了植物生长季，并改变了欧洲各地植物物种的分布。\n解析：空格前的 in 要求地点，Europe 取自同一句，填入后形成自然完整的 vegetation growth in Europe。\n\n第12题\n答案：teeth\n对应内容：teeth\n定位：正文第 8 段\n原文：according to a DNA analysis of teeth found near the Danube River\n译文：依据对多瑙河附近发现的牙齿所做的 DNA 分析。\n解析：DNA analysis of teeth 直接对应，填 teeth。\n\n第13题\n答案：hibernate\n对应内容：hibernate\n定位：正文第 9 段\n原文：cave bears had fewer safe places to hibernate\n译文：洞熊可安全冬眠的地点减少。\n解析：opportunities to 对应 places to，动词为 hibernate。"
     }
   ]
 }

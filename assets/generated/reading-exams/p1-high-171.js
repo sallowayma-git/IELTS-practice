@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/8. P1 - Fishbourne Roman Palace 罗马宫殿【高】/",
     "legacyFilename": "8. P1 - Fishbourne Roman Palace 罗马宫殿【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -42,7 +42,7 @@
     },
     {
       "groupId": "group-2",
-      "kind": "short_answer",
+      "kind": "summary_completion",
       "questionIds": [
         "q7",
         "q8",
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\">\n                <h4>Questions 7–13</h4>\n                <p>Complete the notes below.</p>\n                <p>Choose <strong>NO MORE THAN TWO WORDS AND/OR A NUMBER</strong> from the passage for each answer.</p>\n                \n                <div class=\"notes-section\">\n                    <h4 style=\"text-align: center; margin-bottom: 20px;\">Fishbourne Palace</h4>\n                    \n                    <h5>Construction</h5>\n                    <p class=\"bullet-point\">• The first buildings on the site contained food for the 7 <input name=\"q7\" class=\"blank\" data-question-id=\"q7\"></p>\n                    <p class=\"bullet-point\">• The palace building surrounded 8 <input name=\"q8\" class=\"blank\" data-question-id=\"q8\"></p>\n                    <p class=\"bullet-point\">• In the 2nd and 3rd centuries colour was added to the 9 <input name=\"q9\" class=\"blank\" data-question-id=\"q9\"> of the palace.</p>\n\n                    <h5>Discovery</h5>\n                    <p class=\"bullet-point\">• The first part of the palace to be found was part of a 10 <input name=\"q10\" class=\"blank\" data-question-id=\"q10\"></p>\n\n                    <h5>Possible inhabitants</h5>\n                    <p class=\"bullet-point\">• Cogidubnus - he is named in several writings.</p>\n                    <p class=\"bullet-point\">• Sallustius Lucullus - he may have lived there until approximately 11 <input name=\"q11\" class=\"blank\" data-question-id=\"q11\" style=\"width: 80px;\"> AD.</p>\n                    <p class=\"bullet-point\">• Verica - a British king.</p>\n                    <p class=\"bullet-point\">• Catuarus - his 12 <input name=\"q12\" class=\"blank\" data-question-id=\"q12\"> was found there.</p>\n\n                    <h5>Present Day</h5>\n                    <p class=\"bullet-point\">• A 13 <input name=\"q13\" class=\"blank\" data-question-id=\"q13\"> has been built on the site to help protect it.</p>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 7–13</h4><p>Complete the notes. Write NO MORE THAN TWO WORDS AND/OR A NUMBER from the text for each answer.</p><h5>Fishbourne Palace</h5><h5>Construction</h5><p>The first buildings on the site contained food for the <strong>7</strong> <input type=\"text\" name=\"q7\" id=\"q7\" aria-label=\"Question 7\" autocomplete=\"off\">.</p><p>The palace building surrounded <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\">.</p><p>In the 2nd and 3rd centuries colour was added to the <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"> of the palace.</p><h5>Discovery</h5><p>The first part of the palace to be found was part of a <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\">.</p><h5>Possible inhabitants</h5><p>Cogidubnus — he is named in several writings.</p><p>Sallustius Lucullus may have lived there until approximately <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"> AD.</p><p>Verica — a British king.</p><p>Catuarus — his <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> was found there.</p><h5>Present Day</h5><p>A <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> has been built on the site to help protect it.</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -79,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/8. P1 - Fishbourne Roman Palace 罗马宫殿【高】/8. P1 - Fishbourne Roman Palace 罗马宫殿【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/8. P1 - Fishbourne Roman Palace 罗马宫殿【高】/8. P1 - Fishbourne Roman Palace 罗马宫殿【高】.pdf",
-    "ieltsHtml": "IELTS/P1/Fishbourne Roman Palace.html"
+    "ieltsHtml": "IELTS/P1/Fishbourne Roman Palace.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-010.fishbourne-roman-palace",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-010.fishbourne-roman-palace.v2.wave1a",
+        "contentVersion": "1.0.0-b002.wave1a.t76r1.instructions-20261007-r1.a41a7d0c7ba970dda05f471fca2fd913b1aeec7aab1e8a8c723747f97075ef1f.official-instructions-20261007-r2.afdb56e237542ccfe2f8bab7fdf66d5a69fda1966bba185b7223d8e5a0f581d2",
+        "partId": "part.b002.p1-010",
+        "sourcePackageSha256": "3bc325b82c09076eb71ab835cb6938dcbe3f70fa83f6236c61e6cfba27527ed4"
+      },
+      "semanticSha256": "54a77f06153d818e3591796a7310110fa974d89dc3acec29c466428ecef3c945"
+    }
   },
   "audit": {
     "matchStatus": "matched",

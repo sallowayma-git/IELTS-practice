@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/148. P3 - Improving Patient Safety 药品包装设计/",
     "legacyFilename": "148. P3 - Improving Patient Safety 药品包装设计.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -84,7 +84,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/148. P3 - Improving Patient Safety 药品包装设计/148. P3 - Improving Patient Safety 药品包装设计.html",
     "pdf": "ReadingPractice/PDF/148. P3 - Improving Patient Safety 药品包装设计.pdf",
-    "ieltsHtml": "IELTS/P3/Improving Patient Safety.html"
+    "ieltsHtml": "IELTS/P3/Improving Patient Safety.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-032.patient-safety",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-032.patient-safety.v2.wave5",
+        "contentVersion": "1.0.0-b006.wave5.instructions-20261007-r1.fa6748c2b27812fad4e99bf2c67123f1d50c0f6b0794956045cc2335eb3de689",
+        "partId": "part.b006.p3-032",
+        "sourcePackageSha256": "5278150aa310afcc2ed99e25ecd67d16d8cc7e81661c67044809ba3dd9b656fb"
+      },
+      "semanticSha256": "98164bdb30a27273653692bb3114b5c2a6ed825bf667b01e7c89014e01835de1"
+    }
   },
   "audit": {
     "matchStatus": "matched",
