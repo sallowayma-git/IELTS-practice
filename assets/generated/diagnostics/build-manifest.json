@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:c2f226a1d2769869852c8cce301302886a53630817f19f487275d4ba24c03de0",
+  "buildId": "sha256:1ef9e29c85d76f59fdf7aff385e4f16c840af931a9e5beb8d5b140da69b95d21",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -534,7 +534,7 @@
     },
     {
       "path": "css/heroui-bridge.css",
-      "sha256": "9255cf6fa840549cff07f9ae1bc3285c98a388b74f6f149ae3b187494cd34792"
+      "sha256": "91cf560c6200ff599cb4cceb60e4152bbc575b47c68ab6205041478b942a94fb"
     },
     {
       "path": "css/incident-center.css",
@@ -542,11 +542,11 @@
     },
     {
       "path": "css/main.css",
-      "sha256": "74d45e8e12e41e699571cea9cca396b805a6df84c8b3d15bb93af782ff977566"
+      "sha256": "075b260163393879bf89d160d6d16ed8007e3d39d935eb18d58bd443cabcaafb"
     },
     {
       "path": "css/onboarding.css",
-      "sha256": "284de22fed667abbf661dc2d3c072e57a1133490324cfacfd7ec399f2179417e"
+      "sha256": "7e8d17e61a0d474b82f38f98b4b0c7745a5c6eea8b5e763cda1160ec0660e89c"
     },
     {
       "path": "css/theme-switcher-scroll.css",
@@ -618,7 +618,7 @@
     },
     {
       "path": "js/bundles/runtime-entry.bundle.js",
-      "sha256": "f1c55150f15c8ab07a529a2703c5727605f4f85b61dc624e4a3c9fdd5a6d484f"
+      "sha256": "43935a6b7beef37e16d02559f8d454b4255091f9d08cf6ec79e158e3e445389b"
     },
     {
       "path": "js/bundles/session.bundle.js",
@@ -698,7 +698,7 @@
       {
         "source": "js/presentation/app-actions.js",
         "startLine": 1469,
-        "endLine": 2671,
+        "endLine": 2661,
         "sourceStartLine": 1
       }
     ],

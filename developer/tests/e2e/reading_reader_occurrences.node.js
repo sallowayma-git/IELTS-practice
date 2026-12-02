@@ -501,10 +501,25 @@ async function introLabelRegression(context) {
         for (const id of ['p1-medium-251', 'p2-high-250']) {
             await open(page, id, readingAsset(id));
             const rendered = await renderedLabels(page);
-            assert.deepEqual(rendered.tabs, labels(9, 2), `${id}: Intro 1, Intro 2, Para A-G on p-1..p-9`);
-            assert.deepEqual(rendered.cards, labels(9, 2), `${id}: cards match tabs`);
-            pass(`${id}-multi-lead-intro-labels`, { labels: rendered.tabs.map(([, label]) => label) });
+            assert.deepEqual(rendered.tabs, labels(7, 0), `${id}: Para A-G follows the subtitle`);
+            assert.deepEqual(rendered.cards, labels(7, 0), `${id}: cards match tabs`);
+            assert.ok((await page.locator('#vocab-passage-intro .vocab-passage-subtitle').textContent()).trim(),
+                `${id}: the italic lead remains visible as the subtitle`);
+            pass(`${id}-subtitle-and-body-labels`, { labels: rendered.tabs.map(([, label]) => label) });
         }
+        const introId = 'issue158-multiple-intros';
+        await open(page, introId, {
+            ...fixture, examId: introId, meta: { ...fixture.meta, title: 'Multiple introductions' },
+            passage: { blocks: [{ blockId: 'intros', kind: 'text', bodyHtml:
+                '<h3>Multiple introductions</h3><p>The first introductory paragraph.</p>' +
+                '<p>The second introductory paragraph.</p>' +
+                [...'ABCDEFG'].map(label => `<p><strong>${label}</strong> Body paragraph ${label}.</p>`).join('')
+            }] }
+        });
+        const rendered = await renderedLabels(page);
+        assert.deepEqual(rendered.tabs, labels(9, 2), 'two ordinary leads retain Intro 1/2 before A-G');
+        assert.deepEqual(rendered.cards, labels(9, 2), 'multi-intro cards match tabs');
+        pass('stable-multi-lead-intro-labels');
     } finally { await page.close(); }
 }
 

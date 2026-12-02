@@ -129,10 +129,12 @@ async function verifyThemeContrast(page, mode) {
                 const background = chain.reduce((color, node) => over(rgba(getComputedStyle(node).backgroundColor), color), [1, 1, 1]);
                 const text = over(rgba(getComputedStyle(element).color), background);
                 const lights = [luminance(text), luminance(background)].sort((a, b) => a - b);
-                return { id, ratio: (lights[1] + 0.05) / (lights[0] + 0.05) };
+                return { id, ratio: (lights[1] + 0.05) / (lights[0] + 0.05),
+                    foreground: getComputedStyle(element).color,
+                    backgrounds: chain.map(node => [node.id || node.tagName, getComputedStyle(node).backgroundColor]) };
             });
         });
-        for (const value of values) assert(value.ratio >= 4.5, `${theme || 'default'} ${value.id} contrast ${value.ratio} must reach 4.5:1`);
+        for (const value of values) assert(value.ratio >= 4.5, `${theme || 'default'} ${value.id} contrast must reach 4.5:1: ${JSON.stringify(value)}`);
         contrasts.push({ theme: theme || 'default', values });
         await page.screenshot({ path: path.join(reports, `browse-learning-${mode}-${theme || 'default'}-contrast.png`), fullPage: false });
     }
