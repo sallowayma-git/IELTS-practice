@@ -24,30 +24,26 @@ try {
     });
     await page.addScriptTag({ content: fs.readFileSync(new URL('js/presentation/indexInteractions.js', root), 'utf8') });
     await page.waitForTimeout(100);
-    const initialReads = await page.evaluate(() => window.__navGeometryReads);
-    assert(initialReads <= 3, 'indicator must settle without observing its own readiness class repeatedly');
+    assert.equal(await page.evaluate(() => window.__navGeometryReads), 0);
+    assert.equal(await page.locator('.hero-nav__liquid-indicator').count(), 0);
     await page.locator('button').nth(1).focus();
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(600);
-    const rect = await page.evaluate(() => {
-        const indicator = document.querySelector('.hero-nav__liquid-indicator');
-        const button = document.querySelector('.hero-nav__btn.active');
-        const a = indicator.getBoundingClientRect();
-        const b = button.getBoundingClientRect();
-        return { dx: a.left - b.left, dy: a.top - b.top,
-            width: a.width, buttonWidth: b.width,
-            transition: getComputedStyle(indicator).transitionProperty,
+    assert.equal(await page.locator('button').nth(1).getAttribute('class'), 'hero-nav__btn active');
+    await page.waitForTimeout(300);
+    const selection = await page.evaluate(() => {
+        const buttons = document.querySelectorAll('.hero-nav__btn');
+        return { activeBackground: getComputedStyle(buttons[1]).backgroundColor,
+            inactiveBackground: getComputedStyle(buttons[0]).backgroundColor,
             reads: window.__navGeometryReads };
     });
-    assert(Math.abs(rect.dx - 3) < 1 && Math.abs(rect.dy - 3) < 1);
-    assert(Math.abs(rect.width - (rect.buttonWidth - 6)) < 1);
-    assert.equal(rect.transition, 'transform, opacity');
-    assert(rect.reads <= initialReads + 2);
+    assert.notEqual(selection.activeBackground, selection.inactiveBackground);
+    assert.equal(selection.reads, 0, 'navigation selection requires no geometry measurements');
+    await page.setViewportSize({ width: 480, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('button').nth(0).focus();
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(40);
-    assert.equal(await page.locator('.hero-nav__liquid-indicator').evaluate(node => getComputedStyle(node).transitionProperty), 'none');
+    assert.equal(await page.locator('.hero-nav__btn.active').textContent(), 'Overview');
+    assert.equal(await page.locator('.hero-nav__btn.active').evaluate(node => getComputedStyle(node).transitionProperty), 'none');
     await page.addScriptTag({ content: fs.readFileSync(new URL('js/presentation/emojiIconizer.js', root), 'utf8') });
     await page.evaluate(() => {
         const root = document.createElement('section');
@@ -60,7 +56,7 @@ try {
     assert.equal(await page.locator('#emoji-fixture code').textContent(), '📚 Code');
     assert.equal(await page.locator('#emoji-fixture [contenteditable]').textContent(), '📚 Editor');
     assert.equal(await page.locator('#emoji-fixture svg text').textContent(), '📚 SVG');
-    console.log(JSON.stringify({ status: 'pass', keyboardIndicatorGeometry: rect, emojiIcons: 2 }));
+    console.log(JSON.stringify({ status: 'pass', keyboardSelection: selection, emojiIcons: 2 }));
 } finally {
     await browser.close();
 }

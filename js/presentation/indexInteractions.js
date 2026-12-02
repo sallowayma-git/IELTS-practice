@@ -371,155 +371,6 @@
         global.__indexDeclarativeActionsInitialized = true;
     }
 
-    function setupHeroNavLiquidIndicator() {
-        if (global.__heroNavLiquidInitialized) return;
-        var nav = document.querySelector('.hero-nav');
-        if (!nav) return;
-
-        var buttons = Array.from(nav.querySelectorAll('.hero-nav__btn'));
-        if (!buttons.length) return;
-        var indicator = nav.querySelector('.hero-nav__liquid-indicator');
-        if (!indicator) {
-            indicator = document.createElement('span');
-            indicator.className = 'hero-nav__liquid-indicator';
-            nav.insertBefore(indicator, nav.firstChild);
-        }
-
-        var rects = new Map();
-        var lastRect = null;
-        function updateIndicator(immediate) {
-            var active = nav.querySelector('.hero-nav__btn.active') || buttons[0];
-            var rect = rects.get(active);
-            if (!rect || (rect === lastRect && !immediate)) return;
-            indicator.style.transition = immediate ? 'none' : '';
-            if (!lastRect || rect.width !== lastRect.width) indicator.style.width = rect.width + 'px';
-            if (!lastRect || rect.height !== lastRect.height) indicator.style.height = rect.height + 'px';
-            if (!lastRect || rect.x !== lastRect.x || rect.y !== lastRect.y) {
-                indicator.style.transform = 'translate3d(' + rect.x + 'px, ' + rect.y + 'px, 0)';
-            }
-            if (!lastRect) nav.classList.add('hero-nav--liquid-ready');
-            lastRect = rect;
-        }
-
-        function measureButtons() {
-            var navRect = nav.getBoundingClientRect();
-            buttons.forEach(function (button) {
-                var rect = button.getBoundingClientRect();
-                if (rect.width <= 0 || rect.height <= 0) {
-                    rects.delete(button);
-                    return;
-                }
-                rects.set(button, {
-                    x: Math.max(0, rect.left - navRect.left + 3),
-                    y: Math.max(0, rect.top - navRect.top + 3),
-                    width: Math.max(16, rect.width - 6),
-                    height: Math.max(16, rect.height - 6)
-                });
-            });
-            updateIndicator(true);
-        }
-
-        // Tab selection reuses geometry. ResizeObserver measures after layout,
-        // so opening a large view never forces a layout from the indicator.
-        if (typeof global.ResizeObserver === 'function') {
-            var resizeObserver = new global.ResizeObserver(measureButtons);
-            resizeObserver.observe(nav);
-            buttons.forEach(function (button) { resizeObserver.observe(button); });
-        } else {
-            global.addEventListener('resize', measureButtons);
-            global.requestAnimationFrame(measureButtons);
-            if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureButtons);
-        }
-        var observer = new MutationObserver(function () { updateIndicator(false); });
-        buttons.forEach(function (button) {
-            observer.observe(button, { attributes: true, attributeFilter: ['class'] });
-        });
-
-        global.__heroNavLiquidInitialized = true;
-    }
-
-    function setupSegmentedControls() {
-        if (global.__segmentedControlsInitialized) return;
-        
-        var pendingFrame = null;
-
-        function syncAll() {
-            pendingFrame = null;
-            var controls = document.querySelectorAll('.shui-segmented-control');
-            var measurements = [];
-            for (var i = 0; i < controls.length; i++) {
-                var control = controls[i];
-                if (resizeObserver) resizeObserver.observe(control);
-                var button = control.querySelector('.shui-segmented-btn.active')
-                    || control.querySelector('.shui-segmented-btn[aria-pressed="true"]');
-                // Read every control before changing any indicator. Hidden
-                // controls are measured again when their view becomes active.
-                var width = button ? button.offsetWidth : 0;
-                measurements.push({ control: control, width: width,
-                    left: width > 0 ? button.offsetLeft : 0 });
-            }
-            measurements.forEach(function (item) {
-                var indicator = item.control.querySelector('.shui-segmented-indicator');
-                if (!indicator) {
-                    indicator = document.createElement('div');
-                    indicator.className = 'shui-segmented-indicator';
-                    item.control.insertBefore(indicator, item.control.firstChild);
-                }
-                var width = item.width + 'px';
-                var transform = 'translateX(' + item.left + 'px)';
-                var opacity = item.width > 0 ? '1' : '0';
-                if (indicator.style.width !== width) indicator.style.width = width;
-                if (indicator.style.transform !== transform) indicator.style.transform = transform;
-                if (indicator.style.opacity !== opacity) indicator.style.opacity = opacity;
-            });
-        }
-
-        function scheduleSync() {
-            if (pendingFrame !== null) return;
-            pendingFrame = global.requestAnimationFrame(syncAll);
-        }
-
-        // One pass per frame replaces repeated timer-based layout reads.
-        var observer = new MutationObserver(function (mutations) {
-            for (var i = 0; i < mutations.length; i++) {
-                var mutation = mutations[i];
-                var target = mutation.target;
-                if (mutation.type === 'attributes') {
-                    if (target.matches && target.matches('.shui-segmented-btn, .view')) {
-                        scheduleSync();
-                        return;
-                    }
-                } else if (target.closest && target.closest('.shui-segmented-control')) {
-                    // Ignore the indicator we just inserted ourselves.
-                    var changed = Array.prototype.slice.call(mutation.addedNodes)
-                        .concat(Array.prototype.slice.call(mutation.removedNodes));
-                    if (changed.some(function (node) {
-                        return !node.classList || !node.classList.contains('shui-segmented-indicator');
-                    })) {
-                        scheduleSync();
-                        return;
-                    }
-                } else if (Array.prototype.some.call(mutation.addedNodes, function (node) {
-                    return node.nodeType === 1 && (node.matches('.shui-segmented-control')
-                        || node.querySelector('.shui-segmented-control'));
-                })) {
-                    scheduleSync();
-                    return;
-                }
-            }
-        });
-        observer.observe(document.body, { childList: true, subtree: true,
-            attributes: true, attributeFilter: ['class', 'aria-pressed'] });
-        global.addEventListener('resize', scheduleSync);
-        if (typeof global.ResizeObserver === 'function') {
-            var resizeObserver = new global.ResizeObserver(scheduleSync);
-        }
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleSync);
-        scheduleSync();
-        global.__segmentedControlsInitialized = true;
-        global.updateSegmentedIndicators = scheduleSync;
-    }
-
     function getLicenseModal() {
         return global.document ? global.document.getElementById('license-modal') : null;
     }
@@ -611,7 +462,6 @@
         setupIndexSettingsButtons();
         setupQuickLaneInteractions();
         setupDeclarativeActions();
-        setupSegmentedControls();
     }
 
     function init() {
@@ -619,7 +469,6 @@
             return;
         }
         indexInteractionsInitialized = true;
-        setupHeroNavLiquidIndicator();
         initializeIndexInteractions();
         initLicenseModal();
     }

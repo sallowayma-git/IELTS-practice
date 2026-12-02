@@ -404,19 +404,11 @@ async function syncPracticeRecords(options = {}) {
     };
     let recordsUnchanged = false;
     console.log(`[System] 正在从存储中同步练习记录... (mode=${loadMode})`);
-    let [records, insightRecords, examIndex, interruptedSnapshot] = await Promise.all([
+    let [records, examIndex, interruptedSnapshot] = await Promise.all([
         listCanonicalPracticeRecordSummaries(),
-        window.AppData.practice.listInsights({ limit: 10 }),
         resolveActiveExamIndex(),
         loadInterruptedPracticeHistory()
     ]);
-    const insightsById = new Map((Array.isArray(insightRecords) ? insightRecords : [])
-        .filter((record) => record && record.id)
-        .map((record) => [String(record.id), record]));
-    records = (Array.isArray(records) ? records : []).map((record) =>
-        record && insightsById.has(String(record.id))
-            ? Object.assign({}, record, insightsById.get(String(record.id)))
-            : record);
     if (loadMode === 'full') {
         console.log('[System] mode=full 请求已限定为 light 视图刷新；完整记录请直接调用 AppData.practice.list()');
     }
@@ -627,7 +619,7 @@ async function listCanonicalPracticeRecords() {
 }
 
 async function listCanonicalPracticeRecordSummaries() {
-    const summaries = await window.AppData.practice.list({ projection: 'light' });
+    const summaries = await window.AppData.practice.list({ projection: 'light', insightLimit: 10 });
     return Array.isArray(summaries) ? summaries : [];
 }
 
@@ -3052,10 +3044,6 @@ async function filterByType(type, examIndexOverride = null, renderRequestId = nu
             }
         }
 
-        // 触发滑块指示器同步
-        if (typeof window.updateSegmentedIndicators === 'function') {
-            setTimeout(window.updateSegmentedIndicators, 10);
-        }
 
         // 保留活动搜索与新类型筛选的交集。
         return await renderBrowseResultsForState(examIndex, activeRequestId, {
@@ -3686,10 +3674,6 @@ function filterRecordsByType(type) {
         }
     }
 
-    // 触发滑块指示器同步
-    if (typeof window.updateSegmentedIndicators === 'function') {
-        setTimeout(window.updateSegmentedIndicators, 10);
-    }
 
     startPracticeRecordsSyncInBackground('record-type-filter', { forceRender: true });
 }

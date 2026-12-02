@@ -246,10 +246,6 @@
                 this.buttonContainer.appendChild(button);
             });
 
-            // 触发滑块指示器同步
-            if (typeof global.updateSegmentedIndicators === 'function') {
-                setTimeout(global.updateSegmentedIndicators, 20);
-            }
         }
 
         getVisibleFilters(config, examIndex = []) {
@@ -658,9 +654,6 @@
             });
         }
 
-        if (typeof global.updateSegmentedIndicators === 'function') {
-            setTimeout(global.updateSegmentedIndicators, 20);
-        }
     };
 
     // 创建全局实例

@@ -506,7 +506,7 @@
         }
         var card = this._getElement('card');
         var canvas = this._getElement('canvas');
-        if (!card || !canvas || !canvas.getContext) {
+        if (!card || !canvas || !canvas.getContext || card.classList.contains('is-flipped')) {
             return;
         }
 
@@ -544,6 +544,7 @@
         card.classList.remove('is-flipped');
         card.setAttribute('aria-pressed', 'false');
         card.setAttribute('aria-label', '打开练习趋势筛选范围');
+        this.render();
     };
 
     PracticeTrendRenderer.prototype.setRange = function setRange(rangeKey) {
@@ -551,7 +552,6 @@
             return;
         }
         this.rangeKey = rangeKey;
-        this.render();
         this.flipToFront();
     };
 
@@ -2829,6 +2829,7 @@
 
             var wrapper = document.createElement('div');
             wrapper.style.position = 'absolute';
+            wrapper.style.contain = 'layout style';
             wrapper.style.visibility = 'hidden';
             wrapper.style.pointerEvents = 'none';
             wrapper.style.width = '100%';
@@ -2881,9 +2882,6 @@
                 options.scroller.renderer = itemFactory;
                 options.scroller.layoutCalculator = scrollerOpts.layoutCalculator;
                 options.scroller.updateItems(list);
-                if (typeof options.scroller.recalculate === 'function') {
-                    options.scroller.recalculate();
-                }
                 return options.scroller;
             }
             return scrollerFactory(container, list, itemFactory, scrollerOpts);

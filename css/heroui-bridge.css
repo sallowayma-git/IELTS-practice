@@ -200,27 +200,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     display: none;
 }
 
-.hero-nav__liquid-indicator {
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 1;
-    pointer-events: none;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.05));
-    box-shadow: 
-        inset 0 2px 3px rgba(255, 255, 255, 0.9), 
-        inset 0 -2px 5px rgba(255, 255, 255, 0.2),
-        inset 0 0 10px rgba(255, 255, 255, 0.4),
-        0 4px 12px rgba(0, 0, 0, 0.06);
-    opacity: 0;
-    /* The navigation already blurs its backdrop. A second moving blur
-       repaints the same surface throughout every tab transition. */
-    transition: transform 180ms ease-out, opacity 120ms ease-out;
-    will-change: transform;
-}
-
 .hero-nav__btn {
     flex: 1;
     position: relative;
@@ -251,8 +230,9 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 
 .hero-nav__btn.active {
     color: #1d1d1f;
-    background: transparent;
-    box-shadow: none;
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(255, 255, 255, 0.7);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
     text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
 }
 
@@ -260,14 +240,9 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     display: none;
 }
 
-.hero-nav.hero-nav--liquid-ready .hero-nav__liquid-indicator {
-    opacity: 1;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .hero-nav__btn,
     .hero-nav__btn::before,
-    .hero-nav__liquid-indicator,
     .practice-trend-card__rotor,
     .practice-custom-card__rotor,
     .practice-trend-option,
@@ -341,7 +316,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 }
 
 .practice-accuracy-card {
-    perspective: 1200px;
     cursor: pointer;
     outline: none;
 }
@@ -354,12 +328,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     position: relative;
     min-height: 150px;
     height: 100%;
-    transform-style: preserve-3d;
-    transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.practice-accuracy-card.is-flipped .practice-accuracy-card__rotor {
-    transform: rotateY(180deg);
 }
 
 .practice-accuracy-card__face {
@@ -372,8 +340,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
 }
 
 /* Match the other dashboard stat cards: the live accuracy value follows the
@@ -390,7 +356,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 }
 
 .practice-accuracy-card__back {
-    transform: rotateY(180deg);
     gap: 12px;
 }
 
@@ -611,7 +576,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 .practice-trend-card {
     grid-column: span 2;
     position: relative;
-    perspective: 1600px;
     cursor: pointer;
     outline: none;
 }
@@ -619,7 +583,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 .practice-custom-card {
     grid-column: span 2;
     position: relative;
-    perspective: 1600px;
     outline: none;
 }
 
@@ -633,16 +596,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     position: relative;
     min-height: 330px;
     border-radius: inherit;
-    transform-style: preserve-3d;
-    transition: transform 780ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.practice-trend-card.is-flipped .practice-trend-card__rotor {
-    transform: rotateY(180deg);
-}
-
-.practice-custom-card.is-flipped .practice-custom-card__rotor {
-    transform: rotateY(180deg);
 }
 
 .practice-trend-card__face {
@@ -655,8 +608,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
         0 24px 56px rgba(15, 23, 42, 0.1),
         inset 0 1px 1px rgba(255, 255, 255, 0.78),
         inset 0 -1px 1px rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(var(--shui-blur)) saturate(178%);
-    -webkit-backdrop-filter: blur(var(--shui-blur)) saturate(178%);
 }
 
 .practice-trend-card__face {
@@ -668,8 +619,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     padding: clamp(22px, 3vw, 30px);
     border-radius: var(--practice-trend-radius);
     overflow: hidden;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
 }
 
 .practice-trend-card__face::before {
@@ -686,8 +635,15 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     z-index: 1;
 }
 
-.practice-trend-card__back {
-    transform: rotateY(180deg);
+/* Keep inactive settings out of layout and the accessibility tree. The
+   existing card controls switch panels directly, without a 3D transition. */
+.practice-accuracy-card:not(.is-flipped) .practice-accuracy-card__back,
+.practice-accuracy-card.is-flipped .practice-accuracy-card__front,
+.practice-trend-card:not(.is-flipped) .practice-trend-card__back,
+.practice-trend-card.is-flipped .practice-trend-card__front,
+.practice-custom-card:not(.is-flipped) .practice-trend-card__back,
+.practice-custom-card.is-flipped .practice-custom-card__front {
+    display: none;
 }
 
 .practice-trend-card__header {
@@ -1602,23 +1558,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     isolation: isolate;
 }
 
-.shui-segmented-indicator {
-    position: absolute;
-    top: 4px;
-    left: 0;
-    height: calc(100% - 8px);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.65);
-    box-shadow: 
-        0 2px 8px rgba(0, 0, 0, 0.12),
-        inset 0 1px 1px rgba(255, 255, 255, 1),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    transition: transform 180ms ease-out, opacity 120ms ease-out;
-    z-index: 0;
-    pointer-events: none;
-}
-
 .shui-segmented-btn {
     position: relative;
     background: transparent;
@@ -1628,7 +1567,7 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     font-weight: 600;
     padding: 6px 16px;
     font-size: 0.9rem;
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    transition: color 120ms ease-out, background-color 120ms ease-out;
     cursor: pointer;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
     z-index: 1;
@@ -1641,6 +1580,9 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 .shui-segmented-btn.active,
 .shui-segmented-btn[aria-pressed="true"] {
     color: var(--shui-text-strong);
+    background: rgba(255, 255, 255, 0.75);
+    border-color: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
 
 .hero-panel .btn.btn-info {
@@ -1928,8 +1870,7 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 #more-view .tool-card {
     border-radius: var(--shui-radius-lg);
     border: 1px solid rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.28);
-    backdrop-filter: blur(18px);
+    background: rgba(255, 255, 255, 0.38);
     box-shadow: 0 22px 44px rgba(0, 0, 0, 0.18);
     transition: transform var(--transition-normal), box-shadow var(--transition-normal), background var(--transition-normal);
     color: var(--shui-text-strong);

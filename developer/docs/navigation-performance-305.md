@@ -1,5 +1,7 @@
 # PR 305 responsiveness follow-up
 
+Historical measurements for commit `c09bf3f0`. See the [first-entry follow-up](cold-entry-performance-305.md) for the current simplified controls and newer results.
+
 Verified on Windows with isolated Chromium profiles and synthetic records on
 2026-11-29. Baseline: `89eba2f9`. Raw measurements are in
 [navigation-performance-305.json](evidence/navigation-performance-305.json).

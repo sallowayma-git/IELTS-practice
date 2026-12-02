@@ -1233,6 +1233,21 @@
         return { verified: true, operation: state.operation, operationId, record };
     }
 
+    async function recentPracticeInsights(summaries, requestedLimit) {
+        const limit = Math.max(1, Math.min(50, Number(requestedLimit) || 10));
+        const recent = summaries.slice()
+            .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
+                .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
+            .slice(0, limit);
+        return Promise.all(recent.map(async (summary) => {
+            if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
+            const detail = await kernel.readEntity('practiceDetails', summary.id);
+            return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
+                questionTypeErrorCounts: questionTypeErrorCounts(detail)
+            }), 'practice insight'));
+        }));
+    }
+
     const practice = Object.freeze({
         async getSuiteCommitState(recordId, operationId) { return suiteCommitState(recordId, operationId); },
         async recoverSuiteFinalization(command) { return recoverSuiteFinalization(command); },
@@ -1240,7 +1255,13 @@
             await ready;
             const projection = String(options.projection || 'full').toLowerCase();
             if (projection === 'light' || projection === 'summary') {
-                return (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                const summaries = (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                if (!(Number(options.insightLimit) > 0)) return summaries;
+                // Dashboard facts and recent insights share one checked summary
+                // read. Never accept a caller-supplied authoritative snapshot.
+                const insights = new Map((await recentPracticeInsights(summaries, options.insightLimit))
+                    .map(record => [String(record.id), record]));
+                return summaries.map(record => insights.get(String(record.id)) || record);
             }
             const stores = projection === 'detail' || projection === 'medium'
                 ? ['practiceSummaries', 'practiceDetails']
@@ -1477,19 +1498,7 @@
         },
         async listInsights(options = {}) {
             await ready;
-            const limit = Math.max(1, Math.min(50, Number(options.limit) || 10));
-            const summaries = (await kernel.listEntities('practiceSummaries'))
-                .slice()
-                .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
-                    .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
-                .slice(0, limit);
-            return Promise.all(summaries.map(async (summary) => {
-                if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
-                const detail = await kernel.readEntity('practiceDetails', summary.id);
-                return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
-                    questionTypeErrorCounts: questionTypeErrorCounts(detail)
-                }), 'practice insight'));
-            }));
+            return recentPracticeInsights(await kernel.listEntities('practiceSummaries'), options.limit);
         },
         async getStats() { await ready; return computeStats(await kernel.listEntities('practiceSummaries')); },
         projectLight,

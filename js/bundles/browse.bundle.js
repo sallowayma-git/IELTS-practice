@@ -1298,7 +1298,7 @@ class VirtualScroller {
         }
         var card = this._getElement('card');
         var canvas = this._getElement('canvas');
-        if (!card || !canvas || !canvas.getContext) {
+        if (!card || !canvas || !canvas.getContext || card.classList.contains('is-flipped')) {
             return;
         }
 
@@ -1336,6 +1336,7 @@ class VirtualScroller {
         card.classList.remove('is-flipped');
         card.setAttribute('aria-pressed', 'false');
         card.setAttribute('aria-label', '打开练习趋势筛选范围');
+        this.render();
     };
 
     PracticeTrendRenderer.prototype.setRange = function setRange(rangeKey) {
@@ -1343,7 +1344,6 @@ class VirtualScroller {
             return;
         }
         this.rangeKey = rangeKey;
-        this.render();
         this.flipToFront();
     };
 
@@ -3621,6 +3621,7 @@ class VirtualScroller {
 
             var wrapper = document.createElement('div');
             wrapper.style.position = 'absolute';
+            wrapper.style.contain = 'layout style';
             wrapper.style.visibility = 'hidden';
             wrapper.style.pointerEvents = 'none';
             wrapper.style.width = '100%';
@@ -3673,9 +3674,6 @@ class VirtualScroller {
                 options.scroller.renderer = itemFactory;
                 options.scroller.layoutCalculator = scrollerOpts.layoutCalculator;
                 options.scroller.updateItems(list);
-                if (typeof options.scroller.recalculate === 'function') {
-                    options.scroller.recalculate();
-                }
                 return options.scroller;
             }
             return scrollerFactory(container, list, itemFactory, scrollerOpts);
@@ -16880,10 +16878,6 @@ class VirtualScroller {
                 this.buttonContainer.appendChild(button);
             });
 
-            // 触发滑块指示器同步
-            if (typeof global.updateSegmentedIndicators === 'function') {
-                setTimeout(global.updateSegmentedIndicators, 20);
-            }
         }
 
         getVisibleFilters(config, examIndex = []) {
@@ -17292,9 +17286,6 @@ class VirtualScroller {
             });
         }
 
-        if (typeof global.updateSegmentedIndicators === 'function') {
-            setTimeout(global.updateSegmentedIndicators, 20);
-        }
     };
 
     // 创建全局实例
@@ -21390,19 +21381,11 @@ async function syncPracticeRecords(options = {}) {
     };
     let recordsUnchanged = false;
     console.log(`[System] 正在从存储中同步练习记录... (mode=${loadMode})`);
-    let [records, insightRecords, examIndex, interruptedSnapshot] = await Promise.all([
+    let [records, examIndex, interruptedSnapshot] = await Promise.all([
         listCanonicalPracticeRecordSummaries(),
-        window.AppData.practice.listInsights({ limit: 10 }),
         resolveActiveExamIndex(),
         loadInterruptedPracticeHistory()
     ]);
-    const insightsById = new Map((Array.isArray(insightRecords) ? insightRecords : [])
-        .filter((record) => record && record.id)
-        .map((record) => [String(record.id), record]));
-    records = (Array.isArray(records) ? records : []).map((record) =>
-        record && insightsById.has(String(record.id))
-            ? Object.assign({}, record, insightsById.get(String(record.id)))
-            : record);
     if (loadMode === 'full') {
         console.log('[System] mode=full 请求已限定为 light 视图刷新；完整记录请直接调用 AppData.practice.list()');
     }
@@ -21613,7 +21596,7 @@ async function listCanonicalPracticeRecords() {
 }
 
 async function listCanonicalPracticeRecordSummaries() {
-    const summaries = await window.AppData.practice.list({ projection: 'light' });
+    const summaries = await window.AppData.practice.list({ projection: 'light', insightLimit: 10 });
     return Array.isArray(summaries) ? summaries : [];
 }
 
@@ -24038,10 +24021,6 @@ async function filterByType(type, examIndexOverride = null, renderRequestId = nu
             }
         }
 
-        // 触发滑块指示器同步
-        if (typeof window.updateSegmentedIndicators === 'function') {
-            setTimeout(window.updateSegmentedIndicators, 10);
-        }
 
         // 保留活动搜索与新类型筛选的交集。
         return await renderBrowseResultsForState(examIndex, activeRequestId, {
@@ -24672,10 +24651,6 @@ function filterRecordsByType(type) {
         }
     }
 
-    // 触发滑块指示器同步
-    if (typeof window.updateSegmentedIndicators === 'function') {
-        setTimeout(window.updateSegmentedIndicators, 10);
-    }
 
     startPracticeRecordsSyncInBackground('record-type-filter', { forceRender: true });
 }

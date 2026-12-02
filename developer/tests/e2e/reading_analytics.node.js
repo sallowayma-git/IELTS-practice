@@ -134,7 +134,11 @@ try {
         // then compare only the product invariants required across a library
         // switch.
         await page.locator('#practice-custom-card [aria-label="配置自定义组件"]').click();
+        assert.equal(await page.locator('#practice-custom-card .practice-custom-card__front').isVisible(), false);
+        assert.equal(await page.locator('#practice-custom-card .practice-trend-card__back').isVisible(), true);
         await page.locator('#practice-custom-card [data-practice-widget="parts"]').click();
+        assert.equal(await page.locator('#practice-custom-card .practice-custom-card__front').isVisible(), true);
+        assert.equal(await page.locator('#practice-custom-card .practice-trend-card__back').isVisible(), false);
         // Regression (PR #192 review): the author display:grid rule used to
         // beat the UA [hidden] rule, so listening kept all three score rows
         // visible (with stale reading scores) beside the reading-only
@@ -184,6 +188,16 @@ try {
         assert.equal(await page.locator('#practice-accuracy-label').innerText(), '加权平均正确率');
         assert.equal(await page.locator('#avg-score').innerText(), '72.5%');
         await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const mobileRows = await page.locator('.practice-history-list .history-record-item').evaluateAll(nodes =>
+            nodes.slice(0, 3).map(node => ({ left: node.getBoundingClientRect().left,
+                width: node.getBoundingClientRect().width, top: node.getBoundingClientRect().top,
+                height: node.getBoundingClientRect().height, transition: getComputedStyle(node).transitionProperty })));
+        assert.ok(mobileRows.length >= 2);
+        assert.ok(Math.abs(mobileRows[0].left - mobileRows[1].left) <= 1, 'mobile rows must form one column');
+        assert.ok(mobileRows[1].top - mobileRows[0].top >= mobileRows[0].height - 1, 'mobile rows must not overlap');
+        assert.ok(mobileRows.every(row => !/\b(all|top|left|width|height)\b/.test(row.transition)),
+            'virtualized rows must never animate layout coordinates during navigation or resize');
         await panel.screenshot({ path: path.join(reports, `reading-analytics-${mode}-mobile.png`) });
         assert.equal(await panel.evaluate(element => element.getBoundingClientRect().right <= innerWidth + 1), true);
         await page.evaluate(() => window.AppData.practice.clear());

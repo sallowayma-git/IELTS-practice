@@ -3563,7 +3563,7 @@ body.blue-dark-mode .interrupted-history {
     border-radius: var(--border-radius-lg);
     border: 2px solid #737373;
     box-shadow: var(--shadow-lg);
-    transition: all var(--transition-normal);
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;
     margin-bottom: 0;
     position: relative;
     backdrop-filter: blur(10px);
@@ -8005,7 +8005,7 @@ body[data-bg-theme="ascii-flower"] .hero-nav__btn.active {
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
 }
 
-body[data-bg-theme="ascii-flower"] .hero-nav__liquid-indicator {
+body[data-bg-theme="ascii-flower"] .hero-nav__btn.active {
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.02)) !important;
     box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.2) !important;
@@ -8016,7 +8016,8 @@ body[data-bg-theme="ascii-flower"] .shui-segmented-control {
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
-body[data-bg-theme="ascii-flower"] .shui-segmented-indicator {
+body[data-bg-theme="ascii-flower"] .shui-segmented-btn.active,
+body[data-bg-theme="ascii-flower"] .shui-segmented-btn[aria-pressed="true"] {
     background: rgba(255, 255, 255, 0.12) !important;
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.1) !important;
