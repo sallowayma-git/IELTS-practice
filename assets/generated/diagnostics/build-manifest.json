@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:bfdbf00357f17522a6436cad53a3ea44e3fa87b2f8e22cccddaa3b979e2fc366",
+  "buildId": "sha256:c2f226a1d2769869852c8cce301302886a53630817f19f487275d4ba24c03de0",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -530,7 +530,7 @@
     },
     {
       "path": "css/folder-sync.css",
-      "sha256": "28e5e1717e0cd2921b0497ac6bf6f06cffca4e946f0f0d6e4d8380eaecf84fa6"
+      "sha256": "c0e637e9bd83647fe79659adf6087f12823da9785f96c1eb838dac6dad8861c6"
     },
     {
       "path": "css/heroui-bridge.css",

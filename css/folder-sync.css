@@ -13,7 +13,8 @@
 #folder-sync-setup-guide { display: grid; gap: 14px; }
 #folder-sync-startup-dialog {
     box-sizing: border-box;
-    width: 100%;
+    /* Cover the viewport, including the root's reserved scrollbar gutter. */
+    width: 100vw;
     height: 100%;
     max-width: none;
     max-height: none;
