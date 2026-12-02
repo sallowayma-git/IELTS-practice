@@ -9,12 +9,12 @@
   "meta": {
     "title": "Tunnelling under the Thames",
     "category": "P1",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】/",
     "legacyFilename": "29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.html",
     "questionIntroHtml": "<h3>Questions 1–13</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.pdf",
-    "ieltsHtml": "IELTS/P1/Tunnelling under the Thames.html"
+    "ieltsHtml": "IELTS/P1/Tunnelling under the Thames.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-022.tunnelling-thames",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-022.tunnelling-thames.v2.wave3c",
+        "contentVersion": "1.0.0-b002.wave3c.t76r1.instructions-20261007-r1.61fa91584eeb3cf2e54c7a37f3a102ee60984f8282fa81fd9c415cb7c45e603a.official-instructions-20261007-r2.bc2ddc3cf2790fe065b0b94055888e90da7871a95cff3d2276a42ebefa174b60.catalog-20261201-r1",
+        "partId": "part.b002.p1-022",
+        "sourcePackageSha256": "289ca6abffe888d675c142e2081fa6782541f381177ef9c9c11b0020c70bb806"
+      },
+      "semanticSha256": "69e64f8d73c89055daf353055d5ac8b03f541e9ec108bf0206a3fffed0dce183"
+    }
   },
   "audit": {
     "matchStatus": "matched",

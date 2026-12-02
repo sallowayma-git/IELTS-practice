@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "227. P1 - The Whale Goes to Court 鲸鱼油.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/227. P1 - The Whale Goes to Court 鲸鱼油/227. P1 - The Whale Goes to Court 鲸鱼油.html",
     "pdf": "ReadingPractice/PDF/227. P1 - The Whale Goes to Court 鲸鱼油.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b002.p1-025.whale-goes-to-court",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-025.whale-goes-to-court.v2.wave3c",
+        "contentVersion": "1.0.0-b002.wave3c.t76r1.instructions-20261007-r1.c51ea05689b51d3e7086e211fd263ee2f2712b554a54da4bb334f656562b88d3.official-instructions-20261007-r2.7e6acda19d7b2588888f9970363923a7dffdeab776e0e3e0334d9005752ec454",
+        "partId": "part.b002.p1-025",
+        "sourcePackageSha256": "51de8764a5074df02681eb616c4eec2a7999226238b0e8c941ba93af227d2187"
+      },
+      "semanticSha256": "d729a18699d67fc83931873c4c950cd6fe571a37cfd115d14a5ae9165e1a348b"
+    }
   },
   "audit": {
     "matchStatus": "word_docx_visual_answer_verified",

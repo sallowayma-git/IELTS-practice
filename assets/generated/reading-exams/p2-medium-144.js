@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/55. P2 - The plan to bring an asteroid to Earth 捕获小行星【次】/",
     "legacyFilename": "55. P2 - The plan to bring an asteroid to Earth 捕获小行星【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/55. P2 - The plan to bring an asteroid to Earth 捕获小行星【次】/55. P2 - The plan to bring an asteroid to Earth 捕获小行星【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/55. P2 - The plan to bring an asteroid to Earth 捕获小行星【次】/55. P2 - The plan to bring an asteroid to Earth 捕获小行星【次】.pdf",
-    "ieltsHtml": "IELTS/P2/The plan to bring an asteroid to Earth.html"
+    "ieltsHtml": "IELTS/P2/The plan to bring an asteroid to Earth.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-034.asteroid-earth",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-034.asteroid-earth.v2.wave2",
+        "contentVersion": "1.0.0-b005.wave2.review-v039.t76r1.instructions-20261007-r1.0973163d2ef279b963440257c7357befabaa79cbb53ed3a1fcd47bf1b31ce946.official-instructions-20261007-r2.3ef8d34ee245bf79bda55a640b47995d54be8a1089e821699d4287529d554e87",
+        "partId": "part.b005.p2-034",
+        "sourcePackageSha256": "507ac1299a26a7486f6d37c016576f3e9fdd265ee0d0fc458784072ce4f21446"
+      },
+      "semanticSha256": "c1efde9590d0cb34f0bf7fe554c2968912925d18bdd8b5ba7951173dc2b91af6"
+    }
   },
   "audit": {
     "matchStatus": "matched",

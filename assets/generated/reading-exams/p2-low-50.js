@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/143. P2 - Jellyfish – The Dominant Species 水母·海洋中的优势物种/",
     "legacyFilename": "143. P2 - Jellyfish – The Dominant Species 水母·海洋中的优势物种.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -87,7 +87,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/143. P2 - Jellyfish – The Dominant Species 水母·海洋中的优势物种/143. P2 - Jellyfish – The Dominant Species 水母·海洋中的优势物种.html",
     "pdf": "ReadingPractice/PDF/143. P2 - Jellyfish – The Dominant Species 水母·海洋中的优势物种.pdf",
-    "ieltsHtml": "IELTS/P2/Jellyfish – The Dominant Species.html"
+    "ieltsHtml": "IELTS/P2/Jellyfish – The Dominant Species.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p2-022.jellyfish-dominant-species",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p2-022.jellyfish-dominant-species.v2.wave3",
+        "contentVersion": "1.0.0-b007.wave3.v0215.v0216.review-v0310.t76r1.instructions-20261007-r1.64ccdd605d007eee04479f7b13f4c7a9e47d0611830bcd66fbbb33418d34d57b.official-instructions-20261007-r2.9218a1da8bfc16a7e34a9ecd6a1a365902a62978ba0aa69338139e72ad9f305e",
+        "partId": "part.b007.p2-022",
+        "sourcePackageSha256": "c439de9cae966051b9577b39db2e9757c1faf8f071a172014f4e870749d310b2"
+      },
+      "semanticSha256": "924c2f8acb5f2c8031bba9fa3e65ef4aaaee8f5c733b68c27e0c655bb52bdcc2"
+    }
   },
   "audit": {
     "matchStatus": "matched",

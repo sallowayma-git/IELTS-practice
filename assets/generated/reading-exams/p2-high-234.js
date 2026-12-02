@@ -12,7 +12,7 @@
     "frequency": "high",
     "sourceDoc": "P2 - How do plants talk to each other(2).docx",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -79,7 +79,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": null,
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b004.p2-020.plants-talk",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-020.plants-talk.v2.wave2",
+        "contentVersion": "1.0.0-b004.wave2.review-v0310.t76r1.instructions-20261007-r1.7d46bd61309dfacffec78fbc516b6bcace1b7dc884f9685b6f4611e8f1ecedf1.official-instructions-20261007-r2.ebf26cea00d04e743297a95c30ada27a6d8e4f6d48eac19df2e6283e85263914",
+        "partId": "part.b004.p2-020",
+        "sourcePackageSha256": "0662c33294750f1805215ad7ba13cd5ffb12e762501e49aba7a6f6e0e056c67a"
+      },
+      "semanticSha256": "073db610ebeb8a8ec27aad0a2a23b597534ab41979bf6f05cd40ea67c9753d82"
+    }
   },
   "audit": {
     "matchStatus": "imported_docx_visual_answer_verified",

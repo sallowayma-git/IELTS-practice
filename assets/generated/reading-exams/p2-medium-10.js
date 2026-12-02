@@ -9,12 +9,12 @@
   "meta": {
     "title": "A study of western celebrity 西方名人",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "107. P2 - A study of western celebrity 西方名人【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/107. P2 - A study of western celebrity 西方名人【次】/",
     "legacyFilename": "107. P2 - A study of western celebrity 西方名人【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/107. P2 - A study of western celebrity 西方名人【次】/107. P2 - A study of western celebrity 西方名人【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/107. P2 - A study of western celebrity 西方名人【次】/107. P2 - A study of western celebrity 西方名人【次】.pdf",
-    "ieltsHtml": "IELTS/P2/A study of western celebrity.html"
+    "ieltsHtml": "IELTS/P2/A study of western celebrity.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-017.western-celebrity",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-017.western-celebrity.v2.wave5",
+        "contentVersion": "1.0.0-b004.wave5.review-v0310.t76r1.instructions-20261007-r1.26a1028dd4c134350660b1a95d60a3947453e98e111c5589f4c7999c8a21c2ff.official-instructions-20261007-r2.5b0272165d3f55aa3279731f72fed8209d99837c101efae61675d200b5254ba0.catalog-20261201-r1",
+        "partId": "part.b004.p2-017",
+        "sourcePackageSha256": "953b96c5a88fb3d1d55bc78149b2c8078fa7fcb34bd328c37400150b2a86498a"
+      },
+      "semanticSha256": "bdf983a889e945d2a7474e31b98281e8561da8345818a4b452f41221d33f6345"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Importance of Law 法律的意义",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "112. P2 - The Importance of Law 法律的意义【高】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/112. P2 - The Importance of Law 法律的意义【高】/",
     "legacyFilename": "112. P2 - The Importance of Law 法律的意义【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/112. P2 - The Importance of Law 法律的意义【高】/112. P2 - The Importance of Law 法律的意义【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/112. P2 - The Importance of Law 法律的意义【高】/112. P2 - The Importance of Law 法律的意义【高】.pdf",
-    "ieltsHtml": "IELTS/P2/The Importance of Law.html"
+    "ieltsHtml": "IELTS/P2/The Importance of Law.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-015.the-importance-of-law",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-015.the-importance-of-law.v2.wave5",
+        "contentVersion": "1.0.0-b004.wave5.review-v039.t76r1.instructions-20261007-r1.5199cefd9f13c408bc4f53545b90b40416c7b8db84479a46ccd254f7ecbf78ff.official-instructions-20261007-r2.b98b5998cbace512fc1e0f3cd30373cdf764d9e5b4199fc2018fd9eae1319c9a.catalog-20261201-r1",
+        "partId": "part.b004.p2-015",
+        "sourcePackageSha256": "61ff0366599f7e3ef2d5fe843f4b875eccf9a312a8f3e8148dd5fadbd804de3e"
+      },
+      "semanticSha256": "c86dcfd9f6652eb51f4b17948b187212e5e72363f48042a40be798c17d8a6dee"
+    }
   },
   "audit": {
     "matchStatus": "matched",

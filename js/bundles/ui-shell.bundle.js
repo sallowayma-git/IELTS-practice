@@ -1049,6 +1049,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
             this.attempts = new Map();
             this.queue = [];
             this.overflow = 0;
+            this.noticesDismissed = false;
             this.root = null;
             this.cardNodes = new Map();
             this.renderTask = null;
@@ -1102,6 +1103,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
                     regrouped = true;
                 }
                 if (item) {
+                    if (!item.dismissed) this.noticesDismissed = false;
                     if (item.event.eventId === event.eventId) {
                         if (item.key !== key) { item.operation = undefined; item.actionStatus = ''; }
                         item.event = event;
@@ -1294,6 +1296,14 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
                 this.root.appendChild(this.cards);
                 this.historyButton = button('查看诊断历史', () => this.openHistory());
                 this.root.appendChild(this.historyButton);
+                this.root.appendChild(button('关闭提示', () => {
+                    for (const item of this.groups.values()) {
+                        if (item.kind === 'persistent') item.dismissed = true;
+                    }
+                    this.overflow = 0;
+                    this.noticesDismissed = true;
+                    this.render();
+                }));
             }
             const focused = global.document.activeElement;
             const focusId = this.cards.contains(focused) ? focused?.getAttribute('data-incident') : null;
@@ -1327,6 +1337,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
             const hidden = Math.max(0, active.length - LIMITS.notices) + this.overflow;
             const text = active.length || this.overflow ? '有操作异常需要查看。' + (hidden ? '另有 ' + hidden + ' 项，请查看诊断历史。' : '') : '提示已关闭，诊断历史仍可查看。';
             if (this.announcement.textContent !== text) this.announcement.textContent = text;
+            this.root.hidden = this.noticesDismissed && active.length === 0 && this.overflow === 0;
             this.refreshDialog();
         }
 

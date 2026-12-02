@@ -9,12 +9,12 @@
   "meta": {
     "title": "The History of the Pencil 铅笔的历史（流程图版）",
     "category": "P1",
-    "frequency": "high",
+    "frequency": "low",
     "pdfFilename": "231. P1 - The History of the Pencil 铅笔的历史（流程图版）.pdf",
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "231. P1 - The History of the Pencil 铅笔的历史（流程图版）.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -51,7 +51,7 @@
     },
     {
       "groupId": "group-3",
-      "kind": "flow_chart_completion",
+      "kind": "summary_completion",
       "questionIds": [
         "q9",
         "q10",
@@ -59,7 +59,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q9-10-11-12-13-anchor\"><h4>Questions 9-13</h4><p>Complete the flow-chart below.</p><p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p><p>Write your answers in boxes 9-13 on your answer sheet.</p><div class=\"flow-chart\"><h5>How pencils are manufactured today</h5><p>Graphite and clay are separately crushed to form powders, then <strong>9</strong> <input class=\"blank\" name=\"q9\" type=\"text\"> and dried.</p><p>The graphite and clay powders are combined with water.</p><p>The mixture is shaped into long sticks; then, the sticks are dried, and <strong>10</strong> <input class=\"blank\" name=\"q10\" type=\"text\">.</p><p>The sticks are dipped into <strong>11</strong> <input class=\"blank\" name=\"q11\" type=\"text\">.</p><p>The sticks are put into <strong>12</strong> <input class=\"blank\" name=\"q12\" type=\"text\"> in a wooden plank and another plank is fixed on top.</p><p>The whole thing is cut into individual pencils.</p><p>The pencils are <strong>13</strong> <input class=\"blank\" name=\"q13\" type=\"text\"> or painted.</p></div></div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 9–13</h4><p>Complete the flow-chart. Write ONE WORD ONLY from the text for each answer.</p><h5>How pencils are manufactured today</h5><p>Graphite and clay are separately crushed to form powders, then <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"> and dried.</p><p aria-hidden=\"true\">↓</p><p>the graphite and clay powders are combined with water</p><p aria-hidden=\"true\">↓</p><p>the mixture is shaped into long sticks</p><p aria-hidden=\"true\">↓</p><p>then, the sticks are dried, and <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"></p><p aria-hidden=\"true\">↓</p><p>the sticks are dipped into <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"></p><p aria-hidden=\"true\">↓</p><p>the sticks are put into <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> in a wooden plank and another plank is fixed on top</p><p aria-hidden=\"true\">↓</p><p>the whole assembly is cut into individual pencils</p><p aria-hidden=\"true\">↓</p><p>the pencils are <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> or painted</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -80,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": "ReadingPractice/PDF/231. P1 - The History of the Pencil 铅笔的历史（流程图版）.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b002.pencil.flow-chart",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.pencil.flow-chart.p1.v2.wave1b",
+        "contentVersion": "1.0.0-b002.wave1b.t76r1.instructions-20261007-r1.43474c4461b0f0ab9ee4d336625f85face8896ce4ffdf20769eabaa13eb09a0e.official-instructions-20261007-r2.295d1a5f8492db77fd5a8023cc793f05272815e594a2e0d6e7d62c300f8cdc1f.catalog-20261201-r1",
+        "partId": "part.b002.pencil.flow-chart.p1",
+        "sourcePackageSha256": "03358aacc6a0956db2901a9a568c1e7cd63c4de169f033c508f84f39966fdfbd"
+      },
+      "semanticSha256": "827ff0b373fb9f9ed223f47bc0a343d6d49a369548cf1fad7806366c24774ca3"
+    }
   },
   "audit": {
     "matchStatus": "word_docx_visual_answer_verified",

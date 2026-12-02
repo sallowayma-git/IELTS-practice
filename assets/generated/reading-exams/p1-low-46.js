@@ -9,12 +9,12 @@
   "meta": {
     "title": "Sydney Opera House 悉尼歌剧院",
     "category": "P1",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "14. P1 - Sydney Opera House 悉尼歌剧院.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/14. P1 - Sydney Opera House 悉尼歌剧院/",
     "legacyFilename": "14. P1 - Sydney Opera House 悉尼歌剧院.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/14. P1 - Sydney Opera House 悉尼歌剧院/14. P1 - Sydney Opera House 悉尼歌剧院.html",
     "pdf": "ReadingPractice/PDF/14. P1 - Sydney Opera House 悉尼歌剧院.pdf",
-    "ieltsHtml": "IELTS/P1/Sydney Opera House.html"
+    "ieltsHtml": "IELTS/P1/Sydney Opera House.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-017.sydney-opera-house",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-017.sydney-opera-house.v2.wave2b",
+        "contentVersion": "1.0.0-b002.wave2b.t76r1.instructions-20261007-r1.4644c0a29094905613e713a37cc16ca3520168554b8fb91b68adf81e506837c8.official-instructions-20261007-r2.5458190c75d451e77ce8ba1bdafda235ce104994734058decb2c7138dc3cc30f.catalog-20261201-r1",
+        "partId": "part.b002.p1-017",
+        "sourcePackageSha256": "2a1447c4bb4d6ef0c2fe5876e232d37e1d72088e75b3aca5971c6b62e3c5d8bd"
+      },
+      "semanticSha256": "7d8f066df43db7fb04832319ad70c968efd2e395da3bd81b89b4dce11523de5f"
+    }
   },
   "audit": {
     "matchStatus": "matched",

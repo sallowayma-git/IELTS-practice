@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/46. P2 - Roller coaster 过山车【高】/",
     "legacyFilename": "46. P2 - Roller coaster 过山车【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/46. P2 - Roller coaster 过山车【高】/46. P2 - Roller coaster 过山车【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/46. P2 - Roller coaster 过山车【高】/46. P2 - Roller coaster 过山车【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Roller coaster.html"
+    "ieltsHtml": "IELTS/P2/Roller coaster.html",
+    "passageRelease": {
+      "passageId": "passage.diagram.roller",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.roller-coaster.p2.v2.wave3",
+        "contentVersion": "1.0.0-b001.wave3.review-v039.t76r1.instructions-20261007-r1.c73f30eaaf4a8bcd97ca2f102e207f974bbdece4d0d2acc648689398b054c47a.official-instructions-20261007-r2.9e3b22e0199d9475220a35248f111fb75c188f6143ddbe750c06765bec317a3a",
+        "partId": "part.diagram.roller",
+        "sourcePackageSha256": "38af9d9dbb8ff02ca1c770cde8415b8e8c1a57db00f2a70d97b1f96d68ffa1d0"
+      },
+      "semanticSha256": "097b3ecb53ed23628bcd17b1f3643621a9340b3c91a9af5e35dd09e837d233bd"
+    }
   },
   "audit": {
     "matchStatus": "matched",

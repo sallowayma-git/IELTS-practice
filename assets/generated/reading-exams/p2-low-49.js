@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/142. P2 - Born to Trade 交易的本能/",
     "legacyFilename": "142. P2 - Born to Trade 交易的本能.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/142. P2 - Born to Trade 交易的本能/142. P2 - Born to Trade 交易的本能.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/142. P2 - Born to Trade 交易的本能/",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b008.p2-062.born-to-trade",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p2-062.born-to-trade.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.review-v039.instructions-20261007-r1.c4d827d791fd3c6db99f34d460a1ae1f0fa1dbfceee1827b9432b3a377ab45be.official-instructions-20261007-r2.ca86f51f7713b9bae067328356971a050eac0f8b4dab6806ec45cd0b16d72501",
+        "partId": "part.b008.p2-062",
+        "sourcePackageSha256": "6b916e722d4f586c0583b78ef06f696290e771b52f2ef9649c8639e20ee0a294"
+      },
+      "semanticSha256": "7492c4b397288f3d3ee646a30a7d2795e1206240cbda286455ad45e16330ab03"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

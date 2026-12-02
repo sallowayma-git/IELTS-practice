@@ -37,6 +37,17 @@ try {
         const fresh = async () => { await page.goto(url); await page.locator('#origin').focus(); };
         try {
             await fresh();
+            const dismissId = await page.evaluate(() => reportFailure({ persistence: { operation: 'not-committed' } }));
+            await page.getByRole('button', { name: '关闭提示', exact: true }).click();
+            assert.equal(await page.locator('#incident-notifications').isVisible(), false);
+            assert.equal(await page.evaluate(id => AppDiagnostics.getIncident(id)?.persistence.operation, dismissId), 'not-committed');
+            await page.evaluate(id => center.show(id), dismissId);
+            assert.equal(await page.locator('#incident-notifications').isVisible(), false, 'same dismissed incident stays hidden');
+            await page.evaluate(() => reportFailure({ code: 'DATA_IMPORT_FAILED', action: 'import', persistence: { operation: 'not-committed' } }));
+            await page.locator('.incident-notice').waitFor();
+            assert.equal(await page.locator('#incident-notifications').isVisible(), true, 'new incidents remain visible');
+            record('direct-dismiss-hides-notice-retains-history-and-allows-new-incidents');
+            await fresh();
             const critical = await page.evaluate(() => {
                 showMessage('<img src=x onerror="window.PWNED=true">', 'warning', 20);
                 const id = reportFailure();

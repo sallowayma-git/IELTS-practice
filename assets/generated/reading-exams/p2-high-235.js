@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "235. P2 - The return of the black-footed ferret 黑足鼬.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": "ReadingPractice/PDF/235. P2 - The return of the black-footed ferret 黑足鼬.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b004.p2-013.ferret",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-013.ferret.v2.wave1",
+        "contentVersion": "1.0.0-b004.wave1.t76r1.instructions-20261007-r1.e79365f3ed8e5f69a0f71f258d1b15d305d4d2b30c4f8686b00e87adc0570b7a.official-instructions-20261007-r2.3e1dc4628de9731f0e84bb3b71d12be4203a52cb56dd883177f485b7186b8195",
+        "partId": "part.b004.p2-013",
+        "sourcePackageSha256": "76c098054666b4517f4cc91b1867cd6d8bf8aafa561d685e031c820c8ac911fc"
+      },
+      "semanticSha256": "08b2d7c992785b520179aa0dea327e6e266fcc20c001300fb6c3038aeeb5dae4"
+    }
   },
   "audit": {
     "matchStatus": "pdf_visual_answer_verified",

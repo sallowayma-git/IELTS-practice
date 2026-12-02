@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/125. P1 - Investing in the Future 投资未来/",
     "legacyFilename": "125. P1 - Investing in the Future 投资未来.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/125. P1 - Investing in the Future 投资未来/125. P1 - Investing in the Future 投资未来.html",
     "pdf": "ReadingPractice/PDF/125. P1 - Investing in the Future 投资未来.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b002.p1-034.investing-in-the-future",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-034.investing-in-the-future.v2.wave1a",
+        "contentVersion": "1.0.0-b002.wave1a.t76r1.instructions-20261007-r1.5fa2a2e3b070bce0a04a829125c6b271d258844d2e274ee1a25b2f6fc4866198.official-instructions-20261007-r2.ed9f111dd5e3de9d2b716f701e54a9c06c06d0fd84a7cb7c89718f9b5f7b5576",
+        "partId": "part.b002.p1-034",
+        "sourcePackageSha256": "7ea3f5bb08df7ce01dcaaa4b1512faf5ffb1d2b0454aae511a5acbda154dd4c4"
+      },
+      "semanticSha256": "1f17a644ef1105ee1cac404b27e6da22cfee8df8774bfcd549985efbd242f837"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

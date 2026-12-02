@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/2. P1 - A survivor’s story 新西兰猫头鹰【高】/",
     "legacyFilename": "2. P1 - A survivor’s story 新西兰猫头鹰【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -43,7 +43,7 @@
     },
     {
       "groupId": "group-2",
-      "kind": "sentence_completion",
+      "kind": "summary_completion",
       "questionIds": [
         "q8",
         "q9",
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q8-9-10-11-12-13-anchor\">\n        <h4>Questions 8–13</h4>\n        <p>Complete the notes below.</p>\n        <p>Choose <strong>ONE WORD AND/OR A NUMBER</strong> from the passage for each answer.</p>\n\n        <div class=\"notes-completion\">\n          <h4>The Morepork</h4>\n          <ul>\n            <li>\n              <strong>Appearance</strong>\n              <ul>\n                <li>approximately <strong>8</strong> <input type=\"text\" id=\"q8_input\" name=\"q8\"> in length</li>\n                <li>feathers with fringes to enable quiet flight</li>\n              </ul>\n            </li>\n            <li>\n              <strong>Nesting</strong>\n              <ul>\n                <li>nests in trees, plants or spaces in roots and <strong>9</strong> <input type=\"text\" id=\"q9_input\" name=\"q9\">\n                </li>\n                <li>after about 35 days, baby moreporks are capable of leaving the nest</li>\n              </ul>\n            </li>\n            <li>\n              <strong>Hunting</strong>\n              <ul>\n                <li>transports its prey using its <strong>10</strong> <input type=\"text\" id=\"q10_input\" name=\"q10\"></li>\n                <li>can be chased away by other birds during the <strong>11</strong> <input type=\"text\" id=\"q11_input\" name=\"q11\">\n                </li>\n                <li>attacked <strong>12</strong> <input type=\"text\" id=\"q12_input\" name=\"q12\"> that had been introduced to Motuora\n                  Island</li>\n              </ul>\n            </li>\n            <li>\n              <strong>Threats</strong>\n              <ul>\n                <li>may be exposed to <strong>13</strong> <input type=\"text\" id=\"q13_input\" name=\"q13\"> in their prey</li>\n              </ul>\n            </li>\n          </ul>\n        </div>\n      </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 8–13</h4><p>Complete the notes. Write ONE WORD AND/OR A NUMBER from the text for each answer.</p><h5>The Morepork</h5><h5>Appearance</h5><p>approximately <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\"> in length</p><p>Feathers with fringes enable quiet flight.</p><h5>Nesting</h5><p>nests in trees, plants or spaces in roots and <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"></p><p>After about 35 days, baby moreporks are capable of leaving the nest.</p><h5>Hunting</h5><p>transports its prey using its <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"></p><p>can be chased away by other birds during the <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"></p><p>attacked <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> that had been introduced to Motuora Island</p><h5>Threats</h5><p>may be exposed to <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> in their prey</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -73,7 +74,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/2. P1 - A survivor’s story 新西兰猫头鹰【高】/2. P1 - A survivor’s story 新西兰猫头鹰【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/2. P1 - A survivor’s story 新西兰猫头鹰【高】/2. P1 - A survivor’s story 新西兰猫头鹰【高】.pdf",
-    "ieltsHtml": "IELTS/P1/A survivor’s story.html"
+    "ieltsHtml": "IELTS/P1/A survivor’s story.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-003.survivor-story",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-003.survivor-story.v2.wave2a",
+        "contentVersion": "1.0.0-b002.wave2a.t76r1.instructions-20261007-r1.17ac870de2fb90cf2508dce599030c1884306140aa273470a169cdfe821516b8.official-instructions-20261007-r2.cefb98fd378d21c97bad25eb668357b5fc4d4070cb8b5d6c2b4cc021c74dd364",
+        "partId": "part.b002.p1-003",
+        "sourcePackageSha256": "d763fc7012e63c2a4ef6f977cc4f38b0fe4bac5f2709b7bc347550ab07860e56"
+      },
+      "semanticSha256": "3c8bb71d0c06bb66705a952fd7cc59232e94503466731e81cd733dd9aa035eac"
+    }
   },
   "audit": {
     "matchStatus": "matched",

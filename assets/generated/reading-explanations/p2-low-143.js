@@ -12,7 +12,13 @@
     "category": "P2",
     "sourceDoc": "P2 33-59之_副本.md",
     "noteType": "总结",
-    "matchedTitle": "The impact of invasive species 入侵物种的影响"
+    "matchedTitle": "The impact of invasive species 入侵物种的影响",
+    "passageReleaseSource": {
+      "packageId": "package.b005.p2-051.invasive-species.v2.wave4",
+      "contentVersion": "1.0.0-b005.wave4.review-v0310.t76r1.instructions-20261007-r1.0b4a5cd071d51eeb23f55da258abc0ad693afad6bb0b757b254595e057d5c654.official-instructions-20261007-r2.0f5e0fa51ecab7764cd3558294649e6f0e1bc469363803baa3629bc19b77155e",
+      "partId": "part.b005.p2-051",
+      "sourcePackageSha256": "a4f51a612b8864bc20ce37555f40c859a70d7fd669b2f5c2cfddfcfa7240e4a1"
+    }
   },
   "passageNotes": [
     {
@@ -50,8 +56,11 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 段落匹配（Questions 14–19：Which paragraph contains the following information?）",
-      "mode": "group",
+      "sectionTitle": "Questions 14–19",
+      "questionRange": {
+        "start": 14,
+        "end": 19
+      },
       "items": [
         {
           "questionNumber": 14,
@@ -84,57 +93,72 @@
           "questionId": "q6"
         }
       ],
-      "questionRange": {
-        "start": 14,
-        "end": 19
-      },
-      "text": "答案：C\n解析：定位 Paragraph C 中 “Humans have always transferred a variety of species from one region to another”，明确提到 “人类历史上一直迁移物种”，与题干对应，因此答案为 C。\n答案：E\n解析：定位 Paragraph E 中 “when the invading jellyfish underwent a population explosion in the space of just six years, the entire marine ecosystem was transformed”，明确提到 “六年内生态系统剧变”，与题干对应，因此答案为 E。\n答案：H\n解析：定位 Paragraph H 中 “plant native plants... learn to identify invasive species... regularly cleaning clothing, boots, boats...”，详细列举个人可采取的限制措施，与题干对应，因此答案为 H。\n答案：F\n解析：定位 Paragraph F 中 “The impact of the water hyacinth on native water plants is largely unstudied, as is unfortunately the case for most ecosystems invaded by new plant species”，明确提到 “水葫芦影响研究缺失”，与题干对应，因此答案为 F。\n答案：G\n解析：定位 Paragraph G 中 “ordinary people outside the scientific community have a very limited understanding of the threat posed by invasive species”，明确提到 “公众认知有限”，与题干对应，因此答案为 G。\n答案：D\n解析：定位 Paragraph D 中 “Some scientists have even argued that in these cases the introduction enhances the diversity of animal and plant life in that specific area”，明确提到 “部分引入物种增加区域生物多样性”，与题干对应，因此答案为 D。"
+      "text": "（1）题目 14：a suggestion that people have moved numerous species across the globe throughout history（提及人类历史上不断在全球迁移物种）\n答案：C\n解析：定位 Paragraph C 中 “Humans have always transferred a variety of species from one region to another”，明确提到 “人类历史上一直迁移物种”，与题干对应，因此答案为 C。\n\n（2）题目 15：an example of how an ecosystem can be damaged very rapidly（生态系统快速受损的例子）\n答案：E\n解析：定位 Paragraph E 中 “when the invading jellyfish underwent a population explosion in the space of just six years, the entire marine ecosystem was transformed”，明确提到 “六年内生态系统剧变”，与题干对应，因此答案为 E。\n\n（3）题目 16：a description of what can be done to restrict the spread of invasive species（限制入侵物种扩散的措施描述）\n答案：H\n解析：定位 Paragraph H 中 “plant native plants... learn to identify invasive species... regularly cleaning clothing, boots, boats...”，详细列举个人可采取的限制措施，与题干对应，因此答案为 H。\n\n（4）题目 17：a reference to the lack of research on the effects of some invasive species（提及对部分入侵物种影响的研究缺失）\n答案：F\n解析：定位 Paragraph F 中 “The impact of the water hyacinth on native water plants is largely unstudied, as is unfortunately the case for most ecosystems invaded by new plant species”，明确提到 “水葫芦影响研究缺失”，与题干对应，因此答案为 F。\n\n（5）题目 18：a mention of a current lack of public awareness of the problem of invasive species（提及当前公众对入侵物种问题的认知不足）\n答案：G\n解析：定位 Paragraph G 中 “ordinary people outside the scientific community have a very limited understanding of the threat posed by invasive species”，明确提到 “公众认知有限”，与题干对应，因此答案为 G。\n\n（6）题目 19：an indication that an introduced species may benefit a specific ecosystem（提及引入物种可能对特定生态系统有益）\n答案：D\n解析：定位 Paragraph D 中 “Some scientists have even argued that in these cases the introduction enhances the diversity of animal and plant life in that specific area”，明确提到 “部分引入物种增加区域生物多样性”，与题干对应，因此答案为 D。"
     },
     {
-      "sectionTitle": "2. 多选题（Questions 20–21：Choose TWO letters）",
-      "mode": "per_question",
-      "items": [],
+      "sectionTitle": "Questions 20–21",
       "questionRange": {
         "start": 20,
         "end": 21
       },
-      "text": "题目：Which TWO reasons for the spread of invasive species are mentioned in the text?（文中提及的入侵物种扩散的两个原因）\n答案：D、E\n选项 D：the deliberate release of non-native animals（故意放生外来动物）\n解析：定位 Paragraph C 中 “pets such as snakes or turtles which are intentionally set free into the wild”，明确提到 “故意放生宠物”，D 正确。\n- 选项 E：an extension of their geographical range as a result of global warming（全球变暖导致地理分布范围扩张）\n解析：定位 Paragraph C 中 “climate change has enabled some invasive plant species to colonise new areas”，明确提到 “气候变化（全球变暖）使植物扩张栖息地”，E 正确。\n- 排除 A：文中未提及 “消除原生有害物种”；排除 B：文中未提及 “农产品国际贸易扩张”；排除 C：文中未提及 “船舶货物检查缺失”。"
+      "items": [
+        {
+          "questionId": "q7",
+          "questionNumber": 20,
+          "text": "第20题\n答案：D（the deliberate release of non-native animals）\n对应内容：the deliberate release of non-native animals\n定位：正文 C 段，末句\n原文：Other invasive species include pets such as snakes or turtles which are intentionally set free into the wild.\n译文：其他入侵物种包括蛇或龟等宠物，它们被有意放归野外。\n解析：intentionally set free 对应 deliberate release，pets such as snakes or turtles 属于 non-native animals，因此选择“有意释放非本地动物”。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 21,
+          "text": "第21题\n答案：E（an extension of their geographical range as a result of global warming）\n对应内容：an extension of their geographical range as a result of global warming\n定位：正文 C 段，倒数第2句\n原文：climate change has enabled some invasive plant species to colonise new areas.\n译文：气候变化使一些入侵植物物种能够在新地区定殖。\n解析：climate change 对应 global warming，colonise new areas 对应 extension of geographical range，因此选择该项。"
+        }
+      ],
+      "text": "第20题\n答案：D（the deliberate release of non-native animals）\n对应内容：the deliberate release of non-native animals\n定位：正文 C 段，末句\n原文：Other invasive species include pets such as snakes or turtles which are intentionally set free into the wild.\n译文：其他入侵物种包括蛇或龟等宠物，它们被有意放归野外。\n解析：intentionally set free 对应 deliberate release，pets such as snakes or turtles 属于 non-native animals，因此选择“有意释放非本地动物”。\n\n第21题\n答案：E（an extension of their geographical range as a result of global warming）\n对应内容：an extension of their geographical range as a result of global warming\n定位：正文 C 段，倒数第2句\n原文：climate change has enabled some invasive plant species to colonise new areas.\n译文：气候变化使一些入侵植物物种能够在新地区定殖。\n解析：climate change 对应 global warming，colonise new areas 对应 extension of geographical range，因此选择该项。"
     },
     {
-      "sectionTitle": "3. 多选题（Questions 22–23：Choose TWO letters）",
-      "mode": "per_question",
-      "items": [],
+      "sectionTitle": "Questions 22–23",
       "questionRange": {
         "start": 22,
         "end": 23
       },
-      "text": "题目：Which TWO statements does the writer make about the water hyacinth?（作者关于水葫芦的哪两项表述正确）\n答案：B、D\n选项 B：It was brought to North America in the late nineteenth century.（19 世纪末被引入北美）\n解析：定位 Paragraph F 中 “imported it to a horticultural exhibition in New Orleans in 1884... planted it in many locations during the 1880s and 1890s”，明确提到 “19 世纪末引入美国（北美）”，B 正确。\n- 选项 D：Its spread has caused some practical problems in recent years.（近年来其扩散引发实际问题）\n解析：定位 Paragraph F 中 “damaging boat engines and even blocking cooling pipes for power plants, occasionally leading to massive blackouts”，明确提到 “损坏引擎、引发停电等实际问题”，D 正确。\n- 排除 A：水葫芦原产亚马逊河，A 错误；排除 C：文中未提及 “因观赏性忽视负面影响”；排除 E：文中未提及 “科学家推荐引入美国”。"
-    },
-    {
-      "sectionTitle": "4. 句子填空（Questions 24–26：ONE WORD ONLY）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 24,
-          "text": "（1）题目 24：Kudzu has reduced the \\___\\___ of certain areas in the south-east of the USA.\n题目翻译：葛藤降低了美国东南部部分地区的_\\___\\__。\n答案：biodiversity（生物多样性）\n解析：定位 Paragraph B 中 “invasive species threaten biodiversity... kudzu... replace a habitat that had a wide range of plants with a monoculture”，明确提到葛藤导致 “生物多样性降低”，因此答案为 “biodiversity”。",
-          "questionId": "q11"
+          "questionId": "q9",
+          "questionNumber": 22,
+          "text": "第22题\n答案：B（It was brought to North America in the late nineteenth century.）\n对应内容：It was brought to North America in the late nineteenth century.\n定位：正文 F 段，第2句\n原文：they imported it to a horticultural exhibition in New Orleans in 1884.\n译文：他们于1884年把它引入新奥尔良的一次园艺展览。\n解析：New Orleans 位于北美，1884 属于19世纪末，因此对应“19世纪末被带到北美”。"
         },
         {
-          "questionNumber": 25,
-          "text": "（2）题目 25：Some introduced species present a low level of threat if they remain within a small area and do not disturb the \\___\\___ of the surrounding ecosystem.\n题目翻译：部分引入物种若局限在小范围且不破坏周边生态系统的_\\___\\__，威胁程度较低。\n答案：equilibrium（平衡）\n解析：定位 Paragraph D 中 “without upsetting the ecological equilibrium of the area”，明确提到 “不破坏生态平衡”，因此答案为 “equilibrium”。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 26,
-          "text": "（3）题目 26：The effect of invasive jellyfish in the Black Sea was greater than that \\___\\___ from factories.\n题目翻译：黑海入侵水母的影响比工厂排放的_\\___\\__更大。\n答案：waste（废物）\n解析：定位 Paragraph E 中 “The Black Sea has levels of industrial waste... The jellyfish had a more serious impact... than the heavily polluted water”，明确提到 “工业废物”，因此答案为 “waste”。",
-          "questionId": "q13"
+          "questionId": "q10",
+          "questionNumber": 23,
+          "text": "第23题\n答案：D（Its spread has caused some practical problems in recent years.）\n对应内容：Its spread has caused some practical problems in recent years.\n定位：正文 F 段，倒数第2句\n原文：Today it is present around the globe, damaging boat engines and even blocking cooling pipes for power plants, occasionally leading to massive blackouts.\n译文：如今它遍布全球，会损坏船用发动机，甚至堵塞发电厂冷却管，偶尔造成大范围停电。\n解析：发动机损坏、冷却管堵塞和停电都是其传播造成的现实 practical problems，因此选择该项。"
         }
       ],
+      "text": "第22题\n答案：B（It was brought to North America in the late nineteenth century.）\n对应内容：It was brought to North America in the late nineteenth century.\n定位：正文 F 段，第2句\n原文：they imported it to a horticultural exhibition in New Orleans in 1884.\n译文：他们于1884年把它引入新奥尔良的一次园艺展览。\n解析：New Orleans 位于北美，1884 属于19世纪末，因此对应“19世纪末被带到北美”。\n\n第23题\n答案：D（Its spread has caused some practical problems in recent years.）\n对应内容：Its spread has caused some practical problems in recent years.\n定位：正文 F 段，倒数第2句\n原文：Today it is present around the globe, damaging boat engines and even blocking cooling pipes for power plants, occasionally leading to massive blackouts.\n译文：如今它遍布全球，会损坏船用发动机，甚至堵塞发电厂冷却管，偶尔造成大范围停电。\n解析：发动机损坏、冷却管堵塞和停电都是其传播造成的现实 practical problems，因此选择该项。"
+    },
+    {
+      "sectionTitle": "Questions 24–26",
       "questionRange": {
         "start": 24,
         "end": 26
       },
-      "text": "题目翻译：葛藤降低了美国东南部部分地区的_\\___\\__。\n答案：biodiversity（生物多样性）\n解析：定位 Paragraph B 中 “invasive species threaten biodiversity... kudzu... replace a habitat that had a wide range of plants with a monoculture”，明确提到葛藤导致 “生物多样性降低”，因此答案为 “biodiversity”。\n题目翻译：部分引入物种若局限在小范围且不破坏周边生态系统的_\\___\\__，威胁程度较低。\n答案：equilibrium（平衡）\n解析：定位 Paragraph D 中 “without upsetting the ecological equilibrium of the area”，明确提到 “不破坏生态平衡”，因此答案为 “equilibrium”。\n题目翻译：黑海入侵水母的影响比工厂排放的_\\___\\__更大。\n答案：waste（废物）\n解析：定位 Paragraph E 中 “The Black Sea has levels of industrial waste... The jellyfish had a more serious impact... than the heavily polluted water”，明确提到 “工业废物”，因此答案为 “waste”。"
+      "items": [
+        {
+          "questionId": "q11",
+          "questionNumber": 24,
+          "text": "第24题\n答案：biodiversity\n对应内容：biodiversity\n定位：正文 B 段，第4至5句\n原文：Above all, invasive species threaten biodiversity in many habitats. For instance, the climbing plant species kudzu (which is native to East Asia) can easily replace a habitat that had a wide range of plants with a monoculture consisting solely of kudzu\n译文：最重要的是，入侵物种威胁许多生境的生物多样性；例如，原产东亚的葛藤很容易把原本植物种类丰富的生境替换为只有葛藤的单一群落。\n解析：wide range of plants 被 monoculture 取代，说明生物多样性降低；上一句直接使用原文词 biodiversity，因此填 biodiversity。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 25,
+          "text": "第25题\n答案：equilibrium\n对应内容：equilibrium\n定位：正文 D 段，第2句\n原文：introduced species which can maintain themselves in a limited range of habitats without upsetting the ecological equilibrium of the area.\n译文：引入物种能够局限在有限生境中生存，而不破坏该地区的生态平衡。\n解析：do not disturb 对应 without upsetting，surrounding ecosystem 对应 area；ONE WORD ONLY 下填中心名词 equilibrium。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 26,
+          "text": "第26题\n答案：waste\n对应内容：waste\n定位：正文 E 段，第4句及末句\n原文：The Black Sea has levels of industrial waste which are by international standards exceptionally high.\n译文：黑海的工业废弃物水平按国际标准看异常之高。\n解析：factories 对应 industrial，空格需填其中心名词 waste；同段末句又明确水母对生态系统的影响比 heavily polluted water 更严重。"
+        }
+      ],
+      "text": "第24题\n答案：biodiversity\n对应内容：biodiversity\n定位：正文 B 段，第4至5句\n原文：Above all, invasive species threaten biodiversity in many habitats. For instance, the climbing plant species kudzu (which is native to East Asia) can easily replace a habitat that had a wide range of plants with a monoculture consisting solely of kudzu\n译文：最重要的是，入侵物种威胁许多生境的生物多样性；例如，原产东亚的葛藤很容易把原本植物种类丰富的生境替换为只有葛藤的单一群落。\n解析：wide range of plants 被 monoculture 取代，说明生物多样性降低；上一句直接使用原文词 biodiversity，因此填 biodiversity。\n\n第25题\n答案：equilibrium\n对应内容：equilibrium\n定位：正文 D 段，第2句\n原文：introduced species which can maintain themselves in a limited range of habitats without upsetting the ecological equilibrium of the area.\n译文：引入物种能够局限在有限生境中生存，而不破坏该地区的生态平衡。\n解析：do not disturb 对应 without upsetting，surrounding ecosystem 对应 area；ONE WORD ONLY 下填中心名词 equilibrium。\n\n第26题\n答案：waste\n对应内容：waste\n定位：正文 E 段，第4句及末句\n原文：The Black Sea has levels of industrial waste which are by international standards exceptionally high.\n译文：黑海的工业废弃物水平按国际标准看异常之高。\n解析：factories 对应 industrial，空格需填其中心名词 waste；同段末句又明确水母对生态系统的影响比 heavily polluted water 更严重。"
     }
   ]
 }

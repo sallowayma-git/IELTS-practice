@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/122. P1 - Footprints in the Mud 恐龙脚印【高】/",
     "legacyFilename": "122. P1 - Footprints in the Mud 恐龙脚印【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/122. P1 - Footprints in the Mud 恐龙脚印【高】/122. P1 - Footprints in the Mud 恐龙脚印【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/122. P1 - Footprints in the Mud 恐龙脚印【高】/122. P1 - Footprints in the Mud 恐龙脚印【高】.pdf",
-    "ieltsHtml": "IELTS/P1/Footprints in the Mud.html"
+    "ieltsHtml": "IELTS/P1/Footprints in the Mud.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p1-033.footprints-in-the-mud",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-033.footprints-in-the-mud.v2.wave1",
+        "contentVersion": "1.0.0-b007.wave1.t76r1.instructions-20261007-r1.b8f57c7181550787665395d573c92084c5bdf5dace3d75ecc563a03ffb81fb80.official-instructions-20261007-r2.6685f0af5566a8757e5824c9932557b4efd4c40e010ccad372b06d9df21400ad",
+        "partId": "part.b007.p1-033",
+        "sourcePackageSha256": "a4dc18445347d5c1536aec24528c005fade8c60be874fee0fa570ac783012a88"
+      },
+      "semanticSha256": "2b4ef3bcca77c497606ba9c2c9a051bb5e818def5c7f6716f5b0d8a8207dd778"
+    }
   },
   "audit": {
     "matchStatus": "matched",

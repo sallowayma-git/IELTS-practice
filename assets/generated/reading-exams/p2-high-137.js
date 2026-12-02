@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/49. P2 - Surviving city life 动物适应城市【高】/",
     "legacyFilename": "49. P2 - Surviving city life 动物适应城市【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/49. P2 - Surviving city life 动物适应城市【高】/49. P2 - Surviving city life 动物适应城市【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/49. P2 - Surviving city life 动物适应城市【高】/49. P2 - Surviving city life 动物适应城市【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Surviving city life.html"
+    "ieltsHtml": "IELTS/P2/Surviving city life.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-046.surviving-city-life",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-046.surviving-city-life.v2.wave2",
+        "contentVersion": "1.0.0-b005.wave2.v0215.review-v039.t76r1.instructions-20261007-r1.fbcc674f0f77b2e81ec6378f917b60155c9d01858a3d53bb59137af76fd25cd6.official-instructions-20261007-r2.21ddc492f556e234b4b0e973b79c88c69ba92fae42e416437be66bafb5b3e792",
+        "partId": "part.b005.p2-046",
+        "sourcePackageSha256": "67012dfb882d568101de603deeee66016bc5fbfc959327f384826b009979c82e"
+      },
+      "semanticSha256": "4e18d3ccd4ae0832de57f09bc3564090333f2d622b677c917169ef07d69c8ab3"
+    }
   },
   "audit": {
     "matchStatus": "matched",

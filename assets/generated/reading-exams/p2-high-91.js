@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/180. P2 - Australia’s camouflaged creatures 澳洲伪装生物【高】/",
     "legacyFilename": "180. P2 - Australia’s camouflaged creatures 澳洲伪装生物.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/180. P2 - Australia’s camouflaged creatures 澳洲伪装生物【高】/180. P2 - Australia’s camouflaged creatures 澳洲伪装生物.html",
     "pdf": "ReadingPractice/PDF/180. P2 - Australia’s camouflaged creatures 澳洲伪装生物.pdf",
-    "ieltsHtml": "IELTS/P2/Australia's camouflaged creatures.html"
+    "ieltsHtml": "IELTS/P2/Australia's camouflaged creatures.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-028.camouflaged-creatures",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-028.camouflaged-creatures.v2.wave3",
+        "contentVersion": "1.0.0-b004.wave3.t76r1.instructions-20261007-r1.89c5dc35d6eff9ad42759619a4047ee318e54b0a065fd37f502d9d67633d4a9e.official-instructions-20261007-r2.1393d71e24e398a8d47ea5ce450102cdfebc342ac85894d55228c7a5eeea4eeb",
+        "partId": "part.b004.p2-028",
+        "sourcePackageSha256": "065435428cf3db6bf7b23eb9628c07301a474bcd28499bf77df1800414a9e9e0"
+      },
+      "semanticSha256": "eb6289ce76cedf73c49e977c39cd32ba763ae4164d54f474de89a41bc83b45c1"
+    }
   },
   "audit": {
     "matchStatus": "matched",

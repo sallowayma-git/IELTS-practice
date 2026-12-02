@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/61. P3 - Book Review The Discovery of Slowness 富兰克林(慢的发现)/",
     "legacyFilename": "61. P3 - Book Review The Discovery of Slowness 富兰克林(慢的发现).html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/61. P3 - Book Review The Discovery of Slowness 富兰克林(慢的发现)/61. P3 - Book Review The Discovery of Slowness 富兰克林(慢的发现).html",
     "pdf": "ReadingPractice/PDF/61. P3 - Book Review The Discovery of Slowness 富兰克林(慢的发现).pdf",
-    "ieltsHtml": "IELTS/P3/Book Review The Discovery of Slowness.html"
+    "ieltsHtml": "IELTS/P3/Book Review The Discovery of Slowness.html",
+    "passageRelease": {
+      "passageId": "passage.b008.p3-064.book-review-the-discovery-of-slowness",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p3-064.book-review-the-discovery-of-slowness.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.instructions-20261007-r1.3d3365b5c4a4d9b061379e52ca4c00414a087e8a97f5e6611dcf4ca67eb22557.official-instructions-20261007-r2.7653eba3c951f79ca9253d8768bbb28bb3adb3ed3839c14acf08ef10dc75c812",
+        "partId": "part.b008.p3-064",
+        "sourcePackageSha256": "40eb3b76e81580f37231ad38ee467acdbf61a89365fa761eb83ddaf1db9c1df6"
+      },
+      "semanticSha256": "24e750efebd676233f493fdc5bbb22f28757abcb7b591ab268ef1c4bdebe9505"
+    }
   },
   "audit": {
     "matchStatus": "matched",

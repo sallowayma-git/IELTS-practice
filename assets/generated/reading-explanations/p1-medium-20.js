@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "116. P1 - The Development of Plastics 塑料的发展史.pdf",
     "noteType": "翻译+解析",
-    "matchedTitle": "The Development of Plastics 塑料的发展史"
+    "matchedTitle": "The Development of Plastics 塑料的发展史",
+    "passageReleaseSource": {
+      "packageId": "package.b001.plastics.p1.v2.wave1",
+      "contentVersion": "1.0.0-b001.wave1.t76r1.instructions-20261007-r1.63ee9ad3d0a1e55d712bef7d9f6c376768c32059c44a957c182a2246fe9bee22.official-instructions-20261007-r2.25582f4b2bf90464de132bb6a5ca3e86a3db86413e66760d3c77f9dd06b197bb",
+      "partId": "part.b001.plastics.p1",
+      "sourcePackageSha256": "def1cb8762073152b3852b342f7497bc8abdea79d3a1753285f43f9604b3bcd0"
+    }
   },
   "passageNotes": [
     {
@@ -42,54 +48,56 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 表格填空（Questions 1–7）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 1,
-          "text": "题目：Celluloid — Common uses: billiard balls, cutlery, clothing, ______\n题目翻译：Celluloid——常见用途：台球、餐具、服饰、______\n答案：photographic film\n解析：PDF 第二段写明最著名的 celluloid product 是 photographic film，且说明没有它电影业无法在 19 世纪末起飞。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 2,
-          "text": "题目：Name of plastic, 1907, USA: ______\n题目翻译：1907 年、美国的塑料名称：______\n答案：Bakelite\n解析：PDF 第三段明确写 Leo Baekeland 在 1907 年发明这种塑料，并命名为 Bakelite。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 3,
-          "text": "题目：Bakelite — Common uses: ______, household object\n题目翻译：Bakelite——常见用途：______、家居物品\n答案：electrical switches\n解析：PDF 第三段说 Bakelite was soon being used in the manufacture of electrical switches as well as a variety of domestic items。表格的 household object 对应 domestic items，空格对应 electrical switches。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 4,
-          "text": "题目：Polythene — Country of origin: ______\n题目翻译：Polythene——原产国/地区：______\n答案：Britain\n解析：PDF 第四段写 chemists in Britain discovered ... polythene。表格列名是 Country of origin，所以答案应为 Britain，不是旧数据里的 British。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 5,
-          "text": "题目：Rigid PVC — Properties: is ______\n题目翻译：硬质 PVC——性质：是 ______ 的\n答案：fireproof\n解析：PDF 第四段直接说 rigid PVC 是 a fireproof plastic suitable for drains and gutters。",
-          "questionId": "q5"
-        },
-        {
-          "questionNumber": 6,
-          "text": "题目：Polystyrene — Properties: resembles ______\n题目翻译：Polystyrene——性质：像 ______\n答案：glass\n解析：PDF 第五段说 Polystyrene 是 a hard, clear material like glass。表格提示 resembles，空格只需填 glass。",
-          "questionId": "q6"
-        },
-        {
-          "questionNumber": 7,
-          "text": "题目：Polyurethane — Properties: usually manufactured as a ______\n题目翻译：Polyurethane——性质：通常制成一种 ______\n答案：foam\n解析：PDF 第五段说 Polyurethane was commonly produced as a foam，并用于 insulating materials。",
-          "questionId": "q7"
-        }
-      ],
+      "sectionTitle": "Questions 1–7",
       "questionRange": {
         "start": 1,
         "end": 7
       },
-      "text": "题目1答案photographic film：新版 PDF 的 celluloid 表格空格对应最著名产品。\n题目2答案Bakelite：1907 年由 Baekeland 命名。\n题目3答案electrical switches：新版题表对应 electrical switches，而不是旧版 switches。\n题目4答案Britain：题表问 Country of origin，PDF 原文是 chemists in Britain。\n题目5答案fireproof：rigid PVC 的性质。\n题目6答案glass：题表问 resembles，PDF 是 like glass。\n题目7答案foam：Polyurethane usually manufactured as a foam。"
+      "items": [
+        {
+          "questionId": "q1",
+          "questionNumber": 1,
+          "text": "第1题\n答案：photographic film\n对应内容：photographic film\n定位：第2段，末句\n原文：But perhaps the best-known celluloid product was photographic film, without which the film industry could never have taken off at the end of the 19th century.\n译文：不过，赛璐珞最著名的产品或许是摄影胶片；没有它，电影业就不可能在19世纪末兴起。\n解析：题干把空格放在 Celluloid 的“Common uses”栏。原文直接说其最著名的产品是 photographic film，因此标准答案为 photographic film。题干已明确用途语境时，省略修饰语 photographic 后的 film 仍语法完整并指向同一对象。"
+        },
+        {
+          "questionId": "q2",
+          "questionNumber": 2,
+          "text": "第2题\n答案：Bakelite\n对应内容：Bakelite\n定位：第3段，第3句\n原文：Baekeland called it Bakelite, and it was the first of the thermosets—plastics that can be cast and moulded while hot, but cannot be softened by heat and reshaped once they have set.\n译文：贝克兰将其命名为胶木；它是第一种热固性塑料，这类塑料可在受热时浇铸成型，但定型后不能再次受热软化并重塑。\n解析：表格给出的年份、国家及“定型后不能再次受热软化”等性质都对应第3段。原文明示 Baekeland called it Bakelite，所以应填专有名称 Bakelite。"
+        },
+        {
+          "questionId": "q3",
+          "questionNumber": 3,
+          "text": "第3题\n答案：electrical switches\n对应内容：electrical switches\n定位：第3段，末句\n原文：With these properties it was soon being used in the manufacture of electrical switches as well as a variety of domestic items.\n译文：凭借这些性质，它很快被用于制造电气开关以及各种家居用品。\n解析：空格位于 Bakelite 的“Common uses”栏。原文把 electrical switches 与 domestic items 并列为用途；表格已经给出 household objects，因此空格对应 electrical switches。题干已明确用途语境时，省略修饰语 electrical 后的 switches 仍语法完整并指向同一对象。"
+        },
+        {
+          "questionId": "q4",
+          "questionNumber": 4,
+          "text": "第4题\n答案：Britain\n对应内容：Britain\n定位：第4段，第3句\n原文：In the 1930s, chemists in Britain discovered that the gas ethylene would polymerize under heat and pressure to form a thermoplastic they called polythene.\n译文：20世纪30年代，英国的化学家发现乙烯气体在加热加压下会聚合，形成一种被他们称为聚乙烯的热塑性塑料。\n解析：表格询问 Polythene 的起源国家。第4段明确写到“chemists in Britain”发现乙烯可聚合成 polythene，因此答案是 Britain。"
+        },
+        {
+          "questionId": "q5",
+          "questionNumber": 5,
+          "text": "第5题\n答案：fireproof\n对应内容：fireproof\n定位：第4段，第6句\n原文：A small change in the starting material—replacing a hydrogen atom in ethylene with a chlorine atom—produced rigid PVC (polyvinyl chloride), a fireproof plastic suitable for drains and gutters.\n译文：只需稍微改变原料——用一个氯原子替代乙烯中的一个氢原子——就能制成硬质PVC（聚氯乙烯），这是一种适用于排水管和檐沟的防火塑料。\n解析：题干结构是“Rigid PVC is ________”，原文把 rigid PVC 描述为“a fireproof plastic”。最直接、语法最自然的答案是 fireproof；若保留原文中的冠词或中心名词，也可写 a fireproof plastic 或 fireproof plastic，这些形式均保留了题目所问的 fireproof 性质并符合三词上限。"
+        },
+        {
+          "questionId": "q6",
+          "questionNumber": 6,
+          "text": "第6题\n答案：glass\n对应内容：glass\n定位：第5段，第1句\n原文：Polystyrene, a hard, clear material like glass, was developed during the 1930s in Germany, and its applications included food containers and toys.\n译文：聚苯乙烯是一种像玻璃一样坚硬、透明的材料，于20世纪30年代在德国研制出来，用途包括食品容器和玩具。\n解析：题干中的 resembles 与原文的 like 对应；原文说 Polystyrene 是“a hard, clear material like glass”，所以比较对象是 glass。"
+        },
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：foam\n对应内容：foam\n定位：第5段，末句\n原文：Polyurethane, developed in the same country, was commonly produced as a foam, which was very useful in the production of insulating materials.\n译文：同样在德国研制出的聚氨酯通常被制成泡沫，这对生产隔热材料很有用。\n解析：表格已经给出“usually manufactured as a”，原文对应“was commonly produced as a foam”。空格只需填中心词 foam；若再写 a foam 会与题干已有的 a 重复。"
+        }
+      ],
+      "text": "第1题\n答案：photographic film\n对应内容：photographic film\n定位：第2段，末句\n原文：But perhaps the best-known celluloid product was photographic film, without which the film industry could never have taken off at the end of the 19th century.\n译文：不过，赛璐珞最著名的产品或许是摄影胶片；没有它，电影业就不可能在19世纪末兴起。\n解析：题干把空格放在 Celluloid 的“Common uses”栏。原文直接说其最著名的产品是 photographic film，因此标准答案为 photographic film。题干已明确用途语境时，省略修饰语 photographic 后的 film 仍语法完整并指向同一对象。\n\n第2题\n答案：Bakelite\n对应内容：Bakelite\n定位：第3段，第3句\n原文：Baekeland called it Bakelite, and it was the first of the thermosets—plastics that can be cast and moulded while hot, but cannot be softened by heat and reshaped once they have set.\n译文：贝克兰将其命名为胶木；它是第一种热固性塑料，这类塑料可在受热时浇铸成型，但定型后不能再次受热软化并重塑。\n解析：表格给出的年份、国家及“定型后不能再次受热软化”等性质都对应第3段。原文明示 Baekeland called it Bakelite，所以应填专有名称 Bakelite。\n\n第3题\n答案：electrical switches\n对应内容：electrical switches\n定位：第3段，末句\n原文：With these properties it was soon being used in the manufacture of electrical switches as well as a variety of domestic items.\n译文：凭借这些性质，它很快被用于制造电气开关以及各种家居用品。\n解析：空格位于 Bakelite 的“Common uses”栏。原文把 electrical switches 与 domestic items 并列为用途；表格已经给出 household objects，因此空格对应 electrical switches。题干已明确用途语境时，省略修饰语 electrical 后的 switches 仍语法完整并指向同一对象。\n\n第4题\n答案：Britain\n对应内容：Britain\n定位：第4段，第3句\n原文：In the 1930s, chemists in Britain discovered that the gas ethylene would polymerize under heat and pressure to form a thermoplastic they called polythene.\n译文：20世纪30年代，英国的化学家发现乙烯气体在加热加压下会聚合，形成一种被他们称为聚乙烯的热塑性塑料。\n解析：表格询问 Polythene 的起源国家。第4段明确写到“chemists in Britain”发现乙烯可聚合成 polythene，因此答案是 Britain。\n\n第5题\n答案：fireproof\n对应内容：fireproof\n定位：第4段，第6句\n原文：A small change in the starting material—replacing a hydrogen atom in ethylene with a chlorine atom—produced rigid PVC (polyvinyl chloride), a fireproof plastic suitable for drains and gutters.\n译文：只需稍微改变原料——用一个氯原子替代乙烯中的一个氢原子——就能制成硬质PVC（聚氯乙烯），这是一种适用于排水管和檐沟的防火塑料。\n解析：题干结构是“Rigid PVC is ________”，原文把 rigid PVC 描述为“a fireproof plastic”。最直接、语法最自然的答案是 fireproof；若保留原文中的冠词或中心名词，也可写 a fireproof plastic 或 fireproof plastic，这些形式均保留了题目所问的 fireproof 性质并符合三词上限。\n\n第6题\n答案：glass\n对应内容：glass\n定位：第5段，第1句\n原文：Polystyrene, a hard, clear material like glass, was developed during the 1930s in Germany, and its applications included food containers and toys.\n译文：聚苯乙烯是一种像玻璃一样坚硬、透明的材料，于20世纪30年代在德国研制出来，用途包括食品容器和玩具。\n解析：题干中的 resembles 与原文的 like 对应；原文说 Polystyrene 是“a hard, clear material like glass”，所以比较对象是 glass。\n\n第7题\n答案：foam\n对应内容：foam\n定位：第5段，末句\n原文：Polyurethane, developed in the same country, was commonly produced as a foam, which was very useful in the production of insulating materials.\n译文：同样在德国研制出的聚氨酯通常被制成泡沫，这对生产隔热材料很有用。\n解析：表格已经给出“usually manufactured as a”，原文对应“was commonly produced as a foam”。空格只需填中心词 foam；若再写 a foam 会与题干已有的 a 重复。"
     },
     {
-      "sectionTitle": "2. 判断正误（Questions 8–13）",
-      "mode": "group",
+      "sectionTitle": "Questions 8–13",
+      "questionRange": {
+        "start": 8,
+        "end": 13
+      },
       "items": [
         {
           "questionNumber": 8,
@@ -122,11 +130,7 @@
           "questionId": "q13"
         }
       ],
-      "questionRange": {
-        "start": 8,
-        "end": 13
-      },
-      "text": "题目8答案FALSE：橡胶和塑料共享 polymerization 原理。\n题目9答案NOT GIVEN：PDF 未说明 Hyatt 是 industrial chemist。\n题目10答案FALSE：Celluloid 可热重塑，Bakelite 固化后不可。\n题目11答案TRUE：多塑料混合导致回收处理困难。\n题目12答案FALSE：starch 让塑料更易分解。\n题目13答案TRUE：可分解容器需要避光储存。"
+      "text": "题目：The chemical structure of rubber is very different from that of plastics.\n题目翻译：橡胶的化学结构与塑料非常不同。\n答案：FALSE\n解析：PDF 第一段说 rubber is a polymer，并说同一种 polymerization 原理是制造大量塑料的基础。因此“very different”与原文相反。\n\n题目：John Wesley Hyatt was an industrial chemist.\n题目翻译：John Wesley Hyatt 是一名工业化学家。\n答案：NOT GIVEN\n解析：PDF 只说明 John Wesley Hyatt 赢得竞赛并使用 celluloid，没有说明他是否是 industrial chemist。\n\n题目：Celluloid and Bakelite react in the same way to heat.\n题目翻译：Celluloid 和 Bakelite 对热的反应方式相同。\n答案：FALSE\n解析：PDF 第三段说 Celluloid 可反复受热软化和重塑；Bakelite 定型后不能被热软化。两者对热反应不同。\n\n题目：If an object is made of several plastics, these prove hard to break down and reuse.\n题目翻译：如果一个物品由多种塑料制成，它们会很难分解和再利用。\n答案：TRUE\n解析：PDF 最后一段说塑料不容易回收，因为同一物品里常有不同类型塑料，且需要不同处理方式。这与题干含义一致。\n\n题目：Adding starch to plastic makes it more durable.\n题目翻译：向塑料中加入淀粉会让它更耐用。\n答案：FALSE\n解析：PDF 说加入 starch 会让塑料被细菌攻击并 fall apart，目的是更易降解，不是更耐用。\n\n题目：Containers which are designed to decompose need particular storage conditions.\n题目翻译：设计为可分解的容器需要特殊储存条件。\n答案：TRUE\n解析：PDF 最后一句说这类瓶子必须 stored in the dark，避免使用前 disintegrate。"
     }
   ]
 });

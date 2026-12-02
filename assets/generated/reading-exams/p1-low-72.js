@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/163. P1 - How to find your way out of a food desert 城市食物荒漠/",
     "legacyFilename": "163. P1 - How to find your way out of a food desert 城市食物荒漠.html",
     "questionIntroHtml": "<h3>Questions 1–6</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/163. P1 - How to find your way out of a food desert 城市食物荒漠/163. P1 - How to find your way out of a food desert 城市食物荒漠.html",
     "pdf": "ReadingPractice/PDF/163. P1 - How to find your way out of a food desert 城市食物荒漠.pdf",
-    "ieltsHtml": "IELTS/P1/How to find your way out of a food desert.html"
+    "ieltsHtml": "IELTS/P1/How to find your way out of a food desert.html",
+    "passageRelease": {
+      "passageId": "passage.b003.p1-042.food-desert",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-042.food-desert.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.27ec38f38898abd0ad11513f28253d7374e1257b30b88a648d433c479d91c917.official-instructions-20261007-r2.c82351f8b96a915e2bba7438100401ace8d5a5fe30d9b6d8f2f96d6095e85294",
+        "partId": "part.b003.p1-042",
+        "sourcePackageSha256": "487bd23c256adea9c85268ef0cea37afb309bb36b54ecc6f72c7c8670029da71"
+      },
+      "semanticSha256": "1a7f9988e38571af2ca5f504ca2d34b6241957441789f19d818a81b491a1210e"
+    }
   },
   "audit": {
     "matchStatus": "matched",

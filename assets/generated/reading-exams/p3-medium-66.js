@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/158. P3 - Mercator - The Map Maker 地理制图师【次】/",
     "legacyFilename": "158. P3 - Mercator - The Map Maker 地理制图师【次】.html",
     "questionIntroHtml": "<h3>Questions 27–34</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -75,7 +75,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/158. P3 - Mercator - The Map Maker 地理制图师【次】/158. P3 - Mercator - The Map Maker 地理制图师【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/158. P3 - Mercator - The Map Maker 地理制图师【次】/158. P3 - Mercator - The Map Maker 地理制图师【次】.pdf",
-    "ieltsHtml": "IELTS/P3/Mercator - The Map Maker.html"
+    "ieltsHtml": "IELTS/P3/Mercator - The Map Maker.html",
+    "passageRelease": {
+      "passageId": "passage.mercator-the-map-maker",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.ielts-reading.current-baseline.teacher-zh",
+        "contentVersion": "1.0.0-adjudication-5c57e76cffaa.instructions-20261007-r1.58c6fe0617af81babd22adcf1f2dd4f48db143d93947fa28b9ffd9b9a409d39c.official-instructions-20261007-r2.2470ed0d9e3cd4445a1b2e4816accbfdf064c1f0afde504432d0cebe67d3f3c7.catalog-20261130-r5",
+        "partId": "part.3",
+        "sourcePackageSha256": "5c57e76cffaaf3da44e0c62300ab7b2fd8e162cdc0f8e5e650d9d23e14450d7b"
+      },
+      "semanticSha256": "5b3a65cd7956aad1c8da2eb4cc5dfb781e60bcefe18d6987869ae6303d8847e9"
+    }
   },
   "audit": {
     "matchStatus": "matched",

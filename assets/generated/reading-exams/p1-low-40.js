@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/134. P1 - Dyes and fabric dyeing 染料的历史/",
     "legacyFilename": "134. P1 - Dyes and fabric dyeing 染料的历史.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/134. P1 - Dyes and fabric dyeing 染料的历史/134. P1 - Dyes and fabric dyeing 染料的历史.html",
     "pdf": "ReadingPractice/PDF/134. P1 - Dyes and fabric dyeing 染料的历史.pdf",
-    "ieltsHtml": "IELTS/P1/Dyes and fabric dyeing.html"
+    "ieltsHtml": "IELTS/P1/Dyes and fabric dyeing.html",
+    "passageRelease": {
+      "passageId": "passage.b003.p1-054.dyes-fabric-dyeing",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-054.dyes-fabric-dyeing.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.e9e6fdf3c8310e90f21c4e7c4afebb9789fee7df87c41a8d24553f4e9bc23b3e.official-instructions-20261007-r2.9b8aff77a6efebeff63b6c1726e4d6e35a3d76df7d96d0163f74cd3ae126006a",
+        "partId": "part.b003.p1-054",
+        "sourcePackageSha256": "38e78a4806bd8fd1304f474db37314c7eef4e9c2a10d7170fd9b953f1d2ff498"
+      },
+      "semanticSha256": "ad0471f67f596bd87a32a7850b431662fd377a6fc5b8598b31c6d539b951e766"
+    }
   },
   "audit": {
     "matchStatus": "matched",
