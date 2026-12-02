@@ -341,7 +341,7 @@ function handleBrowseRememberPositionChange(event) {
 </script>
 
 <style scoped>
-#custom-suite-selection-bar { position: fixed; right: 24px; bottom: 24px; width: min(390px, calc(100vw - 32px)); z-index: 80; padding: 18px; background: var(--anth-surface-raised, white); border: 1px solid var(--anth-card-border); box-shadow: var(--anth-shadow-2); max-height: 50dvh; overflow: auto; }
+#custom-suite-selection-bar { position: fixed; right: 24px; bottom: 24px; width: min(390px, calc(100vw - 32px)); z-index: var(--anth-z-overlay); padding: 18px; background: var(--anth-surface-raised, white); border: 1px solid var(--anth-card-border); box-shadow: var(--anth-shadow-2); max-height: 50dvh; overflow: auto; }
 #custom-suite-selection-bar .custom-suite-picked-list { display: grid; gap: 12px; }
 #custom-suite-selection-bar .custom-suite-selection-main { display: flex; justify-content: space-between; gap: 12px; }
 #custom-suite-selection-bar .custom-suite-picked-chip { display: flex; justify-content: space-between; gap: 12px; }
