@@ -175,6 +175,28 @@ test('reading vocabulary operations are durable, atomic and backup-safe in real 
         return result;
     }
 
+    await t.test('batch collection reuses words across articles and an identical retry does not write', async (t) => {
+        const [page] = await pages(t);
+        const batch = (source) => page.evaluate(async ({ source, article }) => {
+            const vocab = window.AppData.vocab;
+            const receipt = await vocab.mutateReading('collectBatch', {
+                source, article, words: ['apple', 'Apple', 'pear']
+            });
+            return { added: receipt.addedCount, revision: (await vocab.getReadingSnapshot()).revision };
+        }, { source, article: ARTICLE });
+        const first = await batch(SOURCE_A);
+        assert.equal(first.added, 2);
+        assert.deepEqual(await batch(SOURCE_A), { added: 0, revision: first.revision });
+        assert.equal((await batch(SOURCE_B)).added, 2);
+        await page.reload();
+        await loadAppData(page);
+        const actual = await snapshot(page);
+        assert.equal(actual.reading.terms.length, 2);
+        assert.equal(actual.reading.associations.length, 4);
+        assert.equal(actual.reading.occurrences.length, 0);
+        assert.equal(actual.lists['reading-highlights'].words.length, 2);
+    });
+
     await t.test('two stale readers keep apple and banana with both source associations after a real conflict', async (t) => {
         const [stale, writer] = await pages(t, 2);
         assert.deepEqual(await snapshot(stale), await snapshot(writer));

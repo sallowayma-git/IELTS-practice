@@ -565,7 +565,7 @@
                 const request = tx.objectStore(store).get(logicalKey);
                 request.onsuccess = () => done(request.result ? request.result.envelope : null);
                 request.onerror = () => fail(request.error || new Error(`Read failed: ${logicalKey}`));
-            });
+            }, false, true);
         }
         readEntity(store, recordId) {
             return this._transaction([store], 'readonly', `read ${store}/${recordId}`, (tx, done, fail) => {
@@ -593,33 +593,30 @@
             const stores = Array.isArray(options.stores) && options.stores.length
                 ? Array.from(new Set(options.stores.map((store) => entityStore(store))))
                 : ENTITY_STORES.slice();
-            const requested = recordIds === null || recordIds === undefined
-                ? null
-                : new Set((Array.isArray(recordIds) ? recordIds : [recordIds])
-                    .map((value) => String(value || ''))
-                    .filter(Boolean));
+            // Match getAll's primary-key order for both full and selective reads.
+            const keys = recordIds == null ? null : Array.from(new Set(
+                (Array.isArray(recordIds) ? recordIds : [recordIds]).map(id => String(id || '')).filter(Boolean)
+            )).sort();
             return this._transaction(stores, 'readonly', 'read practice snapshot', (tx, done, fail) => {
-                const result = Object.fromEntries(stores.map((store) => [store, []]));
-                let remaining = stores.length;
-                const finishStore = (store, rows) => {
-                    result[store] = (rows || []).filter((row) => !requested || requested.has(String(row && row.recordId || '')));
-                    remaining -= 1;
-                    if (!remaining) done(result);
-                };
+                const result = Object.fromEntries(stores.map(store => [store, []]));
+                done(result); // Resolved only after the transaction completes.
                 for (const store of stores) {
                     const objectStore = tx.objectStore(store);
-                    const request = requested && requested.size === 1
-                        ? objectStore.get(Array.from(requested)[0])
-                        : objectStore.getAll();
-                    request.onsuccess = () => {
-                        const rows = requested && requested.size === 1
-                            ? (request.result ? [request.result] : [])
-                            : request.result;
-                        finishStore(store, rows);
-                    };
-                    request.onerror = () => fail(request.error || new Error(`Practice snapshot read failed: ${store}`));
+                    if (keys === null) {
+                        const request = objectStore.getAll();
+                        request.onsuccess = () => { result[store] = request.result; };
+                        request.onerror = () => fail(request.error);
+                        continue;
+                    }
+                    for (const key of keys) {
+                        const request = objectStore.get(key);
+                        request.onsuccess = () => {
+                            if (request.result) result[store].push(request.result);
+                        };
+                        request.onerror = () => fail(request.error);
+                    }
                 }
-            });
+            }, false, true);
         }
         listEntities(store) {
             return this._transaction([store], 'readonly', `list ${store}`, (tx, done, fail) => {
@@ -910,7 +907,9 @@
         async read(logicalKey, options = {}) {
             const entry = lookupEntry(logicalKey); const envelope = await this.getEnvelope(logicalKey);
             const data = !envelope || envelope.state === 'cleared' ? entry.defaultValue() : envelope.data;
-            return options.withMeta ? { data: clone(data), envelope: envelope ? clone(envelope) : null } : clone(data);
+            // Each IndexedDB request owns its result. Only the metadata view needs
+            // a separate data copy so editing it cannot mutate envelope.data.
+            return options.withMeta ? { data: clone(data), envelope } : data;
         }
         async getEntityRevisionEpochs() {
             const envelope = await this.getEnvelope(ENTITY_REVISION_LOGICAL_KEY);
