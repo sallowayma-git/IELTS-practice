@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:a98396d087c2aecee02ddc6ebee3b4241a55c06b515599f27f0e2d5435e52eb5",
+  "buildId": "sha256:bedaf0bf0af848b8207b1b6aa5038537a3d2bb6ef4567b17c9e6d609c54206e5",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -606,7 +606,7 @@
     },
     {
       "path": "js/bundles/reading-page.bundle.js",
-      "sha256": "5229606429250b7bd499d96a7bd9af428d8348cbc3fce7610768f2bd5567bed3"
+      "sha256": "cd7ffdc096875b20d3888c6a325e6a00f48d7cedf30ba2179a198196d4a678a7"
     },
     {
       "path": "js/bundles/reading-tools.bundle.js",
@@ -1394,7 +1394,7 @@
       {
         "source": "js/runtime/unifiedReadingPage.js",
         "startLine": 17150,
-        "endLine": 26048,
+        "endLine": 26091,
         "sourceStartLine": 1
       }
     ],
