@@ -4,7 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { suiteExportFixture, assertSuiteExport } from '../fixtures/suiteExportFixtures.mjs';
+import { suiteExportFixture, assertSuiteExport, suiteReviewFixtures, assertSuiteReviewExport } from '../fixtures/suiteExportFixtures.mjs';
 import { fixtures, record, grade } from '../fixtures/historyCountFixtures.mjs';
 
 const root = process.env.MARKDOWN_SOURCE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -138,4 +138,35 @@ test('nested scoped root copies are emitted once while uncovered nested question
     const markdown = exporter().generateRecordMarkdown(input);
     assert.equal((markdown.match(/\| 1 \| A \|/g) || []).length, 1);
     assert.equal((markdown.match(/\| 2 \| B \|/g) || []).length, 1);
+});
+
+for (const input of suiteReviewFixtures()) {
+    test(`PR326 compatibility: ${input.id} preserves evidence without changing saved inputs`, () => {
+        const before = structuredClone(input);
+        assertSuiteReviewExport(input.id, exporter().generateRecordMarkdown(input));
+        assert.deepEqual(input, before);
+    });
+}
+
+test('saved zero leaf duration still takes precedence over a conflicting positive score alias', () => {
+    const markdown = exporter().generateRecordMarkdown({ duration: 0, scoreInfo: { timeSpent: 1200 } });
+    assert.match(markdown, /\*\*用时:\*\* 0秒/);
+    assert.doesNotMatch(markdown, /1200秒/);
+});
+
+test('direct legacy export uses the same authored/real/raw/nested precedence as persisted input', () => {
+    const fact = (answer, duration) => ({ duration, answers: { q1: answer }, correctAnswerMap: { q1: answer },
+        answerComparison: { q1: grade(answer, answer, true) } });
+    const input = { title: 'Precedence', rawData: { ...fact('raw-wins', 20), realData: fact('nested-stale', 10) } };
+    const output = exporter();
+    const raw = output.generateRecordMarkdown(input);
+    assert.match(raw, /20秒/);
+    assert.match(raw, /\| 1 \| raw-wins \| raw-wins \| ✓ \|/);
+    assert.doesNotMatch(raw, /nested-stale/);
+    input.realData = fact('real-wins', 30);
+    assert.match(output.generateRecordMarkdown(input), /\| 1 \| real-wins \| real-wins \| ✓ \|/);
+    Object.assign(input, fact('authored-wins', 0));
+    const authored = output.generateRecordMarkdown(input);
+    assert.match(authored, /0秒/);
+    assert.match(authored, /\| 1 \| authored-wins \| authored-wins \| ✓ \|/);
 });

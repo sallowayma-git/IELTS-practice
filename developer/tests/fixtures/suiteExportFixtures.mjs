@@ -32,3 +32,47 @@ export function assertSuiteExport(markdown) {
     assert.match(markdown.slice(beta), /\| 1 \| B \| A \| ✗ \|/);
     assert.equal((markdown.match(/\| Question \|/g) || []).length, 2, 'root aggregate copies are not repeated');
 }
+
+export function suiteReviewFixtures() {
+    const missing = suiteExportFixture();
+    missing.id = missing.examId = 'suite-missing-duration-309';
+    missing.title = missing.id;
+    delete missing.duration;
+    const zero = structuredClone(missing);
+    zero.id = zero.examId = zero.title = 'suite-zero-duration-309';
+    zero.duration = 0;
+    const allZero = structuredClone(zero);
+    allZero.id = allZero.examId = allZero.title = 'suite-all-zero-duration-309';
+    allZero.suiteEntries.forEach(entry => { entry.duration = 0; });
+    const nested = suiteExportFixture();
+    nested.id = nested.examId = nested.title = 'suite-raw-real-data-309';
+    delete nested.answerComparison;
+    delete nested.answers;
+    delete nested.correctAnswerMap;
+    delete nested.scoreInfo.details;
+    nested.suiteEntries = nested.suiteEntries.map(entry => ({
+        examId: entry.examId, title: entry.title, duration: entry.duration,
+        rawData: { realData: entry }
+    }));
+    return [missing, zero, allZero, nested];
+}
+
+export function assertSuiteReviewExport(id, markdown) {
+    const heading = markdown.split('\n').find(line => line.startsWith('### ') && line.includes(id));
+    assert.ok(heading, `${id} record exists`);
+    const offset = markdown.indexOf(heading);
+    const end = markdown.indexOf('\n### ', offset + heading.length);
+    const section = markdown.slice(offset, end < 0 ? undefined : end);
+    const summary = section.split('####')[0];
+    if (id === 'suite-missing-duration-309' || id === 'suite-zero-duration-309') {
+        assert.match(summary, /\*\*用时:\*\* 360秒（各篇合计）/);
+    } else if (id === 'suite-all-zero-duration-309') {
+        assert.match(summary, /\*\*用时:\*\* 0秒/);
+    } else if (id === 'suite-raw-real-data-309') {
+        assert.match(section, /\| 7 \| C \| C, E \| ✓ \|/);
+        assert.match(section, /\| 8 \| E \| C, E \| ✓ \|/);
+        assert.match(section, /\| 1 \| B \| A \| ✗ \|/);
+        assert.equal((section.match(/\| Question \|/g) || []).length, 2);
+        assert.ok(!section.includes('未保存逐题答案明细'));
+    }
+}
