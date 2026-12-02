@@ -146,7 +146,7 @@ def run_case(browser, name, width, height, report):
         raise AssertionError(f"{name}: toolbar links changed: {mixed['toolbarLinks']}")
     if mixed["summary"] != "全部记录：阅读 3 篇，平均正确率 73%；写作 2 篇，平均 Band 7.0。":
         raise AssertionError(f"{name}: summary sentence: {mixed['summary']}")
-    if mixed["summaryChips"] != ["共 5 条", "阅读 3 篇 · 平均正确率 73%", "写作 2 篇 · 平均 Band 7.0"]:
+    if mixed["summaryChips"] != ["共 5 条记录", "阅读 3 篇 · 平均正确率 73%", "写作 2 篇 · 平均 Band 7.0"]:
         raise AssertionError(f"{name}: summary chips: {mixed['summaryChips']}")
     open_filters(page)
     mixed = state(page)
@@ -163,7 +163,7 @@ def run_case(browser, name, width, height, report):
         raise AssertionError(f"{name}: reading score filter contract: {reading}")
     if reading["summary"] != "全部记录：阅读 3 篇，平均正确率 73%。":
         raise AssertionError(f"{name}: a single-activity tab shows only its own clause: {reading['summary']}")
-    if reading["summaryChips"] != ["共 3 条", "阅读 3 篇 · 平均正确率 73%"]:
+    if reading["summaryChips"] != ["共 3 条记录", "阅读 3 篇 · 平均正确率 73%"]:
         raise AssertionError(f"{name}: reading summary chips: {reading['summaryChips']}")
     select_rows(page)
     if page.locator("[data-history-clear-all]").inner_text().strip() != "清空阅读全部记录":
@@ -240,7 +240,7 @@ def run_case(browser, name, width, height, report):
     select_rows(page)
     page.locator("[data-history-clear-all]").click()
     page.wait_for_selector(".history-page .dialog")
-    message = page.locator(".history-page .dialog p").inner_text()
+    message = page.locator(".history-page .history-dialog__message").inner_text()
     if "写作" not in message or "不受当前筛选影响" not in message:
         raise AssertionError(f"{name}: clear-all confirm does not state its scope: {message}")
     if not page.locator(".history-page .dialog .btn-danger").is_disabled():

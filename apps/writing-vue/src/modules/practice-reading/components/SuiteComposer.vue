@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="suite-overlay" @click.self="$emit('close')" @keydown.esc="$emit('close')">
+  <div v-if="open" class="dialog-overlay suite-overlay" @click.self="$emit('close')" @keydown.esc="$emit('close')">
     <section ref="dialog" class="surface suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-title" tabindex="-1" @keydown.tab="trapTab">
       <header><h2 id="suite-title">{{ prepared ? '选择练习模式' : '阅读组卷' }}</h2><button type="button" class="btn btn-ghost" :disabled="busy" aria-label="关闭组卷" @click="$emit('close')">×</button></header>
       <template v-if="!prepared">
@@ -48,7 +48,7 @@ function trapTab(event) {
 }
 </script>
 <style scoped>
-.suite-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: #0008; }
+.suite-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: var(--lg-bg-scrim); }
 .suite-dialog { width: min(720px, 100%); max-height: 90dvh; overflow: auto; padding: 24px; display: grid; gap: 20px; background: var(--anth-surface-raised, white); }
 header, footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .suite-methods, .suite-flow-options, .suite-filters { display: flex; flex-wrap: wrap; gap: 12px; }

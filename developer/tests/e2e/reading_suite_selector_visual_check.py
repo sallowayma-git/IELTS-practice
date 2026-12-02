@@ -68,6 +68,12 @@ def install_tauri_mock(page, assets=ASSETS):
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       window.__TAURI__.core = {
         invoke: async (command) => {
+          if (command === 'suite_list_active') return { ok: true, data: [] };
+          if (command === 'suite_prepare') return { ok: true, data: {
+            sequence: assets.map(asset => ({ assetId: asset.id })),
+            passages: assets.map(asset => ({ assetId: asset.id, category: asset.category, title: asset.title, questionCount: asset.questionCount || 13 })),
+            repeatedCategories: []
+          } };
           if (command === 'reading_list_assets') return { ok: true, data: assets };
           if (command === 'list_history') return { ok: true, data: { items: [], total: 0, limit: 20, offset: 0, nextCursor: null } };
           if (command === 'history_writing_statistics') {
@@ -100,31 +106,31 @@ def read_geometry(page):
     return page.evaluate(
         """
         () => {
-          const modal = document.querySelector('#suite-mode-selector-modal');
+          const modal = document.querySelector('.suite-overlay');
           const rect = (node) => node ? node.getBoundingClientRect() : null;
           const style = (node) => node ? getComputedStyle(node) : null;
-          const content = modal?.querySelector('.suite-mode-selector-content');
-          const body = modal?.querySelector('.suite-mode-selector-body');
+          const content = modal?.querySelector('.suite-dialog');
+          const body = content;
           const probe = document.createElement('span');
           probe.style.backgroundColor = 'var(--lg-bg-scrim)';
-          modal.append(probe);
+          (modal || document.body).append(probe);
           const themeScrim = style(probe).backgroundColor;
           probe.remove();
           return {
             viewport: [innerWidth, innerHeight],
-            modalDisplay: style(modal)?.display || '',
+            modalDisplay: style(modal)?.display || 'none',
             modalBackgroundColor: style(modal)?.backgroundColor || '',
             modalBackgroundImage: style(modal)?.backgroundImage || '',
             contentBackgroundColor: style(content)?.backgroundColor || '',
             themeScrim,
             contentRect: rect(content),
-            headerRect: rect(modal?.querySelector('.theme-modal-header')),
+            headerRect: rect(modal?.querySelector('header')),
             bodyRect: rect(body),
-            closeRect: rect(modal?.querySelector('.theme-modal-close')),
-            options: [...document.querySelectorAll('#suite-mode-selector-modal .suite-flow-option')].map((node) => {
+            closeRect: rect(modal?.querySelector('[aria-label="关闭组卷"]')),
+            options: [...document.querySelectorAll('[data-suite-flow-mode]')].map((node) => {
               const description = node.querySelector('small');
               return {
-                active: node.classList.contains('active'),
+                active: node.getAttribute('aria-pressed') === 'true',
                 display: style(node)?.display || '',
                 whiteSpace: style(node)?.whiteSpace || '',
                 rect: rect(node),
@@ -132,8 +138,8 @@ def read_geometry(page):
                 descriptionText: description?.textContent || '',
               };
             }),
-            frequencyRect: rect(modal?.querySelector('.suite-frequency-selector')),
-            actionRect: rect(modal?.querySelector('.suite-mode-selector-actions')),
+            frequencyRect: rect(modal?.querySelector('.suite-filters')),
+            actionRect: rect(modal?.querySelector('footer')),
             pageScrollWidth: document.documentElement.scrollWidth,
             bodyScrollWidth: document.body.scrollWidth,
             appMainZ: style(document.querySelector('.app-main'))?.zIndex || '',
@@ -180,7 +186,7 @@ def assert_options(name, geometry):
 
 
 def assert_painted_surfaces(page, name, geometry):
-    assert_flat_surfaces(page, '.suite-mode-selector-content', name)
+    assert_flat_surfaces(page, '.suite-dialog', name)
     scrim = geometry['modalBackgroundColor']
     if (
         geometry['modalBackgroundImage'] != 'none'
@@ -207,19 +213,26 @@ def main():
                 assert_document_unlocked(page, name)
 
                 page.locator("[data-action='start-suite-mode']").click()
-                page.wait_for_function("() => document.querySelector('#suite-mode-selector-modal')?.classList.contains('show')")
+                page.wait_for_selector('.suite-dialog')
+                geometry = read_geometry(page)
+                assert_bounded(name, geometry)
+                assert_painted_surfaces(page, name, geometry)
+
+                page.locator('[data-suite-random]').click()
+                page.get_by_role('button', name='筛选', exact=False).click()
+                frequency = page.locator('.suite-filters select').first
+                frequency.select_option("high")
+                if frequency.input_value() != "high":
+                    raise AssertionError(f"{name}: frequency selection did not remain interactive")
+                page.locator('[data-suite-prepare]').click()
+                page.wait_for_selector('[data-suite-flow-mode]')
                 geometry = read_geometry(page)
                 assert_bounded(name, geometry)
                 assert_options(name, geometry)
                 assert_painted_surfaces(page, name, geometry)
                 page.screenshot(path=str(REPORT_DIR / f"reading-suite-selector-{name}-current.png"))
 
-                frequency = page.locator("#suite-frequency-scope")
-                frequency.select_option("high")
-                if frequency.input_value() != "high":
-                    raise AssertionError(f"{name}: frequency selection did not remain interactive")
-
-                close = page.locator("#suite-mode-selector-modal .theme-modal-close")
+                close = page.get_by_role('button', name='关闭组卷', exact=True)
                 close.focus()
                 page.keyboard.press("Tab")
                 page.keyboard.press("Shift+Tab")
@@ -227,14 +240,14 @@ def main():
                 if not focus_state["visible"] and focus_state["outline"] in ("none", ""):
                     raise AssertionError(f"{name}: close control has no visible focus treatment")
 
-                page.locator("#suite-mode-selector-modal [data-suite-flow-cancel='1']").last.click()
-                page.wait_for_function("() => !document.querySelector('#suite-mode-selector-modal')?.classList.contains('show')")
+                close.click()
+                page.wait_for_selector('.suite-overlay', state='detached')
                 assert_document_unlocked(page, name)
 
                 page.locator("[data-action='start-suite-mode']").click()
-                page.wait_for_function("() => document.querySelector('#suite-mode-selector-modal')?.classList.contains('show')")
+                page.wait_for_selector('.suite-dialog')
                 page.mouse.click(2, 2)
-                page.wait_for_function("() => !document.querySelector('#suite-mode-selector-modal')?.classList.contains('show')")
+                page.wait_for_selector('.suite-overlay', state='detached')
                 assert_document_unlocked(page, name)
 
                 report.append({"name": name, "geometry": geometry})

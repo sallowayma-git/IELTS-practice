@@ -210,7 +210,7 @@ def run_mode(browser, name, width, height, mode, report):
     if not geometry["summary"].startswith("全部记录："):
         raise AssertionError(f"{name}/{mode}: summary sentence is missing: {geometry['summary']}")
     # The chip group counts the activity scope, not the mock's full record set.
-    expected_total = f"共 {MODES[mode]['count']} 条"
+    expected_total = f"共 {MODES[mode]['count']} 条记录"
     if not geometry["summaryChips"] or geometry["summaryChips"][0] != expected_total:
         raise AssertionError(f"{name}/{mode}: summary chips are missing: {geometry['summaryChips']}")
     if mode != "single":

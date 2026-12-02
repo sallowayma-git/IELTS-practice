@@ -120,6 +120,7 @@ MOCK = r"""
     ]
   };
   const data = {
+    suite_list_active: [],
     reading_list_assets: [asset],
     reading_get_asset_payload: { asset, payload },
     get_history_detail: detail,
