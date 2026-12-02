@@ -336,6 +336,30 @@
     }
 
     function collect(snapshot, command) {
+        const next = writable(snapshot);
+        collectInto(next, command);
+        return finish(next);
+    }
+
+    function collectBatch(snapshot, command) {
+        if (!Array.isArray(command.words) || !command.words.length) fail('Expected highlighted words');
+        const article = articleId(command.source, command.article.examId);
+        const existing = new Set(snapshot.reading.associations
+            .filter(row => row.articleId === article).map(row => row.termId));
+        const next = writable(snapshot);
+        let added = 0;
+        for (const value of command.words) {
+            const id = termId(value);
+            if (existing.has(id)) continue;
+            existing.add(id);
+            collectInto(next, { source: command.source, article: command.article, at: command.at,
+                word: { word: value, meaning: '待补充释义' }, manual: true });
+            added++;
+        }
+        return { snapshot: finish(next), added };
+    }
+
+    function collectInto(next, command) {
         object(command, 'collect command');
         const at = timestamp(command.at);
         const input = object(command.word, 'word');
@@ -350,7 +374,6 @@
         if (own(command, 'manual') && typeof command.manual !== 'boolean') fail('manual must be boolean');
         const manual = own(command, 'manual') ? command.manual : !selection;
         if (!manual && !selection) fail('Collection requires a manual association or selected occurrence');
-        const next = writable(snapshot);
         const article = ensureArticle(next, command, at);
         const termKey = termId(input.word);
         let term = next.reading.terms.find((row) => row.id === termKey);
@@ -383,7 +406,6 @@
                 occurrence.updatedAt = at > occurrence.updatedAt ? at : occurrence.updatedAt;
             }
         }
-        return finish(next);
     }
 
     function recordVisit(snapshot, command) {
@@ -674,7 +696,7 @@
     }
 
     const model = Object.freeze({
-        SCHEMA_VERSION, READING_LIST_ID, normalizeTerm, sourceId, articleId, contentRef, termId, occurrenceId,
+        collectBatch, SCHEMA_VERSION, READING_LIST_ID, normalizeTerm, sourceId, articleId, contentRef, termId, occurrenceId,
         createSnapshot, validate, collect, recordVisit, removeOccurrence, removeArticleTerm,
         clearArticle, deleteCanonicalTerm, merge, query, toPlainText, listVisits, serialize, deserialize
     });

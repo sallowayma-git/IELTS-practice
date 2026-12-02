@@ -997,10 +997,14 @@
         return highlightedSegments.size > 0 || plainSegments.length > 0;
     }
 
+    function canMarkReadingHighlight() {
+        return canEditReadingNotes() || (state.memorizeMode && !state.timerLocked && !isSubmissionEditingLocked());
+    }
+
     function updateSelectionToolbar() {
         const toolbar = document.getElementById('selbar');
         if (!toolbar) return;
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             toolbar.style.display = 'none';
             return;
         }
@@ -1049,6 +1053,8 @@
         interaction.lastRange = range.cloneRange();
         interaction.currentHighlightNode = finalHighlightNode || null;
 
+        const noteButton = document.getElementById('btnNote');
+        if (noteButton) noteButton.hidden = !canEditReadingNotes();
         const btnUH = document.getElementById('btnUH');
         if (btnUH) {
             btnUH.style.display = hasHighlight ? '' : 'none';
@@ -1059,7 +1065,7 @@
 
     function applySelectionHighlight(kind = 'highlight') {
         const toolbar = document.getElementById('selbar');
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             if (toolbar) toolbar.style.display = 'none';
             return;
         }
@@ -1102,7 +1108,7 @@
 
     function removeSelectionHighlight() {
         const toolbar = document.getElementById('selbar');
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             if (toolbar) toolbar.style.display = 'none';
             return;
         }
@@ -1115,6 +1121,7 @@
                 : ancestor.closest?.('.hl');
         }
         const removedNoteId = target instanceof HTMLElement ? String(target.dataset.noteId || '') : '';
+        if (removedNoteId && !canEditReadingNotes()) return;
         if (target && target.parentNode) {
             const parent = target.parentNode;
             while (target.firstChild) {
@@ -2115,6 +2122,7 @@
             .reading-display-toggle-group{display:inline-flex;align-items:center;gap:4px;padding:2px;border:1px solid #dbe4ef;border-radius:8px;background:#f8fafc}
             .reading-display-toggle{border:0;border-radius:6px;min-width:30px;height:28px;padding:0 8px;cursor:pointer;color:#64748b;background:transparent;font-size:12px;font-weight:700}
             .reading-display-toggle:hover{background:#eef2f7;color:#0f172a}.reading-display-toggle.is-on{background:#dbeafe;color:#1d4ed8}
+            body:not(.reading-memorize-mode) .reading-memorize-vocab{display:none}
             body.hide-reading-locators .reading-locator-highlight{background:transparent!important;box-shadow:none!important;outline:none!important}
             body.hide-reading-locators .reading-locator-overlap{text-decoration:none!important;outline:none!important}
             body.hide-reading-locators .reading-passage-locator-target.is-review-jump-target{background:transparent!important;outline:none!important}
@@ -2190,6 +2198,36 @@
         }
     }
 
+    async function collectOrdinaryHighlights(button, status) {
+        if (!state.memorizeMode || button.disabled) return;
+        const words = new Map();
+        for (const mark of collectHighlights()) {
+            if (mark.kind !== 'highlight' || mark.noteId) continue;
+            const word = mark.text.trim();
+            if (word) words.set(word.toLowerCase(), word);
+        }
+        if (!words.size) {
+            status.textContent = '本篇没有可加入的普通高亮';
+            return;
+        }
+        button.disabled = true;
+        try {
+            const context = getReviewDictionaryContext();
+            if (!context.examId || context.libraryConfigurationId === undefined) throw new Error('Missing article identity');
+            const library = context.libraryConfigurationId;
+            const source = library == null || library === '' ? { kind: 'builtin', id: 'default' }
+                : { kind: 'imported', id: String(library) };
+            const result = await global.AppData.vocab.mutateReading('collectBatch', {
+                source, article: { examId: context.examId, title: context.title }, words: [...words.values()]
+            });
+            status.textContent = '新增 ' + result.addedCount + ' 个，本篇已收录 ' + (words.size - result.addedCount) + ' 个';
+        } catch (error) {
+            status.textContent = '收藏失败，请重新打开本篇后重试';
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     function ensureReadingDisplayControls() {
         ensureReadingDisplayControlStyles();
         // Remove the legacy floating bottom-right nav toggle if an older session left one behind.
@@ -2218,6 +2256,16 @@
                 const settingsButton = document.getElementById('settings-btn');
                 toolsHost.insertBefore(group, settingsButton?.parentNode === toolsHost ? settingsButton : null);
             }
+            const batch = document.createElement('div');
+            batch.className = 'reading-memorize-vocab';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = '将本篇普通高亮加入生词本';
+            const status = document.createElement('span');
+            status.setAttribute('role', 'status');
+            batch.append(button, status);
+            group.after(batch);
+            button.addEventListener('click', () => collectOrdinaryHighlights(button, status));
             group.addEventListener('click', (event) => {
                 const target = event.target instanceof HTMLElement ? event.target : null;
                 if (!target) return;

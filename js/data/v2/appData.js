@@ -562,7 +562,7 @@
         return first === undefined ? {} : clone(first);
     }
 
-    const SUMMARY_FIELDS = new Set(['id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
+    const SUMMARY_FIELDS = new Set(['browseScore', 'id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
     const ANNOTATION_FIELDS = new Set(['markedQuestions', 'highlights', 'notes', 'noteOutlines', 'noteText', 'scrollY', 'interactions', 'annotations']);
 
     function withoutRawData(value) {
@@ -676,7 +676,10 @@
         return result;
     }
 
-    function projectDetail(record) { return joinPracticeRecord(splitPracticeRecord(record).summary, splitPracticeRecord(record).detail, null, 'detail'); }
+    function projectDetail(record) {
+        const { summary, detail } = splitPracticeRecord(record);
+        return joinPracticeRecord(summary, detail, null, 'detail');
+    }
 
     // “什么算真实练习记录”只有一份定义（js/data/practiceRecordSource.js）。
     // 这里必须硬性依赖而不是本地兜底：曾经投影器与 js/main.js 各写一套判定，
@@ -3369,7 +3372,12 @@
         return retryVocabMutation(options, async () => {
             const current = initial || await readReadingDocuments();
             initial = null;
-            assertFreshReadingIntent(current, type, command, observed);
+            if (type === 'collectBatch') {
+                if (!Array.isArray(command.words) || !command.words.length) throw new AppDataError('VALIDATION', 'Expected highlighted words');
+                for (const word of command.words) {
+                    assertFreshReadingIntent(current, 'collect', { ...command, word: { word } }, observed);
+                }
+            } else assertFreshReadingIntent(current, type, command, observed);
             const model = readingModel(); let next = current.snapshot;
             const state = clone(current.state); const tombstones = state.tombstones;
             if (typeof command.at !== 'string' || !Number.isFinite(Date.parse(command.at))
@@ -3382,7 +3390,13 @@
             state.clockAt = command.at;
             const stamp = { at: command.at, revision: current.revision + 1 };
             const mark = (table, id) => { tombstones[table][id] = stamp; };
-            if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
+            let addedCount;
+            if (type === 'collectBatch') {
+                const batch = model.collectBatch(next, command);
+                addedCount = batch.added;
+                if (!addedCount) return { saved: true, addedCount: 0 };
+                next = model.recordVisit(batch.snapshot, command);
+            } else if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
             else if (type === 'recordVisit') next = model.recordVisit(next, command);
             else if (type === 'removeOccurrence') { next = model.removeOccurrence(next, command); mark('occurrences', command.occurrenceId); }
             else if (type === 'removeArticleTerm') {
@@ -3417,6 +3431,7 @@
             const receipt = await kernel.mutate(readingChanges(current, next, state, { visitOnly: type === 'recordVisit' }), mutation);
             if (!receipt || receipt.committed !== true) throw new AppDataError('BACKEND_UNAVAILABLE', 'Reading save was not acknowledged');
             // A replay may acknowledge an earlier operation; return current durable data.
+            if (type === 'collectBatch') return { saved: true, addedCount };
             const committed = await readReadingDocuments({ includeMirrors: false });
             if (type === 'collect') {
                 const articleId = model.articleId(command.source, command.article.examId);
