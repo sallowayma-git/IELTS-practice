@@ -18820,17 +18820,12 @@ window.BrowseStateManager = BrowseStateManager;
         const outcome = browsePreferenceWriteQueue.then(async () => {
             await global.AppData.ready;
             if (browsePreferencesReady) await browsePreferencesReady;
-            // A lazy bundle may be queued before AppData is exposed. Hydrate
-            // that first queued write before merging it with the default
-            // preview; once the accepted baseline is loaded, subsequent
-            // writes must stay on this queue and must not start an unrelated
-            // preference read that can block the caller's flush barrier.
             if (!browsePreferencesHydrated) {
                 const persisted = await global.AppData.preferences.getBrowse();
                 browsePreferencesCache = normalizeBrowsePreferencesSnapshot(persisted);
                 browsePreferencesHydrated = true;
             }
-            const next = mergeBrowsePreferences(
+            let next = mergeBrowsePreferences(
                 getBrowseViewPreferences(),
                 request.partial,
                 request
@@ -18839,15 +18834,29 @@ window.BrowseStateManager = BrowseStateManager;
             // Sending the whole cached snapshot can overwrite a sort/favorite
             // change committed while this write waits in AppData's queue.
             // Keep merged nested values, but only for fields this request owns.
-            const patch = Object.fromEntries(
+            let patch = Object.fromEntries(
                 Object.keys(request.partial).map((key) => [key, next[key]])
             );
-            ownBrowsePreferenceOperationIds.add(request.operationId);
-            try {
-                await global.AppData.preferences.patchBrowse(patch, { operationId: request.operationId });
-            } catch (error) {
-                ownBrowsePreferenceOperationIds.delete(request.operationId);
-                throw error;
+            const differsFrom = (stored) => Object.keys(patch).some((key) =>
+                JSON.stringify(patch[key]) !== JSON.stringify(stored && stored[key]));
+            let changed = true;
+            if (!differsFrom(browsePreferencesCache)) {
+                // Only suspected no-ops need a fresh check. Never acknowledge
+                // the live anchor projection as durable: it may be unsaved.
+                const persisted = await global.AppData.preferences.getBrowse();
+                browsePreferencesCache = normalizeBrowsePreferencesSnapshot(persisted);
+                next = mergeBrowsePreferences(getBrowseViewPreferences(), request.partial, request);
+                patch = Object.fromEntries(Object.keys(request.partial).map((key) => [key, next[key]]));
+                changed = differsFrom(persisted);
+            }
+            if (changed) {
+                ownBrowsePreferenceOperationIds.add(request.operationId);
+                try {
+                    await global.AppData.preferences.patchBrowse(patch, { operationId: request.operationId });
+                } catch (error) {
+                    ownBrowsePreferenceOperationIds.delete(request.operationId);
+                    throw error;
+                }
             }
             browsePreferencesCache = next;
             if (request.anchorRevision != null
@@ -19588,6 +19597,7 @@ window.BrowseStateManager = BrowseStateManager;
     // default ordering when that read settles.
     let sortSelectionRevision = 0;
     let bound = false;
+    let favoriteIcon = null;
     const labels = { all: '全部状态', unattempted: '未完成', completed: '已完成', wrong: '需复习' };
     const sortModes = new Set(['default', 'frequency-desc', 'difficulty-desc']);
     const normalizeSortMode = (value) => sortModes.has(String(value || '').trim()) ? String(value).trim() : 'default';
@@ -19795,10 +19805,16 @@ window.BrowseStateManager = BrowseStateManager;
         button.setAttribute('aria-pressed', selected ? 'true' : 'false');
         button.setAttribute('aria-label', `${selected ? '取消收藏' : '收藏'}《${exam.title || exam.id}》`);
         button.title = selected ? '取消收藏' : '收藏';
-        button.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"'
-            + ' stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"'
-            + ' fill="' + (selected ? 'currentColor' : 'none') + '">'
-            + '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/></svg>';
+        if (!favoriteIcon) {
+            const template = document.createElement('template');
+            template.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"'
+                + ' stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">'
+                + '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/></svg>';
+            favoriteIcon = template.content.firstElementChild;
+        }
+        const icon = favoriteIcon.cloneNode(true);
+        icon.setAttribute('fill', selected ? 'currentColor' : 'none');
+        button.appendChild(icon);
         button.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
         });

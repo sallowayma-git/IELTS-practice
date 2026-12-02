@@ -29,6 +29,13 @@ const result = { snapshot: snapshot || null, records, cpuRate, windowMs, switche
 await page.addInitScript(() => {
     window.__segmentedGeometryReads = 0;
     window.__summaryListReads = 0;
+    window.__navigationWrites = {};
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+        const key = `${this.name}/${value?.logicalKey || 'entity'}`;
+        window.__navigationWrites[key] = (window.__navigationWrites[key] || 0) + 1;
+        return put.call(this, value, ...args);
+    };
     const getAll = IDBObjectStore.prototype.getAll;
     IDBObjectStore.prototype.getAll = function (...args) {
         if (this.name === 'practiceSummaries') window.__summaryListReads++;
@@ -58,7 +65,7 @@ try {
     await page.reload(); await page.waitForFunction(() => window.app?.isInitialized);
     // Let boot-only work settle; the window below measures navigation work.
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 400)));
-    await page.evaluate(() => { window.__summaryListReads = 0; });
+    await page.evaluate(() => { window.__summaryListReads = 0; window.__navigationWrites = {}; });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
     const trace = [];
@@ -68,7 +75,9 @@ try {
         await cdp.send('Profiler.enable');
         await cdp.send('Profiler.start');
     }
-    const sequence = ['browse', 'practice', 'more', 'settings', 'overview', 'practice', 'overview', 'settings', 'more', 'browse', 'practice', 'overview', 'settings', 'more', 'browse'];
+    const sequence = process.env.VIEWS ? process.env.VIEWS.split(',')
+        : ['browse', 'practice', 'more', 'settings', 'overview', 'practice', 'overview', 'settings', 'more', 'browse', 'practice', 'overview', 'settings', 'more', 'browse'];
+    const visited = new Set();
     for (const [index, view] of sequence.entries()) {
         const sample = await page.evaluate(async ({ view, windowMs }) => {
             window.ExternalBackupService?.closeModal(); document.querySelector('[data-library-action="close"]')?.click();
@@ -80,6 +89,7 @@ try {
             const observer = new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => e.duration)));
             observer.observe({ type: 'longtask' });
             const started = performance.now();
+            performance.mark(`navigation:${view}`);
             function frame(now) {
                 now = performance.now();
                 if (done) return;
@@ -104,11 +114,12 @@ try {
                 longestTaskMs: Math.round(Math.max(0, ...tasks)), longTaskTotalMs: Math.round(tasks.reduce((a, b) => a + b, 0)),
                 active: document.querySelector('.view.active')?.id };
         }, { view, windowMs });
-        sample.phase = index < 5 ? 'cold' : 'warm'; result.switches.push(sample);
+        sample.phase = visited.has(view) ? 'warm' : 'cold'; visited.add(view); result.switches.push(sample);
         assert.equal(sample.active, `${view}-view`);
     }
     result.segmentedGeometryReads = await page.evaluate(() => window.__segmentedGeometryReads);
     result.summaryListReads = await page.evaluate(() => window.__summaryListReads);
+    result.navigationWrites = await page.evaluate(() => window.__navigationWrites);
     if (!snapshot) {
         assert.equal(result.segmentedGeometryReads, 0, 'filter selection must not force geometry reads');
         assert.equal(await page.locator('.shui-segmented-indicator').count(), 0);

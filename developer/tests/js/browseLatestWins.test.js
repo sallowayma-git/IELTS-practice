@@ -3381,8 +3381,8 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(
     authoritativeDurableReads,
-    authoritativeDurableReadsAfterPreferencesLoad + 2,
-    'the successful retry must perform a fresh durable readback'
+    authoritativeDurableReadsAfterPreferencesLoad + 3,
+    'the retry must check its apparent no-op against storage and verify the durable write afterward'
 );
 assert.strictEqual(
     authoritativePersistedReads,

@@ -488,6 +488,32 @@ async function testPartialWritePreservesInterveningPreferenceCommit() {
     recordResult('Partial preference writes preserve intervening sort and favorite commits', readPersistedBrowse());
 }
 
+async function testUnchangedNavigationSkipsWritesButRepairsExternalChanges() {
+    let writes = 0;
+    const { window, commitBrowsePatch, readPersistedBrowse } = createHarness({
+        browseWriteHook: async () => { writes += 1; }
+    });
+    const anchors = { 'P1|reading': { examId: 'p1', timestamp: 1800000000000 } };
+    window.commitBrowseAnchorUpdates(anchors, { practiceProjectionGeneration: 1 });
+    window.saveBrowseViewPreferences({ scrollPositions: { 'P1|reading': 0 } });
+    await window.flushBrowsePreferenceWrites();
+    assert.strictEqual(writes, 2);
+    window.commitBrowseAnchorUpdates(anchors, { practiceProjectionGeneration: 2 });
+    window.saveBrowseViewPreferences({ scrollPositions: { 'P1|reading': 0 } });
+    await window.flushBrowsePreferenceWrites();
+    assert.strictEqual(writes, 2, 'unchanged navigation must not rewrite preferences or the operation journal');
+    assert.strictEqual(window.getBrowseAnchorProjectionState().persistence, 'persisted');
+
+    commitBrowsePatch({ listAnchors: {}, scrollPositions: { 'P2|reading': 50 } });
+    window.commitBrowseAnchorUpdates(anchors, { practiceProjectionGeneration: 3 });
+    window.saveBrowseViewPreferences({ scrollPositions: { 'P1|reading': 0 } });
+    await window.flushBrowsePreferenceWrites();
+    assert.strictEqual(writes, 4, 'external changes must be compared against durable values, not the old projection');
+    assert.strictEqual(readPersistedBrowse().listAnchors['P1|reading'].examId, 'p1');
+    assert.deepStrictEqual(readPersistedBrowse().scrollPositions, { 'P2|reading': 50, 'P1|reading': 0 });
+    recordResult('Unchanged navigation skips writes and external changes remain visible', { writes });
+}
+
 async function main() {
     try {
         await testRecordMetadataBuildsAnchorWithoutCurrentExamIndex();
@@ -500,6 +526,7 @@ async function main() {
         await testFirstReadCanAwaitPersistedPreferences();
         await testQueuedPartialWriteHydratesLateAppData();
         await testPartialWritePreservesInterveningPreferenceCommit();
+        await testUnchangedNavigationSkipsWritesButRepairsExternalChanges();
         console.log(JSON.stringify({
             status: 'pass',
             detail: `${results.length}/${results.length} 测试通过`,
