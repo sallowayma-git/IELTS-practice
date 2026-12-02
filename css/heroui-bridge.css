@@ -1416,6 +1416,45 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     margin-bottom: 18px;
 }
 
+/* Large navigation panels use a stable surface instead of filtering the
+   full background again whenever a view first becomes visible. */
+#browse-view.hero-panel,
+#more-view.hero-panel {
+    contain: layout style;
+    min-width: 0;
+    background: var(--shui-surface-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+body.bloom-dark-mode #browse-view.hero-panel,
+body.bloom-dark-mode #more-view.hero-panel {
+    background: rgba(10, 18, 20, 0.92);
+}
+
+body.bloom-dark-mode #more-view .hero-panel__title,
+body.bloom-dark-mode #more-view .more-view-subtitle {
+    color: #e7f0ea;
+}
+
+body.bloom-dark-mode #browse-view .exam-item,
+body.blue-dark-mode #browse-view .exam-item,
+body.bloom-dark-mode #more-view .tool-card,
+body.blue-dark-mode #more-view .tool-card {
+    background: var(--exam-item-bg);
+    color: #e7f0ea;
+}
+
+body.bloom-dark-mode #more-view .tool-card-content h3,
+body.bloom-dark-mode #more-view .tool-card-content p {
+    color: #e7f0ea;
+}
+
+body.theme-blue.blue-dark-mode #browse-view.hero-panel,
+body.theme-blue.blue-dark-mode #more-view.hero-panel {
+    background: var(--exam-item-bg);
+}
+
 .hero-panel__title {
     font-size: 1.45rem;
     font-weight: 600;
@@ -1705,8 +1744,8 @@ body.hero-body[data-bg-theme="floral-bloom"] {
         0 14px 28px rgba(15, 23, 42, 0.06),
         inset 0 1px 1px rgba(255, 255, 255, 0.82),
         inset 0 -1px 1px rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(22px) saturate(155%);
-    -webkit-backdrop-filter: blur(22px) saturate(155%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     transition:
         background 260ms ease,
         border-color 260ms ease,

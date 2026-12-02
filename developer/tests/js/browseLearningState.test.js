@@ -17,6 +17,18 @@ const record = (id = 'old', overrides = {}) => ({
     completedAt: '2026-09-01T10:00:00Z', correctAnswers: 5, totalQuestions: 10, ...overrides
 });
 
+test('exact catalog IDs avoid legacy title normalization while mismatches retain alias fallback', () => {
+    const { state } = harness();
+    let titleReads = 0;
+    const catalog = [{ ...exam(), get title() { titleReads += 1; return 'Legacy passage'; } }];
+    const rows = Array.from({ length: 1000 }, (_, i) => record(`r${i}`));
+    assert.equal(state.buildIndex(rows, { exams: catalog }).size, 1);
+    assert.equal(titleReads, 0, 'normal history must not build unused title/path aliases');
+    assert.equal(state.buildIndex([record('old', { examId: 'retired', title: 'Legacy passage' })],
+        { exams: catalog }).get(state.completionIdentity(exam(), true)).percentage, 50);
+    assert.ok(titleReads > 0);
+});
+
 test('latest valid graded retake clears red status; fractional scores use the exact 60% boundary', () => {
     const { state } = harness();
     const key = state.identity(exam(), true);

@@ -87,20 +87,29 @@
             ].filter(([, value]) => value).map(([kind, value]) => JSON.stringify([kind, value]));
         };
         const map = new Map();
+        const remember = (alias, key) => {
+            if (!map.has(alias)) map.set(alias, key);
+            else if (map.get(alias) !== key) map.set(alias, null);
+        };
         for (const exam of catalog) {
             const key = completionIdentity(exam, true);
-            if (!key) continue;
-            for (const alias of aliases({ ...exam, examId: exam.id })) {
-                if (!map.has(alias)) map.set(alias, key);
-                else if (map.get(alias) !== key) map.set(alias, null);
-            }
+            if (key) remember(JSON.stringify(['id', exam.id]), key);
         }
+        let aliasesReady = false;
         // Completion is cross-library: the exam ID alone identifies an article.
         // Without a catalog match, an untyped record cannot be proven reading.
         return (record, requireCatalog = false) => {
+            const id = record.examId || object(record.metadata).examId || record.id;
+            const exact = id && map.get(JSON.stringify(['id', id]));
+            if (exact) return exact;
+            if (!aliasesReady) {
+                for (const exam of catalog) {
+                    const key = completionIdentity(exam, true);
+                    if (key) for (const alias of aliases({ ...exam, examId: exam.id })) remember(alias, key);
+                }
+                aliasesReady = true;
+            }
             const values = aliases(record);
-            const idAlias = values.find(value => JSON.parse(value)[0] === 'id');
-            if (idAlias && map.get(idAlias)) return map.get(idAlias);
             // Older releases may use another exam ID. Accept a unique catalog
             // alias, while keeping identical titles from guessing between exams.
             const matches = new Set(values.map(value => map.get(value)).filter(Boolean));
@@ -3844,7 +3853,9 @@ class VirtualScroller {
     // --- Exam list view ---
     var DEFAULT_CONTAINER_ID = 'exam-list-container';
     var DEFAULT_LOADING_SELECTOR = '#browse-view .loading';
-    var DEFAULT_BATCH_SIZE = 20;
+    // DOM creation is only part of a slice; leave room for the new cards'
+    // style/layout/paint work before the next input event.
+    var DEFAULT_BATCH_SIZE = 8;
 
     function LegacyExamListView(options) {
         options = options || {};
@@ -19059,7 +19070,7 @@ window.BrowseStateManager = BrowseStateManager;
         return Number.NaN;
     }
 
-    function resolveRecordExamInfo(record, examIndex) {
+    function resolveRecordExamInfo(record, examIndex, lookup = null) {
         if (!record || typeof record !== 'object') {
             return null;
         }
@@ -19070,9 +19081,9 @@ window.BrowseStateManager = BrowseStateManager;
         let title = record.title || record.examTitle || metadata.examTitle || metadata.title || null;
 
         if ((!category || category === 'all' || category === 'Unknown') && title) {
-            const embedded = normalizeCategoryKey(title);
-            if (embedded !== 'all') {
-                category = embedded;
+            const embedded = String(title).match(/\b(?:P([1-4])|Part\s+([1-4]))\b/i);
+            if (embedded) {
+                category = `P${embedded[1] || embedded[2]}`;
             }
         }
 
@@ -19097,10 +19108,10 @@ window.BrowseStateManager = BrowseStateManager;
             const list = Array.isArray(examIndex) ? examIndex : [];
             let entry = null;
             if (examId) {
-                entry = list.find((exam) => exam && exam.id === examId);
+                entry = lookup ? lookup.byId.get(examId) : list.find((exam) => exam && exam.id === examId);
             }
             if (!entry && title) {
-                entry = list.find((exam) => exam && exam.title === title);
+                entry = lookup ? lookup.byTitle.get(title) : list.find((exam) => exam && exam.title === title);
             }
             if (entry) {
                 if ((category === 'all' || category === 'Unknown') && entry.category) {
@@ -19424,9 +19435,15 @@ window.BrowseStateManager = BrowseStateManager;
         const list = Array.isArray(records) ? records : [];
         const indexSnapshot = Array.isArray(examIndex) ? examIndex : [];
         const updates = {};
+        const lookup = { byId: new Map(), byTitle: new Map() };
+        for (const exam of indexSnapshot) {
+            if (!exam) continue;
+            if (!lookup.byId.has(exam.id)) lookup.byId.set(exam.id, exam);
+            if (!lookup.byTitle.has(exam.title)) lookup.byTitle.set(exam.title, exam);
+        }
 
         list.forEach((record) => {
-            const info = resolveRecordExamInfo(record, indexSnapshot);
+            const info = resolveRecordExamInfo(record, indexSnapshot, lookup);
             if (!info) {
                 return;
             }
@@ -20546,6 +20563,10 @@ async function syncPracticeRecords(options = {}) {
     // anchors, and any active-view repaint have accepted this snapshot. A
     // newer invocation that reads successfully but fails publication must not
     // invalidate an older repaint already queued behind a foreground request.
+    if (records.length > 250) {
+        if (window.scheduler && typeof window.scheduler.yield === 'function') await window.scheduler.yield();
+        else await new Promise(resolve => setTimeout(resolve, 0));
+    }
     if (practiceProjectionInvocation > browsePracticeProjectionGeneration) {
         const projectionAccepted = refreshBrowseProgressFromRecords(
             records,

@@ -93,6 +93,7 @@ try {
             function frame(now) {
                 now = performance.now();
                 if (done) return;
+                if (last !== undefined && now - last > 80) performance.measure(`slow-frame:${view}`, { start: last, end: now });
                 if (last !== undefined) gaps.push(now - last);
                 else gaps.push(now - started);
                 last = now;

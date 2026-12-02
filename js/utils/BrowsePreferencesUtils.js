@@ -521,7 +521,7 @@
         return Number.NaN;
     }
 
-    function resolveRecordExamInfo(record, examIndex) {
+    function resolveRecordExamInfo(record, examIndex, lookup = null) {
         if (!record || typeof record !== 'object') {
             return null;
         }
@@ -532,9 +532,9 @@
         let title = record.title || record.examTitle || metadata.examTitle || metadata.title || null;
 
         if ((!category || category === 'all' || category === 'Unknown') && title) {
-            const embedded = normalizeCategoryKey(title);
-            if (embedded !== 'all') {
-                category = embedded;
+            const embedded = String(title).match(/\b(?:P([1-4])|Part\s+([1-4]))\b/i);
+            if (embedded) {
+                category = `P${embedded[1] || embedded[2]}`;
             }
         }
 
@@ -559,10 +559,10 @@
             const list = Array.isArray(examIndex) ? examIndex : [];
             let entry = null;
             if (examId) {
-                entry = list.find((exam) => exam && exam.id === examId);
+                entry = lookup ? lookup.byId.get(examId) : list.find((exam) => exam && exam.id === examId);
             }
             if (!entry && title) {
-                entry = list.find((exam) => exam && exam.title === title);
+                entry = lookup ? lookup.byTitle.get(title) : list.find((exam) => exam && exam.title === title);
             }
             if (entry) {
                 if ((category === 'all' || category === 'Unknown') && entry.category) {
@@ -886,9 +886,15 @@
         const list = Array.isArray(records) ? records : [];
         const indexSnapshot = Array.isArray(examIndex) ? examIndex : [];
         const updates = {};
+        const lookup = { byId: new Map(), byTitle: new Map() };
+        for (const exam of indexSnapshot) {
+            if (!exam) continue;
+            if (!lookup.byId.has(exam.id)) lookup.byId.set(exam.id, exam);
+            if (!lookup.byTitle.has(exam.title)) lookup.byTitle.set(exam.title, exam);
+        }
 
         list.forEach((record) => {
-            const info = resolveRecordExamInfo(record, indexSnapshot);
+            const info = resolveRecordExamInfo(record, indexSnapshot, lookup);
             if (!info) {
                 return;
             }

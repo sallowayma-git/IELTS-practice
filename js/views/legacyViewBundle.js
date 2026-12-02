@@ -3052,7 +3052,9 @@
     // --- Exam list view ---
     var DEFAULT_CONTAINER_ID = 'exam-list-container';
     var DEFAULT_LOADING_SELECTOR = '#browse-view .loading';
-    var DEFAULT_BATCH_SIZE = 20;
+    // DOM creation is only part of a slice; leave room for the new cards'
+    // style/layout/paint work before the next input event.
+    var DEFAULT_BATCH_SIZE = 8;
 
     function LegacyExamListView(options) {
         options = options || {};

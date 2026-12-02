@@ -482,6 +482,10 @@ async function syncPracticeRecords(options = {}) {
     // anchors, and any active-view repaint have accepted this snapshot. A
     // newer invocation that reads successfully but fails publication must not
     // invalidate an older repaint already queued behind a foreground request.
+    if (records.length > 250) {
+        if (window.scheduler && typeof window.scheduler.yield === 'function') await window.scheduler.yield();
+        else await new Promise(resolve => setTimeout(resolve, 0));
+    }
     if (practiceProjectionInvocation > browsePracticeProjectionGeneration) {
         const projectionAccepted = refreshBrowseProgressFromRecords(
             records,

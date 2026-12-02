@@ -514,6 +514,28 @@ async function testUnchangedNavigationSkipsWritesButRepairsExternalChanges() {
     recordResult('Unchanged navigation skips writes and external changes remain visible', { writes });
 }
 
+async function testArticleTitlesDoNotBecomeAnchorCategories() {
+    const { window } = createHarness();
+    const exams = [{ id: 'p1', title: 'A shared title', category: 'P1', type: 'reading' },
+        { id: 'p2', title: 'Second article', category: 'P2', type: 'reading' }];
+    const rows = Array.from({ length: 1000 }, (_, i) => ({ id: `r${i}`, examId: i % 2 ? 'p1' : 'p2',
+        title: `Article ${i}`, type: 'reading', timestamp: 1800000000000 + i }));
+    const anchors = window.prepareBrowseAnchorUpdates(rows, exams);
+    assert.deepStrictEqual(Object.keys(anchors).sort(), ['P1|reading', 'P2|reading']);
+    assert.strictEqual(anchors['P1|reading'].title, 'Article 999');
+    const unknown = window.resolveRecordExamInfo({ title: 'Unlisted article', type: 'reading' }, []);
+    assert.strictEqual(unknown.category, 'all');
+    assert.strictEqual(window.resolveRecordExamInfo({ title: 'P10 article', type: 'reading' }, []).category, 'all');
+    assert.strictEqual(window.resolveRecordExamInfo({ title: 'Old Part 3 article', type: 'reading' }, []).category, 'P3');
+    assert.strictEqual(window.resolveRecordExamInfo({ title: 'A shared title', type: 'reading' }, exams).category, 'P1');
+    const explicit = window.resolveRecordExamInfo({ title: 'Unlisted article', category: 'Custom', type: 'reading' }, []);
+    assert.strictEqual(explicit.category, 'Custom');
+    const custom = window.resolveRecordExamInfo({ examId: 'custom', title: 'Article', type: 'reading' },
+        [{ id: 'custom', category: 'Custom', type: 'reading' }]);
+    assert.strictEqual(custom.category, 'Custom');
+    recordResult('Article titles never create unbounded preference categories', Object.keys(anchors));
+}
+
 async function main() {
     try {
         await testRecordMetadataBuildsAnchorWithoutCurrentExamIndex();
@@ -527,6 +549,7 @@ async function main() {
         await testQueuedPartialWriteHydratesLateAppData();
         await testPartialWritePreservesInterveningPreferenceCommit();
         await testUnchangedNavigationSkipsWritesButRepairsExternalChanges();
+        await testArticleTitlesDoNotBecomeAnchorCategories();
         console.log(JSON.stringify({
             status: 'pass',
             detail: `${results.length}/${results.length} 测试通过`,

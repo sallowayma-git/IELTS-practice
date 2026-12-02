@@ -949,15 +949,29 @@
         return new Date(leftIso).getTime() >= new Date(rightIso).getTime() ? leftIso : rightIso;
     }
 
-    function computeAchievementProgress(records, manual, existing) {
-        const items = asArray(records).filter(isRealPracticeRecord).map(canonicalizeRecord)
-            .map((record, index) => ({
+    async function computeAchievementProgress(records, manual, existing) {
+        const items = [];
+        const now = () => global.performance?.now ? global.performance.now() : Date.now();
+        let sliceStart = now();
+        for (const source of asArray(records)) {
+            if (!isRealPracticeRecord(source)) continue;
+            const record = canonicalizeRecord(source);
+            items.push({
                 record,
-                index,
+                index: items.length,
+                accuracy: accuracyRatio(record),
                 unlockedAt: validIso(record.completedAt || record.timestamp),
                 time: new Date(record.completedAt || record.timestamp).getTime()
-            }))
-            .sort((left, right) => {
+            });
+            // The checked snapshot is complete and no IDB transaction is
+            // open. Yield between bounded slices, then publish one result.
+            if (now() - sliceStart >= 6) {
+                if (global.scheduler?.yield) await global.scheduler.yield();
+                else await new Promise(resolve => global.setTimeout(resolve, 0));
+                sliceStart = now();
+            }
+        }
+        items.sort((left, right) => {
                 const leftTime = Number.isFinite(left.time) ? left.time : Number.MAX_SAFE_INTEGER;
                 const rightTime = Number.isFinite(right.time) ? right.time : Number.MAX_SAFE_INTEGER;
                 return leftTime - rightTime || left.index - right.index;
@@ -991,7 +1005,7 @@
         let speedCount = 0;
         for (let index = 0; index < items.length; index += 1) {
             const item = items[index];
-            const accuracy = accuracyRatio(item.record);
+            const accuracy = item.accuracy;
             const duration = durationSeconds(item.record);
             cumulativeDuration += duration;
             cumulativeAccuracy += accuracy;
@@ -4084,7 +4098,7 @@
                     kernel.read('achievements.manual'),
                     kernel.read('achievements.progress', { withMeta: true })
                 ]);
-                const projected = asObject(computeAchievementProgress(summaries, manual, current.data));
+                const projected = asObject(await computeAchievementProgress(summaries, manual, current.data));
                 if (checksum(projected) !== checksum(asObject(current.data))) {
                     await kernel.mutate([{
                         logicalKey: 'achievements.progress',

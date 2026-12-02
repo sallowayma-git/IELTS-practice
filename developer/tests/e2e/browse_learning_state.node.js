@@ -140,6 +140,31 @@ async function verifyThemeContrast(page, mode) {
         if (theme) document.body.setAttribute('data-bg-theme', theme);
         else document.body.removeAttribute('data-bg-theme');
     }, original);
+    if (mode === 'http') {
+        const originalClasses = await page.locator('body').getAttribute('class');
+        for (const theme of ['bloom-dark-mode', 'theme-blue blue-dark-mode']) {
+            await page.evaluate(({ theme, originalClasses }) => {
+                document.body.className = `${originalClasses || ''} ${theme}`;
+            }, { theme, originalClasses });
+            for (const view of ['browse', 'more']) {
+                await page.evaluate(view => window.showView(view, false), view);
+                await page.locator(`#${view}-view.active`).waitFor();
+                await page.screenshot({ path: path.join(reports, `${view}-${theme.split(' ')[0]}.png`) });
+                const surface = await page.locator(`#${view}-view`).evaluate(node => {
+                    const style = getComputedStyle(node);
+                    return { background: style.backgroundColor, blur: style.backdropFilter };
+                });
+                assert.equal(surface.blur, 'none');
+                const channels = surface.background.match(/[\d.]+/g).slice(0, 3).map(Number);
+                assert.ok(Math.max(...channels) < 80, `${view} preserves a dark surface in ${theme}`);
+            }
+        }
+        await page.evaluate(originalClasses => { document.body.className = originalClasses; }, originalClasses);
+        await page.evaluate(() => window.showView('browse', false));
+        if (!(await page.locator('#browse-learning-panel').isVisible())) {
+            await page.locator('#browse-learning-trigger').click();
+        }
+    }
     return contrasts;
 }
 

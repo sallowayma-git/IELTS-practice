@@ -736,6 +736,10 @@ body.no-scroll {
     left: 0;
 }
 
+html {
+    scrollbar-gutter: stable;
+}
+
 .view {
     display: none;
     background: #F2F2F2;

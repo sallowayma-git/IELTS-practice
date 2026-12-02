@@ -2025,7 +2025,13 @@ async function run() {
             correctAnswers: 1
         }
     });
+    let achievementYields = 0;
+    durableAchievements.sandbox.scheduler = { async yield() { achievementYields += 1; } };
+    // Force the first slice to exceed its budget deterministically.
+    let achievementClock = 0;
+    durableAchievements.sandbox.performance = { now: () => (achievementClock += 10) };
     const firstUnlock = await durableAchievements.app.achievements.getAll();
+    assert.ok(achievementYields > 0, 'achievement projection yields without publishing a partial result');
     assert.strictEqual(firstUnlock.first_step.unlockedAt, '2026-01-02T00:00:00.000Z');
     await durableAchievements.app.practice.clear();
     const retainedUnlock = await durableAchievements.app.achievements.getAll();
