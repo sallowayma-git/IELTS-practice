@@ -1794,7 +1794,36 @@ async function testRetiredExamIdsReadAsCurrentPassage() {
     assert.strictEqual(favorites[other], true);
 }
 
+async function testNestedLegacySuiteFactsSurviveProjection() {
+    const { app } = harness();
+    await app.ready;
+    const nested = { answers: { q1: 'nested' }, correctAnswerMap: { q1: 'A' },
+        answerComparison: { q1: { userAnswer: 'nested', correctAnswer: 'A', isCorrect: false } },
+        scoreInfo: { correct: 0, total: 1 }, duration: 27 };
+    const input = { id: 'nested-suite-facts', type: 'reading', suiteEntries: [
+        { examId: 'nested-only', rawData: { realData: nested } },
+        { examId: 'raw-wins', rawData: { realData: nested, answers: { q1: 'raw' } } },
+        { examId: 'real-wins', rawData: { realData: nested, answers: { q1: 'raw' } }, realData: { answers: { q1: 'real' } } },
+        { examId: 'authored-wins', answers: {}, duration: 0, rawData: { realData: nested } }
+    ] };
+    const before = clone(input);
+    await app.practice.completeAttempt({ record: input });
+    for (const projection of ['detail', 'full']) {
+        const saved = await app.practice.get(input.id, { projection });
+        assert.deepStrictEqual(saved.suiteEntries.map(entry => entry.answers),
+            [{ q1: 'nested' }, { q1: 'raw' }, { q1: 'real' }, {}]);
+        assert.strictEqual(saved.suiteEntries[0].duration, 27);
+        assert.strictEqual(saved.suiteEntries[3].duration, 0);
+        assert.deepStrictEqual(saved.suiteEntries[0].answerComparison, nested.answerComparison);
+        assert.deepStrictEqual(saved.suiteEntries[0].correctAnswerMap, nested.correctAnswerMap);
+        assert.deepStrictEqual(saved.suiteEntries[0].scoreInfo, nested.scoreInfo);
+        assert.ok(saved.suiteEntries.every(entry => !('rawData' in entry) && !('realData' in entry)));
+    }
+    assert.deepStrictEqual(input, before, 'legacy normalization must not mutate caller inputs');
+}
+
 async function run() {
+    await testNestedLegacySuiteFactsSurviveProjection();
     await testRetiredExamIdsReadAsCurrentPassage();
     await testCompletionEvidenceThroughLightAnalytics();
     await testLegacyBrowseGradingUpgrade();

@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { fixtures, record } from '../fixtures/historyCountFixtures.mjs';
 import { productionReadingResults } from '../fixtures/productionReadingResults.mjs';
-import { suiteExportFixture, assertSuiteExport } from '../fixtures/suiteExportFixtures.mjs';
+import { suiteExportFixture, assertSuiteExport, suiteReviewFixtures, assertSuiteReviewExport } from '../fixtures/suiteExportFixtures.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -51,6 +51,7 @@ test('shipped history counts and Markdown outcomes survive IndexedDB projections
         await ready(false);
         const source = fixtures();
         source.suiteExport309 = suiteExportFixture();
+        for (const input of suiteReviewFixtures()) source[input.id] = input;
         source.detailOnly = record('detail-only', {}, undefined, undefined, { answerDetails: {
             q1: { answer: ['D', 'E'], correctAnswer: 'D', isCorrect: true, weight: 1 },
             q2: { userAnswer: 'A', correctAnswer: '', isCorrect: null }
@@ -98,6 +99,7 @@ test('shipped history counts and Markdown outcomes survive IndexedDB projections
         assert.equal(await coldDownload.failure(), null);
         const coldMarkdown = fs.readFileSync(await coldDownload.path(), 'utf8');
         assertSuiteExport(coldMarkdown);
+        for (const input of suiteReviewFixtures()) assertSuiteReviewExport(input.id, coldMarkdown);
         assert.ok(!coldMarkdown.includes('答题详情生成失败'), 'cold export must load the validated resolver');
         assert.match(coldMarkdown, /\| 7 \| C \| C, E \| ✓ \|/);
         assert.match(coldMarkdown, /\| 1 \| A \| N\/A \| Unknown \|/);
@@ -108,7 +110,8 @@ test('shipped history counts and Markdown outcomes survive IndexedDB projections
         const expected = { 'all-wrong': 3, partial: 3, split: 3, suite: 6, summary: 3, ordinary: 2, unknown: '未知', duplicate: 1,
             'no-grade': '未知', normalized: 3, 'empty-ungraded': '未知', 'empty-zero': 0, 'empty-denominator': 0,
             'incomplete-suite': '未知', 'nested-incomplete-suite': '未知', 'production-split': 12, 'legacy-split': 12,
-            'fallback-split': 3, 'fallback-partial': 3, 'fallback-unknown': '未知', 'detail-only': '未知', 'suite-export-309': 1 };
+            'fallback-split': 3, 'fallback-partial': 3, 'fallback-unknown': '未知', 'detail-only': '未知', 'suite-export-309': 1,
+            'suite-missing-duration-309': 1, 'suite-zero-duration-309': 1, 'suite-all-zero-duration-309': 1, 'suite-raw-real-data-309': 1 };
         const splitOutcomes = { 1: '✗', 2: '✗', 3: '✗', 7: '✓', 8: '✓', 9: '✓', 10: '✓' };
         const expectedOutcomes = {
             split: splitOutcomes, 'fallback-split': splitOutcomes,
@@ -121,6 +124,7 @@ test('shipped history counts and Markdown outcomes survive IndexedDB projections
         const checkMarkdown = (id, markdown) => {
             assert.ok(markdown.length > 0);
             if (id === 'suite-export-309') assertSuiteExport(markdown);
+            if (suiteReviewFixtures().some(input => input.id === id)) assertSuiteReviewExport(id, markdown);
             for (const [question, result] of Object.entries(expectedOutcomes[id] || {})) {
                 const line = markdown.split('\n').find(line => line.startsWith(`| ${question} |`));
                 assert.ok(line?.endsWith(`| ${result} |`), `${id}/q${question}: expected ${result}, got ${line}`);
