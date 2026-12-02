@@ -144,7 +144,7 @@ async function verifyThemeContrast(page, mode) {
     }, original);
     if (mode === 'http') {
         const originalClasses = await page.locator('body').getAttribute('class');
-        for (const theme of ['bloom-dark-mode', 'theme-blue blue-dark-mode']) {
+        for (const theme of ['bloom-dark-mode']) {
             await page.evaluate(({ theme, originalClasses }) => {
                 document.body.className = `${originalClasses || ''} ${theme}`;
             }, { theme, originalClasses });

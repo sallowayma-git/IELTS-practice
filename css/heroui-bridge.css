@@ -38,7 +38,7 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     will-change: transform;
 }
 
-:root:not([data-theme="blue"]) body.hero-body::before {
+body.hero-body::before {
     display: none;
 }
 
@@ -250,7 +250,6 @@ body.hero-body[data-bg-theme="floral-bloom"] {
 }
 
 .tool-card-icon .ui-emoji-icon,
-.theme-name .ui-emoji-icon,
 .hero-panel__title .ui-emoji-icon {
     width: 1.15em;
     height: 1.15em;
@@ -1400,8 +1399,7 @@ body.hero-body[data-bg-theme="floral-bloom"] {
     -webkit-backdrop-filter: none;
 }
 
-body.bloom-dark-mode #browse-view .exam-item,
-body.blue-dark-mode #browse-view .exam-item {
+body.bloom-dark-mode #browse-view .exam-item {
     background: var(--exam-item-bg);
     color: #e7f0ea;
 }
@@ -2084,17 +2082,13 @@ body.blue-dark-mode #browse-view .exam-item {
     font-weight: 750;
 }
 
-body.bloom-dark-mode .shui-secondary-modal .shui-secondary-modal__eyebrow,
-body.blue-dark-mode .shui-secondary-modal .shui-secondary-modal__eyebrow {
+body.bloom-dark-mode .shui-secondary-modal .shui-secondary-modal__eyebrow {
     color: rgba(147, 197, 253, 0.9);
 }
 
 body.bloom-dark-mode .shui-secondary-modal .data-mgmt-btn,
-body.blue-dark-mode .shui-secondary-modal .data-mgmt-btn,
 body.bloom-dark-mode .shui-secondary-modal .practice-timer-save,
-body.blue-dark-mode .shui-secondary-modal .practice-timer-save,
-body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__action-row .btn,
-body.blue-dark-mode .shui-secondary-modal .library-manager-modal__action-row .btn {
+body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__action-row .btn {
     background: rgba(255, 255, 255, 0.08) !important;
     border-color: rgba(148, 163, 184, 0.28) !important;
     color: #e2e8f0 !important;
@@ -2103,36 +2097,26 @@ body.blue-dark-mode .shui-secondary-modal .library-manager-modal__action-row .bt
 
 body.bloom-dark-mode .shui-secondary-modal #external-backup-bind-btn,
 body.bloom-dark-mode .shui-secondary-modal #external-backup-write-btn,
-body.bloom-dark-mode .shui-secondary-modal #load-library-btn,
-body.blue-dark-mode .shui-secondary-modal #external-backup-bind-btn,
-body.blue-dark-mode .shui-secondary-modal #external-backup-write-btn,
-body.blue-dark-mode .shui-secondary-modal #load-library-btn {
+body.bloom-dark-mode .shui-secondary-modal #load-library-btn {
     background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(255, 255, 255, 0.08)) !important;
     border-color: rgba(96, 165, 250, 0.4) !important;
     color: #dbeafe !important;
 }
 
 body.bloom-dark-mode .shui-secondary-modal .practice-settings-block,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-block,
-body.bloom-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card {
+body.bloom-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card {
     background: rgba(15, 23, 42, 0.4);
     border-color: rgba(148, 163, 184, 0.22);
 }
 
 body.bloom-dark-mode .shui-secondary-modal .practice-settings-block__head h4,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-block__head h4,
 body.bloom-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card .practice-timer-card__header h4,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card .practice-timer-card__header h4,
-body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__section-head h4,
-body.blue-dark-mode .shui-secondary-modal .library-manager-modal__section-head h4 {
+body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__section-head h4 {
     color: #f1f5f9;
 }
 
 body.bloom-dark-mode .shui-secondary-modal .hero-panel__muted,
-body.blue-dark-mode .shui-secondary-modal .hero-panel__muted,
-body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__hint,
-body.blue-dark-mode .shui-secondary-modal .library-manager-modal__hint {
+body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__hint {
     color: rgba(203, 213, 225, 0.82) !important;
 }
 
@@ -2395,25 +2379,20 @@ body.blue-dark-mode .shui-secondary-modal .library-manager-modal__hint {
 }
 
 body.bloom-dark-mode .external-backup-panel__desc,
-body.blue-dark-mode .external-backup-panel__desc,
-body.bloom-dark-mode .external-backup-panel__tips,
-body.blue-dark-mode .external-backup-panel__tips {
+body.bloom-dark-mode .external-backup-panel__tips {
     color: rgba(203, 213, 225, 0.82);
 }
 
-body.bloom-dark-mode .external-backup-status-card,
-body.blue-dark-mode .external-backup-status-card {
+body.bloom-dark-mode .external-backup-status-card {
     background: rgba(15, 23, 42, 0.45);
     border-color: rgba(148, 163, 184, 0.28);
 }
 
-body.bloom-dark-mode .external-backup-panel__status,
-body.blue-dark-mode .external-backup-panel__status {
+body.bloom-dark-mode .external-backup-panel__status {
     color: #e2e8f0;
 }
 
-body.bloom-dark-mode .external-backup-banner__glass,
-body.blue-dark-mode .external-backup-banner__glass {
+body.bloom-dark-mode .external-backup-banner__glass {
     background:
         linear-gradient(145deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.55)),
         rgba(15, 23, 42, 0.5);
@@ -2421,13 +2400,11 @@ body.blue-dark-mode .external-backup-banner__glass {
     color: #f8fafc;
 }
 
-body.bloom-dark-mode .external-backup-banner__text span,
-body.blue-dark-mode .external-backup-banner__text span {
+body.bloom-dark-mode .external-backup-banner__text span {
     color: rgba(203, 213, 225, 0.88);
 }
 
-body.bloom-dark-mode .external-backup-banner__dismiss,
-body.blue-dark-mode .external-backup-banner__dismiss {
+body.bloom-dark-mode .external-backup-banner__dismiss {
     color: #cbd5e1;
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(148, 163, 184, 0.25);

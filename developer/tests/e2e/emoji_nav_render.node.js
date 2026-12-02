@@ -58,11 +58,11 @@ try {
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('.hero-nav__btn.active').textContent(), 'Overview');
     assert.equal(await page.locator('.hero-nav__btn.active').evaluate(node => getComputedStyle(node).transitionProperty), 'none');
-    for (const theme of ['default', 'bloom-dark', 'blue', 'blue-dark', 'ascii']) {
+    for (const theme of ['default', 'bloom-dark', 'ascii', 'retired-blue']) {
         await page.evaluate(theme => {
-            document.documentElement.dataset.theme = theme.startsWith('blue') ? 'blue' : 'heroui';
-            document.body.className = 'hero-body' + (theme.startsWith('blue') ? ' theme-blue' : '')
-                + (theme === 'blue-dark' ? ' blue-dark-mode' : '') + (theme === 'bloom-dark' ? ' bloom-dark-mode' : '');
+            document.documentElement.dataset.theme = theme === 'retired-blue' ? 'blue' : 'heroui';
+            document.body.className = 'hero-body' + (theme === 'retired-blue' ? ' theme-blue blue-dark-mode' : '')
+                + (theme === 'bloom-dark' ? ' bloom-dark-mode' : '');
             document.body.dataset.bgTheme = theme === 'ascii' ? 'ascii-flower' : '';
         }, theme);
         for (const width of [480, 1280]) {
@@ -80,7 +80,9 @@ try {
                     blurredCards: [...document.querySelectorAll('.exam-item, .exam-item-action-btn')].filter(node => getComputedStyle(node).backdropFilter !== 'none').map(node => node.className),
                     overflow: document.documentElement.scrollWidth > innerWidth,
                     text: getComputedStyle(active).color,
-                    modalText: getComputedStyle(document.querySelector('.modal-title')).color
+                    modalText: getComputedStyle(document.querySelector('.modal-title')).color,
+                    bodyImage: getComputedStyle(document.body).backgroundImage,
+                    bodyAnimation: getComputedStyle(document.body).animationName
                 };
             });
             assert.notEqual(styles.active, styles.inactive, `${theme}/${width}: selected navigation stays distinct from hover`);
@@ -92,6 +94,10 @@ try {
             assert.ok(theme.endsWith('dark') || theme === 'ascii' ? channels.every(value => value > 200) : channels.every(value => value < 70),
                 `${theme}/${width}: navigation text follows the surface tone`);
             assert.equal(styles.modalText, styles.text, `${theme}/${width}: modal and navigation share readable text tokens`);
+            if (theme === 'retired-blue') {
+                assert.equal(styles.bodyImage, 'none', 'stale coastal attributes cannot draw the old sea scene');
+                assert.equal(styles.bodyAnimation, 'none', 'stale coastal attributes cannot start its animations');
+            }
             if (width === 1280 || theme === 'default') {
                 fs.mkdirSync(new URL('./reports/', import.meta.url), { recursive: true });
                 await page.screenshot({ path: fileURLToPath(new URL(`./reports/glass-controls-${theme}-${width}.png`, import.meta.url)) });

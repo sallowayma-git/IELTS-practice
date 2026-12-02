@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:8ff664e02efb7aa5d924c3da3dd9462c6f4c57e8ef6faef214241b373c393e7e",
+  "buildId": "sha256:01dfb005616378958749211cd49ded3ccb75bf32af3748fd51e326bda1cdf1f6",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -534,7 +534,7 @@
     },
     {
       "path": "css/heroui-bridge.css",
-      "sha256": "91cf560c6200ff599cb4cceb60e4152bbc575b47c68ab6205041478b942a94fb"
+      "sha256": "b5126b0e26e6764307953be608d6e172053a18356c58fd04d35c03e86ec5b9fb"
     },
     {
       "path": "css/incident-center.css",
@@ -542,7 +542,7 @@
     },
     {
       "path": "css/main.css",
-      "sha256": "075b260163393879bf89d160d6d16ed8007e3d39d935eb18d58bd443cabcaafb"
+      "sha256": "5d00ff67d611832624c32bd9325a0db3958e70e3c09e7fc3469483f6ebf9be84"
     },
     {
       "path": "css/onboarding.css",
@@ -626,7 +626,7 @@
     },
     {
       "path": "js/bundles/theme.bundle.js",
-      "sha256": "f6d6719fff71eea90a4c6113bda48f42bdc16ec0fa30b3208d5a6436c1d64b88"
+      "sha256": "03e8174117dec570cb097a2b9fafb0775c2c0e2383668baa535adca3fe049aca"
     },
     {
       "path": "js/bundles/ui-shell.bundle.js",
@@ -1998,7 +1998,7 @@
       {
         "source": "js/theme-switcher.js",
         "startLine": 4,
-        "endLine": 179,
+        "endLine": 190,
         "sourceStartLine": 1
       }
     ],
