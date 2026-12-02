@@ -132,7 +132,12 @@
             for (const key of Object.keys(value).sort()) {
                 const descriptor = Object.getOwnPropertyDescriptor(value, key);
                 if (!descriptor || descriptor.get || descriptor.set) throw validation(`Accessor property at ${path}.${key}`, { path });
-                result[key] = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                const normalized = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                if (key === '__proto__') {
+                    Object.defineProperty(result, key, { value: normalized, enumerable: true, configurable: true, writable: true });
+                } else {
+                    result[key] = normalized;
+                }
             }
             return result;
         } finally { ancestors.delete(value); }
@@ -143,12 +148,13 @@
         return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringifyCanonical(value[key])}`).join(',')}}`;
     }
     function stableStringify(value) { return stableStringifyCanonical(canonicalizeJson(value)); }
-    function checksum(value) {
-        const input = stableStringify(value);
+    function checksumCanonical(value) {
+        const input = stableStringifyCanonical(value);
         let hash = 2166136261;
         for (let index = 0; index < input.length; index += 1) { hash ^= input.charCodeAt(index); hash = Math.imul(hash, 16777619); }
         return `fnv1a-${(hash >>> 0).toString(16).padStart(8, '0')}`;
     }
+    function checksum(value) { return checksumCanonical(canonicalizeJson(value)); }
     function legacyTimestamp(value) {
         if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return -Infinity;
         if (Number.isFinite(Number(value))) return Number(value);
@@ -308,7 +314,9 @@
         if (!Number.isSafeInteger(revision) || revision < 1 || revision >= Number.MAX_SAFE_INTEGER) throw validation(`Invalid revision for ${entry.logicalKey}`);
         const payload = { schemaVersion: entry.schemaVersion, revision, operationId: String(options.operationId || randomId('op')),
             updatedAt: options.updatedAt || nowIso(), state, data: normalized };
-        payload.checksum = checksum(payload.data);
+        // The payload was already validated and detached above. Avoid a
+        // second complete canonicalization inside the IDB transaction.
+        payload.checksum = checksumCanonical(payload.data);
         return Object.freeze(payload);
     }
     function validateEnvelope(entry, envelope) {
@@ -333,7 +341,7 @@
         if (envelope.state === 'present' && !entry.validate(data)) {
             throw corruption(`Invalid envelope data: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
-        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksum(data)) {
+        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksumCanonical(data)) {
             throw corruption(`Envelope checksum mismatch: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
         return envelope;
@@ -403,7 +411,9 @@
             operationId: spec.operationId,
             normalized: true
         });
-        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope: canonicalizeJson(envelope) });
+        // makeEnvelope owns the normalized journal and this metadata is
+        // generated here; IDB clones it before returning from put().
+        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope });
     }
 
     const ENTITY_REVISION_LOGICAL_KEY = 'system.entityRevisions';

@@ -126,6 +126,19 @@ async function testHistoryMeasurementBatchesWritesBeforeReads() {
     assert.strictEqual(scroller.options.itemHeight, 137, 'Tallest sample plus safety margin must be retained');
     assert.deepStrictEqual(events.at(-1), ['remove']);
     assert.strictEqual(wrappers[0].style.visibility, 'hidden');
+    let updates = 0;
+    const existing = {
+        updateItems(items) {
+            updates += 1;
+            assert.strictEqual(items.length, 2);
+            assert.strictEqual(this.renderer, factory);
+            assert.strictEqual(typeof this.layoutCalculator, 'function');
+        },
+        recalculate() { assert.fail('updateItems already calculates layout and renders the viewport'); }
+    };
+    const factory = record => new FakeNode(record);
+    assert.strictEqual(renderer.renderList(container, [100, 120], { itemFactory: factory, scroller: existing }), existing);
+    assert.strictEqual(updates, 1);
     events.length = 0;
     assert.throws(() => renderer.renderList(container, [1, 2], {
         itemFactory() { throw new Error('sample failed'); }

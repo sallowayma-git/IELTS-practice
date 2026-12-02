@@ -87,20 +87,29 @@
             ].filter(([, value]) => value).map(([kind, value]) => JSON.stringify([kind, value]));
         };
         const map = new Map();
+        const remember = (alias, key) => {
+            if (!map.has(alias)) map.set(alias, key);
+            else if (map.get(alias) !== key) map.set(alias, null);
+        };
         for (const exam of catalog) {
             const key = completionIdentity(exam, true);
-            if (!key) continue;
-            for (const alias of aliases({ ...exam, examId: exam.id })) {
-                if (!map.has(alias)) map.set(alias, key);
-                else if (map.get(alias) !== key) map.set(alias, null);
-            }
+            if (key) remember(JSON.stringify(['id', exam.id]), key);
         }
+        let aliasesReady = false;
         // Completion is cross-library: the exam ID alone identifies an article.
         // Without a catalog match, an untyped record cannot be proven reading.
         return (record, requireCatalog = false) => {
+            const id = record.examId || object(record.metadata).examId || record.id;
+            const exact = id && map.get(JSON.stringify(['id', id]));
+            if (exact) return exact;
+            if (!aliasesReady) {
+                for (const exam of catalog) {
+                    const key = completionIdentity(exam, true);
+                    if (key) for (const alias of aliases({ ...exam, examId: exam.id })) remember(alias, key);
+                }
+                aliasesReady = true;
+            }
             const values = aliases(record);
-            const idAlias = values.find(value => JSON.parse(value)[0] === 'id');
-            if (idAlias && map.get(idAlias)) return map.get(idAlias);
             // Older releases may use another exam ID. Accept a unique catalog
             // alias, while keeping identical titles from guessing between exams.
             const matches = new Set(values.map(value => map.get(value)).filter(Boolean));
@@ -318,6 +327,15 @@
         const population = options.recordType === 'listening' ? [] : list(records).filter(record => record && typeof record === 'object');
         const parents = population.filter(isSuite);
         const singles = population.filter(record => !isSuite(record));
+        // Index explicit suite links once. Preserve input order when a parent
+        // has different record/session IDs, since deduplication is first-wins.
+        const linkedSingles = new Map();
+        singles.forEach((record, index) => {
+            const link = parentId(record);
+            if (!link) return;
+            if (!linkedSingles.has(link)) linkedSingles.set(link, []);
+            linkedSingles.get(link).push({ record, index });
+        });
         const consumed = new Set();
         const seenParents = new Set();
         // History searches its visible record rows. A matching suite row brings
@@ -352,11 +370,11 @@
                 ? JSON.stringify([source.id, String(parent.sessionId || parent.id)]) : null;
             if (parentToken && seenParents.has(parentToken)) continue;
             if (parentToken) seenParents.add(parentToken);
-            const linked = singles.filter(record => {
-                const link = parentId(record);
+            const candidates = Array.from(new Set([parent.id, parent.sessionId]))
+                .flatMap(id => linkedSingles.get(id) || []).sort((a, b) => a.index - b.index);
+            const linked = candidates.map(candidate => candidate.record).filter(record => {
                 const childSource = provenance(record);
-                return link && [parent.id, parent.sessionId].includes(link)
-                    && !(source.known && childSource.known && source.id !== childSource.id);
+                return !(source.known && childSource.known && source.id !== childSource.id);
             });
             linked.forEach(record => consumed.add(record));
             if (!eligible(parent) || type(parent) !== 'reading') continue;
@@ -1289,7 +1307,7 @@ class VirtualScroller {
         }
         var card = this._getElement('card');
         var canvas = this._getElement('canvas');
-        if (!card || !canvas || !canvas.getContext) {
+        if (!card || !canvas || !canvas.getContext || card.classList.contains('is-flipped')) {
             return;
         }
 
@@ -1327,6 +1345,7 @@ class VirtualScroller {
         card.classList.remove('is-flipped');
         card.setAttribute('aria-pressed', 'false');
         card.setAttribute('aria-label', '打开练习趋势筛选范围');
+        this.render();
     };
 
     PracticeTrendRenderer.prototype.setRange = function setRange(rangeKey) {
@@ -1334,7 +1353,6 @@ class VirtualScroller {
             return;
         }
         this.rangeKey = rangeKey;
-        this.render();
         this.flipToFront();
     };
 
@@ -3620,6 +3638,7 @@ class VirtualScroller {
 
             var wrapper = document.createElement('div');
             wrapper.style.position = 'absolute';
+            wrapper.style.contain = 'layout style';
             wrapper.style.visibility = 'hidden';
             wrapper.style.pointerEvents = 'none';
             wrapper.style.width = '100%';
@@ -3672,9 +3691,6 @@ class VirtualScroller {
                 options.scroller.renderer = itemFactory;
                 options.scroller.layoutCalculator = scrollerOpts.layoutCalculator;
                 options.scroller.updateItems(list);
-                if (typeof options.scroller.recalculate === 'function') {
-                    options.scroller.recalculate();
-                }
                 return options.scroller;
             }
             return scrollerFactory(container, list, itemFactory, scrollerOpts);
@@ -3837,7 +3853,9 @@ class VirtualScroller {
     // --- Exam list view ---
     var DEFAULT_CONTAINER_ID = 'exam-list-container';
     var DEFAULT_LOADING_SELECTOR = '#browse-view .loading';
-    var DEFAULT_BATCH_SIZE = 20;
+    // DOM creation is only part of a slice; leave room for the new cards'
+    // style/layout/paint work before the next input event.
+    var DEFAULT_BATCH_SIZE = 8;
 
     function LegacyExamListView(options) {
         options = options || {};
@@ -3857,6 +3875,7 @@ class VirtualScroller {
             return false;
         }
 
+        if (this._cancelBatchRender) this._cancelBatchRender();
         var loadingSelector = options.loadingSelector || this.loadingSelector;
         var loadingIndicator = this._getLoadingIndicator(loadingSelector);
 
@@ -3868,9 +3887,8 @@ class VirtualScroller {
         }
 
         var examList = this._createExamList();
-        if (normalizedExams.length > this.batchSize) {
-            this._renderBatched(normalizedExams, examList, options);
-        } else {
+        var needsBatches = normalizedExams.length > this.batchSize;
+        if (!needsBatches) {
             var fragment = document.createDocumentFragment();
             for (var i = 0; i < normalizedExams.length; i += 1) {
                 var element = this._createExamElement(normalizedExams[i], i, options);
@@ -3882,6 +3900,7 @@ class VirtualScroller {
         }
 
         this._replaceContent(container, [examList]);
+        if (needsBatches) this._renderBatched(normalizedExams, examList, options);
         this._hideLoading(loadingIndicator);
         return true;
     };
@@ -3893,27 +3912,63 @@ class VirtualScroller {
     LegacyExamListView.prototype._renderBatched = function _renderBatched(exams, listElement, options) {
         var view = this;
         var index = 0;
+        var frame = null;
+        var timer = null;
+        var cancelled = false;
+        var owner = listElement.closest ? listElement.closest('.view') : null;
+        var observer = null;
+        var now = global.performance && typeof global.performance.now === 'function'
+            ? function () { return global.performance.now(); } : Date.now;
+
+        function cancel() {
+            cancelled = true;
+            if (frame !== null) global.cancelAnimationFrame(frame);
+            if (timer !== null) global.clearTimeout(timer);
+            if (observer) observer.disconnect();
+            document.removeEventListener('visibilitychange', schedule);
+            if (view._cancelBatchRender === cancel) view._cancelBatchRender = null;
+        }
+
+        function schedule() {
+            if (cancelled || frame !== null || timer !== null) return;
+            if (listElement.isConnected === false) { cancel(); return; }
+            if (document.hidden || (owner && !owner.classList.contains('active'))) return;
+            // Let the selected view paint before building another small slice.
+            frame = global.requestAnimationFrame(function () {
+                frame = null;
+                timer = global.setTimeout(processBatch, 0);
+            });
+        }
 
         function processBatch() {
+            timer = null;
+            if (cancelled) return;
+            if (listElement.isConnected === false) { cancel(); return; }
+            if (document.hidden || (owner && !owner.classList.contains('active'))) return;
             var endIndex = Math.min(index + view.batchSize, exams.length);
             var fragment = document.createDocumentFragment();
+            var started = now();
 
-            for (var i = index; i < endIndex; i += 1) {
-                var element = view._createExamElement(exams[i], i, options);
+            do {
+                var element = view._createExamElement(exams[index], index, options);
                 if (element) {
                     fragment.appendChild(element);
                 }
-            }
+                index += 1;
+            } while (index < endIndex && now() - started < 6);
 
             listElement.appendChild(fragment);
-            index = endIndex;
-
-            if (index < exams.length) {
-                requestAnimationFrame(processBatch);
-            }
+            if (index < exams.length) schedule();
+            else cancel();
         }
 
-        requestAnimationFrame(processBatch);
+        view._cancelBatchRender = cancel;
+        if (owner && typeof global.MutationObserver === 'function') {
+            observer = new global.MutationObserver(schedule);
+            observer.observe(owner, { attributes: true, attributeFilter: ['class'] });
+        }
+        document.addEventListener('visibilitychange', schedule);
+        schedule();
     };
 
     LegacyExamListView.prototype._createExamElement = function _createExamElement(exam, index, options) {
@@ -16898,10 +16953,6 @@ class VirtualScroller {
                 this.buttonContainer.appendChild(button);
             });
 
-            // 触发滑块指示器同步
-            if (typeof global.updateSegmentedIndicators === 'function') {
-                setTimeout(global.updateSegmentedIndicators, 20);
-            }
         }
 
         getVisibleFilters(config, examIndex = []) {
@@ -17310,9 +17361,6 @@ class VirtualScroller {
             });
         }
 
-        if (typeof global.updateSegmentedIndicators === 'function') {
-            setTimeout(global.updateSegmentedIndicators, 20);
-        }
     };
 
     // 创建全局实例
@@ -18783,17 +18831,12 @@ window.BrowseStateManager = BrowseStateManager;
         const outcome = browsePreferenceWriteQueue.then(async () => {
             await global.AppData.ready;
             if (browsePreferencesReady) await browsePreferencesReady;
-            // A lazy bundle may be queued before AppData is exposed. Hydrate
-            // that first queued write before merging it with the default
-            // preview; once the accepted baseline is loaded, subsequent
-            // writes must stay on this queue and must not start an unrelated
-            // preference read that can block the caller's flush barrier.
             if (!browsePreferencesHydrated) {
                 const persisted = await global.AppData.preferences.getBrowse();
                 browsePreferencesCache = normalizeBrowsePreferencesSnapshot(persisted);
                 browsePreferencesHydrated = true;
             }
-            const next = mergeBrowsePreferences(
+            let next = mergeBrowsePreferences(
                 getBrowseViewPreferences(),
                 request.partial,
                 request
@@ -18802,15 +18845,29 @@ window.BrowseStateManager = BrowseStateManager;
             // Sending the whole cached snapshot can overwrite a sort/favorite
             // change committed while this write waits in AppData's queue.
             // Keep merged nested values, but only for fields this request owns.
-            const patch = Object.fromEntries(
+            let patch = Object.fromEntries(
                 Object.keys(request.partial).map((key) => [key, next[key]])
             );
-            ownBrowsePreferenceOperationIds.add(request.operationId);
-            try {
-                await global.AppData.preferences.patchBrowse(patch, { operationId: request.operationId });
-            } catch (error) {
-                ownBrowsePreferenceOperationIds.delete(request.operationId);
-                throw error;
+            const differsFrom = (stored) => Object.keys(patch).some((key) =>
+                JSON.stringify(patch[key]) !== JSON.stringify(stored && stored[key]));
+            let changed = true;
+            if (!differsFrom(browsePreferencesCache)) {
+                // Only suspected no-ops need a fresh check. Never acknowledge
+                // the live anchor projection as durable: it may be unsaved.
+                const persisted = await global.AppData.preferences.getBrowse();
+                browsePreferencesCache = normalizeBrowsePreferencesSnapshot(persisted);
+                next = mergeBrowsePreferences(getBrowseViewPreferences(), request.partial, request);
+                patch = Object.fromEntries(Object.keys(request.partial).map((key) => [key, next[key]]));
+                changed = differsFrom(persisted);
+            }
+            if (changed) {
+                ownBrowsePreferenceOperationIds.add(request.operationId);
+                try {
+                    await global.AppData.preferences.patchBrowse(patch, { operationId: request.operationId });
+                } catch (error) {
+                    ownBrowsePreferenceOperationIds.delete(request.operationId);
+                    throw error;
+                }
             }
             browsePreferencesCache = next;
             if (request.anchorRevision != null
@@ -19013,7 +19070,7 @@ window.BrowseStateManager = BrowseStateManager;
         return Number.NaN;
     }
 
-    function resolveRecordExamInfo(record, examIndex) {
+    function resolveRecordExamInfo(record, examIndex, lookup = null) {
         if (!record || typeof record !== 'object') {
             return null;
         }
@@ -19024,9 +19081,9 @@ window.BrowseStateManager = BrowseStateManager;
         let title = record.title || record.examTitle || metadata.examTitle || metadata.title || null;
 
         if ((!category || category === 'all' || category === 'Unknown') && title) {
-            const embedded = normalizeCategoryKey(title);
-            if (embedded !== 'all') {
-                category = embedded;
+            const embedded = String(title).match(/\b(?:P([1-4])|Part\s+([1-4]))\b/i);
+            if (embedded) {
+                category = `P${embedded[1] || embedded[2]}`;
             }
         }
 
@@ -19051,10 +19108,10 @@ window.BrowseStateManager = BrowseStateManager;
             const list = Array.isArray(examIndex) ? examIndex : [];
             let entry = null;
             if (examId) {
-                entry = list.find((exam) => exam && exam.id === examId);
+                entry = lookup ? lookup.byId.get(examId) : list.find((exam) => exam && exam.id === examId);
             }
             if (!entry && title) {
-                entry = list.find((exam) => exam && exam.title === title);
+                entry = lookup ? lookup.byTitle.get(title) : list.find((exam) => exam && exam.title === title);
             }
             if (entry) {
                 if ((category === 'all' || category === 'Unknown') && entry.category) {
@@ -19378,9 +19435,15 @@ window.BrowseStateManager = BrowseStateManager;
         const list = Array.isArray(records) ? records : [];
         const indexSnapshot = Array.isArray(examIndex) ? examIndex : [];
         const updates = {};
+        const lookup = { byId: new Map(), byTitle: new Map() };
+        for (const exam of indexSnapshot) {
+            if (!exam) continue;
+            if (!lookup.byId.has(exam.id)) lookup.byId.set(exam.id, exam);
+            if (!lookup.byTitle.has(exam.title)) lookup.byTitle.set(exam.title, exam);
+        }
 
         list.forEach((record) => {
-            const info = resolveRecordExamInfo(record, indexSnapshot);
+            const info = resolveRecordExamInfo(record, indexSnapshot, lookup);
             if (!info) {
                 return;
             }
@@ -19551,6 +19614,7 @@ window.BrowseStateManager = BrowseStateManager;
     // default ordering when that read settles.
     let sortSelectionRevision = 0;
     let bound = false;
+    let favoriteIcon = null;
     const labels = { all: '全部状态', unattempted: '未完成', completed: '已完成', wrong: '需复习' };
     const sortModes = new Set(['default', 'frequency-desc', 'difficulty-desc']);
     const normalizeSortMode = (value) => sortModes.has(String(value || '').trim()) ? String(value).trim() : 'default';
@@ -19758,10 +19822,16 @@ window.BrowseStateManager = BrowseStateManager;
         button.setAttribute('aria-pressed', selected ? 'true' : 'false');
         button.setAttribute('aria-label', `${selected ? '取消收藏' : '收藏'}《${exam.title || exam.id}》`);
         button.title = selected ? '取消收藏' : '收藏';
-        button.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"'
-            + ' stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"'
-            + ' fill="' + (selected ? 'currentColor' : 'none') + '">'
-            + '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/></svg>';
+        if (!favoriteIcon) {
+            const template = document.createElement('template');
+            template.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"'
+                + ' stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">'
+                + '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/></svg>';
+            favoriteIcon = template.content.firstElementChild;
+        }
+        const icon = favoriteIcon.cloneNode(true);
+        icon.setAttribute('fill', selected ? 'currentColor' : 'none');
+        button.appendChild(icon);
         button.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
         });
@@ -20415,19 +20485,11 @@ async function syncPracticeRecords(options = {}) {
     };
     let recordsUnchanged = false;
     console.log(`[System] 正在从存储中同步练习记录... (mode=${loadMode})`);
-    let [records, insightRecords, examIndex, interruptedSnapshot] = await Promise.all([
+    let [records, examIndex, interruptedSnapshot] = await Promise.all([
         listCanonicalPracticeRecordSummaries(),
-        window.AppData.practice.listInsights({ limit: 10 }),
         resolveActiveExamIndex(),
         loadInterruptedPracticeHistory()
     ]);
-    const insightsById = new Map((Array.isArray(insightRecords) ? insightRecords : [])
-        .filter((record) => record && record.id)
-        .map((record) => [String(record.id), record]));
-    records = (Array.isArray(records) ? records : []).map((record) =>
-        record && insightsById.has(String(record.id))
-            ? Object.assign({}, record, insightsById.get(String(record.id)))
-            : record);
     if (loadMode === 'full') {
         console.log('[System] mode=full 请求已限定为 light 视图刷新；完整记录请直接调用 AppData.practice.list()');
     }
@@ -20501,6 +20563,10 @@ async function syncPracticeRecords(options = {}) {
     // anchors, and any active-view repaint have accepted this snapshot. A
     // newer invocation that reads successfully but fails publication must not
     // invalidate an older repaint already queued behind a foreground request.
+    if (records.length > 250) {
+        if (window.scheduler && typeof window.scheduler.yield === 'function') await window.scheduler.yield();
+        else await new Promise(resolve => setTimeout(resolve, 0));
+    }
     if (practiceProjectionInvocation > browsePracticeProjectionGeneration) {
         const projectionAccepted = refreshBrowseProgressFromRecords(
             records,
@@ -20638,7 +20704,7 @@ async function listCanonicalPracticeRecords() {
 }
 
 async function listCanonicalPracticeRecordSummaries() {
-    const summaries = await window.AppData.practice.list({ projection: 'light' });
+    const summaries = await window.AppData.practice.list({ projection: 'light', insightLimit: 10 });
     return Array.isArray(summaries) ? summaries : [];
 }
 
@@ -23164,10 +23230,6 @@ async function filterByType(type, examIndexOverride = null, renderRequestId = nu
             }
         }
 
-        // 触发滑块指示器同步
-        if (typeof window.updateSegmentedIndicators === 'function') {
-            setTimeout(window.updateSegmentedIndicators, 10);
-        }
 
         // 保留活动搜索与新类型筛选的交集。
         return await renderBrowseResultsForState(examIndex, activeRequestId, {
@@ -23798,10 +23860,6 @@ function filterRecordsByType(type) {
         }
     }
 
-    // 触发滑块指示器同步
-    if (typeof window.updateSegmentedIndicators === 'function') {
-        setTimeout(window.updateSegmentedIndicators, 10);
-    }
 
     startPracticeRecordsSyncInBackground('record-type-filter', { forceRender: true });
 }

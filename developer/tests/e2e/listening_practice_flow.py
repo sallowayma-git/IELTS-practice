@@ -498,8 +498,7 @@ async def test_vocab_practice_flow(browser: Browser, console_log: List[ConsoleEn
                 contrast(foreground, [255, 250, 242]),
                 contrast(foreground, [242, 226, 204])
             ];
-            document.documentElement.setAttribute('data-theme', 'blue');
-            document.body.classList.add('theme-blue', 'blue-dark-mode');
+            document.body.setAttribute('data-bg-theme', 'ascii-flower');
             return {
                 inViewport: rect.left >= -1 && rect.right <= window.innerWidth + 1,
                 wrapsWithoutOverflow: el.scrollWidth <= el.clientWidth + 1,

@@ -58,7 +58,9 @@ jobs:
       - name: Run unified E2E suite (file:// capable)
         # Includes C4's nine bounded diagnostic suites and the live reset flow.
         timeout-minutes: 30
-        run: python developer/tests/e2e/e2e_runner.py
+        run: |
+          node developer/tests/e2e/emoji_nav_render.node.js
+          python developer/tests/e2e/e2e_runner.py
 
       - name: Upload E2E diagnostics
         if: always()

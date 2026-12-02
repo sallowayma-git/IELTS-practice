@@ -49,6 +49,34 @@ test('suites count child submissions once, preserve retakes, and never count par
     assert.equal(aggregate([parent, parent]).total.attempts, 1);
 });
 
+test('suite linkage reads grow with records rather than parents times records', () => {
+    let linkReads = 0;
+    const rows = [];
+    for (let i = 0; i < 500; i++) {
+        rows.push(record(`suite-${i}`, 1, 2, { suiteMode: true }));
+        const child = record(`child-${i}`, 1, 2, { examId: `exam-${i}` });
+        Object.defineProperty(child, 'suiteSessionId', {
+            get() { linkReads += 1; return `suite-${i}`; }
+        });
+        rows.push(child);
+    }
+    const result = aggregate(rows);
+    assert.equal(result.total.attempts, 500);
+    assert.equal(result.total.accuracy, .5);
+    assert.ok(linkReads <= rows.length * 2, `excessive suite link reads: ${linkReads}`);
+});
+
+test('different parent IDs merge linked children in original order with strict link types', () => {
+    const parent = record('parent-id', 0, 0, { sessionId: 'parent-session', suiteMode: true });
+    const first = record('first', 1, 2, { suiteSessionId: 'parent-session' });
+    const second = record('second', 9, 10, { suiteSessionId: 'parent-id' });
+    const unrelated = record('unrelated', 3, 4, { suiteSessionId: 123 });
+    const result = aggregate([parent, first, second, unrelated]);
+    assert.equal(result.total.attempts, 2);
+    assert.equal(result.total.earned, 4);
+    assert.equal(result.total.possible, 6);
+});
+
 test('missing children use separate parent-only scores or a disclosed partial child aggregate', () => {
     const parent = record('suite', 9, 10, { suiteMode: true, metadata: { libraryConfigurationId: null, suiteEntryCount: 3 } });
     const fallback = aggregate([parent]);

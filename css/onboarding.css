@@ -1,18 +1,9 @@
 :root {
   --onboarding-overlay-bg: rgba(0, 0, 0, 0.65);
-  --onboarding-highlight-border: 3px solid #667eea;
-  --onboarding-tooltip-bg: #ffffff;
+  --onboarding-highlight-border: 2px solid var(--color-brand-primary);
   --onboarding-tooltip-border-radius: 16px;
   --onboarding-tooltip-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
   --onboarding-tooltip-max-width: 420px;
-  --onboarding-title-color: #1e293b;
-  --onboarding-content-color: #64748b;
-  --onboarding-btn-primary-bg: #667eea;
-  --onboarding-btn-primary-hover: #5a6fd6;
-  --onboarding-btn-secondary-bg: #f1f5f9;
-  --onboarding-btn-secondary-hover: #e2e8f0;
-  --onboarding-progress-bg: #e2e8f0;
-  --onboarding-progress-fill-bg: #667eea;
   --onboarding-z-index: 99999;
   --onboarding-z-index-hole: 100000;
   --onboarding-z-index-highlight: 100001;
@@ -38,7 +29,7 @@
 .onboarding-hole {
   position: fixed;
   z-index: var(--onboarding-z-index-hole);
-  border: 2px solid #667eea;
+  border: 2px solid var(--color-brand-primary);
   border-radius: 8px;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.65);
   pointer-events: none;
@@ -50,7 +41,7 @@
 .onboarding-highlight {
   position: relative !important;
   z-index: var(--onboarding-z-index-highlight) !important;
-  box-shadow: 0 0 0 4px #667eea, 0 0 20px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 0 0 2px var(--color-brand-primary);
   border-radius: 8px;
   outline: none;
   pointer-events: auto !important;
@@ -60,7 +51,9 @@
 .onboarding-tooltip {
   position: absolute;
   z-index: calc(var(--onboarding-z-index) + 2);
-  background: var(--onboarding-tooltip-bg);
+  background: var(--shui-surface-bg);
+  border: 1px solid var(--shui-panel-border);
+  backdrop-filter: blur(24px);
   border-radius: var(--onboarding-tooltip-border-radius);
   box-shadow: var(--onboarding-tooltip-shadow);
   padding: 24px;
@@ -79,14 +72,14 @@
 .onboarding-tooltip__title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--onboarding-title-color);
+  color: var(--shui-text-strong);
   margin: 0 0 12px;
 }
 
 .onboarding-tooltip__content {
   font-size: 0.95rem;
   line-height: 1.6;
-  color: var(--onboarding-content-color);
+  color: var(--shui-text-muted);
   margin: 0 0 20px;
 }
 
@@ -101,20 +94,20 @@
 .onboarding-tooltip__progress-bar {
   flex: 1;
   height: 4px;
-  background: var(--onboarding-progress-bg);
+  background: var(--shui-control-bg);
   border-radius: 2px;
   overflow: hidden;
 }
 
 .onboarding-tooltip__progress-fill {
   height: 100%;
-  background: var(--onboarding-progress-fill-bg);
+  background: var(--color-brand-primary);
   transition: width 0.3s ease;
 }
 
 .onboarding-tooltip__progress-text {
   font-size: 0.8rem;
-  color: var(--onboarding-content-color);
+  color: var(--shui-text-muted);
   white-space: nowrap;
 }
 
@@ -128,36 +121,36 @@
 
 .onboarding-tooltip__btn {
   padding: 10px 20px;
-  border-radius: 10px;
+  border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  border: none;
+  border: 1px solid var(--shui-control-border);
   transition: all 0.2s ease;
 }
 
 .onboarding-tooltip__btn--primary {
-  background: var(--onboarding-btn-primary-bg);
-  color: #ffffff;
+  background: var(--shui-control-active);
+  color: var(--shui-text-strong);
 }
 
 .onboarding-tooltip__btn--primary:hover {
-  background: var(--onboarding-btn-primary-hover);
+  background: var(--shui-control-hover);
   transform: translateY(-1px);
 }
 
 .onboarding-tooltip__btn--secondary {
-  background: var(--onboarding-btn-secondary-bg);
-  color: var(--onboarding-content-color);
+  background: var(--shui-control-bg);
+  color: var(--shui-text-strong);
 }
 
 .onboarding-tooltip__btn--secondary:hover {
-  background: var(--onboarding-btn-secondary-hover);
+  background: var(--shui-control-hover);
 }
 
 .onboarding-tooltip__btn--skip {
   background: transparent;
-  color: var(--onboarding-content-color);
+  color: var(--shui-text-muted);
   text-decoration: underline;
   font-size: 0.85rem;
 }
@@ -167,7 +160,7 @@
   position: absolute;
   width: 12px;
   height: 12px;
-  background: var(--onboarding-tooltip-bg);
+  background: var(--shui-surface-bg);
   transform: rotate(45deg);
 }
 
@@ -301,7 +294,7 @@ body.onboarding-scroll-locked {
   position: absolute;
   inset: -5px;
   border-radius: inherit;
-  border: 2px solid rgba(102, 126, 234, 0.65);
+  border: 2px solid var(--color-brand-primary);
   animation: onboarding-ripple 1.4s ease-out infinite;
   pointer-events: none;
   z-index: 100009;

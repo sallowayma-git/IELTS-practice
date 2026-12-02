@@ -1,50 +1,14 @@
 (function initIndexInteractions(global) {
     'use strict';
 
-    var browsePrefetched = false;
-    var morePrefetched = false;
     var settingsPrefetched = false;
-    var browsePrefetchPromise = null;
-    var morePrefetchPromise = null;
     var settingsPrefetchPromise = null;
     var indexInteractionsInitialized = false;
     var licenseModalInitialized = false;
     var licenseModalInitializationPromise = null;
     var licenseModalRenderToken = 0;
 
-    function ensureBrowse() {
-        if (browsePrefetched) {
-            return browsePrefetchPromise || Promise.resolve();
-        }
-        browsePrefetched = true;
-        var loader = global.AppEntry && typeof global.AppEntry.ensureBrowseGroup === 'function'
-            ? global.AppEntry.ensureBrowseGroup
-            : function fallback() { return Promise.resolve(); };
-        browsePrefetchPromise = loader().catch(function swallow(error) {
-            browsePrefetched = false;
-            browsePrefetchPromise = null;
-            console.warn('[IndexInteractions] 预加载 browse-view 失败:', error);
-        });
-        return browsePrefetchPromise;
-    }
-
-    function ensureMore() {
-        if (morePrefetched) {
-            return morePrefetchPromise || Promise.resolve();
-        }
-        morePrefetched = true;
-        var loader = global.AppEntry && typeof global.AppEntry.ensureMoreToolsGroup === 'function'
-            ? global.AppEntry.ensureMoreToolsGroup
-            : function fallback() { return Promise.resolve(); };
-        morePrefetchPromise = loader().catch(function swallow(error) {
-            morePrefetched = false;
-            morePrefetchPromise = null;
-            console.warn('[IndexInteractions] 预加载 more-tools 失败:', error);
-        });
-        return morePrefetchPromise;
-    }
-
-function ensureSettings() {
+    function ensureSettings() {
     if (settingsPrefetched) {
         return settingsPrefetchPromise || Promise.resolve();
         }
@@ -407,274 +371,6 @@ function ensureSettings() {
         global.__indexDeclarativeActionsInitialized = true;
     }
 
-    function attachNavPrefetch() {
-        var browseBtn = document.querySelector('.main-nav [data-view=\"browse\"]');
-        var moreBtn = document.querySelector('.main-nav [data-view=\"more\"]');
-        var settingsBtn = document.querySelector('.main-nav [data-view=\"settings\"]');
-
-        if (browseBtn) {
-            ['pointerenter', 'focus'].forEach(function (eventName) {
-                browseBtn.addEventListener(eventName, ensureBrowse, { once: true });
-            });
-            browseBtn.addEventListener('click', ensureBrowse);
-        }
-
-        if (moreBtn) {
-            ['pointerenter', 'focus'].forEach(function (eventName) {
-                moreBtn.addEventListener(eventName, ensureMore, { once: true });
-            });
-            moreBtn.addEventListener('click', ensureMore);
-        }
-
-        if (settingsBtn) {
-            ['pointerenter', 'focus'].forEach(function (eventName) {
-                settingsBtn.addEventListener(eventName, ensureSettings, { once: true });
-            });
-            settingsBtn.addEventListener('click', ensureSettings);
-        }
-    }
-
-    function getActiveHeroNavButton(nav) {
-        if (!nav) {
-            return null;
-        }
-        var active = nav.querySelector('.hero-nav__btn.active');
-        if (active) {
-            return active;
-        }
-        return nav.querySelector('.hero-nav__btn');
-    }
-
-    function getHeroNavIndicatorRect(nav, btn) {
-        if (!nav || !btn || !btn.getBoundingClientRect) {
-            return null;
-        }
-
-        var navRect = nav.getBoundingClientRect();
-        var btnRect = btn.getBoundingClientRect();
-        if (!btnRect || btnRect.width <= 0 || btnRect.height <= 0) {
-            return null;
-        }
-
-        var inset = 3;
-        return {
-            left: Math.max(0, btnRect.left - navRect.left + inset),
-            top: Math.max(0, btnRect.top - navRect.top + inset),
-            width: Math.max(16, btnRect.width - inset * 2),
-            height: Math.max(16, btnRect.height - inset * 2)
-        };
-    }
-
-    function applyHeroNavIndicatorRect(indicator, rect) {
-        if (!indicator || !rect) {
-            return;
-        }
-        indicator.style.transform = 'translate3d(' + rect.left + 'px, ' + rect.top + 'px, 0)';
-        indicator.style.width = rect.width + 'px';
-        indicator.style.height = rect.height + 'px';
-    }
-
-    function animateHeroNavIndicator(state, targetRect, immediate) {
-        if (!state || !state.indicator || !targetRect) {
-            return;
-        }
-
-        var indicator = state.indicator;
-        
-        // 如果需要瞬间完成（例如窗口 Resize），则临时关闭过渡动画
-        var shouldReduceMotion = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (immediate || shouldReduceMotion) {
-            indicator.style.transition = 'none';
-        } else {
-            indicator.style.transition = ''; // 恢复 CSS 文件中定义的弹簧过渡动画
-        }
-
-        applyHeroNavIndicatorRect(indicator, targetRect);
-        
-        // The next animated update restores the CSS transition. Keeping it
-        // disabled here avoids a forced layout during initialization/resize.
-        state.lastRect = targetRect;
-        state.ready = true;
-    }
-
-    function setupHeroNavLiquidIndicator() {
-        if (global.__heroNavLiquidInitialized) {
-            return;
-        }
-
-        var nav = document.querySelector('.hero-nav');
-        if (!nav) {
-            return;
-        }
-
-        var indicator = nav.querySelector('.hero-nav__liquid-indicator');
-        if (!indicator) {
-            indicator = document.createElement('span');
-            indicator.className = 'hero-nav__liquid-indicator';
-            nav.insertBefore(indicator, nav.firstChild);
-        }
-
-        var state = {
-            nav: nav,
-            indicator: indicator,
-            lastRect: null,
-            ready: false,
-            animation: null
-        };
-
-        var sync = function (immediate) {
-            var activeBtn = getActiveHeroNavButton(nav);
-            var targetRect = getHeroNavIndicatorRect(nav, activeBtn);
-            if (!targetRect) {
-                return;
-            }
-            animateHeroNavIndicator(state, targetRect, !!immediate);
-            if (!nav.classList.contains('hero-nav--liquid-ready')) {
-                nav.classList.add('hero-nav--liquid-ready');
-            }
-        };
-
-        var resizeToken = 0;
-        var scheduleSync = function (immediate) {
-            if (resizeToken) {
-                global.cancelAnimationFrame(resizeToken);
-            }
-            resizeToken = global.requestAnimationFrame(function () {
-                resizeToken = 0;
-                sync(immediate);
-            });
-        };
-
-        nav.addEventListener('click', function (event) {
-            if (!event.target || !event.target.closest('.hero-nav__btn')) {
-                return;
-            }
-            scheduleSync(false);
-        });
-
-        var observer = new MutationObserver(function (mutations) {
-            var shouldSync = false;
-            for (var i = 0; i < mutations.length; i += 1) {
-                var mutation = mutations[i];
-                if (mutation.type === 'attributes' && mutation.attributeName === 'class'
-                    && mutation.target && mutation.target.classList
-                    && mutation.target.classList.contains('hero-nav__btn')) {
-                    shouldSync = true;
-                    break;
-                }
-            }
-            if (shouldSync) {
-                scheduleSync(false);
-            }
-        });
-        observer.observe(nav, {
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class']
-        });
-
-        global.addEventListener('resize', function () {
-            scheduleSync(true);
-        });
-
-        if (document.fonts && typeof document.fonts.ready === 'object' && typeof document.fonts.ready.then === 'function') {
-            document.fonts.ready.then(function () {
-                scheduleSync(true);
-            });
-        }
-
-        scheduleSync(true);
-        global.__heroNavLiquidInitialized = true;
-    }
-
-    function setupSegmentedControls() {
-        if (global.__segmentedControlsInitialized) return;
-        
-        function syncIndicator(control) {
-            // indicator 可能在 innerHTML='' 后被销毁，必须每次检查重建
-            var indicator = control.querySelector('.shui-segmented-indicator');
-            if (!indicator) {
-                indicator = document.createElement('div');
-                indicator.className = 'shui-segmented-indicator';
-                control.insertBefore(indicator, control.firstChild);
-            }
-            
-            var activeBtn = control.querySelector('.shui-segmented-btn.active') || control.querySelector('.shui-segmented-btn[aria-pressed="true"]');
-            if (activeBtn && activeBtn.offsetWidth > 0) {
-                indicator.style.width = activeBtn.offsetWidth + 'px';
-                indicator.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
-                indicator.style.opacity = '1';
-            } else {
-                indicator.style.opacity = '0';
-            }
-        }
-
-        function syncAll() {
-            var controls = document.querySelectorAll('.shui-segmented-control');
-            for (var i = 0; i < controls.length; i++) {
-                syncIndicator(controls[i]);
-            }
-        }
-
-        // 点击任何 segmented btn 时立即同步
-        document.addEventListener('click', function(e) {
-            if (e.target && e.target.closest && e.target.closest('.shui-segmented-btn')) {
-                setTimeout(syncAll, 10);
-                setTimeout(syncAll, 60);
-            }
-        });
-
-        // 监听 DOM 变更：browseController 重建按钮时 childList 会变更
-        var observer = new MutationObserver(function(mutations) {
-            var needsSync = false;
-            for (var i = 0; i < mutations.length; i++) {
-                var mutation = mutations[i];
-                var target = mutation.target;
-                // childList 变更直接在 segmented-control 容器上
-                if (mutation.type === 'childList' && target.classList && target.classList.contains('shui-segmented-control')) {
-                    needsSync = true;
-                    break;
-                }
-                // class 属性变更在 segmented-btn 上（active 切换）
-                if (mutation.type === 'attributes' && target.classList && target.classList.contains('shui-segmented-btn')) {
-                    needsSync = true;
-                    break;
-                }
-                // 向上查找（safety net）
-                if (target.closest && target.closest('.shui-segmented-control')) {
-                    needsSync = true;
-                    break;
-                }
-            }
-            if (needsSync) {
-                setTimeout(syncAll, 15);
-            }
-        });
-        
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-        global.addEventListener('resize', syncAll);
-        
-        // 视图切换时重新同步（view 从 display:none 变为可见后 offsetLeft 才有效）
-        document.addEventListener('click', function(e) {
-            var navBtn = e.target && e.target.closest && e.target.closest('.hero-nav__btn');
-            if (navBtn) {
-                // 视图切换动画完成后同步
-                setTimeout(syncAll, 50);
-                setTimeout(syncAll, 200);
-                setTimeout(syncAll, 500);
-            }
-        });
-        
-        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
-            document.fonts.ready.then(syncAll);
-        }
-        
-        setTimeout(syncAll, 50);
-        setTimeout(syncAll, 300);
-        global.__segmentedControlsInitialized = true;
-        global.updateSegmentedIndicators = syncAll;
-    }
-
     function getLicenseModal() {
         return global.document ? global.document.getElementById('license-modal') : null;
     }
@@ -766,7 +462,6 @@ function ensureSettings() {
         setupIndexSettingsButtons();
         setupQuickLaneInteractions();
         setupDeclarativeActions();
-        setupSegmentedControls();
     }
 
     function init() {
@@ -774,8 +469,6 @@ function ensureSettings() {
             return;
         }
         indexInteractionsInitialized = true;
-        attachNavPrefetch();
-        setupHeroNavLiquidIndicator();
         initializeIndexInteractions();
         initLicenseModal();
     }

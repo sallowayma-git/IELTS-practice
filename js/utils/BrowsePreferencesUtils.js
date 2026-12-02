@@ -282,17 +282,12 @@
         const outcome = browsePreferenceWriteQueue.then(async () => {
             await global.AppData.ready;
             if (browsePreferencesReady) await browsePreferencesReady;
-            // A lazy bundle may be queued before AppData is exposed. Hydrate
-            // that first queued write before merging it with the default
-            // preview; once the accepted baseline is loaded, subsequent
-            // writes must stay on this queue and must not start an unrelated
-            // preference read that can block the caller's flush barrier.
             if (!browsePreferencesHydrated) {
                 const persisted = await global.AppData.preferences.getBrowse();
                 browsePreferencesCache = normalizeBrowsePreferencesSnapshot(persisted);
                 browsePreferencesHydrated = true;
             }
-            const next = mergeBrowsePreferences(
+            let next = mergeBrowsePreferences(
                 getBrowseViewPreferences(),
                 request.partial,
                 request
@@ -301,15 +296,29 @@
             // Sending the whole cached snapshot can overwrite a sort/favorite
             // change committed while this write waits in AppData's queue.
             // Keep merged nested values, but only for fields this request owns.
-            const patch = Object.fromEntries(
+            let patch = Object.fromEntries(
                 Object.keys(request.partial).map((key) => [key, next[key]])
             );
-            ownBrowsePreferenceOperationIds.add(request.operationId);
-            try {
-                await global.AppData.preferences.patchBrowse(patch, { operationId: request.operationId });
-            } catch (error) {
-                ownBrowsePreferenceOperationIds.delete(request.operationId);
-                throw error;
+            const differsFrom = (stored) => Object.keys(patch).some((key) =>
+                JSON.stringify(patch[key]) !== JSON.stringify(stored && stored[key]));
+            let changed = true;
+            if (!differsFrom(browsePreferencesCache)) {
+                // Only suspected no-ops need a fresh check. Never acknowledge
+                // the live anchor projection as durable: it may be unsaved.
+                const persisted = await global.AppData.preferences.getBrowse();
+                browsePreferencesCache = normalizeBrowsePreferencesSnapshot(persisted);
+                next = mergeBrowsePreferences(getBrowseViewPreferences(), request.partial, request);
+                patch = Object.fromEntries(Object.keys(request.partial).map((key) => [key, next[key]]));
+                changed = differsFrom(persisted);
+            }
+            if (changed) {
+                ownBrowsePreferenceOperationIds.add(request.operationId);
+                try {
+                    await global.AppData.preferences.patchBrowse(patch, { operationId: request.operationId });
+                } catch (error) {
+                    ownBrowsePreferenceOperationIds.delete(request.operationId);
+                    throw error;
+                }
             }
             browsePreferencesCache = next;
             if (request.anchorRevision != null
@@ -512,7 +521,7 @@
         return Number.NaN;
     }
 
-    function resolveRecordExamInfo(record, examIndex) {
+    function resolveRecordExamInfo(record, examIndex, lookup = null) {
         if (!record || typeof record !== 'object') {
             return null;
         }
@@ -523,9 +532,9 @@
         let title = record.title || record.examTitle || metadata.examTitle || metadata.title || null;
 
         if ((!category || category === 'all' || category === 'Unknown') && title) {
-            const embedded = normalizeCategoryKey(title);
-            if (embedded !== 'all') {
-                category = embedded;
+            const embedded = String(title).match(/\b(?:P([1-4])|Part\s+([1-4]))\b/i);
+            if (embedded) {
+                category = `P${embedded[1] || embedded[2]}`;
             }
         }
 
@@ -550,10 +559,10 @@
             const list = Array.isArray(examIndex) ? examIndex : [];
             let entry = null;
             if (examId) {
-                entry = list.find((exam) => exam && exam.id === examId);
+                entry = lookup ? lookup.byId.get(examId) : list.find((exam) => exam && exam.id === examId);
             }
             if (!entry && title) {
-                entry = list.find((exam) => exam && exam.title === title);
+                entry = lookup ? lookup.byTitle.get(title) : list.find((exam) => exam && exam.title === title);
             }
             if (entry) {
                 if ((category === 'all' || category === 'Unknown') && entry.category) {
@@ -877,9 +886,15 @@
         const list = Array.isArray(records) ? records : [];
         const indexSnapshot = Array.isArray(examIndex) ? examIndex : [];
         const updates = {};
+        const lookup = { byId: new Map(), byTitle: new Map() };
+        for (const exam of indexSnapshot) {
+            if (!exam) continue;
+            if (!lookup.byId.has(exam.id)) lookup.byId.set(exam.id, exam);
+            if (!lookup.byTitle.has(exam.title)) lookup.byTitle.set(exam.title, exam);
+        }
 
         list.forEach((record) => {
-            const info = resolveRecordExamInfo(record, indexSnapshot);
+            const info = resolveRecordExamInfo(record, indexSnapshot, lookup);
             if (!info) {
                 return;
             }

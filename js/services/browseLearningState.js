@@ -84,20 +84,29 @@
             ].filter(([, value]) => value).map(([kind, value]) => JSON.stringify([kind, value]));
         };
         const map = new Map();
+        const remember = (alias, key) => {
+            if (!map.has(alias)) map.set(alias, key);
+            else if (map.get(alias) !== key) map.set(alias, null);
+        };
         for (const exam of catalog) {
             const key = completionIdentity(exam, true);
-            if (!key) continue;
-            for (const alias of aliases({ ...exam, examId: exam.id })) {
-                if (!map.has(alias)) map.set(alias, key);
-                else if (map.get(alias) !== key) map.set(alias, null);
-            }
+            if (key) remember(JSON.stringify(['id', exam.id]), key);
         }
+        let aliasesReady = false;
         // Completion is cross-library: the exam ID alone identifies an article.
         // Without a catalog match, an untyped record cannot be proven reading.
         return (record, requireCatalog = false) => {
+            const id = record.examId || object(record.metadata).examId || record.id;
+            const exact = id && map.get(JSON.stringify(['id', id]));
+            if (exact) return exact;
+            if (!aliasesReady) {
+                for (const exam of catalog) {
+                    const key = completionIdentity(exam, true);
+                    if (key) for (const alias of aliases({ ...exam, examId: exam.id })) remember(alias, key);
+                }
+                aliasesReady = true;
+            }
             const values = aliases(record);
-            const idAlias = values.find(value => JSON.parse(value)[0] === 'id');
-            if (idAlias && map.get(idAlias)) return map.get(idAlias);
             // Older releases may use another exam ID. Accept a unique catalog
             // alias, while keeping identical titles from guessing between exams.
             const matches = new Set(values.map(value => map.get(value)).filter(Boolean));

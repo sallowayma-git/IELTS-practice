@@ -336,6 +336,24 @@ async function main() {
 
             const kernel = new DataKernel();
             await kernel.initialize();
+            const internals = window.__AppDataV2Internals;
+            const specialKeyData = JSON.parse('{"safe":1,"__proto__":{"nested":2}}');
+            const specialEntry = { logicalKey: 'test.special', schemaVersion: 1,
+                normalize: value => value, validate: () => true };
+            const specialEnvelope = internals.makeEnvelope(specialEntry, specialKeyData, { normalized: true });
+            if (Object.getPrototypeOf(specialEnvelope.data) !== Object.prototype
+                || !Object.hasOwn(specialEnvelope.data, '__proto__')
+                || specialEnvelope.checksum !== internals.checksum(specialKeyData)
+                || specialEnvelope.checksum === internals.checksum({ safe: 1 })
+                || !internals.validateEnvelope(specialEntry, specialEnvelope)) {
+                throw new Error('Canonical envelopes must preserve and hash every own JSON key');
+            }
+            const forgedEnvelope = { ...specialEnvelope, checksum: internals.checksum({ safe: 1 }) };
+            if (internals.validateEnvelope(specialEntry, forgedEnvelope)) {
+                throw new Error('Envelope validation accepted a checksum that omitted a JSON key');
+            }
+            specialKeyData.__proto__.nested = 3;
+            if (specialEnvelope.data.__proto__.nested !== 2) throw new Error('Envelope data aliases its caller');
             const remoteKernel = new DataKernel();
             await remoteKernel.initialize();
             // The view token must follow owner changes atomically, including

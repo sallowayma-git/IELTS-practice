@@ -304,7 +304,7 @@ def main() -> None:
             popup = popup_info.value
             popup.on("dialog", lambda dialog: dialog.accept())
             popup.wait_for_load_state("load")
-            popup.locator("#question-groups input.blank").first.fill("draft-only-answer-143")
+            popup.locator('#question-groups input[type="text"][name]').first.fill("draft-only-answer-143")
             page.wait_for_function(
                 """async examId => (await window.AppData.recovery.listDrafts()).some(d =>
                     d.examId === examId && Object.values(d.answers || {}).includes('draft-only-answer-143'))""",

@@ -147,6 +147,15 @@
         const population = options.recordType === 'listening' ? [] : list(records).filter(record => record && typeof record === 'object');
         const parents = population.filter(isSuite);
         const singles = population.filter(record => !isSuite(record));
+        // Index explicit suite links once. Preserve input order when a parent
+        // has different record/session IDs, since deduplication is first-wins.
+        const linkedSingles = new Map();
+        singles.forEach((record, index) => {
+            const link = parentId(record);
+            if (!link) return;
+            if (!linkedSingles.has(link)) linkedSingles.set(link, []);
+            linkedSingles.get(link).push({ record, index });
+        });
         const consumed = new Set();
         const seenParents = new Set();
         // History searches its visible record rows. A matching suite row brings
@@ -181,11 +190,11 @@
                 ? JSON.stringify([source.id, String(parent.sessionId || parent.id)]) : null;
             if (parentToken && seenParents.has(parentToken)) continue;
             if (parentToken) seenParents.add(parentToken);
-            const linked = singles.filter(record => {
-                const link = parentId(record);
+            const candidates = Array.from(new Set([parent.id, parent.sessionId]))
+                .flatMap(id => linkedSingles.get(id) || []).sort((a, b) => a.index - b.index);
+            const linked = candidates.map(candidate => candidate.record).filter(record => {
                 const childSource = provenance(record);
-                return link && [parent.id, parent.sessionId].includes(link)
-                    && !(source.known && childSource.known && source.id !== childSource.id);
+                return !(source.known && childSource.known && source.id !== childSource.id);
             });
             linked.forEach(record => consumed.add(record));
             if (!eligible(parent) || type(parent) !== 'reading') continue;
