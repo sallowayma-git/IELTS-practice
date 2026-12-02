@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:860e7b363cce8081e2534e811a5d8ab1ba6ae20945d6ebd788a7459c0a5dea6c",
+  "buildId": "sha256:6fcad64c5332233651395b7221b1ee4713f9f5295f675a2674c3c65e0c5a9d74",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -598,7 +598,7 @@
     },
     {
       "path": "js/bundles/practice.bundle.js",
-      "sha256": "49a22d245a2a59e7aeaf23141642741fc94a78149763cdfba20b8a7016f70004"
+      "sha256": "8be3ffcdb5870b7abef50b27a48e67e6d494d4144b2c776433a5df69b1837e22"
     },
     {
       "path": "js/bundles/reading-library.bundle.js",
@@ -1150,31 +1150,31 @@
       {
         "source": "js/utils/markdownExporter.js",
         "startLine": 2490,
-        "endLine": 3252,
+        "endLine": 3306,
         "sourceStartLine": 1
       },
       {
         "source": "js/components/practiceRecordModal.js",
-        "startLine": 3256,
-        "endLine": 4523,
+        "startLine": 3310,
+        "endLine": 4577,
         "sourceStartLine": 1
       },
       {
         "source": "js/components/practiceHistoryEnhancer.js",
-        "startLine": 4527,
-        "endLine": 4875,
+        "startLine": 4581,
+        "endLine": 4929,
         "sourceStartLine": 1
       },
       {
         "source": "js/utils/answerSanitizer.js",
-        "startLine": 4879,
-        "endLine": 5036,
+        "startLine": 4933,
+        "endLine": 5090,
         "sourceStartLine": 1
       },
       {
         "source": "js/core/practiceRecorder.js",
-        "startLine": 5040,
-        "endLine": 7867,
+        "startLine": 5094,
+        "endLine": 7921,
         "sourceStartLine": 1
       }
     ],
