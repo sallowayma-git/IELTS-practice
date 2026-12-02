@@ -251,6 +251,7 @@ def main() -> int:
         run_command("Memory evidence navigation contract", ["node", "developer/tests/js/memoryEvidence.test.mjs"]),
         run_command("Agent console durable state contract", ["node", "developer/tests/js/agentConsoleState.test.mjs"]),
         run_command("Notebook prose composition", ["node", "developer/tests/js/notebookCompose.test.mjs"]),
+        run_command("Notebook daily findings", ["node", "--test", "developer/tests/js/notebookDaily.test.mjs"]),
         run_command("Notebook phrasing bank", ["node", "developer/tests/js/notebookPhrasing.test.mjs"]),
         run_command("Notebook weekly report", ["node", "developer/tests/js/notebookWeekly.test.mjs"]),
         run_command("Integrated UI and mock contracts", ["node", "--test", "developer/tests/js/integrationContracts.test.mjs", "developer/tests/js/dashboardCore.test.js", "developer/tests/js/readingTags.test.js", "developer/tests/js/moodFor.test.js", "developer/tests/js/jiufenLibraryListening.test.mjs"]),

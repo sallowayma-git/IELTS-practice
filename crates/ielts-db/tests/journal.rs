@@ -836,3 +836,184 @@ fn fresh_daily_facts_project_a_new_submit_before_summarising() {
     assert_eq!(again.source_hash, fresh[0].source_hash);
     assert_eq!(conn.total_changes(), changes);
 }
+
+fn seed_daily_practice(
+    conn: &rusqlite::Connection,
+    id: &str,
+    activity: &str,
+    asset: &str,
+    group: &str,
+    at: &str,
+    answers: &[Option<bool>],
+) {
+    seed_attempt(conn, id, at, 0);
+    if activity == "writing" {
+        conn.execute(
+            "UPDATE attempts SET activity = 'writing', task_type = ?2 WHERE id = ?1",
+            params![id, group],
+        ).unwrap();
+        return;
+    }
+    conn.execute(
+        "INSERT OR IGNORE INTO practice_assets
+         (id, activity, source_kind, title, category, schema_version, fingerprint, created_at, updated_at)
+         VALUES (?1, ?2, 'builtin', ?1, ?3, 1, 'rev', ?4, ?4)",
+        params![asset, activity, group, at],
+    ).unwrap();
+    conn.execute(
+        "UPDATE attempts SET activity = ?2, asset_id = ?3, submitted_asset_fingerprint = 'rev'
+         WHERE id = ?1",
+        params![id, activity, asset],
+    ).unwrap();
+    for (index, correct) in answers.iter().enumerate() {
+        let qid = format!("q{index}");
+        let raw = if correct.is_some() { "\"text\"" } else { "null" };
+        conn.execute(
+            "INSERT INTO attempt_answers (attempt_id, question_id, answer_json, is_correct, question_kind)
+             VALUES (?1, ?2, ?3, ?4, 'tfng')",
+            params![id, qid, raw, correct],
+        ).unwrap();
+        if activity == "listening" {
+            conn.execute(
+                "INSERT INTO learning_events (id, event_type, source_kind, idempotency_key, attempt_id,
+                    question_id, occurred_at, payload_json, content_hash, created_at, updated_at)
+                 VALUES (?1, 'listening_question_outcome', 'listening_question', ?1, ?2,
+                    ?3, ?4, json_object('section', ?5), 'test', ?4, ?4)",
+                params![format!("{id}:{qid}"), id, qid, at, group.parse::<u8>().unwrap_or((index % 4 + 1) as u8)],
+            ).unwrap();
+        }
+    }
+}
+
+#[test]
+fn daily_review_routes_mixed_subjects_and_counts_canonical_essays_once() {
+    use ielts_domain::{Activity, DailyNextStep, DailyResult, DailyRoute};
+    let (_dir, conn) = open_db();
+    let previous = [Some(false), Some(false), Some(true), Some(true), Some(true), None];
+    let current = [Some(true), Some(true), Some(true), Some(false), Some(false), None];
+    seed_daily_practice(&conn, "old", "reading", "article", "P2", "2026-08-02T10:00:00Z", &previous);
+    seed_daily_practice(&conn, "new", "reading", "article", "P2", "2026-08-16T10:00:00Z", &current);
+    seed_daily_practice(&conn, "audio", "listening", "audio", "full", "2026-08-16T11:00:00Z", &current);
+    seed_daily_practice(&conn, "essay", "writing", "", "task2", "2026-08-16T12:00:00Z", &[]);
+    seed_writing_eval(&conn, "draft-score", "essay", 5.5, "2026-08-16T12:02:00Z");
+    seed_writing_eval(&conn, "current-score", "essay", 6.5, "2026-08-16T12:04:00Z");
+    let journal = ielts_db::ensure_journal(&conn, "local", DAY).unwrap();
+    let review = journal.facts.daily_review.unwrap();
+    assert_eq!(review.findings.iter().map(|f| f.activity).collect::<Vec<_>>(),
+        [Activity::Reading, Activity::Listening, Activity::Writing]);
+    let reading = &review.findings[0];
+    assert_eq!(reading.route, DailyRoute::Repeat);
+    assert_eq!(reading.points[0].day, "2026-08-02");
+    assert_eq!(reading.recovered, 2);
+    assert_eq!(reading.points[1].result, DailyResult::Questions { correct: 3.0, total: 5.0, unanswered: 1 });
+    assert_eq!(reading.next_step, Some(DailyNextStep::QuestionType("tfng".into())));
+    assert_eq!(review.findings[1].points.len(), 4);
+    assert_eq!(review.findings[1].review.as_ref().unwrap().name, "PracticeListeningReview");
+    assert_eq!(review.findings[2].count, 1);
+    assert_eq!(review.findings[2].points[0].result, DailyResult::Band { value: 6.5 });
+    assert_eq!(ielts_db::ensure_journal(&conn, "local", DAY).unwrap().id, journal.id);
+}
+
+#[test]
+fn daily_review_falls_back_on_sparse_and_incomparable_work() {
+    use ielts_domain::{Activity, DailyRoute};
+    let (_dir, conn) = open_db();
+    let scored = [Some(true); 6];
+    seed_daily_practice(&conn, "too-old", "reading", "prior-p1", "P1", "2026-08-01T10:00:00Z", &scored);
+    seed_daily_practice(&conn, "one", "reading", "p1", "P1", "2026-08-16T10:00:00Z", &[Some(true)]);
+    seed_daily_practice(&conn, "only-section-2", "listening", "audio", "2", "2026-08-15T11:00:00Z", &scored);
+    seed_daily_practice(&conn, "full", "listening", "audio", "full", "2026-08-16T11:00:00Z", &scored);
+    seed_daily_practice(&conn, "pending", "writing", "", "task2", "2026-08-16T12:00:00Z", &[]);
+    conn.execute("UPDATE attempts SET status = 'reviewing' WHERE id = 'pending'", []).unwrap();
+    let review = build_daily_facts(&conn, "local", DAY).unwrap().daily_review.unwrap();
+    let get = |activity| review.findings.iter().find(|f| f.activity == activity).unwrap();
+    assert_eq!(get(Activity::Reading).route, DailyRoute::Record);
+    assert!(get(Activity::Reading).next_step.is_none());
+    assert_eq!(get(Activity::Listening).route, DailyRoute::Structure);
+    assert!(get(Activity::Writing).points.is_empty());
+    assert!(get(Activity::Writing).review.is_none());
+}
+
+#[test]
+fn daily_review_counts_completed_suites_once_on_completion_day() {
+    use ielts_domain::DailyRoute;
+    let (_dir, conn) = open_db();
+    let score = [Some(true); 5];
+    for (suite, hour) in [("a", "10"), ("b", "12")] {
+        let end = format!("2026-08-16T{hour}:00:00Z");
+        conn.execute(
+            "INSERT INTO reading_suites (id, mode, flow_mode, status, completed_at, created_at, updated_at)
+             VALUES (?1, 'suite', 'classic', 'completed', ?2, ?2, ?2)",
+            params![suite, end],
+        ).unwrap();
+        for i in 0..3 {
+            let group = format!("P{}", i + 1);
+            let attempt = format!("{suite}-{i}");
+            let asset = format!("asset-{suite}-{i}");
+            let at = if i == 0 && suite == "a" { "2026-08-15T10:00:00Z" } else { &end };
+            seed_daily_practice(&conn, &attempt, "reading", &asset, &group, at, &score);
+            conn.execute("UPDATE attempts SET suite_id = ?2, mode = 'suite' WHERE id = ?1",
+                params![attempt, suite]).unwrap();
+            conn.execute(
+                "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status, category)
+                 VALUES (?1, ?2, ?3, ?4, 'submitted', ?5)",
+                params![suite, i, asset, attempt, group],
+            ).unwrap();
+        }
+    }
+    let today = build_daily_facts(&conn, "local", DAY).unwrap().daily_review.unwrap();
+    let reading = &today.findings[0];
+    assert_eq!(reading.count, 2);
+    assert_eq!(reading.route, DailyRoute::Today);
+    assert_eq!(reading.focus_label, "阅读套题");
+    assert_eq!(reading.review.as_ref().unwrap().params["sessionId"], "b");
+    let yesterday = build_daily_facts(&conn, "local", "2026-08-15").unwrap().daily_review.unwrap();
+    assert_eq!(yesterday.findings[0].count, 1);
+    assert_eq!(yesterday.findings[0].focus_label, "P1");
+    assert_eq!(yesterday.findings[0].review.as_ref().unwrap().query["suiteSessionId"], "a");
+}
+
+// Distinct comparable activities may share a day without sharing a score scale.
+#[test]
+fn daily_review_selects_section_and_task_comparisons_before_volume() {
+    use ielts_domain::{Activity, DailyResult, DailyRoute};
+    let (_dir, conn) = open_db();
+    let scores = [Some(true); 5];
+    for (i, group) in ["P1", "P2", "P3"].into_iter().enumerate() {
+        seed_daily_practice(
+            &conn, group, "reading", group, group, "2026-08-16T09:00:00Z", &scores[..i + 1],
+        );
+    }
+    for (id, at) in [("a1", "2026-08-16T10:00:00Z"), ("a2", "2026-08-16T11:00:00Z")] {
+        seed_daily_practice(&conn, id, "listening", id, "2", at, &scores);
+    }
+    for (id, kind, at, band) in [
+        ("w1", "task2", "2026-08-16T12:00:00Z", 5.5),
+        ("w2", "task2", "2026-08-16T13:00:00Z", 6.5),
+        ("w3", "task1", "2026-08-16T14:00:00Z", 7.0),
+    ] {
+        seed_daily_practice(&conn, id, "writing", "", kind, at, &[]);
+        seed_writing_eval(&conn, &format!("eval-{id}"), id, band, at);
+    }
+    let review = build_daily_facts(&conn, "local", DAY).unwrap().daily_review.unwrap();
+    let get = |activity| review.findings.iter().find(|f| f.activity == activity).unwrap();
+    assert_eq!(get(Activity::Reading).route, DailyRoute::Structure);
+    assert!(get(Activity::Reading).points.iter().all(|p| p.result == DailyResult::Volume { value: 1 }));
+    assert_eq!(get(Activity::Listening).route, DailyRoute::Today);
+    assert_eq!(get(Activity::Listening).focus_label, "Section 2");
+    assert_eq!(get(Activity::Writing).route, DailyRoute::Today);
+    assert_eq!(get(Activity::Writing).focus_label, "Task 2");
+    assert_eq!(get(Activity::Writing).points[1].result, DailyResult::Band { value: 6.5 });
+}
+
+#[test]
+fn daily_review_does_not_compare_an_unknown_version_of_the_same_passage() {
+    use ielts_domain::DailyRoute;
+    let (_dir, conn) = open_db();
+    let score = [Some(true); 5];
+    seed_daily_practice(&conn, "old", "reading", "p2", "P2", "2026-08-15T11:00:00Z", &score);
+    seed_daily_practice(&conn, "new", "reading", "p2", "P2", "2026-08-16T11:00:00Z", &score);
+    conn.execute("UPDATE attempts SET submitted_asset_fingerprint = NULL WHERE id = 'old'", []).unwrap();
+    let review = build_daily_facts(&conn, "local", DAY).unwrap().daily_review.unwrap();
+    assert_eq!(review.findings[0].route, DailyRoute::Record);
+}

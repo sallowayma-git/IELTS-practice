@@ -22,6 +22,9 @@ use uuid::Uuid;
 use crate::local_day::day_bounds;
 use crate::sqlite::{DbError, DbResult};
 
+#[path = "journal/daily_review.rs"]
+mod daily_review;
+
 const DEFAULT_USER_ID: &str = "local";
 const MAX_SKILL_DELTAS: usize = 64;
 /// Cap aligned with the Python JournalFacts contract (todayObservationIds).
@@ -49,6 +52,7 @@ pub fn build_daily_facts(conn: &Connection, user_id: &str, day: &str) -> DbResul
     let today_observation_ids = today_observation_ids(conn, &user_id, &day_start, &day_end)?;
     let memory_events = memory_events(conn, &user_id, &day_start, &day_end)?;
 
+    let daily_review = daily_review::build(conn, &user_id, day, &day_end)?;
     let source_hash = daily_source_hash(
         &attempts_count,
         &writing_eval_summary,
@@ -59,6 +63,7 @@ pub fn build_daily_facts(conn: &Connection, user_id: &str, day: &str) -> DbResul
         &time_spent_ms,
         &today_observation_ids,
         &memory_events,
+        &daily_review,
         day,
     );
 
@@ -74,6 +79,7 @@ pub fn build_daily_facts(conn: &Connection, user_id: &str, day: &str) -> DbResul
         source_hash,
         today_observation_ids,
         memory_events,
+        daily_review: Some(daily_review),
     })
 }
 
@@ -99,6 +105,7 @@ pub fn insert_journal(
         "journalDate": facts.journal_date,
         "todayObservationIds": facts.today_observation_ids,
         "memoryEvents": facts.memory_events,
+        "dailyReview": facts.daily_review,
     }))
     .map_err(|error| DbError::Message(error.to_string()))?;
     if facts_json.len() > ielts_domain::MAX_JOURNAL_FACTS_BYTES {
@@ -714,6 +721,7 @@ fn daily_source_hash(
     time_spent_ms: &u64,
     today_observation_ids: &[String],
     memory_events: &[JournalMemoryEvent],
+    daily_review: &ielts_domain::DailyReview,
     day: &str,
 ) -> String {
     // Stable canonical JSON for hashing (sorted keys).
@@ -775,6 +783,8 @@ fn daily_source_hash(
             serde_json::to_vec(&event.evidence_observation_ids).expect("string IDs serialize"),
         );
     }
+    hasher.update(b":review=");
+    hasher.update(serde_json::to_vec(daily_review).expect("daily review serializes"));
     hex::encode(hasher.finalize())
 }
 

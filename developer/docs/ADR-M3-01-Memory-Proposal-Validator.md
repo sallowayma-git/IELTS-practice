@@ -2,7 +2,7 @@
 
 - 状态：Implemented（proposal 合同与 validator 不变；persistence/promotion/audit/Tauri command 已在此边界内落地）
 - 日期：2026-08-14
-- 范围：严格遵循 `IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md` 的 M3-01 至 M3-07 边界
+- 范围：严格遵循 [v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md) 的 M3-01 至 M3-07 边界
 
 ## 决策
 

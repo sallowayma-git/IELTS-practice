@@ -9,6 +9,7 @@
  * student's own baseline) and worded by the seeded phrase bank in phrasing.js.
  * No model is involved.
  */
+import { dailyReviewOf, dailyTitle } from './daily.js'
 import { formatJournalDate, formatMemoryStatement, formatSkillKey } from '../agent-console/format.js'
 import { LONG_GAP_DAYS, daysBetween, dayNumber, keyFor, phrase } from './phrasing.js'
 import {
@@ -81,7 +82,8 @@ export function journalWindow(jobs) {
 /** A day counts as practiced when it has any practice fact (memory events alone do not; see factSheet). */
 export function isPracticed(journal) {
   const facts = journal?.facts && typeof journal.facts === 'object' ? journal.facts : null
-  return facts ? factSheet(facts, '').practiced : false
+  const review = dailyReviewOf(facts)
+  return review ? review.findings.length > 0 : Boolean(facts && factSheet(facts, '').practiced)
 }
 
 /**
@@ -340,6 +342,15 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
   const facts = journal?.facts && typeof journal.facts === 'object' ? journal.facts : null
   if (!facts) return null
   const day = String(journal.journalDate || journal.journal_date || pick(facts, 'journalDate', 'journal_date') || '')
+  const dailyReview = dailyReviewOf(facts)
+  if (dailyReview) {
+    return {
+      day, dateLabel: formatEntryDate(day), weekday: weekdayName(day),
+      title: dailyTitle(dailyReview.findings[0]), dailyReview,
+      observations: [], notes: [], summaryLines: [], changes: { improved: [], recurring: [] },
+      changeLead: '', mood: {}
+    }
+  }
   const readingRowsList = readingRows(facts)
   const writing = writingView(facts)
   const rows = changeRows(facts, writing)

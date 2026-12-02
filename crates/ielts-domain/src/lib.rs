@@ -15,6 +15,8 @@ pub mod dream;
 pub mod dto;
 pub mod embedding;
 pub mod error;
+mod daily_review;
+pub use daily_review::*;
 pub mod journal;
 pub mod agent_thread;
 pub mod learner;

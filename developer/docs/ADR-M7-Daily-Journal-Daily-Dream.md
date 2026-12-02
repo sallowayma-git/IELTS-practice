@@ -2,9 +2,9 @@
 
 日期：2026-08-16
 状态：Accepted
-基线：`IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md` 第 M7 章（行 8190-8393）
+基线：[v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md) 第 M7 章（行 8190-8393）
 
-> **2026-10-05 修订**：daily dream 的 proposal 生成（sidecar `dream.daily`、候选写入）已移除，daily 只做确定性日记摘要；记忆整合只在 weekly。以 [v1.4 Amendment](IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.4_Amendment.md) 第 2.1 / 4 节为准。
+> **2026-10-05 修订**：daily dream 的 proposal 生成（sidecar `dream.daily`、候选写入）已移除，daily 只做确定性日记摘要；记忆整合只在 weekly。当前运行合同见 [v1.5 日记、周记与札记](IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.5.md#日记周记与札记)。
 
 ## Context
 

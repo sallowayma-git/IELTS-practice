@@ -66,7 +66,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "historyRetentionBoundary", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "listeningIpc", "listeningView",
             "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
-            "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe",
+            "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
@@ -103,11 +103,16 @@ class PackagedReceiptTests(unittest.TestCase):
             with self.assertRaises(sqlite3.OperationalError):
                 conn.execute("DELETE FROM attempts")
 
-    def test_fixture_only_writes_attempt(self):
+    def test_daily_fixture_only_writes_practice_data(self):
         flow.seed_closed_daily_attempt(self.root, "2026-10-01")
         with closing(flow.database_connection(self.root)) as conn:
-            row = conn.execute("SELECT * FROM attempts").fetchone()
-            self.assertEqual((row["status"], row["submitted_at"]), ("completed", "2026-10-01T12:00:00Z"))
+            rows = conn.execute("SELECT id, activity, status, submitted_at FROM attempts").fetchall()
+            self.assertEqual(len(rows), 4)
+            self.assertEqual({row["activity"] for row in rows}, {"reading", "listening", "writing"})
+            self.assertTrue(all(row["status"] == "completed" for row in rows))
+            row = next(row for row in rows if row["id"] == "packaged-daily-yesterday")
+            self.assertEqual(flow.datetime.fromisoformat(row["submitted_at"]).astimezone().date().isoformat(),
+                             "2026-10-01")
             for table in ("background_jobs", "daily_journals", "dream_runs", "agent_runs"):
                 self.assertEqual(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
 
@@ -321,7 +326,13 @@ class PackagedReceiptTests(unittest.TestCase):
     def seed_daily_receipts(self):
         flow.seed_closed_daily_attempt(self.root, "2026-10-01")
         with closing(flow.database_connection(self.root, writable=True)) as conn, conn:
-            conn.execute("INSERT INTO daily_journals(id,user_id,journal_date,status,facts_json,source_hash,created_at,updated_at) VALUES('journal','local','2026-10-01','published',?, 'source','now','now')", (json.dumps({"attemptsCount": 1}),))
+            conn.execute("INSERT INTO daily_journals(id,user_id,journal_date,status,facts_json,source_hash,created_at,updated_at) VALUES('journal','local','2026-10-01','published',?, 'source','now','now')", (json.dumps({
+                "attemptsCount": 3, "dailyReview": {"version": 1, "findings": [
+                    {"activity": "reading", "route": "previous"},
+                    {"activity": "listening", "route": "record"},
+                    {"activity": "writing", "route": "record"},
+                ]},
+            }),))
             binding = {"jobId": "daily_journal", "day": "2026-10-01", "userId": "local", "journalId": "journal", "sourceHash": "source", "workerId": "worker"}
             conn.execute("INSERT INTO background_jobs(id,job_kind,status,scheduled_at,dedupe_key,checkpoint_json,created_at,updated_at) VALUES('daily_journal','daily_journal','completed','now','daily_journal:local:2026-10-01',?,'now','now')", (json.dumps(binding),))
 
@@ -375,7 +386,7 @@ class PackagedReceiptTests(unittest.TestCase):
         self.seed_daily_receipts()
         with closing(flow.database_connection(self.root, writable=True)) as conn, conn:
             conn.execute("INSERT INTO background_jobs(id,job_kind,scheduled_at,dedupe_key,created_at,updated_at) VALUES('today','daily_journal','now','daily_journal:local:2026-10-02','now','now')")
-        with self.assertRaisesRegex(RuntimeError, "open UTC day"):
+        with self.assertRaisesRegex(RuntimeError, "open local day"):
             flow.daily_receipts(self.root, "2026-10-01", "2026-10-02")
 
     def test_daily_timeout_is_failure(self):

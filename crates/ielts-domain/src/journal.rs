@@ -6,6 +6,7 @@
 //! is an export view, not the canonical record. Same-day rerun produces a new
 //! version and supersedes the previous row (M7-05).
 
+use crate::DailyReview;
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "ts-export")]
@@ -44,6 +45,8 @@ pub struct JournalFacts {
     /// bounded identity-bearing view Python actually needs.
     #[serde(default)]
     pub memory_events: Vec<JournalMemoryEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily_review: Option<DailyReview>,
 }
 
 /// One memory mutation observed today. Private content is never copied.

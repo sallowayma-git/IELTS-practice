@@ -91,7 +91,7 @@
                 @click="openDay(index)"
                 @keydown.enter="openDay(index)"
               >
-                <Doodle class="notebook-day-card__doodle" :name="dayDoodle(entry)" :size="32" />
+                <Doodle v-if="!entry.dailyReview" class="notebook-day-card__doodle" :name="dayDoodle(entry)" :size="32" />
                 <div class="notebook-day-card__numeral">
                   <span class="notebook-day-card__num">{{ dayNumeral(entry) }}</span>
                   <span class="notebook-kicker">{{ dayKicker(entry) }}</span>
@@ -104,7 +104,7 @@
                   <span v-for="item in entry.changes.improved" :key="item" class="notebook-pill notebook-pill--mint">{{ item }}</span>
                   <span v-for="item in entry.changes.recurring" :key="item" class="notebook-pill notebook-pill--mustard">{{ item }}</span>
                 </div>
-                <div class="notebook-day-card__foot">
+                <div v-if="!entry.dailyReview" class="notebook-day-card__foot">
                   <p v-if="entry.notes.length" class="notebook-kicker notebook-day-card__footer">{{ entry.notes.length }} 条依据</p>
                   <MoodMascot
                     class="notebook-day-card__mood"
@@ -159,6 +159,21 @@
       <template v-if="sheet.week" #weekly>
         <WeeklyDetail :key="sheet.week.window" :entry="sheet.week" @navigate="closeSheet" />
       </template>
+      <template v-if="sheet.entry?.dailyReview" #daily>
+        <div :key="sheet.entry.day" class="notebook-daily" data-notebook-daily>
+          <DailyFinding
+            v-if="sheet.entry.dailyReview.findings.length"
+            :finding="sheet.entry.dailyReview.findings[0]"
+            :show-subject="sheet.entry.dailyReview.findings.length > 1"
+            @navigate="closeSheet"
+          />
+          <p v-else class="notebook-prose">等你完成一次练习，这里就会有一页可以回看的记录。</p>
+          <details v-for="finding in sheet.entry.dailyReview.findings.slice(1)" :key="finding.activity">
+            <summary><strong>{{ dailySubject(finding) }}</strong><span>完成 {{ dailyCount(finding) }}</span></summary>
+            <DailyFinding :finding="finding" @navigate="closeSheet" />
+          </details>
+        </div>
+      </template>
       <template v-if="showReading" #reading>
         <ul class="notebook-notes">
           <li v-for="line in sheet.entry.reading.lines" :key="line.kind"><span>{{ line.text }}</span></li>
@@ -179,7 +194,7 @@
         <p class="notebook-prose notebook-lead">{{ sheet.entry.tomorrow.line }}</p>
         <p v-if="sheet.entry.tomorrow.link" class="notebook-prose">{{ sheet.entry.tomorrow.link }}</p>
       </template>
-      <template v-if="sheetKind === 'day'" #observations>
+      <template v-if="sheetKind === 'day' && !sheet.entry?.dailyReview" #observations>
         <p v-if="sheet.observations.length" class="notebook-prose">{{ sheet.observations.join('') }}</p>
         <ul v-if="sheet.notes.length" class="notebook-notes">
           <li v-for="(note, noteIndex) in sheet.notes" :key="note.id">
@@ -252,6 +267,8 @@ import { pickIcon, pickObject } from '@/modules/notebook/doodles.js'
 import Doodle from '@/modules/notebook/components/Doodle.vue'
 import NotebookSheet from '@/modules/notebook/components/NotebookSheet.vue'
 import WeeklyDetail from '@/modules/notebook/components/WeeklyDetail.vue'
+import DailyFinding from '@/modules/notebook/components/DailyFinding.vue'
+import { dailyCount, dailySubject } from '@/modules/notebook/daily.js'
 
 const PALETTE = ['tomato', 'mustard', 'mint', 'pink', 'sky', 'cream']
 const ROTATIONS = [-9, -5, -1, 3, 7, 11]
@@ -383,9 +400,17 @@ async function tidyToday() {
   notice.value = ''
   actionError.value = ''
   try {
-    await triggerDailyDream({ userId: 'local', day: localDay(new Date()) })
+    const day = localDay(new Date())
+    const journal = await triggerDailyDream({ userId: 'local', day })
     await load()
-    notice.value = '今天的练习已整理进札记。'
+    let index = entries.value.findIndex(entry => entry.day === day)
+    const entry = index < 0 ? buildNotebookEntry(journal) : null
+    if (entry) {
+      entries.value = [entry, ...entries.value].slice(0, ENTRY_LIMIT)
+      index = 0
+    }
+    if (index >= 0) openDay(index)
+    notice.value = '今天的札记已整理好。'
   } catch {
     actionError.value = '今天暂时整理不了，稍后会自动整理。'
   } finally {
@@ -583,11 +608,11 @@ const sheet = computed(() => {
   }
   const entry = entries.value[sheetIndex.value] || null
   if (!entry) return emptySheet()
-  const isNewest = sheetIndex.value === 0
+  const isNewest = sheetIndex.value === 0 && !entry.dailyReview
   return {
     doodleName: pickObject(entry.day),
-    mood: dayMood(entry),
-    moodLabel: dayMoodLabel(entry),
+    mood: entry.dailyReview ? '' : dayMood(entry),
+    moodLabel: entry.dailyReview ? '' : dayMoodLabel(entry),
     numeral: dayNumeral(entry),
     kicker: dayKicker(entry),
     title: entry.title,
@@ -596,7 +621,7 @@ const sheet = computed(() => {
     notes: entry.notes,
     entry,
     changeLead: entry.changeLead,
-    changes: entry.changes,
+    changes: entry.dailyReview ? null : entry.changes,
     nextPractice: [],
     practiceLine: isNewest ? practiceLine.value : '',
     practiceItems: isNewest ? practice.value : []
@@ -615,6 +640,11 @@ onMounted(load)
 </script>
 
 <style scoped>
+.notebook-daily { display: grid; gap: 16px; }
+.notebook-daily details { padding-top: 12px; border-top: 1px solid rgba(92, 63, 43, .25); }
+.notebook-daily summary { cursor: pointer; }
+.notebook-daily summary span { margin-inline-start: 10px; font-size: var(--anth-text-sm); color: var(--anth-ink-soft); }
+.notebook-daily details[open] summary { margin-bottom: 12px; }
 /* 1940s rubber-hose print flavour, scoped to the notebook page only. */
 .notebook-page {
   --nb-ink: #1E1A16;
