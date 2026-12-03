@@ -1,4 +1,4 @@
-globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":"sha256:f9e3e78a04b407050d691d04449f9cd37a5e4cab375ecd91da1bac823784d9ed","mappingPath":"assets/generated/diagnostics/build-manifest.json","readingResources":["assets/generated/reading-exams/p1-high-01.js","assets/generated/reading-exams/p1-high-05.js","assets/generated/reading-exams/p1-high-101.js","assets/generated/reading-exams/p1-high-105.js","assets/generated/reading-exams/p1-high-110.js","assets/generated/reading-exams/p1-high-118.js","assets/generated/reading-exams/p1-high-171.js","assets/generated/reading-exams/p1-high-194.js","assets/generated/reading-exams/p1-high-200.js","assets/generated/reading-exams/p1-high-211.js","assets/generated/reading-exams/p1-high-216.js","assets/generated/reading-exams/p1-high-227.js","assets/generated/reading-exams/p1-high-229.js","assets/generated/reading-exams/p1-high-230.js","assets/generated/reading-exams/p1-high-231.js","assets/generated/reading-exams/p1-high-24.js","assets/generated/reading-exams/p1-high-240.js","assets/generated/reading-exams/p1-high-254.js","assets/generated/reading-exams/p1-high-257.js","assets/generated/reading-exams/p1-high-27.js","assets/generated/reading-exams/p1-high-31.js","assets/generated/reading-exams/p1-high-79.js","assets/generated/reading-exams/p1-high-82.js","assets/generated/reading-exams/p1-high-90.js","assets/generated/reading-exams/p1-high-92.js","assets/generated/reading-exams/p1-low-02.js","assets/generated/reading-exams/p1-low-106.js","assets/generated/reading-exams/p1-low-107.js","assets/generated/reading-exams/p1-low-108.js","assets/generated/reading-exams/p1-low-109.js","assets/generated/reading-exams/p1-low-11.js","assets/generated/reading-exams/p1-low-111.js","assets/generated/reading-exams/p1-low-112.js","assets/generated/reading-exams/p1-low-113.js","assets/generated/reading-exams/p1-low-114.js","assets/generated/reading-exams/p1-low-116.js","assets/generated/reading-exams/p1-low-127.js","assets/generated/reading-exams/p1-low-13.js","assets/generated/reading-exams/p1-low-138.js","assets/generated/reading-exams/p1-low-149.js","assets/generated/reading-exams/p1-low-160.js","assets/generated/reading-exams/p1-low-223.js","assets/generated/reading-exams/p1-low-30.js","assets/generated/reading-exams/p1-low-34.js","assets/generated/reading-exams/p1-low-35.js","assets/generated/reading-exams/p1-low-40.js","assets/generated/reading-exams/p1-low-45.js","assets/generated/reading-exams/p1-low-46.js","assets/generated/reading-exams/p1-low-47.js","assets/generated/reading-exams/p1-low-48.js","assets/generated/reading-exams/p1-low-52.js","assets/generated/reading-exams/p1-low-53.js","assets/generated/reading-exams/p1-low-61.js","assets/generated/reading-exams/p1-low-67.js","assets/generated/reading-exams/p1-low-68.js","assets/generated/reading-exams/p1-low-69.js","assets/generated/reading-exams/p1-low-70.js","assets/generated/reading-exams/p1-low-72.js","assets/generated/reading-exams/p1-low-80.js","assets/generated/reading-exams/p1-low-81.js","assets/generated/reading-exams/p1-low-84.js","assets/generated/reading-exams/p1-low-99.js","assets/generated/reading-exams/p1-medium-115.js","assets/generated/reading-exams/p1-medium-117.js","assets/generated/reading-exams/p1-medium-119.js","assets/generated/reading-exams/p1-medium-182.js","assets/generated/reading-exams/p1-medium-20.js","assets/generated/reading-exams/p1-medium-246.js","assets/generated/reading-exams/p1-medium-247.js","assets/generated/reading-exams/p1-medium-249.js","assets/generated/reading-exams/p1-medium-251.js","assets/generated/reading-exams/p1-medium-29.js","assets/generated/reading-exams/p1-medium-33.js","assets/generated/reading-exams/p1-medium-57.js","assets/generated/reading-exams/p1-medium-60.js","assets/generated/reading-exams/p1-medium-63.js","assets/generated/reading-exams/p2-high-09.js","assets/generated/reading-exams/p2-high-120.js","assets/generated/reading-exams/p2-high-123.js","assets/generated/reading-exams/p2-high-124.js","assets/generated/reading-exams/p2-high-128.js","assets/generated/reading-exams/p2-high-130.js","assets/generated/reading-exams/p2-high-131.js","assets/generated/reading-exams/p2-high-133.js","assets/generated/reading-exams/p2-high-134.js","assets/generated/reading-exams/p2-high-136.js","assets/generated/reading-exams/p2-high-137.js","assets/generated/reading-exams/p2-high-139.js","assets/generated/reading-exams/p2-high-14.js","assets/generated/reading-exams/p2-high-141.js","assets/generated/reading-exams/p2-high-145.js","assets/generated/reading-exams/p2-high-16.js","assets/generated/reading-exams/p2-high-17.js","assets/generated/reading-exams/p2-high-19.js","assets/generated/reading-exams/p2-high-201.js","assets/generated/reading-exams/p2-high-21.js","assets/generated/reading-exams/p2-high-225.js","assets/generated/reading-exams/p2-high-23.js","assets/generated/reading-exams/p2-high-232.js","assets/generated/reading-exams/p2-high-233.js","assets/generated/reading-exams/p2-high-234.js","assets/generated/reading-exams/p2-high-235.js","assets/generated/reading-exams/p2-high-236.js","assets/generated/reading-exams/p2-high-239.js","assets/generated/reading-exams/p2-high-25.js","assets/generated/reading-exams/p2-high-250.js","assets/generated/reading-exams/p2-high-91.js","assets/generated/reading-exams/p2-low-06.js","assets/generated/reading-exams/p2-low-08.js","assets/generated/reading-exams/p2-low-102.js","assets/generated/reading-exams/p2-low-103.js","assets/generated/reading-exams/p2-low-104.js","assets/generated/reading-exams/p2-low-122.js","assets/generated/reading-exams/p2-low-125.js","assets/generated/reading-exams/p2-low-132.js","assets/generated/reading-exams/p2-low-135.js","assets/generated/reading-exams/p2-low-140.js","assets/generated/reading-exams/p2-low-142.js","assets/generated/reading-exams/p2-low-143.js","assets/generated/reading-exams/p2-low-147.js","assets/generated/reading-exams/p2-low-148.js","assets/generated/reading-exams/p2-low-222.js","assets/generated/reading-exams/p2-low-240.js","assets/generated/reading-exams/p2-low-242.js","assets/generated/reading-exams/p2-low-252.js","assets/generated/reading-exams/p2-low-253.js","assets/generated/reading-exams/p2-low-37.js","assets/generated/reading-exams/p2-low-39.js","assets/generated/reading-exams/p2-low-41.js","assets/generated/reading-exams/p2-low-49.js","assets/generated/reading-exams/p2-low-50.js","assets/generated/reading-exams/p2-low-51.js","assets/generated/reading-exams/p2-low-62.js","assets/generated/reading-exams/p2-low-64.js","assets/generated/reading-exams/p2-low-65.js","assets/generated/reading-exams/p2-low-73.js","assets/generated/reading-exams/p2-low-75.js","assets/generated/reading-exams/p2-low-77.js","assets/generated/reading-exams/p2-low-87.js","assets/generated/reading-exams/p2-low-94.js","assets/generated/reading-exams/p2-low-96.js","assets/generated/reading-exams/p2-medium-10.js","assets/generated/reading-exams/p2-medium-121.js","assets/generated/reading-exams/p2-medium-126.js","assets/generated/reading-exams/p2-medium-129.js","assets/generated/reading-exams/p2-medium-144.js","assets/generated/reading-exams/p2-medium-146.js","assets/generated/reading-exams/p2-medium-209.js","assets/generated/reading-exams/p2-medium-213.js","assets/generated/reading-exams/p2-medium-217.js","assets/generated/reading-exams/p2-medium-243.js","assets/generated/reading-exams/p2-medium-245.js","assets/generated/reading-exams/p2-medium-248.js","assets/generated/reading-exams/p2-medium-58.js","assets/generated/reading-exams/p2-medium-86.js","assets/generated/reading-exams/p2-medium-93.js","assets/generated/reading-exams/p3-high-03.js","assets/generated/reading-exams/p3-high-04.js","assets/generated/reading-exams/p3-high-15.js","assets/generated/reading-exams/p3-high-150.js","assets/generated/reading-exams/p3-high-156.js","assets/generated/reading-exams/p3-high-157.js","assets/generated/reading-exams/p3-high-159.js","assets/generated/reading-exams/p3-high-161.js","assets/generated/reading-exams/p3-high-164.js","assets/generated/reading-exams/p3-high-167.js","assets/generated/reading-exams/p3-high-170.js","assets/generated/reading-exams/p3-high-173.js","assets/generated/reading-exams/p3-high-174.js","assets/generated/reading-exams/p3-high-178.js","assets/generated/reading-exams/p3-high-180.js","assets/generated/reading-exams/p3-high-181.js","assets/generated/reading-exams/p3-high-184.js","assets/generated/reading-exams/p3-high-189.js","assets/generated/reading-exams/p3-high-192.js","assets/generated/reading-exams/p3-high-204.js","assets/generated/reading-exams/p3-high-206.js","assets/generated/reading-exams/p3-high-212.js","assets/generated/reading-exams/p3-high-218.js","assets/generated/reading-exams/p3-high-221.js","assets/generated/reading-exams/p3-high-228.js","assets/generated/reading-exams/p3-high-229.js","assets/generated/reading-exams/p3-high-255.js","assets/generated/reading-exams/p3-high-256.js","assets/generated/reading-exams/p3-high-32.js","assets/generated/reading-exams/p3-high-89.js","assets/generated/reading-exams/p3-low-07.js","assets/generated/reading-exams/p3-low-078.js","assets/generated/reading-exams/p3-low-100.js","assets/generated/reading-exams/p3-low-12.js","assets/generated/reading-exams/p3-low-151.js","assets/generated/reading-exams/p3-low-153.js","assets/generated/reading-exams/p3-low-158.js","assets/generated/reading-exams/p3-low-163.js","assets/generated/reading-exams/p3-low-165.js","assets/generated/reading-exams/p3-low-166.js","assets/generated/reading-exams/p3-low-172.js","assets/generated/reading-exams/p3-low-175.js","assets/generated/reading-exams/p3-low-186.js","assets/generated/reading-exams/p3-low-187.js","assets/generated/reading-exams/p3-low-190.js","assets/generated/reading-exams/p3-low-198.js","assets/generated/reading-exams/p3-low-219.js","assets/generated/reading-exams/p3-low-240.js","assets/generated/reading-exams/p3-low-28.js","assets/generated/reading-exams/p3-low-36.js","assets/generated/reading-exams/p3-low-38.js","assets/generated/reading-exams/p3-low-42.js","assets/generated/reading-exams/p3-low-43.js","assets/generated/reading-exams/p3-low-44.js","assets/generated/reading-exams/p3-low-54.js","assets/generated/reading-exams/p3-low-55.js","assets/generated/reading-exams/p3-low-56.js","assets/generated/reading-exams/p3-low-59.js","assets/generated/reading-exams/p3-low-71.js","assets/generated/reading-exams/p3-low-74.js","assets/generated/reading-exams/p3-low-76.js","assets/generated/reading-exams/p3-low-78.js","assets/generated/reading-exams/p3-low-83.js","assets/generated/reading-exams/p3-low-85.js","assets/generated/reading-exams/p3-low-88.js","assets/generated/reading-exams/p3-low-95.js","assets/generated/reading-exams/p3-low-97.js","assets/generated/reading-exams/p3-low-98.js","assets/generated/reading-exams/p3-low-999.js","assets/generated/reading-exams/p3-medium-152.js","assets/generated/reading-exams/p3-medium-154.js","assets/generated/reading-exams/p3-medium-155.js","assets/generated/reading-exams/p3-medium-162.js","assets/generated/reading-exams/p3-medium-168.js","assets/generated/reading-exams/p3-medium-169.js","assets/generated/reading-exams/p3-medium-176.js","assets/generated/reading-exams/p3-medium-177.js","assets/generated/reading-exams/p3-medium-179.js","assets/generated/reading-exams/p3-medium-18.js","assets/generated/reading-exams/p3-medium-183.js","assets/generated/reading-exams/p3-medium-185.js","assets/generated/reading-exams/p3-medium-188.js","assets/generated/reading-exams/p3-medium-191.js","assets/generated/reading-exams/p3-medium-197.js","assets/generated/reading-exams/p3-medium-22.js","assets/generated/reading-exams/p3-medium-241.js","assets/generated/reading-exams/p3-medium-244.js","assets/generated/reading-exams/p3-medium-248.js","assets/generated/reading-exams/p3-medium-66.js","assets/generated/reading-explanations/p1-high-01.js","assets/generated/reading-explanations/p1-high-05.js","assets/generated/reading-explanations/p1-high-101.js","assets/generated/reading-explanations/p1-high-105.js","assets/generated/reading-explanations/p1-high-110.js","assets/generated/reading-explanations/p1-high-118.js","assets/generated/reading-explanations/p1-high-171.js","assets/generated/reading-explanations/p1-high-194.js","assets/generated/reading-explanations/p1-high-200.js","assets/generated/reading-explanations/p1-high-211.js","assets/generated/reading-explanations/p1-high-216.js","assets/generated/reading-explanations/p1-high-227.js","assets/generated/reading-explanations/p1-high-229.js","assets/generated/reading-explanations/p1-high-230.js","assets/generated/reading-explanations/p1-high-231.js","assets/generated/reading-explanations/p1-high-24.js","assets/generated/reading-explanations/p1-high-240.js","assets/generated/reading-explanations/p1-high-254.js","assets/generated/reading-explanations/p1-high-257.js","assets/generated/reading-explanations/p1-high-27.js","assets/generated/reading-explanations/p1-high-31.js","assets/generated/reading-explanations/p1-high-79.js","assets/generated/reading-explanations/p1-high-82.js","assets/generated/reading-explanations/p1-high-90.js","assets/generated/reading-explanations/p1-high-92.js","assets/generated/reading-explanations/p1-low-02.js","assets/generated/reading-explanations/p1-low-106.js","assets/generated/reading-explanations/p1-low-107.js","assets/generated/reading-explanations/p1-low-108.js","assets/generated/reading-explanations/p1-low-109.js","assets/generated/reading-explanations/p1-low-11.js","assets/generated/reading-explanations/p1-low-111.js","assets/generated/reading-explanations/p1-low-112.js","assets/generated/reading-explanations/p1-low-113.js","assets/generated/reading-explanations/p1-low-114.js","assets/generated/reading-explanations/p1-low-116.js","assets/generated/reading-explanations/p1-low-127.js","assets/generated/reading-explanations/p1-low-13.js","assets/generated/reading-explanations/p1-low-138.js","assets/generated/reading-explanations/p1-low-149.js","assets/generated/reading-explanations/p1-low-160.js","assets/generated/reading-explanations/p1-low-223.js","assets/generated/reading-explanations/p1-low-30.js","assets/generated/reading-explanations/p1-low-34.js","assets/generated/reading-explanations/p1-low-35.js","assets/generated/reading-explanations/p1-low-40.js","assets/generated/reading-explanations/p1-low-45.js","assets/generated/reading-explanations/p1-low-46.js","assets/generated/reading-explanations/p1-low-47.js","assets/generated/reading-explanations/p1-low-48.js","assets/generated/reading-explanations/p1-low-52.js","assets/generated/reading-explanations/p1-low-53.js","assets/generated/reading-explanations/p1-low-61.js","assets/generated/reading-explanations/p1-low-67.js","assets/generated/reading-explanations/p1-low-68.js","assets/generated/reading-explanations/p1-low-69.js","assets/generated/reading-explanations/p1-low-70.js","assets/generated/reading-explanations/p1-low-72.js","assets/generated/reading-explanations/p1-low-80.js","assets/generated/reading-explanations/p1-low-81.js","assets/generated/reading-explanations/p1-low-84.js","assets/generated/reading-explanations/p1-low-99.js","assets/generated/reading-explanations/p1-medium-115.js","assets/generated/reading-explanations/p1-medium-117.js","assets/generated/reading-explanations/p1-medium-119.js","assets/generated/reading-explanations/p1-medium-182.js","assets/generated/reading-explanations/p1-medium-20.js","assets/generated/reading-explanations/p1-medium-246.js","assets/generated/reading-explanations/p1-medium-247.js","assets/generated/reading-explanations/p1-medium-249.js","assets/generated/reading-explanations/p1-medium-251.js","assets/generated/reading-explanations/p1-medium-29.js","assets/generated/reading-explanations/p1-medium-33.js","assets/generated/reading-explanations/p1-medium-57.js","assets/generated/reading-explanations/p1-medium-60.js","assets/generated/reading-explanations/p1-medium-63.js","assets/generated/reading-explanations/p2-high-09.js","assets/generated/reading-explanations/p2-high-120.js","assets/generated/reading-explanations/p2-high-123.js","assets/generated/reading-explanations/p2-high-124.js","assets/generated/reading-explanations/p2-high-128.js","assets/generated/reading-explanations/p2-high-130.js","assets/generated/reading-explanations/p2-high-131.js","assets/generated/reading-explanations/p2-high-133.js","assets/generated/reading-explanations/p2-high-134.js","assets/generated/reading-explanations/p2-high-136.js","assets/generated/reading-explanations/p2-high-137.js","assets/generated/reading-explanations/p2-high-139.js","assets/generated/reading-explanations/p2-high-14.js","assets/generated/reading-explanations/p2-high-141.js","assets/generated/reading-explanations/p2-high-145.js","assets/generated/reading-explanations/p2-high-16.js","assets/generated/reading-explanations/p2-high-17.js","assets/generated/reading-explanations/p2-high-19.js","assets/generated/reading-explanations/p2-high-201.js","assets/generated/reading-explanations/p2-high-21.js","assets/generated/reading-explanations/p2-high-225.js","assets/generated/reading-explanations/p2-high-23.js","assets/generated/reading-explanations/p2-high-232.js","assets/generated/reading-explanations/p2-high-233.js","assets/generated/reading-explanations/p2-high-234.js","assets/generated/reading-explanations/p2-high-235.js","assets/generated/reading-explanations/p2-high-236.js","assets/generated/reading-explanations/p2-high-239.js","assets/generated/reading-explanations/p2-high-25.js","assets/generated/reading-explanations/p2-high-250.js","assets/generated/reading-explanations/p2-high-91.js","assets/generated/reading-explanations/p2-low-06.js","assets/generated/reading-explanations/p2-low-08.js","assets/generated/reading-explanations/p2-low-102.js","assets/generated/reading-explanations/p2-low-103.js","assets/generated/reading-explanations/p2-low-104.js","assets/generated/reading-explanations/p2-low-122.js","assets/generated/reading-explanations/p2-low-125.js","assets/generated/reading-explanations/p2-low-132.js","assets/generated/reading-explanations/p2-low-135.js","assets/generated/reading-explanations/p2-low-140.js","assets/generated/reading-explanations/p2-low-142.js","assets/generated/reading-explanations/p2-low-143.js","assets/generated/reading-explanations/p2-low-147.js","assets/generated/reading-explanations/p2-low-148.js","assets/generated/reading-explanations/p2-low-222.js","assets/generated/reading-explanations/p2-low-240.js","assets/generated/reading-explanations/p2-low-242.js","assets/generated/reading-explanations/p2-low-252.js","assets/generated/reading-explanations/p2-low-253.js","assets/generated/reading-explanations/p2-low-37.js","assets/generated/reading-explanations/p2-low-39.js","assets/generated/reading-explanations/p2-low-41.js","assets/generated/reading-explanations/p2-low-49.js","assets/generated/reading-explanations/p2-low-50.js","assets/generated/reading-explanations/p2-low-51.js","assets/generated/reading-explanations/p2-low-62.js","assets/generated/reading-explanations/p2-low-64.js","assets/generated/reading-explanations/p2-low-65.js","assets/generated/reading-explanations/p2-low-73.js","assets/generated/reading-explanations/p2-low-75.js","assets/generated/reading-explanations/p2-low-77.js","assets/generated/reading-explanations/p2-low-87.js","assets/generated/reading-explanations/p2-low-94.js","assets/generated/reading-explanations/p2-low-96.js","assets/generated/reading-explanations/p2-medium-10.js","assets/generated/reading-explanations/p2-medium-121.js","assets/generated/reading-explanations/p2-medium-126.js","assets/generated/reading-explanations/p2-medium-129.js","assets/generated/reading-explanations/p2-medium-144.js","assets/generated/reading-explanations/p2-medium-146.js","assets/generated/reading-explanations/p2-medium-209.js","assets/generated/reading-explanations/p2-medium-213.js","assets/generated/reading-explanations/p2-medium-217.js","assets/generated/reading-explanations/p2-medium-243.js","assets/generated/reading-explanations/p2-medium-245.js","assets/generated/reading-explanations/p2-medium-248.js","assets/generated/reading-explanations/p2-medium-58.js","assets/generated/reading-explanations/p2-medium-86.js","assets/generated/reading-explanations/p2-medium-93.js","assets/generated/reading-explanations/p3-high-03.js","assets/generated/reading-explanations/p3-high-04.js","assets/generated/reading-explanations/p3-high-15.js","assets/generated/reading-explanations/p3-high-150.js","assets/generated/reading-explanations/p3-high-156.js","assets/generated/reading-explanations/p3-high-157.js","assets/generated/reading-explanations/p3-high-159.js","assets/generated/reading-explanations/p3-high-161.js","assets/generated/reading-explanations/p3-high-164.js","assets/generated/reading-explanations/p3-high-167.js","assets/generated/reading-explanations/p3-high-170.js","assets/generated/reading-explanations/p3-high-173.js","assets/generated/reading-explanations/p3-high-174.js","assets/generated/reading-explanations/p3-high-178.js","assets/generated/reading-explanations/p3-high-180.js","assets/generated/reading-explanations/p3-high-181.js","assets/generated/reading-explanations/p3-high-184.js","assets/generated/reading-explanations/p3-high-189.js","assets/generated/reading-explanations/p3-high-192.js","assets/generated/reading-explanations/p3-high-204.js","assets/generated/reading-explanations/p3-high-206.js","assets/generated/reading-explanations/p3-high-212.js","assets/generated/reading-explanations/p3-high-218.js","assets/generated/reading-explanations/p3-high-221.js","assets/generated/reading-explanations/p3-high-228.js","assets/generated/reading-explanations/p3-high-229.js","assets/generated/reading-explanations/p3-high-255.js","assets/generated/reading-explanations/p3-high-256.js","assets/generated/reading-explanations/p3-high-32.js","assets/generated/reading-explanations/p3-high-89.js","assets/generated/reading-explanations/p3-low-07.js","assets/generated/reading-explanations/p3-low-078.js","assets/generated/reading-explanations/p3-low-100.js","assets/generated/reading-explanations/p3-low-12.js","assets/generated/reading-explanations/p3-low-151.js","assets/generated/reading-explanations/p3-low-153.js","assets/generated/reading-explanations/p3-low-158.js","assets/generated/reading-explanations/p3-low-163.js","assets/generated/reading-explanations/p3-low-165.js","assets/generated/reading-explanations/p3-low-166.js","assets/generated/reading-explanations/p3-low-172.js","assets/generated/reading-explanations/p3-low-175.js","assets/generated/reading-explanations/p3-low-186.js","assets/generated/reading-explanations/p3-low-187.js","assets/generated/reading-explanations/p3-low-190.js","assets/generated/reading-explanations/p3-low-198.js","assets/generated/reading-explanations/p3-low-219.js","assets/generated/reading-explanations/p3-low-28.js","assets/generated/reading-explanations/p3-low-36.js","assets/generated/reading-explanations/p3-low-38.js","assets/generated/reading-explanations/p3-low-42.js","assets/generated/reading-explanations/p3-low-43.js","assets/generated/reading-explanations/p3-low-44.js","assets/generated/reading-explanations/p3-low-54.js","assets/generated/reading-explanations/p3-low-55.js","assets/generated/reading-explanations/p3-low-56.js","assets/generated/reading-explanations/p3-low-59.js","assets/generated/reading-explanations/p3-low-71.js","assets/generated/reading-explanations/p3-low-74.js","assets/generated/reading-explanations/p3-low-76.js","assets/generated/reading-explanations/p3-low-78.js","assets/generated/reading-explanations/p3-low-83.js","assets/generated/reading-explanations/p3-low-85.js","assets/generated/reading-explanations/p3-low-88.js","assets/generated/reading-explanations/p3-low-95.js","assets/generated/reading-explanations/p3-low-97.js","assets/generated/reading-explanations/p3-low-98.js","assets/generated/reading-explanations/p3-low-999.js","assets/generated/reading-explanations/p3-medium-152.js","assets/generated/reading-explanations/p3-medium-154.js","assets/generated/reading-explanations/p3-medium-155.js","assets/generated/reading-explanations/p3-medium-162.js","assets/generated/reading-explanations/p3-medium-168.js","assets/generated/reading-explanations/p3-medium-169.js","assets/generated/reading-explanations/p3-medium-176.js","assets/generated/reading-explanations/p3-medium-177.js","assets/generated/reading-explanations/p3-medium-179.js","assets/generated/reading-explanations/p3-medium-18.js","assets/generated/reading-explanations/p3-medium-183.js","assets/generated/reading-explanations/p3-medium-185.js","assets/generated/reading-explanations/p3-medium-188.js","assets/generated/reading-explanations/p3-medium-191.js","assets/generated/reading-explanations/p3-medium-197.js","assets/generated/reading-explanations/p3-medium-22.js","assets/generated/reading-explanations/p3-medium-241.js","assets/generated/reading-explanations/p3-medium-244.js","assets/generated/reading-explanations/p3-medium-248.js","assets/generated/reading-explanations/p3-medium-66.js"]});
+globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":"sha256:612f0710e026e5d9e17068e5c3a0849880734baedb0829f570adf9d37e66a09c","mappingPath":"assets/generated/diagnostics/build-manifest.json","readingResources":["assets/generated/reading-exams/p1-high-01.js","assets/generated/reading-exams/p1-high-05.js","assets/generated/reading-exams/p1-high-101.js","assets/generated/reading-exams/p1-high-105.js","assets/generated/reading-exams/p1-high-110.js","assets/generated/reading-exams/p1-high-118.js","assets/generated/reading-exams/p1-high-171.js","assets/generated/reading-exams/p1-high-194.js","assets/generated/reading-exams/p1-high-200.js","assets/generated/reading-exams/p1-high-211.js","assets/generated/reading-exams/p1-high-216.js","assets/generated/reading-exams/p1-high-227.js","assets/generated/reading-exams/p1-high-229.js","assets/generated/reading-exams/p1-high-230.js","assets/generated/reading-exams/p1-high-231.js","assets/generated/reading-exams/p1-high-24.js","assets/generated/reading-exams/p1-high-240.js","assets/generated/reading-exams/p1-high-254.js","assets/generated/reading-exams/p1-high-257.js","assets/generated/reading-exams/p1-high-27.js","assets/generated/reading-exams/p1-high-31.js","assets/generated/reading-exams/p1-high-79.js","assets/generated/reading-exams/p1-high-82.js","assets/generated/reading-exams/p1-high-90.js","assets/generated/reading-exams/p1-high-92.js","assets/generated/reading-exams/p1-low-02.js","assets/generated/reading-exams/p1-low-106.js","assets/generated/reading-exams/p1-low-107.js","assets/generated/reading-exams/p1-low-108.js","assets/generated/reading-exams/p1-low-109.js","assets/generated/reading-exams/p1-low-11.js","assets/generated/reading-exams/p1-low-111.js","assets/generated/reading-exams/p1-low-112.js","assets/generated/reading-exams/p1-low-113.js","assets/generated/reading-exams/p1-low-114.js","assets/generated/reading-exams/p1-low-116.js","assets/generated/reading-exams/p1-low-127.js","assets/generated/reading-exams/p1-low-13.js","assets/generated/reading-exams/p1-low-138.js","assets/generated/reading-exams/p1-low-149.js","assets/generated/reading-exams/p1-low-160.js","assets/generated/reading-exams/p1-low-223.js","assets/generated/reading-exams/p1-low-30.js","assets/generated/reading-exams/p1-low-34.js","assets/generated/reading-exams/p1-low-35.js","assets/generated/reading-exams/p1-low-40.js","assets/generated/reading-exams/p1-low-45.js","assets/generated/reading-exams/p1-low-46.js","assets/generated/reading-exams/p1-low-47.js","assets/generated/reading-exams/p1-low-48.js","assets/generated/reading-exams/p1-low-52.js","assets/generated/reading-exams/p1-low-53.js","assets/generated/reading-exams/p1-low-61.js","assets/generated/reading-exams/p1-low-67.js","assets/generated/reading-exams/p1-low-68.js","assets/generated/reading-exams/p1-low-69.js","assets/generated/reading-exams/p1-low-70.js","assets/generated/reading-exams/p1-low-72.js","assets/generated/reading-exams/p1-low-80.js","assets/generated/reading-exams/p1-low-81.js","assets/generated/reading-exams/p1-low-84.js","assets/generated/reading-exams/p1-low-99.js","assets/generated/reading-exams/p1-medium-115.js","assets/generated/reading-exams/p1-medium-117.js","assets/generated/reading-exams/p1-medium-119.js","assets/generated/reading-exams/p1-medium-182.js","assets/generated/reading-exams/p1-medium-20.js","assets/generated/reading-exams/p1-medium-246.js","assets/generated/reading-exams/p1-medium-247.js","assets/generated/reading-exams/p1-medium-249.js","assets/generated/reading-exams/p1-medium-251.js","assets/generated/reading-exams/p1-medium-29.js","assets/generated/reading-exams/p1-medium-33.js","assets/generated/reading-exams/p1-medium-57.js","assets/generated/reading-exams/p1-medium-60.js","assets/generated/reading-exams/p1-medium-63.js","assets/generated/reading-exams/p2-high-09.js","assets/generated/reading-exams/p2-high-120.js","assets/generated/reading-exams/p2-high-123.js","assets/generated/reading-exams/p2-high-124.js","assets/generated/reading-exams/p2-high-128.js","assets/generated/reading-exams/p2-high-130.js","assets/generated/reading-exams/p2-high-131.js","assets/generated/reading-exams/p2-high-133.js","assets/generated/reading-exams/p2-high-134.js","assets/generated/reading-exams/p2-high-136.js","assets/generated/reading-exams/p2-high-137.js","assets/generated/reading-exams/p2-high-139.js","assets/generated/reading-exams/p2-high-14.js","assets/generated/reading-exams/p2-high-141.js","assets/generated/reading-exams/p2-high-145.js","assets/generated/reading-exams/p2-high-16.js","assets/generated/reading-exams/p2-high-17.js","assets/generated/reading-exams/p2-high-19.js","assets/generated/reading-exams/p2-high-201.js","assets/generated/reading-exams/p2-high-21.js","assets/generated/reading-exams/p2-high-225.js","assets/generated/reading-exams/p2-high-23.js","assets/generated/reading-exams/p2-high-232.js","assets/generated/reading-exams/p2-high-233.js","assets/generated/reading-exams/p2-high-234.js","assets/generated/reading-exams/p2-high-235.js","assets/generated/reading-exams/p2-high-236.js","assets/generated/reading-exams/p2-high-239.js","assets/generated/reading-exams/p2-high-25.js","assets/generated/reading-exams/p2-high-250.js","assets/generated/reading-exams/p2-high-91.js","assets/generated/reading-exams/p2-low-06.js","assets/generated/reading-exams/p2-low-08.js","assets/generated/reading-exams/p2-low-102.js","assets/generated/reading-exams/p2-low-103.js","assets/generated/reading-exams/p2-low-104.js","assets/generated/reading-exams/p2-low-122.js","assets/generated/reading-exams/p2-low-125.js","assets/generated/reading-exams/p2-low-132.js","assets/generated/reading-exams/p2-low-135.js","assets/generated/reading-exams/p2-low-140.js","assets/generated/reading-exams/p2-low-142.js","assets/generated/reading-exams/p2-low-143.js","assets/generated/reading-exams/p2-low-147.js","assets/generated/reading-exams/p2-low-148.js","assets/generated/reading-exams/p2-low-222.js","assets/generated/reading-exams/p2-low-240.js","assets/generated/reading-exams/p2-low-242.js","assets/generated/reading-exams/p2-low-252.js","assets/generated/reading-exams/p2-low-253.js","assets/generated/reading-exams/p2-low-37.js","assets/generated/reading-exams/p2-low-39.js","assets/generated/reading-exams/p2-low-41.js","assets/generated/reading-exams/p2-low-49.js","assets/generated/reading-exams/p2-low-50.js","assets/generated/reading-exams/p2-low-51.js","assets/generated/reading-exams/p2-low-62.js","assets/generated/reading-exams/p2-low-64.js","assets/generated/reading-exams/p2-low-65.js","assets/generated/reading-exams/p2-low-73.js","assets/generated/reading-exams/p2-low-75.js","assets/generated/reading-exams/p2-low-77.js","assets/generated/reading-exams/p2-low-87.js","assets/generated/reading-exams/p2-low-94.js","assets/generated/reading-exams/p2-low-96.js","assets/generated/reading-exams/p2-medium-10.js","assets/generated/reading-exams/p2-medium-121.js","assets/generated/reading-exams/p2-medium-126.js","assets/generated/reading-exams/p2-medium-129.js","assets/generated/reading-exams/p2-medium-144.js","assets/generated/reading-exams/p2-medium-146.js","assets/generated/reading-exams/p2-medium-209.js","assets/generated/reading-exams/p2-medium-213.js","assets/generated/reading-exams/p2-medium-217.js","assets/generated/reading-exams/p2-medium-243.js","assets/generated/reading-exams/p2-medium-245.js","assets/generated/reading-exams/p2-medium-248.js","assets/generated/reading-exams/p2-medium-58.js","assets/generated/reading-exams/p2-medium-86.js","assets/generated/reading-exams/p2-medium-93.js","assets/generated/reading-exams/p3-high-03.js","assets/generated/reading-exams/p3-high-04.js","assets/generated/reading-exams/p3-high-15.js","assets/generated/reading-exams/p3-high-150.js","assets/generated/reading-exams/p3-high-156.js","assets/generated/reading-exams/p3-high-157.js","assets/generated/reading-exams/p3-high-159.js","assets/generated/reading-exams/p3-high-161.js","assets/generated/reading-exams/p3-high-164.js","assets/generated/reading-exams/p3-high-167.js","assets/generated/reading-exams/p3-high-170.js","assets/generated/reading-exams/p3-high-173.js","assets/generated/reading-exams/p3-high-174.js","assets/generated/reading-exams/p3-high-178.js","assets/generated/reading-exams/p3-high-180.js","assets/generated/reading-exams/p3-high-181.js","assets/generated/reading-exams/p3-high-184.js","assets/generated/reading-exams/p3-high-189.js","assets/generated/reading-exams/p3-high-192.js","assets/generated/reading-exams/p3-high-204.js","assets/generated/reading-exams/p3-high-206.js","assets/generated/reading-exams/p3-high-212.js","assets/generated/reading-exams/p3-high-218.js","assets/generated/reading-exams/p3-high-221.js","assets/generated/reading-exams/p3-high-228.js","assets/generated/reading-exams/p3-high-229.js","assets/generated/reading-exams/p3-high-255.js","assets/generated/reading-exams/p3-high-256.js","assets/generated/reading-exams/p3-high-32.js","assets/generated/reading-exams/p3-high-89.js","assets/generated/reading-exams/p3-low-07.js","assets/generated/reading-exams/p3-low-078.js","assets/generated/reading-exams/p3-low-100.js","assets/generated/reading-exams/p3-low-12.js","assets/generated/reading-exams/p3-low-151.js","assets/generated/reading-exams/p3-low-153.js","assets/generated/reading-exams/p3-low-158.js","assets/generated/reading-exams/p3-low-163.js","assets/generated/reading-exams/p3-low-165.js","assets/generated/reading-exams/p3-low-166.js","assets/generated/reading-exams/p3-low-172.js","assets/generated/reading-exams/p3-low-175.js","assets/generated/reading-exams/p3-low-186.js","assets/generated/reading-exams/p3-low-187.js","assets/generated/reading-exams/p3-low-190.js","assets/generated/reading-exams/p3-low-198.js","assets/generated/reading-exams/p3-low-219.js","assets/generated/reading-exams/p3-low-240.js","assets/generated/reading-exams/p3-low-28.js","assets/generated/reading-exams/p3-low-36.js","assets/generated/reading-exams/p3-low-38.js","assets/generated/reading-exams/p3-low-42.js","assets/generated/reading-exams/p3-low-43.js","assets/generated/reading-exams/p3-low-44.js","assets/generated/reading-exams/p3-low-54.js","assets/generated/reading-exams/p3-low-55.js","assets/generated/reading-exams/p3-low-56.js","assets/generated/reading-exams/p3-low-59.js","assets/generated/reading-exams/p3-low-71.js","assets/generated/reading-exams/p3-low-74.js","assets/generated/reading-exams/p3-low-76.js","assets/generated/reading-exams/p3-low-78.js","assets/generated/reading-exams/p3-low-83.js","assets/generated/reading-exams/p3-low-85.js","assets/generated/reading-exams/p3-low-88.js","assets/generated/reading-exams/p3-low-95.js","assets/generated/reading-exams/p3-low-97.js","assets/generated/reading-exams/p3-low-98.js","assets/generated/reading-exams/p3-low-999.js","assets/generated/reading-exams/p3-medium-152.js","assets/generated/reading-exams/p3-medium-154.js","assets/generated/reading-exams/p3-medium-155.js","assets/generated/reading-exams/p3-medium-162.js","assets/generated/reading-exams/p3-medium-168.js","assets/generated/reading-exams/p3-medium-169.js","assets/generated/reading-exams/p3-medium-176.js","assets/generated/reading-exams/p3-medium-177.js","assets/generated/reading-exams/p3-medium-179.js","assets/generated/reading-exams/p3-medium-18.js","assets/generated/reading-exams/p3-medium-183.js","assets/generated/reading-exams/p3-medium-185.js","assets/generated/reading-exams/p3-medium-188.js","assets/generated/reading-exams/p3-medium-191.js","assets/generated/reading-exams/p3-medium-197.js","assets/generated/reading-exams/p3-medium-22.js","assets/generated/reading-exams/p3-medium-241.js","assets/generated/reading-exams/p3-medium-244.js","assets/generated/reading-exams/p3-medium-248.js","assets/generated/reading-exams/p3-medium-66.js","assets/generated/reading-explanations/p1-high-01.js","assets/generated/reading-explanations/p1-high-05.js","assets/generated/reading-explanations/p1-high-101.js","assets/generated/reading-explanations/p1-high-105.js","assets/generated/reading-explanations/p1-high-110.js","assets/generated/reading-explanations/p1-high-118.js","assets/generated/reading-explanations/p1-high-171.js","assets/generated/reading-explanations/p1-high-194.js","assets/generated/reading-explanations/p1-high-200.js","assets/generated/reading-explanations/p1-high-211.js","assets/generated/reading-explanations/p1-high-216.js","assets/generated/reading-explanations/p1-high-227.js","assets/generated/reading-explanations/p1-high-229.js","assets/generated/reading-explanations/p1-high-230.js","assets/generated/reading-explanations/p1-high-231.js","assets/generated/reading-explanations/p1-high-24.js","assets/generated/reading-explanations/p1-high-240.js","assets/generated/reading-explanations/p1-high-254.js","assets/generated/reading-explanations/p1-high-257.js","assets/generated/reading-explanations/p1-high-27.js","assets/generated/reading-explanations/p1-high-31.js","assets/generated/reading-explanations/p1-high-79.js","assets/generated/reading-explanations/p1-high-82.js","assets/generated/reading-explanations/p1-high-90.js","assets/generated/reading-explanations/p1-high-92.js","assets/generated/reading-explanations/p1-low-02.js","assets/generated/reading-explanations/p1-low-106.js","assets/generated/reading-explanations/p1-low-107.js","assets/generated/reading-explanations/p1-low-108.js","assets/generated/reading-explanations/p1-low-109.js","assets/generated/reading-explanations/p1-low-11.js","assets/generated/reading-explanations/p1-low-111.js","assets/generated/reading-explanations/p1-low-112.js","assets/generated/reading-explanations/p1-low-113.js","assets/generated/reading-explanations/p1-low-114.js","assets/generated/reading-explanations/p1-low-116.js","assets/generated/reading-explanations/p1-low-127.js","assets/generated/reading-explanations/p1-low-13.js","assets/generated/reading-explanations/p1-low-138.js","assets/generated/reading-explanations/p1-low-149.js","assets/generated/reading-explanations/p1-low-160.js","assets/generated/reading-explanations/p1-low-223.js","assets/generated/reading-explanations/p1-low-30.js","assets/generated/reading-explanations/p1-low-34.js","assets/generated/reading-explanations/p1-low-35.js","assets/generated/reading-explanations/p1-low-40.js","assets/generated/reading-explanations/p1-low-45.js","assets/generated/reading-explanations/p1-low-46.js","assets/generated/reading-explanations/p1-low-47.js","assets/generated/reading-explanations/p1-low-48.js","assets/generated/reading-explanations/p1-low-52.js","assets/generated/reading-explanations/p1-low-53.js","assets/generated/reading-explanations/p1-low-61.js","assets/generated/reading-explanations/p1-low-67.js","assets/generated/reading-explanations/p1-low-68.js","assets/generated/reading-explanations/p1-low-69.js","assets/generated/reading-explanations/p1-low-70.js","assets/generated/reading-explanations/p1-low-72.js","assets/generated/reading-explanations/p1-low-80.js","assets/generated/reading-explanations/p1-low-81.js","assets/generated/reading-explanations/p1-low-84.js","assets/generated/reading-explanations/p1-low-99.js","assets/generated/reading-explanations/p1-medium-115.js","assets/generated/reading-explanations/p1-medium-117.js","assets/generated/reading-explanations/p1-medium-119.js","assets/generated/reading-explanations/p1-medium-182.js","assets/generated/reading-explanations/p1-medium-20.js","assets/generated/reading-explanations/p1-medium-246.js","assets/generated/reading-explanations/p1-medium-247.js","assets/generated/reading-explanations/p1-medium-249.js","assets/generated/reading-explanations/p1-medium-251.js","assets/generated/reading-explanations/p1-medium-29.js","assets/generated/reading-explanations/p1-medium-33.js","assets/generated/reading-explanations/p1-medium-57.js","assets/generated/reading-explanations/p1-medium-60.js","assets/generated/reading-explanations/p1-medium-63.js","assets/generated/reading-explanations/p2-high-09.js","assets/generated/reading-explanations/p2-high-120.js","assets/generated/reading-explanations/p2-high-123.js","assets/generated/reading-explanations/p2-high-124.js","assets/generated/reading-explanations/p2-high-128.js","assets/generated/reading-explanations/p2-high-130.js","assets/generated/reading-explanations/p2-high-131.js","assets/generated/reading-explanations/p2-high-133.js","assets/generated/reading-explanations/p2-high-134.js","assets/generated/reading-explanations/p2-high-136.js","assets/generated/reading-explanations/p2-high-137.js","assets/generated/reading-explanations/p2-high-139.js","assets/generated/reading-explanations/p2-high-14.js","assets/generated/reading-explanations/p2-high-141.js","assets/generated/reading-explanations/p2-high-145.js","assets/generated/reading-explanations/p2-high-16.js","assets/generated/reading-explanations/p2-high-17.js","assets/generated/reading-explanations/p2-high-19.js","assets/generated/reading-explanations/p2-high-201.js","assets/generated/reading-explanations/p2-high-21.js","assets/generated/reading-explanations/p2-high-225.js","assets/generated/reading-explanations/p2-high-23.js","assets/generated/reading-explanations/p2-high-232.js","assets/generated/reading-explanations/p2-high-233.js","assets/generated/reading-explanations/p2-high-234.js","assets/generated/reading-explanations/p2-high-235.js","assets/generated/reading-explanations/p2-high-236.js","assets/generated/reading-explanations/p2-high-239.js","assets/generated/reading-explanations/p2-high-25.js","assets/generated/reading-explanations/p2-high-250.js","assets/generated/reading-explanations/p2-high-91.js","assets/generated/reading-explanations/p2-low-06.js","assets/generated/reading-explanations/p2-low-08.js","assets/generated/reading-explanations/p2-low-102.js","assets/generated/reading-explanations/p2-low-103.js","assets/generated/reading-explanations/p2-low-104.js","assets/generated/reading-explanations/p2-low-122.js","assets/generated/reading-explanations/p2-low-125.js","assets/generated/reading-explanations/p2-low-132.js","assets/generated/reading-explanations/p2-low-135.js","assets/generated/reading-explanations/p2-low-140.js","assets/generated/reading-explanations/p2-low-142.js","assets/generated/reading-explanations/p2-low-143.js","assets/generated/reading-explanations/p2-low-147.js","assets/generated/reading-explanations/p2-low-148.js","assets/generated/reading-explanations/p2-low-222.js","assets/generated/reading-explanations/p2-low-240.js","assets/generated/reading-explanations/p2-low-242.js","assets/generated/reading-explanations/p2-low-252.js","assets/generated/reading-explanations/p2-low-253.js","assets/generated/reading-explanations/p2-low-37.js","assets/generated/reading-explanations/p2-low-39.js","assets/generated/reading-explanations/p2-low-41.js","assets/generated/reading-explanations/p2-low-49.js","assets/generated/reading-explanations/p2-low-50.js","assets/generated/reading-explanations/p2-low-51.js","assets/generated/reading-explanations/p2-low-62.js","assets/generated/reading-explanations/p2-low-64.js","assets/generated/reading-explanations/p2-low-65.js","assets/generated/reading-explanations/p2-low-73.js","assets/generated/reading-explanations/p2-low-75.js","assets/generated/reading-explanations/p2-low-77.js","assets/generated/reading-explanations/p2-low-87.js","assets/generated/reading-explanations/p2-low-94.js","assets/generated/reading-explanations/p2-low-96.js","assets/generated/reading-explanations/p2-medium-10.js","assets/generated/reading-explanations/p2-medium-121.js","assets/generated/reading-explanations/p2-medium-126.js","assets/generated/reading-explanations/p2-medium-129.js","assets/generated/reading-explanations/p2-medium-144.js","assets/generated/reading-explanations/p2-medium-146.js","assets/generated/reading-explanations/p2-medium-209.js","assets/generated/reading-explanations/p2-medium-213.js","assets/generated/reading-explanations/p2-medium-217.js","assets/generated/reading-explanations/p2-medium-243.js","assets/generated/reading-explanations/p2-medium-245.js","assets/generated/reading-explanations/p2-medium-248.js","assets/generated/reading-explanations/p2-medium-58.js","assets/generated/reading-explanations/p2-medium-86.js","assets/generated/reading-explanations/p2-medium-93.js","assets/generated/reading-explanations/p3-high-03.js","assets/generated/reading-explanations/p3-high-04.js","assets/generated/reading-explanations/p3-high-15.js","assets/generated/reading-explanations/p3-high-150.js","assets/generated/reading-explanations/p3-high-156.js","assets/generated/reading-explanations/p3-high-157.js","assets/generated/reading-explanations/p3-high-159.js","assets/generated/reading-explanations/p3-high-161.js","assets/generated/reading-explanations/p3-high-164.js","assets/generated/reading-explanations/p3-high-167.js","assets/generated/reading-explanations/p3-high-170.js","assets/generated/reading-explanations/p3-high-173.js","assets/generated/reading-explanations/p3-high-174.js","assets/generated/reading-explanations/p3-high-178.js","assets/generated/reading-explanations/p3-high-180.js","assets/generated/reading-explanations/p3-high-181.js","assets/generated/reading-explanations/p3-high-184.js","assets/generated/reading-explanations/p3-high-189.js","assets/generated/reading-explanations/p3-high-192.js","assets/generated/reading-explanations/p3-high-204.js","assets/generated/reading-explanations/p3-high-206.js","assets/generated/reading-explanations/p3-high-212.js","assets/generated/reading-explanations/p3-high-218.js","assets/generated/reading-explanations/p3-high-221.js","assets/generated/reading-explanations/p3-high-228.js","assets/generated/reading-explanations/p3-high-229.js","assets/generated/reading-explanations/p3-high-255.js","assets/generated/reading-explanations/p3-high-256.js","assets/generated/reading-explanations/p3-high-32.js","assets/generated/reading-explanations/p3-high-89.js","assets/generated/reading-explanations/p3-low-07.js","assets/generated/reading-explanations/p3-low-078.js","assets/generated/reading-explanations/p3-low-100.js","assets/generated/reading-explanations/p3-low-12.js","assets/generated/reading-explanations/p3-low-151.js","assets/generated/reading-explanations/p3-low-153.js","assets/generated/reading-explanations/p3-low-158.js","assets/generated/reading-explanations/p3-low-163.js","assets/generated/reading-explanations/p3-low-165.js","assets/generated/reading-explanations/p3-low-166.js","assets/generated/reading-explanations/p3-low-172.js","assets/generated/reading-explanations/p3-low-175.js","assets/generated/reading-explanations/p3-low-186.js","assets/generated/reading-explanations/p3-low-187.js","assets/generated/reading-explanations/p3-low-190.js","assets/generated/reading-explanations/p3-low-198.js","assets/generated/reading-explanations/p3-low-219.js","assets/generated/reading-explanations/p3-low-28.js","assets/generated/reading-explanations/p3-low-36.js","assets/generated/reading-explanations/p3-low-38.js","assets/generated/reading-explanations/p3-low-42.js","assets/generated/reading-explanations/p3-low-43.js","assets/generated/reading-explanations/p3-low-44.js","assets/generated/reading-explanations/p3-low-54.js","assets/generated/reading-explanations/p3-low-55.js","assets/generated/reading-explanations/p3-low-56.js","assets/generated/reading-explanations/p3-low-59.js","assets/generated/reading-explanations/p3-low-71.js","assets/generated/reading-explanations/p3-low-74.js","assets/generated/reading-explanations/p3-low-76.js","assets/generated/reading-explanations/p3-low-78.js","assets/generated/reading-explanations/p3-low-83.js","assets/generated/reading-explanations/p3-low-85.js","assets/generated/reading-explanations/p3-low-88.js","assets/generated/reading-explanations/p3-low-95.js","assets/generated/reading-explanations/p3-low-97.js","assets/generated/reading-explanations/p3-low-98.js","assets/generated/reading-explanations/p3-low-999.js","assets/generated/reading-explanations/p3-medium-152.js","assets/generated/reading-explanations/p3-medium-154.js","assets/generated/reading-explanations/p3-medium-155.js","assets/generated/reading-explanations/p3-medium-162.js","assets/generated/reading-explanations/p3-medium-168.js","assets/generated/reading-explanations/p3-medium-169.js","assets/generated/reading-explanations/p3-medium-176.js","assets/generated/reading-explanations/p3-medium-177.js","assets/generated/reading-explanations/p3-medium-179.js","assets/generated/reading-explanations/p3-medium-18.js","assets/generated/reading-explanations/p3-medium-183.js","assets/generated/reading-explanations/p3-medium-185.js","assets/generated/reading-explanations/p3-medium-188.js","assets/generated/reading-explanations/p3-medium-191.js","assets/generated/reading-explanations/p3-medium-197.js","assets/generated/reading-explanations/p3-medium-22.js","assets/generated/reading-explanations/p3-medium-241.js","assets/generated/reading-explanations/p3-medium-244.js","assets/generated/reading-explanations/p3-medium-248.js","assets/generated/reading-explanations/p3-medium-66.js"]});
 /* Generated by scripts/build-bundles.mjs. Do not edit by hand. */
 
 /* ===== js/diagnostics/diagnosticContract.js ===== */
@@ -3117,6 +3117,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             export: true, import: 'patch'
         },
         {
+            logicalKey: 'vocab.studySessions', classification: 'authoritative',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: true, import: 'patch'
+        },
+        {
             logicalKey: 'vocab.readingState', classification: 'authoritative',
             defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
             export: true, import: 'replace'
@@ -3419,20 +3424,21 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }));
         return { ...value, words: mapList(value.words, null), lists };
     }
+    function wordReviewValue(word) {
+        const progress = {};
+        for (const field of REVIEW_FIELDS) if (own(word, field)) progress[field] = word[field];
+        if (!REVIEW_FIELDS.some(field => own(progress, field) && progress[field] !== REVIEW_DEFAULTS[field])) return absent();
+        if (own(word, 'updatedAt')) progress.updatedAt = word.updatedAt;
+        return present(progress);
+    }
     function splitVocabulary(value) {
         const result = {};
         const { config, ...structure } = mapVocabularyWords(value, (word, key) => {
             const structuralWord = { ...word };
-            const progress = {};
-            for (const field of REVIEW_FIELDS) {
-                if (own(word, field)) progress[field] = word[field];
-                delete structuralWord[field];
-            }
+            const progress = wordReviewValue(word);
+            for (const field of REVIEW_FIELDS) delete structuralWord[field];
             delete structuralWord.updatedAt;
-            if (REVIEW_FIELDS.some(field => own(progress, field) && progress[field] !== REVIEW_DEFAULTS[field])) {
-                if (own(word, 'updatedAt')) progress.updatedAt = word.updatedAt;
-                result[key] = present(progress);
-            }
+            if (progress.exists) result[key] = progress;
             return structuralWord;
         });
         for (const [id, list] of Object.entries(structure.lists)) {
@@ -3561,11 +3567,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         catch (_) { merged = { value: copy(heads[0].value), conflict: true }; }
         return { ...merged, viewClock: merged.conflict ? {} : clockJoin(heads.map(head => head.clock)) };
     }
-    function installChange(state, change, id) {
+    function installChange(state, change, id, reviewWriter) {
         const unit = state.units[change.key] || { heads: [] };
         if (unit.heads.some(head => covers(head.clock, change.clock))) return;
         unit.heads = unit.heads.filter(head => !covers(change.clock, head.clock));
-        unit.heads.push({ id, clock: copy(change.clock), value: copy(change.value), base: copy(change.base) });
+        unit.heads.push({ id, clock: copy(change.clock), value: copy(change.value), base: copy(change.base),
+            ...(reviewWriter ? { reviewWriter } : {}) });
         Object.assign(unit, projection(change.key, unit.heads));
         state.units[change.key] = unit;
     }
@@ -3604,6 +3611,62 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         // Original queued files, operation IDs and hashes remain byte-compatible.
         state.vocabLayout = OPERATION_VERSION;
     }
+    function reviewChange(operation) {
+        if (operation.version !== OPERATION_VERSION || operation.changes.length !== 1) return null;
+        const [change] = operation.changes;
+        return change.key.startsWith(PROGRESS_PREFIX) && change.value.exists ? change : null;
+    }
+    function supersedesReview(next, previous) {
+        const newer = reviewChange(next), older = reviewChange(previous);
+        return !!(newer && older && next.spaceId === previous.spaceId && next.writerId === previous.writerId
+            && next.seq > previous.seq && newer.key === older.key && covers(newer.clock, older.clock));
+    }
+    function retiredReview(state, writerId, seq) {
+        return state.retiredReviews?.[writerId]?.some(([start, end]) => seq >= start && seq <= end);
+    }
+    function retireReview(state, writerId, seq, id) {
+        state.retiredReviews ||= {};
+        const ranges = state.retiredReviews[writerId] ||= [];
+        const position = ranges.findIndex(([, end]) => seq <= end + 1);
+        if (position === -1) ranges.push([seq, seq]);
+        else if (seq + 1 < ranges[position][0]) ranges.splice(position, 0, [seq, seq]);
+        else {
+            const range = ranges[position];
+            range[0] = Math.min(range[0], seq);
+            range[1] = Math.max(range[1], seq);
+            const next = ranges[position + 1];
+            if (next && range[1] + 1 >= next[0]) {
+                range[1] = next[1];
+                ranges.splice(position + 1, 1);
+            }
+        }
+        delete state.seen[id];
+    }
+    function installOperation(state, operation, hash) {
+        const review = reviewChange(operation);
+        if (review) {
+            const { writerId, seq, id } = operation;
+            const ownHeads = (state.units[review.key]?.heads || []).filter(head => head.reviewWriter === writerId);
+            if (ownHeads.some(head => head.clock[writerId] > seq && covers(head.clock, review.clock))) {
+                retireReview(state, writerId, seq, id);
+                return;
+            }
+            // Single-word reviews carry the full value, so a strictly newer
+            // version can replace both the pending update and its old digest.
+            const superseded = ownHeads.filter(head => seq > head.clock[writerId] && covers(review.clock, head.clock));
+            installChange(state, review, id, writerId);
+            if (superseded.length) {
+                for (const head of superseded) retireReview(state, writerId, head.clock[writerId], head.id);
+                state.pending = state.pending.filter(item => !superseded.some(head => head.id === item.id));
+            }
+        } else {
+            for (const change of operation.changes) {
+                const changes = operation.version === VERSION ? splitLegacyChange(change, false) : [change];
+                for (const entry of changes) installChange(state, entry, operation.id);
+            }
+        }
+        state.seen[operation.id] = hash;
+    }
     function publish(state, entries, sourceId, resolve = false) {
         if (!entries.length) return;
         // Large first-time histories are independent complete units, not one ever-growing file.
@@ -3625,8 +3688,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const operation = { format: FORMAT, version: OPERATION_VERSION, spaceId: state.spaceId,
             writerId: state.writerId, seq: state.seq, id, sourceId: String(sourceId || ''),
             createdAt: new Date().toISOString(), changes };
-        for (const change of changes) installChange(state, change, id);
-        state.pending.push(operation); state.seen[id] = digest(operation);
+        installOperation(state, operation, digest(operation));
+        state.pending.push(operation);
     }
     function capture(state, snapshot, sourceId) {
         assertState(state);
@@ -3646,6 +3709,20 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         // The local user's commit stays visible. Unresolved alternatives remain in heads.
         rememberMaterialized(state, snapshot, actual);
         return state;
+    }
+    function captureWordReview(state, { listId, word }, sourceId) {
+        assertState(state);
+        const key = wordProgressKey(listId === 'default' ? null : listId, word);
+        if (!key) return false;
+        upgradeVocabulary(state);
+        if (!state.materialized.vocabulary) return false;
+        const value = wordReviewValue(word);
+        if (!equal(value, state.materialized[key] || absent())) {
+            publish(state, [[key, value]], sourceId);
+            if (value.exists) state.materialized[key] = value;
+            else delete state.materialized[key];
+        }
+        return true;
     }
     function validateOperation(operation) {
         safeJson(operation);
@@ -3675,6 +3752,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             if (state.seen[operation.id] !== hash) fail('相同同步操作 ID 对应不同内容，已停止应用该文件');
             return { state, duplicate: true };
         }
+        if (retiredReview(state, operation.writerId, operation.seq)) return { state, duplicate: true };
         state.blocked = state.blocked || {};
         if (state.blocked[operation.id] && digest(state.blocked[operation.id]) !== hash) fail('待确认日志的内容发生变化');
         const deleting = operation.changes.filter(change => change.key.startsWith('practice/')
@@ -3685,11 +3763,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             return { state, duplicate: false, blocked: true };
         }
         upgradeVocabulary(state);
-        for (const change of operation.changes) {
-            const changes = operation.version === VERSION ? splitLegacyChange(change, false) : [change];
-            for (const entry of changes) installChange(state, entry, operation.id);
-        }
-        state.seen[operation.id] = hash;
+        installOperation(state, operation, hash);
         delete state.blocked[operation.id];
         return { state, duplicate: false };
     }
@@ -3756,7 +3830,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 .map(([key, unit]) => ({ key, versions: copy(unit.heads) })) };
     }
     global.FolderSyncModel = Object.freeze({ FORMAT, VERSION, OPERATION_VERSION, STATE_KEY, RESET_KEY, STORES, DOCUMENT_KEYS,
-        copy, stable, equal, digest, safeJson, identifier, uuid, unitsFrom, newState, capture,
+        copy, stable, equal, digest, safeJson, identifier, uuid, unitsFrom, newState, capture, captureWordReview, reviewChange, supersedesReview,
         validateOperation, receive, resolve, toSnapshot, rememberMaterialized, status, assertState });
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4341,6 +4415,21 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 request.onerror = () => fail(request.error || new Error(`Read failed: ${logicalKey}`));
             }, false, true);
         }
+        readEnvelopes(keys) {
+            const stores = [...new Set(keys.map(storeFor))];
+            return this._transaction(stores, 'readonly', 'read documents', (tx, done, fail) => {
+                const rows = {};
+                let remaining = keys.length;
+                for (const key of keys) {
+                    const request = tx.objectStore(storeFor(key)).get(key);
+                    request.onsuccess = () => {
+                        rows[key] = request.result?.envelope ?? null;
+                        if (!--remaining) done(rows);
+                    };
+                    request.onerror = () => fail(request.error || new Error(`Read failed: ${key}`));
+                }
+            }, false, true);
+        }
         readEntity(store, recordId) {
             return this._transaction([store], 'readonly', `read ${store}/${recordId}`, (tx, done, fail) => {
                 const request = tx.objectStore(store).get(recordId);
@@ -4405,11 +4494,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         atomic(spec) {
             return this._transaction(spec.stores, 'readwrite', `mutation ${spec.operationId}`, (tx, done, fail) => {
-                const journalRequest = tx.objectStore(SYSTEM_STORE).get('system.operationJournal');
-                journalRequest.onerror = () => fail(journalRequest.error || new Error('Journal read failed'));
-                journalRequest.onsuccess = () => {
+                const guardedApply = (journalRow) => {
                     const apply = () => {
-                        try { spec.apply(tx, journalRequest.result || null, readJournal(journalRequest.result), done, fail); }
+                        try { spec.apply(tx, journalRow, readJournal(journalRow), done, fail); }
                         catch (error) { fail(error); }
                     };
                     if (!folderSyncModel() || spec.resetAllowed) { apply(); return; }
@@ -4420,6 +4507,10 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                         else apply();
                     };
                 };
+                if (spec.journal === false) { guardedApply(null); return; }
+                const journalRequest = tx.objectStore(SYSTEM_STORE).get('system.operationJournal');
+                journalRequest.onerror = () => fail(journalRequest.error || new Error('Journal read failed'));
+                journalRequest.onsuccess = () => guardedApply(journalRequest.result || null);
             }, true);
         }
         exportSnapshot(envelopeKeys) {
@@ -4563,7 +4654,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         });
         tx.objectStore(SYSTEM_STORE).put({ logicalKey: key, envelope });
     }
-    function captureFolderSync(tx, opId, relevant, complete, fail) {
+    function captureFolderSync(tx, opId, relevant, complete, fail, review) {
         const model = folderSyncModel();
         if (!model || !relevant) { complete(); return; }
         const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
@@ -4573,6 +4664,10 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 const row = request.result;
                 if (!row?.envelope?.data?.enabled) { complete(); return; }
                 if (!validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                if (review && model.captureWordReview(row.envelope.data, review, opId)) {
+                    putSyncState(tx, row, row.envelope.data, opId);
+                    complete(); return;
+                }
                 readSyncSnapshot(tx, snapshot => {
                     try {
                         const state = model.capture(row.envelope.data, snapshot, opId);
@@ -4685,6 +4780,20 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             // a separate data copy so editing it cannot mutate envelope.data.
             return options.withMeta ? { data: clone(data), envelope } : data;
         }
+        async readDocuments(logicalKeys) {
+            this._assertReady();
+            const keys = [...new Set(logicalKeys)];
+            if (!keys.length) return {};
+            try {
+                const rows = await this.driver.readEnvelopes(keys);
+                return Object.fromEntries(keys.map((key) => {
+                    const entry = lookupEntry(key);
+                    const envelope = rows[key];
+                    if (envelope && !validateEnvelope(entry, envelope)) throw corruption(`Invalid envelope: ${key}`, { logicalKey: key });
+                    return [key, envelope?.state === 'present' ? envelope.data : entry.defaultValue()];
+                }));
+            } catch (error) { if (error instanceof AppDataError) throw error; throw this._latch(error); }
+        }
         async getEntityRevisionEpochs() {
             const envelope = await this.getEnvelope(ENTITY_REVISION_LOGICAL_KEY);
             return clone(readEntityRevisionState(envelope ? { envelope } : null).epochs);
@@ -4727,13 +4836,22 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             });
             const warnings = options.warnings === undefined ? [] : canonicalizeJson(options.warnings, '$.warnings');
             if (!Array.isArray(warnings) || warnings.some((item) => typeof item !== 'string')) throw validation('warnings must be an array of strings');
-            const fingerprint = requestFingerprint(options, {
+            const revisionChecks = Object.entries(options.expectedDocumentRevisions || {}).map(([logicalKey, revision]) => ({
+                logicalKey, expected: expectedRevision(revision, logicalKey)
+            }));
+            const journal = options.journal !== false;
+            if (!journal && (prepared.length !== 1 || prepared[0].logicalKey !== 'vocab.studySessions'
+                || prepared[0].expectedRevision === null || options.uncommittedPractice)) {
+                throw validation('Only a guarded vocabulary checkpoint can skip the operation journal');
+            }
+            const fingerprint = journal ? requestFingerprint(options, {
                 changes: prepared.map((item) => ({ logicalKey: item.logicalKey, state: item.state, data: item.data, expectedRevision: item.expectedRevision })),
+                ...(revisionChecks.length ? { revisionChecks } : {}),
                 warnings
-            }, warnings);
+            }, warnings) : null;
             const captureSync = prepared.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey));
-            const stores = Array.from(new Set([SYSTEM_STORE].concat(prepared.map(item => storeFor(item.logicalKey)))));
-            return { operationId: opId, changes: prepared, pending: [], warnings, fingerprint, captureSync, stores: syncStores(stores, captureSync) };
+            const stores = Array.from(new Set([SYSTEM_STORE].concat([...prepared, ...revisionChecks].map(item => storeFor(item.logicalKey)))));
+            return { operationId: opId, changes: prepared, revisionChecks, pending: [], warnings, fingerprint, journal, captureSync, stores: syncStores(stores, captureSync) };
         }
         async getPracticeCommitState(recordId, opId) {
             this._assertReady();
@@ -4751,11 +4869,19 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             }
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
-                    const replay = journalResult(journal, spec); if (replay) { done(replay); return; }
+                    const replay = spec.journal ? journalResult(journal, spec) : null; if (replay) { done(replay); return; }
                     const applyChanges = () => {
                     const reads = spec.changes.map((change) => ({ change, request: tx.objectStore(storeFor(change.logicalKey)).get(change.logicalKey) }));
-                    let remaining = reads.length;
+                    const checks = spec.revisionChecks.map(({ logicalKey, expected }) => ({
+                        logicalKey, expected, request: tx.objectStore(storeFor(logicalKey)).get(logicalKey)
+                    }));
+                    let remaining = reads.length + checks.length;
                     const finish = () => {
+                        for (const { logicalKey, expected, request } of checks) {
+                            if ((request.result?.envelope.revision ?? 0) !== expected) {
+                                throw new AppDataError('CONFLICT', `Revision conflict for ${logicalKey}`);
+                            }
+                        }
                         const revisions = {};
                         for (const item of reads) {
                             const current = item.request.result ? item.request.result.envelope : null;
@@ -4772,11 +4898,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                         }
                         invalidateReadingView(tx, spec.changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, spec.warnings, []);
-                        putJournal(tx, journalRow, journal, spec, receipt);
-                        captureFolderSync(tx, spec.operationId, spec.captureSync, () => done(receipt), fail);
+                        if (spec.journal) putJournal(tx, journalRow, journal, spec, receipt);
+                        captureFolderSync(tx, spec.operationId, spec.captureSync, () => done(receipt), fail, options.folderSyncReview);
                     };
                     if (!remaining) { finish(); return; }
-                    for (const item of reads) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    for (const item of [...reads, ...checks]) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
                     };
                     if (!guard) { applyChanges(); return; }
                     readPracticeCommit(tx, String(guard.recordId), guard.operationId, state => {
@@ -5507,6 +5633,18 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         };
     }
 
+    // Only scheduling data matters when checking whether a card is still current.
+    function reviewVersion(word) {
+        const count = (value, fallback = 0) => Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+        const date = (value) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : null;
+        const ease = Number.isFinite(word.easeFactor)
+            ? Math.min(SM2_CONSTANTS.MAX_EASE_FACTOR, Math.max(SM2_CONSTANTS.MIN_EASE_FACTOR, word.easeFactor)) : null;
+        return JSON.stringify([
+            ease, count(word.interval, 1), count(word.repetitions), count(word.intraCycles),
+            count(Number(word.correctCount)), date(word.lastReviewed), date(word.nextReview)
+        ]);
+    }
+
     /**
      * 设置新词的起始难度因子
      * @param {Object} word - 词条对象
@@ -5704,6 +5842,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         calculateNextReview,
         scheduleAfterResult,
         normalizeWord,
+        reviewVersion,
         setInitialEaseFactor,
         adjustIntraCycleEF,
 
@@ -7024,6 +7163,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     } = internals;
     const kernel = new DataKernel();
     const importPlans = new Map();
+    const VOCAB_STUDY_SESSIONS_KEY = 'vocab.studySessions';
+    const VOCAB_REVIEW_FIELDS = new Set(['easeFactor', 'interval', 'repetitions', 'intraCycles', 'correctCount', 'lastReviewed', 'nextReview', 'box']);
     const RECOVERY_KEYS = Object.freeze({
         activeSession: 'recovery.activeSessions',
         draft: 'recovery.drafts',
@@ -7114,11 +7255,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             throw new AppDataError('VALIDATION', `${label} must be JSON-serializable`, { cause: error && error.message });
         }
     }
-    function operationId(command, prefix, semanticPayload = command) {
-        const id = command && command.operationId ? String(command.operationId) : randomId(prefix);
-        jsonValue(semanticPayload, `${prefix} payload`);
-        return id;
-    }
     function mutationOptions(command, prefix, semanticPayload, extra = {}) {
         const source = asObject(command);
         const payload = jsonValue(semanticPayload, `${prefix} payload`);
@@ -7127,7 +7263,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             intent.expectedRevision = source.expectedRevision;
         }
         return Object.assign({}, extra, {
-            operationId: operationId(source, prefix, payload),
+            operationId: source.operationId ? String(source.operationId) : randomId(prefix),
             intent
         });
     }
@@ -9316,7 +9452,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             .filter((entry) => entry.export === true && isImportableEntry(entry))
             .map((entry) => entry.logicalKey);
         const missingKeys = parsed.scope === 'full'
-            ? exportableKeys.filter((key) => !Object.prototype.hasOwnProperty.call(envelopes, key))
+            ? exportableKeys.filter((key) => key !== VOCAB_STUDY_SESSIONS_KEY && !hasOwn(envelopes, key))
             : [];
         const degraded = parsed.scope === 'full' && (missingKeys.length || ignoredKeys.length);
         return {
@@ -9638,6 +9774,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const policy = entry.import;
         if (policy === 'merge-by-id') return mergeCollection(existing, incoming, entry.logicalKey);
         if (policy === 'patch') {
+            if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) {
+                // An older backup must not replace a local round or reopen one that ended here.
+                const local = asObject(existing);
+                const recovered = Object.entries(asObject(incoming))
+                    .filter(([listId]) => !hasOwn(local, listId))
+                    .map(([listId, value]) => [listId, { id: randomId('study-import'), checkpoint: asObject(value).checkpoint ?? null }]);
+                return { ...local, ...Object.fromEntries(recovered) };
+            }
             if (entry.logicalKey === 'vocab.lists') {
                 return mergeVocabListPhonetics(existing, incoming);
             }
@@ -9714,6 +9858,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         // envelopes mean catalog defaults, represented here as explicit clears.
         if (replaceDocuments && parsed.scope === 'full') {
             for (const entry of catalog.list().filter((candidate) => candidate.export === true && isImportableEntry(candidate))) {
+                if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) continue;
                 if (Object.prototype.hasOwnProperty.call(snapshot.envelopes, entry.logicalKey)) continue;
                 snapshot.envelopes[entry.logicalKey] = internals.makeEnvelope(entry, null, {
                     state: 'cleared',
@@ -9724,6 +9869,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             }
         }
 
+        if (replaceDocuments || options.applyClears === true) {
+            await prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
+        }
         await prepareReadingImport(parsed, snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
 
         // Any successful practice import installs all three stores together. Merge
@@ -10152,6 +10300,66 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
     function retryVocabMutation(options, task) {
         return enqueueVocabMutation(() => retryMergeConflict(options, task));
+    }
+
+    async function prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments) {
+        const envelopes = snapshot.envelopes;
+        const replaces = (key) => envelopes[key] && (replaceDocuments || envelopes[key].state === 'cleared');
+        const replacesSessions = replaces(VOCAB_STUDY_SESSIONS_KEY);
+        const incoming = envelopes[VOCAB_STUDY_SESSIONS_KEY];
+        const replacesDefault = replaces('vocab.words');
+        const replacesNamed = replaces('vocab.lists');
+        if (!replacesSessions && !replacesDefault && !replacesNamed) return;
+
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        if (!hasOwn(revisionToken.documents, VOCAB_STUDY_SESSIONS_KEY)) {
+            revisionToken.documents[VOCAB_STUDY_SESSIONS_KEY] = metaRevision(current);
+        }
+        const sessions = { ...asObject(current.data) };
+        const imported = asObject(incoming?.data);
+        const affected = new Set(replacesSessions ? [...Object.keys(sessions), ...Object.keys(imported)] : []);
+        if (replacesDefault) affected.add('default');
+        if (replacesNamed) {
+            const named = await kernel.read('vocab.lists');
+            for (const id of [...Object.keys(named), ...Object.keys(asObject(envelopes['vocab.lists'].data)), ...Object.keys(sessions)]) {
+                if (id !== 'default') affected.add(id);
+            }
+        }
+        const replacements = Array.from(affected, (listId) => {
+            const checkpoint = replacesSessions ? (asObject(imported[listId]).checkpoint ?? null) : null;
+            if (sessions[listId]?.checkpoint && !checkpoint && !clearedKeys.includes(VOCAB_STUDY_SESSIONS_KEY)) {
+                clearedKeys.push(VOCAB_STUDY_SESSIONS_KEY);
+            }
+            return [listId, { id: randomId('study-restore'), checkpoint }];
+        });
+        const next = { ...sessions, ...imported, ...Object.fromEntries(replacements) };
+        envelopes[VOCAB_STUDY_SESSIONS_KEY] = internals.makeEnvelope(catalog.get(VOCAB_STUDY_SESSIONS_KEY), next, {
+            operationId: randomId('study-restore')
+        });
+        if (!keys.includes(VOCAB_STUDY_SESSIONS_KEY)) keys.push(VOCAB_STUDY_SESSIONS_KEY);
+    }
+
+    async function studySessionChange(listId, update, id) {
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        const sessions = asObject(current.data);
+        const currentId = sessions[listId]?.id ?? null;
+        if (hasOwn(update, 'previousId') && currentId !== update.previousId && currentId !== id) {
+            throw new AppDataError('CONFLICT', '学习进度已在其他页面更新');
+        }
+        if (update.checkpoint !== null) assertObject(update.checkpoint, 'Vocabulary checkpoint must be an object');
+        return {
+            logicalKey: VOCAB_STUDY_SESSIONS_KEY,
+            data: { ...sessions, [listId]: { id, checkpoint: update.checkpoint } },
+            expectedRevision: metaRevision(current),
+            previouslyCommitted: currentId === id
+        };
+    }
+
+    function checkStudyWord(word, observed) {
+        if (!word || String(word.word || '').trim() !== observed.word
+            || global.VocabScheduler.reviewVersion(word) !== observed.reviewVersion) {
+            throw new AppDataError('CONFLICT', '这个单词的复习进度已更新');
+        }
     }
 
     const READING_STATE_KEY = 'vocab.readingState';
@@ -10888,6 +11096,46 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 return Object.assign({}, receipt, { listId, words: clone(words), updatedCount });
             });
         },
+        async getStudySession(listId) {
+            await ready;
+            await vocabMutationTail;
+            const sessions = await kernel.read(VOCAB_STUDY_SESSIONS_KEY);
+            return hasOwn(sessions, listId) ? clone(sessions[listId]) : null;
+        },
+        async getStudyProgress(listId) {
+            await ready;
+            const wordsKey = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+            const documents = await kernel.readDocuments([wordsKey, 'vocab.userConfig', VOCAB_STUDY_SESSIONS_KEY]);
+            const list = listId === 'default' ? documents[wordsKey] : documents[wordsKey][listId];
+            return {
+                config: { ...documents['vocab.userConfig'], activeListId: listId },
+                words: Array.isArray(list) ? list : asArray(list?.words),
+                checkpoint: documents[VOCAB_STUDY_SESSIONS_KEY][listId]?.checkpoint ?? null
+            };
+        },
+        async saveStudySession(command, options = {}) {
+            await ready; assertObject(command, 'vocab.saveStudySession requires a command');
+            const listId = String(command.listId || 'default');
+            // The slot already fences retries of ordinary card progress. Retain
+            // journal replay when a caller supplies an explicit idempotency key.
+            const mutation = options.operationId ? optionsMutationOptions(options, 'vocab-study-session', command)
+                : { operationId: randomId('vocab-study-session'), journal: false };
+            return retryVocabMutation(options, async () => {
+                const change = await studySessionChange(listId, command, mutation.operationId);
+                let expectedDocumentRevisions;
+                if (command.observedWord && !change.previouslyCommitted) {
+                    const key = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+                    const observed = command.observedWord;
+                    const current = await kernel.read(key, { withMeta: true });
+                    const list = listId === 'default' ? current.data : current.data[listId];
+                    const words = Array.isArray(list) ? list : asArray(list?.words);
+                    checkStudyWord(words.find((word) => idOf(word, ['id', 'word', 'key']) === observed.id), observed);
+                    expectedDocumentRevisions = { [key]: metaRevision(current) };
+                }
+                const receipt = await kernel.mutate([change], { ...mutation, expectedDocumentRevisions });
+                return { ...receipt, studySessionId: mutation.operationId };
+            });
+        },
         async patchWord(command, options = {}) {
             await ready; assertObject(command, 'vocab.patchWord requires a command');
             const listId = String(command.listId || 'default'); const wordId = String(command.wordId || command.id || '');
@@ -10914,6 +11162,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     ? asArray(current.data)
                     : (Array.isArray(collectionValue) ? collectionValue : asArray(collection.words));
                 const index = list.findIndex((word) => idOf(word, ['id', 'word', 'key']) === wordId);
+                const studyChange = command.studySession
+                    ? await studySessionChange(listId, command.studySession, mutation.operationId) : null;
+                if (command.studySession?.observedWord && !studyChange.previouslyCommitted) {
+                    checkStudyWord(list[index], command.studySession.observedWord);
+                }
                 if (index < 0) throw new AppDataError('VALIDATION', `Unknown vocab word: ${wordId}`);
                 const updated = Object.assign({}, list[index], normalizedPatch, { id: list[index].id || wordId, updatedAt: nowIso() });
                 const next = list.slice(); next[index] = updated;
@@ -10922,12 +11175,23 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     : Object.assign({}, collections, {
                         [listId]: Object.assign({}, collection, { id: listId, words: next, updatedAt: nowIso() })
                     });
-                const receipt = await mutateVocabDocuments([{
+                const changes = [{
                     logicalKey,
                     data,
                     expectedRevision: options.expectedRevision ?? (current.envelope ? Number(current.envelope.revision) : 0)
-                }], mutation);
-                return Object.assign({}, receipt, { word: clone(updated) });
+                }];
+                if (studyChange) changes.push(studyChange);
+                const reviewOnly = studyChange && list[index].id === wordId
+                    && (listId === 'default' || (collection.id === listId && Array.isArray(collection.words)))
+                    && Object.keys(normalizedPatch).every(key => VOCAB_REVIEW_FIELDS.has(key));
+                // Scheduling fields leave reading associations and vocabulary membership intact.
+                const uniqueWord = reviewOnly && !list.some((word, position) => position !== index
+                    && word?.id === updated.id && word.word === updated.word);
+                const receipt = uniqueWord
+                    ? await kernel.mutate(changes, { ...mutation, folderSyncReview: { listId, word: updated } })
+                    : await mutateVocabDocuments(changes, mutation);
+                return Object.assign({}, receipt, { word: clone(updated) },
+                    command.studySession ? { studySessionId: mutation.operationId } : {});
             });
         },
         async replaceProgress(command, options = {}) {
@@ -10959,6 +11223,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     lists[listId] = Object.assign({}, existingList, { id: listId, words: committedWords });
                     changes.push({ logicalKey: 'vocab.lists', data: lists, expectedRevision: listsMeta.envelope ? listsMeta.envelope.revision : 0 });
                 }
+                changes.push(await studySessionChange(listId, { checkpoint: command.checkpoint ?? null }, mutation.operationId));
                 const receipt = await mutateVocabDocuments(changes, mutation);
                 return Object.assign({}, receipt, { listId, words: clone(committedWords) });
             });
@@ -11588,8 +11853,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     const model = global.FolderSyncModel;
     const DB = 'IELTSAtlasExternalBackupV2', STORE = 'binding', KEY = 'onedrive-static-sync-binding-v1';
     const MAX_BYTES = 32 * 1024 * 1024;
+    const REVIEW_CACHE_MS = 30000;
+    const REVIEW_RECHECK_LIMIT = 32;
     const cache = new Map();
     const fileSignature = file => file.lastModified + ':' + file.size;
+    const remember = (path, signature) => cache.set(path, { signature, readAt: Date.now() });
     function supported() { return global.isSecureContext !== false && typeof global.showDirectoryPicker === 'function' && !!global.navigator?.locks; }
     function pick() {
         if (!supported()) throw new Error('请使用桌面 Chrome / Edge；若直接打开文件不支持，请通过固定 localhost 地址打开');
@@ -11668,7 +11936,16 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const handle = await dir.getFileHandle(name, { create: false });
         return parseFile(await handle.getFile());
     }
-    async function writeJson(dir, name, value) {
+    async function readOperationFile(file) {
+        const envelope = await parseFile(file);
+        if (envelope.format !== model.FORMAT + '-file' || envelope.version !== envelope.operation?.version) {
+            throw new Error('同步日志格式不兼容，请更新两台电脑上的项目');
+        }
+        model.validateOperation(envelope.operation);
+        if (envelope.sha256 !== model.digest(envelope.operation)) throw new Error('同步日志摘要校验失败');
+        return envelope;
+    }
+    async function writeJson(dir, name, value, expectedHash) {
         const text = JSON.stringify(value);
         if (new TextEncoder().encode(text).length > MAX_BYTES) throw new Error('单条同步操作超过 32 MB，已保留待发送队列');
         const marker = name === 'workspace.json';
@@ -11682,6 +11959,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const writer = await file.createWritable({ mode: 'exclusive' });
         try {
             if (marker && (await file.getFile()).size) throw new Error('同步空间已出现，请重新连接；不会覆盖原有空间');
+            if (expectedHash !== undefined) {
+                const current = await file.getFile();
+                const actual = current.size ? (await readOperationFile(current)).sha256 : null;
+                if (actual !== expectedHash) throw new Error('同步文件已变化，稍后会重试');
+            }
             await writer.write(text); await writer.close();
         }
         catch (error) { try { await writer.abort(); } catch (_) { /* already closed */ } throw error; }
@@ -11741,12 +12023,46 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             throw new Error('请为本地磁盘备份选择另一个文件夹，避免将整份备份写进 OneDrive 同步空间');
         }
     }
+    async function publishReview(folder, envelope, change) {
+        const operation = envelope.operation;
+        const stem = 'review-' + model.digest(change.key);
+        // Each slot remains a normal operation file. Replacing one file avoids
+        // depending on the cloud to deliver a new file before a deletion.
+        for (let slot = 0; ; slot++) {
+            const name = stem + (slot ? '-' + slot : '') + '.json';
+            const path = operation.writerId + '/' + name;
+            let existing;
+            try { existing = await folder.getFileHandle(name, { create: false }); }
+            catch (error) { if (error.name !== 'NotFoundError') throw error; }
+            if (!existing) {
+                remember(path, await writeJson(folder, name, envelope, null));
+                return;
+            }
+            const file = await existing.getFile();
+            let previous;
+            try { previous = await readOperationFile(file); }
+            catch (_) { continue; } // Leave incomplete or damaged files intact.
+            if (previous.operation.id === operation.id) {
+                if (!model.equal(previous, envelope)) throw new Error('同一复习日志 ID 对应不同内容，已保留队列');
+                remember(path, fileSignature(file));
+                return;
+            }
+            if (model.supersedesReview(previous.operation, operation)) return;
+            if (model.supersedesReview(operation, previous.operation)) {
+                remember(path, await writeJson(folder, name, envelope, previous.sha256));
+                return;
+            }
+            // Keep genuinely concurrent branches in separate files.
+        }
+    }
     async function publish(root, operation) {
         model.validateOperation(operation);
         const folder = await root.getDirectoryHandle(operation.writerId, { create: true });
         const name = operation.id + '.json';
         const path = operation.writerId + '/' + name;
         const envelope = { format: model.FORMAT + '-file', version: operation.version, sha256: model.digest(operation), operation };
+        const review = model.reviewChange(operation);
+        if (review) return publishReview(folder, envelope, review);
         let previous = null;
         try { previous = await folder.getFileHandle(name, { create: false }); }
         catch (error) { if (error.name !== 'NotFoundError') throw error; }
@@ -11755,7 +12071,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             let existing = null;
             try { existing = await parseFile(file); } catch (_) { /* an interrupted own write can be recovered */ }
             if (existing && model.equal(existing, envelope)) {
-                cache.set(path, fileSignature(file));
+                remember(path, fileSignature(file));
                 return;
             }
             if (existing?.format === model.FORMAT + '-file' && existing.sha256 === model.digest(existing.operation)) {
@@ -11767,11 +12083,17 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             try { await writer.write(await file.text()); await writer.close(); }
             catch (error) { try { await writer.abort(); } catch (_) { } throw error; }
         }
-        cache.set(path, await writeJson(folder, name, envelope));
+        remember(path, await writeJson(folder, name, envelope));
     }
     async function scan(root, visit) {
         const errors = [];
+        const rechecks = [];
         let files = 0;
+        const read = async (path, file, signature) => {
+            const envelope = await readOperationFile(file);
+            await visit(envelope.operation, envelope.sha256);
+            remember(path, signature); files++;
+        };
         for await (const writer of root.values()) {
             if (writer.kind !== 'directory') continue;
             for await (const handle of writer.values()) {
@@ -11780,17 +12102,25 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 try {
                     const file = await handle.getFile();
                     const signature = fileSignature(file);
-                    if (cache.get(path) === signature) continue;
-                    const envelope = await parseFile(file);
-                    if (envelope.format !== model.FORMAT + '-file' || envelope.version !== envelope.operation?.version) {
-                        throw new Error('同步日志格式不兼容，请更新两台电脑上的项目');
+                    const cached = cache.get(path);
+                    if (cached?.signature === signature) {
+                        if (handle.name.startsWith('review-') && Date.now() - cached.readAt >= REVIEW_CACHE_MS) {
+                            rechecks.push({ path, file, signature, readAt: cached.readAt });
+                        }
+                        continue;
                     }
-                    model.validateOperation(envelope.operation);
-                    const hash = model.digest(envelope.operation);
-                    if (envelope.sha256 !== hash) throw new Error('同步日志摘要校验失败');
-                    await visit(envelope.operation, hash);
-                    cache.set(path, signature); files++;
+                    await read(path, file, signature);
                 } catch (error) { errors.push({ path, message: error.message }); }
+            }
+        }
+        // File timestamps can be coarse. Recheck old signatures gradually so
+        // an unchanged large vocabulary does not force a full reread at once.
+        rechecks.sort((left, right) => left.readAt - right.readAt);
+        for (const { path, file, signature } of rechecks.slice(0, REVIEW_RECHECK_LIMIT)) {
+            try { await read(path, file, signature); }
+            catch (error) {
+                remember(path, signature); // Rotate failed rechecks too.
+                errors.push({ path, message: error.message });
             }
         }
         return { files, errors };
@@ -12038,6 +12368,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             };
         }
         global.AppData.backups.onDataCommitted(event => {
+            if (event.targets?.length && event.targets.every(target => target.logicalKey === 'vocab.studySessions')) return;
             if (!event.targets?.some(target => target.syncOrigin)) schedule();
         });
         global.document?.addEventListener('visibilitychange', () => {
@@ -12096,6 +12427,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     var BACKUP_FORMAT = 'ielts-atlas-data-v2';
     var V2_SCHEMA_VERSION = 2;
     var LATEST_FILENAME = 'ielts-atlas-backup-latest.json';
+    var AUTOMATIC_FILENAME = 'ielts-atlas-backup-autosave.json';
     var DATED_GENERATION_PATTERN = /^ielts-atlas-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{9}))?\.json$/;
     var WRITE_DELAY_MS = 8000;
     var REMINDER_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
@@ -12605,8 +12937,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 if (!isValidV2Snapshot(snapshot, V2_SCHEMA_VERSION)) {
                     throw new Error('AppData returned an invalid v2 backup snapshot');
                 }
+                var latest;
                 if (!opts.force && snapshot.checksum === state.meta.lastChecksum) {
-                    var latest = await readValidatedV2File(
+                    latest = await readValidatedV2File(
                         state.directoryHandle,
                         LATEST_FILENAME,
                         snapshot.schemaVersion
@@ -12625,13 +12958,26 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 }
 
                 var text = JSON.stringify(snapshot, null, 2);
-                var writeDate = new Date();
-                generationFilename = 'ielts-atlas-backup-' + dayKey(writeDate) + '.json';
-                if (await fileExists(state.directoryHandle, generationFilename)) {
-                    generationFilename = uniqueGenerationFilename(writeDate);
+                var bytes;
+                if (opts.rolling === true) {
+                    if (latest === undefined) {
+                        latest = await readValidatedV2File(state.directoryHandle, LATEST_FILENAME, V2_SCHEMA_VERSION);
+                    }
+                    generationFilename = AUTOMATIC_FILENAME;
+                    // Keep a valid copy untouched until its replacement is verified.
+                    var first = latest ? AUTOMATIC_FILENAME : LATEST_FILENAME;
+                    var second = latest ? LATEST_FILENAME : AUTOMATIC_FILENAME;
+                    await writeAndVerify(state.directoryHandle, first, text, snapshot);
+                    bytes = await writeAndVerify(state.directoryHandle, second, text, snapshot);
+                } else {
+                    var writeDate = new Date();
+                    generationFilename = 'ielts-atlas-backup-' + dayKey(writeDate) + '.json';
+                    if (await fileExists(state.directoryHandle, generationFilename)) {
+                        generationFilename = uniqueGenerationFilename(writeDate);
+                    }
+                    await writeAndVerify(state.directoryHandle, generationFilename, text, snapshot);
+                    bytes = await writeAndVerify(state.directoryHandle, LATEST_FILENAME, text, snapshot);
                 }
-                await writeAndVerify(state.directoryHandle, generationFilename, text, snapshot);
-                var bytes = await writeAndVerify(state.directoryHandle, LATEST_FILENAME, text, snapshot);
 
                 var latestSnapshot = await backups.export();
                 var changedDuringWrite = state.dirtyGeneration !== startedGeneration
@@ -12738,9 +13084,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             // An unreadable or unsupported latest file must remain protected even
             // when this version cannot restore it and no valid generation exists.
             await global.SyncFolderAdapter?.assertBackupDestination?.(handle);
-            var existingLatestFound = await fileExists(handle, LATEST_FILENAME);
-            var existingGeneration = existingLatestFound ? null : await findLatestDatedGeneration(handle);
-            existingBackupFound = existingLatestFound || Boolean(existingGeneration);
+            var existingRollingFound = await fileExists(handle, LATEST_FILENAME) || await fileExists(handle, AUTOMATIC_FILENAME);
+            var existingGeneration = existingRollingFound ? null : await findLatestDatedGeneration(handle);
+            existingBackupFound = existingRollingFound || Boolean(existingGeneration);
             meta = cloneMeta({
                 directoryName: handle.name || 'backup',
                 lastWriteAt: null,
@@ -13177,7 +13523,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         );
         if (latest) return latest;
 
+        var automatic = await readValidatedV2File(state.directoryHandle, AUTOMATIC_FILENAME, V2_SCHEMA_VERSION);
         var generation = await findLatestDatedGeneration(state.directoryHandle);
+        if (automatic && (!generation || (Date.parse(automatic.createdAt) || 0) >= (Date.parse(generation.createdAt) || 0))) {
+            return automatic;
+        }
         if (generation) return generation;
         throw new Error('未找到有效的 v2 本地备份文件');
     }
@@ -13402,7 +13752,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             refreshPanel();
             return { success: false, reason: 'permission_denied' };
         }
-        return writeToBoundDirectory({ interactive: false, force: false });
+        return writeToBoundDirectory({ interactive: false, force: false, rolling: true });
     }
 
     function getStatus() {

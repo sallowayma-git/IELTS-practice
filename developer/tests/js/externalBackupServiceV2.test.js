@@ -528,6 +528,45 @@ async function testCommittedDataDebouncesSilentWriteWithoutPrompt() {
     assert.equal(harness.directory.state.permissionRequests, 0);
 }
 
+async function testAutomaticBackupsReuseFixedFilesAndProtectRecoveryCopy() {
+    const latestName = 'ielts-atlas-backup-latest.json';
+    const automaticName = 'ielts-atlas-backup-autosave.json';
+    const harness = createHarness();
+    await harness.ready();
+    const bound = await harness.service.bindDirectory({ writeNow: true });
+    const archiveName = bound.writeResult.generationFilename;
+    const archive = harness.directory.files.get(archiveName);
+
+    for (let revision = 1; revision <= 4; revision += 1) {
+        const checksum = `study-revision-${revision}`;
+        harness.setSnapshot(makeSnapshot(checksum));
+        harness.emitCommitted({ targets: [{ logicalKey: 'vocab.studySessions' }] });
+        await harness.flushTimers();
+        assert.deepEqual([...harness.directory.files.keys()].sort(), [archiveName, automaticName, latestName].sort());
+        assert.equal(JSON.parse(harness.directory.files.get(latestName)).checksum, checksum);
+        assert.equal(harness.directory.files.get(automaticName), harness.directory.files.get(latestName));
+        assert.equal(harness.directory.files.get(archiveName), archive);
+    }
+
+    const saved = harness.directory.files.get(automaticName);
+    harness.directory.files.set(latestName, '{broken latest');
+    harness.directory.state.failWritesFor.add(latestName);
+    harness.setSnapshot(makeSnapshot('study-revision-failed'));
+    harness.emitCommitted({ targets: [{ logicalKey: 'vocab.studySessions' }] });
+    assert.equal((await harness.service.flushSilentlyIfPermitted()).success, false);
+    assert.equal(harness.directory.files.get(automaticName), saved);
+
+    const directory = createDirectory();
+    directory.files.set(automaticName, saved);
+    const fresh = createHarness({ directory });
+    await fresh.ready();
+    const rebound = await fresh.service.bindDirectory({ writeNow: true });
+    assert.equal(rebound.existingBackupFound, true);
+    assert.equal(rebound.writeResult, null);
+    assert.equal((await fresh.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(fresh.calls.preview[0].payload.checksum, 'study-revision-4');
+}
+
 async function testPermissionDeniedStopsBindAndSilentFlush() {
     const deniedBind = createHarness();
     await deniedBind.ready();
@@ -1645,6 +1684,7 @@ async function main() {
     await testMissingCrossTabLockFailsClosed();
     await testPublicWriteNowRejectsWithoutCrossTabLock();
     await testCommittedDataDebouncesSilentWriteWithoutPrompt();
+    await testAutomaticBackupsReuseFixedFilesAndProtectRecoveryCopy();
     await testPermissionDeniedStopsBindAndSilentFlush();
     await testRestoreUsesPreviewSafetyBackupAndAtomicCommit();
     await testRestorePreviewFailurePreservesRestoreGate();

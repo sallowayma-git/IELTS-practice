@@ -142,6 +142,18 @@
         };
     }
 
+    // Only scheduling data matters when checking whether a card is still current.
+    function reviewVersion(word) {
+        const count = (value, fallback = 0) => Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+        const date = (value) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : null;
+        const ease = Number.isFinite(word.easeFactor)
+            ? Math.min(SM2_CONSTANTS.MAX_EASE_FACTOR, Math.max(SM2_CONSTANTS.MIN_EASE_FACTOR, word.easeFactor)) : null;
+        return JSON.stringify([
+            ease, count(word.interval, 1), count(word.repetitions), count(word.intraCycles),
+            count(Number(word.correctCount)), date(word.lastReviewed), date(word.nextReview)
+        ]);
+    }
+
     /**
      * 设置新词的起始难度因子
      * @param {Object} word - 词条对象
@@ -339,6 +351,7 @@
         calculateNextReview,
         scheduleAfterResult,
         normalizeWord,
+        reviewVersion,
         setInitialEaseFactor,
         adjustIntraCycleEF,
         

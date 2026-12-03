@@ -154,6 +154,11 @@
             export: true, import: 'patch'
         },
         {
+            logicalKey: 'vocab.studySessions', classification: 'authoritative',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: true, import: 'patch'
+        },
+        {
             logicalKey: 'vocab.readingState', classification: 'authoritative',
             defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
             export: true, import: 'replace'

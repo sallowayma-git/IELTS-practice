@@ -206,6 +206,14 @@ assert.strictEqual(roundTrip.entries[0].phonetic, 'ˈɡɑː.dən');
 assert.strictEqual(Object.prototype.hasOwnProperty.call(roundTrip.entries[1], 'phonetic'), false);
 assert.strictEqual(Object.prototype.hasOwnProperty.call(roundTrip.entries[2], 'phonetic'), false);
 
+const checkpoint = { activeQueue: [{ id: 'word-1', word: 'garden', lastReviewed: null }], backlog: [] };
+const withCheckpoint = await window.VocabDataIO.exportProgress({
+    listId: exported.listId, config: exported.config, words: exported.words, checkpoint
+});
+const restored = await window.VocabDataIO.importWordList(makeJsonFile(JSON.parse(await withCheckpoint.text())));
+assert.deepEqual(restored.meta.checkpoint, checkpoint);
+assert.equal(roundTrip.meta.checkpoint, undefined);
+
 console.log(JSON.stringify({
     status: 'pass',
     detail: 'CSV parsing and canonical vocab phonetic import/export checks passed'

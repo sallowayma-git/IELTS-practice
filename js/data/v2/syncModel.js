@@ -178,20 +178,21 @@
         }));
         return { ...value, words: mapList(value.words, null), lists };
     }
+    function wordReviewValue(word) {
+        const progress = {};
+        for (const field of REVIEW_FIELDS) if (own(word, field)) progress[field] = word[field];
+        if (!REVIEW_FIELDS.some(field => own(progress, field) && progress[field] !== REVIEW_DEFAULTS[field])) return absent();
+        if (own(word, 'updatedAt')) progress.updatedAt = word.updatedAt;
+        return present(progress);
+    }
     function splitVocabulary(value) {
         const result = {};
         const { config, ...structure } = mapVocabularyWords(value, (word, key) => {
             const structuralWord = { ...word };
-            const progress = {};
-            for (const field of REVIEW_FIELDS) {
-                if (own(word, field)) progress[field] = word[field];
-                delete structuralWord[field];
-            }
+            const progress = wordReviewValue(word);
+            for (const field of REVIEW_FIELDS) delete structuralWord[field];
             delete structuralWord.updatedAt;
-            if (REVIEW_FIELDS.some(field => own(progress, field) && progress[field] !== REVIEW_DEFAULTS[field])) {
-                if (own(word, 'updatedAt')) progress.updatedAt = word.updatedAt;
-                result[key] = present(progress);
-            }
+            if (progress.exists) result[key] = progress;
             return structuralWord;
         });
         for (const [id, list] of Object.entries(structure.lists)) {
@@ -320,11 +321,12 @@
         catch (_) { merged = { value: copy(heads[0].value), conflict: true }; }
         return { ...merged, viewClock: merged.conflict ? {} : clockJoin(heads.map(head => head.clock)) };
     }
-    function installChange(state, change, id) {
+    function installChange(state, change, id, reviewWriter) {
         const unit = state.units[change.key] || { heads: [] };
         if (unit.heads.some(head => covers(head.clock, change.clock))) return;
         unit.heads = unit.heads.filter(head => !covers(change.clock, head.clock));
-        unit.heads.push({ id, clock: copy(change.clock), value: copy(change.value), base: copy(change.base) });
+        unit.heads.push({ id, clock: copy(change.clock), value: copy(change.value), base: copy(change.base),
+            ...(reviewWriter ? { reviewWriter } : {}) });
         Object.assign(unit, projection(change.key, unit.heads));
         state.units[change.key] = unit;
     }
@@ -363,6 +365,62 @@
         // Original queued files, operation IDs and hashes remain byte-compatible.
         state.vocabLayout = OPERATION_VERSION;
     }
+    function reviewChange(operation) {
+        if (operation.version !== OPERATION_VERSION || operation.changes.length !== 1) return null;
+        const [change] = operation.changes;
+        return change.key.startsWith(PROGRESS_PREFIX) && change.value.exists ? change : null;
+    }
+    function supersedesReview(next, previous) {
+        const newer = reviewChange(next), older = reviewChange(previous);
+        return !!(newer && older && next.spaceId === previous.spaceId && next.writerId === previous.writerId
+            && next.seq > previous.seq && newer.key === older.key && covers(newer.clock, older.clock));
+    }
+    function retiredReview(state, writerId, seq) {
+        return state.retiredReviews?.[writerId]?.some(([start, end]) => seq >= start && seq <= end);
+    }
+    function retireReview(state, writerId, seq, id) {
+        state.retiredReviews ||= {};
+        const ranges = state.retiredReviews[writerId] ||= [];
+        const position = ranges.findIndex(([, end]) => seq <= end + 1);
+        if (position === -1) ranges.push([seq, seq]);
+        else if (seq + 1 < ranges[position][0]) ranges.splice(position, 0, [seq, seq]);
+        else {
+            const range = ranges[position];
+            range[0] = Math.min(range[0], seq);
+            range[1] = Math.max(range[1], seq);
+            const next = ranges[position + 1];
+            if (next && range[1] + 1 >= next[0]) {
+                range[1] = next[1];
+                ranges.splice(position + 1, 1);
+            }
+        }
+        delete state.seen[id];
+    }
+    function installOperation(state, operation, hash) {
+        const review = reviewChange(operation);
+        if (review) {
+            const { writerId, seq, id } = operation;
+            const ownHeads = (state.units[review.key]?.heads || []).filter(head => head.reviewWriter === writerId);
+            if (ownHeads.some(head => head.clock[writerId] > seq && covers(head.clock, review.clock))) {
+                retireReview(state, writerId, seq, id);
+                return;
+            }
+            // Single-word reviews carry the full value, so a strictly newer
+            // version can replace both the pending update and its old digest.
+            const superseded = ownHeads.filter(head => seq > head.clock[writerId] && covers(review.clock, head.clock));
+            installChange(state, review, id, writerId);
+            if (superseded.length) {
+                for (const head of superseded) retireReview(state, writerId, head.clock[writerId], head.id);
+                state.pending = state.pending.filter(item => !superseded.some(head => head.id === item.id));
+            }
+        } else {
+            for (const change of operation.changes) {
+                const changes = operation.version === VERSION ? splitLegacyChange(change, false) : [change];
+                for (const entry of changes) installChange(state, entry, operation.id);
+            }
+        }
+        state.seen[operation.id] = hash;
+    }
     function publish(state, entries, sourceId, resolve = false) {
         if (!entries.length) return;
         // Large first-time histories are independent complete units, not one ever-growing file.
@@ -384,8 +442,8 @@
         const operation = { format: FORMAT, version: OPERATION_VERSION, spaceId: state.spaceId,
             writerId: state.writerId, seq: state.seq, id, sourceId: String(sourceId || ''),
             createdAt: new Date().toISOString(), changes };
-        for (const change of changes) installChange(state, change, id);
-        state.pending.push(operation); state.seen[id] = digest(operation);
+        installOperation(state, operation, digest(operation));
+        state.pending.push(operation);
     }
     function capture(state, snapshot, sourceId) {
         assertState(state);
@@ -405,6 +463,20 @@
         // The local user's commit stays visible. Unresolved alternatives remain in heads.
         rememberMaterialized(state, snapshot, actual);
         return state;
+    }
+    function captureWordReview(state, { listId, word }, sourceId) {
+        assertState(state);
+        const key = wordProgressKey(listId === 'default' ? null : listId, word);
+        if (!key) return false;
+        upgradeVocabulary(state);
+        if (!state.materialized.vocabulary) return false;
+        const value = wordReviewValue(word);
+        if (!equal(value, state.materialized[key] || absent())) {
+            publish(state, [[key, value]], sourceId);
+            if (value.exists) state.materialized[key] = value;
+            else delete state.materialized[key];
+        }
+        return true;
     }
     function validateOperation(operation) {
         safeJson(operation);
@@ -434,6 +506,7 @@
             if (state.seen[operation.id] !== hash) fail('相同同步操作 ID 对应不同内容，已停止应用该文件');
             return { state, duplicate: true };
         }
+        if (retiredReview(state, operation.writerId, operation.seq)) return { state, duplicate: true };
         state.blocked = state.blocked || {};
         if (state.blocked[operation.id] && digest(state.blocked[operation.id]) !== hash) fail('待确认日志的内容发生变化');
         const deleting = operation.changes.filter(change => change.key.startsWith('practice/')
@@ -444,11 +517,7 @@
             return { state, duplicate: false, blocked: true };
         }
         upgradeVocabulary(state);
-        for (const change of operation.changes) {
-            const changes = operation.version === VERSION ? splitLegacyChange(change, false) : [change];
-            for (const entry of changes) installChange(state, entry, operation.id);
-        }
-        state.seen[operation.id] = hash;
+        installOperation(state, operation, hash);
         delete state.blocked[operation.id];
         return { state, duplicate: false };
     }
@@ -515,6 +584,6 @@
                 .map(([key, unit]) => ({ key, versions: copy(unit.heads) })) };
     }
     global.FolderSyncModel = Object.freeze({ FORMAT, VERSION, OPERATION_VERSION, STATE_KEY, RESET_KEY, STORES, DOCUMENT_KEYS,
-        copy, stable, equal, digest, safeJson, identifier, uuid, unitsFrom, newState, capture,
+        copy, stable, equal, digest, safeJson, identifier, uuid, unitsFrom, newState, capture, captureWordReview, reviewChange, supersedesReview,
         validateOperation, receive, resolve, toSnapshot, rememberMaterialized, status, assertState });
 })(typeof window !== 'undefined' ? window : globalThis);
