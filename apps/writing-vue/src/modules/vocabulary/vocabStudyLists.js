@@ -1,7 +1,8 @@
 import { listSettings } from '@/api/settings-repository.js'
 import { listBooks, listBookUnits, listBookWords } from '@/api/vocabulary-books.js'
 import { loadVocabulary } from './loadVocabulary.js'
-import { indexCoreVocabulary, orderCoreVocabulary } from './vocabFileIO.js'
+import { indexCoreVocabulary, orderCoreVocabulary, projectLegacyReadingPhonetic } from './vocabFileIO.js'
+import { vocabNoteFor } from './vocabNotes.js'
 
 export { orderCoreVocabulary } from './vocabFileIO.js'
 
@@ -104,18 +105,19 @@ export async function loadStudyVocabulary(listId, allItems) {
   return defaultVocabulary(allItems)
 }
 
-export function withStudyReviews(items, listId, states, contentRows = []) {
+export function withStudyReviews(items, listId, states, contentRows = [], notes = {}) {
   if (listId === 'all') return items
   const progress = scopedVocabularySettings(states, listId)
   const content = contentRows.find(row => row.key === listId)?.value || {}
   return items.map(item => {
     const patch = Object.hasOwn(content, item.id) ? content[item.id] : null
     const selected = { ...item, review: progress.get(item.id) ?? (listId === 'default' ? item.review : null) }
-    if (!patch) return selected
-    for (const field of ['definition', 'example', 'phonetic', 'freq']) {
-      if (Object.hasOwn(patch, field)) selected[field] = patch[field]
+    if (patch) {
+      for (const field of ['definition', 'example', 'phonetic', 'freq']) {
+        if (Object.hasOwn(patch, field)) selected[field] = patch[field]
+      }
     }
-    return selected
+    return projectLegacyReadingPhonetic(selected, listId, vocabNoteFor(notes, listId, item.id))
   })
 }
 

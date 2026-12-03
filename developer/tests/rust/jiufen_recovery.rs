@@ -312,6 +312,76 @@ fn fixture_for(db: &AppDb, channel: &str) -> Value {
 }
 
 #[tokio::test]
+async fn listening_official_receipt_can_record_part_one_spelling_once() {
+    use ielts_db::vocab::listening_spelling::{record_listening_spelling, ListeningSpellingCandidate};
+
+    let _cache = PROVIDER_CACHE.lock().await;
+    let temp = tempfile::tempdir().unwrap();
+    let db = test_db(temp.path());
+    let mut cmd = fixture_for(&db, "listening");
+    let question_id = "q11";
+    cmd["answers"][question_id] = json!("lightweigth");
+    let asset_id = cmd["assetId"].as_str().unwrap();
+    let attempt_id = cmd["attemptId"].as_str().unwrap();
+    let exam = db
+        .with_conn(|conn| ielts_db::transient_assets::get(conn, asset_id))
+        .unwrap();
+    assert_eq!(exam["answerKey"], json!({}), "online exam exposes no answers");
+    let group = exam["questionGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| group["questionIds"].as_array().unwrap().contains(&json!(question_id)))
+        .expect("Part contains the spelling question");
+    assert_eq!(group["section"], 1);
+
+    let server = Arc::new(StdMutex::new(Server { listening: true, ..Default::default() }));
+    let current = account(transport(server.clone()));
+    let receipt = submit(&current, &db, &cmd).await.unwrap();
+    let row = receipt["attempt"]["answers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["questionId"] == question_id)
+        .unwrap();
+    let answer = &receipt["review"]["answerKey"][question_id];
+    assert_eq!(receipt["attempt"]["status"], "completed");
+    assert_eq!(row["answer"], "lightweigth");
+    assert_eq!(row["isCorrect"], false);
+    assert_eq!(answer, "lightweight");
+
+    // Exercise the native recorder using the candidate shape emitted by the
+    // webview's tested spelling detector from this receipt and Part metadata.
+    let entries: Vec<ListeningSpellingCandidate> = serde_json::from_value(json!([{
+        "term": answer, "userInput": row["answer"], "questionId": row["questionId"],
+        "section": group["section"], "acceptedAnswers": [answer], "canonicalAnswer": answer,
+        "reasonCode": "transpose", "confidence": 0.909, "tokenIndex": 0, "mode": "single-token"
+    }])).unwrap();
+    db.with_conn(|conn| {
+        assert_eq!(record_listening_spelling(conn, attempt_id, &entries)?, 1);
+        assert_eq!(record_listening_spelling(conn, attempt_id, &entries)?, 0);
+        let detail = ielts_db::get_history_detail(conn, attempt_id)?;
+        assert!(detail.attempt.answers.iter().any(|answer| {
+            answer.question_id == question_id && answer.is_correct == Some(false)
+        }));
+        let words = ielts_db::list_vocab(conn, 10, 0)?;
+        assert_eq!(words.len(), 1);
+        let word = &words[0];
+        assert_eq!(word.term, "lightweight");
+        assert!(word.tags.iter().any(|tag| tag == "listening-spelling"));
+        assert!(word.tags.iter().any(|tag| tag == "listening-spelling-p1"));
+        assert_eq!(word.source_attempt_id.as_deref(), Some(attempt_id));
+        assert_eq!(word.source_asset_id.as_deref(), Some(asset_id));
+        let evidence = settings::get_setting(conn, "vocabulary-spelling", &word.id)?.unwrap().value;
+        assert_eq!(evidence["count"], 1);
+        assert_eq!(evidence["p1"], 1);
+        assert_eq!(evidence["lastP1"]["entry"]["userInput"], "lightweigth");
+        Ok(())
+    }).unwrap();
+    assert_eq!(server.lock().unwrap().posts, 1);
+}
+
+#[tokio::test]
 async fn remote_suite_reuses_saved_examination_and_receipt_without_standalone_history() {
     let _cache = PROVIDER_CACHE.lock().await;
     let temp = tempfile::tempdir().unwrap();

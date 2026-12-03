@@ -100,8 +100,10 @@ import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } fro
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
 import { resumeReadingVocabImports } from '@/modules/vocabulary/readingVocabImport.js'
+import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
 import { BATCH_SIZE, buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
-import { DEFAULT_VOCAB_SHORTCUTS, normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
+import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
+import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan } from '@/modules/vocabulary/vocabStudyPlan.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
 import VocabularyManagementPanel from '@/modules/vocabulary/components/VocabularyManagementPanel.vue'
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
@@ -114,10 +116,10 @@ const preferences = useTauriPreferences()
 const route = useRoute()
 const router = useRouter()
 const readingSourcesRequested = computed(() => route.query.readingSources === '1')
-const defaultPlan = { newLimit: 20, reviewLimit: 100, masteryCount: 4, notify: true, theme: 'auto', shortcuts: DEFAULT_VOCAB_SHORTCUTS }
 const shortcutNames = [['easy', '很熟'], ['good', '认识'], ['hard', '模糊'], ['wrong', '不认识']]
 const studyPlan = ref(defaultPlan)
 const planDraft = ref({ ...defaultPlan, shortcuts: { ...defaultPlan.shortcuts } })
+let planBaseline = defaultPlan
 const planSaving = ref(false)
 const planNotice = ref('')
 const sessionItems = ref([])
@@ -171,10 +173,11 @@ function beginSession(rows, title = DAILY_STUDY, newOnly = false) {
 async function loadStudyList(listId, rows) {
   const selected = await loadStudyVocabulary(listId, rows)
   if (selected.listId === 'all') return selected
-  const [{ items: states }, { items: content }, { items: order }] = await Promise.all([
-    listSettings('vocabulary-review'), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order')
+  const [{ items: states }, { items: content }, { items: order }, notes] = await Promise.all([
+    listSettings('vocabulary-review'), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
+    selected.listId === 'reading-highlights' ? readVocabNotes() : {}
   ])
-  const reviewed = orderRestoredVocabulary(withStudyReviews(selected.items, selected.listId, states, content), order, selected.listId)
+  const reviewed = orderRestoredVocabulary(withStudyReviews(selected.items, selected.listId, states, content, notes), order, selected.listId)
   if (!VOCAB_STUDY_LISTS.some(list => list.id === selected.listId && list.spellingField)) {
     return { ...selected, items: reviewed }
   }
@@ -187,6 +190,7 @@ async function loadStudyList(listId, rows) {
     const known = spellingEvidenceForList(evidence.get(item.id), selected.listId)
     const imported = metadata.get(item.id)
     return { ...item, spelling: {
+      assetId: known?.assetId ?? imported?.examId,
       userInput: known?.entry?.userInput ?? imported?.userInput,
       questionId: known?.entry?.questionId ?? imported?.questionId,
       count: accumulatedSpellingCount(known?.count, imported?.errorCount)
@@ -209,7 +213,8 @@ async function initialize() {
       readPreferenceStrict(ACTIVE_LIST_KEY, 'default'), loadCustomVocabLists()
     ])
     if (!alive || !rows) return
-    studyPlan.value = normalizePlan(savedPlan)
+    studyPlan.value = normalizeVocabStudyPlan(savedPlan)
+    if (managing.value) resetPlanDraft()
     const requested = typeof savedList === 'string' && savedList ? savedList : 'default'
     customLists.value = lists
     const selection = await loadStudyList(requested, rows)
@@ -261,20 +266,13 @@ async function selectStudyList(listId, newOnly = false) {
   }
 }
 
-function normalizePlan(plan) {
-  const valid = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
-  return {
-    newLimit: valid(plan?.newLimit, 0, 200) ? plan.newLimit : defaultPlan.newLimit,
-    reviewLimit: valid(plan?.reviewLimit, 1, 300) ? plan.reviewLimit : defaultPlan.reviewLimit,
-    masteryCount: valid(plan?.masteryCount, 1, 10) ? plan.masteryCount : defaultPlan.masteryCount,
-    theme: ['auto', 'light', 'dark'].includes(plan?.theme) ? plan.theme : defaultPlan.theme,
-    notify: typeof plan?.notify === 'boolean' ? plan.notify : defaultPlan.notify,
-    shortcuts: normalizeVocabShortcuts(plan?.shortcuts) || DEFAULT_VOCAB_SHORTCUTS
-  }
+function resetPlanDraft() {
+  planBaseline = studyPlan.value
+  planDraft.value = { ...planBaseline, shortcuts: { ...planBaseline.shortcuts } }
 }
 
 function openManagement() {
-  planDraft.value = { ...studyPlan.value, shortcuts: { ...studyPlan.value.shortcuts } }
+  resetPlanDraft()
   planNotice.value = ''
   managing.value = true
 }
@@ -287,11 +285,13 @@ async function saveStudyPlan() {
   }
   planSaving.value = true
   try {
-    const next = normalizePlan(planDraft.value)
+    const saved = await readPreferenceStrict(PLAN_KEY, defaultPlan)
+    const next = mergeVocabStudyPlanEdits(saved, planBaseline, planDraft.value)
     await preferences.setDurable(PLAN_KEY, next)
-    studyPlan.value = next
+    studyPlan.value = normalizeVocabStudyPlan(next)
+    resetPlanDraft()
     if (!sessionItems.value.length) refreshOnClose = true
-    planNotice.value = '已保存，下轮学习时生效。'
+    planNotice.value = '已保存。当前批次继续，下一批按新上限分组。'
   } catch {
     planNotice.value = '暂时无法保存，请重试。'
   } finally {

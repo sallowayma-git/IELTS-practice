@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
+import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyProgress, projectLegacyReadingPhonetic, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
+import { DEFAULT_VOCAB_STUDY_PLAN, mergeVocabStudyPlanEdits } from '../../../apps/writing-vue/src/modules/vocabulary/vocabStudyPlan.js'
 
 test('wordlist import stages additions separately from changes to the selected list', () => {
   const coreApple = { id: 'apple', term: 'apple', normalizedTerm: 'apple', definition: 'core meaning', review: { correctCount: 3 } }
@@ -66,4 +67,29 @@ test('external backup wrappers work in vocabulary progress restore as well as re
   assert.equal(parseVocabularyProgress(JSON.stringify(data)).updateExisting, true)
   data.envelopes['vocab.readingState'] = { state: 'present', data: {} }
   assert.equal(parseVocabularyProgress(JSON.stringify(data)).updateExisting, false)
+})
+
+test('full legacy restore preserves three old shortcut keys and assigns a free fourth one', () => {
+  const progress = parseVocabularyProgress(JSON.stringify({ envelopes: {
+    'vocab.words': { data: [{ word: 'pear', meaning: '梨' }] },
+    'preferences.values': { data: { vocabShortcuts: { easy: '4', good: '2', hard: '3' } } }
+  } }))
+  assert.deepEqual(progress.lists[0].config.shortcuts, { easy: '4', good: '2', hard: '3', wrong: '0' })
+})
+
+test('old reading notes supply IPA only when the reading word has no explicit phonetics', () => {
+  const item = { term: 'carves' }
+  const note = '音标: kɑ:vz;kævz；来源：文章'
+  assert.deepEqual(projectLegacyReadingPhonetic(item, 'reading-highlights', note), { ...item, phonetic: 'kɑ:vz;kævz' })
+  assert.equal(projectLegacyReadingPhonetic(item, 'default', note), item)
+  const explicit = { ...item, phonetic: 'kɑːvz' }
+  assert.equal(projectLegacyReadingPhonetic(explicit, 'reading-highlights', note), explicit)
+  assert.equal(item.phonetic, undefined)
+})
+
+test('study plan edits retain newer imported settings and list-specific extensions', () => {
+  const baseline = DEFAULT_VOCAB_STUDY_PLAN
+  const saved = { ...baseline, newLimit: 9, theme: 'dark', listPlans: { custom: { newLimit: 8 } } }
+  const next = mergeVocabStudyPlanEdits(saved, baseline, { ...baseline, reviewLimit: 40 })
+  assert.deepEqual(next, { ...saved, reviewLimit: 40 })
 })

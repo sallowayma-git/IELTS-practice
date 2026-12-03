@@ -390,3 +390,14 @@ test('daily new target is used by new-only review and as a fallback when due fil
   const defaultWhenZero = createSession(words, { now: NOW, preferNew: true, newLimit: 0 })
   assert.equal(defaultWhenZero.freshTotal, 3)
 })
+
+test('an edited batch size applies to the next batch and preserves completed work', () => {
+  const active = createSession(['a', 'b', 'c', 'd'].map(id => fresh(id)), { now: NOW, batchSize: 1, pauseBetweenBatches: true })
+  assert.equal(nextBatch(active, 2), active)
+  const finished = answerCorrectly(active)
+  const next = nextBatch(finished, 2)
+  assert.equal(next.batchSize, 2)
+  assert.deepEqual(next.batch.map(item => item.id), ['b', 'c'])
+  assert.deepEqual(next.backlog.map(item => item.id), ['d'])
+  assert.equal(next.stats, finished.stats)
+})

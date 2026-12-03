@@ -104,14 +104,15 @@ export function createSession(items, {
   }
 }
 
-export function nextBatch(session) {
+export function nextBatch(session, batchSize = session.batchSize) {
   if (session.stage !== 'batch-finished') return session
-  const next = startBatch(session.backlog, session.batchSize)
+  const next = startBatch(session.backlog, batchSize)
   return {
     ...session,
     ...next,
     current: next.batch[0] || null,
     stage: next.batch.length ? 'recall' : 'complete',
+    batchSize,
     batchNumber: session.batchNumber + 1,
     batchTotal: next.batch.length,
     batchCompleted: 0

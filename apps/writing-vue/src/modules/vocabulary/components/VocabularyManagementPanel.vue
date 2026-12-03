@@ -322,7 +322,7 @@ const listItems = computed(() => {
 const scopedItems = computed(() => {
   const listId = studyListId.value
   const items = listId === 'default' ? orderCoreVocabulary(listItems.value, coreOrder.value) : listItems.value
-  return orderRestoredVocabulary(withStudyReviews(items, listId, reviewStates.value, listContent.value), restoredOrder.value, listId)
+  return orderRestoredVocabulary(withStudyReviews(items, listId, reviewStates.value, listContent.value, notes.value), restoredOrder.value, listId)
 })
 const scopedMetadata = computed(() => scopedVocabularySettings(progressMetadata.value, studyListId.value))
 const rows = computed(() => {

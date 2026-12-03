@@ -144,7 +144,8 @@
         </div>
         <div>
           <h3>来源与标签</h3>
-          <p v-if="detailWord.sourceAssetId || detailWord.sourceAttemptId">练习记录</p>
+          <p v-if="detailWord.spelling?.assetId">{{ detailWord.spelling.assetId }}</p>
+          <p v-else-if="detailWord.sourceAssetId || detailWord.sourceAttemptId">练习记录</p>
           <p v-else-if="detailWord.tags?.includes('ielts-core')">内置 IELTS 核心词表</p>
           <p v-else>我的词库</p>
           <span v-for="tag in detailWord.tags" :key="tag" class="tag tag-neutral">{{ tag }}</span>
@@ -297,7 +298,8 @@ function focusWhenActive(target) {
 
 function meaning(word) {
   const definition = word.definition?.trim()
-  return definition === '待补充释义' ? '' : definition
+  if (definition && definition !== '待补充释义') return definition
+  return word.spelling ? '暂无中文释义' : ''
 }
 
 function toggleMeaning() {
@@ -357,7 +359,7 @@ function continueAfterFeedback() {
 }
 
 function startNextBatch() {
-  session.value = nextBatch(session.value)
+  session.value = nextBatch(session.value, props.batchSize)
   batchOutcomes.value = { correct: 0, near: 0, wrong: 0 }
   focusWhenActive(panel)
 }

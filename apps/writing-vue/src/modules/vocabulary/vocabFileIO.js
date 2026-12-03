@@ -1,3 +1,5 @@
+import { migrateLegacyVocabShortcuts } from './vocabReviewShortcuts.js'
+
 // Source word lists use JSON or delimited word/meaning columns.
 function textField(value) {
   return typeof value === 'string' ? value.trim() || null : null
@@ -5,6 +7,12 @@ function textField(value) {
 
 function phoneticField(value) {
   return textField(textField(value)?.replace(/^\/+|\/+$/g, ''))
+}
+
+export function projectLegacyReadingPhonetic(item, listId, note) {
+  if (listId !== 'reading-highlights' || phoneticField(item.phonetic) || typeof note !== 'string') return item
+  const phonetic = phoneticField(/^音标[:：]\s*([^；]+)(?:；|$)/u.exec(note.trim())?.[1])
+  return phonetic ? { ...item, phonetic } : item
 }
 
 export function vocabularyKey(value) {
@@ -200,7 +208,9 @@ function legacyVocabularyProgress(envelopes) {
   const envelope = key => Object.hasOwn(envelopes, key) ? envelopes[key] : null
   const defaults = envelope('vocab.words')
   const collections = envelope('vocab.lists')
-  const config = envelope('vocab.userConfig')?.data || {}
+  const config = { ...envelope('vocab.userConfig')?.data }
+  const shortcuts = migrateLegacyVocabShortcuts(envelope('preferences.values')?.data?.vocabShortcuts)
+  if (shortcuts && !config.shortcuts) config.shortcuts = shortcuts
   const lists = []
   const ids = new Map()
   const add = (id, words, name, cleared = false) => {
