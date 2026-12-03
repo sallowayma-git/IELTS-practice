@@ -1,4 +1,5 @@
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
+import { detachReadingShelfRecord } from './readingVocabShelf.js'
 
 export const READING_OCCURRENCES_KEY = 'reading-vocabulary-occurrences'
 const IMPORT_KEY = JSON.stringify(['legacy-backup', 'v1'])
@@ -138,6 +139,8 @@ export async function saveReadingVocabOccurrence(activity, assetId, selection, i
       ...current,
       sourceTitle: selection.sourceTitle || current.sourceTitle,
       lastVisitedAt: row.createdAt,
+      shelfRemoved: false,
+      excluded: (current.excluded || []).filter(id => id !== itemId),
       occurrences: [...current.occurrences, row],
       removed
     }
@@ -188,23 +191,17 @@ export async function addReadingVocabSourceWord(assetId, sourceTitle, itemId) {
 }
 
 export async function removeReadingVocabSourceWords(assetId, itemIds) {
-  const ids = new Set(itemIds)
-  await mutate('reading', assetId, current => ({
-    ...current,
-    occurrences: current.occurrences.filter(row => !ids.has(row.itemId)),
-    manual: (current.manual || []).filter(itemId => !ids.has(itemId)),
-    legacyManual: (current.legacyManual || []).filter(itemId => !ids.has(itemId)),
-    legacyPending: (current.legacyPending || []).filter(row => !ids.has(row.itemId)),
-    excluded: [...new Set([...(current.excluded || []), ...ids])],
-    // A previous in-reader undo must not restore a source relationship that
-    // was explicitly removed from the vocabulary library.
-    removed: {}
-  }))
+  await mutate('reading', assetId, source => detachReadingShelfRecord(source, itemIds, false))
+}
+
+export async function removeReadingVocabShelfArticle(assetId, itemIds) {
+  await mutate('reading', assetId, source => detachReadingShelfRecord(source, itemIds, true))
 }
 
 export async function rememberReadingVocabSource(assetId, sourceTitle) {
   await mutate('reading', assetId, current => ({
     ...current, sourceTitle: sourceTitle || current.sourceTitle,
+    shelfRemoved: false,
     lastVisitedAt: new Date().toISOString()
   }))
 }

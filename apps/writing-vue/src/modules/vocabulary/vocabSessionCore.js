@@ -48,7 +48,7 @@ export function buildQueue(items, nowMs) {
   items.forEach((item, index) => {
     const dueAt = Date.parse(item.review?.dueAt)
     if (Number.isFinite(dueAt) && dueAt <= nowMs) due.push({ item, dueAt, index })
-    if (isFirstContact(item)) fresh.push(item)
+    else if (isFirstContact(item)) fresh.push(item)
   })
 
   due.sort((left, right) => left.dueAt - right.dueAt

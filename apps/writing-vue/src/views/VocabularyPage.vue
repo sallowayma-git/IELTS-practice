@@ -12,7 +12,7 @@
           <div v-if="!managing" class="page-header-actions">
             <select :value="studyListId" class="input" aria-label="切换学习词库" :disabled="loading || adding || sessionPanel?.hasPendingSaves"
               @change="selectStudyList($event.target.value)">
-              <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}</option>
+              <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
             </select>
             <button v-if="!preferNew && !finished && sessionItems.length && counts.fresh" class="btn btn-ghost" type="button"
               :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="continueLearning">只学新词</button>
@@ -94,7 +94,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { initializeCoreVocabulary } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
-import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, VOCAB_STUDY_LISTS, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
+import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
 import { listVocab } from '@/api/enrichment-repository.js'
 import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
@@ -123,6 +123,8 @@ const preferNew = ref(false)
 const studyItems = ref([])
 const studyListId = ref('default')
 const customLists = ref([])
+const libraryItems = ref([])
+const listCounts = computed(() => studyListCounts(libraryItems.value, customLists.value))
 const studyLists = computed(() => {
   const lists = [...VOCAB_STUDY_LISTS, ...customLists.value]
   if (!lists.some(list => list.id === studyListId.value)) lists.push({ id: studyListId.value, title: studyTitle.value })
@@ -149,6 +151,7 @@ async function refreshItems() {
   const generation = ++loadGeneration
   const rows = await loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items, 500)
   if (!alive || generation !== loadGeneration) return null
+  libraryItems.value = rows
   return rows
 }
 

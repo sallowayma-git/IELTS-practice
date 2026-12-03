@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { detachReadingShelfRecord, selectReadingShelfArticles } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabShelf.js'
+
+const articles = Object.freeze([
+  { id: 'p1-01', title: 'Tea', category: 'P1', sourceLabel: '内置题库', lastActivityAt: 100, terms: ['steep', 'shrub'] },
+  { id: 'p3-05', title: 'Coral', category: 'P3', sourceLabel: '九分学长', lastActivityAt: 200, terms: [] },
+  { id: 'p2-01', title: 'Volcano', category: 'P2', sourceLabel: '导入题库', lastActivityAt: 50, terms: ['lava'] }
+])
+
+test('shelf search includes article metadata and contained vocabulary', () => {
+  for (const [query, id] of [['  shrUB  ', 'p1-01'], ['九分', 'p3-05'], ['p2', 'p2-01'], ['CORAL', 'p3-05']]) {
+    assert.deepEqual(selectReadingShelfArticles(articles, { query }).map(article => article.id), [id])
+  }
+})
+
+test('empty visited articles appear in recent order and may be filtered independently of sort', () => {
+  const titles = (options) => selectReadingShelfArticles(articles, options).map(article => article.title)
+  assert.deepEqual(titles(), ['Coral', 'Tea', 'Volcano'])
+  assert.deepEqual(titles({ sort: 'words' }), ['Tea', 'Volcano', 'Coral'])
+  assert.deepEqual(titles({ sort: 'title', hasWords: true }), ['Tea', 'Volcano'])
+  assert.deepEqual(titles({ query: 'coral', hasWords: true }), [])
+})
+
+test('removing an entire article also fences unresolved associations and clears its visit', () => {
+  const source = Object.freeze({ lastVisitedAt: '2026-01-01T12:00:00Z',
+    manual: ['w1'], legacyManual: ['unavailable'], removed: { undo: 'token' },
+    occurrences: [{ id: 'new-anchor', itemId: 'w1' }], legacyFound: { 'old-anchor': 'new-anchor' },
+    legacyPending: [{ anchor: { id: 'unmatched-anchor' }, itemId: 'w2' }] })
+  const withoutWord = detachReadingShelfRecord(source, ['w1'], false)
+  assert.equal(withoutWord.lastVisitedAt, source.lastVisitedAt)
+  assert.deepEqual(withoutWord.legacyPending, source.legacyPending)
+  const removed = detachReadingShelfRecord(source, ['w1'], true)
+  assert.equal(removed.shelfRemoved, true)
+  assert.equal(removed.lastVisitedAt, null)
+  assert.deepEqual(removed.legacyManual, [])
+  assert.deepEqual(removed.legacyPending, [])
+  assert.deepEqual(removed.legacyRemoved, ['old-anchor', 'unmatched-anchor'])
+  assert.deepEqual(removed.excluded, ['w1', 'unavailable', 'w2'])
+  assert.deepEqual(removed.removed, {})
+})

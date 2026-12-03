@@ -3,7 +3,7 @@
     <header class="reading-sources__head">
       <div>
         <h3 id="reading-sources-title">阅读生词来源</h3>
-        <p class="section-meta">{{ rows.length }} 词 · {{ occurrenceCount }} 处高亮</p>
+        <p class="section-meta">{{ sources.length }} 篇文章 · {{ rows.length }} 词 · {{ occurrenceCount }} 处高亮</p>
       </div>
       <button class="btn btn-secondary btn-sm" type="button" @click="$emit('close')">返回词库</button>
     </header>
@@ -64,6 +64,53 @@
         <p v-if="!articleResults.length">没有匹配的文章。</p>
       </details>
 
+      <section class="reading-shelf" aria-labelledby="reading-shelf-title">
+        <div class="reading-sources__head">
+          <h4 id="reading-shelf-title">阅读书架</h4>
+          <span class="section-meta">{{ filteredShelf.length }} 篇</span>
+        </div>
+        <div class="reading-sources__actions">
+          <input v-model.trim="shelfQuery" class="input" type="search" aria-label="搜索阅读书架" placeholder="搜索标题、题源或生词">
+          <select v-model="shelfSort" class="input" aria-label="阅读书架排序">
+            <option value="recent">最近阅读</option>
+            <option value="words">生词最多</option>
+            <option value="title">文章标题</option>
+          </select>
+          <label class="reading-shelf__filter"><input v-model="shelfHasWords" type="checkbox"> 只看有生词的文章</label>
+        </div>
+        <p v-if="!sources.length" class="section-meta">打开一篇原文或划词收藏后，文章会出现在书架。</p>
+        <p v-else-if="!filteredShelf.length" class="section-meta">没有匹配的文章。</p>
+        <div v-else class="reading-shelf__grid">
+          <article v-for="source in visibleShelf" :key="source.id" class="reading-shelf__article">
+            <div class="reading-sources__head">
+              <span class="section-meta">{{ source.category }} · {{ source.sourceLabel }}</span>
+              <span class="tag tag-neutral">{{ source.terms.length }} 个生词</span>
+            </div>
+            <h5>{{ source.title }}</h5>
+            <p v-if="source.lastActivityAt" class="section-meta">{{ shelfDate.format(source.lastActivityAt) }}</p>
+            <p v-if="!source.canOpen" class="section-meta">原文暂不可用，可继续查看和导出生词。</p>
+            <ul v-if="source.terms.length" class="reading-shelf__preview" aria-label="生词预览">
+              <li v-for="term in source.terms.slice(0, 5)" :key="term">
+                <span lang="en">{{ term }}</span> <WordPronunciation :term="term" />
+              </li>
+            </ul>
+            <div class="reading-sources__actions reading-shelf__actions">
+              <RouterLink v-if="source.canOpen" class="btn btn-primary btn-sm" :to="sourceRoute(source)">打开原文</RouterLink>
+              <RouterLink v-if="source.canPractice" class="btn btn-secondary btn-sm" :to="{ name: 'PracticeReading', params: { assetId: source.id } }">做题</RouterLink>
+              <button class="btn btn-secondary btn-sm" type="button" :disabled="!source.terms.length" @click="viewSourceWords(source.id)">查看生词</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="!source.terms.length" @click="exportTxt(source.id)">导出 TXT</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="askRemoveArticle(source)">移出书架</button>
+            </div>
+          </article>
+        </div>
+        <nav v-if="shelfPageCount > 1" class="reading-sources__actions" aria-label="阅读书架分页">
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="shelfPage === 0" @click="shelfPage--">上一页</button>
+          <span>{{ shelfPage + 1 }} / {{ shelfPageCount }}</span>
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="shelfPage + 1 >= shelfPageCount" @click="shelfPage++">下一页</button>
+        </nav>
+      </section>
+
+      <h4 ref="wordHeading" class="reading-sources__word-heading" tabindex="-1">{{ selectedSource ? '本篇生词' : '全部阅读生词' }}</h4>
       <form v-if="selectedSource" class="reading-sources__actions" @submit.prevent="associateWord">
         <label>手动关联生词
           <input v-model.trim="manualTerm" class="input" placeholder="输入英文单词" maxlength="120" required>
@@ -108,7 +155,8 @@
 
     <dialog ref="removeDialog" class="card reading-sources__dialog" aria-labelledby="reading-source-remove-title">
       <h3 id="reading-source-remove-title">{{ removal?.title }}</h3>
-      <p>移除后，其他文章中的记录和生词学习进度仍可以使用。</p>
+      <p v-if="removal?.article">这篇文章的书架记录和生词关联会被移除。练习记录和生词学习进度仍可使用。</p>
+      <p v-else>移除后，其他文章中的记录和生词学习进度仍可以使用。</p>
       <div class="reading-sources__actions">
         <button type="button" class="btn btn-secondary btn-sm" @click="removeDialog?.close()">取消</button>
         <button type="button" class="btn btn-danger btn-sm" :disabled="busy" @click="removeWords">确认移除</button>
@@ -118,7 +166,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
 import { isJiufenAsset } from '@/api/jiufen.js'
@@ -133,6 +181,7 @@ import {
   readReadingVocabSources,
   readingVocabSourceItemIds,
   rememberReadingVocabSource,
+  removeReadingVocabShelfArticle,
   removeReadingVocabSourceWords,
   saveReadingVocabImport
 } from '../readingVocabOccurrences.js'
@@ -140,14 +189,22 @@ import {
   findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupOwnerHints, resolveReadingVocabBackup
 } from '../readingVocabBackup.js'
 import { vocabularyKey } from '../vocabFileIO.js'
+import { selectReadingShelfArticles } from '../readingVocabShelf.js'
 
 const props = defineProps({ items: { type: Array, required: true } })
 const emit = defineEmits(['close', 'changed'])
 const route = useRoute()
 const PAGE_SIZE = 25
+const SHELF_PAGE_SIZE = 20
+const shelfDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' })
 const scope = ref(typeof route.query.vocabularyAsset === 'string' ? route.query.vocabularyAsset : '')
 const page = ref(0)
 const keyword = ref('')
+const shelfQuery = ref('')
+const shelfSort = ref('recent')
+const shelfHasWords = ref(false)
+const shelfPage = ref(0)
+const wordHeading = ref(null)
 const manualTerm = ref('')
 const error = ref('')
 const loading = ref(true)
@@ -170,6 +227,26 @@ function canOpenSource(id, asset) {
   return Boolean(asset && !asset.pdfOnly) || isJiufenAsset(id) || isIdictationReading(id) || isIdictationMaterial(id)
 }
 
+function createSource(id, asset, data = {}) {
+  const sourceLabel = isJiufenAsset(id) ? '九分学长'
+    : isIdictationReading(id) || isIdictationMaterial(id) ? '爱听写'
+      : { builtin: '内置题库', imported: '导入题库' }[asset?.sourceKind] || '本地记录'
+  const timestamp = value => Date.parse(value) || 0
+  const lastActivityAt = (data.occurrences || []).reduce(
+    (latest, row) => Math.max(latest, timestamp(row.createdAt)),
+    Math.max(timestamp(data.lastVisitedAt), timestamp(data.legacyVisit?.lastVisitedAt))
+  )
+  return {
+    id, title: asset?.title || data.sourceTitle || data.occurrences?.[0]?.sourceTitle || id,
+    category: asset?.category || '雅思阅读', sourceLabel, lastActivityAt,
+    canOpen: canOpenSource(id, asset),
+    canPractice: !isIdictationMaterial(id) && canOpenSource(id, asset),
+    excluded: new Set(data.excluded || []), pending: new Map(), words: new Map(),
+    keepWhenEmpty: !data.legacyManual || Boolean(data.lastVisitedAt || data.legacyVisit),
+    shelfRemoved: Boolean(data.shelfRemoved)
+  }
+}
+
 const sources = computed(() => {
   const grouped = new Map()
   for (const [key, data] of Object.entries(sourceIndex.value)) {
@@ -177,15 +254,7 @@ const sources = computed(() => {
     try { [activity, id] = JSON.parse(key) } catch { continue }
     if (activity !== 'reading' || !id) continue
     const asset = assets.value.get(id)
-    const entry = {
-      id,
-      title: asset?.title || data.sourceTitle || data.occurrences?.[0]?.sourceTitle || id,
-      canOpen: canOpenSource(id, asset),
-      excluded: new Set(data.excluded || []),
-      keepWhenEmpty: !data.legacyManual || Boolean(data.lastVisitedAt || data.legacyVisit),
-      pending: new Map(),
-      words: new Map()
-    }
+    const entry = createSource(id, asset, data)
     for (const itemId of readingVocabSourceItemIds(data)) {
       if (words.value.has(itemId)) entry.words.set(itemId, [])
     }
@@ -209,14 +278,24 @@ const sources = computed(() => {
     if (!id || !item.tags?.includes('reading')) continue
     if (!grouped.has(id)) {
       const asset = assets.value.get(id)
-      grouped.set(id, { id, title: asset?.title || id, canOpen: canOpenSource(id, asset), excluded: new Set(), words: new Map() })
+      grouped.set(id, { ...createSource(id, asset), keepWhenEmpty: false })
     }
     const entry = grouped.get(id)
     if (!entry.excluded.has(item.id) && !entry.words.has(item.id)) entry.words.set(item.id, [])
   }
-  return [...grouped.values()].filter(source => source.keepWhenEmpty || source.words.size)
+  return [...grouped.values()].filter(source => !source.shelfRemoved && (source.keepWhenEmpty || source.words.size))
     .sort((a, b) => a.title.localeCompare(b.title))
 })
+
+const shelf = computed(() => sources.value.map(source => ({
+  ...source,
+  terms: [...source.words.keys()].map(itemId => words.value.get(itemId)?.term).filter(Boolean)
+})))
+const filteredShelf = computed(() => selectReadingShelfArticles(shelf.value, {
+  query: shelfQuery.value, sort: shelfSort.value, hasWords: shelfHasWords.value
+}))
+const shelfPageCount = computed(() => Math.ceil(filteredShelf.value.length / SHELF_PAGE_SIZE))
+const visibleShelf = computed(() => filteredShelf.value.slice(shelfPage.value * SHELF_PAGE_SIZE, (shelfPage.value + 1) * SHELF_PAGE_SIZE))
 
 const selectedSource = computed(() => sources.value.find(source => source.id === scope.value))
 const rows = computed(() => {
@@ -237,6 +316,14 @@ const occurrenceCount = computed(() => rows.value.reduce((total, row) => total +
 
 watch(scope, () => { page.value = 0; manualTerm.value = '' })
 watch(pageCount, count => { page.value = Math.min(page.value, Math.max(0, count - 1)) })
+watch([shelfQuery, shelfSort, shelfHasWords], () => { shelfPage.value = 0 })
+watch(shelfPageCount, count => { shelfPage.value = Math.min(shelfPage.value, Math.max(0, count - 1)) })
+
+async function viewSourceWords(assetId) {
+  scope.value = assetId
+  await nextTick()
+  wordHeading.value?.focus()
+}
 
 function sourceRoute(source, occurrence = null) {
   return {
@@ -306,10 +393,17 @@ function askRemove(ids, title) {
   removeDialog.value?.showModal()
 }
 
+function askRemoveArticle(source) {
+  removal.value = { assetId: source.id, ids: [...source.words.keys()], title: `移出书架「${source.title}」`, article: true }
+  removeDialog.value?.showModal()
+}
+
 async function removeWords() {
   const current = removal.value
   if (!current || busy.value) return
-  if (await updateSources(() => removeReadingVocabSourceWords(current.assetId, current.ids))) {
+  const remove = current.article ? removeReadingVocabShelfArticle : removeReadingVocabSourceWords
+  if (await updateSources(() => remove(current.assetId, current.ids))) {
+    if (current.article && scope.value === current.assetId) scope.value = ''
     removeDialog.value?.close()
     emit('changed')
   }
@@ -406,4 +500,35 @@ async function commitBackup() {
 .reading-sources__occurrences :is(span, a) { display: block; }
 .reading-sources__dialog { max-width: min(32rem, 95vw); color: var(--anth-ink); }
 .reading-sources__dialog::backdrop { background: rgba(25, 21, 19, .45); }
+.reading-shelf { display: grid; gap: var(--anth-space-3); }
+.reading-shelf :is(h4, h5, p), .reading-sources__word-heading { margin: 0; }
+.reading-shelf__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--anth-space-3);
+}
+.reading-shelf__article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--anth-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: var(--anth-space-4);
+  border: 1px solid var(--anth-border);
+  border-radius: var(--anth-radius-card);
+  background: var(--anth-surface-raised);
+}
+.reading-shelf__article h5 { font-size: var(--anth-text-lg); }
+.reading-shelf__actions { margin-top: auto; gap: var(--anth-space-2); }
+.reading-shelf__preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--anth-space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.reading-shelf__preview li { display: inline-flex; align-items: center; gap: var(--anth-space-1); }
+.reading-sources__actions .reading-shelf__filter { display: flex; align-items: center; gap: var(--anth-space-2); }
+.reading-sources__word-heading { scroll-margin-top: var(--anth-space-5); }
 </style>

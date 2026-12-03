@@ -11,6 +11,25 @@ export function vocabularyKey(value) {
   return String(value ?? '').replace(/^[\s.,;:!?"'()[\]“”‘’]+|[\s.,;:!?"'()[\]“”‘’]+$/gu, '').replace(/[A-Z]/g, letter => letter.toLowerCase())
 }
 
+export function indexCoreVocabulary(entries) {
+  const index = new Map()
+  entries.forEach(({ word, freq }, position) => {
+    const key = vocabularyKey(word)
+    if (key && !index.has(key)) index.set(key, { position, freq })
+  })
+  return index
+}
+
+export function orderCoreVocabulary(items, index) {
+  const rows = items.map(item => {
+    const core = index.get(vocabularyKey(item.term))
+    const enriched = Number.isFinite(item.freq) || !Number.isFinite(core?.freq) ? item : { ...item, freq: core.freq }
+    return { item: enriched, position: core?.position ?? Number.MAX_SAFE_INTEGER }
+  })
+  rows.sort((left, right) => left.position - right.position || left.item.id.localeCompare(right.item.id))
+  return rows.map(row => row.item)
+}
+
 function parseDelimited(source, delimiter) {
   const rows = []
   let row = []
@@ -132,8 +151,13 @@ function isProgressEnvelope(payload) {
 
 export function parseVocabularyProgress(text) {
   const payload = JSON.parse(text.replace(/^\uFEFF/, ''))
-  if (payload?.envelopes && typeof payload.envelopes === 'object') return legacyVocabularyProgress(payload)
+  const envelopes = legacyBackupEnvelopes(payload)
+  if (envelopes && typeof envelopes === 'object') return legacyVocabularyProgress(envelopes)
   return normalizeVocabularyProgress(payload)
+}
+
+export function legacyBackupEnvelopes(payload) {
+  return payload?.data?.format === 'ielts-atlas-data-v2' ? payload.data.envelopes : payload?.envelopes
 }
 
 function normalizeVocabularyProgress(payload) {
@@ -172,8 +196,8 @@ function normalizeVocabularyProgress(payload) {
 
 const SOURCE_LIST_IDS = new Set(['default', 'spelling-errors-p1', 'spelling-errors-p4', 'spelling-errors-master', 'custom', 'reading-highlights'])
 
-function legacyVocabularyProgress(backup) {
-  const envelope = key => Object.hasOwn(backup.envelopes, key) ? backup.envelopes[key] : null
+function legacyVocabularyProgress(envelopes) {
+  const envelope = key => Object.hasOwn(envelopes, key) ? envelopes[key] : null
   const defaults = envelope('vocab.words')
   const collections = envelope('vocab.lists')
   const config = envelope('vocab.userConfig')?.data || {}

@@ -1,7 +1,9 @@
 import { listSettings } from '@/api/settings-repository.js'
 import { listBooks, listBookUnits, listBookWords } from '@/api/vocabulary-books.js'
 import { loadVocabulary } from './loadVocabulary.js'
-import { vocabularyKey } from './vocabFileIO.js'
+import { indexCoreVocabulary, orderCoreVocabulary } from './vocabFileIO.js'
+
+export { orderCoreVocabulary } from './vocabFileIO.js'
 
 export const VOCAB_CUSTOM_LISTS_KEY = 'vocabulary-custom-lists'
 
@@ -28,6 +30,24 @@ export function builtInVocabulary(list, items) {
   return list.tag ? items.filter(item => (item.tags || []).includes(list.tag)) : items
 }
 
+export function studyListCounts(items, customLists = []) {
+  const ids = new Set()
+  const tags = new Map()
+  for (const item of items) {
+    ids.add(item.id)
+    for (const tag of new Set(item.tags || [])) tags.set(tag, (tags.get(tag) ?? 0) + 1)
+  }
+  return Object.fromEntries([
+    ...VOCAB_STUDY_LISTS.map(list => [list.id, list.tag ? tags.get(list.tag) ?? 0 : items.length]),
+    ...customLists.map(list => [list.id, [...new Set(list.members)].filter(id => ids.has(id)).length])
+  ])
+}
+
+export function namedVocabulary(list, items) {
+  const inventory = new Map(items.map(item => [item.id, item]))
+  return [...new Set(list.members)].map(id => inventory.get(id)).filter(Boolean)
+}
+
 export function bookStudyListId(bookId, unitId) {
   const book = `book:${encodeURIComponent(bookId)}`
   return unitId ? `${book}/unit:${encodeURIComponent(unitId)}` : book
@@ -43,28 +63,16 @@ export function decodeBookStudyListId(listId) {
   }
 }
 
-let coreOrderPromise
+let coreIndexPromise
 
-export function loadCoreVocabularyOrder() {
-  coreOrderPromise ??= import('../../../../../assets/wordlists/ielts_core.json')
-    .then(({ default: entries }) => {
-      const order = new Map()
-      entries.forEach(({ word }, index) => {
-        const key = vocabularyKey(word)
-        if (key && !order.has(key)) order.set(key, index)
-      })
-      return order
-    })
+export function loadCoreVocabularyIndex() {
+  coreIndexPromise ??= import('../../../../../assets/wordlists/ielts_core.json')
+    .then(({ default: entries }) => indexCoreVocabulary(entries))
     .catch(error => {
-      coreOrderPromise = undefined
+      coreIndexPromise = undefined
       throw error
     })
-  return coreOrderPromise
-}
-
-export function orderCoreVocabulary(items, order) {
-  const rank = item => order.get(item.normalizedTerm || vocabularyKey(item.term)) ?? Number.MAX_SAFE_INTEGER
-  return [...items].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
+  return coreIndexPromise
 }
 
 export async function loadStudyVocabulary(listId, allItems) {
@@ -76,8 +84,7 @@ export async function loadStudyVocabulary(listId, allItems) {
   if (typeof listId === 'string' && listId.startsWith('list:')) {
     const list = (await loadCustomVocabLists()).find(entry => entry.id === listId)
     if (list) {
-      const inventory = new Map(allItems.map(item => [item.id, item]))
-      return { items: [...new Set(list.members)].map(id => inventory.get(id)).filter(Boolean), title: list.title, listId: list.id }
+      return { items: namedVocabulary(list, allItems), title: list.title, listId: list.id }
     }
   }
   const bookScope = decodeBookStudyListId(listId)
@@ -145,7 +152,7 @@ export function spellingEvidenceForList(evidence, listId) {
 
 async function defaultVocabulary(items) {
   const list = VOCAB_STUDY_LISTS[0]
-  const words = orderCoreVocabulary(builtInVocabulary(list, items), await loadCoreVocabularyOrder())
+  const words = orderCoreVocabulary(builtInVocabulary(list, items), await loadCoreVocabularyIndex())
   return { items: words, title: list.title, listId: list.id }
 }
 

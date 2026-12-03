@@ -17,10 +17,10 @@ function parseTime(value) {
  * time is scheduled rather than fresh so it never pollutes the queue.
  */
 export function vocabStatus(item, nowMs) {
-  if (!item.review?.lastReviewedAt) return STATUS.fresh
-  if (item.review.dueAt === null || item.review.dueAt === undefined) return STATUS.fresh
-  const dueAt = parseTime(item.review.dueAt)
-  return dueAt !== null && dueAt <= nowMs ? STATUS.due : STATUS.scheduled
+  const dueAt = parseTime(item.review?.dueAt)
+  if (dueAt !== null && dueAt <= nowMs) return STATUS.due
+  if (!item.review?.lastReviewedAt || item.review.dueAt == null) return STATUS.fresh
+  return STATUS.scheduled
 }
 
 export function vocabCounts(items, nowMs) {

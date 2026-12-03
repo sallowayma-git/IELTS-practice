@@ -1,15 +1,10 @@
-import { vocabularyKey } from './vocabFileIO.js'
+import { legacyBackupEnvelopes, vocabularyKey } from './vocabFileIO.js'
 
 const TABLES = ['sources', 'articles', 'terms', 'associations', 'occurrences', 'visits']
 const FENCES = ['articles', 'visits', 'terms', 'canonicalTerms', 'associations', 'occurrences']
 
-function backupEnvelopes(value) {
-  if (value?.data?.format === 'ielts-atlas-data-v2') return value.data.envelopes
-  return value?.envelopes
-}
-
 function readDocument(value) {
-  const envelope = backupEnvelopes(value)?.['vocab.readingState']
+  const envelope = legacyBackupEnvelopes(value)?.['vocab.readingState']
   if (envelope?.state === 'cleared') return { generation: 'initial', reading: {}, tombstones: {} }
   const document = envelope?.data ?? value
   if (document?.schemaVersion !== 1 || !document.reading || typeof document.reading !== 'object'
@@ -188,7 +183,7 @@ export function findReadingVocabBackupAsset(assets, source, article) {
 }
 
 export function readingVocabBackupOwnerHints(previous, backup, reading) {
-  const documents = backupEnvelopes(backup) || {}
+  const documents = legacyBackupEnvelopes(backup) || {}
   const wordsByList = new Map(Object.entries(documents['vocab.lists']?.data || {}))
   wordsByList.set('default', documents['vocab.words']?.data || [])
   const result = {}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildShareableWordList, buildVocabularyProgress, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
+import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
 
 test('wordlist import stages additions separately from changes to the selected list', () => {
   const coreApple = { id: 'apple', term: 'apple', normalizedTerm: 'apple', definition: 'core meaning', review: { correctCount: 3 } }
@@ -49,4 +49,18 @@ test('shareable wordlists round-trip scoped content and omit review progress and
   assert.deepEqual(exported.entries, [{ word: 'arc', meaning: '曲线', example: 'An arc.', phonetic: 'ɑːk', freq: 0 }])
   const [row] = stageVocabularyImport(parseVocabularyFile('share.json', JSON.stringify(exported)), [word], [{ ...word, phonetic: 'ɑːk' }])
   assert.equal(row.status, 'unchanged')
+})
+
+test('the built-in list keeps original frequencies regardless of canonical IDs or later additions', () => {
+  const index = indexCoreVocabulary([{ word: 'emperor', freq: 1 }, { word: 'exact', freq: 0.9997 }, { word: 'Emperor', freq: 0 }])
+  const items = [{ id: 'c', term: 'extra', definition: '额外' }, { id: 'b', term: 'exact', definition: '精确', freq: 0 }, { id: 'my-old-id', term: 'Emperor', definition: '皇帝' }]
+  const ordered = orderCoreVocabulary(items, index)
+  const { entries } = buildShareableWordList(ordered, 'default', 'IELTS 核心词表')
+  assert.deepEqual(entries.map(entry => [entry.word, entry.freq]), [['Emperor', 1], ['exact', 0], ['extra', undefined]])
+  assert.equal(items[2].freq, undefined)
+})
+
+test('external backup wrappers work in vocabulary progress restore as well as reading restore', () => {
+  const data = { format: 'ielts-atlas-data-v2', envelopes: { 'vocab.words': { data: [{ word: 'pear', meaning: '梨' }] } } }
+  assert.deepEqual(parseVocabularyProgress(JSON.stringify({ data })), parseVocabularyProgress(JSON.stringify(data)))
 })

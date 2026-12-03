@@ -75,7 +75,7 @@
         <div class="management-controls">
           <select v-model="scope" class="input" aria-label="选择词书" :disabled="Boolean(mutating)" @change="changeScope">
             <optgroup label="本地分类">
-              <option v-for="entry in scopes" :key="entry.id" :value="entry.id">{{ entry.title }}</option>
+              <option v-for="entry in scopes" :key="entry.id" :value="entry.id">{{ entry.title }}（{{ listCounts[entry.id] }}）</option>
             </optgroup>
             <optgroup v-if="namedLists.length" label="我的词表">
               <option v-for="list in namedLists" :key="list.id" :value="list.id">{{ list.title }}（{{ listCounts[list.id] || 0 }}）</option>
@@ -221,7 +221,7 @@ import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTaur
 import { loadVocabulary } from '../loadVocabulary.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
-import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyOrder, loadCustomVocabLists, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
+import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
 import WordPronunciation from './WordPronunciation.vue'
@@ -308,17 +308,11 @@ const masteryTarget = computed(() => {
   return Number.isInteger(configured) && configured >= 1 && configured <= 10 ? configured : props.masteryCount
 })
 const scopeTitle = computed(() => unitTitle.value || selectedBook.value?.title || namedList.value?.title || scopes.find(entry => entry.id === scope.value)?.title || '全部生词')
-const listCounts = computed(() => {
-  const available = new Set(allItems.value.map(item => item.id))
-  return Object.fromEntries(namedLists.value.map(list => [list.id, list.members.filter(id => available.has(id)).length]))
-})
+const listCounts = computed(() => studyListCounts(allItems.value, namedLists.value))
 const listItems = computed(() => {
   if (bookId.value) return bookItems.value
   if (scope.value === 'all') return allItems.value
-  if (namedList.value) {
-    const members = new Set(namedList.value.members)
-    return allItems.value.filter(item => members.has(item.id))
-  }
+  if (namedList.value) return namedVocabulary(namedList.value, allItems.value)
   return builtInList.value ? builtInVocabulary(builtInList.value, allItems.value) : []
 })
 const scopedItems = computed(() => {
@@ -385,7 +379,7 @@ async function load() {
       listSettings('vocabulary-spelling'),
       listSettings('vocabulary-progress-metadata'),
       readPreferenceStrict('vocabulary-study-plan', {}),
-      loadCoreVocabularyOrder()
+      loadCoreVocabularyIndex()
     ])
     if (generation !== loadGeneration) return
     namedLists.value = savedLists

@@ -60,6 +60,14 @@ function answerCorrectly(session, rating = 'easy') {
   return submitSpelling(recalled, recalled.current.term)
 }
 
+test('an imported due date without a last-review timestamp queues the word only once', () => {
+  const item = word('imported', 'apple', { dueAt: NOW - DAY })
+  const session = createSession([item], { now: NOW })
+  assert.equal(session.dueTotal, 1)
+  assert.equal(session.freshTotal, 0)
+  assert.deepEqual(session.batch, [item])
+})
+
 test('constants expose the batch size and the numeric backend ratings', () => {
   assert.equal(BATCH_SIZE, 24)
   assert.deepEqual(GRADE, { wrong: 0, hard: 1, good: 2, easy: 3 })
