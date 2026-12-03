@@ -66,7 +66,7 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
     Ok(ids.len())
 }
 
-fn clear_list_content(conn: &Connection, list: &str, ids: &HashSet<&str>) -> DbResult<()> {
+pub(super) fn clear_list_content(conn: &Connection, list: &str, ids: &HashSet<&str>) -> DbResult<()> {
     const CONTENT: &str = "vocabulary-list-content";
     if let Some(entry) = get_setting(conn, CONTENT, list)? {
         let mut value = entry.value;
@@ -86,7 +86,7 @@ fn clear_list_content(conn: &Connection, list: &str, ids: &HashSet<&str>) -> DbR
     Ok(())
 }
 
-fn clear_list_notes(conn: &Connection, list: &str, ids: &HashSet<&str>) -> DbResult<()> {
+pub(super) fn clear_list_notes(conn: &Connection, list: &str, ids: &HashSet<&str>) -> DbResult<()> {
     const KEY: &str = "vocabulary-notes";
     if let Some(entry) = get_setting(conn, PREFERENCES, KEY)? {
         let mut notes = entry.value;

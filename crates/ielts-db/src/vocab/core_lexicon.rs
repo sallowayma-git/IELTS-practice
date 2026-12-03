@@ -26,6 +26,7 @@ pub(super) fn bundled_word_positions() -> crate::DbResult<std::collections::Hash
 pub fn initialize_core_words(conn: &rusqlite::Connection) -> crate::DbResult<()> {
     const KEY: &str = "core-lexicon-v1";
     const DETAILS_KEY: &str = "core-lexicon-details-v1";
+    super::progress::repair_stored_default(conn)?;
     if crate::get_setting(conn, "vocabulary", DETAILS_KEY)?.is_some() {
         return Ok(());
     }

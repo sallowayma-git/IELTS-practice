@@ -6,6 +6,7 @@ use chrono::DateTime;
 use rusqlite::{params, Connection};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use std::collections::{HashMap, HashSet};
 
 const PREFERENCES: &str = "frontend-preferences";
 const REVIEW: &str = "vocabulary-review";
@@ -14,6 +15,8 @@ const CONTENT: &str = "vocabulary-list-content";
 const ORDER: &str = "vocabulary-list-order";
 const LISTS: &str = "vocabulary-custom-lists";
 const NOTES: &str = "vocabulary-notes";
+const READING_LIST: &str = "reading-highlights";
+const READING_SOURCES: &str = "reading-vocabulary-occurrences";
 pub const READING_IMPORT_INBOX: &str = "vocabulary-reading-import-inbox";
 const MAX_READING_IMPORT_BYTES: usize = 32_000_000;
 const READING_GRAPH_TABLES: &[&str] = &[
@@ -322,20 +325,23 @@ fn apply_bundle(
     Ok(active_list.to_owned())
 }
 
-fn repair_imported_default(lists: &mut Vec<Progress>, reading: Option<&mut Value>) -> DbResult<()> {
-    let Some(default) = lists.iter_mut().find(|list| list.list_id.trim() == "default") else {
-        return Ok(());
-    };
-    let contaminated = default
-        .words
-        .iter()
-        .filter(|word| word.meaning.trim_start().starts_with("你曾拼写为:"))
-        .count();
-    if default.cleared || contaminated == 0 || contaminated * 5 < default.words.len() * 3 {
-        return Ok(());
-    }
+fn is_spelling_placeholder(meaning: &str) -> bool {
+    meaning.trim_start().starts_with("你曾拼写为:")
+}
+
+fn is_polluted_default(meanings: impl Iterator<Item = impl AsRef<str>>) -> bool {
+    let (polluted, total) = meanings.fold((0, 0), |(polluted, total), meaning| {
+        (
+            polluted + usize::from(is_spelling_placeholder(meaning.as_ref())),
+            total + 1,
+        )
+    });
+    total > 0 && polluted * 5 >= total * 3
+}
+
+fn bundled_progress_words() -> DbResult<Vec<Word>> {
     let mut seen = std::collections::HashSet::new();
-    let bundled = super::core_lexicon::bundled_words()?
+    Ok(super::core_lexicon::bundled_words()?
         .into_iter()
         .filter(|word| seen.insert(normalize_term(&word.word)))
         .map(|word| Word {
@@ -348,8 +354,20 @@ fn repair_imported_default(lists: &mut Vec<Progress>, reading: Option<&mut Value
             }),
             ..Word::default()
         })
-        .collect();
-    let original = std::mem::replace(&mut default.words, bundled);
+        .collect())
+}
+
+fn repair_imported_default(lists: &mut Vec<Progress>, reading: Option<&mut Value>) -> DbResult<()> {
+    let Some(default) = lists
+        .iter_mut()
+        .find(|list| list.list_id.trim() == "default")
+    else {
+        return Ok(());
+    };
+    if default.cleared || !is_polluted_default(default.words.iter().map(|word| &word.meaning)) {
+        return Ok(());
+    }
+    let original = std::mem::replace(&mut default.words, bundled_progress_words()?);
     let Some(terms) = reading
         .and_then(|value| value.get_mut("document"))
         .and_then(|value| value.pointer_mut("/reading/terms"))
@@ -386,11 +404,20 @@ fn repair_imported_default(lists: &mut Vec<Progress>, reading: Option<&mut Value
     if relocated.is_empty() {
         return Ok(());
     }
-    if let Some(list) = lists.iter_mut().find(|list| list.list_id.trim() == "reading-highlights") {
-        let mut seen: std::collections::HashSet<_> = list.words.iter()
+    if let Some(list) = lists
+        .iter_mut()
+        .find(|list| list.list_id.trim() == "reading-highlights")
+    {
+        let mut seen: std::collections::HashSet<_> = list
+            .words
+            .iter()
             .map(|word| normalize_term(&word.word))
             .collect();
-        list.words.extend(relocated.into_iter().filter(|word| seen.insert(normalize_term(&word.word))));
+        list.words.extend(
+            relocated
+                .into_iter()
+                .filter(|word| seen.insert(normalize_term(&word.word))),
+        );
     } else {
         lists.push(Progress {
             kind: "progress".into(),
@@ -403,6 +430,256 @@ fn repair_imported_default(lists: &mut Vec<Progress>, reading: Option<&mut Value
         });
     }
     Ok(())
+}
+
+pub(super) fn repair_stored_default(conn: &Connection) -> DbResult<()> {
+    const KEY: &str = "core-lexicon-repair-v1";
+    if get_setting(conn, "vocabulary", KEY)?.is_some() {
+        return Ok(());
+    }
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    let content = get_setting(&tx, CONTENT, "default")?.map_or(Value::Null, |row| row.value);
+    let rows = {
+        let mut query = tx.prepare(
+            "SELECT id, normalized_term, definition, EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='reading')
+             FROM vocabulary_items WHERE EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='ielts-core')",
+        )?;
+        let mapped = query.query_map([], |row| {
+            let id: String = row.get(0)?;
+            let definition: Option<String> = row.get(2)?;
+            let meaning = content
+                .get(&id)
+                .and_then(|entry| entry.get("definition"))
+                .map_or_else(
+                    || definition.unwrap_or_default(),
+                    |value| value.as_str().unwrap_or_default().to_owned(),
+                );
+            Ok((
+                id,
+                row.get::<_, String>(1)?,
+                meaning,
+                row.get::<_, bool>(3)?,
+            ))
+        })?;
+        mapped.collect::<Result<Vec<_>, _>>()?
+    };
+    let replace = is_polluted_default(
+        rows.iter()
+            .map(|(_, _, meaning, _)| meaning.as_str())
+            .filter(|meaning| !meaning.trim().is_empty()),
+    );
+    // Older restores could merge the bad snapshot into an already seeded lexicon.
+    // In that case its explicit list overrides identify the contaminated rows.
+    let scoped = rows
+        .iter()
+        .filter(|(id, _, _, _)| content.get(id).is_some());
+    let repair_overrides = is_polluted_default(
+        scoped
+            .map(|(_, _, meaning, _)| meaning.as_str())
+            .filter(|meaning| !meaning.trim().is_empty()),
+    );
+    if replace || repair_overrides {
+        let affected: Vec<_> = rows
+            .iter()
+            .filter(|(_, _, meaning, _)| replace || is_spelling_placeholder(meaning))
+            .collect();
+        let ids_by_term = affected
+            .iter()
+            .map(|(id, term, _, _)| (term.clone(), id.clone()))
+            .collect();
+        let mut owners: HashSet<_> = affected
+            .iter()
+            .filter(|(_, _, _, reading)| *reading)
+            .map(|(id, _, _, _)| id.clone())
+            .collect();
+        retain_reading_owners(&tx, &ids_by_term, &mut owners)?;
+        let mut words = bundled_progress_words()?;
+        if !replace {
+            words.retain(|word| ids_by_term.contains_key(&normalize_term(&word.word)));
+            let retained: HashSet<_> = words
+                .iter()
+                .map(|word| normalize_term(&word.word))
+                .collect();
+            let removed = ids_by_term
+                .iter()
+                .filter(|(term, _)| !retained.contains(*term))
+                .map(|(_, id)| id.as_str())
+                .collect();
+            detach_polluted_default_extras(&tx, &removed)?;
+        }
+        restore_list(
+            &tx,
+            Progress {
+                kind: "progress".into(),
+                version: "0.6.2-fix".into(),
+                list_id: "default".into(),
+                name: None,
+                config: Map::new(),
+                words,
+                cleared: false,
+            },
+            if replace {
+                RestoreMode::Replace
+            } else {
+                RestoreMode::UpdateFromBackup
+            },
+        )?;
+    }
+    upsert_setting(&tx, "vocabulary", KEY, &Value::Bool(true))?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn detach_polluted_default_extras(conn: &Connection, ids: &HashSet<&str>) -> DbResult<()> {
+    for id in ids {
+        conn.execute(
+            "UPDATE vocabulary_items SET tags_json=(SELECT json_group_array(value) FROM json_each(tags_json) WHERE value!='ielts-core') WHERE id=?1", [id],
+        )?;
+        let key = json!(["default", id]).to_string();
+        crate::delete_setting(conn, REVIEW, &key)?;
+        crate::delete_setting(conn, METADATA, &key)?;
+    }
+    super::list_membership::clear_list_notes(conn, "default", ids)?;
+    super::list_membership::clear_list_content(conn, "default", ids)
+}
+
+fn relocate_reading_graph(
+    document: &mut Value,
+    ids: &HashMap<String, String>,
+    owners: &mut HashSet<String>,
+) -> bool {
+    let Some(terms) = document
+        .pointer_mut("/document/reading/terms")
+        .and_then(Value::as_array_mut)
+    else {
+        return false;
+    };
+    let mut changed = false;
+    for term in terms {
+        if term.pointer("/wordRef/listId").and_then(Value::as_str) != Some("default") {
+            continue;
+        }
+        if let Some(id) = term
+            .get("normalizedTerm")
+            .and_then(Value::as_str)
+            .and_then(|key| ids.get(key))
+        {
+            term["wordRef"] = json!({ "listId": READING_LIST, "wordId": id });
+            owners.insert(id.clone());
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn retain_reading_owners(
+    conn: &Connection,
+    ids: &HashMap<String, String>,
+    owners: &mut HashSet<String>,
+) -> DbResult<()> {
+    let eligible: HashSet<_> = ids.values().map(String::as_str).collect();
+    let mut sources = load_value(conn, READING_SOURCES)?;
+    let mut graph_updated = false;
+    if let Some(entries) = sources.as_object_mut() {
+        for (key, source) in entries {
+            match serde_json::from_str::<(String, String)>(key)
+                .ok()
+                .as_ref()
+                .map(|(kind, _)| kind.as_str())
+            {
+                Some("reading") => {
+                    for field in ["manual", "legacyManual", "occurrences", "legacyPending"] {
+                        for row in source[field].as_array().into_iter().flatten() {
+                            let id = row
+                                .as_str()
+                                .or_else(|| row.get("itemId").and_then(Value::as_str));
+                            if let Some(id) = id.filter(|id| {
+                                eligible.contains(id)
+                                    && !source["excluded"].as_array().is_some_and(|rows| {
+                                        rows.iter().any(|row| row.as_str() == Some(id))
+                                    })
+                            }) {
+                                owners.insert(id.to_owned());
+                            }
+                        }
+                    }
+                }
+                Some("legacy-backup") => {
+                    graph_updated |= relocate_reading_graph(source, ids, owners)
+                }
+                _ => {}
+            }
+        }
+    }
+    if graph_updated {
+        upsert_setting(conn, PREFERENCES, READING_SOURCES, &sources)?;
+    }
+    for mut item in crate::list_settings(conn, Some(READING_IMPORT_INBOX))? {
+        if relocate_reading_graph(&mut item.value, ids, owners) {
+            upsert_setting(conn, READING_IMPORT_INBOX, &item.key, &item.value)?;
+        }
+    }
+    if owners.is_empty() {
+        return Ok(());
+    }
+    let mut notes = load_value(conn, NOTES)?
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    if let Some(default) = notes.get("default").and_then(Value::as_object).cloned() {
+        let mut reading = notes
+            .remove(READING_LIST)
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        copy_owner_entries(&default, &mut reading, owners);
+        notes.insert(READING_LIST.into(), Value::Object(reading));
+        upsert_setting(conn, PREFERENCES, NOTES, &Value::Object(notes))?;
+    }
+    let default = get_setting(conn, CONTENT, "default")?
+        .and_then(|row| row.value.as_object().cloned())
+        .unwrap_or_default();
+    let mut reading = get_setting(conn, CONTENT, READING_LIST)?
+        .and_then(|row| row.value.as_object().cloned())
+        .unwrap_or_default();
+    copy_owner_entries(&default, &mut reading, owners);
+    upsert_setting(conn, CONTENT, READING_LIST, &Value::Object(reading))?;
+    for id in owners.iter() {
+        conn.execute(
+            "UPDATE vocabulary_items SET tags_json=json_insert(tags_json, '$[#]', 'reading')
+             WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='reading')",
+            [id],
+        )?;
+        let from = json!(["default", id]).to_string();
+        let to = json!([READING_LIST, id]).to_string();
+        for namespace in [REVIEW, METADATA] {
+            if get_setting(conn, namespace, &to)?.is_some() {
+                continue;
+            }
+            if let Some(entry) = get_setting(conn, namespace, &from)? {
+                upsert_setting(conn, namespace, &to, &entry.value)?;
+            } else if namespace == REVIEW {
+                if let Some(review) = crate::get_vocab(conn, id)?
+                    .review
+                    .filter(|row| row.initialized || row.last_reviewed_at.is_some())
+                {
+                    upsert_setting(conn, REVIEW, &to, &json!(review))?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn copy_owner_entries(
+    source: &Map<String, Value>,
+    target: &mut Map<String, Value>,
+    owners: &HashSet<String>,
+) {
+    for id in owners {
+        if let Some(value) = source.get(id) {
+            target.entry(id.clone()).or_insert_with(|| value.clone());
+        }
+    }
 }
 
 fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<()> {
@@ -701,6 +978,121 @@ mod tests {
         conn
     }
 
+    fn restore_as_old_default(conn: &Connection, words: Value, mode: RestoreMode) {
+        let input = serde_json::from_value(json!({
+            "type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": words
+        })).unwrap();
+        restore_list(conn, input, mode).unwrap();
+    }
+
+    #[test]
+    fn startup_repair_rolls_back_and_retries_without_losing_reading_owners() {
+        let conn = database();
+        restore_as_old_default(
+            &conn,
+            json!([
+                {"word": "storedreader", "meaning": "你曾拼写为: stordreader", "correctCount": 6, "box": 3, "note": "original note"}
+            ]),
+            RestoreMode::Replace,
+        );
+        let id = super::super::find_vocab_id_by_normalized(&conn, "storedreader")
+            .unwrap()
+            .unwrap();
+        let source_key = json!(["reading", "asset-1"]).to_string();
+        let backup_key = json!(["legacy-backup", "v1"]).to_string();
+        let graph = json!({"document": {"reading": {"terms": [
+            {"normalizedTerm":"storedreader", "wordRef":{"listId":"default","wordId":"legacy"}}
+        ]}}});
+        let snapshots =
+            json!({ (source_key.clone()): {"manual":[id]}, (backup_key.clone()): graph });
+        upsert_setting(&conn, PREFERENCES, READING_SOURCES, &snapshots).unwrap();
+        conn.execute_batch(
+            "CREATE TRIGGER repair_failure BEFORE UPDATE ON settings
+            WHEN NEW.namespace='vocabulary-list-order' AND NEW.key='default'
+            BEGIN SELECT RAISE(ABORT, 'repair test failure'); END;",
+        )
+        .unwrap();
+        assert!(super::super::core_lexicon::initialize_core_words(&conn).is_err());
+        assert_eq!(load_value(&conn, READING_SOURCES).unwrap(), snapshots);
+        assert!(
+            get_setting(&conn, REVIEW, &json!([READING_LIST, id]).to_string())
+                .unwrap()
+                .is_none()
+        );
+        conn.execute_batch("DROP TRIGGER repair_failure;").unwrap();
+
+        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
+        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
+        let default = get_setting(&conn, ORDER, "default").unwrap().unwrap().value;
+        assert_eq!(
+            default.as_array().unwrap().len(),
+            super::super::core_lexicon::bundled_word_positions()
+                .unwrap()
+                .len()
+        );
+        assert!(!default.as_array().unwrap().contains(&json!(id)));
+        assert!(crate::get_vocab(&conn, &id)
+            .unwrap()
+            .tags
+            .contains(&"reading".into()));
+        let review = get_setting(&conn, REVIEW, &json!([READING_LIST, id]).to_string())
+            .unwrap()
+            .unwrap()
+            .value;
+        assert_eq!(review["correctCount"], 6);
+        assert_eq!(review["box"], 3);
+        assert_eq!(
+            load_value(&conn, NOTES).unwrap()[READING_LIST][&id],
+            "original note"
+        );
+        let sources = load_value(&conn, READING_SOURCES).unwrap();
+        assert_eq!(sources[&source_key], snapshots[&source_key]);
+        assert_eq!(
+            sources[&backup_key].pointer("/document/reading/terms/0/wordRef"),
+            Some(&json!({"listId": READING_LIST, "wordId": id}))
+        );
+    }
+
+    #[test]
+    fn startup_repairs_old_overrides_without_resetting_healthy_learning() {
+        let conn = database();
+        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
+        crate::delete_setting(&conn, "vocabulary", "core-lexicon-repair-v1").unwrap();
+        restore_as_old_default(
+            &conn,
+            json!([
+                {"word":"emperor", "meaning":"你曾拼写为: empror", "correctCount":5},
+                {"word":"straypollution", "meaning":"你曾拼写为: straypolution"},
+                {"word":"exact", "meaning":"my exact definition", "correctCount":8}
+            ]),
+            RestoreMode::UpdateFromBackup,
+        );
+        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
+        let id_of = |term| {
+            super::super::find_vocab_id_by_normalized(&conn, term)
+                .unwrap()
+                .unwrap()
+        };
+        let content = get_setting(&conn, CONTENT, "default")
+            .unwrap()
+            .unwrap()
+            .value;
+        assert_eq!(content[id_of("emperor")]["definition"], "n. 皇帝；君主");
+        let exact = id_of("exact");
+        assert_eq!(content[&exact]["definition"], "my exact definition");
+        assert_eq!(
+            get_setting(&conn, REVIEW, &json!(["default", exact]).to_string())
+                .unwrap()
+                .unwrap()
+                .value["correctCount"],
+            8
+        );
+        assert!(!crate::get_vocab(&conn, &id_of("straypollution"))
+            .unwrap()
+            .tags
+            .contains(&"ielts-core".into()));
+    }
+
     #[test]
     fn polluted_default_restores_core_and_retains_independent_reading_owner() {
         let conn = database();
@@ -748,6 +1140,7 @@ mod tests {
             "lists": [{"type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": [], "cleared": true}],
             "activeListId": "default"
         })).unwrap();
+        crate::delete_setting(&conn, "vocabulary", "core-lexicon-repair-v1").unwrap();
         super::super::core_lexicon::initialize_core_words(&conn).unwrap();
         assert_eq!(get_setting(&conn, ORDER, "default").unwrap().unwrap().value, json!([]));
         let count: i64 = conn.query_row("SELECT COUNT(*) FROM vocabulary_items WHERE EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='ielts-core')", [], |row| row.get(0)).unwrap();
