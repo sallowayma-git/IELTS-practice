@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupAnchorArea, readingVocabBackupOwnerHints, resolveReadingVocabBackup,
+  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupAnchorArea, readingVocabBackupOwnerHints, removeReadingVocabBackupArticle, resolveReadingVocabBackup,
   translateReadingVocabBackupAnchor
 } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabBackup.js'
 
@@ -42,6 +42,35 @@ test('idempotent scope-specific removal preserves other sources and visits', () 
   assert.deepEqual(merged.reading.associations, [foreignRelation])
   assert.equal(merged.reading.visits.length, 2)
   assert.deepEqual(mergeReadingVocabBackup(merged, backup), merged)
+})
+
+test('removing an unavailable source word preserves the other source, owner and visit after reimport', () => {
+  const edited = removeReadingVocabBackupArticle(old, foreignArticle.id, { termIds: [term.id], now: new Date(removed) })
+  const merged = mergeReadingVocabBackup(edited, old)
+  assert.deepEqual(merged.reading.associations, [localRelation])
+  assert.deepEqual(merged.reading.occurrences, [localOccurrence])
+  assert.deepEqual(merged.reading.terms, [term])
+  assert.equal(merged.reading.visits.length, 2)
+  const laterMatch = resolveReadingVocabBackup(merged, {
+    resolveAsset: source => source.libraryId, resolveItemId: ref => ref.wordId, resolveAnchor: (_, row) => row
+  })
+  assert.equal(laterMatch.articles.length, 2)
+  assert.deepEqual(laterMatch.occurrences.map(row => row.article.assetId), ['main'])
+})
+
+test('clearing an unavailable article keeps its visit; removing its card hides it until a newer visit', () => {
+  const cleared = removeReadingVocabBackupArticle(old, foreignArticle.id, { now: new Date(removed) })
+  const options = { resolveAsset: () => null, resolveItemId: ref => ref.wordId }
+  const clearedSource = resolveReadingVocabBackup(mergeReadingVocabBackup(cleared, old), options)
+    .unavailable.find(row => row.article.id === foreignArticle.id)
+  assert.equal(clearedSource.terms.size, 0)
+  assert.equal(clearedSource.visit.lastVisitedAt, first)
+
+  const removedCard = removeReadingVocabBackupArticle(cleared, foreignArticle.id, { removeVisit: true, now: new Date(removed) })
+  const merged = mergeReadingVocabBackup(removedCard, old)
+  assert.deepEqual(resolveReadingVocabBackup(merged, options).unavailable.map(row => row.article.id), [localArticle.id])
+  const revisited = mergeReadingVocabBackup(merged, document({ visits: [{ ...visit(foreignArticle), lastVisitedAt: latest }] }))
+  assert.equal(resolveReadingVocabBackup(revisited, options).unavailable.find(row => row.article.id === foreignArticle.id).visit.lastVisitedAt, latest)
 })
 
 test('canonical tombstones remove stale terms and leave a later recollection intact', () => {

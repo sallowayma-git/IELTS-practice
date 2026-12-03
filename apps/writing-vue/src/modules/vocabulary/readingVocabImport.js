@@ -3,7 +3,7 @@ import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { listReadingAssets } from '@/api/reading-repository.js'
 import { loadVocabulary } from './loadVocabulary.js'
 import { getReadingVocabImport, readReadingVocabSources, saveReadingVocabImport } from './readingVocabOccurrences.js'
-import { findReadingVocabBackupAsset, mergeReadingVocabBackup, resolveReadingVocabBackup } from './readingVocabBackup.js'
+import { findReadingVocabBackupAsset, mergeReadingVocabBackup, removeReadingVocabBackupArticle, resolveReadingVocabBackup } from './readingVocabBackup.js'
 import { vocabularyKey } from './vocabFileIO.js'
 
 const INBOX = 'vocabulary-reading-import-inbox'
@@ -63,6 +63,18 @@ async function applyImport(candidate, assets, words) {
 
 export function commitReadingVocabImport(candidate, assets, words) {
   return serializeImport(() => applyImport(candidate, assets, words))
+}
+
+export function removeUnavailableReadingVocab(articleId, options, assets, words) {
+  return serializeImport(async () => {
+    const previous = getReadingVocabImport(await readReadingVocabSources())
+    if (!previous) return
+    const document = removeReadingVocabBackupArticle(previous.document, articleId, options)
+    if (document === previous.document) return
+    const next = { ...previous, document }
+    const { projection } = planReadingVocabImport(next, assets, words)
+    await saveReadingVocabImport(next, projection)
+  })
 }
 
 export function resumeReadingVocabImports() {

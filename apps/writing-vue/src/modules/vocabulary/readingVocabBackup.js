@@ -264,17 +264,35 @@ export function mergeReadingVocabBackup(localDocument, backup) {
   return { schemaVersion: 1, generation: local.generation, reading: applyTombstones(reading, tombstones), tombstones }
 }
 
+export function removeReadingVocabBackupArticle(document, articleId, { termIds, removeVisit = false, now = new Date() } = {}) {
+  const { reading } = readDocument(document)
+  if (!(reading.articles || []).some(article => article.id === articleId)) return document
+  const selected = termIds == null ? null : new Set(termIds)
+  const relations = (reading.associations || []).filter(row => row.articleId === articleId && (!selected || selected.has(row.termId)))
+  const visit = (reading.visits || []).find(row => row.articleId === articleId)
+  const stamp = dates => ({
+    at: new Date(dates.reduce((latest, value) => Math.max(latest, Date.parse(value) || 0), now.getTime())).toISOString()
+  })
+  const tombstones = selected
+    ? { associations: Object.fromEntries(relations.map(row => [row.id, stamp([row.updatedAt])])) }
+    : { articles: { [articleId]: stamp(relations.map(row => row.updatedAt)) } }
+  if (removeVisit) tombstones.visits = { [articleId]: stamp([visit?.lastVisitedAt]) }
+  return mergeReadingVocabBackup(document, { schemaVersion: 1, generation: document.generation, reading: {}, tombstones })
+}
+
 // Exact binding and anchor translation require the target content. When a resolver
 // has no match, keep the legacy record in its original document for a future import.
 export function resolveReadingVocabBackup(document, { resolveAsset, resolveItemId, resolveAnchor }) {
-  const { reading } = mergeReadingVocabBackup(null, document)
+  const { reading, tombstones } = mergeReadingVocabBackup(null, document)
   const sources = new Map(reading.sources.map(source => [source.id, source]))
   const terms = new Map(reading.terms.map(term => [term.id, term]))
   const visits = new Map(reading.visits.map(visit => [visit.articleId, visit]))
+  const populated = new Set(reading.associations.map(row => row.articleId))
+  const activeArticles = reading.articles.filter(article => !tombstones.visits[article.id] || visits.has(article.id) || populated.has(article.id))
   const articles = new Map()
   const ignoredAssets = new Set()
   const legacyArticles = new Map()
-  for (const article of reading.articles) {
+  for (const article of activeArticles) {
     const source = sources.get(article.sourceId)
     const assetId = source && resolveAsset(source, article)
     if (!assetId || ignoredAssets.has(assetId)) continue
@@ -300,7 +318,7 @@ export function resolveReadingVocabBackup(document, { resolveAsset, resolveItemI
     const anchor = resolveAnchor(relation.article.assetId, row)
     if (anchor) occurrences.push({ ...relation, anchor, legacyId: row.id, createdAt: row.createdAt })
   }
-  const unavailable = new Map(reading.articles.filter(article => !articles.has(article.id)).map(article => [article.id, {
+  const unavailable = new Map(activeArticles.filter(article => !articles.has(article.id)).map(article => [article.id, {
     article, visit: visits.get(article.id), terms: new Map()
   }]))
   const occurrenceCounts = new Map()

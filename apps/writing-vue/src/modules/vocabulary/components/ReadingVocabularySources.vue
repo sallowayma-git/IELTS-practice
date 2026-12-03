@@ -34,8 +34,8 @@
         <RouterLink v-if="!embeddedAsset && selectedSource?.canOpen" class="btn btn-secondary btn-sm" :to="sourceRoute(selectedSource)">
           打开原文
         </RouterLink>
-        <button v-if="scope && rows.length && !selectedSource?.unmatched" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
-          @click="askRemove(rows.map(row => row.item.id), '清空本篇生词')">清空本篇生词</button>
+        <button v-if="selectedSource && rows.length" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
+          @click="askRemove(null, '清空本篇生词')">清空本篇生词</button>
       </div>
 
       <details v-if="!embeddedAsset" class="reading-sources__finder">
@@ -106,7 +106,7 @@
               <RouterLink v-if="source.canPractice" class="btn btn-secondary btn-sm" :to="{ name: 'PracticeReading', params: { assetId: source.id } }">做题</RouterLink>
               <button class="btn btn-secondary btn-sm" type="button" :disabled="!source.terms.length" @click="viewSourceWords(source.id)">查看生词</button>
               <button class="btn btn-ghost btn-sm" type="button" :disabled="exporting" @click="exportTxt(source.id)">导出 TXT</button>
-              <button v-if="!source.unmatched" class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="askRemoveArticle(source)">移出书架</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="askRemoveArticle(source)">移出书架</button>
             </div>
           </article>
         </div>
@@ -151,7 +151,7 @@
               <RouterLink v-else-if="entry.source.canOpen && entry.source.id !== embeddedAsset?.id" :to="sourceRoute(entry.source)">查看文章</RouterLink>
             </details>
           </div>
-          <button v-if="scope && !selectedSource?.unmatched" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
+          <button v-if="selectedSource" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
             :aria-label="'从本篇移除 ' + row.item.term" @click="askRemove([row.item.id], '从本篇移除 ' + row.item.term)">
             从本篇移除
           </button>
@@ -201,7 +201,7 @@ import {
   restoreReadingVocabOccurrence
 } from '../readingVocabOccurrences.js'
 import {
-  commitReadingVocabImport, mergeReadingVocabImports, planReadingVocabImport, resumeReadingVocabImports
+  commitReadingVocabImport, mergeReadingVocabImports, planReadingVocabImport, removeUnavailableReadingVocab, resumeReadingVocabImports
 } from '../readingVocabImport.js'
 import { prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { hasLegacyReadingSource, readingVocabularyTxtFilename, selectReadingShelfArticles } from '../readingVocabShelf.js'
@@ -312,7 +312,7 @@ function collectSources(index, items, catalog) {
   for (const { article, visit, terms } of unavailable) {
     const id = JSON.stringify(['legacy-article', article.id])
     const entry = { ...createSource(id, null, { sourceTitle: article.title, legacyVisit: visit }),
-      unmatched: true, sourceLabel: '旧版阅读备份', canOpen: false, canPractice: false }
+      unmatched: true, legacyArticleId: article.id, legacyTerms: new Map(), sourceLabel: '旧版阅读备份', canOpen: false, canPractice: false }
     for (const [normalized, { term, pending }] of terms) {
       const hint = backup.ownerHints?.[term.id]
       const existing = byTerm.get(normalized)
@@ -320,6 +320,7 @@ function collectSources(index, items, catalog) {
       const word = existing || { ...hint, id: JSON.stringify(['legacy-word', term.id]), term: hint?.term || normalized }
       words.set(word.id, word)
       entry.words.set(word.id, [])
+      entry.legacyTerms.set(word.id, term.id)
       if (pending) entry.pending.set(word.id, pending)
     }
     grouped.set(id, entry)
@@ -458,12 +459,16 @@ async function undoOccurrence() {
 }
 
 function askRemove(ids, title) {
-  removal.value = { assetId: scope.value, ids, title }
+  const source = selectedSource.value
+  if (!source) return
+  removal.value = { assetId: source.id, ids: ids || [...source.words.keys()], title, legacyArticleId: source.legacyArticleId,
+    termIds: ids && source.legacyTerms ? ids.map(id => source.legacyTerms.get(id)).filter(Boolean) : null }
   removeDialog.value?.showModal()
 }
 
 function askRemoveArticle(source) {
-  removal.value = { assetId: source.id, ids: [...source.words.keys()], title: `移出书架「${source.title}」`, article: true }
+  removal.value = { assetId: source.id, ids: [...source.words.keys()], title: `移出书架「${source.title}」`, article: true,
+    legacyArticleId: source.legacyArticleId }
   removeDialog.value?.showModal()
 }
 
@@ -471,7 +476,10 @@ async function removeWords() {
   const current = removal.value
   if (!current || busy.value) return
   const remove = current.article ? removeReadingVocabShelfArticle : removeReadingVocabSourceWords
-  if (await updateSources(() => remove(current.assetId, current.ids))) {
+  const action = current.legacyArticleId
+    ? () => removeUnavailableReadingVocab(current.legacyArticleId, { termIds: current.termIds, removeVisit: current.article }, assets.value, localItems.value)
+    : () => remove(current.assetId, current.ids)
+  if (await updateSources(action)) {
     if (current.article && scope.value === current.assetId) scope.value = ''
     removeDialog.value?.close()
     emit('changed')
