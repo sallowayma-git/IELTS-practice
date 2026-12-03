@@ -567,6 +567,25 @@ async function testAutomaticBackupsReuseFixedFilesAndProtectRecoveryCopy() {
     assert.equal(fresh.calls.preview[0].payload.checksum, 'study-revision-4');
 }
 
+async function testRestoreUsesNewerAutosaveAfterLatestWriteFails() {
+    const latestName = 'ielts-atlas-backup-latest.json';
+    const harness = createHarness();
+    await harness.ready();
+    await harness.service.bindDirectory({ writeNow: true });
+    const originalLatest = harness.directory.files.get(latestName);
+    const newer = makeSnapshot('study-revision-survives', 'light');
+    newer.createdAt = '2026-07-26T00:01:00.000Z';
+    harness.setSnapshot(newer);
+    harness.service.markDirty();
+    harness.directory.state.failWritesFor.add(latestName);
+
+    assert.equal((await harness.service.flushSilentlyIfPermitted()).reason, 'write_error');
+    assert.equal(harness.directory.files.get(latestName), originalLatest);
+    assert.deepEqual(JSON.parse(harness.directory.files.get('ielts-atlas-backup-autosave.json')), newer);
+    assert.equal((await harness.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(harness.calls.preview[0].payload.checksum, newer.checksum);
+}
+
 async function testPermissionDeniedStopsBindAndSilentFlush() {
     const deniedBind = createHarness();
     await deniedBind.ready();
@@ -1685,6 +1704,7 @@ async function main() {
     await testPublicWriteNowRejectsWithoutCrossTabLock();
     await testCommittedDataDebouncesSilentWriteWithoutPrompt();
     await testAutomaticBackupsReuseFixedFilesAndProtectRecoveryCopy();
+    await testRestoreUsesNewerAutosaveAfterLatestWriteFails();
     await testPermissionDeniedStopsBindAndSilentFlush();
     await testRestoreUsesPreviewSafetyBackupAndAtomicCommit();
     await testRestorePreviewFailurePreservesRestoreGate();

@@ -1113,14 +1113,15 @@
             LATEST_FILENAME,
             V2_SCHEMA_VERSION
         );
-        if (latest) return latest;
-
         var automatic = await readValidatedV2File(state.directoryHandle, AUTOMATIC_FILENAME, V2_SCHEMA_VERSION);
         var generation = await findLatestDatedGeneration(state.directoryHandle);
-        if (automatic && (!generation || (Date.parse(automatic.createdAt) || 0) >= (Date.parse(generation.createdAt) || 0))) {
-            return automatic;
+        var newest = latest;
+        for (var candidate of [automatic, generation]) {
+            if (candidate && (!newest || (Date.parse(candidate.createdAt) || 0) > (Date.parse(newest.createdAt) || 0))) {
+                newest = candidate;
+            }
         }
-        if (generation) return generation;
+        if (newest) return newest;
         throw new Error('未找到有效的 v2 本地备份文件');
     }
 
