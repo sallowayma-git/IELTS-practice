@@ -243,6 +243,9 @@ impl<S: CoachStore> AgentModel for Model<'_, S> {
         if round == 1 && reply.as_ref().err().is_some_and(unsupported_tools) {
             let mut compact = self.base.clone();
             compact.messages[0].content.push_str("\nTools are unavailable. Answer only from the supplied evidence; explicitly say when more source context is needed. Never infer missing facts or weakness from unanswered items.");
+            if self.tools.library.is_some() {
+                compact.messages[0].content.push_str("\nIf the learner asked for other exercises, say the local practice library could not be searched. Use any supplied current-attempt evidence for questions about this attempt.");
+            }
             let snapshot = serde_json::to_value(&compact)
                 .map_err(|_| model_error("cannot serialize fallback"))?;
             let cost = estimate_tokens(&snapshot.to_string());

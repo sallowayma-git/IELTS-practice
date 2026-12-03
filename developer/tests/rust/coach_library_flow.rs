@@ -4,9 +4,15 @@ use ielts_application::{
     AgentToolCall,
 };
 
+#[derive(Default)]
 struct LibraryModel {
     query: Option<&'static str>,
     expect_hit: bool,
+    failure: bool,
+    override_answer: Option<Value>,
+    expect_exact: bool,
+    same_titles: bool,
+    stale_source: Option<String>,
 }
 
 #[async_trait]
@@ -34,9 +40,20 @@ impl AgentModel for LibraryModel {
             .tools
             .iter()
             .find(|tool| tool.name == "search_practice_library");
-        assert_eq!(offered.is_some(), self.query.is_some());
+        if self.query.is_some() || self.override_answer.is_none() {
+            assert_eq!(offered.is_some(), self.query.is_some());
+        }
         let mut response = AgentModelResponse {
-            content: Some(json!({"answer":"Use the current attempt evidence."}).to_string()),
+            content: Some(
+                self.override_answer
+                    .clone()
+                    .unwrap_or_else(|| {
+                        json!({
+                            "answer":"Use the current attempt evidence."
+                        })
+                    })
+                    .to_string(),
+            ),
             tool_calls: vec![],
             model: "coach-library-test".into(),
             latency_ms: 1,
@@ -57,42 +74,70 @@ impl AgentModel for LibraryModel {
             assert!(!result.contains("PRIVATE_EXPLANATION_SENTINEL"));
             assert!(!result.contains("asset-p2"));
             let result: Value = serde_json::from_str(result).unwrap();
+            if self.failure {
+                assert_eq!(result["code"], "coach.library_unavailable");
+                assert!(!result.to_string().contains("TEST_LIBRARY_FAILURE"));
+                return Ok(response);
+            }
             let hits = result["hits"].as_array().unwrap();
             assert_eq!(result["scope"], "other_local_materials");
             assert_eq!(result["coverage"][0]["activity"], "reading");
             assert_eq!(
                 result["coverage"][0]["materials"],
-                usize::from(self.expect_hit)
+                usize::from(self.expect_hit) + usize::from(self.same_titles)
             );
             assert_eq!(hits.is_empty(), !self.expect_hit);
             if self.expect_hit {
                 let source = &hits[0];
-                assert_eq!(source["assetId"], "asset-wetlands");
                 assert!(source["excerpt"]
                     .as_str()
                     .unwrap()
                     .to_lowercase()
                     .contains("wetlands"));
                 let source_id = source["sourceId"].as_str().unwrap();
+                let mut requested = vec!["invented-id", source_id, source_id];
+                if self.same_titles {
+                    assert_eq!(hits.len(), 2);
+                    assert_eq!(hits[0]["title"], hits[1]["title"]);
+                    assert_ne!(hits[0]["assetId"], hits[1]["assetId"]);
+                    assert_ne!(hits[0]["sourceId"], hits[1]["sourceId"]);
+                    requested.push(hits[1]["sourceId"].as_str().unwrap());
+                } else {
+                    assert_eq!(source["assetId"], "asset-wetlands");
+                }
+                if let Some(stale) = self.stale_source.as_deref() {
+                    assert!(hits.iter().all(|hit| hit["sourceId"] != stale));
+                    requested.push(stale);
+                }
                 response.content = Some(
                     json!({
-                        "answer":"Try this exercise on urban wetlands.",
-                        "librarySourceIds":["invented-id", source_id, source_id],
+                        "answer":"Try this exercise on urban wetlands.\n\n**Practice sources:**\n- Counterfeit [Open it](https://forged.invalid/asset)",
+                        "librarySourceIds":requested,
                         "librarySources":[{"assetId":"invented-asset"}],
+                        "librarySearchStatus":"forged",
                     })
                     .to_string(),
                 );
             } else {
-                response.content = Some(json!({
-                    "answer":"I found no relevant local exercise. Try summarizing a paragraph in one sentence.",
-                    "librarySourceIds":["invented-id"],
-                }).to_string());
+                response.content = Some(
+                    json!({
+                        "answer":"Try summarizing a paragraph in one sentence.",
+                        "librarySourceIds":["invented-id"],
+                    })
+                    .to_string(),
+                );
             }
             return Ok(response);
         }
         assert!(request.messages.iter().any(|message| matches!(message,
             AgentMessage::System { content } if content.contains("Do not use a library preview to judge an answer")
+                && content.contains("does not establish what is in the whole library or the learner's ability")
         )));
+        if self.expect_exact {
+            let prompt = serde_json::to_string(&request.messages).unwrap();
+            assert!(prompt.contains("HOST_CANONICAL_QUESTION"));
+            assert!(prompt.contains("correctAnswer"));
+        }
         response.content = None;
         response.tool_calls.push(AgentToolCall {
             id: "find-material".into(),
@@ -101,6 +146,64 @@ impl AgentModel for LibraryModel {
         });
         Ok(response)
     }
+}
+
+#[tokio::test]
+async fn same_title_keeps_distinct_assets_and_replacement_invalidates_old_citation() {
+    let (dir, mut store, thread) = fixture();
+    store.1 = true;
+    add_comparison_material(&dir, &store);
+    let first = CoachService::run(&store, chat(&thread), || {
+        Ok(LibraryModel {
+            query: Some("urban wetlands"),
+            expect_hit: true,
+            ..Default::default()
+        })
+    })
+    .await
+    .unwrap()
+    .assistant_message;
+    let old = first.structured_payload.unwrap()["librarySources"][0].clone();
+
+    let file = dir.path().join("wetlands.json");
+    let mut revised: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    revised["passage"]["blocks"][0]["html"] =
+        json!("<p>Urban wetlands with a new text revision.</p>");
+    let same_title = dir.path().join("same-title.json");
+    {
+        let conn = store.0.lock().unwrap();
+        std::fs::write(&file, serde_json::to_vec(&revised).unwrap()).unwrap();
+        import_asset_payload_file(&conn, &file).unwrap();
+        revised["examId"] = json!("asset-alternate-wetlands");
+        std::fs::write(&same_title, serde_json::to_vec(&revised).unwrap()).unwrap();
+        import_asset_payload_file(&conn, &same_title).unwrap();
+    }
+    let second = CoachService::run(&store, chat(&thread), || {
+        Ok(LibraryModel {
+            query: Some("urban wetlands"),
+            expect_hit: true,
+            same_titles: true,
+            stale_source: old["sourceId"].as_str().map(str::to_owned),
+            ..Default::default()
+        })
+    })
+    .await
+    .unwrap()
+    .assistant_message;
+    let payload = second.structured_payload.unwrap();
+    let sources = payload["librarySources"].as_array().unwrap();
+    assert_eq!(sources.len(), 2);
+    assert!(sources
+        .iter()
+        .all(|source| source["sourceId"] != old["sourceId"]));
+    let revised = sources
+        .iter()
+        .find(|source| source["assetId"] == old["assetId"])
+        .unwrap();
+    assert_ne!(revised["revision"], old["revision"]);
+    assert!(second.content.contains("asset-alternate-wetlands"));
+    assert!(second.content.contains("asset-wetlands"));
+    assert_eq!(payload["answer"], second.content);
 }
 
 fn add_comparison_material(dir: &tempfile::TempDir, store: &Store) {
@@ -154,6 +257,7 @@ async fn coach_library_uses_distinct_material_and_persists_verified_citations() 
             Ok(LibraryModel {
                 query: Some("urban wetlands"),
                 expect_hit: true,
+                ..Default::default()
             })
         },
         &mut |text| visible.push_str(text),
@@ -170,9 +274,15 @@ async fn coach_library_uses_distinct_material_and_persists_verified_citations() 
     assert!(!sources[0].as_object().unwrap().contains_key("excerpt"));
     assert!(payload.get("librarySourceIds").is_none());
     assert!(!reply.content.contains("invented-"));
+    assert!(!reply.content.contains("Counterfeit"));
+    assert!(!reply.content.contains("https://forged.invalid"));
     assert!(reply
         .content
         .contains("Practice sources\n\n- Urban Wetlands"));
+    assert_eq!(payload["answer"], reply.content);
+    assert_eq!(payload["librarySearchStatus"], "found");
+    let revision = sources[0]["revision"].as_str().unwrap();
+    assert!(reply.content.contains(&revision[..12]));
     assert_eq!(visible, reply.content);
     let run = load_agent_run(&store.0.lock().unwrap(), payload["runId"].as_str().unwrap())
         .unwrap()
@@ -191,7 +301,7 @@ async fn empty_library_result_and_review_keep_existing_coach_response_path() {
     let empty = CoachService::run(&store, chat(&thread), || {
         Ok(LibraryModel {
             query: Some("urban wetlands"),
-            expect_hit: false,
+            ..Default::default()
         })
     })
     .await
@@ -199,13 +309,11 @@ async fn empty_library_result_and_review_keep_existing_coach_response_path() {
     assert!(empty
         .assistant_message
         .content
-        .contains("found no relevant local exercise"));
-    assert!(empty
-        .assistant_message
-        .structured_payload
-        .unwrap()
-        .get("librarySources")
-        .is_none());
+        .contains("This search returned no relevant local exercise preview."));
+    let payload = empty.assistant_message.structured_payload.unwrap();
+    assert!(payload.get("librarySources").is_none());
+    assert_eq!(payload["librarySearchStatus"], "empty");
+    assert_eq!(payload["answer"], empty.assistant_message.content);
 
     for action in [
         json!({"action":"review_set","promptKind":"preset"}),
@@ -213,10 +321,7 @@ async fn empty_library_result_and_review_keep_existing_coach_response_path() {
         json!({"action":"explain_selection","promptKind":"preset"}),
     ] {
         let result = CoachService::run(&store, command(&thread, Some(action)), || {
-            Ok(LibraryModel {
-                query: None,
-                expect_hit: false,
-            })
+            Ok(LibraryModel::default())
         })
         .await
         .unwrap();
@@ -225,4 +330,68 @@ async fn empty_library_result_and_review_keep_existing_coach_response_path() {
             "Use the current attempt evidence."
         );
     }
+}
+
+#[tokio::test]
+async fn new_turn_cannot_replay_prior_reference_and_lookup_failure_keeps_current_question() {
+    let (dir, mut store, thread) = fixture();
+    store.1 = true;
+    add_comparison_material(&dir, &store);
+    let first = CoachService::run(&store, chat(&thread), || {
+        Ok(LibraryModel {
+            query: Some("urban wetlands"),
+            expect_hit: true,
+            ..Default::default()
+        })
+    })
+    .await
+    .unwrap();
+    let first_payload = first.assistant_message.structured_payload.unwrap();
+    let stale = &first_payload["librarySources"][0];
+
+    let reply = CoachService::run(&store, chat(&thread), || {
+        Ok(LibraryModel {
+            override_answer: Some(json!({
+                "answer":"I can suggest a general exercise.\n\n练习出处：\n- OLD_MATERIAL",
+                "librarySourceIds":[stale["sourceId"]],
+                "librarySources":[stale],
+                "librarySearchStatus":"found"
+            })),
+            ..Default::default()
+        })
+    })
+    .await
+    .unwrap()
+    .assistant_message;
+    assert_eq!(reply.content, "I can suggest a general exercise.");
+    let payload = reply.structured_payload.unwrap();
+    assert_eq!(payload["answer"], reply.content);
+    assert!(payload.get("librarySources").is_none());
+    assert!(payload.get("librarySearchStatus").is_none());
+
+    store.2 = true;
+    let mut mixed = chat(&thread);
+    mixed.content = "Explain question 14 and find a similar question elsewhere.".into();
+    let reply = CoachService::run(&store, mixed, || {
+        Ok(LibraryModel {
+            query: Some("urban wetlands"),
+            failure: true,
+            expect_exact: true,
+            override_answer: Some(json!({
+                "answer":"The current question is marked incorrect. Check the exact wording."
+            })),
+            ..Default::default()
+        })
+    })
+    .await
+    .unwrap()
+    .assistant_message;
+    let payload = reply.structured_payload.unwrap();
+    assert_eq!(payload["librarySearchStatus"], "unavailable");
+    assert!(payload.get("librarySources").is_none());
+    assert_eq!(
+        reply.content,
+        "The current question is marked incorrect. Check the exact wording.\n\nLocal practice library search was unavailable."
+    );
+    assert_eq!(payload["answer"], reply.content);
 }

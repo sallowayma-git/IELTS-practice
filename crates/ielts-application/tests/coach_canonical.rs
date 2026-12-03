@@ -13,7 +13,7 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 #[derive(Clone)]
-struct Store(Arc<Mutex<Connection>>, bool);
+struct Store(Arc<Mutex<Connection>>, bool, bool);
 
 fn app_error(error: impl std::fmt::Display) -> ApplicationError {
     ApplicationError::new("coach.context_invalid", error.to_string(), false)
@@ -93,6 +93,9 @@ impl PracticeLibrarySearch for Store {
         &self,
         query: SearchPracticeLibraryQuery,
     ) -> Result<PracticeLibrarySearchResult, ApplicationError> {
+        if self.2 {
+            return Err(app_error("TEST_LIBRARY_FAILURE"));
+        }
         search_practice_library(&self.0.lock().unwrap(), &query).map_err(app_error)
     }
 }
@@ -168,7 +171,7 @@ fn fixture() -> (tempfile::TempDir, Store, CoachThread) {
         },
     )
     .unwrap();
-    (dir, Store(Arc::new(Mutex::new(conn)), false), thread)
+    (dir, Store(Arc::new(Mutex::new(conn)), false, false), thread)
 }
 
 #[path="../../../developer/tests/rust/coach_evidence_flow.rs"]
