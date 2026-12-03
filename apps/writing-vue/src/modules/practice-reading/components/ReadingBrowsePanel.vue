@@ -52,8 +52,9 @@
             type="text"
             class="input search-input"
             id="exam-search-input"
-            placeholder="搜索题目..."
-            aria-label="搜索题目"
+            placeholder="搜索标题、题干或正文"
+            aria-label="搜索标题、题干或正文"
+            maxlength="160"
             data-index-action="search-exams"
             data-input-action="search-exams"
             data-input-event="keyup"
@@ -125,6 +126,7 @@
         </div>
       </div>
     </div>
+    <p v-if="searchUnavailable" class="reading-search-status" role="status">暂时无法搜索正文，仍可按题名和筛选条件查找。</p>
 
     </div>
 
@@ -136,9 +138,9 @@
     </MascotState>
     <div v-if="suiteError" class="inline-message inline-message-error" data-reading-suite-error>{{ suiteError }}</div>
     <div id="exam-list-container" class="scroll-region">
-      <div v-if="loading" class="loading">
+      <div v-if="loading || (searchPending && filteredReadingAssets.length === 0)" class="loading" role="status">
         <div class="spinner"></div>
-        <p>正在加载题目列表...</p>
+        <p>{{ loading ? '正在加载题目列表…' : '正在搜索本地阅读题库…' }}</p>
       </div>
       <MascotState
         v-else-if="filteredReadingAssets.length === 0"
@@ -172,7 +174,26 @@
               >{{ frequencyTagOf(asset).label }}</span>
               <span v-if="asset.pdfOnly" class="tag tag-info">PDF</span>
             </div>
-            <h4 class="reading-card__title">{{ asset.title }}</h4>
+            <h4 class="reading-card__title">
+              <template v-for="(part, index) in searchParts(asset.title, asset.librarySearchHit?.kind === 'title' ? asset.librarySearchHit.matchText : '')" :key="index">
+                <mark v-if="part.highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+              </template>
+            </h4>
+            <button
+              v-if="asset.librarySearchHit && asset.librarySearchHit.kind !== 'title' && !customSuiteDraft"
+              class="reading-card__match"
+              type="button"
+              data-reading-search-hit
+              :data-reading-search-locator="asset.librarySearchHit.locator"
+              @click="$emit('browse-primary-action', asset)"
+            >
+              <span class="reading-card__match-label">{{ asset.librarySearchHit.kind === 'passage' ? '正文' : '题干' }}</span>
+              <span>
+                <template v-for="(part, index) in searchParts(asset.librarySearchHit.excerpt, asset.librarySearchHit.matchText)" :key="index">
+                  <mark v-if="part.highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+                </template>
+              </span>
+            </button>
             <div v-if="questionKindTags(asset).length" class="reading-card__kinds">
               <span
                 v-for="kind in questionKindTags(asset)"
@@ -274,6 +295,7 @@ import { ref } from 'vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { normalizeCategory, normalizeFrequency } from '../browseFilters.js'
 import { questionKindTags } from '../readingTags.js'
+import { searchParts } from '../readingSearchFocus.js'
 
 const selectionCollapsed = ref(false)
 
@@ -291,6 +313,8 @@ defineProps({
   error: { type: String, default: '' },
   suiteError: { type: String, default: '' },
   loading: { type: Boolean, default: false },
+  searchPending: { type: Boolean, default: false },
+  searchUnavailable: { type: Boolean, default: false },
   filteredReadingAssets: { type: Array, required: true },
   customSuiteDraft: { type: Object, default: null },
   customSuiteCurrentCategory: { type: String, required: true },
@@ -410,6 +434,24 @@ function handleBrowseRememberPositionChange(event) {
 }
 
 .reading-card__kinds { display: flex; flex-wrap: wrap; gap: var(--anth-space-1); min-width: 0; }
+.reading-search-status { color: var(--anth-ink-muted); margin: 0; }
+.reading-card__match {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--anth-card-border);
+  border-radius: var(--anth-radius-xs);
+  background: transparent;
+  color: var(--anth-ink);
+  text-align: left;
+  font: inherit;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.reading-card__match:hover { border-color: var(--anth-rule-strong); }
+.reading-card__match-label { color: var(--anth-ink-muted); font-size: var(--anth-text-tag-size); }
+.reading-card mark { background: #ffe08a; color: #3b2605; border-radius: 2px; }
 
 .reading-card__kind {
   display: inline-flex;

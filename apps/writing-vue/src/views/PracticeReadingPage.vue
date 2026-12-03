@@ -237,6 +237,9 @@
         @question-input="handleQuestionInput"
         @locate-answer="locateAnswer"
       >
+        <template v-if="submission?.attemptId && asset?.sourceKind === 'builtin'" #review-tools>
+          <ReadingSimilarPractice :key="submission.attemptId" :attempt-id="submission.attemptId" />
+        </template>
         <ReadingReviewPanel
           :submission="submission"
           :payload="payload"
@@ -364,6 +367,7 @@ import ReadingCoachPanel from '@/modules/practice-reading/components/ReadingCoac
 import ReadingPassagePane from '@/modules/practice-reading/components/ReadingPassagePane.vue'
 import ReadingQuestionPane from '@/modules/practice-reading/components/ReadingQuestionPane.vue'
 import ReadingReviewPanel from '@/modules/practice-reading/components/ReadingReviewPanel.vue'
+import ReadingSimilarPractice from '@/modules/practice-reading/components/ReadingSimilarPractice.vue'
 import ReadingDictionaryBubble from '@/modules/practice-reading/components/ReadingDictionaryBubble.vue'
 import SuitePassageNav from '@/modules/reading-unified/components/SuitePassageNav.vue'
 import UnifiedExamHeader from '@/modules/reading-unified/components/UnifiedExamHeader.vue'
@@ -384,6 +388,7 @@ import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useReadingCoach } from '@/modules/practice-reading/useReadingCoach'
 import { useReadingHighlights } from '@/modules/practice-reading/useReadingHighlights'
 import { normalizeComparableText } from '@/modules/practice-reading/readingHighlightCore.js'
+import { focusReadingSearchMatch } from '@/modules/practice-reading/readingSearchFocus.js'
 import { useReadingModeFlow } from '@/modules/practice-reading/useReadingModeFlow'
 import { applyMemorizeLocatorHighlights, clearMemorizeLocatorHighlights } from '@/modules/practice-reading/memorizeLocators.js'
 import { readSelectedContext } from '@/modules/practice-reading/selectionContext.js'
@@ -1272,6 +1277,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  clearReadingSearchFocus?.()
   pageAlive.value = false
   assetLoadGeneration++
   // Leaving the page closes the coach stream; a late reply must not land in a
@@ -1333,11 +1339,22 @@ watch(
   { flush: 'post' }
 )
 
+let clearReadingSearchFocus
+
+function updateReadingSearchFocus() {
+  clearReadingSearchFocus?.()
+  clearReadingSearchFocus = route.name === 'PracticeReading' && shellRef.value
+    ? focusReadingSearchMatch(shellRef.value, route.query, asset.value?.fingerprint)
+    : undefined
+}
+
 async function loadAsset() {
   if (!pageAlive.value) return
   const generation = ++assetLoadGeneration
   const isCurrent = () => pageAlive.value && generation === assetLoadGeneration
   examReady.value = false
+  clearReadingSearchFocus?.()
+  clearReadingSearchFocus = undefined
   detachHighlightDocumentListeners()
   draftQueue.reset()
   tauriAttemptId = ''
@@ -1504,6 +1521,7 @@ async function loadAsset() {
       // A draft paused by the student reopens paused.
       startPracticeTimer()
     }
+    updateReadingSearchFocus()
   }
 }
 
@@ -2197,6 +2215,12 @@ function getQuestionKindLabel(kind) {
 
 <style src="../modules/reading-unified/styles/unified.css"></style>
 <style src="../modules/practice-reading/styles/host-extras.css"></style>
+<style>
+::highlight(reading-library-match) { background: #ffe08a; color: #3b2605; }
+@supports not selector(::highlight(reading-library-match)) {
+  [data-reading-library-focus] { outline: 2px solid #d79d26; outline-offset: 3px; }
+}
+</style>
 <style scoped>
 /* Fixed full-viewport mount: the exam owns the window, escaping the SPA
    shell padding (the skin itself lays out header/sub-header/shell/nav). */

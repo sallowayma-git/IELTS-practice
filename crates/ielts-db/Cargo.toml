@@ -38,6 +38,14 @@ tempfile = "3"
 name = "practice_library_search"
 path = "../../developer/tests/rust/practice_library_search.rs"
 
+[[test]]
+name = "reading_browse_search"
+path = "../../developer/tests/rust/reading_browse_search.rs"
+
+[[test]]
+name = "practice_reading_similarity"
+path = "../../developer/tests/rust/practice_reading_similarity.rs"
+
 [[bench]]
 name = "m2_1_projection"
 path = "../../developer/tests/benchmarks/m2_1_projection/src/main.rs"

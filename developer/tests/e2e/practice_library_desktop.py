@@ -21,6 +21,7 @@ from practice_library_baseline import FIXTURE, load_json
 
 
 TOOL = "search_practice_library"
+SIMILAR = "recommend_similar_practice"
 CURRENT = "p1-high-01"
 ATTEMPT = "library-qa-reading-attempt"
 ANSWER = "Packaged library replay response."
@@ -233,14 +234,17 @@ def replay_coach(driver, app_data, provider, cases):
         provider.tool = "get_question_evidence" if same else TOOL
         provider.arguments = {"questionIds": [same]} if same else {"query": case["query"]}
         previous_requests = len(provider.requests)
-        visible = ask_ui(driver, case["query"], answer_count(driver))
+        prompt = case["query"] if same or provider.baseline else "Find a similar exercise from a different practice material: " + case["query"]
+        visible = ask_ui(driver, prompt, answer_count(driver))
         advertised = [t["function"]["name"] for t in provider.requests[previous_requests].get("tools", [])]
-        require((TOOL in advertised) != provider.baseline, f"unexpected exposed search: {advertised}")
+        require((TOOL in advertised) == (not same and not provider.baseline), f"unexpected exposed search: {advertised}")
+        require(SIMILAR not in advertised, f"topic or same-question prompt got similar exercises: {advertised}")
         result = provider.results[-1]
         if same:
             require(result is not None and '"q1"' in json.dumps(result) and "viii" in json.dumps(result, ensure_ascii=False),
                     f"same-attempt q1 answer evidence missing: {result}")
-            rows.append({"id": case["id"], "source": CURRENT, "questionId": same, "attemptBound": True})
+            rows.append({"id": case["id"], "source": CURRENT, "questionId": same, "attemptBound": True,
+                         "crossMaterialTools": False})
         elif provider.baseline:
             require(result is None, f"baseline unexpectedly searched the library: {result}")
             rows.append({"id": case["id"], "searchAvailable": False})
@@ -316,6 +320,89 @@ def assert_exact_lookup(driver, app_data, provider):
     return {"assetId": CURRENT, "questionId": "q1", "locator": hits[0]["locator"], "revision": hits[0]["revision"]}
 
 
+def type_search(driver, selector, value):
+    wait_for_value(driver, """
+        const input = document.querySelector(arguments[0]);
+        if (!input || input.getClientRects().length === 0) return false;
+        input.value = arguments[1];
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+        return true;
+    """, args=[selector, value], label=f"type {value}")
+
+
+def assert_reading_browser(driver):
+    driver.script("location.hash = '#/?view=browse'")
+    type_search(driver, "#exam-search-input", "Han Dynasty")
+    card = "[data-reading-asset-id=p1-high-90]"
+    hit = wait_for_value(driver, f"""
+        const card = document.querySelector('{card}');
+        const hit = card?.querySelector('[data-reading-search-hit]');
+        return hit && {{ locator: hit.dataset.readingSearchLocator, mark: hit.querySelector('mark')?.textContent }};
+    """, label="actual Han Dynasty result")
+    require(hit == {"locator": "questionGroups/group-1/bodyHtml/4", "mark": "Han Dynasty"}, str(hit))
+    driver.script("document.querySelector('[data-library-part=P2]').click()")
+    wait_for_value(driver, f"return !document.querySelector('{card}')", label="P2 filter removes P1 match")
+    driver.script("document.querySelector('[data-library-part=P1]').click()")
+    wait_for_value(driver, f"""
+        const button = document.querySelector('{card} [data-reading-search-hit]');
+        if (!button) return false;
+        button.click();
+        return true;
+    """, label="open highlighted reading result")
+    landing = wait_for_value(driver, """
+        const focused = document.querySelector('[data-reading-library-focus]');
+        if (!focused) return null;
+        const highlight = CSS.highlights.get('reading-library-match');
+        const range = highlight && [...highlight][0];
+        const rect = focused.getBoundingClientRect();
+        const viewport = document.querySelector('#right').getBoundingClientRect();
+        return { path: location.hash.split('?')[0], locator: focused.dataset.readingLibraryFocus,
+                 text: range?.toString(), visible: rect.top < viewport.bottom && rect.bottom > viewport.top };
+    """, label="land on visible Han Dynasty question stem")
+    require(landing == {"path": "#/reading/p1-high-90", "locator": hit["locator"],
+                        "text": "Han Dynasty", "visible": True}, str(landing))
+    return landing
+
+
+def assert_writing_browser(driver):
+    driver.script("location.hash = '#/topics'")
+    type_search(driver, "#topic-search", "consumers are much less influenced by advertising")
+    return wait_for_value(driver, """
+        const titles = [...document.querySelectorAll('.topic-card')].map(node => node.textContent.trim());
+        return titles.length === 1 && titles[0].includes('less influenced by advertising');
+    """, label="existing writing topic search matches the bundled prompt")
+
+
+def assert_review_similar(driver, provider):
+    provider.tool = SIMILAR
+    provider.arguments = {}
+    start = len(provider.requests)
+    answer = ask_ui(driver, "Can you give me another exercise like this?", answer_count(driver))
+    names = {tool["function"]["name"] for tool in provider.requests[start]["tools"]}
+    require(SIMILAR in names and TOOL not in names, f"generic request advertised wrong cross-material tools: {names}")
+    similar = provider.results[-1]["hits"]
+    require(similar and similar[0]["assetId"] != CURRENT and similar[0]["title"] in answer, f"invalid Coach similar response: {similar}")
+    recommended = similar[0]["assetId"]
+    driver.script("document.querySelector('#reading-coach-close').click()")
+    wait_for_value(driver, """
+        const button = document.querySelector('[data-reading-similar-practice] button');
+        if (!button) return false;
+        button.click();
+        return true;
+    """, label="open saved attempt's similar exercises")
+    ui = wait_for_value(driver, """
+        const item = document.querySelector('[data-similar-practice-asset]');
+        if (!item) return null;
+        const detail = item.parentElement.querySelector('details');
+        return { assetId: item.dataset.similarPracticeAsset, href: item.getAttribute('href'),
+                 excerpts: detail.querySelectorAll('blockquote').length };
+    """, label="actual similar practice card and rationale")
+    require(ui["assetId"] == recommended and ui["excerpts"] == 2 and "focusRevision=" in ui["href"], str(ui))
+    driver.script("document.querySelector('[data-similar-practice-asset]').click()")
+    wait_for_value(driver, "return !!document.querySelector('[data-reading-library-focus]')", label="open similar practice excerpt")
+    return ui
+
+
 def assert_workspace_scope(driver, installation, provider):
     provider.tool = None
     (installation / "agent-workspace").mkdir()
@@ -342,11 +429,15 @@ def replay(driver, app_data, installation, provider, baseline):
         counts = read_counts(app_data)
         started = time.monotonic()
         rows = replay_coach(driver, app_data, provider, cases)
+        similar = None if baseline else assert_review_similar(driver, provider)
         rows.extend(replay_attempt_review(driver, app_data, provider, cases))
         exact = None if baseline else assert_exact_lookup(driver, app_data, provider)
         workspace = assert_workspace_scope(driver, installation, provider)
+        reading_browser = None if baseline else assert_reading_browser(driver)
+        writing_browser = None if baseline else assert_writing_browser(driver)
         return {"baseline": baseline, "bundledMaterials": counts, "cases": rows,
                 "explicitQuestionLookup": exact, "workspaceScopeVerified": workspace,
+                "readingBrowser": reading_browser, "writingBrowser": writing_browser, "similarPractice": similar,
                 "wallSeconds": round(time.monotonic() - started, 3)}
     finally:
         cleanup_test_ai_config(driver, config_id)

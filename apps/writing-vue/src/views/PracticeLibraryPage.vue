@@ -87,6 +87,8 @@
       :error="error"
       :suite-error="suiteError"
       :loading="loading"
+      :search-pending="searchPending"
+      :search-unavailable="searchUnavailable"
       :filtered-reading-assets="filteredReadingAssets"
       :custom-suite-draft="customSuiteDraft"
       :custom-suite-current-category="customSuiteCurrentCategory"
@@ -204,7 +206,7 @@ import { LIBRARY_LOAD_FAILURE, libraryFailureMessage } from '@/modules/practice-
 import { useReadingLibrary } from '@/modules/practice-reading/useReadingLibrary'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { createEndless, createMemorize } from '@/api/modes-repository.js'
-import { getReadingPdfDataUrl, pickReadingPracticeAsset } from '@/api/reading-repository.js'
+import { getReadingPdfDataUrl, pickReadingPracticeAsset, searchReadingLibrary } from '@/api/reading-repository.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -258,6 +260,10 @@ const frequencyFilter = ref('all')
 const hotlistOnly = ref(false)
 const keyword = ref('')
 const sortMode = ref('default')
+const searchHits = ref([])
+const searchPending = ref(false)
+const searchUnavailable = ref(false)
+const searchQuery = computed(() => keyword.value.trim().replace(/\s+/g, ' '))
 const browsePreferencePanelOpen = ref(false)
 const browseRememberPosition = ref(readBrowseRememberPosition())
 const clockOpen = ref(false)
@@ -305,18 +311,49 @@ const browseTitle = computed(() => {
 const questionKind = computed(() => typeof route.query.kind === 'string' ? route.query.kind : '')
 const questionKindLabel = computed(() => QUESTION_KIND_LABELS[questionKind.value] || questionKind.value)
 
+watch([activeView, searchQuery, sourceFilter, () => Boolean(customSuiteDraft.value)], ([view, query, source, assembling], _, onCleanup) => {
+  searchHits.value = []
+  searchUnavailable.value = false
+  searchPending.value = view === 'browse' && Boolean(query) && (assembling || ['all', 'local'].includes(source))
+  if (!searchPending.value) return
+
+  let current = true
+  const timer = setTimeout(async () => {
+    try {
+      const hits = await searchReadingLibrary(query)
+      if (current) searchHits.value = hits
+    } catch {
+      if (current) searchUnavailable.value = true
+    } finally {
+      if (current) searchPending.value = false
+    }
+  }, 160)
+  onCleanup(() => {
+    current = false
+    clearTimeout(timer)
+  })
+})
+
 const filteredReadingAssets = computed(() => {
   const local = readingAssets.value.filter(a => !a.id.startsWith('jiufen-reading-') && !a.id.startsWith('idictation-reading-'))
   const cards = customSuiteDraft.value ? local.filter(a => hasReadingPracticePayload(a) && ['P1','P2','P3'].includes(a.category) && (suiteSourceScope.value === 'all' || a.sourceKind === suiteSourceScope.value)) : [...local, ...onlineReading.value, ...readerCards.value, ...examCards.value].filter(a => sourceFilter.value === 'all' || (a.provider || 'local') === sourceFilter.value)
-  return filterReadingAssets(cards, {
+  const eligible = filterReadingAssets(cards, {
     questionKind: questionKind.value,
-    keyword: keyword.value,
     selectedType: selectedType.value,
     selectedCategory: selectedCategory.value,
     frequencyFilter: frequencyFilter.value,
     hotlistOnly: hotlistOnly.value,
     sortMode: sortMode.value
   })
+  if (!searchQuery.value) return eligible
+  const metadataMatches = new Set(filterReadingAssets(eligible, { keyword: searchQuery.value }).map(asset => asset.id))
+  const hits = new Map(searchHits.value.map(hit => [hit.assetId, hit]))
+  const assets = eligible
+    .filter(asset => metadataMatches.has(asset.id) || (!asset.provider && hits.has(asset.id)))
+    .map(asset => ({ ...asset, librarySearchHit: !asset.provider ? hits.get(asset.id) : undefined }))
+  if (sortMode.value !== 'default') return assets
+  const ranks = new Map(searchHits.value.map((hit, index) => [hit.assetId, index]))
+  return assets.sort((left, right) => (ranks.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(right.id) ?? Number.MAX_SAFE_INTEGER))
 })
 
 const htmlAssetCount = computed(() => readingAssets.value.filter(hasReadingPracticePayload).length)
@@ -559,9 +596,17 @@ function startReading(asset) {
     return
   }
   saveBrowsePosition(asset)
+  const hit = asset.librarySearchHit
+  const query = hit && hit.locator !== 'title' ? {
+    focusSearch: hit.locator,
+    focusText: hit.matchText,
+    focusExcerpt: hit.excerpt,
+    focusRevision: hit.revision
+  } : {}
   router.push({
     name: 'PracticeReading',
-    params: { assetId: asset.id }
+    params: { assetId: asset.id },
+    query
   })
 }
 
