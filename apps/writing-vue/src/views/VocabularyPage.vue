@@ -10,12 +10,14 @@
             </p>
           </div>
           <div v-if="!managing" class="page-header-actions">
-            <select :value="studyListId" class="input" aria-label="切换学习词库" :disabled="loading || adding || sessionPanel?.hasPendingSaves"
-              @change="selectStudyList($event.target.value)">
+            <select :value="requestedListId || studyListId" class="input" aria-label="切换学习词库" :disabled="loading || sessionPanel?.hasPendingSaves"
+              @change="changeStudyList">
               <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
             </select>
             <button v-if="!preferNew && !finished && sessionItems.length && counts.fresh" class="btn btn-ghost" type="button"
               :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="continueLearning">只学新词</button>
+            <button v-if="preferNew && !finished && counts.due" class="btn btn-ghost" type="button"
+              :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="selectStudyList(studyListId)">开始复习<template v-if="studyPlan.notify">（{{ counts.due }}）</template></button>
             <button class="btn btn-secondary" type="button" :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="openManagement">词库管理</button>
           </div>
         </div>
@@ -41,11 +43,11 @@
         </details>
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
         <VocabularyManagementPanel :initial-list-id="studyListId" :mastery-count="studyPlan.masteryCount"
-          :initial-tool="readingSourcesRequested ? 'reading-sources' : ''"
+          :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" :initial-import-file="initialImportFile"
           @close="returnToStudy" @changed="onManagementChanged" @study="studySelection" @restored="onProgressRestored" />
       </template>
 
-      <div v-show="!managing" class="vocabulary-study">
+      <div v-show="!managing" class="vocabulary-study" :inert="adding">
         <p v-if="loading" class="section-meta" role="status">正在准备今天的单词…</p>
         <section v-else-if="error" class="card vocabulary-state" role="alert">
           <h2>暂时无法读取生词</h2>
@@ -66,7 +68,7 @@
           :review-limit="studyPlan.reviewLimit"
           :batch-size="Math.min(studyPlan.reviewLimit, BATCH_SIZE)"
           @updated="applyUpdatedItem"
-          @finished="finished = true"
+          @finished="finishStudy"
         />
         <section v-else class="card vocabulary-state">
           <h2>{{ studyItems.length ? '当前没有待复习的单词' : '还没有要学的单词' }}</h2>
@@ -74,6 +76,10 @@
           <button v-if="counts.fresh" class="btn btn-primary" type="button" :disabled="adding" @click="continueLearning">
             {{ adding ? '正在准备新词…' : '继续学新词' }}
           </button>
+          <label v-else-if="!studyItems.length" class="btn btn-primary">
+            <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv" aria-label="导入生词文件" @change="importFromEmptyList">
+            导入词表文件
+          </label>
         </section>
         <div v-if="finished && sessionItems.length && !loading && !error && (counts.due || counts.fresh)" class="vocabulary-next">
           <button v-if="counts.due" class="btn btn-primary" type="button" :disabled="adding" @click="selectStudyList(studyListId)">
@@ -105,6 +111,7 @@ import { BATCH_SIZE, buildQueue } from '@/modules/vocabulary/vocabSessionCore.js
 import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
 import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan } from '@/modules/vocabulary/vocabStudyPlan.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
+import { createVocabularyListSwitch } from '@/modules/vocabulary/vocabListSwitch.js'
 import VocabularyManagementPanel from '@/modules/vocabulary/components/VocabularyManagementPanel.vue'
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
 
@@ -127,6 +134,8 @@ const sessionPanel = ref(null)
 const preferNew = ref(false)
 const studyItems = ref([])
 const studyListId = ref('default')
+const requestedListId = ref('')
+const initialImportFile = ref(null)
 const customLists = ref([])
 const libraryItems = ref([])
 const listCounts = computed(() => studyListCounts(libraryItems.value, customLists.value))
@@ -147,6 +156,7 @@ const actionError = ref('')
 let alive = true
 let loadGeneration = 0
 let refreshOnClose = false
+let pendingListSwitches = 0
 
 const counts = computed(() => vocabCounts(studyItems.value, Date.now()))
 const masteredCount = computed(() => studyItems.value.filter(item =>
@@ -245,24 +255,56 @@ async function studySelection(_rows, _title, listId) {
 }
 
 async function selectStudyList(listId, newOnly = false) {
-  if (loading.value || adding.value || sessionPanel.value?.hasPendingSaves) return false
+  if (loading.value || sessionPanel.value?.hasPendingSaves) return false
+  pendingListSwitches++
   adding.value = true
   actionError.value = ''
   try {
-    const rows = await refreshItems()
-    if (!rows) return false
-    const [selection, lists] = await Promise.all([loadStudyList(listId, rows), loadCustomVocabLists()])
-    await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)
+    const selection = await switchStudyList(listId)
+    if (!selection) {
+      if (alive) actionError.value = '该词表已不可用。'
+      return false
+    }
     if (!alive) return false
     studyListId.value = selection.listId
-    customLists.value = lists
+    customLists.value = selection.lists
+    actionError.value = ''
     beginSession(selection.items, selection.title, newOnly)
     return true
   } catch {
     actionError.value = '暂时无法切换词库，请重试。'
     return false
   } finally {
-    adding.value = false
+    adding.value = --pendingListSwitches > 0
+  }
+}
+
+const switchStudyList = createVocabularyListSwitch(async listId => {
+  if (!alive) return null
+  const rows = await refreshItems()
+  if (!rows || !alive) return null
+  const [selection, lists] = await Promise.all([loadStudyList(listId, rows), loadCustomVocabLists()])
+  return alive ? { ...selection, lists } : null
+}, listId => preferences.setDurable(ACTIVE_LIST_KEY, listId))
+
+async function changeStudyList(event) {
+  const select = event.target
+  const listId = select.value
+  requestedListId.value = listId
+  await selectStudyList(listId)
+  if (!adding.value && alive) {
+    requestedListId.value = ''
+    select.value = studyListId.value
+  }
+}
+
+function importFromEmptyList(event) {
+  const input = event.target
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) {
+    openManagement()
+    initialImportFile.value = file
   }
 }
 
@@ -272,6 +314,7 @@ function resetPlanDraft() {
 }
 
 function openManagement() {
+  initialImportFile.value = null
   resetPlanDraft()
   planNotice.value = ''
   managing.value = true
@@ -344,6 +387,11 @@ async function onProgressRestored() {
 
 async function continueLearning() {
   await selectStudyList(studyListId.value, true)
+}
+
+function finishStudy() {
+  finished.value = true
+  if (route.query.from === 'more') void router.push({ path: '/', query: { view: 'more' } })
 }
 
 onMounted(initialize)

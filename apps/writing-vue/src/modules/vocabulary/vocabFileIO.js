@@ -97,6 +97,10 @@ export function parseVocabularyFile(filename, text) {
   const source = text.replace(/^\uFEFF/, '')
   const delimiter = /\.csv$/i.test(filename) ? csvDelimiter(source) : '\t'
   const payload = /\.json$/i.test(filename) ? JSON.parse(source) : parseDelimited(source, delimiter)
+  return parseWordList(payload)
+}
+
+function parseWordList(payload) {
   rejectV1Progress(payload)
   if (isProgressEnvelope(payload)) throw new Error('请使用「恢复学习进度」打开此备份。')
   const entries = Array.isArray(payload) ? payload : payload?.words ?? payload?.entries
@@ -122,6 +126,17 @@ export function parseVocabularyFile(filename, text) {
   }
   if (!terms.size) throw new Error('文件中没有找到有效词条。')
   return terms
+}
+
+export function parseVocabularyImport(filename, text) {
+  if (!/\.json$/i.test(filename)) return { entries: parseVocabularyFile(filename, text) }
+  const payload = JSON.parse(text.replace(/^\uFEFF/, ''))
+  rejectV1Progress(payload)
+  const envelopes = legacyBackupEnvelopes(payload)
+  if (envelopes || isProgressEnvelope(payload)) {
+    return { progress: progressFromPayload(payload), backup: envelopes ? payload : null }
+  }
+  return { entries: parseWordList(payload) }
 }
 
 export function stageVocabularyImport(entries, canonicalItems, listItems) {
@@ -172,7 +187,10 @@ function rejectV1Progress(payload) {
 }
 
 export function parseVocabularyProgress(text) {
-  const payload = JSON.parse(text.replace(/^\uFEFF/, ''))
+  return progressFromPayload(JSON.parse(text.replace(/^\uFEFF/, '')))
+}
+
+function progressFromPayload(payload) {
   rejectV1Progress(payload)
   const envelopes = legacyBackupEnvelopes(payload)
   if (envelopes && typeof envelopes === 'object') return legacyVocabularyProgress(envelopes)

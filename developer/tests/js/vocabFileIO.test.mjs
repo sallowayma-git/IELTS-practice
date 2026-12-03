@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyProgress, projectLegacyReadingPhonetic, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
+import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyImport, parseVocabularyProgress, projectLegacyReadingPhonetic, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
 import { DEFAULT_VOCAB_STUDY_PLAN, mergeVocabStudyPlanEdits } from '../../../apps/writing-vue/src/modules/vocabulary/vocabStudyPlan.js'
 
 test('wordlist import stages additions separately from changes to the selected list', () => {
@@ -119,6 +119,18 @@ test('an acknowledged empty legacy default is restored as explicitly cleared', (
     assert.equal(progress.lists[0].cleared, true)
     assert.deepEqual(progress.lists[0].words, [])
   }
+})
+
+test('the general import can route wordlists, progress and full backups independently of the file name', () => {
+  const file = 'selected.json'
+  const words = [{ word: 'alpha', meaning: 'A' }]
+  assert.equal(parseVocabularyImport(file, JSON.stringify(words)).entries.get('alpha').definition, 'A')
+  const progress = { type: 'progress', version: '2', listId: 'custom', config: {}, words }
+  assert.equal(parseVocabularyImport(file, JSON.stringify(progress)).progress.listId, 'custom')
+  const backup = { envelopes: { 'vocab.words': { data: words } } }
+  const imported = parseVocabularyImport(file, JSON.stringify(backup))
+  assert.equal(imported.progress.lists[0].listId, 'default')
+  assert.deepEqual(imported.backup, backup)
 })
 
 test('our progress export is readable with missing definitions and normalizes or omits IPA', () => {

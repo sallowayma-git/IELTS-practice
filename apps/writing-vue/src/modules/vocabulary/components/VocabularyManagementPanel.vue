@@ -24,9 +24,9 @@
         </button>
         <button class="btn btn-secondary" type="button" @click="tool = 'synonym'">爱听写同义替换</button>
         <button class="btn btn-secondary" type="button" :disabled="loading" @click="tool = 'reading-sources'">阅读生词来源</button>
-        <label class="btn btn-secondary file-import" :class="{ 'is-disabled': !canImportWords }">
+        <label class="btn btn-secondary file-import" :class="{ 'is-disabled': !canPickImport }">
           <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv,application/json,text/plain,text/csv"
-            aria-label="导入词表文件" :disabled="!canImportWords" @change="importFile">
+            aria-label="导入词表文件" :disabled="!canPickImport" @change="importFile">
           导入词表文件
         </label>
         <label class="btn btn-secondary file-import" :class="{ 'is-disabled': Boolean(mutating || loading) }">
@@ -229,7 +229,7 @@ import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTaur
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { hasReadingVocabBackup, prepareReadingVocabImport } from '../readingVocabBackup.js'
-import { buildShareableWordList, buildVocabularyProgress, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
+import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
@@ -243,7 +243,8 @@ import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkm
 const props = defineProps({
   initialListId: { type: String, default: 'default' },
   masteryCount: { type: Number, default: 4 },
-  initialTool: { type: String, default: '' }
+  initialTool: { type: String, default: '' },
+  initialImportFile: { type: File, default: null }
 })
 const emit = defineEmits(['close', 'changed', 'study', 'restored'])
 const preferences = useTauriPreferences()
@@ -312,7 +313,7 @@ const builtInList = computed(() => scopes.find(entry => entry.id === scope.value
 const namedList = computed(() => namedLists.value.find(list => list.id === scope.value))
 const canEditScope = computed(() => Boolean(namedList.value || builtInList.value?.editable))
 const canEditWordDetails = computed(() => Boolean(builtInList.value?.tag || namedList.value))
-const canImportWords = computed(() => canEditWordDetails.value && !mutating.value && !loading.value && !loadError.value)
+const canPickImport = computed(() => !mutating.value && !loading.value && !loadError.value)
 const masteryTarget = computed(() => {
   const configured = plan.value.lists?.[studyListId.value]?.masteryCount
   return Number.isInteger(configured) && configured >= 1 && configured <= 10 ? configured : props.masteryCount
@@ -372,7 +373,10 @@ const pageCount = computed(() => Math.max(1, Math.ceil(rows.value.length / PAGE_
 const visibleRows = computed(() => rows.value.slice(page.value * PAGE_SIZE, (page.value + 1) * PAGE_SIZE))
 watch(pageCount, count => { if (page.value >= count) page.value = count - 1 })
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  if (mounted && props.initialImportFile) await stagePickedFile(props.initialImportFile)
+})
 onBeforeUnmount(() => { mounted = false; loadGeneration++ })
 
 async function load() {
@@ -622,10 +626,21 @@ async function importFile(event) {
   const input = event.target
   const file = input.files?.[0]
   input.value = ''
-  if (!file || !canImportWords.value || !startMutation('file')) return
+  if (file) await stagePickedFile(file)
+}
+
+async function stagePickedFile(file) {
+  if (!canPickImport.value || !startMutation('file')) return
   try {
+    if (file.size > 16_000_000) throw new Error('文件超出 16 MB。')
+    const { entries, progress, backup } = parseVocabularyImport(file.name, await file.text())
+    if (!mounted) return
+    if (progress) {
+      showProgressRestore(progress, backup)
+      return
+    }
+    if (!canEditWordDetails.value) throw new Error('请选择要导入的本地词表。')
     if (file.size > 2_000_000) throw new Error('词表文件超出 2 MB。')
-    const entries = parseVocabularyFile(file.name, await file.text())
     const batch = stageVocabularyImport(entries, allItems.value, scopedItems.value)
     pendingImport.value = { listId: studyListId.value, tag: builtInList.value?.tag, title: scopeTitle.value, batch }
     importDialog.value?.showModal()
@@ -720,19 +735,20 @@ async function prepareProgressRestore(event) {
     if (file.size > 16_000_000) throw new Error('进度备份超出 16 MB。')
     const text = await file.text()
     const progress = parseVocabularyProgress(text)
-    if (progress.lists) {
-      const backup = JSON.parse(text.replace(/^\uFEFF/, ''))
-      if (hasReadingVocabBackup(backup)) {
-        progress.readingImport = { id: crypto.randomUUID(), ...prepareReadingVocabImport(backup) }
-      }
-    }
-    pendingProgress.value = progress
-    progressDialog.value?.showModal()
+    if (mounted) showProgressRestore(progress, progress.lists ? JSON.parse(text.replace(/^\uFEFF/, '')) : null)
   } catch (failure) {
     actionError.value = failure instanceof SyntaxError ? '进度备份 JSON 无效。' : (failure.message || '无法读取进度备份。')
   } finally {
     mutating.value = ''
   }
+}
+
+function showProgressRestore(progress, backup) {
+  if (backup && hasReadingVocabBackup(backup)) {
+    progress.readingImport = { id: crypto.randomUUID(), ...prepareReadingVocabImport(backup) }
+  }
+  pendingProgress.value = progress
+  progressDialog.value?.showModal()
 }
 
 function cancelProgressRestore() {
