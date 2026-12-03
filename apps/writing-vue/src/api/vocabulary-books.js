@@ -8,6 +8,7 @@ export const listBookWords = (bookId, unitId, limit, offset) =>
 export const initializeCoreVocabulary = () => invokeCommand('vocab_initialize_core')
 
 export const restoreVocabularyProgress = progress => invokeCommand('vocab_restore_progress', { progress })
+export const mergeVocabularyWordList = (listId, entries) => invokeCommand('vocab_merge_wordlist', { listId, entries })
 
 export const recordListeningSpelling = (attemptId, entries) =>
   invokeCommand('vocab_record_listening_spelling', { attemptId, entries })

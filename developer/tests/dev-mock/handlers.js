@@ -1396,6 +1396,57 @@ export function createHandlers(state, host) {
     vocab_books: () => bare([]),
     vocab_book_units: () => bare([]),
     vocab_book_words: () => bare([]),
+    vocab_merge_wordlist: ({ listId, entries }) => {
+      const tags = { default: 'ielts-core', custom: 'custom', listening: 'listening',
+        'spelling-errors-p1': 'listening-spelling-p1', 'spelling-errors-p4': 'listening-spelling-p4',
+        'spelling-errors-master': 'listening-spelling', 'reading-highlights': 'reading' }
+      const tag = Object.hasOwn(tags, listId) ? tags[listId] : null
+      const setting = (namespace, key) => state.settings.find(row => row.namespace === namespace && row.key === key)
+      const collections = clone(setting('frontend-preferences', 'vocabulary-custom-lists')?.value || [])
+      const named = collections.find(list => list.id === listId)
+      if (!tag && !named) throw fail('vocab.wordlist', '目标词表已不可用')
+      const normalized = entries.map(entry => entry.term.trim().toLowerCase().replace(/^[\s.,;:!?"'()[\]“”‘’]+|[\s.,;:!?"'()[\]“”‘’]+$/gu, ''))
+      if (!entries.length || entries.length > 5000 || normalized.some(term => !term || term.length > 200)
+          || new Set(normalized).size !== entries.length
+          || entries.some(entry => entry.freq != null && (!Number.isFinite(entry.freq) || entry.freq < 0 || entry.freq > 1))) {
+        throw fail('vocab.wordlist', '词表包含无效或重复词条')
+      }
+      const now = new Date().toISOString()
+      const content = clone(setting('vocabulary-list-content', listId)?.value || {})
+      const order = tag ? (setting('vocabulary-list-order', listId)?.value || []).slice() : named.members.slice()
+      const itemsByTerm = new Map([...vocabulary.values()].map(item => [item.normalizedTerm, item]))
+      const counts = { added: 0, updated: 0, unchanged: 0 }
+      entries.forEach((entry, index) => {
+        const term = normalized[index]
+        const old = itemsByTerm.get(term)
+        const item = old || { id: idFrom('vocab'), term: entry.term.trim(), normalizedTerm: term,
+          definition: entry.definition, phonetic: entry.phonetic, example: entry.example, tags: [], createdAt: now, updatedAt: now }
+        const member = tag ? item.tags.includes(tag) : order.includes(item.id)
+        const patch = Object.fromEntries(['definition', 'phonetic', 'example', 'freq'].flatMap(key => {
+          const incoming = typeof entry[key] === 'string' ? entry[key].trim() : entry[key]
+          const original = content[item.id] || {}
+          const existing = Object.hasOwn(original, key) ? original[key] : item[key]
+          return incoming != null && incoming !== '' && incoming !== existing ? [[key, incoming]] : []
+        }))
+        if (!member) order.push(item.id)
+        if (!member && tag) item.tags = [...item.tags, tag]
+        if (Object.keys(patch).length) content[item.id] = { ...content[item.id], ...patch }
+        vocabulary.set(item.id, item)
+        counts[!member ? 'added' : Object.keys(patch).length ? 'updated' : 'unchanged']++
+      })
+      const put = (namespace, key, value) => {
+        const current = setting(namespace, key)
+        if (current) Object.assign(current, { value, updatedAt: now })
+        else state.settings.push({ namespace, key, value, updatedAt: now })
+      }
+      put('vocabulary-list-content', listId, content)
+      if (tag) put('vocabulary-list-order', listId, order)
+      else {
+        named.members = order
+        put('frontend-preferences', 'vocabulary-custom-lists', collections)
+      }
+      return bare(counts)
+    },
     vocab_upsert: ({ cmd }) => {
       const normalizedTerm = String(cmd.term).trim().toLowerCase()
       const existing = [...vocabulary.values()].find(item => item.normalizedTerm === normalizedTerm)

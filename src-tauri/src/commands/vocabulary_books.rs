@@ -3,6 +3,16 @@ use ielts_db::vocab::books;
 use tauri::State;
 
 #[tauri::command]
+pub fn vocab_merge_wordlist(
+    db: State<'_, AppDb>,
+    list_id: String,
+    entries: Vec<ielts_db::vocab::wordlist::Entry>,
+) -> Result<ielts_db::vocab::wordlist::MergeCounts, String> {
+    db.with_conn(|conn| ielts_db::vocab::wordlist::merge(conn, &list_id, entries))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn vocab_books(db: State<'_, AppDb>) -> Result<Vec<books::Book>, String> {
     db.with_conn(books::list_books).map_err(|e| e.to_string())
 }

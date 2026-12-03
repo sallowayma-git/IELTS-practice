@@ -160,13 +160,15 @@
       </section>
     </template>
 
-    <dialog ref="importDialog" class="card remove-dialog" aria-labelledby="vocab-import-title" @close="pendingImport = null">
+    <dialog ref="importDialog" class="card remove-dialog" aria-labelledby="vocab-import-title" @close="pendingImport = null"
+      @cancel="mutating === 'apply-file' && $event.preventDefault()">
       <h3 id="vocab-import-title">导入词表</h3>
       <p>导入到「{{ pendingImport?.title }}」</p>
       <p>新增 {{ importCounts.added }} 条 · 更新 {{ importCounts.updated }} 条 · 无变化 {{ importCounts.unchanged }} 条</p>
+      <p v-if="importError" class="inline-message inline-message-error" role="alert">{{ importError }}</p>
       <div class="management-controls">
-        <button class="btn btn-secondary" type="button" @click="importDialog?.close()">取消</button>
-        <button class="btn btn-primary" type="button" @click="applyVocabularyImport">确认导入</button>
+        <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="importDialog?.close()">取消</button>
+        <button class="btn btn-primary" type="button" :disabled="Boolean(mutating)" @click="applyVocabularyImport">确认导入</button>
       </div>
     </dialog>
 
@@ -223,7 +225,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
-import { listBooks, listBookUnits, listBookWords, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
+import { listBooks, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
@@ -284,6 +286,7 @@ const manualTerm = ref('')
 const manualMeaning = ref('')
 const importDialog = ref(null)
 const pendingImport = ref(null)
+const importError = ref('')
 const importCounts = computed(() => (pendingImport.value?.batch || []).reduce((counts, row) => {
   counts[row.status]++
   return counts
@@ -642,7 +645,8 @@ async function stagePickedFile(file) {
     if (!canEditWordDetails.value) throw new Error('请选择要导入的本地词表。')
     if (file.size > 2_000_000) throw new Error('词表文件超出 2 MB。')
     const batch = stageVocabularyImport(entries, allItems.value, scopedItems.value)
-    pendingImport.value = { listId: studyListId.value, tag: builtInList.value?.tag, title: scopeTitle.value, batch }
+    importError.value = ''
+    pendingImport.value = { listId: studyListId.value, title: scopeTitle.value, batch, entries: [...entries.values()] }
     importDialog.value?.showModal()
   } catch (failure) {
     actionError.value = failure instanceof SyntaxError ? 'JSON 词表格式无效。' : (failure?.message || '导入失败，请重试。')
@@ -665,31 +669,17 @@ async function saveListContent(listId, patches) {
 async function applyVocabularyImport() {
   const pending = pendingImport.value
   if (!pending || !startMutation('apply-file')) return
-  const { listId, tag, title, batch } = pending
-  const counts = { ...importCounts.value }
-  importDialog.value?.close()
+  const { listId, title, entries } = pending
+  importError.value = ''
   try {
-    const patches = Object.create(null)
-    const newlyLinked = []
-    for (const { status, patch, term, item: existing } of batch) {
-      if (status === 'unchanged') continue
-      let item = existing
-      if (!item || (tag && status === 'added')) {
-        const fields = item ? { id: item.id, term: item.term } : { term, ...patch }
-        const result = await upsertVocab({ ...fields, tags: tag ? [tag] : [] })
-        item = result.item
-      }
-      if (!tag && status === 'added') newlyLinked.push(item.id)
-      if (Object.keys(patch).length) patches[item.id] = patch
-    }
-    await saveListContent(listId, patches)
-    if (newlyLinked.length) await setListMembership(listId, newlyLinked, true)
+    const counts = await mergeVocabularyWordList(listId, entries)
+    importDialog.value?.close()
     resetFilters()
     notice.value = `已导入到「${title}」：新增 ${counts.added} 条，更新 ${counts.updated} 条。`
-  } catch (failure) {
-    actionError.value = failure?.message || '导入中断，请检查词表后重试。'
-  } finally {
     await notifyChanged()
+  } catch (failure) {
+    importError.value = failure?.message || '未能导入词表，请重试。'
+  } finally {
     mutating.value = ''
   }
 }

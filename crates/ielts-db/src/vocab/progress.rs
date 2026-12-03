@@ -172,7 +172,7 @@ fn word_review(word: &Word) -> DbResult<Value> {
     }))
 }
 
-fn list_tag(id: &str) -> Option<&'static str> {
+pub(super) fn list_tag(id: &str) -> Option<&'static str> {
     match id {
         "default" => Some("ielts-core"),
         "spelling-errors-p1" => Some("listening-spelling-p1"),

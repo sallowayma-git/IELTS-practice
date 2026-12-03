@@ -38,6 +38,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::soul::soul_update,
             commands::soul::soul_undo,
             commands::vocabulary_books::vocab_restore_progress,
+            commands::vocabulary_books::vocab_merge_wordlist,
         ])
         .build(tauri::generate_context!())
         .expect("mock app builds with the real context");
@@ -131,6 +132,28 @@ fn vocabulary_progress_is_restored_through_the_local_ipc() {
             assert_eq!(notes[list][id], note);
         }
     }
+}
+
+#[test]
+fn vocabulary_wordlist_is_merged_through_the_local_ipc() {
+    use serde_json::json;
+    let directory = tempfile::tempdir().unwrap();
+    let db = test_db(directory.path());
+    let path = db.path.clone();
+    let response = invoke_with_db(
+        "vocab_merge_wordlist",
+        InvokeBody::Json(json!({ "listId": "custom", "entries": [
+            { "term": "orchard", "definition": "果园" }, { "term": "vineyard", "definition": "葡萄园" }
+        ] })),
+        "main", LOCAL_ORIGIN, db,
+    ).expect("local wordlist import passes the ACL and commits");
+    assert_eq!(response, json!({ "added": 2, "updated": 0, "unchanged": 0 }));
+    let conn = rusqlite::Connection::open(path).unwrap();
+    let order = ielts_db::get_setting(&conn, "vocabulary-list-order", "custom").unwrap().unwrap().value;
+    let terms: Vec<_> = order.as_array().unwrap().iter().map(|id| {
+        ielts_db::get_vocab(&conn, id.as_str().unwrap()).unwrap().term
+    }).collect();
+    assert_eq!(terms, ["orchard", "vineyard"]);
 }
 
 #[test]

@@ -5,6 +5,7 @@ pub mod list_membership;
 pub mod core_lexicon;
 pub mod listening_spelling;
 pub mod progress;
+pub mod wordlist;
 
 use ielts_domain::{
     vocab_sm2::{

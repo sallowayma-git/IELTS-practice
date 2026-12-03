@@ -414,6 +414,7 @@ pub fn run() {
             commands::vocabulary_books::vocab_remove_list_items,
             commands::vocabulary_books::vocab_initialize_core,
             commands::vocabulary_books::vocab_restore_progress,
+            commands::vocabulary_books::vocab_merge_wordlist,
             commands::vocabulary_books::vocab_record_listening_spelling,
             commands::vocabulary_books::vocab_book_units,
             commands::vocabulary_books::vocab_book_words,
