@@ -33,6 +33,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
         .invoke_handler(tauri::generate_handler![
             commands::modes::timer_elapsed_seconds,
             commands::settings::delete_secret,
+            commands::settings::upsert_setting,
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
@@ -78,18 +79,40 @@ fn allowed_command_reaches_its_handler() {
 
 #[test]
 fn vocabulary_progress_is_restored_through_the_local_ipc() {
+    use ielts_db::vocab::progress::READING_IMPORT_INBOX;
     use serde_json::{json, Value};
-    let progress: Value = serde_json::from_str(include_str!(
+    let mut progress: Value = serde_json::from_str(include_str!(
         "../../developer/tests/fixtures/vocabulary_legacy_restore_payload.json"
     )).unwrap();
+    let exported: Value = serde_json::from_str(include_str!(
+        "../../developer/tests/fixtures/vocabulary_legacy_export.json"
+    )).unwrap();
+    let reading_document = &exported["envelopes"]["vocab.readingState"]["data"];
+    let import_id = "4624a89b-fec0-40c2-aab5-6bc613bc1f02";
+    progress["readingImport"] = json!({ "id": import_id, "document": reading_document, "ownerHints": {} });
     let directory = tempfile::tempdir().unwrap();
-    for _ in 0..2 {
+    for attempt in 0..2 {
         let db = test_db(directory.path());
         let path = db.path.clone();
         let restored = invoke_with_db("vocab_restore_progress", InvokeBody::Json(json!({ "progress": progress })),
             "main", LOCAL_ORIGIN, db).expect("local backup restore passes the ACL and commits");
         assert_eq!(restored, json!("custom"));
         let conn = rusqlite::Connection::open(path).unwrap();
+        let entry = ielts_db::get_setting(&conn, READING_IMPORT_INBOX, import_id).unwrap().unwrap();
+        if attempt == 0 {
+            assert_eq!(&entry.value["document"], reading_document);
+            let setting = |value| InvokeBody::Json(json!({ "cmd": {
+                "namespace": READING_IMPORT_INBOX, "key": import_id, "value": value
+            }}));
+            let write = invoke_with_db("upsert_setting", setting(json!({"invalid": true})),
+                "main", LOCAL_ORIGIN, test_db(directory.path())).unwrap();
+            assert_eq!(write["error"]["code"], "settings.forbidden");
+            let ack = invoke_with_db("upsert_setting", setting(Value::Null),
+                "main", LOCAL_ORIGIN, test_db(directory.path())).unwrap();
+            assert_eq!(ack["ok"], true);
+        } else {
+            assert!(entry.value.is_null());
+        }
         let items = ielts_db::list_vocab(&conn, 10, 0).unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].term, "embassy");

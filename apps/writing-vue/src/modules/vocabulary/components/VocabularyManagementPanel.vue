@@ -185,7 +185,8 @@
       <template v-if="pendingProgress?.lists">
         <p>从原版备份合并 {{ pendingProgress.lists.length }} 个词表、{{ progressWordCount }} 条记录。</p>
         <p v-if="pendingProgress.updateExisting">备份中的词条会更新对应的资料和学习进度。备份列出的其他词表会按备份恢复。</p>
-        <p v-else>已有学习进度会保留。阅读来源可在「阅读生词来源」中导入同一个文件。</p>
+        <p v-else>已有学习进度会保留。</p>
+        <p v-if="pendingProgress.readingImport">同时恢复 {{ pendingProgress.readingImport.document.reading.articles.length }} 篇阅读来源。未匹配的记录会保留，供之后重新匹配。</p>
       </template>
       <template v-else>
         <p>将用备份恢复「{{ progressTitle }}」的 {{ progressWordCount }} 条词汇和学习计划。</p>
@@ -221,6 +222,7 @@ import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
+import { hasReadingVocabBackup, prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
@@ -698,7 +700,15 @@ async function prepareProgressRestore(event) {
   if (!file || !startMutation('read-progress')) return
   try {
     if (file.size > 16_000_000) throw new Error('进度备份超出 16 MB。')
-    pendingProgress.value = parseVocabularyProgress(await file.text())
+    const text = await file.text()
+    const progress = parseVocabularyProgress(text)
+    if (progress.lists) {
+      const backup = JSON.parse(text.replace(/^\uFEFF/, ''))
+      if (hasReadingVocabBackup(backup)) {
+        progress.readingImport = { id: crypto.randomUUID(), ...prepareReadingVocabImport(backup) }
+      }
+    }
+    pendingProgress.value = progress
     progressDialog.value?.showModal()
   } catch (failure) {
     actionError.value = failure instanceof SyntaxError ? '进度备份 JSON 无效。' : (failure.message || '无法读取进度备份。')

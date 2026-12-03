@@ -1,6 +1,9 @@
 //! Settings + secret-ref commands (Phase 4).
 //! Secrets go to vault; SQLite stores refs only.
 
+use ielts_db::vocab::progress::{
+    acknowledge_reading_import, is_reading_import_id, READING_IMPORT_INBOX,
+};
 use ielts_domain::dto::{
     CommandResponse, SecretRef, SetSecretCommand, SettingEntry, UpsertSettingCommand,
 };
@@ -121,7 +124,15 @@ pub fn upsert_setting(
     db: State<'_, AppDb>,
     cmd: UpsertSettingCommand,
 ) -> CommandResponse<SettingEntry> {
-    if let Err(message) = check_webview_setting(&cmd.namespace, &cmd.key) {
+    let acknowledge = cmd.namespace == READING_IMPORT_INBOX
+        && cmd.value.is_null()
+        && is_reading_import_id(&cmd.key);
+    let permission = if acknowledge {
+        Ok(())
+    } else {
+        check_webview_setting(&cmd.namespace, &cmd.key)
+    };
+    if let Err(message) = permission {
         return CommandResponse::failure(ErrorEnvelope {
             code: "settings.forbidden".into(),
             message,
@@ -141,8 +152,13 @@ pub fn upsert_setting(
             });
         }
     }
-    match db.with_conn(|conn| ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value))
-    {
+    match db.with_conn(|conn| {
+        if acknowledge {
+            acknowledge_reading_import(conn, &cmd.key)
+        } else {
+            ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)
+        }
+    }) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_db_err(e)),
     }

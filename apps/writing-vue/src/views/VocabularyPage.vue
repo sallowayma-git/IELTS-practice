@@ -99,6 +99,7 @@ import { listVocab } from '@/api/enrichment-repository.js'
 import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
+import { resumeReadingVocabImports } from '@/modules/vocabulary/readingVocabImport.js'
 import { BATCH_SIZE, buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
 import { DEFAULT_VOCAB_SHORTCUTS, normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
@@ -106,6 +107,7 @@ import VocabularyManagementPanel from '@/modules/vocabulary/components/Vocabular
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
 
 const DAILY_STUDY = '今日学习'
+const READING_RESTORE_PENDING = '暂时无法处理待恢复的阅读来源。可在阅读生词来源中重试。'
 const ACTIVE_LIST_KEY = 'vocabulary-active-list'
 const PLAN_KEY = 'vocabulary-study-plan'
 const preferences = useTauriPreferences()
@@ -198,6 +200,10 @@ async function initialize() {
   error.value = ''
   try {
     await initializeCoreVocabulary()
+    if (actionError.value === READING_RESTORE_PENDING) actionError.value = ''
+    await resumeReadingVocabImports().catch(() => {
+      if (alive) actionError.value = READING_RESTORE_PENDING
+    })
     const [rows, savedPlan, savedList, lists] = await Promise.all([
       refreshItems(), readPreferenceStrict(PLAN_KEY, defaultPlan),
       readPreferenceStrict(ACTIVE_LIST_KEY, 'default'), loadCustomVocabLists()

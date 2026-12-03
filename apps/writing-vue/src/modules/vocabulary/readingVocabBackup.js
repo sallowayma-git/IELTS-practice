@@ -19,6 +19,16 @@ function hasReadingMirrors(envelopes) {
     && (Object.hasOwn(envelopes, LEGACY_WORDS) || Object.hasOwn(envelopes, LEGACY_SHELF))
 }
 
+export function hasReadingVocabBackup(backup) {
+  const envelopes = legacyBackupEnvelopes(backup)
+  return Boolean(envelopes && (Object.hasOwn(envelopes, READING_STATE) || hasReadingMirrors(envelopes)))
+}
+
+export function prepareReadingVocabImport(backup) {
+  const document = mergeReadingVocabBackup(null, backup)
+  return { document, ownerHints: readingVocabBackupOwnerHints(null, backup, document.reading) }
+}
+
 function mirrorTime(value, fallback = '1970-01-01T00:00:00.000Z') {
   const time = new Date(typeof value === 'number' ? value : Date.parse(value))
   return Number.isFinite(time.getTime()) ? time.toISOString() : fallback

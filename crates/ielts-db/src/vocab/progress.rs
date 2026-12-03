@@ -14,6 +14,16 @@ const CONTENT: &str = "vocabulary-list-content";
 const ORDER: &str = "vocabulary-list-order";
 const LISTS: &str = "vocabulary-custom-lists";
 const NOTES: &str = "vocabulary-notes";
+pub const READING_IMPORT_INBOX: &str = "vocabulary-reading-import-inbox";
+const MAX_READING_IMPORT_BYTES: usize = 32_000_000;
+const READING_GRAPH_TABLES: &[&str] = &[
+    "sources",
+    "articles",
+    "terms",
+    "associations",
+    "occurrences",
+    "visits",
+];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,8 +63,79 @@ struct Word {
     source_fields: Map<String, Value>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ReadingImport {
+    id: String,
+    document: Value,
+    owner_hints: Map<String, Value>,
+}
+
 fn validation(message: &str) -> DbError {
     DbError::Validation(message.into())
+}
+
+pub fn is_reading_import_id(id: &str) -> bool {
+    uuid::Uuid::parse_str(id).is_ok_and(|value| value.hyphenated().to_string() == id)
+}
+
+impl ReadingImport {
+    fn into_inbox_entry(self) -> DbResult<(String, Value)> {
+        let document = &self.document;
+        let graph = document
+            .get("reading")
+            .and_then(Value::as_object)
+            .ok_or_else(|| validation("invalid reading vocabulary graph"))?;
+        if !is_reading_import_id(&self.id)
+            || document.get("schemaVersion").and_then(Value::as_u64) != Some(1)
+            || document
+                .get("generation")
+                .and_then(Value::as_str)
+                .is_none_or(|value| value.trim().is_empty())
+            || document
+                .get("tombstones")
+                .is_some_and(|value| !value.is_object())
+        {
+            return Err(validation("invalid reading vocabulary import"));
+        }
+        for table in READING_GRAPH_TABLES {
+            let Some(rows) = graph.get(*table) else {
+                continue;
+            };
+            let mut ids = std::collections::HashSet::new();
+            if rows.as_array().is_none_or(|rows| {
+                rows.iter().any(|row| {
+                    row.get("id")
+                        .and_then(Value::as_str)
+                        .is_none_or(|id| !id.starts_with('[') || !ids.insert(id))
+                })
+            }) {
+                return Err(validation("invalid reading vocabulary graph table"));
+            }
+        }
+        let value = json!({ "document": self.document, "ownerHints": self.owner_hints });
+        let bytes =
+            serde_json::to_vec(&value).map_err(|error| DbError::Validation(error.to_string()))?;
+        if bytes.len() > MAX_READING_IMPORT_BYTES {
+            return Err(validation("reading vocabulary import exceeds size limit"));
+        }
+        Ok((self.id, value))
+    }
+}
+
+pub fn acknowledge_reading_import(
+    conn: &Connection,
+    id: &str,
+) -> DbResult<ielts_domain::dto::SettingEntry> {
+    if !is_reading_import_id(id) {
+        return Err(validation("invalid reading vocabulary import ID"));
+    }
+    let entry = get_setting(conn, READING_IMPORT_INBOX, id)?
+        .ok_or_else(|| validation("reading vocabulary import ID was not found"))?;
+    if entry.value.is_null() {
+        return Ok(entry);
+    }
+    upsert_setting(conn, READING_IMPORT_INBOX, id, &Value::Null)
 }
 
 fn review_date(value: &Value) -> DbResult<Option<String>> {
@@ -150,7 +231,7 @@ fn replace_word(
 
 pub fn restore(conn: &Connection, data: Progress) -> DbResult<String> {
     let active_list = data.list_id.trim().to_owned();
-    apply_bundle(conn, vec![data], &active_list, RestoreMode::Replace)
+    apply_bundle(conn, vec![data], &active_list, RestoreMode::Replace, None)
 }
 
 pub fn restore_payload(conn: &Connection, payload: Value) -> DbResult<String> {
@@ -161,10 +242,25 @@ pub fn restore_payload(conn: &Connection, payload: Value) -> DbResult<String> {
             .get("activeListId")
             .and_then(Value::as_str)
             .ok_or_else(|| validation("missing active vocabulary list"))?;
-        if payload.get("updateExisting").and_then(Value::as_bool) == Some(true) {
-            return restore_owner_bundle(conn, lists, active);
-        }
-        return restore_bundle(conn, lists, active);
+        let reading = payload
+            .get("readingImport")
+            .map(|reading| {
+                serde_json::from_value::<ReadingImport>(reading.clone())
+                    .map_err(decode_error)?
+                    .into_inbox_entry()
+            })
+            .transpose()?;
+        let mode = if payload.get("updateExisting").and_then(Value::as_bool) == Some(true) {
+            RestoreMode::UpdateFromBackup
+        } else {
+            RestoreMode::KeepLocal
+        };
+        return apply_bundle(conn, lists, active, mode, reading);
+    }
+    if payload.get("readingImport").is_some() {
+        return Err(validation(
+            "reading vocabulary import requires a progress bundle",
+        ));
     }
     restore(conn, serde_json::from_value(payload).map_err(decode_error)?)
 }
@@ -174,15 +270,7 @@ pub fn restore_bundle(
     lists: Vec<Progress>,
     active_list: &str,
 ) -> DbResult<String> {
-    apply_bundle(conn, lists, active_list, RestoreMode::KeepLocal)
-}
-
-fn restore_owner_bundle(
-    conn: &Connection,
-    lists: Vec<Progress>,
-    active_list: &str,
-) -> DbResult<String> {
-    apply_bundle(conn, lists, active_list, RestoreMode::UpdateFromBackup)
+    apply_bundle(conn, lists, active_list, RestoreMode::KeepLocal, None)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -197,6 +285,7 @@ fn apply_bundle(
     lists: Vec<Progress>,
     active_list: &str,
     mode: RestoreMode,
+    reading: Option<(String, Value)>,
 ) -> DbResult<String> {
     if lists.is_empty()
         || lists.len() > 100
@@ -209,6 +298,11 @@ fn apply_bundle(
         return Err(validation("invalid vocabulary progress batch list IDs"));
     }
     let tx = conn.unchecked_transaction()?;
+    if let Some((id, document)) = reading {
+        if get_setting(&tx, READING_IMPORT_INBOX, &id)?.is_none() {
+            upsert_setting(&tx, READING_IMPORT_INBOX, &id, &document)?;
+        }
+    }
     let saved_list = load_value(&tx, "vocabulary-active-list")?;
     let active_list = saved_list
         .as_str()
@@ -521,6 +615,59 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
         conn
+    }
+
+    #[test]
+    fn reading_import_is_atomic_and_acknowledged_receipts_are_not_requeued() {
+        let conn = database();
+        let id = "4624a89b-fec0-40c2-aab5-6bc613bc1f02";
+        let document = json!({ "schemaVersion": 1, "generation": "original", "reading": { "articles": [] }, "tombstones": {} });
+        let mut payload = json!({
+            "lists": [{ "type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {},
+                "words": [{ "word": "embassy", "meaning": "大使馆" }] }],
+            "activeListId": "default",
+            "readingImport": { "id": id, "document": document, "ownerHints": {} },
+        });
+        let mut invalid = payload.clone();
+        invalid["lists"][0]["words"][0]["meaning"] = json!("");
+        assert!(restore_payload(&conn, invalid).is_err());
+        let mut invalid_id = payload.clone();
+        invalid_id["readingImport"]["id"] = json!("not a UUID");
+        assert!(restore_payload(&conn, invalid_id).is_err());
+        let mut invalid_graph = payload.clone();
+        invalid_graph["readingImport"]["document"]["reading"]["articles"] =
+            json!([{"id": "invalid"}]);
+        assert!(restore_payload(&conn, invalid_graph).is_err());
+        assert!(get_setting(&conn, READING_IMPORT_INBOX, id)
+            .unwrap()
+            .is_none());
+        assert!(crate::list_vocab(&conn, 10, 0).unwrap().is_empty());
+        assert!(acknowledge_reading_import(&conn, id).is_err());
+
+        assert_eq!(restore_payload(&conn, payload.clone()).unwrap(), "default");
+        assert_eq!(crate::list_vocab(&conn, 10, 0).unwrap()[0].term, "embassy");
+        assert_eq!(
+            get_setting(&conn, READING_IMPORT_INBOX, id)
+                .unwrap()
+                .unwrap()
+                .value,
+            json!({ "document": document, "ownerHints": {} })
+        );
+        assert!(acknowledge_reading_import(&conn, id)
+            .unwrap()
+            .value
+            .is_null());
+        assert!(acknowledge_reading_import(&conn, id)
+            .unwrap()
+            .value
+            .is_null());
+        payload["readingImport"]["document"]["generation"] = json!("duplicate");
+        restore_payload(&conn, payload).unwrap();
+        assert!(get_setting(&conn, READING_IMPORT_INBOX, id)
+            .unwrap()
+            .unwrap()
+            .value
+            .is_null());
     }
 
     #[test]

@@ -11,6 +11,7 @@
     <p v-if="loading" role="status">正在读取本地阅读来源…</p>
     <template v-else>
       <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
+      <p v-if="unmatchedArticles" class="section-meta">{{ unmatchedArticles }} 篇旧版阅读来源待匹配。</p>
       <div class="reading-sources__actions">
         <label>查看范围
           <select v-model="scope" class="input" aria-label="查看阅读生词范围">
@@ -182,13 +183,12 @@ import {
   readingVocabSourceItemIds,
   rememberReadingVocabSource,
   removeReadingVocabShelfArticle,
-  removeReadingVocabSourceWords,
-  saveReadingVocabImport
+  removeReadingVocabSourceWords
 } from '../readingVocabOccurrences.js'
 import {
-  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupOwnerHints, resolveReadingVocabBackup
-} from '../readingVocabBackup.js'
-import { vocabularyKey } from '../vocabFileIO.js'
+  commitReadingVocabImport, mergeReadingVocabImports, planReadingVocabImport, resumeReadingVocabImports
+} from '../readingVocabImport.js'
+import { prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { selectReadingShelfArticles } from '../readingVocabShelf.js'
 
 const props = defineProps({ items: { type: Array, required: true } })
@@ -220,6 +220,8 @@ const backupMessage = ref('')
 const words = computed(() => new Map([...props.items, ...newItems.value].map(item => [item.id, item])))
 const assets = computed(() => new Map(availableAssets.value.map(asset => [asset.id, asset])))
 const savedBackup = computed(() => getReadingVocabImport(sourceIndex.value))
+const unmatchedArticles = computed(() => savedBackup.value
+  ? planReadingVocabImport(savedBackup.value, assets.value, []).projection.missingArticles : 0)
 const articleResults = computed(() => availableAssets.value
   .filter(asset => !asset.pdfOnly && String(asset.title || asset.id).toLowerCase().includes(keyword.value.toLowerCase())).slice(0, 12))
 
@@ -341,6 +343,10 @@ onMounted(async () => {
   try {
     const [, library] = await Promise.all([loadSources(), listReadingAssets().catch(() => ({ items: [] }))])
     availableAssets.value = library.items
+    if (await resumeReadingVocabImports()) {
+      await loadSources()
+      emit('changed')
+    }
     if (scope.value && !selectedSource.value) scope.value = ''
   } catch {
     error.value = '暂时无法读取阅读来源。'
@@ -416,30 +422,8 @@ function exportTxt(assetId) {
     formatReadingVocabTxt(items), 'text/plain;charset=utf-8')
 }
 
-function planBackup(candidate, includeNew) {
-  const existing = new Map([...words.value.values()].map(item => [vocabularyKey(item.term), item.id]))
-  const newWords = new Map()
-  const boundItems = Object.create(null)
-  const projection = resolveReadingVocabBackup(candidate.document, {
-    resolveAsset: (source, article) => findReadingVocabBackupAsset(assets.value, source, article),
-    resolveItemId: (_, term) => {
-      if (existing.has(term)) {
-        boundItems[term] = existing.get(term)
-        return boundItems[term]
-      }
-      if (!includeNew || !term || vocabularyKey(term) !== term || Object.hasOwn(candidate.boundItems || {}, term)) return null
-      const hint = candidate.ownerHints[JSON.stringify(['term', term])]
-      if (!hint) return null
-      newWords.set(term, hint)
-      return term
-    },
-    resolveAnchor: (_, anchor) => anchor
-  })
-  return { projection, boundItems, newWords: [...newWords.values()] }
-}
-
 function previewBackup(candidate) {
-  pendingBackup.value = { candidate, ...planBackup(candidate, true) }
+  pendingBackup.value = { candidate, ...planReadingVocabImport(candidate, assets.value, [...words.value.values()], true) }
   backupMessage.value = '未匹配的旧版记录会留在本机，可在题库或词库补全后重新匹配。'
 }
 
@@ -451,9 +435,7 @@ async function previewBackupFile(event) {
   busy.value = true
   try {
     const backup = JSON.parse(await file.text())
-    const document = mergeReadingVocabBackup(savedBackup.value?.document || null, backup)
-    const ownerHints = readingVocabBackupOwnerHints(savedBackup.value?.ownerHints, backup, document.reading)
-    previewBackup({ document, ownerHints, boundItems: savedBackup.value?.boundItems })
+    previewBackup(mergeReadingVocabImports(savedBackup.value, prepareReadingVocabImport(backup)))
   } catch {
     backupMessage.value = '无法读取旧版 Atlas 阅读词汇备份。'
   } finally {
@@ -466,12 +448,8 @@ async function commitBackup() {
   const pending = pendingBackup.value
   if (busy.value || !pending) return
   if (await updateSources(async () => {
-    for (const hint of pending.newWords) {
-      const { item } = await upsertVocab({ ...hint, tags: ['reading'] }).catch(() => ({ item: null }))
-      if (item) newItems.value = [...newItems.value.filter(word => word.id !== item.id), item]
-    }
-    const { projection, boundItems } = planBackup(pending.candidate, false)
-    await saveReadingVocabImport({ ...pending.candidate, boundItems: { ...pending.candidate.boundItems, ...boundItems } }, projection)
+    const { projection, created } = await commitReadingVocabImport(pending.candidate, assets.value, [...words.value.values()])
+    newItems.value = [...newItems.value, ...created]
     backupMessage.value = `已保存旧版备份。${projection.articles.length} 篇已匹配，${projection.missingArticles} 篇、${projection.missingAssociations} 条生词关联待匹配。`
   })) {
     pendingBackup.value = null

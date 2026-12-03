@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parseVocabularyProgress } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
 import {
-  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupOwnerHints, resolveReadingVocabBackup,
+  findReadingVocabBackupAsset, hasReadingVocabBackup, mergeReadingVocabBackup, prepareReadingVocabImport, resolveReadingVocabBackup,
   translateReadingVocabBackupAnchor
 } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabBackup.js'
 
@@ -22,7 +22,9 @@ test('a real original AppData export produces the same payload tested via native
 
 test('the original reading graph binds an exact bundled passage and keeps the unavailable source', () => {
   const backup = JSON.parse(exported)
-  const document = mergeReadingVocabBackup(null, backup)
+  assert.equal(hasReadingVocabBackup(backup), true)
+  assert.equal(hasReadingVocabBackup({ envelopes: { 'vocab.words': { data: [] } } }), false)
+  const { document, ownerHints } = prepareReadingVocabImport(backup)
   assert.deepEqual(mergeReadingVocabBackup(document, backup), document)
   const id = 'p1-high-01'
   const assets = new Map([[id, { id, sourceKind: 'builtin' }]])
@@ -42,5 +44,5 @@ test('the original reading graph binds an exact bundled passage and keeps the un
   const [{ anchor, itemId }] = projection.occurrences
   assert.equal(itemId, 'canonical-embassy')
   assert.equal(text.slice(anchor.startOffset, anchor.endOffset), 'embassy')
-  assert.equal(readingVocabBackupOwnerHints(null, backup, document.reading)['["term","embassy"]'].definition, 'Custom fixture definition')
+  assert.equal(ownerHints['["term","embassy"]'].definition, 'Custom fixture definition')
 })
