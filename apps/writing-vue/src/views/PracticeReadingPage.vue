@@ -1341,6 +1341,11 @@ watch(
 
 let clearReadingSearchFocus
 
+watch(() => route.fullPath, () => {
+  clearReadingSearchFocus?.()
+  clearReadingSearchFocus = undefined
+})
+
 function updateReadingSearchFocus() {
   clearReadingSearchFocus?.()
   clearReadingSearchFocus = route.name === 'PracticeReading' && shellRef.value
@@ -1353,8 +1358,6 @@ async function loadAsset() {
   const generation = ++assetLoadGeneration
   const isCurrent = () => pageAlive.value && generation === assetLoadGeneration
   examReady.value = false
-  clearReadingSearchFocus?.()
-  clearReadingSearchFocus = undefined
   detachHighlightDocumentListeners()
   draftQueue.reset()
   tauriAttemptId = ''
@@ -1521,7 +1524,7 @@ async function loadAsset() {
       // A draft paused by the student reopens paused.
       startPracticeTimer()
     }
-    updateReadingSearchFocus()
+    if (route.query.focusSearch) updateReadingSearchFocus()
   }
 }
 
