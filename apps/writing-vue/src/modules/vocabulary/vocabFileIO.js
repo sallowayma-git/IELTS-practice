@@ -82,13 +82,15 @@ function parseDelimited(source, delimiter) {
 
   const header = rows[0]?.map(value => value.trim().toLowerCase()) || []
   const wordIndex = header.findIndex(value => ['word', 'term', '单词'].includes(value))
-  if (wordIndex < 0) return rows.map(([word, meaning]) => ({ word, meaning }))
   const meaningIndex = header.findIndex(value => ['meaning', 'definition', '释义'].includes(value))
   const exampleIndex = header.indexOf('example')
   const phoneticIndex = header.indexOf('phonetic')
   const freqIndex = header.indexOf('freq')
+  if ([wordIndex, meaningIndex, exampleIndex, phoneticIndex, freqIndex].every(index => index < 0)) {
+    return rows.map(([word, meaning]) => ({ word, meaning }))
+  }
   return rows.slice(1).map(values => ({
-    word: values[wordIndex], meaning: values[meaningIndex], example: values[exampleIndex],
+    word: values[wordIndex < 0 ? 0 : wordIndex], meaning: values[meaningIndex < 0 ? 1 : meaningIndex], example: values[exampleIndex],
     phonetic: values[phoneticIndex], freq: values[freqIndex]?.trim() ? Number(values[freqIndex]) : null
   }))
 }

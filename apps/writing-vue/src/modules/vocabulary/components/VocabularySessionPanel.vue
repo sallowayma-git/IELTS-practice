@@ -88,7 +88,8 @@
               <span v-if="phonetic(detailWord)"><span class="sr-only">音标</span>/{{ phonetic(detailWord) }}/</span>
               <span v-if="detailWord.partOfSpeech">{{ detailWord.partOfSpeech }}</span>
             </p>
-            <p v-if="feedback.answer && !feedback.correct" class="vocab-session__meta">你的拼写：{{ feedback.answer }}</p>
+            <p class="vocab-session__meta">回忆评分 · {{ feedback.recognition }}</p>
+            <p v-if="feedback.answer" class="vocab-session__meta">你的拼写：{{ feedback.answer }}</p>
             <p v-if="feedback.spellingMisses" class="vocab-session__meta">拼写错误 {{ feedback.spellingMisses }} 次</p>
             <div v-if="meaning(detailWord) || detailWord.example" class="vocab-session__meaning">
               <p v-if="meaning(detailWord)">{{ meaning(detailWord) }}</p>
@@ -146,6 +147,7 @@
         <div>
           <h3>来源与标签</h3>
           <p v-if="detailWord.spelling?.assetId">{{ detailWord.spelling.assetId }}</p>
+          <p v-else-if="detailWord.restoredSource">{{ detailWord.restoredSource }}</p>
           <p v-else-if="detailWord.sourceAssetId || detailWord.sourceAttemptId">练习记录</p>
           <p v-else-if="detailWord.tags?.includes('ielts-core')">内置 IELTS 核心词表</p>
           <p v-else>我的词库</p>
@@ -240,7 +242,8 @@ const summaryOutcomes = computed(() => stage.value === 'batch-finished' ? batchO
 const detailWord = computed(() => displayWord(feedback.value?.word) || current.value)
 const detailsVisible = computed(() => showDetails.value && detailWord.value && stage.value !== 'spelling')
 const hasPendingSaves = computed(() => pendingSaves.value.length > 0)
-defineExpose({ hasPendingSaves })
+const queuedIds = computed(() => session.value.batch.concat(session.value.backlog).map(word => word.id))
+defineExpose({ hasPendingSaves, queuedIds })
 const title = computed(() => ({
   recall: '回忆单词', spelling: '根据提示拼写', feedback: '本词反馈',
   'batch-finished': '本批复习完成', complete: '本轮复习结束'
@@ -351,6 +354,7 @@ function showFeedback(next, answer, skipped = false) {
   const outcome = result.grade === 'wrong' ? 'wrong' : (result.grade === 'hard' || misses ? 'near' : 'correct')
   feedback.value = {
     word: before.current, result, answer, skipped, correct, outcome,
+    recognition: RATINGS.find(rating => rating.value === before.recognition)?.label,
     spellingMisses: misses,
     batchRemaining: before.batch.length, dueAt: '', recorded: false
   }

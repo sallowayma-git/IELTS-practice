@@ -1,7 +1,7 @@
 <template>
-  <section class="vocab-management" aria-labelledby="vocab-management-title">
+  <section class="vocab-management" aria-labelledby="vocab-management-title" @keydown.esc="handleEscape">
     <header class="management-head">
-      <h2 id="vocab-management-title">词库管理</h2>
+      <h2 id="vocab-management-title" ref="managementTitle" tabindex="-1">词库管理</h2>
       <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="exit">返回背词</button>
     </header>
 
@@ -134,7 +134,7 @@
                 <span v-if="reviewDate(item.review.dueAt)">下次复习 {{ reviewDate(item.review.dueAt) }}</span>
               </div>
               <p v-if="vocabNoteFor(notes, studyListId, item.id)" class="section-meta">{{ vocabNoteFor(notes, studyListId, item.id) }}</p>
-              <p v-else-if="item.sourceAssetId" class="section-meta">来源 · {{ item.sourceAssetId }}</p>
+              <p v-else-if="wordSource(item)" class="section-meta">来源 · {{ wordSource(item) }}</p>
             </div>
             <div class="list-row-trail">
               <WordPronunciation :term="item.term" />
@@ -251,6 +251,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'changed', 'study', 'restored'])
 const preferences = useTauriPreferences()
+const managementTitle = ref(null)
 const scopes = VOCAB_STUDY_LISTS
 const PAGE_SIZE = 40
 const allItems = ref([])
@@ -266,9 +267,9 @@ const unitId = ref(initialBook?.unitId || '')
 const tool = ref(props.initialTool === 'reading-sources' ? props.initialTool : '')
 const onlineMode = ref(1)
 const onlineResume = ref(true)
-const status = ref('all')
-const learnedOnly = ref(false)
-const keyword = ref('')
+const status = defineModel('status', { type: String, default: 'all' })
+const learnedOnly = defineModel('learnedOnly', { type: Boolean, default: false })
+const keyword = defineModel('keyword', { type: String, default: '' })
 const page = ref(0)
 const now = ref(Date.now())
 const notes = ref({})
@@ -334,14 +335,14 @@ const scopedItems = computed(() => {
 })
 const scopedMetadata = computed(() => scopedVocabularySettings(progressMetadata.value, studyListId.value))
 const rows = computed(() => {
-  const ordered = studyListId.value === 'default'
-    ? scopedItems.value
-    : sortVocabRows(scopedItems.value, now.value)
+  const ordered = scope.value === 'all' || bookId.value
+    ? sortVocabRows(scopedItems.value, now.value)
+    : scopedItems.value
   const filtered = ordered.filter(item => (!learnedOnly.value || wordIsLearned(item))
     && (status.value === 'all' || studyWordStatus(item, masteryTarget.value, now.value) === status.value))
   const query = keyword.value.toLowerCase()
   return query ? filtered.filter(item =>
-    [item.term, item.definition, item.example, scopedMetadata.value.get(item.id)?.source,
+    [item.term, item.definition, item.example, wordSource(item),
       vocabNoteFor(notes.value, studyListId.value, item.id)]
       .some(value => String(value || '').toLowerCase().includes(query))) : filtered
 })
@@ -355,6 +356,10 @@ const listStats = computed(() => scopedItems.value.reduce((stats, item) => {
 function statusLabel(item) {
   const labels = { due: '待复习', mastered: '已掌握', scheduled: '学习中', fresh: '未学习' }
   return labels[studyWordStatus(item, masteryTarget.value, now.value)]
+}
+
+function wordSource(item) {
+  return scopedMetadata.value.get(item.id)?.source || item.sourceAssetId
 }
 
 const reviewDateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -375,6 +380,7 @@ const visibleRows = computed(() => rows.value.slice(page.value * PAGE_SIZE, (pag
 watch(pageCount, count => { if (page.value >= count) page.value = count - 1 })
 
 onMounted(async () => {
+  managementTitle.value?.focus()
   await load()
   if (mounted && props.initialImportFile) await stagePickedFile(props.initialImportFile)
 })
@@ -454,6 +460,12 @@ function closeCore() {
 function exit() {
   if (tool.value === 'core') emit('changed')
   emit('close')
+}
+
+function handleEscape(event) {
+  if (event.defaultPrevented || event.target.closest('dialog[open]') || mutating.value) return
+  event.preventDefault()
+  exit()
 }
 
 function startMutation(action) {

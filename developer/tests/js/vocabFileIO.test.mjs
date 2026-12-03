@@ -120,6 +120,18 @@ test('CSV honors unquoted delimiters and normalizes line breaks in quoted fields
   assert.throws(() => parseVocabularyFile('words.csv', 'word,meaning\nalpha,"open'), /未闭合/)
 })
 
+test('CSV uses original positional columns for unfamiliar headers and keeps optional fields', () => {
+  const partial = 'word,translation,example\nwaterproof,防水,waterproof jacket'
+  assert.equal(parseVocabularyFile('words.csv', partial).get('waterproof').definition, '防水')
+  const aliased = 'target,meaning,example,phonetic,freq\nwaterproof,防水,waterproof jacket,/ˈwɔːtəpruːf/,0.6'
+  const entries = parseVocabularyFile('words.csv', aliased)
+  assert.deepEqual([...entries.keys()], ['waterproof'])
+  assert.deepEqual(entries.get('waterproof'), {
+    term: 'waterproof', definition: '防水', example: 'waterproof jacket', phonetic: 'ˈwɔːtəpruːf', freq: 0.6
+  })
+  assert.equal(parseVocabularyFile('words.csv', 'waterproof,防水\ncotton,棉花').size, 2)
+})
+
 test('old v1 progress receives the same precise error from both import entry points', () => {
   const json = JSON.stringify({ version: '1', config: {}, words: [{ word: 'alpha', meaning: 'A' }], reviewQueue: ['alpha'] })
   assert.throws(() => parseVocabularyFile('words.json', json), /不支持 v1 进度备份/)

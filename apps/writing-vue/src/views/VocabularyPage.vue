@@ -18,7 +18,7 @@
               :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="continueLearning">只学新词</button>
             <button v-if="preferNew && !finished && counts.due" class="btn btn-ghost" type="button"
               :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="selectStudyList(studyListId)">开始复习<template v-if="studyPlan.notify">（{{ counts.due }}）</template></button>
-            <button class="btn btn-secondary" type="button" :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="openManagement">词库管理</button>
+            <button ref="manageButton" class="btn btn-secondary" type="button" :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="openManagement">词库管理</button>
           </div>
         </div>
       </header>
@@ -44,6 +44,7 @@
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
         <VocabularyManagementPanel :initial-list-id="studyListId" :mastery-count="globalPlan.masteryCount"
           :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" :initial-import-file="initialImportFile"
+          v-model:keyword="managementKeyword" v-model:learned-only="managementLearnedOnly" v-model:status="managementStatus"
           @close="returnToStudy" @changed="onManagementChanged" @study="studySelection" @restored="onProgressRestored" />
       </template>
 
@@ -60,13 +61,12 @@
           :key="sessionKey"
           :items="sessionItems"
           :show-close="false"
-          :active="!managing"
+          :active="!managing && !adding"
           :list-id="reviewListId"
           :prefer-new="preferNew"
           :shortcuts="studyPlan.shortcuts"
           :new-limit="studyPlan.newLimit"
           :review-limit="studyPlan.reviewLimit"
-          :batch-size="Math.min(studyPlan.reviewLimit, BATCH_SIZE)"
           @updated="applyUpdatedItem"
           @finished="finishStudy"
         />
@@ -96,7 +96,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { initializeCoreVocabulary } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
@@ -107,7 +107,7 @@ import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
 import { resumeReadingVocabImports } from '@/modules/vocabulary/readingVocabImport.js'
 import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
-import { BATCH_SIZE, buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
+import { buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
 import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
 import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan, vocabStudyPlanForList } from '@/modules/vocabulary/vocabStudyPlan.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
@@ -132,6 +132,10 @@ const planSaving = ref(false)
 const planNotice = ref('')
 const sessionItems = ref([])
 const sessionPanel = ref(null)
+const manageButton = ref(null)
+const managementKeyword = ref('')
+const managementLearnedOnly = ref(false)
+const managementStatus = ref('all')
 const preferNew = ref(false)
 const studyItems = ref([])
 const studyListId = ref('default')
@@ -185,19 +189,22 @@ function beginSession(rows, title = DAILY_STUDY, newOnly = false) {
 async function loadStudyList(listId, rows) {
   const selected = await loadStudyVocabulary(listId, rows)
   if (selected.listId === 'all') return selected
-  const [{ items: states }, { items: content }, { items: order }, notes] = await Promise.all([
+  const [{ items: states }, { items: content }, { items: order }, { items: metadataRows }, notes] = await Promise.all([
     listSettings('vocabulary-review'), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
+    listSettings('vocabulary-progress-metadata'),
     selected.listId === 'reading-highlights' ? readVocabNotes() : {}
   ])
+  const metadata = scopedVocabularySettings(metadataRows, selected.listId)
   const reviewed = orderRestoredVocabulary(withStudyReviews(selected.items, selected.listId, states, content, notes), order, selected.listId)
+    .map(item => {
+      const source = metadata.get(item.id)?.source
+      return source ? { ...item, restoredSource: source } : item
+    })
   if (!VOCAB_STUDY_LISTS.some(list => list.id === selected.listId && list.spellingField)) {
     return { ...selected, items: reviewed }
   }
-  const [{ items: evidenceRows }, { items: metadataRows }] = await Promise.all([
-    listSettings('vocabulary-spelling'), listSettings('vocabulary-progress-metadata')
-  ])
+  const { items: evidenceRows } = await listSettings('vocabulary-spelling')
   const evidence = new Map(evidenceRows.map(row => [row.key, row.value]))
-  const metadata = scopedVocabularySettings(metadataRows, selected.listId)
   const items = reviewed.map(item => {
     const known = spellingEvidenceForList(evidence.get(item.id), selected.listId)
     const imported = metadata.get(item.id)
@@ -336,7 +343,7 @@ async function saveStudyPlan() {
     savedStudyPlan.value = next
     resetPlanDraft()
     if (!sessionItems.value.length) refreshOnClose = true
-    planNotice.value = '已保存。当前批次继续，下一批按新上限分组。'
+    planNotice.value = '已保存。下一轮将按新的学习上限安排。'
   } catch {
     planNotice.value = '暂时无法保存，请重试。'
   } finally {
@@ -361,11 +368,12 @@ async function returnToStudy() {
         studyListId.value = selection.listId
       }
       const refreshed = new Map(selection.items.map(row => [row.id, row]))
-      if (changedList || finished.value || !sessionItems.value.length || sessionItems.value.some(row => !refreshed.has(row.id))) {
+      const removedFromQueue = sessionPanel.value?.queuedIds.some(id => !refreshed.has(id))
+      if (changedList || finished.value || !sessionItems.value.length || removedFromQueue) {
         beginSession(selection.items, selection.title)
       } else {
         studyItems.value = selection.items
-        sessionItems.value = sessionItems.value.map(row => refreshed.get(row.id))
+        sessionItems.value = sessionItems.value.map(row => refreshed.get(row.id)).filter(Boolean)
       }
     } catch {
       actionError.value = '暂时无法刷新学习队列。'
@@ -374,6 +382,8 @@ async function returnToStudy() {
   refreshOnClose = false
   managing.value = false
   if (readingSourcesRequested.value) await router.replace({ name: 'Vocabulary' })
+  await nextTick()
+  manageButton.value?.focus({ preventScroll: true })
 }
 
 async function onProgressRestored() {
