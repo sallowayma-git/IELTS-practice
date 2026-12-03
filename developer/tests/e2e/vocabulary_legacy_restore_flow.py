@@ -1,4 +1,4 @@
-"""Exercise one-file legacy vocabulary restore through the desktop WebView.
+"""Exercise legacy vocabulary restore and listening spelling through the desktop WebView.
 
 Pass a built custom-protocol desktop executable. The test stages its resources
 and starts WebDriver with temporary app data. No provider sign-in is required.
@@ -15,8 +15,11 @@ from pathlib import Path
 
 from packaged_tauri_flow import (
     Driver,
+    LISTENING_FIXTURE,
     ROOT,
     database_connection,
+    fill_native_answer,
+    listening_fixture,
     pick_ports,
     require,
     select_native_driver,
@@ -24,6 +27,8 @@ from packaged_tauri_flow import (
     stop_process,
     wait_for_value,
     wait_for_vue,
+    wait_for_listening_control,
+    wait_for_listening_view,
 )
 
 
@@ -37,7 +42,7 @@ def stage_runtime(binary, directory):
     runtime = directory / binary.name
     shutil.copy2(binary, runtime)
     for source, target in config["bundle"]["resources"].items():
-        origin = (config_path.parent / source).resolve()
+        origin = LISTENING_FIXTURE if target == "listening" else (config_path.parent / source).resolve()
         destination = (directory / target).resolve()
         require(directory in destination.parents, f"Resource escapes the fixture directory: {target}")
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -60,7 +65,7 @@ def click(driver, selector, text):
 
 def wait_text(driver, text, selector="body"):
     wait_for_value(driver, """
-        return document.querySelector(arguments[0])?.innerText.includes(arguments[1]);
+        return [...document.querySelectorAll(arguments[0])].some(node => node.innerText.includes(arguments[1]));
     """, args=[selector, text], label=text)
 
 
@@ -184,6 +189,85 @@ def review_word(driver):
     wait_text(driver, "下次复习", ".vocab-session__feedback")
 
 
+def submit_listening_spelling(driver, exam_id):
+    driver.script("location.hash=arguments[0]", [f"#/listening/{exam_id}"])
+    wait_for_listening_view(driver, "[data-listening-question-groups]")
+    wait_for_listening_control(driver, "q1", "text")
+    # Adjacent transposition. An unrelated wrong answer must not be collected.
+    fill_native_answer(driver, "q1", "waterporof")
+    fill_native_answer(driver, "q2", "cotton")
+    wait_for_value(driver, """
+        const submit = document.querySelector('#submit-btn[aria-label="提交作答"]');
+        if (!submit || submit.disabled) return false;
+        submit.click();
+        return true;
+    """, label="submit local listening answers")
+    return wait_for_value(driver, r"""
+        const match = location.hash.match(/^#\/listening\/[^/]+\/review\/([^/?#]+)/);
+        return match ? decodeURIComponent(match[1]) : null;
+    """, 30, label="local listening submission review route")
+
+
+def verify_listening_capture(folder, exam_id, attempt_id, count):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        with closing(database_connection(folder)) as conn:
+            rows = conn.execute("""SELECT items.normalized_term, items.tags_json, evidence.value_json
+                FROM settings AS evidence JOIN vocabulary_items AS items ON evidence.key=items.id
+                WHERE evidence.namespace='vocabulary-spelling'""").fetchall()
+            receipt = conn.execute("SELECT value_json FROM settings WHERE namespace=? AND key=?",
+                                   ("vocabulary-spelling-attempts", attempt_id)).fetchone()
+        if receipt is not None:
+            break
+        time.sleep(0.1)
+    else:
+        raise RuntimeError(f"Missing spelling receipt for {attempt_id}")
+    require(json.loads(receipt[0]) == 1, "Expected exactly one spelling candidate per submission")
+    require([row["normalized_term"] for row in rows] == ["waterproof"], "Only the typo should become a spelling word")
+    require({"listening-spelling", "listening-spelling-p1"}.issubset(json.loads(rows[0]["tags_json"])),
+            "Missing the spelling-list membership")
+    evidence = json.loads(rows[0]["value_json"])
+    require((evidence["count"], evidence["p1"], evidence["p4"]) == (count, count, 0), "Incorrect spelling totals")
+    latest = evidence["lastP1"]
+    require((latest["assetId"], latest["attemptId"], latest["entry"]["questionId"], latest["entry"]["userInput"])
+            == (exam_id, attempt_id, "q1", "waterporof"), "Missing source evidence on the latest typo")
+
+
+def wait_for_spelling_review(driver):
+    wait_for_value(driver, """
+        const wrong = document.querySelector('[data-listening-review] [data-review-question-id="q1"].is-wrong');
+        const loading = [...document.querySelectorAll('[data-listening-practice] [role="status"]')]
+          .some(element => element.textContent.includes('正在加载复盘材料'));
+        return Boolean(wrong?.innerText.includes('waterporof') && !loading);
+    """, label="wrong spelling and completed listening review")
+
+
+def check_listening_spelling(driver, folder):
+    exam_id = listening_fixture()["exam"]["examId"]
+    first = submit_listening_spelling(driver, exam_id)
+    wait_for_spelling_review(driver)
+    verify_listening_capture(folder, exam_id, first, 1)
+    driver.call("POST", f"/session/{driver.sid}/refresh", {})
+    wait_for_spelling_review(driver)
+    verify_listening_capture(folder, exam_id, first, 1)
+    second = submit_listening_spelling(driver, exam_id)
+    require(first != second, "Second practice reused the original attempt")
+    wait_for_spelling_review(driver)
+    verify_listening_capture(folder, exam_id, second, 2)
+    driver.script("location.hash='#/vocabulary'")
+    wait_for_value(driver, """
+        const list = document.querySelector('select[aria-label="切换学习词库"]');
+        if (!list || list.disabled || !list.querySelector('option[value="spelling-errors-p1"]')?.textContent.includes('（1）')) return false;
+        list.value = 'spelling-errors-p1';
+        list.dispatchEvent(new Event('change', {bubbles:true}));
+        return true;
+    """, label="select the Part 1 spelling list")
+    wait_text(driver, "waterproof", ".vocab-session__term")
+    click(driver, "button", "词汇详情")
+    wait_text(driver, "错拼 2 次", ".vocab-session__details")
+    wait_text(driver, "waterporof", ".vocab-session__details")
+
+
 def main(binary):
     tauri = shutil.which("tauri-driver")
     require(tauri, "tauri-driver was not found on PATH")
@@ -218,8 +302,9 @@ def main(binary):
             restore_fixture(driver, expect_due=False)
             repeated = read_restore(folder, completed_imports=2, verify_original_custom=False)
             require(repeated == reviewed, "Repeating the import rolled back local review progress")
+            check_listening_spelling(driver, folder)
             print(json.dumps({"legacyRestore": "passed", "scopedReview": "passed",
-                              "readingShelf": "passed", "repeatedImport": "passed"}))
+                              "readingShelf": "passed", "repeatedImport": "passed", "listeningSpelling": "passed"}))
         finally:
             driver.close()
             stop_process(process)
