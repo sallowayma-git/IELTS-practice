@@ -21,13 +21,14 @@ export function searchParts(value, match) {
 }
 
 function matchingScope(root, locator) {
-  const [kind, id, field] = locator.split('/')
-  if (kind === 'passage') {
-    return [...root.querySelectorAll('[data-block-id]')].find(node => node.dataset.blockId === id)
+  const passage = /^passage\/(.+)\/[1-9]\d*$/.exec(locator)
+  if (passage) {
+    return [...root.querySelectorAll('[data-block-id]')].find(node => node.dataset.blockId === passage[1])
   }
-  if (kind === 'questionGroups') {
-    const group = [...root.querySelectorAll('[data-question-group-id]')].find(node => node.dataset.questionGroupId === id)
-    return group?.querySelector(field === 'leadHtml' ? '.group-lead' : '.group-body')
+  const question = /^questionGroups\/(.+)\/(leadHtml|bodyHtml)\/[1-9]\d*$/.exec(locator)
+  if (question) {
+    const group = [...root.querySelectorAll('[data-question-group-id]')].find(node => node.dataset.questionGroupId === question[1])
+    return group?.querySelector(question[2] === 'leadHtml' ? '.group-lead' : '.group-body')
   }
   return null
 }
