@@ -480,8 +480,8 @@ impl AgentToolExecutor for EvidenceTools<'_> {
          ("search_passage_evidence","Search only this attempt's source using English keywords/paraphrases. Returns up to three exact chunks; search misses never prove Not Given.",json!({"query":{"type":"string","minLength":1,"maxLength":240},"blockId":{"type":"string"}}),vec!["query"]),
          ("read_passage_blocks","Read up to three consecutive chunks of a listed block. Use offset/nextOffset to inspect context or check claims of absence.",json!({"blockId":{"type":"string"},"offset":{"type":"integer","minimum":0}}),vec!["blockId"])]
             .into_iter().map(|(n,d,p,r)|AgentToolDefinition{name:n.into(),description:d.into(),parameters:json!({"type":"object","properties":p,"required":r,"additionalProperties":false})}).collect();
-        if self.library.is_some() {
-            definitions.push(Library::definition());
+        if let Some(library) = &self.library {
+            definitions.push(library.definition());
         }
         definitions
     }
@@ -489,6 +489,15 @@ impl AgentToolExecutor for EvidenceTools<'_> {
         json!({"argumentsHash":rendered_hash(&call.arguments_json),"assetFingerprint":self.identity["assetFingerprint"]})
     }
     async fn execute(&self, call: &AgentToolCall) -> AgentToolExecution {
+        let requested_lookup = matches!(call.name.as_str(), library::NAME | library::SIMILAR);
+        let library = self.library.as_ref().filter(|library| library.name() == call.name);
+        if requested_lookup && library.is_none() {
+            return AgentToolExecution::rejected(
+                "coach.library_out_of_scope",
+                "This lookup is outside the exercise scope of the learner's current request. Use the tools offered for this turn.",
+                json!({"available":false}),
+            );
+        }
         {
             let mut used = self.round_used.lock().unwrap_or_else(|p| p.into_inner());
             if *used {
@@ -496,15 +505,8 @@ impl AgentToolExecutor for EvidenceTools<'_> {
             }
             *used = true;
         }
-        if call.name == library::NAME {
-            return match &self.library {
-                Some(library) => library.execute(&call.arguments_json, RESULT_TOKENS).await,
-                None => AgentToolExecution::rejected(
-                    "coach.library_out_of_scope",
-                    "The practice library is available in free-form chat after completing an attempt.",
-                    json!({"available":false}),
-                ),
-            };
+        if let Some(library) = library {
+            return library.execute(&call.arguments_json, RESULT_TOKENS).await;
         }
         let result = (|| -> Result<Value, String> {
             if call.arguments_json.len() > 2048 {

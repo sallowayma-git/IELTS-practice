@@ -371,7 +371,7 @@ async fn new_turn_cannot_replay_prior_reference_and_lookup_failure_keeps_current
 
     store.2 = true;
     let mut mixed = chat(&thread);
-    mixed.content = "Explain question 14 and find a similar question elsewhere.".into();
+    mixed.content = "Explain question 14 and find a similar exercise about urban wetlands.".into();
     let reply = CoachService::run(&store, mixed, || {
         Ok(LibraryModel {
             query: Some("urban wetlands"),

@@ -1,5 +1,5 @@
 //! Adapt the existing bounded Agent loop to Coach's atomic final receipt.
-use super::{evidence::EvidenceTools, library};
+use super::evidence::EvidenceTools;
 use crate::{
     AgentCancelToken, AgentLimits, AgentMessage, AgentModel, AgentModelFailure, AgentModelRequest,
     AgentModelResponse, AgentService, AgentStore, ApplicationError, CoachStore, CompletionRequest,
@@ -151,8 +151,10 @@ impl<S: CoachStore> AgentModel for Model<'_, S> {
             .map(|m| match m.role.as_str() {
                 "system" => {
                     let mut content = format!("{}{TOOL_POLICY}", m.content);
-                    if self.tools.library.is_some() {
-                        content.push_str(library::POLICY);
+                    if let Some(library) = &self.tools.library {
+                        content.push_str(&library.policy());
+                    } else {
+                        content.push_str("\nThis turn is scoped to the current attempt. Use prior conversation to resolve references to this attempt. Do not claim to have searched for other practice materials or base the answer on a different attempt.");
                     }
                     AgentMessage::System { content }
                 }

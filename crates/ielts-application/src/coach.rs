@@ -20,6 +20,7 @@ use crate::{
 mod evidence;
 mod evidence_agent;
 mod library;
+mod practice_scope;
 mod review;
 
 /// How many recent coach turns are loaded as candidate history. The store
@@ -241,7 +242,7 @@ impl CoachService {
             && context.evidence["identity"]["suiteId"].is_null())
             .then(|| {
                 let mut tools = evidence::EvidenceTools::new(&context);
-                tools.library = library::Library::for_context(store, &context);
+                tools.library = library::Library::for_context(store, &context, &command.content);
                 tools
             });
         let compact = tools.as_ref().map(|tools| tools.project(&context, &command.content)).transpose()?;
@@ -313,6 +314,7 @@ impl CoachService {
         let parsed = parse_answer(&response.content).map(|(mut answer, mut payload)| {
             library::attach_citations(
                 tools.as_ref().and_then(|tools| tools.library.as_ref()),
+                tools.is_some(),
                 context.message_metadata["locale"].as_str(),
                 &mut answer,
                 &mut payload,

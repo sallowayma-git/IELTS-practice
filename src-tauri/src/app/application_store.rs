@@ -93,6 +93,15 @@ impl PracticeLibrarySearch for ApplicationStore<'_> {
     ) -> Result<ielts_domain::PracticeLibrarySearchResult, ApplicationError> {
         self.db.search_practice_library(query).await.map_err(enrichment_error)
     }
+
+    async fn reading_similar_practice(
+        &self,
+        asset_id: &str,
+        revision: &str,
+    ) -> Result<ielts_domain::ReadingSimilarPracticeResult, ApplicationError> {
+        self.db.with_conn(|conn| crate::commands::reading::similar_practice(conn, asset_id, Some(revision)))
+            .map_err(enrichment_error)
+    }
 }
 
 impl CoachStore for ApplicationStore<'_> {

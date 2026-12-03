@@ -5,7 +5,8 @@ use ielts_db::{
 };
 use ielts_domain::dto::{WritingDiagnosisV4, WritingFeedbackV4, WritingScoreV4};
 use ielts_domain::{
-    EmbeddingRequest, EmbeddingResponse, PracticeLibrarySearchResult, SearchPracticeLibraryQuery,
+    EmbeddingRequest, EmbeddingResponse, PracticeLibrarySearchResult, ReadingSimilarPracticeResult,
+    SearchPracticeLibraryQuery,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -263,6 +264,12 @@ pub trait PracticeLibrarySearch: Send + Sync {
         &self,
         query: SearchPracticeLibraryQuery,
     ) -> Result<PracticeLibrarySearchResult, ApplicationError>;
+
+    async fn reading_similar_practice(
+        &self,
+        asset_id: &str,
+        revision: &str,
+    ) -> Result<ReadingSimilarPracticeResult, ApplicationError>;
 }
 
 pub trait CoachStore: Send + Sync {

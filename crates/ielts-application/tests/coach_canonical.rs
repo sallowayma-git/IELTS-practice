@@ -8,12 +8,22 @@ use ielts_application::{
     LanguageModel, ModelError, PracticeLibrarySearch,
 };
 use ielts_db::*;
-use ielts_domain::{Activity, PracticeLibrarySearchResult, SearchPracticeLibraryQuery};
+use ielts_domain::{
+    Activity, PracticeLibrarySearchResult, ReadingSimilarPracticeResult, ReadingSimilarityStatus,
+    SearchPracticeLibraryQuery,
+};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
 #[derive(Clone)]
-struct Store(Arc<Mutex<Connection>>, bool, bool);
+struct Store(Arc<Mutex<Connection>>, bool, bool, Arc<LibraryFixture>);
+
+#[derive(Default)]
+struct LibraryFixture {
+    searches: AtomicUsize,
+    similar_requests: Mutex<Vec<(String, String)>>,
+    recommended: Mutex<Option<ReadingSimilarPracticeResult>>,
+}
 
 fn app_error(error: impl std::fmt::Display) -> ApplicationError {
     ApplicationError::new("coach.context_invalid", error.to_string(), false)
@@ -93,10 +103,24 @@ impl PracticeLibrarySearch for Store {
         &self,
         query: SearchPracticeLibraryQuery,
     ) -> Result<PracticeLibrarySearchResult, ApplicationError> {
+        self.3.searches.fetch_add(1, Ordering::SeqCst);
         if self.2 {
             return Err(app_error("TEST_LIBRARY_FAILURE"));
         }
         search_practice_library(&self.0.lock().unwrap(), &query).map_err(app_error)
+    }
+
+    async fn reading_similar_practice(
+        &self,
+        asset_id: &str,
+        revision: &str,
+    ) -> Result<ReadingSimilarPracticeResult, ApplicationError> {
+        self.3.similar_requests.lock().unwrap().push((asset_id.into(), revision.into()));
+        Ok(self.3.recommended.lock().unwrap().clone().unwrap_or_else(|| ReadingSimilarPracticeResult {
+            asset_id: asset_id.into(),
+            status: ReadingSimilarityStatus::Unavailable,
+            recommendations: Vec::new(),
+        }))
     }
 }
 
@@ -171,7 +195,7 @@ fn fixture() -> (tempfile::TempDir, Store, CoachThread) {
         },
     )
     .unwrap();
-    (dir, Store(Arc::new(Mutex::new(conn)), false, false), thread)
+    (dir, Store(Arc::new(Mutex::new(conn)), false, false, Arc::default()), thread)
 }
 
 #[path="../../../developer/tests/rust/coach_evidence_flow.rs"]
@@ -179,6 +203,9 @@ mod evidence_flow;
 
 #[path="../../../developer/tests/rust/coach_library_flow.rs"]
 mod library_flow;
+
+#[path="../../../developer/tests/rust/coach_scope_flow.rs"]
+mod scope_flow;
 
 #[path="../../../developer/tests/rust/wr2_coach_contract.rs"]
 mod wr2_contract;
@@ -332,7 +359,8 @@ async fn invalid_selectors_fail_before_model_or_any_message_event_write() {
 #[tokio::test]
 async fn unsubmitted_unknown_or_pruned_attempt_cannot_be_replaced_with_latest_asset_attempt() {
     for status in ["draft", "active", "submitted", "cancelled", "unknown"] {
-        let (_dir, store, thread) = fixture();
+        let (_dir, mut store, thread) = fixture();
+        store.1 = true;
         store
             .0
             .lock()
@@ -340,17 +368,16 @@ async fn unsubmitted_unknown_or_pruned_attempt_cannot_be_replaced_with_latest_as
             .execute("UPDATE attempts SET status=?1 WHERE id='att-p2'", [status])
             .unwrap();
         let before = counts(&store);
-        CoachService::run::<_, Provider, _>(
-            &store,
-            command(
-                &thread,
-                Some(json!({"attemptContext": {"submitted": true}})),
-            ),
-            || panic!("must not load provider"),
-        )
-        .await
-        .unwrap_err();
+        let mut request = command(&thread, Some(json!({
+            "action":"chat","promptKind":"freeform","attemptContext":{"submitted":true}
+        })));
+        request.content = "Find another reading exercise about tropical forests.".into();
+        CoachService::run::<_, Provider, _>(&store, request, || panic!("must not load provider"))
+            .await
+            .unwrap_err();
         assert_eq!(counts(&store), before);
+        assert_eq!(store.3.searches.load(Ordering::SeqCst), 0);
+        assert!(store.3.similar_requests.lock().unwrap().is_empty());
     }
     let (_dir, store, thread) = fixture();
     store
