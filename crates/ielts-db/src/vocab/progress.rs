@@ -17,6 +17,11 @@ const LISTS: &str = "vocabulary-custom-lists";
 const NOTES: &str = "vocabulary-notes";
 const READING_LIST: &str = "reading-highlights";
 const READING_SOURCES: &str = "reading-vocabulary-occurrences";
+const STUDY_LIMITS: [(&str, &str, u64, u64, u64); 3] = [
+    ("dailyNew", "newLimit", 0, 200, 20),
+    ("reviewLimit", "reviewLimit", 1, 300, 100),
+    ("masteryCount", "masteryCount", 1, 10, 4),
+];
 pub const READING_IMPORT_INBOX: &str = "vocabulary-reading-import-inbox";
 const MAX_READING_IMPORT_BYTES: usize = 32_000_000;
 const READING_GRAPH_TABLES: &[&str] = &[
@@ -232,7 +237,18 @@ fn replace_word(
     Ok(item.id)
 }
 
-pub fn restore(conn: &Connection, data: Progress) -> DbResult<String> {
+pub fn restore(conn: &Connection, mut data: Progress) -> DbResult<String> {
+    for (source, _, min, max, fallback) in STUDY_LIMITS {
+        let value = data.config.get(source).and_then(Value::as_f64)
+            .map_or(fallback, |value| value.floor().clamp(min as f64, max as f64) as u64);
+        data.config.insert(source.into(), json!(value));
+    }
+    let notify = data.config.get("notify").and_then(Value::as_bool).unwrap_or(true);
+    let theme = data.config.get("theme").and_then(Value::as_str)
+        .filter(|theme| matches!(*theme, "auto" | "light" | "dark")).unwrap_or("auto");
+    let theme = json!(theme);
+    data.config.insert("theme".into(), theme);
+    data.config.insert("notify".into(), json!(notify));
     let active_list = data.list_id.trim().to_owned();
     apply_bundle(conn, vec![data], &active_list, RestoreMode::Replace, None)
 }
@@ -927,11 +943,7 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         .as_object()
         .cloned()
         .unwrap_or_default();
-    for (source, target, min, max) in [
-        ("dailyNew", "newLimit", 0, 200),
-        ("reviewLimit", "reviewLimit", 1, 300),
-        ("masteryCount", "masteryCount", 1, 10),
-    ] {
+    for (source, target, min, max, _) in STUDY_LIMITS {
         if let Some(value) = data.config.get(source).and_then(Value::as_u64) {
             if mode != RestoreMode::KeepLocal || !plan.contains_key(target) {
                 plan.insert(target.into(), json!(value.clamp(min, max)));
@@ -957,6 +969,20 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
     {
         if mode != RestoreMode::KeepLocal || !plan.contains_key("shortcuts") {
             plan.insert("shortcuts".into(), shortcuts.clone());
+        }
+    }
+    if mode == RestoreMode::Replace && data.config.contains_key("dailyNew") {
+        let mut keys = vec!["newLimit", "reviewLimit", "masteryCount", "theme", "notify"];
+        if data.config.get("shortcuts").is_some_and(Value::is_object) {
+            keys.push("shortcuts");
+        }
+        let restored: Vec<_> = keys.into_iter().filter_map(|key| plan.get(key).map(|value| (key, value.clone()))).collect();
+        if let Some(overrides) = plan.get_mut("lists").and_then(|lists| lists.get_mut(id)).and_then(Value::as_object_mut) {
+            for (key, value) in restored {
+                if let Some(existing) = overrides.get_mut(key) {
+                    *existing = value;
+                }
+            }
         }
     }
     upsert_setting(
@@ -1416,6 +1442,10 @@ mod tests {
     #[test]
     fn restores_only_the_named_list_and_its_study_plan() {
         let conn = database();
+        upsert_setting(&conn, PREFERENCES, "vocabulary-study-plan", &json!({
+            "reviewLimit":44, "notify":false, "other":{"keep":true},
+            "lists":{"list:first":{"masteryCount":2,"extension":"keep"},"list:second":{"masteryCount":9}}
+        })).unwrap();
         let first = json!({
             "type":"progress","version":"0.6.2-fix","listId":"list:first","name":"First",
             "config":{"dailyNew":17,"masteryCount":6,"theme":"dark","shortcuts":{"easy":"Q"}},
@@ -1426,9 +1456,14 @@ mod tests {
             "type":"progress","version":"0.6.2-fix","listId":"list:second","name":"Second","config":{},
             "words":[{"word":"receive","meaning":"收到","box":2,"correctCount":1}]
         });
-        for payload in [first.clone(), second] {
-            restore(&conn, serde_json::from_value(payload).unwrap()).unwrap();
-        }
+        restore_payload(&conn, first.clone()).unwrap();
+        let plan = load_value(&conn, "vocabulary-study-plan").unwrap();
+        assert_eq!(plan["newLimit"], 17);
+        assert_eq!(plan["reviewLimit"], 100);
+        assert_eq!(plan["theme"], "dark");
+        assert_eq!(plan["lists"]["list:first"]["masteryCount"], 6);
+        assert_eq!(plan["lists"]["list:second"]["masteryCount"], 9);
+        restore_payload(&conn, second).unwrap();
         let items = crate::list_vocab(&conn, 10, 0).unwrap();
         assert_eq!(items.len(), 1);
         let first_key = json!(["list:first", items[0].id]).to_string();
@@ -1453,16 +1488,14 @@ mod tests {
         assert_eq!(metadata["source"], "P1 听力练习");
         assert!(get_setting(&conn, METADATA, &second_key).unwrap().is_none());
         let plan = load_value(&conn, "vocabulary-study-plan").unwrap();
-        assert_eq!(plan["theme"], "dark");
+        assert_eq!(plan["theme"], "auto");
+        assert_eq!(plan["notify"], true);
         assert_eq!(plan["shortcuts"]["easy"], "Q");
-        assert_eq!(
-            load_value(&conn, "vocabulary-study-plan").unwrap()["newLimit"],
-            17
-        );
-        assert_eq!(
-            load_value(&conn, "vocabulary-study-plan").unwrap()["masteryCount"],
-            6
-        );
+        assert_eq!(plan["newLimit"], 20);
+        assert_eq!(plan["masteryCount"], 4);
+        assert_eq!(plan["lists"]["list:first"], json!({"masteryCount":6,"extension":"keep"}));
+        assert_eq!(plan["lists"]["list:second"]["masteryCount"], 4);
+        assert_eq!(plan["other"], json!({"keep":true}));
         assert_eq!(
             load_value(&conn, NOTES).unwrap()["list:first"][&items[0].id],
             "first"

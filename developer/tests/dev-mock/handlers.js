@@ -1313,9 +1313,21 @@ export function createHandlers(state, host) {
         put('frontend-preferences', 'vocabulary-custom-lists', [...lists, { id: listId, title: (merge && !updateExisting && existingList?.title) || name || '已恢复的词表', members }])
       }
       const plan = { ...preference('vocabulary-study-plan') }
-      for (const [key, value] of Object.entries({ newLimit: config.dailyNew, reviewLimit: config.reviewLimit,
-        masteryCount: config.masteryCount, notify: config.notify, theme: config.theme, shortcuts: config.shortcuts })) {
+      const limit = (value, min, max, fallback) => Number.isFinite(value) ? Math.max(min, Math.min(max, Math.floor(value))) : fallback
+      const restored = merge ? { newLimit: config.dailyNew, reviewLimit: config.reviewLimit,
+        masteryCount: config.masteryCount, notify: config.notify, theme: config.theme } : {
+        newLimit: limit(config.dailyNew, 0, 200, 20), reviewLimit: limit(config.reviewLimit, 1, 300, 100),
+        masteryCount: limit(config.masteryCount, 1, 10, 4), notify: typeof config.notify === 'boolean' ? config.notify : true,
+        theme: ['auto', 'light', 'dark'].includes(config.theme) ? config.theme : 'auto'
+      }
+      if (config.shortcuts && typeof config.shortcuts === 'object' && !Array.isArray(config.shortcuts)) restored.shortcuts = config.shortcuts
+      for (const [key, value] of Object.entries(restored)) {
         if (value !== undefined && (!merge || updateExisting || !Object.hasOwn(plan, key))) plan[key] = value
+      }
+      const overrides = !merge && plan.lists && Object.hasOwn(plan.lists, listId) && plan.lists[listId]
+      if (overrides) {
+        plan.lists = { ...plan.lists, [listId]: { ...overrides,
+          ...Object.fromEntries(Object.entries(restored).filter(([key]) => Object.hasOwn(overrides, key))) } }
       }
       put('frontend-preferences', 'vocabulary-study-plan', plan)
       if (!merge) put('frontend-preferences', 'vocabulary-active-list', listId)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyImport, parseVocabularyProgress, projectLegacyReadingPhonetic, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
-import { DEFAULT_VOCAB_STUDY_PLAN, mergeVocabStudyPlanEdits } from '../../../apps/writing-vue/src/modules/vocabulary/vocabStudyPlan.js'
+import { DEFAULT_VOCAB_STUDY_PLAN, mergeVocabStudyPlanEdits, vocabStudyPlanForList } from '../../../apps/writing-vue/src/modules/vocabulary/vocabStudyPlan.js'
 
 test('wordlist import stages additions separately from changes to the selected list', () => {
   const coreApple = { id: 'apple', term: 'apple', normalizedTerm: 'apple', definition: 'core meaning', review: { correctCount: 3 } }
@@ -92,6 +92,24 @@ test('study plan edits retain newer imported settings and list-specific extensio
   const saved = { ...baseline, newLimit: 9, theme: 'dark', listPlans: { custom: { newLimit: 8 } } }
   const next = mergeVocabStudyPlanEdits(saved, baseline, { ...baseline, reviewLimit: 40 })
   assert.deepEqual(next, { ...saved, reviewLimit: 40 })
+})
+
+test('list study and exported progress honor valid overrides and inherit the rest', () => {
+  const current = { newLimit: 31, reviewLimit: 64, masteryCount: 7,
+    shortcuts: { easy: 'Q', good: '2', hard: '3', wrong: '4' },
+    lists: { custom: { reviewLimit: 8, newLimit: -1, masteryCount: 2, notify: false } } }
+  const scoped = vocabStudyPlanForList(current, 'custom')
+  assert.equal(scoped.newLimit, 31)
+  assert.equal(scoped.reviewLimit, 8)
+  assert.equal(scoped.masteryCount, 2)
+  assert.equal(scoped.notify, false)
+  assert.equal(scoped.shortcuts.easy, 'Q')
+  assert.equal(vocabStudyPlanForList(current, 'default').reviewLimit, 64)
+  const progress = buildVocabularyProgress({ listId: 'custom', items: [], plan: scoped })
+  assert.deepEqual(progress.config, {
+    activeListId: 'custom', dailyNew: 31, reviewLimit: 8, masteryCount: 2,
+    notify: false, theme: 'auto', shortcuts: current.shortcuts
+  })
 })
 
 test('CSV honors unquoted delimiters and normalizes line breaks in quoted fields', () => {

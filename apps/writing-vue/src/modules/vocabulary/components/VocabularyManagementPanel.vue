@@ -233,6 +233,7 @@ import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { hasReadingVocabBackup, prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
+import { vocabStudyPlanForList } from '../vocabStudyPlan.js'
 import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
@@ -317,10 +318,7 @@ const namedList = computed(() => namedLists.value.find(list => list.id === scope
 const canEditScope = computed(() => Boolean(namedList.value || builtInList.value?.editable))
 const canEditWordDetails = computed(() => Boolean(builtInList.value?.tag || namedList.value))
 const canPickImport = computed(() => !mutating.value && !loading.value && !loadError.value)
-const masteryTarget = computed(() => {
-  const configured = plan.value.lists?.[studyListId.value]?.masteryCount
-  return Number.isInteger(configured) && configured >= 1 && configured <= 10 ? configured : props.masteryCount
-})
+const masteryTarget = computed(() => vocabStudyPlanForList({ ...plan.value, masteryCount: props.masteryCount }, studyListId.value).masteryCount)
 const scopeTitle = computed(() => unitTitle.value || selectedBook.value?.title || namedList.value?.title || scopes.find(entry => entry.id === scope.value)?.title || '全部生词')
 const listCounts = computed(() => studyListCounts(allItems.value, namedLists.value))
 const listItems = computed(() => {
@@ -767,7 +765,7 @@ async function exportProgress() {
     const items = isSpelling ? scopedItems.value.map(item => ({ ...item, definition: item.definition || '暂无中文释义' })) : scopedItems.value
     const listId = studyListId.value
     const title = scopeTitle.value
-    const plan = await readPreferenceStrict('vocabulary-study-plan', {})
+    const plan = vocabStudyPlanForList(await readPreferenceStrict('vocabulary-study-plan', {}), listId)
     const allNotes = await readVocabNotes()
     const notes = Object.fromEntries(items.map(item => [item.id, vocabNoteFor(allNotes, listId, item.id)]))
     const metadata = Object.fromEntries(items.map(item => {

@@ -42,7 +42,7 @@
           </form>
         </details>
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
-        <VocabularyManagementPanel :initial-list-id="studyListId" :mastery-count="studyPlan.masteryCount"
+        <VocabularyManagementPanel :initial-list-id="studyListId" :mastery-count="globalPlan.masteryCount"
           :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" :initial-import-file="initialImportFile"
           @close="returnToStudy" @changed="onManagementChanged" @study="studySelection" @restored="onProgressRestored" />
       </template>
@@ -109,7 +109,7 @@ import { resumeReadingVocabImports } from '@/modules/vocabulary/readingVocabImpo
 import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
 import { BATCH_SIZE, buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
 import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
-import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan } from '@/modules/vocabulary/vocabStudyPlan.js'
+import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan, vocabStudyPlanForList } from '@/modules/vocabulary/vocabStudyPlan.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
 import { createVocabularyListSwitch } from '@/modules/vocabulary/vocabListSwitch.js'
 import VocabularyManagementPanel from '@/modules/vocabulary/components/VocabularyManagementPanel.vue'
@@ -124,7 +124,8 @@ const route = useRoute()
 const router = useRouter()
 const readingSourcesRequested = computed(() => route.query.readingSources === '1')
 const shortcutNames = [['easy', '很熟'], ['good', '认识'], ['hard', '模糊'], ['wrong', '不认识']]
-const studyPlan = ref(defaultPlan)
+const savedStudyPlan = ref(defaultPlan)
+const globalPlan = computed(() => normalizeVocabStudyPlan(savedStudyPlan.value))
 const planDraft = ref({ ...defaultPlan, shortcuts: { ...defaultPlan.shortcuts } })
 let planBaseline = defaultPlan
 const planSaving = ref(false)
@@ -134,6 +135,7 @@ const sessionPanel = ref(null)
 const preferNew = ref(false)
 const studyItems = ref([])
 const studyListId = ref('default')
+const studyPlan = computed(() => vocabStudyPlanForList(savedStudyPlan.value, studyListId.value))
 const requestedListId = ref('')
 const initialImportFile = ref(null)
 const customLists = ref([])
@@ -223,7 +225,7 @@ async function initialize() {
       readPreferenceStrict(ACTIVE_LIST_KEY, 'default'), loadCustomVocabLists()
     ])
     if (!alive || !rows) return
-    studyPlan.value = normalizeVocabStudyPlan(savedPlan)
+    savedStudyPlan.value = savedPlan
     if (managing.value) resetPlanDraft()
     const requested = typeof savedList === 'string' && savedList ? savedList : 'default'
     customLists.value = lists
@@ -309,7 +311,7 @@ function importFromEmptyList(event) {
 }
 
 function resetPlanDraft() {
-  planBaseline = studyPlan.value
+  planBaseline = globalPlan.value
   planDraft.value = { ...planBaseline, shortcuts: { ...planBaseline.shortcuts } }
 }
 
@@ -331,7 +333,7 @@ async function saveStudyPlan() {
     const saved = await readPreferenceStrict(PLAN_KEY, defaultPlan)
     const next = mergeVocabStudyPlanEdits(saved, planBaseline, planDraft.value)
     await preferences.setDurable(PLAN_KEY, next)
-    studyPlan.value = normalizeVocabStudyPlan(next)
+    savedStudyPlan.value = next
     resetPlanDraft()
     if (!sessionItems.value.length) refreshOnClose = true
     planNotice.value = '已保存。当前批次继续，下一批按新上限分组。'
