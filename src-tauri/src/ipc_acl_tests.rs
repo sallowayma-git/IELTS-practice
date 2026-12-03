@@ -24,14 +24,19 @@ fn invoke(cmd: &str, body: InvokeBody) -> Result<serde_json::Value, String> {
 
 fn invoke_at(cmd: &str, body: InvokeBody, label: &str, origin: &str) -> Result<serde_json::Value, String> {
     let directory = tempfile::tempdir().expect("temp dir for the mock database");
+    invoke_with_db(cmd, body, label, origin, test_db(directory.path()))
+}
+
+fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: crate::app::state::AppDb) -> Result<serde_json::Value, String> {
     let app = mock_builder()
-        .manage(test_db(directory.path()))
+        .manage(db)
         .invoke_handler(tauri::generate_handler![
             commands::modes::timer_elapsed_seconds,
             commands::settings::delete_secret,
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
+            commands::vocabulary_books::vocab_restore_progress,
         ])
         .build(tauri::generate_context!())
         .expect("mock app builds with the real context");
@@ -69,6 +74,40 @@ fn allowed_command_reaches_its_handler() {
     // Missing arguments are rejected by the handler, i.e. after the ACL let it through.
     let error = invoke("timer_elapsed_seconds", InvokeBody::default()).unwrap_err();
     assert!(error.contains("missing required key"), "{error}");
+}
+
+#[test]
+fn vocabulary_progress_is_restored_through_the_local_ipc() {
+    use serde_json::{json, Value};
+    let progress: Value = serde_json::from_str(include_str!(
+        "../../developer/tests/fixtures/vocabulary_legacy_restore_payload.json"
+    )).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    for _ in 0..2 {
+        let db = test_db(directory.path());
+        let path = db.path.clone();
+        let restored = invoke_with_db("vocab_restore_progress", InvokeBody::Json(json!({ "progress": progress })),
+            "main", LOCAL_ORIGIN, db).expect("local backup restore passes the ACL and commits");
+        assert_eq!(restored, json!("custom"));
+        let conn = rusqlite::Connection::open(path).unwrap();
+        let items = ielts_db::list_vocab(&conn, 10, 0).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].term, "embassy");
+        let id = &items[0].id;
+        let notes = ielts_db::get_setting(&conn, "frontend-preferences", "vocabulary-notes").unwrap().unwrap().value;
+        for (list, count, box_number, definition, note) in [
+            ("default", 3, 2, "Default fixture definition", "Default fixture note"),
+            ("custom", 5, 4, "Custom fixture definition", "Custom fixture note")
+        ] {
+            let key = json!([list, id]).to_string();
+            let state = ielts_db::get_setting(&conn, "vocabulary-review", &key).unwrap().unwrap().value;
+            let content = ielts_db::get_setting(&conn, "vocabulary-list-content", list).unwrap().unwrap().value;
+            assert_eq!(state["correctCount"], count);
+            assert_eq!(state["box"], box_number);
+            assert_eq!(content[id]["definition"], definition);
+            assert_eq!(notes[list][id], note);
+        }
+    }
 }
 
 #[test]

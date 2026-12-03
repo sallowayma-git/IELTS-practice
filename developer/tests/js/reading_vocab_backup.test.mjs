@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupOwnerHints, resolveReadingVocabBackup,
+  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupAnchorArea, readingVocabBackupOwnerHints, resolveReadingVocabBackup,
   translateReadingVocabBackupAnchor
 } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabBackup.js'
 
@@ -110,4 +110,65 @@ test('equal article clocks break title ties deterministically without losing con
   assert.deepEqual(mergeReadingVocabBackup(snapshot(right), snapshot(left)), merged)
   assert.deepEqual(merged.reading.articles[0].contentRefs, ['first', 'second'])
   assert.equal(merged.reading.articles[0].title, 'Second')
+})
+
+test('pre-graph mirrors restore visits, manual membership, owner hints and exact legacy anchors', () => {
+  const backup = { data: { format: 'ielts-atlas-data-v2', envelopes: {
+    'vocab.readingVocabWords': { state: 'present', data: [{
+      word: 'Apple', meaning: '苹果', phonetic: 'ˈæpəl', example: 'An apple tree.', examId: 'p1-high-01',
+      examTitle: 'First passage', createdAt: Date.parse(first), highlights: [
+        { text: 'apple', scope: 'passage-1', startOffset: 3, endOffset: 8, before: 'An ', after: ' tree' },
+        { text: 'apple', startOffset: 3, endOffset: 4 },
+        { text: 'pears', startOffset: 3, endOffset: 8 }
+      ]
+    }] },
+    'vocab.readingBookshelfExams': { state: 'present', data: [
+      { examId: 'p1-high-01', firstUsedAt: Date.parse(first) - 1000, lastOpenedAt: latest },
+      { examId: 'missing', source: { kind: 'imported', id: 'old-library' }, title: 'Missing passage', firstUsedAt: first }
+    ] }
+  } } }
+  const merged = mergeReadingVocabBackup(null, backup)
+  assert.deepEqual(mergeReadingVocabBackup(merged, backup), merged)
+  assert.equal(merged.reading.articles.length, 2)
+  assert.equal(merged.reading.associations[0].manual, true)
+  assert.equal(merged.reading.occurrences.length, 1)
+  const [anchor] = merged.reading.occurrences
+  assert.equal(readingVocabBackupAnchorArea(anchor.scopeId), 'passage')
+  assert.equal(translateReadingVocabBackupAnchor('Previous. An apple tree.', anchor)?.startOffset, 13)
+  assert.deepEqual(readingVocabBackupOwnerHints(null, backup, merged.reading)[term.id], {
+    term: 'Apple', definition: '苹果', phonetic: 'ˈæpəl', example: 'An apple tree.'
+  })
+  const projection = resolveReadingVocabBackup(merged, {
+    resolveAsset: (source, article) => source.kind === 'builtin' ? article.examId : null,
+    resolveItemId: (_, term) => term,
+    resolveAnchor: (_, anchor) => anchor
+  })
+  assert.equal(projection.articles[0].visit.lastVisitedAt, latest)
+  assert.equal(projection.articles[0].visit.firstVisitedAt, '2025-12-31T23:59:59.000Z')
+  assert.equal(projection.missingArticles, 1)
+  assert.equal(projection.manual[0].itemId, 'apple')
+})
+
+test('native reading state is authoritative and modern deletion fences apply to converted mirrors', () => {
+  const mirrors = {
+    'vocab.readingVocabWords': { state: 'present', data: [{ word: 'apple', examId: 'P1', createdAt: first, source: { kind: 'builtin', id: 'main' } }] }
+  }
+  const deleted = document({}, { associations: { [localRelation.id]: stamp } })
+  assert.equal(mergeReadingVocabBackup(deleted, { envelopes: mirrors }).reading.associations.length, 0)
+  const authoritative = { envelopes: { ...mirrors, 'vocab.readingState': { state: 'cleared' } } }
+  assert.equal(mergeReadingVocabBackup(null, authoritative).reading.articles.length, 0)
+})
+
+test('source-bearing mirror highlights with the same exam ID keep their separate article identities', () => {
+  const backup = { envelopes: { 'vocab.readingVocabWords': { data: [{
+    word: 'apple', examId: 'P1', articleId: localArticle.id, createdAt: first,
+    highlights: [localArticle, foreignArticle].map(article => ({
+      articleId: article.id, examId: 'P1', startOffset: 0, endOffset: 5, quote: 'apple'
+    }))
+  }] } } }
+  const merged = mergeReadingVocabBackup(null, backup)
+  assert.deepEqual(new Set(merged.reading.articles.map(row => row.id)), new Set([localArticle.id, foreignArticle.id]))
+  assert.equal(merged.reading.associations.length, 2)
+  assert.equal(merged.reading.occurrences.length, 2)
+  assert.equal(readingVocabBackupAnchorArea('passage-other'), null)
 })

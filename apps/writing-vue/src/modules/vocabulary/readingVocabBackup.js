@@ -2,9 +2,135 @@ import { legacyBackupEnvelopes, vocabularyKey } from './vocabFileIO.js'
 
 const TABLES = ['sources', 'articles', 'terms', 'associations', 'occurrences', 'visits']
 const FENCES = ['articles', 'visits', 'terms', 'canonicalTerms', 'associations', 'occurrences']
+const READING_STATE = 'vocab.readingState'
+const LEGACY_WORDS = 'vocab.readingVocabWords'
+const LEGACY_SHELF = 'vocab.readingBookshelfExams'
+const key = (...parts) => JSON.stringify(parts)
+
+function readMirror(envelopes, logicalKey) {
+  const envelope = envelopes[logicalKey]
+  if (!envelope || envelope.state === 'cleared') return []
+  if (!Array.isArray(envelope.data)) throw new TypeError(`Invalid reading vocabulary mirror ${logicalKey}`)
+  return envelope.data
+}
+
+function hasReadingMirrors(envelopes) {
+  return envelopes && !Object.hasOwn(envelopes, READING_STATE)
+    && (Object.hasOwn(envelopes, LEGACY_WORDS) || Object.hasOwn(envelopes, LEGACY_SHELF))
+}
+
+function mirrorTime(value, fallback = '1970-01-01T00:00:00.000Z') {
+  const time = new Date(typeof value === 'number' ? value : Date.parse(value))
+  return Number.isFinite(time.getTime()) ? time.toISOString() : fallback
+}
+
+function mirrorArticle(row, examId, at) {
+  const declared = row.source
+  const hasDeclaredSource = (declared?.kind === 'builtin' || declared?.kind === 'imported') && declared.id
+  const kind = hasDeclaredSource ? declared.kind : row.sourceKind === 'imported' ? 'imported' : 'builtin'
+  const libraryId = String((hasDeclaredSource ? declared.id : row.libraryId || row.sourceId) || 'default').trim()
+  const source = { id: key('source', kind, libraryId), kind, libraryId }
+  const title = String(row.examTitle || row.title || '').trim()
+  const article = {
+    id: key('article', source.id, examId), sourceId: source.id, examId, title,
+    titleUpdatedAt: title ? at : null, createdAt: at, updatedAt: at
+  }
+  return { source, article }
+}
+
+function sourceFromArticleId(articleId, examId) {
+  if (typeof articleId !== 'string') return null
+  try {
+    const [kind, sourceId, id] = JSON.parse(articleId)
+    if (kind !== 'article' || id !== examId || key('article', sourceId, id) !== articleId) return null
+    const [tag, sourceKind, libraryId] = JSON.parse(sourceId)
+    if (tag !== 'source' || !['builtin', 'imported'].includes(sourceKind) || typeof libraryId !== 'string'
+        || !libraryId.trim() || key('source', sourceKind, libraryId) !== sourceId) return null
+    return { kind: sourceKind, id: libraryId }
+  } catch {
+    return null
+  }
+}
+
+function mirrorOccurrence(highlight, relation, term, at) {
+  const quote = String(highlight.quote || highlight.text || term)
+  const { startOffset, endOffset } = highlight
+  if (!Number.isSafeInteger(startOffset) || startOffset < 0 || !Number.isSafeInteger(endOffset)
+    || endOffset - startOffset !== quote.length || quote.trim().toLowerCase() !== term) return null
+  const scopeId = String(highlight.scopeId || highlight.scope || 'passage').trim()
+  const contentVersion = String(highlight.contentVersion || 'legacy-v1').trim()
+  if (!scopeId || !contentVersion) return null
+  return {
+    id: key('occurrence', relation.articleId, relation.termId, scopeId, contentVersion, startOffset, endOffset),
+    associationId: relation.id, scopeId, contentVersion, startOffset, endOffset, quote,
+    before: String(highlight.before || ''), after: String(highlight.after || ''), createdAt: at, updatedAt: at
+  }
+}
+
+// Pre-graph exports stored article visits and selected words in separate mirrors.
+// Recreate their deterministic graph identities before applying the usual merge and deletion fences.
+function convertReadingMirrors(envelopes) {
+  const rows = Object.fromEntries(TABLES.map(table => [table, new Map()]))
+  const store = (table, row) => {
+    const existing = rows[table].get(row.id)
+    rows[table].set(row.id, existing ? mergeRow(table, existing, row) : row)
+  }
+  const visit = (row, examId, firstVisitedAt, lastVisitedAt = firstVisitedAt) => {
+    const { source, article } = mirrorArticle(row, examId, firstVisitedAt)
+    store('sources', source)
+    store('articles', { ...article, updatedAt: lastVisitedAt, titleUpdatedAt: article.title ? lastVisitedAt : null })
+    store('visits', { id: article.id, articleId: article.id, firstVisitedAt, lastVisitedAt })
+    return article
+  }
+  for (const row of readMirror(envelopes, LEGACY_WORDS)) {
+    if (typeof row?.word !== 'string' || !row.word.trim()) continue
+    const term = row.word.trim().toLowerCase()
+    const termId = key('term', term)
+    const at = mirrorTime(row.createdAt)
+    const highlights = Array.isArray(row.highlights) ? row.highlights.filter(Boolean) : []
+    const examIds = new Set([row.examId, ...highlights.map(highlight => highlight.examId)].filter(Boolean).map(id => String(id).trim()).filter(Boolean))
+    if (!examIds.size) continue
+    const wordRef = row.wordRef?.listId && row.wordRef?.wordId
+      ? { listId: row.wordRef.listId, wordId: row.wordRef.wordId }
+      : { listId: 'reading-highlights', wordId: typeof row.id === 'string' && row.id.trim() ? row.id : key('reading-word', term) }
+    store('terms', { id: termId, normalizedTerm: term, wordRef, createdAt: at })
+    for (const examId of examIds) {
+      const matched = highlights.filter(highlight => String(highlight.examId || row.examId).trim() === examId)
+      const associate = article => {
+        const relation = { id: key('association', article.id, termId), articleId: article.id, termId, manual: true, createdAt: at, updatedAt: at }
+        store('associations', relation)
+        return relation
+      }
+      const sources = matched.map(highlight => sourceFromArticleId(highlight.articleId, examId))
+      const declared = sources.filter(Boolean)
+      const unique = new Map(declared.map(source => [key(source.kind, source.id), source]))
+      const primary = sourceFromArticleId(row.articleId, examId) || (unique.size === 1 ? declared[0] : null)
+      const hasNamedSource = row.source?.id || row.libraryId || row.sourceId
+      if (primary || hasNamedSource || !unique.size) associate(visit(primary ? { ...row, source: primary } : row, examId, at))
+      for (const [index, highlight] of matched.entries()) {
+        const source = sources[index] || primary
+        if (!source && unique.size && !hasNamedSource) continue
+        const relation = associate(visit(source ? { ...row, source } : row, examId, at))
+        const occurrence = mirrorOccurrence(highlight, relation, term, at)
+        if (occurrence) store('occurrences', occurrence)
+      }
+    }
+  }
+  for (const row of readMirror(envelopes, LEGACY_SHELF)) {
+    const examId = row?.examId && String(row.examId).trim()
+    if (!examId) continue
+    const first = mirrorTime(row.firstUsedAt)
+    const last = mirrorTime(row.lastOpenedAt, first)
+    visit(row, examId, first < last ? first : last, first < last ? last : first)
+  }
+  const reading = Object.fromEntries(TABLES.map(table => [table, [...rows[table].values()]]))
+  return { schemaVersion: 1, generation: 'initial', reading, tombstones: {} }
+}
 
 function readDocument(value) {
-  const envelope = legacyBackupEnvelopes(value)?.['vocab.readingState']
+  const envelopes = legacyBackupEnvelopes(value)
+  if (hasReadingMirrors(envelopes)) return convertReadingMirrors(envelopes)
+  const envelope = envelopes?.[READING_STATE]
   if (envelope?.state === 'cleared') return { generation: 'initial', reading: {}, tombstones: {} }
   const document = envelope?.data ?? value
   if (document?.schemaVersion !== 1 || !document.reading || typeof document.reading !== 'object'
@@ -74,29 +200,29 @@ function mergeMetadata(local, row, clockField) {
   return merged
 }
 
+function mergeRow(table, local, row) {
+  const merged = mergeMetadata(local, row, table === 'visits' ? 'lastVisitedAt' : 'updatedAt')
+  if (row.createdAt && local.createdAt) merged.createdAt = [local.createdAt, row.createdAt].sort()[0]
+  if (table === 'visits') merged.firstVisitedAt = [local.firstVisitedAt, row.firstVisitedAt].sort()[0]
+  if (table === 'terms') merged.wordRef = local.wordRef
+  if (table === 'associations') merged.manual = local.manual || row.manual
+  if (table === 'articles') {
+    const titleFields = ['title', 'titleUpdatedAt']
+    const localTitle = Object.fromEntries(titleFields.filter(key => Object.hasOwn(local, key)).map(key => [key, local[key]]))
+    const incomingTitle = Object.fromEntries(titleFields.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]))
+    Object.assign(merged, mergeMetadata(localTitle, incomingTitle, 'titleUpdatedAt'))
+    if (row.contentRefs || local.contentRefs) {
+      merged.contentRefs = [...new Set([...(row.contentRefs || []), ...(local.contentRefs || [])])].sort()
+    }
+  }
+  return merged
+}
+
 function mergeRows(table, existing, incoming) {
   const rows = new Map((existing || []).map(row => [row.id, row]))
   for (const row of incoming || []) {
     const local = rows.get(row.id)
-    if (!local) {
-      rows.set(row.id, row)
-      continue
-    }
-    const merged = mergeMetadata(local, row, table === 'visits' ? 'lastVisitedAt' : 'updatedAt')
-    if (row.createdAt && local.createdAt) merged.createdAt = [local.createdAt, row.createdAt].sort()[0]
-    if (table === 'visits') merged.firstVisitedAt = [local.firstVisitedAt, row.firstVisitedAt].sort()[0]
-    if (table === 'terms') merged.wordRef = local.wordRef
-    if (table === 'associations') merged.manual = local.manual || row.manual
-    if (table === 'articles') {
-      const titleFields = ['title', 'titleUpdatedAt']
-      const localTitle = Object.fromEntries(titleFields.filter(key => Object.hasOwn(local, key)).map(key => [key, local[key]]))
-      const incomingTitle = Object.fromEntries(titleFields.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]))
-      Object.assign(merged, mergeMetadata(localTitle, incomingTitle, 'titleUpdatedAt'))
-      if (row.contentRefs || local.contentRefs) {
-        merged.contentRefs = [...new Set([...(row.contentRefs || []), ...(local.contentRefs || [])])].sort()
-      }
-    }
-    rows.set(row.id, merged)
+    rows.set(row.id, local ? mergeRow(table, local, row) : row)
   }
   return [...rows.values()].sort((left, right) => {
     if (left.id === right.id) return 0
@@ -186,13 +312,22 @@ export function readingVocabBackupOwnerHints(previous, backup, reading) {
   const documents = legacyBackupEnvelopes(backup) || {}
   const wordsByList = new Map(Object.entries(documents['vocab.lists']?.data || {}))
   wordsByList.set('default', documents['vocab.words']?.data || [])
+  const legacyWords = new Map()
+  if (hasReadingMirrors(documents)) {
+    for (const row of readMirror(documents, LEGACY_WORDS)) {
+      if (typeof row?.word !== 'string') continue
+      const normalized = row.word.trim().toLowerCase()
+      if (!legacyWords.has(normalized)) legacyWords.set(normalized, row)
+    }
+  }
   const result = {}
   for (const term of reading.terms) {
     if (typeof term.normalizedTerm !== 'string' || !term.normalizedTerm || term.id !== JSON.stringify(['term', term.normalizedTerm])) continue
-    const { listId, wordId } = term.wordRef
+    const { listId, wordId } = term.wordRef || {}
     const collection = wordsByList.get(listId)
     const owner = (Array.isArray(collection) ? collection : collection?.words || [])
       .find(word => word?.id === wordId && word?.word?.trim().toLowerCase() === term.normalizedTerm)
+      || legacyWords.get(term.normalizedTerm)
     const current = previous?.[term.id]
     const title = owner?.word?.trim()
     const text = value => typeof value === 'string' ? value.trim() || null : null
@@ -204,6 +339,10 @@ export function readingVocabBackupOwnerHints(previous, backup, reading) {
     }
   }
   return result
+}
+
+export function readingVocabBackupAnchorArea(scopeId) {
+  return /^(passage|questions)(?:$|\/|-[0-9]+$)/u.exec(scopeId)?.[1] || null
 }
 
 export function translateReadingVocabBackupAnchor(text, anchor) {

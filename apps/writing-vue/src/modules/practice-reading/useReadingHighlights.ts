@@ -10,7 +10,7 @@ import {
   restoreReadingVocabOccurrence,
   saveReadingVocabOccurrence
 } from '@/modules/vocabulary/readingVocabOccurrences.js'
-import { translateReadingVocabBackupAnchor } from '@/modules/vocabulary/readingVocabBackup.js'
+import { readingVocabBackupAnchorArea, translateReadingVocabBackupAnchor } from '@/modules/vocabulary/readingVocabBackup.js'
 import { normalizeQuestionId } from './readingQuestionIds'
 import {
   collectHighlightAnnotationIds,
@@ -426,7 +426,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       const roots = getHighlightRoots()
       const text = { passage: getText(roots.passage), questions: getText(roots.questions) }
       const rows = await resolveReadingVocabImportAnchors(target, (anchor: { scopeId: string }) => {
-        const area = anchor.scopeId?.split('/')[0]
+        const area = readingVocabBackupAnchorArea(anchor.scopeId)
         if (area !== 'passage' && area !== 'questions') return null
         const selection = translateReadingVocabBackupAnchor(text[area], anchor)
         return selection ? { ...selection, scope: area, sourceTitle: String(options.vocabularySourceTitle?.() || '') } : null

@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { parseVocabularyProgress } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
+import {
+  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupOwnerHints, resolveReadingVocabBackup,
+  translateReadingVocabBackupAnchor
+} from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabBackup.js'
+
+const fixture = name => readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')
+const exported = fixture('vocabulary_legacy_export')
+
+test('a real original AppData export produces the same payload tested via native IPC', () => {
+  const normalized = parseVocabularyProgress(exported)
+  assert.deepEqual(normalized, JSON.parse(fixture('vocabulary_legacy_restore_payload')))
+  assert.equal(normalized.activeListId, 'custom')
+  assert.equal(normalized.updateExisting, false)
+  assert.deepEqual(normalized.lists.map(list => [list.listId, list.words[0].box, list.words[0].correctCount]), [
+    ['default', 2, 3], ['custom', 4, 5]
+  ])
+})
+
+test('the original reading graph binds an exact bundled passage and keeps the unavailable source', () => {
+  const backup = JSON.parse(exported)
+  const document = mergeReadingVocabBackup(null, backup)
+  assert.deepEqual(mergeReadingVocabBackup(document, backup), document)
+  const id = 'p1-high-01'
+  const assets = new Map([[id, { id, sourceKind: 'builtin' }]])
+  const localPayload = JSON.parse(readFileSync(new URL(
+    '../../../assets/resource-pack/reading/payloads/p1-high-01.json', import.meta.url
+  ), 'utf8'))
+  const text = localPayload.passage.blocks.map(block => block.html?.replace(/<[^>]*>/gu, '') ?? '').join('\n')
+  const projection = resolveReadingVocabBackup(document, {
+    resolveAsset: (source, article) => findReadingVocabBackupAsset(assets, source, article),
+    resolveItemId: (ref, term) => ref.listId === 'custom' && term === 'embassy' ? 'canonical-embassy' : null,
+    resolveAnchor: (_, anchor) => translateReadingVocabBackupAnchor(text, anchor)
+  })
+  assert.equal(projection.missingArticles, 1)
+  assert.equal(document.reading.articles.length, 2)
+  assert.deepEqual(projection.articles.map(article => article.assetId), [id])
+  assert.equal(projection.occurrences.length, 1)
+  const [{ anchor, itemId }] = projection.occurrences
+  assert.equal(itemId, 'canonical-embassy')
+  assert.equal(text.slice(anchor.startOffset, anchor.endOffset), 'embassy')
+  assert.equal(readingVocabBackupOwnerHints(null, backup, document.reading)['["term","embassy"]'].definition, 'Custom fixture definition')
+})
