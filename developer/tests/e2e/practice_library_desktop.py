@@ -249,14 +249,18 @@ def replay_coach(driver, app_data, provider, cases):
                     f"coverage after active-asset exclusion is incorrect: {result['coverage']}")
             stored_answer, stored = coach_receipt(app_data)
             sources = stored.get("librarySources", [])
+            require(stored.get("librarySearchStatus") == ("found" if hits else "empty"),
+                    f"unexpected persisted library search status: {stored}")
             if hits:
                 expected_hit = hits[0]
                 require(len(sources) == 1 and sources[0]["sourceId"] == expected_hit["sourceId"]
                         and sources[0]["assetId"] == expected_hit["assetId"], f"wrong retained sources: {sources}")
-                require(all(token in visible for token in (expected_hit["title"], expected_hit["assetId"], expected_hit["locator"])),
-                        f"Coach reply did not display the source: {visible}")
+                tokens = (expected_hit["title"], expected_hit["assetId"], expected_hit["locator"], expected_hit["revision"][:12])
+                require(all(token in visible for token in tokens), f"Coach reply did not display the source: {visible}")
             else:
-                require(not sources and NO_MATCH in visible, f"empty result appeared as evidence: {visible}")
+                notices = ("This search returned no relevant local exercise preview.", "这次查询没有返回相关的本地练习预览。")
+                require(not sources and any(notice in visible for notice in notices),
+                        f"empty result lacked the host notice: {visible}")
             require(not any(marker in visible or marker in json.dumps(stored)
                             for marker in ("forged-asset", FORGED, "forged.invalid", "Counterfeit")),
                     "forged source was displayed or persisted")
