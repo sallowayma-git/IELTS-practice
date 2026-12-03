@@ -349,7 +349,7 @@ class SkillProbeNotExactQuestionTests(unittest.TestCase):
         )
         for item in result.items:
             self.assertNotIn("question text", item.why_text.lower())
-            self.assertTrue(item.why_text.startswith("schedule:"))
+            self.assertIn("做一组对照题", item.why_text)
 
 
 # --------------------------------------------------------------------------- #
