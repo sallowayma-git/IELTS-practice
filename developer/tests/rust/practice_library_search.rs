@@ -163,6 +163,34 @@ fn seeded_full_library_finds_evidence_and_related_materials() {
     )
     .unwrap();
     assert!(weak.hits.is_empty());
+
+    // Holdouts exercise the same source scope Coach uses, with the current
+    // material excluded. Rare words in unrelated materials are insufficient.
+    let coach_query = |query| SearchPracticeLibraryQuery {
+        activity: Some(Activity::Reading),
+        exclude_asset_id: Some("p1-high-01".into()),
+        ..text(query)
+    };
+    let positive = search_practice_library(
+        &conn,
+        &coach_query("New Zealand fiction childhood stories playwright memories"),
+    )
+    .unwrap();
+    assert_eq!(positive.coverage[0].materials, reading.declared - 1);
+    assert_eq!(positive.hits[0].asset_id, "p1-high-05");
+    assert!(positive.hits[0].excerpt.contains("New Zealand"));
+    for unmatched in [
+        "Mansfield astrophysical calibration sodium vapor quasar",
+        "ticket etiquette maritime astronomical manganese",
+    ] {
+        assert!(
+            search_practice_library(&conn, &coach_query(unmatched))
+                .unwrap()
+                .hits
+                .is_empty(),
+            "{unmatched}"
+        );
+    }
 }
 
 #[test]
