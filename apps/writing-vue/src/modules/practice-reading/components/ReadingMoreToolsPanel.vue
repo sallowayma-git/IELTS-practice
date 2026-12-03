@@ -16,7 +16,7 @@
         </div>
         <span class="list-row-trail tool-card-arrow" aria-hidden="true">进入 →</span>
       </button>
-      <router-link class="card is-interactive tool-card" :to="{ name: 'Vocabulary', query: { from: 'more' } }">
+      <router-link class="card is-interactive tool-card" data-action="open-vocabulary" :to="{ name: 'Vocabulary', query: { from: 'more' } }">
         <div class="list-row-main tool-card-content">
           <h2>生词本</h2>
           <p>背新词、复习到期生词和管理词表。</p>
