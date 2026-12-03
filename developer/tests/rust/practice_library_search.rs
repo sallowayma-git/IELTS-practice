@@ -237,7 +237,7 @@ fn current_local_revisions_and_scope_control_matches() {
         "examId": "local-one",
         "meta": {"title":"Crane study"},
         "passage": {"blocks": [{"blockId":"part-one","html":
-            "<p>Sandhill &amp; Siberian cranes migrate.</p><div hidden>invisibleword</div>"}]},
+            "<p>Sandhill &amp; Siberian cranes migrate.</p><div hidden>invisibleword</div><p style='color:red; DISPLAY:/* optional */none !important'>privatestyle</p><p style='visibility: hidden'>privatevisibility</p>"}]},
         "questionGroups": [{"groupId":"group", "kind":"completion", "questionIds":["q1","q2"],
             "bodyHtml":"<p>1. Prefered <input name=q1 data-answer=privatekey></p><p>2. Another <input name=q2></p>"
         }],
@@ -262,6 +262,8 @@ fn current_local_revisions_and_scope_control_matches() {
     assert!(search_practice_library(&conn, &query).is_err());
     for secret in [
         "invisibleword",
+        "privatestyle",
+        "privatevisibility",
         "privatekey",
         "secretanswer",
         "privateexplanation",

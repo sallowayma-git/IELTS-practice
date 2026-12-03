@@ -376,6 +376,9 @@ fn segments(html: &str, locator: &str, kind: Kind, known: &[String]) -> Vec<Evid
             tag,
             "script" | "style" | "template" | "iframe" | "object" | "svg" | "textarea"
         ) || node.has_attr("hidden")
+            || node
+                .attr("style")
+                .is_some_and(|style| hidden_inline_style(&style))
         {
             continue;
         }
@@ -420,6 +423,16 @@ fn segments(html: &str, locator: &str, kind: Kind, known: &[String]) -> Vec<Evid
     }
     finish_segment(&mut pieces, &mut text, &mut piece_questions, locator, kind);
     pieces
+}
+
+fn hidden_inline_style(style: &str) -> bool {
+    static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/").unwrap());
+    static HIDDEN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"(?i)(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)|content-visibility\s*:\s*hidden)\s*(?:!\s*important)?\s*(?:;|$)",
+        ).unwrap()
+    });
+    HIDDEN.is_match(&COMMENT.replace_all(style, ""))
 }
 
 fn add_question_ids<'a>(target: &mut Vec<String>, ids: impl IntoIterator<Item = &'a String>) {
