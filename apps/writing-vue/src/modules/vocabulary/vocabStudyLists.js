@@ -142,7 +142,7 @@ export function orderRestoredVocabulary(items, rows, listId) {
 export function spellingEvidenceForList(evidence, listId) {
   if (!evidence) return null
   const field = VOCAB_STUDY_LISTS.find(list => list.id === listId)?.spellingField
-  if (!field) return null
+  if (!field || !evidence[field]) return null
   const latest = { p1: evidence.lastP1, p4: evidence.lastP4 }[field]
   const current = field === 'count' || Number(evidence.last?.section) === Number(field.slice(1))
     ? { entry: evidence.last, assetId: evidence.assetId, attemptId: evidence.attemptId }

@@ -63,4 +63,7 @@ test('the built-in list keeps original frequencies regardless of canonical IDs o
 test('external backup wrappers work in vocabulary progress restore as well as reading restore', () => {
   const data = { format: 'ielts-atlas-data-v2', envelopes: { 'vocab.words': { data: [{ word: 'pear', meaning: '梨' }] } } }
   assert.deepEqual(parseVocabularyProgress(JSON.stringify({ data })), parseVocabularyProgress(JSON.stringify(data)))
+  assert.equal(parseVocabularyProgress(JSON.stringify(data)).updateExisting, true)
+  data.envelopes['vocab.readingState'] = { state: 'present', data: {} }
+  assert.equal(parseVocabularyProgress(JSON.stringify(data)).updateExisting, false)
 })

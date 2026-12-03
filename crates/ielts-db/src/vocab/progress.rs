@@ -3,7 +3,7 @@ use crate::{
     UpsertVocabCommand,
 };
 use chrono::DateTime;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
@@ -25,6 +25,8 @@ pub struct Progress {
     name: Option<String>,
     config: Map<String, Value>,
     words: Vec<Word>,
+    #[serde(default)]
+    cleared: bool,
 }
 
 #[derive(Deserialize)]
@@ -103,20 +105,25 @@ fn load_value(conn: &Connection, key: &str) -> DbResult<Value> {
     Ok(get_setting(conn, PREFERENCES, key)?.map_or(Value::Null, |entry| entry.value))
 }
 
-fn replace_word(conn: &Connection, word: &Word, term: &str, tag: Option<&str>) -> DbResult<String> {
-    let old_id: Option<String> = conn.query_row(
-        "SELECT id FROM vocabulary_items WHERE normalized_term=?1 ORDER BY created_at,id LIMIT 1",
-        [normalize_term(term)],
-        |row| row.get(0),
-    ).optional()?;
-    let old = old_id
-        .as_deref()
-        .map(|id| crate::get_vocab(conn, id))
-        .transpose()?;
+fn replace_word(
+    conn: &Connection,
+    word: &Word,
+    old: Option<&crate::VocabularyItem>,
+    tag: Option<&str>,
+) -> DbResult<String> {
+    let term = word.word.trim();
+    if let Some(item) = old.filter(|item| {
+        item.definition.is_some()
+            && (item.phonetic.is_some() || word.phonetic.is_none())
+            && (item.example.is_some() || word.example.is_none())
+            && tag.is_none_or(|tag| item.tags.iter().any(|current| current == tag))
+    }) {
+        return Ok(item.id.clone());
+    }
     let item = upsert_vocab(
         conn,
         &UpsertVocabCommand {
-            id: old_id,
+            id: old.map(|item| item.id.clone()),
             term: old
                 .as_ref()
                 .map_or_else(|| term.into(), |item| item.term.clone()),
@@ -143,7 +150,23 @@ fn replace_word(conn: &Connection, word: &Word, term: &str, tag: Option<&str>) -
 
 pub fn restore(conn: &Connection, data: Progress) -> DbResult<String> {
     let active_list = data.list_id.trim().to_owned();
-    apply_bundle(conn, vec![data], &active_list, false)
+    apply_bundle(conn, vec![data], &active_list, RestoreMode::Replace)
+}
+
+pub fn restore_payload(conn: &Connection, payload: Value) -> DbResult<String> {
+    let decode_error = |error: serde_json::Error| DbError::Validation(error.to_string());
+    if let Some(lists) = payload.get("lists") {
+        let lists = serde_json::from_value(lists.clone()).map_err(decode_error)?;
+        let active = payload
+            .get("activeListId")
+            .and_then(Value::as_str)
+            .ok_or_else(|| validation("missing active vocabulary list"))?;
+        if payload.get("updateExisting").and_then(Value::as_bool) == Some(true) {
+            return restore_owner_bundle(conn, lists, active);
+        }
+        return restore_bundle(conn, lists, active);
+    }
+    restore(conn, serde_json::from_value(payload).map_err(decode_error)?)
 }
 
 pub fn restore_bundle(
@@ -151,14 +174,29 @@ pub fn restore_bundle(
     lists: Vec<Progress>,
     active_list: &str,
 ) -> DbResult<String> {
-    apply_bundle(conn, lists, active_list, true)
+    apply_bundle(conn, lists, active_list, RestoreMode::KeepLocal)
+}
+
+fn restore_owner_bundle(
+    conn: &Connection,
+    lists: Vec<Progress>,
+    active_list: &str,
+) -> DbResult<String> {
+    apply_bundle(conn, lists, active_list, RestoreMode::UpdateFromBackup)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RestoreMode {
+    Replace,
+    KeepLocal,
+    UpdateFromBackup,
 }
 
 fn apply_bundle(
     conn: &Connection,
     lists: Vec<Progress>,
     active_list: &str,
-    merge: bool,
+    mode: RestoreMode,
 ) -> DbResult<String> {
     if lists.is_empty()
         || lists.len() > 100
@@ -172,9 +210,12 @@ fn apply_bundle(
     }
     let tx = conn.unchecked_transaction()?;
     let saved_list = load_value(&tx, "vocabulary-active-list")?;
-    let active_list = saved_list.as_str().filter(|_| merge).unwrap_or(active_list);
+    let active_list = saved_list
+        .as_str()
+        .filter(|_| mode != RestoreMode::Replace)
+        .unwrap_or(active_list);
     for list in lists {
-        restore_list(&tx, list, merge)?;
+        restore_list(&tx, list, mode)?;
     }
     upsert_setting(
         &tx,
@@ -186,13 +227,15 @@ fn apply_bundle(
     Ok(active_list.to_owned())
 }
 
-fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
+fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<()> {
     if !matches!(data.kind.as_str(), "progress" | "progress-backup")
         || data.version.trim().is_empty()
     {
         return Err(validation("expected a vocabulary progress export"));
     }
     let id = data.list_id.trim();
+    let preserve_membership = mode == RestoreMode::KeepLocal
+        || (mode == RestoreMode::UpdateFromBackup && id == "default" && !data.cleared);
     let tag = list_tag(id);
     let named = id.starts_with("list:")
         && id.len() > 5
@@ -221,13 +264,14 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
         word_review(word)?;
     }
 
-    if !merge {
+    if !preserve_membership {
         tx.execute(
             "DELETE FROM settings WHERE namespace IN (?1,?2) AND json_valid(key)
          AND json_extract(CASE WHEN json_valid(key) THEN key ELSE NULL END, '$[0]')=?3",
             params![REVIEW, METADATA, id],
         )?;
         if let Some(tag) = tag {
+            super::listening_spelling::clear_list_evidence(tx, id, tag)?;
             tx.execute(
             "UPDATE vocabulary_items
              SET tags_json=(SELECT json_group_array(value) FROM json_each(vocabulary_items.tags_json) WHERE value != ?1)
@@ -253,7 +297,7 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
             .and_then(|entry| entry.value.as_object().cloned())
             .unwrap_or_default())
     };
-    let mut notes = if merge {
+    let mut notes = if preserve_membership {
         all_notes
             .get(id)
             .and_then(Value::as_object)
@@ -262,12 +306,13 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
     } else {
         Map::new()
     };
-    let mut content = if merge {
-        existing_map(CONTENT)?
+    let previous_content = existing_map(CONTENT)?;
+    let mut content = if preserve_membership {
+        previous_content.clone()
     } else {
         Map::new()
     };
-    let mut member_ids: Vec<String> = if merge {
+    let mut member_ids: Vec<String> = if preserve_membership {
         existing_list
             .and_then(|list| list.get("members"))
             .and_then(Value::as_array)
@@ -279,12 +324,18 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
     } else {
         Vec::new()
     };
-    if merge && !named {
+    if preserve_membership && !named {
         let persisted = get_setting(tx, ORDER, id)?;
-        let mut query = tx.prepare("SELECT id FROM vocabulary_items WHERE EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value=?1) ORDER BY id")?;
-        let current = query
-            .query_map([tag], |row| row.get::<_, String>(0))?
+        let mut query = tx.prepare("SELECT id,normalized_term FROM vocabulary_items WHERE EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value=?1) ORDER BY id")?;
+        let mut current = query
+            .query_map([tag], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
             .collect::<Result<Vec<_>, _>>()?;
+        if id == "default" && !current.is_empty() {
+            let positions = super::core_lexicon::bundled_word_positions()?;
+            current.sort_by_key(|(_, term)| positions.get(term).copied().unwrap_or(usize::MAX));
+        }
         if let Some(order) = persisted.and_then(|row| row.value.as_array().cloned()) {
             member_ids.extend(
                 order
@@ -293,24 +344,41 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
             );
         }
         let mut seen: std::collections::HashSet<_> = member_ids.iter().cloned().collect();
-        member_ids.extend(current.into_iter().filter(|item| seen.insert(item.clone())));
+        member_ids.extend(
+            current
+                .into_iter()
+                .map(|(id, _)| id)
+                .filter(|item| seen.insert(item.clone())),
+        );
     }
     let mut known: std::collections::HashSet<_> = member_ids.iter().cloned().collect();
     for word in &data.words {
-        let item_id = replace_word(&tx, word, word.word.trim(), tag)?;
-        let scoped_key = json!([id, item_id]).to_string();
-        let existing_review = get_setting(tx, REVIEW, &scoped_key)?.is_some();
-        let new_member = known.insert(item_id.clone());
-        let preserve = merge
-            && !new_member
-            && (existing_review
-                || named
-                || id != "default"
-                || content.contains_key(&item_id)
-                || notes.contains_key(&item_id));
-        if preserve {
-            continue;
+        let old = super::find_vocab_id_by_normalized(tx, &normalize_term(&word.word))?
+            .map(|id| crate::get_vocab(tx, &id))
+            .transpose()?;
+        if mode == RestoreMode::KeepLocal {
+            if let Some(item) = old.as_ref().filter(|item| known.contains(&item.id)) {
+                let key = json!([id, item.id]).to_string();
+                let reviewed_before_scoped_storage = item.review.as_ref().is_some_and(|review| {
+                    review.initialized
+                        || review.last_reviewed_at.is_some()
+                        || review.due_at.is_some()
+                        || review.correct_count > 0
+                        || review.lapses > 0
+                });
+                if id != "default"
+                    || reviewed_before_scoped_storage
+                    || content.contains_key(&item.id)
+                    || notes.contains_key(&item.id)
+                    || get_setting(tx, REVIEW, &key)?.is_some()
+                {
+                    continue;
+                }
+            }
         }
+        let item_id = replace_word(tx, word, old.as_ref(), tag)?;
+        let scoped_key = json!([id, item_id]).to_string();
+        let new_member = known.insert(item_id.clone());
         let mut text = Map::from_iter([(
             "definition".into(),
             Value::String(word.meaning.trim().into()),
@@ -318,6 +386,14 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
         for (key, value) in [("example", &word.example), ("phonetic", &word.phonetic)] {
             if let Some(value) = value {
                 text.insert(key.into(), Value::String(value.trim().into()));
+            }
+        }
+        if !text.contains_key("phonetic") {
+            if let Some(phonetic) = previous_content
+                .get(&item_id)
+                .and_then(|patch| patch.get("phonetic"))
+            {
+                text.insert("phonetic".into(), phonetic.clone());
             }
         }
         if let Some(freq) = word.source_fields.get("freq").and_then(Value::as_f64) {
@@ -345,6 +421,11 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
         .collect();
         if !metadata.is_empty() {
             upsert_setting(&tx, METADATA, &scoped_key, &Value::Object(metadata))?;
+        } else if mode == RestoreMode::UpdateFromBackup {
+            crate::delete_setting(tx, METADATA, &scoped_key)?;
+        }
+        if mode == RestoreMode::UpdateFromBackup {
+            notes.remove(&item_id);
         }
         if let Some(note) = word
             .note
@@ -365,7 +446,7 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
     upsert_setting(&tx, PREFERENCES, NOTES, &Value::Object(all_notes))?;
     if named {
         let title = existing_list
-            .filter(|_| merge)
+            .filter(|_| mode == RestoreMode::KeepLocal)
             .and_then(|list| list.get("title"))
             .and_then(Value::as_str)
             .or(data
@@ -397,20 +478,20 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
         ("masteryCount", "masteryCount", 1, 10),
     ] {
         if let Some(value) = data.config.get(source).and_then(Value::as_u64) {
-            if !merge || !plan.contains_key(target) {
+            if mode != RestoreMode::KeepLocal || !plan.contains_key(target) {
                 plan.insert(target.into(), json!(value.clamp(min, max)));
             }
         }
     }
     if let Some(notify) = data.config.get("notify").and_then(Value::as_bool) {
-        if !merge || !plan.contains_key("notify") {
+        if mode != RestoreMode::KeepLocal || !plan.contains_key("notify") {
             plan.insert("notify".into(), json!(notify));
         }
     }
     if let Some(theme @ ("auto" | "light" | "dark")) =
         data.config.get("theme").and_then(Value::as_str)
     {
-        if !merge || !plan.contains_key("theme") {
+        if mode != RestoreMode::KeepLocal || !plan.contains_key("theme") {
             plan.insert("theme".into(), json!(theme));
         }
     }
@@ -419,7 +500,7 @@ fn restore_list(tx: &Connection, data: Progress, merge: bool) -> DbResult<()> {
         .get("shortcuts")
         .filter(|value| value.is_object())
     {
-        if !merge || !plan.contains_key("shortcuts") {
+        if mode != RestoreMode::KeepLocal || !plan.contains_key("shortcuts") {
             plan.insert("shortcuts".into(), shortcuts.clone());
         }
     }
@@ -440,6 +521,163 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
         conn
+    }
+
+    #[test]
+    fn legacy_bundle_preserves_pre_scoped_core_progress_and_bundled_order() {
+        let conn = database();
+        let term = crate::upsert_vocab(
+            &conn,
+            &UpsertVocabCommand {
+                id: Some("older-personal-id".into()),
+                term: "emperor".into(),
+                definition: Some("本地释义".into()),
+                phonetic: None,
+                part_of_speech: None,
+                example: None,
+                source_asset_id: None,
+                source_attempt_id: None,
+                tags: vec![],
+            },
+        )
+        .unwrap();
+        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
+        crate::review_vocab(
+            &conn,
+            &crate::ReviewVocabCommand {
+                item_id: term.id.clone(),
+                grade: 3,
+            },
+        )
+        .unwrap();
+        let old = crate::get_vocab(&conn, &term.id).unwrap();
+        let backup = json!({ "type":"progress", "version":"0.6.2-fix", "listId":"default", "config":{}, "words":[
+            { "word":"emperor", "meaning":"旧备份释义", "correctCount":42 },
+            { "word":"extra-study-entry", "meaning":"导入的新词", "correctCount":1 }
+        ] });
+        for _ in 0..2 {
+            restore_bundle(
+                &conn,
+                vec![serde_json::from_value(backup.clone()).unwrap()],
+                "default",
+            )
+            .unwrap();
+        }
+        assert_eq!(crate::get_vocab(&conn, &term.id).unwrap(), old);
+        assert!(
+            get_setting(&conn, REVIEW, &json!(["default", term.id]).to_string())
+                .unwrap()
+                .is_none()
+        );
+        let order = get_setting(&conn, ORDER, "default").unwrap().unwrap().value;
+        assert_eq!(order[0], "older-personal-id");
+        let extra = super::super::find_vocab_id_by_normalized(&conn, "extra-study-entry")
+            .unwrap()
+            .unwrap();
+        assert_eq!(order.as_array().unwrap().last().unwrap(), &json!(extra));
+    }
+
+    #[test]
+    fn restoring_a_spelling_list_replaces_only_its_live_counts() {
+        let conn = database();
+        let backup = |count| {
+            json!({ "type":"progress", "version":"0.6.2-fix", "listId":"spelling-errors-p1", "config":{},
+            "words":[ { "word":"transport", "meaning":"交通", "errorCount":count } ] })
+        };
+        restore(&conn, serde_json::from_value(backup(2)).unwrap()).unwrap();
+        let word = &crate::list_vocab(&conn, 1, 0).unwrap()[0];
+        upsert_setting(
+            &conn,
+            "vocabulary-spelling",
+            &word.id,
+            &json!({ "count":5, "p1":3, "p4":2, "lastP1":{"entry":{"userInput":"transprt"}} }),
+        )
+        .unwrap();
+        restore(&conn, serde_json::from_value(backup(6)).unwrap()).unwrap();
+        let evidence = get_setting(&conn, "vocabulary-spelling", &word.id)
+            .unwrap()
+            .unwrap()
+            .value;
+        assert_eq!(evidence, json!({ "count":5, "p4":2 }));
+        let metadata = get_setting(
+            &conn,
+            METADATA,
+            &json!(["spelling-errors-p1", word.id]).to_string(),
+        )
+        .unwrap()
+        .unwrap()
+        .value;
+        assert_eq!(metadata["errorCount"], 6);
+    }
+
+    #[test]
+    fn vocabulary_only_backup_updates_matches_and_replaces_named_membership() {
+        let conn = database();
+        let book = |id, name, words| json!({ "type":"progress", "version":"0.6.2-fix", "listId":id, "name":name, "config":{}, "words":words });
+        for row in [
+            book(
+                "default",
+                "Core",
+                json!([
+                    { "word":"apple", "meaning":"local core", "phonetic":"scoped original" },
+                    { "word":"orange", "meaning":"keep this" }
+                ]),
+            ),
+            book(
+                "list:named",
+                "Local name",
+                json!([
+                    { "word":"apple", "meaning":"local named", "phonetic":"other phonetic" },
+                    { "word":"banana", "meaning":"detach this" }
+                ]),
+            ),
+        ] {
+            restore(&conn, serde_json::from_value(row).unwrap()).unwrap();
+        }
+        let mut bundle = Vec::new();
+        for (id, name) in [("default", "Core"), ("list:named", "Incoming name")] {
+            bundle.push(book(
+                id,
+                name,
+                json!([
+                    { "word":"apple", "meaning":"from backup", "correctCount":5 }
+                ]),
+            ));
+        }
+        restore_payload(
+            &conn,
+            json!({ "lists": bundle, "activeListId": "default", "updateExisting": true }),
+        )
+        .unwrap();
+        let word = super::super::find_vocab_id_by_normalized(&conn, "apple")
+            .unwrap()
+            .unwrap();
+        for (id, phonetic) in [
+            ("default", "scoped original"),
+            ("list:named", "other phonetic"),
+        ] {
+            let content = get_setting(&conn, CONTENT, id).unwrap().unwrap().value;
+            assert_eq!(content[&word]["phonetic"], phonetic);
+            assert_eq!(content[&word]["definition"], "from backup");
+            let key = json!([id, word]).to_string();
+            assert_eq!(
+                get_setting(&conn, REVIEW, &key).unwrap().unwrap().value["correctCount"],
+                5
+            );
+        }
+        let lists = load_value(&conn, LISTS).unwrap();
+        assert_eq!(lists[0]["title"], "Incoming name");
+        assert_eq!(lists[0]["members"], json!([word]));
+        assert_eq!(
+            get_setting(&conn, ORDER, "default")
+                .unwrap()
+                .unwrap()
+                .value
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
     }
 
     #[test]

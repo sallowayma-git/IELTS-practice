@@ -184,7 +184,8 @@
       <h3 id="vocab-restore-title">恢复学习进度</h3>
       <template v-if="pendingProgress?.lists">
         <p>从原版备份合并 {{ pendingProgress.lists.length }} 个词表、{{ progressWordCount }} 条记录。</p>
-        <p>已有学习进度会保留。阅读来源可在「阅读生词来源」中导入同一个文件。</p>
+        <p v-if="pendingProgress.updateExisting">备份中的词条会更新对应的资料和学习进度。备份列出的其他词表会按备份恢复。</p>
+        <p v-else>已有学习进度会保留。阅读来源可在「阅读生词来源」中导入同一个文件。</p>
       </template>
       <template v-else>
         <p>将用备份恢复「{{ progressTitle }}」的 {{ progressWordCount }} 条词汇和学习计划。</p>
@@ -219,6 +220,7 @@ import { listBooks, listBookUnits, listBookWords, removeCapturedVocabItems, rest
 import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
+import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
@@ -347,8 +349,8 @@ function statusLabel(item) {
 
 function spellingCount(item) {
   const field = builtInList.value?.spellingField
-  const value = field && (spellingEvidence.value.get(item.id)?.[field] ?? scopedMetadata.value.get(item.id)?.errorCount)
-  return typeof value === 'number' && value > 0 ? value : 0
+  if (!field) return 0
+  return accumulatedSpellingCount(spellingEvidence.value.get(item.id)?.[field], scopedMetadata.value.get(item.id)?.errorCount)
 }
 const canExportProgress = computed(() => scope.value !== 'all' && !bookId.value && scopedItems.value.length > 0)
 const canStudy = computed(() => scopedItems.value.some(item => vocabStatus(item, now.value) !== 'scheduled'))

@@ -45,20 +45,7 @@ pub fn vocab_restore_progress(
     db: State<'_, AppDb>,
     progress: serde_json::Value,
 ) -> Result<String, String> {
-    use ielts_db::vocab::progress::{self, Progress};
-    if let Some(lists) = progress.get("lists") {
-        let lists: Vec<Progress> =
-            serde_json::from_value(lists.clone()).map_err(|error| error.to_string())?;
-        let active_list = progress
-            .get("activeListId")
-            .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| "missing active vocabulary list".to_owned())?;
-        return db
-            .with_conn(|conn| progress::restore_bundle(conn, lists, active_list))
-            .map_err(|error| error.to_string());
-    }
-    let data = serde_json::from_value(progress).map_err(|error| error.to_string())?;
-    db.with_conn(|conn| progress::restore(conn, data))
+    db.with_conn(|conn| ielts_db::vocab::progress::restore_payload(conn, progress))
         .map_err(|error| error.to_string())
 }
 

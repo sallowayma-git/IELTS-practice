@@ -1167,14 +1167,14 @@ export function createHandlers(state, host) {
         updatedAt: now, value: entries.length })
       return bare(entries.length)
     },
-    vocab_restore_progress: function restoreProgress({ progress, merge = false, validateOnly = false }) {
+    vocab_restore_progress: function restoreProgress({ progress, merge = false, updateExisting = false, validateOnly = false }) {
       if (Array.isArray(progress?.lists)) {
         const ids = new Set(progress.lists.map(list => list.listId))
         if (ids.size !== progress.lists.length || !ids.has(progress.activeListId)) throw fail('vocab.progress', '备份词表无效')
         for (const list of progress.lists) restoreProgress({ progress: list, validateOnly: true })
         const active = state.settings.find(row => row.namespace === 'frontend-preferences' && row.key === 'vocabulary-active-list')
         const listId = active?.value || progress.activeListId
-        for (const list of progress.lists) restoreProgress({ progress: list, merge: true })
+        for (const list of progress.lists) restoreProgress({ progress: list, merge: true, updateExisting: progress.updateExisting === true })
         if (!active) state.settings.push({ namespace: 'frontend-preferences', key: 'vocabulary-active-list', value: listId, updatedAt: new Date().toISOString() })
         return bare(listId)
       }
@@ -1199,6 +1199,7 @@ export function createHandlers(state, host) {
         preview.add(key)
       }
       if (validateOnly) return
+      const preserveMembership = merge && (!updateExisting || (listId === 'default' && !progress.cleared))
       const setting = (namespace, key) => state.settings.find(row => row.namespace === namespace && row.key === key)?.value
       const put = (namespace, key, value) => {
         const idx = state.settings.findIndex(row => row.namespace === namespace && row.key === key)
@@ -1207,31 +1208,50 @@ export function createHandlers(state, host) {
         else state.settings[idx] = entry
       }
       const preference = key => setting('frontend-preferences', key)
-      if (!merge) state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) ||
+      if (!preserveMembership) state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) ||
         !row.key.startsWith(JSON.stringify([listId]).slice(0, -1) + ','))
       const known = new Map()
       for (const item of vocabulary.values()) {
         known.set(item.normalizedTerm, item)
-        if (tag && !merge) item.tags = (item.tags || []).filter(value => value !== tag)
+        if (tag && !preserveMembership && item.tags?.includes(tag)) {
+          const fields = {
+            'spelling-errors-p1': ['p1', 'lastP1'], 'spelling-errors-p4': ['p4', 'lastP4'],
+            'spelling-errors-master': ['count', 'last']
+          }[listId]
+          const spelling = setting('vocabulary-spelling', item.id)
+          if (fields && spelling) {
+            const retained = { ...spelling }
+            for (const field of fields) delete retained[field]
+            put('vocabulary-spelling', item.id, retained)
+          }
+          item.tags = item.tags.filter(value => value !== tag)
+        }
       }
       const existingList = preference('vocabulary-custom-lists')?.find(list => list.id === listId)
-      const members = merge ? [...(existingList?.members || (tag ? [...known.values()].filter(item => item.tags?.includes(tag)).map(item => item.id) : []))] : []
+      const members = preserveMembership ? [...(existingList?.members || (tag ? [...known.values()].filter(item => item.tags?.includes(tag)).map(item => item.id) : []))] : []
       const memberSet = new Set(members)
-      const notes = merge ? { ...preference('vocabulary-notes')?.[listId] } : {}
-      const content = merge ? { ...setting('vocabulary-list-content', listId) } : {}
+      const notes = preserveMembership ? { ...preference('vocabulary-notes')?.[listId] } : {}
+      const previousContent = setting('vocabulary-list-content', listId) || {}
+      const content = preserveMembership ? { ...previousContent } : {}
       for (const word of words) {
         const term = word.word.trim()
         const normalizedTerm = term.toLowerCase()
         const prior = known.get(normalizedTerm)
+        const priorKey = JSON.stringify([listId, prior?.id])
+        const priorReview = prior?.review
+        const globalProgress = priorReview && (priorReview.initialized || priorReview.lastReviewedAt
+          || priorReview.dueAt || priorReview.correctCount || priorReview.lapses)
+        if (merge && !updateExisting && prior && memberSet.has(prior.id) && (listId !== 'default' || globalProgress
+          || content[prior.id] || notes[prior.id] || setting('vocabulary-review', priorKey))) continue
         const item = { ...prior, id: prior?.id || idFrom('vocab'), term: prior?.term || term, normalizedTerm, definition: prior?.definition || word.meaning,
           phonetic: prior?.phonetic || word.phonetic, example: prior?.example || word.example,
           tags: [...new Set([...(prior?.tags || []), ...(tag ? [tag] : [])])] }
         vocabulary.set(item.id, item)
         const key = JSON.stringify([listId, item.id])
         const existingMember = memberSet.has(item.id)
-        if (merge && existingMember && (listId !== 'default' || content[item.id] || notes[item.id] || setting('vocabulary-review', key))) continue
+        const phonetic = word.phonetic ?? previousContent[item.id]?.phonetic
         content[item.id] = { definition: word.meaning, ...(word.example && { example: word.example }),
-          ...(word.phonetic && { phonetic: word.phonetic }), ...(Number.isFinite(word.freq) && { freq: word.freq }) }
+          ...(phonetic != null && { phonetic }), ...(Number.isFinite(word.freq) && { freq: word.freq }) }
         put('vocabulary-review', key, {
           ease: word.easeFactor ?? 2.5, initialized: word.easeFactor != null,
           intervalDays: word.interval ?? 0, repetitions: word.repetitions ?? 0,
@@ -1243,6 +1263,8 @@ export function createHandlers(state, host) {
         const metadata = Object.fromEntries(['freq', 'source', 'createdAt', 'examId', 'questionId', 'userInput', 'errorCount', 'spellingNote', 'reviewHistory']
           .filter(key => Object.hasOwn(word, key)).map(key => [key, word[key]]))
         if (Object.keys(metadata).length) put('vocabulary-progress-metadata', key, metadata)
+        else if (updateExisting) state.settings = state.settings.filter(row => row.namespace !== 'vocabulary-progress-metadata' || row.key !== key)
+        if (updateExisting) delete notes[item.id]
         if (typeof word.note === 'string' && word.note.trim()) notes[item.id] = word.note.trim()
         if (!existingMember) members.push(item.id)
       }
@@ -1251,12 +1273,12 @@ export function createHandlers(state, host) {
       put('frontend-preferences', 'vocabulary-notes', { ...preference('vocabulary-notes'), [listId]: notes })
       if (named) {
         const lists = (preference('vocabulary-custom-lists') || []).filter(list => list.id !== listId)
-        put('frontend-preferences', 'vocabulary-custom-lists', [...lists, { id: listId, title: (merge && existingList?.title) || name || '已恢复的词表', members }])
+        put('frontend-preferences', 'vocabulary-custom-lists', [...lists, { id: listId, title: (merge && !updateExisting && existingList?.title) || name || '已恢复的词表', members }])
       }
       const plan = { ...preference('vocabulary-study-plan') }
       for (const [key, value] of Object.entries({ newLimit: config.dailyNew, reviewLimit: config.reviewLimit,
         masteryCount: config.masteryCount, notify: config.notify, theme: config.theme, shortcuts: config.shortcuts })) {
-        if (value !== undefined && (!merge || !Object.hasOwn(plan, key))) plan[key] = value
+        if (value !== undefined && (!merge || updateExisting || !Object.hasOwn(plan, key))) plan[key] = value
       }
       put('frontend-preferences', 'vocabulary-study-plan', plan)
       if (!merge) put('frontend-preferences', 'vocabulary-active-list', listId)

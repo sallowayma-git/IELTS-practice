@@ -147,3 +147,13 @@ export function listeningSpellingTerms(rows, payload, lexicon = new Set()) {
   }
   return results
 }
+
+export function accumulatedSpellingCount(current, imported) {
+  const count = value => Number.isSafeInteger(value) && value > 0 ? value : 0
+  return Math.min(Number.MAX_SAFE_INTEGER, count(current) + count(imported))
+}
+
+export function spellingPayloadFromReceipt(payload, receipt) {
+  const answerKey = receipt?.review?.answerKey ?? payload?.answerKey
+  return answerKey ? { ...payload, answerKey } : null
+}

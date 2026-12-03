@@ -211,7 +211,7 @@ import {
 } from '@/modules/practice-listening/useListeningAttempt.js'
 import { sectionLabel } from '@/modules/practice-listening/listeningTags.js'
 import { recordListeningSpelling } from '@/api/vocabulary-books.js'
-import { listeningSpellingTerms, loadListeningSpellingLexicon } from '@/modules/vocabulary/listeningSpelling.js'
+import { listeningSpellingTerms, loadListeningSpellingLexicon, spellingPayloadFromReceipt } from '@/modules/vocabulary/listeningSpelling.js'
 import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
 import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
@@ -737,7 +737,7 @@ async function submitAnswers() {
     if (!submitKey) submitKey = listeningAttempt.newIdempotencyKey('submit')
     // Flush first: the open question's elapsed time belongs to this submit.
     timeline.flushActiveQuestionVisit()
-    const { submission } = await listeningAttempt.submit({
+    const { submission, raw } = await listeningAttempt.submit({
       attemptId: attemptId.value,
       assetId: asset.value.id,
       assetRevision: asset.value.schemaVersion,
@@ -753,9 +753,9 @@ async function submitAnswers() {
       throw new Error('提交结果缺少作答编号')
     }
     submitted.value = true
-    if (!isJiufenAsset(props.assetId)) {
-      void collectSpellingWords(submission).catch(error => console.warn('收集听力错词失败:', error))
-    }
+    const gradedPayload = spellingPayloadFromReceipt(payload.value, raw)
+    if (gradedPayload) void collectSpellingWords(submission, gradedPayload)
+      .catch(error => console.warn('收集听力错词失败:', error))
     await router.replace({
       name: 'PracticeListeningReview',
       params: { assetId: asset.value.id, attemptId: submission.attemptId },

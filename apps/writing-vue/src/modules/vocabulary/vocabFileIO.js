@@ -203,17 +203,17 @@ function legacyVocabularyProgress(envelopes) {
   const config = envelope('vocab.userConfig')?.data || {}
   const lists = []
   const ids = new Map()
-  const add = (id, words, name) => {
+  const add = (id, words, name, cleared = false) => {
     if (!Array.isArray(words)) throw new Error('原版备份的词表结构无效。')
     const legacyId = [...new TextEncoder().encode(id)].map(byte => byte.toString(16).padStart(2, '0')).join('')
     const listId = SOURCE_LIST_IDS.has(id) ? id : `list:legacy-${legacyId}`
     if (listId.length > 160) throw new Error('原版备份包含过长的词表标识。')
     ids.set(id, listId)
     lists.push(normalizeVocabularyProgress({
-      type: 'progress', version: '0.6.2-fix', listId, name: textField(name) || id, config, words
+      type: 'progress', version: '0.6.2-fix', listId, name: textField(name) || id, config, words, cleared
     }))
   }
-  if (defaults) add('default', defaults.state === 'cleared' ? [] : defaults.data, 'IELTS 核心词表')
+  if (defaults) add('default', defaults.state === 'cleared' ? [] : defaults.data, 'IELTS 核心词表', defaults.state === 'cleared')
   const collectionRows = collections?.data
   if (collectionRows && (typeof collectionRows !== 'object' || Array.isArray(collectionRows))) {
     throw new Error('原版备份的词表集合无效。')
@@ -223,7 +223,8 @@ function legacyVocabularyProgress(envelopes) {
     add(id, Array.isArray(record) ? record : record?.words, record?.name || record?.title)
   }
   if (!lists.length) throw new Error('此备份未包含原版词表和学习进度。')
-  return { lists, activeListId: ids.get(config.activeListId) ?? lists[0].listId }
+  const includesReading = ['vocab.readingState', 'vocab.readingVocabWords', 'vocab.readingBookshelfExams'].some(key => Object.hasOwn(envelopes, key))
+  return { lists, activeListId: ids.get(config.activeListId) ?? lists[0].listId, updateExisting: !includesReading }
 }
 
 export function buildVocabularyProgress({ items, listId, title, plan = {}, notes = {}, metadata = {} }) {

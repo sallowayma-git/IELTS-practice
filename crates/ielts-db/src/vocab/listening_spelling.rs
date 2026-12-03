@@ -11,6 +11,24 @@ use std::collections::HashSet;
 const SPELLING: &str = "vocabulary-spelling";
 const RECEIPTS: &str = "vocabulary-spelling-attempts";
 
+pub(super) fn clear_list_evidence(conn: &Connection, list_id: &str, tag: &str) -> DbResult<()> {
+    let path = match list_id {
+        "spelling-errors-p1" => ("$.p1", "$.lastP1"),
+        "spelling-errors-p4" => ("$.p4", "$.lastP4"),
+        "spelling-errors-master" => ("$.count", "$.last"),
+        _ => return Ok(()),
+    };
+    conn.execute(
+        "UPDATE settings SET value_json=json_remove(value_json,?1,?2)
+         WHERE namespace=?3 AND EXISTS (
+           SELECT 1 FROM vocabulary_items AS item, json_each(item.tags_json) AS tag
+           WHERE item.id=settings.key AND tag.value=?4
+         )",
+        rusqlite::params![path.0, path.1, SPELLING, tag],
+    )?;
+    Ok(())
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListeningSpellingCandidate {

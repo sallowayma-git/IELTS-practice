@@ -98,6 +98,7 @@ import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, sco
 import { listVocab } from '@/api/enrichment-repository.js'
 import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
+import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
 import { BATCH_SIZE, buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
 import { DEFAULT_VOCAB_SHORTCUTS, normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
@@ -186,7 +187,7 @@ async function loadStudyList(listId, rows) {
     return { ...item, spelling: {
       userInput: known?.entry?.userInput ?? imported?.userInput,
       questionId: known?.entry?.questionId ?? imported?.questionId,
-      count: known?.count || imported?.errorCount || 0
+      count: accumulatedSpellingCount(known?.count, imported?.errorCount)
     } }
   })
   return { ...selected, items }

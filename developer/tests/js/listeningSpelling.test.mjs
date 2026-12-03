@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { listeningSpellingTerms } from '../../../apps/writing-vue/src/modules/vocabulary/listeningSpelling.js'
+import { accumulatedSpellingCount, listeningSpellingTerms, spellingPayloadFromReceipt } from '../../../apps/writing-vue/src/modules/vocabulary/listeningSpelling.js'
 
 const comparison = (userAnswer, extra = {}) => ({ questionId: 'q1', userAnswer, isCorrect: false, ...extra })
 
 function detect(user, correct, lexicon) {
   return listeningSpellingTerms([comparison(user)], { answerKey: { q1: correct } }, lexicon)[0]
 }
+
+test('the official submit receipt supplies missing answers while the practice payload supplies Part', () => {
+  const payload = { questionGroups: [{ section: 4, questionIds: ['q1'] }] }
+  const receipt = { review: { answerKey: { q1: ['transport', 'transportation'] } } }
+  const [entry] = listeningSpellingTerms([comparison('tranpsort')], spellingPayloadFromReceipt(payload, receipt))
+  assert.deepEqual([entry.term, entry.section, entry.acceptedAnswers], ['transport', 4, ['transport', 'transportation']])
+  assert.equal(spellingPayloadFromReceipt(payload, {}), null)
+  assert.equal(accumulatedSpellingCount(1, 6), 7)
+})
 
 test('matching uses the first accepted answer and first similar token, including unequal phrase lengths', () => {
   const payload = {

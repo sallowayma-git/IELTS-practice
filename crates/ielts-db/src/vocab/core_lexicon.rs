@@ -6,6 +6,22 @@ struct CoreWord {
     example: Option<String>,
 }
 
+fn bundled_words() -> crate::DbResult<Vec<CoreWord>> {
+    serde_json::from_str(include_str!("../../../../assets/wordlists/ielts_core.json"))
+        .map_err(|error| crate::DbError::Validation(error.to_string()))
+}
+
+pub(super) fn bundled_word_positions() -> crate::DbResult<std::collections::HashMap<String, usize>>
+{
+    let mut positions = std::collections::HashMap::new();
+    for (position, word) in bundled_words()?.into_iter().enumerate() {
+        positions
+            .entry(crate::normalize_term(&word.word))
+            .or_insert(position);
+    }
+    Ok(positions)
+}
+
 pub fn initialize_core_words(conn: &rusqlite::Connection) -> crate::DbResult<()> {
     const KEY: &str = "core-lexicon-v1";
     const DETAILS_KEY: &str = "core-lexicon-details-v1";
@@ -13,9 +29,7 @@ pub fn initialize_core_words(conn: &rusqlite::Connection) -> crate::DbResult<()>
         return Ok(());
     }
     let seeded = crate::get_setting(conn, "vocabulary", KEY)?.is_some();
-    let core: Vec<CoreWord> =
-        serde_json::from_str(include_str!("../../../../assets/wordlists/ielts_core.json"))
-            .map_err(|error| crate::DbError::Validation(error.to_string()))?;
+    let core = bundled_words()?;
     let tx = conn.unchecked_transaction()?;
     let now = chrono::Utc::now().to_rfc3339();
     let mut seen = std::collections::HashSet::new();
