@@ -31,14 +31,16 @@ struct Material {
     writing_title: Option<String>,
 }
 
-struct Evidence {
-    kind: Kind,
-    locator: String,
-    text: String,
-    question_ids: Vec<String>,
+pub struct PracticeLibrarySegment {
+    pub kind: Kind,
+    pub locator: String,
+    pub text: String,
+    pub question_ids: Vec<String>,
 }
 
-impl Evidence {
+type Evidence = PracticeLibrarySegment;
+
+impl PracticeLibrarySegment {
     fn new(kind: Kind, locator: String, text: String) -> Self {
         Self {
             kind,
@@ -212,7 +214,7 @@ impl Material {
         if payload.asset.fingerprint != self.revision {
             return Vec::new();
         }
-        extract_exercise(&payload.payload, self.activity)
+        extract_practice_library_segments(&payload.payload, self.activity)
     }
 
     fn hits(
@@ -266,7 +268,12 @@ fn array(value: &Value) -> &[Value] {
     value.as_array().map(Vec::as_slice).unwrap_or(&[])
 }
 
-fn extract_exercise(payload: &Value, activity: Activity) -> Vec<Evidence> {
+/// Extract visible exercise text and stable locators. Pass verified payloads
+/// when exposing these segments as evidence.
+pub fn extract_practice_library_segments(
+    payload: &Value,
+    activity: Activity,
+) -> Vec<PracticeLibrarySegment> {
     let mut result = Vec::new();
     if activity == Activity::Reading {
         for (i, block) in array(&payload["passage"]["blocks"]).iter().enumerate() {
