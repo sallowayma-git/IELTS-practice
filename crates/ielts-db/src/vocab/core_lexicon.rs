@@ -1,12 +1,13 @@
 #[derive(serde::Deserialize)]
-struct CoreWord {
-    word: String,
-    meaning: String,
-    phonetic: Option<String>,
-    example: Option<String>,
+pub(super) struct CoreWord {
+    pub word: String,
+    pub meaning: String,
+    pub phonetic: Option<String>,
+    pub example: Option<String>,
+    pub freq: Option<f64>,
 }
 
-fn bundled_words() -> crate::DbResult<Vec<CoreWord>> {
+pub(super) fn bundled_words() -> crate::DbResult<Vec<CoreWord>> {
     serde_json::from_str(include_str!("../../../../assets/wordlists/ielts_core.json"))
         .map_err(|error| crate::DbError::Validation(error.to_string()))
 }

@@ -1236,7 +1236,7 @@ export function createHandlers(state, host) {
         preview.add(key)
       }
       if (validateOnly) return
-      const preserveMembership = merge && (!updateExisting || (listId === 'default' && !progress.cleared))
+      const preserveMembership = merge && !progress.cleared && (!updateExisting || listId === 'default')
       const setting = (namespace, key) => state.settings.find(row => row.namespace === namespace && row.key === key)?.value
       const put = (namespace, key, value) => {
         const idx = state.settings.findIndex(row => row.namespace === namespace && row.key === key)

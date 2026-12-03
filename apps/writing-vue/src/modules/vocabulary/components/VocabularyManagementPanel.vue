@@ -759,11 +759,6 @@ async function exportProgress() {
   try {
     const isSpelling = Boolean(builtInList.value?.spellingField)
     const items = isSpelling ? scopedItems.value.map(item => ({ ...item, definition: item.definition || '暂无中文释义' })) : scopedItems.value
-    const incomplete = items.find(item => !item.definition?.trim())
-    if (incomplete) {
-      actionError.value = `「${incomplete.term}」缺少释义，补充后可导出兼容的学习进度。`
-      return
-    }
     const listId = studyListId.value
     const title = scopeTitle.value
     const plan = await readPreferenceStrict('vocabulary-study-plan', {})

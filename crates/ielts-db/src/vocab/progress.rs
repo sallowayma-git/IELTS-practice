@@ -39,7 +39,7 @@ pub struct Progress {
     cleared: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Word {
     word: String,
@@ -282,10 +282,10 @@ enum RestoreMode {
 
 fn apply_bundle(
     conn: &Connection,
-    lists: Vec<Progress>,
+    mut lists: Vec<Progress>,
     active_list: &str,
     mode: RestoreMode,
-    reading: Option<(String, Value)>,
+    mut reading: Option<(String, Value)>,
 ) -> DbResult<String> {
     if lists.is_empty()
         || lists.len() > 100
@@ -297,6 +297,7 @@ fn apply_bundle(
     if !lists.iter().all(|list| ids.insert(list.list_id.trim())) || !ids.contains(active_list) {
         return Err(validation("invalid vocabulary progress batch list IDs"));
     }
+    repair_imported_default(&mut lists, reading.as_mut().map(|(_, value)| value))?;
     let tx = conn.unchecked_transaction()?;
     if let Some((id, document)) = reading {
         if get_setting(&tx, READING_IMPORT_INBOX, &id)?.is_none() {
@@ -321,6 +322,89 @@ fn apply_bundle(
     Ok(active_list.to_owned())
 }
 
+fn repair_imported_default(lists: &mut Vec<Progress>, reading: Option<&mut Value>) -> DbResult<()> {
+    let Some(default) = lists.iter_mut().find(|list| list.list_id.trim() == "default") else {
+        return Ok(());
+    };
+    let contaminated = default
+        .words
+        .iter()
+        .filter(|word| word.meaning.trim_start().starts_with("你曾拼写为:"))
+        .count();
+    if default.cleared || contaminated == 0 || contaminated * 5 < default.words.len() * 3 {
+        return Ok(());
+    }
+    let mut seen = std::collections::HashSet::new();
+    let bundled = super::core_lexicon::bundled_words()?
+        .into_iter()
+        .filter(|word| seen.insert(normalize_term(&word.word)))
+        .map(|word| Word {
+            word: word.word,
+            meaning: word.meaning,
+            phonetic: word.phonetic,
+            example: word.example,
+            source_fields: word.freq.map_or_else(Map::new, |freq| {
+                Map::from_iter([("freq".into(), json!(freq))])
+            }),
+            ..Word::default()
+        })
+        .collect();
+    let original = std::mem::replace(&mut default.words, bundled);
+    let Some(terms) = reading
+        .and_then(|value| value.get_mut("document"))
+        .and_then(|value| value.pointer_mut("/reading/terms"))
+        .and_then(Value::as_array_mut)
+    else {
+        return Ok(());
+    };
+    let mut owners = std::collections::HashMap::new();
+    for word in original {
+        if let Some(id) = word.source_fields.get("id").and_then(Value::as_str) {
+            owners.insert(id.to_owned(), word);
+        }
+    }
+    let mut relocated = Vec::new();
+    for term in terms {
+        let owner = &term["wordRef"];
+        if owner.get("listId").and_then(Value::as_str) != Some("default") {
+            continue;
+        }
+        let Some(old_id) = owner.get("wordId").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(word) = owners.remove(old_id) else {
+            continue;
+        };
+        if term.get("normalizedTerm").and_then(Value::as_str)
+            != Some(normalize_term(&word.word).as_str())
+        {
+            continue;
+        }
+        term["wordRef"]["listId"] = json!("reading-highlights");
+        relocated.push(word);
+    }
+    if relocated.is_empty() {
+        return Ok(());
+    }
+    if let Some(list) = lists.iter_mut().find(|list| list.list_id.trim() == "reading-highlights") {
+        let mut seen: std::collections::HashSet<_> = list.words.iter()
+            .map(|word| normalize_term(&word.word))
+            .collect();
+        list.words.extend(relocated.into_iter().filter(|word| seen.insert(normalize_term(&word.word))));
+    } else {
+        lists.push(Progress {
+            kind: "progress".into(),
+            version: "0.6.2-fix".into(),
+            list_id: "reading-highlights".into(),
+            name: None,
+            config: Map::new(),
+            words: relocated,
+            cleared: false,
+        });
+    }
+    Ok(())
+}
+
 fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<()> {
     if !matches!(data.kind.as_str(), "progress" | "progress-backup")
         || data.version.trim().is_empty()
@@ -328,8 +412,8 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         return Err(validation("expected a vocabulary progress export"));
     }
     let id = data.list_id.trim();
-    let preserve_membership = mode == RestoreMode::KeepLocal
-        || (mode == RestoreMode::UpdateFromBackup && id == "default" && !data.cleared);
+    let preserve_membership = !data.cleared
+        && (mode == RestoreMode::KeepLocal || (mode == RestoreMode::UpdateFromBackup && id == "default"));
     let tag = list_tag(id);
     let named = id.starts_with("list:")
         && id.len() > 5
@@ -615,6 +699,59 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
         conn
+    }
+
+    #[test]
+    fn polluted_default_restores_core_and_retains_independent_reading_owner() {
+        let conn = database();
+        let id = "4624a89b-fec0-40c2-aab5-6bc613bc1f02";
+        let payload = json!({
+            "lists": [{"type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": [
+                {"id": "old-reader", "word": "readeronlyword", "meaning": "你曾拼写为: readerword", "note": "keep my note",
+                 "box": 4, "correctCount": 9, "interval": 21, "repetitions": 7, "easeFactor": 2.3},
+                {"word": "pollutedentry", "meaning": "你曾拼写为: pollutentry"},
+                {"word": "emperor", "meaning": "你曾拼写为: empror"},
+                {"word": "orphanone", "meaning": "first normal row"},
+                {"word": "orphantwo", "meaning": "second normal row"}
+            ]}],
+            "activeListId": "default",
+            "readingImport": {"id": id, "document": {"schemaVersion": 1, "generation": "old", "reading": {
+                "terms": [{"id": "[\"term\",\"readeronlyword\"]", "normalizedTerm": "readeronlyword", "wordRef": {"listId": "default", "wordId": "old-reader"}}]
+            }}, "ownerHints": {}}
+        });
+        restore_payload(&conn, payload.clone()).unwrap();
+        restore_payload(&conn, payload).unwrap();
+        let default = get_setting(&conn, ORDER, "default").unwrap().unwrap().value;
+        let reading = get_setting(&conn, ORDER, "reading-highlights").unwrap().unwrap().value;
+        assert_eq!(default.as_array().unwrap().len(), super::super::core_lexicon::bundled_word_positions().unwrap().len());
+        assert_eq!(reading.as_array().unwrap().len(), 1);
+        let owner_id = reading[0].as_str().unwrap();
+        assert!(!default.as_array().unwrap().contains(&json!(owner_id)));
+        let emperor = super::super::find_vocab_id_by_normalized(&conn, "emperor").unwrap().unwrap();
+        let definition = get_setting(&conn, CONTENT, "default").unwrap().unwrap().value;
+        assert_eq!(definition[emperor]["definition"], "n. 皇帝；君主");
+        let owner = crate::get_vocab(&conn, owner_id).unwrap();
+        assert_eq!(owner.term, "readeronlyword");
+        assert!(super::super::find_vocab_id_by_normalized(&conn, "pollutedentry").unwrap().is_none());
+        let review = get_setting(&conn, REVIEW, &json!(["reading-highlights", owner_id]).to_string()).unwrap().unwrap().value;
+        assert_eq!((review["box"].as_u64(), review["correctCount"].as_u64(), review["intervalDays"].as_f64()), (Some(4), Some(9), Some(21.0)));
+        assert_eq!(load_value(&conn, NOTES).unwrap()["reading-highlights"][owner_id], "keep my note");
+        let inbox = get_setting(&conn, READING_IMPORT_INBOX, id).unwrap().unwrap().value;
+        assert_eq!(inbox.pointer("/document/reading/terms/0/wordRef/listId"), Some(&json!("reading-highlights")));
+    }
+
+    #[test]
+    fn explicitly_empty_legacy_default_stays_empty_after_core_initialization() {
+        let conn = database();
+        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
+        restore_payload(&conn, json!({
+            "lists": [{"type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": [], "cleared": true}],
+            "activeListId": "default"
+        })).unwrap();
+        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
+        assert_eq!(get_setting(&conn, ORDER, "default").unwrap().unwrap().value, json!([]));
+        let count: i64 = conn.query_row("SELECT COUNT(*) FROM vocabulary_items WHERE EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='ielts-core')", [], |row| row.get(0)).unwrap();
+        assert_eq!(count, 0);
     }
 
     #[test]

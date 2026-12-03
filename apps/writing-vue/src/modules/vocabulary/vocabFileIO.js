@@ -238,14 +238,18 @@ function legacyVocabularyProgress(envelopes) {
       type: 'progress', version: '0.6.2-fix', listId, name: textField(name) || id, config, words, cleared
     }))
   }
-  if (defaults) add('default', defaults.state === 'cleared' ? [] : defaults.data, 'IELTS 核心词表', defaults.state === 'cleared')
+  if (defaults) {
+    const words = defaults.state === 'cleared' ? [] : defaults.data
+    add('default', words, 'IELTS 核心词表', Array.isArray(words) && words.length === 0)
+  }
   const collectionRows = collections?.data
   if (collectionRows && (typeof collectionRows !== 'object' || Array.isArray(collectionRows))) {
     throw new Error('原版备份的词表集合无效。')
   }
   for (const [id, record] of Object.entries(collectionRows || {})) {
     if (id === 'default' && defaults) continue
-    add(id, Array.isArray(record) ? record : record?.words, record?.name || record?.title)
+    const words = Array.isArray(record) ? record : record?.words
+    add(id, words, record?.name || record?.title, id === 'default' && Array.isArray(words) && words.length === 0)
   }
   if (!lists.length) throw new Error('此备份未包含原版词表和学习进度。')
   const includesReading = ['vocab.readingState', 'vocab.readingVocabWords', 'vocab.readingBookshelfExams'].some(key => Object.hasOwn(envelopes, key))

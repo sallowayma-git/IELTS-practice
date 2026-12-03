@@ -108,6 +108,19 @@ test('old v1 progress receives the same precise error from both import entry poi
   assert.throws(() => parseVocabularyProgress(json), /不支持 v1 进度备份/)
 })
 
+test('an acknowledged empty legacy default is restored as explicitly cleared', () => {
+  for (const envelopes of [
+    { 'vocab.words': { state: 'present', data: [] } },
+    { 'vocab.words': { state: 'cleared' } },
+    { 'vocab.lists': { data: { default: { words: [] } } } }
+  ]) {
+    const progress = parseVocabularyProgress(JSON.stringify({ envelopes }))
+    assert.equal(progress.lists[0].listId, 'default')
+    assert.equal(progress.lists[0].cleared, true)
+    assert.deepEqual(progress.lists[0].words, [])
+  }
+})
+
 test('our progress export is readable with missing definitions and normalizes or omits IPA', () => {
   const items = [{ id: 'a', term: ' alpha ', phonetic: ' /ˈæl.fə/ ' }, { id: 'b', term: 'beta', definition: ' B ', phonetic: { value: 'ignored' } }]
   const exported = buildVocabularyProgress({ items, listId: 'custom', metadata: { b: { phonetic: 'stale' } } })
