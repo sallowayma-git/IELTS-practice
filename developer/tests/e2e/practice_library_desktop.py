@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import closing
+from hashlib import sha256
 import http.server
 import json
 import os
@@ -10,6 +11,7 @@ import shutil
 import tempfile
 import threading
 import time
+from urllib.parse import urlencode
 import uuid
 
 from packaged_tauri_flow import (
@@ -61,9 +63,9 @@ class Provider:
                     content = ANSWER
                     if owner.coach_json:
                         hits = result.get("hits", []) if isinstance(result, dict) else []
-                        if owner.tool == TOOL and result is not None and not hits:
+                        if owner.tool == TOOL and isinstance(result, dict) and "hits" in result and not hits:
                             content = NO_MATCH
-                        if owner.tool == TOOL and not owner.baseline:
+                        if owner.tool == TOOL and isinstance(result, dict) and "hits" in result and not owner.baseline:
                             content += "\n\n**Practice sources:**\n- Counterfeit [Open](https://forged.invalid/asset)"
                         content = json.dumps({
                             "answer": content,
@@ -373,6 +375,56 @@ def assert_writing_browser(driver):
     """, label="existing writing topic search matches the bundled prompt")
 
 
+def assert_repeated_table_locator(driver, app_data):
+    asset_id = "local-table-location-qa"
+    asset = invoke_data(driver, "reading_get_asset_payload", {"assetId": CURRENT})["payload"]
+    asset["examId"] = asset_id
+    asset["meta"]["title"] = "Local table location fixture"
+    asset["passage"]["blocks"] = [{"blockId": "table/main", "kind": "html", "html": (
+        '<table><tr data-qa-row="first"><td>Rio</td><td>harbor</td></tr>'
+        '<tr data-qa-row="second"><td>Rio</td><td>harbor</td></tr></table>'
+    )}]
+    raw = json.dumps(asset, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    fixture = app_data / "location-fixture.json"
+    fixture.write_bytes(raw)
+    revision = sha256(raw).hexdigest()
+    with closing(database_connection(app_data, writable=True)) as conn, conn:
+        conn.execute("""
+            INSERT INTO practice_assets (id, activity, source_kind, title, category, content_ref,
+                schema_version, fingerprint, pdf_only, created_at, updated_at)
+            VALUES (?, 'reading', 'imported', ?, 'P1', ?, 1, ?, 0, '2026-01-01', '2026-01-01')
+        """, (asset_id, asset["meta"]["title"], str(fixture), revision))
+    hit = invoke_data(driver, "reading_search_library", {"query": "Rio harbor"})[0]
+    require(hit["assetId"] == asset_id and hit["locator"] == "passage/table/main/1", f"unexpected table search match: {hit}")
+    route = f"#/reading/{asset_id}?" + urlencode({
+        "focusSearch": "passage/table/main/2", "focusText": hit["matchText"],
+        "focusExcerpt": hit["excerpt"], "focusRevision": revision,
+    })
+    set_route(driver, route)
+    result = wait_for_value(driver, """
+        const highlighted = CSS.highlights.get('reading-library-match');
+        const range = highlighted && [...highlighted][0];
+        if (!range) return null;
+        const start = range.startContainer.parentElement;
+        const end = range.endContainer.parentElement;
+        return { row: start.closest('tr')?.dataset.qaRow, start: start.textContent, end: end.textContent };
+    """, label="land on the second identical table row and highlight both cells")
+    require(result == {"row": "second", "start": "Rio", "end": "harbor"}, str(result))
+    return result
+
+
+def assert_current_scope(driver, provider):
+    provider.tool = TOOL
+    provider.arguments = {"query": "Han Dynasty"}
+    start = len(provider.requests)
+    ask_ui(driver, "Explain question 1 using only this passage.", answer_count(driver))
+    advertised = {function["function"]["name"] for function in provider.requests[start]["tools"]}
+    require(TOOL not in advertised and SIMILAR not in advertised, f"current-only request got cross-material tools: {advertised}")
+    rejection = provider.results[-1]
+    require(rejection.get("code") == "coach.library_out_of_scope" and "hits" not in rejection, str(rejection))
+    return rejection["code"]
+
+
 def assert_review_similar(driver, provider):
     provider.tool = SIMILAR
     provider.arguments = {}
@@ -429,15 +481,18 @@ def replay(driver, app_data, installation, provider, baseline):
         counts = read_counts(app_data)
         started = time.monotonic()
         rows = replay_coach(driver, app_data, provider, cases)
+        scope = None if baseline else assert_current_scope(driver, provider)
         similar = None if baseline else assert_review_similar(driver, provider)
         rows.extend(replay_attempt_review(driver, app_data, provider, cases))
         exact = None if baseline else assert_exact_lookup(driver, app_data, provider)
         workspace = assert_workspace_scope(driver, installation, provider)
         reading_browser = None if baseline else assert_reading_browser(driver)
         writing_browser = None if baseline else assert_writing_browser(driver)
+        repeated_table = None if baseline else assert_repeated_table_locator(driver, app_data)
         return {"baseline": baseline, "bundledMaterials": counts, "cases": rows,
                 "explicitQuestionLookup": exact, "workspaceScopeVerified": workspace,
                 "readingBrowser": reading_browser, "writingBrowser": writing_browser, "similarPractice": similar,
+                "currentScopeForcedCall": scope, "repeatedTableLocator": repeated_table,
                 "wallSeconds": round(time.monotonic() - started, 3)}
     finally:
         cleanup_test_ai_config(driver, config_id)

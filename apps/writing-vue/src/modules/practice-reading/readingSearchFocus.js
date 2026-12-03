@@ -21,59 +21,102 @@ export function searchParts(value, match) {
 }
 
 function matchingScope(root, locator) {
-  const passage = /^passage\/(.+)\/[1-9]\d*$/.exec(locator)
+  const passage = /^passage\/(.+)\/([1-9]\d*)$/.exec(locator)
   if (passage) {
-    return [...root.querySelectorAll('[data-block-id]')].find(node => node.dataset.blockId === passage[1])
+    const scope = [...root.querySelectorAll('[data-block-id]')].find(node => node.dataset.blockId === passage[1])
+    return scope && { scope, ordinal: Number(passage[2]) }
   }
-  const question = /^questionGroups\/(.+)\/(leadHtml|bodyHtml)\/[1-9]\d*$/.exec(locator)
+  const question = /^questionGroups\/(.+)\/(leadHtml|bodyHtml)\/([1-9]\d*)$/.exec(locator)
   if (question) {
     const group = [...root.querySelectorAll('[data-question-group-id]')].find(node => node.dataset.questionGroupId === question[1])
-    return group?.querySelector(question[2] === 'leadHtml' ? '.group-lead' : '.group-body')
+    const scope = group?.querySelector(question[2] === 'leadHtml' ? '.group-lead' : '.group-body')
+    return scope && { scope, ordinal: Number(question[3]) }
   }
   return null
 }
 
-function visibleCharacters(scope) {
-  const walker = scope.ownerDocument.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
-    acceptNode: node => node.parentElement?.closest('[hidden], script, style, template, textarea')
-      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
-  })
+const BLOCK_TAGS = new Set([
+  'address', 'article', 'blockquote', 'dd', 'div', 'dt', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'li', 'p', 'pre', 'section', 'tr'
+])
+const EXCLUDED_TAGS = new Set(['script', 'style', 'template', 'iframe', 'object', 'svg', 'textarea'])
+const SPACED_TAGS = new Set(['td', 'th', 'option'])
+
+// Recreate the backend's visible fragment boundaries before resolving a locator.
+// The offsets retain real text nodes for CSS Highlights without editing the exam DOM.
+function visibleFragments(scope) {
+  const fragments = []
   let text = ''
-  const offsets = []
-  while (walker.nextNode()) {
-    const node = walker.currentNode
-    for (let i = 0; i < node.data.length; i++) {
-      const character = node.data[i]
-      if (/\s/.test(character)) {
-        if (!text || text.endsWith(' ')) continue
-        text += ' '
-      } else {
-        text += character
-      }
-      offsets.push({ node, offset: i })
+  let offsets = []
+  function append(character, offset) {
+    if (/\s/.test(character)) {
+      if (!text || text.endsWith(' ')) return
+      character = ' '
     }
+    text += character
+    offsets.push(offset)
   }
-  return { text, offsets }
+  function finish() {
+    const trimmed = text.trimEnd()
+    if (trimmed) fragments.push({ text: trimmed, offsets: offsets.slice(0, trimmed.length) })
+    text = ''
+    offsets = []
+  }
+  function visit(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      for (let i = 0; i < node.data.length; i++) append(node.data[i], { node, offset: i })
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE || EXCLUDED_TAGS.has(node.localName) || node.hidden
+        || node.style?.display === 'none' || ['hidden', 'collapse'].includes(node.style?.visibility)) return
+    const block = BLOCK_TAGS.has(node.localName) || node.localName === 'br'
+    if (block) finish()
+    if (SPACED_TAGS.has(node.localName)) append(' ', offsets.at(-1))
+    for (const child of node.childNodes) visit(child)
+    if (block) finish()
+  }
+  for (const child of scope.childNodes) visit(child)
+  finish()
+  return fragments
+}
+
+function findInFragment(fragment, match, excerpt) {
+  if (!fragment) return null
+  const anchor = excerpt ? literalRegex(excerpt, 'iu').exec(fragment.text) : null
+  if (excerpt && !anchor) return null
+  const found = literalRegex(match, 'iu').exec(anchor ? anchor[0] : fragment.text)
+  if (!found) return null
+  const index = (anchor?.index || 0) + found.index
+  return { start: fragment.offsets[index], end: fragment.offsets[index + found[0].length - 1] }
+}
+
+function findRange(fragments, ordinal, excerpt, match) {
+  const current = fragments[ordinal - 1]
+  const exact = findInFragment(current, match, excerpt)
+  if (exact) return exact
+  if (excerpt) {
+    const unique = fragments.map(fragment => findInFragment(fragment, match, excerpt)).filter(Boolean)
+    if (unique.length === 1) return unique[0]
+  }
+  const atOrdinal = findInFragment(current, match, '')
+  if (atOrdinal) return atOrdinal
+  const alternatives = fragments.map(fragment => findInFragment(fragment, match, '')).filter(Boolean)
+  return alternatives.length === 1 ? alternatives[0] : null
 }
 
 export function focusReadingSearchMatch(root, query, revision) {
   const locator = typeof query.focusSearch === 'string' ? query.focusSearch : ''
   if (!locator || locator.length > 180 || !revision || query.focusRevision !== revision) return
-  const scope = matchingScope(root, locator)
-  if (!scope) return
+  const location = matchingScope(root, locator)
+  if (!location) return
 
   const excerpt = normalized(query.focusExcerpt).replace(/^…|…$/g, '')
   const match = normalized(query.focusText) || excerpt
   if (!match || match.length > 320) return
-  const { text, offsets } = visibleCharacters(scope)
-  const segment = excerpt && literalRegex(excerpt, 'iu').exec(text)
-  const inSegment = segment && literalRegex(match, 'iu').exec(segment[0])
-  const found = inSegment || literalRegex(match, 'iu').exec(text)
-  if (!found) return
-
-  const index = (inSegment ? segment.index : 0) + found.index
-  const start = offsets[index]
-  const end = offsets[index + found[0].length - 1]
+  const { scope, ordinal } = location
+  const found = findRange(visibleFragments(scope), ordinal, excerpt, match)
+  if (!found?.start || !found.end) return
+  const { start, end } = found
   const range = scope.ownerDocument.createRange()
   range.setStart(start.node, start.offset)
   range.setEnd(end.node, end.offset + 1)
