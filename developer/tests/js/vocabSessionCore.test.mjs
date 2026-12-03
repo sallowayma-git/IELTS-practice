@@ -180,6 +180,36 @@ test('a failed verification restarts the normal loop and retains the wrong ratin
   assert.deepEqual(session.lastResult.intraGrades, [1, 3, 0, 3])
 })
 
+test('difficulty feedback follows the original temporary SM-2 values across retests', () => {
+  const item = fresh('w1', 'abandon')
+  let session = createSession([item], { now: NOW })
+  const shown = []
+  for (const grade of ['hard', 'good', 'easy', 'wrong', 'hard', 'easy', 'easy']) {
+    session = grade === 'wrong' ? skip(session) : answerCorrectly(session, grade)
+    shown.push(session.lastResult.provisionalEase?.toFixed(2) ?? null)
+  }
+  assert.deepEqual(shown, ['1.80', '1.85', '2.00', '1.90', '1.80', '1.95', null])
+  assert.equal(item.review.ease, 2.5)
+  assert.equal(session.lastResult.needsReview, true)
+  assert.deepEqual(session.lastResult.intraGrades, [1, 2, 3, 0, 1, 3])
+})
+
+test('first due review uses the standard difficulty adjustment and retests honor both bounds', () => {
+  const due = dueWord('w1', NOW - DAY)
+  due.review.ease = 1.4
+  let low = answerCorrectly(createSession([due], { now: NOW }), 'hard')
+  assert.equal(low.lastResult.provisionalEase, 1.3)
+  low = answerCorrectly(low, 'hard')
+  assert.equal(low.lastResult.provisionalEase, 1.3)
+
+  due.review.ease = 2.95
+  const normal = answerCorrectly(createSession([due], { now: NOW }), 'good')
+  assert.equal(normal.lastResult.provisionalEase, 2.95)
+  const verification = answerCorrectly(normal, 'easy')
+  assert.equal(verification.lastResult.provisionalEase, 3)
+  assert.equal(verification.lastResult.needsReview, false)
+})
+
 test('a reviewed word with no due time stays in the fresh queue until it is scheduled', () => {
   // The backend writes last_reviewed_at on the first review and due_at NULL.
   const reviewed = word('w1', 'abandon', { lastReviewedAt: NOW - DAY })

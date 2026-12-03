@@ -19,6 +19,8 @@ export const GRADE = Object.freeze({
 })
 
 const RATINGS = Object.freeze(Object.keys(GRADE))
+const INITIAL_EASE = { good: 2.5, hard: 1.8 }
+const INTRA_EASE_CHANGE = { easy: 0.15, good: 0.05, hard: -0.1, wrong: -0.1 }
 
 function emptyStats() {
   return Object.fromEntries(RATINGS.map((rating) => [rating, 0]))
@@ -165,7 +167,7 @@ function finalGrade(session, skipped) {
 
 function cycleAfter(item, grade) {
   if (!item.cycleType) {
-    const cycles = item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)
+    const cycles = hasEase(item)
       ? (grade === 'wrong' ? 1 : 0)
       : (grade === 'easy' ? 0 : 1)
     return { cycleType: grade === 'hard' || grade === 'good' ? 'normal' : null, intraCycles: cycles }
@@ -181,12 +183,29 @@ function cycleAfter(item, grade) {
   return { cycleType: cycles < MAX_INTRA_CYCLES ? 'normal' : null, intraCycles: cycles }
 }
 
+function hasEase(item) {
+  return item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)
+}
+
+// Only the difficulty shown between retests is projected here. The final
+// score and due date come from the backend's replay of the same grades.
+function provisionalEaseAfter(item, grade) {
+  const clamp = ease => Math.max(1.3, Math.min(3, ease))
+  if (item.cycleType) return clamp(item.provisionalEase + INTRA_EASE_CHANGE[grade])
+  if (!hasEase(item)) return INITIAL_EASE[grade]
+  const ease = item.review.ease || 2.5
+  // The first scheduled Good/Hard answer still uses standard SM-2.
+  const miss = grade === 'hard' ? 2 : 1
+  return clamp(ease + (0.1 - miss * (0.08 + miss * 0.02)))
+}
+
 function finalize(session, { skipped = false } = {}) {
   const item = session.current
   const grade = finalGrade(session, skipped)
   const intraGrades = item.intraGrades || []
   const { cycleType, intraCycles } = cycleAfter(item, grade)
   const needsReview = cycleType === null
+  const provisionalEase = cycleType ? provisionalEaseAfter(item, grade) : null
 
   const batch = session.batch.slice(1)
   if (cycleType) {
@@ -198,6 +217,7 @@ function finalize(session, { skipped = false } = {}) {
       ...item,
       cycleType,
       intraCycles,
+      provisionalEase,
       intraGrades: [...intraGrades, GRADE[grade]],
       requeued: true
     })
@@ -222,6 +242,7 @@ function finalize(session, { skipped = false } = {}) {
       cycleType,
       previousCycleType: item.cycleType || null,
       intraCycles,
+      provisionalEase,
       feedbackKind: grade === 'wrong' ? 'wrong' : session.spellingMisses > 0 ? 'near' : 'correct',
       intraGrades
     }

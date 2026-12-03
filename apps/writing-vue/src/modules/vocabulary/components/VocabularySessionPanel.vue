@@ -102,6 +102,9 @@
               <div><dt>难度因子</dt><dd>{{ Number(feedback.review.ease).toFixed(2) }}</dd></div>
               <div><dt>连续正确</dt><dd>{{ feedback.review.repetitions }} 次</dd></div>
             </dl>
+            <dl v-else-if="feedback.result.provisionalEase !== null" class="vocab-session__review-metrics">
+              <div><dt>本轮难度因子</dt><dd>{{ feedback.result.provisionalEase.toFixed(2) }}</dd></div>
+            </dl>
           </div>
           <button ref="nextEl" class="btn btn-primary vocab-session__next" type="button" @click="continueAfterFeedback">
             {{ session.stage === 'recall' ? '下一词' : '查看小结' }} <kbd>↵</kbd>
