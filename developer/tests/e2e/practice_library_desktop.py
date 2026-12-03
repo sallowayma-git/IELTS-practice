@@ -417,7 +417,7 @@ def assert_current_scope(driver, provider):
     provider.tool = TOOL
     provider.arguments = {"query": "Han Dynasty"}
     start = len(provider.requests)
-    ask_ui(driver, "Explain question 1 using only this passage.", answer_count(driver))
+    ask_ui(driver, "Explain question 1 and find another exercise, but only from this material.", answer_count(driver))
     advertised = {function["function"]["name"] for function in provider.requests[start]["tools"]}
     require(TOOL not in advertised and SIMILAR not in advertised, f"current-only request got cross-material tools: {advertised}")
     rejection = provider.results[-1]
