@@ -45,6 +45,8 @@ pub struct SuitePassageEntry {
     pub title: String,
     pub category: String,
     pub status: PassageStatus,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asset_version_unavailable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attempt_id: Option<String>,
     /// Review routes historically used sessionId; keep both equal to attempt id.
@@ -387,6 +389,7 @@ pub fn create_suite_session(
                 } else {
                     PassageStatus::Pending
                 },
+                asset_version_unavailable: false,
                 attempt_id: None,
                 session_id: None,
                 submitted_at: None,
@@ -1036,8 +1039,17 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
     };
 
     let mut stmt = conn.prepare(
-        "SELECT item_index, asset_id, attempt_id, status, title, category, submitted_at, score_json
-         FROM reading_suite_items WHERE suite_id = ?1 ORDER BY item_index ASC",
+        "SELECT item.item_index, item.asset_id, item.attempt_id, item.status, item.title,
+                item.category, item.submitted_at, item.score_json,
+                item.status <> 'submitted' AND COALESCE(
+                    json_extract(suite.workflow_json, '$.passages[' || item.item_index || '].fingerprint'),
+                    draft.submitted_asset_fingerprint, asset.fingerprint
+                ) IS NOT asset.fingerprint
+         FROM reading_suite_items item
+         JOIN reading_suites suite ON suite.id = item.suite_id
+         LEFT JOIN attempts draft ON draft.id = item.attempt_id
+         LEFT JOIN practice_assets asset ON asset.id = item.asset_id
+         WHERE item.suite_id = ?1 ORDER BY item.item_index ASC",
     )?;
     let rows = stmt.query_map(params![suite_id], |r| {
         Ok((
@@ -1049,12 +1061,13 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
             r.get::<_, Option<String>>(5)?,
             r.get::<_, Option<String>>(6)?,
             r.get::<_, Option<String>>(7)?,
+            r.get::<_, bool>(8)?,
         ))
     })?;
 
     let mut sequence = Vec::new();
     for row in rows {
-        let (idx, asset_id, attempt_id, st, title, category, submitted_at, score_json) = row?;
+        let (idx, asset_id, attempt_id, st, title, category, submitted_at, score_json, asset_version_unavailable) = row?;
         sequence.push(SuitePassageEntry {
             index: idx as u32,
             exam_id: asset_id.clone(),
@@ -1062,6 +1075,7 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
             title: title.unwrap_or_default(),
             category: category.unwrap_or_default(),
             status: parse_passage_status(&st),
+            asset_version_unavailable,
             session_id: attempt_id.clone(),
             attempt_id,
             submitted_at,

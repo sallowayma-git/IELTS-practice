@@ -59,6 +59,7 @@ async function browseState(t, {
     useReadingLibrary: () => ({ loadReadingAssets: async () => ({ data: assets }) }),
     useReadingSuite: () => ({}),
     suiteWorkflow: { active: async () => [] },
+    isTauriRuntime: () => true, listActiveEndless: async () => [],
     onlineReadingSuite: { list: async () => [] },
     formatTodayLabel: () => 'Today'
   }

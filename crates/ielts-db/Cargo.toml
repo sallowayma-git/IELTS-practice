@@ -13,6 +13,7 @@ memory-core-v1 = ["learning-observation-v1"]
 learner-model-v1 = ["learning-observation-v1"]
 
 [dependencies]
+tempfile = "3"
 ielts-domain = { path = "../ielts-domain" }
 rusqlite = { version = "0.32", features = ["bundled", "backup", "functions"] }
 serde = { version = "1", features = ["derive"] }
@@ -29,9 +30,6 @@ tracing = "0.1"
 regex = "1"
 keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native", "linux-native"] }
 base64 = "0.22"
-
-[dev-dependencies]
-tempfile = "3"
 
 [[bench]]
 name = "m2_1_projection"

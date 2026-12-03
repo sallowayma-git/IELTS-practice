@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: ota-channel
-  cancel-in-progress: false
+  queue: max
 
 env:
   TAURI_CLI_VERSION: 2.11.4
@@ -33,6 +33,16 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+      OTA_MIRROR_BUCKET: ${{ vars.OTA_MIRROR_BUCKET }}
+      OTA_MIRROR_TEMPLATE: ${{ vars.OTA_MIRROR_TEMPLATE }}
+      OTA_MIRROR_PREFIX: ${{ vars.OTA_MIRROR_PREFIX }}
+      OTA_MIRROR_ENDPOINT: ${{ vars.OTA_MIRROR_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.OTA_MIRROR_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OTA_MIRROR_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.OTA_MIRROR_REGION || 'auto' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,24 +53,31 @@ jobs:
           node-version: 20
       - name: Install pinned Tauri CLI (signer)
         run: npm install --global @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} --no-fund --no-audit
+      - name: Install the OTA signature verifier
+        run: sudo apt-get update && sudo apt-get install -y minisign
       - name: OTA tooling contract
         run: python developer/tests/ci/ota_channel_test.py
-      - name: Ensure the channel release exists
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./developer/tests/ci/ota_channel_release.sh ensure
+      - name: Recover the last signed publication
+        id: channel
+        run: |
+          set -euo pipefail
+          ./developer/tests/ci/ota_channel_release.sh ensure
+          state="$(python developer/tests/ci/ota_channel_publish.py prepare --out dist/ota/previous)"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
       - name: Build content packs
+        if: steps.channel.outputs.state == 'new'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PACKS: ${{ inputs.packs }}
           MIN_APP_VERSION: ${{ inputs.min_app_version }}
           NOTES: ${{ inputs.notes }}
         run: |
           set -euo pipefail
           mkdir -p dist/ota
-          python developer/tests/ci/ota_channel.py fetch-previous --tag "$OTA_TAG" --out dist/ota/previous/ota.json
-          # Same clock as the bundled ota-pack.json markers (UTC YYYYMMDDHHMM).
-          version="$(date -u +%Y%m%d%H%M)"
+          previous=dist/ota/previous/ota.json
+          released_version="$(jq -er '.app.version' "$previous")"
+          git fetch --depth=1 --filter=blob:none origin "refs/tags/v$released_version"
+          bundled_time="$(git log -1 --format=%ct FETCH_HEAD)"
+          version="$(python developer/tests/ci/ota_channel.py content-version --previous "$previous" --bundled-time "$bundled_time")"
           args=()
           IFS=',' read -ra slots <<< "$PACKS"
           for raw in "${slots[@]}"; do
@@ -73,36 +90,35 @@ jobs:
             extra=()
             [ -n "$MIN_APP_VERSION" ] && extra+=(--min-app-version "$MIN_APP_VERSION")
             [ -n "$NOTES" ] && extra+=(--notes "$NOTES")
-            # Clients compare a new pack with what they have installed: the
-            # last published pack, or (none published yet) the bundled one.
-            baseline="$source"
-            previous_file="$(python developer/tests/ci/ota_channel.py previous-file \
-              --manifest dist/ota/previous/ota.json --id "$slot")"
-            if [ -n "$previous_file" ]; then
-              gh release download "$OTA_TAG" --pattern "$previous_file" --dir dist/ota/previous
-              baseline="dist/ota/baseline-$slot"
+            if [[ "$slot" == reading ]]; then
+              baseline=dist/ota/bundled-reading
               mkdir -p "$baseline"
-              tar -xzf "dist/ota/previous/$previous_file" -C "$baseline"
+              git show "FETCH_HEAD:$source/manifest.json" > "$baseline/manifest.json"
+              extra+=(--baseline "$baseline")
+              previous_file="$(python developer/tests/ci/ota_channel.py previous-file --manifest "$previous" --id "$slot")"
+              if [[ -n "$previous_file" ]]; then
+                gh release download "$OTA_TAG" --pattern "$previous_file" --dir dist/ota/previous
+                digest="$(jq -er '.content[] | select(.id == "reading") | .sha256' "$previous")"
+                echo "$digest  dist/ota/previous/$previous_file" | sha256sum --check --status
+                baseline=dist/ota/previous-reading
+                mkdir -p "$baseline"
+                tar -xOzf "dist/ota/previous/$previous_file" manifest.json > "$baseline/manifest.json"
+                extra+=(--baseline "$baseline")
+              fi
             fi
             python developer/tests/ci/ota_channel.py pack --id "$slot" --source "$source" \
-              --version "$version" --baseline "$baseline" --out dist/ota "${extra[@]}"
+              --version "$version" --out dist/ota "${extra[@]}"
             args+=(--pack "dist/ota/content-$slot-$version.json")
           done
           python developer/tests/ci/ota_channel.py manifest \
-            --previous dist/ota/previous/ota.json "${args[@]}" --out dist/ota/ota.json
+            --previous "$previous" --publication-id "$GITHUB_RUN_ID" "${args[@]}" --out dist/ota/ota.json
           cat dist/ota/ota.json
       - name: Sign the channel manifest
+        if: steps.channel.outputs.state == 'new'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: tauri signer sign dist/ota/ota.json
       - name: Publish to GitHub and mirror
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OTA_MIRROR_BUCKET: ${{ vars.OTA_MIRROR_BUCKET }}
-          OTA_MIRROR_PREFIX: ${{ vars.OTA_MIRROR_PREFIX }}
-          OTA_MIRROR_ENDPOINT: ${{ vars.OTA_MIRROR_ENDPOINT }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.OTA_MIRROR_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.OTA_MIRROR_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: ${{ vars.OTA_MIRROR_REGION || 'auto' }}
+        if: steps.channel.outputs.state == 'new'
         run: ./developer/tests/ci/ota_channel_release.sh publish dist/ota/content-*.tar.gz

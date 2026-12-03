@@ -711,6 +711,12 @@
           "markdownDescription": "Enables the endless_get command without any pre-configured scope."
         },
         {
+          "description": "Enables the endless_list_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-endless-list-active",
+          "markdownDescription": "Enables the endless_list_active command without any pre-configured scope."
+        },
+        {
           "description": "Enables the endless_save_passage_draft command without any pre-configured scope.",
           "type": "string",
           "const": "allow-endless-save-passage-draft",
@@ -775,6 +781,12 @@
           "type": "string",
           "const": "allow-history-issue-clear-token",
           "markdownDescription": "Enables the history_issue_clear_token command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the history_question_statistics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-history-question-statistics",
+          "markdownDescription": "Enables the history_question_statistics command without any pre-configured scope."
         },
         {
           "description": "Enables the history_set_retention_policy command without any pre-configured scope.",
@@ -1713,10 +1725,40 @@
           "markdownDescription": "Enables the vocab_delete command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_initialize_core command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-initialize-core",
+          "markdownDescription": "Enables the vocab_initialize_core command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_list command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-list",
           "markdownDescription": "Enables the vocab_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_merge_wordlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-merge-wordlist",
+          "markdownDescription": "Enables the vocab_merge_wordlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_record_listening_spelling command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-record-listening-spelling",
+          "markdownDescription": "Enables the vocab_record_listening_spelling command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_remove_list_items command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-remove-list-items",
+          "markdownDescription": "Enables the vocab_remove_list_items command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_restore_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-restore-progress",
+          "markdownDescription": "Enables the vocab_restore_progress command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_review command without any pre-configured scope.",
@@ -2193,6 +2235,12 @@
           "markdownDescription": "Denies the endless_get command without any pre-configured scope."
         },
         {
+          "description": "Denies the endless_list_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-endless-list-active",
+          "markdownDescription": "Denies the endless_list_active command without any pre-configured scope."
+        },
+        {
           "description": "Denies the endless_save_passage_draft command without any pre-configured scope.",
           "type": "string",
           "const": "deny-endless-save-passage-draft",
@@ -2257,6 +2305,12 @@
           "type": "string",
           "const": "deny-history-issue-clear-token",
           "markdownDescription": "Denies the history_issue_clear_token command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the history_question_statistics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-history-question-statistics",
+          "markdownDescription": "Denies the history_question_statistics command without any pre-configured scope."
         },
         {
           "description": "Denies the history_set_retention_policy command without any pre-configured scope.",
@@ -3195,10 +3249,40 @@
           "markdownDescription": "Denies the vocab_delete command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_initialize_core command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-initialize-core",
+          "markdownDescription": "Denies the vocab_initialize_core command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_list command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-list",
           "markdownDescription": "Denies the vocab_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_merge_wordlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-merge-wordlist",
+          "markdownDescription": "Denies the vocab_merge_wordlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_record_listening_spelling command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-record-listening-spelling",
+          "markdownDescription": "Denies the vocab_record_listening_spelling command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_remove_list_items command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-remove-list-items",
+          "markdownDescription": "Denies the vocab_remove_list_items command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_restore_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-restore-progress",
+          "markdownDescription": "Denies the vocab_restore_progress command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_review command without any pre-configured scope.",

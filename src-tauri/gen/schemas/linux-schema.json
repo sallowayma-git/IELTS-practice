@@ -699,6 +699,12 @@
           "markdownDescription": "Enables the endless_get command without any pre-configured scope."
         },
         {
+          "description": "Enables the endless_list_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-endless-list-active",
+          "markdownDescription": "Enables the endless_list_active command without any pre-configured scope."
+        },
+        {
           "description": "Enables the endless_save_passage_draft command without any pre-configured scope.",
           "type": "string",
           "const": "allow-endless-save-passage-draft",
@@ -1657,6 +1663,12 @@
           "type": "string",
           "const": "deny-endless-get",
           "markdownDescription": "Denies the endless_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the endless_list_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-endless-list-active",
+          "markdownDescription": "Denies the endless_list_active command without any pre-configured scope."
         },
         {
           "description": "Denies the endless_save_passage_draft command without any pre-configured scope.",

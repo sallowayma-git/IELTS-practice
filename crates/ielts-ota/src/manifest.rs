@@ -14,7 +14,7 @@
 //!     "minSupportedVersion": "0.1.0",
 //!     "notes": "...",
 //!     "downloadPages": [
-//!       {"label": "GitHub", "url": "https://github.com/.../releases/latest"},
+//!       {"label": "GitHub", "url": "https://github.com/.../releases/tag/v0.2.0"},
 //!       {"label": "国内镜像", "url": "https://mirror.example.cn/ielts/"}
 //!     ]
 //!   },
@@ -27,7 +27,7 @@
 //!
 //! Unknown fields are ignored so an old client keeps reading a newer manifest.
 
-use std::collections::HashSet;
+use std::{cmp::Ordering, collections::HashSet};
 
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -47,9 +47,50 @@ pub struct OtaManifest {
     pub channel: String,
     #[serde(default)]
     pub published_at: Option<String>,
+    #[serde(default)]
+    pub publication: Option<Publication>,
     pub app: AppRelease,
     #[serde(default)]
     pub content: Vec<ContentPack>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Publication {
+    pub sequence: u64,
+    /// SHA-256 of the exact Tauri updater manifest for this application release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updater_sha256: Option<String>,
+}
+
+impl OtaManifest {
+    pub fn updater_sha256(&self) -> Option<&str> {
+        self.publication
+            .as_ref()
+            .and_then(|publication| publication.updater_sha256.as_deref())
+    }
+
+    /// The signed publication sequence also orders policy edits that keep or
+    /// withdraw an app version. Legacy manifests had no publication sequence.
+    pub fn compare_revision(&self, other: &Self) -> Ordering {
+        match (&self.publication, &other.publication) {
+            (Some(a), Some(b)) => a.sequence.cmp(&b.sequence),
+            (Some(_), None) => Ordering::Greater,
+            (None, Some(_)) => Ordering::Less,
+            (None, None) => self.legacy_revision().cmp(&other.legacy_revision()),
+        }
+    }
+
+    fn legacy_revision(&self) -> (Option<Version>, Option<&str>, u128) {
+        (
+            parse_version(&self.app.version).ok(),
+            self.published_at.as_deref(),
+            self.content
+                .iter()
+                .map(|pack| u128::from(pack.version))
+                .sum(),
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +161,19 @@ fn validate(manifest: &OtaManifest) -> Result<(), OtaError> {
             "unsupported schema version {}",
             manifest.schema_version
         )));
+    }
+    if manifest
+        .publication
+        .as_ref()
+        .is_some_and(|publication| publication.sequence == 0)
+    {
+        return Err(OtaError::Manifest("invalid publication sequence".into()));
+    }
+    if manifest
+        .updater_sha256()
+        .is_some_and(|digest| !is_sha256_hex(digest))
+    {
+        return Err(OtaError::Manifest("invalid updater SHA-256".into()));
     }
     let app = &manifest.app;
     parse_version(&app.version)?;
@@ -260,6 +314,19 @@ mod tests {
         let pack = doc["content"][0].clone();
         doc["content"].as_array_mut().unwrap().push(pack);
         assert!(parse_manifest(doc.to_string().as_bytes()).is_err());
+    }
+
+    #[test]
+    fn validates_the_optional_signed_updater_digest() {
+        let mut doc = sample();
+        assert_eq!(parse_manifest(doc.to_string().as_bytes()).unwrap().updater_sha256(), None);
+        doc["publication"] = json!({"sequence": 1, "updaterSha256": "a".repeat(64)});
+        let manifest = parse_manifest(doc.to_string().as_bytes()).unwrap();
+        assert_eq!(manifest.updater_sha256(), Some("a".repeat(64).as_str()));
+        for digest in ["a".repeat(63), "g".repeat(64), "A".repeat(64)] {
+            doc["publication"]["updaterSha256"] = json!(digest);
+            assert!(parse_manifest(doc.to_string().as_bytes()).is_err());
+        }
     }
 
     #[test]

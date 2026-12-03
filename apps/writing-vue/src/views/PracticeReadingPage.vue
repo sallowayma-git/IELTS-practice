@@ -11,7 +11,7 @@
     <UnifiedExamHeader
       :title="pageTitle"
       :subtitle="headerSummary"
-      :show-timer="Boolean(payload) && !materialMode && !vocabularySourceMode"
+      :show-timer="Boolean(payload) && !unavailableVersion && !materialMode && !vocabularySourceMode"
       :timer-text="embeddedSuiteReview && submission ? formatDuration(submission.duration) : formattedTimer"
       :timer-running="timerRunning"
       :review-mode="reviewMode"
@@ -65,7 +65,7 @@
         :dark-mode="darkMode"
         :annotations="annotations"
         :question-nav-collapsed="questionNavCollapsed"
-        :clear-disabled="reviewMode || isMemorizeMode || resetButtonDisabled"
+        :clear-disabled="unavailableVersion || reviewMode || isMemorizeMode || resetButtonDisabled"
         @close="closeFloatingPanels"
         @select-font="selectFontSize"
         @set-dark="setDarkMode"
@@ -162,7 +162,14 @@
       </div>
     </div>
 
-    <p v-if="error" class="runified-status is-error" role="alert">
+    <div v-if="unavailableVersion" class="runified-status is-error" role="alert" data-reading-version-unavailable>
+      <span>{{ activeSuiteSessionId ? '这套试卷使用的旧版题面已不可用，交卷已停用。已保存的原作答可在套题进度页查看。' : '这份草稿使用的旧版题面已不可用。原作答已保留，无法按新版题目评分。' }}</span>
+      <router-link v-if="activeSuiteSessionId" class="btn-text" :to="returnRoute">返回套题进度</router-link>
+      <button v-else-if="!isEndlessMode && asset && !error" class="btn-text" type="button" @click="startCurrentRevision">开始新版单篇</button>
+      <router-link v-if="!activeSuiteSessionId && !isEndlessMode" class="btn-text" :to="returnRoute">返回练习库</router-link>
+      <button class="btn-text" type="button" :disabled="loading" @click="loadAsset">重新检查旧版题面</button>
+    </div>
+    <p v-else-if="error" class="runified-status is-error" role="alert">
       <span>{{ error }}</span>
       <button class="btn-text" type="button" :disabled="loading || localRecordLoading" @click="loadAsset">重试</button>
       <button v-if="localRecord || reviewMode || historyBack" class="btn-text" type="button" @click="handleLeave">{{ returnLabel }}</button>
@@ -177,6 +184,10 @@
     <p v-if="submission?.recoveredDraftId" class="runified-status" role="status">已核对首次提交。等待期间修改的答案另存为未提交草稿，再次打开本题可继续。</p>
     <DraftSaveNotice v-if="!readOnlyMode" :error="draftError" :saving="draftSaving" @retry="draftQueue.flush()" />
     <LocalPracticeRecord v-if="localRecord && (!examReady || (reviewMode && !submission))" :record="localRecord" />
+    <details v-if="previousVersionRecord && examReady" class="runified-status">
+      <summary>查看旧版保存的作答</summary>
+      <LocalPracticeRecord :record="previousVersionRecord" />
+    </details>
     <p v-if="loading || localRecordLoading" class="runified-status" role="status" aria-live="polite" aria-busy="true">正在加载阅读内容…</p>
     <p v-else-if="!asset && !error" class="runified-status" role="status">未找到阅读题目，返回练习库重新选择资源。</p>
 
@@ -193,7 +204,7 @@
     <p class="sr-only" aria-live="polite">{{ dragInteractionStatus }}</p>
 
     <div
-      v-if="!loading && !localRecordLoading && asset && payload && (!localRecord || examReady)"
+      v-if="!loading && !localRecordLoading && asset && payload && !unavailableVersion && (!localRecord || examReady)"
       ref="shellRef"
       class="shell"
       :class="{ 'review-mode': reviewMode, 'memorize-mode': isMemorizeMode }"
@@ -340,7 +351,7 @@
     />
 
     <UnifiedPracticeNav
-      v-if="!loading && !localRecordLoading && asset && payload && !materialMode && (!localRecord || examReady)"
+      v-if="!loading && !localRecordLoading && asset && payload && !materialMode && !unavailableVersion && (!localRecord || examReady)"
       :question-order="idictationSections?.[idictationPart - 1]?.questionIds || payload.questionOrder || []"
       :display-map="suiteDisplayMap || payload.questionDisplayMap || {}"
       :category="idictationExam ? `P${idictationPart}` : navCategory"
@@ -643,6 +654,8 @@ const readerBookmarkError = ref(null)
 const materialError = ref('')
 const reviewLoadError = ref('')
 const localRecord = ref(null)
+const unavailableVersion = ref(false)
+const previousVersionRecord = ref(null)
 const localRecordLoading = ref(false)
 const reviewLoading = ref(false)
 const locatedSentences = ref([])
@@ -842,7 +855,7 @@ const returnLabel = computed(() => (vocabularySourceMode.value ? '返回阅读�
 const replaySessionId = computed(() => String(props.sessionId || route.params.sessionId || '').trim())
 const reviewMode = computed(() => Boolean(vocabularySourceMode.value || replaySessionId.value || submission.value))
 watch(submission, ready => { if (ready) void loadStudyMaterial() })
-const readOnlyMode = computed(() => materialMode.value || reviewMode.value || isMemorizeMode.value)
+const readOnlyMode = computed(() => unavailableVersion.value || materialMode.value || reviewMode.value || isMemorizeMode.value)
 const {
   answeredCount,
   initializeAnswers: initializeReadingAnswers,
@@ -1395,6 +1408,14 @@ watch([() => readRouteQueryValue('mode'), () => readRouteQueryValue('practiceMod
   loadAsset()
 })
 
+watch(() => readRouteQueryValue('newRevision'), () => {
+  loadAsset()
+})
+
+function startCurrentRevision() {
+  return router.push({ query: { ...route.query, newRevision: '1' } })
+}
+
 watch(
   () => ({
     assetId: asset.value?.id || '',
@@ -1420,6 +1441,8 @@ async function loadAsset() {
   const generation = ++assetLoadGeneration
   const isCurrent = () => pageAlive.value && generation === assetLoadGeneration
   examReady.value = false
+  unavailableVersion.value = false
+  previousVersionRecord.value = null
   detachHighlightDocumentListeners()
   draftQueue.reset()
   tauriAttemptId = ''
@@ -1456,9 +1479,9 @@ async function loadAsset() {
   resetPracticeTimerClock()
   endlessNextAssetId.value = ''
   let restoredTimer = null
+  let savedDraft = null
   localRecordLoading.value = isJiufenAsset(normalizedAssetId) && Boolean(replaySessionId || route.query.resume === '1')
   try {
-    let savedDraft = null
     let savedDetail = null
     if (replaySessionId && !props.embeddedSuiteReview) {
       const owner = activeSuiteSessionId.value || await suiteWorkflow.owner(replaySessionId)
@@ -1483,6 +1506,11 @@ async function loadAsset() {
         localRecord.value = savedDraft.attempt
         if (!localRecord.value) throw new Error('这份草稿已不存在，请返回题库。')
       }
+    }
+    if (!savedDraft && !replaySessionId && isTauriRuntime() && !materialMode.value
+      && !vocabularySourceMode.value && !isMemorizeMode.value) {
+      savedDraft = await getOpenReadingDraft(normalizedAssetId, activeSuiteSessionId.value, activeEndlessSessionId.value)
+      if (!isCurrent()) return
     }
     localRecordLoading.value = false
     const data = await loadReadingAsset(normalizedAssetId)
@@ -1535,6 +1563,11 @@ async function loadAsset() {
           await router.replace({ name: 'PracticeReadingReview', params: { assetId: normalizedAssetId, sessionId: entry.attemptId }, query: { suiteSessionId: activeSuiteSessionId.value } })
           return
         }
+        if (!replaySessionId && suiteSession.value.sequence.some(item => item.assetVersionUnavailable)) {
+          unavailableVersion.value = true
+          localRecord.value = savedDraft?.attempt || null
+          return
+        }
         if (!replaySessionId && suiteSession.value.workflow && suiteSession.value.flowMode !== 'simulation' && entry.index !== suiteSession.value.currentIndex) {
           throw new Error('请从套题进度页继续当前篇')
         }
@@ -1549,6 +1582,17 @@ async function loadAsset() {
     if (replaySessionId) {
       await loadSubmittedSession(replaySessionId, isCurrent, savedDetail)
     } else if (isTauriRuntime() && !isMemorizeMode.value) {
+      previousVersionRecord.value = savedDraft?.previousVersionAttempt || null
+      if (savedDraft?.assetVersionUnavailable) {
+        if (activeSuiteSessionId.value || isEndlessMode.value || readRouteQueryValue('newRevision') !== '1') {
+          unavailableVersion.value = true
+          localRecord.value = savedDraft.attempt
+          return
+        }
+        previousVersionRecord.value = savedDraft.attempt
+        localRecord.value = null
+        savedDraft = { attempt: null }
+      }
       restoredTimer = await hydrateOpenDraft(
         normalizedAssetId,
         activeSuiteSessionId.value || null,
@@ -1566,7 +1610,9 @@ async function loadAsset() {
     if (!isCurrent()) return
     console.error('加载阅读资源失败:', loadError)
     const message = loadError?.message || String(loadError)
-    error.value = localRecord.value ? `九分题面暂不可用，已保留本地作答：${message}` : message
+    if (savedDraft?.attempt) localRecord.value = savedDraft.attempt
+    unavailableVersion.value = savedDraft?.assetVersionUnavailable === true
+    error.value = localRecord.value ? `题面暂不可用，已保留本地作答：${message}` : message
     examReady.value = false
     return
   } finally {
@@ -2036,7 +2082,7 @@ function finishActiveMemorizeSession() { return modeFlow.finishActiveMemorizeSes
 function canOpenSuiteEntry(entry, index) {
   if (!suiteSession.value || !entry) return false
   if (entry.status === 'submitted') return suiteSession.value.flowMode !== 'simulation' || suiteSession.value.status === 'completed'
-  return suiteSession.value.status === 'active' && (suiteSession.value.workflow && suiteSession.value.flowMode === 'simulation' || index === suiteSession.value.currentIndex)
+  return !unavailableVersion.value && suiteSession.value.status === 'active' && (suiteSession.value.workflow && suiteSession.value.flowMode === 'simulation' || index === suiteSession.value.currentIndex)
 }
 
 async function openSuitePart(link) {

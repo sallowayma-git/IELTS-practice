@@ -11,6 +11,8 @@ import { invokeCommand, isTauriRuntime } from '@/api/tauri-bridge.js'
 
 const STARTUP_DELAY_MS = 8000
 const STARTUP_INTERVAL_MS = 6 * 60 * 60 * 1000
+const SNOOZE_MS = 72 * 60 * 60 * 1000
+const SNOOZE_KEY = 'ielts.ota.snoozeUntil'
 const LAST_CHECK_KEY = 'ielts.ota.lastStartupCheck'
 /** frontend-preferences key: false turns the background startup check off. */
 export const AUTO_CHECK_KEY = 'otaAutoCheck'
@@ -19,7 +21,7 @@ const state = reactive({
   checking: false,
   status: null,
   message: '尚未检查更新。',
-  app: { installing: false, restarting: false, restartReady: false, downloadedBytes: 0, contentLength: null },
+  app: { installing: false, restarting: false, preparedVersion: null, downloadedBytes: 0, contentLength: null },
   content: { installing: false, downloadedBytes: 0, totalBytes: 0, results: [] },
   promptVisible: false
 })
@@ -43,14 +45,34 @@ function errorText(error) {
   return error?.message || String(error)
 }
 
+let pendingCheck = null
+
+function fetchStatus() {
+  if (!pendingCheck) {
+    pendingCheck = invokeCommand('ota_check').then((status) => {
+      if (typeof status?.configured !== 'boolean') throw new Error('更新服务返回了无法识别的结果')
+      return status
+    }).finally(() => { pendingCheck = null })
+  }
+  return pendingCheck
+}
+
+function showStatus(status) {
+  const retired = state.app.preparedVersion && !status.preparedVersion
+  state.status = status
+  state.app.preparedVersion = status.preparedVersion || null
+  if (retired) {
+    state.app.downloadedBytes = 0
+    state.app.contentLength = null
+  }
+  state.message = `${retired ? '已移除失效的安装包。' : ''}${status.message || ''}`
+}
+
 async function check() {
-  if (state.checking) return state.status
+  if (state.app.restarting) return state.status
   state.checking = true
   try {
-    const status = await invokeCommand('ota_check')
-    if (typeof status?.configured !== 'boolean') throw new Error('更新服务返回了无法识别的结果')
-    state.status = status
-    state.message = status.message || ''
+    showStatus(await fetchStatus())
   } catch (error) {
     state.status = null
     state.message = `更新检查失败：${errorText(error)}`
@@ -61,6 +83,7 @@ async function check() {
 }
 
 async function installContent() {
+  if (state.content.installing || state.app.restarting) return
   state.content.installing = true
   state.content.downloadedBytes = 0
   state.content.totalBytes = 0
@@ -91,6 +114,9 @@ async function installContent() {
 }
 
 async function installApp() {
+  if (state.app.installing || state.app.preparedVersion) return
+  const expectedVersion = state.status?.app?.latestVersion
+  if (!expectedVersion) return
   state.app.installing = true
   state.app.downloadedBytes = 0
   state.app.contentLength = null
@@ -101,83 +127,100 @@ async function installApp() {
     if (event?.message) state.message = event.message
   }
   try {
-    const result = await invokeCommand('install_update', { onEvent })
-    state.app.restartReady = Boolean(result?.requiresRestart)
+    const result = await invokeCommand('install_update', { onEvent, expectedVersion })
+    state.app.preparedVersion = result?.requiresRestart ? result.latestVersion : null
     state.message = result?.message || state.message
   } catch (error) {
-    state.message = `更新安装失败，当前版本保持不变：${errorText(error)}`
+    state.message = `下载更新失败：${errorText(error)}`
   } finally {
     state.app.installing = false
   }
 }
 
 async function restart() {
+  if (state.checking || state.content.installing || state.app.installing || state.app.restarting || !state.app.preparedVersion) return
   state.app.restarting = true
+  state.message = '正在重新验证安装包的更新策略。'
   try {
-    await invokeCommand('restart_after_update')
+    const refreshedStatus = await invokeCommand('restart_after_update')
+    if (refreshedStatus) {
+      showStatus(refreshedStatus)
+      state.app.restarting = false
+    }
   } catch (error) {
-    state.message = `重启失败：${errorText(error)}`
+    state.message = `安装或重启失败：${errorText(error)}`
     state.app.restarting = false
   }
 }
 
 async function openDownloadPage(index = 0) {
+  const expectedVersion = state.status?.app?.latestVersion
+  if (!expectedVersion) return
   try {
-    await invokeCommand('ota_open_download_page', { index })
+    await invokeCommand('ota_open_download_page', { index, expectedVersion })
   } catch (error) {
     state.message = `无法打开下载页：${errorText(error)}`
   }
 }
 
-function readLastCheck() {
+function readTime(key) {
   try {
-    return Number(window.localStorage.getItem(LAST_CHECK_KEY) || 0)
+    return Number(window.localStorage.getItem(key)) || 0
   } catch {
     return 0
   }
 }
 
-function writeLastCheck() {
+function writeTime(key, time) {
   try {
-    window.localStorage.setItem(LAST_CHECK_KEY, String(Date.now()))
+    window.localStorage.setItem(key, String(time))
   } catch {
-    // Private mode: check again next launch.
+    // Storage may be unavailable. Session state still works.
   }
 }
 
 let startupScheduled = false
+let snoozeUntil = 0
 
-/**
- * Quiet background check shortly after launch, at most every six hours.
- * `isEnabled` is read when the timer fires, not at mount, so pages do not
- * gain an extra settings read on first render.
- */
 function scheduleStartupCheck(isEnabled = async () => true) {
   if (startupScheduled || !isTauriRuntime()) return
   startupScheduled = true
-  window.setTimeout(async () => {
+  async function tick() {
+    let delay = STARTUP_INTERVAL_MS
     try {
-      if (!(await isEnabled())) return
+      if (!(await isEnabled())) {
+        state.promptVisible = false
+        return
+      }
+      if (state.checking || state.content.installing || state.app.installing || state.app.restarting || state.app.preparedVersion) return
+      const remaining = readTime(LAST_CHECK_KEY) + STARTUP_INTERVAL_MS - Date.now()
+      if (remaining > 0 && remaining <= STARTUP_INTERVAL_MS) {
+        delay = remaining
+        return
+      }
+      const previousStatus = state.status
+      const status = await fetchStatus()
+      writeTime(LAST_CHECK_KEY, Date.now())
+      if (state.status !== previousStatus || state.checking || state.content.installing || state.app.installing || state.app.restarting || state.app.preparedVersion) return
+      showStatus(status)
+      state.promptVisible = !state.app.preparedVersion && hasActionable.value && Date.now() >= Math.max(snoozeUntil, readTime(SNOOZE_KEY))
     } catch {
-      return
+      // Offline or unavailable preferences: leave manual checks available.
+    } finally {
+      window.setTimeout(tick, delay)
     }
-    const forcedLastTime = state.status?.app?.forced
-    if (!forcedLastTime && Date.now() - readLastCheck() < STARTUP_INTERVAL_MS) return
-    try {
-      const status = await invokeCommand('ota_check')
-      if (typeof status?.configured !== 'boolean') return
-      writeLastCheck()
-      state.status = status
-      state.message = status?.message || ''
-      state.promptVisible = hasActionable.value
-    } catch {
-      // Offline or unconfigured: stay silent at startup.
-    }
-  }, STARTUP_DELAY_MS)
+  }
+  window.setTimeout(tick, STARTUP_DELAY_MS)
 }
 
 function dismissPrompt() {
   state.promptVisible = false
+}
+
+function snoozePrompt() {
+  snoozeUntil = Date.now() + SNOOZE_MS
+  writeTime(SNOOZE_KEY, snoozeUntil)
+  dismissPrompt()
 }
 
 export function useAppUpdates() {
@@ -194,6 +237,7 @@ export function useAppUpdates() {
     restart,
     openDownloadPage,
     scheduleStartupCheck,
-    dismissPrompt
+    dismissPrompt,
+    snoozePrompt
   }
 }

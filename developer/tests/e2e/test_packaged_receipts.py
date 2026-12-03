@@ -120,6 +120,7 @@ class PackagedReceiptTests(unittest.TestCase):
         names = ("crates/ielts-application/src/coach.rs", "crates/ielts-application/Cargo.toml",
                  "crates/ielts-db/Cargo.toml", "crates/ielts-domain/Cargo.toml", "Cargo.toml",
                  "Cargo.lock", "crates/ielts-db/migrations/0026_test.sql",
+                 "crates/ielts-ota/src/manifest.rs", "vendor/tauri-plugin-updater/src/updater.rs",
                  "src-tauri/binaries/ielts-agent-runtime-x86_64-pc-windows-msvc.sha256")
         for index, name in enumerate(names):
             path = self.root / name

@@ -5,11 +5,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use semver::Version;
 use sha2::{Digest, Sha256};
 use tokio::task::JoinSet;
 
-use crate::manifest::{parse_manifest, parse_version, OtaManifest, MAX_MANIFEST_BYTES};
+use crate::manifest::{parse_manifest, OtaManifest, MAX_MANIFEST_BYTES};
 use crate::signature::verify_signature;
 use crate::sources::{Candidate, SourceConfig};
 use crate::OtaError;
@@ -94,9 +93,17 @@ pub async fn fetch_manifest(
 
     let newest = answers
         .iter()
-        .max_by(|(_, a), (_, b)| freshness(a).cmp(&freshness(b)))
+        .max_by(|(_, a), (_, b)| a.compare_revision(b))
         .map(|(_, manifest)| manifest.clone())
         .ok_or(OtaError::AllSourcesFailed(errors))?;
+    if answers
+        .iter()
+        .any(|(_, manifest)| manifest != &newest && manifest.compare_revision(&newest).is_eq())
+    {
+        return Err(OtaError::Manifest(
+            "conflicting signed manifests for the latest publication".into(),
+        ));
+    }
     // Fastest-first, but only sources that serve the newest manifest: a
     // stale mirror would not have the files it names.
     let source_order = answers
@@ -108,14 +115,6 @@ pub async fn fetch_manifest(
         manifest: newest,
         source_order,
     })
-}
-
-fn freshness(manifest: &OtaManifest) -> (Version, String, u64) {
-    (
-        parse_version(&manifest.app.version).unwrap_or_else(|_| Version::new(0, 0, 0)),
-        manifest.published_at.clone().unwrap_or_default(),
-        manifest.content.iter().map(|pack| pack.version).sum(),
-    )
 }
 
 async fn probe(transport: &dyn Transport, url: &str, pubkey: &str) -> Result<OtaManifest, String> {

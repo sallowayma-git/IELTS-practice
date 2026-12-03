@@ -54,6 +54,17 @@
       <strong>继续套题</strong>
       <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="{ name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
     </section>
+    <section v-if="activeEndless.length || endlessError" class="surface online-suite-resume" aria-label="未完成无尽练习">
+      <strong>未完成的无尽练习</strong>
+      <p v-if="endlessError" role="alert">{{ endlessError }} <button class="btn-text" type="button" @click="loadActiveEndless">重试</button></p>
+      <div v-for="session in activeEndless" :key="session.id">
+        <router-link class="btn btn-secondary btn-sm"
+          :to="{ name: 'PracticeReading', params: { assetId: session.currentAssetId }, query: { mode: 'endless', endlessSessionId: session.id } }">
+          继续{{ readingAssets.find(asset => asset.id === session.currentAssetId)?.title || session.currentAssetId }}
+        </router-link>
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">结束</button>
+      </div>
+    </section>
     <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" aria-label="未完成在线套题">
       <strong>继续在线套题</strong>
       <router-link v-for="session in activeOnlineSuites" :key="session.id" class="btn btn-secondary btn-sm"
@@ -217,7 +228,8 @@ import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
 import { LIBRARY_LOAD_FAILURE, libraryFailureMessage } from '@/modules/practice-reading/libraryFailure'
 import { useReadingLibrary } from '@/modules/practice-reading/useReadingLibrary'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { createEndless, createMemorize } from '@/api/modes-repository.js'
+import { cancelEndless, createEndless, createMemorize, listActiveEndless } from '@/api/modes-repository.js'
+import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { getReadingPdfDataUrl, pickReadingPracticeAsset } from '@/api/reading-repository.js'
 
 const router = useRouter()
@@ -298,6 +310,9 @@ const preparedSuite = ref(null)
 const suiteSourceScope = ref('all')
 const customSuiteSource = ref('all')
 const activeSuites = ref([])
+const activeEndless = ref([])
+const endlessError = ref('')
+const endingEndless = ref(false)
 let suiteCreateKey = ''
 let suiteSelectionMode = 'random'
 const readingAssets = ref([])
@@ -382,6 +397,7 @@ onMounted(async () => {
   selectedSuiteFrequencyScope.value = suitePreference.frequencyScope
   suiteSourceScope.value = preferences.get('suite_source_scope', 'all')
   suiteWorkflow.active().then(items => { activeSuites.value = items }).catch(failure => { suiteError.value = failure.message })
+  void loadActiveEndless()
   onlineReadingSuite.list().then(items => {
     activeOnlineSuites.value = items.filter(item => item.status !== 'completed')
   }).catch(failure => { console.warn('读取在线套题失败:', failure) })
@@ -654,8 +670,7 @@ async function startEndlessMode() {
     const { session } = await createEndless({
       poolPolicy: {
         categories: [],
-        frequencyScope: 'all',
-        excludeCompleted: true
+        frequencyScope: 'all'
       }
     })
     const sessionId = String(session?.id || '').trim()
@@ -673,6 +688,30 @@ async function startEndlessMode() {
   } catch (error) {
     console.error('创建无尽模式失败:', error)
     showLocalMessage(libraryFailureMessage('无尽模式启动失败', error))
+  }
+}
+
+async function loadActiveEndless() {
+  if (!isTauriRuntime()) return
+  endlessError.value = ''
+  try {
+    activeEndless.value = await listActiveEndless()
+  } catch (failure) {
+    endlessError.value = libraryFailureMessage('读取无尽练习失败', failure)
+  }
+}
+
+async function endSavedEndless(sessionId) {
+  if (endingEndless.value) return
+  endingEndless.value = true
+  endlessError.value = ''
+  try {
+    await cancelEndless(sessionId)
+    activeEndless.value = activeEndless.value.filter(session => session.id !== sessionId)
+  } catch (failure) {
+    endlessError.value = libraryFailureMessage('结束无尽练习失败', failure)
+  } finally {
+    endingEndless.value = false
   }
 }
 

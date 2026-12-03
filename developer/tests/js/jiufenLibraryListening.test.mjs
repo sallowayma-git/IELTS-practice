@@ -345,11 +345,13 @@ function readingReviewHarness() {
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),locatedSentences:ref([]),
+    unavailableVersion:ref(false),previousVersionRecord:ref(null),
     readerProgressError:ref(''),readerProgressMessage:ref(''),suiteSession:ref(null),endlessNextAssetId:ref(''),
     materialMode:ref(false),vocabularySourceMode:ref(false),isEndlessMode:ref(false),isMemorizeMode:ref(false),activeSuiteSessionId:ref(''),
     activeEndlessSessionId:ref(''),loading:ref(false),submitting:ref(false),leaving:ref(false),
     readingPassagePane:ref(null),highlightSnapshot:ref([]),RESTORED_ANNOTATION_KINDS:[],
     normalizeLegacyMemorizeQuery:()=>false,isTauriRuntime:()=>true,nextTick:async()=>{},getTextNodes:()=>[],
+    readRouteQueryValue:key=>context.route.query[key],
     loadReadingAsset:async()=>({payload:context.payload.value}),
     loadLocalCompletedDetail:async()=>({attempt:{id:local.attemptId,assetId:local.assetId,status:'completed',correctCount:1,answers:[{questionId:'q1',answer:'A'}]}}),
     mapHistoryDetailToSubmission:()=>local,
@@ -444,6 +446,34 @@ test('opening an old reading draft preserves the old answers if the source versi
   assert.match(c.error.value, /官方题面已更新/)
   assert.equal(h.canSubmit.value, false)
   assert.equal(c.timerStarts, 0)
+})
+
+test('a builtin draft tied to a missing revision remains viewable and the new exam starts empty', async () => {
+  const h = readingReviewHarness()
+  const c = h.context
+  c.props = { assetId: 'builtin-P1', sessionId: '' }
+  c.asset.value = { id: c.props.assetId }
+  c.isJiufenAsset = () => false
+  const oldDraft = { id: 'old-draft', assetId: c.props.assetId, answers: [{ questionId: 'q1', answer: 'C' }] }
+  c.getOpenReadingDraft = async () => ({ attempt: oldDraft, assetVersionUnavailable: true })
+  let draftToHydrate
+  c.hydrateOpenDraft = async (_asset, _suite, _endless, _isCurrent, draft) => { draftToHydrate = draft.attempt }
+
+  await h.loadAsset()
+  assert.equal(c.unavailableVersion.value, true)
+  assert.deepEqual(c.localRecord.value, oldDraft)
+  assert.equal(draftToHydrate, undefined)
+  assert.equal(h.canSubmit.value, false)
+  assert.equal(c.timerStarts, 0)
+
+  c.route.query.newRevision = '1'
+  await h.loadAsset()
+  assert.equal(c.unavailableVersion.value, false)
+  assert.deepEqual(c.previousVersionRecord.value, oldDraft)
+  assert.equal(c.localRecord.value, null)
+  assert.equal(draftToHydrate, null)
+  assert.equal(h.canSubmit.value, true)
+  assert.equal(c.timerStarts, 1)
 })
 
 test('cold listening replay retains local results through asset failure and official review retry', async () => {

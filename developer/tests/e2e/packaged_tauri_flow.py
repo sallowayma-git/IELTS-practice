@@ -125,8 +125,10 @@ def latest_shipping_source_mtime() -> float:
         ROOT / "crates/ielts-domain/src",
         ROOT / "crates/ielts-db/src",
         ROOT / "crates/ielts-application/src",
+        ROOT / "crates/ielts-ota/src",
         ROOT / "crates/ielts-db/migrations",
         ROOT / "dist/writing",
+        ROOT / "vendor/tauri-plugin-updater",
     )
     candidates = [
         ROOT / "src-tauri/tauri.conf.json",

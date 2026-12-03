@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use ielts_domain::domain::AttemptMode;
+use ielts_domain::dto::answer_value_is_given;
 
 use crate::modes::suite::{
     frequency_matches, list_answerable_reading_assets, normalize_category, FrequencyScope,
@@ -234,6 +235,49 @@ pub fn get_endless_session(conn: &Connection, id: &str) -> DbResult<EndlessSessi
     load(conn, id)
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveEndlessSession {
+    pub id: String,
+    pub current_asset_id: String,
+}
+
+pub fn list_active_endless_sessions(conn: &Connection) -> DbResult<Vec<ActiveEndlessSession>> {
+    list_endless_with_saved_answers(conn, false)
+}
+
+pub(crate) fn list_endless_with_saved_answers(
+    conn: &Connection,
+    current_revision_only: bool,
+) -> DbResult<Vec<ActiveEndlessSession>> {
+    let mut stmt = conn.prepare(
+        "SELECT e.id, e.current_asset_id, answer.answer_json
+         FROM endless_sessions e
+         JOIN attempts a ON a.id = e.current_attempt_id AND a.activity = 'reading'
+             AND a.mode = 'endless' AND a.suite_id = e.id AND a.asset_id = e.current_asset_id
+         JOIN attempt_answers answer ON answer.attempt_id = a.id
+         LEFT JOIN practice_assets asset ON asset.id = e.current_asset_id
+         WHERE e.status = 'active' AND lower(a.status) IN ('draft', 'active')
+           AND (NOT ?1 OR (asset.activity = 'reading' AND
+               (a.submitted_asset_fingerprint IS NULL OR a.submitted_asset_fingerprint = asset.fingerprint)))
+         ORDER BY e.updated_at DESC, e.id",
+    )?;
+    let mut rows = stmt.query(params![current_revision_only])?;
+    let mut sessions: Vec<ActiveEndlessSession> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        if sessions.last().is_some_and(|session| session.id == id) {
+            continue;
+        }
+        let answer = row.get::<_, Option<String>>(2)?
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
+        if answer.as_ref().is_some_and(answer_value_is_given) {
+            sessions.push(ActiveEndlessSession { id, current_asset_id: row.get(1)? });
+        }
+    }
+    Ok(sessions)
+}
+
 pub fn save_endless_passage_draft(
     conn: &Connection,
     cmd: &SaveEndlessPassageDraftCommand,
@@ -305,16 +349,18 @@ pub fn advance_endless(conn: &Connection, cmd: &AdvanceEndlessCommand) -> DbResu
 }
 
 pub fn cancel_endless(conn: &Connection, session_id: &str) -> DbResult<EndlessSession> {
-    let mut session = load(conn, session_id)?;
+    let tx = conn.unchecked_transaction()?;
+    let mut session = load(&tx, session_id)?;
     if session.status == EndlessStatus::Active {
         session.status = EndlessStatus::Cancelled;
         session.current_asset_id = None;
         session.current_attempt_id = None;
         session.updated_at = chrono::Utc::now().to_rfc3339();
-        persist(conn, &session)?;
-        delete_reading_timer_state(conn, TimerOwnerScope::Endless, session_id)?;
+        persist(&tx, &session)?;
+        delete_reading_timer_state(&tx, TimerOwnerScope::Endless, session_id)?;
         session.timer = None;
     }
+    tx.commit()?;
     Ok(session)
 }
 

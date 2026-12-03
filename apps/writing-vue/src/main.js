@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
+import { useAppUpdates } from './composables/useAppUpdates.js'
 import { installHistoryReturn } from './modules/history/return.js'
 import { featureFlags } from './config/feature-flags.js'
 import './styles/design-system/fonts.css'
@@ -20,6 +21,7 @@ const router = createRouter({
         {
             path: '/',
             name: 'PracticeLibrary',
+            meta: { allowUpdatePrompt: true },
             component: () => import('./views/PracticeLibraryPage.vue')
         },
         {
@@ -40,6 +42,7 @@ const router = createRouter({
         {
             path: '/notebook',
             name: 'Notebook',
+            meta: { allowUpdatePrompt: true },
             component: () => import('./views/NotebookPage.vue')
         },
         {
@@ -102,6 +105,7 @@ const router = createRouter({
         {
             path: '/listening',
             name: 'ListeningLibrary',
+            meta: { allowUpdatePrompt: true },
             component: () => import('./views/ListeningLibraryPage.vue')
         },
         {
@@ -141,6 +145,7 @@ const router = createRouter({
         {
             path: '/history',
             name: 'History',
+            meta: { allowUpdatePrompt: true },
             component: () => import('./views/HistoryPage.vue')
         },
         {
@@ -174,6 +179,16 @@ router.beforeEach((to) => {
         if (!isValidSessionId(attemptId)) {
             return { name: 'ListeningLibrary' }
         }
+    }
+    return true
+})
+
+// Replacing an active question bank must finish before a new exam can open,
+// including browser back, shortcuts, and navigation already loading a route.
+router.beforeResolve((to, from) => {
+    if (from.name === 'Settings' && to.name !== 'Settings') {
+        const { state } = useAppUpdates()
+        return !state.content.installing && !state.app.restarting
     }
     return true
 })

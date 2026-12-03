@@ -1,11 +1,11 @@
 <template>
-  <div v-if="updates.state.promptVisible" class="update-prompt card" role="status" aria-live="polite">
+  <div v-if="canPrompt && updates.state.promptVisible" class="update-prompt card" role="status" aria-live="polite">
     <div class="update-prompt__copy">
       <strong>{{ title }}</strong>
       <span>{{ detail }}</span>
     </div>
     <div class="update-prompt__actions">
-      <button class="btn btn-secondary btn-sm" type="button" @click="updates.dismissPrompt()">稍后</button>
+      <button class="btn btn-secondary btn-sm" type="button" @click="updates.snoozePrompt()">三天内不再提醒</button>
       <button class="btn btn-primary btn-sm" type="button" @click="openUpdates">查看</button>
     </div>
   </div>
@@ -17,6 +17,7 @@ import { useRouter } from 'vue-router'
 import { useAppUpdates, AUTO_CHECK_KEY } from '@/composables/useAppUpdates.js'
 import { readPreferenceStrict } from '@/composables/useTauriPreferences.js'
 
+defineProps({ canPrompt: Boolean })
 const router = useRouter()
 const updates = useAppUpdates()
 
@@ -29,7 +30,7 @@ const title = computed(() => {
 
 const detail = computed(() => {
   if (updates.appTier.value === 'reinstall') return '点击查看下载地址，覆盖安装后记录会保留。'
-  if (updates.appTier.value === 'ota') return '后台下载，安装后重启即可生效。'
+  if (updates.appTier.value === 'ota') return '可以先下载，方便时再安装并重启。'
   return `${updates.availableContent.value.length} 个题库可以更新，无需重启。`
 })
 

@@ -2,11 +2,18 @@
 """Behavior tests for Phase 10 release config and bundle verification."""
 from __future__ import annotations
 
+import base64
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import ota_channel
 import prepare_tauri_release
+import stage_release_assets
 import verify_code_signature
 import verify_tauri_bundle
 import verify_updater_manifest
@@ -14,11 +21,13 @@ import verify_updater_manifest
 
 def load_tests(loader, tests, pattern):
     import packaged_sidecar_test
+    import publish_release_assets_test
     import sidecar_signing_test
     import sidecar_memory_test
     import reading_resource_test
 
     tests.addTests(loader.loadTestsFromModule(packaged_sidecar_test))
+    tests.addTests(loader.loadTestsFromModule(publish_release_assets_test))
     tests.addTests(loader.loadTestsFromModule(sidecar_signing_test))
     tests.addTests(loader.loadTestsFromModule(sidecar_memory_test))
     tests.addTests(loader.loadTestsFromModule(reading_resource_test))
@@ -75,18 +84,21 @@ class WorkflowTriggerTests(unittest.TestCase):
         self.assertNotIn("pull_request:", trigger)
         self.assertIn("workflow_dispatch:", trigger)
         self.assertIn("tauri build --ci --no-bundle", self.release)
-        self.assertIn("tauri-apps/tauri-action", self.release)
+        self.assertIn("tauri build --ci ${{ matrix.args }} --config", self.release)
 
     def test_manual_runs_cannot_sign_attach_or_publish_a_release(self) -> None:
         self.assertEqual(workflow_block(self.release, "permissions"), "permissions:\n  contents: read\n")
         tag_push_only = "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
-        for name in ("tauri-release", "publish-release"):
+        for name in ("release-preflight", "tauri-release", "publish-release"):
             with self.subTest(job=name):
                 job = workflow_block(self.release, name, indent=2)
                 # A dispatch on a tag must also stop before certificate import,
                 # signing, or creating draft assets. Guard the complete job.
-                self.assertIn(f"\n    {tag_push_only}\n", job)
-                self.assertIn("\n    permissions:\n      contents: write\n", job)
+                self.assertIn(tag_push_only.removeprefix("if: "), job)
+                if name != "tauri-release":
+                    self.assertIn("\n    permissions:\n      contents: write\n", job)
+                else:
+                    self.assertNotIn("contents: write", job)
                 self.assertNotIn("always()", job)
                 self.assertNotIn("continue-on-error", job)
         for name in ("shipping-gate", "rust-test"):
@@ -94,6 +106,41 @@ class WorkflowTriggerTests(unittest.TestCase):
             self.assertNotIn("\n    if:", job)
             self.assertNotIn("contents: write", job)
             self.assertNotIn("secrets.", job)
+
+    def test_durable_machine_manifest_reuses_existing_installer_assets(self) -> None:
+        preflight = workflow_block(self.release, "release-preflight", indent=2)
+        packaging = workflow_block(self.release, "tauri-release", indent=2)
+        publish = workflow_block(self.release, "publish-release", indent=2)
+        self.assertIn("publish_release_assets.py --preflight", preflight)
+        self.assertIn("staged == 'false'", packaging)
+        self.assertIn("staged == 'true' && needs.tauri-release.result == 'skipped'", publish)
+        self.assertLess(publish.index("publish_release_assets.py --preflight"), publish.index("actions/download-artifact@v4"))
+        self.assertIn("steps.release.outputs.staged == 'false'", publish)
+        self.assertIn("steps.release.outputs.staged == 'true'", publish)
+        self.assertIn("publish_release_assets.py --out dist/release --read-manifest", publish)
+        self.assertIn("publish_release_assets.py --out dist/release --recover", publish)
+        self.assertNotIn("--json body", publish)
+        self.assertIn("group: release-${{ github.ref }}", self.release)
+
+    def test_channel_is_ready_before_desktop_release_becomes_latest(self) -> None:
+        publish = workflow_block(self.release, "publish-release", indent=2)
+        content = (self.workflows / "ota-content.yml").read_text(encoding="utf-8")
+        for workflow in (publish, content):
+            self.assertIn("group: ota-channel", workflow)
+            self.assertIn("queue: max", workflow)
+            self.assertIn("contents: write", workflow)
+            self.assertNotIn("gh release edit", workflow)
+        stages = (
+            "stage_release_assets.py --manifest", "ota_channel.py manifest", "tauri signer sign",
+            "Publish the staged downloads and machine assets", "ota_channel_release.sh publish",
+        )
+        positions = [publish.index(stage) for stage in stages]
+        self.assertEqual(positions, sorted(positions))
+        self.assertLess(publish.index("ota_channel_publish.py check-app"), publish.index("ota_channel.py manifest"))
+        self.assertIn('--repository "$GITHUB_REPOSITORY"', publish.split("ota_channel.py manifest", 1)[1])
+        for workflow in (publish, content):
+            self.assertIn("ota_channel_publish.py prepare", workflow)
+            self.assertIn('--publication-id "$GITHUB_RUN_ID"', workflow)
 
     def test_shipping_runs_all_regressions_before_workspace_acceptance(self) -> None:
         job = workflow_block(self.release, "shipping-gate", indent=2)
@@ -117,7 +164,7 @@ class WorkflowTriggerTests(unittest.TestCase):
         consumers = (
             ("shipping-gate", "x86_64-pc-windows-msvc", "run: python developer/tests/ci/run_static_suite.py"),
             ("rust-test", "x86_64-pc-windows-msvc", "run: cargo test --workspace --locked"),
-            ("tauri-release", "${{ matrix.target }}", "uses: tauri-apps/tauri-action@v0"),
+            ("tauri-release", "${{ matrix.target }}", "run: tauri build --ci ${{ matrix.args }} --config"),
         )
         for job_name, target, consumer in consumers:
             with self.subTest(job=job_name):
@@ -179,21 +226,23 @@ class WorkflowTriggerTests(unittest.TestCase):
     def test_signed_sidecar_identity_is_final_before_compile_and_checked_after_bundle(self) -> None:
         job = workflow_block(self.release, "tauri-release", indent=2)
         build = "run: python developer/tests/ci/build_agent_runtime_sidecar.py --target ${{ matrix.target }} ${{ matrix.sidecarArgs }}"
-        bundle = "uses: tauri-apps/tauri-action@v0"
+        bundle = "run: tauri build --ci ${{ matrix.args }} --config"
         verify = "run: python developer/tests/ci/verify_packaged_sidecar.py --platform ${{ matrix.platformKey }}"
         for certificate in ("Import macOS Developer ID certificate", "Import Windows Authenticode certificate"):
             self.assertLess(job.index(certificate), job.index(build))
         self.assertLess(job.index(build), job.index(bundle))
         pinned_cli = "npm install --global @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}"
         self.assertLess(job.index(pinned_cli), job.index(bundle))
-        self.assertIn("tauriScript: tauri", job)
         self.assertLess(job.index(bundle), job.index(verify))
+        self.assertLess(job.index("verify_tauri_bundle.py"), job.index("Upload verified Tauri packages and evidence"))
+        self.assertLess(job.index("verify_code_signature.py"), job.index("Upload verified Tauri packages and evidence"))
         step = next(step for step in job.split("\n      - ") if verify in step)
         self.assertIn("if: matrix.platformKey != 'linux'", step)
         self.assertNotIn("continue-on-error", step)
         self.assertNotIn("continue-on-error", job)
         publish = workflow_block(self.release, "publish-release", indent=2)
-        self.assertIn("needs: tauri-release", publish)
+        self.assertIn("needs: [release-preflight, tauri-release]", publish)
+        self.assertIn("needs.tauri-release.result == 'success'", publish)
         self.assertNotIn("if: always()", publish)
 
     def test_sidecar_workflows_require_frozen_sidecar_and_upload_fresh_smoke_report(self) -> None:
@@ -233,6 +282,7 @@ class ReleaseConfigTests(unittest.TestCase):
         self.assertIs(overlay["bundle"]["createUpdaterArtifacts"], True)
         updater = overlay["plugins"]["updater"]
         self.assertEqual(updater["endpoints"], [prepare_tauri_release.DEFAULT_ENDPOINT])
+        self.assertTrue(prepare_tauri_release.DEFAULT_ENDPOINT.endswith("/releases/download/ota-stable/latest.json"))
         self.assertEqual(updater["pubkey"], "A" * 64)
 
     def test_release_inputs_fail_closed(self) -> None:
@@ -248,9 +298,10 @@ class ReleaseConfigTests(unittest.TestCase):
 
     def test_shipping_versions_must_match_tag(self) -> None:
         root = Path(__file__).resolve().parents[3]
-        self.assertEqual(prepare_tauri_release.validate_release_version(root, "v0.1.0"), "0.1.0")
+        version = prepare_tauri_release.shipping_versions(root)["tauri"]
+        self.assertEqual(prepare_tauri_release.validate_release_version(root, f"v{version}"), version)
         with self.assertRaises(ValueError):
-            prepare_tauri_release.validate_release_version(root, "v9.9.9")
+            prepare_tauri_release.validate_release_version(root, f"v{version}-mismatch")
 
     def test_platform_code_signing_inputs_fail_closed(self) -> None:
         with self.assertRaises(ValueError):
@@ -410,22 +461,50 @@ class BundleVerificationTests(unittest.TestCase):
                 require_signatures=True,
             )
             self.assertEqual(result["status"], "failed")
-            self.assertIn("missing updater signatures", result["errors"][0])
+            self.assertTrue(any("missing updater signatures" in error for error in result["errors"]))
 
 
 class UpdaterManifestTests(unittest.TestCase):
-    def test_complete_cross_platform_manifest_passes(self) -> None:
+    def fixture(self) -> dict:
+        extensions = {
+            "windows-x86_64-nsis": ".exe", "windows-x86_64-msi": ".msi",
+            "linux-x86_64-appimage": ".AppImage", "linux-x86_64-deb": ".deb",
+            "linux-x86_64-rpm": ".rpm", "darwin-aarch64": ".app.tar.gz",
+        }
         document = {
             "version": "0.2.0",
             "platforms": {
                 platform: {
                     "signature": "S" * 64,
-                    "url": f"https://github.com/example/app/releases/download/v0.2.0/{platform}.zip",
+                    "url": f"https://github.com/example/app/releases/download/v0.2.0/{platform}{ext}",
                 }
-                for platform in ("windows-x86_64-nsis", "linux-x86_64", "darwin-aarch64")
+                for platform, ext in extensions.items()
             },
         }
+        document["platforms"]["linux-x86_64"] = dict(document["platforms"]["linux-x86_64-appimage"])
+        return document
+
+    def test_complete_cross_platform_manifest_passes(self) -> None:
+        document = self.fixture()
         self.assertEqual(verify_updater_manifest.validate_manifest(document, "v0.2.0"), [])
+        platforms = document["platforms"]
+        platforms["darwin-x86_64"] = platforms.pop("darwin-aarch64")
+        self.assertTrue(any("darwin-aarch64" in error for error in
+                            verify_updater_manifest.validate_manifest(document, "v0.2.0")))
+
+    def test_linux_legacy_alias_cannot_cover_missing_or_wrong_native_formats(self) -> None:
+        for suffix in ("appimage", "deb", "rpm"):
+            with self.subTest(suffix=suffix):
+                name = f"linux-x86_64-{suffix}"
+                document = self.fixture()
+                entry = document["platforms"].pop(name)
+                self.assertIn(f"missing updater platform: {name}", verify_updater_manifest.validate_manifest(document, "0.2.0"))
+                entry["url"] += f".tar.gz?download={suffix}"
+                document["platforms"][name] = entry
+                self.assertTrue(any(f"{name} must point" in error for error in verify_updater_manifest.validate_manifest(document, "0.2.0")))
+        document = self.fixture()
+        document["platforms"]["linux-x86_64"] = document["platforms"]["linux-x86_64-rpm"]
+        self.assertTrue(any("legacy linux-x86_64" in error for error in verify_updater_manifest.validate_manifest(document, "0.2.0")))
 
     def test_missing_platform_and_signature_fail(self) -> None:
         errors = verify_updater_manifest.validate_manifest(
@@ -443,6 +522,126 @@ class UpdaterManifestTests(unittest.TestCase):
         self.assertTrue(any("missing updater platform: linux" in error for error in errors))
         self.assertTrue(any("no valid signature" in error for error in errors))
         self.assertTrue(any("invalid download URL" in error for error in errors))
+
+
+class StagedReleaseTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.artifacts = root / "artifacts"
+        self.output = root / "release"
+        self.layout = stage_release_assets.release_layout("example/app", "v0.2.0")
+        self.pubkey = base64.b64encode(b"minisign key").decode("ascii")
+        self.signatures = {}
+        for package in stage_release_assets.PACKAGES:
+            payload = (self.artifacts / f"tauri-downloads-{package.platform}" / "target/release/bundle"
+                       / package.bundle / package.glob.replace("*", "IELTS Practice"))
+            payload.parent.mkdir(parents=True, exist_ok=True)
+            payload.write_bytes(package.suffix.encode())
+            if package.target:
+                signature = f"specific signature for {package.suffix}".encode()
+                Path(f"{payload}.sig").write_bytes(base64.b64encode(signature))
+                self.signatures[package.name(self.layout.version)] = signature
+
+    def test_three_public_downloads_and_independently_signed_updater_formats(self) -> None:
+        verified = {}
+
+        def minisign(args: list[str], *, check: bool) -> None:
+            self.assertTrue(check)
+            self.assertEqual(args[0], "minisign")
+            self.assertEqual(Path(args[args.index("-p") + 1]).read_bytes(), b"minisign key")
+            payload = Path(args[args.index("-m") + 1])
+            verified[payload.name] = Path(args[args.index("-x") + 1]).read_bytes()
+            self.assertTrue(payload.name.endswith(payload.read_text()))
+
+        changes = "- 阅读题库可在当前会话中更新。"
+        with (patch("stage_release_assets.subprocess.run", side_effect=minisign),
+              patch("stage_release_assets.read_release_notes", return_value=changes) as version_notes):
+            stage_release_assets.stage_release_assets(self.artifacts, self.output, self.layout, self.pubkey)
+        version_notes.assert_called_once_with("0.2.0")
+
+        public_names = sorted(path.name for path in (self.output / "installers").iterdir())
+        self.assertEqual(public_names, [
+            "IELTS-Practice-0.2.0-Linux-x64.AppImage",
+            "IELTS-Practice-0.2.0-Windows-x64-Setup.exe",
+            "IELTS-Practice-0.2.0-macOS-Apple-Silicon.dmg",
+        ])
+        self.assertEqual({path.name for path in (self.output / "machine").iterdir()}, set(self.layout.machine_names))
+        self.assertEqual(verified, self.signatures)
+
+        notes = (self.output / stage_release_assets.PUBLIC_NOTES).read_text(encoding="utf-8")
+        self.assertIn("chmod +x IELTS-Practice-0.2.0-Linux-x64.AppImage", notes)
+        for text in ("系统类型", "关于本机", "`uname -m`", "`x86_64`", "Windows ARM64", "Intel Mac", "Linux ARM"):
+            self.assertIn(text, notes)
+        self.assertIn(f"## 本版更新\n\n{changes}", notes)
+        for name in public_names:
+            self.assertIn(f"https://github.com/example/app/releases/download/v0.2.0/{name}", notes)
+
+        manifest = json.loads((self.output / "latest.json").read_bytes())
+        self.assertEqual(stage_release_assets.validate_release_manifest(manifest, self.layout), [])
+        platforms = manifest["platforms"]
+        for target, entry in platforms.items():
+            location = entry["url"].rsplit("/", 2)[-2]
+            expected = "v0.2.0" if target in {"linux-x86_64", "linux-x86_64-appimage", "windows-x86_64", "windows-x86_64-nsis"} else "ota-v0.2.0"
+            self.assertEqual(location, expected)
+        platforms["linux-x86_64-deb"]["url"] = platforms["linux-x86_64-deb"]["url"].replace("ota-v0.2.0", "v0.2.0")
+        self.assertIn("platform linux-x86_64-deb URL does not identify its release asset",
+                      stage_release_assets.validate_release_manifest(manifest, self.layout))
+
+    def test_missing_or_ambiguous_artifact_stops_publication(self) -> None:
+        package = stage_release_assets.PACKAGES[0]
+        source = stage_release_assets.find_package(self.artifacts, package)
+        source.with_name("second-setup.exe").write_bytes(b"duplicate")
+        with self.assertRaisesRegex(ValueError, "expected exactly one"):
+            stage_release_assets.stage_release_assets(self.artifacts, self.output, self.layout, self.pubkey)
+        self.assertFalse((self.output / "latest.json").exists())
+
+    def test_invalid_native_signature_stops_publication(self) -> None:
+        with patch("stage_release_assets.subprocess.run", side_effect=subprocess.CalledProcessError(1, "minisign")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                stage_release_assets.stage_release_assets(self.artifacts, self.output, self.layout, self.pubkey)
+        self.assertFalse((self.output / "latest.json").exists())
+
+
+class SignedReleaseNotesTests(unittest.TestCase):
+    def test_tag_checkout_supplies_notes_on_first_publication_and_retry(self) -> None:
+        script = Path(ota_channel.__file__).resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            updater = root / "latest.json"
+            body = root / stage_release_assets.PUBLIC_NOTES
+            out = root / "ota.json"
+
+            def compose(tag: str, *args: str) -> dict:
+                updater.write_text(json.dumps({
+                    "version": tag.removeprefix("v"),
+                    "platforms": {"windows-x86_64": {"signature": "fixture signature"}},
+                }), encoding="utf-8")
+                subprocess.run([
+                    sys.executable, str(script), "manifest", "--app-version", tag,
+                    "--updater-manifest", str(updater), "--repository", "example/app",
+                    "--out", str(out), *args,
+                ], check=True, capture_output=True)
+                return json.loads(out.read_bytes())
+
+            first = compose("v0.1.0")
+            body.write_text("## 下载安装\n\nEdited public release body", encoding="utf-8")
+            retry = compose("v0.1.0")
+            release_app = first["app"]
+            self.assertEqual(release_app, retry["app"])
+            self.assertEqual(release_app["notes"], ota_channel.read_release_notes("v0.1.0"))
+            self.assertNotIn("下载安装", release_app["notes"])
+            self.assertEqual(release_app["downloadPages"], [
+                {"label": "GitHub", "url": "https://github.com/example/app/releases/tag/v0.1.0"},
+            ])
+
+            previous = root / "previous.json"
+            previous.write_text(json.dumps(first), encoding="utf-8")
+            next_app = compose("v0.1.1+example", "--previous", str(previous))["app"]
+            self.assertNotIn("notes", next_app)
+            self.assertEqual(next_app["downloadPages"][0]["url"],
+                             "https://github.com/example/app/releases/tag/v0.1.1%2Bexample")
 
 
 class CodeSignatureEvidenceTests(unittest.TestCase):

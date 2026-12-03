@@ -17,7 +17,7 @@
         <component v-else :is="Component" :key="routeViewKey" />
       </router-view>
     </main>
-    <UpdatePrompt v-if="showShellNav" />
+    <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>
 </template>
 

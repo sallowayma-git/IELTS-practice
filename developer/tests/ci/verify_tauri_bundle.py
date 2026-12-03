@@ -82,6 +82,11 @@ def verify_artifacts(
     updater_artifacts = [path for path in files if is_updater_artifact(path, platform_name)]
     if require_updater and not updater_artifacts:
         errors.append(f"no {platform_name} updater artifact found")
+    if require_updater and platform_name == "linux":
+        actual_formats = {path.suffix.lower() for path in updater_artifacts}
+        missing_formats = sorted({".appimage", ".deb", ".rpm"} - actual_formats)
+        if missing_formats:
+            errors.append(f"missing Linux native updater formats: {missing_formats}")
 
     publishable_artifacts = sorted(set(installables + updater_artifacts))
     empty_artifacts = [str(path) for path in publishable_artifacts if path.stat().st_size == 0]
