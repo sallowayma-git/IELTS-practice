@@ -21,6 +21,7 @@ pub mod journal;
 pub mod learning_events;
 pub mod learning_observations;
 pub mod learning_tools;
+pub mod library_search;
 pub mod listening;
 pub mod local_day;
 pub mod memory;
@@ -65,6 +66,7 @@ pub use journal::*;
 pub use learning_events::*;
 pub use learning_observations::*;
 pub use learning_tools::*;
+pub use library_search::search_practice_library;
 pub use listening::assets::{
     list_listening_assets, load_listening_audio_data_url, load_listening_payload,
     load_listening_payload_for_view, load_listening_sections, load_sections,

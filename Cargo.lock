@@ -1869,6 +1869,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
+ "dom_query",
  "hex",
  "ielts-domain",
  "keyring",
