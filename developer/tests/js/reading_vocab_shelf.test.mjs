@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { detachReadingShelfRecord, hasLegacyReadingSource, removeReadingShelfOccurrence, selectReadingShelfArticles } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabShelf.js'
+import { detachReadingShelfRecord, hasLegacyReadingSource, readingVocabularyTxtFilename, removeReadingShelfOccurrence, selectReadingShelfArticles } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabShelf.js'
 
 const articles = Object.freeze([
   { id: 'p1-01', title: 'Tea', category: 'P1', sourceLabel: '内置题库', lastActivityAt: 100, terms: ['steep', 'shrub'] },
   { id: 'p3-05', title: 'Coral', category: 'P3', sourceLabel: '九分学长', lastActivityAt: 200, terms: [] },
   { id: 'p2-01', title: 'Volcano', category: 'P2', sourceLabel: '导入题库', lastActivityAt: 50, terms: ['lava'] }
 ])
+
+test('reading exports use local dates and safe article titles', () => {
+  assert.equal(readingVocabularyTxtFilename('  Tea /  Trade: 1900 ', new Date(2026, 11, 3, 0, 30)),
+    '2026-12-03_Tea _ Trade_ 1900.txt')
+})
 
 test('shelf search includes article metadata and contained vocabulary', () => {
   for (const [query, id] of [['  shrUB  ', 'p1-01'], ['九分', 'p3-05'], ['p2', 'p2-01'], ['CORAL', 'p3-05']]) {

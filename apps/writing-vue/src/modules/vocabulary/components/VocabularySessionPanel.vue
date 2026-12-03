@@ -81,23 +81,21 @@
           <div class="vocab-session__feedback" aria-live="polite">
             <p class="section-meta">{{ feedbackLabel }}</p>
             <div class="vocab-session__wordline">
-              <p class="vocab-session__term heading-serif" lang="en">{{ feedback.word.term }}</p>
-              <WordPronunciation :term="feedback.word.term" />
+              <p class="vocab-session__term heading-serif" lang="en">{{ detailWord.term }}</p>
+              <WordPronunciation :term="detailWord.term" />
             </div>
-            <p v-if="phonetic(feedback.word) || feedback.word.partOfSpeech" class="vocab-session__meta">
-              <span v-if="phonetic(feedback.word)"><span class="sr-only">音标</span>/{{ phonetic(feedback.word) }}/</span>
-              <span v-if="feedback.word.partOfSpeech">{{ feedback.word.partOfSpeech }}</span>
+            <p v-if="phonetic(detailWord) || detailWord.partOfSpeech" class="vocab-session__meta">
+              <span v-if="phonetic(detailWord)"><span class="sr-only">音标</span>/{{ phonetic(detailWord) }}/</span>
+              <span v-if="detailWord.partOfSpeech">{{ detailWord.partOfSpeech }}</span>
             </p>
             <p v-if="feedback.answer && !feedback.correct" class="vocab-session__meta">你的拼写：{{ feedback.answer }}</p>
             <p v-if="feedback.spellingMisses" class="vocab-session__meta">拼写错误 {{ feedback.spellingMisses }} 次</p>
-            <div v-if="meaning(feedback.word) || feedback.word.example" class="vocab-session__meaning">
-              <p v-if="meaning(feedback.word)">{{ meaning(feedback.word) }}</p>
-              <p v-if="feedback.word.example" class="vocab-session__example" lang="en">{{ feedback.word.example }}</p>
+            <div v-if="meaning(detailWord) || detailWord.example" class="vocab-session__meaning">
+              <p v-if="meaning(detailWord)">{{ meaning(detailWord) }}</p>
+              <p v-if="detailWord.example" class="vocab-session__example" lang="en">{{ detailWord.example }}</p>
             </div>
-            <p v-if="!feedback.result.needsReview" class="section-meta">
-              {{ feedback.result.cycleType === 'easy_verification' ? '已安排熟词验证，稍后再拼一次。' : `本轮重测 · 第 ${feedback.result.intraCycles} 次，稍后再练。` }}
-            </p>
-            <p v-else-if="feedback.dueAt" class="section-meta">下次复习 · {{ feedback.dueAt }}</p>
+            <p v-if="cycleFeedback" class="section-meta">{{ cycleFeedback }}</p>
+            <p v-if="feedback.dueAt" class="section-meta">下次复习 · {{ feedback.dueAt }}</p>
             <p v-else-if="feedback.recorded" class="section-meta">复习结果已保存。</p>
             <dl v-if="feedback.review" class="vocab-session__review-metrics">
               <div><dt>间隔</dt><dd>{{ feedback.review.intervalDays }} 天</dd></div>
@@ -167,7 +165,7 @@ import { reviewVocab } from '@/api/enrichment-repository.js'
 import WordPronunciation from './WordPronunciation.vue'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { DEFAULT_VOCAB_SHORTCUTS, normalizeVocabShortcuts } from '../vocabReviewShortcuts.js'
-import { GRADE, createSession, nextBatch, rateRecall, skip, submitSpelling } from '../vocabSessionCore.js'
+import { GRADE, MAX_INTRA_CYCLES, createSession, nextBatch, rateRecall, skip, submitSpelling } from '../vocabSessionCore.js'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -216,9 +214,12 @@ const panel = ref(null)
 const inputEl = ref(null)
 const nextEl = ref(null)
 let closed = false
+let notesRead = 0
 
 const stage = computed(() => feedback.value ? 'feedback' : finished.value ? 'complete' : session.value.stage)
-const current = computed(() => session.value.current)
+const displayedItems = computed(() => new Map(props.items.map(item => [item.id, item])))
+const displayWord = word => word && (displayedItems.value.get(word.id) || word)
+const current = computed(() => displayWord(session.value.current))
 const stats = computed(() => session.value.stats)
 const spellingMisses = computed(() => session.value.spellingMisses)
 const remainingTries = computed(() => Math.max(0, 3 - spellingMisses.value))
@@ -233,7 +234,7 @@ const accuracy = computed(() => {
   return total ? Math.round(batchOutcomes.value.correct * 100 / total) : 0
 })
 const summaryOutcomes = computed(() => stage.value === 'batch-finished' ? batchOutcomes.value : outcomes.value)
-const detailWord = computed(() => feedback.value?.word || current.value)
+const detailWord = computed(() => displayWord(feedback.value?.word) || current.value)
 const detailsVisible = computed(() => showDetails.value && detailWord.value && stage.value !== 'spelling')
 const hasPendingSaves = computed(() => pendingSaves.value.length > 0)
 defineExpose({ hasPendingSaves })
@@ -247,6 +248,17 @@ const feedbackLabel = computed(() => {
   if (feedback.value.outcome === 'near') return '已拼对 · 建议再练'
   return feedback.value.result.grade === 'wrong' ? '拼写正确 · 需要加强' : '拼写正确'
 })
+const cycleFeedback = computed(() => {
+  const result = feedback.value?.result
+  if (!result) return ''
+  if (result.previousCycleType === 'easy_verification') {
+    return result.needsReview ? '熟词验证通过，进入下次复习。' : '熟词验证未通过，重新进入轮内学习。'
+  }
+  if (result.cycleType === 'easy_verification') return '已安排熟词验证，稍后再拼一次。'
+  if (result.cycleType === 'normal') return `本轮重测 · 已循环 ${result.intraCycles}/${MAX_INTRA_CYCLES} 次，稍后再练。`
+  return result.previousCycleType === 'normal' && result.intraCycles >= MAX_INTRA_CYCLES
+    ? `已达到 ${MAX_INTRA_CYCLES} 次轮内重测上限，结束本词的轮内学习。` : ''
+})
 const spellingExample = computed(() => {
   if (!current.value?.example) return ''
   const term = current.value.term.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -254,6 +266,7 @@ const spellingExample = computed(() => {
 })
 
 watch([() => detailWord.value?.id, () => props.listId], syncNote, { immediate: true })
+watch(() => props.active, active => { if (active) void loadNotes() }, { immediate: true })
 
 function syncNote() {
   noteDraft.value = vocabNoteFor(notes.value, props.listId, detailWord.value?.id)
@@ -261,14 +274,20 @@ function syncNote() {
 }
 
 async function loadNotes() {
+  const request = ++notesRead
+  notesReady.value = false
   try {
     const loaded = await readVocabNotes()
-    if (closed) return
+    if (closed || request !== notesRead) return
+    const wordId = detailWord.value?.id
+    const previous = vocabNoteFor(notes.value, props.listId, wordId)
+    const latest = vocabNoteFor(loaded, props.listId, wordId)
     notes.value = loaded
-    syncNote()
+    if (noteDraft.value === previous) syncNote()
+    else if (latest !== previous) noteStatus.value = '词库中的笔记已更新。当前仍显示你的草稿。'
     notesReady.value = true
   } catch {
-    if (!closed) noteStatus.value = '暂时无法读取笔记。'
+    if (!closed && request === notesRead) noteStatus.value = '暂时无法读取笔记。'
   }
 }
 
@@ -439,7 +458,6 @@ function handleKeyboard(event) {
 
 onMounted(() => {
   document.addEventListener('keydown', handleKeyboard)
-  void loadNotes()
 })
 onBeforeUnmount(() => {
   closed = true

@@ -300,9 +300,22 @@ export function resolveReadingVocabBackup(document, { resolveAsset, resolveItemI
     const anchor = resolveAnchor(relation.article.assetId, row)
     if (anchor) occurrences.push({ ...relation, anchor, legacyId: row.id, createdAt: row.createdAt })
   }
+  const unavailable = new Map(reading.articles.filter(article => !articles.has(article.id)).map(article => [article.id, {
+    article, visit: visits.get(article.id), terms: new Map()
+  }]))
+  const occurrenceCounts = new Map()
+  for (const row of reading.occurrences) {
+    occurrenceCounts.set(row.associationId, (occurrenceCounts.get(row.associationId) || 0) + 1)
+  }
+  for (const row of reading.associations) {
+    const target = unavailable.get(row.articleId)
+    const term = terms.get(row.termId)
+    const pending = occurrenceCounts.get(row.id) || 0
+    if (target && term?.normalizedTerm && (row.manual || pending)) target.terms.set(term.normalizedTerm, { term, pending })
+  }
   return {
     articles: [...articles.values()], manual: [...associations.values()].filter(row => row.manual), occurrences,
-    missingArticles: reading.articles.length - articles.size,
+    unavailable: [...unavailable.values()], missingArticles: unavailable.size,
     missingAssociations: reading.associations.length - associations.size,
     missingOccurrences: reading.occurrences.length - occurrences.length
   }

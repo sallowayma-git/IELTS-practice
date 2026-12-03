@@ -21,6 +21,13 @@ export function hasLegacyReadingSource(item, assetId, source) {
     && !source?.excluded?.includes(item.id) && !source?.occurrenceManaged?.includes(item.id)
 }
 
+export function readingVocabularyTxtFilename(title, date = new Date()) {
+  const stamp = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map(part => String(part).padStart(2, '0')).join('-')
+  const safeTitle = String(title).replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim()
+  return `${stamp}_${safeTitle}.txt`
+}
+
 export function removeReadingShelfOccurrence(source, record) {
   return {
     ...source,

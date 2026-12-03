@@ -315,11 +315,12 @@ async function returnToStudy() {
         await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)
         studyListId.value = selection.listId
       }
-      const ids = new Set(selection.items.map(row => row.id))
-      if (changedList || finished.value || !sessionItems.value.length || sessionItems.value.some(row => !ids.has(row.id))) {
+      const refreshed = new Map(selection.items.map(row => [row.id, row]))
+      if (changedList || finished.value || !sessionItems.value.length || sessionItems.value.some(row => !refreshed.has(row.id))) {
         beginSession(selection.items, selection.title)
       } else {
         studyItems.value = selection.items
+        sessionItems.value = sessionItems.value.map(row => refreshed.get(row.id))
       }
     } catch {
       actionError.value = '暂时无法刷新学习队列。'

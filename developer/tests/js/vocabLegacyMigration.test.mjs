@@ -38,6 +38,7 @@ test('the original reading graph binds an exact bundled passage and keeps the un
     resolveAnchor: (_, anchor) => translateReadingVocabBackupAnchor(text, anchor)
   })
   assert.equal(projection.missingArticles, 1)
+  assert.equal(projection.unavailable[0].article.title, 'Unavailable fixture article')
   assert.equal(document.reading.articles.length, 2)
   assert.deepEqual(projection.articles.map(article => article.assetId), [id])
   assert.equal(projection.occurrences.length, 1)
@@ -45,4 +46,16 @@ test('the original reading graph binds an exact bundled passage and keeps the un
   assert.equal(itemId, 'canonical-embassy')
   assert.equal(text.slice(anchor.startOffset, anchor.endOffset), 'embassy')
   assert.equal(ownerHints['["term","embassy"]'].definition, 'Custom fixture definition')
+})
+
+test('an unavailable article retains its vocabulary independently of canonical IDs and the local catalog', () => {
+  const { document } = prepareReadingVocabImport(JSON.parse(exported))
+  const projection = resolveReadingVocabBackup(document, {
+    resolveAsset: () => null,
+    resolveItemId: () => { throw new Error('unavailable sources do not require local vocabulary rows') }
+  })
+  const source = projection.unavailable.find(row => row.article.title === 'A Brief History of Tea')
+  assert.deepEqual([...source.terms.keys()], ['embassy'])
+  assert.equal(source.terms.get('embassy').pending, 1)
+  assert.equal(source.terms.get('embassy').term.wordRef.listId, 'custom')
 })

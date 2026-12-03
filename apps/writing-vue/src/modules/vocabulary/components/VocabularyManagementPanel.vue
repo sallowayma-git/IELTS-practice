@@ -128,7 +128,13 @@
                 <span v-if="spellingCount(item)">拼错 {{ spellingCount(item) }} 次</span>
               </div>
               <p v-if="item.definition">{{ item.definition }}</p>
+              <div v-if="item.review" class="list-row-meta">
+                <span>正确 {{ item.review.correctCount || 0 }} 次</span>
+                <span v-if="reviewDate(item.review.lastReviewedAt)">上次复习 {{ reviewDate(item.review.lastReviewedAt) }}</span>
+                <span v-if="reviewDate(item.review.dueAt)">下次复习 {{ reviewDate(item.review.dueAt) }}</span>
+              </div>
               <p v-if="vocabNoteFor(notes, studyListId, item.id)" class="section-meta">{{ vocabNoteFor(notes, studyListId, item.id) }}</p>
+              <p v-else-if="item.sourceAssetId" class="section-meta">来源 · {{ item.sourceAssetId }}</p>
             </div>
             <div class="list-row-trail">
               <WordPronunciation :term="item.term" />
@@ -347,6 +353,12 @@ const listStats = computed(() => scopedItems.value.reduce((stats, item) => {
 function statusLabel(item) {
   const labels = { due: '待复习', mastered: '已掌握', scheduled: '学习中', fresh: '未学习' }
   return labels[studyWordStatus(item, masteryTarget.value, now.value)]
+}
+
+const reviewDateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+function reviewDate(value) {
+  const timestamp = Date.parse(value)
+  return Number.isFinite(timestamp) ? reviewDateFormat.format(timestamp) : ''
 }
 
 function spellingCount(item) {
