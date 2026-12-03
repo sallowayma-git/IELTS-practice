@@ -165,6 +165,11 @@ async fn model_cannot_invoke_cross_material_lookup_on_current_scope_or_inherit_p
         ("那它为什么不对？", "freeform"),
         ("再给我一个可以吗？", "freeform"),
         ("不要找其他练习，给我讲当前题", "freeform"),
+        ("再给我一道类似题，但仍然只在这篇文章里。", "freeform"),
+        (
+            "Can you find a similar exercise, 不要从 library 找。",
+            "freeform",
+        ),
         ("‘再给我一道类似题’是什么意思？", "freeform"),
         ("再给我一道类似题", "followup"),
     ] {
