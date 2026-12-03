@@ -31,6 +31,9 @@ fn rechecksum(package: &mut BackupPackage) {
         package.database.retain(|table| !matches!(table.name.as_str(),
             "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries"));
     }
+    if package.manifest.schema_version < 24 {
+        package.database.retain(|table| !table.name.starts_with("remote_reading_suite"));
+    }
     package.manifest.table_count = package.database.len() as u32;
     package.manifest.row_count = package
         .database

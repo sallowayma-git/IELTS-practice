@@ -75,6 +75,7 @@ fn is_m12_table(name: &str) -> bool {
 
 fn is_newer_than_legacy(name: &str) -> bool {
     name == "soul_revisions" || name == "weekly_digests"
+        || name.starts_with("remote_reading_suite")
         || matches!(name, "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries")
         || name == "agent_context_snapshots"
         || name == "agent_context_items"

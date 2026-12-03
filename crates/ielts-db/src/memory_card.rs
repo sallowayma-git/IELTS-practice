@@ -15,6 +15,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::cognitive_read::ensure_observations_fresh;
+use crate::question_type::question_type_of;
 use crate::sqlite::{DbError, DbResult};
 use crate::weekly_pack::answered_learner_observation;
 
@@ -97,14 +98,42 @@ pub fn set_memory_card_state(conn: &Connection, message_id: &str, state: &str) -
     if state != CARD_CONFIRMED && state != CARD_DISMISSED {
         return Err(DbError::Validation(format!("unknown memory card state {state}")));
     }
-    let changed = conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    let changed = tx.execute(
         "UPDATE coach_messages SET structured_payload = json_set(structured_payload, '$.memoryCardState', ?2)
           WHERE id = ?1 AND role = 'assistant' AND json_valid(structured_payload)",
         params![message_id, state],
     )?;
-    if changed == 1 {
-        Ok(())
-    } else {
-        Err(DbError::Validation("coach message has no payload to record the decision in".into()))
+    if changed != 1 {
+        return Err(DbError::Validation("coach message has no payload to record the decision in".into()));
     }
+    tx.execute(
+        "UPDATE coach_threads SET learner_profile_json = NULL WHERE id =
+         (SELECT thread_id FROM coach_messages WHERE id = ?1)",
+        [message_id],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Tag a confirmed card's memory with the question type of its note's `skillKey`.
+/// No known skill, or a memory that already has a subject, leaves the row untouched.
+pub fn tag_card_memory_subject(conn: &Connection, memory_id: &str, message_id: &str, note_index: usize) -> DbResult<()> {
+    let payload: Option<Option<String>> = conn
+        .query_row("SELECT structured_payload FROM coach_messages WHERE id = ?1", [message_id], |row| row.get(0))
+        .optional()?;
+    let payload: Value = payload.flatten().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or(Value::Null);
+    let Some(skill) = payload["teachingNotes"][note_index]["skillKey"].as_str() else {
+        return Ok(());
+    };
+    let Some(question_type) = question_type_of(conn, skill)? else {
+        return Ok(());
+    };
+    conn.execute(
+        "UPDATE memory_items SET subject_key = ?1 WHERE id = ?2 AND subject_key IS NULL
+           AND EXISTS (SELECT 1 FROM skill_catalog WHERE skill_key = ?1
+                       AND active = 1 AND memory_items.scope = 'activity:' || activity)",
+        params![question_type, memory_id],
+    )?;
+    Ok(())
 }

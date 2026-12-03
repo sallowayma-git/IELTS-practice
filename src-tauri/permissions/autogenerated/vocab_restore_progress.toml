@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-restore-progress"
+description = "Enables the vocab_restore_progress command without any pre-configured scope."
+commands.allow = ["vocab_restore_progress"]
+
+[[permission]]
+identifier = "deny-vocab-restore-progress"
+description = "Denies the vocab_restore_progress command without any pre-configured scope."
+commands.deny = ["vocab_restore_progress"]

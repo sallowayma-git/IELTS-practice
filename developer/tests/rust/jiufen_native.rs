@@ -1,6 +1,35 @@
 use super::*;
 
 #[test]
+fn suite_version_ignores_static_image_signature_only() {
+    fn payload(url: &str) -> Value {
+        json!({
+            "passage":{"blocks":[]},
+            "questionGroups":[{
+                "bodyHtml":format!("<img src=\"{url}\" alt=\"diagram\">"),
+            }],
+            "jiufen":{"unitId":"unit-01","questions":[]},
+        })
+    }
+    let prior = payload(
+        "https://static.9fnnn.com/diagram.png?width=320&amp;token=old&amp;X-Amz-Date=old",
+    );
+    let next = payload(
+        "https://static.9fnnn.com/diagram.png?X-Amz-Date=new&amp;width=320&amp;token=new",
+    );
+    assert_ne!(remote::source_fingerprint(&prior), remote::source_fingerprint(&next));
+    let fingerprint = remote::suite_source_fingerprint(prior);
+    assert_eq!(fingerprint, remote::suite_source_fingerprint(next));
+    for address in [
+        "https://static.9fnnn.com/other.png?width=320&amp;token=old",
+        "https://static.9fnnn.com/diagram.png?width=640&amp;token=old",
+        "https://other.invalid/diagram.png?width=320&amp;token=old",
+    ] {
+        assert_ne!(fingerprint, remote::suite_source_fingerprint(payload(address)));
+    }
+}
+
+#[test]
 fn native_reading_preserves_controls_and_official_review() {
     let unit: Value = serde_json::from_str(crate::jiufen::EXAM).unwrap();
     let mut payload = exam(&unit["data"]).unwrap();

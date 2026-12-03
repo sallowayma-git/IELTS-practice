@@ -1,12 +1,4 @@
-"""History: records first, trends second, controls quiet until needed.
-
-* the toolbar is one quiet line (search + 筛选 / 选择 / 导出); the date and score
-  filters live in a disclosure panel, the writing kinds inside it;
-* 走势 sits *below* the record list: small multiples on 全部, one chart on a
-  single tab, plus the booktabs four-criteria table on 写作 (no radar);
-* trends are drawn from ALL filtered records (listHistoryAll), not the page;
-* a scope with fewer than two points draws no trend at all.
-"""
+"""History filters, chart data, and configurable widgets across viewports."""
 import json
 import os
 from pathlib import Path
@@ -57,15 +49,15 @@ MODES = {
         "url": "/#/history?activity=writing",
         "items": WRITING + READING,
         "count": len(WRITING),
-        "series": ["writing"],
+        "series": ["reading", "writing"],
     },
     "reading": {
         "url": "/#/history?activity=reading",
         "items": WRITING + READING,
         "count": len(READING),
-        "series": ["reading"],
+        "series": ["reading", "writing"],
     },
-    "single": {"url": "/#/history", "items": [WRITING[0]], "count": 1, "series": []},
+    "single": {"url": "/#/history", "items": [WRITING[0]], "count": 1, "series": ["writing"]},
 }
 
 
@@ -78,10 +70,10 @@ def read_geometry(page):
           const controls = [...document.querySelectorAll(
             '#history-search, .history-toolbar__link, #history-start-date, #history-end-date, #history-min-score, #history-max-score'
           )];
-          const series = [...document.querySelectorAll('[data-trend-scale]')].map((node) => ({
+          const series = [...document.querySelectorAll('[data-trend-scale]')].filter(node => node.querySelector('svg')).map((node) => ({
             key: node.dataset.trendScale,
-            title: node.querySelector('h3')?.textContent.trim() || '',
-            caption: node.querySelector('figcaption span')?.textContent.trim() || '',
+            title: node.querySelector('h4')?.textContent.trim() || '',
+            caption: node.querySelector('.history-widget__caption')?.textContent.trim() || '',
             left: rect(node).left,
             top: rect(node).top,
             right: rect(node).right,
@@ -89,7 +81,7 @@ def read_geometry(page):
             pointTitles: [...node.querySelectorAll('.data-point title')].map((title) => title.textContent.trim()),
             areaPath: node.querySelector('.chart-area')?.getAttribute('d') || ''
           }));
-          const table = document.querySelector('[data-history-criteria] table');
+          const table = document.querySelector('[data-widget="writing-criteria"] table');
           const toolbar = document.querySelector('.history-toolbar');
           const summaryGroup = document.querySelector('[data-history-summary]');
           return {
@@ -102,7 +94,7 @@ def read_geometry(page):
             toolbarHeight: toolbar ? rect(toolbar).height : 0,
             controls: controls.map((node) => ({ id: node.id || node.textContent.trim(), height: rect(node).height, right: rect(node).right })),
             series,
-            hasRadar: Boolean(document.querySelector('svg.radar-chart, .radar-chart-container')),
+            hasRadar: Boolean(document.querySelector('.history-radar svg')),
             criteria: table ? {
               head: [...table.querySelectorAll('thead th')].map((node) => node.textContent.trim()),
               rows: [...table.querySelectorAll('tbody tr')].map((row) => [...row.children].map((cell) => cell.textContent.trim())),
@@ -125,8 +117,6 @@ def assert_page_shape(name, mode, data):
     label = f"{name}/{mode}"
     if data["documentWidth"] > width + 1 or data["bodyWidth"] > width + 1:
         raise AssertionError(f"{label}: History page overflows viewport: {json.dumps(data, ensure_ascii=False)}")
-    if data["hasRadar"]:
-        raise AssertionError(f"{label}: the radar chart is gone from this page")
     if any(item["right"] > width + 1 for item in data["controls"]):
         raise AssertionError(f"{label}: a control escapes the viewport")
     # Phone widths: 44px touch target (input.css, button.css). Desktop/tablet keep the 36px sizes.
@@ -140,12 +130,8 @@ def assert_trends(name, mode, data):
     keys = [item["key"] for item in data["series"]]
     if keys != expected:
         raise AssertionError(f"{label}: trend series {keys}, expected {expected}")
-    if not expected:
-        if data["trendsTop"] is not None or data["criteria"]:
-            raise AssertionError(f"{label}: fewer than two points must draw no trend section")
-        return
-    if data["trendsTop"] <= data["listTop"]:
-        raise AssertionError(f"{label}: trends must sit below the record list")
+    if data["trendsTop"] >= data["listTop"]:
+        raise AssertionError(f"{label}: trends must sit above the record list")
     width = data["viewport"][0]
     by_key = {item["key"]: item for item in data["series"]}
     if "reading" in by_key:
@@ -158,27 +144,57 @@ def assert_trends(name, mode, data):
             raise AssertionError(f"{label}: reading tooltips lost their % unit: {reading['pointTitles']}")
     if "writing" in by_key:
         writing = by_key["writing"]
-        if writing["title"] != "写作 Band" or writing["caption"] != "共 3 次":
+        if writing["title"] != "写作 Band" or writing["caption"] != ("共 1 次" if mode == "single" else "共 3 次"):
             raise AssertionError(f"{label}: writing chart header: {writing['title']} {writing['caption']}")
         if writing["axisLabels"] != ["0.0", "1.5", "3.0", "4.5", "6.0", "7.5", "9.0"]:
             raise AssertionError(f"{label}: writing axis is not the full 0-9 Band domain")
-        if not any("Band 3.0" in point for point in writing["pointTitles"]):
+        if mode != "single" and not any("Band 3.0" in point for point in writing["pointTitles"]):
             raise AssertionError(f"{label}: the low Band point is missing or clamped")
         if any("%" in point for point in writing["pointTitles"]):
             raise AssertionError(f"{label}: writing Band is forged as a percentage")
     if mode == "mixed":
         left, right = by_key["reading"], by_key["writing"]
         side_by_side = abs(left["top"] - right["top"]) < 2
-        if (width > 760) != side_by_side:
+        if (width > 740) != side_by_side:
             raise AssertionError(f"{label}: small multiples must sit side by side only on wide screens")
-    if mode == "writing":
-        criteria = data["criteria"]
-        if not criteria or criteria["head"] != ["评分项", "最新", "平均", "差值"] or len(criteria["rows"]) != 4:
-            raise AssertionError(f"{label}: criteria table: {criteria}")
-        if criteria["rows"][0] != ["Task Response", "7.0", "6.5", "+0.5"]:
-            raise AssertionError(f"{label}: criteria row: {criteria['rows'][0]}")
-    elif data["criteria"]:
-        raise AssertionError(f"{label}: the criteria table belongs to the writing tab only")
+    if data["criteria"] or data["hasRadar"]:
+        raise AssertionError(f"{label}: optional widgets should be absent in the default layout")
+
+
+def assert_custom_widgets(page, name):
+    page.get_by_role("button", name="设置小组件").click()
+    panel = page.get_by_role("dialog", name="设置小组件")
+    bounds = panel.bounding_box()
+    if not bounds or bounds["y"] < 12 or bounds["y"] + bounds["height"] > page.viewport_size["height"] - 12:
+        raise AssertionError(f"{name}: widget settings should fit inside the viewport: {bounds}")
+    for heading in ("已显示", "可添加"):
+        panel.get_by_role("heading", name=heading).wait_for()
+    panel.get_by_role("button", name="移除正确率 / Band").click()
+    chart_subjects = panel.get_by_role("group", name="正确率 / Band 科目")
+    chart_subjects.get_by_role("checkbox", name="听力", exact=True).check()
+    panel.get_by_role("button", name="添加正确率 / Band").click()
+    panel.get_by_role("button", name="添加能力雷达").click()
+    panel.get_by_role("button", name="添加写作四项评分表").click()
+    panel.get_by_role("group", name="能力雷达宽度").get_by_role("button", name="整行").click()
+    panel.get_by_role("button", name="上移能力雷达").click()
+    panel.get_by_role("combobox", name="走势范围").select_option("30")
+    panel.get_by_role("button", name="保存布局").click()
+    page.locator(".history-radar svg").wait_for()
+    widgets = page.locator(".history-trends [data-widget]")
+    order = widgets.evaluate_all("(nodes) => nodes.map(node => node.dataset.widget)")
+    expected = ["writing-radar", "score-trends", "writing-criteria"]
+    if order != expected or "history-widget--wide" not in (widgets.first.get_attribute("class") or ""):
+        raise AssertionError(f"{name}: widget order or width did not apply: {order}")
+    page.locator('[data-widget="score-trends"] [data-trend-scale="listening"]').wait_for()
+    data = read_geometry(page)
+    assert_page_shape(name, "custom-widgets", data)
+    if len(data["series"][0]["pointTitles"]) != 22 or not data["hasRadar"]:
+        raise AssertionError(f"{name}: radar or 30-point trend missing")
+    table = data["criteria"]
+    if not table or table["head"] != ["评分项", "最新", "平均", "差值"] or len(table["rows"]) != 4:
+        raise AssertionError(f"{name}: criteria table {table}")
+    if table["rows"][0] != ["任务表现", "7.0", "6.5", "+0.5"]:
+        raise AssertionError(f"{name}: criteria row: {table['rows'][0]}")
 
 
 def assert_scope_from_all_records(page, label):
@@ -210,7 +226,7 @@ def run_mode(browser, name, width, height, mode, report):
     if not geometry["summary"].startswith("全部记录："):
         raise AssertionError(f"{name}/{mode}: summary sentence is missing: {geometry['summary']}")
     # The chip group counts the activity scope, not the mock's full record set.
-    expected_total = f"共 {MODES[mode]['count']} 条"
+    expected_total = f"共 {MODES[mode]['count']} 条记录"
     if not geometry["summaryChips"] or geometry["summaryChips"][0] != expected_total:
         raise AssertionError(f"{name}/{mode}: summary chips are missing: {geometry['summaryChips']}")
     if mode != "single":
@@ -234,6 +250,8 @@ def run_mode(browser, name, width, height, mode, report):
         page.wait_for_function("() => !location.hash.includes('from=')")
         if page.locator("#history-start-date").input_value() != "":
             raise AssertionError(f"{name}: clearing filters did not empty the date field")
+    if mode == "mixed":
+        assert_custom_widgets(page, name)
     if errors:
         raise AssertionError(f"{name}/{mode}: page errors: {errors}")
     report.append({"name": name, "mode": mode, "geometry": geometry})

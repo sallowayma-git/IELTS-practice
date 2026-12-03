@@ -12,7 +12,9 @@
             <span class="score-total t-display t-num">{{ scoreData?.total_score ?? '-' }}</span>
           </div>
           <div class="page-header-actions">
-            <router-link v-if="historyBack" :to="historyBack" class="btn btn-secondary" data-history-back>← 返回历史</router-link>
+            <HistoryExitLink v-if="historyBack" class="btn btn-secondary" data-history-back>
+              <template #history>← 返回历史</template>
+            </HistoryExitLink>
             <button class="btn btn-primary" type="button" @click="writeNew">再写一篇</button>
           </div>
         </div>
@@ -80,41 +82,41 @@
         </div>
       </section>
 
-      <aside class="right-panel" aria-label="评测说明">
-        <section class="result-section card" aria-labelledby="score-heading">
-          <div class="panel-header">
-            <h2 id="score-heading">评分表</h2>
-            <span class="section-meta">四项标准</span>
+      <section class="result-section card right-panel" aria-labelledby="score-heading">
+        <div class="panel-header">
+          <h2 id="score-heading">评分表</h2>
+          <span class="section-meta">四项标准</span>
+        </div>
+        <table class="table criteria-table">
+          <thead>
+            <tr>
+              <th scope="col">评分标准</th>
+              <th scope="col" class="num">Band</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in criteriaRows" :key="row.key">
+              <th scope="row">{{ row.label }} <span class="tag tag-neutral criterion-code">{{ row.code }}</span></th>
+              <td class="num">{{ row.band }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="confidenceNote" class="section-meta score-confidence" :data-confidence-agreed="scoreConfidence.agreed">{{ confidenceNote }}</p>
+        <div v-if="ceilings.length > 0" class="inline-message inline-message-warning ceiling-note">
+          <h4>已按官方规则封顶</h4>
+          <ul>
+            <li v-for="(item, idx) in ceilings" :key="idx">{{ item }}</li>
+          </ul>
+        </div>
+        <dl v-if="rationaleRows.length > 0" class="rationale-list">
+          <div v-for="row in rationaleRows" :key="row.key" class="rationale-item">
+            <dt>{{ row.label }}</dt>
+            <dd>{{ row.reason }}</dd>
           </div>
-          <table class="table criteria-table">
-            <thead>
-              <tr>
-                <th scope="col">评分标准</th>
-                <th scope="col" class="num">Band</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in criteriaRows" :key="row.key">
-                <th scope="row">{{ row.label }} <span class="tag tag-neutral criterion-code">{{ row.code }}</span></th>
-                <td class="num">{{ row.band }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-if="confidenceNote" class="section-meta score-confidence" :data-confidence-agreed="scoreConfidence.agreed">{{ confidenceNote }}</p>
-          <div v-if="ceilings.length > 0" class="inline-message inline-message-warning ceiling-note">
-            <h4>已按官方规则封顶</h4>
-            <ul>
-              <li v-for="(item, idx) in ceilings" :key="idx">{{ item }}</li>
-            </ul>
-          </div>
-          <dl v-if="rationaleRows.length > 0" class="rationale-list">
-            <div v-for="row in rationaleRows" :key="row.key" class="rationale-item">
-              <dt>{{ row.label }}</dt>
-              <dd>{{ row.reason }}</dd>
-            </div>
-          </dl>
+        </dl>
         </section>
 
+      <div class="result-feedback">
         <div v-if="reviewDegraded" class="inline-message inline-message-warning degraded-note">
           <h4>详解已降级</h4>
           <p>{{ sentenceEmptyHint }}</p>
@@ -153,7 +155,7 @@
             </div>
           </dl>
         </section>
-      </aside>
+      </div>
     </div>
   </div>
 </template>
@@ -162,6 +164,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi } from '@/api/client.js'
+import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { historyReturnPath } from '@/modules/history/return.js'
 import { errorKindLabel, isErrorKind } from '@/modules/writing/errorKinds.js'
 import WritingCoachPanel from '@/modules/writing/components/WritingCoachPanel.vue'
@@ -385,12 +388,12 @@ function writeNew() {
 }
 </script>
 <style scoped>
-/* Result: a marking sheet. Essay card on the left, criteria and feedback rules on the right. */
+/* Essay and score are paired above the full-width feedback. */
 .result-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
   align-items: start;
-  gap: var(--anth-space-9);
+  gap: var(--anth-space-4) var(--anth-space-9);
 }
 
 
@@ -531,8 +534,10 @@ function writeNew() {
   font-size: var(--anth-text-body-lg-size);
 }
 
-/* Right column: design-system cards, one idea per card. */
-.right-panel {
+.right-panel { min-width: 0; }
+
+.result-feedback {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: var(--anth-space-4);

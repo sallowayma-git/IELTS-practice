@@ -32,7 +32,7 @@ test('prototype guard preserves local protection and product library compatibili
   }
 })
 
-async function run({operation='account',value={},input={},origin='https://www.idictation.cn',pathname='/main/book',postError=null,loaded=true,entry='index-119a4b05.js',postExport='c$',hash=expectedHash,synonymHash=synonymExpectedHash,cancelBeforeFetch=false,owner='7',exports={},cloze, audioCancel=false,audioPending=false}={}) {
+async function run({operation='account',value={},input={},origin='https://www.idictation.cn',pathname='/main/book',postError=null,loaded=true,entry='index-119a4b05.js',postExport='c$',hash=expectedHash,synonymHash=synonymExpectedHash,cancelBeforeFetch=false,owner='7',exports={},cloze, audioCancel=false,audioPending=false,directResponse,preferDirect=false}={}) {
   const calls=[]
   const window={};window.top=window
   const media=[]
@@ -43,7 +43,7 @@ async function run({operation='account',value={},input={},origin='https://www.id
     createElement:()=>({set innerHTML(value){this.content={textContent:value,querySelectorAll:()=>[]}}})
   },
     crypto:{subtle:{digest:async(_,bytes)=>Buffer.from([hash,synonymHash,clozeHash][bytes.byteLength],'hex')}},
-    fetch:async url=>{const asset=url.endsWith(clozePath)?2:url.endsWith(synonymPath)?1:0;calls.push(['module','synonym module','cloze module'][asset]);if(cancelBeforeFetch){window.resultSlot.cancel();delete window.resultSlot}return {ok:true,arrayBuffer:async()=>new ArrayBuffer(asset)}}})
+    fetch:async (url, options)=>{if (url.includes('/api/')) {calls.push({url, options: {['method']:options.method, credentials:options.credentials, body:options.body}}); if (!directResponse) throw Error('not available'); return {ok:true,json:async()=>directResponse}} const asset=url.endsWith(clozePath)?2:url.endsWith(synonymPath)?1:0;calls.push(['module','synonym module','cloze module'][asset]);if(cancelBeforeFetch){window.resultSlot.cancel();delete window.resultSlot}return {ok:true,arrayBuffer:async()=>new ArrayBuffer(asset)}}})
   const module=new vm.SyntheticModule([postExport,...Object.keys(exports)],function(){this.setExport(postExport,async request=>{calls.push(request);if(postError)throw postError;return (operation.startsWith('training')||['readingSubmit','articleMark','articleCollect','articleDictationSave','readerBookmark','readerProgress','readerCompletion','readerAnnotationSave','readerAnnotationDelete'].includes(operation))&&request.url.endsWith('/login/msg')?{id:owner}:value});for(const [key,fn] of Object.entries(exports))this.setExport(key,fn)},{context})
   await module.link(()=>{});await module.evaluate()
   const routes={l:['book/list',null],a:['chapter/list','book_id'],g:['chapter/detail','chapter_id']}
@@ -57,13 +57,36 @@ async function run({operation='account',value={},input={},origin='https://www.id
   await synonymModule.link(()=>{});await synonymModule.evaluate()
   const clozeModule=new vm.SyntheticModule(['c'],function(){this.setExport('c',cloze)},{context})
   await clozeModule.link(()=>{});await clozeModule.evaluate()
-  const script=new vm.Script(`${source};startIdictationRead('resultSlot',${JSON.stringify(operation)},${JSON.stringify(input)});`,{
+  const script=new vm.Script(`${source};startIdictationRead('resultSlot',${JSON.stringify(operation)},${JSON.stringify(input)},${preferDirect});`,{
     importModuleDynamically:async url=>url.endsWith(clozePath)?clozeModule:url.endsWith(synonymPath)?synonymModule:module
   })
   const started=script.runInContext(context)
   for(let i=0;started && !window.resultSlot?.ready && i<100;i++)await new Promise(resolve=>setImmediate(resolve))
   return {started,calls,media,window,result:window.resultSlot?.result && JSON.parse(JSON.stringify(window.resultSlot.result))}
 }
+
+test('only wordbook reads work without a recognized page bundle', async () => {
+  const unknown = {entry: 'index-unknown.js', preferDirect: true}
+  const fixtures = [
+    ['account', {}, {id: 7, member: {status: '未开通'}, private: 'hidden'}, {id: 7, memberStatus: '未开通', enterpriseAllowed: false}],
+    ['books', {s_id: 158}, [{id: 12, name: 'Book', private: 'hidden'}], [{id: 12, name: 'Book'}]],
+    ['chapters', {g_id: 12}, {chapters: [{list: [{id: 23, g_id: 12, name: 'Chapter', private: 'hidden'}]}]}, {chapters: [{list: [{id: 23, g_id: 12, name: 'Chapter'}]}]}],
+    ['words', {c_id: 23}, {total: 1, data: [{id: 34, g_id: 12, c_id: 23, word: 'major', private: 'hidden'}]}, {total: 1, data: [{id: 34, g_id: 12, c_id: 23, word: 'major'}]}]
+  ]
+  for (const [operation,input,values,projected] of fixtures) {
+    const result = await run({...unknown, operation, input, directResponse: {status: 0, values}})
+    assert.deepEqual(result.result, {ok: true, value: projected, transport: 'direct'})
+    assert.equal(result.calls.length, 1)
+    assert.deepEqual(JSON.parse(result.calls[0].options.body), input)
+    assert.equal(result.calls[0].options.credentials, 'same-origin')
+  }
+  const denied = await run({operation: 'words', preferDirect: true, directResponse: {status: 403}})
+  assert.equal(denied.result.ok, false)
+  assert.equal(denied.calls.length, 1)
+  const write = await run({...unknown, operation: 'readingSubmit', directResponse: {status: 0}})
+  assert.equal(write.started, 'version')
+  assert.deepEqual(write.calls, [])
+})
 
 test('account projection never exposes credentials or account configuration',async()=>{
   // Generated fixture only: no real account credential is used by this test.

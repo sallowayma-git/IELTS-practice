@@ -1,9 +1,17 @@
 //! Vocabulary items and persisted SM-2 review scheduling.
 
 pub mod books;
+pub mod list_membership;
+pub mod core_lexicon;
+pub mod listening_spelling;
+pub mod progress;
+pub mod wordlist;
 
 use ielts_domain::{
-    vocab_sm2::{schedule_after_result, Sm2Rating, Sm2State, DEFAULT_EASE_FACTOR},
+    vocab_sm2::{
+        adjust_intra_cycle_ef, schedule_after_result, set_initial_ease_factor, Sm2Rating, Sm2State,
+        DEFAULT_EASE_FACTOR, MAX_INTRA_CYCLES,
+    },
     LearningEventType,
 };
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -13,6 +21,7 @@ use uuid::Uuid;
 
 use crate::learning_events::{append_learning_event_if_enabled, event_key, NewLearningEvent};
 use crate::safety::with_delete_gate;
+use crate::settings::{get_setting, upsert_setting};
 use crate::sqlite::{DbError, DbResult};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -45,6 +54,14 @@ pub struct VocabularyItem {
 #[serde(rename_all = "camelCase")]
 pub struct ReviewState {
     pub ease: f64,
+    #[serde(default)]
+    pub initialized: bool,
+    #[serde(default)]
+    pub intra_cycles: u32,
+    #[serde(default)]
+    pub correct_count: u32,
+    #[serde(rename = "box", default, skip_serializing_if = "Option::is_none")]
+    pub legacy_box: Option<u32>,
     pub interval_days: f64,
     pub repetitions: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -149,7 +166,10 @@ pub fn upsert_vocab(conn: &Connection, cmd: &UpsertVocabCommand) -> DbResult<Voc
             example = COALESCE(excluded.example, example),
             source_asset_id = COALESCE(excluded.source_asset_id, source_asset_id),
             source_attempt_id = COALESCE(excluded.source_attempt_id, source_attempt_id),
-            tags_json = excluded.tags_json,
+            tags_json = (SELECT json_group_array(value) FROM (
+                SELECT value FROM json_each(vocabulary_items.tags_json)
+                UNION SELECT value FROM json_each(excluded.tags_json)
+            )),
             updated_at = excluded.updated_at",
         params![
             id,
@@ -180,7 +200,7 @@ pub fn get_vocab(conn: &Connection, id: &str) -> DbResult<VocabularyItem> {
     conn.query_row(
         "SELECT v.id, v.term, v.normalized_term, v.definition, v.phonetic, v.part_of_speech, v.example,
                 v.source_asset_id, v.source_attempt_id, v.tags_json, v.created_at, v.updated_at,
-                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses
+                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count
          FROM vocabulary_items v
          LEFT JOIN vocabulary_review_state r ON r.item_id = v.id
          WHERE v.id = ?1",
@@ -195,7 +215,7 @@ pub fn list_vocab(conn: &Connection, limit: u32, offset: u32) -> DbResult<Vec<Vo
     let mut stmt = conn.prepare(
         "SELECT v.id, v.term, v.normalized_term, v.definition, v.phonetic, v.part_of_speech, v.example,
                 v.source_asset_id, v.source_attempt_id, v.tags_json, v.created_at, v.updated_at,
-                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses
+                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count
          FROM vocabulary_items v
          LEFT JOIN vocabulary_review_state r ON r.item_id = v.id
          ORDER BY v.updated_at DESC, v.id ASC
@@ -210,10 +230,19 @@ pub fn list_vocab(conn: &Connection, limit: u32, offset: u32) -> DbResult<Vec<Vo
 }
 
 pub fn delete_vocab(conn: &Connection, id: &str) -> DbResult<bool> {
-    // An explicit user delete (the review state goes with the word by cascade).
-    let n = with_delete_gate(conn, || {
-        Ok(conn.execute("DELETE FROM vocabulary_items WHERE id = ?1", params![id])?)
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let n = with_delete_gate(&tx, || {
+        let deleted = tx.execute("DELETE FROM vocabulary_items WHERE id = ?1", params![id])?;
+        if deleted > 0 {
+            tx.execute(
+                "DELETE FROM settings WHERE namespace = ?1
+                 AND CASE WHEN json_valid(key) THEN json_extract(key, '$[1]') = ?2 ELSE 0 END",
+                params![REVIEW_NAMESPACE, id],
+            )?;
+        }
+        Ok(deleted)
     })?;
+    tx.commit()?;
     Ok(n > 0)
 }
 
@@ -247,7 +276,148 @@ pub fn chronic_vocab(
 
 /// Apply review grade; does not touch attempt scores.
 pub fn review_vocab(conn: &Connection, cmd: &ReviewVocabCommand) -> DbResult<VocabularyItem> {
-    review_vocab_at(conn, cmd, None)
+    apply_vocab_review(conn, cmd, None, None, None, None)
+}
+
+/// Commit the spaced session result as a single review. Provisional grades
+/// affect ease but do not advance the interval or emit separate reviews.
+pub fn review_vocab_session(
+    conn: &Connection,
+    cmd: &ReviewVocabCommand,
+    intra_grades: &[u8],
+    list_id: Option<&str>,
+) -> DbResult<VocabularyItem> {
+    apply_vocab_review(conn, cmd, Some(intra_grades), list_id, None, None)
+}
+
+pub fn review_vocab_session_once(
+    conn: &Connection,
+    cmd: &ReviewVocabCommand,
+    intra_grades: &[u8],
+    list_id: Option<&str>,
+    request_id: &str,
+) -> DbResult<VocabularyItem> {
+    if Uuid::parse_str(request_id).is_err() {
+        return Err(DbError::Validation("invalid vocabulary review request ID".into()));
+    }
+    apply_vocab_review(conn, cmd, Some(intra_grades), list_id, None, Some(request_id))
+}
+
+fn review_rating(grade: u8) -> DbResult<Sm2Rating> {
+    match grade {
+        0 => Ok(Sm2Rating::Wrong),
+        1 => Ok(Sm2Rating::Hard),
+        2 => Ok(Sm2Rating::Good),
+        3 => Ok(Sm2Rating::Easy),
+        _ => Err(DbError::Validation(format!("invalid vocabulary grade: {grade}"))),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReviewCycle {
+    Normal,
+    Verification,
+}
+
+#[derive(Default)]
+struct SessionReview {
+    state: Sm2State,
+    correct_count: u32,
+    due_ms: Option<i64>,
+}
+
+impl SessionReview {
+    fn schedule(&mut self, grade: Sm2Rating, now: i64) {
+        if self.state.ease_factor.is_some() {
+            self.correct_count = match grade {
+                Sm2Rating::Wrong => 0,
+                _ => self.correct_count.saturating_add(1),
+            };
+        }
+        let outcome = schedule_after_result(&self.state, grade, now);
+        self.state = outcome.state;
+        self.due_ms = outcome.next_review;
+    }
+}
+
+fn advance_session_review(
+    review: &mut SessionReview,
+    cycle: Option<ReviewCycle>,
+    grade: Sm2Rating,
+    now: i64,
+) -> Option<ReviewCycle> {
+    use ReviewCycle::{Normal, Verification};
+    use Sm2Rating::{Easy, Good, Hard, Wrong};
+
+    if review.state.ease_factor.is_none() {
+        review.state = set_initial_ease_factor(&review.state, if grade == Wrong { Hard } else { grade });
+        if grade == Wrong {
+            review.schedule(Wrong, now);
+        }
+    } else if cycle.is_some() {
+        review.state = adjust_intra_cycle_ef(&review.state, if grade == Wrong { Hard } else { grade });
+    } else {
+        review.schedule(grade, now);
+    }
+
+    match (cycle, grade) {
+        (None | Some(Verification), Easy) => {
+            review.schedule(Easy, now);
+            None
+        }
+        (None, Good | Hard) => Some(Normal),
+        (None, Wrong) => None,
+        (Some(Verification), _) => {
+            review.state.intra_cycles = 1;
+            Some(Normal)
+        }
+        (Some(Normal), Easy) => {
+            review.state.intra_cycles = 0;
+            Some(Verification)
+        }
+        (Some(Normal), _) if review.state.intra_cycles < MAX_INTRA_CYCLES => Some(Normal),
+        (Some(Normal), _) => {
+            review.schedule(grade, now);
+            None
+        }
+    }
+}
+
+fn replay_session_review(
+    old: &StoredReview,
+    grade: Sm2Rating,
+    provisional: &[u8],
+    now: i64,
+) -> DbResult<SessionReview> {
+    let mut cycle = None;
+    let mut review = SessionReview { state: old.state, correct_count: old.correct_count, due_ms: None };
+    for &step in provisional {
+        cycle = advance_session_review(&mut review, cycle, review_rating(step)?, now);
+        if cycle.is_none() {
+            return Err(DbError::Validation("vocabulary grades continue after the word is complete".into()));
+        }
+    }
+    if advance_session_review(&mut review, cycle, grade, now).is_some() {
+        return Err(DbError::Validation("vocabulary word still has a pending retest".into()));
+    }
+    Ok(review)
+}
+
+const REVIEW_NAMESPACE: &str = "vocabulary-review";
+const REVIEW_RECEIPTS: &str = "vocabulary-review-receipts";
+
+fn scoped_review_key(list_id: Option<&str>, item_id: &str) -> DbResult<Option<String>> {
+    let Some(list_id) = list_id else { return Ok(None) };
+    if list_id.trim().is_empty() || list_id.len() > 512 {
+        return Err(DbError::Validation("invalid vocabulary list ID".into()));
+    }
+    Ok(Some(json!([list_id, item_id]).to_string()))
+}
+
+fn read_scoped_review(conn: &Connection, key: &str) -> DbResult<Option<ReviewState>> {
+    get_setting(conn, REVIEW_NAMESPACE, key)?
+        .map(|entry| serde_json::from_value(entry.value).map_err(|error| DbError::Validation(error.to_string())))
+        .transpose()
 }
 
 #[derive(Debug, PartialEq)]
@@ -273,26 +443,62 @@ fn load_review(conn: &Connection, item_id: &str) -> DbResult<StoredReview> {
 }
 
 // A supplied time identifies an exact review for replay; production assigns a fresh time.
+#[cfg(test)]
 fn review_vocab_at(
     conn: &Connection,
     cmd: &ReviewVocabCommand,
+    intra_grades: Option<&[u8]>,
+    list_id: Option<&str>,
     at_ms: Option<i64>,
 ) -> DbResult<VocabularyItem> {
-    let rating = match cmd.grade {
-        0 => Sm2Rating::Wrong,
-        1 => Sm2Rating::Hard,
-        2 => Sm2Rating::Good,
-        3 => Sm2Rating::Easy,
-        _ => {
-            return Err(DbError::Validation(format!(
-                "invalid vocabulary grade: {}",
-                cmd.grade
-            )))
-        }
-    };
+    apply_vocab_review(conn, cmd, intra_grades, list_id, at_ms, None)
+}
+
+fn apply_vocab_review(
+    conn: &Connection,
+    cmd: &ReviewVocabCommand,
+    intra_grades: Option<&[u8]>,
+    list_id: Option<&str>,
+    at_ms: Option<i64>,
+    request_id: Option<&str>,
+) -> DbResult<VocabularyItem> {
+    let rating = review_rating(cmd.grade)?;
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
-    let item = get_vocab(&tx, &cmd.item_id)?;
-    let old = load_review(&tx, &cmd.item_id)?;
+    let mut item = get_vocab(&tx, &cmd.item_id)?;
+    let signature = request_id.map(|_| json!([cmd.item_id, list_id, cmd.grade, intra_grades]));
+    if let Some((request_id, signature)) = request_id.zip(signature.as_ref()) {
+        if let Some(receipt) = get_setting(&tx, REVIEW_RECEIPTS, request_id)? {
+            if receipt.value.get("signature") != Some(signature) {
+                return Err(DbError::Validation("vocabulary review request ID already used".into()));
+            }
+            item.review = serde_json::from_value(receipt.value["review"].clone())
+                .map_err(|error| DbError::Validation(error.to_string()))?;
+            tx.commit()?;
+            return Ok(item);
+        }
+    }
+    let scope_key = scoped_review_key(list_id, &cmd.item_id)?;
+    let old = match scope_key.as_deref() {
+        Some(key) => {
+            let scoped = read_scoped_review(&tx, key)?;
+            item.review = scoped.or_else(|| if list_id == Some("default") { item.review.take() } else { None });
+            match &item.review {
+                Some(review) => StoredReview {
+                    state: Sm2State {
+                        ease_factor: review.initialized.then_some(review.ease),
+                        interval: review.interval_days,
+                        repetitions: review.repetitions,
+                        intra_cycles: review.intra_cycles,
+                        lapses: review.lapses,
+                    },
+                    correct_count: review.correct_count,
+                    last_reviewed_at: review.last_reviewed_at.clone(),
+                },
+                None => StoredReview { state: Sm2State::default(), correct_count: 0, last_reviewed_at: None },
+            }
+        }
+        None => load_review(&tx, &cmd.item_id)?,
+    };
     let previous_ms = old
         .last_reviewed_at
         .as_deref()
@@ -304,7 +510,7 @@ fn review_vocab_at(
             .timestamp_millis()
             .max(previous_ms.map_or(i64::MIN, |v| v.saturating_add(1)))
     });
-    let source_id = format!("{}:{now_ms}", cmd.item_id);
+    let source_id = format!("{}:{now_ms}", scope_key.as_deref().unwrap_or(&cmd.item_id));
     let key = event_key(
         LearningEventType::VocabularyReviewCompleted,
         Some(&source_id),
@@ -323,21 +529,54 @@ fn review_vocab_at(
         tx.commit()?;
         return Ok(item);
     }
-    let outcome = schedule_after_result(&old.state, rating, now_ms);
-    let due_at = outcome.next_review.map(ms_to_rfc3339).transpose()?;
-    let reviewed_at = ms_to_rfc3339(now_ms)?;
-    // origin/main:js/core/vocabScheduler.js:206-208,228,246.
-    let correct_count = match (old.state.ease_factor, rating) {
-        (None, _) => old.correct_count,
-        (Some(_), Sm2Rating::Wrong) => 0,
-        (Some(_), _) => old.correct_count.saturating_add(1),
+    let review = match intra_grades {
+        Some(grades) => replay_session_review(&old, rating, grades, now_ms)?,
+        None => {
+            let mut review = SessionReview { state: old.state, correct_count: old.correct_count, due_ms: None };
+            review.schedule(rating, now_ms);
+            review
+        }
     };
-    tx.execute(
-        "UPDATE vocabulary_review_state SET ease_factor=?1, interval_days=?2, repetitions=?3,
-            intra_cycles=?4, correct_count=?5, due_at=?6, last_reviewed_at=?7, lapses=?8 WHERE item_id=?9",
-        params![outcome.state.ease_factor, outcome.state.interval, outcome.state.repetitions,
-            outcome.state.intra_cycles, correct_count, due_at, reviewed_at, outcome.state.lapses, cmd.item_id],
-    )?;
+    let state = review.state;
+    let reviewed_at = ms_to_rfc3339(now_ms)?;
+    let due_at = match (intra_grades, review.due_ms) {
+        (Some(_), Some(_)) => Some(local_next_review(now_ms, state.interval)?),
+        (_, due) => due.map(ms_to_rfc3339).transpose()?,
+    };
+    if let Some(key) = scope_key {
+        let scoped = ReviewState {
+            ease: state.ease_factor.unwrap_or(DEFAULT_EASE_FACTOR),
+            initialized: state.ease_factor.is_some(),
+            intra_cycles: state.intra_cycles,
+            correct_count: review.correct_count,
+            legacy_box: item.review.as_ref().and_then(|review| review.legacy_box),
+            interval_days: state.interval,
+            repetitions: state.repetitions,
+            due_at,
+            last_reviewed_at: Some(reviewed_at.clone()),
+            lapses: state.lapses,
+        };
+        let value = serde_json::to_value(&scoped).map_err(|error| DbError::Validation(error.to_string()))?;
+        upsert_setting(&tx, REVIEW_NAMESPACE, &key, &value)?;
+        item.review = Some(scoped);
+    } else {
+        tx.execute(
+            "UPDATE vocabulary_review_state SET ease_factor=?1, interval_days=?2, repetitions=?3,
+                intra_cycles=?4, correct_count=?5, due_at=?6, last_reviewed_at=?7, lapses=?8 WHERE item_id=?9",
+            params![state.ease_factor, state.interval, state.repetitions, state.intra_cycles,
+                review.correct_count, due_at, reviewed_at, state.lapses, cmd.item_id],
+        )?;
+        tx.execute(
+            "UPDATE vocabulary_items SET updated_at=?1 WHERE id=?2",
+            params![reviewed_at, cmd.item_id],
+        )?;
+        item = get_vocab(&tx, &cmd.item_id)?;
+    }
+    let mut payload = json!({"normalizedTerm": item.normalized_term, "grade": cmd.grade,
+        "lapses": state.lapses, "intervalDays": state.interval, "repetitions": state.repetitions});
+    if let Some(list_id) = list_id {
+        payload["listId"] = json!(list_id);
+    }
     let event = NewLearningEvent {
         event_type: LearningEventType::VocabularyReviewCompleted,
         source_kind: "vocabulary_review".into(),
@@ -348,23 +587,40 @@ fn review_vocab_at(
         question_id: None,
         skill_key: None,
         occurred_at: reviewed_at.clone(),
-        payload: json!({"normalizedTerm": item.normalized_term, "grade": cmd.grade,
-            "lapses": outcome.state.lapses, "intervalDays": outcome.state.interval,
-            "repetitions": outcome.state.repetitions}),
+        payload,
         schema_version: LearningEventType::SCHEMA_VERSION,
         sensitivity: "normal".into(),
     };
     append_learning_event_if_enabled(&tx, event)?;
-    tx.execute(
-        "UPDATE vocabulary_items SET updated_at=?1 WHERE id=?2",
-        params![reviewed_at, cmd.item_id],
-    )?;
-    let updated = get_vocab(&tx, &cmd.item_id)?;
+    if let Some((request_id, signature)) = request_id.zip(signature) {
+        upsert_setting(&tx, REVIEW_RECEIPTS, request_id, &json!({ "signature": signature, "review": item.review }))?;
+    }
     tx.commit()?;
-    Ok(updated)
+    Ok(item)
 }
 
-/// No local calendar arithmetic: SM-2 keeps fixed 24h days (JS uses local calendar days).
+/// Match Date.setDate: preserve local wall time, pick the earlier repeated
+/// time, and move a skipped wall time forward by the timezone's gap.
+fn local_next_review(now: i64, days: f64) -> DbResult<String> {
+    use chrono::{Days, Local, Offset, TimeDelta, TimeZone};
+    let invalid = || DbError::Validation("invalid vocabulary due date".into());
+    let utc = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(now).ok_or_else(invalid)?;
+    let target = utc.with_timezone(&Local).naive_local()
+        .checked_add_days(Days::new(days.max(0.0) as u64)).ok_or_else(invalid)?;
+    let resolve = |time| Local.from_local_datetime(&time).earliest();
+    if let Some(date) = resolve(target) {
+        return ms_to_rfc3339(date.timestamp_millis());
+    }
+    let offset = |direction: i64| (1_i64..=48).find_map(|hour| {
+        target.checked_add_signed(TimeDelta::hours(hour * direction)).and_then(resolve)
+            .map(|date| date.offset().fix().local_minus_utc())
+    });
+    let difference = offset(1).ok_or_else(invalid)? - offset(-1).ok_or_else(invalid)?;
+    let adjusted = target.checked_add_signed(TimeDelta::seconds(i64::from(difference)))
+        .and_then(resolve).ok_or_else(invalid)?;
+    ms_to_rfc3339(adjusted.timestamp_millis())
+}
+
 fn ms_to_rfc3339(value: i64) -> DbResult<String> {
     chrono::DateTime::<chrono::Utc>::from_timestamp_millis(value)
         .map(|dt| dt.to_rfc3339())
@@ -386,9 +642,11 @@ fn map_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<VocabularyItem> {
     let review = match row.get::<_, Option<f64>>(13)? {
         Some(interval_days) => Some(ReviewState {
             // The public DTO keeps its numeric ease; nullable EF is internal to the scheduler.
-            ease: row
-                .get::<_, Option<f64>>(12)?
-                .unwrap_or(DEFAULT_EASE_FACTOR),
+            ease: row.get::<_, Option<f64>>(12)?.unwrap_or(DEFAULT_EASE_FACTOR),
+            initialized: row.get::<_, Option<f64>>(12)?.is_some(),
+            intra_cycles: row.get(18)?,
+            correct_count: row.get(19)?,
+            legacy_box: None,
             interval_days,
             repetitions: row.get(14)?,
             due_at: row.get(15)?,
@@ -421,6 +679,19 @@ mod tests {
     use ielts_domain::vocab_sm2::DAY_MS;
     const NOW: i64 = 1_700_000_000_000;
 
+    #[test]
+    fn replayed_session_request_keeps_one_review_and_rejects_changed_grades() {
+        let conn = db();
+        let item = add_word(&conn, "replay");
+        let request = Uuid::new_v4().to_string();
+        let mut command = ReviewVocabCommand { item_id: item.id, grade: 3 };
+        let saved = review_vocab_session_once(&conn, &command, &[], Some("default"), &request).unwrap();
+        let replay = review_vocab_session_once(&conn, &command, &[], Some("default"), &request).unwrap();
+        assert_eq!(serde_json::to_value(saved.review).unwrap(), serde_json::to_value(replay.review).unwrap());
+        command.grade = 0;
+        assert!(review_vocab_session_once(&conn, &command, &[], Some("default"), &request).is_err());
+    }
+
     fn db() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("PRAGMA foreign_keys=ON").unwrap();
@@ -451,6 +722,8 @@ mod tests {
                 item_id: "abandon".into(),
                 grade,
             },
+            None,
+            None,
             Some(at),
         )
     }
@@ -463,6 +736,89 @@ mod tests {
         )
         .unwrap();
     }
+    #[test]
+    fn spaced_session_updates_ease_without_counting_each_retest() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
+        let item = review_vocab_at(&conn, &cmd, Some(&[1, 2, 3]), None, Some(NOW)).unwrap();
+        let review = item.review.unwrap();
+        assert!((review.ease - 2.25).abs() < 1e-9);
+        assert_eq!(review.repetitions, 1);
+        assert_eq!(review.due_at, Some(local_next_review(NOW, 6.0).unwrap()));
+        assert_eq!(load_review(&conn, "abandon").unwrap().correct_count, 1);
+        assert_eq!(
+            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            usize::from(crate::learning_events::learning_event_generation_enabled())
+        );
+    }
+
+    #[test]
+    fn each_named_list_saves_independent_review_progress() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        review(&conn, 2, NOW - DAY_MS).unwrap();
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
+
+        let default_item = review_vocab_at(&conn, &cmd, Some(&[]), Some("default"), Some(NOW)).unwrap();
+        assert_eq!(default_item.review.unwrap().repetitions, 2);
+        let separate = review_vocab_at(&conn, &cmd, Some(&[]), Some("custom-1"), Some(NOW)).unwrap();
+        assert_eq!(separate.review.unwrap().repetitions, 1);
+
+        let records = crate::settings::list_settings(&conn, Some(REVIEW_NAMESPACE)).unwrap();
+        assert_eq!(records.len(), 2);
+        assert_eq!(get_vocab(&conn, "abandon").unwrap().review.unwrap().repetitions, 0);
+        assert!(delete_vocab(&conn, "abandon").unwrap());
+        assert!(crate::settings::list_settings(&conn, Some(REVIEW_NAMESPACE)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn scoped_reviews_preserve_imported_legacy_box() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let key = scoped_review_key(Some("custom"), "abandon").unwrap().unwrap();
+        upsert_setting(
+            &conn, REVIEW_NAMESPACE, &key,
+            &json!({"ease": 2.5, "intervalDays": 1, "repetitions": 0, "lapses": 0, "box": 4}),
+        ).unwrap();
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
+        let item = review_vocab_session(&conn, &cmd, &[], Some("custom")).unwrap();
+        assert_eq!(item.review.unwrap().legacy_box, Some(4));
+        assert_eq!(read_scoped_review(&conn, &key).unwrap().unwrap().legacy_box, Some(4));
+    }
+
+    #[test]
+    fn failed_verification_resets_cycle_and_adjusts_difficulty() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
+        let grades = [1, 3, 0, 3];
+        let item = review_vocab_at(&conn, &cmd, Some(&grades), None, Some(NOW)).unwrap();
+        let review = item.review.unwrap();
+        assert!((review.ease - 2.25).abs() < 1e-9);
+        assert_eq!(review.correct_count, 1);
+        assert_eq!(review.intra_cycles, 0);
+    }
+
+    #[test]
+    fn first_session_failure_schedules_a_retry_and_invalid_grades_do_not_mutate() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 0 };
+        let before = load_review(&conn, "abandon").unwrap();
+        assert!(review_vocab_session(&conn, &cmd, &[4], None).is_err());
+        assert!(review_vocab_session(&conn, &cmd, &[0], None).is_err());
+        assert!(review_vocab_session(&conn, &cmd, &[1; 12], None).is_err());
+        assert_eq!(load_review(&conn, "abandon").unwrap(), before);
+
+        let item = review_vocab_at(&conn, &cmd, Some(&[]), None, Some(NOW)).unwrap();
+        let review = item.review.unwrap();
+        assert!((review.ease - 1.6).abs() < 1e-9);
+        assert_eq!(review.due_at, Some(local_next_review(NOW, 1.0).unwrap()));
+        assert_eq!(review.lapses, 1);
+        assert_eq!(review.repetitions, 0);
+    }
+
     #[test]
     fn first_review_four_ratings_initialize_without_scheduling_or_counting_success() {
         for (grade, ease, cycles, lapses) in [
@@ -692,12 +1048,13 @@ mod tests {
         let item = add_word(&conn, "abandon");
         assert_eq!(
             serde_json::to_value(item.review.unwrap()).unwrap(),
-            json!({"ease":2.5,"intervalDays":1.0,"repetitions":0,"lapses":0})
+            json!({"ease":2.5,"intervalDays":1.0,"repetitions":0,"lapses":0,"initialized":false,"intraCycles":0,"correctCount":0})
         );
         let value = serde_json::to_value(review(&conn, 2, NOW).unwrap().review.unwrap()).unwrap();
         assert!(value["ease"].is_number());
-        assert!(value.get("intraCycles").is_none());
-        assert!(value.get("correctCount").is_none());
+        assert_eq!(value["initialized"], true);
+        assert_eq!(value["intraCycles"], 1);
+        assert_eq!(value["correctCount"], 0);
     }
     #[test]
     fn time_conversion_preserves_offsets_milliseconds_and_fixed_days() {

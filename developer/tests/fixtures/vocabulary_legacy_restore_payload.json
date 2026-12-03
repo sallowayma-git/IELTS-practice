@@ -1,0 +1,80 @@
+{
+  "lists": [
+    {
+      "type": "progress",
+      "version": "0.6.2-fix",
+      "listId": "default",
+      "name": "IELTS 核心词表",
+      "config": {
+        "activeListId": "custom",
+        "dailyNew": 7,
+        "reviewLimit": 19
+      },
+      "words": [
+        {
+          "box": 2,
+          "correctCount": 3,
+          "easeFactor": 2.3,
+          "id": "legacy-embassy",
+          "interval": 6,
+          "lastReviewed": "2026-09-08T01:00:00.000Z",
+          "meaning": "Default fixture definition",
+          "nextReview": "2026-09-14T01:00:00.000Z",
+          "note": "Default fixture note",
+          "phonetic": "ˈembəsi",
+          "repetitions": 2,
+          "reviewHistory": [
+            {
+              "at": "2026-09-08T01:00:00.000Z",
+              "grade": 2
+            }
+          ],
+          "word": "embassy",
+          "example": null,
+          "intraCycles": 0,
+          "lapses": 0
+        }
+      ],
+      "cleared": false
+    },
+    {
+      "type": "progress",
+      "version": "0.6.2-fix",
+      "listId": "custom",
+      "name": "Fixture custom book",
+      "config": {
+        "activeListId": "custom",
+        "dailyNew": 7,
+        "reviewLimit": 19
+      },
+      "words": [
+        {
+          "box": 4,
+          "correctCount": 5,
+          "easeFactor": 2.7,
+          "id": "legacy-embassy",
+          "interval": 15,
+          "lastReviewed": "2026-09-08T01:00:00.000Z",
+          "meaning": "Custom fixture definition",
+          "nextReview": "2026-09-23T01:00:00.000Z",
+          "note": "Custom fixture note",
+          "phonetic": "ˈembəsi",
+          "repetitions": 4,
+          "reviewHistory": [
+            {
+              "at": "2026-09-08T01:00:00.000Z",
+              "grade": 3
+            }
+          ],
+          "word": "embassy",
+          "example": null,
+          "intraCycles": 0,
+          "lapses": 0
+        }
+      ],
+      "cleared": false
+    }
+  ],
+  "activeListId": "custom",
+  "updateExisting": false
+}

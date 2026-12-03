@@ -2,6 +2,15 @@ import { reactive, ref, type Ref } from 'vue'
 import { upsertAnnotation, listAnnotations, revalidateAnnotations, deleteAnnotation, lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
 import type { AnnotationRecord } from '@/api/enrichment-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
+import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
+import {
+  findReadingVocabRange,
+  removeReadingVocabOccurrence,
+  resolveReadingVocabImportAnchors,
+  restoreReadingVocabOccurrence,
+  saveReadingVocabOccurrence
+} from '@/modules/vocabulary/readingVocabOccurrences.js'
+import { readingVocabBackupAnchorArea, translateReadingVocabBackupAnchor } from '@/modules/vocabulary/readingVocabBackup.js'
 import { normalizeQuestionId } from './readingQuestionIds'
 import {
   collectHighlightAnnotationIds,
@@ -34,6 +43,26 @@ export interface HighlightRecord {
   node?: HTMLElement | null
   [key: string]: unknown
 }
+
+interface VocabularySelection {
+  scope: string
+  quote: string
+  context: string
+  sourceTitle: string
+  startOffset: number
+  endOffset: number
+  before: string
+  after: string
+  attemptId: string | null
+}
+
+interface VocabularyOccurrence extends VocabularySelection {
+  id: string
+  itemId: string
+  createdAt: string
+}
+
+const VOCABULARY_HIGHLIGHT = 'collected-reading-vocabulary'
 
 export type ReadingAnnotationKind = 'highlight' | 'note'
 
@@ -73,6 +102,9 @@ export interface ReadingHighlightControllerOptions {
   toggleNotesPanel?: () => void
   /** Right-click shows the selection bar only while this is true (post-submit coach). */
   contextMenuEnabledSource?: () => boolean
+  vocabularyActivity?: 'reading' | 'listening'
+  vocabularySourceTitle?: () => string | null | undefined
+  vocabularyOccurrenceId?: () => string | null | undefined
 }
 
 function createDictionaryBubbleState() {
@@ -91,6 +123,10 @@ function createDictionaryBubbleState() {
     license: '',
     found: false,
     saved: false,
+    occurrenceSaved: false,
+    occurrenceUndo: false,
+    saving: false,
+    saveError: '',
     left: 0,
     top: 0
   })
@@ -102,6 +138,7 @@ function resolveQuestionId(raw: unknown): string {
 
 export function useReadingHighlights(options: ReadingHighlightControllerOptions = {}) {
   const selectionToolbarVisible = ref(false)
+  const selectionVocabTerm = ref('')
   // isAbove flips the bar over a bottom-edge selection; the arrow mirrors it.
   const selectionToolbarStyle = reactive({ top: '0px', left: '0px', isAbove: false })
   // True while the active selection sits inside an existing .hl mark; drives
@@ -116,6 +153,14 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   let currentHighlightNode: HTMLElement | null = null
   let highlightPersistGeneration = 0
   let listenersAttached = false
+  let dictionaryRequest = 0
+  let vocabularyRead = 0
+  let locatedVocabularyOccurrence = ''
+  let vocabularyRows: VocabularyOccurrence[] = []
+  let vocabularyRanges: Array<{ row: VocabularyOccurrence; range: Range }> = []
+  let activeVocabularySelection: VocabularySelection | null = null
+  let activeVocabularyOccurrence: VocabularyOccurrence | null = null
+  let occurrenceUndo: { row: VocabularyOccurrence; token: string } | null = null
 
   function assetId() {
     return String(options.assetIdSource?.() || '').trim()
@@ -262,8 +307,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         example: entry.example || null,
         sourceAssetId: targetAssetId,
         sourceAttemptId: targetAttemptId,
-        tags: ['reading']
-      }) as { item?: unknown }
+        tags: [options.vocabularyActivity || 'reading']
+      }) as { item?: { id: string } }
       return item
     } catch (err) {
       console.warn('save vocab failed', err)
@@ -311,6 +356,109 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   function getText(root: HTMLElement | null | undefined) {
     return getTextNodes(root).map((node) => node.textContent || '').join('')
+  }
+
+  function captureVocabularySelection(range: Range): VocabularySelection | null {
+    if (options.vocabularyActivity === 'listening' || !vocabularyTerm(range.toString())) return null
+    const [scope, root] = Object.entries(getHighlightRoots())
+      .find(([, element]) => element?.contains(range.commonAncestorContainer)) || []
+    if (!root || !scope || isInsideExplanationNode(range.commonAncestorContainer)) return null
+    const prefix = range.cloneRange()
+    prefix.selectNodeContents(root)
+    prefix.setEnd(range.startContainer, range.startOffset)
+    const nodes = getTextNodes(root)
+    let startOffset = 0
+    for (const node of nodes) {
+      if (node === range.startContainer) {
+        startOffset += range.startOffset
+        break
+      }
+      if (!prefix.intersectsNode(node)) break
+      startOffset += node.length
+    }
+    const fullText = nodes.map(node => node.data).join('')
+    const quote = range.toString()
+    const endOffset = startOffset + quote.length
+    if (fullText.slice(startOffset, endOffset) !== quote) return null
+    const block = (range.startContainer.parentElement)?.closest('p, li, td')
+    return {
+      scope, quote, startOffset, endOffset,
+      context: normalizeComparableText(block?.textContent || ''),
+      sourceTitle: String(options.vocabularySourceTitle?.() || ''),
+      before: fullText.slice(Math.max(0, startOffset - 24), startOffset),
+      after: fullText.slice(endOffset, endOffset + 24),
+      attemptId: attemptId() || null
+    }
+  }
+
+  function paintVocabularyOccurrences() {
+    const roots = getHighlightRoots()
+    const ranges = Object.entries(roots).flatMap(([scope, root]) => {
+      if (!root) return []
+      const text = getText(root)
+      return vocabularyRows.filter(row => row.scope === scope).flatMap(row => {
+        const offsets = findReadingVocabRange(text, row)
+        const range = offsets && resolveRangeFromOffsets(root, offsets[0], offsets[1])
+        return range ? [{ row, range }] : []
+      })
+    })
+    vocabularyRanges = ranges
+    if (typeof Highlight !== 'undefined') {
+      CSS.highlights.set(VOCABULARY_HIGHLIGHT, new Highlight(...ranges.map(item => item.range)))
+    }
+    const selected = options.vocabularyOccurrenceId?.()
+    if (selected && selected !== locatedVocabularyOccurrence) {
+      if (locateVocabularyOccurrence(selected)) {
+        locatedVocabularyOccurrence = selected
+      }
+    }
+  }
+
+  function locateVocabularyOccurrence(id: string) {
+    const range = vocabularyRanges.find(item => item.row.id === id)?.range
+    const target = range?.startContainer.parentElement
+    if (!target) return false
+    target.scrollIntoView({ block: 'center', inline: 'nearest' })
+    return true
+  }
+
+  async function hydrateVocabularyOccurrences() {
+    if (!isTauriRuntime() || options.vocabularyActivity === 'listening') return
+    const target = assetId()
+    const generation = ++vocabularyRead
+    try {
+      if (!target) return
+      const roots = getHighlightRoots()
+      const text = { passage: getText(roots.passage), questions: getText(roots.questions) }
+      const rows = await resolveReadingVocabImportAnchors(target, (anchor: { scopeId: string }) => {
+        const area = readingVocabBackupAnchorArea(anchor.scopeId)
+        if (area !== 'passage' && area !== 'questions') return null
+        const selection = translateReadingVocabBackupAnchor(text[area], anchor)
+        return selection ? { ...selection, scope: area, sourceTitle: String(options.vocabularySourceTitle?.() || '') } : null
+      })
+      if (generation !== vocabularyRead || assetId() !== target) return
+      vocabularyRows = rows
+      paintVocabularyOccurrences()
+    } catch (error) {
+      console.warn('load vocabulary occurrences failed', error)
+    }
+  }
+
+  function selectedOccurrence(selection: VocabularySelection | null) {
+    if (!selection) return null
+    const root = getHighlightRoots()[selection.scope]
+    if (!root) return null
+    const fullText = getText(root)
+    return vocabularyRows.find(row => {
+      if (row.scope !== selection.scope || row.quote !== selection.quote) return false
+      return findReadingVocabRange(fullText, row)?.[0] === selection.startOffset
+    }) || null
+  }
+
+  function reportVocabularyOccurrence(rows: VocabularyOccurrence[]) {
+    vocabularyRead++
+    vocabularyRows = rows
+    paintVocabularyOccurrences()
   }
 
   function unwrapHighlights(root: HTMLElement | null | undefined) {
@@ -525,6 +673,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     highlightSnapshot.value = records.map(({ node: _node, ...rest }) => rest as NormalizedHighlight)
     const persistGeneration = ++highlightPersistGeneration
     void persistHighlightSnapshotToStore(records, previousIds, persistGeneration)
+    if (vocabularyRows.length) paintVocabularyOccurrences()
     return highlightSnapshot.value
   }
 
@@ -537,6 +686,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         applyHighlightRecord(root, record)
       }
     })
+    void hydrateVocabularyOccurrences()
   }
 
   function closeSelectionToolbar() {
@@ -545,9 +695,11 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     keepSelectionToolbar.value = false
     lastSelectionRange = null
     currentHighlightNode = null
+    selectionVocabTerm.value = ''
   }
 
   function closeDictionaryBubble() {
+    dictionaryRequest++
     dictionaryBubble.visible = false
     dictionaryBubble.term = ''
     dictionaryBubble.meaning = ''
@@ -562,6 +714,13 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     dictionaryBubble.license = ''
     dictionaryBubble.found = false
     dictionaryBubble.saved = false
+    dictionaryBubble.occurrenceSaved = false
+    dictionaryBubble.occurrenceUndo = false
+    dictionaryBubble.saving = false
+    dictionaryBubble.saveError = ''
+    activeVocabularySelection = null
+    activeVocabularyOccurrence = null
+    occurrenceUndo = null
     currentHighlightNode = null
   }
 
@@ -587,6 +746,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       if (keepSelectionToolbar.value) return
       const selection = window.getSelection?.()
       if (!selection || !selection.rangeCount || selection.isCollapsed) {
+        selectionVocabTerm.value = ''
         if (!currentHighlightNode) {
           selectionToolbarVisible.value = false
         }
@@ -604,6 +764,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         return
       }
       lastSelectionRange = range.cloneRange()
+      selectionVocabTerm.value = vocabularyTerm(range.toString())
       currentHighlightNode = highlightNode
       selectionHasMark.value = Boolean(highlightNode)
       positionSelectionToolbar(range.getBoundingClientRect())
@@ -623,6 +784,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     if (!roots.some((root) => root.contains(container))) return
     event.preventDefault()
     lastSelectionRange = range.cloneRange()
+    selectionVocabTerm.value = vocabularyTerm(range.toString())
     currentHighlightNode = container?.closest?.('.hl') as HTMLElement | null
     selectionHasMark.value = Boolean(currentHighlightNode)
     positionSelectionToolbar({ top: event.clientY, bottom: event.clientY, left: event.clientX, width: 0 })
@@ -690,10 +852,39 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     closeSelectionToolbar()
   }
 
-  async function openDictionaryBubble(highlight: HTMLElement | null | undefined) {
+  function lookupSelectionWord() {
+    const term = vocabularyTerm(lastSelectionRange?.toString())
+    if (!term || !lastSelectionRange) return
+    const rect = lastSelectionRange.getBoundingClientRect()
+    const selection = captureVocabularySelection(lastSelectionRange)
+    closeSelectionToolbar()
+    void lookupVocabularyAt(term, rect, '', selection)
+  }
+
+  function openDictionaryBubble(highlight: HTMLElement | null | undefined) {
     const term = normalizeComparableText(highlight?.textContent)
     if (!term || !highlight) return
-    const rect = highlight.getBoundingClientRect()
+    currentHighlightNode = highlight
+    const range = document.createRange()
+    range.selectNodeContents(highlight)
+    return lookupVocabularyAt(term, highlight.getBoundingClientRect(), '', captureVocabularySelection(range))
+  }
+
+  async function lookupVocabularyAt(
+    term: string,
+    rect: Pick<DOMRect, 'left' | 'bottom'>,
+    context = '',
+    selection: VocabularySelection | null = null,
+    occurrence: VocabularyOccurrence | null = selectedOccurrence(selection)
+  ) {
+    const request = ++dictionaryRequest
+    activeVocabularySelection = selection
+    activeVocabularyOccurrence = occurrence
+    occurrenceUndo = null
+    dictionaryBubble.occurrenceSaved = Boolean(occurrence)
+    dictionaryBubble.occurrenceUndo = false
+    dictionaryBubble.saving = false
+    dictionaryBubble.saveError = ''
     dictionaryBubble.term = term
     dictionaryBubble.meaning = '正在加载本地词典...'
     dictionaryBubble.definition = ''
@@ -706,7 +897,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     dictionaryBubble.sourceLabel = ''
     dictionaryBubble.license = ''
     dictionaryBubble.found = false
-    dictionaryBubble.saved = false
+    dictionaryBubble.saved = Boolean(occurrence)
     dictionaryBubble.left = Math.max(12, Math.round(Math.min(rect.left, window.innerWidth - 360)))
     // When the selection bar is open over the same anchor (selection ending in
     // an existing highlight), drop the bubble below the bar instead of stacking
@@ -722,12 +913,10 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     }
     dictionaryBubble.top = Math.max(12, Math.round(bubbleTop))
     dictionaryBubble.visible = true
-    currentHighlightNode = highlight
     const lookup = await lookupTermInDictionary(term)
-    if (currentHighlightNode !== highlight || !dictionaryBubble.visible) {
-      return
-    }
+    if (request !== dictionaryRequest) return
     applyDictionaryLookupToBubble(lookup, term)
+    if (context || selection?.context) dictionaryBubble.example = context || selection?.context || ''
   }
 
   function applyDictionaryLookupToBubble(lookup: DictionaryEntry | null | undefined, fallbackTerm: string) {
@@ -748,25 +937,74 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   async function saveDictionaryBubbleWord() {
     const word = normalizeComparableText(dictionaryBubble.term)
-    if (!word) return
-    // Only a found entry carries a real definition (meaning may hold the loading text).
-    // On a miss send none: the backend fills it from the bundled dictionary or leaves it empty.
-    const definition = dictionaryBubble.found
-      ? (dictionaryBubble.definition || dictionaryBubble.meaning || '')
-      : ''
-    const item = await saveTermToVocab({
-      term: word,
-      meaning: definition,
-      definition,
-      example: dictionaryBubble.example || '',
-      phonetic: dictionaryBubble.phonetic || undefined,
-      partOfSpeech: dictionaryBubble.partOfSpeech || undefined
-    }, assetId() || null, attemptId() || null)
-    dictionaryBubble.saved = Boolean(item)
+    if (!word || dictionaryBubble.saving) return
+    const request = dictionaryRequest
+    const target = assetId()
+    const sourceAttempt = attemptId() || null
+    const selection = activeVocabularySelection
+    dictionaryBubble.saving = true
+    dictionaryBubble.saveError = ''
+
+    try {
+      if (activeVocabularyOccurrence) {
+        const row = activeVocabularyOccurrence
+        const { rows, token } = await removeReadingVocabOccurrence('reading', target, row)
+        if (assetId() === target) reportVocabularyOccurrence(rows)
+        if (request === dictionaryRequest) {
+          occurrenceUndo = { row, token }
+          activeVocabularyOccurrence = null
+        }
+      } else if (occurrenceUndo) {
+        const { row, token } = occurrenceUndo
+        const rows = await restoreReadingVocabOccurrence('reading', target, row, token)
+        if (assetId() === target) reportVocabularyOccurrence(rows)
+        if (request === dictionaryRequest) {
+          activeVocabularyOccurrence = row
+          occurrenceUndo = null
+        }
+      } else {
+        // On a miss let the backend look up a real definition or leave it empty.
+        const definition = dictionaryBubble.found ? (dictionaryBubble.definition || dictionaryBubble.meaning || '') : ''
+        const item = await saveTermToVocab({
+          term: word, definition,
+          example: dictionaryBubble.example || '',
+          phonetic: dictionaryBubble.phonetic || undefined,
+          partOfSpeech: dictionaryBubble.partOfSpeech || undefined
+        }, target || null, sourceAttempt)
+        if (!item) throw new Error('Vocabulary save failed')
+        if (selection && target) {
+          const rows = await saveReadingVocabOccurrence('reading', target, selection, item.id)
+          if (assetId() === target) reportVocabularyOccurrence(rows)
+          if (request === dictionaryRequest) activeVocabularyOccurrence = selectedOccurrence(selection)
+        }
+        if (request === dictionaryRequest) dictionaryBubble.saved = true
+      }
+      if (request === dictionaryRequest) {
+        dictionaryBubble.occurrenceSaved = Boolean(activeVocabularyOccurrence)
+        dictionaryBubble.occurrenceUndo = Boolean(occurrenceUndo)
+      }
+    } catch {
+      if (request === dictionaryRequest) dictionaryBubble.saveError = '暂时无法更新这处生词，请重试。'
+    } finally {
+      if (request === dictionaryRequest) dictionaryBubble.saving = false
+    }
   }
 
   function handleDocumentClick(event: Event) {
     const target = event.target as Element | null
+    if (event instanceof MouseEvent && Object.values(getHighlightRoots()).some(root => root?.contains(target))) {
+      // Do not open a saved anchor while the learner is selecting a new range.
+      if (window.getSelection()?.isCollapsed !== false) {
+        const saved = vocabularyRanges.find(({ range }) => Array.from(range.getClientRects()).some(rect =>
+          event.clientX >= rect.left && event.clientX <= rect.right &&
+          event.clientY >= rect.top && event.clientY <= rect.bottom
+        ))
+        if (saved) {
+          void lookupVocabularyAt(saved.row.quote, saved.range.getBoundingClientRect(), '', saved.row, saved.row)
+          return
+        }
+      }
+    }
     const highlight = target?.closest?.('.hl') as HTMLElement | null
     if (highlight && Object.values(getHighlightRoots()).some((root) => root?.contains(highlight))) {
       void openDictionaryBubble(highlight)
@@ -802,6 +1040,15 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     document.removeEventListener('click', handleDocumentClick, true)
     document.removeEventListener('contextmenu', handleSelectionContextMenu, true)
     listenersAttached = false
+    clearVocabularyHighlights()
+  }
+
+  function clearVocabularyHighlights() {
+    vocabularyRead++
+    vocabularyRows = []
+    vocabularyRanges = []
+    locatedVocabularyOccurrence = ''
+    if (typeof Highlight !== 'undefined') CSS.highlights.delete(VOCABULARY_HIGHLIGHT)
   }
 
   function bumpHighlightPersistGeneration() {
@@ -811,6 +1058,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   function resetHighlightUiState() {
     highlightSnapshot.value = []
     highlightRestoreWarning.value = ''
+    clearVocabularyHighlights()
     bumpHighlightPersistGeneration()
     closeSelectionToolbar()
     closeDictionaryBubble()
@@ -840,6 +1088,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   return {
     selectionToolbarVisible,
+    selectionVocabTerm,
     selectionToolbarStyle,
     selectionHasMark,
     keepSelectionToolbar,
@@ -850,6 +1099,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     deleteHighlightFromStore,
     loadPersistedHighlights,
     lookupTermInDictionary,
+    lookupSelectionWord,
+    lookupVocabularyAt,
     saveTermToVocab,
     normalizeHighlightSnapshot,
     closeSelectionToolbar,
@@ -865,6 +1116,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     detachHighlightDocumentListeners,
     bumpHighlightPersistGeneration,
     hydrateHighlightsFromStore,
+    hydrateVocabularyOccurrences,
+    locateVocabularyOccurrence,
     unwrapHighlights,
     getHighlightRoots,
     getTextNodes

@@ -25,6 +25,7 @@ def install_history_mock(page, items, statistics=None):
       window.__historyItems = __ITEMS__;
       window.__historyCalls = [];
       window.__historyStatistics = __STATISTICS__;
+      const settings = new Map();
       window.__TAURI__ = window.__TAURI__ || {};
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       const filtered = (query) => window.__historyItems.filter((item) => {
@@ -45,6 +46,13 @@ def install_history_mock(page, items, statistics=None):
           const limit = Number(query.limit || 20);
           return { ok: true, data: { items: visible.slice(offset, offset + limit), total: visible.length, limit, offset, nextCursor: null } };
         }
+        if (command === 'list_settings') return { ok: true, data: [...settings.values()] };
+        if (command === 'upsert_setting') {
+          const entry = args.cmd;
+          settings.set(entry.key, entry);
+          return { ok: true, data: entry };
+        }
+        if (command === 'online_suite_list') return { ok: true, data: [] };
         if (command === 'history_writing_statistics') {
           return { ok: true, data: window.__historyStatistics };
         }

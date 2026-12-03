@@ -19,6 +19,12 @@ use ts_rs::TS;
     ts(export, export_to = "../../apps/writing-vue/src/types/generated/")
 )]
 pub struct HistoryListItemVm {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suite_progress: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub correct_count: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question_count: Option<u32>,
     pub id: String,
     pub activity: Activity,
     pub title: String,
@@ -86,6 +92,9 @@ pub fn history_item_from_attempt(attempt: &AttemptRecord) -> HistoryListItemVm {
         };
 
     HistoryListItemVm {
+        suite_progress: None,
+        correct_count: attempt.correct_count,
+        question_count: attempt.question_count,
         id: attempt.id.clone(),
         activity: attempt.activity,
         title: attempt

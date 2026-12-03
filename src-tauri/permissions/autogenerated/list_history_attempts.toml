@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-history-attempts"
+description = "Enables the list_history_attempts command without any pre-configured scope."
+commands.allow = ["list_history_attempts"]
+
+[[permission]]
+identifier = "deny-list-history-attempts"
+description = "Denies the list_history_attempts command without any pre-configured scope."
+commands.deny = ["list_history_attempts"]

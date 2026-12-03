@@ -19,6 +19,9 @@ use ielts_db::{
 use ielts_domain::domain::{Activity, AttemptMode, SuiteFlowMode, SuiteStatus};
 use ielts_domain::dto::ListHistoryQuery;
 
+#[path = "../../../developer/tests/rust/reading_suite_workflow.rs"]
+mod reading_suite_workflow;
+
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();

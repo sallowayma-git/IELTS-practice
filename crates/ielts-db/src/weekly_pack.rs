@@ -177,9 +177,14 @@ impl PackSignal {
     /// asked to remember it and it is durable, or it came back in several answers
     /// on several passages. One remark on one passage is not. The prompt states
     /// this rule and the host holds the model to it (`WeeklyEvidence`).
+    ///
+    /// A `preference` never earns it here: how the learner wants to be taught is
+    /// theirs to say, so it becomes memory only through the coach's direct save
+    /// (their own long-term words) or a confirmed card, never by consolidation.
     pub fn earns_promotion(&self) -> bool {
-        (self.remember && self.horizon == "durable")
-            || (self.repeat_count >= PROMOTE_MIN_REPEATS && self.distinct_assets >= PROMOTE_MIN_ASSETS)
+        self.kind != "preference"
+            && ((self.remember && self.horizon == "durable")
+                || (self.repeat_count >= PROMOTE_MIN_REPEATS && self.distinct_assets >= PROMOTE_MIN_ASSETS))
     }
 }
 

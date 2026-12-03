@@ -110,7 +110,14 @@ export const ACTIVITIES = {
     summary: { unit: '套', metric: '平均正确率', format: percent },
     empty: '还没有听力记录。完成一套听力后，成绩会出现在这里。',
     start: { label: '去做一套听力', to: '/listening' },
-    trend: null
+    trend: {
+      key: 'listening',
+      title: '听力正确率',
+      ...PERCENT_AXIS,
+      prefix: '',
+      suffix: '%',
+      plot: (value) => value * 100
+    }
   }
 }
 
@@ -123,6 +130,7 @@ export function activityLabel(activity) {
 }
 
 function readingReviewRoute(item) {
+  if (item.suiteId && item.id === item.suiteId) return { name: item.status === 'completed' ? 'PracticeReadingSuiteReview' : 'PracticeReadingSuite', params: { sessionId: item.suiteId } }
   if (!item.assetId || !item.sessionId) return null
   const route = {
     name: 'PracticeReadingReview',
@@ -149,7 +157,7 @@ const WRITING_KINDS = {
 const adapters = {
   reading: (item) => ({
     kind: 'reading',
-    subtitle: item.suiteId ? '阅读 · 套题' : '阅读',
+    subtitle: item.suiteId ? `阅读 · 套题${item.status === 'active' ? ` · 进行中 ${item.suiteProgress ?? 0}/3` : item.status !== 'completed' ? ' · 记录不完整' : ''}` : '阅读',
     detailRoute: readingReviewRoute(item),
     meta: [['Session', item.sessionId || ''], ['Asset', item.assetId || '']]
   }),
@@ -178,6 +186,7 @@ export function toRecord(item) {
   const adapt = adapters[item.activity] || fallbackAdapter
   return {
     id: item.id,
+    status: item.status,
     activity: item.activity,
     title: item.title,
     occurredAt: item.submittedAt || '',
@@ -283,10 +292,13 @@ function totalsByActivity(records) {
   const totals = {}
   for (const record of records) {
     if (!ACTIVITIES[record.activity]?.summary) continue
-    const entry = totals[record.activity] ??= { count: 0, sum: 0, scored: 0 }
+    if (record.status && record.status !== 'completed') continue
+    const entry = totals[record.activity] ??= { count: 0, sum: 0, scored: 0, suites: 0, marks: 0, correct: 0, covered: 0 }
+    if (record.raw?.suiteId && record.id === record.raw.suiteId) entry.suites++
     entry.count += 1
     const value = record.score.value
     if (value === null || value === undefined || !Number.isFinite(Number(value))) continue
+    if (record.raw?.questionCount && record.raw.correctCount != null) { entry.marks += record.raw.questionCount; entry.correct += Number(record.raw.correctCount) || 0; entry.covered++ }
     entry.sum += Number(value)
     entry.scored += 1
   }
@@ -304,10 +316,10 @@ export function summaryStats(records) {
     .map((activity) => {
       const { unit, metric, format } = ACTIVITIES[activity].summary
       const entry = totals[activity]
-      const average = metric && entry.scored > 0 ? format(entry.sum / entry.scored) : ''
+      const average = metric && entry.scored > 0 ? format(activity === 'reading' && entry.marks > 0 && entry.covered === entry.scored ? entry.correct / entry.marks : entry.sum / entry.scored) : ''
       return {
         activity,
-        label: `${activityLabel(activity)} ${entry.count} ${unit}`,
+        label: activity === 'reading' && entry.suites ? `阅读 ${entry.suites} 套 · ${entry.count-entry.suites} 篇单篇` : `${activityLabel(activity)} ${entry.count} ${unit}`,
         detail: average ? `${metric} ${average}` : ''
       }
     })
@@ -354,11 +366,12 @@ export function buildTrendSeries(records, limit = 15) {
   const groups = new Map()
   for (const record of ordered) {
     const trend = ACTIVITIES[record.activity]?.trend
-    if (!trend || record.score.value === null || record.score.value === undefined) continue
+    if ((record.status && record.status !== 'completed') || !trend || record.score.value === null || record.score.value === undefined) continue
     if (!groups.has(trend.key)) groups.set(trend.key, { trend, points: [] })
     const date = new Date(record.occurredAt || 0)
     groups.get(trend.key).points.push({
       date: `${date.getMonth() + 1}/${date.getDate()}`,
+      ...(record.activity === 'reading' ? { practiceLabel: record.raw?.suiteId && record.id === record.raw.suiteId ? '整套' : '单篇' } : {}),
       score: trend.plot(Number(record.score.value))
     })
   }

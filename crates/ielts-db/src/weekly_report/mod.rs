@@ -99,10 +99,18 @@ pub fn build_weekly_report(
     let needs = review_needs(conn, window.end);
     let memories = crate::weekly_pack::active_memories(conn, user_id)?;
     let context = SkillContext { current: &current, previous: &previous, review_needs: &needs, memories: &memories };
-    let blocks = build_blocks(&context);
+    let mut blocks = build_blocks(&context);
+    for block in &mut blocks {
+        if block.kind == BlockKind::Volume {
+            for (data,facts,from,to) in [(&mut block.data,&current,window.start,window.end)] {
+                add_suite_volume(conn,data,facts,from,to)?;
+            }
+            if block.data["previous"].is_object() {add_suite_volume(conn,&mut block.data["previous"],&previous,window.start-span,window.start)?;}
+        }
+    }
     let exam_date = crate::soul::soul_exam_date(conn, user_id)?;
     let facts = project_weekly_facts(&blocks, exam_date, now.with_timezone(&offset).date_naive());
-    Ok(WeeklyReport {
+    let mut report=WeeklyReport {
         schema_version: WEEKLY_REPORT_SCHEMA_VERSION,
         window: window.key.clone(),
         window_start: rfc3339(window.start),
@@ -115,9 +123,38 @@ pub fn build_weekly_report(
         narrative: None,
         profile_edits: Vec::new(),
         memory_changes: Vec::new(),
-    })
+    };
+    adapt_suite_links(conn,&mut report)?;
+    Ok(report)
 }
 
 pub(crate) fn rfc3339(value: DateTime<Utc>) -> String {
     value.to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+// Display units are separate from the passage/question evidence used by skills.
+fn add_suite_volume(conn:&Connection,data:&mut serde_json::Value,facts:&WeekFacts,start:DateTime<Utc>,end:DateTime<Utc>)->DbResult<()> {
+    let mut singles=0u32;
+    for fact in &facts.reading {if crate::suite_for_attempt(conn,&fact.attempt_id)?.is_none(){singles+=1;}}
+    let suites:u32=conn.query_row("SELECT COUNT(*) FROM reading_suites WHERE status='completed' AND julianday(completed_at)>julianday(?1) AND julianday(completed_at)<=julianday(?2)",rusqlite::params![start.to_rfc3339(),end.to_rfc3339()],|r|r.get(0))?;
+    data["readingSingles"]=serde_json::json!(singles);data["readingSuites"]=serde_json::json!(suites);data["readingSessions"]=serde_json::json!(singles+suites);
+    Ok(())
+}
+
+pub(crate) fn adapt_suite_links(conn:&Connection,report:&mut WeeklyReport)->DbResult<()> {
+    for block in &mut report.blocks {
+        for example in &mut block.examples {
+            let link=&mut example.link;
+            if link.name!="PracticeReadingReview" {continue;}
+            let Some(attempt)=link.params.get("sessionId") else {continue;};
+            let Some(id)=crate::suite_for_attempt(conn,attempt)? else {continue;};
+            let suite=crate::get_suite_session(conn,&id)?;
+            if let Some(entry)=suite.sequence.iter().find(|e|e.attempt_id.as_ref()==Some(attempt)) {
+                *link=ielts_domain::PracticeLink::new("PracticeReadingSuiteReview",&[("sessionId",&id)]);
+                link.query.insert("part".into(),entry.index.to_string());
+                link.query.insert("suiteSessionId".into(),id);
+            }
+        }
+    }
+    Ok(())
 }

@@ -34,12 +34,38 @@ fn catalog_loads_previously_saved_entries_without_albums() {
     .unwrap();
     assert!(entry.albums.is_empty());
     assert!(entry.hotlist.is_empty());
+    assert!(entry.average_accuracy.is_none());
     let cached = decode_catalog(json!([entry])).unwrap();
     assert_eq!(cached.items.len(), 1);
     assert!(cached.warning.is_none());
     let partial = decode_catalog(json!({"items":cached.items,"warning":"热榜同步未完成"})).unwrap();
     assert_eq!(partial.items.len(), 1);
     assert_eq!(partial.warning.as_deref(), Some("热榜同步未完成"));
+}
+
+#[test]
+fn averages_are_read_as_percentage_points_and_survive_catalog_cache() {
+    let mut units = std::collections::BTreeMap::new();
+    let ordinary = json!({"id":"z","title":"Z家阅读","channel":"reading"});
+    let mut row = hot_row("article", "reading", "exam", 1);
+    row["albumId"] = json!("z");
+    row["averageAccuracy"] = json!(72.44);
+    merge_album(&mut units, &ordinary, &[row]).unwrap();
+
+    let mut ranked = hot_row("article", "reading", "exam", 1);
+    ranked["averageAccuracy"] = json!(0.7);
+    merge_hotlists(&mut units, &[hot_album("reading", vec![ranked])]).unwrap();
+
+    let catalog =
+        decode_catalog(json!({"items":units.into_values().collect::<Vec<_>>() })).unwrap();
+    let entry = serde_json::to_value(&catalog.items[0]).unwrap();
+    assert!((entry["averageAccuracy"].as_f64().unwrap() - 0.7244).abs() < 1e-12);
+    assert!((entry["hotlist"][0]["averageAccuracy"].as_f64().unwrap() - 0.007).abs() < 1e-12);
+    assert_eq!(average_accuracy(&json!({"averageAccuracy":0})), Some(0.0));
+    assert_eq!(average_accuracy(&json!({"averageAccuracy":100})), Some(1.0));
+    for value in [json!(null), json!(-1), json!(101), json!("73.85")] {
+        assert_eq!(average_accuracy(&json!({"averageAccuracy":value})), None);
+    }
 }
 
 fn hot_row(id: &str, channel: &str, mode: &str, rank: u64) -> Value {
@@ -147,13 +173,13 @@ fn hotlist_pages_count_all_entry_modes_and_stop_at_the_server_limit() {
     slot["channel"] = json!("listening");
     assert!(append_hotlist_page(
         &mut slot,
-        &json!({"rows":[{"unitId":"unit5"}],"hasMore":false}),
+        &json!({"rows":[{"unitId":"unit5","averageAccuracy":72.44}],"hasMore":false}),
         "hot",
         5
     )
     .unwrap());
     assert_eq!(
         slot["list"][4],
-        json!({"unitId":"unit5","id":"unit5","albumId":"hot","channel":"listening","rank":5})
+        json!({"unitId":"unit5","id":"unit5","albumId":"hot","channel":"listening","rank":5,"averageAccuracy":72.44})
     );
 }

@@ -20,7 +20,9 @@ pub fn get_app_data_paths(paths: State<'_, AppPaths>) -> AppDataPathsDto {
     AppDataPathsDto {
         app_data: paths.app_data.display().to_string(),
         logs: paths.logs.display().to_string(),
-        backups: paths.backups.display().to_string(),
+        backups: super::backup::installed_backup_dir()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default(),
         imports: paths.imports.display().to_string(),
         exports: paths.exports.display().to_string(),
         diagnostics: paths.diagnostics.display().to_string(),

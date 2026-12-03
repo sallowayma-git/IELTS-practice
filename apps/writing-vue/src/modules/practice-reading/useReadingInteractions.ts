@@ -7,6 +7,8 @@ import {
 } from './readingQuestionIds'
 import { createDragSelectionController } from './readingDragSelectionCore.js'
 
+const DRAG_OPTION_SELECTOR = '[data-drag-value], [data-answer-value], .drag-item, .draggable-word, #question-groups .card'
+
 export type ReadingAnswerValue = string | string[]
 
 export interface ReadingInteractionOption {
@@ -56,6 +58,7 @@ interface AssignAnswerOptions {
 const DROPZONE_ELEMENT_SELECTOR = '.paragraph-dropzone, .match-dropzone, .drop-target-summary, .dropzone'
 
 interface ReadingInteractionsOptions {
+  displayMapSource?: MaybeRefOrGetter<Record<string, string> | undefined>
   payloadSource?: MaybeRefOrGetter<ReadingInteractionPayload | null | undefined>
   readOnlyModeSource?: MaybeRefOrGetter<boolean | undefined>
   getAnswerValue: (questionId: string) => string
@@ -97,7 +100,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
   }
 
   function getDisplayLabel(questionId: string): string {
-    return payload()?.questionDisplayMap?.[questionId] || String(questionId).replace(/^q/i, '')
+    return resolveSource(options.displayMapSource)?.[questionId] || payload()?.questionDisplayMap?.[questionId] || String(questionId).replace(/^q/i, '')
   }
 
   function isChoiceControl(questionId: string): boolean {
@@ -316,7 +319,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
       return
     }
     const target = event.target as Element | null
-    const source = target?.closest?.('[data-drag-value], [data-answer-value], .drag-item, .draggable-word, .card') as HTMLElement | null
+    const source = target?.closest?.(DRAG_OPTION_SELECTOR) as HTMLElement | null
     const dragPayload = buildDragPayloadFromElement(source)
     if (!dragPayload?.value) {
       event.preventDefault()
@@ -485,9 +488,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
 
   function getDragOptionElement(target: EventTarget | null | undefined): HTMLElement | null {
     const element = target as Element | null
-    return element?.closest?.(
-      '[data-drag-value], [data-answer-value], .drag-item, .draggable-word, .card'
-    ) as HTMLElement | null
+    return element?.closest?.(DRAG_OPTION_SELECTOR) as HTMLElement | null
   }
 
   function resolveDropzoneQuestionId(dropzone: HTMLElement | null | undefined): string {
@@ -617,9 +618,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
     if (typeof document === 'undefined') return
     const selected = selectionController.getSelected()
     const readOnly = readOnlyMode()
-    document.querySelectorAll(
-      '[data-drag-value], [data-answer-value], .drag-item, .draggable-word, .card'
-    ).forEach((node) => {
+    document.querySelectorAll(DRAG_OPTION_SELECTOR).forEach((node) => {
       const element = node as HTMLElement
       if (element.dataset.dropzoneClear === 'true') return
       const payload = buildDragPayloadFromElement(element)
@@ -771,9 +770,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
 
   function syncPoolConsumedState() {
     if (typeof document === 'undefined') return
-    document.querySelectorAll(
-      '[data-drag-value], [data-answer-value], [data-heading], .drag-item, .draggable-word, .card'
-    ).forEach((node) => {
+    document.querySelectorAll(`${DRAG_OPTION_SELECTOR}, [data-heading]`).forEach((node) => {
       const element = node as HTMLElement
       if (element.dataset.dropzoneClear === 'true') return
       const dragPayload = buildDragPayloadFromElement(element)

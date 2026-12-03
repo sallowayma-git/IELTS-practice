@@ -153,6 +153,26 @@ pub(super) async fn bound_unit(
     session: &mut Option<Session>,
     asset: &PracticeAssetV2,
 ) -> Result<(Value, Value), String> {
+    let (unit, payload) = fetch_bound_unit(session, asset).await?;
+    let meta = asset.metadata.as_ref().ok_or("缺少本机题源映射")?;
+    if meta["sourceFingerprint"] != source_fingerprint(&payload) {
+        return Err("官方题面已更新，当前版本与这次作答不一致".into());
+    }
+    Ok((unit, payload))
+}
+
+pub(super) async fn suite_source_matches(
+    session: &mut Option<Session>,
+    loaded: &PracticeAssetV2Payload,
+) -> Result<bool, String> {
+    let (_, current) = fetch_bound_unit(session, &loaded.asset).await?;
+    Ok(suite_source_fingerprint(current) == suite_source_fingerprint(loaded.payload.clone()))
+}
+
+async fn fetch_bound_unit(
+    session: &mut Option<Session>,
+    asset: &PracticeAssetV2,
+) -> Result<(Value, Value), String> {
     let unit = asset.source_key.as_deref().ok_or("缺少题源标识")?;
     let unit = identifier(&json!(unit)).ok_or("题源标识无效")?;
     let response = authorized(session, &format!("/practice/v1/units/{unit}/exam"), None).await?;
@@ -162,11 +182,73 @@ pub(super) async fn bound_unit(
         return Err("返回题面不匹配".into());
     }
     let payload = exam(&response["data"])?;
-    let meta = asset.metadata.as_ref().ok_or("缺少本机题源映射")?;
-    if meta["sourceFingerprint"] != source_fingerprint(&payload) {
-        return Err("官方题面已更新，当前版本与这次作答不一致".into());
-    }
     Ok((response["data"].clone(), payload))
+}
+
+pub(super) fn suite_source_fingerprint(mut payload: Value) -> String {
+    // Normalize only the converter's allowlisted image sources. Keep the image
+    // path, non-signing query values, markup, and all question identifiers.
+    if let Some(blocks) = payload["passage"]["blocks"].as_array_mut() {
+        for block in blocks {
+            normalize_image_signatures(&mut block["html"]);
+        }
+    }
+    if let Some(groups) = payload["questionGroups"].as_array_mut() {
+        for group in groups {
+            normalize_image_signatures(&mut group["leadHtml"]);
+            normalize_image_signatures(&mut group["bodyHtml"]);
+        }
+    }
+    source_fingerprint(&payload)
+}
+
+fn normalize_image_signatures(html: &mut Value) {
+    // native::exam serializes every accepted image to this exact prefix.
+    const PREFIX: &str = "<img src=\"";
+    let Some(text) = html.as_str().filter(|text| text.contains(PREFIX)) else {
+        return;
+    };
+    let mut chunks = text.split(PREFIX);
+    let mut normalized = chunks.next().unwrap_or_default().to_owned();
+    for chunk in chunks {
+        normalized.push_str(PREFIX);
+        if let Some((src, rest)) = chunk.split_once('"') {
+            normalized.push_str(&unsigned_image_source(src).unwrap_or_else(|| src.to_owned()));
+            normalized.push('"');
+            normalized.push_str(rest);
+        } else {
+            normalized.push_str(chunk);
+        }
+    }
+    *html = json!(normalized);
+}
+
+fn unsigned_image_source(html_src: &str) -> Option<String> {
+    let src = super::super::catalog::media_url(&html_src.replace("&amp;", "&"))?;
+    let mut url = reqwest::Url::parse(&src).ok()?;
+    let mut signed = false;
+    let mut stable = Vec::new();
+    for (key, value) in url.query_pairs() {
+        let lower_key = key.to_ascii_lowercase();
+        let signing_key = matches!(
+            lower_key.as_str(),
+            "auth_key" | "token" | "sig" | "signature" | "expires" | "policy" | "key-pair-id"
+                | "ossaccesskeyid" | "q-ak" | "q-key-time" | "q-header-list" | "q-url-param-list"
+        ) || ["x-amz-", "x-oss-", "q-sign-"].iter().any(|prefix| lower_key.starts_with(prefix));
+        if signing_key {
+            signed = true;
+        } else {
+            stable.push((key.into_owned(), value.into_owned()));
+        }
+    }
+    if !signed {
+        return None;
+    }
+    url.set_query(None);
+    if !stable.is_empty() {
+        url.query_pairs_mut().extend_pairs(stable);
+    }
+    Some(url.as_str().replace('&', "&amp;"))
 }
 
 pub(super) fn command(attempt: &AttemptRecord) -> Submit {
@@ -390,15 +472,7 @@ pub(super) async fn review(
         return listening_review::result(current, loaded, attempt_id, &questions)
             .ok_or_else(|| "听力复盘缓存已失效，请重试".into());
     }
-    let mut material = loaded.payload["studyMaterial"].clone();
-    for q in &questions {
-        if let Some(response) = analyses.get(&q.key) {
-            let row = response.get("question").unwrap_or(response);
-            material["questions"][&q.key] =
-                super::super::material::question(&material, &q.part_id, row);
-        }
-    }
-    result["studyMaterial"] = material;
+    result["studyMaterial"] = reading_review_material(loaded, &questions, &analyses);
     if analyses.len() == requests.len() {
         let cache = &mut session.as_mut().unwrap().reviews;
         if cache.len() >= 16 {
@@ -407,6 +481,22 @@ pub(super) async fn review(
         cache.insert(attempt_id.into(), result.clone());
     }
     Ok(result)
+}
+
+pub(super) fn reading_review_material(
+    loaded: &PracticeAssetV2Payload,
+    questions: &[SourceQuestion],
+    analyses: &HashMap<String, Value>,
+) -> Value {
+    let mut material = loaded.payload["studyMaterial"].clone();
+    for q in questions {
+        if let Some(response) = analyses.get(&q.key) {
+            let row = response.get("question").unwrap_or(response);
+            material["questions"][&q.key] =
+                super::super::material::question(&material, &q.part_id, row);
+        }
+    }
+    material
 }
 
 pub(crate) async fn prepare_coach_context(

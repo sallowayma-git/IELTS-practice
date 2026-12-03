@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suite-submit-all"
+description = "Enables the suite_submit_all command without any pre-configured scope."
+commands.allow = ["suite_submit_all"]
+
+[[permission]]
+identifier = "deny-suite-submit-all"
+description = "Denies the suite_submit_all command without any pre-configured scope."
+commands.deny = ["suite_submit_all"]

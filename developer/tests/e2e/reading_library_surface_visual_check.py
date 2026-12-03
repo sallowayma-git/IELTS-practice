@@ -49,6 +49,7 @@ def install_tauri_mock(page, list_response=REAL_LIST_RESPONSE):
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       window.__TAURI__.core = {
         invoke: async (command) => {
+          if (command === 'suite_list_active') return { ok: true, data: [] };
           if (command === 'reading_list_assets') return __LIST_RESPONSE__;
           if (command === 'reading_get_pdf_data_url') {
             return { ok: true, data: 'data:application/pdf;base64,JVBERi0xLjQK' };
@@ -230,7 +231,7 @@ def assert_page_geometry(name, geometry):
 def assert_tool_surface(name, geometry):
     assert_page_geometry(name, geometry)
     cards = geometry["toolCards"]
-    if [card["action"] for card in cards] != ["open-clock", "open-reading-memorize", "open-idictation-speaking"]:
+    if [card["action"] for card in cards] != ["open-clock", "open-reading-memorize", "open-vocabulary", "open-idictation-speaking"]:
         raise AssertionError(f"{name}: More Tools entries changed: {cards}")
 
 

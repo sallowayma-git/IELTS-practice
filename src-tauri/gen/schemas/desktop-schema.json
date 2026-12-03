@@ -585,6 +585,12 @@
           "markdownDescription": "Enables the coach_list_messages command without any pre-configured scope."
         },
         {
+          "description": "Enables the coach_notebook_preference_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-notebook-preference-queue",
+          "markdownDescription": "Enables the coach_notebook_preference_queue command without any pre-configured scope."
+        },
+        {
           "description": "Enables the coach_record_feedback command without any pre-configured scope.",
           "type": "string",
           "const": "allow-coach-record-feedback",
@@ -1257,6 +1263,12 @@
           "markdownDescription": "Enables the list_history command without any pre-configured scope."
         },
         {
+          "description": "Enables the list_history_attempts command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-history-attempts",
+          "markdownDescription": "Enables the list_history_attempts command without any pre-configured scope."
+        },
+        {
           "description": "Enables the list_secret_refs command without any pre-configured scope.",
           "type": "string",
           "const": "allow-list-secret-refs",
@@ -1377,6 +1389,48 @@
           "markdownDescription": "Enables the memory_record_feedback command without any pre-configured scope."
         },
         {
+          "description": "Enables the online_suite_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-create",
+          "markdownDescription": "Enables the online_suite_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-get",
+          "markdownDescription": "Enables the online_suite_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-list",
+          "markdownDescription": "Enables the online_suite_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-restart",
+          "markdownDescription": "Enables the online_suite_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-retry",
+          "markdownDescription": "Enables the online_suite_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-save",
+          "markdownDescription": "Enables the online_suite_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_submit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-submit",
+          "markdownDescription": "Enables the online_suite_submit command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ota_check command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ota-check",
@@ -1461,6 +1515,12 @@
           "markdownDescription": "Enables the reading_submit_attempt command without any pre-configured scope."
         },
         {
+          "description": "Enables the reading_suite_owner command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reading-suite-owner",
+          "markdownDescription": "Enables the reading_suite_owner command without any pre-configured scope."
+        },
+        {
           "description": "Enables the restart_after_update command without any pre-configured scope.",
           "type": "string",
           "const": "allow-restart-after-update",
@@ -1527,6 +1587,12 @@
           "markdownDescription": "Enables the suite_cancel command without any pre-configured scope."
         },
         {
+          "description": "Enables the suite_compare command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-compare",
+          "markdownDescription": "Enables the suite_compare command without any pre-configured scope."
+        },
+        {
           "description": "Enables the suite_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-suite-create",
@@ -1539,10 +1605,64 @@
           "markdownDescription": "Enables the suite_get command without any pre-configured scope."
         },
         {
+          "description": "Enables the suite_get_ai_review command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-get-ai-review",
+          "markdownDescription": "Enables the suite_get_ai_review command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_get_review command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-get-review",
+          "markdownDescription": "Enables the suite_get_review command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_list_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-list-active",
+          "markdownDescription": "Enables the suite_list_active command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_prepare command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-prepare",
+          "markdownDescription": "Enables the suite_prepare command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-restart",
+          "markdownDescription": "Enables the suite_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_run_ai_review command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-run-ai-review",
+          "markdownDescription": "Enables the suite_run_ai_review command without any pre-configured scope."
+        },
+        {
           "description": "Enables the suite_save_passage_draft command without any pre-configured scope.",
           "type": "string",
           "const": "allow-suite-save-passage-draft",
           "markdownDescription": "Enables the suite_save_passage_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_save_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-save-progress",
+          "markdownDescription": "Enables the suite_save_progress command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-start",
+          "markdownDescription": "Enables the suite_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the suite_submit_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-suite-submit-all",
+          "markdownDescription": "Enables the suite_submit_all command without any pre-configured scope."
         },
         {
           "description": "Enables the suite_submit_passage command without any pre-configured scope.",
@@ -1945,6 +2065,12 @@
           "type": "string",
           "const": "deny-coach-list-messages",
           "markdownDescription": "Denies the coach_list_messages command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_notebook_preference_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-notebook-preference-queue",
+          "markdownDescription": "Denies the coach_notebook_preference_queue command without any pre-configured scope."
         },
         {
           "description": "Denies the coach_record_feedback command without any pre-configured scope.",
@@ -2619,6 +2745,12 @@
           "markdownDescription": "Denies the list_history command without any pre-configured scope."
         },
         {
+          "description": "Denies the list_history_attempts command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-history-attempts",
+          "markdownDescription": "Denies the list_history_attempts command without any pre-configured scope."
+        },
+        {
           "description": "Denies the list_secret_refs command without any pre-configured scope.",
           "type": "string",
           "const": "deny-list-secret-refs",
@@ -2739,6 +2871,48 @@
           "markdownDescription": "Denies the memory_record_feedback command without any pre-configured scope."
         },
         {
+          "description": "Denies the online_suite_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-create",
+          "markdownDescription": "Denies the online_suite_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-get",
+          "markdownDescription": "Denies the online_suite_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-list",
+          "markdownDescription": "Denies the online_suite_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-restart",
+          "markdownDescription": "Denies the online_suite_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-retry",
+          "markdownDescription": "Denies the online_suite_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-save",
+          "markdownDescription": "Denies the online_suite_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_submit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-submit",
+          "markdownDescription": "Denies the online_suite_submit command without any pre-configured scope."
+        },
+        {
           "description": "Denies the ota_check command without any pre-configured scope.",
           "type": "string",
           "const": "deny-ota-check",
@@ -2823,6 +2997,12 @@
           "markdownDescription": "Denies the reading_submit_attempt command without any pre-configured scope."
         },
         {
+          "description": "Denies the reading_suite_owner command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reading-suite-owner",
+          "markdownDescription": "Denies the reading_suite_owner command without any pre-configured scope."
+        },
+        {
           "description": "Denies the restart_after_update command without any pre-configured scope.",
           "type": "string",
           "const": "deny-restart-after-update",
@@ -2889,6 +3069,12 @@
           "markdownDescription": "Denies the suite_cancel command without any pre-configured scope."
         },
         {
+          "description": "Denies the suite_compare command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-compare",
+          "markdownDescription": "Denies the suite_compare command without any pre-configured scope."
+        },
+        {
           "description": "Denies the suite_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-suite-create",
@@ -2901,10 +3087,64 @@
           "markdownDescription": "Denies the suite_get command without any pre-configured scope."
         },
         {
+          "description": "Denies the suite_get_ai_review command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-get-ai-review",
+          "markdownDescription": "Denies the suite_get_ai_review command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_get_review command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-get-review",
+          "markdownDescription": "Denies the suite_get_review command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_list_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-list-active",
+          "markdownDescription": "Denies the suite_list_active command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_prepare command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-prepare",
+          "markdownDescription": "Denies the suite_prepare command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-restart",
+          "markdownDescription": "Denies the suite_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_run_ai_review command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-run-ai-review",
+          "markdownDescription": "Denies the suite_run_ai_review command without any pre-configured scope."
+        },
+        {
           "description": "Denies the suite_save_passage_draft command without any pre-configured scope.",
           "type": "string",
           "const": "deny-suite-save-passage-draft",
           "markdownDescription": "Denies the suite_save_passage_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_save_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-save-progress",
+          "markdownDescription": "Denies the suite_save_progress command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-start",
+          "markdownDescription": "Denies the suite_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the suite_submit_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-suite-submit-all",
+          "markdownDescription": "Denies the suite_submit_all command without any pre-configured scope."
         },
         {
           "description": "Denies the suite_submit_passage command without any pre-configured scope.",

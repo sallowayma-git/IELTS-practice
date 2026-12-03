@@ -1,9 +1,9 @@
 <template>
-  <div :class="['line-chart-container', { 'is-compact': compact }]" ref="containerRef">
+  <div :class="['line-chart-container', { 'is-compact': compact }]" ref="containerRef" :style="{ aspectRatio: `600 / ${plotHeight}` }">
     <svg
       v-if="historyData.length > 0"
       class="line-chart"
-      viewBox="0 0 600 240"
+      :viewBox="`0 0 600 ${plotHeight}`"
       @mouseleave="hoverIndex = null"
     >
       <!-- Grid Lines -->
@@ -50,7 +50,7 @@
           :class="{ 'is-active': hoverIndex === index }"
           @mouseenter="hoverIndex = index"
         >
-          <title>{{ visibleHistoryData[index].date }}: {{ formatPointValue(visibleHistoryData[index].score) }}</title>
+          <title>{{ visibleHistoryData[index].date }} {{ visibleHistoryData[index].practiceLabel || '' }}: {{ formatPointValue(visibleHistoryData[index].score) }}</title>
         </circle>
         <!-- Wider invisible hit targets: r=3 is hard to aim at. -->
         <circle
@@ -71,7 +71,7 @@
       :style="tipStyle"
       role="status"
     >
-      <span class="chart-tip__date">{{ visibleHistoryData[hoverIndex].date }}</span>
+      <span class="chart-tip__date">{{ visibleHistoryData[hoverIndex].date }} {{ visibleHistoryData[hoverIndex].practiceLabel || '' }}</span>
       <span class="chart-tip__value">{{ formatPointValue(visibleHistoryData[hoverIndex].score) }}</span>
     </div>
     <div v-if="historyData.length === 0" class="empty-chart">
@@ -117,6 +117,8 @@ const props = defineProps({
     default: 1
   },
   // Dashboard card: no baseline rule, no reserved bottom gutter.
+  plotHeight: { type: Number, default: 240 },
+  pointLimit: { type: Number, default: 15 },
   compact: {
     type: Boolean,
     default: false
@@ -128,7 +130,6 @@ const props = defineProps({
 watch(() => props.historyData, () => { hoverIndex.value = null })
 
 const width = 600
-const height = 240
 const padding = { top: 20, right: 20, bottom: 30, left: 40 }
 const bottomPadding = computed(() => (props.compact ? 10 : padding.bottom))
 const minScore = computed(() => Number.isFinite(props.minScore) ? props.minScore : 4.0)
@@ -147,14 +148,14 @@ const getYPos = (val) => {
   const range = maxScore.value - minScore.value
   const clamped = Math.max(minScore.value, Math.min(maxScore.value, Number(val) || minScore.value))
   const ratio = (clamped - minScore.value) / range
-  return height - bottomPadding.value - ratio * (height - padding.top - bottomPadding.value)
+  return props.plotHeight - bottomPadding.value - ratio * (props.plotHeight - padding.top - bottomPadding.value)
 }
 
 const formatAxisLabel = (value) => Number(value || 0).toFixed(Math.max(0, Number(props.axisLabelDecimals || 0)))
 
 const formatPointValue = (value) => `${props.scorePrefix}${Number(value || 0).toFixed(Math.max(0, Number(props.axisLabelDecimals || 0)))}${props.scoreSuffix}`
 
-const visibleHistoryData = computed(() => props.historyData.slice(-15))
+const visibleHistoryData = computed(() => props.historyData.slice(-props.pointLimit))
 
 // SVG has no layout engine, so the tip anchors by percentage of the container
 // (viewBox units / 600x240) with a fixed pixel offset for the stem. The tip
@@ -168,7 +169,7 @@ const tipStyle = computed(() => {
   const point = points.value[hoverIndex.value]
   if (!point) return {}
   const leftPct = (point.x / width) * 100
-  const topPct = (point.y / height) * 100
+  const topPct = (point.y / props.plotHeight) * 100
   const containerH = containerRef.value?.getBoundingClientRect().height || 0
   const aboveBandPct = containerH > 0 ? ((TIP_STEM_PX + TIP_HEIGHT_PX) / containerH) * 100 : 20
   const below = topPct < aboveBandPct
@@ -210,7 +211,7 @@ const pathD = computed(() => {
 // Area outline under the line
 const areaD = computed(() => {
   if (!pathD.value) return ''
-  const bottomY = height - bottomPadding.value
+  const bottomY = props.plotHeight - bottomPadding.value
   if (points.value.length === 1) {
     return `${pathD.value} L ${width - padding.right} ${bottomY} L ${padding.left} ${bottomY} Z`
   }
@@ -225,7 +226,6 @@ const areaD = computed(() => {
 .line-chart-container {
   position: relative;
   width: 100%;
-  aspect-ratio: 600 / 240; /* the viewBox: text is never stretched */
   overflow: hidden;
   border-bottom: 1px solid var(--anth-ink);
 }

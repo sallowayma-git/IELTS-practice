@@ -8,7 +8,7 @@ use chrono::{Duration, TimeZone, Utc};
 use ielts_db::{
     checkpoint_wal, delete_attempt, ensure_asset_stub, learning_observations_rebuild,
     learning_observations_verify, migrate, open_connection, project_reading_attempt_events,
-    set_history_retention_policy, upsert_attempt, DbOpenOptions,
+    upsert_attempt, DbOpenOptions,
 };
 use ielts_domain::{
     Activity, AttemptAnswer, AttemptMode, AttemptRecord, AttemptStatus, ScoreScale,
@@ -20,7 +20,6 @@ use tempfile::TempDir;
 
 const EVENTS_PER_ATTEMPT: usize = 40;
 const QUESTIONS_PER_ATTEMPT: usize = EVENTS_PER_ATTEMPT - 1;
-const RETENTION_LIMIT: u32 = 50;
 
 #[derive(Debug)]
 struct Args {
@@ -62,7 +61,6 @@ struct DatasetReport {
     rebuild: DurationReport,
     verify: DurationReport,
     history_single_delete: DurationReport,
-    retention_batch_delete: DurationReport,
     database_size: DatabaseSize,
     projection_run_growth: ProjectionRunGrowth,
 }
@@ -185,25 +183,6 @@ fn run_dataset(
         },
     )?;
     eprintln!("m2.1 benchmark: delete samples complete for {event_count}");
-    let retention_batch_delete = destructive_duration_report(
-        samples,
-        &temp,
-        &baseline_path,
-        "retention",
-        |sample_conn| {
-            let result = set_history_retention_policy(sample_conn, Some(RETENTION_LIMIT))?;
-            let expected = attempt_count.saturating_sub(RETENTION_LIMIT as usize) as u32;
-            if result.pruned_attempt_count != expected {
-                return Err(format!(
-                    "retention pruned {}, expected {expected}",
-                    result.pruned_attempt_count
-                )
-                .into());
-            }
-            Ok(())
-        },
-    )?;
-    eprintln!("m2.1 benchmark: retention samples complete for {event_count}");
 
     checkpoint_wal(&conn)?;
     let completed_runs_after = run_count(&conn, "completed")?;
@@ -217,7 +196,6 @@ fn run_dataset(
         rebuild,
         verify,
         history_single_delete,
-        retention_batch_delete,
         projection_run_growth: ProjectionRunGrowth {
             attempted_rebuilds: warmups + samples,
             completed_runs_before,

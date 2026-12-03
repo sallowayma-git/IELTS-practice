@@ -143,8 +143,18 @@ MOCK = r"""
         questionId: 'q9', skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
         occurredAt: '2026-10-02', payload: {}, contentHash: 'content-hash-ev-tfng', schemaVersion: 1,
         sensitivity: 'normal', trust: 'canonical_learning_truth' }], missingIds: [] } };
-      case 'memory_record_feedback': return { ok: true, data: { id: 'feedback-notebook', memoryId: args.memoryId,
-        feedbackKind: args.feedbackKind, userId: 'local', payload: {}, createdAt: '2026-10-02T23:00:00Z' } };
+      case 'memory_record_feedback': {
+        const memory = window.__catalog.find(row => row.id === args.memoryId);
+        if (args.correction) {
+          if (memory?.version !== args.correction.expectedVersion) throw new Error('stale correction');
+          memory.status = 'archived';
+          window.__preferences.push({userId: 'local', preferenceKey: 'user_note.correction', scope: 'activity:reading',
+            value: args.correction.text, status: 'active', source: 'user'});
+        }
+        return { ok: true, data: { id: 'feedback-notebook', memoryId: args.memoryId,
+          feedbackKind: args.feedbackKind, userId: 'local', payload: {}, createdAt: '2026-10-02T23:00:00Z' } };
+      }
+      case 'coach_notebook_preference_queue': return { ok: true, data: { enabled: true, cards: [] } };
       case 'memory_list_explicit_preferences': return { ok: true, data: window.__notebookEmpty ? [] : window.__preferences };
       case 'memory_put_explicit_preference': {
         const { preferenceKey, scope = 'global', value } = args.input;
@@ -277,14 +287,23 @@ def exercise_actions(page, name, full=True):
         raise AssertionError(f"{name}: footnote lost its link to the practice")
     close_sheet(page)
     if full:
-        exercise_memory_actions(page, name)
         exercise_preferences(page, name)
+        exercise_memory_actions(page, name)
     return sheet
 
 
 def exercise_memory_actions(page, name):
     page.locator('[data-memory-id="mem-pace"] button', has_text="不准确").click()
+    correction = page.get_by_role("dialog", name="更正 Coach 的记忆")
+    correction.get_by_role("button", name="取消").click()
+    if page.evaluate("() => window.__notebookCalls.some(call => call.command === 'memory_record_feedback')"):
+        raise AssertionError(f"{name}: cancelled correction issued IPC")
+    page.locator('[data-memory-id="mem-pace"] button', has_text="不准确").click()
+    correction.get_by_label("你希望 Coach 怎么记？").fill("阅读时先帮我核对每段的证据。")
+    correction.get_by_role("button", name="保存更正").click()
     page.wait_for_function("() => window.__notebookCalls.some(call => call.command === 'memory_record_feedback')")
+    page.locator('[data-memory-id="mem-pace"]').wait_for(state="detached")
+    page.locator('[data-notebook-preferences]').get_by_text("阅读时先帮我核对每段的证据。", exact=True).wait_for()
     page.locator('[data-memory-id="mem-tfng"] button', has_text="忘记").click()  # dialog dismissed by default
     if page.evaluate("() => window.__notebookCalls.some(call => call.command === 'memory_forget')"):
         raise AssertionError(f"{name}: cancelled forget issued IPC")
@@ -294,7 +313,9 @@ def exercise_memory_actions(page, name):
     calls = page.evaluate("() => window.__notebookCalls.filter(call => ['memory_record_feedback', 'memory_forget'].includes(call.command))")
     if [call["command"] for call in calls] != ["memory_record_feedback", "memory_forget"]:
         raise AssertionError(f"{name}: unexpected memory mutations {calls}")
-    if calls[0]["args"]["feedbackKind"] != "inaccurate" or calls[1]["args"]["input"]["expectedVersion"] != 2:
+    if (calls[0]["args"]["feedbackKind"] != "inaccurate"
+            or calls[0]["args"]["correction"] != {"expectedVersion": 1, "text": "阅读时先帮我核对每段的证据。"}
+            or calls[1]["args"]["input"]["expectedVersion"] != 2):
         raise AssertionError(f"{name}: memory mutations do not match the Rust wire contract: {calls}")
 
 

@@ -2,13 +2,16 @@
  * The learner's own preference notes ("先给我看例句", "解释用中文").
  *
  * These are explicit preferences the learner typed, stored under
- * `user_note.*` keys. The host validates every write (length, injection and
+ * `user_note.*` keys. Preferences the coach saved for long-term teaching
+ * (`coach.teaching.*`) are listed alongside them, tagged with `origin: 'coach'`.
+ * The host validates every write (length, injection and
  * secret guards) and answers with a Chinese message; the limits here only keep
  * the form honest before the round trip. Keep them in sync with
  * crates/ielts-domain/src/preference.rs.
  */
 
 export const USER_NOTE_PREFIX = 'user_note.'
+export const COACH_PREFERENCE_PREFIX = 'coach.teaching.'
 export const MAX_PREFERENCE_CHARS = 60
 export const MAX_PREFERENCE_NOTES = 20
 
@@ -25,11 +28,15 @@ export function preferenceDraftProblem(text) {
   return ''
 }
 
-/** The learner's notes from a `memory_list_explicit_preferences` result. */
+function preferenceOrigin(key) {
+  return key.startsWith(COACH_PREFERENCE_PREFIX) ? 'coach' : 'learner'
+}
+
+/** The learner's and coach-saved notes from a `memory_list_explicit_preferences` result. */
 export function userPreferenceNotes(preferences) {
   return (Array.isArray(preferences) ? preferences : [])
     .filter((row) => typeof row?.preferenceKey === 'string'
-      && row.preferenceKey.startsWith(USER_NOTE_PREFIX)
+      && (row.preferenceKey.startsWith(USER_NOTE_PREFIX) || row.preferenceKey.startsWith(COACH_PREFERENCE_PREFIX))
       && row.status === 'active'
       && typeof row.value === 'string'
       && row.value.trim())
@@ -39,7 +46,8 @@ export function userPreferenceNotes(preferences) {
       key: row.preferenceKey,
       scope: row.scope || 'global',
       text: row.value.trim(),
-      updatedAt: row.updatedAt || ''
+      updatedAt: row.updatedAt || '',
+      origin: preferenceOrigin(row.preferenceKey)
     }))
 }
 

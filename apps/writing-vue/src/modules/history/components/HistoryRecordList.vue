@@ -36,7 +36,9 @@ const selected = computed(() => new Set(props.selectedIds))
 <style scoped>
 .history-list {
   display: grid;
-  gap: var(--anth-space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  align-items: start;
+  gap: var(--anth-space-4);
   min-width: 0;
 }
 
@@ -44,6 +46,10 @@ const selected = computed(() => new Set(props.selectedIds))
   display: grid;
   gap: var(--anth-space-3);
   min-width: 0;
+  padding: var(--anth-space-3);
+  border: 1px solid var(--anth-card-border);
+  border-radius: var(--anth-radius-card);
+  background: var(--anth-surface);
 }
 
 /* Day heading: a quiet caption, not the sticky list band it was before. */
@@ -64,8 +70,7 @@ const selected = computed(() => new Set(props.selectedIds))
 
 .history-day__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: var(--anth-space-4);
+  gap: var(--anth-space-3);
   min-width: 0;
 }
 </style>

@@ -28,7 +28,12 @@ use crate::sqlite::{DbError, DbResult};
 // by structural signature, never by pretending they had the same schema.
 // Format 22 is the schema-35 weekly report v3 build; its payload shape is
 // format 21's, so both are read by the same table set.
-pub const BACKUP_SCHEMA_VERSION: u32 = 23;
+pub const BACKUP_SCHEMA_VERSION: u32 = 24;
+const REMOTE_READING_SUITE_TABLES: &[&str] = &[
+    "remote_reading_suites",
+    "remote_reading_suite_snapshots",
+    "remote_reading_suite_parts",
+];
 const VOCABULARY_BOOK_TABLES: &[&str] = &[
     "vocabulary_books", "vocabulary_book_units", "vocabulary_book_entries",
 ];
@@ -87,6 +92,9 @@ const CANONICAL_TABLES: &[&str] = &[
     "evaluation_events",
     "evaluation_lineage",
     "reading_suite_items",
+    "remote_reading_suites",
+    "remote_reading_suite_snapshots",
+    "remote_reading_suite_parts",
     "endless_sessions",
     "reading_timer_states",
     "mode_idempotency",
@@ -780,6 +788,7 @@ fn snapshot_tables_for_schema(schema_version: u32) -> Vec<&'static str> {
         .filter(|table| !DROPPED_TABLES.contains(table))
         .filter(|table| *table != "soul_revisions" || schema_version >= 21)
         .filter(|table| !VOCABULARY_BOOK_TABLES.contains(table) || schema_version >= 23)
+        .filter(|table| !REMOTE_READING_SUITE_TABLES.contains(table) || schema_version >= 24)
         .collect()
 }
 
@@ -857,9 +866,11 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     let settings = list_settings(conn, None)?;
     let secret_refs = list_secret_refs(conn)?;
     let database_schema_version = current_version(conn)? as u32;
-    // Also used by migration verification to export the previous schema before
-    // upgrading it. A pre-book database cannot emit a format-23 table set.
-    let schema_version = if database_schema_version >= 42 { BACKUP_SCHEMA_VERSION } else { 22 };
+    let schema_version = match database_schema_version {
+        44.. => BACKUP_SCHEMA_VERSION,
+        42..=43 => 23,
+        _ => 22,
+    };
     let database = snapshot_database(conn, schema_version)?;
     let database_rows = database
         .iter()
@@ -1204,6 +1215,7 @@ const NULLABLE_COLUMN_ADDITIONS: &[(&str, &str, i64)] = &[
     ("attempts", "submitted_asset_fingerprint", 26),
     ("coach_threads", "learner_profile_json", 31),
     ("practice_assets", "question_kinds_json", 34),
+    ("reading_suites", "workflow_json", 43),
 ];
 
 // Pre-0037 canonical backups use the original review table. Apply the same conversion as 0037,
@@ -1288,8 +1300,7 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // and it is an explicit user action (Settings -> restore).
     with_delete_gate(tx, || {
         for table in CANONICAL_TABLES.iter().rev() {
-            // Old snapshots have no independent policy. Preserve the target row
-            // until the legacy app/settings value below has a chance to migrate.
+            // Older snapshots may omit this compatibility row.
             if *table == "history_retention_policy" && !source_tables.contains(table) {
                 continue;
             }
@@ -1350,14 +1361,7 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         // query seeds the new projection.
         crate::writing::topics::reset_legacy_writing_topics_import_marker(tx)?;
     }
-    if package.manifest.schema_version < 4 {
-        crate::history::restore_legacy_history_retention_policy(tx)?;
-    }
-    if package.manifest.database_schema_version < 27 {
-        // A pre-0027 package carries the old untouched default (100). Restoring it
-        // verbatim would turn a default back into a silent prune limit.
-        crate::history::normalize_untouched_retention_default(tx)?;
-    }
+    crate::history::reset_restored_history_retention(tx)?;
     if package.manifest.schema_version < 5 {
         // An older snapshot has no canonical prompt table. Ignore any stale
         // checkpoint copied in its migration metadata, then project the
@@ -1720,6 +1724,14 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_refs(tables["reading_suite_items"], "suite_id", &suites)?;
     require_refs(tables["reading_suite_items"], "asset_id", &assets)?;
     require_optional_refs(tables["reading_suite_items"], "attempt_id", &attempts)?;
+    if let (Some(parts), Some(remote_suites), Some(snapshots)) = (
+        tables.get("remote_reading_suite_parts"),
+        tables.get("remote_reading_suites"),
+        tables.get("remote_reading_suite_snapshots"),
+    ) {
+        require_refs(parts, "suite_id", &text_set(remote_suites, "id")?)?;
+        require_optional_refs(parts, "snapshot_id", &text_set(snapshots, "id")?)?;
+    }
     require_optional_refs(tables["endless_sessions"], "current_asset_id", &assets)?;
     require_optional_refs(tables["endless_sessions"], "current_attempt_id", &attempts)?;
     if let Some(timers) = tables.get("reading_timer_states") {

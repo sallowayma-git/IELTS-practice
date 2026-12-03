@@ -79,7 +79,7 @@ fn promote_cross_scope_memories(
          FROM memory_items
          WHERE user_id=?1 AND status='active' AND sensitivity='normal'
            AND (valid_to IS NULL OR valid_to > ?2)
-           AND scope LIKE 'activity:%'
+           AND scope LIKE 'activity:%' AND subject_key IS NULL
            AND namespace <> 'preference'
          ORDER BY canonical_key,scope,id",
     )?;
@@ -180,11 +180,8 @@ fn cross_scope_candidate(memories: &[ActivityMemory]) -> Option<CrossScopeCandid
             contents.push(content);
         }
     }
-    if contents.is_empty() {
-        return None;
-    }
-    let content = truncate_utf8(&contents.join(" / "), CONSOLIDATED_CONTENT_BYTES);
-    if !is_safe_for_prompt(&content) {
+    let content = join_whole(&contents, CONSOLIDATED_CONTENT_BYTES);
+    if content.is_empty() || !is_safe_for_prompt(&content) {
         return None;
     }
     Some(CrossScopeCandidate {
@@ -527,16 +524,19 @@ fn normalized_label(canonical_key: &str) -> String {
         .to_ascii_lowercase()
 }
 
-fn truncate_utf8(mut value: &str, max_bytes: usize) -> String {
-    if value.len() <= max_bytes {
-        return value.to_owned();
+/// Joins whole statements with " / " while the result stays within `max_bytes`.
+/// A statement that would overflow is skipped (a later shorter one may still fit),
+/// so a statement is never cut; an empty result means nothing fit.
+fn join_whole(statements: &[&str], max_bytes: usize) -> String {
+    let mut joined = String::new();
+    for statement in statements {
+        let separator = if joined.is_empty() { "" } else { " / " };
+        if joined.len() + separator.len() + statement.len() <= max_bytes {
+            joined.push_str(separator);
+            joined.push_str(statement);
+        }
     }
-    let mut boundary = max_bytes;
-    while boundary > 0 && !value.is_char_boundary(boundary) {
-        boundary -= 1;
-    }
-    value = &value[..boundary];
-    value.to_owned()
+    joined
 }
 
 fn hash_text(value: &str) -> String {

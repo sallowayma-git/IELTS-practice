@@ -34,11 +34,13 @@
 //! learner or (two fields, audited, undoable) by the weekly dream, and memory
 //! is written by the weekly consolidation only.
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection};
 use serde_json::{Map, Value};
 
-use ielts_domain::{estimate_tokens, is_safe_for_prompt, Activity, MemoryScope};
+use ielts_domain::{estimate_tokens, is_safe_for_prompt, Activity, MemoryScope, USER_NOTE_PREFERENCE_PREFIX};
 
 use crate::coach::{
     LearnerProfileSnapshot, ProfileStatement, WeakSkill, PROFILE_MAX_MEMORIES,
@@ -101,57 +103,68 @@ fn build_coach_system_context_for_activity_at(conn: &Connection, user_id: &str, 
     let scope = MemoryScope::Activity { key: activity }.storage_key();
     let soul = soul_profile(conn, user_id)?;
     let (stated, observed) = soul_statements(&soul);
+    // One identity per statement: the most authoritative list keeps it, and a
+    // repeat is dropped before any cap, so it never takes a slot.
+    let mut seen: HashSet<String> = stated.iter().map(|entry| identity(&entry.statement)).collect();
 
-    // The learner's own words (explicit preferences, then memories they stated)
-    // share one cap, as before; Soul entries do not compete for it.
-    let mut said = explicit_preference_rows(conn, user_id, scope)?;
-    said.extend(memory_rows(conn, user_id, scope, true, now)?);
+    // The learner's own words share one cap; Soul entries do not compete for it.
+    // What applies to this activity comes first, then the newest global words,
+    // so the cap and the budget take the least specific, oldest ones.
+    let mut said = memory_rows(conn, user_id, scope, true, now)?;
+    said.extend(explicit_preference_rows(conn, user_id, scope)?);
     said.extend(memory_rows(conn, user_id, "global", true, now)?);
+    let mut said = keep_new(said, |entry| entry.statement.as_str(), &seen);
     said.truncate(PROFILE_MAX_PREFERENCES);
+    remember(&mut seen, &said);
     let mut preferences = stated;
     preferences.extend(said);
 
-    let mut learned = memory_rows(conn, user_id, scope, false, now)?;
-    let mut global = memory_rows(conn, user_id, "global", false, now)?;
-    global.truncate(MAX_GLOBAL_MEMORIES);
-    let global_count = global.len();
+    // This activity's memories are selected before the global ones: they are the
+    // more specific list, so on a text collision the activity copy wins.
+    let observed = keep_new(observed, |entry| entry.statement.as_str(), &seen);
+    remember(&mut seen, &observed);
+    let mut learned = keep_new(memory_rows(conn, user_id, scope, false, now)?, |entry| entry.statement.as_str(), &seen);
     learned.truncate(MAX_MODULE_MEMORIES);
-    learned.extend(global);
+    remember(&mut seen, &learned);
+    // A support link proves provenance, not that the two statements are identical.
+    let mut global = keep_new(memory_rows(conn, user_id, "global", false, now)?, |entry| entry.statement.as_str(), &seen);
+    global.truncate(MAX_GLOBAL_MEMORIES);
+    remember(&mut seen, &global);
+    // Prompt order stays observed, global, activity: the cross-subject ones sit
+    // before this activity's, so the budget takes the activity's memory first.
     let mut memories = observed;
+    memories.extend(global);
     memories.extend(learned);
 
     let weak_skills = weak_skill_rows(conn, user_id, scope.trim_start_matches("activity:"))?;
     let recent_signals = recent_signals_for_activity(conn, now, scope.trim_start_matches("activity:"))?;
-    let teaching_notes = crate::coach::teaching_note_lines(conn)?;
+    let recent_signals = keep_new(recent_signals, |entry| entry.statement.as_str(), &seen);
+    let teaching_notes = keep_new(crate::coach::teaching_note_lines(conn)?, |note| note.as_str(), &seen);
     let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, teaching_notes };
-    Ok(fit(profile, PROFILE_TOKEN_BUDGET, global_count))
+    Ok(fit(profile, PROFILE_TOKEN_BUDGET))
 }
 
 fn tokens(profile: &LearnerProfileSnapshot) -> u32 {
     estimate_tokens(&serde_json::to_string(profile).unwrap_or_default())
 }
 
-/// Deterministic shrink to the budget: recent signals go first (the least
-/// certain entries), teaching notes, non-global memories, weak skills and
-/// preferences. The trailing global memories survive until all other lists
-/// are exhausted. Within each group, remove the lowest-priority tail first.
-fn fit(mut profile: LearnerProfileSnapshot, budget: u32, global_count: usize) -> LearnerProfileSnapshot {
+/// Deterministic shrink to the budget, by authority: what the system guessed
+/// goes before what the learner said. Recent signals first (the least certain
+/// entries), then teaching notes, inferred memories, weak skills, and the
+/// learner's own preferences last, with their Soul settings at the very head.
+/// Within each list, the lowest-priority tail goes first.
+fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapshot {
     while tokens(&profile) > budget {
         if profile.recent_signals.pop().is_none()
             && profile.teaching_notes.pop().is_none()
-            && pop_before_globals(&mut profile.memories, global_count).is_none()
+            && profile.memories.pop().is_none()
             && profile.weak_skills.pop().is_none()
             && profile.preferences.pop().is_none()
-            && profile.memories.pop().is_none()
         {
             break;
         }
     }
     profile
-}
-
-fn pop_before_globals(memories: &mut Vec<ProfileStatement>, global_count: usize) -> Option<ProfileStatement> {
-    memories.len().checked_sub(global_count + 1).map(|index| memories.remove(index))
 }
 
 fn accept(statement: String) -> Option<String> {
@@ -203,7 +216,7 @@ fn explicit_preference_rows(conn: &Connection, user_id: &str, scope: &str) -> Db
         "SELECT preference_key,scope,value_json FROM explicit_user_preferences
          WHERE user_id=?1 AND status='active' AND scope IN ('global',?2)
            AND preference_key NOT LIKE 'soul.%'
-         ORDER BY preference_key,scope",
+         ORDER BY scope='global', julianday(updated_at) DESC, preference_key",
     )?;
     let rows = query.query_map(params![user_id, scope], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
@@ -216,9 +229,38 @@ fn explicit_preference_rows(conn: &Connection, user_id: &str, scope: &str) -> Db
             Value::String(text) => text,
             other => other.to_string(),
         };
-        out.extend(statement(&format!("preference:{scope}:{key}"), format!("{key}: {rendered}")));
+        let text = if is_free_text_key(&key) { rendered } else { format!("{key}: {rendered}") };
+        out.extend(statement(&format!("preference:{scope}:{key}"), text));
     }
     Ok(out)
+}
+
+/// Free-text preferences read as their bare value: the storage key means nothing to the coach.
+fn is_free_text_key(key: &str) -> bool {
+    key.starts_with("coach.teaching.") || key.starts_with(USER_NOTE_PREFERENCE_PREFIX)
+}
+
+/// The text's letters and digits, lowercased: what makes two statements the same.
+pub(crate) fn identity(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// Whether `text` is new: not already in `seen`, and not an earlier entry of
+/// this list. Text without letters or digits is never a duplicate.
+fn is_new(text: &str, seen: &HashSet<String>, within: &mut HashSet<String>) -> bool {
+    let key = identity(text);
+    key.is_empty() || (!seen.contains(&key) && within.insert(key))
+}
+
+/// Drops the entries whose text was already kept by a more authoritative list.
+fn keep_new<T>(entries: Vec<T>, text: impl Fn(&T) -> &str, seen: &HashSet<String>) -> Vec<T> {
+    let mut within = HashSet::new();
+    entries.into_iter().filter(|entry| is_new(text(entry), seen, &mut within)).collect()
+}
+
+/// Records the identities of the entries a list actually kept.
+fn remember(seen: &mut HashSet<String>, kept: &[ProfileStatement]) {
+    seen.extend(kept.iter().map(|entry| identity(&entry.statement)));
 }
 
 /// Active, unexpired, normal-sensitivity reading memories. `explicit` selects
@@ -229,7 +271,7 @@ fn memory_rows(conn: &Connection, user_id: &str, scope: &str, explicit: bool, no
     let mut query = conn.prepare(
         "SELECT id,content FROM memory_items
          WHERE user_id=?1 AND scope=?2 AND status='active' AND sensitivity='normal'
-           AND source_class != 'predicted'
+           AND source_class != 'predicted' AND (subject_key IS NULL OR scope = 'global')
            AND (source_class='user_explicit')=?3
            AND (valid_to IS NULL OR valid_to>?4)
          ORDER BY CASE namespace
@@ -306,12 +348,12 @@ mod tests {
             ..Default::default()
         };
         let lists = |p: &LearnerProfileSnapshot| (p.recent_signals.len(), p.memories.len(), p.weak_skills.len(), p.preferences.len());
-        assert_eq!(lists(&fit(full.clone(), u32::MAX, 0)), (2, 1, 1, 1));
+        assert_eq!(lists(&fit(full.clone(), u32::MAX)), (2, 1, 1, 1));
 
         let mut shrinking = full;
         let mut seen = vec![lists(&shrinking)];
         for budget in (0..tokens(&shrinking)).rev() {
-            shrinking = fit(shrinking, budget, 0);
+            shrinking = fit(shrinking, budget);
             if seen.last() != Some(&lists(&shrinking)) {
                 seen.push(lists(&shrinking));
             }

@@ -77,6 +77,12 @@ test('a reviewed word with no due time is still a new word, not a scheduled one'
   assert.deepEqual(filterVocabRows([stranded], { filter: 'fresh', nowMs: NOW }).map((item) => item.id), ['stranded'])
 })
 
+test('an overdue imported word is classified as due even without a last review date', () => {
+  const imported = word('imported', { dueAt: NOW - DAY })
+  assert.equal(vocabStatus(imported, NOW), 'due')
+  assert.deepEqual(vocabCounts([imported], NOW), { total: 1, due: 1, fresh: 0 })
+})
+
 test('dueLabel returns the trail text and formats the ISO date part without timezone shifts', () => {
   assert.equal(dueLabel(dueWord('due', NOW - HOUR), NOW), '待复习')
   assert.equal(dueLabel(freshWord('fresh', 'alpha'), NOW), '新词')

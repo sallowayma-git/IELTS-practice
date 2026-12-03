@@ -1,4 +1,4 @@
-//! Regression coverage for the SQLite-owned history retention policy.
+//! Regression coverage for full history retention and explicit deletion.
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::AttemptRecord;
@@ -7,7 +7,7 @@ use tempfile::tempdir;
 
 use ielts_db::{
     clear_history, delete_attempt, delete_history_attempts, get_history_retention_policy,
-    import_asset_payload_file, migrate, open_connection, restore_legacy_history_retention_policy,
+    import_asset_payload_file, migrate, open_connection,
     set_history_retention_policy, submit_reading_attempt, upsert_attempt, DbOpenOptions,
     ReadingSubmitCommand,
 };
@@ -130,39 +130,30 @@ fn submit_terminal_reading(conn: &rusqlite::Connection, attempt_id: &str, key: &
 }
 
 #[test]
-fn fifty_limit_prunes_the_fifty_first_terminal_write_but_keeps_open_work() {
+fn an_existing_finite_policy_keeps_all_history_after_submission() {
     let (dir, conn) = open_db();
     insert_answerable_asset(&dir, &conn);
-    for index in 0..50 {
+    for index in 0..500 {
         upsert_attempt(&conn, &terminal_attempt(&format!("seed-{index:03}"))).unwrap();
     }
     upsert_attempt(&conn, &open_attempt("draft-kept", AttemptStatus::Draft)).unwrap();
     upsert_attempt(&conn, &open_attempt("active-kept", AttemptStatus::Active)).unwrap();
 
-    let set = set_history_retention_policy(&conn, Some(50)).unwrap();
-    assert_eq!(set.pruned_attempt_count, 0);
-    assert_eq!(set.policy.max_terminal_attempts, Some(50));
+    conn.execute("UPDATE history_retention_policy SET max_terminal_attempts = 50", [])
+        .unwrap();
 
-    submit_terminal_reading(&conn, "reading-51", "retention-submit-51");
+    submit_terminal_reading(&conn, "reading-501", "retention-submit-501");
 
-    assert_eq!(terminal_count(&conn), 50);
-    assert!(attempt_exists(&conn, "reading-51"));
-    assert!(!attempt_exists(&conn, "seed-000"));
+    assert_eq!(terminal_count(&conn), 501);
+    assert!(attempt_exists(&conn, "reading-501"));
+    assert!(attempt_exists(&conn, "seed-000"));
     assert!(attempt_exists(&conn, "draft-kept"));
     assert!(attempt_exists(&conn, "active-kept"));
 }
 
 #[test]
 fn unlimited_policy_disables_automatic_cleanup_and_rejects_invalid_finite_limits() {
-    let (dir, conn) = open_db();
-    insert_answerable_asset(&dir, &conn);
-    for index in 0..50 {
-        upsert_attempt(&conn, &terminal_attempt(&format!("seed-{index:03}"))).unwrap();
-    }
-    set_history_retention_policy(&conn, Some(50)).unwrap();
-    submit_terminal_reading(&conn, "reading-limited", "retention-limited");
-    assert_eq!(terminal_count(&conn), 50);
-
+    let (_dir, conn) = open_db();
     let unlimited = set_history_retention_policy(&conn, None).unwrap();
     assert_eq!(unlimited.policy.max_terminal_attempts, None);
     assert!(serde_json::to_value(&unlimited.policy)
@@ -175,17 +166,13 @@ fn unlimited_policy_disables_automatic_cleanup_and_rejects_invalid_finite_limits
             .max_terminal_attempts,
         None
     );
-    submit_terminal_reading(&conn, "reading-unlimited", "retention-unlimited");
-    assert_eq!(terminal_count(&conn), 51);
-    assert!(attempt_exists(&conn, "reading-unlimited"));
-
-    for invalid in [Some(49), Some(51), Some(501)] {
+    for invalid in [Some(50), Some(51), Some(500)] {
         assert!(set_history_retention_policy(&conn, invalid).is_err());
     }
 }
 
 #[test]
-fn v8_migration_moves_the_legacy_history_limit_without_leaving_a_mirror() {
+fn a_migrated_legacy_limit_cannot_enable_retention() {
     let (_dir, mut conn) = open_v7();
     // A real historical schema, not the latest database with its version erased.
     conn.execute_batch(
@@ -200,7 +187,7 @@ fn v8_migration_moves_the_legacy_history_limit_without_leaving_a_mirror() {
         get_history_retention_policy(&conn)
             .unwrap()
             .max_terminal_attempts,
-        Some(150)
+        None
     );
     let legacy_rows: i64 = conn
         .query_row(
@@ -210,60 +197,6 @@ fn v8_migration_moves_the_legacy_history_limit_without_leaving_a_mirror() {
         )
         .unwrap();
     assert_eq!(legacy_rows, 0);
-}
-
-#[test]
-fn v8_migration_rejects_lossy_legacy_history_limits() {
-    for raw_limit in [r#""150abc""#, r#""150.5""#, r#"" 150 ""#, "150abc", "150.5"] {
-        let (_dir, mut conn) = open_v7();
-        conn.execute(
-            "INSERT INTO settings(namespace, key, value_json, updated_at)
-             VALUES ('app', 'history_limit', ?1, '2026-01-01T00:00:00Z')",
-            [raw_limit],
-        )
-        .unwrap();
-
-        migrate(&mut conn).unwrap();
-
-        assert_eq!(
-            get_history_retention_policy(&conn)
-                .unwrap()
-                .max_terminal_attempts,
-            None,
-            "legacy payload {raw_limit:?} must not be coerced into a policy; the untouched default is unlimited (0027)"
-        );
-    }
-}
-
-#[test]
-fn legacy_backup_restore_uses_the_same_strict_history_limit_parser() {
-    for raw_limit in [r#""150abc""#, r#""150.5""#, r#"" 150 ""#] {
-        let (_dir, conn) = open_db();
-        conn.execute(
-            "INSERT INTO settings(namespace, key, value_json, updated_at)
-             VALUES ('app', 'history_limit', ?1, '2026-01-01T00:00:00Z')",
-            [raw_limit],
-        )
-        .unwrap();
-
-        restore_legacy_history_retention_policy(&conn).unwrap();
-
-        assert_eq!(
-            get_history_retention_policy(&conn)
-                .unwrap()
-                .max_terminal_attempts,
-            None,
-            "legacy backup payload {raw_limit:?} must not be coerced into a policy; the untouched default is unlimited (0027)"
-        );
-        let legacy_rows: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM settings WHERE namespace = 'app' AND key = 'history_limit'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(legacy_rows, 0);
-    }
 }
 
 #[test]
@@ -524,28 +457,14 @@ fn coach_run_receipt_redacts_snapshot_with_noncanonical_scope() {
 }
 
 #[test]
-fn bulk_clear_and_prune_redact_coach_requests() {
-    for operation in ["bulk", "clear", "prune"] {
+fn bulk_delete_and_clear_redact_coach_requests() {
+    for operation in ["bulk", "clear"] {
         let (_dir, conn) = open_db();
         upsert_attempt(&conn, &terminal_attempt("old")).unwrap();
         insert_coach_request(&conn, "old", "old");
         match operation {
             "bulk" => assert_eq!(delete_history_attempts(&conn, &["old".into()]).unwrap(), 1),
             "clear" => assert_eq!(clear_history(&conn, None).unwrap(), 1),
-            "prune" => {
-                for index in 0..50 {
-                    let mut attempt = terminal_attempt(&format!("new-{index:02}"));
-                    attempt.started_at = "2026-01-01T00:00:00Z".into();
-                    attempt.completed_at = Some("2026-01-01T00:00:00Z".into());
-                    upsert_attempt(&conn, &attempt).unwrap();
-                }
-                assert_eq!(
-                    set_history_retention_policy(&conn, Some(50))
-                        .unwrap()
-                        .pruned_attempt_count,
-                    1
-                );
-            }
             _ => unreachable!(),
         }
         assert!(!attempt_exists(&conn, "old"));

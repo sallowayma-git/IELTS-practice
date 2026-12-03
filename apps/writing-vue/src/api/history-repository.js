@@ -12,7 +12,8 @@ const LIST_HISTORY_UI_MAX = 200
  * @param {object} query
  */
 export async function listHistory(query = {}) {
-  const response = await invokeCommand('list_history', {
+  const command = query.canonicalAttempts ? 'list_history_attempts' : 'list_history'
+  const response = await invokeCommand(command, {
     query: {
       activity: query.activity || null,
       limit: query.limit ?? 20,
@@ -26,7 +27,7 @@ export async function listHistory(query = {}) {
       taskType: query.taskType ?? query.task_type ?? null
     }
   })
-  const page = unwrapCommandResponse(response, 'list_history')
+  const page = unwrapCommandResponse(response, command)
   return {
     source: 'tauri',
     items: (page?.items || []).map(normalizeHistoryViewModel),
@@ -84,6 +85,11 @@ export async function getHistoryDetail(attemptId) {
     source: 'tauri',
     detail: unwrapCommandResponse(response, 'get_history_detail')
   }
+}
+
+export async function getQuestionHistoryStatistics() {
+  const response = await invokeCommand('history_question_statistics')
+  return unwrapCommandResponse(response, 'history_question_statistics') || []
 }
 
 export async function getWritingHistoryStatistics(range = 'all') {

@@ -7,6 +7,7 @@
 
       <div class="dialog-body">
         <p class="history-dialog__message">{{ message }}</p>
+        <p>套题按整套删除；进行中的套题会保留。</p>
         <input
           v-if="mode === 'all'"
           v-model="typed"

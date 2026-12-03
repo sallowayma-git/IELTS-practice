@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-coach-notebook-preference-queue"
+description = "Enables the coach_notebook_preference_queue command without any pre-configured scope."
+commands.allow = ["coach_notebook_preference_queue"]
+
+[[permission]]
+identifier = "deny-coach-notebook-preference-queue"
+description = "Denies the coach_notebook_preference_queue command without any pre-configured scope."
+commands.deny = ["coach_notebook_preference_queue"]

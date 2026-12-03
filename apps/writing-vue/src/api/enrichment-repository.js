@@ -39,8 +39,13 @@ export async function listVocab(limit = 100, offset = 0) {
   return { source: 'tauri', items: unwrapCommandResponse(response, 'vocab_list') || [] }
 }
 
-export async function reviewVocab(itemId, grade) {
-  const response = await invokeCommand('vocab_review', { cmd: { itemId, grade } })
+export async function deleteVocab(id) {
+  const response = await invokeCommand('vocab_delete', { id })
+  return Boolean(unwrapCommandResponse(response, 'vocab_delete'))
+}
+
+export async function reviewVocab(itemId, grade, intraGrades = null, listId = null, requestId = null) {
+  const response = await invokeCommand('vocab_review', { cmd: { itemId, grade }, intraGrades, listId, requestId })
   return { source: 'tauri', item: unwrapCommandResponse(response, 'vocab_review') }
 }
 
@@ -66,6 +71,7 @@ export const enrichmentRepository = {
   lookupDictionary,
   upsertVocab,
   listVocab,
+  deleteVocab,
   reviewVocab,
   ensureCoachThread,
   listCoachMessages,

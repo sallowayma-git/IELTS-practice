@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-initialize-core"
+description = "Enables the vocab_initialize_core command without any pre-configured scope."
+commands.allow = ["vocab_initialize_core"]
+
+[[permission]]
+identifier = "deny-vocab-initialize-core"
+description = "Denies the vocab_initialize_core command without any pre-configured scope."
+commands.deny = ["vocab_initialize_core"]

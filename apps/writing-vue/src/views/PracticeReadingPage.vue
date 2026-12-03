@@ -11,8 +11,8 @@
     <UnifiedExamHeader
       :title="pageTitle"
       :subtitle="headerSummary"
-      :show-timer="Boolean(payload) && !materialMode"
-      :timer-text="formattedTimer"
+      :show-timer="Boolean(payload) && !materialMode && !vocabularySourceMode"
+      :timer-text="embeddedSuiteReview && submission ? formatDuration(submission.duration) : formattedTimer"
       :timer-running="timerRunning"
       :review-mode="reviewMode"
       :note-count="noteEntries.length"
@@ -24,7 +24,11 @@
       @toggle-notes="noteDrawerOpen = !noteDrawerOpen"
       @toggle-options="toggleSettingsPanel"
     >
-      <template v-if="materialMode" #heading><strong>{{ pageTitle }}</strong></template>
+      <template v-if="materialMode || vocabularySourceMode" #heading><strong>{{ pageTitle }}</strong></template>
+      <template #extra-controls>
+        <button v-if="readingVocabAsset" class="btn-text" type="button" aria-haspopup="dialog"
+          @click="openReadingVocabulary">阅读生词</button>
+      </template>
       <template v-if="materialMode" #controls>
         <button v-if="readerState" class="btn-text" type="button" :disabled="Boolean(readerProgressBusy)" @click="saveReaderPosition">
           {{ readerProgressBusy === 'save' ? '正在保存…' : '保存位置' }}
@@ -36,9 +40,23 @@
         <span v-else-if="readerState" role="status">{{ readerProgressMessage }}</span>
         <label>字号 <select :value="fontSize" @change="selectFontSize($event.target.value)"><option value="small">小</option><option value="normal">中</option><option value="large">大</option></select></label>
         <button class="btn-text" type="button" @click="setDarkMode(!darkMode)">{{ darkMode ? '浅色' : '深色' }}</button>
-        <button class="btn-text" type="button" @click="handleLeave">返回阅读题库</button>
+        <button v-if="vocabularySourceMode" class="btn-text" type="button" :disabled="readingVocabExporting"
+          @click="exportReadingSourceVocabulary">导出本篇生词 TXT</button>
+        <button class="btn-text" type="button" @click="handleLeave">{{ vocabularySourceMode ? '返回阅读生词' : historyBack ? '返回历史' : '返回阅读题库' }}</button>
       </template>
     </UnifiedExamHeader>
+
+    <div v-if="vocabularySourceMode && !materialMode" class="reading-vocab-source-back">
+      <button type="button" class="btn-text" @click="handleLeave">返回阅读生词</button>
+      <button type="button" class="btn-text" :disabled="readingVocabExporting"
+        @click="exportReadingSourceVocabulary">导出本篇生词 TXT</button>
+    </div>
+    <p v-if="vocabularySourceMode && readingVocabExportStatus" class="reading-vocab-source-back" role="status">{{ readingVocabExportStatus }}</p>
+    <p v-if="readingVocabLocateStatus" class="reading-vocab-source-back" role="status">{{ readingVocabLocateStatus }}</p>
+    <dialog ref="readingVocabDialog" class="reading-vocabulary-dialog" aria-labelledby="reading-sources-title" @close="readingVocabOpen = false">
+      <ReadingVocabularySources v-if="readingVocabOpen && readingVocabAsset" :key="readingVocabAsset.id" :embedded-asset="readingVocabAsset"
+        @close="readingVocabDialog?.close()" @changed="hydrateVocabularyOccurrences" @locate="locateInCurrentArticle" />
+    </dialog>
 
     <div ref="settingsPanel" @keydown="handleSettingsDialogKeydown">
       <UnifiedOptionsPanel
@@ -78,23 +96,7 @@
           <p v-if="readingCoachSettingError" class="settings-hint" role="alert">{{ readingCoachSettingError }}</p>
         </div>
         <div v-if="activeSuiteSessionId" class="settings-section" id="suite-flow-mode-section">
-          <h3 class="settings-title">套题流程模式</h3>
-          <div class="settings-options">
-            <button
-              class="settings-option"
-              type="button"
-              data-suite-flow-mode="auto"
-              :class="{ active: suiteAutoAdvance === true }"
-              @click="setSuiteAutoAdvance(true)"
-            >自动跳转下一篇</button>
-            <button
-              class="settings-option"
-              type="button"
-              data-suite-flow-mode="manual"
-              :class="{ active: suiteAutoAdvance === false }"
-              @click="setSuiteAutoAdvance(false)"
-            >提交后停留回看</button>
-          </div>
+          <h3 class="settings-title">{{ suiteModeLabel }}</h3><p>本次模式已固定，退出后可继续。</p>
         </div>
         <template #actions>
           <button
@@ -135,11 +137,13 @@
       :visible="selectionToolbarVisible"
       :position="selectionToolbarStyle"
       :can-remove="selectionHasMark"
+      :can-lookup="Boolean(selectionVocabTerm)"
       @hold="keepSelectionToolbar = $event"
       @note="applySelectionNote"
       @remove="removeSelectionHighlight"
       :can-ask-coach="canAskCoachFromSelection"
       @highlight="applySelectionHighlight('highlight')"
+      @lookup="lookupSelectionWord"
       @ask-coach="askCoachFromSelection"
     />
 
@@ -161,7 +165,7 @@
     <p v-if="error" class="runified-status is-error" role="alert">
       <span>{{ error }}</span>
       <button class="btn-text" type="button" :disabled="loading || localRecordLoading" @click="loadAsset">重试</button>
-      <router-link v-if="localRecord" :to="returnRoute">返回题库</router-link>
+      <button v-if="localRecord || reviewMode || historyBack" class="btn-text" type="button" @click="handleLeave">{{ returnLabel }}</button>
     </p>
     <p v-else-if="submitError" class="runified-status is-error" role="alert">{{ submitError }}</p>
     <p v-else-if="highlightRestoreWarning" class="runified-status is-error" role="status">{{ highlightRestoreWarning }}</p>
@@ -176,6 +180,16 @@
     <p v-if="loading || localRecordLoading" class="runified-status" role="status" aria-live="polite" aria-busy="true">正在加载阅读内容…</p>
     <p v-else-if="!asset && !error" class="runified-status" role="status">未找到阅读题目，返回练习库重新选择资源。</p>
 
+    <nav v-if="suiteSession" class="runified-status suite-navigation" aria-label="套题篇章">
+      <strong>{{ suiteModeLabel }}</strong>
+      <button v-for="(entry, index) in suiteSequence" :key="entry.assetId" class="btn-text" :aria-current="index === currentSuitePassageIndex ? 'page' : undefined" :disabled="!canOpenSuiteEntry(entry, index) || submitting" @click="openSuitePart({ assetId: entry.assetId, sessionId: entry.status === 'submitted' ? entry.attemptId : null, index })">{{ entry.category }} {{ entry.status === 'submitted' ? '· 回顾' : '' }}</button>
+      <router-link :to="{ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId } }">{{ suiteSession.status === 'completed' ? '整套结果' : '保存并退出' }}</router-link>
+    </nav>
+    <div v-if="suiteSession?.workflow && !timerRunning && !reviewMode && examReady && !loading" class="suite-pause-cover" role="status">
+      <strong>{{ timerExpired ? '答题时间已到' : '练习已暂停' }}</strong>
+      <p>{{ timerExpired ? '作答已锁定，请提交整套试卷。提交失败可在这里重试。' : '暂停期间不计时，作答已保留。' }}</p>
+      <button class="btn btn-primary" :disabled="submitting" @click="timerExpired ? submitAnswers() : toggleTimer()">{{ timerExpired ? '提交整套试卷' : '继续作答' }}</button>
+    </div>
     <p class="sr-only" aria-live="polite">{{ dragInteractionStatus }}</p>
 
     <div
@@ -183,6 +197,7 @@
       ref="shellRef"
       class="shell"
       :class="{ 'review-mode': reviewMode, 'memorize-mode': isMemorizeMode }"
+      :inert="(!materialMode && !examReady) || (suiteSession?.workflow && !timerRunning && !reviewMode) ? true : undefined"
       data-practice-reading-page
       @click="handleWorkspaceClick"
       @keydown="handleWorkspaceKeydown"
@@ -263,7 +278,7 @@
           :format-review-answer="formatReviewAnswer"
           :get-legacy-result-class="getLegacyResultClass"
           :get-review-label="getReviewLabel"
-          :attempt-review-enabled="featureFlags.readingAttemptReviewV1"
+          :attempt-review-enabled="featureFlags.readingAttemptReviewV1 && !embeddedSuiteReview"
           :attempt-review-loading="attemptReviewLoading"
           :attempt-review-available="Boolean(attemptReviewComparison)"
           :attempt-review-comparison="attemptReviewComparison"
@@ -285,7 +300,7 @@
     </div>
 
     <ReadingCoachPanel
-      v-if="readingCoachEnabled && !materialMode"
+      v-if="readingCoachEnabled && !materialMode && !vocabularySourceMode"
       :submission="submission"
       :reading-coach-open="readingCoachOpen"
       :coach-loading="coachLoading"
@@ -327,7 +342,7 @@
     <UnifiedPracticeNav
       v-if="!loading && !localRecordLoading && asset && payload && !materialMode && (!localRecord || examReady)"
       :question-order="idictationSections?.[idictationPart - 1]?.questionIds || payload.questionOrder || []"
-      :display-map="payload.questionDisplayMap || {}"
+      :display-map="suiteDisplayMap || payload.questionDisplayMap || {}"
       :category="idictationExam ? `P${idictationPart}` : navCategory"
       :sections="idictationSections"
       :has-answer="hasAnswer"
@@ -375,6 +390,15 @@ import UnifiedExamHeader from '@/modules/reading-unified/components/UnifiedExamH
 import UnifiedNotes from '@/modules/reading-unified/components/UnifiedNotes.vue'
 import UnifiedOptionsPanel from '@/modules/reading-unified/components/UnifiedOptionsPanel.vue'
 import UnifiedSelectionBar from '@/modules/reading-unified/components/UnifiedSelectionBar.vue'
+import { historyReturnPath, returnToHistory } from '@/modules/history/return.js'
+import { downloadTextFile } from '@/modules/history/export.js'
+import { listVocab } from '@/api/enrichment-repository.js'
+import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
+import ReadingVocabularySources from '@/modules/vocabulary/components/ReadingVocabularySources.vue'
+import { hasLegacyReadingSource, readingVocabularyTxtFilename } from '@/modules/vocabulary/readingVocabShelf.js'
+import {
+  formatReadingVocabTxt, readReadingVocabSources, readingVocabSourceItemIds, readingVocabSourceKey, rememberReadingVocabSource
+} from '@/modules/vocabulary/readingVocabOccurrences.js'
 import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPracticeNav.vue'
 import { useMarkedQuestions } from '@/modules/reading-unified/composables/useMarkedQuestions.js'
 import { useUnifiedDisplay } from '@/modules/reading-unified/composables/useUnifiedDisplay.js'
@@ -397,6 +421,8 @@ import { useReadingTimer } from '@/modules/practice-reading/useReadingTimer'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
 import { useReadingAttempt } from '@/modules/practice-reading/useReadingAttempt'
 import { useReadingUiPreferences } from '@/modules/practice-reading/useReadingUiPreferences'
+import { suiteWorkflow } from '@/api/suite-workflow.js'
+import { projectSuiteHtml } from '@/modules/practice-reading/suiteNumbering.js'
 import { useReadingInteractions } from '@/modules/practice-reading/useReadingInteractions'
 import {
   escapeCss,
@@ -430,7 +456,10 @@ const coachSelectionActions = [
   { id: 'find_paraphrases', label: '同义替换' }
 ]
 
+const emit = defineEmits(['suite-review-part'])
 const props = defineProps({
+  embeddedSuiteReview: {type: Boolean, default: false},
+  reviewDisplayMap: {type: Object, default: null},
   assetId: {
     type: String,
     required: true
@@ -456,6 +485,49 @@ const {
   clearReadingAssetError,
   clearReadingAsset
 } = useReadingAsset()
+const vocabularySourceMode = computed(() => route.query.readingVocabulary === '1' && !props.embeddedSuiteReview)
+const readingVocabExporting = ref(false)
+const readingVocabExportStatus = ref('')
+const readingVocabDialog = ref(null)
+const readingVocabOpen = ref(false)
+const readingVocabLocateStatus = ref('')
+const readingVocabAsset = computed(() => !props.embeddedSuiteReview && !loading.value && asset.value && payload.value
+  ? { id: asset.value.id, title: pageTitle.value } : null)
+
+function openReadingVocabulary() {
+  readingVocabLocateStatus.value = ''
+  readingVocabOpen.value = true
+  readingVocabDialog.value?.showModal()
+}
+
+async function locateInCurrentArticle(id) {
+  readingVocabDialog.value?.close()
+  await hydrateVocabularyOccurrences()
+  readingVocabLocateStatus.value = locateVocabularyOccurrence(id) ? '' : '当前原文无法定位这一处高亮。'
+}
+
+async function exportReadingSourceVocabulary() {
+  if (readingVocabExporting.value) return
+  readingVocabExporting.value = true
+  readingVocabExportStatus.value = ''
+  try {
+    const assetId = asset.value?.id || props.assetId
+    const [items, sources] = await Promise.all([
+      loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items, 500),
+      readReadingVocabSources()
+    ])
+    const source = sources[readingVocabSourceKey('reading', assetId)]
+    const ids = readingVocabSourceItemIds(source)
+    const selected = items.filter(item => ids.has(item.id) || hasLegacyReadingSource(item, assetId, source))
+    const content = formatReadingVocabTxt(selected)
+    if (content) downloadTextFile(readingVocabularyTxtFilename(asset.value?.title || source?.sourceTitle || assetId), content, 'text/plain;charset=utf-8')
+    else readingVocabExportStatus.value = '本篇还没有阅读生词。'
+  } catch {
+    readingVocabExportStatus.value = '暂时无法导出本篇生词。'
+  } finally {
+    readingVocabExporting.value = false
+  }
+}
 const materialMode = computed(() => {
   const current = String(props.assetId || route.params.assetId || '').trim()
   return isIdictationMaterial(current) || (asset.value?.id === current && payload.value?.practiceKind === 'material')
@@ -469,13 +541,13 @@ const idictationSections = computed(() => idictationExam.value && payload.value
   : null)
 const visiblePassageBlocks = computed(() => {
   const blocks = payload.value?.passage?.blocks || []
-  return idictationExam.value ? blocks.filter(block => block.blockId === `part-${idictationPart.value}`) : blocks
+  return idictationExam.value ? blocks.filter(block => block.blockId === `part-${idictationPart.value}`) : blocks.map(block => ({ ...block, html: suiteHtml(block.html || block.bodyHtml) }))
 })
 const visibleQuestionPayload = computed(() => idictationExam.value && payload.value
   ? { ...payload.value,
     questionOrder: idictationSections.value[idictationPart.value - 1].questionIds,
     questionGroups: payload.value.questionGroups.filter(group => group.section === idictationPart.value) }
-  : payload.value)
+  : payload.value && { ...payload.value, questionGroups: payload.value.questionGroups.map(group => ({ ...group, leadHtml: suiteHtml(group.leadHtml), bodyHtml: suiteHtml(group.bodyHtml, true) })) })
 async function openReadingPart(part) {
   if (!idictationExam.value) return openSuitePart(part)
   if (![1, 2, 3].includes(part)) return
@@ -654,12 +726,13 @@ let nativeControls = null
 const draftQueue = useDraftSaveQueue(writeTauriDraft)
 const { error: draftError, saving: draftSaving } = draftQueue
 useDraftLeaveGuard(async () => {
+  if (props.embeddedSuiteReview || suiteSession.value?.status === 'completed') return true
   if (!canWriteDraft()) return
   if (submitting.value) return false
-  if (activeSuiteSessionId.value || isEndlessMode.value) return draftQueue.flush()
+  if (isEndlessMode.value) return draftQueue.flush()
   const wasRunning = timerRunning.value
   stopPracticeTimer()
-  const saved = await (tauriAttemptId ? draftQueue.save() : draftQueue.flush())
+  const saved = await (activeSuiteSessionId.value || tauriAttemptId ? draftQueue.save() : draftQueue.flush())
   if (!saved && wasRunning) startPracticeTimer()
   return saved
 }, (to, from) => to.path !== from.path ||
@@ -698,6 +771,10 @@ const activeSuiteSessionId = computed(() => {
   return fromProp || String(fromQuery || '').trim()
 })
 const pageTitle = computed(() => payload.value?.meta?.title || asset.value?.title || '阅读练习')
+watch(() => readingVocabAsset.value?.id, () => {
+  readingVocabDialog.value?.close()
+  readingVocabLocateStatus.value = ''
+})
 function readRouteQueryValue(key) {
   const value = route.query?.[key]
   return Array.isArray(value) ? value[0] : value
@@ -748,7 +825,8 @@ const headerSummary = computed(() => {
   if (materialMode.value) return '爱听写精读 · 原文与逐句翻译'
   if (!payload.value) return '正在准备阅读练习…'
   const category = payload.value.meta?.category || asset.value?.category || '阅读'
-  const questionCount = Number(payload.value.questionCount ?? payload.value.questionOrder?.length) || 0
+  const questionCount = suiteSession.value?.workflow?.passages[currentSuitePassageIndex.value]?.questionCount
+    ?? (Number(payload.value.questionCount ?? payload.value.questionOrder?.length) || 0)
   const mode = activeSuiteSessionId.value
     ? '套题练习'
     : (isEndlessMode.value ? '无尽练习' : (isMemorizeMode.value ? '背题模式' : '单篇练习'))
@@ -759,9 +837,10 @@ const returnRoute = computed(() => (
     ? { name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId.value } }
     : { name: 'PracticeLibrary' }
 ))
-const returnLabel = computed(() => (activeSuiteSessionId.value ? '返回套题进度' : '返回练习库'))
+const historyBack = computed(() => historyReturnPath(route))
+const returnLabel = computed(() => (vocabularySourceMode.value ? '返回阅读生词' : historyBack.value ? '返回历史' : activeSuiteSessionId.value ? '返回套题进度' : '返回练习库'))
 const replaySessionId = computed(() => String(props.sessionId || route.params.sessionId || '').trim())
-const reviewMode = computed(() => Boolean(replaySessionId.value || submission.value))
+const reviewMode = computed(() => Boolean(vocabularySourceMode.value || replaySessionId.value || submission.value))
 watch(submission, ready => { if (ready) void loadStudyMaterial() })
 const readOnlyMode = computed(() => materialMode.value || reviewMode.value || isMemorizeMode.value)
 const {
@@ -803,6 +882,7 @@ const {
   setReadOnlyDomControls
 } = useReadingInteractions({
   payloadSource: () => payload.value,
+  displayMapSource: () => suiteDisplayMap.value,
   readOnlyModeSource: readOnlyMode,
   getAnswerValue,
   getRawAnswer,
@@ -837,6 +917,7 @@ watch(
 )
 const {
   timerRunning,
+  timerExpired,
   suiteTimerState,
   formattedTimer,
   applySuiteTimerState,
@@ -926,6 +1007,7 @@ const {
 const canAskCoachFromSelection = computed(() => Boolean(submission.value) && readingCoachEnabled.value)
 const {
   selectionToolbarVisible,
+  selectionVocabTerm,
   selectionToolbarStyle,
   selectionHasMark,
   keepSelectionToolbar,
@@ -940,13 +1022,18 @@ const {
   applySelectionNote,
   removeSelectionHighlight,
   saveDictionaryBubbleWord,
+  lookupSelectionWord,
   closeDictionaryBubble,
   attachHighlightDocumentListeners,
   detachHighlightDocumentListeners,
   hydrateHighlightsFromStore,
+  hydrateVocabularyOccurrences,
+  locateVocabularyOccurrence,
   getTextNodes
 } = useReadingHighlights({
   assetIdSource: () => asset.value?.id || props.assetId,
+  vocabularySourceTitle: () => pageTitle.value,
+  vocabularyOccurrenceId: () => typeof route.query.vocabularyOccurrence === 'string' ? route.query.vocabularyOccurrence : null,
   reviewModeSource: () => reviewMode.value || materialMode.value,
   getAttemptId: () => tauriAttemptId,
   ensureAttemptId: () => {
@@ -1020,7 +1107,7 @@ const partIndex = computed(() => {
 const subHeaderInstruction = computed(() => {
   const order = Array.isArray(payload.value?.questionOrder) ? payload.value.questionOrder : []
   const labels = order
-    .map((questionId) => Number(String(getDisplayLabel(questionId)).match(/\d+/)?.[0]))
+    .flatMap((questionId) => (String(getDisplayLabel(questionId)).match(/\d+/g) || []).map(Number))
     .filter((value) => Number.isFinite(value))
   if (!labels.length) return ''
   const first = Math.min(...labels)
@@ -1035,12 +1122,12 @@ const noteEntries = computed(() => (
 const primaryButtonLabel = computed(() => {
   if (submitting.value) return '提交中…'
   if (isMemorizeMode.value) return '退出背题'
-  if (reviewMode.value) return '已提交'
+  if (suiteSession.value?.workflow && suiteSession.value.flowMode === 'simulation') return '整套交卷'
   return '提交作答'
 })
 const primaryButtonDisabled = computed(() => {
   if (isMemorizeMode.value) return leaving.value
-  return !canSubmit.value
+  return !canSubmit.value || Boolean(suiteSession.value?.workflow && !reviewMode.value && !timerRunning.value)
 })
 const resetButtonDisabled = computed(() => {
   if (isMemorizeMode.value) return leaving.value
@@ -1105,8 +1192,8 @@ const currentSuitePassageIndex = computed(() => {
     || String(entry?.examId || '').trim() === currentAssetId
   ))
 })
-const canNavigateSuiteReviewPrev = computed(() => findSuiteReviewNavigationTarget('prev') !== null)
-const canNavigateSuiteReviewNext = computed(() => findSuiteReviewNavigationTarget('next') !== null)
+const canNavigateSuiteReviewPrev = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value - 1], currentSuitePassageIndex.value - 1))
+const canNavigateSuiteReviewNext = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value + 1], currentSuitePassageIndex.value + 1))
 // The other two parts of the bottom nav show suite passages; a submitted one
 // opens its review while this passage is itself in review.
 const suitePartSummaries = computed(() => {
@@ -1114,12 +1201,12 @@ const suitePartSummaries = computed(() => {
   const summaries = {}
   suiteSequence.value.forEach((entry, index) => {
     const sessionId = String(entry?.sessionId || entry?.attemptId || '').trim()
-    const total = Number(entry?.scoreInfo?.totalQuestions) || null
+    const total = suiteSession.value?.workflow?.passages[index]?.questionCount || Number(entry?.scoreInfo?.totalQuestions) || null
     summaries[`p${index + 1}`] = {
-      answeredCount: entry?.status === 'submitted' ? (total ?? 0) : 0,
+      answeredCount: suiteSession.value?.workflow?.passages[index]?.answeredCount ?? (entry?.status === 'submitted' ? (total ?? 0) : 0),
       total: total ?? undefined,
-      link: reviewMode.value && entry?.status === 'submitted' && sessionId
-        ? { assetId: entry.assetId, sessionId }
+      link: canOpenSuiteEntry(entry, index)
+        ? { assetId: entry.assetId, sessionId: entry.status === 'submitted' ? sessionId : null, index }
         : null
     }
   })
@@ -1213,7 +1300,7 @@ function resetAttemptReviewState() {
 }
 
 async function loadAttemptReviewComparison() {
-  if (!featureFlags.readingAttemptReviewV1 || !submission.value?.attemptId || !asset.value?.id) {
+  if (props.embeddedSuiteReview || !featureFlags.readingAttemptReviewV1 || !submission.value?.attemptId || !asset.value?.id) {
     resetAttemptReviewState()
     return
   }
@@ -1304,7 +1391,7 @@ watch(() => activeSuiteSessionId.value, () => {
   loadAsset()
 })
 
-watch(() => [readRouteQueryValue('mode'), readRouteQueryValue('practiceMode')], () => {
+watch([() => readRouteQueryValue('mode'), () => readRouteQueryValue('practiceMode')], () => {
   loadAsset()
 })
 
@@ -1373,6 +1460,15 @@ async function loadAsset() {
   try {
     let savedDraft = null
     let savedDetail = null
+    if (replaySessionId && !props.embeddedSuiteReview) {
+      const owner = activeSuiteSessionId.value || await suiteWorkflow.owner(replaySessionId)
+      if (!isCurrent()) return
+      if (owner) {
+        const paper=await practiceReadingSuite.get(owner)
+        const index=paper.sequence.findIndex(p=>p.attemptId===replaySessionId)
+        if (index>=0) {await router.replace({name:'PracticeReadingSuiteReview',params:{sessionId:owner},query:{suiteSessionId:owner,part:String(index),...(route.query.question ? {question:route.query.question}:{})}});return}
+      }
+    }
     if (isJiufenAsset(normalizedAssetId)) {
       if (replaySessionId) {
         savedDetail = await loadLocalCompletedDetail('reading', normalizedAssetId, replaySessionId).catch(failure => {
@@ -1391,6 +1487,11 @@ async function loadAsset() {
     localRecordLoading.value = false
     const data = await loadReadingAsset(normalizedAssetId)
     if (!isCurrent() || !data) return
+    if (vocabularySourceMode.value && isTauriRuntime()) {
+      void rememberReadingVocabSource(normalizedAssetId, pageTitle.value).catch(error => {
+        console.warn('Unable to save the reading vocabulary source visit', error)
+      })
+    }
     if (materialMode.value) {
       initializeReadingAnswers(data.payload)
       await nextTick()
@@ -1406,21 +1507,37 @@ async function loadAsset() {
         }
       }
       readingPassagePane.value?.restoreReadingPosition(readerState.value?.position)
+      if (vocabularySourceMode.value) restoreHighlightsFromRecords([])
       return
     }
-    examReady.value = true
     attachHighlightDocumentListeners()
+    if (vocabularySourceMode.value) {
+      initializeReadingAnswers(data.payload)
+      examReady.value = true
+      await nextTick()
+      if (!isCurrent()) return
+      setReadOnlyDomControls(true)
+      restoreHighlightsFromRecords([])
+      return
+    }
     if (isEndlessMode.value && !(await reconcileEndlessRoute(isCurrent))) {
       return
     }
     if (!isCurrent()) return
     initializeReadingAnswers(data?.payload, { prefillAnswerKey: isMemorizeMode.value })
-    loadReadingNotes()
     if (activeSuiteSessionId.value) {
       try {
         suiteSession.value = await practiceReadingSuite.get(activeSuiteSessionId.value)
         if (!isCurrent()) return
-        applySuiteTimerState()
+        const entry = suiteSession.value.sequence.find(item => item.assetId === normalizedAssetId)
+        if (!entry) throw new Error('当前题目不属于这套试卷')
+        if (!replaySessionId && entry.status === 'submitted') {
+          await router.replace({ name: 'PracticeReadingReview', params: { assetId: normalizedAssetId, sessionId: entry.attemptId }, query: { suiteSessionId: activeSuiteSessionId.value } })
+          return
+        }
+        if (!replaySessionId && suiteSession.value.workflow && suiteSession.value.flowMode !== 'simulation' && entry.index !== suiteSession.value.currentIndex) {
+          throw new Error('请从套题进度页继续当前篇')
+        }
       } catch (suiteLoadError) {
         if (!replaySessionId) {
           throw suiteLoadError
@@ -1440,11 +1557,18 @@ async function loadAsset() {
         savedDraft
       )
     }
+    if (!isCurrent()) return
+    examReady.value = true
+    loadReadingNotes()
+    if (suiteSession.value) applySuiteTimerState()
+    else if (restoredTimer) applyPracticeTimerState(restoredTimer)
   } catch (loadError) {
     if (!isCurrent()) return
     console.error('加载阅读资源失败:', loadError)
     const message = loadError?.message || String(loadError)
     error.value = localRecord.value ? `九分题面暂不可用，已保留本地作答：${message}` : message
+    examReady.value = false
+    return
   } finally {
     if (isCurrent()) localRecordLoading.value = false
   }
@@ -1461,10 +1585,18 @@ async function loadAsset() {
       if (!isCurrent()) return
     }
     restoreHighlightsFromRecords(highlightSnapshot.value)
+    const position = suiteSession.value?.workflow?.passages[currentSuitePassageIndex.value]?.position
+    if (position) { document.querySelector('#left')?.scrollTo(0, position.passage || 0); document.querySelector('#right')?.scrollTo(0, position.questions || 0) }
     applyMemorizeStudyLayer()
     if (readOnlyMode.value) {
       setPracticeTimerElapsedSeconds(Math.max(0, Number(submission.value?.duration || 0)))
       setReadOnlyDomControls(true)
+    } else if (suiteSession.value?.workflow) {
+      if (route.query.suiteContinue === '1' || route.query.suiteStart === '1') {
+        startPracticeTimer()
+        const query = { ...route.query }; delete query.suiteContinue; delete query.suiteStart
+        void router.replace({ query })
+      }
     } else if (restoredTimer?.running !== false) {
       // A draft paused by the student reopens paused.
       startPracticeTimer()
@@ -1580,7 +1712,6 @@ async function hydrateOpenDraft(assetId, suiteId = null, endlessSessionId = null
       return
     }
     tauriAttemptId = String(attempt.id)
-    if (timer) applyPracticeTimerState(timer)
     const answers = {}
     for (const entry of attempt.answers || []) {
       const questionId = String(entry.questionId || entry.question_id || '').trim()
@@ -1595,6 +1726,7 @@ async function hydrateOpenDraft(assetId, suiteId = null, endlessSessionId = null
     return timer
   } catch (draftError) {
     console.warn('加载阅读草稿失败:', draftError)
+    throw new Error('草稿未能恢复，已停止作答以保护原答案。请重新打开本题。')
   }
 }
 
@@ -1693,12 +1825,10 @@ function resetAnswers() {
   }
   initializeReadingAnswers(payload.value, { prefillAnswerKey: isMemorizeMode.value })
   resetAttemptMetadata()
-  if (activeSuiteSessionId.value && suiteTimerState.value) {
-    applySuiteTimerState()
-  } else {
+  if (!activeSuiteSessionId.value) {
     resetPracticeTimerClock()
+    startPracticeTimer()
   }
-  startPracticeTimer()
   syncDomAnswers()
   if (tauriAttemptId && canWriteDraft()) void draftQueue.save()
   showSnapshotMessage('已清空本页作答。')
@@ -1755,7 +1885,8 @@ function scheduleDraftAutosave() {
 }
 
 function canWriteDraft() {
-  return isTauriRuntime() && examReady.value && Boolean(asset.value?.id) && !readOnlyMode.value
+  const committed = suiteSession.value?.sequence?.some(entry => entry.assetId === asset.value?.id && entry.status === 'submitted')
+  return isTauriRuntime() && examReady.value && Boolean(asset.value?.id) && !readOnlyMode.value && !committed
 }
 
 async function writeTauriDraft() {
@@ -1775,6 +1906,9 @@ async function writeTauriDraft() {
     })
     suiteSession.value = result?.suiteSession || suiteSession.value
     tauriAttemptId = String(result?.attempt?.id || tauriAttemptId || '')
+    if (suiteSession.value?.workflow) {
+      suiteSession.value = await suiteWorkflow.progress({ suiteId: activeSuiteSessionId.value, assetId: asset.value.id, timerSnapshot: getPracticeTimerSnapshot(), position: suitePosition() })
+    }
     return
   }
   if (isEndlessMode.value && activeEndlessSessionId.value) {
@@ -1808,12 +1942,13 @@ async function writeTauriDraft() {
 
 function toggleTimer() {
   if (materialMode.value || !examReady.value) return
+  if (suiteSession.value?.workflow && timerExpired.value) return
   togglePracticeTimer()
   if (canWriteDraft()) void draftQueue.save()
 }
 
 const modeFlow = useReadingModeFlow({
-  flushDraft: draftQueue.flush,
+  flushDraft: () => activeSuiteSessionId.value ? draftQueue.save() : draftQueue.flush(),
   router,
   routeQuerySource: () => route.query,
   assetSource: () => asset.value,
@@ -1871,14 +2006,24 @@ const modeFlow = useReadingModeFlow({
 })
 
 function submitAnswers() { return modeFlow.submitAnswers() }
+let suiteCheckpointTimer
+onMounted(() => { suiteCheckpointTimer = window.setInterval(() => { if (suiteSession.value?.workflow && timerRunning.value && canWriteDraft() && !submitting.value) void draftQueue.save() }, 10000) })
+onBeforeUnmount(() => window.clearInterval(suiteCheckpointTimer))
 function snapshotSubmission() { return modeFlow.snapshotSubmission() }
 function clearSubmissionSnapshot() { return modeFlow.clearSubmissionSnapshot() }
 function clearEndlessTimer() { return modeFlow.clearEndlessTimer() }
 function findSuiteReviewNavigationTarget(direction) { return modeFlow.findSuiteReviewNavigationTarget(direction) }
-function navigateSuiteReview(direction) { return modeFlow.navigateSuiteReview(direction) }
+function navigateSuiteReview(direction) {
+  const entry = suiteSequence.value[currentSuitePassageIndex.value + (direction === 'prev' ? -1 : 1)]
+  if (entry) return openSuitePart({ assetId: entry.assetId, sessionId: entry.status === 'submitted' ? entry.attemptId : null })
+}
 function goToNextEndlessAsset() { return modeFlow.goToNextEndlessAsset() }
 function stopEndlessMode() { return modeFlow.stopEndlessMode() }
 async function handleLeave() {
+  if (vocabularySourceMode.value) {
+    return router.push({ name: 'Vocabulary', query: { readingSources: '1', vocabularyAsset: asset.value?.id || props.assetId } })
+  }
+  if (returnToHistory(router, route)) return
   if (materialMode.value) return router.push({ name: 'PracticeLibrary', query: { view: 'browse' } })
   return modeFlow.handleLeave()
 }
@@ -1888,14 +2033,38 @@ function handlePrimaryButton() { return modeFlow.handlePrimaryButton() }
 function ensureMemorizeSession(isCurrent) { return modeFlow.ensureMemorizeSession(isCurrent) }
 function finishActiveMemorizeSession() { return modeFlow.finishActiveMemorizeSession() }
 
-function openSuitePart(link) {
-  if (!link?.assetId || !link?.sessionId) return
-  router.push({
-    name: 'PracticeReadingReview',
-    params: { assetId: link.assetId, sessionId: link.sessionId },
-    query: { suiteSessionId: activeSuiteSessionId.value }
-  })
+function canOpenSuiteEntry(entry, index) {
+  if (!suiteSession.value || !entry) return false
+  if (entry.status === 'submitted') return suiteSession.value.flowMode !== 'simulation' || suiteSession.value.status === 'completed'
+  return suiteSession.value.status === 'active' && (suiteSession.value.workflow && suiteSession.value.flowMode === 'simulation' || index === suiteSession.value.currentIndex)
 }
+
+async function openSuitePart(link) {
+  if (!link?.assetId || submitting.value) return
+  if (props.embeddedSuiteReview && link.sessionId) {const index=suiteSequence.value.findIndex(e=>e.assetId===link.assetId);if(index>=0)emit('suite-review-part',index);return}
+  const target = suiteSequence.value.findIndex(entry => entry.assetId === link.assetId)
+  if (target === currentSuitePassageIndex.value) return
+  if (!canOpenSuiteEntry(suiteSequence.value[target], target)) return
+  const wasRunning = timerRunning.value
+  const continuePractice = wasRunning || reviewMode.value
+  stopPracticeTimer()
+  if (canWriteDraft() && !await draftQueue.save()) { if (wasRunning) startPracticeTimer(); return }
+  try {
+    if (!link.sessionId && suiteSession.value.workflow) {
+      suiteSession.value = await suiteWorkflow.progress({ suiteId: activeSuiteSessionId.value, assetId: asset.value.id, timerSnapshot: getPracticeTimerSnapshot(), nextIndex: target, position: suitePosition() })
+    }
+    await router.push({
+      name: link.sessionId ? 'PracticeReadingReview' : 'PracticeReading',
+      params: { assetId: link.assetId, ...(link.sessionId ? { sessionId: link.sessionId } : {}) },
+      query: { suiteSessionId: activeSuiteSessionId.value, ...(!link.sessionId && continuePractice ? { suiteContinue: '1' } : {}) }
+    })
+  } catch (failure) { submitError.value = failure.message; if (wasRunning) startPracticeTimer() }
+}
+
+const suiteDisplayMap = computed(() => props.reviewDisplayMap || suiteSession.value?.workflow?.passages[currentSuitePassageIndex.value]?.displayMap)
+const suiteModeLabel = computed(() => ({ simulation: '模拟机考', classic: '经典练习', stationary: '驻足回顾' })[suiteSession.value?.flowMode] || '套题练习')
+function suitePosition() { return { passage: document.querySelector('#left')?.scrollTop || 0, questions: document.querySelector('#right')?.scrollTop || 0 } }
+function suiteHtml(html, questionBody = false) { return projectSuiteHtml(html, payload.value?.questionDisplayMap, suiteDisplayMap.value, questionBody) }
 
 function openNoteEditor() {
   if (!notesPanelOpen.value) toggleNotesPanel()
@@ -2137,4 +2306,22 @@ function getQuestionKindLabel(kind) {
   inset: 0;
   z-index: 3000;
 }
+.reading-vocabulary-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--anth-border);
+  border-radius: var(--anth-radius-card);
+  background: var(--anth-surface-raised);
+  color: var(--anth-ink);
+}
+.reading-vocabulary-dialog::backdrop { background: rgba(25, 21, 19, .45); }
+</style>
+
+<style scoped>
+.suite-navigation { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.suite-navigation [aria-current=page] { font-weight: 800; text-decoration: underline; }
+.suite-pause-cover { position: fixed; inset: 135px 0 78px; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg, #f5f3ed); }
 </style>

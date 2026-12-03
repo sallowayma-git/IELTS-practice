@@ -341,12 +341,12 @@ function readingReviewHarness() {
     answers:{q1:'A',q2:''}, answerComparison:{q1:{isCorrect:false,correctAnswer:null}} }
   const answers = {}
   const noop = () => {}
-  const context = { ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
+  const context = { suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),locatedSentences:ref([]),
     readerProgressError:ref(''),readerProgressMessage:ref(''),suiteSession:ref(null),endlessNextAssetId:ref(''),
-    materialMode:ref(false),isEndlessMode:ref(false),isMemorizeMode:ref(false),activeSuiteSessionId:ref(''),
+    materialMode:ref(false),vocabularySourceMode:ref(false),isEndlessMode:ref(false),isMemorizeMode:ref(false),activeSuiteSessionId:ref(''),
     activeEndlessSessionId:ref(''),loading:ref(false),submitting:ref(false),leaving:ref(false),
     readingPassagePane:ref(null),highlightSnapshot:ref([]),RESTORED_ANNOTATION_KINDS:[],
     normalizeLegacyMemorizeQuery:()=>false,isTauriRuntime:()=>true,nextTick:async()=>{},getTextNodes:()=>[],

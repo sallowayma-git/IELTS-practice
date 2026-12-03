@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suite-run-ai-review"
+description = "Enables the suite_run_ai_review command without any pre-configured scope."
+commands.allow = ["suite_run_ai_review"]
+
+[[permission]]
+identifier = "deny-suite-run-ai-review"
+description = "Denies the suite_run_ai_review command without any pre-configured scope."
+commands.deny = ["suite_run_ai_review"]

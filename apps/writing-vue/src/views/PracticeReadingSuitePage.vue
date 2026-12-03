@@ -3,11 +3,12 @@
     <header class="suite-header">
       <div>
         <span class="eyebrow">Reading Suite</span>
-        <h1>阅读套题</h1>
+        <h1>{{ suite?.status === 'completed' ? '套题结果' : suite?.status === 'active' ? '继续阅读套题' : '套题记录' }}</h1>
         <p>{{ headerSummary }}</p>
       </div>
       <div class="suite-actions">
-        <router-link class="btn btn-secondary" to="/library">返回练习库</router-link>
+        <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">整套复盘</router-link>
+        <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
         <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite">
           {{ loading ? '同步中' : '刷新' }}
         </button>
@@ -22,14 +23,14 @@
     <div v-if="loading" class="surface loading" role="status" aria-live="polite" aria-busy="true">正在加载套题状态...</div>
 
     <div v-else-if="!suite && !error" class="surface suite-empty-state" role="status">
-      <p>当前没有可显示的套题 session。</p>
-      <router-link class="btn btn-secondary" to="/library">返回练习库</router-link>
+      <p>这份套题记录已不可用。</p>
+      <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
     </div>
 
     <section v-if="!loading && suite" class="suite-workspace">
       <aside class="surface suite-summary" data-reading-suite-summary>
-        <span class="panel-label">Suite Session</span>
-        <h2>{{ suite.sessionId }}</h2>
+        <span class="panel-label">{{ modeLabel }}</span>
+        <h2>P1 · P2 · P3</h2>
         <div class="summary-grid">
           <div>
             <span>状态</span>
@@ -41,13 +42,14 @@
           </div>
           <div>
             <span>正确率</span>
-            <strong>{{ suite.aggregate.percentage }}%</strong>
+            <strong>{{ suite.status === 'completed' ? `${suite.aggregate.percentage}%` : '交卷后显示' }}</strong>
           </div>
           <div>
             <span>总分</span>
-            <strong>{{ suite.aggregate.correct }}/{{ suite.aggregate.totalQuestions }}</strong>
+            <strong>{{ suite.status === 'completed' ? `${suite.aggregate.correct}/${suite.aggregate.totalQuestions}` : '—' }}</strong>
           </div>
         </div>
+        <p>有效作答 {{ Math.floor((suite.workflow ? suite.workflow.elapsedMs / 1000 : suite.aggregate.duration) / 60) }} 分钟</p>
         <button
           v-if="currentPassage"
           class="btn btn-primary"
@@ -62,7 +64,7 @@
       <main class="surface suite-passages">
         <div class="section-head">
           <span class="panel-label">Passages</span>
-          <strong>{{ suite.flowMode }} · {{ suite.frequencyScope }}</strong>
+          <strong>{{ modeLabel }} · {{ scopeLabel }}</strong>
         </div>
         <article
           v-for="entry in suite.sequence"
@@ -76,14 +78,14 @@
           <div class="passage-main">
             <div class="passage-meta">
               <span>{{ getPassageStatusLabel(entry.status) }}</span>
-              <span v-if="passageSessionId(entry)">Session {{ passageSessionId(entry) }}</span>
+              <span v-if="suite.workflow">{{ suite.workflow.passages[entry.index]?.questionCount }} 题</span>
             </div>
             <h2>{{ entry.title }}</h2>
             <p>{{ formatPassageScore(entry) }}</p>
           </div>
           <div class="passage-actions">
             <button
-              v-if="entry.status === 'active'"
+              v-if="suite.status === 'active' && (entry.index === suite.currentIndex || suite.workflow && suite.flowMode === 'simulation') && entry.status !== 'submitted'"
               class="btn btn-primary"
               type="button"
               @click="openPassage(entry)"
@@ -98,7 +100,7 @@
             >
               复盘
             </button>
-            <span v-else class="passage-lock">等待前一篇</span>
+            <span v-else class="passage-lock">{{ entry.status === 'submitted' ? '原记录已不可用' : '等待前一篇' }}</span>
           </div>
         </article>
       </main>
@@ -108,8 +110,10 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { useRouter } from 'vue-router'
 import { practiceReadingSuite } from '@/api/practice-client.js'
+import { suiteWorkflow } from '@/api/suite-workflow.js'
 
 const props = defineProps({
   sessionId: {
@@ -122,19 +126,21 @@ const router = useRouter()
 const suite = ref(null)
 const loading = ref(false)
 const error = ref('')
+const modeLabel = computed(() => ({ simulation: '模拟机考', classic: '经典练习', stationary: '驻足回顾' })[suite.value?.flowMode] || '阅读套题')
+const scopeLabel = computed(() => suite.value?.workflow?.selectionMode === 'custom' ? '自由组卷' : ({ all: '全部频率', high: '仅高频', high_medium: '高频＋次高频', custom: '自由组卷' })[suite.value?.frequencyScope])
 
 const currentPassage = computed(() => {
   if (!suite.value || suite.value.status !== 'active') {
     return null
   }
-  return suite.value.sequence?.find((entry) => entry.index === suite.value.currentIndex && entry.status === 'active') || null
+  return suite.value.sequence?.find((entry) => entry.index === suite.value.currentIndex && entry.status !== 'submitted') || null
 })
 
 const headerSummary = computed(() => {
   if (!suite.value) {
-    return '从 Practice API 加载 Vue 原生套题 session。'
+    return '三篇练习的进度、成绩与回顾。'
   }
-  return `${suite.value.aggregate.submittedPassages}/${suite.value.aggregate.totalPassages} 已提交 · ${suite.value.aggregate.percentage}%`
+  return `${suite.value.aggregate.submittedPassages}/${suite.value.aggregate.totalPassages} 已提交${suite.value.status === 'completed' ? ` · ${suite.value.aggregate.percentage}%` : ' · 作答已保存'}`
 })
 
 onMounted(() => {
@@ -166,8 +172,15 @@ async function loadSuite() {
   }
 }
 
-function openPassage(entry) {
+async function openPassage(entry) {
   if (!suite.value || !entry?.assetId) return
+  if (suite.value.workflow) {
+    try {
+      const current = suite.value.sequence[suite.value.currentIndex]
+      suite.value = await suiteWorkflow.progress({ suiteId: suite.value.sessionId, assetId: current.assetId, timerSnapshot: suite.value.timer, nextIndex: entry.index,
+        position: suite.value.workflow.passages[suite.value.currentIndex]?.position || null })
+    } catch (failure) { error.value = failure.message; return }
+  }
   router.push({
     name: 'PracticeReading',
     params: { assetId: entry.assetId },
@@ -179,14 +192,9 @@ function openReview(entry) {
   const sessionId = passageSessionId(entry)
   if (!entry?.assetId || !sessionId) return
   router.push({
-    name: 'PracticeReadingReview',
-    params: {
-      assetId: entry.assetId,
-      sessionId
-    },
-    query: {
-      suiteSessionId: suite.value?.sessionId || ''
-    }
+    name: 'PracticeReadingSuiteReview',
+    params: { sessionId: suite.value.sessionId },
+    query: { part: String(entry.index), suiteSessionId: suite.value.sessionId }
   })
 }
 

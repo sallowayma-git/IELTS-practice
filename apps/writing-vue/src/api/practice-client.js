@@ -288,6 +288,7 @@ export const practiceCoach = {
             selectedText: payload?.selectedText || '',
             selectedContext: payload?.selectedContext || null,
             focusQuestionNumbers: payload?.focusQuestionNumbers || [],
+            focusQuestionIds: payload?.focusQuestionIds || [],
             attemptContext: payload?.attemptContext || null
           }
         }

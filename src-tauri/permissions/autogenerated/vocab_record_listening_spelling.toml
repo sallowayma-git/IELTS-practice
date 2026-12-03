@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-record-listening-spelling"
+description = "Enables the vocab_record_listening_spelling command without any pre-configured scope."
+commands.allow = ["vocab_record_listening_spelling"]
+
+[[permission]]
+identifier = "deny-vocab-record-listening-spelling"
+description = "Denies the vocab_record_listening_spelling command without any pre-configured scope."
+commands.deny = ["vocab_record_listening_spelling"]

@@ -393,7 +393,8 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         system = bridge.calls[1][1]["request"]["messages"][0]["content"]
         for needed in (
             "Promotion thresholds",
-            "remember true and horizon durable may become one preference memory",
+            "a kind preference signal NEVER becomes a memory",
+            "remember true and horizon durable may become one memory",
             "repeatCount at least 2 AND distinctAssets at least 2",
             "may be ADDed or",
             "REINFORCEd",
@@ -460,6 +461,39 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         ):
             self.assertIn(needed, system)
         self.assertNotIn("original wording", system)
+
+    def test_the_prompt_layers_canonical_keys_and_keeps_common_advice_out_of_memory(self) -> None:
+        bridge = FakeHostBridge()
+        _run(bridge)
+        system = bridge.calls[1][1]["request"]["messages"][0]["content"]
+        for needed in (
+            "<namespace>.<activity>.<type>.<topic>",
+            "strategy.reading.tfng.<topic>",
+            "<namespace>.<activity>.<topic>",
+            "Prefer the narrowest layer the evidence supports",
+            "evidence from one question type stays at that type",
+            "Never store generic IELTS advice that would be true for any learner",
+            "store only how this learner differs from it",
+        ):
+            self.assertIn(needed, system)
+        contract = json.loads(system[system.index('{"memoryMutationContract"'):])["memoryMutationContract"]
+        self.assertIn("<namespace>.<activity>.<type>.<topic>", contract["canonicalKey"])
+
+    def test_a_question_type_add_with_a_four_segment_key_is_submitted_unchanged(self) -> None:
+        mutation = _add(
+            canonicalKey="strategy.reading.tfng.synonym_as_not_given",
+            statement="该学习者把同义替换误判为 Not Given。",
+        )
+        bridge = FakeHostBridge(content=_answer(mutations=[mutation]))
+        _run(bridge)
+        self.assertEqual(bridge.submitted()["mutations"], [mutation])
+        self.assertEqual(bridge.submitted()["droppedMutations"], 0)
+
+        malformed = _add(canonicalKey="strategy.reading.tfng.Synonym-As-Not-Given")
+        bridge = FakeHostBridge(content=_answer(mutations=[malformed]))
+        _run(bridge)
+        self.assertEqual(bridge.submitted()["mutations"], [])
+        self.assertEqual(bridge.submitted()["droppedMutations"], 1)
 
     def test_the_prompt_protects_the_memories_the_learner_confirmed(self) -> None:
         bridge = FakeHostBridge()
@@ -826,7 +860,9 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         pack = _pack()
         pack["signals"] = [
             _signal(ids=["obs-once"]),
-            _signal(text="以后都先讲结论", kind="preference", skill=None, remember=True, horizon="durable", ids=["obs-asked"]),
+            _signal(text="判断题一直混淆", remember=True, horizon="durable", ids=["obs-asked"]),
+            _signal(text="以后都先讲结论", kind="preference", skill=None, remember=True, horizon="durable", ids=["obs-pref-asked"]),
+            _signal(text="跨文章都想先看例子", kind="preference", skill=None, ids=["obs-pref-repeated"], repeatCount=3, distinctAssets=2),
             _signal(text="只在 P1 上", ids=["obs-same-passage"], repeatCount=4, distinctAssets=1),
             _signal(text="重复且跨文章", ids=["obs-repeated"], repeatCount=2, distinctAssets=2),
             _signal(text="想被记住但只是眼下", kind="preference", skill=None, remember=True, horizon="recent", ids=["obs-recent-ask"]),
@@ -841,7 +877,9 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
             add("recent_ask", ["obs-recent-ask"]),  # asked, but only for now: no
             add("mixed", ["obs-a1", "obs-once"]),  # practice lines do not launder a weak signal: no
             {"action": "REINFORCE", "targetMemoryId": "mem-1", "evidenceObservationIds": ["obs-once"]},  # no
-            add("asked", ["obs-asked"]),  # asked and durable: yes
+            add("pref_asked", ["obs-pref-asked"]),  # a preference is the learner's to confirm: no
+            add("pref_repeated", ["obs-pref-repeated"]),  # however often it came back: no
+            add("asked", ["obs-asked"]),  # a difficulty asked and durable: yes
             add("repeated", ["obs-repeated"]),  # twice on two passages: yes
             add("beside_weak", ["obs-once", "obs-repeated"]),  # a strong one beside a weak one: yes
             add("practice_only", ["obs-a1", "obs-b1"]),  # no signal cited at all: not this gate's business
@@ -856,7 +894,7 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
             ["preference.reading.asked", "preference.reading.repeated", "preference.reading.beside_weak",
              "preference.reading.practice_only", "ARCHIVE", "IMPROVE"],
         )
-        self.assertEqual(bridge.submitted()["droppedMutations"], 5)
+        self.assertEqual(bridge.submitted()["droppedMutations"], 7)
 
     def test_signal_ids_are_citable_and_a_pack_without_signals_still_works(self) -> None:
         pack = _pack()

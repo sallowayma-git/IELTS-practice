@@ -18,6 +18,7 @@ pub mod memory;
 #[cfg(feature = "memory-core-v1")]
 pub mod memory_card;
 pub mod modes;
+pub mod online_suite;
 pub mod ota;
 pub mod paths;
 pub mod reading;

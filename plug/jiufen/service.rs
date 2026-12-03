@@ -407,7 +407,7 @@ fn save_session(s: &Session) -> Result<(), String> {
         .set_password(&json!({"user":{"id":s.owner},"token":token}).to_string())
         .map_err(|_| "保存登录状态失败".into())
 }
-fn restore_saved(id: String) -> Result<Option<Session>, String> {
+pub(super) fn restore_saved(id: String) -> Result<Option<Session>, String> {
     match credential(&id)?.get_password() {
         Ok(raw) => {
             let mut s = Session::parse(&serde_json::from_str(&raw).map_err(|_| "登录状态损坏")?)?;

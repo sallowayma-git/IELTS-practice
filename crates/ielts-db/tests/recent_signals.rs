@@ -127,9 +127,11 @@ fn signals_aggregate_across_threads_and_name_their_message_and_note() {
     let second = answer(&conn, &b, json!([preference("别太长"), difficulty(TFNG, "判断题容易混淆")]), "2026-11-04T10:00:00Z");
     let got = signals(&conn);
     let ids: Vec<String> = got.iter().map(|signal| signal.id.clone()).collect();
-    // Equal strength and time inside one answer: the earlier note comes first
-    // (the digest orders ties by message id, then note index, ascending).
-    assert_eq!(ids, vec![format!("signal:{second}:0"), format!("signal:{second}:1"), format!("signal:{first}:0")]);
+    // The difficulty on reading.tfng is tied to a question type, so it is left out
+    // of the frozen profile (it reaches a turn only via question_type_signals).
+    // The remaining two keep their order: the digest orders ties by message id,
+    // then note index, ascending.
+    assert_eq!(ids, vec![format!("signal:{second}:0"), format!("signal:{first}:0")]);
     assert!(got.iter().all(|signal| !signal.id.starts_with("mem-")));
     assert!(context(&conn).memory_ids().is_empty(), "a signal is not a recalled memory");
 }
@@ -245,7 +247,17 @@ fn remember_beats_repetition_and_repetition_beats_recency() {
     // Twice, so it outranks the single newest note but not the three-time skill.
     answer(&conn, &t, json!([difficulty("reading.matching_headings", "标题题第一次")]), "2026-11-03T17:00:00Z");
     answer(&conn, &t, json!([difficulty("reading.matching_headings", "标题题第二次")]), "2026-11-03T18:00:00Z");
-    assert_eq!(texts(&conn), vec!["请记住先讲结论", "判断题第 16 次", "标题题第二次", "最新的一条"]);
+    // Every difficulty here is tied to a question type (reading.tfng, reading.matching_headings),
+    // so none of them is a frozen signal any more; only the untyped notes remain, in rank order.
+    assert_eq!(texts(&conn), vec!["请记住先讲结论", "最新的一条"]);
+}
+
+#[test]
+fn a_question_type_difficulty_is_kept_out_of_the_frozen_profile_and_a_plain_preference_is_not() {
+    let (_dir, conn) = open();
+    let t = thread(&conn);
+    answer(&conn, &t, json!([difficulty(TFNG, "判断题容易混淆"), preference("先给例子")]), "2026-11-04T09:00:00Z");
+    assert_eq!(texts(&conn), vec!["先给例子"]);
 }
 
 #[test]

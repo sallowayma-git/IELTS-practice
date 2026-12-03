@@ -24,7 +24,9 @@ Promotion and forgetting. The coach's teaching notes reach the model as
 ``pack.signals``, already merged and counted by the host. A signal earns long-term
 memory only by the learner's own "remember this" (durable) or by repetition in at
 least two answers on at least two passages; one remark yields no mutation, and the
-host drops a claim that rests only on weaker signals. An ADD may say whether the
+host drops a claim that rests only on weaker signals. A preference signal never
+earns it: how the learner wants to be taught becomes memory only through the
+coach's direct save or a card the learner confirmed. An ADD may say whether the
 memory is ``recent`` (the host expires it after 30 days) or ``durable`` (the
 default); IMPROVE marks a memory the learner got past, which the host forgets
 about three weeks later. The forgetting itself (expiry, improved, stale) is the
@@ -113,6 +115,7 @@ MAX_KEY_BYTES = 160
 # earns_promotion``, which holds the model to it again): a signal earns long-term
 # memory when the learner asked to be remembered and it is durable, or when it came
 # back in at least this many different answers on at least this many passages.
+# A preference signal never earns it: the learner confirms preferences themselves.
 PROMOTE_MIN_REPEATS = 2
 PROMOTE_MIN_ASSETS = 2
 # Actions that make or strengthen a claim; the rest retire or re-grade a memory.
@@ -485,6 +488,8 @@ def _line_ids(lines: list[Any]) -> list[str]:
 
 def _earns_promotion(signal: dict[str, Any]) -> bool:
     """The host's promotion rule for one coach signal (see ``PROMOTE_MIN_*``)."""
+    if signal.get("kind") == "preference":
+        return False
     remembered = signal.get("remember") is True and signal.get("horizon") == "durable"
     repeats, assets = signal.get("repeatCount"), signal.get("distinctAssets")
     repeated = (
@@ -813,6 +818,13 @@ def _build_system_prompt(pack: _Pack) -> str:
         "'该学习者对〈题型或技能〉……需要……' (what a kind of question or skill needs from this learner), not "
         "'第14题……'. Lines, coach notes and quotes are only the EVIDENCE for the rule; never copy their wording "
         "or an example's details into the memory. "
+"canonicalKey layers: a memory about one question type puts that type after the activity: "
+"<namespace>.<activity>.<type>.<topic> (type = the question type id seen in the pack, e.g. reading.tfng gives "
+"strategy.reading.tfng.<topic>); a memory about the learner across question types in one activity is "
+"<namespace>.<activity>.<topic>. Prefer the narrowest layer the evidence supports: evidence from one question type stays at that type. "
+        "Keep evidence from one question type at that type. Do not archive another memory as part of a replacement; each mutation is applied independently. "
+        "Never store generic IELTS advice that would be true for any learner; store only how this learner differs from it "
+"(their recurring confusion, their working method, what helped them). "
         "Confidence ladder for patterns in practice lines: a pattern seen once (one line or one asset) is at "
         "most one low-confidence ADD, worded tentatively (for example '目前看来……'); the same pattern on "
         "DIFFERENT assets (distinct assetIds, never repeated attempts of one asset) is a REINFORCE of the memory "
@@ -829,9 +841,10 @@ def _build_system_prompt(pack: _Pack) -> str:
         "to be remembered); horizon (recent|durable); repeatCount (in how many DIFFERENT coach answers it came "
         "up); distinctAssets (on how many DIFFERENT passages); firstSeen and lastSeen; ids (the learner messages "
         "the coach was answering, citable). A signal is the coach's reading of sessions, not the learner's quote "
-        "and not yet a fact. Promotion thresholds: a signal with remember true and horizon durable may become "
-        "one preference memory (namespace preference, worded as the general rule it supports, with ordinary "
-        "moderate wording); a signal with repeatCount at least 2 AND distinctAssets at least 2 may be ADDed or, "
+        "and not yet a fact. Promotion thresholds: a kind preference signal NEVER becomes a memory (namespace preference or any other), whatever "
+        "its counts or remember flag (the learner confirms preferences themselves through a card); a difficulty "
+        "signal with remember true and horizon durable may become one memory (worded as the general rule it "
+        "supports, with ordinary moderate wording); a signal with repeatCount at least 2 AND distinctAssets at least 2 may be ADDed or, "
         "if a memory already states it, REINFORCEd; a signal that appeared once and was not asked to be "
         "remembered yields NO mutation at all, and neither does one repeated on a single passage: prefer no "
         "mutation to an uncertain claim. The host holds you to this: a mutation built on signals must cite at "
@@ -861,7 +874,7 @@ def _build_system_prompt(pack: _Pack) -> str:
                     for action, fields in WEEKLY_MUTATION_FIELDS.items()
                 },
                 "scope": {"type": "activity", "key": "reading|writing"},
-                "canonicalKey": "<namespace>.<activity>.<snake_case_topic>",
+                "canonicalKey": "<namespace>.<activity>.<topic> or <namespace>.<activity>.<type>.<topic>",
                 "namespaces": sorted(MEMORY_NAMESPACES),
                 "addHorizons": sorted(WEEKLY_MEMORY_HORIZONS),
                 "maxMutations": MAX_MUTATIONS,

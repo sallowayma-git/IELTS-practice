@@ -201,7 +201,7 @@ function errorField(error: unknown, key: 'code' | 'message'): string {
   return record ? String(record[key] || '').trim() : ''
 }
 
-function normalizeCoachTranscript(value: unknown, limit = 40): CoachTranscriptEntry[] {
+export function normalizeCoachTranscript(value: unknown, limit = 40): CoachTranscriptEntry[] {
   return (Array.isArray(value) ? value : [])
     .map((entry, index) => {
       const row = asRecord(entry)
@@ -774,6 +774,12 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       selectedText: context?.text || '',
       selectedContext: context || null,
       focusQuestionNumbers: resolveCoachFocusQuestionNumbers(context),
+      focusQuestionIds: (() => {
+        if (context?.questionIds?.length) return context.questionIds
+        const ids=Object.keys(submission.value?.answerComparison || {})
+        const numbers=resolveCoachFocusQuestionNumbers(context)
+        return ids.filter(id=>numbers.includes(String(options.getDisplayLabel?.(id) || id.replace(/^q/,''))))
+      })(),
       attemptContext: buildAttemptContext(compact)
     }
   }

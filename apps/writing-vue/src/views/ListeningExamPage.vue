@@ -9,7 +9,7 @@
       :part-index="activeSection" :instruction="headerMeta">
       <template #heading><h1 class="listening-exam__title">{{ pageTitle }}</h1></template>
       <template #controls>
-        <router-link class="listening-exam__back" :to="{ name: 'ListeningLibrary' }">返回听力题库</router-link>
+        <HistoryExitLink class="listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">返回听力题库</HistoryExitLink>
       </template>
     </UnifiedExamHeader>
 
@@ -58,9 +58,12 @@
           <section v-if="reviewMode" id="left" class="listening-exam__pane listening-transcript" data-study-transcript aria-labelledby="listening-transcript-heading">
             <header class="listening-exam__pane-header">
               <h2 id="listening-transcript-heading">听力原文</h2>
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="!transcriptWord"
+                title="选中原文中的英文单词后查词" @mousedown.prevent @click="lookupTranscriptWord">查词</button>
               <label v-if="hasTranslation" class="listening-transcript__toggle"><input v-model="showTranslation" type="checkbox"> 逐句翻译</label>
             </header>
-            <div class="listening-exam__pane-body" tabindex="0" aria-label="听力原文与逐句翻译">
+            <div class="listening-exam__pane-body" tabindex="0" aria-label="听力原文与逐句翻译"
+              @mouseup="captureTranscriptWord" @keyup="captureTranscriptWord">
               <p v-if="materialError || (missingMaterial && !materialLoading)" class="listening-practice__error" role="status" data-listening-material-warning>
                 {{ materialError || missingMaterial }}
                 <button type="button" :disabled="materialLoading" @click="loadStudyMaterial(true)">重试缺失材料</button>
@@ -79,7 +82,7 @@
                       <span aria-hidden="true">▶</span><time>{{ formatAudioTime(sentence.startSeconds) }}</time>
                     </button>
                     <div class="listening-transcript__text">
-                      <span>{{ sentence.text }}</span>
+                      <span data-transcript-english>{{ sentence.text }}</span>
                       <p v-if="showTranslation && sentence.translation" class="listening-transcript__translation">{{ sentence.translation }}</p>
                     </div>
                   </div>
@@ -118,6 +121,8 @@
         <p v-if="!reviewMode" class="listening-practice__progress sr-only" role="status">已作答 {{ answeredCount }} / {{ questionCount }} 题</p>
       </template>
     </main>
+    <ReadingDictionaryBubble v-if="dictionaryBubble.visible" :bubble="dictionaryBubble"
+      @close="closeDictionaryBubble" @save="saveDictionaryBubbleWord" />
     <ReadingCoachPanel
       v-if="reviewMode && isJiufenAsset(props.assetId)"
       :submission="coachSubmission"
@@ -162,9 +167,9 @@
       :sections="navSections" :question-order="activeQuestionOrder" :display-map="displayMap"
       :category="`P${activeSection}`" :has-answer="hasAnswer" :active-question-id="activeQuestionId"
       :review-mode="reviewMode" :answer-comparison="answerComparison"
-      :submit-disabled="loading || !payload || submitting || reviewMode || isPreview"
-      :submit-label="isPreview ? '暂不支持交卷' : submitting ? '提交中…' : reviewMode ? '已提交' : '提交作答'"
-      @open-part="selectSection" @scroll-to-question="focusQuestion" @submit="submitAnswers"
+      :submit-disabled="loading || !payload || submitting || isPreview"
+      :submit-label="isPreview ? '暂不支持交卷' : submitting ? '提交中…' : '提交作答'"
+      @open-part="selectSection" @scroll-to-question="focusQuestion" @submit="submitAnswers" @leave="exitReview"
     />
   </div>
 </template>
@@ -173,13 +178,16 @@
 import '@/modules/reading-unified/styles/unified.css'
 import '@/modules/practice-reading/styles/host-extras.css'
 import ReadingCoachPanel from '@/modules/practice-reading/components/ReadingCoachPanel.vue'
+import ReadingDictionaryBubble from '@/modules/practice-reading/components/ReadingDictionaryBubble.vue'
+import { useReadingHighlights } from '@/modules/practice-reading/useReadingHighlights'
+import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import { useReadingCoach } from '@/modules/practice-reading/useReadingCoach'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
 import { loadLocalCompletedDetail } from '@/api/local-practice-record.js'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import { isIdictationListeningPreview } from '@/api/idictation.js'
 import { useArticlePlayback } from '../../../../plug/idictation/useArticlePlayback.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DraftSaveNotice from '@/components/DraftSaveNotice.vue'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
@@ -189,6 +197,8 @@ import ListeningAudioBar from '@/modules/practice-listening/components/Listening
 import ListeningQuestionPane from '@/modules/practice-listening/components/ListeningQuestionPane.vue'
 import ListeningReviewPanel from '@/modules/practice-listening/components/ListeningReviewPanel.vue'
 import UnifiedExamHeader from '@/modules/reading-unified/components/UnifiedExamHeader.vue'
+import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
+import { returnToHistory } from '@/modules/history/return.js'
 import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPracticeNav.vue'
 import { useListeningAsset } from '@/modules/practice-listening/useListeningAsset.js'
 import { useListeningAudio } from '@/modules/practice-listening/useListeningAudio.js'
@@ -200,6 +210,8 @@ import {
   useListeningAttempt
 } from '@/modules/practice-listening/useListeningAttempt.js'
 import { sectionLabel } from '@/modules/practice-listening/listeningTags.js'
+import { recordListeningSpelling } from '@/api/vocabulary-books.js'
+import { listeningSpellingTerms, loadListeningSpellingLexicon, spellingPayloadFromReceipt } from '@/modules/vocabulary/listeningSpelling.js'
 import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
 import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
@@ -213,6 +225,9 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
+function exitReview() {
+  if (!returnToHistory(router, route)) router.push({ name: 'ListeningLibrary' })
+}
 const isPreview = computed(() => isIdictationListeningPreview(props.assetId))
 
 const reviewMode = computed(() => Boolean(props.attemptId) || route.name === 'PracticeListeningReview')
@@ -227,6 +242,36 @@ const submitting = ref(false)
 const submitError = ref('')
 const draftRestored = ref(false)
 const activeSection = ref(1)
+const transcriptWord = ref(null)
+const { dictionaryBubble, closeDictionaryBubble, lookupVocabularyAt, saveDictionaryBubbleWord } = useReadingHighlights({
+  assetIdSource: () => props.assetId,
+  getAttemptId: () => props.attemptId,
+  vocabularyActivity: 'listening'
+})
+
+watch([activeSection, () => props.assetId, () => props.attemptId], () => {
+  transcriptWord.value = null
+  closeDictionaryBubble()
+})
+
+function captureTranscriptWord(event) {
+  const selection = window.getSelection()
+  transcriptWord.value = null
+  if (!selection?.rangeCount || selection.isCollapsed) return
+  const range = selection.getRangeAt(0)
+  const ancestor = range.commonAncestorContainer
+  const element = ancestor.nodeType === Node.ELEMENT_NODE ? ancestor : ancestor.parentElement
+  const sentence = element?.closest('[data-transcript-english]')
+  const term = vocabularyTerm(range.toString())
+  if (term && sentence && event.currentTarget.contains(sentence)) {
+    transcriptWord.value = { term, rect: range.getBoundingClientRect(), context: sentence.textContent.trim() }
+  }
+}
+
+function lookupTranscriptWord() {
+  const selected = transcriptWord.value
+  if (selected) void lookupVocabularyAt(selected.term, selected.rect, selected.context)
+}
 const activeQuestionId = ref('')
 const onlineAudio = ref(null)
 const audioBar = ref(null)
@@ -662,6 +707,7 @@ async function loadReview(savedDetail = null) {
         answerComparison: Object.fromEntries(mapped.rows.map(row => [row.questionId, row])) }
       hydrateReadingCoachFromSubmission(coachSubmission.value)
     }
+    await collectSpellingWords(mapped).catch(error => console.warn('收集听力错词失败:', error))
   } catch (loadError) {
     console.warn('加载听力复盘记录失败:', loadError)
     const message = loadError?.message || String(loadError)
@@ -671,6 +717,12 @@ async function loadReview(savedDetail = null) {
   } finally {
     reviewLoading.value = false
   }
+}
+
+async function collectSpellingWords(submission, gradedPayload = payload.value) {
+  if (!submission.rows.some(row => row.isCorrect === false && row.userAnswer)) return
+  const entries = listeningSpellingTerms(submission.rows, gradedPayload, await loadListeningSpellingLexicon())
+  if (entries.length) await recordListeningSpelling(submission.attemptId, entries)
 }
 
 async function submitAnswers() {
@@ -685,7 +737,7 @@ async function submitAnswers() {
     if (!submitKey) submitKey = listeningAttempt.newIdempotencyKey('submit')
     // Flush first: the open question's elapsed time belongs to this submit.
     timeline.flushActiveQuestionVisit()
-    const { submission } = await listeningAttempt.submit({
+    const { submission, raw } = await listeningAttempt.submit({
       attemptId: attemptId.value,
       assetId: asset.value.id,
       assetRevision: asset.value.schemaVersion,
@@ -701,6 +753,9 @@ async function submitAnswers() {
       throw new Error('提交结果缺少作答编号')
     }
     submitted.value = true
+    const gradedPayload = spellingPayloadFromReceipt(payload.value, raw)
+    if (gradedPayload) void collectSpellingWords(submission, gradedPayload)
+      .catch(error => console.warn('收集听力错词失败:', error))
     await router.replace({
       name: 'PracticeListeningReview',
       params: { assetId: asset.value.id, attemptId: submission.attemptId },

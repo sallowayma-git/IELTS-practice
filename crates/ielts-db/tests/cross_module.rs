@@ -790,3 +790,106 @@ fn cross_module_promotion_preserves_explicit_global_memory() {
     assert_eq!(before.version, after.version);
     assert_eq!(relation_count(&conn, "mem-owned"), 0);
 }
+
+/// Combined content over the 320-byte budget: the first statement fits alone, so
+/// it is kept whole and the second is skipped, never cut mid-sentence. Both
+/// source memories still support the global row.
+#[test]
+fn over_budget_content_keeps_the_whole_first_statement_only() {
+    let (_dir, conn) = open_db();
+    let first = format!("Alpha {}.", "a".repeat(200));
+    let second = format!("Beta {}.", "b".repeat(200));
+    insert_memory(
+        &conn,
+        "mem-read",
+        "activity:reading",
+        "strategy",
+        "procedural",
+        "strategy.skim_stem",
+        &first,
+    );
+    insert_memory(
+        &conn,
+        "mem-write",
+        "activity:writing",
+        "strategy",
+        "procedural",
+        "strategy.skim_stem",
+        &second,
+    );
+
+    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
+
+    assert_eq!(report.promoted, vec!["strategy.skim_stem"]);
+    let row = active_global(&conn, "strategy.skim_stem").expect("one global memory");
+    assert_eq!(row.content, first);
+    assert!(!row.content.contains("Beta"), "{}", row.content);
+    assert_eq!(relation_count(&conn, &row.id), 2);
+}
+
+/// A first statement over the budget is skipped, and a shorter later statement
+/// that fits is kept whole instead of the group being dropped.
+#[test]
+fn an_oversized_first_statement_is_skipped_for_a_shorter_later_one() {
+    let (_dir, conn) = open_db();
+    let oversized = format!("Gamma {}.", "g".repeat(320));
+    insert_memory(
+        &conn,
+        "mem-read",
+        "activity:reading",
+        "strategy",
+        "procedural",
+        "strategy.skim_stem",
+        &oversized,
+    );
+    insert_memory(
+        &conn,
+        "mem-write",
+        "activity:writing",
+        "strategy",
+        "procedural",
+        "strategy.skim_stem",
+        "Short rule.",
+    );
+
+    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
+
+    assert_eq!(report.promoted, vec!["strategy.skim_stem"]);
+    let row = active_global(&conn, "strategy.skim_stem").expect("one global memory");
+    assert_eq!(row.content, "Short rule.");
+    assert_eq!(relation_count(&conn, &row.id), 2);
+}
+
+/// When no statement fits the budget there is nothing safe to promote: no global
+/// row is created, and the weekly pass still succeeds.
+#[test]
+fn all_statements_over_budget_skip_promotion_without_failing() {
+    let (_dir, conn) = open_db();
+    let delta = format!("Delta {}.", "d".repeat(330));
+    let epsilon = format!("Epsilon {}.", "e".repeat(330));
+    insert_memory(
+        &conn,
+        "mem-read",
+        "activity:reading",
+        "strategy",
+        "procedural",
+        "strategy.skim_stem",
+        &delta,
+    );
+    insert_memory(
+        &conn,
+        "mem-write",
+        "activity:writing",
+        "strategy",
+        "procedural",
+        "strategy.skim_stem",
+        &epsilon,
+    );
+
+    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
+
+    assert!(report.promoted.is_empty() && report.updated.is_empty());
+    assert!(report.changes.is_empty());
+    assert!(active_global(&conn, "strategy.skim_stem").is_none());
+    assert_eq!(active_global_count(&conn), 0);
+}

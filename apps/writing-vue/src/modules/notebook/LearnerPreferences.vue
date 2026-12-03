@@ -1,8 +1,10 @@
 <template>
   <div class="learner-prefs" data-notebook-preferences>
-    <h3 id="learner-prefs-title" class="learner-prefs__title">你告诉我们的</h3>
-    <p class="field-help">这些是你亲自写下的偏好，教练讲解时会优先照做。随时可以修改或删掉。</p>
-
+    <section class="learner-prefs__saved" aria-labelledby="learner-prefs-title">
+    <header class="learner-prefs__head">
+      <h3 id="learner-prefs-title" class="learner-prefs__title">你告诉我们的</h3>
+      <p class="field-help">教练讲解时会优先参考这些偏好。你可以随时修改或删除。</p>
+    </header>
     <p v-if="notice" class="inline-message inline-message-success" role="status" data-preference-notice>{{ notice }}</p>
     <p v-if="error" class="inline-message inline-message-error" role="alert" data-preference-error>{{ error }}</p>
 
@@ -39,11 +41,12 @@
         </form>
         <template v-else>
           <p class="learner-prefs__text">
-            <span class="tag tag-accent learner-prefs__badge">你写的</span>
+            <span v-if="note.origin === 'coach'" class="tag learner-prefs__badge learner-prefs__origin" data-preference-origin>Coach 记下的</span>
+            <span v-else class="tag tag-accent learner-prefs__badge">你写的</span>
             <span data-preference-text>{{ note.text }}</span>
           </p>
           <div class="learner-prefs__actions">
-            <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-edit @click="startEdit(note)">修改</button>
+            <button v-if="note.origin !== 'coach'" class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-edit @click="startEdit(note)">修改</button>
             <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-delete @click="remove(note)">删除</button>
           </div>
         </template>
@@ -52,7 +55,7 @@
     <p v-else-if="!loadFailed" class="section-meta" data-preference-empty>还没有写下偏好。比如「先给我看例句」「解释用中文」。</p>
 
     <form
-      v-if="!loading && !loadFailed && notes.length < MAX_PREFERENCE_NOTES"
+      v-if="!loading && !loadFailed && learnerNoteCount < MAX_PREFERENCE_NOTES"
       class="field learner-prefs__add"
       data-preference-add-form
       @submit.prevent="add"
@@ -77,11 +80,14 @@
       <p id="learner-prefs-new-help" class="field-help">一句话，不超过 {{ MAX_PREFERENCE_CHARS }} 个字。</p>
     </form>
     <p v-else-if="!loading && !loadFailed" class="field-help" data-preference-full>已经写了 {{ MAX_PREFERENCE_NOTES }} 条，删掉一条后可以再加。</p>
+    </section>
+    <NotebookPreferenceQueue />
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
+import NotebookPreferenceQueue from './NotebookPreferenceQueue.vue'
 import {
   deleteExplicitPreference,
   listExplicitPreferences,
@@ -109,6 +115,8 @@ const editText = ref('')
 const editInput = ref(null)
 const busy = ref(new Set())
 
+// Only the learner's own notes count toward the add limit; coach-saved ones do not.
+const learnerNoteCount = computed(() => notes.value.filter((note) => note.origin !== 'coach').length)
 const draftLength = computed(() => preferenceLength(draft.value))
 const draftTooLong = computed(() => draftLength.value > MAX_PREFERENCE_CHARS)
 const editLength = computed(() => preferenceLength(editText.value))
@@ -204,13 +212,38 @@ async function remove(note) {
 }
 
 onMounted(load)
+defineExpose({ refresh: load })
 </script>
 
 <style scoped>
 .learner-prefs {
   display: grid;
-  gap: var(--anth-space-2);
-  margin-bottom: var(--anth-space-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+  gap: var(--anth-space-4);
+  margin-bottom: var(--anth-space-6);
+}
+
+.learner-prefs__saved,
+.learner-prefs :deep(.learner-prefs__queue) {
+  display: grid;
+  min-width: 0;
+  gap: var(--anth-space-4);
+  padding: var(--anth-space-5);
+  border: 1px solid var(--anth-card-border);
+  border-radius: var(--anth-radius-card);
+  background: var(--anth-surface-raised);
+  box-shadow: var(--anth-shadow-1);
+}
+
+.learner-prefs__head {
+  display: grid;
+  gap: var(--anth-space-1);
+}
+
+.learner-prefs__head p,
+.learner-prefs__saved > p {
+  margin: 0;
 }
 
 .learner-prefs__title {
@@ -248,6 +281,10 @@ onMounted(load)
   font-family: var(--anth-font-sans);
 }
 
+.learner-prefs__origin {
+  color: var(--anth-ink-muted);
+}
+
 .learner-prefs__actions {
   display: flex;
   gap: var(--anth-space-3);
@@ -277,7 +314,9 @@ onMounted(load)
 }
 
 .learner-prefs__add {
-  margin-top: var(--anth-space-2);
+  margin: 0;
+  padding-top: var(--anth-space-3);
+  border-top: 1px solid var(--anth-rule);
 }
 
 @media (max-width: 640px) {

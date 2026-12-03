@@ -18,6 +18,19 @@ const failure = (code, message = code) => Object.assign(new Error(message), { co
 const userRow = (id, content) => ({ id, role: 'user', status: 'completed', content })
 const answerRow = (id, content = 'answer') => ({ id, role: 'assistant', status: 'completed', content })
 
+test('suite display numbers never replace canonical AI question identity', async () => {
+  let sent
+  const module=createModule({query:async payload=>{sent=payload;return {answer:'explanation'}}})
+  const coach=module.useReadingCoach({
+    submissionSource:()=>({sessionId:'child',examId:'p2',answerComparison:{q1:{questionId:'q1'},q2:{questionId:'q2'}}}),
+    readActiveQuestionId:()=> 'q2',
+    getDisplayLabel:id=>id==='q2'?'15':'14'
+  })
+  await coach.runCoachQuickAction('explain')
+  assert.deepEqual(sent.focusQuestionNumbers,['15'])
+  assert.deepEqual(sent.focusQuestionIds,['q2'])
+})
+
 // One composable instance per call, sharing the module (and its draft store)
 // the way two page instances in one app do. `state.submission` is swappable.
 function createModule(api) {

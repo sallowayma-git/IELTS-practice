@@ -521,7 +521,6 @@ pub async fn idictation_reading_submit(
         ielts_db::persist_completed_attempt(&tx, &verified.attempt, &asset.fingerprint)?;
         settings::delete_setting(&tx, PENDING, &pending)?;
         settings::delete_setting(&tx, PENDING, &draft_key(&cmd.asset_id))?;
-        ielts_db::history::prune_terminal_attempts_in_transaction(&tx)?;
         tx.commit()?;
         Ok(())
     })

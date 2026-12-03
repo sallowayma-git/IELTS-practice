@@ -221,6 +221,10 @@ def main() -> int:
             ["node", "developer/tests/js/modeIdempotency.test.mjs"],
         ),
         run_command(
+            "Reading suite submission recovery",
+            ["node", "--test", "developer/tests/js/readingSuiteRecovery.test.mjs"],
+        ),
+        run_command(
             "Reading Library truth contract",
             ["node", "developer/tests/js/practiceReadingCore10.test.js"],
         ),
@@ -309,6 +313,8 @@ def main() -> int:
                 "ielts-db",
                 "--test",
                 "phase4_history_settings",
+                "--test",
+                "phase7_modes",
                 "--test",
                 "phase5_writing_eval",
                 "--test",

@@ -127,9 +127,16 @@ pub fn list_history(
     db: State<'_, AppDb>,
     query: ListHistoryQuery,
 ) -> CommandResponse<ListHistoryPage> {
-    match db.with_conn(|conn| ielts_db::list_history(conn, &query)) {
+    match db.with_conn(|conn| ielts_db::list_history_records(conn, &query)) {
         Ok(page) => CommandResponse::success(page),
         Err(e) => CommandResponse::failure(map_db_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn list_history_attempts(db: State<'_, AppDb>, query: ListHistoryQuery) -> CommandResponse<ListHistoryPage> {
+    match db.with_conn(|conn| ielts_db::list_history(conn, &query)) {
+        Ok(page) => CommandResponse::success(page), Err(e) => CommandResponse::failure(map_db_err(e)),
     }
 }
 
@@ -150,6 +157,16 @@ pub fn history_writing_statistics(
     query: WritingHistoryStatisticsQuery,
 ) -> CommandResponse<WritingHistoryStatistics> {
     match db.with_conn(|conn| ielts_db::writing_history_statistics(conn, &query)) {
+        Ok(statistics) => CommandResponse::success(statistics),
+        Err(error) => CommandResponse::failure(map_db_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn history_question_statistics(
+    db: State<'_, AppDb>,
+) -> CommandResponse<Vec<ielts_db::history::HistoryQuestionStat>> {
+    match db.with_conn(ielts_db::history::history_question_statistics) {
         Ok(statistics) => CommandResponse::success(statistics),
         Err(error) => CommandResponse::failure(map_db_err(error)),
     }
@@ -247,8 +264,7 @@ pub fn delete_history_attempt(db: State<'_, AppDb>, attempt_id: String) -> Comma
     }
 }
 
-/// Read the SQLite-owned history retention policy. The UI must consume this
-/// value directly instead of presenting an unrelated settings KV as a switch.
+/// Compatibility command for clients that still read the former policy.
 #[tauri::command]
 pub fn history_get_retention_policy(
     db: State<'_, AppDb>,
@@ -259,26 +275,12 @@ pub fn history_get_retention_policy(
     }
 }
 
-/// Set a bounded policy (50–500 in steps of 50) or `null` for unlimited
-/// retention. The repository validates and applies immediate pruning atomically.
+/// Compatibility command. A finite limit can no longer be enabled.
 #[tauri::command]
 pub fn history_set_retention_policy(
     db: State<'_, AppDb>,
-    paths: State<'_, AppPaths>,
     cmd: SetHistoryRetentionPolicyCommand,
 ) -> CommandResponse<SetHistoryRetentionPolicyResult> {
-    let candidates = db.with_conn(|conn| {
-        ielts_db::count_retention_prune_candidates(conn, cmd.max_terminal_attempts)
-    });
-    match candidates {
-        Ok(0) => {}
-        Ok(_) => {
-            if let Err(error) = db.snapshot_before(&paths, "retention-prune") {
-                return CommandResponse::failure(error);
-            }
-        }
-        Err(error) => return CommandResponse::failure(map_db_err(error)),
-    }
     match db
         .with_conn(|conn| ielts_db::set_history_retention_policy(conn, cmd.max_terminal_attempts))
     {

@@ -209,7 +209,7 @@ def main():
 
                 page.get_by_role("button", name="关闭写作设置").click()
                 page.wait_for_selector(".settings-detail-modal", state="detached")
-                page.get_by_role("button", name="调整", exact=True).click()
+                page.locator("#settings-reading button").click()
                 page.wait_for_selector(".data-dialog")
                 data_surfaces = read_detail_surface_geometry(page)
                 assert_detail_surfaces(f"{name}: data", data_surfaces)

@@ -16,6 +16,7 @@ MOCK = r"""
     {id:channel+'-plain',title:'Plain '+channel,channel,parts:['P2'],available:true,albums:[]}
   ]);
   const invoke = async command => {
+    if (command === 'suite_list_active') return {ok:true,data:[]};
     if (command === 'jiufen_restore' || command === 'jiufen_is_connected') return true;
     if (command === 'jiufen_library') return {items:remote,warning:null};
     if (command === 'reading_list_assets' || command === 'listening_list_assets') {

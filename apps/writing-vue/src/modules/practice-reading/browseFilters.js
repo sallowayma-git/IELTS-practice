@@ -7,6 +7,10 @@ export function normalizeCategory(category) {
 }
 
 export function normalizeFrequency(source) {
+  const explicit = source?.frequency ?? source?.metadata?.frequency
+  if (explicit != null) {
+    return ({ high: 'high', medium: 'medium', low: 'low', 高频: 'high', 次高频: 'medium', 低频: 'low' })[String(explicit).trim().toLowerCase()] || 'unknown'
+  }
   const value = [
     source?.metadata?.frequency,
     source?.frequency,
@@ -56,6 +60,16 @@ export function buildBrowseTitle(selectedCategory, selectedType) {
   return `${selectedCategory} 阅读`
 }
 
+function hotlistPosition(asset, selectedPart) {
+  let best = null
+  for (const row of asset.hotlist || []) {
+    if (selectedPart !== 'all' && row.part !== selectedPart) continue
+    if (!/^P[1-3]$/.test(row.part) || !Number.isSafeInteger(row.rank) || row.rank <= 0) continue
+    if (!best || row.part < best.part || (row.part === best.part && row.rank < best.rank)) best = row
+  }
+  return best
+}
+
 export function filterReadingAssets(readingAssets, options = {}) {
   const {
     keyword = '',
@@ -67,6 +81,7 @@ export function filterReadingAssets(readingAssets, options = {}) {
     sortMode = 'default'
   } = options
   const query = String(keyword || '').trim().toLowerCase()
+  const sortByHotlist = sortMode === 'hotlist-rank' || (hotlistOnly && sortMode === 'default')
   const filtered = (Array.isArray(readingAssets) ? readingAssets : []).filter((asset) => {
     if (questionKind && !(asset?.questionKinds || []).includes(questionKind)) return false
     if (selectedType !== 'all' && asset?.activity !== selectedType) return false
@@ -87,7 +102,14 @@ export function filterReadingAssets(readingAssets, options = {}) {
     ].filter(Boolean).join(' ').toLowerCase().includes(query)
   })
 
+  const positions = sortByHotlist && new Map(filtered.map(asset => [asset, hotlistPosition(asset, selectedCategory)]))
   return filtered.slice().sort((left, right) => {
+    if (positions) {
+      const a = positions.get(left)
+      const b = positions.get(right)
+      const rankOrder = (a?.part || 'P4').localeCompare(b?.part || 'P4') || (a?.rank || 0) - (b?.rank || 0)
+      if (rankOrder) return rankOrder
+    }
     if (sortMode === 'frequency-desc') {
       return frequencyRank(right) - frequencyRank(left)
         || String(left?.category || '').localeCompare(String(right?.category || ''), 'zh-Hans-CN')

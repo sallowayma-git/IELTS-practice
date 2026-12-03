@@ -13,6 +13,10 @@
       <div
         class="part-nav-info"
         :class="{ 'is-linked': part.link }"
+        :role="part.link ? 'button' : undefined"
+        :tabindex="part.link ? 0 : undefined"
+        @keydown.enter="part.link && $emit('open-part', part.link)"
+        @keydown.space.prevent="part.link && $emit('open-part', part.link)"
         @click="part.link && $emit('open-part', part.link)"
       >
         <button
@@ -67,7 +71,7 @@
     </section>
     <div class="nav-controls-right">
       <button
-        v-if="showExit"
+        v-if="showExit && !reviewMode"
         id="exit-btn"
         type="button"
         @click="$emit('leave')"
@@ -80,12 +84,20 @@
         @click="$emit('reset')"
       >Reset</button>
       <button
+        v-if="reviewMode"
+        id="exit-btn"
+        class="practice-review-exit"
+        type="button"
+        @click="$emit('leave')"
+      >Exit</button>
+      <button
+        v-else
         id="submit-btn"
         type="button"
         :title="submitLabel"
         :aria-label="submitLabel"
         :disabled="submitDisabled"
-        :class="{ 'is-submitted': reviewMode, 'listening-practice__submit': Boolean(sections) }"
+        :class="{ 'listening-practice__submit': Boolean(sections) }"
         @click="$emit('submit')"
       >
         <svg class="submit-btn-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -206,8 +218,11 @@ const partSections = computed(() => (
       key,
       index: sectionIndex + 1,
       placeholder: false,
-      answeredCount: questions.filter((question) => props.hasAnswer(question.questionId)).length,
-      total: questions.length,
+      answeredCount: questions.filter((question) => props.hasAnswer(question.questionId)).reduce((count, question) => {
+        const range = String(question.label).match(/^(\d+)\s*[-–]\s*(\d+)$/)
+        return count + (props.partSummaries && range ? Number(range[2]) - Number(range[1]) + 1 : 1)
+      }, 0),
+      total: props.partSummaries?.[key]?.total ?? questions.length,
       link: null,
       questions
     }

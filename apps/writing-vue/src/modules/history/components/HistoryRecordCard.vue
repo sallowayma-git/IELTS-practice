@@ -39,7 +39,7 @@
 
     <footer v-if="!selecting" class="history-card__footer">
       <!-- No handler of its own: the click (or Enter/Space) bubbles to the card. -->
-      <button type="button" class="btn btn-ghost btn-sm history-card__open">查看详情</button>
+      <button type="button" class="btn btn-ghost btn-sm history-card__open">{{ record.raw?.suiteId && record.id === record.raw.suiteId ? (record.status === 'active' ? '继续练习' : '整套复盘') : '查看详情' }}</button>
     </footer>
   </div>
 </template>
@@ -55,8 +55,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['open', 'toggle'])
 
-const KIND_TONE = { reading: 'tag-success', task1: 'tag-info', task2: 'tag-accent' }
-const kindTone = computed(() => KIND_TONE[props.record.kind] || 'tag-neutral')
+const ACTIVITY_TONE = { reading: 'tag-success', writing: 'tag-info', listening: 'tag-warning' }
+const kindTone = computed(() => ACTIVITY_TONE[props.record.activity] || 'tag-neutral')
 const detail = computed(() => recordDetail(props.record))
 const timeLine = computed(() => recordTimeLine(props.record))
 const toneClass = computed(() => {

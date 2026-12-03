@@ -8,7 +8,9 @@ export function mapTauriSubmissionToUi(rawSub, options = {}) {
   const assetId = options.assetId || null
   const answers = options.answers || {}
   const markedQuestions = Array.isArray(options.markedQuestions) ? options.markedQuestions : []
-  const durationSec = Math.round(Number(options.durationSec) || 0)
+  const durationSec = rawSub.attempt?.durationMs != null
+    ? Math.floor(Math.max(0, Number(rawSub.attempt.durationMs) || 0) / 1000)
+    : Math.round(Number(options.durationSec) || 0)
   const source = options.source || 'tauri'
   const correctCount = rawSub.score && rawSub.score.correct
   const questionCount = rawSub.score && rawSub.score.total

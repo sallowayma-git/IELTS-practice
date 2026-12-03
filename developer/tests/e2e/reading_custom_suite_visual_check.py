@@ -46,9 +46,8 @@ def open_custom_flow(page):
     page.goto(f"{BASE_URL}/#/?view=overview", wait_until="networkidle")
     page.wait_for_selector("[data-practice-reading-home][data-library-ready]")
     page.locator("[data-action='start-suite-mode']").click()
-    page.wait_for_selector("#suite-mode-selector-modal.show")
-    page.locator("#suite-frequency-scope").select_option("custom")
-    page.locator("[data-suite-flow-mode='classic']").click()
+    page.wait_for_selector(".suite-dialog")
+    page.locator("[data-suite-custom]").click()
     page.wait_for_selector("#custom-suite-selection-bar")
 
 
@@ -68,7 +67,7 @@ def read_geometry(page):
             barRect: rect(bar),
             barBackground: style(bar)?.backgroundColor || '',
             barShadow: style(bar)?.boxShadow || '',
-            currentText: bar?.querySelector('.custom-suite-selection-main span')?.textContent || '',
+            currentText: bar?.querySelector('.custom-suite-selection-main strong')?.textContent || '',
             chips: [...(bar?.querySelectorAll('.custom-suite-picked-chip') || [])].map((node) => ({
               filled: node.classList.contains('filled'),
               text: node.textContent?.trim() || '',
@@ -118,9 +117,12 @@ def assert_geometry(name, geometry, filled_count, ready=False):
 
 
 def choose(page, asset_id, filled_count):
+    page.get_by_role('button', name='收起', exact=True).click()
     button = page.locator(f"[data-reading-asset-id='{asset_id}'] [data-action='start']")
     button.wait_for(state="visible")
+    button.evaluate("node => { node.scrollIntoView({block:'start'}); node.closest('.scroll-region')?.scrollBy(0, -96); }")
     button.click()
+    page.get_by_role('button', name='展开已选题', exact=True).click()
     page.wait_for_function(
         "count => document.querySelectorAll('#custom-suite-selection-bar .custom-suite-picked-chip.filled').length === count",
         arg=filled_count,
@@ -141,8 +143,8 @@ def main():
                 selecting = read_geometry(page)
                 assert_geometry(f"{name}: selecting", selecting, 0)
                 assert_flat_surfaces(page, '.custom-suite-selection-bar', f'{name}: selection')
-                if "P1" not in selecting["currentText"]:
-                    raise AssertionError(f"{name}: custom flow did not begin at P1")
+                if "0/3" not in selecting["currentText"]:
+                    raise AssertionError(f"{name}: custom flow did not begin with three empty slots")
 
                 choose(page, "custom-p1", 1)
                 long_title = read_geometry(page)

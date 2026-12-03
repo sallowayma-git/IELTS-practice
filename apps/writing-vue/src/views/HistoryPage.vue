@@ -1,6 +1,7 @@
 <template>
   <div class="workspace history-workspace">
     <div
+      ref="historyPage"
       class="history-page scroll-region"
       :data-history-activity="view.activity || 'all'"
     >
@@ -23,6 +24,28 @@
           </span>
         </div>
       </header>
+
+      <HistoryTrends
+        :series-list="trendSeries"
+        :records="scopeReady ? scope.records : []"
+        :history-activity="view.activity"
+        :revision="criteriaRevision"
+        :criteria="scopeCriteria"
+        :criteria-scope="criteriaScope"
+        @criteria-enabled="criteriaEnabled = $event"
+      />
+
+      <details ref="onlineDetails" :open="restorePosition?.onlineOpen" v-if="onlineSuites.length && (!view.activity || view.activity === 'reading')" class="card history-online-suites">
+        <summary>在线组卷记录（{{ onlineSuites.length }}）</summary>
+        <ul>
+          <li v-for="suite in onlineSuites" :key="suite.id">
+            <span>{{ suite.titles.filter(Boolean).join(' / ') || '阅读整套' }}</span>
+            <router-link class="btn btn-secondary btn-sm" :to="{ name: 'OnlineReadingSuite', params: { suiteId: suite.id } }">
+              {{ suite.status === 'completed' ? (suite.total > 0 ? suite.correct + '/' + suite.total + ' · 整套复盘' : '整套复盘') : '继续练习' }}
+            </router-link>
+          </li>
+        </ul>
+      </details>
 
       <!-- Floating sticky bar: activity tabs, search, filters, selection -->
       <div class="history-toolbar-bar">
@@ -172,13 +195,6 @@
         <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page >= totalPages" @click="update({ page: view.page + 1 })">下一页 ›</button>
       </nav>
 
-      <HistoryTrends
-        v-if="trendSeries.length > 0"
-        :series-list="trendSeries"
-        :criteria="scopeCriteria"
-        :criteria-scope="criteriaScope"
-      />
-
       <HistoryDeleteDialog
         v-if="deleteMode"
         :key="deleteMode"
@@ -193,10 +209,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
+import { historyPosition, rememberHistoryPosition } from '@/modules/history/return.js'
+import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { debounce } from '@/utils/debounce.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import HistoryDeleteDialog from '@/modules/history/components/HistoryDeleteDialog.vue'
@@ -287,13 +305,21 @@ const total = ref(0)
 const loading = ref(false)
 const error = ref('')
 const presentActivities = ref([])
+const onlineSuites = ref([])
+const historyPage = ref(null)
+const onlineDetails = ref(null)
+const restorePosition = historyPosition(route.fullPath)
 // Everything in the current scope (all pages): feeds the summary and trends.
-const scope = ref({ key: '', records: [], criteria: null })
+const scope = ref({ key: '', records: [] })
 const pageNotice = ref({ type: '', message: '' })
 
 const listGate = createRequestGate()
 const scopeGate = createRequestGate()
 const presentGate = createRequestGate()
+const criteriaGate = createRequestGate()
+const criteriaEnabled = ref(false)
+const criteriaRevision = ref(0)
+const scopeCriteria = ref(null)
 
 const totalPages = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
@@ -318,7 +344,7 @@ function failList(message) {
   error.value = message
   records.value = []
   total.value = 0
-  scope.value = { key: '', records: [], criteria: null }
+  scope.value = { key: '', records: [] }
   scopeGate.invalidate()
 }
 
@@ -348,7 +374,8 @@ async function loadRecords(forceScope = false) {
     records.value = (page.items || []).map(toRecord)
     total.value = pageTotal
     keepVisibleSelections()
-    refreshScope(snapshot, pageTotal, forceScope)
+    if (forceScope) criteriaRevision.value += 1
+    return refreshScope(snapshot, pageTotal, forceScope)
   } catch (err) {
     if (!listGate.isCurrent(requestId)) return
     console.error('加载历史记录失败:', err)
@@ -369,13 +396,11 @@ function toCriteria(result) {
   return {
     count: result.count,
     latest: band(result.latest.score),
-    average: band(result.average),
-    latestTaskType: result.latest.taskType
+    average: band(result.average)
   }
 }
 
 async function loadCriteria(snapshot) {
-  if (snapshot.activity !== 'writing') return null
   try {
     return toCriteria(await essaysApi.getStatistics(statisticsRange(snapshot)))
   } catch (err) {
@@ -399,11 +424,11 @@ async function refreshScope(snapshot, pageTotal, force) {
   const key = viewScopeKey(snapshot)
   if (!force && scope.value.key === key) return
   const requestId = scopeGate.begin()
-  scope.value = { key, records: [], criteria: null }
+  scope.value = { key, records: [] }
   if (pageTotal === 0) return
 
-  const [allRecords, criteria] = await Promise.all([loadAllRecords(snapshot), loadCriteria(snapshot)])
-  if (scopeGate.isCurrent(requestId)) scope.value = { key, records: allRecords, criteria }
+  const allRecords = await loadAllRecords(snapshot)
+  if (scopeGate.isCurrent(requestId)) scope.value = { key, records: allRecords }
 }
 
 // Which activities have any record at all (independent of filters).
@@ -429,14 +454,24 @@ const summary = computed(() => (
 // Header chips: the total, then one chip per activity in scope.
 const statChips = computed(() => {
   if (!summaryReady.value || scope.value.records.length === 0) return []
-  const total = { key: 'total', label: `共 ${scope.value.records.length} 条`, detail: '' }
-  return [total, ...summaryStats(scope.value.records).map((stat) => ({ key: stat.activity, ...stat }))]
+  const recordCount = { key: 'total', label: `共 ${total.value} 条记录`, detail: '' }
+  return [recordCount, ...summaryStats(scope.value.records).map((stat) => ({ key: stat.activity, ...stat }))]
 })
 const trendSeries = computed(() => (
-  scopeReady.value ? buildTrendSeries(scope.value.records).filter((series) => series.data.length >= 2) : []
+  scopeReady.value ? buildTrendSeries(scope.value.records, 30) : []
 ))
-const scopeCriteria = computed(() => (scopeReady.value ? scope.value.criteria : null))
-const criteriaScope = computed(() => (view.value.kind === 'task1' ? 'Task 1' : view.value.kind === 'task2' ? 'Task 2' : '全部写作'))
+const criteriaRange = computed(() => {
+  return criteriaEnabled.value ? statisticsRange(view.value) : null
+})
+const criteriaScope = computed(() => ({ task1: 'Task 1', task2: 'Task 2' }[criteriaRange.value] || '全部已评分写作'))
+
+watch([criteriaRange, criteriaRevision], async ([range]) => {
+  const requestId = criteriaGate.begin()
+  scopeCriteria.value = null
+  if (!range) return
+  const criteria = await loadCriteria(view.value)
+  if (criteriaGate.isCurrent(requestId)) scopeCriteria.value = criteria
+})
 
 // ── Empty states ─────────────────────────────────────────────────────
 const emptyActivities = computed(() => (view.value.activity ? [view.value.activity] : Object.keys(ACTIVITIES)))
@@ -537,9 +572,26 @@ async function exportAs(format) {
 // ── Lifecycle ────────────────────────────────────────────────────────
 watch(() => JSON.stringify(view.value), () => loadRecords())
 
-onMounted(() => {
-  loadRecords()
+onBeforeRouteLeave(() => {
+  rememberHistoryPosition(route.fullPath, historyPage.value, Boolean(onlineDetails.value?.open))
+})
+
+onMounted(async () => {
+  const path = route.fullPath
   loadPresentActivities()
+  const online = onlineReadingSuite.list().then(items => { onlineSuites.value = items || [] }).catch(failure => {
+    console.warn('读取在线套题记录失败:', failure)
+  })
+  await Promise.all([loadRecords(), online])
+  if (!restorePosition || route.fullPath !== path) return
+  await nextTick()
+  if (!historyPage.value) return
+  // The saved list has rendered. Apply coordinates after the next layout.
+  requestAnimationFrame(() => {
+    if (!historyPage.value || route.fullPath !== path) return
+    historyPage.value.scrollTop = restorePosition.page
+    window.scrollTo({ top: restorePosition.document, behavior: 'instant' })
+  })
 })
 
 onBeforeUnmount(() => {
@@ -563,6 +615,10 @@ onBeforeUnmount(() => {
   min-width: 0;
   padding-bottom: var(--anth-space-8);
 }
+
+.history-online-suites summary { cursor: pointer; font-weight: var(--anth-weight-semibold); }
+.history-online-suites ul { display: grid; gap: var(--anth-space-2); padding: 0; margin-bottom: 0; list-style: none; }
+.history-online-suites li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--anth-space-2); }
 
 .history-head__copy {
   display: grid;

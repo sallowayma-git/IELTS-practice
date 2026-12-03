@@ -21,6 +21,7 @@ export function dayIndex(value) {
 export function weekCount(records, now = new Date()) {
   const today = dayIndex(now)
   return records.filter((record) => {
+    if (record.status && record.status !== 'completed') return false
     const day = dayIndex(record.occurredAt)
     return day !== null && day > today - 7 && day <= today
   }).length
@@ -29,7 +30,11 @@ export function weekCount(records, now = new Date()) {
 const scoredOf = (records, activity) => sortNewestFirst(records)
   .filter((record) => record.activity === activity && Number.isFinite(record.score?.value))
 
-const mean = (records) => records.reduce((sum, record) => sum + record.score.value, 0) / records.length
+const mean = (records) => {
+  const marks=records.reduce((sum,r)=>sum+(Number(r.raw?.questionCount)||0),0)
+  if (records[0]?.activity==='reading' && marks>0 && records.every(r=>r.raw?.questionCount)) return records.reduce((sum,r)=>sum+(Number(r.raw.correctCount)||0),0)/marks
+  return records.reduce((sum, record) => sum + record.score.value, 0) / records.length
+}
 
 /**
  * Mean score of the last `n` scored attempts of one activity, and its change

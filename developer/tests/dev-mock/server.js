@@ -14,6 +14,7 @@
  *   POST /api/invoke      same, for direct (non-proxied) use
  */
 import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
 import { createSeedState } from './seed.js'
 import { createHandlers } from './handlers.js'
 
@@ -59,7 +60,11 @@ function send(response, status, payload) {
 function createBackend() {
   // The seed is created once: the backend is the owner of this state.
   const state = createSeedState(Date.now())
-  const handlers = createHandlers(state, { coachScenario: process.env.MOCK_COACH || '', send() {} })
+  const handlers = createHandlers(state, {
+    coachScenario: process.env.MOCK_COACH || '',
+    loadCoreVocabulary: async () => JSON.parse(await readFile(new URL('../../../assets/wordlists/ielts_core.json', import.meta.url), 'utf8')),
+    send() {}
+  })
 
   async function invoke(cmd, args) {
     const handler = handlers[cmd]

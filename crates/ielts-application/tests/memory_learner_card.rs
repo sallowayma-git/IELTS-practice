@@ -531,7 +531,9 @@ fn weekly_add(fx: &Fixture, key: &str, horizon: Option<MemoryHorizon>) -> Option
         namespace: MemoryNamespace::Preference,
         canonical_key: format!("preference.reading.{key}"),
         scope: MemoryScope::Activity { key: Activity::Reading },
-        statement: "该学习者在判断题上希望讲解简短。".into(),
+        // Distinct per key: the profile shows one statement once, so two memories
+        // with the same text would collapse into one entry.
+        statement: format!("该学习者在判断题上希望讲解简短（{key}）。"),
         evidence_observation_ids: vec![evidence],
         horizon,
     };

@@ -123,20 +123,38 @@
         <header class="section-head">
           <h2 id="notebook-memory-title" class="heading-serif">关于你，我们记住了</h2>
         </header>
-        <LearnerPreferences />
-        <h3 class="notebook-memory__subtitle">系统观察到的</h3>
-        <p class="page-header-desc">这是系统从你的练习里学到的。哪一句不对，就告诉我们；不想被记住，就让它忘记。</p>
+        <LearnerPreferences ref="learnerPreferences" />
+        <h3 class="notebook-memory__subtitle">Coach 记住的</h3>
+        <p class="page-header-desc">这些记忆会影响 Coach 的讲解。你可以改成自己的说法，也可以让 Coach 忘记。</p>
+        <p v-if="memoryNotice" class="inline-message inline-message-success" role="status">{{ memoryNotice }}</p>
         <p v-if="memoryError" class="inline-message inline-message-error" role="alert">{{ memoryError }}</p>
         <p v-else-if="!memories.length" class="section-meta">还没有记住什么。多练几次，这里会出现系统对你的了解。</p>
         <div v-else class="notebook-memory__grid">
           <div v-for="memory in memories" :key="memory.id" class="notebook-memory__card" :data-memory-id="memory.id">
             <p class="notebook-memory__text">{{ memory.statement }}</p>
             <div class="notebook-memory__actions">
-              <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(memory.id)" @click="markInaccurate(memory)">不准确</button>
+              <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(memory.id)" @click="openCorrection(memory)">不准确</button>
               <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(memory.id)" @click="forget(memory)">忘记</button>
             </div>
           </div>
         </div>
+        <dialog ref="correctionDialog" class="card notebook-memory-correction"
+          aria-labelledby="memory-correction-title" @cancel.prevent="closeCorrection">
+          <form v-if="correctionTarget" @submit.prevent="saveCorrection">
+            <h3 id="memory-correction-title">更正 Coach 的记忆</h3>
+            <blockquote>{{ correctionTarget.statement }}</blockquote>
+            <label for="memory-correction-text">你希望 Coach 怎么记？</label>
+            <textarea id="memory-correction-text" v-model="correctionText" class="textarea" rows="3"
+              autofocus :maxlength="MAX_PREFERENCE_CHARS" placeholder="例如：先给我一个例句，再解释规则"></textarea>
+            <p v-if="correctionError" class="field-help" role="alert">{{ correctionError }}</p>
+            <div class="notebook-memory-correction__actions">
+              <button type="button" class="btn btn-secondary" :disabled="correcting" @click="closeCorrection">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="correcting || !correctionText.trim()">
+                {{ correcting ? '正在保存…' : '保存更正' }}
+              </button>
+            </div>
+          </form>
+        </dialog>
       </section>
     </template>
 
@@ -234,7 +252,8 @@
 import MascotState from '@/components/mascot/MascotState.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { dayMood, moodLabel } from '@/components/mascot/moodFor.js'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { MAX_PREFERENCE_CHARS, preferenceDraftProblem } from '@/modules/notebook/preferences.js'
 import agentRepository from '@/api/agent-repository.js'
 import { getMemoryEvidence } from '@/api/learning-repository.js'
 import {
@@ -290,6 +309,13 @@ const practiceLine = computed(() => practiceLead(practice.value, entries.value[0
 const notice = ref('')
 const actionError = ref('')
 const busy = ref(new Set())
+const learnerPreferences = ref(null)
+const correctionDialog = ref(null)
+const correctionTarget = ref(null)
+const correctionText = ref('')
+const correctionError = ref('')
+const correcting = ref(false)
+const memoryNotice = ref('')
 const tidying = ref(false)
 const openNote = ref('')
 const noteState = ref({ status: 'idle', items: [], error: '' })
@@ -424,18 +450,39 @@ function setBusy(id, value) {
   busy.value = next
 }
 
-async function markInaccurate(memory) {
-  setBusy(memory.id, true)
-  notice.value = ''
-  actionError.value = ''
+async function openCorrection(memory) {
+  correctionTarget.value = memory
+  correctionText.value = ''
+  correctionError.value = ''
+  await nextTick()
+  correctionDialog.value?.showModal()
+}
+
+function closeCorrection() {
+  if (correcting.value) return
+  correctionDialog.value?.close()
+  correctionTarget.value = null
+}
+
+async function saveCorrection() {
+  const memory = correctionTarget.value
+  if (!memory || correcting.value) return
+  correctionError.value = preferenceDraftProblem(correctionText.value)
+  if (correctionError.value) return
+  correcting.value = true
+  memoryNotice.value = ''
   try {
-    await recordMemoryFeedback(memory.id, 'inaccurate')
-    notice.value = '已记下。这一句会在下次整理时被重新审视。'
-    await readMemories()
-  } catch {
-    actionError.value = '没能记下这条反馈，请稍后再试。'
+    await recordMemoryFeedback(memory.id, 'inaccurate', {
+      expectedVersion: memory.version,
+      text: correctionText.value.trim()
+    })
+    memoryNotice.value = '已保存更正。Coach 会按你的说法记。'
+    await Promise.all([readMemories(), learnerPreferences.value?.refresh()])
+  } catch (failure) {
+    correctionError.value = failure?.message || '暂时没能保存更正，请重试。'
   } finally {
-    setBusy(memory.id, false)
+    correcting.value = false
+    if (!correctionError.value) closeCorrection()
   }
 }
 
@@ -942,6 +989,24 @@ onMounted(load)
   display: flex;
   gap: var(--anth-space-3);
 }
+
+.notebook-memory-correction {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  color: var(--anth-ink);
+  background: var(--anth-surface-raised);
+}
+
+.notebook-memory-correction::backdrop { background: rgb(30 24 17 / 36%); }
+.notebook-memory-correction form { display: grid; gap: var(--anth-space-3); }
+.notebook-memory-correction :is(h3, p, blockquote) { margin: 0; }
+.notebook-memory-correction blockquote {
+  padding: var(--anth-space-3);
+  border-radius: var(--anth-radius-md);
+  background: var(--anth-surface);
+}
+.notebook-memory-correction__actions { display: flex; justify-content: flex-end; gap: var(--anth-space-2); }
 
 @media (max-width: 760px) {
   .notebook-week-card { width: 180px; height: 260px; }

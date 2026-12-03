@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suite-compare"
+description = "Enables the suite_compare command without any pre-configured scope."
+commands.allow = ["suite_compare"]
+
+[[permission]]
+identifier = "deny-suite-compare"
+description = "Denies the suite_compare command without any pre-configured scope."
+commands.deny = ["suite_compare"]

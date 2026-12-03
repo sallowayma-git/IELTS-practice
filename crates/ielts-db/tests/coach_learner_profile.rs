@@ -144,7 +144,8 @@ fn memories_are_active_normal_reading_and_guarded() {
     let preferences: Vec<(&str, &str)> = snapshot.preferences.iter().map(|p| (p.id.as_str(), p.statement.as_str())).collect();
     assert_eq!(
         preferences,
-        vec![("preference:global:coach.tone", "coach.tone: brief"), ("mem-said", "Prefers explanations in English.")]
+        vec![("mem-said", "Prefers explanations in English."), ("preference:global:coach.tone", "coach.tone: brief")],
+        "what the learner said for this activity comes before their global settings"
     );
     assert_eq!(snapshot.memory_ids(), vec!["mem-said", "mem-a", "mem-b"]);
 }
@@ -438,13 +439,13 @@ fn the_frozen_thread_profile_carries_the_teaching_notes() {
 }
 
 #[test]
-fn a_global_learned_memory_follows_the_scene_memories() {
+fn a_global_learned_memory_precedes_the_scene_memories_so_the_budget_takes_it_last() {
     let (_dir, conn) = open();
     learned(&conn, "mem-module", "Checks the question stem first.", 0.9);
     learned_in(&conn, "mem-global", "Studies best before noon.", 0.1, "global");
     let snapshot = select_learner_profile_for_scene(&conn, &reading()).unwrap();
     let ids: Vec<&str> = snapshot.memories.iter().map(|m| m.id.as_str()).collect();
-    assert_eq!(ids, vec!["mem-module", "mem-global"]);
+    assert_eq!(ids, vec!["mem-global", "mem-module"]);
 }
 
 #[test]

@@ -112,6 +112,7 @@ pub fn run() {
         .manage(db)
         .manage(vault)
         .manage(jiufen::service::Account::default())
+        .manage(commands::online_suite::OnlineSuiteWork::default())
         .manage(idictation::service::Account::default())
         .manage(agent::WorkspaceGrants::default())
         .manage(agent::AgentCancelRegistry::default())
@@ -173,8 +174,10 @@ pub fn run() {
             commands::diagnostics::get_query_plan_baselines,
             commands::paths::get_app_data_paths,
             commands::history::list_history,
+            commands::history::list_history_attempts,
             commands::history::get_history_detail,
             commands::history::history_writing_statistics,
+            commands::history::history_question_statistics,
             commands::history::export_history,
             commands::history::delete_history_attempt,
             commands::history::delete_history_attempts,
@@ -366,7 +369,24 @@ pub fn run() {
             commands::listening::listening_get_open_draft,
             commands::listening::listening_submit_attempt,
             commands::modes::suite_create,
+            commands::online_suite::online_suite_create,
+            commands::online_suite::online_suite_get,
+            commands::online_suite::online_suite_list,
+            commands::online_suite::online_suite_retry,
+            commands::online_suite::online_suite_save,
+            commands::online_suite::online_suite_submit,
+            commands::online_suite::online_suite_restart,
+            commands::modes::suite_prepare,
+            commands::modes::suite_start,
+            commands::modes::suite_save_progress,
+            commands::modes::suite_submit_all,
+            commands::modes::suite_list_active,
             commands::modes::suite_get,
+            commands::modes::suite_get_review,
+            commands::modes::suite_compare,
+            commands::modes::suite_get_ai_review,
+            commands::modes::suite_restart,
+            commands::modes::reading_suite_owner,
             commands::modes::suite_submit_passage,
             commands::modes::suite_save_passage_draft,
             commands::modes::suite_cancel,
@@ -391,11 +411,17 @@ pub fn run() {
             commands::enrichment::vocab_review,
             commands::enrichment::vocab_delete,
             commands::vocabulary_books::vocab_books,
+            commands::vocabulary_books::vocab_remove_list_items,
+            commands::vocabulary_books::vocab_initialize_core,
+            commands::vocabulary_books::vocab_restore_progress,
+            commands::vocabulary_books::vocab_merge_wordlist,
+            commands::vocabulary_books::vocab_record_listening_spelling,
             commands::vocabulary_books::vocab_book_units,
             commands::vocabulary_books::vocab_book_words,
             commands::enrichment::coach_ensure_thread,
             commands::enrichment::coach_list_messages,
             commands::enrichment::coach_run,
+            commands::enrichment::suite_run_ai_review,
             commands::enrichment::coach_forget_preference,
             #[cfg(feature = "learning-observation-v1")]
             commands::coach_feedback::coach_record_feedback,
@@ -403,6 +429,7 @@ pub fn run() {
             commands::coach_feedback::coach_list_feedback,
             #[cfg(feature = "memory-core-v1")]
             commands::memory_card::coach_confirm_memory_card,
+            commands::memory_card::coach_notebook_preference_queue,
             #[cfg(feature = "memory-core-v1")]
             commands::memory_card::coach_dismiss_memory_card,
             #[cfg(feature = "learning-observation-v1")]
