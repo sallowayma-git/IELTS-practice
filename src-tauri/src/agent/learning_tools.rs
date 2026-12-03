@@ -4,6 +4,7 @@ use ielts_application::{
 };
 use ielts_domain::{
     CompareAttemptsQuery, QuestionHistoryQuery, SearchLearningEventsQuery,
+    SearchPracticeLibraryQuery, PRACTICE_LIBRARY_MAX_HITS, PRACTICE_LIBRARY_MAX_QUERY_CHARS,
 };
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -13,6 +14,7 @@ use crate::app::application_store::ApplicationStore;
 use crate::app::state::AppDb;
 
 const MAX_MODEL_RESULT_BYTES: usize = 64 * 1024;
+const MAX_LIBRARY_ARGUMENT_BYTES: usize = 10 * 1024;
 
 pub(crate) struct LearningReadTools<'a> {
     db: &'a AppDb,
@@ -92,6 +94,17 @@ impl AgentToolExecutor for LearningReadTools<'_> {
                     "observationIds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100}
                 }), &["observationIds"]),
             },
+            AgentToolDefinition {
+                name: "search_practice_library".into(),
+                description: "Find current local exercise titles, passages, questions, or prompts without answers. Supply English keywords or an assetId; questionId requires assetId. Results are partial previews with source locators and coverage, not historical attempt evidence.".into(),
+                parameters: object_schema(json!({
+                    "query": {"type":"string","minLength":1,"maxLength":PRACTICE_LIBRARY_MAX_QUERY_CHARS},
+                    "activity": {"type":"string","enum":["reading","listening","writing"]},
+                    "assetId": {"type":"string","minLength":1,"maxLength":256},
+                    "questionId": {"type":"string","minLength":1,"maxLength":256},
+                    "limit": {"type":"integer","minimum":1,"maximum":PRACTICE_LIBRARY_MAX_HITS}
+                }), &[]),
+            },
         ]
     }
 
@@ -118,6 +131,9 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             "get_memory_evidence" => parse::<MemoryEvidenceArgs>(&call.arguments_json)
                 .map(|args| json!({"observationIdCount":args.observation_ids.len(),"valid":true}))
                 .unwrap_or_else(|_| json!({"valid":false})),
+            "search_practice_library" => json!({
+                "argumentsHash": ielts_domain::rendered_hash(&call.arguments_json)
+            }),
             _ => json!({"known":false}),
         }
     }
@@ -227,6 +243,38 @@ impl AgentToolExecutor for LearningReadTools<'_> {
                         .learning_events_by_ids(&args.observation_ids),
                     |value| json!({"eventCount":value.events.len(),"missingCount":value.missing_ids.len()}),
                 )
+            }
+            "search_practice_library" => {
+                if call.arguments_json.len() > MAX_LIBRARY_ARGUMENT_BYTES {
+                    return AgentToolExecution::rejected(
+                        "agent.invalid_tool_arguments",
+                        "Practice library arguments are too large.",
+                        json!({"valid":false}),
+                    );
+                }
+                let args: SearchPracticeLibraryQuery = match parse_or_reject(&call.arguments_json) {
+                    Ok(args) => args,
+                    Err(result) => return result,
+                };
+                if args.exclude_asset_id.is_some() {
+                    return AgentToolExecution::rejected(
+                        "agent.invalid_tool_arguments",
+                        "Use only the search_practice_library schema fields.",
+                        json!({"valid":false}),
+                    );
+                }
+                let result = self.db.search_practice_library(args).await;
+                encode_result("search_practice_library", result, |value| {
+                    let sources: Vec<_> = value.hits.iter().map(|hit| json!({
+                        "activity":hit.activity,
+                        "assetId":hit.asset_id,
+                        "kind":hit.kind,
+                        "locator":hit.locator,
+                        "questionId":hit.question_id,
+                        "revision":hit.revision
+                    })).collect();
+                    json!({"sources":sources,"coverage":value.coverage,"truncated":value.truncated})
+                })
             }
             _ => AgentToolExecution::rejected(
                 "agent.unknown_tool",
@@ -401,7 +449,7 @@ mod tests {
 
     use super::*;
 
-    fn tools() -> (tempfile::TempDir, AppDb) {
+    pub(super) fn tools() -> (tempfile::TempDir, AppDb) {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("learning-tools.db");
         let mut connection = open_connection(&DbOpenOptions::create(path.clone())).unwrap();
@@ -418,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn registry_contains_seven_learning_reads() {
+    fn registry_contains_attempt_review_reads() {
         let (_directory, db) = tools();
         let executor = LearningReadTools::new(&db);
         let names = executor
@@ -436,6 +484,7 @@ mod tests {
                 "get_learner_skill_state".into(),
                 "search_active_memories".into(),
                 "get_memory_evidence".into(),
+                "search_practice_library".into(),
             ])
         );
         assert!(!names.contains("write_file"));
@@ -667,3 +716,7 @@ mod tests {
         assert_eq!(audit["missingCount"], 1);
     }
 }
+
+#[cfg(test)]
+#[path = "../../../developer/tests/rust/agent_practice_library.rs"]
+mod library_tests;

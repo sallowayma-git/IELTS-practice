@@ -4,7 +4,7 @@ use ielts_application::{
     AgentStore, AgentThreadStore, ApplicationError, CoachFeedbackStore, CognitiveReadStore,
     ConsolidationStore, CoachStore, DreamStore,
     EventSink, JournalStore, LearnerModelAdminStore, LearnerModelStore, LearningObservationStore,
-    MemoryStore, WritingEvaluationStore,
+    MemoryStore, PracticeLibrarySearch, WritingEvaluationStore,
 };
 use ielts_db::{
     AppendCoachMessageCommand, BeginAgentRunCommand, BeginAgentToolCallCommand, CoachMessage,
@@ -85,8 +85,21 @@ impl WritingEvaluationStore for ApplicationStore<'_> {
     }
 }
 
+#[async_trait::async_trait]
+impl PracticeLibrarySearch for ApplicationStore<'_> {
+    async fn search_practice_library(
+        &self,
+        query: ielts_domain::SearchPracticeLibraryQuery,
+    ) -> Result<ielts_domain::PracticeLibrarySearchResult, ApplicationError> {
+        self.db.search_practice_library(query).await.map_err(enrichment_error)
+    }
+}
+
 impl CoachStore for ApplicationStore<'_> {
     fn supports_evidence_tools(&self) -> bool { true }
+    fn practice_library(&self) -> Option<&dyn PracticeLibrarySearch> {
+        Some(self)
+    }
     fn begin_evidence_round(&self,run:&str,round:u32,request:&Value,budget:u32)->Result<(),ApplicationError>{
         self.db.with_conn(|conn|ielts_db::begin_coach_evidence_round(conn,run,round,request,budget)).map_err(enrichment_error)
     }

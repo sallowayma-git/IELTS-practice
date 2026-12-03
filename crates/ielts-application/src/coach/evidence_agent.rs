@@ -1,5 +1,5 @@
 //! Adapt the existing bounded Agent loop to Coach's atomic final receipt.
-use super::evidence::EvidenceTools;
+use super::{evidence::EvidenceTools, library};
 use crate::{
     AgentCancelToken, AgentLimits, AgentMessage, AgentModel, AgentModelFailure, AgentModelRequest,
     AgentModelResponse, AgentService, AgentStore, ApplicationError, CoachStore, CompletionRequest,
@@ -114,7 +114,7 @@ struct Model<'a, S> {
     store: &'a S,
     run: &'a str,
     base: &'a CompletionRequest,
-    tools: &'a EvidenceTools,
+    tools: &'a EvidenceTools<'a>,
     counts: Mutex<Counts>,
 }
 
@@ -149,9 +149,13 @@ impl<S: CoachStore> AgentModel for Model<'_, S> {
             .messages
             .iter()
             .map(|m| match m.role.as_str() {
-                "system" => AgentMessage::System {
-                    content: format!("{}{TOOL_POLICY}", m.content),
-                },
+                "system" => {
+                    let mut content = format!("{}{TOOL_POLICY}", m.content);
+                    if self.tools.library.is_some() {
+                        content.push_str(library::POLICY);
+                    }
+                    AgentMessage::System { content }
+                }
                 "assistant" => AgentMessage::Assistant {
                     content: Some(m.content.clone()),
                     tool_calls: vec![],
@@ -292,7 +296,7 @@ pub(super) async fn run<S: CoachStore>(
     store: &S,
     model: &dyn AgentModel,
     completion: &dyn LanguageModel,
-    tools: &EvidenceTools,
+    tools: &EvidenceTools<'_>,
     run: &str,
     request: &CompletionRequest,
     provider: &str,

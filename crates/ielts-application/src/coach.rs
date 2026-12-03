@@ -19,6 +19,7 @@ use crate::{
 
 mod evidence;
 mod evidence_agent;
+mod library;
 mod review;
 
 /// How many recent coach turns are loaded as candidate history. The store
@@ -238,7 +239,11 @@ impl CoachService {
         // separately scoped answer sets in its already bounded host evidence.
         let tools = (context.activity == Activity::Reading && store.supports_evidence_tools()
             && context.evidence["identity"]["suiteId"].is_null())
-            .then(|| evidence::EvidenceTools::new(&context));
+            .then(|| {
+                let mut tools = evidence::EvidenceTools::new(&context);
+                tools.library = library::Library::for_context(store, &context);
+                tools
+            });
         let compact = tools.as_ref().map(|tools| tools.project(&context, &command.content)).transpose()?;
         let recent = tools.as_ref().map(|_| evidence::recent_history(&history));
         let effective = compact.as_ref().unwrap_or(&context);
@@ -305,7 +310,13 @@ impl CoachService {
         };
         let mut metadata = serde_json::to_value(&response).map_err(|error| ApplicationError::new("coach.trace_invalid", error.to_string(), false))?;
         metadata["retryCount"] = json!(retry_count);
-        let parsed = parse_answer(&response.content).map(|(answer, mut payload)| {
+        let parsed = parse_answer(&response.content).map(|(mut answer, mut payload)| {
+            library::attach_citations(
+                tools.as_ref().and_then(|tools| tools.library.as_ref()),
+                context.message_metadata["locale"].as_str(),
+                &mut answer,
+                &mut payload,
+            );
             // Presets/follow-ups are not the learner's own preference.
             if learner_free_input {
                 hold_remember_for_card(&mut payload);

@@ -4,7 +4,9 @@ use ielts_db::{
     PreparedEvaluation, ProviderError, RecordCoachFailureCommand, StartEvaluationCommand,
 };
 use ielts_domain::dto::{WritingDiagnosisV4, WritingFeedbackV4, WritingScoreV4};
-use ielts_domain::{EmbeddingRequest, EmbeddingResponse};
+use ielts_domain::{
+    EmbeddingRequest, EmbeddingResponse, PracticeLibrarySearchResult, SearchPracticeLibraryQuery,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -255,8 +257,19 @@ pub trait WritingEvaluationStore: Send + Sync {
     fn cancel_requested(&self, evaluation_id: &str) -> Result<bool, ApplicationError>;
 }
 
+#[async_trait]
+pub trait PracticeLibrarySearch: Send + Sync {
+    async fn search_practice_library(
+        &self,
+        query: SearchPracticeLibraryQuery,
+    ) -> Result<PracticeLibrarySearchResult, ApplicationError>;
+}
+
 pub trait CoachStore: Send + Sync {
     fn supports_evidence_tools(&self) -> bool { false }
+    fn practice_library(&self) -> Option<&dyn PracticeLibrarySearch> {
+        None
+    }
     fn begin_evidence_round(&self, _run: &str, _round: u32, _request: &Value, _budget: u32) -> Result<(), ApplicationError> {
         Err(ApplicationError::new("coach.trace_unavailable", "evidence trace unavailable", false))
     }

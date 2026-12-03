@@ -1,5 +1,6 @@
-//! A disposable, attempt-bound view of already verified evidence. No network,
-//! database paths, cross-attempt lookup, or vector-model claims.
+//! A disposable, attempt-bound view of already verified evidence, with an
+//! optional, separately scoped practice library for examples.
+use super::library::{self, Library};
 use crate::{
     AgentToolCall, AgentToolDefinition, AgentToolExecution, AgentToolExecutor, ApplicationError,
 };
@@ -104,13 +105,14 @@ struct Chunk {
     text: String,
 }
 
-pub(super) struct EvidenceTools {
+pub(super) struct EvidenceTools<'a> {
     identity: Value,
     source: Value,
     answers: Vec<Value>,
     chunks: Vec<Chunk>,
     delivered: Mutex<BTreeSet<String>>,
     round_used: Mutex<bool>,
+    pub(super) library: Option<Library<'a>>,
 }
 
 #[derive(Deserialize)]
@@ -135,7 +137,7 @@ struct Read {
     offset: usize,
 }
 
-impl EvidenceTools {
+impl EvidenceTools<'_> {
     pub(super) fn new(context: &ResolvedCoachContext) -> Self {
         let source = context.evidence["source"].clone();
         let revision = rendered_hash(&context.evidence["identity"].to_string());
@@ -174,6 +176,7 @@ impl EvidenceTools {
             chunks,
             delivered: Mutex::new(BTreeSet::new()),
             round_used: Mutex::new(false),
+            library: None,
         }
     }
 
@@ -471,12 +474,16 @@ impl EvidenceTools {
 }
 
 #[async_trait]
-impl AgentToolExecutor for EvidenceTools {
+impl AgentToolExecutor for EvidenceTools<'_> {
     fn definitions(&self) -> Vec<AgentToolDefinition> {
-        [("get_question_evidence","Read 1-3 question IDs from this attempt, question groups and official answers. Large groups return nextPage; request that page to continue.",json!({"questionIds":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":3},"page":{"type":"integer","minimum":0}}),vec!["questionIds"]),
+        let mut definitions: Vec<_> = [("get_question_evidence","Read 1-3 question IDs from this attempt, question groups and official answers. Large groups return nextPage; request that page to continue.",json!({"questionIds":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":3},"page":{"type":"integer","minimum":0}}),vec!["questionIds"]),
          ("search_passage_evidence","Search only this attempt's source using English keywords/paraphrases. Returns up to three exact chunks; search misses never prove Not Given.",json!({"query":{"type":"string","minLength":1,"maxLength":240},"blockId":{"type":"string"}}),vec!["query"]),
          ("read_passage_blocks","Read up to three consecutive chunks of a listed block. Use offset/nextOffset to inspect context or check claims of absence.",json!({"blockId":{"type":"string"},"offset":{"type":"integer","minimum":0}}),vec!["blockId"])]
-            .into_iter().map(|(n,d,p,r)|AgentToolDefinition{name:n.into(),description:d.into(),parameters:json!({"type":"object","properties":p,"required":r,"additionalProperties":false})}).collect()
+            .into_iter().map(|(n,d,p,r)|AgentToolDefinition{name:n.into(),description:d.into(),parameters:json!({"type":"object","properties":p,"required":r,"additionalProperties":false})}).collect();
+        if self.library.is_some() {
+            definitions.push(Library::definition());
+        }
+        definitions
     }
     fn audit_arguments(&self, call: &AgentToolCall) -> Value {
         json!({"argumentsHash":rendered_hash(&call.arguments_json),"assetFingerprint":self.identity["assetFingerprint"]})
@@ -488,6 +495,16 @@ impl AgentToolExecutor for EvidenceTools {
                 return AgentToolExecution::rejected("coach.evidence_round_limit", "Use one tool per round; additional retrieval was not performed.", json!({"roundLimited":true}));
             }
             *used = true;
+        }
+        if call.name == library::NAME {
+            return match &self.library {
+                Some(library) => library.execute(&call.arguments_json, RESULT_TOKENS).await,
+                None => AgentToolExecution::rejected(
+                    "coach.library_out_of_scope",
+                    "The practice library is available in free-form chat after completing an attempt.",
+                    json!({"available":false}),
+                ),
+            };
         }
         let result = (|| -> Result<Value, String> {
             if call.arguments_json.len() > 2048 {

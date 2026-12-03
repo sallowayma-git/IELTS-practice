@@ -5,10 +5,10 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use ielts_application::{
     ApplicationError, CoachService, CoachStore, CompletionRequest, CompletionResponse,
-    LanguageModel, ModelError,
+    LanguageModel, ModelError, PracticeLibrarySearch,
 };
 use ielts_db::*;
-use ielts_domain::Activity;
+use ielts_domain::{Activity, PracticeLibrarySearchResult, SearchPracticeLibraryQuery};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -21,6 +21,7 @@ fn app_error(error: impl std::fmt::Display) -> ApplicationError {
 
 impl CoachStore for Store {
     fn supports_evidence_tools(&self)->bool {self.1}
+    fn practice_library(&self) -> Option<&dyn PracticeLibrarySearch> { Some(self) }
     fn begin_evidence_round(&self,run:&str,round:u32,request:&Value,budget:u32)->Result<(),ApplicationError>{begin_coach_evidence_round(&self.0.lock().unwrap(),run,round,request,budget).map_err(app_error)}
     fn finish_evidence_round(&self,run:&str,round:u32,response:&Value,error:Option<&Value>)->Result<(),ApplicationError>{finish_coach_evidence_round(&self.0.lock().unwrap(),run,round,response,error).map_err(app_error)}
     fn begin_evidence_tool(&self,call:&BeginAgentToolCallCommand)->Result<(),ApplicationError>{begin_agent_tool_call(&self.0.lock().unwrap(),call).map_err(app_error)}
@@ -83,6 +84,16 @@ impl CoachStore for Store {
         text: &str,
     ) -> Result<RememberedPreference, ApplicationError> {
         remember_teaching_preference(&self.0.lock().unwrap(), thread, text).map_err(app_error)
+    }
+}
+
+#[async_trait]
+impl PracticeLibrarySearch for Store {
+    async fn search_practice_library(
+        &self,
+        query: SearchPracticeLibraryQuery,
+    ) -> Result<PracticeLibrarySearchResult, ApplicationError> {
+        search_practice_library(&self.0.lock().unwrap(), &query).map_err(app_error)
     }
 }
 
@@ -162,6 +173,9 @@ fn fixture() -> (tempfile::TempDir, Store, CoachThread) {
 
 #[path="../../../developer/tests/rust/coach_evidence_flow.rs"]
 mod evidence_flow;
+
+#[path="../../../developer/tests/rust/coach_library_flow.rs"]
+mod library_flow;
 
 #[path="../../../developer/tests/rust/wr2_coach_contract.rs"]
 mod wr2_contract;
