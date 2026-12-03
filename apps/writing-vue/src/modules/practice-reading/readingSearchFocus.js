@@ -68,7 +68,8 @@ function visibleFragments(scope) {
       return
     }
     if (node.nodeType !== Node.ELEMENT_NODE || EXCLUDED_TAGS.has(node.localName) || node.hidden
-        || node.style?.display === 'none' || ['hidden', 'collapse'].includes(node.style?.visibility)) return
+        || node.style?.display === 'none' || node.style?.contentVisibility === 'hidden'
+        || ['hidden', 'collapse'].includes(node.style?.visibility)) return
     const block = BLOCK_TAGS.has(node.localName) || node.localName === 'br'
     if (block) finish()
     if (SPACED_TAGS.has(node.localName)) append(' ', offsets.at(-1))
