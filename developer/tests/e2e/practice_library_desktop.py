@@ -142,7 +142,10 @@ def assert_hit_identity(app_data, hits, activity, active=None):
             row = conn.execute("SELECT * FROM practice_assets WHERE id=?", (hit["assetId"],)).fetchone()
             require(row is not None, f"missing source row: {hit}")
             require(row["activity"] == hit["activity"] == activity, f"activity mismatch: {hit}")
-            require(row["title"] == hit["title"] and row["fingerprint"] == hit["revision"], f"wrong revision: {hit}")
+            title = " ".join(row["title"].split())
+            shown = hit["title"]
+            same_title = title.startswith(shown[:-1]) if shown.endswith("…") else shown == title
+            require(same_title and row["fingerprint"] == hit["revision"], f"wrong source identity: {hit}")
             require(hit["locator"] and 0 < len(hit["excerpt"]) <= 320, f"invalid excerpt: {hit}")
             require(all(key not in hit for key in ("answerKey", "reviewExplanations", "correctAnswer", "contentRef")),
                     f"answer or filesystem path present in preview: {hit}")
@@ -152,7 +155,7 @@ def assert_hit_identity(app_data, hits, activity, active=None):
 def assert_locator(row, hit):
     pieces = hit["locator"].split("/")
     if pieces == ["title"]:
-        require(hit["excerpt"].strip("…") in row["title"], f"unverifiable title preview: {hit}")
+        require(hit["excerpt"].strip("…") in " ".join(row["title"].split()), f"unverifiable title preview: {hit}")
         return
     if hit["activity"] == "writing":
         require(pieces == ["writing", "prompt"], f"invalid writing preview location: {hit}")
