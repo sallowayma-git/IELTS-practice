@@ -171,6 +171,7 @@
 .runified #submit-btn:disabled { color: #a5a5a5; cursor: not-allowed; }
 .runified #submit-btn .submit-btn-icon { display: block; }
 .runified #reset-btn, .runified #exit-btn { align-self: center; height: 33px; margin-right: 12px; padding: 0 14px; border: 1px solid #8f8f8f; border-radius: 3px; background: #fff; color: #333; font-size: 14px; font-weight: 400; }
+.runified #exit-btn.practice-review-exit { margin-inline: 0; min-width: 64px; height: 100%; border-radius: 0; border-width: 0 0 0 1px; }
 .runified #reset-btn:hover:not(:disabled), .runified #exit-btn:hover:not(:disabled) { background: var(--control-hover); }
 .runified #reset-btn:disabled, .runified #exit-btn:disabled { color: #a5a5a5; border-color: #d5d5d5; cursor: not-allowed; }
 .runified #settings-panel { position: fixed; z-index: 4000; inset: 0; display: none; overflow: auto; background: #fff; }

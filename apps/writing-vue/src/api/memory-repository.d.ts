@@ -184,7 +184,15 @@ export interface CoachMemoryCardConfirmed {
 
 export function confirmCoachMemoryCard(messageId: string, noteIndex: number, text: string): Promise<CoachMemoryCardConfirmed>
 export function dismissCoachMemoryCard(messageId: string, noteIndex: number): Promise<null>
-export function recordMemoryFeedback(memoryId: string, feedbackKind: MemoryFeedbackKind): Promise<unknown>
+export function recordMemoryFeedback(memoryId: string, feedbackKind: MemoryFeedbackKind, correction?: { expectedVersion: number, text: string }): Promise<unknown>
+export function notebookPreferenceQueue(action:
+  | { kind: 'list' }
+  | { kind: 'enable', enabled: boolean }
+  | { kind: 'seen' | 'undo', messageId: string, noteIndex: number }
+): Promise<{ enabled: boolean, cards: Array<{
+  messageId: string, noteIndex: number, text: string, activity: string,
+  dueAt: string | null, autoEligible: boolean, savedVersion: number | null
+}> }>
 export function triggerDailyDream(query: DailyDreamQuery): Promise<unknown>
 export function getDailyJournal(query: DailyJournalQuery): Promise<unknown>
 export function getBackgroundJobStatus(): Promise<unknown[]>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-online-suite-get"
+description = "Enables the online_suite_get command without any pre-configured scope."
+commands.allow = ["online_suite_get"]
+
+[[permission]]
+identifier = "deny-online-suite-get"
+description = "Denies the online_suite_get command without any pre-configured scope."
+commands.deny = ["online_suite_get"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-online-suite-save"
+description = "Enables the online_suite_save command without any pre-configured scope."
+commands.allow = ["online_suite_save"]
+
+[[permission]]
+identifier = "deny-online-suite-save"
+description = "Denies the online_suite_save command without any pre-configured scope."
+commands.deny = ["online_suite_save"]

@@ -1,11 +1,6 @@
 <template>
-  <section aria-labelledby="pending-coach-preferences">
+  <section class="learner-prefs__queue" aria-labelledby="pending-coach-preferences">
     <h4 id="pending-coach-preferences">待确认偏好</h4>
-    <label>
-      <input type="checkbox" :checked="queue.enabled" :disabled="busy || !loaded"
-        @change="update({ kind: 'enable', enabled: $event.target.checked })">
-      在札记首次看到后，72 小时自动保存明确的偏好
-    </label>
     <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
     <p v-else-if="loaded && !queue.cards.length" class="section-meta">没有待确认的偏好。</p>
     <ul v-if="queue.cards.length" class="list">
@@ -30,10 +25,8 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
-import { confirmCoachMemoryCard, dismissCoachMemoryCard } from '@/api/memory-repository.js'
+import { confirmCoachMemoryCard, dismissCoachMemoryCard, notebookPreferenceQueue } from '@/api/memory-repository.js'
 
-const command = 'coach_notebook_preference_queue'
 const activityLabels = { reading: '阅读', writing: '写作', listening: '听力', speaking: '口语' }
 const formatDue = (date) => new Date(date).toLocaleString()
 const queue = ref({ enabled: false, cards: [] })
@@ -45,7 +38,7 @@ let observer
 let timer
 
 async function request(action) {
-  queue.value = unwrapCommandResponse(await invokeCommand(command, { action }), command)
+  queue.value = await notebookPreferenceQueue(action)
   loaded.value = true
   await nextTick()
   observer?.disconnect()
@@ -111,3 +104,15 @@ onBeforeUnmount(() => {
   clearInterval(timer)
 })
 </script>
+
+<style scoped>
+.learner-prefs__queue h4 {
+  margin: 0;
+  font-family: var(--anth-font-serif);
+  font-size: var(--anth-text-md);
+}
+
+.learner-prefs__queue p {
+  margin: 0;
+}
+</style>

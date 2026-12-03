@@ -4,7 +4,7 @@
     <header class="page-header library-workspace-header">
       <div class="page-header-top">
         <div class="library-workspace-header__copy">
-          <p class="page-header-kicker">{{ headerKicker }}</p>
+          <p v-if="headerKicker" class="page-header-kicker">{{ headerKicker }}</p>
           <div class="library-workspace-header__title-row">
             <h1 class="library-workspace-header__title">{{ headerTitle }}</h1>
             <MoodMascot
@@ -54,6 +54,11 @@
       <strong>继续套题</strong>
       <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="{ name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
     </section>
+    <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" aria-label="未完成在线套题">
+      <strong>继续在线套题</strong>
+      <router-link v-for="session in activeOnlineSuites" :key="session.id" class="btn btn-secondary btn-sm"
+        :to="{ name: 'OnlineReadingSuite', params: { suiteId: session.id } }">{{ session.titles.find(Boolean) || '阅读整套' }}</router-link>
+    </section>
     <DashboardOverview
       v-if="activeView === 'overview'"
       @mood="overviewMood = $event"
@@ -84,6 +89,7 @@
       :frequency-filter="frequencyFilter"
       v-model:hotlist-only="hotlistOnly"
       v-model:sort-mode="sortMode"
+      :selected-category="selectedCategory"
       :error="error"
       :suite-error="suiteError"
       :loading="loading"
@@ -93,6 +99,7 @@
       :custom-suite-categories="customSuiteCategories"
       :custom-suite-picked-by-category="customSuitePickedByCategory"
       :custom-suite-ready="customSuiteReady"
+      :custom-suite-online="customSuiteOnline"
       :creating-suite="creatingSuite"
       :icons="icons"
       @toggle-browse-preference="toggleBrowsePreference"
@@ -109,9 +116,14 @@
       @remove-custom-suite="removeCustomSuiteAsset"
       @focus-custom-suite="selectedCategory = $event"
     >
-      <LibraryFilters v-if="!customSuiteDraft" v-model:part="selectedCategory" v-model:source="sourceFilter" :parts="customSuiteCategories" :extra-sources="[{value:'idictation',label:'爱听写精读'},{value:'idictation-exam',label:'爱听写真题'}]" />
+      <LibraryFilters v-if="!customSuiteDraft" v-model:part="selectedCategory" v-model:source="sourceFilter" :parts="customSuiteCategories" :extra-sources="readingSources" />
       <div v-if="customSuiteDraft" class="suite-library-filters">
-        <label>题源 <select v-model="suiteSourceScope"><option value="all">全部本地</option><option value="builtin">内置题库</option><option value="imported">已导入题库</option></select></label>
+        <label>题源 <select v-model="customSuiteSource">
+          <option value="all">全部本地</option><option value="builtin">内置题库</option><option value="imported">已导入题库</option>
+          <option value="zjia-reading">Z家阅读（已匹配）</option><option value="mixed">本地与九分学长</option><option value="jiufen">九分学长（在线题）</option>
+        </select></label>
+        <router-link v-if="['mixed', 'jiufen'].includes(customSuiteSource) && !jiufenConnected"
+          class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">连接九分学长</router-link>
         <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? '全部' : part }}</button>
       </div>
       <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" @click="openSuiteModeSelector">组卷</button>
@@ -178,7 +190,9 @@
 <script setup>
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
-import { remoteCards, openNativeUnit } from '../../../../plug/jiufen/library.js'
+import { connected as jiufenConnected, remoteCards, openNativeUnit } from '../../../../plug/jiufen/library.js'
+import { onlineReadingSuite } from '@/api/online-reading-suite.js'
+import { combineJiufenReading, matchesReadingSource } from '../../../../plug/jiufen/readingCatalog.js'
 import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
 import { readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
 import { examCards, openReading, loadReadingCatalog, readingBusy, readingError } from '../../../../plug/idictation/readingLibrary.js'
@@ -229,7 +243,13 @@ const icons = {
 const LIBRARY_VIEWS = new Set(['overview', 'browse', 'more'])
 
 const onlineReading = remoteCards('reading')
+const activeOnlineSuites = ref([])
 const sourceFilter = ref('all')
+const readingSources = [
+  { value: 'zjia-reading', label: 'Z家阅读' },
+  { value: 'idictation', label: '爱听写精读' },
+  { value: 'idictation-exam', label: '爱听写真题' }
+]
 
 const frequencyFilters = [
   { value: 'high', label: '高频' },
@@ -276,6 +296,7 @@ const selectedSuiteFrequencyScope = ref(resolveSuitePreference().frequencyScope)
 const customSuiteDraft = ref(null)
 const preparedSuite = ref(null)
 const suiteSourceScope = ref('all')
+const customSuiteSource = ref('all')
 const activeSuites = ref([])
 let suiteCreateKey = ''
 let suiteSelectionMode = 'random'
@@ -304,10 +325,26 @@ const browseTitle = computed(() => {
 
 const questionKind = computed(() => typeof route.query.kind === 'string' ? route.query.kind : '')
 const questionKindLabel = computed(() => QUESTION_KIND_LABELS[questionKind.value] || questionKind.value)
+const localBrowseAssets = computed(() => readingAssets.value.filter(asset =>
+  !asset.id.startsWith('jiufen-reading-') && !asset.id.startsWith('idictation-reading-')))
+const mergedBrowseAssets = computed(() => combineJiufenReading(localBrowseAssets.value, onlineReading.value))
+const isSuiteCandidate = asset => customSuiteCategories.includes(asset.category)
+  && (asset.provider === 'jiufen' ? asset.available && asset.unitId && asset.parts?.length === 1 : hasReadingPracticePayload(asset))
+
+const suiteCandidates = computed(() => {
+  const source = customSuiteSource.value
+  const local = localBrowseAssets.value
+  if (source === 'jiufen') return onlineReading.value
+  if (source === 'mixed') return mergedBrowseAssets.value
+  if (source === 'zjia-reading') return mergedBrowseAssets.value.filter(asset => asset.zjia && asset.jiufenUnitId)
+  return local.filter(asset => source === 'all' || asset.sourceKind === source)
+})
 
 const filteredReadingAssets = computed(() => {
-  const local = readingAssets.value.filter(a => !a.id.startsWith('jiufen-reading-') && !a.id.startsWith('idictation-reading-'))
-  const cards = customSuiteDraft.value ? local.filter(a => hasReadingPracticePayload(a) && ['P1','P2','P3'].includes(a.category) && (suiteSourceScope.value === 'all' || a.sourceKind === suiteSourceScope.value)) : [...local, ...onlineReading.value, ...readerCards.value, ...examCards.value].filter(a => sourceFilter.value === 'all' || (a.provider || 'local') === sourceFilter.value)
+  const cards = customSuiteDraft.value
+    ? suiteCandidates.value.filter(isSuiteCandidate)
+    : [...mergedBrowseAssets.value, ...readerCards.value, ...examCards.value]
+      .filter(card => matchesReadingSource(card, sourceFilter.value))
   return filterReadingAssets(cards, {
     questionKind: questionKind.value,
     keyword: keyword.value,
@@ -325,11 +362,12 @@ const latestAssetReadLabel = computed(() => latestAssetReadAt.value ? latestAsse
 const customSuitePickedByCategory = computed(() => customSuiteDraft.value?.pickedByCategory || {})
 const customSuiteCurrentCategory = computed(() => customSuiteCategories.find(part => !customSuitePickedByCategory.value[part]) || 'P1')
 const customSuiteReady = computed(() => customSuiteCategories.every((category) => Boolean(customSuitePickedByCategory.value[category]?.id)))
+const customSuiteOnline = computed(() => Object.values(customSuitePickedByCategory.value).some(asset => asset.provider === 'jiufen'))
 
 const todayLabel = formatTodayLabel()
 const LIBRARY_HEADERS = Object.freeze({
   browse: Object.freeze({ kicker: '题库 · 阅读', title: '阅读题库' }),
-  more: Object.freeze({ kicker: 'READING · 阅读', title: '阅读练习' })
+  more: Object.freeze({ kicker: '', title: '更多工具' })
 })
 const libraryHeader = computed(() => LIBRARY_HEADERS[activeView.value] || LIBRARY_HEADERS.more)
 const headerKicker = computed(() => (activeView.value === 'overview' ? todayLabel : libraryHeader.value.kicker))
@@ -344,6 +382,9 @@ onMounted(async () => {
   selectedSuiteFrequencyScope.value = suitePreference.frequencyScope
   suiteSourceScope.value = preferences.get('suite_source_scope', 'all')
   suiteWorkflow.active().then(items => { activeSuites.value = items }).catch(failure => { suiteError.value = failure.message })
+  onlineReadingSuite.list().then(items => {
+    activeOnlineSuites.value = items.filter(item => item.status !== 'completed')
+  }).catch(failure => { console.warn('读取在线套题失败:', failure) })
   syncViewFromRoute()
   loadAssets()
   updateSegmentedIndicators()
@@ -523,7 +564,7 @@ function restoreBrowsePosition() {
   const normalizedFrequency = frequencyFilters.some((filter) => filter.value === prefs.lastFrequencyFilter)
     ? prefs.lastFrequencyFilter
     : 'all'
-  const normalizedSort = ['default', 'frequency-desc', 'difficulty-desc'].includes(prefs.lastSortMode)
+  const normalizedSort = ['default', 'hotlist-rank', 'frequency-desc', 'difficulty-desc'].includes(prefs.lastSortMode)
     ? prefs.lastSortMode
     : 'default'
 
@@ -567,6 +608,10 @@ function startReading(asset) {
 
 let openingRemote = false
 async function handleBrowsePrimaryAction(asset) {
+  if (customSuiteDraft.value) {
+    selectCustomSuiteAsset(asset)
+    return
+  }
   if (['jiufen', 'idictation', 'idictation-exam'].includes(asset.provider)) {
     if (openingRemote) return
     openingRemote = true
@@ -580,10 +625,6 @@ async function handleBrowsePrimaryAction(asset) {
     } finally {
       openingRemote = false
     }
-    return
-  }
-  if (customSuiteDraft.value) {
-    selectCustomSuiteAsset(asset)
     return
   }
   startReading(asset)
@@ -749,6 +790,7 @@ function closeSuiteModeSelector() {
 
 function startCustomSuiteSelection() {
   suiteSelectionMode = 'custom'
+  if (!customSuiteDraft.value) customSuiteSource.value = suiteSourceScope.value
   customSuiteDraft.value ||= { pickedByCategory: {} }
   preparedSuite.value = null
   suiteModeSelectorOpen.value = false
@@ -759,9 +801,8 @@ function startCustomSuiteSelection() {
 }
 
 function selectCustomSuiteAsset(asset) {
-  if (!customSuiteDraft.value || !hasReadingPracticePayload(asset)) return
+  if (!customSuiteDraft.value || !isSuiteCandidate(asset)) return
   const category = asset.category
-  if (!customSuiteCategories.includes(category)) return
   customSuiteDraft.value = { pickedByCategory: { ...customSuitePickedByCategory.value, [category]: asset } }
   preparedSuite.value = null
 }
@@ -795,9 +836,35 @@ async function prepareRandomSuite() {
 }
 
 async function confirmCustomSuiteSelection() {
-  if (!customSuiteReady.value) return
+  if (!customSuiteReady.value || creatingSuite.value) return
   suiteSelectionMode = 'custom'
-  await prepareComposition(customSuiteCategories.map(part => customSuitePickedByCategory.value[part].id))
+  const picked = customSuiteCategories.map(part => customSuitePickedByCategory.value[part])
+  if (!picked.some(asset => asset.provider === 'jiufen')) {
+    await prepareComposition(picked.map(asset => asset.id))
+    return
+  }
+  const selections = picked.map(asset => ({
+    part: asset.category,
+    title: asset.title,
+    provider: asset.provider === 'jiufen' ? 'jiufen' : 'local',
+    assetId: asset.provider === 'jiufen' ? asset.unitId : asset.id
+  }))
+  creatingSuite.value = true
+  suiteError.value = ''
+  try {
+    const identity = JSON.stringify(selections)
+    if (customSuiteDraft.value.onlineIdentity !== identity) {
+      customSuiteDraft.value.onlineIdentity = identity
+      customSuiteDraft.value.onlineKey = crypto.randomUUID()
+    }
+    const suite = await onlineReadingSuite.create(selections, customSuiteDraft.value.onlineKey)
+    await router.push({ name: 'OnlineReadingSuite', params: { suiteId: suite.id } })
+    customSuiteDraft.value = null
+  } catch (failure) {
+    suiteError.value = failure.message
+  } finally {
+    creatingSuite.value = false
+  }
 }
 
 function backToSuiteSelection() {
@@ -930,7 +997,17 @@ function updateSegmentedIndicators() {
   min-height: 0;
 }
 
-.atlas-paper [data-practice-reading-home] .browse-toolbar { display: grid; gap: var(--anth-space-3); }
+.atlas-paper [data-practice-reading-home] .browse-toolbar {
+  display: grid;
+  gap: var(--anth-space-3);
+  padding: var(--anth-space-4);
+  border: 1px solid var(--anth-card-border);
+  border-radius: var(--anth-radius-card);
+  background: var(--anth-surface-raised);
+  box-shadow: var(--anth-shadow-1);
+}
+
+.online-suite-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; }
 
 .atlas-paper [data-practice-reading-home] .browse-title-bar {
   position: relative;
@@ -1025,7 +1102,7 @@ function updateSegmentedIndicators() {
   font-family: var(--anth-font-sans);
   text-align: left;
 }
-.atlas-paper [data-practice-reading-home] .tool-card-content h3 {
+.atlas-paper [data-practice-reading-home] .tool-card-content h2 {
   margin: 0 0 var(--anth-space-1);
   font-size: var(--anth-text-h3-size);
   line-height: var(--anth-text-h3-line);

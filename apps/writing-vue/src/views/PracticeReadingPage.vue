@@ -11,7 +11,7 @@
     <UnifiedExamHeader
       :title="pageTitle"
       :subtitle="headerSummary"
-      :show-timer="Boolean(payload) && !materialMode"
+      :show-timer="Boolean(payload) && !materialMode && !vocabularySourceMode"
       :timer-text="embeddedSuiteReview && submission ? formatDuration(submission.duration) : formattedTimer"
       :timer-running="timerRunning"
       :review-mode="reviewMode"
@@ -24,7 +24,7 @@
       @toggle-notes="noteDrawerOpen = !noteDrawerOpen"
       @toggle-options="toggleSettingsPanel"
     >
-      <template v-if="materialMode" #heading><strong>{{ pageTitle }}</strong></template>
+      <template v-if="materialMode || vocabularySourceMode" #heading><strong>{{ pageTitle }}</strong></template>
       <template v-if="materialMode" #controls>
         <button v-if="readerState" class="btn-text" type="button" :disabled="Boolean(readerProgressBusy)" @click="saveReaderPosition">
           {{ readerProgressBusy === 'save' ? '正在保存…' : '保存位置' }}
@@ -36,9 +36,18 @@
         <span v-else-if="readerState" role="status">{{ readerProgressMessage }}</span>
         <label>字号 <select :value="fontSize" @change="selectFontSize($event.target.value)"><option value="small">小</option><option value="normal">中</option><option value="large">大</option></select></label>
         <button class="btn-text" type="button" @click="setDarkMode(!darkMode)">{{ darkMode ? '浅色' : '深色' }}</button>
-        <button class="btn-text" type="button" @click="handleLeave">返回阅读题库</button>
+        <button v-if="vocabularySourceMode" class="btn-text" type="button" :disabled="readingVocabExporting"
+          @click="exportReadingSourceVocabulary">导出本篇生词 TXT</button>
+        <button class="btn-text" type="button" @click="handleLeave">{{ vocabularySourceMode ? '返回阅读生词' : historyBack ? '返回历史' : '返回阅读题库' }}</button>
       </template>
     </UnifiedExamHeader>
+
+    <div v-if="vocabularySourceMode && !materialMode" class="reading-vocab-source-back">
+      <button type="button" class="btn-text" @click="handleLeave">返回阅读生词</button>
+      <button type="button" class="btn-text" :disabled="readingVocabExporting"
+        @click="exportReadingSourceVocabulary">导出本篇生词 TXT</button>
+    </div>
+    <p v-if="vocabularySourceMode && readingVocabExportStatus" class="reading-vocab-source-back" role="status">{{ readingVocabExportStatus }}</p>
 
     <div ref="settingsPanel" @keydown="handleSettingsDialogKeydown">
       <UnifiedOptionsPanel
@@ -119,11 +128,13 @@
       :visible="selectionToolbarVisible"
       :position="selectionToolbarStyle"
       :can-remove="selectionHasMark"
+      :can-lookup="Boolean(selectionVocabTerm)"
       @hold="keepSelectionToolbar = $event"
       @note="applySelectionNote"
       @remove="removeSelectionHighlight"
       :can-ask-coach="canAskCoachFromSelection"
       @highlight="applySelectionHighlight('highlight')"
+      @lookup="lookupSelectionWord"
       @ask-coach="askCoachFromSelection"
     />
 
@@ -145,7 +156,7 @@
     <p v-if="error" class="runified-status is-error" role="alert">
       <span>{{ error }}</span>
       <button class="btn-text" type="button" :disabled="loading || localRecordLoading" @click="loadAsset">重试</button>
-      <router-link v-if="localRecord" :to="returnRoute">返回题库</router-link>
+      <button v-if="localRecord || reviewMode || historyBack" class="btn-text" type="button" @click="handleLeave">{{ returnLabel }}</button>
     </p>
     <p v-else-if="submitError" class="runified-status is-error" role="alert">{{ submitError }}</p>
     <p v-else-if="highlightRestoreWarning" class="runified-status is-error" role="status">{{ highlightRestoreWarning }}</p>
@@ -280,7 +291,7 @@
     </div>
 
     <ReadingCoachPanel
-      v-if="readingCoachEnabled && !materialMode"
+      v-if="readingCoachEnabled && !materialMode && !vocabularySourceMode"
       :submission="submission"
       :reading-coach-open="readingCoachOpen"
       :coach-loading="coachLoading"
@@ -370,6 +381,13 @@ import UnifiedExamHeader from '@/modules/reading-unified/components/UnifiedExamH
 import UnifiedNotes from '@/modules/reading-unified/components/UnifiedNotes.vue'
 import UnifiedOptionsPanel from '@/modules/reading-unified/components/UnifiedOptionsPanel.vue'
 import UnifiedSelectionBar from '@/modules/reading-unified/components/UnifiedSelectionBar.vue'
+import { historyReturnPath, returnToHistory } from '@/modules/history/return.js'
+import { downloadTextFile } from '@/modules/history/export.js'
+import { listVocab } from '@/api/enrichment-repository.js'
+import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
+import {
+  formatReadingVocabTxt, readReadingVocabSources, readingVocabSourceItemIds, readingVocabSourceKey, rememberReadingVocabSource
+} from '@/modules/vocabulary/readingVocabOccurrences.js'
 import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPracticeNav.vue'
 import { useMarkedQuestions } from '@/modules/reading-unified/composables/useMarkedQuestions.js'
 import { useUnifiedDisplay } from '@/modules/reading-unified/composables/useUnifiedDisplay.js'
@@ -456,6 +474,34 @@ const {
   clearReadingAssetError,
   clearReadingAsset
 } = useReadingAsset()
+const vocabularySourceMode = computed(() => route.query.readingVocabulary === '1' && !props.embeddedSuiteReview)
+const readingVocabExporting = ref(false)
+const readingVocabExportStatus = ref('')
+
+async function exportReadingSourceVocabulary() {
+  if (readingVocabExporting.value) return
+  readingVocabExporting.value = true
+  readingVocabExportStatus.value = ''
+  try {
+    const assetId = asset.value?.id || props.assetId
+    const [items, sources] = await Promise.all([
+      loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items, 500),
+      readReadingVocabSources()
+    ])
+    const source = sources[readingVocabSourceKey('reading', assetId)]
+    const ids = readingVocabSourceItemIds(source)
+    const excluded = new Set(source?.excluded || [])
+    const selected = items.filter(item => ids.has(item.id)
+      || (item.sourceAssetId === assetId && item.tags?.includes('reading') && !excluded.has(item.id)))
+    const content = formatReadingVocabTxt(selected)
+    if (content) downloadTextFile('reading-vocabulary-article.txt', content, 'text/plain;charset=utf-8')
+    else readingVocabExportStatus.value = '本篇还没有阅读生词。'
+  } catch {
+    readingVocabExportStatus.value = '暂时无法导出本篇生词。'
+  } finally {
+    readingVocabExporting.value = false
+  }
+}
 const materialMode = computed(() => {
   const current = String(props.assetId || route.params.assetId || '').trim()
   return isIdictationMaterial(current) || (asset.value?.id === current && payload.value?.practiceKind === 'material')
@@ -761,9 +807,10 @@ const returnRoute = computed(() => (
     ? { name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId.value } }
     : { name: 'PracticeLibrary' }
 ))
-const returnLabel = computed(() => (activeSuiteSessionId.value ? '返回套题进度' : '返回练习库'))
+const historyBack = computed(() => historyReturnPath(route))
+const returnLabel = computed(() => (vocabularySourceMode.value ? '返回阅读生词' : historyBack.value ? '返回历史' : activeSuiteSessionId.value ? '返回套题进度' : '返回练习库'))
 const replaySessionId = computed(() => String(props.sessionId || route.params.sessionId || '').trim())
-const reviewMode = computed(() => Boolean(replaySessionId.value || submission.value))
+const reviewMode = computed(() => Boolean(vocabularySourceMode.value || replaySessionId.value || submission.value))
 watch(submission, ready => { if (ready) void loadStudyMaterial() })
 const readOnlyMode = computed(() => materialMode.value || reviewMode.value || isMemorizeMode.value)
 const {
@@ -930,6 +977,7 @@ const {
 const canAskCoachFromSelection = computed(() => Boolean(submission.value) && readingCoachEnabled.value)
 const {
   selectionToolbarVisible,
+  selectionVocabTerm,
   selectionToolbarStyle,
   selectionHasMark,
   keepSelectionToolbar,
@@ -944,6 +992,7 @@ const {
   applySelectionNote,
   removeSelectionHighlight,
   saveDictionaryBubbleWord,
+  lookupSelectionWord,
   closeDictionaryBubble,
   attachHighlightDocumentListeners,
   detachHighlightDocumentListeners,
@@ -951,6 +1000,8 @@ const {
   getTextNodes
 } = useReadingHighlights({
   assetIdSource: () => asset.value?.id || props.assetId,
+  vocabularySourceTitle: () => pageTitle.value,
+  vocabularyOccurrenceId: () => typeof route.query.vocabularyOccurrence === 'string' ? route.query.vocabularyOccurrence : null,
   reviewModeSource: () => reviewMode.value || materialMode.value,
   getAttemptId: () => tauriAttemptId,
   ensureAttemptId: () => {
@@ -1039,7 +1090,6 @@ const noteEntries = computed(() => (
 const primaryButtonLabel = computed(() => {
   if (submitting.value) return '提交中…'
   if (isMemorizeMode.value) return '退出背题'
-  if (reviewMode.value) return '已提交'
   if (suiteSession.value?.workflow && suiteSession.value.flowMode === 'simulation') return '整套交卷'
   return '提交作答'
 })
@@ -1405,6 +1455,11 @@ async function loadAsset() {
     localRecordLoading.value = false
     const data = await loadReadingAsset(normalizedAssetId)
     if (!isCurrent() || !data) return
+    if (vocabularySourceMode.value && isTauriRuntime()) {
+      void rememberReadingVocabSource(normalizedAssetId, pageTitle.value).catch(error => {
+        console.warn('Unable to save the reading vocabulary source visit', error)
+      })
+    }
     if (materialMode.value) {
       initializeReadingAnswers(data.payload)
       await nextTick()
@@ -1420,9 +1475,19 @@ async function loadAsset() {
         }
       }
       readingPassagePane.value?.restoreReadingPosition(readerState.value?.position)
+      if (vocabularySourceMode.value) restoreHighlightsFromRecords([])
       return
     }
     attachHighlightDocumentListeners()
+    if (vocabularySourceMode.value) {
+      initializeReadingAnswers(data.payload)
+      examReady.value = true
+      await nextTick()
+      if (!isCurrent()) return
+      setReadOnlyDomControls(true)
+      restoreHighlightsFromRecords([])
+      return
+    }
     if (isEndlessMode.value && !(await reconcileEndlessRoute(isCurrent))) {
       return
     }
@@ -1923,6 +1988,10 @@ function navigateSuiteReview(direction) {
 function goToNextEndlessAsset() { return modeFlow.goToNextEndlessAsset() }
 function stopEndlessMode() { return modeFlow.stopEndlessMode() }
 async function handleLeave() {
+  if (vocabularySourceMode.value) {
+    return router.push({ name: 'Vocabulary', query: { readingSources: '1', vocabularyAsset: asset.value?.id || props.assetId } })
+  }
+  if (returnToHistory(router, route)) return
   if (materialMode.value) return router.push({ name: 'PracticeLibrary', query: { view: 'browse' } })
   return modeFlow.handleLeave()
 }

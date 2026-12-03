@@ -1,0 +1,409 @@
+<template>
+  <section class="card reading-sources" aria-labelledby="reading-sources-title">
+    <header class="reading-sources__head">
+      <div>
+        <h3 id="reading-sources-title">阅读生词来源</h3>
+        <p class="section-meta">{{ rows.length }} 词 · {{ occurrenceCount }} 处高亮</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" type="button" @click="$emit('close')">返回词库</button>
+    </header>
+
+    <p v-if="loading" role="status">正在读取本地阅读来源…</p>
+    <template v-else>
+      <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
+      <div class="reading-sources__actions">
+        <label>查看范围
+          <select v-model="scope" class="input" aria-label="查看阅读生词范围">
+            <option value="">全部文章</option>
+            <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option>
+          </select>
+        </label>
+        <button v-if="scope" class="btn btn-secondary btn-sm" type="button" :disabled="!rows.length" @click="exportTxt(scope)">
+          导出本篇生词 TXT
+        </button>
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="!sources.some(source => source.words.size)" @click="exportTxt('')">
+          导出全部阅读生词 TXT
+        </button>
+        <RouterLink v-if="selectedSource?.canOpen" class="btn btn-secondary btn-sm" :to="sourceRoute(selectedSource)">
+          打开原文
+        </RouterLink>
+        <button v-if="scope && rows.length" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
+          @click="askRemove(rows.map(row => row.item.id), '清空本篇生词')">清空本篇生词</button>
+      </div>
+
+      <details class="reading-sources__finder">
+        <summary>导入旧版阅读生词备份</summary>
+        <div class="reading-sources__actions">
+          <label>选择旧版 Atlas JSON 备份
+            <input class="input" type="file" accept=".json,application/json" :disabled="busy" @change="previewBackupFile">
+          </label>
+          <button v-if="savedBackup" class="btn btn-secondary btn-sm" type="button" :disabled="busy"
+            @click="previewBackup(savedBackup)">重新匹配已保存备份</button>
+        </div>
+        <p v-if="backupMessage" class="section-meta" role="status">{{ backupMessage }}</p>
+        <div v-if="pendingBackup" class="reading-sources__actions">
+          <p class="section-meta">
+            {{ pendingBackup.projection.articles.length }} 篇可关联 · {{ pendingBackup.newWords.length }} 个新词 ·
+            {{ pendingBackup.projection.occurrences.length }} 处待打开原文定位 ·
+            {{ pendingBackup.projection.missingArticles }} 篇未匹配 · {{ pendingBackup.projection.missingOccurrences }} 处暂不可定位
+          </p>
+          <button class="btn btn-primary btn-sm" type="button" :disabled="busy" @click="commitBackup">确认导入</button>
+        </div>
+      </details>
+
+      <details v-if="availableAssets.length" class="reading-sources__finder">
+        <summary>浏览阅读题库</summary>
+        <input v-model.trim="keyword" class="input" type="search" placeholder="搜索文章标题" aria-label="搜索阅读来源">
+        <ul>
+          <li v-for="asset in articleResults" :key="asset.id">
+            <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="rememberSource(asset)">
+              {{ asset.title }}
+            </button>
+          </li>
+        </ul>
+        <p v-if="!articleResults.length">没有匹配的文章。</p>
+      </details>
+
+      <form v-if="selectedSource" class="reading-sources__actions" @submit.prevent="associateWord">
+        <label>手动关联生词
+          <input v-model.trim="manualTerm" class="input" placeholder="输入英文单词" maxlength="120" required>
+        </label>
+        <button class="btn btn-primary btn-sm" type="submit" :disabled="busy">添加到本篇</button>
+      </form>
+
+      <p v-if="!rows.length" class="section-meta">这个范围还没有阅读生词。</p>
+      <div v-else class="list">
+        <article v-for="row in visibleRows" :key="row.item.id" class="list-row reading-sources__word" data-reading-vocab-row>
+          <div class="list-row-main">
+            <header class="reading-sources__head">
+              <strong lang="en">{{ row.item.term }}</strong>
+              <WordPronunciation :term="row.item.term" />
+            </header>
+            <p v-if="row.item.definition">{{ row.item.definition }}</p>
+            <details v-for="entry in row.entries" :key="entry.source.id" class="reading-sources__occurrences">
+              <summary>{{ entry.source.title }} · {{ entry.occurrences.length }} 处高亮
+                <span v-if="entry.pending"> · {{ entry.pending }} 处待定位</span>
+              </summary>
+              <ul v-if="entry.occurrences.length">
+                <li v-for="occurrence in entry.occurrences" :key="occurrence.id">
+                  <span lang="en">{{ occurrence.context || occurrence.quote }}</span>
+                  <RouterLink v-if="entry.source.canOpen" :to="sourceRoute(entry.source, occurrence)">在原文定位</RouterLink>
+                </li>
+              </ul>
+              <RouterLink v-else-if="entry.source.canOpen" :to="sourceRoute(entry.source)">查看文章</RouterLink>
+            </details>
+          </div>
+          <button v-if="scope" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
+            :aria-label="'从本篇移除 ' + row.item.term" @click="askRemove([row.item.id], '从本篇移除 ' + row.item.term)">
+            从本篇移除
+          </button>
+        </article>
+      </div>
+      <nav v-if="pageCount > 1" class="reading-sources__actions" aria-label="阅读来源分页">
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="page === 0" @click="page--">上一页</button>
+        <span>{{ page + 1 }} / {{ pageCount }}</span>
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="page + 1 >= pageCount" @click="page++">下一页</button>
+      </nav>
+    </template>
+
+    <dialog ref="removeDialog" class="card reading-sources__dialog" aria-labelledby="reading-source-remove-title">
+      <h3 id="reading-source-remove-title">{{ removal?.title }}</h3>
+      <p>移除后，其他文章中的记录和生词学习进度仍可以使用。</p>
+      <div class="reading-sources__actions">
+        <button type="button" class="btn btn-secondary btn-sm" @click="removeDialog?.close()">取消</button>
+        <button type="button" class="btn btn-danger btn-sm" :disabled="busy" @click="removeWords">确认移除</button>
+      </div>
+    </dialog>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
+import { isJiufenAsset } from '@/api/jiufen.js'
+import { isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
+import { listReadingAssets } from '@/api/reading-repository.js'
+import { downloadTextFile } from '@/modules/history/export.js'
+import WordPronunciation from './WordPronunciation.vue'
+import {
+  addReadingVocabSourceWord,
+  formatReadingVocabTxt,
+  getReadingVocabImport,
+  readReadingVocabSources,
+  readingVocabSourceItemIds,
+  rememberReadingVocabSource,
+  removeReadingVocabSourceWords,
+  saveReadingVocabImport
+} from '../readingVocabOccurrences.js'
+import {
+  findReadingVocabBackupAsset, mergeReadingVocabBackup, readingVocabBackupOwnerHints, resolveReadingVocabBackup
+} from '../readingVocabBackup.js'
+import { vocabularyKey } from '../vocabFileIO.js'
+
+const props = defineProps({ items: { type: Array, required: true } })
+const emit = defineEmits(['close', 'changed'])
+const route = useRoute()
+const PAGE_SIZE = 25
+const scope = ref(typeof route.query.vocabularyAsset === 'string' ? route.query.vocabularyAsset : '')
+const page = ref(0)
+const keyword = ref('')
+const manualTerm = ref('')
+const error = ref('')
+const loading = ref(true)
+const busy = ref(false)
+const sourceIndex = ref({})
+const availableAssets = ref([])
+const newItems = ref([])
+const removeDialog = ref(null)
+const removal = ref(null)
+const pendingBackup = ref(null)
+const backupMessage = ref('')
+
+const words = computed(() => new Map([...props.items, ...newItems.value].map(item => [item.id, item])))
+const assets = computed(() => new Map(availableAssets.value.map(asset => [asset.id, asset])))
+const savedBackup = computed(() => getReadingVocabImport(sourceIndex.value))
+const articleResults = computed(() => availableAssets.value
+  .filter(asset => !asset.pdfOnly && String(asset.title || asset.id).toLowerCase().includes(keyword.value.toLowerCase())).slice(0, 12))
+
+function canOpenSource(id, asset) {
+  return Boolean(asset && !asset.pdfOnly) || isJiufenAsset(id) || isIdictationReading(id) || isIdictationMaterial(id)
+}
+
+const sources = computed(() => {
+  const grouped = new Map()
+  for (const [key, data] of Object.entries(sourceIndex.value)) {
+    let activity, id
+    try { [activity, id] = JSON.parse(key) } catch { continue }
+    if (activity !== 'reading' || !id) continue
+    const asset = assets.value.get(id)
+    const entry = {
+      id,
+      title: asset?.title || data.sourceTitle || data.occurrences?.[0]?.sourceTitle || id,
+      canOpen: canOpenSource(id, asset),
+      excluded: new Set(data.excluded || []),
+      keepWhenEmpty: !data.legacyManual || Boolean(data.lastVisitedAt || data.legacyVisit),
+      pending: new Map(),
+      words: new Map()
+    }
+    for (const itemId of readingVocabSourceItemIds(data)) {
+      if (words.value.has(itemId)) entry.words.set(itemId, [])
+    }
+    for (const occurrence of data.occurrences || []) {
+      if (!words.value.has(occurrence.itemId)) continue
+      entry.words.get(occurrence.itemId)?.push(occurrence)
+    }
+    const removed = new Set(data.legacyRemoved || [])
+    const anchors = new Set((data.occurrences || []).map(row => row.id))
+    for (const { itemId, anchor } of data.legacyPending || []) {
+      if (entry.words.has(itemId) && !removed.has(anchor.id) && !anchors.has(data.legacyFound?.[anchor.id])) {
+        entry.pending.set(itemId, (entry.pending.get(itemId) || 0) + 1)
+      }
+    }
+    grouped.set(id, entry)
+  }
+
+  // Older saved words carry a first source without an occurrence record.
+  for (const item of props.items) {
+    const id = item.sourceAssetId
+    if (!id || !item.tags?.includes('reading')) continue
+    if (!grouped.has(id)) {
+      const asset = assets.value.get(id)
+      grouped.set(id, { id, title: asset?.title || id, canOpen: canOpenSource(id, asset), excluded: new Set(), words: new Map() })
+    }
+    const entry = grouped.get(id)
+    if (!entry.excluded.has(item.id) && !entry.words.has(item.id)) entry.words.set(item.id, [])
+  }
+  return [...grouped.values()].filter(source => source.keepWhenEmpty || source.words.size)
+    .sort((a, b) => a.title.localeCompare(b.title))
+})
+
+const selectedSource = computed(() => sources.value.find(source => source.id === scope.value))
+const rows = computed(() => {
+  const selected = scope.value ? sources.value.filter(source => source.id === scope.value) : sources.value
+  const byWord = new Map()
+  for (const source of selected) {
+    for (const [itemId, occurrences] of source.words) {
+      if (!byWord.has(itemId)) byWord.set(itemId, { item: words.value.get(itemId), entries: [] })
+      byWord.get(itemId).entries.push({ source, occurrences, pending: source.pending?.get(itemId) || 0 })
+    }
+  }
+  return [...byWord.values()].sort((a, b) => a.item.term.localeCompare(b.item.term, 'en'))
+})
+const visibleRows = computed(() => rows.value.slice(page.value * PAGE_SIZE, (page.value + 1) * PAGE_SIZE))
+const pageCount = computed(() => Math.ceil(rows.value.length / PAGE_SIZE))
+const occurrenceCount = computed(() => rows.value.reduce((total, row) => total + row.entries
+  .reduce((count, entry) => count + entry.occurrences.length, 0), 0))
+
+watch(scope, () => { page.value = 0; manualTerm.value = '' })
+watch(pageCount, count => { page.value = Math.min(page.value, Math.max(0, count - 1)) })
+
+function sourceRoute(source, occurrence = null) {
+  return {
+    name: 'PracticeReading',
+    params: { assetId: source.id },
+    query: { readingVocabulary: '1', ...(occurrence ? { vocabularyOccurrence: occurrence.id } : {}) }
+  }
+}
+
+async function loadSources() {
+  sourceIndex.value = await readReadingVocabSources()
+}
+
+onMounted(async () => {
+  try {
+    const [, library] = await Promise.all([loadSources(), listReadingAssets().catch(() => ({ items: [] }))])
+    availableAssets.value = library.items
+    if (scope.value && !selectedSource.value) scope.value = ''
+  } catch {
+    error.value = '暂时无法读取阅读来源。'
+  } finally {
+    loading.value = false
+  }
+})
+
+async function updateSources(action) {
+  busy.value = true
+  error.value = ''
+  try {
+    await action()
+    await loadSources()
+    return true
+  } catch {
+    error.value = '暂时无法更新阅读生词，请重试。'
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
+async function rememberSource(asset) {
+  if (await updateSources(() => rememberReadingVocabSource(asset.id, asset.title))) scope.value = asset.id
+}
+
+async function associateWord() {
+  const source = selectedSource.value
+  const term = manualTerm.value
+  if (!term || !source) return
+  if (await updateSources(async () => {
+    const { entry } = await lookupDictionary(term).catch(() => ({ entry: null }))
+    const { item } = await upsertVocab({
+      term, definition: entry?.definition || entry?.meaning || null,
+      phonetic: entry?.phonetic || null, example: entry?.example || null,
+      sourceAssetId: source.id, tags: ['reading']
+    })
+    if (!item) throw new Error('Vocabulary item was not returned')
+    newItems.value = [...newItems.value.filter(word => word.id !== item.id), item]
+    await addReadingVocabSourceWord(source.id, source.title, item.id)
+  })) {
+    manualTerm.value = ''
+    emit('changed')
+  }
+}
+
+function askRemove(ids, title) {
+  removal.value = { assetId: scope.value, ids, title }
+  removeDialog.value?.showModal()
+}
+
+async function removeWords() {
+  const current = removal.value
+  if (!current || busy.value) return
+  if (await updateSources(() => removeReadingVocabSourceWords(current.assetId, current.ids))) {
+    removeDialog.value?.close()
+    emit('changed')
+  }
+}
+
+function exportTxt(assetId) {
+  const entries = sources.value.filter(source => !assetId || source.id === assetId)
+  const items = entries.flatMap(source => [...source.words.keys()].map(id => words.value.get(id)))
+  downloadTextFile(assetId ? 'reading-vocabulary-article.txt' : 'reading-vocabulary-all.txt',
+    formatReadingVocabTxt(items), 'text/plain;charset=utf-8')
+}
+
+function planBackup(candidate, includeNew) {
+  const existing = new Map([...words.value.values()].map(item => [vocabularyKey(item.term), item.id]))
+  const newWords = new Map()
+  const boundItems = Object.create(null)
+  const projection = resolveReadingVocabBackup(candidate.document, {
+    resolveAsset: (source, article) => findReadingVocabBackupAsset(assets.value, source, article),
+    resolveItemId: (_, term) => {
+      if (existing.has(term)) {
+        boundItems[term] = existing.get(term)
+        return boundItems[term]
+      }
+      if (!includeNew || !term || vocabularyKey(term) !== term || Object.hasOwn(candidate.boundItems || {}, term)) return null
+      const hint = candidate.ownerHints[JSON.stringify(['term', term])]
+      if (!hint) return null
+      newWords.set(term, hint)
+      return term
+    },
+    resolveAnchor: (_, anchor) => anchor
+  })
+  return { projection, boundItems, newWords: [...newWords.values()] }
+}
+
+function previewBackup(candidate) {
+  pendingBackup.value = { candidate, ...planBackup(candidate, true) }
+  backupMessage.value = '未匹配的旧版记录会留在本机，可在题库或词库补全后重新匹配。'
+}
+
+async function previewBackupFile(event) {
+  const input = event.target
+  const file = input.files?.[0]
+  if (!file) return
+  pendingBackup.value = null
+  busy.value = true
+  try {
+    const backup = JSON.parse(await file.text())
+    const document = mergeReadingVocabBackup(savedBackup.value?.document || null, backup)
+    const ownerHints = readingVocabBackupOwnerHints(savedBackup.value?.ownerHints, backup, document.reading)
+    previewBackup({ document, ownerHints, boundItems: savedBackup.value?.boundItems })
+  } catch {
+    backupMessage.value = '无法读取旧版 Atlas 阅读词汇备份。'
+  } finally {
+    busy.value = false
+    input.value = ''
+  }
+}
+
+async function commitBackup() {
+  const pending = pendingBackup.value
+  if (busy.value || !pending) return
+  if (await updateSources(async () => {
+    for (const hint of pending.newWords) {
+      const { item } = await upsertVocab({ ...hint, tags: ['reading'] }).catch(() => ({ item: null }))
+      if (item) newItems.value = [...newItems.value.filter(word => word.id !== item.id), item]
+    }
+    const { projection, boundItems } = planBackup(pending.candidate, false)
+    await saveReadingVocabImport({ ...pending.candidate, boundItems: { ...pending.candidate.boundItems, ...boundItems } }, projection)
+    backupMessage.value = `已保存旧版备份。${projection.articles.length} 篇已匹配，${projection.missingArticles} 篇、${projection.missingAssociations} 条生词关联待匹配。`
+  })) {
+    pendingBackup.value = null
+    emit('changed')
+  }
+}
+</script>
+
+<style scoped>
+.reading-sources { display: grid; gap: var(--anth-space-4); }
+.reading-sources__head, .reading-sources__actions {
+  display: flex; flex-wrap: wrap; gap: var(--anth-space-2) var(--anth-space-4);
+}
+.reading-sources__head { justify-content: space-between; align-items: center; }
+.reading-sources__head h3, .reading-sources__head p, .reading-sources__word p { margin: 0; }
+.reading-sources__actions { align-items: end; }
+.reading-sources__actions label { display: grid; gap: var(--anth-space-1); max-width: 100%; }
+.reading-sources__actions .input { max-width: min(24rem, 100%); }
+.reading-sources__finder .input { margin-top: var(--anth-space-2); }
+.reading-sources__finder .reading-sources__actions { margin-block: var(--anth-space-2); }
+.reading-sources__finder ul, .reading-sources__occurrences ul { margin-block: var(--anth-space-2); padding-inline-start: var(--anth-space-5); }
+.reading-sources summary { cursor: pointer; font-weight: var(--anth-weight-medium); }
+.reading-sources__word { justify-content: space-between; align-items: start; overflow-wrap: anywhere; }
+.reading-sources__word .list-row-main { min-width: 0; }
+.reading-sources__occurrences { margin-block: var(--anth-space-2); }
+.reading-sources__occurrences :is(span, a) { display: block; }
+.reading-sources__dialog { max-width: min(32rem, 95vw); color: var(--anth-ink); }
+.reading-sources__dialog::backdrop { background: rgba(25, 21, 19, .45); }
+</style>

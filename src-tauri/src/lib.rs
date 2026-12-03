@@ -112,6 +112,7 @@ pub fn run() {
         .manage(db)
         .manage(vault)
         .manage(jiufen::service::Account::default())
+        .manage(commands::online_suite::OnlineSuiteWork::default())
         .manage(idictation::service::Account::default())
         .manage(agent::WorkspaceGrants::default())
         .manage(agent::AgentCancelRegistry::default())
@@ -176,6 +177,7 @@ pub fn run() {
             commands::history::list_history_attempts,
             commands::history::get_history_detail,
             commands::history::history_writing_statistics,
+            commands::history::history_question_statistics,
             commands::history::export_history,
             commands::history::delete_history_attempt,
             commands::history::delete_history_attempts,
@@ -367,6 +369,13 @@ pub fn run() {
             commands::listening::listening_get_open_draft,
             commands::listening::listening_submit_attempt,
             commands::modes::suite_create,
+            commands::online_suite::online_suite_create,
+            commands::online_suite::online_suite_get,
+            commands::online_suite::online_suite_list,
+            commands::online_suite::online_suite_retry,
+            commands::online_suite::online_suite_save,
+            commands::online_suite::online_suite_submit,
+            commands::online_suite::online_suite_restart,
             commands::modes::suite_prepare,
             commands::modes::suite_start,
             commands::modes::suite_save_progress,
@@ -402,6 +411,10 @@ pub fn run() {
             commands::enrichment::vocab_review,
             commands::enrichment::vocab_delete,
             commands::vocabulary_books::vocab_books,
+            commands::vocabulary_books::vocab_remove_list_items,
+            commands::vocabulary_books::vocab_initialize_core,
+            commands::vocabulary_books::vocab_restore_progress,
+            commands::vocabulary_books::vocab_record_listening_spelling,
             commands::vocabulary_books::vocab_book_units,
             commands::vocabulary_books::vocab_book_words,
             commands::enrichment::coach_ensure_thread,

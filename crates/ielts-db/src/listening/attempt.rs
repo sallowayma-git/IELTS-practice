@@ -13,7 +13,6 @@ use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::{AttemptAnswer, AttemptRecord, PracticeAssetV2Payload};
 
 use crate::attempts::upsert_attempt;
-use crate::history::prune_terminal_attempts_in_transaction;
 use crate::attempts::persist_completed_attempt;
 use crate::listening::assets::load_listening_payload;
 use crate::listening::question_kinds::load_kinds;
@@ -219,11 +218,6 @@ pub fn submit_listening_attempt(
 ) -> DbResult<ListeningSubmitResult> {
     let tx = conn.unchecked_transaction()?;
     let result = submit_listening_attempt_in_transaction(&tx, cmd)?;
-    if !result.idempotent_replay {
-        // The terminal attempt, its ledger events and retention cleanup are one
-        // fact; a failed prune rolls the submission back with it.
-        prune_terminal_attempts_in_transaction(&tx)?;
-    }
     tx.commit()?;
     Ok(result)
 }

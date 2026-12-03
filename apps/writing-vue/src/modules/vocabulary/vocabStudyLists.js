@@ -1,0 +1,164 @@
+import { listSettings } from '@/api/settings-repository.js'
+import { listBooks, listBookUnits, listBookWords } from '@/api/vocabulary-books.js'
+import { loadVocabulary } from './loadVocabulary.js'
+import { vocabularyKey } from './vocabFileIO.js'
+
+export const VOCAB_CUSTOM_LISTS_KEY = 'vocabulary-custom-lists'
+
+export const VOCAB_STUDY_LISTS = Object.freeze([
+  { id: 'default', title: 'IELTS 核心词表', tag: 'ielts-core' },
+  { id: 'spelling-errors-p1', title: 'P1 拼写错误', tag: 'listening-spelling-p1', editable: true, spellingField: 'p1' },
+  { id: 'spelling-errors-p4', title: 'P4 拼写错误', tag: 'listening-spelling-p4', editable: true, spellingField: 'p4' },
+  { id: 'spelling-errors-master', title: '综合错误词表', tag: 'listening-spelling', editable: true, spellingField: 'count' },
+  { id: 'custom', title: '自定义词表', tag: 'custom' },
+  { id: 'reading-highlights', title: '阅读高亮生词', tag: 'reading', editable: true },
+  { id: 'listening', title: '听力收藏', tag: 'listening' },
+  { id: 'all', title: '全部生词' }
+])
+
+export async function loadCustomVocabLists() {
+  const { items } = await listSettings('frontend-preferences')
+  const saved = items.find(item => item.key === VOCAB_CUSTOM_LISTS_KEY)?.value
+  return Array.isArray(saved) ? saved.filter(list =>
+    typeof list?.id === 'string' && list.id.startsWith('list:') &&
+    typeof list.title === 'string' && Array.isArray(list.members)) : []
+}
+
+export function builtInVocabulary(list, items) {
+  return list.tag ? items.filter(item => (item.tags || []).includes(list.tag)) : items
+}
+
+export function bookStudyListId(bookId, unitId) {
+  const book = `book:${encodeURIComponent(bookId)}`
+  return unitId ? `${book}/unit:${encodeURIComponent(unitId)}` : book
+}
+
+export function decodeBookStudyListId(listId) {
+  if (typeof listId !== 'string' || !listId.startsWith('book:')) return null
+  const [book, unit] = listId.slice(5).split('/unit:')
+  try {
+    return { bookId: decodeURIComponent(book), unitId: unit ? decodeURIComponent(unit) : '' }
+  } catch {
+    return null
+  }
+}
+
+let coreOrderPromise
+
+export function loadCoreVocabularyOrder() {
+  coreOrderPromise ??= import('../../../../../assets/wordlists/ielts_core.json')
+    .then(({ default: entries }) => {
+      const order = new Map()
+      entries.forEach(({ word }, index) => {
+        const key = vocabularyKey(word)
+        if (key && !order.has(key)) order.set(key, index)
+      })
+      return order
+    })
+    .catch(error => {
+      coreOrderPromise = undefined
+      throw error
+    })
+  return coreOrderPromise
+}
+
+export function orderCoreVocabulary(items, order) {
+  const rank = item => order.get(item.normalizedTerm || vocabularyKey(item.term)) ?? Number.MAX_SAFE_INTEGER
+  return [...items].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
+}
+
+export async function loadStudyVocabulary(listId, allItems) {
+  const builtin = VOCAB_STUDY_LISTS.find(list => list.id === listId)
+  if (builtin) {
+    if (builtin.id === 'default') return defaultVocabulary(allItems)
+    return { items: builtInVocabulary(builtin, allItems), title: builtin.title, listId: builtin.id }
+  }
+  if (typeof listId === 'string' && listId.startsWith('list:')) {
+    const list = (await loadCustomVocabLists()).find(entry => entry.id === listId)
+    if (list) {
+      const inventory = new Map(allItems.map(item => [item.id, item]))
+      return { items: [...new Set(list.members)].map(id => inventory.get(id)).filter(Boolean), title: list.title, listId: list.id }
+    }
+  }
+  const bookScope = decodeBookStudyListId(listId)
+  if (bookScope) {
+    const { bookId, unitId } = bookScope
+    const [books, units] = await Promise.all([listBooks(), unitId ? listBookUnits(bookId) : []])
+    const chosenBook = books?.find(entry => entry.id === bookId)
+    const chosenUnit = units?.find(entry => entry.id === unitId)
+    if (chosenBook && (!unitId || chosenUnit)) {
+      return {
+        items: await loadVocabulary((limit, offset) => listBookWords(bookId, unitId, limit, offset)),
+        title: chosenUnit?.title || chosenBook.title,
+        listId: bookStudyListId(bookId, unitId)
+      }
+    }
+  }
+  return defaultVocabulary(allItems)
+}
+
+export function withStudyReviews(items, listId, states, contentRows = []) {
+  if (listId === 'all') return items
+  const progress = scopedVocabularySettings(states, listId)
+  const content = contentRows.find(row => row.key === listId)?.value || {}
+  return items.map(item => {
+    const patch = Object.hasOwn(content, item.id) ? content[item.id] : null
+    const selected = { ...item, review: progress.get(item.id) ?? (listId === 'default' ? item.review : null) }
+    if (!patch) return selected
+    for (const field of ['definition', 'example', 'phonetic', 'freq']) {
+      if (Object.hasOwn(patch, field)) selected[field] = patch[field]
+    }
+    return selected
+  })
+}
+
+export function scopedVocabularySettings(states, listId) {
+  const entries = new Map()
+  for (const entry of states) {
+    try {
+      const key = JSON.parse(entry.key)
+      if (Array.isArray(key) && key[0] === listId) entries.set(key[1], entry.value)
+    } catch {
+      // Ignore settings keys from older vocabulary clients.
+    }
+  }
+  return entries
+}
+
+export function orderRestoredVocabulary(items, rows, listId) {
+  const ids = rows.find(row => row.key === listId)?.value
+  if (!Array.isArray(ids)) return items
+  const rank = new Map(ids.map((id, index) => [id, index]))
+  return [...items].sort((left, right) => (rank.get(left.id) ?? ids.length) - (rank.get(right.id) ?? ids.length))
+}
+
+export function spellingEvidenceForList(evidence, listId) {
+  if (!evidence) return null
+  const field = VOCAB_STUDY_LISTS.find(list => list.id === listId)?.spellingField
+  if (!field) return null
+  const latest = { p1: evidence.lastP1, p4: evidence.lastP4 }[field]
+  const current = field === 'count' || Number(evidence.last?.section) === Number(field.slice(1))
+    ? { entry: evidence.last, assetId: evidence.assetId, attemptId: evidence.attemptId }
+    : null
+  return { ...(latest || current), count: evidence[field] ?? 0 }
+}
+
+async function defaultVocabulary(items) {
+  const list = VOCAB_STUDY_LISTS[0]
+  const words = orderCoreVocabulary(builtInVocabulary(list, items), await loadCoreVocabularyOrder())
+  return { items: words, title: list.title, listId: list.id }
+}
+
+export function wordIsLearned(item) {
+  return Boolean(item.review?.lastReviewedAt || item.review?.dueAt || (item.review?.correctCount ?? 0) > 0)
+}
+
+export function wordIsMastered(item, target) {
+  return (item.review?.correctCount ?? 0) >= target
+}
+
+export function studyWordStatus(item, target, now) {
+  if (Date.parse(item.review?.dueAt) <= now) return 'due'
+  if (wordIsMastered(item, target)) return 'mastered'
+  return wordIsLearned(item) ? 'scheduled' : 'fresh'
+}

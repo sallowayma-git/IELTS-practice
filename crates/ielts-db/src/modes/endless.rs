@@ -7,7 +7,6 @@ use uuid::Uuid;
 
 use ielts_domain::domain::AttemptMode;
 
-use crate::history::prune_terminal_attempts_in_transaction;
 use crate::modes::suite::{
     frequency_matches, list_answerable_reading_assets, normalize_category, FrequencyScope,
 };
@@ -456,9 +455,6 @@ fn submit_endless_passage_in_transaction(
         next_asset_id,
     };
     store_submit_idempotent(conn, &cmd.idempotency_key, &result)?;
-    // Session advance, idempotency replay and retention must either all commit
-    // or all roll back. The outer endless transaction supplies that boundary.
-    prune_terminal_attempts_in_transaction(conn)?;
     Ok(result)
 }
 

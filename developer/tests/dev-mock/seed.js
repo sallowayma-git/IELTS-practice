@@ -17,6 +17,7 @@ import payloadP3 from './fixtures/reading/p3-high-229.json' with { type: 'json' 
 import packP1 from '../../../assets/resource-pack/reading/payloads/p1-high-01.json' with { type: 'json' }
 import packP2 from '../../../assets/resource-pack/reading/payloads/p2-high-235.json' with { type: 'json' }
 import packP3 from '../../../assets/resource-pack/reading/payloads/p3-high-229.json' with { type: 'json' }
+import packFood from '../../../assets/resource-pack/reading/payloads/p1-medium-63.json' with { type: 'json' }
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 
@@ -44,6 +45,7 @@ const READING_FIXTURES = [
   { examId: 'p3-high-229', category: 'P3', payload: payloadP3 },
 ]
 const FIXTURE_BY_EXAM = Object.fromEntries(READING_FIXTURES.map((row) => [row.examId, row]))
+FIXTURE_BY_EXAM[packFood.examId] = { examId: packFood.examId, payload: packFood }
 const FIXTURE_BY_CATEGORY = Object.fromEntries(READING_FIXTURES.map((row) => [row.category, row]))
 const REVIEW_EXPLANATIONS = {
   'p1-high-01': packP1.reviewExplanations || null,
@@ -96,10 +98,14 @@ const READING_ROWS = [
   ['p3-low-95', 'Memory and Music', 'P3', 'low', true, []],
 ]
 
-export function buildReadingAssets() {
-  return READING_ROWS.map(([id, title, category, frequency, pdfOnly, questionKinds]) => ({
+export function buildReadingAssets(jiufenCatalogDemo = false) {
+  const rows = jiufenCatalogDemo ? [...READING_ROWS,
+    [packFood.examId, packFood.meta.title, 'P1', 'medium', false, ['judgement', 'completion']]
+  ] : READING_ROWS
+  return rows.map(([id, title, category, frequency, pdfOnly, questionKinds]) => ({
     id,
     title,
+    sourceKind: 'builtin',
     category,
     difficulty: null,
     frequency,
@@ -178,6 +184,12 @@ const LISTENING_PAYLOAD = {
   },
   questionCount: 6,
   questionOrder: ['q1', 'q2', 'q3', 'q4', 'q5', 'q6'],
+  studyMaterial: {
+    parts: [{ id: 'sample-transcript', section: 1, paragraphs: [{
+      id: 'sample-paragraph',
+      sentences: [{ id: 'sample-sentence', text: 'This jacket is waterproof, and the lining is made of silk.' }]
+    }] }]
+  },
   questionGroups: [
     { groupId: 'g1', section: 1, kind: 'form_completion', questionIds: ['q1', 'q2'], leadHtml: '<p>Complete the form.</p>', bodyHtml: '<p>1 <input name="q1" data-answer="waterproof"></p><p>2 <input name="q2" data-answer="silk"></p>' },
     { groupId: 'g2', section: 2, kind: 'single_choice', questionIds: ['q3'], leadHtml: '<p>Choose one.</p>', bodyHtml: '<p>3 A B C</p>' },
@@ -444,20 +456,26 @@ function wrongAnswer(correct) {
   return 'unclear'
 }
 
-function readingDetail(item, asset, ratio) {
-  const key = buildReadingPayload(asset).answerKey || {}
+function gradedAnswers(item, payload, ratio) {
+  const key = payload.answerKey || {}
+  const kindByQuestion = new Map((payload.questionGroups || []).flatMap(group =>
+    (group.questionIds || []).map(id => [id, group.kind])))
   const rand = rng(item.id.length * 97 + Math.round(ratio * 1000))
-  const answers = Object.keys(key).map((questionId) => {
+  return Object.keys(key).map((questionId) => {
     const isCorrect = rand() < ratio
     return {
       questionId,
       answer: isCorrect ? key[questionId] : wrongAnswer(key[questionId]),
       isCorrect,
       weight: 1,
-      questionKind: null,
+      questionKind: kindByQuestion.get(questionId) || null,
       marked: questionId === 'q1' || questionId === 'q9',
     }
   })
+}
+
+function readingDetail(item, asset, ratio) {
+  const answers = gradedAnswers(item, buildReadingPayload(asset), ratio)
   return {
     summary: item,
     attempt: {
@@ -565,6 +583,27 @@ function buildHistory(now, assets) {
       items.push(item)
       details[id] = readingDetail(item, asset, ratio)
     }
+  }
+  for (const [index, ratio] of [0.62, 0.74, 0.86].entries()) {
+    const id = `listening-attempt-${index + 1}`
+    const item = {
+      id,
+      activity: 'listening',
+      title: LISTENING_ASSET.title,
+      status: 'completed',
+      mode: 'single',
+      submittedAt: new Date(now - (9 - index * 3) * DAY_MS).toISOString(),
+      durationMs: 1_200_000,
+      scoreScale: 'ratio',
+      assetId: LISTENING_ASSET.id,
+      sessionId: id,
+    }
+    const answers = gradedAnswers(item, LISTENING_PAYLOAD, ratio)
+    const correct = answers.filter(answer => answer.isCorrect).length
+    item.scoreValue = correct / answers.length
+    item.scoreDisplay = `${Math.round(item.scoreValue * 100)}%`
+    items.push(item)
+    details[id] = { summary: item, attempt: { ...item, answers, correctCount: correct, questionCount: answers.length } }
   }
   return { items, details }
 }
@@ -742,8 +781,8 @@ function buildSoulSeed(now) {
  * load (tauri-mock.js); the HTTP backend creates one per process and keeps it
  * across reloads (server.js).
  */
-export function createSeedState(now = Date.now()) {
-  const assets = buildReadingAssets()
+export function createSeedState(now = Date.now(), { jiufenCatalogDemo = false } = {}) {
+  const assets = buildReadingAssets(jiufenCatalogDemo)
   const history = buildHistory(now, assets)
   return {
     now,
@@ -760,7 +799,7 @@ export function createSeedState(now = Date.now()) {
       payloads: buildListeningPayloads(),
       drafts: {},
     },
-    history: { items: history.items, details: history.details, retention: { maxTerminalAttempts: 200 }, clearTokens: {} },
+    history: { items: history.items, details: history.details, clearTokens: {} },
     topics: buildTopics(now),
     prompts: buildWritingPrompts(now),
     writing: { drafts: {}, attempts: {}, evaluations: {}, events: {}, timers: {} },

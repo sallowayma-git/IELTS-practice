@@ -1389,6 +1389,48 @@
           "markdownDescription": "Enables the memory_record_feedback command without any pre-configured scope."
         },
         {
+          "description": "Enables the online_suite_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-create",
+          "markdownDescription": "Enables the online_suite_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-get",
+          "markdownDescription": "Enables the online_suite_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-list",
+          "markdownDescription": "Enables the online_suite_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-restart",
+          "markdownDescription": "Enables the online_suite_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-retry",
+          "markdownDescription": "Enables the online_suite_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-save",
+          "markdownDescription": "Enables the online_suite_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the online_suite_submit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-online-suite-submit",
+          "markdownDescription": "Enables the online_suite_submit command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ota_check command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ota-check",
@@ -2827,6 +2869,48 @@
           "type": "string",
           "const": "deny-memory-record-feedback",
           "markdownDescription": "Denies the memory_record_feedback command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-create",
+          "markdownDescription": "Denies the online_suite_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-get",
+          "markdownDescription": "Denies the online_suite_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-list",
+          "markdownDescription": "Denies the online_suite_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-restart",
+          "markdownDescription": "Denies the online_suite_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-retry",
+          "markdownDescription": "Denies the online_suite_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-save",
+          "markdownDescription": "Denies the online_suite_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the online_suite_submit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-online-suite-submit",
+          "markdownDescription": "Denies the online_suite_submit command without any pre-configured scope."
         },
         {
           "description": "Denies the ota_check command without any pre-configured scope.",

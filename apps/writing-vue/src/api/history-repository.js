@@ -87,6 +87,11 @@ export async function getHistoryDetail(attemptId) {
   }
 }
 
+export async function getQuestionHistoryStatistics() {
+  const response = await invokeCommand('history_question_statistics')
+  return unwrapCommandResponse(response, 'history_question_statistics') || []
+}
+
 export async function getWritingHistoryStatistics(range = 'all') {
   const response = await invokeCommand('history_writing_statistics', {
     query: { range: String(range || 'all') }

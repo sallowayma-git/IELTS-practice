@@ -132,6 +132,30 @@ function writingStatistics(state) {
   }
 }
 
+function questionStatistics(state) {
+  const labels = {
+    form_completion: '表单填空', single_choice: '单选题', multi_choice: '多选题', matching: '匹配题',
+    completion: '填空题', judgement: '判断题', tfng: '判断题（T/F/NG）',
+    true_false_not_given: '判断题（T/F/NG）', yes_no_not_given: '判断题（Y/N/NG）',
+    sentence_completion: '句子填空', summary_completion: '摘要填空',
+    heading_match: '标题匹配', matching_headings: '标题匹配', matching_information: '信息匹配',
+    unknown: '未映射题型'
+  }
+  const stats = new Map()
+  for (const item of state.history.items) {
+    if (!['reading', 'listening'].includes(item.activity) || item.status !== 'completed' || item.mode === 'memorize') continue
+    for (const answer of state.history.details[item.id]?.attempt?.answers || []) {
+      if (typeof answer.isCorrect !== 'boolean') continue
+      const kind = answer.questionKind || 'unknown'
+      const key = `${item.activity}:${kind}`
+      const row = stats.get(key) || { activity: item.activity, kind, label: labels[kind] || kind, correct: 0, wrong: 0 }
+      row[answer.isCorrect ? 'correct' : 'wrong'] += 1
+      stats.set(key, row)
+    }
+  }
+  return [...stats.values()]
+}
+
 function historyCsv(items) {
   const rows = items.map((item) => [item.submittedAt, item.activity, item.taskType || '', `"${String(item.title).replace(/"/g, '""')}"`, item.scoreDisplay].join(','))
   return ['submittedAt,activity,taskType,title,score', ...rows].join('\n') + '\n'
@@ -452,10 +476,112 @@ function recordListeningSubmission(state, cmd) {
     annotations: [],
   }
   state.listening.drafts[attemptId] = { ...attempt }
+  const summary = { id: attemptId, activity: 'listening', mode: 'single', status: 'completed',
+    title: attempt.titleSnapshot, assetId: cmd.assetId, sessionId: attemptId, durationMs: attempt.durationMs,
+    occurredAt: submittedAt, correctCount, questionCount, scoreValue, scoreScale: 'ratio' }
+  state.history.items = [summary, ...state.history.items.filter(row => row.id !== attemptId)]
+  state.history.details[attemptId] = { summary, attempt: clone(attempt) }
   return { attempt, scoreValue, correctCount, questionCount, idempotentReplay: false }
 }
 
 // ------------------------------------------------------------ handlers ----
+
+const JIUFEN_DEMO_ALBUM = { id: 'mock-zjia', title: 'Z家阅读12月高频' }
+const JIUFEN_DEMO_HOTLIST = { albumId: 'mock-7-day-ranking', slotKey: 'reading-P2', part: 'P2' }
+const JIUFEN_DEMO_ROWS = [
+  { id: '2017137445860642818', title: 'A Brief History of Humans and Food', parts: ['P1'], averageAccuracy: 0.7385 },
+  { id: '2061672455014027265', title: 'The return of the black-footed ferret', parts: ['P2'], averageAccuracy: 0.6872,
+    hotlist: [{ ...JIUFEN_DEMO_HOTLIST, rank: 1, averageAccuracy: 0.6872 }] },
+  { id: '2059138245116624897', title: 'War of the Plants', parts: ['P2'], averageAccuracy: 0.5994,
+    hotlist: [{ ...JIUFEN_DEMO_HOTLIST, rank: 2, averageAccuracy: 0.5994 }] },
+  { id: 'mock-online-p3', title: 'The changing shape of cities', parts: ['P3'], averageAccuracy: 0.712, albums: [] }
+].map(row => ({ channel: 'reading', available: true, albums: [JIUFEN_DEMO_ALBUM], ...row }))
+
+function mockOnlineSuites(state) {
+  const suites = new Map()
+  const keys = new Map()
+  const fixtures = { P1: 'p1-medium-63', P2: 'p2-high-235', P3: 'p3-high-229' }
+
+  function open(id) {
+    const suite = suites.get(id)
+    if (!suite) throw fail('online_suite.not_found', '这条套卷记录不存在。')
+    return suite
+  }
+
+  function describe(suite) {
+    const { id, status, createdAt, completedAt, slots } = suite
+    return { id, status, createdAt, completedAt, titles: slots.map(slot => slot.title),
+      correct: slots.reduce((sum, slot) => sum + (slot.correct || 0), 0),
+      total: slots.reduce((sum, slot) => sum + (slot.total || 0), 0) }
+  }
+
+  function snapshot(suite) {
+    return { ...describe(suite), slots: suite.slots.map(slot => {
+      const { source, availableAt, ...summary } = slot
+      if (slot.status === 'pending' && Date.now() >= availableAt) slot.status = 'ready'
+      if (slot.status === 'pending') return summary
+      const { answerKey, reviewExplanations, studyMaterial, ...payload } = source
+      return { ...summary, status: slot.status, payload }
+    }) }
+  }
+
+  function create(selections, idempotencyKey, previous) {
+    if (idempotencyKey && keys.has(idempotencyKey)) return snapshot(open(keys.get(idempotencyKey)))
+    const suite = { id: idFrom('online-suite'), status: 'active', createdAt: new Date().toISOString(), completedAt: null,
+      slots: selections.map((selection, index) => {
+        const assetId = selection.provider === 'jiufen' ? fixtures[selection.part] : selection.assetId
+        const source = previous?.[index]?.source || ownOf(state.reading.payloads, assetId)?.payload
+        if (!source) throw fail('online_suite.missing', '这篇题暂时无法加载。')
+        const ready = index === 0 || previous
+        return { ...selection, source, availableAt: Date.now() + 3000 * index,
+          status: ready ? 'ready' : 'pending', answers: {}, durationMs: 0 }
+      }) }
+    suites.set(suite.id, suite)
+    if (idempotencyKey) keys.set(idempotencyKey, suite.id)
+    return snapshot(suite)
+  }
+
+  function save(suiteId, part, answers, durationMs) {
+    const slot = open(suiteId).slots.find(item => item.part === part)
+    if (slot?.status !== 'ready') throw fail('online_suite.not_editable', '这篇题目前不可编辑。')
+    slot.answers = clone(answers)
+    slot.durationMs = durationMs
+  }
+
+  function submit(suiteId, part, answers, durationMs) {
+    const suite = open(suiteId)
+    snapshot(suite)
+    const slots = part ? suite.slots.filter(slot => slot.part === part) : suite.slots
+    for (const slot of slots) {
+      if (slot.status === 'completed') continue
+      if (slot.status !== 'ready') throw fail('online_suite.not_ready', '请等题面加载完成后交卷。')
+      if (part && answers) save(suiteId, part, answers, durationMs)
+      const { answerKey, reviewExplanations, studyMaterial } = slot.source
+      const rows = Object.entries(answerKey).map(([questionId, correctAnswer]) => {
+        const userAnswer = slot.answers[questionId]
+        const expected = answerTokens(correctAnswer)
+        const actual = answerTokens(userAnswer)
+        const isCorrect = matchModeOf(correctAnswer, slot.source.interactionModel?.[questionId]?.control) === 'set'
+          ? expected.length === actual.length && expected.every(token => actual.some(a => sameAnswer(a, token)))
+          : actual.some(a => expected.some(token => sameAnswer(a, token)))
+        return { questionId, userAnswer, correctAnswer, isCorrect }
+      })
+      Object.assign(slot, { status: 'completed', review: { answerKey, reviewExplanations, studyMaterial, rows },
+        correct: rows.filter(row => row.isCorrect).length, total: rows.length, receiptId: `${suiteId}:${slot.part}` })
+    }
+    if (suite.slots.every(slot => slot.status === 'completed')) {
+      suite.status = 'completed'
+      suite.completedAt ||= new Date().toISOString()
+    }
+    return snapshot(suite)
+  }
+
+  return { create, save, submit, get: id => snapshot(open(id)), list: () => [...suites.values()].reverse().map(describe),
+    restart: (id, key) => {
+      const { slots } = open(id)
+      return create(slots.map(({ provider, assetId, part, title }) => ({ provider, assetId, part, title })), key, slots)
+    } }
+}
 
 export function createHandlers(state, host) {
   const notebook = state.notebook
@@ -465,6 +591,9 @@ export function createHandlers(state, host) {
   const coachFeedback = []
   const memoryCards = Object.create(null)
   let coachThreadId = 'coach-thread'
+  let jiufenConnected = host.jiufenCatalogDemo === true
+  const vocabulary = new Map()
+  const onlineSuites = mockOnlineSuites(state)
 
   const sessionStub = (kind) => (args) => ({ id: `${kind}-mock`, kind, status: 'active', ...args?.cmd, startedAt: new Date().toISOString() })
 
@@ -474,12 +603,11 @@ export function createHandlers(state, host) {
     // unwrapping the CommandResponse envelope, so these payloads must go out
     // bare via bare() — an envelope here is truthy garbage that breaks
     // plug/jiufen/library.js (rows becomes the envelope, remoteCards crashes
-    // and the overview renders blank). Mocked as "no account connected":
-    // restore/is_connected -> false, library -> empty Catalog (service.rs / catalog.rs).
-    jiufen_restore: () => bare(false),
-    jiufen_is_connected: () => bare(false),
-    jiufen_library: () => bare({ items: [], warning: null }),
-    jiufen_disconnect: () => bare(null),
+    // and the overview renders blank). The catalog demo is enabled by ?mockJiufen=1.
+    jiufen_restore: () => bare(jiufenConnected),
+    jiufen_is_connected: () => bare(jiufenConnected),
+    jiufen_library: () => bare({ items: jiufenConnected ? JIUFEN_DEMO_ROWS : [], warning: null }),
+    jiufen_disconnect: () => { jiufenConnected = false; return bare(null) },
     reading_list_assets: () => clone(state.reading.assets),
     reading_get_asset_payload: ({ assetId }) => {
       const entry = ownOf(state.reading.payloads, assetId)
@@ -534,6 +662,15 @@ export function createHandlers(state, host) {
     listening_submit_attempt: ({ cmd }) => recordListeningSubmission(state, cmd),
     suite_create: sessionStub('suite'),
     suite_get: ({ suiteId }) => ({ id: suiteId, kind: 'suite', status: 'active', passages: [] }),
+    suite_list_active: () => [],
+    reading_suite_owner: ({ attemptId }) => state.history.details[attemptId]?.attempt?.suiteId || null,
+    online_suite_create: ({ selections, idempotencyKey }) => bare(onlineSuites.create(selections, idempotencyKey)),
+    online_suite_get: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
+    online_suite_list: () => bare(onlineSuites.list()),
+    online_suite_retry: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
+    online_suite_save: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.save(suiteId, part, answers, durationMs) ?? null),
+    online_suite_submit: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.submit(suiteId, part, answers, durationMs)),
+    online_suite_restart: ({ suiteId, idempotencyKey }) => bare(onlineSuites.restart(suiteId, idempotencyKey)),
     suite_submit_passage: () => ({ status: 'completed' }),
     suite_save_passage_draft: () => ({ status: 'in_progress' }),
     suite_cancel: ({ suiteId }) => ({ id: suiteId, status: 'cancelled' }),
@@ -557,6 +694,7 @@ export function createHandlers(state, host) {
       return clone(detail)
     },
     history_writing_statistics: () => writingStatistics(state),
+    history_question_statistics: () => questionStatistics(state),
     export_history: ({ cmd }) => {
       const items = sortNewestFirst(filterHistory(state.history.items, cmd?.query))
       return { format: cmd?.format || 'csv', body: historyCsv(items), recordCount: items.length }
@@ -584,10 +722,10 @@ export function createHandlers(state, host) {
       state.history.items = state.history.items.filter((item) => item.mode === 'memorize' || (activity && item.activity !== activity))
       return before - state.history.items.length
     },
-    history_get_retention_policy: () => clone(state.history.retention),
+    history_get_retention_policy: () => ({ maxTerminalAttempts: null }),
     history_set_retention_policy: ({ cmd }) => {
-      state.history.retention = { maxTerminalAttempts: cmd?.maxTerminalAttempts ?? null }
-      return clone(state.history.retention)
+      if (cmd?.maxTerminalAttempts != null) throw fail('history.validation', 'history retention is unlimited')
+      return { policy: { maxTerminalAttempts: null }, prunedAttemptCount: 0 }
     },
     writing_topic_list: ({ query = {} }) => {
       const search = String(query.search || '').toLowerCase()
@@ -797,7 +935,7 @@ export function createHandlers(state, host) {
         rowCount: 1280,
         checksumSha256: '3f9c2a7e1b4d8f60a5c3e9d2b71f04a8c6e5d3b2a1f0e9d8c7b6a5948372615e',
       }
-      state.backups = [{ name, grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, modifiedAt: createdAt, sizeBytes: 2_516_480 }, ...state.backups]
+      state.backups = [{ name, grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, createdAt, modifiedAt: createdAt, sizeBytes: 2_516_480 }, ...state.backups]
       return { path: `C:/atlas/backups/${name}`, manifest }
     },
     list_backups: () => clone(state.backups),
@@ -863,8 +1001,24 @@ export function createHandlers(state, host) {
       return true
     },
     memory_archive: ({ input }) => ({ memoryId: input?.memoryId || null, status: 'archived' }),
-    memory_forget: ({ input }) => ({ memoryId: input?.memoryId || null, status: 'forgotten' }),
-    memory_record_feedback: ({ memoryId, feedbackKind }) => ({ memoryId, feedbackKind, recorded: true }),
+    memory_forget: ({ input }) => {
+      const memory = notebook.catalog.find(row => row.id === input?.memoryId)
+      if (memory && memory.version === input.expectedVersion) memory.status = 'deleted'
+      return { memoryId: input?.memoryId || null, status: 'forgotten' }
+    },
+    memory_record_feedback: ({ memoryId, feedbackKind, correction }) => {
+      if (correction) {
+        const memory = notebook.catalog.find(row => row.id === memoryId)
+        if (!memory || memory.version !== correction.expectedVersion || memory.status !== 'active') {
+          throw fail('memory.correction_invalid', '这条记忆已变化，请刷新后再试。')
+        }
+        preferences.push({ userId: 'local', preferenceKey: `user_note.${idFrom('correction')}`,
+          scope: memory.scope || 'global', value: correction.text.trim(), status: 'active',
+          source: 'user', updatedAt: new Date().toISOString() })
+        memory.status = 'archived'
+      }
+      return { memoryId, feedbackKind, recorded: true }
+    },
     coach_record_feedback: ({ command }) => {
       const verdicts = ['thumbs_up', 'thumbs_down', 'incorrect']
       const existing = coachFeedback.find(({ record }) => record.coachMessageId === command.coachMessageId
@@ -880,7 +1034,7 @@ export function createHandlers(state, host) {
     // decision sticks; dismiss only records the decision and cannot undo a confirmed card.
     coach_notebook_preference_queue: ({ action }) => {
       if (action.kind === 'enable') state.notebookAutoSave = action.enabled
-      return { enabled: Boolean(state.notebookAutoSave), cards: [] }
+      return { enabled: state.notebookAutoSave ?? true, cards: [] }
     },
     coach_confirm_memory_card: ({ messageId, noteIndex, text }) => {
       const clean = String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
@@ -978,10 +1132,324 @@ export function createHandlers(state, host) {
     annotation_revalidate: () => [],
     dictionary_lookup: ({ term }) => ({ term, phonetic: null, definitions: [{ partOfSpeech: 'n.', meaning: `${term}（dev-mock 释义）` }] }),
     dictionary_import: () => 0,
-    vocab_upsert: ({ cmd }) => ({ id: cmd?.id || idFrom('vocab'), ...cmd, reviewCount: 0 }),
-    vocab_list: () => [],
-    vocab_review: ({ cmd }) => ({ itemId: cmd?.itemId, grade: cmd?.grade, reviewCount: 1 }),
-    vocab_delete: () => true
+    vocab_record_listening_spelling: ({ attemptId, entries = [] }) => {
+      if (state.settings.some(row => row.namespace === 'vocabulary-spelling-attempts' && row.key === attemptId)) return bare(0)
+      const attempt = state.history.details[attemptId]?.attempt
+      if (attempt?.activity !== 'listening' || attempt.status !== 'completed') {
+        throw fail('vocab.spelling', '需要已完成的听力记录')
+      }
+      const wrong = new Set(attempt.answers.filter(row => row.isCorrect === false).map(row => row.questionId))
+      for (const entry of entries) {
+        if (!entry.term?.trim() || !wrong.delete(entry.questionId)) throw fail('vocab.spelling', '无效的听力错词')
+      }
+      const now = new Date().toISOString()
+      for (const entry of entries) {
+        const normalizedTerm = entry.term.trim().toLowerCase()
+        const prior = [...vocabulary.values()].find(item => item.normalizedTerm === normalizedTerm)
+        const id = prior?.id || idFrom('vocab')
+        const tags = new Set([...(prior?.tags || []), 'listening-spelling'])
+        if ([1, 4].includes(entry.section)) tags.add(`listening-spelling-p${entry.section}`)
+        vocabulary.set(id, { ...prior, id, term: prior?.term || entry.term, normalizedTerm, tags: [...tags],
+          sourceAssetId: prior?.sourceAssetId || attempt.assetId, sourceAttemptId: prior?.sourceAttemptId || attemptId,
+          createdAt: prior?.createdAt || now, updatedAt: now })
+        const index = state.settings.findIndex(row => row.namespace === 'vocabulary-spelling' && row.key === id)
+        const old = state.settings[index]?.value || {}
+        const latest = { entry, assetId: attempt.assetId, attemptId, submittedAt: attempt.submittedAt }
+        const value = { count: (old.count || 0) + 1, p1: (old.p1 || 0) + Number(entry.section === 1),
+          p4: (old.p4 || 0) + Number(entry.section === 4), last: entry, assetId: attempt.assetId, attemptId,
+          submittedAt: attempt.submittedAt, lastP1: entry.section === 1 ? latest : old.lastP1,
+          lastP4: entry.section === 4 ? latest : old.lastP4 }
+        const record = { namespace: 'vocabulary-spelling', key: id, updatedAt: now, value }
+        if (index < 0) state.settings.push(record)
+        else state.settings[index] = record
+      }
+      if (entries.length) state.settings.push({ namespace: 'vocabulary-spelling-attempts', key: attemptId,
+        updatedAt: now, value: entries.length })
+      return bare(entries.length)
+    },
+    vocab_restore_progress: function restoreProgress({ progress, merge = false, validateOnly = false }) {
+      if (Array.isArray(progress?.lists)) {
+        const ids = new Set(progress.lists.map(list => list.listId))
+        if (ids.size !== progress.lists.length || !ids.has(progress.activeListId)) throw fail('vocab.progress', '备份词表无效')
+        for (const list of progress.lists) restoreProgress({ progress: list, validateOnly: true })
+        const active = state.settings.find(row => row.namespace === 'frontend-preferences' && row.key === 'vocabulary-active-list')
+        const listId = active?.value || progress.activeListId
+        for (const list of progress.lists) restoreProgress({ progress: list, merge: true })
+        if (!active) state.settings.push({ namespace: 'frontend-preferences', key: 'vocabulary-active-list', value: listId, updatedAt: new Date().toISOString() })
+        return bare(listId)
+      }
+      const { listId, words, config, name } = progress || {}
+      const tags = {
+        default: 'ielts-core', 'spelling-errors-p1': 'listening-spelling-p1',
+        'spelling-errors-p4': 'listening-spelling-p4',
+        'spelling-errors-master': 'listening-spelling', custom: 'custom',
+        'reading-highlights': 'reading', listening: 'listening'
+      }
+      const tag = Object.hasOwn(tags, listId) ? tags[listId] : null
+      const named = /^list:[a-z0-9_-]+$/i.test(listId || '')
+      if ((!tag && !named) || !Array.isArray(words) || !config || !progress.version ||
+          !['progress', 'progress-backup'].includes(progress.type)) throw fail('vocab.progress', '进度备份无效')
+      const preview = new Set()
+      for (const word of words) {
+        const key = word?.word?.trim().toLowerCase()
+        if (!key || !word.meaning?.trim() || preview.has(key)) throw fail('vocab.progress', '备份包含无效或重复单词')
+        for (const date of [word.lastReviewed, word.nextReview]) {
+          if (date && !Number.isFinite(new Date(date).getTime())) throw fail('vocab.progress', '备份日期无效')
+        }
+        preview.add(key)
+      }
+      if (validateOnly) return
+      const setting = (namespace, key) => state.settings.find(row => row.namespace === namespace && row.key === key)?.value
+      const put = (namespace, key, value) => {
+        const idx = state.settings.findIndex(row => row.namespace === namespace && row.key === key)
+        const entry = { namespace, key, value, updatedAt: new Date().toISOString() }
+        if (idx < 0) state.settings.push(entry)
+        else state.settings[idx] = entry
+      }
+      const preference = key => setting('frontend-preferences', key)
+      if (!merge) state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) ||
+        !row.key.startsWith(JSON.stringify([listId]).slice(0, -1) + ','))
+      const known = new Map()
+      for (const item of vocabulary.values()) {
+        known.set(item.normalizedTerm, item)
+        if (tag && !merge) item.tags = (item.tags || []).filter(value => value !== tag)
+      }
+      const existingList = preference('vocabulary-custom-lists')?.find(list => list.id === listId)
+      const members = merge ? [...(existingList?.members || (tag ? [...known.values()].filter(item => item.tags?.includes(tag)).map(item => item.id) : []))] : []
+      const memberSet = new Set(members)
+      const notes = merge ? { ...preference('vocabulary-notes')?.[listId] } : {}
+      const content = merge ? { ...setting('vocabulary-list-content', listId) } : {}
+      for (const word of words) {
+        const term = word.word.trim()
+        const normalizedTerm = term.toLowerCase()
+        const prior = known.get(normalizedTerm)
+        const item = { ...prior, id: prior?.id || idFrom('vocab'), term: prior?.term || term, normalizedTerm, definition: prior?.definition || word.meaning,
+          phonetic: prior?.phonetic || word.phonetic, example: prior?.example || word.example,
+          tags: [...new Set([...(prior?.tags || []), ...(tag ? [tag] : [])])] }
+        vocabulary.set(item.id, item)
+        const key = JSON.stringify([listId, item.id])
+        const existingMember = memberSet.has(item.id)
+        if (merge && existingMember && (listId !== 'default' || content[item.id] || notes[item.id] || setting('vocabulary-review', key))) continue
+        content[item.id] = { definition: word.meaning, ...(word.example && { example: word.example }),
+          ...(word.phonetic && { phonetic: word.phonetic }), ...(Number.isFinite(word.freq) && { freq: word.freq }) }
+        put('vocabulary-review', key, {
+          ease: word.easeFactor ?? 2.5, initialized: word.easeFactor != null,
+          intervalDays: word.interval ?? 0, repetitions: word.repetitions ?? 0,
+          box: word.box ?? 1,
+          intraCycles: word.intraCycles ?? 0, correctCount: word.correctCount ?? 0, lapses: word.lapses ?? 0,
+          dueAt: word.nextReview ? new Date(word.nextReview).toISOString() : null,
+          lastReviewedAt: word.lastReviewed ? new Date(word.lastReviewed).toISOString() : null
+        })
+        const metadata = Object.fromEntries(['freq', 'source', 'createdAt', 'examId', 'questionId', 'userInput', 'errorCount', 'spellingNote', 'reviewHistory']
+          .filter(key => Object.hasOwn(word, key)).map(key => [key, word[key]]))
+        if (Object.keys(metadata).length) put('vocabulary-progress-metadata', key, metadata)
+        if (typeof word.note === 'string' && word.note.trim()) notes[item.id] = word.note.trim()
+        if (!existingMember) members.push(item.id)
+      }
+      put('vocabulary-list-content', listId, content)
+      put('vocabulary-list-order', listId, members)
+      put('frontend-preferences', 'vocabulary-notes', { ...preference('vocabulary-notes'), [listId]: notes })
+      if (named) {
+        const lists = (preference('vocabulary-custom-lists') || []).filter(list => list.id !== listId)
+        put('frontend-preferences', 'vocabulary-custom-lists', [...lists, { id: listId, title: (merge && existingList?.title) || name || '已恢复的词表', members }])
+      }
+      const plan = { ...preference('vocabulary-study-plan') }
+      for (const [key, value] of Object.entries({ newLimit: config.dailyNew, reviewLimit: config.reviewLimit,
+        masteryCount: config.masteryCount, notify: config.notify, theme: config.theme, shortcuts: config.shortcuts })) {
+        if (value !== undefined && (!merge || !Object.hasOwn(plan, key))) plan[key] = value
+      }
+      put('frontend-preferences', 'vocabulary-study-plan', plan)
+      if (!merge) put('frontend-preferences', 'vocabulary-active-list', listId)
+      if (listId === 'default') state.coreVocabularyInitialized = true
+      return bare(listId)
+    },
+    vocab_initialize_core: async () => {
+      if (state.coreVocabularyInitialized) return bare(null)
+      const words = await host.loadCoreVocabulary?.() || []
+      const existing = new Map([...vocabulary.values()].map(item => [item.normalizedTerm, item]))
+      const now = new Date().toISOString()
+      words.forEach((row, index) => {
+        const term = String(row.word || '').trim()
+        if (!term) return
+        const normalizedTerm = term.toLowerCase()
+        const prior = existing.get(normalizedTerm)
+        if (prior) {
+          prior.tags = [...new Set([...(prior.tags || []), 'ielts-core'])]
+          prior.phonetic ??= row.phonetic || null
+          prior.example ??= row.example || null
+          return
+        }
+        const entry = { id: `vocab-core-${String(index).padStart(5, '0')}`, term, normalizedTerm,
+          definition: row.meaning, phonetic: row.phonetic || null, example: row.example || null,
+          tags: ['ielts-core'], createdAt: now, updatedAt: now }
+        vocabulary.set(entry.id, entry)
+        existing.set(normalizedTerm, entry)
+      })
+      state.coreVocabularyInitialized = true
+      return bare(null)
+    },
+    vocab_remove_list_items: ({ listId, itemId }) => {
+      const lists = {
+        'spelling-errors-p1': ['listening-spelling-p1', 'p1'],
+        'spelling-errors-p4': ['listening-spelling-p4', 'p4'],
+        'spelling-errors-master': ['listening-spelling', 'count'],
+        'reading-highlights': ['reading']
+      }
+      if (!Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
+      const [tag, spellingField] = lists[listId]
+      const ids = new Set()
+      for (const item of vocabulary.values()) {
+        if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
+          item.tags = item.tags.filter(value => value !== tag)
+          ids.add(item.id)
+        }
+      }
+      const reviewKeys = new Set([...ids].map(id => JSON.stringify([listId, id])))
+      state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) || !reviewKeys.has(row.key))
+      for (const row of state.settings) {
+        if (spellingField && row.namespace === 'vocabulary-spelling' && ids.has(row.key)) delete row.value[spellingField]
+        if (row.key === listId && row.namespace === 'vocabulary-list-content' && row.value) {
+          for (const id of ids) delete row.value[id]
+        }
+        if (row.key === listId && row.namespace === 'vocabulary-list-order' && Array.isArray(row.value)) {
+          row.value = row.value.filter(id => !ids.has(id))
+        }
+        if (row.namespace !== 'frontend-preferences') continue
+        if (row.key === 'vocabulary-notes' && row.value?.[listId]) {
+          for (const id of ids) delete row.value[listId][id]
+        }
+        if (!spellingField && row.key === 'reading-vocabulary-occurrences') {
+          for (const [key, source] of Object.entries(row.value || {})) {
+            if (!key.startsWith('["reading",')) continue
+            const occurrences = source.occurrences || []
+            const manual = source.manual || []
+            const detached = [...occurrences.map(item => item.itemId), ...manual].filter(id => ids.has(id))
+            if (detached.length) {
+              source.occurrences = occurrences.filter(item => !ids.has(item.itemId))
+              source.manual = manual.filter(id => !ids.has(id))
+              source.excluded = [...new Set([...(source.excluded || []), ...detached])].sort()
+            }
+          }
+        }
+      }
+      return bare(ids.size)
+    },
+    vocab_books: () => bare([]),
+    vocab_book_units: () => bare([]),
+    vocab_book_words: () => bare([]),
+    vocab_upsert: ({ cmd }) => {
+      const normalizedTerm = String(cmd.term).trim().toLowerCase()
+      const existing = [...vocabulary.values()].find(item => item.normalizedTerm === normalizedTerm)
+      const updatedAt = new Date().toISOString()
+      const item = { ...existing, ...cmd, id: existing?.id || cmd.id || idFrom('vocab'),
+        tags: [...new Set([...(existing?.tags || []), ...(cmd.tags || [])])],
+        normalizedTerm, createdAt: existing?.createdAt || updatedAt, updatedAt }
+      vocabulary.set(item.id, item)
+      return item
+    },
+    vocab_list: ({ limit = 100, offset = 0 }) => [...vocabulary.values()]
+      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
+      .slice(offset, offset + limit),
+    vocab_review: ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
+      const item = vocabulary.get(cmd.itemId)
+      if (!item) return null
+      const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
+      const receipt = requestId && state.settings.find(row =>
+        row.namespace === 'vocabulary-review-receipts' && row.key === requestId)
+      if (receipt) {
+        if (receipt.value.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
+        return { ...item, review: receipt.value.review }
+      }
+      const key = listId == null ? null : JSON.stringify([listId, item.id])
+      const stored = key && state.settings.find(row => row.namespace === 'vocabulary-review' && row.key === key)
+      const previous = (key ? stored?.value ?? (listId === 'default' ? item.review : null) : item.review) || {}
+      const review = {
+        ...previous,
+        initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
+        ease: previous.ease ?? 2.5,
+        repetitions: previous.repetitions || 0,
+        intervalDays: previous.intervalDays || 1,
+        intraCycles: previous.intraCycles || 0,
+        correctCount: previous.correctCount || 0,
+        lapses: previous.lapses || 0,
+      }
+      const now = new Date()
+      const initialize = rating => {
+        review.ease = [2.5, 1.8, 2.5, 2.8][rating]
+        review.initialized = true
+        review.intraCycles = rating === 3 ? 0 : 1
+      }
+      const clampEase = value => Math.min(3, Math.max(1.3, value))
+      const schedule = rating => {
+        if (!review.initialized) {
+          initialize(rating)
+          review.lapses += Number(rating === 0)
+          return
+        }
+        review.ease = clampEase(review.ease + [-0.2, -0.14, 0, 0.1][rating])
+        review.repetitions = rating ? review.repetitions + 1 : 0
+        review.correctCount = rating ? review.correctCount + 1 : 0
+        review.intraCycles = rating ? 0 : 1
+        review.lapses += Number(rating === 0)
+        review.intervalDays = review.repetitions === 0 ? 1 : review.repetitions === 1 ? 6 : Math.round(review.intervalDays * review.ease)
+        const due = new Date(now)
+        if (intraGrades == null) due.setTime(due.getTime() + review.intervalDays * 86_400_000)
+        else due.setDate(due.getDate() + review.intervalDays)
+        review.dueAt = due.toISOString()
+      }
+      function advance(cycle, rating) {
+        if (!review.initialized) {
+          initialize(rating || 1)
+          if (!rating) schedule(rating)
+        } else if (cycle) {
+          review.ease = clampEase(review.ease + [-0.1, -0.1, 0.05, 0.15][rating])
+          review.intraCycles += 1
+        } else {
+          schedule(rating)
+        }
+        if (cycle === 'verify') {
+          if (rating === 3) schedule(rating)
+          else review.intraCycles = 1
+          return rating === 3 ? null : 'normal'
+        }
+        if (!cycle) {
+          if (rating === 3) schedule(rating)
+          return rating === 1 || rating === 2 ? 'normal' : null
+        }
+        if (rating === 3) {
+          review.intraCycles = 0
+          return 'verify'
+        }
+        if (review.intraCycles < 12) return 'normal'
+        schedule(rating)
+        return null
+      }
+      const invalidGrade = grade => ![0, 1, 2, 3].includes(grade)
+      if (invalidGrade(cmd.grade) || (intraGrades || []).some(invalidGrade)) {
+        throw fail('vocab.invalid_grade', '无效的复习评分')
+      }
+      if (intraGrades == null) schedule(cmd.grade)
+      else {
+        let cycle = null
+        for (const rating of intraGrades) {
+          cycle = advance(cycle, rating)
+          if (!cycle) throw fail('vocab.invalid_grade', '轮内成绩超出词汇学习周期')
+        }
+        if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
+      }
+      review.lastReviewedAt = now.toISOString()
+      if (requestId) state.settings.push({ namespace: 'vocabulary-review-receipts', key: requestId,
+        updatedAt: review.lastReviewedAt, value: { signature, review } })
+      if (key) {
+        const next = { namespace: 'vocabulary-review', key, value: review, updatedAt: review.lastReviewedAt }
+        if (stored) Object.assign(stored, next)
+        else state.settings.push(next)
+        return { ...item, review }
+      }
+      item.review = review
+      return item
+    },
+    vocab_delete: ({ id }) => vocabulary.delete(id)
   }
 }
 

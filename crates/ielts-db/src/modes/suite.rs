@@ -8,7 +8,6 @@ use uuid::Uuid;
 use ielts_domain::domain::{AttemptMode, SuiteFlowMode, SuiteStatus};
 use ielts_domain::dto::AttemptRecord;
 
-use crate::history::prune_terminal_attempts_in_transaction;
 use crate::modes::timer::{TimerMode, TimerState};
 use crate::reading::assets::{
     list_assets, load_answer_key, load_practice_asset_payload, AssetIndexEntry,
@@ -910,10 +909,6 @@ pub(crate) fn submit_suite_passage_in_transaction(
         submission: submit,
     };
     store_idempotent_submit(conn, &cmd.idempotency_key, &session.session_id, &result)?;
-    // Keep the terminal attempt, suite state and replay record atomic with
-    // retention. This runs after the suite pointer is durable, so pruning an
-    // older passage cannot be overwritten by a later session persist.
-    prune_terminal_attempts_in_transaction(conn)?;
     Ok(result)
 }
 

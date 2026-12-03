@@ -19,7 +19,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 use crate::sqlite::{DbError, DbResult};
 
-/// Tables whose rows are raw truth. Pinned to the triggers in 0030 by a test.
+/// Tables whose rows are raw truth. Pinned to the installed triggers by a test.
 pub const RAW_TRUTH_TABLES: &[&str] = &[
     "attempts",
     "attempt_answers",
@@ -31,6 +31,9 @@ pub const RAW_TRUTH_TABLES: &[&str] = &[
     "explicit_user_preferences",
     "vocabulary_items",
     "vocabulary_review_state",
+    "remote_reading_suites",
+    "remote_reading_suite_parts",
+    "remote_reading_suite_snapshots",
 ];
 
 const SAVEPOINT: &str = "delete_gate";

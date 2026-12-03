@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { buildShareableWordList, buildVocabularyProgress, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
+
+test('wordlist import stages additions separately from changes to the selected list', () => {
+  const coreApple = { id: 'apple', term: 'apple', normalizedTerm: 'apple', definition: 'core meaning', review: { correctCount: 3 } }
+  const bookBanana = { id: 'banana', term: 'banana', normalizedTerm: 'banana', definition: 'book meaning' }
+  const customApple = { ...coreApple, definition: 'custom meaning', example: 'preserved example' }
+  const entries = parseVocabularyFile('share.json', JSON.stringify({ type: 'wordlist', entries: [
+    { word: 'Apple', meaning: 'new meaning', freq: 2 },
+    { word: 'apple', phonetic: '/æpəl/' },
+    { word: 'banana', meaning: 'current list meaning' },
+    { word: 'pear', meaning: 'new word' }
+  ] }))
+  const [apple, banana, pear] = stageVocabularyImport(entries, [coreApple, bookBanana], [customApple])
+  assert.deepEqual(apple, { term: 'Apple', item: coreApple, patch: { definition: 'new meaning', phonetic: 'æpəl', freq: 1 }, status: 'updated' })
+  assert.deepEqual(banana, { term: 'banana', item: bookBanana, patch: { definition: 'current list meaning' }, status: 'added' })
+  assert.deepEqual(pear, { term: 'pear', item: undefined, patch: { definition: 'new word' }, status: 'added' })
+  assert.equal(coreApple.definition, 'core meaning')
+  assert.equal(customApple.example, 'preserved example')
+})
+
+test('legacy backup keeps independent lists, original ordering and schedule metadata', () => {
+  const word = { word: 'apple', meaning: '苹果', box: 4, phonetic: '/ˈæpəl/', correctCount: 3,
+    lastReviewed: '2026-09-08T01:00:00Z', nextReview: 'invalid', reviewHistory: [{ grade: 3 }] }
+  const progress = parseVocabularyProgress(JSON.stringify({ envelopes: {
+    'vocab.words': { data: [word, { word: 'pear', meaning: '梨' }] },
+    'vocab.lists': { data: { 'spelling-errors': { name: '拼错的词', words: [{ ...word, correctCount: 6 }] } } },
+    'vocab.userConfig': { data: { activeListId: 'spelling-errors', dailyNew: 8 } }
+  } }))
+  assert.equal(progress.lists[1].listId, progress.activeListId)
+  assert.deepEqual(progress.lists[0].words.map(entry => entry.word), ['apple', 'pear'])
+  assert.equal(progress.lists[0].words[0].phonetic, 'ˈæpəl')
+  assert.equal(progress.lists[0].words[0].nextReview, null)
+  assert.equal(progress.lists[1].words[0].correctCount, 6)
+  const exported = buildVocabularyProgress({ listId: 'default', items: [{ id: 'w', term: 'apple', definition: '苹果',
+    review: { initialized: true, ease: 2.3, box: 4 } }], metadata: { w: { reviewHistory: word.reviewHistory } } })
+  assert.equal(exported.words[0].box, 4)
+  assert.equal(exported.words[0].easeFactor, 2.3)
+  assert.deepEqual(exported.words[0].reviewHistory, [{ grade: 3 }])
+})
+
+test('shareable wordlists round-trip scoped content and omit review progress and notes', () => {
+  const word = { term: 'arc', normalizedTerm: 'arc', definition: '曲线', phonetic: '/ɑːk/', freq: 0, example: 'An arc.', review: { correctCount: 1 }, note: 'private' }
+  const exported = buildShareableWordList([word], 'custom', '我的词表')
+  assert.equal(exported.type, 'wordlist')
+  assert.equal(exported.name, '我的词表')
+  assert.equal(exported.category, 'external')
+  assert.deepEqual(exported.entries, [{ word: 'arc', meaning: '曲线', example: 'An arc.', phonetic: 'ɑːk', freq: 0 }])
+  const [row] = stageVocabularyImport(parseVocabularyFile('share.json', JSON.stringify(exported)), [word], [{ ...word, phonetic: 'ɑːk' }])
+  assert.equal(row.status, 'unchanged')
+})

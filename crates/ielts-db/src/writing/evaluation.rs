@@ -17,7 +17,6 @@ use ielts_domain::dto::{
 use ielts_domain::ErrorEnvelope;
 
 use crate::attempts::writing_task_type_str;
-use crate::history::prune_terminal_attempts_in_transaction;
 use crate::learning_events::{append_learning_event_if_enabled, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 use crate::writing::draft::get_writing_draft;
@@ -848,7 +847,6 @@ fn finalize_completed_in_transaction(
         Some(EvaluationStage::Finalizing),
         json!({ "status": status_str(evaluation.status), "evaluation": &evaluation }),
     )?);
-    prune_terminal_attempts_in_transaction(conn)?;
 
     Ok(EvaluationRunResult {
         session,
@@ -943,7 +941,6 @@ fn finalize_failed_in_transaction(
             "retryable": err.retryable,
         }),
     )?);
-    prune_terminal_attempts_in_transaction(conn)?;
     Ok(EvaluationRunResult {
         session,
         evaluation,
@@ -1028,7 +1025,6 @@ fn finalize_cancelled_with_partial_in_transaction(
         Some(evaluation.stage),
         json!({ "keptInputs": true }),
     )?);
-    prune_terminal_attempts_in_transaction(conn)?;
     Ok(EvaluationRunResult {
         session,
         evaluation,
@@ -1091,7 +1087,6 @@ pub fn request_cancel(conn: &Connection, evaluation_id: &str) -> DbResult<bool> 
         Some(session.stage),
         json!({ "evaluationId": evaluation_id, "keptInputs": true }),
     )?;
-    prune_terminal_attempts_in_transaction(&tx)?;
     tx.commit()?;
     Ok(true)
 }
@@ -1211,9 +1206,6 @@ pub fn recover_interrupted_sessions(conn: &Connection) -> DbResult<u32> {
 
     for attempt_id in recovered_attempts {
         sync_attempt_from_latest_evaluation(&tx, &attempt_id, &now)?;
-    }
-    if !sessions.is_empty() {
-        prune_terminal_attempts_in_transaction(&tx)?;
     }
 
     tx.commit()?;

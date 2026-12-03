@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
+import { installHistoryReturn } from './modules/history/return.js'
 import { featureFlags } from './config/feature-flags.js'
 import './styles/design-system/fonts.css'
 import './styles/main.css'
@@ -73,6 +74,12 @@ const router = createRouter({
             // renders the same skin, so old links land on it.
             path: '/reading-unified/:assetId',
             redirect: (to) => ({ name: 'PracticeReading', params: { assetId: to.params.assetId } })
+        },
+        {
+            path: '/online-reading-suite/:suiteId',
+            name: 'OnlineReadingSuite',
+            component: () => import('./views/OnlineReadingSuitePage.vue'),
+            props: true
         },
         {
             path: '/reading-suite/:sessionId/review',
@@ -170,6 +177,8 @@ router.beforeEach((to) => {
     }
     return true
 })
+
+installHistoryReturn(router)
 
 const app = createApp(App)
 app.use(router)

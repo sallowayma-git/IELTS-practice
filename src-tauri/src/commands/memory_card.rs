@@ -127,7 +127,7 @@ pub enum NotebookPreferenceAction {
 
 fn auto_enabled(conn: &rusqlite::Connection) -> ielts_db::DbResult<bool> {
     Ok(ielts_db::settings::get_setting(conn, "ui", AUTO_SETTING)?
-        .is_some_and(|entry| entry.value.as_bool() == Some(true)))
+        .and_then(|entry| entry.value.as_bool()).unwrap_or(true))
 }
 
 fn due_at(payload: &serde_json::Value) -> Option<chrono::DateTime<chrono::Utc>> {
@@ -396,9 +396,13 @@ mod tests {
             Ok(())
         }).unwrap();
         let state_at_open = edit_queue(&db, NotebookPreferenceAction::List).unwrap();
-        assert!(!state_at_open.enabled);
+        assert!(state_at_open.enabled);
         assert!(state_at_open.cards[0].due_at.is_none());
         assert!(state_at_open.cards[0].auto_eligible);
+        let disabled = edit_queue(&db, NotebookPreferenceAction::Enable { enabled: false }).unwrap();
+        assert!(!disabled.enabled);
+        let unchanged = edit_queue(&db, NotebookPreferenceAction::Seen { message_id: answer.clone(), note_index: 0 }).unwrap();
+        assert!(unchanged.cards[0].due_at.is_none());
         edit_queue(&db, NotebookPreferenceAction::Enable { enabled: true }).unwrap();
         save_due_notebook_preferences(&db, chrono::Utc::now() + chrono::Duration::days(10));
         assert!(state(&db, &answer).is_none(), "unseen cards cannot autosave");

@@ -1,7 +1,8 @@
 //! Backup create / dry-run import / import commands (Phase 4).
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
+    io,
     path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
@@ -41,6 +42,7 @@ pub struct BackupFileEntry {
     pub name: String,
     pub grant_id: String,
     pub display_path: String,
+    pub created_at: Option<String>,
     pub modified_at: Option<String>,
     pub size_bytes: u64,
 }
@@ -147,28 +149,45 @@ fn map_path_err(message: impl Into<String>) -> ErrorEnvelope {
     }
 }
 
+pub(crate) fn installed_backup_dir() -> io::Result<PathBuf> {
+    std::env::current_exe()?
+        .parent()
+        .map(|dir| dir.join("backups"))
+        .ok_or_else(|| io::Error::other("cannot locate the installation directory"))
+}
+
+fn backup_path_error(message: impl Into<String>) -> ErrorEnvelope {
+    ErrorEnvelope {
+        code: "backup.path".into(),
+        message: message.into(),
+        retryable: false,
+        context: None,
+        cause_id: None,
+    }
+}
+
 #[tauri::command]
 pub fn create_backup(
     db: State<'_, AppDb>,
-    paths: State<'_, AppPaths>,
     app_version: Option<String>,
 ) -> CommandResponse<CreateBackupResult> {
+    let directory = match installed_backup_dir() {
+        Ok(path) => path,
+        Err(error) => return CommandResponse::failure(backup_path_error(error.to_string())),
+    };
     let version = app_version.unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
     match db.with_conn(|conn| ielts_db::create_backup_package(conn, &version)) {
         Ok(package) => {
-            let stamp = chrono::Utc::now().timestamp_millis();
-            let path = paths.backups.join(format!("ielts-backup-{stamp}.json"));
-            if let Err(e) = std::fs::create_dir_all(&paths.backups) {
-                return CommandResponse::failure(ErrorEnvelope {
-                    code: "backup.path".into(),
-                    message: format!("cannot create backups dir: {e}"),
-                    retryable: false,
-                    context: None,
-                    cause_id: None,
-                });
-            }
-            if let Err(e) = ielts_db::write_backup_file(&package, &path) {
-                return CommandResponse::failure(map_db_err(e));
+            let stamp = chrono::DateTime::parse_from_rfc3339(&package.manifest.created_at)
+                .map(|date| date.timestamp_millis())
+                .unwrap_or_else(|_| chrono::Utc::now().timestamp_millis());
+            let id = uuid::Uuid::new_v4();
+            let path = directory.join(format!("ielts-backup-{stamp}-{id}.json"));
+            if let Err(error) = ielts_db::write_backup_file(&package, &path) {
+                return CommandResponse::failure(backup_path_error(format!(
+                    "cannot write backup to {}: {error}",
+                    directory.display()
+                )));
             }
             tracing::info!(path = %path.display(), "backup written");
             CommandResponse::success(CreateBackupResult {
@@ -186,32 +205,42 @@ pub fn list_backups(
     grants: State<'_, BackupImportGrants>,
 ) -> CommandResponse<Vec<BackupFileEntry>> {
     let mut entries = Vec::new();
-    let dir = &paths.backups;
-    if !dir.exists() {
-        return CommandResponse::success(entries);
-    }
-    let read = match std::fs::read_dir(dir) {
-        Ok(rd) => rd,
-        Err(e) => {
-            return CommandResponse::failure(ErrorEnvelope {
-                code: "backup.path".into(),
-                message: format!("cannot read backups dir: {e}"),
-                retryable: false,
-                context: None,
-                cause_id: None,
-            })
-        }
-    };
-    for item in read.flatten() {
-        let path = item.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+    let mut scanned = HashSet::new();
+    let directories = installed_backup_dir().into_iter().chain([paths.backups.clone()]);
+    for dir in directories {
+        let canonical = match dir.canonicalize() {
+            Ok(path) => path,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return CommandResponse::failure(backup_path_error(error.to_string())),
+        };
+        if !scanned.insert(canonical.clone()) {
             continue;
         }
-        let meta = item.metadata().ok();
-        let modified_at = meta.as_ref().and_then(|m| m.modified().ok()).map(|t| {
-            let dt: chrono::DateTime<chrono::Utc> = t.into();
-            dt.to_rfc3339()
-        });
+        match backup_entries(&canonical, &grants) {
+            Ok(items) => entries.extend(items),
+            Err(error) => return CommandResponse::failure(backup_path_error(error.to_string())),
+        }
+    }
+    entries.sort_by(|a, b| {
+        let timestamp = |entry: &BackupFileEntry| {
+            entry.created_at.as_ref().or(entry.modified_at.as_ref())
+                .and_then(|date| chrono::DateTime::parse_from_rfc3339(date).ok())
+        };
+        timestamp(b).cmp(&timestamp(a)).then_with(|| a.name.cmp(&b.name))
+    });
+    CommandResponse::success(entries)
+}
+
+fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<BackupFileEntry>> {
+    let mut entries = Vec::new();
+    for item in std::fs::read_dir(dir)?.flatten() {
+        let candidate = item.path();
+        let Ok(path) = candidate.canonicalize() else {
+            continue;
+        };
+        if path != candidate || path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
         let grant = match grants.issue(&path) {
             Ok(grant) => grant,
             Err(error) => {
@@ -219,19 +248,31 @@ pub fn list_backups(
                 continue;
             }
         };
+        let name = item.file_name().to_string_lossy().into_owned();
+        let created_at = name.strip_prefix("ielts-backup-")
+            .and_then(|name| name.strip_suffix(".json"))
+            .and_then(|stem| match stem.split_once('-') {
+                Some((stamp, suffix)) if uuid::Uuid::parse_str(suffix).is_ok() => Some(stamp),
+                Some(_) => None,
+                None => Some(stem),
+            })
+            .and_then(|millis| millis.parse().ok())
+            .and_then(chrono::DateTime::from_timestamp_millis)
+            .map(|date| date.to_rfc3339());
+        let meta = item.metadata().ok();
+        let modified_at = meta.as_ref().and_then(|m| m.modified().ok()).map(|time| {
+            chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339()
+        });
         entries.push(BackupFileEntry {
-            name: path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.display().to_string()),
+            name,
             grant_id: grant.grant_id,
             display_path: grant.display_path,
+            created_at,
             modified_at,
             size_bytes: meta.map(|m| m.len()).unwrap_or(0),
         });
     }
-    entries.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
-    CommandResponse::success(entries)
+    Ok(entries)
 }
 
 #[tauri::command]

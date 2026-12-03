@@ -1,3 +1,8 @@
+export function suiteDisplayQuestionCount(label) {
+  const [start, end] = String(label || '').match(/\d+/g)?.map(Number) || []
+  return end > start ? end - start + 1 : 1
+}
+
 // Display-only projection. Never mutate name/id/data-question or source aliases.
 export function projectSuiteHtml(html, sourceMap, displayMap, questionBody = false) {
   if (!html || !displayMap || !Object.keys(displayMap).length) return html
