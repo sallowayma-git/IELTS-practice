@@ -25,6 +25,10 @@
       @toggle-options="toggleSettingsPanel"
     >
       <template v-if="materialMode || vocabularySourceMode" #heading><strong>{{ pageTitle }}</strong></template>
+      <template #extra-controls>
+        <button v-if="readingVocabAsset" class="btn-text" type="button" aria-haspopup="dialog"
+          @click="openReadingVocabulary">阅读生词</button>
+      </template>
       <template v-if="materialMode" #controls>
         <button v-if="readerState" class="btn-text" type="button" :disabled="Boolean(readerProgressBusy)" @click="saveReaderPosition">
           {{ readerProgressBusy === 'save' ? '正在保存…' : '保存位置' }}
@@ -48,6 +52,11 @@
         @click="exportReadingSourceVocabulary">导出本篇生词 TXT</button>
     </div>
     <p v-if="vocabularySourceMode && readingVocabExportStatus" class="reading-vocab-source-back" role="status">{{ readingVocabExportStatus }}</p>
+    <p v-if="readingVocabLocateStatus" class="reading-vocab-source-back" role="status">{{ readingVocabLocateStatus }}</p>
+    <dialog ref="readingVocabDialog" class="reading-vocabulary-dialog" aria-labelledby="reading-sources-title" @close="readingVocabOpen = false">
+      <ReadingVocabularySources v-if="readingVocabOpen && readingVocabAsset" :key="readingVocabAsset.id" :embedded-asset="readingVocabAsset"
+        @close="readingVocabDialog?.close()" @changed="hydrateVocabularyOccurrences" @locate="locateInCurrentArticle" />
+    </dialog>
 
     <div ref="settingsPanel" @keydown="handleSettingsDialogKeydown">
       <UnifiedOptionsPanel
@@ -385,6 +394,7 @@ import { historyReturnPath, returnToHistory } from '@/modules/history/return.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { listVocab } from '@/api/enrichment-repository.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
+import ReadingVocabularySources from '@/modules/vocabulary/components/ReadingVocabularySources.vue'
 import { hasLegacyReadingSource, readingVocabularyTxtFilename } from '@/modules/vocabulary/readingVocabShelf.js'
 import {
   formatReadingVocabTxt, readReadingVocabSources, readingVocabSourceItemIds, readingVocabSourceKey, rememberReadingVocabSource
@@ -478,6 +488,23 @@ const {
 const vocabularySourceMode = computed(() => route.query.readingVocabulary === '1' && !props.embeddedSuiteReview)
 const readingVocabExporting = ref(false)
 const readingVocabExportStatus = ref('')
+const readingVocabDialog = ref(null)
+const readingVocabOpen = ref(false)
+const readingVocabLocateStatus = ref('')
+const readingVocabAsset = computed(() => !props.embeddedSuiteReview && !loading.value && asset.value && payload.value
+  ? { id: asset.value.id, title: pageTitle.value } : null)
+
+function openReadingVocabulary() {
+  readingVocabLocateStatus.value = ''
+  readingVocabOpen.value = true
+  readingVocabDialog.value?.showModal()
+}
+
+async function locateInCurrentArticle(id) {
+  readingVocabDialog.value?.close()
+  await hydrateVocabularyOccurrences()
+  readingVocabLocateStatus.value = locateVocabularyOccurrence(id) ? '' : '当前原文无法定位这一处高亮。'
+}
 
 async function exportReadingSourceVocabulary() {
   if (readingVocabExporting.value) return
@@ -744,6 +771,10 @@ const activeSuiteSessionId = computed(() => {
   return fromProp || String(fromQuery || '').trim()
 })
 const pageTitle = computed(() => payload.value?.meta?.title || asset.value?.title || '阅读练习')
+watch(() => readingVocabAsset.value?.id, () => {
+  readingVocabDialog.value?.close()
+  readingVocabLocateStatus.value = ''
+})
 function readRouteQueryValue(key) {
   const value = route.query?.[key]
   return Array.isArray(value) ? value[0] : value
@@ -996,6 +1027,8 @@ const {
   attachHighlightDocumentListeners,
   detachHighlightDocumentListeners,
   hydrateHighlightsFromStore,
+  hydrateVocabularyOccurrences,
+  locateVocabularyOccurrence,
   getTextNodes
 } = useReadingHighlights({
   assetIdSource: () => asset.value?.id || props.assetId,
@@ -2273,6 +2306,18 @@ function getQuestionKindLabel(kind) {
   inset: 0;
   z-index: 3000;
 }
+.reading-vocabulary-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--anth-border);
+  border-radius: var(--anth-radius-card);
+  background: var(--anth-surface-raised);
+  color: var(--anth-ink);
+}
+.reading-vocabulary-dialog::backdrop { background: rgba(25, 21, 19, .45); }
 </style>
 
 <style scoped>

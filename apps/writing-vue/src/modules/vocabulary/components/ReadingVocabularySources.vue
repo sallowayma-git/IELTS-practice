@@ -2,22 +2,27 @@
   <section class="card reading-sources" aria-labelledby="reading-sources-title">
     <header class="reading-sources__head">
       <div>
-        <h3 id="reading-sources-title">阅读生词来源</h3>
+        <h3 id="reading-sources-title">{{ embeddedAsset ? '阅读生词' : '阅读生词来源' }}</h3>
         <p class="section-meta">{{ sources.length }} 篇文章 · {{ rows.length }} 词 · {{ occurrenceCount }} 处高亮</p>
       </div>
-      <button class="btn btn-secondary btn-sm" type="button" @click="$emit('close')">返回词库</button>
+      <button class="btn btn-secondary btn-sm" type="button" @click="$emit('close')">{{ embeddedAsset ? '返回原文' : '返回词库' }}</button>
     </header>
 
     <p v-if="loading" role="status">正在读取本地阅读来源…</p>
     <template v-else>
       <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
       <p v-if="exportStatus" class="section-meta" role="status">{{ exportStatus }}</p>
+      <p v-if="removedOccurrence" class="section-meta" role="status">
+        已移除这一处高亮。
+        <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="undoOccurrence">撤销</button>
+      </p>
       <p v-if="unmatchedArticles" class="section-meta">{{ unmatchedArticles }} 篇旧版阅读来源待匹配。</p>
       <div class="reading-sources__actions">
         <label>查看范围
           <select v-model="scope" class="input" aria-label="查看阅读生词范围">
             <option value="">全部文章</option>
-            <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.title }}</option>
+            <option v-if="embeddedAsset" :value="embeddedAsset.id">本篇文章</option>
+            <option v-for="source in embeddedAsset ? [] : sources" :key="source.id" :value="source.id">{{ source.title }}</option>
           </select>
         </label>
         <button v-if="scope" class="btn btn-secondary btn-sm" type="button" :disabled="exporting" @click="exportTxt(scope)">
@@ -26,14 +31,14 @@
         <button class="btn btn-secondary btn-sm" type="button" :disabled="exporting" @click="exportTxt('')">
           导出全部阅读生词 TXT
         </button>
-        <RouterLink v-if="selectedSource?.canOpen" class="btn btn-secondary btn-sm" :to="sourceRoute(selectedSource)">
+        <RouterLink v-if="!embeddedAsset && selectedSource?.canOpen" class="btn btn-secondary btn-sm" :to="sourceRoute(selectedSource)">
           打开原文
         </RouterLink>
         <button v-if="scope && rows.length && !selectedSource?.unmatched" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
           @click="askRemove(rows.map(row => row.item.id), '清空本篇生词')">清空本篇生词</button>
       </div>
 
-      <details class="reading-sources__finder">
+      <details v-if="!embeddedAsset" class="reading-sources__finder">
         <summary>导入旧版阅读生词备份</summary>
         <div class="reading-sources__actions">
           <label>选择旧版 Atlas JSON 备份
@@ -53,7 +58,7 @@
         </div>
       </details>
 
-      <details v-if="availableAssets.length" class="reading-sources__finder">
+      <details v-if="!embeddedAsset && availableAssets.length" class="reading-sources__finder">
         <summary>浏览阅读题库</summary>
         <input v-model.trim="keyword" class="input" type="search" placeholder="搜索文章标题" aria-label="搜索阅读来源">
         <ul>
@@ -66,7 +71,7 @@
         <p v-if="!articleResults.length">没有匹配的文章。</p>
       </details>
 
-      <section class="reading-shelf" aria-labelledby="reading-shelf-title">
+      <section v-if="!embeddedAsset" class="reading-shelf" aria-labelledby="reading-shelf-title">
         <div class="reading-sources__head">
           <h4 id="reading-shelf-title">阅读书架</h4>
           <span class="section-meta">{{ filteredShelf.length }} 篇</span>
@@ -113,7 +118,7 @@
       </section>
 
       <h4 ref="wordHeading" class="reading-sources__word-heading" tabindex="-1">{{ selectedSource ? '本篇生词' : '全部阅读生词' }}</h4>
-      <form v-if="selectedSource && !selectedSource.unmatched" class="reading-sources__actions" @submit.prevent="associateWord">
+      <form v-if="manualSource && !manualSource.unmatched" class="reading-sources__actions" @submit.prevent="associateWord">
         <label>手动关联生词
           <input v-model.trim="manualTerm" class="input" placeholder="输入英文单词" maxlength="120" required>
         </label>
@@ -136,10 +141,14 @@
               <ul v-if="entry.occurrences.length">
                 <li v-for="occurrence in entry.occurrences" :key="occurrence.id">
                   <span lang="en">{{ occurrence.context || occurrence.quote }}</span>
-                  <RouterLink v-if="entry.source.canOpen" :to="sourceRoute(entry.source, occurrence)">在原文定位</RouterLink>
+                  <button v-if="entry.source.id === embeddedAsset?.id" class="btn btn-ghost btn-sm" type="button"
+                    @click="$emit('locate', occurrence.id)">在原文定位</button>
+                  <RouterLink v-else-if="entry.source.canOpen" :to="sourceRoute(entry.source, occurrence)">在原文定位</RouterLink>
+                  <button class="btn btn-ghost btn-sm" type="button" :disabled="busy"
+                    @click="removeOccurrence(entry.source.id, occurrence)">移除这一处高亮</button>
                 </li>
               </ul>
-              <RouterLink v-else-if="entry.source.canOpen" :to="sourceRoute(entry.source)">查看文章</RouterLink>
+              <RouterLink v-else-if="entry.source.canOpen && entry.source.id !== embeddedAsset?.id" :to="sourceRoute(entry.source)">查看文章</RouterLink>
             </details>
           </div>
           <button v-if="scope && !selectedSource?.unmatched" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
@@ -176,6 +185,7 @@ import { isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
 import { listReadingAssets } from '@/api/reading-repository.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { loadVocabulary } from '../loadVocabulary.js'
+import { vocabularyKey } from '../vocabFileIO.js'
 import WordPronunciation from './WordPronunciation.vue'
 import {
   addReadingVocabSourceWord,
@@ -185,8 +195,10 @@ import {
   readingVocabSourceItemIds,
   readingVocabSourceKey,
   rememberReadingVocabSource,
+  removeReadingVocabOccurrence,
   removeReadingVocabShelfArticle,
-  removeReadingVocabSourceWords
+  removeReadingVocabSourceWords,
+  restoreReadingVocabOccurrence
 } from '../readingVocabOccurrences.js'
 import {
   commitReadingVocabImport, mergeReadingVocabImports, planReadingVocabImport, resumeReadingVocabImports
@@ -194,13 +206,13 @@ import {
 import { prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { hasLegacyReadingSource, readingVocabularyTxtFilename, selectReadingShelfArticles } from '../readingVocabShelf.js'
 
-const props = defineProps({ items: { type: Array, required: true } })
-const emit = defineEmits(['close', 'changed'])
+const props = defineProps({ items: { type: Array, default: () => [] }, embeddedAsset: { type: Object, default: null } })
+const emit = defineEmits(['close', 'changed', 'locate'])
 const route = useRoute()
 const PAGE_SIZE = 25
 const SHELF_PAGE_SIZE = 20
 const shelfDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' })
-const scope = ref(typeof route.query.vocabularyAsset === 'string' ? route.query.vocabularyAsset : '')
+const scope = ref(props.embeddedAsset?.id || (typeof route.query.vocabularyAsset === 'string' ? route.query.vocabularyAsset : ''))
 const page = ref(0)
 const keyword = ref('')
 const shelfQuery = ref('')
@@ -221,10 +233,12 @@ const pendingBackup = ref(null)
 const backupMessage = ref('')
 const exporting = ref(false)
 const exportStatus = ref('')
+const removedOccurrence = ref(null)
 
 const assets = computed(() => new Map(availableAssets.value.map(asset => [asset.id, asset])))
 const savedBackup = computed(() => getReadingVocabImport(sourceIndex.value))
-const snapshot = computed(() => collectSources(sourceIndex.value, [...props.items, ...newItems.value], assets.value))
+const localItems = computed(() => [...props.items, ...newItems.value])
+const snapshot = computed(() => collectSources(sourceIndex.value, localItems.value, assets.value))
 const words = computed(() => snapshot.value.words)
 const sources = computed(() => snapshot.value.sources)
 const unmatchedArticles = computed(() => snapshot.value.unmatched)
@@ -326,6 +340,7 @@ const shelfPageCount = computed(() => Math.ceil(filteredShelf.value.length / SHE
 const visibleShelf = computed(() => filteredShelf.value.slice(shelfPage.value * SHELF_PAGE_SIZE, (shelfPage.value + 1) * SHELF_PAGE_SIZE))
 
 const selectedSource = computed(() => sources.value.find(source => source.id === scope.value))
+const manualSource = computed(() => props.embeddedAsset || selectedSource.value)
 const rows = computed(() => {
   const selected = scope.value ? sources.value.filter(source => source.id === scope.value) : sources.value
   const byWord = new Map()
@@ -365,6 +380,8 @@ async function loadSources() {
   sourceIndex.value = await readReadingVocabSources()
 }
 
+const readWords = () => loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items, 500)
+
 onMounted(async () => {
   try {
     const [, library] = await Promise.all([loadSources(), listReadingAssets().catch(() => ({ items: [] }))])
@@ -373,7 +390,8 @@ onMounted(async () => {
       await loadSources()
       emit('changed')
     }
-    if (scope.value && !selectedSource.value) scope.value = ''
+    if (props.embeddedAsset) newItems.value = await readWords()
+    else if (scope.value && !selectedSource.value) scope.value = ''
   } catch {
     error.value = '暂时无法读取阅读来源。'
   } finally {
@@ -401,15 +419,17 @@ async function rememberSource(asset) {
 }
 
 async function associateWord() {
-  const source = selectedSource.value
+  const source = manualSource.value
   const term = manualTerm.value
   if (!term || !source) return
   if (await updateSources(async () => {
-    const { entry } = await lookupDictionary(term).catch(() => ({ entry: null }))
+    const existing = localItems.value.find(item => item.normalizedTerm === vocabularyKey(term))
+    const { entry } = existing ? { entry: null } : await lookupDictionary(term).catch(() => ({ entry: null }))
     const { item } = await upsertVocab({
-      term, definition: entry?.definition || entry?.meaning || null,
+      ...(existing ? { id: existing.id } : {}), term: existing?.term || term,
+      definition: entry?.definition || entry?.meaning || existing?.definition || null,
       phonetic: entry?.phonetic || null, example: entry?.example || null,
-      sourceAssetId: source.id, tags: ['reading']
+      sourceAssetId: existing?.sourceAssetId || source.id, tags: ['reading']
     })
     if (!item) throw new Error('Vocabulary item was not returned')
     newItems.value = [...newItems.value.filter(word => word.id !== item.id), item]
@@ -418,6 +438,23 @@ async function associateWord() {
     manualTerm.value = ''
     emit('changed')
   }
+}
+
+async function removeOccurrence(assetId, record) {
+  if (busy.value) return
+  if (await updateSources(async () => {
+    const { token } = await removeReadingVocabOccurrence('reading', assetId, record)
+    removedOccurrence.value = { assetId, record, token }
+  })) emit('changed')
+}
+
+async function undoOccurrence() {
+  const current = removedOccurrence.value
+  if (!current || busy.value) return
+  if (await updateSources(async () => {
+    await restoreReadingVocabOccurrence('reading', current.assetId, current.record, current.token)
+    removedOccurrence.value = null
+  })) emit('changed')
 }
 
 function askRemove(ids, title) {
@@ -448,7 +485,7 @@ async function exportTxt(assetId) {
   try {
     const [index, items, catalog] = await Promise.all([
       readReadingVocabSources(),
-      loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items, 500),
+      readWords(),
       listReadingAssets().then(result => new Map(result.items.map(item => [item.id, item]))).catch(() => assets.value)
     ])
     const latest = collectSources(index, items, catalog)
@@ -468,7 +505,7 @@ async function exportTxt(assetId) {
 }
 
 function previewBackup(candidate) {
-  pendingBackup.value = { candidate, ...planReadingVocabImport(candidate, assets.value, [...words.value.values()], true) }
+  pendingBackup.value = { candidate, ...planReadingVocabImport(candidate, assets.value, localItems.value, true) }
   backupMessage.value = '未匹配的旧版记录会留在本机，可在题库或词库补全后重新匹配。'
 }
 
@@ -493,7 +530,7 @@ async function commitBackup() {
   const pending = pendingBackup.value
   if (busy.value || !pending) return
   if (await updateSources(async () => {
-    const { projection, created } = await commitReadingVocabImport(pending.candidate, assets.value, [...words.value.values()])
+    const { projection, created } = await commitReadingVocabImport(pending.candidate, assets.value, localItems.value)
     newItems.value = [...newItems.value, ...created]
     backupMessage.value = `已保存旧版备份。${projection.articles.length} 篇已匹配，${projection.missingArticles} 篇、${projection.missingAssociations} 条生词关联待匹配。`
   })) {

@@ -408,13 +408,18 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     }
     const selected = options.vocabularyOccurrenceId?.()
     if (selected && selected !== locatedVocabularyOccurrence) {
-      const located = ranges.find(item => item.row.id === selected)
-      const target = located?.range.startContainer.parentElement
-      if (target) {
+      if (locateVocabularyOccurrence(selected)) {
         locatedVocabularyOccurrence = selected
-        target.scrollIntoView({ block: 'center', inline: 'nearest' })
       }
     }
+  }
+
+  function locateVocabularyOccurrence(id: string) {
+    const range = vocabularyRanges.find(item => item.row.id === id)?.range
+    const target = range?.startContainer.parentElement
+    if (!target) return false
+    target.scrollIntoView({ block: 'center', inline: 'nearest' })
+    return true
   }
 
   async function hydrateVocabularyOccurrences() {
@@ -1111,6 +1116,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     detachHighlightDocumentListeners,
     bumpHighlightPersistGeneration,
     hydrateHighlightsFromStore,
+    hydrateVocabularyOccurrences,
+    locateVocabularyOccurrence,
     unwrapHighlights,
     getHighlightRoots,
     getTextNodes

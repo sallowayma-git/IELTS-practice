@@ -24,6 +24,7 @@
       </div>
     </div>
     <div class="header-right">
+      <slot name="extra-controls" />
       <slot name="controls">
       <!-- Connection + diagnostics exist only for the opensource host bridge;
            rendered as inert status marks for visual parity. -->
