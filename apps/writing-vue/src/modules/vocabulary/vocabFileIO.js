@@ -38,6 +38,12 @@ export function orderCoreVocabulary(items, index) {
   return rows.map(row => row.item)
 }
 
+function csvDelimiter(source) {
+  const firstLine = source.split(/\r\n|\r|\n/).find(line => line.trim()) || ''
+  const unquoted = firstLine.replace(/"(?:[^"]|"")*(?:"|$)/g, '')
+  return [',', ';', '\t'].find(delimiter => unquoted.includes(delimiter)) || ','
+}
+
 function parseDelimited(source, delimiter) {
   const rows = []
   let row = []
@@ -63,9 +69,10 @@ function parseDelimited(source, delimiter) {
     } else if (!quoted && char === delimiter) {
       row.push(cell)
       cell = ''
-    } else if (!quoted && (char === '\r' || char === '\n')) {
+    } else if (char === '\r' || char === '\n') {
       if (char === '\r' && source[index + 1] === '\n') index++
-      finishRow()
+      if (quoted) cell += '\n'
+      else finishRow()
     } else {
       cell += char
     }
@@ -88,10 +95,9 @@ function parseDelimited(source, delimiter) {
 
 export function parseVocabularyFile(filename, text) {
   const source = text.replace(/^\uFEFF/, '')
-  const firstLine = source.split(/[\r\n]/u).find(line => line.trim()) || ''
-  const delimiter = /\.csv$/i.test(filename) && !firstLine.includes('\t')
-    ? (firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',') : '\t'
+  const delimiter = /\.csv$/i.test(filename) ? csvDelimiter(source) : '\t'
   const payload = /\.json$/i.test(filename) ? JSON.parse(source) : parseDelimited(source, delimiter)
+  rejectV1Progress(payload)
   if (isProgressEnvelope(payload)) throw new Error('请使用「恢复学习进度」打开此备份。')
   const entries = Array.isArray(payload) ? payload : payload?.words ?? payload?.entries
   if (!Array.isArray(entries) || !entries.length) throw new Error('文件中没有找到词条。')
@@ -157,8 +163,17 @@ function isProgressEnvelope(payload) {
       && typeof payload?.listId === 'string' && payload?.config)
 }
 
+function rejectV1Progress(payload) {
+  if (!textField(payload?.type) && typeof payload?.version === 'string' && !textField(payload.listId)
+      && payload.config && typeof payload.config === 'object' && !Array.isArray(payload.config)
+      && Array.isArray(payload.words) && Array.isArray(payload.reviewQueue)) {
+    throw new Error('不支持 v1 进度备份，请使用 v2 格式重新导出。')
+  }
+}
+
 export function parseVocabularyProgress(text) {
   const payload = JSON.parse(text.replace(/^\uFEFF/, ''))
+  rejectV1Progress(payload)
   const envelopes = legacyBackupEnvelopes(payload)
   if (envelopes && typeof envelopes === 'object') return legacyVocabularyProgress(envelopes)
   return normalizeVocabularyProgress(payload)
@@ -185,7 +200,7 @@ function normalizeVocabularyProgress(payload) {
       ...word,
       word: word.word.trim(),
       meaning: word.meaning.trim(),
-      phonetic: textField(textField(word.phonetic)?.replace(/^\/+|\/+$/g, '')),
+      phonetic: phoneticField(word.phonetic),
       example: textField(word.example),
       note: textField(word.note),
       easeFactor: typeof word.easeFactor === 'number' && Number.isFinite(word.easeFactor) ? word.easeFactor : null,
@@ -253,26 +268,30 @@ export function buildVocabularyProgress({ items, listId, title, plan = {}, notes
       notify: plan.notify ?? true,
       ...(plan.shortcuts && { shortcuts: plan.shortcuts })
     },
-    words: items.map(item => ({
-      ...metadata[item.id],
-      id: item.id,
-      word: item.term,
-      meaning: item.definition || '',
-      phonetic: item.phonetic,
-      example: item.example || '',
-      ...(Number.isFinite(item.freq) && { freq: item.freq }),
-      note: notes[item.id] || '',
-      easeFactor: (item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)) ? item.review.ease : null,
-      box: item.review?.box ?? 1,
-      interval: item.review?.intervalDays ?? 1,
-      repetitions: item.review?.repetitions ?? 0,
-      intraCycles: item.review?.intraCycles ?? 0,
-      correctCount: item.review?.correctCount ?? 0,
-      lapses: item.review?.lapses ?? 0,
-      lastReviewed: item.review?.lastReviewedAt ?? null,
-      nextReview: item.review?.dueAt ?? null,
-      createdAt: metadata[item.id]?.createdAt ?? item.createdAt,
-      updatedAt: item.updatedAt
-    }))
+    words: items.map(item => {
+      const phonetic = phoneticField(item.phonetic)
+      const { phonetic: _oldPhonetic, ...wordMetadata } = metadata[item.id] || {}
+      return {
+        ...wordMetadata,
+        id: item.id,
+        word: item.term.trim(),
+        meaning: textField(item.definition) || '待补充释义',
+        ...(phonetic && { phonetic }),
+        example: item.example || '',
+        ...(Number.isFinite(item.freq) && { freq: item.freq }),
+        note: notes[item.id] || '',
+        easeFactor: (item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)) ? item.review.ease : null,
+        box: item.review?.box ?? 1,
+        interval: item.review?.intervalDays ?? 1,
+        repetitions: item.review?.repetitions ?? 0,
+        intraCycles: item.review?.intraCycles ?? 0,
+        correctCount: item.review?.correctCount ?? 0,
+        lapses: item.review?.lapses ?? 0,
+        lastReviewed: item.review?.lastReviewedAt ?? null,
+        nextReview: item.review?.dueAt ?? null,
+        createdAt: wordMetadata.createdAt ?? item.createdAt,
+        updatedAt: item.updatedAt
+      }
+    })
   }
 }

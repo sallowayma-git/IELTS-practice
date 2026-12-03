@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { detachReadingShelfRecord, selectReadingShelfArticles } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabShelf.js'
+import { detachReadingShelfRecord, hasLegacyReadingSource, removeReadingShelfOccurrence, selectReadingShelfArticles } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabShelf.js'
 
 const articles = Object.freeze([
   { id: 'p1-01', title: 'Tea', category: 'P1', sourceLabel: '内置题库', lastActivityAt: 100, terms: ['steep', 'shrub'] },
@@ -20,6 +20,19 @@ test('empty visited articles appear in recent order and may be filtered independ
   assert.deepEqual(titles({ sort: 'words' }), ['Tea', 'Volcano', 'Coral'])
   assert.deepEqual(titles({ sort: 'title', hasWords: true }), ['Tea', 'Volcano'])
   assert.deepEqual(titles({ query: 'coral', hasWords: true }), [])
+})
+
+test('removing a final reading highlight prevents the first-source fallback without dropping manual membership', () => {
+  const item = { id: 'w1', tags: ['reading'], sourceAssetId: 'p1-01' }
+  const highlight = { id: 'anchor', itemId: item.id }
+  const source = { manual: [item.id], occurrences: [highlight] }
+  const next = removeReadingShelfOccurrence(source, highlight)
+  assert.equal(hasLegacyReadingSource(item, 'p1-01', source), true)
+  assert.equal(hasLegacyReadingSource(item, 'p1-01', next), false)
+  assert.equal(hasLegacyReadingSource(item, 'p3-05', next), false)
+  assert.deepEqual(next.occurrences, [])
+  assert.deepEqual(next.manual, [item.id])
+  assert.deepEqual(source.occurrences, [highlight])
 })
 
 test('removing an entire article also fences unresolved associations and clears its visit', () => {

@@ -189,7 +189,7 @@ import {
   commitReadingVocabImport, mergeReadingVocabImports, planReadingVocabImport, resumeReadingVocabImports
 } from '../readingVocabImport.js'
 import { prepareReadingVocabImport } from '../readingVocabBackup.js'
-import { selectReadingShelfArticles } from '../readingVocabShelf.js'
+import { hasLegacyReadingSource, selectReadingShelfArticles } from '../readingVocabShelf.js'
 
 const props = defineProps({ items: { type: Array, required: true } })
 const emit = defineEmits(['close', 'changed'])
@@ -243,7 +243,7 @@ function createSource(id, asset, data = {}) {
     category: asset?.category || '雅思阅读', sourceLabel, lastActivityAt,
     canOpen: canOpenSource(id, asset),
     canPractice: !isIdictationMaterial(id) && canOpenSource(id, asset),
-    excluded: new Set(data.excluded || []), pending: new Map(), words: new Map(),
+    pending: new Map(), words: new Map(),
     keepWhenEmpty: !data.legacyManual || Boolean(data.lastVisitedAt || data.legacyVisit),
     shelfRemoved: Boolean(data.shelfRemoved)
   }
@@ -277,13 +277,13 @@ const sources = computed(() => {
   // Older saved words carry a first source without an occurrence record.
   for (const item of props.items) {
     const id = item.sourceAssetId
-    if (!id || !item.tags?.includes('reading')) continue
+    if (!id || !hasLegacyReadingSource(item, id, sourceIndex.value[readingVocabSourceKey('reading', id)])) continue
     if (!grouped.has(id)) {
       const asset = assets.value.get(id)
       grouped.set(id, { ...createSource(id, asset), keepWhenEmpty: false })
     }
     const entry = grouped.get(id)
-    if (!entry.excluded.has(item.id) && !entry.words.has(item.id)) entry.words.set(item.id, [])
+    if (!entry.words.has(item.id)) entry.words.set(item.id, [])
   }
   return [...grouped.values()].filter(source => !source.shelfRemoved && (source.keepWhenEmpty || source.words.size))
     .sort((a, b) => a.title.localeCompare(b.title))

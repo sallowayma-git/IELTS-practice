@@ -93,3 +93,27 @@ test('study plan edits retain newer imported settings and list-specific extensio
   const next = mergeVocabStudyPlanEdits(saved, baseline, { ...baseline, reviewLimit: 40 })
   assert.deepEqual(next, { ...saved, reviewLimit: 40 })
 })
+
+test('CSV honors unquoted delimiters and normalizes line breaks in quoted fields', () => {
+  const semicolon = '\r\n\uFEFFword;meaning;"example, with\ta tab"\r\nalpha;"第一行\r\n第二行";example\r\n'
+  const csv = '\uFEFFword,meaning,example\r\nalpha,"第一行\r\n第二行","He said ""hello"", today"\r\n'
+  assert.equal(parseVocabularyFile('words.csv', semicolon).get('alpha').definition, '第一行\n第二行')
+  assert.equal(parseVocabularyFile('words.csv', csv).get('alpha').example, 'He said "hello", today')
+  assert.throws(() => parseVocabularyFile('words.csv', 'word,meaning\nalpha,"open'), /未闭合/)
+})
+
+test('old v1 progress receives the same precise error from both import entry points', () => {
+  const json = JSON.stringify({ version: '1', config: {}, words: [{ word: 'alpha', meaning: 'A' }], reviewQueue: ['alpha'] })
+  assert.throws(() => parseVocabularyFile('words.json', json), /不支持 v1 进度备份/)
+  assert.throws(() => parseVocabularyProgress(json), /不支持 v1 进度备份/)
+})
+
+test('our progress export is readable with missing definitions and normalizes or omits IPA', () => {
+  const items = [{ id: 'a', term: ' alpha ', phonetic: ' /ˈæl.fə/ ' }, { id: 'b', term: 'beta', definition: ' B ', phonetic: { value: 'ignored' } }]
+  const exported = buildVocabularyProgress({ items, listId: 'custom', metadata: { b: { phonetic: 'stale' } } })
+  assert.deepEqual(exported.words.map(({ word, meaning, phonetic }) => [word, meaning, phonetic]), [
+    ['alpha', '待补充释义', 'ˈæl.fə'], ['beta', 'B', undefined]
+  ])
+  assert.equal(Object.hasOwn(exported.words[1], 'phonetic'), false)
+  assert.equal(parseVocabularyProgress(JSON.stringify(exported)).words.length, 2)
+})

@@ -385,6 +385,7 @@ import { historyReturnPath, returnToHistory } from '@/modules/history/return.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { listVocab } from '@/api/enrichment-repository.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
+import { hasLegacyReadingSource } from '@/modules/vocabulary/readingVocabShelf.js'
 import {
   formatReadingVocabTxt, readReadingVocabSources, readingVocabSourceItemIds, readingVocabSourceKey, rememberReadingVocabSource
 } from '@/modules/vocabulary/readingVocabOccurrences.js'
@@ -490,9 +491,7 @@ async function exportReadingSourceVocabulary() {
     ])
     const source = sources[readingVocabSourceKey('reading', assetId)]
     const ids = readingVocabSourceItemIds(source)
-    const excluded = new Set(source?.excluded || [])
-    const selected = items.filter(item => ids.has(item.id)
-      || (item.sourceAssetId === assetId && item.tags?.includes('reading') && !excluded.has(item.id)))
+    const selected = items.filter(item => ids.has(item.id) || hasLegacyReadingSource(item, assetId, source))
     const content = formatReadingVocabTxt(selected)
     if (content) downloadTextFile('reading-vocabulary-article.txt', content, 'text/plain;charset=utf-8')
     else readingVocabExportStatus.value = '本篇还没有阅读生词。'

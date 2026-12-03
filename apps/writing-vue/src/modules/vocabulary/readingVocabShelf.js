@@ -16,6 +16,19 @@ export function selectReadingShelfArticles(articles, { query = '', sort = 'recen
   }).sort(compare)
 }
 
+export function hasLegacyReadingSource(item, assetId, source) {
+  return item.sourceAssetId === assetId && item.tags?.includes('reading')
+    && !source?.excluded?.includes(item.id) && !source?.occurrenceManaged?.includes(item.id)
+}
+
+export function removeReadingShelfOccurrence(source, record) {
+  return {
+    ...source,
+    occurrences: source.occurrences.filter(row => row.id !== record.id),
+    occurrenceManaged: [...new Set([...(source.occurrenceManaged || []), record.itemId])]
+  }
+}
+
 export function detachReadingShelfRecord(source, itemIds, removeVisit) {
   const ids = new Set(itemIds)
   const pending = source.legacyPending || []

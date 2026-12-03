@@ -487,6 +487,7 @@ async function importMistakes() {
 async function persistLists(next) {
   await preferences.setDurable(VOCAB_CUSTOM_LISTS_KEY, next)
   namedLists.value = next
+  emit('changed')
 }
 
 function setListMembership(listId, itemIds, included) {
@@ -541,12 +542,17 @@ async function addWord() {
   const term = manualTerm.value
   const definition = manualMeaning.value
   if (!vocabularyKey(term) || !startMutation('manual')) return
-  const listId = namedList.value?.id
+  const target = namedList.value
   try {
     const saved = allItems.value.find(item => item.normalizedTerm === vocabularyKey(term))
-    const { item } = await upsertVocab({ term, definition: definition || null, tags: [...new Set([...(saved?.tags || []), 'custom'])] })
-    if (listId) await setListMembership(listId, [item.id], true)
-    scope.value = listId || 'custom'
+    const listId = target?.id || 'custom'
+    const item = saved && (target || saved.tags?.includes('custom')) ? saved : (await upsertVocab({
+      term: saved?.term || term,
+      tags: target ? [] : ['custom']
+    })).item
+    if (definition) await saveListContent(listId, { [item.id]: { definition } })
+    if (target) await setListMembership(listId, [item.id], true)
+    scope.value = listId
     unitId.value = ''
     resetFilters()
     notice.value = `已保存 ${term}。`

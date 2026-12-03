@@ -1,5 +1,5 @@
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
-import { detachReadingShelfRecord } from './readingVocabShelf.js'
+import { detachReadingShelfRecord, removeReadingShelfOccurrence } from './readingVocabShelf.js'
 
 export const READING_OCCURRENCES_KEY = 'reading-vocabulary-occurrences'
 const IMPORT_KEY = JSON.stringify(['legacy-backup', 'v1'])
@@ -156,8 +156,7 @@ export async function removeReadingVocabOccurrence(activity, assetId, record) {
     }
     const legacyIds = Object.entries(current.legacyFound || {}).filter(([, id]) => id === record.id).map(([id]) => id)
     return {
-      ...current,
-      occurrences: current.occurrences.filter(row => row.id !== record.id),
+      ...removeReadingShelfOccurrence(current, record),
       removed: { [record.id]: token },
       ...(legacyIds.length ? { legacyRemoved: [...new Set([...(current.legacyRemoved || []), ...legacyIds])] } : {})
     }
