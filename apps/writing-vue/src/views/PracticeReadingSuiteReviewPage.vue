@@ -1,9 +1,8 @@
 <template>
   <section class="suite-review" data-suite-review-workspace>
     <header class="suite-review-header">
-      <div><h1>整套复盘</h1><p v-if="suite"><template v-if="suite.status==='completed'">{{ modeLabel }} · {{ suite.aggregate.correct }}/{{ suite.aggregate.totalQuestions }} · {{ suite.aggregate.percentage }}% · {{ duration(suite.aggregate.duration) }}</template><template v-else>{{ modeLabel }} · {{ suite.status==='active' ? '进行中' : '记录未完成' }} · {{ suite.aggregate.submittedPassages }}/3 已提交，可回顾已交篇</template></p></div>
-      <div class="suite-review-actions"><router-link :to="{name:'PracticeReadingSuite',params:{sessionId}}">整套概览</router-link><HistoryExitLink>练习记录</HistoryExitLink>
-        <router-link v-if="continueEntry" data-suite-review-continue :to="{name:'PracticeReading',params:{assetId:continueEntry.assetId},query:{suiteSessionId:sessionId}}">继续当前篇</router-link>
+      <div class="suite-review-heading"><h1>整套复盘</h1><p v-if="suite"><template v-if="suite.status==='completed'">{{ modeLabel }} · {{ suite.aggregate.correct }}/{{ suite.aggregate.totalQuestions }} · {{ suite.aggregate.percentage }}% · {{ duration(suite.aggregate.duration) }}</template><template v-else>{{ modeLabel }} · {{ suite.status==='active' ? '进行中' : '记录未完成' }} · {{ suite.aggregate.submittedPassages }}/3 已提交</template></p></div>
+      <div class="suite-review-actions"><HistoryExitLink><template #history>练习记录</template>练习记录</HistoryExitLink>
         <select v-model="redoMode" aria-label="重做练习模式"><option value="simulation">模拟机考</option><option value="classic">经典练习</option><option value="stationary">驻足回顾</option></select>
         <button class="btn btn-primary" :disabled="restarting || suite?.status !== 'completed'" data-suite-redo @click="restart">{{ restarting?'正在创建…':'重做这套题' }}</button></div>
     </header>
@@ -11,30 +10,32 @@
     <p v-if="loading" role="status">正在读取整套作答…</p>
     <template v-if="suite && !loading">
       <p v-if="suite.status==='completed' && passages.some(p=>!p.detail)" role="status">部分作答记录已缺失；以下展示保留下来的成绩和详情。</p>
-      <nav class="suite-review-parts" aria-label="整套复盘篇章">
-        <button v-for="(p,i) in passages" :key="p.entry.assetId" class="btn btn-secondary" :aria-current="i===part?'page':undefined" :disabled="!p.detail" @click="selectPart(i)">{{ p.entry.category }} · {{ p.detail ? `${p.entry.scoreInfo?.correct ?? 0}/${p.entry.scoreInfo?.totalQuestions ?? 0}`:'未提交或记录缺失' }} · {{ duration(p.detail?.attempt.durationMs/1000) }}</button>
-      </nav>
-      <div class="suite-review-question-nav">
-        <select v-model="filter" aria-label="整套题目筛选"><option value="all">全部题</option><option value="wrong">错题</option><option value="blank">未作答</option><option value="marked">标记题</option></select>
-        <button v-for="q in questions" :key="q.key" class="btn btn-secondary" :class="{'is-wrong':q.answer.isCorrect===false}" :aria-label="`${q.category} 第 ${q.label} 题`" @click="jump(q)">{{ q.label }}</button>
+      <div class="suite-review-details">
+        <details class="suite-review-analysis">
+          <summary>整套 AI 复盘</summary>
+          <p v-if="suite.status!=='completed'">整套完成后生成 AI 诊断；当前可查看已交篇的成绩与解析。</p>
+          <p v-if="aiBusy" role="status">正在依据三篇作答生成整套诊断…</p>
+          <p v-if="aiError" role="alert">{{ aiError }} <button class="btn-text" :disabled="aiBusy" @click="runAi">重试整套复盘</button></p>
+          <p v-if="!aiEnabled">AI 教练已关闭；客观成绩和解析仍可查看。</p>
+          <p v-for="message in aiMessages" :key="message.id" class="suite-ai-content">{{ message.content }}</p>
+          <div v-if="aiMessages.length" class="suite-ai-references"><span>作答证据：</span><button v-for="q in wrongQuestions" :key="q.key" class="btn-text" @click="jump(q)">{{ q.category }} · {{ q.label }}</button></div>
+        </details>
+        <details class="suite-review-comparison">
+          <summary>同套历次对比（{{ comparisons.length }} 次）</summary>
+          <p>重复练习可能受到熟悉度影响，不等同于陌生题迁移能力提升。</p>
+          <table v-if="comparisons.length"><thead><tr><th>完成时间</th><th>整套</th><th>用时</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody><tr v-for="row in comparisons" :key="row.suiteId"><td><router-link :to="{name:'PracticeReadingSuiteReview',params:{sessionId:row.suiteId}}">{{ row.completedAt?.slice(0,16).replace('T',' ') }}</router-link></td><td>{{ row.aggregate.correct }}/{{ row.aggregate.totalQuestions }} · {{ row.aggregate.percentage }}%</td><td>{{ duration(row.aggregate.duration) }}</td><td v-for="p in row.passages" :key="p.assetId">{{ p.scoreInfo?.correct }}/{{ p.scoreInfo?.totalQuestions }} · {{ duration(p.scoreInfo?.duration) }}</td></tr></tbody></table>
+        </details>
       </div>
-      <details class="suite-review-analysis" open>
-        <summary>整套 AI 复盘</summary>
-        <p v-if="suite.status!=='completed'">整套完成后生成 AI 诊断；当前可查看已交篇的成绩与解析。</p>
-        <p v-if="aiBusy" role="status">正在依据三篇作答生成整套诊断…</p>
-        <p v-if="aiError" role="alert">{{ aiError }} <button class="btn-text" :disabled="aiBusy" @click="runAi">重试整套复盘</button></p>
-        <p v-if="!aiEnabled">AI 教练已关闭；客观成绩和解析仍可查看。</p>
-        <p v-for="message in aiMessages" :key="message.id" class="suite-ai-content">{{ message.content }}</p>
-        <div v-if="aiMessages.length" class="suite-ai-references"><span>作答证据：</span><button v-for="q in wrongQuestions" :key="q.key" class="btn-text" @click="jump(q)">{{ q.category }} · {{ q.label }}</button></div>
-      </details>
-      <details class="suite-review-comparison">
-        <summary>同套历次对比（{{ comparisons.length }} 次）</summary>
-        <p>重复练习可能受到熟悉度影响，不等同于陌生题迁移能力提升。</p>
-        <table v-if="comparisons.length"><thead><tr><th>完成时间</th><th>整套</th><th>用时</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody><tr v-for="row in comparisons" :key="row.suiteId"><td><router-link :to="{name:'PracticeReadingSuiteReview',params:{sessionId:row.suiteId}}">{{ row.completedAt?.slice(0,16).replace('T',' ') }}</router-link></td><td>{{ row.aggregate.correct }}/{{ row.aggregate.totalQuestions }} · {{ row.aggregate.percentage }}%</td><td>{{ duration(row.aggregate.duration) }}</td><td v-for="p in row.passages" :key="p.assetId">{{ p.scoreInfo?.correct }}/{{ p.scoreInfo?.totalQuestions }} · {{ duration(p.scoreInfo?.duration) }}</td></tr></tbody></table>
-      </details>
       <template v-if="current">
         <PracticeReadingPage v-if="current.detail && current.resourceAvailable" :key="current.entry.attemptId" :asset-id="current.entry.assetId" :session-id="current.entry.attemptId" :suite-session-id="sessionId" :embedded-suite-review="true" :review-display-maps="displayMaps" @suite-review-part="selectPart" />
-        <section v-else class="suite-review-unavailable"><h2>{{ current.entry.category }} · {{ current.entry.title }}</h2><p>{{ current.resourceMessage || '本篇作答尚未提交或已缺失。' }}</p><table v-if="current.detail"><thead><tr><th>题号</th><th>保存的作答</th><th>结果</th></tr></thead><tbody><tr v-for="a in current.detail.attempt.answers" :key="a.questionId"><td>{{ current.displayMap[a.questionId] || a.questionId }}</td><td>{{ Array.isArray(a.answer)?a.answer.join(', '):a.answer || '未作答' }}</td><td>{{ a.isCorrect?'正确':'错误' }}</td></tr></tbody></table></section>
+        <section v-else class="suite-review-unavailable">
+          <h2>{{ current.entry.category }} · {{ current.entry.title }}</h2>
+          <p>{{ current.resourceMessage || '本篇作答尚未提交或已缺失。' }}</p>
+          <table v-if="current.detail"><thead><tr><th>题号</th><th>保存的作答</th><th>结果</th></tr></thead><tbody><tr v-for="a in current.detail.attempt.answers" :key="a.questionId" :data-review-question-id="a.questionId"><td>{{ current.displayMap[a.questionId] || a.questionId }}</td><td>{{ Array.isArray(a.answer)?a.answer.join(', '):a.answer || '未作答' }}</td><td>{{ a.isCorrect?'正确':'错误' }}</td></tr></tbody></table>
+          <nav v-if="otherReviewParts.length" aria-label="其他作答记录">
+            <button v-for="entry in otherReviewParts" :key="entry.index" class="btn-text" @click="selectPart(entry.index)">回顾 {{ entry.category }}</button>
+          </nav>
+        </section>
       </template>
     </template>
   </section>
@@ -47,25 +48,23 @@ import {readingCoachSettingsApi} from '@/modules/practice-reading/api'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import PracticeReadingPage from './PracticeReadingPage.vue'
 const props=defineProps({sessionId:{type:String,required:true}})
-const route=useRoute(),router=useRouter(),data=ref(null),loading=ref(true),error=ref(''),filter=ref('all')
+const route=useRoute(),router=useRouter(),data=ref(null),loading=ref(true),error=ref('')
 const comparisons=ref([]),aiMessages=ref([]),aiBusy=ref(false),aiError=ref(''),aiEnabled=ref(true),redoMode=ref('simulation'),restarting=ref(false)
 let generation=0,alive=true,redoKey=''
 const suite=computed(()=>data.value?.suite),passages=computed(()=>data.value?.passages || [])
 const displayMaps=computed(()=>passages.value.map(p=>p.displayMap))
 const part=computed(()=>Math.max(0,Math.min(passages.value.length-1,Number(route.query.part)||0)))
 const current=computed(()=>passages.value[part.value])
-const continueEntry=computed(()=>suite.value?.status==='active' ? suite.value.sequence.find(e=>e.index===suite.value.currentIndex && e.status!=='submitted') : null)
+const otherReviewParts=computed(()=>passages.value.flatMap((p,index)=>p.detail && index!==part.value ? [{index,category:p.entry.category}] : []))
 const modeLabel=computed(()=>({simulation:'模拟机考',classic:'经典练习',stationary:'驻足回顾'})[suite.value?.flowMode])
 const allQuestions=computed(()=>passages.value.flatMap((p,i)=>(p.detail?.attempt.answers || []).map(a=>({key:`${i}:${a.questionId}`,part:i,category:p.entry.category,label:p.displayMap[a.questionId] || a.questionId,answer:a}))).sort((a,b)=>parseInt(a.label)-parseInt(b.label)))
-const blank=a=>a.answer==null || (Array.isArray(a.answer)?!a.answer.some(v=>String(v).trim()):!String(a.answer).trim())
 const wrongQuestions=computed(()=>allQuestions.value.filter(q=>q.answer.isCorrect===false))
-const questions=computed(()=>allQuestions.value.filter(q=>filter.value==='all'||filter.value==='wrong'&&q.answer.isCorrect===false||filter.value==='blank'&&blank(q.answer)||filter.value==='marked'&&q.answer.marked))
 const duration=value=>{const n=Math.max(0,Math.floor(Number(value)||0));return `${Math.floor(n/60)}分${n%60}秒`}
 function selectPart(index, question){rememberPosition();return router.replace({query:{...route.query,part:String(index),suiteSessionId:props.sessionId,question}})}
 const positions=new Map()
 function rememberPosition(){positions.set(part.value,{left:document.querySelector('#left')?.scrollTop||0,right:document.querySelector('#right')?.scrollTop||0})}
-async function locate(){await nextTick(); const q=route.query.question; if(q){let tries=0;const find=()=>{if(!alive)return;const target=[...document.querySelectorAll('#left [data-question-id], #right :is([data-review-question-id],[data-question-id],[name])')].find(e=>e.dataset.reviewQuestionId===q||e.dataset.questionId===q||e.getAttribute('name')===q);if(target)target.scrollIntoView({block:'center'});else if(tries++<30)window.setTimeout(find,100)};find()}else{const p=positions.get(part.value);if(p)window.setTimeout(()=>{document.querySelector('#left')?.scrollTo(0,p.left);document.querySelector('#right')?.scrollTo(0,p.right)},200)}}
-async function jump(q){rememberPosition();await router.replace({query:{...route.query,part:String(q.part),suiteSessionId:props.sessionId,question:q.answer.questionId}});await locate()}
+async function locate(){await nextTick(); const q=route.query.question; if(q){let tries=0;const find=()=>{if(!alive)return;const target=[...document.querySelectorAll('#left [data-question-id], #right :is([data-review-question-id],[data-question-id],[name]), .suite-review-unavailable [data-review-question-id]')].find(e=>e.dataset.reviewQuestionId===q||e.dataset.questionId===q||e.getAttribute('name')===q);if(target)target.scrollIntoView({block:'center'});else if(tries++<30)window.setTimeout(find,100)};find()}else{const p=positions.get(part.value);if(p)window.setTimeout(()=>{document.querySelector('#left')?.scrollTo(0,p.left);document.querySelector('#right')?.scrollTo(0,p.right)},200)}}
+async function jump(q){await selectPart(q.part,q.answer.questionId);await locate()}
 function showAi(result){aiMessages.value=(result.messages||[]).filter(m=>m.role==='assistant'&&m.status==='completed')}
 async function runAi() {
   if (aiBusy.value || !aiEnabled.value || suite.value?.status!=='completed') return
@@ -133,10 +132,17 @@ onBeforeUnmount(()=>{alive=false;generation++;void 0})
 </script>
 <style scoped>
 .suite-review{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,#f7f6f2)}
-.suite-review-header .btn,.suite-review-parts .btn,.suite-review-question-nav .btn{min-height:36px;padding:8px 14px;border:1px solid var(--anth-card-border,#ccc);border-radius:8px;background:var(--anth-surface-raised,#fff);cursor:pointer}.suite-review-header .btn:disabled,.suite-review-parts .btn:disabled{opacity:.5;cursor:default}.suite-review select{padding:8px;border:1px solid #ccc;border-radius:6px}.suite-review-actions a{color:inherit}
-.suite-review-header,.suite-review-parts,.suite-review-question-nav,.suite-review-analysis,.suite-review-comparison,.suite-review-unavailable{padding:12px 24px;border-bottom:1px solid var(--anth-card-border,#ddd);flex-shrink:0}
-.suite-review-analysis,.suite-review-comparison{max-height:24dvh;overflow:auto}.suite-review-question-nav{max-height:20dvh;overflow:auto}.suite-review-unavailable{overflow:auto;min-height:0;flex:1}
-.suite-review-header,.suite-review-actions,.suite-review-parts,.suite-review-question-nav,.suite-ai-references{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.suite-review-header{justify-content:space-between}.suite-review-header h1{font-size:24px;margin:0}.suite-review-header p{margin:8px 0 0}.suite-review-parts [aria-current=page]{outline:2px solid var(--primary-color,#d94f24)}.suite-review-question-nav{gap:6px}.suite-review-question-nav .is-wrong{color:var(--danger,#a32d24)}.suite-ai-content{white-space:pre-wrap;line-height:1.7;max-width:1100px}.suite-review table{border-collapse:collapse;width:100%;text-align:left}.suite-review th,.suite-review td{padding:8px;border-bottom:1px solid #ddd}.suite-review-analysis summary,.suite-review-comparison summary{cursor:pointer;font-weight:600}.suite-review-comparison{overflow:auto}
+.suite-review-header,.suite-review-heading,.suite-review-actions,.suite-ai-references{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.suite-review-header,.suite-review-details{padding:8px 24px;border-bottom:1px solid var(--anth-card-border,#ddd);flex-shrink:0}
+.suite-review-header{justify-content:space-between}.suite-review-header h1{font-size:22px;margin:0}.suite-review-header p{margin:0}
+.suite-review-header .btn{min-height:36px;padding:8px 14px;border:1px solid var(--anth-card-border,#ccc);border-radius:8px;background:var(--anth-surface-raised,#fff);cursor:pointer}
+.suite-review-header .btn:disabled{opacity:.5;cursor:default}.suite-review select{padding:8px;border:1px solid #ccc;border-radius:6px}.suite-review-actions a{color:inherit}
+.suite-review-details{display:flex;align-items:flex-start;gap:24px}
+.suite-review-details details{min-width:0;max-height:40dvh;overflow:auto}
+.suite-review-details details[open]{flex:1}
+.suite-review-details summary{cursor:pointer;font-weight:600}
+.suite-review-unavailable{padding:12px 24px;overflow:auto;min-height:0;flex:1}.suite-review-unavailable nav{display:flex;gap:12px;margin-top:12px}
+.suite-ai-content{white-space:pre-wrap;line-height:1.7;max-width:1100px}.suite-review table{border-collapse:collapse;width:100%;text-align:left}.suite-review th,.suite-review td{padding:8px;border-bottom:1px solid #ddd}
 .suite-review :deep(#runified-root){position:relative;inset:auto;z-index:0;height:auto;flex:1;min-height:0}:deep(.runified .shell){min-height:0}:deep(.runified > .header){position:relative}
-@media(max-width:700px){.suite-review-header,.suite-review-parts,.suite-review-question-nav{padding:12px}.suite-review-actions{width:100%}}
+@media(max-width:700px){.suite-review-header,.suite-review-details{padding:8px 12px}.suite-review-details{gap:12px}.suite-review-actions{width:100%}}
 </style>

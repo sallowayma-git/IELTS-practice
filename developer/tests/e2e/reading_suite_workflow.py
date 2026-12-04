@@ -30,6 +30,15 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
                 && document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled;
         """, args=[part], label=f'Part {part} ready')
 
+    def open_progress(suite_id):
+        driver.script("location.hash='#/history'; return true")
+        click(f'[data-history-id="{suite_id}"] .history-card__open')
+        wait(driver, "return !!document.querySelector('[data-reading-suite-start-current]')")
+
+    def wait_review():
+        wait(driver, "return !!document.querySelector('[data-suite-review-workspace] [data-reading-review-panel]')",
+             timeout_seconds=30, label='whole-suite review loaded')
+
     # Exercise the shipping projection in WebView2's real HTML parser. Native
     # names/IDs stay untouched even when one logical checkbox spans 3 marks.
     projection = (Path(__file__).resolve().parents[3] / 'apps/writing-vue/src/modules/practice-reading/suiteNumbering.js').read_text(encoding='utf-8').replace('export function', 'function')
@@ -77,8 +86,9 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             wait(driver, "const a=arguments[0]; const e=[...document.querySelectorAll('#question-groups input, #question-groups textarea')].find(e=>e.name===a.name && (a.type!=='radio'||e.value===a.value)); return e && (a.type==='radio'?e.checked:e.value===a.value)", args=[saved_answer], label='cross-part answer restoration')
             # Leaving and re-opening a saved session must show the pause screen.
             click('#exit-btn')
-            wait(driver, "return !!document.querySelector('[data-reading-suite-page]')")
+            wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
             checkpoint = invoke(driver, 'suite_get', {'suiteId':suite_id})
+            open_progress(suite_id)
             driver.script('location.reload(); return true')
             wait(driver, "return !!document.querySelector('[data-reading-suite-start-current]')")
             recovered = invoke(driver, 'suite_get', {'suiteId':suite_id})
@@ -99,17 +109,20 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
                     for letter in letters:
                         click(f'#question-groups input[name="{native_name}"][value="{letter}"]')
                 click('#submit-btn')
-                if mode == 'stationary':
+                if mode == 'stationary' and index < 2:
                     wait(driver, "return !!document.querySelector('[data-practice-reading-page].review-mode [data-reading-review-panel]')")
                     require(driver.script("return location.hash") == before_submit, 'stationary submit left the current passage')
-                    click('#float-next-btn' if index < 2 else '#exit-btn')
-                elif index == 0:
+                    click('#float-next-btn')
+                elif mode == 'classic' and index == 0:
                     wait_part(2)
                     driver.script("history.back(); return true")
                     wait(driver, "return !!document.querySelector('[data-practice-reading-home]')", label='suite Back returns to the library')
-                    click('section[aria-label="未完成套题"] a')
+                    open_progress(suite_id)
+                    click('[data-reading-suite-start-current]')
+                    wait(driver, "return !!document.querySelector('.suite-pause-cover')")
+                    click('.suite-pause-cover button')
                     wait_part(2)
-        wait(driver, "return document.querySelector('[data-reading-suite-page] h1')?.textContent === '套题结果'", timeout_seconds=30)
+        wait_review()
         completed = invoke(driver, 'suite_get', {'suiteId': suite_id})
         require(completed['status'] == 'completed' and completed['aggregate']['submittedPassages'] == 3, f'{mode}: incomplete paper')
         require(completed['aggregate']['duration'] <= completed['workflow']['elapsedMs']/1000, 'suite duration counted more than once')
@@ -120,12 +133,14 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             require(completed['sequence'][0]['scoreInfo']['totalQuestions']==13 and completed['sequence'][2]['scoreInfo']['totalQuestions']==14, 'checkbox range lost scored positions')
             require(completed['sequence'][0]['scoreInfo']['correct']==3 and completed['sequence'][2]['scoreInfo']['correct']==3, 'native checkbox alias did not reach canonical weighted scorer')
         driver.screenshot(report_dir / f'suite-{mode}-result.png')
-        click('[data-suite-review-open]')
-        wait(driver,"return !!document.querySelector('[data-suite-review-workspace]') && !!document.querySelector('[data-reading-review-panel]')",label='whole-suite review loaded')
         visible=driver.script("const h=document.querySelector('.suite-review-header');const r=h.getBoundingClientRect();return r.top>=0 && r.bottom<innerHeight && h.contains(document.elementFromPoint(r.left+8,r.top+8))")
         require(visible,'embedded passage obscured the whole-suite header')
-        click('.suite-review-parts button:nth-of-type(3)')
-        wait(driver,"return document.querySelector('.suite-review-parts [aria-current=page]')?.textContent.includes('P3') && !!document.querySelector('[data-reading-review-panel]')")
+        click('[data-unified-practice-nav] [data-part="p3"] .q-item')
+        wait(driver, """
+            return new URLSearchParams(location.hash.split('?')[1]).get('part') === '2'
+                && document.querySelector('[data-unified-practice-nav] .part-nav-section.active')?.getAttribute('aria-label') === 'Part 3 questions'
+                && !!document.querySelector('[data-reading-review-panel]');
+        """)
         require(driver.script("return document.querySelector('#runified-root').textContent.includes(arguments[0])", [f"questions {sum(p['scoreInfo']['totalQuestions'] for p in completed['sequence'][:2])+1}-{completed['aggregate']['totalQuestions']}"]), 'review instruction omitted weighted checkbox positions')
         driver.screenshot(report_dir / f'suite-{mode}-review.png')
         invoke(driver,'suite_run_ai_review',{'suiteId':suite_id})
@@ -145,7 +160,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             redo_id=driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
             require(redo_id!=suite_id, 'redo reused completed suite')
             click('#submit-btn')
-            wait(driver,"return document.querySelector('[data-reading-suite-page] h1')?.textContent==='套题结果'")
+            wait_review()
             compare=invoke(driver,'suite_compare',{'suiteId':suite_id})
             require(len(compare['attempts'])==2,'same-suite comparison lost redo')
             original=invoke(driver,'suite_get',{'suiteId':suite_id})
@@ -159,7 +174,8 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     wait(driver, "return document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
     timeout_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
     click('#exit-btn')
-    wait(driver, "return !!document.querySelector('[data-reading-suite-start-current]')")
+    wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
+    open_progress(timeout_id)
     with database_connection(app_data, writable=True) as conn:
         row = conn.execute('SELECT timer_state_json,workflow_json FROM reading_suites WHERE id=?', [timeout_id]).fetchone()
         timer, workflow = json.loads(row[0]), json.loads(row[1])
@@ -171,7 +187,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     click('[data-reading-suite-start-current]')
     wait(driver, "return !!document.querySelector('.suite-pause-cover')")
     click('.suite-pause-cover button')
-    wait(driver, "return document.querySelector('[data-reading-suite-page] h1')?.textContent === '套题结果'", timeout_seconds=15, label='timeout submits all three passages')
+    wait_review()
     expired = invoke(driver, 'suite_get', {'suiteId':timeout_id})
     require(expired['aggregate']['submittedPassages']==3 and expired['status']=='completed', 'timeout only submitted one passage')
     coach_provider.invalid_answer=True
@@ -196,7 +212,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     ''')
     require(restart_answer, 'restart fixture has no answer control')
     click('#exit-btn')
-    wait(driver, "return !!document.querySelector('[data-reading-suite-page]')")
+    wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
     restart_session = invoke(driver,'suite_get',{'suiteId':restart_id})
     results.append({'mode':'restart','suiteId':restart_id,'elapsedMs':restart_session['workflow']['elapsedMs'], 'assetId':restart_session['sequence'][0]['assetId'],'answer':restart_answer,'status':'pending'})
     return results

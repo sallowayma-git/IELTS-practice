@@ -1214,7 +1214,8 @@ const currentSuitePassageIndex = computed(() => {
     || String(entry?.examId || '').trim() === currentAssetId
   ))
 })
-const canSwitchSuiteParts = computed(() => suiteSession.value?.status === 'completed' || suiteSession.value?.flowMode === 'simulation')
+const canSwitchSuiteParts = computed(() => props.embeddedSuiteReview
+  || suiteSession.value?.status === 'completed' || suiteSession.value?.flowMode === 'simulation')
 const canNavigateSuitePassagePrev = computed(() => canSwitchSuiteParts.value
   && canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value - 1], currentSuitePassageIndex.value - 1))
 const canNavigateSuitePassageNext = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value + 1], currentSuitePassageIndex.value + 1))
@@ -2119,6 +2120,7 @@ function finishActiveMemorizeSession() { return modeFlow.finishActiveMemorizeSes
 
 function canOpenSuiteEntry(entry, index) {
   if (!suiteSession.value || !entry) return false
+  if (props.embeddedSuiteReview) return entry.status === 'submitted'
   if (entry.status === 'submitted') return suiteSession.value.flowMode !== 'simulation' || suiteSession.value.status === 'completed'
   return !unavailableVersion.value && suiteSession.value.status === 'active' && (suiteSession.value.workflow && suiteSession.value.flowMode === 'simulation' || index === suiteSession.value.currentIndex)
 }
