@@ -2,8 +2,10 @@
  * Shipping style entrypoint. Order matters:
  *   design-system  tokens -> exam theme -> aliases -> base reset -> motion
  *   exam-frozen    pinned token values + skin for the reading exam routes
- *   paper skin     shared component vocabulary for every other route
+ *   paper skin     shared app shell and component vocabulary
  */
 @import './design-system/index.css';
+@import './design-system/acid-pop-tokens.css';
 @import './design-system/exam-frozen.css';
 @import './opensource-skin.css';
+@import './design-system/acid-pop-components.css';

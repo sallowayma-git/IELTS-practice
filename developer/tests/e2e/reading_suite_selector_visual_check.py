@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-from visual_test_support import _computed_color_alpha, assert_document_unlocked, assert_flat_surfaces
+from visual_test_support import _computed_color_alpha, assert_document_unlocked
 
 
 BASE_URL = os.environ.get("READING_SUITE_SELECTOR_VISUAL_BASE_URL", "http://127.0.0.1:4175")
@@ -64,16 +64,23 @@ def install_tauri_mock(page, assets=ASSETS):
     script = r"""
     (() => {
       const assets = __ASSETS__;
+      window.__suiteLaunchCommands = [];
       window.__TAURI__ = window.__TAURI__ || {};
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       window.__TAURI__.core = {
-        invoke: async (command) => {
-          if (command === 'suite_list_active' || command === 'endless_list_active') return { ok: true, data: [] };
+        invoke: async (command, args) => {
+          if (command === 'suite_list_active' || command === 'endless_list_active' || command === 'online_suite_list') {
+            return { ok: true, data: [] };
+          }
+          if (command === 'suite_prepare' || command === 'suite_start') {
+            window.__suiteLaunchCommands.push({ command, ...args.cmd });
+          }
           if (command === 'suite_prepare') return { ok: true, data: {
             sequence: assets.map(asset => ({ assetId: asset.id })),
-            passages: assets.map(asset => ({ assetId: asset.id, category: asset.category, title: asset.title, questionCount: asset.questionCount || 13 })),
+            passages: assets.map(asset => ({ assetId: asset.id, category: asset.category, title: asset.title, fingerprint: asset.fingerprint, questionCount: asset.questionCount || 13 })),
             repeatedCategories: []
           } };
+          if (command === 'suite_start') return { ok: true, data: { sessionId: 'selector-suite', sequence: args.cmd.sequence } };
           if (command === 'reading_list_assets') return { ok: true, data: assets };
           if (command === 'list_history') return { ok: true, data: { items: [], total: 0, limit: 20, offset: 0, nextCursor: null } };
           if (command === 'history_writing_statistics') {
@@ -106,11 +113,11 @@ def read_geometry(page):
     return page.evaluate(
         """
         () => {
-          const modal = document.querySelector('.suite-overlay');
+          const modal = document.querySelector('#suite-mode-selector-modal');
           const rect = (node) => node ? node.getBoundingClientRect() : null;
           const style = (node) => node ? getComputedStyle(node) : null;
-          const content = modal?.querySelector('.suite-dialog');
-          const body = content;
+          const content = modal?.querySelector('[role="dialog"]');
+          const body = content?.querySelector('.dialog-body');
           const probe = document.createElement('span');
           probe.style.backgroundColor = 'var(--lg-bg-scrim)';
           (modal || document.body).append(probe);
@@ -124,7 +131,7 @@ def read_geometry(page):
             contentBackgroundColor: style(content)?.backgroundColor || '',
             themeScrim,
             contentRect: rect(content),
-            headerRect: rect(modal?.querySelector('header')),
+            headerRect: rect(modal?.querySelector('.dialog-header')),
             bodyRect: rect(body),
             closeRect: rect(modal?.querySelector('[aria-label="关闭组卷"]')),
             options: [...document.querySelectorAll('[data-suite-flow-mode]')].map((node) => {
@@ -138,8 +145,8 @@ def read_geometry(page):
                 descriptionText: description?.textContent || '',
               };
             }),
-            frequencyRect: rect(modal?.querySelector('.suite-filters')),
-            actionRect: rect(modal?.querySelector('footer')),
+            frequencyRect: rect(modal?.querySelector('#suite-frequency-scope')),
+            actionRect: rect(modal?.querySelector('.suite-mode-selector-actions')),
             pageScrollWidth: document.documentElement.scrollWidth,
             bodyScrollWidth: document.body.scrollWidth,
             appMainZ: style(document.querySelector('.app-main'))?.zIndex || '',
@@ -185,8 +192,7 @@ def assert_options(name, geometry):
             raise AssertionError(f"{name}: option description is not rendered")
 
 
-def assert_painted_surfaces(page, name, geometry):
-    assert_flat_surfaces(page, '.suite-dialog', name)
+def assert_painted_surfaces(name, geometry):
     scrim = geometry['modalBackgroundColor']
     if (
         geometry['modalBackgroundImage'] != 'none'
@@ -213,24 +219,22 @@ def main():
                 assert_document_unlocked(page, name)
 
                 page.locator("[data-action='start-suite-mode']").click()
-                page.wait_for_selector('.suite-dialog')
+                page.wait_for_selector('#suite-mode-selector-modal')
                 geometry = read_geometry(page)
                 assert_bounded(name, geometry)
-                assert_painted_surfaces(page, name, geometry)
-
-                page.locator('[data-suite-random]').click()
-                page.get_by_role('button', name='筛选', exact=False).click()
-                frequency = page.locator('.suite-filters select').first
+                assert_painted_surfaces(name, geometry)
+                frequency = page.locator('#suite-frequency-scope')
                 frequency.select_option("high")
                 if frequency.input_value() != "high":
                     raise AssertionError(f"{name}: frequency selection did not remain interactive")
-                page.locator('[data-suite-prepare]').click()
-                page.wait_for_selector('[data-suite-flow-mode]')
                 geometry = read_geometry(page)
                 assert_bounded(name, geometry)
                 assert_options(name, geometry)
-                assert_painted_surfaces(page, name, geometry)
-                page.screenshot(path=str(REPORT_DIR / f"reading-suite-selector-{name}-current.png"))
+                assert_painted_surfaces(name, geometry)
+                page.locator('#suite-mode-selector-modal').evaluate(
+                    "async modal => { await Promise.all(modal.getAnimations({ subtree: true }).map(animation => animation.finished)); }"
+                )
+                page.screenshot(path=str(REPORT_DIR / f"reading-suite-selector-{name}-current.png"), animations="disabled")
 
                 close = page.get_by_role('button', name='关闭组卷', exact=True)
                 close.focus()
@@ -241,14 +245,27 @@ def main():
                     raise AssertionError(f"{name}: close control has no visible focus treatment")
 
                 close.click()
-                page.wait_for_selector('.suite-overlay', state='detached')
+                page.wait_for_selector('#suite-mode-selector-modal', state='detached')
                 assert_document_unlocked(page, name)
 
                 page.locator("[data-action='start-suite-mode']").click()
-                page.wait_for_selector('.suite-dialog')
+                page.wait_for_selector('#suite-mode-selector-modal')
                 page.mouse.click(2, 2)
-                page.wait_for_selector('.suite-overlay', state='detached')
+                page.wait_for_selector('#suite-mode-selector-modal', state='detached')
                 assert_document_unlocked(page, name)
+
+                page.locator("[data-action='start-suite-mode']").click()
+                page.locator('#suite-frequency-scope').select_option('high')
+                page.locator('#suite-source-scope').select_option('builtin')
+                page.locator('[data-suite-flow-mode="simulation"]').click()
+                page.wait_for_url("**/#/reading/selector-p1?suiteSessionId=selector-suite*")
+                launch = page.evaluate("window.__suiteLaunchCommands")
+                if [call["command"] for call in launch] != ["suite_prepare", "suite_start"]:
+                    raise AssertionError(f"{name}: a mode click must prepare and start exactly once")
+                if launch[1]["flowMode"] != "simulation" or any(
+                    call["frequencyScope"] != "high" or call["sourceScope"] != "builtin" for call in launch
+                ):
+                    raise AssertionError(f"{name}: suite launch dropped the chosen mode or filters")
 
                 report.append({"name": name, "geometry": geometry})
                 page.close()

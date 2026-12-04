@@ -84,7 +84,7 @@
               :disabled="pagination.page === 1"
               @click="pagination.page--"
             >
-              ← 上一页
+              <DoodleIcon name="left" tone="sky" /> 上一页
             </button>
             <span class="topic-pager__info t-num">
               <span class="current">{{ pagination.page }}</span>
@@ -97,7 +97,7 @@
               :disabled="pagination.page >= totalPages"
               @click="pagination.page++"
             >
-              下一页 →
+              下一页 <DoodleIcon name="right" />
             </button>
           </nav>
         </div>
@@ -340,6 +340,7 @@
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import WritingTopicPicker from '../../../../plug/idictation/WritingTopicPicker.vue'
 import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'

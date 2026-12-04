@@ -129,8 +129,10 @@ def main():
                 settle(page)
                 back = page.locator("[data-history-back]")
                 back.wait_for()
-                if back.inner_text().strip() != "← 返回历史":
+                if back.inner_text().strip() != "返回历史":
                     raise AssertionError(f"{name}: back link text: {back.inner_text()}")
+                if back.locator('svg[aria-hidden="true"]').count() != 1:
+                    raise AssertionError(f"{name}: history back arrow is missing")
                 active = page.locator(".nav-item.is-active").all_inner_texts()
                 if [text.strip() for text in active] != ["历史"]:
                     raise AssertionError(f"{name}: nav must highlight 历史 for a record opened from history: {active}")

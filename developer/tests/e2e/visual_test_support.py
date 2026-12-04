@@ -51,11 +51,9 @@ def _computed_color_alpha(color):
 def assert_flat_surfaces(page, selector, name):
     """Surface gate for routed panels.
 
-    Exam routes (.atlas-exam) stay flat: no shadow beyond the subtle tokens.
-    Paper routes (.atlas-paper) may use only the approved light elevation:
-    --anth-shadow-1/-2, the inset press shadow, the highlight and the focus
-    ring. Blur above 32px, radii above 8px on non-circular elements (dialogs
-    may use the --anth-radius-dialog token) and any gradient fail everywhere.
+    Exam routes (.atlas-exam) only use the subtle shadow tokens.
+    Paper surfaces use hard-edged tactile shadows and the shared focus ring.
+    Paper panel corners follow the card token.
     """
     surfaces = page.evaluate(
         """selector => {
@@ -65,7 +63,8 @@ def assert_flat_surfaces(page, selector, name):
             probe.style.boxShadow = `var(${token})`;
             return getComputedStyle(probe).boxShadow;
           };
-          const approved = ['--anth-shadow-1', '--anth-shadow-2', '--anth-shadow-inset',
+          const approved = ['--shadow-sm', '--shadow-md', '--shadow-active',
+            '--anth-shadow-1', '--anth-shadow-2', '--anth-shadow-inset',
             '--anth-highlight', '--anth-focus-ring'].flatMap(token => {
               const value = computed(token);
               return value === 'none' ? [] : splitTop(value);
@@ -97,8 +96,7 @@ def assert_flat_surfaces(page, selector, name):
               approved,
               subtleShadows,
               radius: style.borderTopLeftRadius,
-              dialog: node.classList.contains('dialog'),
-              dialogRadius: parseFloat(style.getPropertyValue('--anth-radius-dialog')) || 0,
+              cardRadius: parseFloat(style.getPropertyValue('--radius-card')) || 16,
               circle: Math.abs(rect.width - rect.height) < 0.5,
               width: rect.width,
             };
@@ -116,14 +114,15 @@ def assert_flat_surfaces(page, selector, name):
             flat_ok = surface['shadow'] in ('none', *surface['subtleShadows'])
         else:
             flat_ok = all(part in surface['approved'] for part in surface['shadowParts'])
-            for part in surface['shadowParts']:
-                px = [float(v) for v in re.findall(r'(-?[\d.]+)px', part)]
-                if len(px) >= 3 and px[2] > 32:
-                    raise AssertionError(f"{name}: shadow blur above 32px: {surface}")
         if not flat_ok:
             raise AssertionError(f"{name}: shadow outside the approved tokens: {surface}")
+        if not surface['exam']:
+            for part in surface['shadowParts']:
+                lengths = [float(value) for value in re.findall(r'(-?[\d.]+)px', part)]
+                if len(lengths) >= 3 and lengths[2] != 0:
+                    raise AssertionError(f"{name}: shadow must have a hard edge: {surface}")
         radius = surface['radius']
-        radius_limit = max(8.0, surface.get('dialogRadius', 0.0)) if surface.get('dialog') else 8.0
+        radius_limit = surface['cardRadius']
         if not surface['circle'] and not radius.endswith('%') and float(radius.rstrip('px') or 0) > radius_limit and not surface['exam']:
             raise AssertionError(f"{name}: radius above {radius_limit:g}px on a non-circular surface: {surface}")
         if surface['width'] <= 0:

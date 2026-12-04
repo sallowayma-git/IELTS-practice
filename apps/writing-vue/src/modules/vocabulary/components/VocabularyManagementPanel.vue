@@ -1,8 +1,8 @@
 <template>
   <section class="vocab-management" aria-labelledby="vocab-management-title" @keydown.esc="handleEscape">
     <header class="management-head">
-      <h2 id="vocab-management-title" ref="managementTitle" tabindex="-1">词库管理</h2>
-      <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="exit">返回背词</button>
+      <h2 id="vocab-management-title" ref="managementTitle" tabindex="-1">{{ modeTitle }}</h2>
+      <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="exit">返回设置</button>
     </header>
 
     <CoreVocabularyCatalog v-if="tool === 'core'" :personal="allItems" @close="closeCore" />
@@ -17,33 +17,30 @@
     <p v-else-if="tool === 'reading-sources'" role="alert">{{ loadError }}</p>
 
     <template v-else>
-      <section class="card management-tools" aria-label="词库工具">
-        <button class="btn btn-secondary" type="button" :disabled="loading" @click="tool = 'core'">IELTS 核心词库</button>
-        <button class="btn btn-secondary" type="button" :disabled="mutating" @click="importMistakes">
+      <section v-if="mode !== 'browse'" class="card management-tools" :aria-label="modeTitle">
+        <button v-if="mode === 'import'" class="btn btn-secondary" type="button" :disabled="mutating" @click="importMistakes">
           {{ mutating === 'mistakes' ? '正在导入错词…' : '导入爱听写错词' }}
         </button>
-        <button class="btn btn-secondary" type="button" @click="tool = 'synonym'">爱听写同义替换</button>
-        <button class="btn btn-secondary" type="button" :disabled="loading" @click="tool = 'reading-sources'">阅读生词来源</button>
-        <label class="btn btn-secondary file-import" :class="{ 'is-disabled': !canPickImport }">
+        <label v-if="mode === 'import'" class="btn btn-secondary file-import" :class="{ 'is-disabled': !canPickImport }">
           <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv,application/json,text/plain,text/csv"
             aria-label="导入词表文件" :disabled="!canPickImport" @change="importFile">
           导入词表文件
         </label>
-        <label class="btn btn-secondary file-import" :class="{ 'is-disabled': Boolean(mutating || loading) }">
+        <label v-if="mode === 'import'" class="btn btn-secondary file-import" :class="{ 'is-disabled': Boolean(mutating || loading) }">
           <input class="sr-only" type="file" accept=".json,application/json" aria-label="恢复学习进度"
             :disabled="Boolean(mutating || loading)" @change="prepareProgressRestore">
           恢复学习进度
         </label>
-        <button class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !canExportProgress"
+        <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !canExportProgress"
           :title="canExportProgress ? undefined : '请选择有词条的本地词表'" @click="exportProgress">导出学习进度</button>
-        <button class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !scopedItems.length" @click="exportWordList">分享当前词表</button>
-        <button class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !rows.length" @click="exportWords">导出筛选结果</button>
+        <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !scopedItems.length" @click="exportWordList">分享当前词表</button>
+        <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !rows.length" @click="exportWords">导出筛选结果</button>
       </section>
 
       <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       <p v-if="notice" class="inline-message inline-message-success" role="status">{{ notice }}</p>
 
-      <details class="card manual-card">
+      <details v-if="mode === 'import'" class="card manual-card">
         <summary>新建自定义词表</summary>
         <form class="manual-form" @submit.prevent="createList">
           <label>词表名称<input v-model.trim="listName" class="input" required maxlength="40" autocomplete="off"></label>
@@ -51,7 +48,7 @@
         </form>
       </details>
 
-      <details class="card manual-card">
+      <details v-if="mode === 'import'" class="card manual-card">
         <summary>手动添加单词</summary>
         <form class="manual-form" @submit.prevent="addWord">
           <label>单词<input v-model.trim="manualTerm" class="input" required maxlength="120" autocomplete="off"></label>
@@ -61,12 +58,16 @@
       </details>
 
       <section class="card word-browser" aria-label="生词词表">
+        <p v-if="mode !== 'browse'" class="section-meta">{{ mode === 'export' ? '选择要导出进度的词表。' : '选择导入或添加单词的目标词表。' }}</p>
         <header class="list-head">
           <div>
-            <h3>词表 <span class="section-meta">{{ rows.length }} 词</span></h3>
+            <h3>{{ scopeTitle }} <span class="section-meta">{{ rows.length }} 词</span></h3>
             <p class="section-meta">已学习 {{ listStats.learned }} · 已掌握 {{ listStats.mastered }} · 待复习 {{ listStats.due }}</p>
           </div>
-          <div class="management-controls">
+          <div v-if="mode === 'browse'" class="management-controls">
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="loading" @click="tool = 'core'">查看核心词库</button>
+            <button class="btn btn-secondary btn-sm" type="button" @click="tool = 'synonym'">同义替换</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="loading" @click="tool = 'reading-sources'">阅读生词来源</button>
             <button v-if="canEditScope && scopedItems.length" class="btn btn-ghost btn-sm" type="button"
               :disabled="Boolean(mutating)" @click="askClearList">清空当前词表</button>
             <button class="btn btn-primary" type="button" :disabled="loading || Boolean(loadError || mutating) || !canStudy" @click="emit('study', scopedItems, scopeTitle, studyListId)">学习当前词表</button>
@@ -88,18 +89,18 @@
             <option value="">全部章节</option>
             <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.title }}（{{ unit.wordCount }}）</option>
           </select>
-          <select v-model="status" class="input" aria-label="复习状态" @change="page = 0">
+          <select v-if="mode !== 'import'" v-model="status" class="input" aria-label="复习状态" @change="page = 0">
             <option value="all">全部状态</option>
             <option value="due">待复习</option>
             <option value="fresh">新词</option>
             <option value="scheduled">学习中</option>
             <option value="mastered">已掌握</option>
           </select>
-          <label class="learned-toggle"><input v-model="learnedOnly" type="checkbox" @change="page = 0"> 只看已学</label>
-          <input v-model.trim="keyword" class="input management-search" type="search" aria-label="搜索单词或释义"
+          <label v-if="mode !== 'import'" class="learned-toggle"><input v-model="learnedOnly" type="checkbox" @change="page = 0"> 只看已学</label>
+          <input v-if="mode !== 'import'" v-model.trim="keyword" class="input management-search" type="search" aria-label="搜索单词或释义"
             placeholder="搜索单词或释义" @input="page = 0">
         </div>
-        <div v-if="selectedBook?.provider === 'idictation'" class="management-controls online-tools" aria-label="爱听写原站练习">
+        <div v-if="mode === 'browse' && selectedBook?.provider === 'idictation'" class="management-controls online-tools" aria-label="爱听写原站练习">
           <label>练习模式
             <select v-model.number="onlineMode" class="input">
               <option :value="1">听写</option><option :value="2">听音选义</option>
@@ -116,6 +117,7 @@
           <p>{{ loadError }}</p>
           <button class="btn btn-secondary" type="button" @click="load">重试</button>
         </div>
+        <p v-else-if="mode !== 'browse'" class="section-meta">当前词表共 {{ scopedItems.length }} 个单词。</p>
         <p v-else-if="!rows.length" role="status">{{ keyword ? '没有匹配的单词。' : '当前词表还没有生词。' }}</p>
         <div v-else class="list management-list">
           <article v-for="item in visibleRows" :key="item.id" class="list-row management-row" data-vocab-row>
@@ -152,7 +154,7 @@
             </div>
           </article>
         </div>
-        <nav v-if="pageCount > 1" class="list-head" aria-label="词表分页">
+        <nav v-if="mode === 'browse' && pageCount > 1" class="list-head" aria-label="词表分页">
           <button class="btn btn-secondary btn-sm" type="button" :disabled="page === 0" @click="page--">上一页</button>
           <span>{{ page + 1 }} / {{ pageCount }}</span>
           <button class="btn btn-secondary btn-sm" type="button" :disabled="page + 1 >= pageCount" @click="page++">下一页</button>
@@ -244,11 +246,13 @@ import SynonymStudy from '../../../../../../plug/idictation/SynonymStudy.vue'
 import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkman.vue'
 
 const props = defineProps({
+  mode: { type: String, default: 'browse' },
   initialListId: { type: String, default: 'default' },
   masteryCount: { type: Number, default: 4 },
   initialTool: { type: String, default: '' },
   initialImportFile: { type: File, default: null }
 })
+const modeTitle = computed(() => ({ browse: '查看词表', import: '导入词表', export: '导出进度' })[props.mode])
 const emit = defineEmits(['close', 'changed', 'study', 'restored'])
 const preferences = useTauriPreferences()
 const managementTitle = ref(null)

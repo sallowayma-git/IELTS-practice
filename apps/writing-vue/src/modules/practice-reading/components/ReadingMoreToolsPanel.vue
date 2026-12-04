@@ -7,34 +7,28 @@
           <h2>全屏时钟</h2>
           <p>全屏数字时钟，实时显示系统时间，适合专注练习时计时。</p>
         </div>
-        <span class="list-row-trail tool-card-arrow" aria-hidden="true">进入 →</span>
+        <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" tone="sky" /></span>
       </button>
       <button class="card is-interactive tool-card" type="button" data-action="open-reading-memorize" @click="$emit('open-reading-memorize', $event)">
         <div class="list-row-main tool-card-content">
           <h2>阅读背题</h2>
           <p>复用统一阅读页，查看答案、解析与定位高亮，并可切换测试。</p>
         </div>
-        <span class="list-row-trail tool-card-arrow" aria-hidden="true">进入 →</span>
+        <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" /></span>
       </button>
-      <router-link class="card is-interactive tool-card" data-action="open-vocabulary" :to="{ name: 'Vocabulary', query: { from: 'more' } }">
-        <div class="list-row-main tool-card-content">
-          <h2>生词本</h2>
-          <p>背新词、复习到期生词和管理词表。</p>
-        </div>
-        <span class="list-row-trail tool-card-arrow" aria-hidden="true">进入 →</span>
-      </router-link>
       <router-link class="card is-interactive tool-card" data-action="open-idictation-speaking" :to="{ name: 'IdictationSpeaking' }">
         <div class="list-row-main tool-card-content">
           <h2>爱听写口语题库</h2>
           <p>查看 Part 1–3 题目、提示和示例思路。</p>
         </div>
-        <span class="list-row-trail tool-card-arrow" aria-hidden="true">进入 →</span>
+        <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" tone="pink" /></span>
       </router-link>
     </div>
   </div>
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 defineProps({
   activeView: { type: String, required: true },
   icons: { type: Object, required: true }

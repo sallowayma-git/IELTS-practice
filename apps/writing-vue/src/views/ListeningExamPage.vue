@@ -5,13 +5,15 @@
     data-listening-practice
     :data-review-mode="reviewMode ? 'true' : null"
   >
-    <UnifiedExamHeader :title="pageTitle" :subtitle="headerMeta" :show-timer="false"
-      :part-index="activeSection" :instruction="headerMeta">
+    <UnifiedExamHeader :title="pageTitle" :subtitle="headerMeta" :show-timer="false" :reading-controls="false"
+      :part-index="activeSection" :instruction="headerMeta" :options-open="optionsOpen" @toggle-options="toggleOptions">
       <template #heading><h1 class="listening-exam__title">{{ pageTitle }}</h1></template>
-      <template #controls>
-        <HistoryExitLink class="listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">返回听力题库</HistoryExitLink>
-      </template>
     </UnifiedExamHeader>
+    <UnifiedOptionsPanel v-if="optionsOpen" :reading-controls="false" @close="toggleOptions">
+      <template #actions>
+        <HistoryExitLink class="settings-option listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">返回听力题库</HistoryExitLink>
+      </template>
+    </UnifiedOptionsPanel>
 
     <main class="listening-exam__workspace">
       <LocalPracticeRecord v-if="localRecord && (loading || !payload)" :record="localRecord" />
@@ -197,6 +199,7 @@ import ListeningAudioBar from '@/modules/practice-listening/components/Listening
 import ListeningQuestionPane from '@/modules/practice-listening/components/ListeningQuestionPane.vue'
 import ListeningReviewPanel from '@/modules/practice-listening/components/ListeningReviewPanel.vue'
 import UnifiedExamHeader from '@/modules/reading-unified/components/UnifiedExamHeader.vue'
+import UnifiedOptionsPanel from '@/modules/reading-unified/components/UnifiedOptionsPanel.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { returnToHistory } from '@/modules/history/return.js'
 import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPracticeNav.vue'
@@ -225,6 +228,11 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
+const optionsOpen = ref(false)
+function toggleOptions() {
+  optionsOpen.value = !optionsOpen.value
+  if (!optionsOpen.value) void nextTick(() => document.getElementById('settings-btn')?.focus())
+}
 function exitReview() {
   if (!returnToHistory(router, route)) router.push({ name: 'ListeningLibrary' })
 }

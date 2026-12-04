@@ -684,14 +684,19 @@ function buildNotebookSeed(now) {
     updatedAt: `${journalDate}T23:00:00Z`,
   })
   const journals = {}
+  const skillMovements = [[0.3, 0.3, 0], [-0.3, -0.3, 0], [0, 0, 0], [0.3, 0.3, -0.3]]
   practiceDays.forEach((date, n) => {
     const keys = topics[n % topics.length]
     const writing = n % 3 === 0
+    const movements = skillMovements[Math.floor(n / 4) % skillMovements.length]
     journals[date] = journalShell(date, {
       attemptsCount: 1 + (n % 4),
       timeSpentMs: (20 + ((n * 7) % 50)) * 60_000,
       writingEvalSummary: { completed: writing ? 1 : 0, degraded: 0, averageBand: writing ? 6.5 : null },
-      skillDeltas: keys.map((key, k) => ({ skillKey: key, delta: (n + k) % 3 === 0 ? -0.3 : 0.3, evidenceCount: 2 })),
+      skillDeltas: keys.map((skillKey, k) => ({
+        skillKey, delta: movements[k], evidenceCount: 2,
+        trend: movements[k] > 0 ? 'improving' : movements[k] < 0 ? 'recurring' : 'steady'
+      })),
       coachFeedbackCount: n % 3,
       coachReaskCount: n % 5 === 0 ? 1 : 0,
       memoryEvents: n % 2 === 0

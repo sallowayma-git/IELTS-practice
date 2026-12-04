@@ -86,6 +86,34 @@ export function isPracticed(journal) {
   return review ? review.findings.length > 0 : Boolean(facts && factSheet(facts, '').practiced)
 }
 
+/** Match the entry date and its four preceding calendar days. */
+export function inNotebookMoodWindow(sampleDay, entryDay) {
+  const gap = daysBetween(sampleDay, entryDay)
+  return gap >= 0 && gap < 5
+}
+
+export function notebookMoodSample(journal) {
+  if (!isPracticed(journal)) return null
+  const facts = journal.facts
+  const writing = writingView(facts)
+  const rows = changeRows(facts, writing)
+  const hasComparison = rows.some(({ trend }) => ['up', 'down', 'flat'].includes(trend))
+    || Boolean(writing && !writing.legacy && (writing.prevBand !== null || writing.criteria.length))
+  return hasComparison ? moodSignals(rows, writing) : null
+}
+
+export function recentNotebookMood(entryDay, samples, streak = 0) {
+  let total = 0
+  let count = 0
+  for (const [day, { up, down }] of samples) {
+    if (!inNotebookMoodWindow(day, entryDay)) continue
+    total += up - down
+    count++
+  }
+  const average = count ? total / count : 0
+  return { up: Math.max(average, 0), down: Math.max(-average, 0), streak }
+}
+
 /**
  * The newest practiced day before `days[index]`, read from `practiced` (a Map of
  * day -> boolean, or undefined when that journal could not be read).
@@ -348,7 +376,7 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
       day, dateLabel: formatEntryDate(day), weekday: weekdayName(day),
       title: dailyTitle(dailyReview.findings[0]), dailyReview,
       observations: [], notes: [], summaryLines: [], changes: { improved: [], recurring: [] },
-      changeLead: '', mood: {}
+      changeLead: '', mood: context.mood ?? {}
     }
   }
   const readingRowsList = readingRows(facts)
@@ -398,7 +426,7 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
     summaryLines: summaryLines.length ? summaryLines : observations.slice(0, 2),
     changes: names,
     changeLead,
-    mood: { ...moodSignals(rows, writing), streak: context.streak ?? 0 },
+    mood: context.mood ?? { ...moodSignals(rows, writing), streak: context.streak ?? 0 },
     // Reserved: the question-kind map per asset. Read here so the entry model has it;
     // not displayed until the question-file schema upgrade (see developer/docs).
     assetKinds: assetKinds && typeof assetKinds === 'object' && !Array.isArray(assetKinds) ? assetKinds : {}

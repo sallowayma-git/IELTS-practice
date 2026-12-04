@@ -24,7 +24,7 @@ for (const mode of ['simulation', 'stationary']) {
     }
     const module={exports:{}}
     new Function('require','module','exports',compiled)(name=>deps[name],module,module.exports)
-    const options={router:{push:async r=>routes.push(r),replace:async r=>routes.push(r)},assetSource:vue.ref({id:'p1'}),
+    const options={router:{push:async ()=>assert.fail('suite recovery must replace the submitted route'),replace:async r=>routes.push(r)},assetSource:vue.ref({id:'p1'}),
       suiteSession:vue.ref(session()),submission:vue.ref(null),submitting:vue.ref(false),leaving:vue.ref(false),
       submitError:vue.ref(''),snapshotMessage:vue.ref(''),activeSuiteSessionId:'suite',canSubmit:true,reviewMode:false,
       flushActiveQuestionVisit:noop,stopPracticeTimer:noop,startPracticeTimer:()=>resumes++,
@@ -34,7 +34,7 @@ for (const mode of ['simulation', 'stationary']) {
     await module.exports.useReadingModeFlow(options).submitAnswers()
     assert.equal(writes,1);assert.equal(submits,1);assert.equal(resumes,0)
     assert.equal(options.submitError.value,'')
-    assert.equal(routes[0].name,mode==='simulation'?'PracticeReadingSuite':'PracticeReadingReview')
+    assert.equal(routes[0].name,mode==='simulation'?'PracticeReadingSuiteReview':'PracticeReadingReview')
   })
 }
 

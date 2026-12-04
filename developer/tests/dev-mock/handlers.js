@@ -17,6 +17,7 @@ import {
 } from './seed.js'
 import { coachScenarioMessages } from './coach-scenarios.js'
 import { weeklyReports } from './weekly-reports.js'
+import { mockLocalReadingSuites, mockTimerElapsedMs } from './local-reading-suites.js'
 
 const ZERO_MEMORY_CHANGES = { newCandidates: 0, promoted: 0, reinforced: 0, refined: 0, improved: 0, regressed: 0, contradicted: 0, superseded: 0 }
 
@@ -144,7 +145,10 @@ function questionStatistics(state) {
   const stats = new Map()
   for (const item of state.history.items) {
     if (!['reading', 'listening'].includes(item.activity) || item.status !== 'completed' || item.mode === 'memorize') continue
-    for (const answer of state.history.details[item.id]?.attempt?.answers || []) {
+    const answers = item.mode === 'suite'
+      ? Object.values(state.history.details).flatMap(({ attempt }) => attempt?.suiteId === item.id ? attempt.answers || [] : [])
+      : state.history.details[item.id]?.attempt?.answers || []
+    for (const answer of answers) {
       if (typeof answer.isCorrect !== 'boolean') continue
       const kind = answer.questionKind || 'unknown'
       const key = `${item.activity}:${kind}`
@@ -167,25 +171,51 @@ function clearableCount(state, activity) {
 
 // ------------------------------------------------------------ reading ----
 
-function recordReadingSubmission(state, cmd) {
+function readingDraftRecord(draft) {
+  const marked = new Set(draft.markedQuestions || [])
+  const questionIds = new Set([...Object.keys(draft.answers || {}), ...marked])
+  return {
+    schemaVersion: 1, id: draft.attemptId, assetId: draft.assetId, activity: 'reading',
+    mode: draft.suiteId ? 'suite' : 'single', suiteId: draft.suiteId || null, status: 'draft', startedAt: draft.startedAt,
+    titleSnapshot: draft.titleSnapshot,
+    answers: [...questionIds].map(questionId => ({
+      questionId, answer: ownOf(draft.answers, questionId) ?? null, marked: marked.has(questionId)
+    }))
+  }
+}
+
+function readingQuestionGroup(payload, questionId) {
+  return payload?.questionGroups?.find(group => group.questionIds?.includes(questionId))
+}
+
+function readingQuestionControl(payload, questionId) {
+  return ownOf(payload?.interactionModel, questionId)?.control
+    || (readingQuestionGroup(payload, questionId)?.kind === 'multi_choice' ? 'checkbox' : undefined)
+}
+
+function readingQuestionWeight(payload, questionId) {
+  return choiceQuestionWeight(ownOf(payload?.answerKey, questionId), readingQuestionControl(payload, questionId))
+}
+
+function recordReadingSubmission(state, cmd, suiteId = null) {
   const asset = state.reading.assets.find((entry) => entry.id === cmd.assetId)
   const payload = ownOf(state.reading.payloads, cmd.assetId)?.payload
   const key = payload?.answerKey || {}
-  const interactions = payload?.interactionModel || {}
   const questionIds = Object.keys(key)
   const answers = questionIds.map((questionId) => {
     const answer = ownOf(cmd.answers, questionId) ?? null
+    const control = readingQuestionControl(payload, questionId)
     return {
       questionId,
       answer,
-      isCorrect: answer != null && sameAnswer(answer, key[questionId]),
-      weight: 1,
-      questionKind: null,
+      isCorrect: choiceAnswerIsCorrect(answer, key[questionId], control),
+      weight: readingQuestionWeight(payload, questionId),
+      questionKind: readingQuestionGroup(payload, questionId)?.kind || null,
       marked: (cmd.markedQuestions || []).includes(questionId),
     }
   })
-  const correctCount = answers.filter((row) => row.isCorrect).length
-  const questionCount = answers.length || 1
+  const correctCount = answers.reduce((sum, row) => sum + (row.isCorrect ? row.weight : 0), 0)
+  const questionCount = answers.reduce((sum, row) => sum + row.weight, 0) || 1
   const ratio = Math.round((correctCount / questionCount) * 100) / 100
   const attemptId = cmd.attemptId || idFrom('reading')
   const submittedAt = new Date().toISOString()
@@ -195,7 +225,8 @@ function recordReadingSubmission(state, cmd) {
     activity: 'reading',
     title: cmd.titleSnapshot || asset?.title || 'Reading practice',
     status: 'completed',
-    mode: 'single',
+    mode: suiteId ? 'suite' : 'single',
+    suiteId,
     submittedAt,
     durationMs: cmd.durationMs ?? 0,
     scoreValue: ratio,
@@ -206,14 +237,14 @@ function recordReadingSubmission(state, cmd) {
     assetId: cmd.assetId,
     sessionId: `session-${attemptId}`,
   }
-  state.history.items.unshift(item)
+  if (!suiteId) state.history.items.unshift(item)
   // Same AttemptRecord shape as AttemptRecord in crates/ielts-domain/src/dto/attempt.rs.
   const attempt = {
     schemaVersion: 1,
     id: attemptId,
     activity: 'reading',
-    mode: 'single',
-    suiteId: null,
+    mode: item.mode,
+    suiteId,
     status: 'completed',
     startedAt,
     submittedAt,
@@ -229,6 +260,7 @@ function recordReadingSubmission(state, cmd) {
     annotations: [],
   }
   state.history.details[attemptId] = { summary: item, attempt: clone(attempt) }
+  delete state.reading.drafts[attemptId]
   // Mirror the Tauri ReadingSubmitResult contract (attempt + score + comparisons)
   // so view-model mapping in useReadingAttempt behaves like production.
   return {
@@ -236,7 +268,7 @@ function recordReadingSubmission(state, cmd) {
     score: { correct: correctCount, total: questionCount, accuracy: ratio, percentage: Math.round(ratio * 100) },
     comparisons: answers.map((row) => {
       const correctAnswer = ownOf(key, row.questionId) ?? null
-      const control = ownOf(interactions, row.questionId)?.control
+      const control = readingQuestionControl(payload, row.questionId)
       return {
         questionId: row.questionId,
         userAnswer: row.answer,
@@ -322,7 +354,7 @@ function sameTokenSet(left, right) {
 }
 
 /** Mirrors scoring.rs compare_answer -> is_correct. */
-function listeningAnswerIsCorrect(user, correct, control) {
+function choiceAnswerIsCorrect(user, correct, control) {
   const actual = normalizedTokens(user)
   const expected = normalizedTokens(correct)
   if (!actual.length || !expected.length) return false
@@ -337,7 +369,7 @@ function listeningAnswerIsCorrect(user, correct, control) {
 }
 
 /** Mirrors scoring.rs question_weight: a checkbox set is worth its required answers. */
-const listeningQuestionWeight = (correct, control) => (Array.isArray(correct) && control === 'checkbox'
+const choiceQuestionWeight = (correct, control) => (Array.isArray(correct) && control === 'checkbox'
   ? Math.max(1, answerTokens(correct).length)
   : 1)
 
@@ -435,8 +467,8 @@ function recordListeningSubmission(state, cmd) {
     const correct = ownOf(key, questionId)
     const control = listeningControl(kind)
     const answer = hasOwn(cmd.answers, questionId) ? cmd.answers[questionId] : ''
-    const weight = listeningQuestionWeight(correct, control)
-    const isCorrect = listeningAnswerIsCorrect(answer, correct, control)
+    const weight = choiceQuestionWeight(correct, control)
+    const isCorrect = choiceAnswerIsCorrect(answer, correct, control)
     questionCount += weight
     if (isCorrect) correctCount += weight
     const timeline = progress.get(questionId)
@@ -594,6 +626,7 @@ export function createHandlers(state, host) {
   let jiufenConnected = host.jiufenCatalogDemo === true
   const vocabulary = new Map()
   const onlineSuites = mockOnlineSuites(state)
+  const localSuites = mockLocalReadingSuites(state, { clone, fail, idFrom, readingDraftRecord, readingQuestionWeight, recordReadingSubmission })
 
   const sessionStub = (kind) => (args) => ({ id: `${kind}-mock`, kind, status: 'active', ...args?.cmd, startedAt: new Date().toISOString() })
 
@@ -623,10 +656,20 @@ export function createHandlers(state, host) {
     reading_export_archive: () => ({ schemaVersion: 1, activity: 'reading', exportedAt: new Date().toISOString(), count: 0, submissions: [] }),
     reading_import_archive: () => ({ committed: true, imported: 0, failed: 0 }),
     reading_save_draft: ({ cmd }) => {
-      state.reading.drafts[cmd.attemptId] = { ...cmd, updatedAt: new Date().toISOString() }
-      return { id: cmd.attemptId, assetId: cmd.assetId, status: 'in_progress', answers: cmd.answers || {}, updatedAt: new Date().toISOString() }
+      const now = new Date().toISOString()
+      const previous = ownOf(state.reading.drafts, cmd.attemptId)
+      const draft = { ...cmd, startedAt: previous?.startedAt || now, updatedAt: now }
+      state.reading.drafts[cmd.attemptId] = draft
+      return readingDraftRecord(draft)
     },
-    reading_get_open_draft: () => null,
+    reading_get_open_draft: ({ assetId, suiteId, endlessSessionId, attemptId }) => {
+      if (suiteId) return localSuites.draft({ assetId, suiteId, attemptId })
+      if (endlessSessionId) return null
+      const matches = Object.values(state.reading.drafts)
+        .filter(draft => !draft.suiteId && draft.assetId === assetId && (!attemptId || draft.attemptId === attemptId))
+      const draft = matches.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+      return draft ? { attempt: readingDraftRecord(draft), timer: draft.timerSnapshot ?? null } : null
+    },
     reading_patch_answer: ({ attemptId, questionId, answer, marked }) => {
       const draft = ownOf(state.reading.drafts, attemptId)
       if (draft) {
@@ -660,10 +703,20 @@ export function createHandlers(state, host) {
       return open.length ? clone(open[0]) : null
     },
     listening_submit_attempt: ({ cmd }) => recordListeningSubmission(state, cmd),
-    suite_create: sessionStub('suite'),
-    suite_get: ({ suiteId }) => ({ id: suiteId, kind: 'suite', status: 'active', passages: [] }),
-    suite_list_active: () => [],
-    reading_suite_owner: ({ attemptId }) => state.history.details[attemptId]?.attempt?.suiteId || null,
+    suite_create: ({ cmd }) => localSuites.create(cmd),
+    suite_prepare: ({ cmd }) => localSuites.prepare(cmd),
+    suite_start: ({ cmd }) => localSuites.start(cmd),
+    suite_get: ({ suiteId }) => localSuites.get(suiteId),
+    suite_list_active: () => localSuites.active(),
+    suite_save_progress: ({ cmd }) => localSuites.progress(cmd),
+    suite_submit_all: ({ cmd }) => localSuites.submitAll(cmd.suiteId),
+    suite_get_review: ({ suiteId }) => localSuites.review(suiteId),
+    suite_compare: ({ suiteId }) => localSuites.compare(suiteId),
+    suite_restart: ({ cmd }) => localSuites.restart(cmd),
+    suite_get_ai_review: ({ suiteId }) => localSuites.aiReview(suiteId),
+    suite_run_ai_review: ({ suiteId }) => localSuites.aiReview(suiteId, true),
+    reading_suite_owner: ({ attemptId }) => ownOf(state.history.details, attemptId)?.attempt?.suiteId
+      || ownOf(state.reading.drafts, attemptId)?.suiteId || null,
     online_suite_create: ({ selections, idempotencyKey }) => bare(onlineSuites.create(selections, idempotencyKey)),
     online_suite_get: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
     online_suite_list: () => bare(onlineSuites.list()),
@@ -671,9 +724,9 @@ export function createHandlers(state, host) {
     online_suite_save: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.save(suiteId, part, answers, durationMs) ?? null),
     online_suite_submit: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.submit(suiteId, part, answers, durationMs)),
     online_suite_restart: ({ suiteId, idempotencyKey }) => bare(onlineSuites.restart(suiteId, idempotencyKey)),
-    suite_submit_passage: () => ({ status: 'completed' }),
-    suite_save_passage_draft: () => ({ status: 'in_progress' }),
-    suite_cancel: ({ suiteId }) => ({ id: suiteId, status: 'cancelled' }),
+    suite_submit_passage: ({ cmd }) => localSuites.submitPassage(cmd),
+    suite_save_passage_draft: ({ cmd }) => localSuites.saveDraft(cmd),
+    suite_cancel: ({ suiteId }) => localSuites.cancel(suiteId),
     endless_create: sessionStub('endless'),
     endless_get: ({ sessionId }) => ({ id: sessionId, kind: 'endless', status: 'active', passages: [] }),
     endless_list_active: () => [],
@@ -703,12 +756,14 @@ export function createHandlers(state, host) {
     delete_history_attempt: ({ attemptId }) => {
       const before = state.history.items.length
       state.history.items = state.history.items.filter((item) => item.id !== attemptId)
+      localSuites.remove(attemptId)
       return state.history.items.length < before
     },
     delete_history_attempts: ({ cmd }) => {
       const ids = new Set(cmd?.attemptIds || [])
       const before = state.history.items.length
       state.history.items = state.history.items.filter((item) => !ids.has(item.id))
+      for (const id of ids) localSuites.remove(id)
       return before - state.history.items.length
     },
     history_issue_clear_token: ({ cmd }) => ({
@@ -720,6 +775,9 @@ export function createHandlers(state, host) {
       if (cmd?.token !== 'mock-clear-token') throw fail('history.clear_token', 'clear confirmation is missing')
       const activity = cmd?.activity || null
       const before = state.history.items.length
+      for (const item of state.history.items) {
+        if (item.mode === 'suite' && (!activity || item.activity === activity)) localSuites.remove(item.id)
+      }
       state.history.items = state.history.items.filter((item) => item.mode === 'memorize' || (activity && item.activity !== activity))
       return before - state.history.items.length
     },
@@ -960,8 +1018,9 @@ export function createHandlers(state, host) {
     cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
     cognitive_runtime_cancel: () => null,
     cognitive_runtime_restart: () => null,
-    timer_elapsed_seconds: () => 0,
-    timer_should_auto_submit: () => false,
+    timer_elapsed_seconds: ({ timer, nowMs }) => Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000),
+    timer_should_auto_submit: ({ timer, nowMs }) => timer.mode === 'countdown' && timer.limitSeconds != null
+      && Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000) >= timer.limitSeconds,
     agent_get_workspace: () => ({ threads: [], runs: [], approvals: [], studyPlanId: notebook.plan.plan.id }),
     agent_run: ({ request }) => ({ runId: request?.runId || idFrom('run'), status: 'completed' }),
     agent_run_attempt_review: ({ request }) => ({ runId: idFrom('run'), attemptId: request?.attemptId, status: 'completed' }),

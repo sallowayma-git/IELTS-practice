@@ -23,9 +23,12 @@ class VisualSurfaceTests(unittest.TestCase):
         self.page.set_content("""
             <style>
               :root {
-                --anth-shadow-1: 0 1px 0 rgba(31, 29, 26, .04), 0 1px 3px rgba(31, 29, 26, .07);
-                --anth-shadow-2: 0 2px 6px rgba(31, 29, 26, .07), 0 12px 28px rgba(31, 29, 26, .10);
-                --anth-shadow-inset: inset 0 1px 2px rgba(31, 29, 26, .14);
+                --shadow-sm: 2px 2px 0 #141414;
+                --shadow-md: 4px 4px 0 #141414;
+                --shadow-active: 1px 1px 0 #141414;
+                --anth-shadow-1: var(--shadow-sm);
+                --anth-shadow-2: var(--shadow-md);
+                --anth-shadow-inset: inset 0 1px 0 rgba(31, 29, 26, .14);
                 --anth-highlight: inset 0 1px 0 rgba(255, 255, 255, .14);
                 --anth-focus-ring: 0 0 0 2px #F7F5EF, 0 0 0 4px #B4552F;
                 --anth-shadow-xs: 0 1px 1px rgb(0 0 0 / 10%); --anth-shadow-sm: none;
@@ -90,7 +93,7 @@ class VisualSurfaceTests(unittest.TestCase):
     def test_paper_token_shadows_are_accepted(self):
         for value in (
             'var(--anth-shadow-1)', 'var(--anth-shadow-2)', 'var(--anth-shadow-inset)',
-            'var(--anth-highlight), var(--anth-shadow-1)', 'var(--anth-focus-ring)',
+            'var(--anth-highlight), var(--anth-shadow-1)', 'var(--anth-focus-ring)', 'var(--shadow-active)',
         ):
             with self.subTest(value=value):
                 self.shadow_on_surface(value)
@@ -101,10 +104,11 @@ class VisualSurfaceTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'approved tokens'):
             assert_flat_surfaces(self.page, '.surface', 'literal shadow')
 
-    def test_paper_heavy_blur_is_rejected(self):
-        self.shadow_on_surface('var(--anth-shadow-1), 0 2px 40px rgba(31, 29, 26, .10)')
-        with self.assertRaises(AssertionError):
-            assert_flat_surfaces(self.page, '.surface', 'heavy blur')
+    def test_paper_blur_is_rejected_even_in_an_approved_token(self):
+        self.page.evaluate("document.documentElement.style.setProperty('--shadow-sm', '2px 2px 1px black')")
+        self.shadow_on_surface('var(--shadow-sm)')
+        with self.assertRaisesRegex(AssertionError, 'hard edge'):
+            assert_flat_surfaces(self.page, '.surface', 'blurred token')
 
     def test_exam_scope_stays_strict(self):
         self.page.set_content("""

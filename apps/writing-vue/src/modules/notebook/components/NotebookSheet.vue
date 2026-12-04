@@ -13,7 +13,7 @@
         @keydown.esc="close"
         @keydown.tab="keepFocus"
       >
-        <button class="notebook-sheet__close" type="button" aria-label="关闭" @click="close">×</button>
+        <button class="notebook-sheet__close" type="button" aria-label="关闭" @click="close"><DoodleIcon name="close" tone="paper" /></button>
 
         <header class="notebook-sheet__head">
           <MoodMascot v-if="mood" class="notebook-sheet__doodle" :mood="mood" :size="56" :label="moodLabel" />
@@ -93,6 +93,7 @@
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { nextTick, ref, watch } from 'vue'
 import Doodle from './Doodle.vue'
@@ -147,13 +148,6 @@ watch(() => props.open, async (isOpen) => {
 
 <style scoped>
 .notebook-sheet-backdrop {
-  --nb-ink: #1E1A16;
-  --nb-tomato: #E0643A;
-  --nb-mustard: #E8B33A;
-  --nb-mint: #A8D5BA;
-  --nb-pink: #E9B9C4;
-  --nb-sky: #9CC3DE;
-  --nb-cream: #FFF8EA;
   position: fixed;
   inset: 0;
   z-index: 80;
@@ -169,10 +163,10 @@ watch(() => props.open, async (isOpen) => {
   max-width: 720px;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
-  border: 2.5px solid var(--nb-ink);
-  border-radius: 14px;
+  border: var(--border-width-thick) solid var(--nb-ink);
+  border-radius: var(--radius-window);
   background: var(--nb-cream);
-  box-shadow: 8px 8px 0 var(--nb-ink);
+  box-shadow: var(--shadow-md);
   animation: notebook-sheet-flip 180ms ease-out both;
 }
 
@@ -186,6 +180,7 @@ watch(() => props.open, async (isOpen) => {
 }
 
 .notebook-sheet__close {
+  --doodle-size: 25px;
   position: absolute;
   top: 10px;
   right: 14px;

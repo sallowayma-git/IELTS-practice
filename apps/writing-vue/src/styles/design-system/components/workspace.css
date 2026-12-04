@@ -39,7 +39,6 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 .atlas-paper .toolbar.is-sticky {
@@ -51,36 +50,6 @@
   background: var(--anth-surface);
 }
 
-/* Scrollbars: thin, transparent track, a rounded thumb inset by a
- * transparent border so it reads as a hairline on the paper. */
-.atlas-paper ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.atlas-paper ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.atlas-paper ::-webkit-scrollbar-thumb {
-  background-color: var(--anth-scrollbar-thumb);
-  background-clip: padding-box;
-  border: 2px solid transparent;
-  border-radius: 6px;
-}
-
-.atlas-paper ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--anth-scrollbar-thumb-hover);
-}
-
-.atlas-paper ::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Firefox has no ::-webkit-scrollbar; it takes the standard properties. */
-@supports not selector(::-webkit-scrollbar) {
-  .atlas-paper * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--anth-scrollbar-thumb) transparent;
-  }
-}
+/* Keep the document and nested regions scrollable with hidden scrollbars. */
+:where(*) { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }

@@ -125,9 +125,12 @@ def read_geometry(page):
               background: getComputedStyle(node).backgroundColor,
             })),
             paginationRect: rect(pagination),
-            paginationText: pagination?.textContent.replace(/\\s+/g, ' ').trim() || '',
             pageInfoText: pageInfo?.textContent.trim() || '',
-            pageButtons: pageButtons.map((node) => ({ text: node.textContent.trim(), rect: rect(node) }))
+            pageButtons: pageButtons.map((node) => ({
+              text: node.textContent.trim(),
+              icon: !!node.querySelector('svg[aria-hidden="true"]'),
+              rect: rect(node),
+            }))
           };
         }
         """
@@ -171,8 +174,10 @@ def assert_geometry(name, data):
         raise AssertionError(f"{name}: reading/unlabeled kind tags are not visually distinct: {fills}")
     if not data["paginationRect"] or len(data["pageButtons"]) != 2:
         raise AssertionError(f"{name}: pagination did not render")
-    if data["paginationText"] != "‹ 上一页·1 / 2·下一页 ›":
-        raise AssertionError(f"{name}: pagination is plain text: {data['paginationText']}")
+    if data["pageInfoText"] != "1 / 2" or [item["text"] for item in data["pageButtons"]] != ["上一页", "下一页"]:
+        raise AssertionError(f"{name}: pagination labels or page number are missing")
+    if not all(item["icon"] for item in data["pageButtons"]):
+        raise AssertionError(f"{name}: pagination arrows are missing")
     # Desktop/tablet 24px (WCAG 2.5.8); phone widths 44px touch target (button.css).
     min_target = 44 if width <= 640 else 24
     if any(item["rect"]["height"] < min_target or item["rect"]["right"] > width for item in data["pageButtons"]):

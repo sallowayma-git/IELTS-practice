@@ -1,4 +1,24 @@
-# IELTS Atlas Design System v2 — "Paper"
+# IELTS Atlas Design System
+
+## Current theme — Acid Pop / Doodle
+
+The shared theme uses the existing warm-paper and notebook palettes with
+ink outlines, hard offset shadows, and dark primary pills. Use colored
+surfaces for the notebook covers and small color marks on dense screens. The
+shared palette and geometry live in
+`apps/writing-vue/src/styles/design-system/acid-pop-tokens.css`.
+`DoodleIcon.vue` provides curved directional arrows, geometric marks, and
+rounded outline icons. Keep interactive labels and keyboard affordances on
+the owning control. The mood mascots retain their original artwork colors.
+
+Apply Acid Pop styles to `.atlas-paper` only. Reading and listening practice,
+reviews, and the frameless suite flow use their protected exam styles and
+original controls.
+
+## Paper v2 reference
+
+The earlier specification below documents the source of component names and
+layout roles. Use the current theme for colors, typography, borders, and shadows.
 
 Status: spec, 2026-10-12. Scope: every non-exam route (`.atlas-paper` shell).
 The three reading exam routes (`.atlas-exam`, `.reading-page`, `exam-frozen.css`,

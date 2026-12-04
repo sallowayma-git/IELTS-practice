@@ -40,9 +40,9 @@
           <div class="notebook-month-nav">
             <h2 class="notebook-block-title heading-serif">每周整理</h2>
             <nav aria-label="周记月份">
-              <button type="button" aria-label="上个月" @click="changeMonth(-1)">‹</button>
+              <button type="button" aria-label="上个月" @click="changeMonth(-1)"><DoodleIcon name="left" tone="sky" /></button>
               <span data-notebook-month>{{ monthLabel }}</span>
-              <button type="button" aria-label="下个月" @click="changeMonth(1)">›</button>
+              <button type="button" aria-label="下个月" @click="changeMonth(1)"><DoodleIcon name="right" /></button>
             </nav>
           </div>
           <div class="notebook-shelf">
@@ -104,7 +104,7 @@
                   <span v-for="item in entry.changes.improved" :key="item" class="notebook-pill notebook-pill--mint">{{ item }}</span>
                   <span v-for="item in entry.changes.recurring" :key="item" class="notebook-pill notebook-pill--mustard">{{ item }}</span>
                 </div>
-                <div v-if="!entry.dailyReview" class="notebook-day-card__foot">
+                <div class="notebook-day-card__foot">
                   <p v-if="entry.notes.length" class="notebook-kicker notebook-day-card__footer">{{ entry.notes.length }} 条依据</p>
                   <MoodMascot
                     class="notebook-day-card__mood"
@@ -249,6 +249,7 @@
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { dayMood, moodLabel } from '@/components/mascot/moodFor.js'
@@ -270,11 +271,14 @@ import {
 import {
   buildNotebookEntry,
   ENTRY_LIMIT,
+  inNotebookMoodWindow,
   isPracticed,
   journalWindow,
   nextPractice,
+  notebookMoodSample,
   practiceLead,
   previousPracticedDay,
+  recentNotebookMood,
   rememberedSentences,
   streakLength
 } from '@/modules/notebook/compose.js'
@@ -297,6 +301,7 @@ const WEEK_CARD_OVERLAP = 0.18
 const loading = ref(true)
 const loadError = ref('')
 const entries = ref([])
+let moodSamples = new Map()
 const weeks = ref([])
 const selectedMonth = ref(localDay(new Date()).slice(0, 7))
 const monthLabel = computed(() => `${Number(selectedMonth.value.slice(0, 4))}年${Number(selectedMonth.value.slice(5))}月`)
@@ -346,12 +351,14 @@ async function readMemories() {
 
 // Only days the host has already finished are read; see journalWindow.
 // An entry's gap runs back to the previous day with practice. The first
-// ENTRY_LIMIT days are read; older days are read only while an entry still has
-// no answer, so a notebook with recent practice never reads the whole window.
+// ENTRY_LIMIT days are shown. Read enough older days to complete their gaps
+// and five-day mood windows.
 async function readEntries(memoriesById, plan) {
   const { days, cutOff } = journalWindow(await getBackgroundJobStatus())
+  const shown = days.slice(0, ENTRY_LIMIT)
   const journals = new Map()
   const practiced = new Map()
+  const samples = new Map()
   const readBatch = async (batch) => {
     const reads = await Promise.allSettled(
       batch.map((day) => getDailyJournal({ userId: 'local', journalDate: day }))
@@ -361,19 +368,21 @@ async function readEntries(memoriesById, plan) {
       const matches = Boolean(journal) && (journal.journalDate || journal.journal_date) === day
       journals.set(day, matches ? journal : null)
       practiced.set(day, matches ? isPracticed(journal) : undefined)
+      const sample = matches ? notebookMoodSample(journal) : null
+      if (sample) samples.set(day, sample)
     })
   }
-  const shown = () => days.slice(0, ENTRY_LIMIT)
-  const unanswered = () => shown().some((_, index) => previousPracticedDay(days, index, practiced, cutOff) === undefined)
+  const unanswered = () => shown.some((_, index) => previousPracticedDay(days, index, practiced, cutOff) === undefined)
   for (let next = 0; next < days.length; next += ENTRY_LIMIT) {
     await readBatch(days.slice(next, next + ENTRY_LIMIT))
-    if (!unanswered()) break
+    if (!unanswered() && !inNotebookMoodWindow(days[next + ENTRY_LIMIT], shown.at(-1))) break
   }
-  return shown()
+  moodSamples = samples
+  return shown
     .map((day, index) => journals.get(day)
       ? buildNotebookEntry(journals.get(day), memoriesById, {
         previousDay: previousPracticedDay(days, index, practiced, cutOff),
-        streak: streakLength(days, index, practiced),
+        mood: recentNotebookMood(day, samples, streakLength(days, index, practiced)),
         plan
       })
       : null)
@@ -430,7 +439,9 @@ async function tidyToday() {
     const journal = await triggerDailyDream({ userId: 'local', day })
     await load()
     let index = entries.value.findIndex(entry => entry.day === day)
-    const entry = index < 0 ? buildNotebookEntry(journal) : null
+    const sample = notebookMoodSample(journal)
+    if (sample) moodSamples.set(day, sample)
+    const entry = index < 0 ? buildNotebookEntry(journal, undefined, { mood: recentNotebookMood(day, moodSamples) }) : null
     if (entry) {
       entries.value = [entry, ...entries.value].slice(0, ENTRY_LIMIT)
       index = 0
@@ -602,7 +613,7 @@ function weekCardStyle(index) {
 
 /** Accessible name for a daily entry's mood mascot. */
 function dayMoodLabel(entry) {
-  return `当天状态：${moodLabel(dayMood(entry))}`
+  return `近 5 天状态：${moodLabel(dayMood(entry))}`
 }
 
 // ----------------------------------------------------------------- sheet ---
@@ -658,8 +669,8 @@ const sheet = computed(() => {
   const isNewest = sheetIndex.value === 0 && !entry.dailyReview
   return {
     doodleName: pickObject(entry.day),
-    mood: entry.dailyReview ? '' : dayMood(entry),
-    moodLabel: entry.dailyReview ? '' : dayMoodLabel(entry),
+    mood: dayMood(entry),
+    moodLabel: dayMoodLabel(entry),
     numeral: dayNumeral(entry),
     kicker: dayKicker(entry),
     title: entry.title,
@@ -694,13 +705,6 @@ onMounted(load)
 .notebook-daily details[open] summary { margin-bottom: 12px; }
 /* 1940s rubber-hose print flavour, scoped to the notebook page only. */
 .notebook-page {
-  --nb-ink: #1E1A16;
-  --nb-tomato: #E0643A;
-  --nb-mustard: #E8B33A;
-  --nb-mint: #A8D5BA;
-  --nb-pink: #E9B9C4;
-  --nb-sky: #9CC3DE;
-  --nb-cream: #FFF8EA;
   /* Full-bleed paper: background spans the whole main area; the percentage
      padding centres the content in the shell width (--anth-shell-max-width). */
   flex: 1;
@@ -708,32 +712,29 @@ onMounted(load)
   box-sizing: border-box;
   min-width: 0;
   padding: 24px max(clamp(16px, 3vw, 48px), calc((100% - var(--anth-shell-max-width)) / 2)) 32px;
-  background-color: var(--nb-cream);
-  background-image:
-    radial-gradient(ellipse at center, transparent 55%, rgba(30, 26, 22, 0.1) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  background: var(--nb-cream);
   color: var(--nb-ink);
   overflow-x: hidden;
 }
 
 .notebook-btn-tidy {
-  border: 2.5px solid var(--nb-ink);
-  border-radius: 10px;
-  background: var(--nb-tomato);
-  box-shadow: 4px 4px 0 var(--nb-ink);
-  color: var(--nb-ink);
+  border: var(--border-width-thick) solid var(--nb-ink);
+  border-radius: var(--radius-pill);
+  background: var(--ink-primary);
+  box-shadow: var(--shadow-sm);
+  color: var(--bg-surface);
   font-weight: 700;
   transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
 .notebook-btn-tidy:not(:disabled):hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--nb-ink);
+  background: var(--accent-mustard);
+  color: var(--ink-primary);
 }
 
 .notebook-btn-tidy:not(:disabled):active {
-  transform: translate(0, 0);
-  box-shadow: 2px 2px 0 var(--nb-ink);
+  transform: translate(2px, 2px);
+  box-shadow: var(--shadow-active);
 }
 
 .notebook-block-title {
@@ -759,10 +760,6 @@ onMounted(load)
 .notebook-month-nav { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; }
 .notebook-month-nav nav { display: flex; align-items: center; gap: 18px; }
 .notebook-month-nav nav button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 28px; cursor: pointer; padding: 4px 12px; }
-/* Empty slots are dashed; the label sits in the strip the fan leaves visible
-   (a slot's left edge is covered by the card in front of it). */
-.notebook-week-card--placeholder, .notebook-week-card--monthly { display: flex; align-items: center; justify-content: center; padding: 14px 24px 14px 48px; text-align: center; background: #eeeae2; color: #77736b; border: 2px dashed #aaa59a; box-shadow: none; cursor: default; }
-
 .notebook-shelf {
   display: flex;
   padding: 44px 60px 56px 28px;
@@ -792,15 +789,28 @@ onMounted(load)
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-.notebook-week-card:hover,
-.notebook-week-card:focus-visible {
+button.notebook-week-card:hover,
+button.notebook-week-card:focus-visible {
   transform: translate(-6px, -6px) rotate(0deg);
   box-shadow: 6px 6px 0 var(--nb-ink);
   z-index: 50 !important;
 }
 
-.notebook-week-card:active {
+button.notebook-week-card:active {
   box-shadow: 2px 2px 0 var(--nb-ink);
+}
+
+/* Keep the label inside the visible part of each slot in the fan. */
+:is(.notebook-week-card--placeholder, .notebook-week-card--monthly) {
+  align-items: center;
+  justify-content: center;
+  padding: 14px 24px 14px 48px;
+  border: var(--border-width-thin) dashed var(--anth-field-border);
+  background: #EEEAE2;
+  box-shadow: none;
+  color: var(--ink-secondary);
+  text-align: center;
+  cursor: default;
 }
 
 .notebook-week-card__numeral {
@@ -846,7 +856,6 @@ onMounted(load)
   overflow-y: auto;
   overflow-x: hidden;
   padding: 4px 4px 4px 0;
-  scrollbar-width: thin;
 }
 
 .notebook-board {

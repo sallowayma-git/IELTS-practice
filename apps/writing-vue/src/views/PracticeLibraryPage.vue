@@ -50,10 +50,6 @@
 
     <div class="library-body">
     <JiufenDrafts channel="reading" />
-    <section v-if="activeSuites.length" class="surface" style="padding:16px" aria-label="未完成套题">
-      <strong>继续套题</strong>
-      <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="{ name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
-    </section>
     <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" aria-label="未完成无尽练习">
       <strong>未完成的无尽练习</strong>
       <p v-if="endlessLoadError" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">重试读取</button></p>
@@ -160,10 +156,13 @@
       @open-reading-memorize="openReadingMemorize"
     />
 
-    <SuiteComposer :open="suiteModeSelectorOpen" :prepared="preparedSuite" :busy="creatingSuite" :error="suiteError"
-      v-model:frequency="selectedSuiteFrequencyScope" v-model:source="suiteSourceScope" v-model:mode="selectedSuiteFlowMode"
-      @close="closeSuiteModeSelector" @custom="startCustomSuiteSelection" @prepare="prepareRandomSuite"
-      @back="backToSuiteSelection" @start="startReadingSuite" />
+    <ReadingSuiteSelector
+      :suite-mode-selector-open="suiteModeSelectorOpen" :suite-flow-options="suiteFlowOptions"
+      :selected-suite-flow-mode="selectedSuiteFlowMode" :suite-frequency-options="suiteFrequencyOptions"
+      :busy="creatingSuite" :error="suiteError"
+      v-model:selected-suite-frequency-scope="selectedSuiteFrequencyScope" v-model:source-scope="suiteSourceScope"
+      @close-suite-mode-selector="closeSuiteModeSelector" @select-suite-flow-mode="selectSuiteFlowMode"
+    />
 
     <div
       id="fullscreen-clock-overlay"
@@ -221,7 +220,7 @@ import ReadingBrowsePanel from '@/modules/practice-reading/components/ReadingBro
 import ReadingMoreToolsPanel from '@/modules/practice-reading/components/ReadingMoreToolsPanel.vue'
 import DashboardOverview from '@/modules/dashboard/components/DashboardOverview.vue'
 import { formatTodayLabel } from '@/modules/dashboard/dashboardCore.js'
-import SuiteComposer from '@/modules/practice-reading/components/SuiteComposer.vue'
+import ReadingSuiteSelector from '@/modules/practice-reading/components/ReadingSuiteSelector.vue'
 import { suiteWorkflow } from '@/api/suite-workflow.js'
 import {
   buildBrowseTitle,
@@ -276,15 +275,16 @@ const frequencyFilters = [
 ]
 
 const suiteFlowOptions = [
-  { value: 'simulation', label: '模拟模式', description: '贴近官方机考' },
-  { value: 'classic', label: '经典模式', description: '自动跳转' },
-  { value: 'stationary', label: '驻足模式', description: '提交后停留回看' }
+  { value: 'simulation', label: '模拟模式', description: '60 分钟 · 自由切篇 · 整套交卷' },
+  { value: 'classic', label: '经典模式', description: '正计时 · 逐篇提交 · 自动继续' },
+  { value: 'stationary', label: '驻足模式', description: '正计时 · 提交后回顾 · 手动继续' }
 ]
 
 const suiteFrequencyOptions = [
   { value: 'high_medium', label: '高频 + 次高频' },
   { value: 'high', label: '仅高频' },
-  { value: 'all', label: '全部频率（默认）' }
+  { value: 'all', label: '全部频率（默认）' },
+  { value: 'custom', label: '自由组卷' }
 ]
 
 const customSuiteCategories = ['P1', 'P2', 'P3']
@@ -316,17 +316,14 @@ const suiteModeSelectorOpen = ref(false)
 const selectedSuiteFlowMode = ref(resolveSuitePreference().flowMode)
 const selectedSuiteFrequencyScope = ref(resolveSuitePreference().frequencyScope)
 const customSuiteDraft = ref(null)
-const preparedSuite = ref(null)
 const suiteSourceScope = ref('all')
 const customSuiteSource = ref('all')
-const activeSuites = ref([])
 const activeEndless = ref([])
 const endlessLoadError = ref('')
 const loadingActiveEndless = ref(false)
 const endlessCancelErrors = ref({})
 const endingEndless = ref(false)
-let suiteCreateKey = ''
-let suiteSelectionMode = 'random'
+let pendingSuiteStart = null
 const readingAssets = ref([])
 // Counts are only real once the index has been read; until then they are unknown, not zero.
 const libraryLoaded = ref(false)
@@ -441,7 +438,6 @@ onMounted(async () => {
   selectedSuiteFlowMode.value = suitePreference.flowMode
   selectedSuiteFrequencyScope.value = suitePreference.frequencyScope
   suiteSourceScope.value = preferences.get('suite_source_scope', 'all')
-  suiteWorkflow.active().then(items => { activeSuites.value = items }).catch(failure => { suiteError.value = failure.message })
   void loadActiveEndless()
   onlineReadingSuite.list().then(items => {
     activeOnlineSuites.value = items.filter(item => item.status !== 'completed')
@@ -868,6 +864,7 @@ function openSuiteModeSelector(event) {
   const preference = resolveSuitePreference()
   selectedSuiteFlowMode.value = preference.flowMode
   selectedSuiteFrequencyScope.value = preference.frequencyScope
+  suiteError.value = ''
   suiteModeSelectorOpen.value = true
 }
 
@@ -876,11 +873,16 @@ function closeSuiteModeSelector() {
   suiteModeSelectorOpen.value = false
 }
 
+function selectSuiteFlowMode(flowMode) {
+  if (creatingSuite.value) return
+  selectedSuiteFlowMode.value = flowMode
+  if (selectedSuiteFrequencyScope.value === 'custom') return startCustomSuiteSelection()
+  return startReadingSuite()
+}
+
 function startCustomSuiteSelection() {
-  suiteSelectionMode = 'custom'
   if (!customSuiteDraft.value) customSuiteSource.value = suiteSourceScope.value
   customSuiteDraft.value ||= { pickedByCategory: {} }
-  preparedSuite.value = null
   suiteModeSelectorOpen.value = false
   suiteError.value = ''
   selectedCategory.value = 'all'
@@ -892,43 +894,19 @@ function selectCustomSuiteAsset(asset) {
   if (!customSuiteDraft.value || !isSuiteCandidate(asset)) return
   const category = asset.category
   customSuiteDraft.value = { pickedByCategory: { ...customSuitePickedByCategory.value, [category]: asset } }
-  preparedSuite.value = null
 }
 
 function removeCustomSuiteAsset(category) {
   const pickedByCategory = { ...customSuitePickedByCategory.value }
   delete pickedByCategory[category]
   customSuiteDraft.value = { pickedByCategory }
-  preparedSuite.value = null
-}
-
-async function prepareComposition(sequence = []) {
-  if (creatingSuite.value) return
-  creatingSuite.value = true
-  suiteError.value = ''
-  try {
-    preparedSuite.value = await suiteWorkflow.prepare({
-      sequence: sequence.map(assetId => ({ assetId })),
-      frequencyScope: sequence.length ? 'all' : selectedSuiteFrequencyScope.value,
-      sourceScope: sequence.length ? 'all' : suiteSourceScope.value
-    })
-    suiteCreateKey = `suite-start-${crypto.randomUUID()}`
-    suiteModeSelectorOpen.value = true
-  } catch (failure) { suiteError.value = failure?.message || String(failure) }
-  finally { creatingSuite.value = false }
-}
-
-async function prepareRandomSuite() {
-  suiteSelectionMode = 'random'
-  await prepareComposition()
 }
 
 async function confirmCustomSuiteSelection() {
   if (!customSuiteReady.value || creatingSuite.value) return
-  suiteSelectionMode = 'custom'
   const picked = customSuiteCategories.map(part => customSuitePickedByCategory.value[part])
   if (!picked.some(asset => asset.provider === 'jiufen')) {
-    await prepareComposition(picked.map(asset => asset.id))
+    await startReadingSuite(picked.map(asset => ({ assetId: asset.id })))
     return
   }
   const selections = picked.map(asset => ({
@@ -955,40 +933,48 @@ async function confirmCustomSuiteSelection() {
   }
 }
 
-function backToSuiteSelection() {
-  preparedSuite.value = null
-  if (suiteSelectionMode === 'custom') suiteModeSelectorOpen.value = false
-}
-
 function cancelCustomSuiteSelection() {
   customSuiteDraft.value = null
-  preparedSuite.value = null
   selectedCategory.value = 'all'
   selectedType.value = 'all'
 }
 
-async function startReadingSuite() {
-  if (!preparedSuite.value || creatingSuite.value) return
+async function startReadingSuite(sequence = []) {
+  if (creatingSuite.value) return
   creatingSuite.value = true
   suiteError.value = ''
+  const flowMode = selectedSuiteFlowMode.value
+  const selectionMode = sequence.length ? 'custom' : 'random'
+  const frequencyScope = sequence.length ? 'all' : selectedSuiteFrequencyScope.value
+  const sourceScope = sequence.length ? 'all' : suiteSourceScope.value
+  const identity = JSON.stringify({ flowMode, frequencyScope, sourceScope, sequence })
   try {
+    if (pendingSuiteStart?.identity !== identity) {
+      const prepared = await suiteWorkflow.prepare({ sequence, frequencyScope, sourceScope })
+      pendingSuiteStart = { identity, prepared, key: `suite-start-${crypto.randomUUID()}` }
+    }
+    const { prepared, key } = pendingSuiteStart
     const suite = await suiteWorkflow.start({
-      flowMode: selectedSuiteFlowMode.value,
-      frequencyScope: suiteSelectionMode === 'custom' ? 'all' : selectedSuiteFrequencyScope.value,
-      sourceScope: suiteSelectionMode === 'custom' ? 'all' : suiteSourceScope.value,
-      selectionMode: suiteSelectionMode,
-      sequence: preparedSuite.value.sequence,
-      fingerprints: Object.fromEntries(preparedSuite.value.passages.map(p => [p.assetId, p.fingerprint])),
-      idempotencyKey: `${suiteCreateKey}:${selectedSuiteFlowMode.value}`
+      flowMode, frequencyScope, sourceScope, selectionMode,
+      sequence: prepared.sequence,
+      fingerprints: Object.fromEntries(prepared.passages.map(p => [p.assetId, p.fingerprint])),
+      idempotencyKey: key
     })
-    persistSuitePreference({ flowMode: selectedSuiteFlowMode.value, frequencyScope: selectedSuiteFrequencyScope.value })
+    persistSuitePreference({ flowMode, frequencyScope: selectedSuiteFrequencyScope.value })
     preferences.set('suite_source_scope', suiteSourceScope.value)
-    await router.push({ name: 'PracticeReading', params: { assetId: suite.sequence[0].assetId }, query: { suiteSessionId: suite.sessionId, suiteStart: '1' } })
+    await router.push({
+      name: 'PracticeReading', params: { assetId: suite.sequence[0].assetId },
+      query: { suiteSessionId: suite.sessionId, suiteStart: '1', suiteRepeated: prepared.repeatedCategories?.join(',') || undefined }
+    })
     customSuiteDraft.value = null
-    preparedSuite.value = null
+    pendingSuiteStart = null
     suiteModeSelectorOpen.value = false
-  } catch (failure) { suiteError.value = failure?.message || String(failure) }
-  finally { creatingSuite.value = false }
+  } catch (failure) {
+    if (failure?.code === 'modes.error') pendingSuiteStart = null
+    suiteError.value = failure?.message || String(failure)
+  } finally {
+    creatingSuite.value = false
+  }
 }
 
 async function viewPdf(asset) {

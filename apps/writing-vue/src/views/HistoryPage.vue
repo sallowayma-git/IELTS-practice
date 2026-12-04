@@ -28,6 +28,7 @@
       <HistoryTrends
         :series-list="trendSeries"
         :records="scopeReady ? scope.records : []"
+        :online-suites="onlineSuites"
         :history-activity="view.activity"
         :revision="criteriaRevision"
         :criteria="scopeCriteria"
@@ -188,11 +189,11 @@
       />
 
       <nav v-if="total > PAGE_SIZE" class="history-pagination" aria-label="分页">
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page <= 1" @click="update({ page: view.page - 1 })">‹ 上一页</button>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page <= 1" @click="update({ page: view.page - 1 })"><DoodleIcon name="left" tone="sky" /> 上一页</button>
         <span class="history-pagination__dot" aria-hidden="true">·</span>
         <span class="history-pagination__info t-num" aria-current="page">{{ view.page }} / {{ totalPages }}</span>
         <span class="history-pagination__dot" aria-hidden="true">·</span>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page >= totalPages" @click="update({ page: view.page + 1 })">下一页 ›</button>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page >= totalPages" @click="update({ page: view.page + 1 })">下一页 <DoodleIcon name="right" /></button>
       </nav>
 
       <HistoryDeleteDialog
@@ -209,6 +210,7 @@
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi } from '@/api/client.js'

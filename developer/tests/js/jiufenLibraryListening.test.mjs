@@ -261,7 +261,11 @@ test('shared question navigation supports all four listening Parts and keeps rea
     hasAnswer: id => id === 'q1', isMarked: () => false, reviewMode: false,
     sections: [1, 2, 3, 4].map(section => ({ section, questionIds: section === 4 ? ['q1', 'q2'] : [] }))
   }
-  const evaluate = props => new Function('defineProps', 'defineEmits', 'computed', 'ref', `${source}; return { partSections, activePartKey }`)(() => props, () => {}, computed, ref)
+  const evaluate = props => {
+    const noop = () => {}
+    return new Function('defineProps', 'defineEmits', 'computed', 'ref', 'onMounted', 'onBeforeUnmount', 'watch',
+      `${source}; return { partSections, activePartKey }`)(() => props, noop, computed, ref, noop, noop, noop)
+  }
   const result = evaluate(props)
   assert.equal(result.activePartKey.value, 'p4')
   assert.equal(result.partSections.value.length, 4)
@@ -348,7 +352,7 @@ function readingReviewHarness() {
     unavailableVersion:ref(false),previousVersionRecord:ref(null),
     readerProgressError:ref(''),readerProgressMessage:ref(''),suiteSession:ref(null),endlessNextAssetId:ref(''),
     materialMode:ref(false),vocabularySourceMode:ref(false),isEndlessMode:ref(false),isMemorizeMode:ref(false),activeSuiteSessionId:ref(''),
-    activeEndlessSessionId:ref(''),loading:ref(false),submitting:ref(false),leaving:ref(false),
+    activeEndlessSessionId:ref(''),loading:ref(false),submitting:ref(false),leaving:ref(false),suiteSwitchAssetId:ref(''),
     readingPassagePane:ref(null),highlightSnapshot:ref([]),RESTORED_ANNOTATION_KINDS:[],
     normalizeLegacyMemorizeQuery:()=>false,isTauriRuntime:()=>true,nextTick:async()=>{},getTextNodes:()=>[],
     readRouteQueryValue:key=>context.route.query[key],
@@ -366,7 +370,7 @@ function readingReviewHarness() {
     'ensureMemorizeSession','syncDomAnswers','restoreHighlightsFromRecords','applyMemorizeStudyLayer','setPracticeTimerElapsedSeconds',
     'hydrateReadingCoachFromSubmission','restoreSubmittedMetadata','restoreSubmittedViewport']) context[name]=noop
   const mode = functionSource('const replaySessionId = computed(', '\nconst {\n  answeredCount,')
-  const canSubmit = functionSource('const canSubmit = computed(', '\nconst canSnapshot =')
+  const canSubmit = functionSource('const canSubmit = computed(', '\nconst canRecycleSubmittedAttempt =')
   const code = [mode,canSubmit,functionSource('async function loadAsset()', '\nwatch('),
     functionSource('async function loadSubmittedSession(', '\nasync function hydrateOpenDraft('),
     functionSource('function fillCorrectAnswersFromPayload(', '\nasync function loadReadingCoachPreference(')]

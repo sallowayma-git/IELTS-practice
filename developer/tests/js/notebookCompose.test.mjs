@@ -11,8 +11,10 @@ import {
   journalDaysFromJobs,
   journalWindow,
   nextPractice,
+  notebookMoodSample,
   practiceLead,
   previousPracticedDay,
+  recentNotebookMood,
   rememberedSentences,
   streakLength,
   weekdayName
@@ -39,6 +41,25 @@ import {
   writingView
 } from '../../../apps/writing-vue/src/modules/notebook/insight.js'
 import { dayMood } from '../../../apps/writing-vue/src/components/mascot/moodFor.js'
+
+test('notebook mood averages only comparable practice in the entry date window', () => {
+  const sample = (trend) => notebookMoodSample({ facts: {
+    attemptsCount: 1, skillDeltas: [{ skillKey: 'reading.tfng', delta: 0.3, trend }]
+  } })
+  assert.equal(sample(undefined), null, 'old raw deltas do not count as comparisons')
+  assert.equal(notebookMoodSample({ facts: { attemptsCount: 0 } }), null)
+  const samples = new Map([
+    ['2026-10-11', sample('down')],
+    ['2026-10-12', sample('up')],
+    ['2026-10-14', sample('up')],
+    ['2026-10-16', sample('down')],
+    ['2026-10-17', sample('down')]
+  ])
+  const mood = recentNotebookMood('2026-10-16', samples, 2)
+  assert.deepEqual(mood, { up: 1 / 3, down: 0, streak: 2 })
+  assert.equal(dayMood({ mood }), 'joyful')
+  assert.equal(dayMood({ mood: recentNotebookMood('2026-10-17', samples) }), 'focused')
+})
 
 // ----- v2 days: a richer host that reports per-kind baselines and a writing report
 const UP_DAY = {

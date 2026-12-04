@@ -169,10 +169,7 @@
 
 .runified.listening-exam .candidate-details { min-width: 0; }
 .runified.listening-exam .listening-exam__back {
-  margin: 0 16px;
-  color: var(--ink);
-  font-size: 14px;
-  white-space: nowrap;
+  text-decoration: none;
 }
 
 .runified.listening-exam .listening-exam__workspace {
@@ -276,8 +273,6 @@
   padding: 24px 24px 48px;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
 }
 .runified.listening-exam:not(.is-review) .listening-exam__pane-body {
   padding: 28px max(32px, calc((100% - 1040px) / 2)) 48px;

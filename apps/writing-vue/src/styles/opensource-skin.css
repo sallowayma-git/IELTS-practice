@@ -21,6 +21,17 @@
   background: var(--anth-accent-soft);
 }
 
+.atlas-paper :is(.notebook-page, .notebook-sheet-backdrop),
+.atlas-paper.notebook-sheet-backdrop {
+  --nb-ink: #1E1A16;
+  --nb-tomato: #E0643A;
+  --nb-mustard: var(--accent-mustard);
+  --nb-mint: var(--accent-olive);
+  --nb-pink: var(--accent-pink);
+  --nb-sky: var(--accent-sky);
+  --nb-cream: #FFF8EA;
+}
+
 .atlas-paper :is(h1, h2, h3, .heading-serif) {
   color: var(--anth-ink-strong);
   font-family: var(--anth-font-serif);
