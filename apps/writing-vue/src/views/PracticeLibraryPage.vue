@@ -50,10 +50,6 @@
 
     <div class="library-body">
     <JiufenDrafts channel="reading" />
-    <section v-if="activeSuites.length" class="surface" style="padding:16px" aria-label="未完成套题">
-      <strong>继续套题</strong>
-      <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="resumeSuiteRoute(session)">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
-    </section>
     <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" aria-label="未完成无尽练习">
       <strong>未完成的无尽练习</strong>
       <p v-if="endlessLoadError" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">重试读取</button></p>
@@ -322,7 +318,6 @@ const selectedSuiteFrequencyScope = ref(resolveSuitePreference().frequencyScope)
 const customSuiteDraft = ref(null)
 const suiteSourceScope = ref('all')
 const customSuiteSource = ref('all')
-const activeSuites = ref([])
 const activeEndless = ref([])
 const endlessLoadError = ref('')
 const loadingActiveEndless = ref(false)
@@ -443,7 +438,6 @@ onMounted(async () => {
   selectedSuiteFlowMode.value = suitePreference.flowMode
   selectedSuiteFrequencyScope.value = suitePreference.frequencyScope
   suiteSourceScope.value = preferences.get('suite_source_scope', 'all')
-  suiteWorkflow.active().then(items => { activeSuites.value = items }).catch(failure => { suiteError.value = failure.message })
   void loadActiveEndless()
   onlineReadingSuite.list().then(items => {
     activeOnlineSuites.value = items.filter(item => item.status !== 'completed')
@@ -877,17 +871,6 @@ function openSuiteModeSelector(event) {
 function closeSuiteModeSelector() {
   if (creatingSuite.value) return
   suiteModeSelectorOpen.value = false
-}
-
-function resumeSuiteRoute(session) {
-  const current = session.sequence.find(entry => entry.index === session.currentIndex)
-  if (!current?.assetId || current.status === 'submitted' || session.sequence.some(entry => entry.assetVersionUnavailable)) {
-    return { name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }
-  }
-  return {
-    name: 'PracticeReading', params: { assetId: current.assetId },
-    query: { suiteSessionId: session.sessionId, suiteContinue: '1' }
-  }
 }
 
 function selectSuiteFlowMode(flowMode) {
