@@ -3,7 +3,11 @@
        practice fills the section matching the asset category; the other two
        keep their placeholder totals and render as inactive strips. -->
   <div class="practice-nav" :class="{ 'suite-part-nav': partSummaries }" data-unified-practice-nav>
-    <div ref="sectionsEl" class="part-nav-sections">
+    <component
+      :is="partSummaries ? 'div' : PassageSections"
+      :ref="partSummaries ? 'sectionsEl' : undefined"
+      :class="partSummaries ? 'part-nav-sections' : undefined"
+    >
       <section
         v-for="part in partSections"
         :key="part.key"
@@ -73,7 +77,7 @@
           </div>
         </div>
       </section>
-    </div>
+    </component>
     <div class="nav-controls-right">
       <button
         v-if="showExit && !reviewMode"
@@ -116,6 +120,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import QuestionFlag from './QuestionFlag.vue'
+
+const PassageSections = (_, { slots }) => slots.default()
 
 const props = defineProps({
   questionOrder: { type: Array, default: () => [] },
@@ -264,7 +270,6 @@ const partSections = computed(() => (
 </script>
 
 <style scoped>
-.part-nav-sections { display: contents; }
 .suite-part-nav .part-nav-sections { position: relative; display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .runified .suite-part-nav .part-nav-section { flex: 1 0 auto; min-width: max-content; gap: 6px; padding: 4px 5px; }
 .runified .suite-part-nav .part-nav-section:not(.active) .part-nav-info { position: static; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; }
