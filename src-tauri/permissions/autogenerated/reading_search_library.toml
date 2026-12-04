@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reading-search-library"
+description = "Enables the reading_search_library command without any pre-configured scope."
+commands.allow = ["reading_search_library"]
+
+[[permission]]
+identifier = "deny-reading-search-library"
+description = "Denies the reading_search_library command without any pre-configured scope."
+commands.deny = ["reading_search_library"]

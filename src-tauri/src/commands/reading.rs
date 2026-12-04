@@ -4,6 +4,7 @@ use ielts_domain::domain::Activity;
 use ielts_domain::dto::CommandResponse;
 use ielts_domain::ErrorEnvelope;
 use tauri::State;
+use std::sync::OnceLock;
 
 use crate::app::state::AppDb;
 use ielts_db::{
@@ -33,6 +34,34 @@ pub fn reading_list_assets(db: State<'_, AppDb>) -> CommandResponse<Vec<AssetInd
     }
 }
 
+#[tauri::command]
+pub async fn reading_search_library(
+    db: State<'_, AppDb>,
+    query: String,
+) -> Result<CommandResponse<Vec<ielts_db::reading_browse_search::ReadingBrowseHit>>, ErrorEnvelope> {
+    use ielts_db::reading_browse_search::{search_reading_browser, ReadingBrowseIndex};
+    static INDEX: std::sync::OnceLock<Option<ReadingBrowseIndex>> = std::sync::OnceLock::new();
+    let path = db.path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let index = INDEX.get_or_init(|| {
+            serde_json::from_slice(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/reading-browse-index.json"
+            )))
+            .ok()
+        });
+        let conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::read_only(path))?;
+        let snapshot = conn.unchecked_transaction()?;
+        search_reading_browser(&snapshot, index.as_ref(), &query)
+    })
+    .await;
+    Ok(match result {
+        Ok(Ok(hits)) => CommandResponse::success(hits),
+        Ok(Err(error)) => CommandResponse::failure(map_err(error)),
+        Err(error) => CommandResponse::failure(map_err(ielts_db::DbError::Message(error.to_string()))),
+    })
+}
+
 /// Rust owns random Reading practice selection; Vue receives only the chosen id.
 #[tauri::command]
 pub fn reading_pick_practice_asset(
@@ -41,6 +70,37 @@ pub fn reading_pick_practice_asset(
 ) -> CommandResponse<PickedReadingPracticeAsset> {
     match db.with_conn(|conn| pick_reading_practice_asset(conn, &cmd)) {
         Ok(value) => CommandResponse::success(value),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+fn bundled_reading_similarity_index() -> &'static ielts_db::ReadingSimilarityIndex {
+    static INDEX: OnceLock<ielts_db::ReadingSimilarityIndex> = OnceLock::new();
+    INDEX.get_or_init(|| {
+        serde_json::from_slice(include_bytes!(concat!(env!("OUT_DIR"), "/reading-similarity.json")))
+            .expect("build generated the offline reading neighbors")
+    })
+}
+
+pub(crate) fn similar_practice(
+    conn: &rusqlite::Connection,
+    asset_id: &str,
+    expected_revision: Option<&str>,
+) -> ielts_db::DbResult<ielts_domain::ReadingSimilarPracticeResult> {
+    ielts_db::reading_similar_practice(conn, asset_id, expected_revision, bundled_reading_similarity_index())
+}
+
+#[tauri::command]
+pub fn reading_get_similar_practice(
+    db: State<'_, AppDb>,
+    attempt_id: String,
+) -> CommandResponse<ielts_domain::ReadingSimilarPracticeResult> {
+    match db.with_conn(|conn| {
+        ielts_db::reading_similarity::reading_similar_practice_for_attempt(
+            conn, &attempt_id, bundled_reading_similarity_index(),
+        )
+    }) {
+        Ok(result) => CommandResponse::success(result),
         Err(error) => CommandResponse::failure(map_err(error)),
     }
 }

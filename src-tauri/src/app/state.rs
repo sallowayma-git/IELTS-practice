@@ -114,6 +114,24 @@ impl AppDb {
         f(&guard)
     }
 
+    /// Exercise search reads installed payloads using an independent snapshot
+    /// so it does not hold the shared practice connection.
+    pub(crate) async fn search_practice_library(
+        &self,
+        query: ielts_domain::SearchPracticeLibraryQuery,
+    ) -> DbResult<ielts_domain::PracticeLibrarySearchResult> {
+        let path = self.path.clone();
+        tokio::task::spawn_blocking(move || {
+            let conn = open_connection(&DbOpenOptions::read_only(path))?;
+            let snapshot = conn.unchecked_transaction()?;
+            let result = ielts_db::search_practice_library(&snapshot, &query)?;
+            snapshot.commit()?;
+            Ok(result)
+        })
+        .await
+        .map_err(|_| ielts_db::DbError::Message("practice library search worker stopped".into()))?
+    }
+
     #[cfg(test)]
     pub(crate) fn from_test_connection(conn: rusqlite::Connection, path: PathBuf) -> Self {
         Self {

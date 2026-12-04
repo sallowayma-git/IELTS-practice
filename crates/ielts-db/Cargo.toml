@@ -24,12 +24,25 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dom_query = "0.27"
 sha2 = "0.10"
 hex = "0.4"
 tracing = "0.1"
 regex = "1"
 keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native", "linux-native"] }
 base64 = "0.22"
+
+[[test]]
+name = "practice_library_search"
+path = "../../developer/tests/rust/practice_library_search.rs"
+
+[[test]]
+name = "reading_browse_search"
+path = "../../developer/tests/rust/reading_browse_search.rs"
+
+[[test]]
+name = "practice_reading_similarity"
+path = "../../developer/tests/rust/practice_reading_similarity.rs"
 
 [[bench]]
 name = "m2_1_projection"

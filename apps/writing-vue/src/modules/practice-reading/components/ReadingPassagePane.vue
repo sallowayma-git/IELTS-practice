@@ -2,7 +2,8 @@
   <main id="left" ref="pane" class="pane reading-pane passage-panel">
     <p v-if="materialError" data-study-extra role="alert">{{ materialError }} <button type="button" class="btn-text" @click="$emit('retry-material')">重试</button></p>
     <article class="reading-html passage-html" ref="original">
-      <section v-for="block in safeBlocks" :key="block.blockId" :data-block-id="block.blockId" class="passage-block" v-html="block.html" />
+      <section v-for="(block, index) in safeBlocks" :key="block.blockId" :data-block-id="block.blockId"
+        :data-reading-search-block-id="readingSearchId(block.blockId, index)" class="passage-block" v-html="block.html" />
     </article>
     <details v-if="material?.parts?.length" class="reading-html study-translations" data-study-transcript data-study-extra>
       <summary>{{ $slots['sentence-actions'] ? '逐句翻译与收藏' : '逐句翻译' }}</summary>
@@ -42,6 +43,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { mountPassageNotes } from '../passageNotes.js'
+import { readingSearchId } from '../readingSearchFocus.js'
 
 const props = defineProps({
   passageBlocks: { type: Array, default: () => [] },

@@ -168,6 +168,12 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+    if (to.name === 'PracticeLibrary') {
+        const view = Array.isArray(to.query.view) ? to.query.view[0] : to.query.view
+        if (view === 'practice' || view === 'records') {
+            return { name: 'History', query: { activity: 'reading' }, replace: true }
+        }
+    }
     if (to.name === 'Evaluating' || to.name === 'Result') {
         const sessionId = String(to.params.sessionId || '').trim()
         if (!isValidSessionId(sessionId)) {

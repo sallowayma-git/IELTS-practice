@@ -104,6 +104,8 @@
       :error="error"
       :suite-error="suiteError"
       :loading="loading"
+      :search-pending="searchPending"
+      :search-unavailable="searchUnavailable"
       :filtered-reading-assets="filteredReadingAssets"
       :custom-suite-draft="customSuiteDraft"
       :custom-suite-current-category="customSuiteCurrentCategory"
@@ -230,7 +232,7 @@ import { useReadingLibrary } from '@/modules/practice-reading/useReadingLibrary'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { cancelEndless, createEndless, createMemorize, listActiveEndless } from '@/api/modes-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
-import { getReadingPdfDataUrl, pickReadingPracticeAsset } from '@/api/reading-repository.js'
+import { getReadingPdfDataUrl, pickReadingPracticeAsset, searchReadingLibrary } from '@/api/reading-repository.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -290,6 +292,10 @@ const frequencyFilter = ref('all')
 const hotlistOnly = ref(false)
 const keyword = ref('')
 const sortMode = ref('default')
+const searchHits = ref([])
+const searchPending = ref(false)
+const searchUnavailable = ref(false)
+const searchQuery = computed(() => keyword.value.trim().replace(/\s+/g, ' '))
 const browsePreferencePanelOpen = ref(false)
 const browseRememberPosition = ref(readBrowseRememberPosition())
 const clockOpen = ref(false)
@@ -355,20 +361,53 @@ const suiteCandidates = computed(() => {
   return local.filter(asset => source === 'all' || asset.sourceKind === source)
 })
 
+const browseCards = computed(() => customSuiteDraft.value
+  ? suiteCandidates.value.filter(isSuiteCandidate)
+  : [...mergedBrowseAssets.value, ...readerCards.value, ...examCards.value]
+      .filter(card => matchesReadingSource(card, sourceFilter.value)))
+const canSearchOffline = computed(() => browseCards.value.some(card => !card.provider))
+
+watch([activeView, searchQuery, canSearchOffline], ([view, query, offline], _, onCleanup) => {
+  searchHits.value = []
+  searchUnavailable.value = false
+  searchPending.value = view === 'browse' && Boolean(query) && offline
+  if (!searchPending.value) return
+
+  let current = true
+  const timer = setTimeout(async () => {
+    try {
+      const hits = await searchReadingLibrary(query)
+      if (current) searchHits.value = hits
+    } catch {
+      if (current) searchUnavailable.value = true
+    } finally {
+      if (current) searchPending.value = false
+    }
+  }, 160)
+  onCleanup(() => {
+    current = false
+    clearTimeout(timer)
+  })
+})
+
 const filteredReadingAssets = computed(() => {
-  const cards = customSuiteDraft.value
-    ? suiteCandidates.value.filter(isSuiteCandidate)
-    : [...mergedBrowseAssets.value, ...readerCards.value, ...examCards.value]
-      .filter(card => matchesReadingSource(card, sourceFilter.value))
-  return filterReadingAssets(cards, {
+  const eligible = filterReadingAssets(browseCards.value, {
     questionKind: questionKind.value,
-    keyword: keyword.value,
     selectedType: selectedType.value,
     selectedCategory: selectedCategory.value,
     frequencyFilter: frequencyFilter.value,
     hotlistOnly: hotlistOnly.value,
     sortMode: sortMode.value
   })
+  if (!searchQuery.value) return eligible
+  const metadataMatches = new Set(filterReadingAssets(eligible, { keyword: searchQuery.value }).map(asset => asset.id))
+  const hits = new Map(searchHits.value.map(hit => [hit.assetId, hit]))
+  const assets = eligible
+    .filter(asset => metadataMatches.has(asset.id) || (!asset.provider && hits.has(asset.id)))
+    .map(asset => ({ ...asset, librarySearchHit: !asset.provider ? hits.get(asset.id) : undefined }))
+  if (sortMode.value !== 'default' || hotlistOnly.value) return assets
+  const ranks = new Map(searchHits.value.map((hit, index) => [hit.assetId, index]))
+  return assets.sort((left, right) => (ranks.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(right.id) ?? Number.MAX_SAFE_INTEGER))
 })
 
 const htmlAssetCount = computed(() => readingAssets.value.filter(hasReadingPracticePayload).length)
@@ -454,16 +493,9 @@ async function loadAssets() {
   }
 }
 
-// Old deep links into the reading record tab land on the unified history page.
-const LEGACY_RECORD_VIEWS = new Set(['practice', 'records'])
-
 function syncViewFromRoute() {
   // No view query is the overview — the top nav's 总览 link drops the query.
   const view = (Array.isArray(route.query.view) ? route.query.view[0] : route.query.view) || 'overview'
-  if (LEGACY_RECORD_VIEWS.has(view)) {
-    router.replace({ name: 'History', query: { activity: 'reading' } }).catch(() => {})
-    return
-  }
   if (view === 'settings') {
     // The reading data tools moved into the global settings page.
     openReadingDataSettings()
@@ -616,9 +648,17 @@ function startReading(asset) {
     return
   }
   saveBrowsePosition(asset)
+  const hit = asset.librarySearchHit
+  const query = hit && hit.locator !== 'title' ? {
+    focusSearch: hit.locator,
+    focusText: hit.matchText,
+    focusExcerpt: hit.excerpt,
+    focusRevision: hit.revision
+  } : undefined
   router.push({
     name: 'PracticeReading',
-    params: { assetId: asset.id }
+    params: { assetId: asset.id },
+    ...(query ? { query } : {})
   })
 }
 

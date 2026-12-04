@@ -14,6 +14,21 @@ const BUILD_HINT: &str = "run developer/tests/ci/build_agent_runtime_sidecar.py"
 fn main() {
     let target = env::var("TARGET").expect("Cargo TARGET is required");
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let reading_pack = manifest_dir.join("../assets/resource-pack/reading");
+    println!("cargo:rerun-if-changed={}", reading_pack.display());
+    let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo OUT_DIR is required"));
+    ielts_db::reading_browse_search::build_reading_browse_index(
+        &reading_pack,
+        &output.join("reading-browse-index.json"),
+    )
+    .expect("prepare bundled reading search index");
+    let similarity = ielts_db::build_reading_similarity_index(&reading_pack)
+        .expect("prepare offline reading neighbors");
+    fs::write(
+        output.join("reading-similarity.json"),
+        serde_json::to_vec(&similarity).expect("serialize offline reading neighbors"),
+    )
+    .expect("write offline reading neighbors");
     let binaries = manifest_dir.join("binaries");
     let hash_path = binaries.join(format!("ielts-agent-runtime-{target}.sha256"));
     let executable_suffix = if target.contains("windows") { ".exe" } else { "" };
