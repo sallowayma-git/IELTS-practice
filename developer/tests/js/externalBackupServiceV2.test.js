@@ -458,7 +458,7 @@ async function testBindingWritesVerifiedV2Snapshots() {
     assert.equal(result.directoryName, 'atlas-backups');
     assert.equal(result.writeResult.success, true);
     assert.ok(harness.directory.files.has('ielts-atlas-backup-latest.json'));
-    assert.ok(Array.from(harness.directory.files.keys()).some((name) => /^ielts-atlas-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name)));
+    assert.match(result.writeResult.generationFilename, /^ielts-atlas-backup-\d{4}-\d{2}-\d{2}-s\d{16}\.json$/);
 
     const latest = JSON.parse(harness.directory.files.get('ielts-atlas-backup-latest.json'));
     assert.equal(latest.format, 'ielts-atlas-data-v2');
@@ -574,16 +574,38 @@ async function testRestoreUsesNewerAutosaveAfterLatestWriteFails() {
     await harness.service.bindDirectory({ writeNow: true });
     const originalLatest = harness.directory.files.get(latestName);
     const newer = makeSnapshot('study-revision-survives', 'light');
-    newer.createdAt = '2026-07-26T00:01:00.000Z';
+    newer.createdAt = '2026-07-25T23:55:00.000Z';
     harness.setSnapshot(newer);
     harness.service.markDirty();
     harness.directory.state.failWritesFor.add(latestName);
 
     assert.equal((await harness.service.flushSilentlyIfPermitted()).reason, 'write_error');
     assert.equal(harness.directory.files.get(latestName), originalLatest);
-    assert.deepEqual(JSON.parse(harness.directory.files.get('ielts-atlas-backup-autosave.json')), newer);
+    assert.equal(JSON.parse(harness.directory.files.get('ielts-atlas-backup-autosave.json')).checksum, newer.checksum);
     assert.equal((await harness.service.restoreFromLatest({ confirmed: true })).success, true);
     assert.equal(harness.calls.preview[0].payload.checksum, newer.checksum);
+}
+
+async function testRestoreKeepsSuccessfulRollingBackupAfterClockMovesBack() {
+    const harness = createHarness({ snapshot: { ...makeSnapshot('archive-before-clock-change'), createdAt: '2026-07-26T12:05:00Z' } });
+    await harness.ready();
+    await harness.service.bindDirectory({ writeNow: true });
+    const saved = { ...makeSnapshot('rolling-after-clock-change'), createdAt: '2026-07-26T12:00:00Z' };
+    harness.setSnapshot(saved);
+    harness.service.markDirty();
+    assert.equal((await harness.service.flushSilentlyIfPermitted()).success, true);
+
+    const fresh = createHarness({ directory: harness.directory });
+    await fresh.ready();
+    await fresh.service.bindDirectory({ writeNow: false });
+    assert.equal((await fresh.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(fresh.calls.preview[0].payload.checksum, saved.checksum);
+
+    const next = makeSnapshot('archive-after-restore');
+    fresh.setSnapshot(next);
+    assert.equal((await fresh.service.writeNow()).success, true);
+    assert.equal((await fresh.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(fresh.calls.preview.at(-1).payload.checksum, next.checksum);
 }
 
 async function testPermissionDeniedStopsBindAndSilentFlush() {
@@ -1360,7 +1382,7 @@ async function testLatestFailureLeavesGenerationForFallbackRestore() {
     assert.equal(harness.directory.files.get('ielts-atlas-backup-latest.json'), originalLatest);
 
     const generation = Array.from(harness.directory.files.entries()).find(([filename, text]) => {
-        if (!/^ielts-atlas-backup-\d{4}-\d{2}-\d{2}(?:-\d{9})?\.json$/.test(filename)) return false;
+        if (!/^ielts-atlas-backup-\d{4}-\d{2}-\d{2}-s\d{16}\.json$/.test(filename)) return false;
         try { return JSON.parse(text).checksum === 'fnv1a-generation-survives'; }
         catch (_) { return false; }
     });
@@ -1704,6 +1726,7 @@ async function main() {
     await testPublicWriteNowRejectsWithoutCrossTabLock();
     await testCommittedDataDebouncesSilentWriteWithoutPrompt();
     await testAutomaticBackupsReuseFixedFilesAndProtectRecoveryCopy();
+    await testRestoreKeepsSuccessfulRollingBackupAfterClockMovesBack();
     await testRestoreUsesNewerAutosaveAfterLatestWriteFails();
     await testPermissionDeniedStopsBindAndSilentFlush();
     await testRestoreUsesPreviewSafetyBackupAndAtomicCommit();

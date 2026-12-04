@@ -20,7 +20,7 @@
     var V2_SCHEMA_VERSION = 2;
     var LATEST_FILENAME = 'ielts-atlas-backup-latest.json';
     var AUTOMATIC_FILENAME = 'ielts-atlas-backup-autosave.json';
-    var DATED_GENERATION_PATTERN = /^ielts-atlas-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{9}))?\.json$/;
+    var DATED_GENERATION_PATTERN = /^ielts-atlas-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{9})|-s(\d{16}))?\.json$/;
     var WRITE_DELAY_MS = 8000;
     var REMINDER_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
     var ENTRY_ID = 'external-backup-entry-btn';
@@ -53,6 +53,7 @@
             directoryName: null,
             lastWriteAt: null,
             lastChecksum: null,
+            writeSequence: 0,
             lastWriteError: null,
             awaitingRestore: false
         }
@@ -75,11 +76,16 @@
             directoryName: source.directoryName ? String(source.directoryName) : null,
             lastWriteAt: source.lastWriteAt ? String(source.lastWriteAt) : null,
             lastChecksum: source.lastChecksum ? String(source.lastChecksum) : null,
+            writeSequence: backupWriteSequence(source),
             lastWriteError: source.lastWriteError ? String(source.lastWriteError) : null,
             lastRemindedAt: source.lastRemindedAt ? String(source.lastRemindedAt) : null,
             storageIdentity: source.storageIdentity ? String(source.storageIdentity) : null,
             awaitingRestore: source.awaitingRestore === true
         };
+    }
+
+    function backupWriteSequence(value) {
+        return Number.isSafeInteger(value?.writeSequence) && value.writeSequence > 0 ? value.writeSequence : 0;
     }
 
     function getIndexedDB() {
@@ -327,6 +333,7 @@
         if (!stored || stored.format !== BACKUP_FORMAT
             || stored.schemaVersion !== snapshot.schemaVersion
             || stored.checksum !== snapshot.checksum
+            || stored.writeSequence !== snapshot.writeSequence
             || !isValidV2Snapshot(stored, snapshot.schemaVersion)) {
             throw new Error('Backup verification failed: snapshot metadata mismatch');
         }
@@ -397,6 +404,8 @@
         filenames.sort(function (left, right) {
             var leftMatch = DATED_GENERATION_PATTERN.exec(left);
             var rightMatch = DATED_GENERATION_PATTERN.exec(right);
+            var bySequence = Number(rightMatch[3] || 0) - Number(leftMatch[3] || 0);
+            if (bySequence) return bySequence;
             var leftKey = leftMatch[1] + '-' + (leftMatch[2] || '000000000');
             var rightKey = rightMatch[1] + '-' + (rightMatch[2] || '000000000');
             if (leftKey === rightKey) return right.localeCompare(left);
@@ -404,7 +413,8 @@
         });
         for (var i = 0; i < filenames.length; i += 1) {
             var payload = await readValidatedV2File(directoryHandle, filenames[i], V2_SCHEMA_VERSION);
-            if (payload) return payload;
+            var expected = DATED_GENERATION_PATTERN.exec(filenames[i])[3];
+            if (payload && (!expected || backupWriteSequence(payload) === Number(expected))) return payload;
         }
         return null;
     }
@@ -417,16 +427,6 @@
             if (error && error.name === 'NotFoundError') return false;
             throw error;
         }
-    }
-
-    function uniqueGenerationFilename(date) {
-        var time = [
-            String(date.getHours()).padStart(2, '0'),
-            String(date.getMinutes()).padStart(2, '0'),
-            String(date.getSeconds()).padStart(2, '0'),
-            String(date.getMilliseconds()).padStart(3, '0')
-        ].join('');
-        return 'ielts-atlas-backup-' + dayKey(date) + '-' + time + '.json';
     }
 
     function requireBackupApi() {
@@ -549,6 +549,13 @@
                     state.dirty = true;
                 }
 
+                // Reserve before either file write so a failed or interrupted
+                // write cannot reuse a sequence after the next page load.
+                var writeSequence = state.meta.writeSequence + 1;
+                if (!Number.isSafeInteger(writeSequence) || !await persistMeta({ writeSequence }, { ...opts, requireDurable: true })) {
+                    throw new Error('无法保存本地备份写入顺序');
+                }
+                snapshot = { ...snapshot, writeSequence };
                 var text = JSON.stringify(snapshot, null, 2);
                 var bytes;
                 if (opts.rolling === true) {
@@ -562,10 +569,9 @@
                     await writeAndVerify(state.directoryHandle, first, text, snapshot);
                     bytes = await writeAndVerify(state.directoryHandle, second, text, snapshot);
                 } else {
-                    var writeDate = new Date();
-                    generationFilename = 'ielts-atlas-backup-' + dayKey(writeDate) + '.json';
+                    generationFilename = 'ielts-atlas-backup-' + dayKey(new Date()) + '-s' + String(writeSequence).padStart(16, '0') + '.json';
                     if (await fileExists(state.directoryHandle, generationFilename)) {
-                        generationFilename = uniqueGenerationFilename(writeDate);
+                        throw new Error('本地备份归档已存在，请先恢复已有备份');
                     }
                     await writeAndVerify(state.directoryHandle, generationFilename, text, snapshot);
                     bytes = await writeAndVerify(state.directoryHandle, LATEST_FILENAME, text, snapshot);
@@ -1115,9 +1121,15 @@
         );
         var automatic = await readValidatedV2File(state.directoryHandle, AUTOMATIC_FILENAME, V2_SCHEMA_VERSION);
         var generation = await findLatestDatedGeneration(state.directoryHandle);
+        // Matching legacy rolling copies are stronger evidence than a legacy timestamp.
+        if (latest && automatic && latest.checksum === automatic.checksum
+            && ![latest, automatic, generation].some(backupWriteSequence)) return latest;
         var newest = latest;
         for (var candidate of [automatic, generation]) {
-            if (candidate && (!newest || (Date.parse(candidate.createdAt) || 0) > (Date.parse(newest.createdAt) || 0))) {
+            if (!candidate) continue;
+            var order = backupWriteSequence(candidate), currentOrder = backupWriteSequence(newest);
+            if (!newest || order > currentOrder || (!order && !currentOrder
+                && (Date.parse(candidate.createdAt) || 0) > (Date.parse(newest.createdAt) || 0))) {
                 newest = candidate;
             }
         }
@@ -1278,6 +1290,7 @@
                     }
                     var metadataPersisted = await persistMeta({
                         lastChecksum: payload && payload.checksum ? payload.checksum : state.meta.lastChecksum,
+                        writeSequence: Math.max(state.meta.writeSequence, backupWriteSequence(payload)),
                         storageIdentity: restoredIdentity,
                         lastWriteError: null,
                         awaitingRestore: false
