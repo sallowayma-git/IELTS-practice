@@ -8,7 +8,7 @@
       </div>
       <div class="suite-actions">
         <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">整套复盘</router-link>
-        <button v-if="suite?.status === 'active' && !unavailableVersion" class="btn btn-secondary" type="button" :disabled="closing || loading" @click="closeSuite">结束这套练习</button>
+        <button v-if="suite?.status === 'active' && !unavailableVersion && route.query.resolveReadingUpdate === '1'" class="btn btn-secondary" type="button" :disabled="closing || loading" @click="closeSuite">结束这套练习</button>
         <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
         <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite">
           {{ loading ? '同步中' : '刷新' }}
@@ -125,7 +125,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { practiceReadingSuite } from '@/api/practice-client.js'
 import { suiteWorkflow } from '@/api/suite-workflow.js'
 import { getOpenReadingDraft } from '@/api/reading-repository.js'
@@ -138,6 +138,7 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const route = useRoute()
 const suite = ref(null)
 const loading = ref(false)
 const error = ref('')

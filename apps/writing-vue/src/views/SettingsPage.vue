@@ -1714,7 +1714,7 @@ const readingUpdateBlockers = computed(() => updates.state.content.results.flatM
 
 function readingUpdateBlockerRoute(blocker) {
   if (blocker.mode === 'suite') {
-    return { name: 'PracticeReadingSuite', params: { sessionId: blocker.sessionId } }
+    return { name: 'PracticeReadingSuite', params: { sessionId: blocker.sessionId }, query: { resolveReadingUpdate: '1' } }
   }
   const query = blocker.mode === 'endless'
     ? { mode: 'endless', endlessSessionId: blocker.sessionId }
