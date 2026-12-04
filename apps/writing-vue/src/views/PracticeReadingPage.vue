@@ -1667,7 +1667,11 @@ async function loadAsset() {
     } else if (suiteSession.value?.workflow) {
       if (route.query.suiteContinue === '1' || route.query.suiteStart === '1') {
         startPracticeTimer()
-        const query = { ...route.query }; delete query.suiteContinue; delete query.suiteStart
+        const repeated = route.query.suiteStart === '1'
+          ? String(route.query.suiteRepeated || '').split(',').filter(category => /^P[1-3]$/.test(category))
+          : []
+        if (repeated.length) showSnapshotMessage(`${repeated.join('、')} 范围内的题目均已做过，本次含重复题。`)
+        const query = { ...route.query, suiteContinue: undefined, suiteStart: undefined, suiteRepeated: undefined }
         void router.replace({ query })
       }
     } else if (restoredTimer?.running !== false) {

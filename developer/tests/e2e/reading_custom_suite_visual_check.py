@@ -46,8 +46,8 @@ def open_custom_flow(page):
     page.goto(f"{BASE_URL}/#/?view=overview", wait_until="networkidle")
     page.wait_for_selector("[data-practice-reading-home][data-library-ready]")
     page.locator("[data-action='start-suite-mode']").click()
-    page.wait_for_selector(".suite-dialog")
-    page.locator("[data-suite-custom]").click()
+    page.locator('#suite-frequency-scope').select_option("custom")
+    page.locator('[data-suite-flow-mode="classic"]').click()
     page.wait_for_selector("#custom-suite-selection-bar")
 
 
