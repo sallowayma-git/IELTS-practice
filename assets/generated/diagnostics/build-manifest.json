@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.3.2",
-  "buildId": "sha256:57d120dc43c20c116f771717c64648c445e59d56dfad634ed79d1ec2d5569220",
+  "buildId": "sha256:4445f54fd4bccc4d6c77aabe2578917b7f7ac7094761955363402ffbaaf0fc78",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -658,7 +658,7 @@
     },
     {
       "path": "js/bundles/core-foundation.bundle.js",
-      "sha256": "e569e613204d372aedbeb6503eeed3d479f70f943afe6fa934cfe06379448ca8"
+      "sha256": "d0f0814c95ee0189b0a07174f54cbc8d8015aad2532e76d2fe2a37da614ba2dc"
     },
     {
       "path": "js/bundles/diagnostics.bundle.js",
@@ -920,67 +920,67 @@
       {
         "source": "js/core/externalBackupService.js",
         "startLine": 12411,
-        "endLine": 14372,
+        "endLine": 14388,
         "sourceStartLine": 1
       },
       {
         "source": "js/core/siteDataReset.js",
-        "startLine": 14376,
-        "endLine": 14734,
+        "startLine": 14392,
+        "endLine": 14750,
         "sourceStartLine": 1
       },
       {
         "source": "js/presentation/syncPanel.js",
-        "startLine": 14738,
-        "endLine": 15007,
+        "startLine": 14754,
+        "endLine": 15023,
         "sourceStartLine": 1
       },
       {
         "source": "js/core/practiceCore.js",
-        "startLine": 15011,
-        "endLine": 16528,
+        "startLine": 15027,
+        "endLine": 16544,
         "sourceStartLine": 1
       },
       {
         "source": "js/core/resourceCore.js",
-        "startLine": 16532,
-        "endLine": 17248,
+        "startLine": 16548,
+        "endLine": 17264,
         "sourceStartLine": 1
       },
       {
         "source": "assets/generated/reading-exams/manifest.js",
-        "startLine": 17252,
-        "endLine": 25013,
+        "startLine": 17268,
+        "endLine": 25029,
         "sourceStartLine": 1
       },
       {
         "source": "js/runtime/readingExamRegistry.js",
-        "startLine": 25017,
-        "endLine": 25054,
+        "startLine": 25033,
+        "endLine": 25070,
         "sourceStartLine": 1
       },
       {
         "source": "js/runtime/readingExplanationRegistry.js",
-        "startLine": 25058,
-        "endLine": 25095,
+        "startLine": 25074,
+        "endLine": 25111,
         "sourceStartLine": 1
       },
       {
         "source": "js/app/state-service.js",
-        "startLine": 25099,
-        "endLine": 25765,
+        "startLine": 25115,
+        "endLine": 25781,
         "sourceStartLine": 1
       },
       {
         "source": "js/services/libraryDiscovery.js",
-        "startLine": 25769,
-        "endLine": 26484,
+        "startLine": 25785,
+        "endLine": 26500,
         "sourceStartLine": 1
       },
       {
         "source": "js/services/libraryManager.js",
-        "startLine": 26488,
-        "endLine": 28084,
+        "startLine": 26504,
+        "endLine": 28100,
         "sourceStartLine": 1
       }
     ],
