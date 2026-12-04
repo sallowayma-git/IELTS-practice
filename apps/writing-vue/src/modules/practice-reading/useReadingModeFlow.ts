@@ -458,11 +458,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       const completedDuration = Number(options.submission.value?.duration ?? durationSec)
       options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
       snapshotSubmission()
-      if (result?.suiteSession?.flowMode === 'stationary') {
-        options.submitting.value = false
-        const index=result.suiteSession.sequence.findIndex((entry: any)=>entry.assetId===currentAsset.id)
-        await options.router.push({name:'PracticeReadingSuiteReview',params:{sessionId:activeSuiteSessionId()},query:{suiteSessionId:activeSuiteSessionId(),part:String(index)}})
-      } else maybeAdvanceSuitePassage()
+      maybeAdvanceSuitePassage()
       await scheduleEndlessNext(result?.nextEndlessAssetId || null)
     } catch (submitFailure: any) {
       try { if (await recoverSuiteSubmission()) return } catch { /* Keep the saved draft available for an explicit retry. */ }

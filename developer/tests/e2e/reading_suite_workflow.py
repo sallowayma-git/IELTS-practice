@@ -13,6 +13,23 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         driver.script("location.hash='#/'; return true")
         wait(driver, "return !!document.querySelector('[data-start-reading-suite]')")
 
+    def choose_mode(mode, scope):
+        click('[data-start-reading-suite]')
+        driver.script("""
+            const scope = document.querySelector('#suite-frequency-scope');
+            scope.value = arguments[0];
+            scope.dispatchEvent(new Event('change', {bubbles: true}));
+            return true;
+        """, [scope])
+        click(f'[data-suite-flow-mode="{mode}"]')
+
+    def wait_part(part):
+        wait(driver, """
+            return document.querySelector('[data-unified-practice-nav] .part-nav-section.active')
+                ?.getAttribute('aria-label') === 'Part ' + arguments[0] + ' questions'
+                && document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled;
+        """, args=[part], label=f'Part {part} ready')
+
     # Exercise the shipping projection in WebView2's real HTML parser. Native
     # names/IDs stay untouched even when one logical checkbox spans 3 marks.
     projection = (Path(__file__).resolve().parents[3] / 'apps/writing-vue/src/modules/practice-reading/suiteNumbering.js').read_text(encoding='utf-8').replace('export function', 'function')
@@ -27,9 +44,8 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     results = []
     for mode in ("simulation", "classic", "stationary"):
         library()
-        click('[data-start-reading-suite]')
+        choose_mode(mode, 'custom' if mode == 'stationary' else 'all')
         if mode == 'stationary':
-            click('[data-suite-custom]')
             # Fill out of order, remove P1 without losing P2/P3, then replace it.
             assets = invoke(driver, 'reading_list_assets', {})
             chosen = [next(a for a in assets if a['id']=='p3-low-219'), next(a for a in assets if a['id']=='p1-medium-57'), next(a for a in assets if a.get('category')=='P2' and not a.get('pdfOnly') and a.get('sourceKind')=='builtin')]
@@ -39,14 +55,8 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             require(driver.script("return document.querySelector('[data-custom-suite-category=P2]').textContent.includes('删除') && document.querySelector('[data-custom-suite-category=P3]').textContent.includes('删除')"), 'removing P1 erased other slots')
             click(f'[data-reading-asset-id="{chosen[1]["id"]}"] [data-action="start"]')
             click('[data-custom-suite-confirm]')
-        else:
-            click('[data-suite-random]')
-            click('[data-suite-prepare]')
-        click(f'[data-suite-flow-mode="{mode}"]')
-        driver.screenshot(report_dir / f'suite-{mode}-preview.png')
-        click('[data-suite-start]')
-        wait(driver, "return !!document.querySelector('[data-practice-reading-page]') && document.querySelector('.suite-navigation')?.textContent.includes('P3')", timeout_seconds=30)
-        wait(driver, "return document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
+        wait_part(1)
+        driver.screenshot(report_dir / f'suite-{mode}-start.png')
         suite_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
         session = invoke(driver, 'suite_get', {'suiteId': suite_id})
         require(session['workflow']['version'] == 2, 'UI opened legacy suite')
@@ -59,14 +69,14 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
                 return {name:e.name, value:e.value, type:e.type};
             ''')
             require(saved_answer, 'no editable answer control in simulation')
-            click('.suite-navigation button:nth-of-type(3)')
-            wait(driver, "return document.querySelector('.suite-navigation [aria-current=page]')?.textContent.includes('P3')")
+            click('[data-unified-practice-nav] [data-part="p3"] .q-item')
+            wait_part(3)
             require(driver.script("return document.querySelector('#submit-btn').getAttribute('aria-label') === '整套交卷'"), 'simulation is not whole-paper submission')
-            click('.suite-navigation button:nth-of-type(1)')
-            wait(driver, "return document.querySelector('.suite-navigation [aria-current=page]')?.textContent.includes('P1')")
+            click('[data-unified-practice-nav] [data-part="p1"] .q-item')
+            wait_part(1)
             wait(driver, "const a=arguments[0]; const e=[...document.querySelectorAll('#question-groups input, #question-groups textarea')].find(e=>e.name===a.name && (a.type!=='radio'||e.value===a.value)); return e && (a.type==='radio'?e.checked:e.value===a.value)", args=[saved_answer], label='cross-part answer restoration')
             # Leaving and re-opening a saved session must show the pause screen.
-            click('.suite-navigation a')
+            click('#exit-btn')
             wait(driver, "return !!document.querySelector('[data-reading-suite-page]')")
             checkpoint = invoke(driver, 'suite_get', {'suiteId':suite_id})
             driver.script('location.reload(); return true')
@@ -79,7 +89,8 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             click('#submit-btn')
         else:
             for index in range(3):
-                wait(driver, "return document.querySelector('.suite-navigation [aria-current=page]')?.textContent.includes(arguments[0])", args=[f'P{index+1}'])
+                wait_part(index + 1)
+                before_submit = driver.script("return location.hash")
                 if mode == 'stationary' and index in (0,2):
                     native_name, letters = ('q11',['C','E','G']) if index==0 else ('q12_40',['A','D','E'])
                     wait(driver, "return document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
@@ -87,23 +98,15 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
                         click(f'#question-groups input[name="{native_name}"][value="{letter}"]')
                 click('#submit-btn')
                 if mode == 'stationary':
-                    wait(driver, "return !!document.querySelector('[data-suite-review-workspace]') && !!document.querySelector('[data-reading-review-panel]')")
-                    if index == 0:
-                        click('.practice-nav .part-nav-section:nth-of-type(2) .part-nav-info')
-                        wait(driver,"return !!document.querySelector('.suite-navigation') && !document.querySelector('#submit-btn')?.disabled")
-                    elif index < 2:
-                        click('[data-suite-review-continue]')
-                        wait(driver,"return !!document.querySelector('.suite-pause-cover')")
-                        click('.suite-pause-cover button')
-                    else:
-                        click('.suite-review-actions a')
+                    wait(driver, "return !!document.querySelector('[data-practice-reading-page].review-mode [data-reading-review-panel]')")
+                    require(driver.script("return location.hash") == before_submit, 'stationary submit left the current passage')
+                    click('#float-next-btn' if index < 2 else '#exit-btn')
                 elif index == 0:
-                    wait(driver, "return document.querySelector('.suite-navigation [aria-current=page]')?.textContent.includes('P2')")
+                    wait_part(2)
                     driver.script("history.back(); return true")
-                    wait(driver, "return !!document.querySelector('[data-suite-review-workspace]') && document.querySelector('[data-practice-reading-page]')?.classList.contains('review-mode')", label='submitted back link opens whole-suite review')
-                    click('[data-suite-review-continue]')
-                    wait(driver, "return !!document.querySelector('.suite-pause-cover')")
-                    click('.suite-pause-cover button')
+                    wait(driver, "return !!document.querySelector('[data-practice-reading-home]')", label='suite Back returns to the library')
+                    click('section[aria-label="未完成套题"] a')
+                    wait_part(2)
         wait(driver, "return document.querySelector('[data-reading-suite-page] h1')?.textContent === '套题结果'", timeout_seconds=30)
         completed = invoke(driver, 'suite_get', {'suiteId': suite_id})
         require(completed['status'] == 'completed' and completed['aggregate']['submittedPassages'] == 3, f'{mode}: incomplete paper')
@@ -136,7 +139,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         if mode=='stationary':
             driver.script("document.querySelector('.suite-review-actions select').value='simulation';document.querySelector('.suite-review-actions select').dispatchEvent(new Event('change',{bubbles:true}));return true")
             click('[data-suite-redo]')
-            wait(driver,"return !!document.querySelector('.suite-navigation') && !!document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
+            wait_part(1)
             redo_id=driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
             require(redo_id!=suite_id, 'redo reused completed suite')
             click('#submit-btn')
@@ -149,11 +152,11 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
 
     # Seed only the clock near expiry in the isolated test database, then use
     # the real resume button and timer IPC to trigger whole-paper submission.
-    library(); click('[data-start-reading-suite]'); click('[data-suite-random]'); click('[data-suite-prepare]')
-    click('[data-suite-flow-mode="simulation"]'); click('[data-suite-start]')
+    library()
+    choose_mode('simulation', 'all')
     wait(driver, "return document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
     timeout_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
-    click('.suite-navigation a')
+    click('#exit-btn')
     wait(driver, "return !!document.querySelector('[data-reading-suite-start-current]')")
     with database_connection(app_data, writable=True) as conn:
         row = conn.execute('SELECT timer_state_json,workflow_json FROM reading_suites WHERE id=?', [timeout_id]).fetchone()
@@ -178,8 +181,8 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     require(invoke(driver,'suite_get',{'suiteId':timeout_id})['aggregate']==expired['aggregate'],'AI failure changed canonical suite score')
     results.append({'mode':'timeout','suiteId':timeout_id,'status':'passed'})
     # Leave an unfinished paper for the harness's actual process restart.
-    library(); click('[data-start-reading-suite]'); click('[data-suite-random]'); click('[data-suite-prepare]')
-    click('[data-suite-flow-mode="simulation"]'); click('[data-suite-start]')
+    library()
+    choose_mode('simulation', 'all')
     wait(driver, "return document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
     restart_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
     restart_answer = driver.script('''
@@ -190,7 +193,8 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         return {name:e.name,value:e.value,type:e.type};
     ''')
     require(restart_answer, 'restart fixture has no answer control')
-    click('.suite-navigation a'); wait(driver, "return !!document.querySelector('[data-reading-suite-page]')")
+    click('#exit-btn')
+    wait(driver, "return !!document.querySelector('[data-reading-suite-page]')")
     restart_session = invoke(driver,'suite_get',{'suiteId':restart_id})
     results.append({'mode':'restart','suiteId':restart_id,'elapsedMs':restart_session['workflow']['elapsedMs'], 'assetId':restart_session['sequence'][0]['assetId'],'answer':restart_answer,'status':'pending'})
     return results
