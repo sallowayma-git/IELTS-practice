@@ -143,7 +143,8 @@
                 this._commitBound = true;
                 backups.onDataCommitted((event) => {
                     const targets = event && event.targets;
-                    if (Array.isArray(targets) && targets.some((target) => /^(vocab|library)\./.test(String(target.logicalKey || '')))) {
+                    if (Array.isArray(targets) && targets.some((target) => target.logicalKey !== 'vocab.studySessions'
+                        && /^(vocab|library)\./.test(String(target.logicalKey || '')))) {
                         this.init().catch((error) => console.warn('[ReadingBookshelfStore] Reload failed:', error));
                     }
                 });

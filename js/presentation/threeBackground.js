@@ -3,6 +3,9 @@
 
     let themeIntentGeneration = 0;
     let pendingInitialBackground = null;
+    let selectedTheme = 'floral-bloom';
+    let manualSelectionMade = false;
+    let seasonalSuspended = false;
 
     function cancelInitialBackground() {
         if (!pendingInitialBackground) return;
@@ -478,6 +481,7 @@
     }
 
     function start(themeName) {
+        if (seasonalSuspended) return;
         cancelInitialBackground();
         if (!Object.hasOwn(shaders, themeName) && themeName !== 'newjeans' && themeName !== 'ascii-flower') {
             themeName = 'floral-bloom';
@@ -516,15 +520,41 @@
 
     global.switchBgTheme = function(themeName) {
         themeIntentGeneration += 1;
+        selectedTheme = themeName;
+        manualSelectionMade = true;
         if (global.AppData && global.AppData.preferences) {
             global.AppData.preferences.setThreeBackground(themeName).catch((error) => console.warn('[SHUI Three Background] preference save failed:', error));
         }
+        const wasSuspended = seasonalSuspended;
+        const choseOrdinary = global.AtlasSeasonalEvent?.useOrdinaryTheme();
+        // Resuming an active override already starts the newly selected background.
+        if (wasSuspended && choseOrdinary) return;
         return start(themeName);
     };
 
+    // A presentation-only override. Never persist activity IDs as user themes.
+    global.SHUIBackgroundPresentation = Object.freeze({
+        suspend() {
+            if (seasonalSuspended) return;
+            seasonalSuspended = true;
+            themeIntentGeneration += 1;
+            cancelInitialBackground();
+            global.SHUIThreeBackground?.destroy();
+            global.SHUIThreeBackground = null;
+            document.querySelector('.ascii-bg-container')?.replaceChildren();
+            document.body.classList.remove('three-bg-active', 'three-bg-fallback');
+            document.body.setAttribute('data-bg-theme', 'seasonal');
+        },
+        resume() {
+            if (!seasonalSuspended) return;
+            seasonalSuspended = false;
+            themeIntentGeneration += 1;
+            return start(selectedTheme);
+        }
+    });
+
     async function init() {
         if (themeIntentGeneration > 0) return;
-        const generation = themeIntentGeneration;
         let saved = 'floral-bloom';
         try {
             await global.AppData.ready;
@@ -532,7 +562,12 @@
         } catch (_) { }
         // A theme selected while preferences load is newer than this startup
         // read, including when that read fails and falls back to the default.
-        if (generation === themeIntentGeneration) startInitialBackgroundAfterPaint(saved, generation);
+        // Seasonal suspension is allowed during the read. A manual selection
+        // still wins, including one made before the preference read finishes.
+        if (!manualSelectionMade) selectedTheme = saved;
+        if (!manualSelectionMade && !seasonalSuspended) {
+            startInitialBackgroundAfterPaint(selectedTheme, themeIntentGeneration);
+        }
     }
 
     if (document.readyState === 'complete' || document.readyState === 'interactive') {

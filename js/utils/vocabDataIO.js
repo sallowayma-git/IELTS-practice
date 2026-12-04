@@ -313,6 +313,9 @@
                 if (entries.some((entry) => !entry)) {
                     throw new Error('进度备份包含无效词汇数据');
                 }
+                if (payload.checkpoint != null && !isPlainObject(payload.checkpoint)) {
+                    throw new Error('进度备份包含无效续练记录');
+                }
                 return buildImportResult('progress', entries, {
                     format: 'json',
                     originalLength: payload.words.length,
@@ -322,6 +325,7 @@
                     category: category || 'user',
                     version: typeof payload.version === 'string' ? payload.version : undefined,
                     config: isPlainObject(payload.config) ? { ...payload.config } : undefined,
+                    checkpoint: payload.checkpoint,
                     name: typeof payload.name === 'string' ? payload.name : undefined,
                     source: typeof payload.source === 'string' ? payload.source : undefined,
                     exportedAt: typeof payload.exportedAt === 'string' ? payload.exportedAt : undefined
@@ -391,19 +395,17 @@
         return normalizedResult;
     }
 
-    async function exportProgress(words) {
-        if (!window.AppData || !window.AppData.vocab) throw new Error('AppData.vocab 未加载');
-        await window.AppData.ready;
-        const config = await window.AppData.vocab.getConfig();
-        const listId = config.activeListId || 'default';
-        let entries;
-        if (Array.isArray(words)) {
-            entries = words.map(cloneProgressEntry);
-        } else {
-            const list = await window.AppData.vocab.readList(listId);
-            const listWords = Array.isArray(list) ? list : (list && Array.isArray(list.words) ? list.words : []);
-            entries = listWords.map(cloneProgressEntry);
+    async function exportProgress(source) {
+        let { config, listId, words, checkpoint } = isPlainObject(source) ? source : {};
+        if (!config || !listId || !Array.isArray(words)) {
+            if (!window.AppData?.vocab) throw new Error('AppData.vocab 未加载');
+            await window.AppData.ready;
+            config = await window.AppData.vocab.getConfig();
+            listId = config.activeListId || 'default';
+            const list = Array.isArray(source) ? source : await window.AppData.vocab.readList(listId);
+            words = Array.isArray(list) ? list : (list?.words || []);
         }
+        const entries = words.map(cloneProgressEntry);
         if (entries.some((entry) => !entry)) {
             throw new Error('当前词表包含无效词汇数据');
         }
@@ -413,6 +415,7 @@
             exportedAt: new Date().toISOString(),
             listId,
             config,
+            ...(checkpoint !== undefined ? { checkpoint } : {}),
             words: entries
         };
         return new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });

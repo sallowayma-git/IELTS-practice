@@ -19,6 +19,7 @@
     var BACKUP_FORMAT = 'ielts-atlas-data-v2';
     var V2_SCHEMA_VERSION = 2;
     var LATEST_FILENAME = 'ielts-atlas-backup-latest.json';
+    var AUTOMATIC_FILENAME = 'ielts-atlas-backup-autosave.json';
     var DATED_GENERATION_PATTERN = /^ielts-atlas-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{9}))?\.json$/;
     var WRITE_DELAY_MS = 8000;
     var REMINDER_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
@@ -528,8 +529,9 @@
                 if (!isValidV2Snapshot(snapshot, V2_SCHEMA_VERSION)) {
                     throw new Error('AppData returned an invalid v2 backup snapshot');
                 }
+                var latest;
                 if (!opts.force && snapshot.checksum === state.meta.lastChecksum) {
-                    var latest = await readValidatedV2File(
+                    latest = await readValidatedV2File(
                         state.directoryHandle,
                         LATEST_FILENAME,
                         snapshot.schemaVersion
@@ -548,13 +550,26 @@
                 }
 
                 var text = JSON.stringify(snapshot, null, 2);
-                var writeDate = new Date();
-                generationFilename = 'ielts-atlas-backup-' + dayKey(writeDate) + '.json';
-                if (await fileExists(state.directoryHandle, generationFilename)) {
-                    generationFilename = uniqueGenerationFilename(writeDate);
+                var bytes;
+                if (opts.rolling === true) {
+                    if (latest === undefined) {
+                        latest = await readValidatedV2File(state.directoryHandle, LATEST_FILENAME, V2_SCHEMA_VERSION);
+                    }
+                    generationFilename = AUTOMATIC_FILENAME;
+                    // Keep a valid copy untouched until its replacement is verified.
+                    var first = latest ? AUTOMATIC_FILENAME : LATEST_FILENAME;
+                    var second = latest ? LATEST_FILENAME : AUTOMATIC_FILENAME;
+                    await writeAndVerify(state.directoryHandle, first, text, snapshot);
+                    bytes = await writeAndVerify(state.directoryHandle, second, text, snapshot);
+                } else {
+                    var writeDate = new Date();
+                    generationFilename = 'ielts-atlas-backup-' + dayKey(writeDate) + '.json';
+                    if (await fileExists(state.directoryHandle, generationFilename)) {
+                        generationFilename = uniqueGenerationFilename(writeDate);
+                    }
+                    await writeAndVerify(state.directoryHandle, generationFilename, text, snapshot);
+                    bytes = await writeAndVerify(state.directoryHandle, LATEST_FILENAME, text, snapshot);
                 }
-                await writeAndVerify(state.directoryHandle, generationFilename, text, snapshot);
-                var bytes = await writeAndVerify(state.directoryHandle, LATEST_FILENAME, text, snapshot);
 
                 var latestSnapshot = await backups.export();
                 var changedDuringWrite = state.dirtyGeneration !== startedGeneration
@@ -661,9 +676,9 @@
             // An unreadable or unsupported latest file must remain protected even
             // when this version cannot restore it and no valid generation exists.
             await global.SyncFolderAdapter?.assertBackupDestination?.(handle);
-            var existingLatestFound = await fileExists(handle, LATEST_FILENAME);
-            var existingGeneration = existingLatestFound ? null : await findLatestDatedGeneration(handle);
-            existingBackupFound = existingLatestFound || Boolean(existingGeneration);
+            var existingRollingFound = await fileExists(handle, LATEST_FILENAME) || await fileExists(handle, AUTOMATIC_FILENAME);
+            var existingGeneration = existingRollingFound ? null : await findLatestDatedGeneration(handle);
+            existingBackupFound = existingRollingFound || Boolean(existingGeneration);
             meta = cloneMeta({
                 directoryName: handle.name || 'backup',
                 lastWriteAt: null,
@@ -1100,7 +1115,11 @@
         );
         if (latest) return latest;
 
+        var automatic = await readValidatedV2File(state.directoryHandle, AUTOMATIC_FILENAME, V2_SCHEMA_VERSION);
         var generation = await findLatestDatedGeneration(state.directoryHandle);
+        if (automatic && (!generation || (Date.parse(automatic.createdAt) || 0) >= (Date.parse(generation.createdAt) || 0))) {
+            return automatic;
+        }
         if (generation) return generation;
         throw new Error('未找到有效的 v2 本地备份文件');
     }
@@ -1325,7 +1344,7 @@
             refreshPanel();
             return { success: false, reason: 'permission_denied' };
         }
-        return writeToBoundDirectory({ interactive: false, force: false });
+        return writeToBoundDirectory({ interactive: false, force: false, rolling: true });
     }
 
     function getStatus() {

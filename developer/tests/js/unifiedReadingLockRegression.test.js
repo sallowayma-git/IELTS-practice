@@ -159,10 +159,12 @@ async function run() {
   ok(/#right \.tfng-item > p\s*\{[\s\S]*margin:\s*0 0 6px/.test(unifiedHtml), 'tfng_stem_option_spacing_not_scoped', failed);
   ok(/\.tfng-options\s*\{[\s\S]*gap:\s*4px 12px/.test(unifiedHtml), 'tfng_option_row_spacing_missing', failed);
   ok(/function restoreHighlights\s*\([\s\S]*?return restoredCount;/.test(highlightShared), 'restoreHighlights_no_restore_count', failed);
-  // Body grid is a 4-row layout: header / part intro / reading shell / nav.
-  ok(/grid-template-rows: var\(--header-height\) auto minmax\(0, 1fr\) var\(--footer-height\)/.test(unifiedHtml), 'body_grid_rows_not_reference', failed);
+  // The bottom row keeps the original question bar height and grows for the passage buttons.
+  ok(/grid-template-rows: var\(--header-height\) auto minmax\(0, 1fr\) minmax\(var\(--footer-height\), auto\)/.test(unifiedHtml), 'body_grid_missing_footer_space', failed);
   ok(/\.shell\s*\{[\s\S]*?grid-row: 3/.test(unifiedHtml), 'reading_shell_grid_row_not_reference', failed);
-  ok(/\.practice-nav\s*\{[\s\S]*?grid-row: 4/.test(unifiedHtml), 'practice_nav_grid_row_not_reference', failed);
+  ok(/\.practice-footer\s*\{[^}]*grid-row: 4/.test(unifiedHtml), 'practice_footer_grid_row_not_reference', failed);
+  ok(/\.float-nav-btn\s*\{[^}]*width: 55\.88px;[^}]*height: 55\.2px/.test(unifiedHtml), 'passage_button_size_not_reference', failed);
+  ok(/@media \(max-width: 520px\)[\s\S]*?\.float-nav-btn\s*\{[^}]*width: 44px;[^}]*height: 44px/.test(unifiedHtml), 'mobile_passage_button_size_not_reference', failed);
   ok(/dom\.submitBtn\.querySelector\('\.submit-btn-icon'\)/.test(unifiedPage), 'readonly_submit_icon_not_preserved', failed);
   ok(
     /dom\.resetBtn\.style\.display = shouldShowReset \? '' : 'none';/.test(unifiedPage)

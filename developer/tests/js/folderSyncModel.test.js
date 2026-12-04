@@ -106,6 +106,40 @@ test('independent vocabulary items union and review-state conflicts remain atomi
     assert.equal(a.snapshot.documents['vocab.words'].length, 2);
     assert.equal(m.status(a.state).conflicts.length, 0);
 });
+test('repeated offline reviews compact only fully superseded versions and keep exact sequence gaps', () => {
+    const initial = empty();
+    initial.documents['vocab.words'] = [{ id: 'a', word: 'apple' }, { id: 'b', word: 'boat' }];
+    const { state } = client(initial);
+    const seed = copy(state.pending);
+    state.pending = [];
+    const apple = repetitions => ({ listId: 'default', word: { id: 'a', word: 'apple', repetitions } });
+    m.captureWordReview(state, apple(1), 'first-review');
+    const first = copy(state.pending[0]);
+    m.captureWordReview(state, { listId: 'default', word: { id: 'b', word: 'boat', repetitions: 7 } }, 'other-word');
+    const boat = copy(state.pending.at(-1));
+    for (let count = 2; count <= 40; count++) m.captureWordReview(state, apple(count), 'review');
+    assert.equal(state.pending.length, 2);
+    assert.equal(Object.keys(state.seen).length, seed.length + 2);
+    assert.equal(state.retiredReviews[state.writerId].some(([first, last]) => first <= boat.seq && boat.seq <= last), false);
+    const latest = copy(state.pending.at(-1));
+    assert(m.supersedesReview(latest, first));
+    assert(!m.supersedesReview(latest, boat));
+
+    const offline = client();
+    [...seed, first].forEach(op => apply(offline, op));
+    m.captureWordReview(offline.state, apple(90), 'offline-edit');
+    const offlineEdit = copy(offline.state.pending.at(-1));
+    assert(!m.supersedesReview(latest, offlineEdit));
+    const a = client(), b = client();
+    [...seed, first, boat, offlineEdit, latest].forEach(op => apply(a, op));
+    [latest, offlineEdit, boat, ...seed].forEach(op => apply(b, op));
+    assert.deepEqual(copy(a.snapshot), copy(b.snapshot));
+    assert.deepEqual(copy(m.status(a.state).conflicts), copy(m.status(b.state).conflicts));
+    const replay = m.receive(b.state, first);
+    assert.equal(replay.duplicate, false, 'fresh peers can receive an old file that arrives late');
+    assert.equal(m.receive(b.state, first).duplicate, true);
+    assert.deepEqual(copy(m.toSnapshot(b.state, b.snapshot)), copy(a.snapshot));
+});
 test('word reviews publish a small delta even with the full bundled lexicon', () => {
     const lexicon = JSON.parse(fs.readFileSync(new URL('../../../assets/wordlists/ielts_core.json', import.meta.url), 'utf8'));
     assert.equal(lexicon.length, 3610);

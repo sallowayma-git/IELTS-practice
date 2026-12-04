@@ -702,7 +702,8 @@
             if (this._commitBound || !global.AppData?.backups?.onDataCommitted) return;
             this._commitBound = true;
             global.AppData.backups.onDataCommitted(event => {
-                if (!event?.targets?.some(target => target.logicalKey?.startsWith('vocab.'))) return;
+                if (!event?.targets?.some(target => target.logicalKey !== 'vocab.studySessions'
+                    && target.logicalKey?.startsWith('vocab.'))) return;
                 this.reload().catch(error => {
                     console.warn('[ReadingVocabStore] Unable to refresh committed data:', error);
                     if (global.ReadingVocabReader?.currentExamId) {

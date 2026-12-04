@@ -4,8 +4,11 @@
     const model = global.FolderSyncModel;
     const DB = 'IELTSAtlasExternalBackupV2', STORE = 'binding', KEY = 'onedrive-static-sync-binding-v1';
     const MAX_BYTES = 32 * 1024 * 1024;
+    const REVIEW_CACHE_MS = 30000;
+    const REVIEW_RECHECK_LIMIT = 32;
     const cache = new Map();
     const fileSignature = file => file.lastModified + ':' + file.size;
+    const remember = (path, signature) => cache.set(path, { signature, readAt: Date.now() });
     function supported() { return global.isSecureContext !== false && typeof global.showDirectoryPicker === 'function' && !!global.navigator?.locks; }
     function pick() {
         if (!supported()) throw new Error('请使用桌面 Chrome / Edge；若直接打开文件不支持，请通过固定 localhost 地址打开');
@@ -84,7 +87,16 @@
         const handle = await dir.getFileHandle(name, { create: false });
         return parseFile(await handle.getFile());
     }
-    async function writeJson(dir, name, value) {
+    async function readOperationFile(file) {
+        const envelope = await parseFile(file);
+        if (envelope.format !== model.FORMAT + '-file' || envelope.version !== envelope.operation?.version) {
+            throw new Error('同步日志格式不兼容，请更新两台电脑上的项目');
+        }
+        model.validateOperation(envelope.operation);
+        if (envelope.sha256 !== model.digest(envelope.operation)) throw new Error('同步日志摘要校验失败');
+        return envelope;
+    }
+    async function writeJson(dir, name, value, expectedHash) {
         const text = JSON.stringify(value);
         if (new TextEncoder().encode(text).length > MAX_BYTES) throw new Error('单条同步操作超过 32 MB，已保留待发送队列');
         const marker = name === 'workspace.json';
@@ -98,6 +110,11 @@
         const writer = await file.createWritable({ mode: 'exclusive' });
         try {
             if (marker && (await file.getFile()).size) throw new Error('同步空间已出现，请重新连接；不会覆盖原有空间');
+            if (expectedHash !== undefined) {
+                const current = await file.getFile();
+                const actual = current.size ? (await readOperationFile(current)).sha256 : null;
+                if (actual !== expectedHash) throw new Error('同步文件已变化，稍后会重试');
+            }
             await writer.write(text); await writer.close();
         }
         catch (error) { try { await writer.abort(); } catch (_) { /* already closed */ } throw error; }
@@ -157,12 +174,46 @@
             throw new Error('请为本地磁盘备份选择另一个文件夹，避免将整份备份写进 OneDrive 同步空间');
         }
     }
+    async function publishReview(folder, envelope, change) {
+        const operation = envelope.operation;
+        const stem = 'review-' + model.digest(change.key);
+        // Each slot remains a normal operation file. Replacing one file avoids
+        // depending on the cloud to deliver a new file before a deletion.
+        for (let slot = 0; ; slot++) {
+            const name = stem + (slot ? '-' + slot : '') + '.json';
+            const path = operation.writerId + '/' + name;
+            let existing;
+            try { existing = await folder.getFileHandle(name, { create: false }); }
+            catch (error) { if (error.name !== 'NotFoundError') throw error; }
+            if (!existing) {
+                remember(path, await writeJson(folder, name, envelope, null));
+                return;
+            }
+            const file = await existing.getFile();
+            let previous;
+            try { previous = await readOperationFile(file); }
+            catch (_) { continue; } // Leave incomplete or damaged files intact.
+            if (previous.operation.id === operation.id) {
+                if (!model.equal(previous, envelope)) throw new Error('同一复习日志 ID 对应不同内容，已保留队列');
+                remember(path, fileSignature(file));
+                return;
+            }
+            if (model.supersedesReview(previous.operation, operation)) return;
+            if (model.supersedesReview(operation, previous.operation)) {
+                remember(path, await writeJson(folder, name, envelope, previous.sha256));
+                return;
+            }
+            // Keep genuinely concurrent branches in separate files.
+        }
+    }
     async function publish(root, operation) {
         model.validateOperation(operation);
         const folder = await root.getDirectoryHandle(operation.writerId, { create: true });
         const name = operation.id + '.json';
         const path = operation.writerId + '/' + name;
         const envelope = { format: model.FORMAT + '-file', version: operation.version, sha256: model.digest(operation), operation };
+        const review = model.reviewChange(operation);
+        if (review) return publishReview(folder, envelope, review);
         let previous = null;
         try { previous = await folder.getFileHandle(name, { create: false }); }
         catch (error) { if (error.name !== 'NotFoundError') throw error; }
@@ -171,7 +222,7 @@
             let existing = null;
             try { existing = await parseFile(file); } catch (_) { /* an interrupted own write can be recovered */ }
             if (existing && model.equal(existing, envelope)) {
-                cache.set(path, fileSignature(file));
+                remember(path, fileSignature(file));
                 return;
             }
             if (existing?.format === model.FORMAT + '-file' && existing.sha256 === model.digest(existing.operation)) {
@@ -183,11 +234,17 @@
             try { await writer.write(await file.text()); await writer.close(); }
             catch (error) { try { await writer.abort(); } catch (_) { } throw error; }
         }
-        cache.set(path, await writeJson(folder, name, envelope));
+        remember(path, await writeJson(folder, name, envelope));
     }
     async function scan(root, visit) {
         const errors = [];
+        const rechecks = [];
         let files = 0;
+        const read = async (path, file, signature) => {
+            const envelope = await readOperationFile(file);
+            await visit(envelope.operation, envelope.sha256);
+            remember(path, signature); files++;
+        };
         for await (const writer of root.values()) {
             if (writer.kind !== 'directory') continue;
             for await (const handle of writer.values()) {
@@ -196,17 +253,25 @@
                 try {
                     const file = await handle.getFile();
                     const signature = fileSignature(file);
-                    if (cache.get(path) === signature) continue;
-                    const envelope = await parseFile(file);
-                    if (envelope.format !== model.FORMAT + '-file' || envelope.version !== envelope.operation?.version) {
-                        throw new Error('同步日志格式不兼容，请更新两台电脑上的项目');
+                    const cached = cache.get(path);
+                    if (cached?.signature === signature) {
+                        if (handle.name.startsWith('review-') && Date.now() - cached.readAt >= REVIEW_CACHE_MS) {
+                            rechecks.push({ path, file, signature, readAt: cached.readAt });
+                        }
+                        continue;
                     }
-                    model.validateOperation(envelope.operation);
-                    const hash = model.digest(envelope.operation);
-                    if (envelope.sha256 !== hash) throw new Error('同步日志摘要校验失败');
-                    await visit(envelope.operation, hash);
-                    cache.set(path, signature); files++;
+                    await read(path, file, signature);
                 } catch (error) { errors.push({ path, message: error.message }); }
+            }
+        }
+        // File timestamps can be coarse. Recheck old signatures gradually so
+        // an unchanged large vocabulary does not force a full reread at once.
+        rechecks.sort((left, right) => left.readAt - right.readAt);
+        for (const { path, file, signature } of rechecks.slice(0, REVIEW_RECHECK_LIMIT)) {
+            try { await read(path, file, signature); }
+            catch (error) {
+                remember(path, signature); // Rotate failed rechecks too.
+                errors.push({ path, message: error.message });
             }
         }
         return { files, errors };

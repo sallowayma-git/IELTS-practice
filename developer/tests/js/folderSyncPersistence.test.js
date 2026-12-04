@@ -30,7 +30,10 @@ async function fixture(task) {
     finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 }
 async function load(page) {
-    for (const source of sources) await page.addScriptTag({ content: fs.readFileSync(path.join(root, source), 'utf8') });
+    for (const source of sources) {
+        if (source === 'js/data/v2/appData.js') await page.evaluate(() => { window.testDataInternals = window.__AppDataV2Internals; });
+        await page.addScriptTag({ content: fs.readFileSync(path.join(root, source), 'utf8') });
+    }
     await page.evaluate(() => AppData.ready);
 }
 async function complete(page, id, operationId = 'complete-' + id) {
@@ -254,6 +257,237 @@ test('real vocabulary: offline collections preserve graph, mirrors and later rem
         assert.notDeepEqual(await shelf(b), populated, 'receiving changes invalidates the reading view cache');
         const after = await pending(b);
         await send(a, b); assert.equal((await pending(b)).length, after.length);
+    });
+});
+
+test('a synced review wins over a stale study card and the local queue stays off the wire', async () => {
+    await fixture(async ({ page }) => {
+        const a = await page(), b = await page();
+        await a.evaluate(() => AppData.vocab.saveWords([{ id: 'a', word: 'apple', meaning: 'fruit' }]));
+        await connect(a); await connect(b); await send(a, b);
+        const observedWord = await b.evaluate(async () => {
+            const [word] = await AppData.vocab.listWords();
+            return { id: word.id, word: word.word, reviewVersion: VocabScheduler.reviewVersion(word) };
+        });
+        const checkpoint = { activeQueue: [observedWord], backlog: [] };
+        const before = await pending(b);
+        const saved = await b.evaluate(checkpoint => AppData.vocab.saveStudySession({
+            listId: 'default', previousId: null, checkpoint
+        }), checkpoint);
+        assert.deepEqual(await pending(b), before);
+        await a.evaluate(() => AppData.vocab.patchWord({ wordId: 'a', patch: { repetitions: 8 } }));
+        const remote = (await pending(a)).at(-1);
+        const attempts = await b.evaluate(async ({ checkpoint, observedWord, previousId, remote }) => {
+            const command = { listId: 'default', previousId, checkpoint, observedWord };
+            const prototype = window.testDataInternals.DataKernel.prototype;
+            const mutate = prototype.mutate;
+            // Install the remote review after preflight, before the checkpoint transaction can start.
+            prototype.mutate = async function (changes, options) {
+                if (options?.expectedDocumentRevisions) {
+                    prototype.mutate = mutate;
+                    await AppData.folderSync.receive(remote);
+                }
+                return mutate.call(this, changes, options);
+            };
+            try {
+                const failureCode = task => task.then(() => 'committed', error => error.code);
+                const checkpointOnly = await failureCode(AppData.vocab.saveStudySession(command));
+                const review = await failureCode(AppData.vocab.patchWord({
+                    wordId: 'a', patch: { repetitions: 1 }, studySession: { previousId, checkpoint, observedWord }
+                }));
+                const [word] = await AppData.vocab.listWords();
+                return { checkpointOnly, review, repetitions: word.repetitions, study: await AppData.vocab.getStudySession('default') };
+            } finally { prototype.mutate = mutate; }
+        }, { checkpoint, observedWord, previousId: saved.studySessionId, remote });
+        assert.equal(attempts.checkpointOnly, 'CONFLICT');
+        assert.equal(attempts.review, 'CONFLICT');
+        assert.equal(attempts.repetitions, 8);
+        assert.deepEqual(attempts.study, { id: saved.studySessionId, checkpoint });
+        assert.equal(await a.evaluate(() => AppData.vocab.getStudySession('default')), null);
+    });
+});
+
+test('rolling review files let an offline writer and a fresh device catch up without losing concurrent edits', async () => {
+    await fixture(async ({ page }) => {
+        const a = await page(), offline = await page(), fresh = await page();
+        for (const tab of [a, offline, fresh]) {
+            await tab.addScriptTag({ path: path.join(root, 'js/services/syncFolderAdapter.js') });
+            await tab.evaluate(async spaceId => {
+                const opfs = await navigator.storage.getDirectory();
+                const directory = await opfs.getDirectoryHandle(crypto.randomUUID(), { create: true });
+                const marker = await directory.getFileHandle('workspace.json', { create: true });
+                const writer = await marker.createWritable();
+                await writer.write(JSON.stringify({ format: FolderSyncModel.FORMAT, version: FolderSyncModel.VERSION, spaceId }));
+                await writer.close();
+                window.reviewTestOps = await SyncFolderAdapter.workspace({ directory, spaceId });
+            }, SPACE);
+            await connect(tab);
+        }
+        const publish = tab => tab.evaluate(async () => {
+            const queue = await AppData.folderSync.pending();
+            for (const operation of queue) await SyncFolderAdapter.publish(window.reviewTestOps, operation);
+            await AppData.folderSync.acknowledge(queue.map(operation => operation.id));
+        });
+        const files = tab => tab.evaluate(async () => {
+            const items = [];
+            for await (const folder of window.reviewTestOps.values()) for await (const handle of folder.values()) {
+                items.push({ writerId: folder.name, name: handle.name, text: await (await handle.getFile()).text() });
+            }
+            return items.sort((left, right) => (left.writerId + left.name).localeCompare(right.writerId + right.name));
+        });
+        const deliver = (tab, items) => tab.evaluate(async items => {
+            for (const item of items) {
+                const folder = await window.reviewTestOps.getDirectoryHandle(item.writerId, { create: true });
+                const handle = await folder.getFileHandle(item.name, { create: true });
+                const writer = await handle.createWritable();
+                await writer.write(item.text);
+                await writer.close();
+            }
+            SyncFolderAdapter.clearCache();
+            return SyncFolderAdapter.scan(window.reviewTestOps, operation => AppData.folderSync.receive(operation));
+        }, items);
+        await a.evaluate(() => AppData.vocab.saveWords([
+            { id: 'apple', word: 'apple', meaning: 'fruit' }, { id: 'boat', word: 'boat', meaning: 'vessel' }
+        ]));
+        await complete(a, 'retained-attempt');
+        await a.evaluate(() => AppData.vocab.patchWord({ wordId: 'apple', patch: { repetitions: 1 } }));
+        await publish(a);
+        const baseline = await files(a);
+        const early = baseline.find(item => item.name.startsWith('review-'));
+        assert.ok(early);
+        assert.deepEqual((await deliver(offline, baseline)).errors, []);
+
+        const io = await a.evaluate(async () => {
+            const [word] = await AppData.vocab.listWords();
+            const prototype = IDBObjectStore.prototype;
+            const get = prototype.get, getAll = prototype.getAll, put = prototype.put;
+            const reads = [], historyReads = [], writes = [];
+            prototype.get = function (key) { reads.push(key); return get.call(this, key); };
+            prototype.getAll = function (...args) { historyReads.push(this.name); return getAll.apply(this, args); };
+            prototype.put = function (row, ...args) { writes.push(row?.logicalKey); return put.call(this, row, ...args); };
+            try {
+                const observedWord = { id: word.id, word: word.word, reviewVersion: VocabScheduler.reviewVersion(word) };
+                const temporary = await AppData.vocab.saveStudySession({ listId: 'default', previousId: null,
+                    checkpoint: { activeQueue: [observedWord] }, observedWord });
+                const temporaryIo = { reads: reads.splice(0), writes: writes.splice(0) };
+                await AppData.vocab.patchWord({ wordId: word.id, patch: { repetitions: 2 }, studySession: {
+                    previousId: temporary.studySessionId, checkpoint: null, observedWord
+                } });
+                return { temporaryIo, reads, historyReads, writes };
+            } finally { prototype.get = get; prototype.getAll = getAll; prototype.put = put; }
+        });
+        assert.deepEqual(io.historyReads, []);
+        assert(!io.writes.includes('vocab.readingState'));
+        assert(!io.temporaryIo.reads.includes('system.operationJournal'));
+        assert.deepEqual(io.temporaryIo.writes, ['vocab.studySessions']);
+        const failed = await a.evaluate(async name => {
+            const [operation] = await AppData.folderSync.pending();
+            const prototype = FileSystemFileHandle.prototype;
+            const createWritable = prototype.createWritable;
+            prototype.createWritable = async function (options) {
+                const writer = await createWritable.call(this, options);
+                if (this.name !== name) return writer;
+                return { write: () => Promise.reject(new Error('interrupted review write')),
+                    close: writer.close.bind(writer), abort: writer.abort.bind(writer) };
+            };
+            try {
+                await SyncFolderAdapter.publish(window.reviewTestOps, operation);
+                return null;
+            } catch (error) { return error.message; }
+            finally { prototype.createWritable = createWritable; }
+        }, early.name);
+        assert.equal(failed, 'interrupted review write');
+        assert.deepEqual(await files(a), baseline);
+        assert.equal((await pending(a)).length, 1);
+        await publish(a);
+        for (let count = 3; count <= 12; count++) {
+            await a.evaluate(repetitions => AppData.vocab.patchWord({ wordId: 'apple', patch: { repetitions } }), count);
+            await publish(a);
+        }
+        const compacted = await files(a);
+        assert.deepEqual(compacted.map(item => item.name), baseline.map(item => item.name));
+        assert.notEqual(compacted.find(item => item.name === early.name).text, early.text);
+        assert.deepEqual(compacted.filter(item => item.name !== early.name), baseline.filter(item => item.name !== early.name));
+
+        await offline.evaluate(async () => {
+            await AppData.vocab.patchWord({ wordId: 'apple', patch: { repetitions: 20 } });
+            await AppData.vocab.patchWord({ wordId: 'apple', patch: { repetitions: 21 } });
+            await AppData.vocab.patchWord({ wordId: 'boat', patch: { repetitions: 5 } });
+        });
+        assert.equal((await pending(offline)).length, 2);
+        assert.deepEqual((await deliver(fresh, compacted)).errors, []);
+        assert.equal(await fresh.evaluate(async () => (await AppData.vocab.listWords())[0].repetitions), 12);
+        assert.deepEqual((await deliver(offline, compacted)).errors, []);
+        await publish(offline);
+        assert.deepEqual((await deliver(fresh, await files(offline))).errors, []);
+        const caughtUp = await fresh.evaluate(async () => ({
+            words: await AppData.vocab.listWords(), state: await AppData.folderSync.status(),
+            practice: (await AppData.practice.list({ projection: 'light' })).map(record => record.id)
+        }));
+        assert.equal(caughtUp.words.find(word => word.id === 'boat').repetitions, 5);
+        assert.deepEqual(caughtUp.practice, ['retained-attempt']);
+        const conflict = caughtUp.state.conflicts.find(item => item.key.includes('apple'));
+        assert.deepEqual(conflict.versions.map(head => head.value.value.repetitions).sort((x, y) => x - y), [12, 21]);
+
+        const recheck = await fresh.evaluate(async ({ before, after }) => {
+            const length = Math.max(before.length, after.length);
+            const now = Date.now;
+            let time = now(), content = before;
+            Date.now = () => time;
+            const folder = { kind: 'directory', name: 'review-cache-test', async *values() {
+                for (let index = 0; index < 33; index++) yield { kind: 'file', name: `review-${index}.json`,
+                    getFile: async () => new File([content.padEnd(length)], 'review.json', { lastModified: 1000 }) };
+            } };
+            const root = { async *values() { yield folder; } };
+            try {
+                SyncFolderAdapter.clearCache();
+                await SyncFolderAdapter.scan(root, () => {});
+                content = after;
+                time += 31000;
+                const values = [];
+                const visit = operation => values.push(operation.changes[0].value.value.repetitions);
+                const first = await SyncFolderAdapter.scan(root, visit);
+                const second = await SyncFolderAdapter.scan(root, visit);
+                return { first: first.files, second: second.files, latest: values.every(value => value === 12) };
+            } finally { Date.now = now; }
+        }, { before: early.text, after: compacted.find(item => item.name === early.name).text });
+        assert.deepEqual(recheck, { first: 32, second: 1, latest: true });
+    });
+});
+
+test('vocabulary backup restores a matching round and merge preserves the local round', async () => {
+    await fixture(async ({ page }) => {
+        const a = await page(), b = await page();
+        const older = await a.evaluate(async () => {
+            await AppData.vocab.saveWords([{ id: 'a', word: 'apple', meaning: 'fruit' }]);
+            const backup = await AppData.backups.export();
+            delete backup.envelopes['vocab.studySessions'];
+            backup.checksum = window.testDataInternals.checksum({ envelopes: backup.envelopes, entities: backup.entities });
+            return backup;
+        });
+        const first = { activeQueue: [{ id: 'a', word: 'apple', lastReviewed: null }], backlog: [] };
+        const firstCommit = await a.evaluate(checkpoint => AppData.vocab.saveStudySession({
+            listId: 'default', previousId: null, checkpoint
+        }), first);
+        const backup = await a.evaluate(() => AppData.backups.export({ domains: ['vocab'] }));
+        const importInto = (target, payload, replace = false) => target.evaluate(async ({ payload, replace }) => {
+            const plan = await AppData.backups.previewImport(payload, { replace });
+            await AppData.backups.commitImport(plan.id, { confirmDestructive: true });
+            return plan;
+        }, { payload, replace });
+        await importInto(b, backup);
+        assert.deepEqual(await b.evaluate(async () => (await AppData.vocab.getStudyProgress('default')).checkpoint), first);
+
+        await a.evaluate(previousId => AppData.vocab.saveStudySession({ listId: 'default', previousId, checkpoint: null }), firstCommit.studySessionId);
+        await importInto(a, backup);
+        assert.equal(await a.evaluate(async () => (await AppData.vocab.getStudySession('default')).checkpoint), null);
+        await importInto(a, backup, true);
+        const restored = await a.evaluate(() => AppData.vocab.getStudySession('default'));
+        assert.deepEqual(restored.checkpoint, first);
+        assert.notEqual(restored.id, firstCommit.studySessionId);
+        const legacyPlan = await importInto(a, older, true);
+        assert.equal(legacyPlan.scope, 'full');
+        assert.equal(await a.evaluate(async () => (await AppData.vocab.getStudySession('default')).checkpoint), null);
     });
 });
 

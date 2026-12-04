@@ -577,6 +577,21 @@
                 request.onerror = () => fail(request.error || new Error(`Read failed: ${logicalKey}`));
             }, false, true);
         }
+        readEnvelopes(keys) {
+            const stores = [...new Set(keys.map(storeFor))];
+            return this._transaction(stores, 'readonly', 'read documents', (tx, done, fail) => {
+                const rows = {};
+                let remaining = keys.length;
+                for (const key of keys) {
+                    const request = tx.objectStore(storeFor(key)).get(key);
+                    request.onsuccess = () => {
+                        rows[key] = request.result?.envelope ?? null;
+                        if (!--remaining) done(rows);
+                    };
+                    request.onerror = () => fail(request.error || new Error(`Read failed: ${key}`));
+                }
+            }, false, true);
+        }
         readEntity(store, recordId) {
             return this._transaction([store], 'readonly', `read ${store}/${recordId}`, (tx, done, fail) => {
                 const request = tx.objectStore(store).get(recordId);
@@ -641,11 +656,9 @@
         }
         atomic(spec) {
             return this._transaction(spec.stores, 'readwrite', `mutation ${spec.operationId}`, (tx, done, fail) => {
-                const journalRequest = tx.objectStore(SYSTEM_STORE).get('system.operationJournal');
-                journalRequest.onerror = () => fail(journalRequest.error || new Error('Journal read failed'));
-                journalRequest.onsuccess = () => {
+                const guardedApply = (journalRow) => {
                     const apply = () => {
-                        try { spec.apply(tx, journalRequest.result || null, readJournal(journalRequest.result), done, fail); }
+                        try { spec.apply(tx, journalRow, readJournal(journalRow), done, fail); }
                         catch (error) { fail(error); }
                     };
                     if (!folderSyncModel() || spec.resetAllowed) { apply(); return; }
@@ -656,6 +669,10 @@
                         else apply();
                     };
                 };
+                if (spec.journal === false) { guardedApply(null); return; }
+                const journalRequest = tx.objectStore(SYSTEM_STORE).get('system.operationJournal');
+                journalRequest.onerror = () => fail(journalRequest.error || new Error('Journal read failed'));
+                journalRequest.onsuccess = () => guardedApply(journalRequest.result || null);
             }, true);
         }
         exportSnapshot(envelopeKeys) {
@@ -799,7 +816,7 @@
         });
         tx.objectStore(SYSTEM_STORE).put({ logicalKey: key, envelope });
     }
-    function captureFolderSync(tx, opId, relevant, complete, fail) {
+    function captureFolderSync(tx, opId, relevant, complete, fail, review) {
         const model = folderSyncModel();
         if (!model || !relevant) { complete(); return; }
         const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
@@ -809,6 +826,10 @@
                 const row = request.result;
                 if (!row?.envelope?.data?.enabled) { complete(); return; }
                 if (!validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                if (review && model.captureWordReview(row.envelope.data, review, opId)) {
+                    putSyncState(tx, row, row.envelope.data, opId);
+                    complete(); return;
+                }
                 readSyncSnapshot(tx, snapshot => {
                     try {
                         const state = model.capture(row.envelope.data, snapshot, opId);
@@ -921,6 +942,20 @@
             // a separate data copy so editing it cannot mutate envelope.data.
             return options.withMeta ? { data: clone(data), envelope } : data;
         }
+        async readDocuments(logicalKeys) {
+            this._assertReady();
+            const keys = [...new Set(logicalKeys)];
+            if (!keys.length) return {};
+            try {
+                const rows = await this.driver.readEnvelopes(keys);
+                return Object.fromEntries(keys.map((key) => {
+                    const entry = lookupEntry(key);
+                    const envelope = rows[key];
+                    if (envelope && !validateEnvelope(entry, envelope)) throw corruption(`Invalid envelope: ${key}`, { logicalKey: key });
+                    return [key, envelope?.state === 'present' ? envelope.data : entry.defaultValue()];
+                }));
+            } catch (error) { if (error instanceof AppDataError) throw error; throw this._latch(error); }
+        }
         async getEntityRevisionEpochs() {
             const envelope = await this.getEnvelope(ENTITY_REVISION_LOGICAL_KEY);
             return clone(readEntityRevisionState(envelope ? { envelope } : null).epochs);
@@ -963,13 +998,22 @@
             });
             const warnings = options.warnings === undefined ? [] : canonicalizeJson(options.warnings, '$.warnings');
             if (!Array.isArray(warnings) || warnings.some((item) => typeof item !== 'string')) throw validation('warnings must be an array of strings');
-            const fingerprint = requestFingerprint(options, {
+            const revisionChecks = Object.entries(options.expectedDocumentRevisions || {}).map(([logicalKey, revision]) => ({
+                logicalKey, expected: expectedRevision(revision, logicalKey)
+            }));
+            const journal = options.journal !== false;
+            if (!journal && (prepared.length !== 1 || prepared[0].logicalKey !== 'vocab.studySessions'
+                || prepared[0].expectedRevision === null || options.uncommittedPractice)) {
+                throw validation('Only a guarded vocabulary checkpoint can skip the operation journal');
+            }
+            const fingerprint = journal ? requestFingerprint(options, {
                 changes: prepared.map((item) => ({ logicalKey: item.logicalKey, state: item.state, data: item.data, expectedRevision: item.expectedRevision })),
+                ...(revisionChecks.length ? { revisionChecks } : {}),
                 warnings
-            }, warnings);
+            }, warnings) : null;
             const captureSync = prepared.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey));
-            const stores = Array.from(new Set([SYSTEM_STORE].concat(prepared.map(item => storeFor(item.logicalKey)))));
-            return { operationId: opId, changes: prepared, pending: [], warnings, fingerprint, captureSync, stores: syncStores(stores, captureSync) };
+            const stores = Array.from(new Set([SYSTEM_STORE].concat([...prepared, ...revisionChecks].map(item => storeFor(item.logicalKey)))));
+            return { operationId: opId, changes: prepared, revisionChecks, pending: [], warnings, fingerprint, journal, captureSync, stores: syncStores(stores, captureSync) };
         }
         async getPracticeCommitState(recordId, opId) {
             this._assertReady();
@@ -987,11 +1031,19 @@
             }
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
-                    const replay = journalResult(journal, spec); if (replay) { done(replay); return; }
+                    const replay = spec.journal ? journalResult(journal, spec) : null; if (replay) { done(replay); return; }
                     const applyChanges = () => {
                     const reads = spec.changes.map((change) => ({ change, request: tx.objectStore(storeFor(change.logicalKey)).get(change.logicalKey) }));
-                    let remaining = reads.length;
+                    const checks = spec.revisionChecks.map(({ logicalKey, expected }) => ({
+                        logicalKey, expected, request: tx.objectStore(storeFor(logicalKey)).get(logicalKey)
+                    }));
+                    let remaining = reads.length + checks.length;
                     const finish = () => {
+                        for (const { logicalKey, expected, request } of checks) {
+                            if ((request.result?.envelope.revision ?? 0) !== expected) {
+                                throw new AppDataError('CONFLICT', `Revision conflict for ${logicalKey}`);
+                            }
+                        }
                         const revisions = {};
                         for (const item of reads) {
                             const current = item.request.result ? item.request.result.envelope : null;
@@ -1008,11 +1060,11 @@
                         }
                         invalidateReadingView(tx, spec.changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, spec.warnings, []);
-                        putJournal(tx, journalRow, journal, spec, receipt);
-                        captureFolderSync(tx, spec.operationId, spec.captureSync, () => done(receipt), fail);
+                        if (spec.journal) putJournal(tx, journalRow, journal, spec, receipt);
+                        captureFolderSync(tx, spec.operationId, spec.captureSync, () => done(receipt), fail, options.folderSyncReview);
                     };
                     if (!remaining) { finish(); return; }
-                    for (const item of reads) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    for (const item of [...reads, ...checks]) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
                     };
                     if (!guard) { applyChanges(); return; }
                     readPracticeCommit(tx, String(guard.recordId), guard.operationId, state => {

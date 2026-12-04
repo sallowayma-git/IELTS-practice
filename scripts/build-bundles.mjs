@@ -14,6 +14,7 @@ const bundles = {
         'js/presentation/threeBackground.js',
         'js/runtime/bootScreen.js',
         'js/runtime/lazyLoader.js',
+        'js/runtime/seasonalEvent.js',
         'js/utils/wordPronunciation.js',
         'js/utils/suitePreference.js',
         'js/presentation/app-actions.js'
@@ -259,6 +260,7 @@ const bundles = {
         'js/presentation/miniGames.js',
         'js/services/achievementManager.js'
     ],
+    'assets/christmas-2026/christmas-visual.bundle.js': ['assets/christmas-2026/christmasVisual.js'],
     'js/bundles/theme.bundle.js': [
         'js/theme-switcher.js'
     ]
@@ -626,6 +628,17 @@ const artifacts = buildDiagnosticArtifacts({
     readSource,
     readAsset: relativePath => fs.readFileSync(path.join(root, relativePath))
 });
+const seasonalDirectory = 'assets/christmas-2026/';
+const seasonalManifest = JSON.parse(artifacts.generated['assets/generated/diagnostics/build-manifest.json']);
+const seasonalFiles = new Set(seasonalManifest.inputs
+    .map(({ path }) => path)
+    .filter((file) => file.startsWith(seasonalDirectory)));
+seasonalFiles.add(seasonalDirectory + 'christmasVisual.js');
+const extraSeasonalFiles = fs.readdirSync(path.join(root, seasonalDirectory))
+    .filter((name) => !seasonalFiles.has(seasonalDirectory + name));
+if (extraSeasonalFiles.length) {
+    throw new Error(`Move non-runtime Christmas files out of ${seasonalDirectory}: ${extraSeasonalFiles.join(', ')}`);
+}
 for (const [outputPath, expected] of Object.entries({ ...artifacts.bundles, ...artifacts.generated })) {
     const absoluteOutput = path.join(root, outputPath);
     if (checkOnly) {

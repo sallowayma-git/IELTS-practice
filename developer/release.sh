@@ -130,6 +130,7 @@ zip -r "${ZIP_PATH}" \
        "*/__pycache__/" \
        "*/__pycache__/*" \
        "assets/developer/*" \
+       "assets/christmas-2026/christmasVisual.js" \
        ".git/*" \
        ".gitignore" \
        ".claude/*" \
@@ -204,6 +205,8 @@ require_entry "js/bundles/reading-tools.bundle.js"
 require_entry "js/bundles/reading-library.bundle.js"
 require_entry "js/bundles/dictionary.bundle.js"
 require_entry "js/bundles/theme.bundle.js"
+require_entry "assets/christmas-2026/christmas-visual.bundle.js"
+require_entry "assets/christmas-2026/christmas-visual.css"
 require_entry "js/bundles/reading-page.bundle.js"
 require_entry "js/bundles/practice-page-enhancer.bundle.js"
 require_entry "js/bundles/listening-record-bridge.bundle.js"
