@@ -477,16 +477,9 @@ async function loadAssets() {
   }
 }
 
-// Old deep links into the reading record tab land on the unified history page.
-const LEGACY_RECORD_VIEWS = new Set(['practice', 'records'])
-
 function syncViewFromRoute() {
   // No view query is the overview — the top nav's 总览 link drops the query.
   const view = (Array.isArray(route.query.view) ? route.query.view[0] : route.query.view) || 'overview'
-  if (LEGACY_RECORD_VIEWS.has(view)) {
-    router.replace({ name: 'History', query: { activity: 'reading' } }).catch(() => {})
-    return
-  }
   if (view === 'settings') {
     // The reading data tools moved into the global settings page.
     openReadingDataSettings()

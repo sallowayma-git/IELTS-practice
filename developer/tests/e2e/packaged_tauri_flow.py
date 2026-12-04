@@ -1112,7 +1112,12 @@ def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asse
 def native_app_pids(app: Path) -> list[int]:
     require(os.name == "nt", "native process exit verification requires Windows")
     quoted = str(app.resolve()).replace("'", "''")
-    command = f"@(Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq '{quoted}' }} | ForEach-Object {{ $_.ProcessId }}) | ConvertTo-Json -Compress"
+    name = app.stem.replace("'", "''")
+    command = (
+        f"@(Get-Process -Name '{name}' -ErrorAction SilentlyContinue "
+        f"| Where-Object {{ $_.Path -eq '{quoted}' }} "
+        "| ForEach-Object { $_.Id }) | ConvertTo-Json -Compress"
+    )
     result = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True, timeout=10, check=True)
     value = json.loads(result.stdout.strip() or "[]")
     return value if isinstance(value, list) else [value]
