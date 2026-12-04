@@ -8,7 +8,7 @@ import { harness, read, root } from './helpers/diagnosticHarness.js';
 function inputs() {
     const manifest = JSON.parse(read('assets/generated/diagnostics/build-manifest.json'));
     const bundleInputs = Object.fromEntries(Object.entries(manifest.mappings)
-        .filter(([path]) => path.startsWith('js/bundles/')).map(([path, entries]) => [path, entries.map((entry) => entry.source)]));
+        .filter(([path]) => path.endsWith('.bundle.js')).map(([path, entries]) => [path, entries.map((entry) => entry.source)]));
     const renderedBundles = Object.fromEntries(Object.keys(bundleInputs).map((path) =>
         [path, read(path).replace(/^globalThis.AppDiagnosticBuild = [^\n]+\n/, '')]));
     const readSource = (path) => read(path).replace(/\r\n?/g, '\n').split('\n')
@@ -43,7 +43,7 @@ test('identical build inputs reproduce the ID, inline hook, stamped bundles and 
 test('every emitted bundle retains its resource path and stack coordinates in diagnostics', () => {
     const manifest = JSON.parse(read('assets/generated/diagnostics/build-manifest.json'));
     const normalizer = harness({ install: false }).sandbox.AppDiagnosticContract.createNormalizer();
-    for (const asset of Object.keys(manifest.mappings).filter(file => file.startsWith('js/bundles/'))) {
+    for (const asset of Object.keys(manifest.mappings).filter(file => file.endsWith('.bundle.js'))) {
         const url = `https://private.invalid/app/${asset}?token=PRIVATE_TOKEN#PRIVATE_FRAGMENT`;
         const event = normalizer.normalize({ code: 'RESOURCE_LOAD_FAILED', resource: { url },
             error: { name: 'Error', stack: `Error\n    at load (${url}:123:7)` } });

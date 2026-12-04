@@ -768,15 +768,44 @@
             }
         }
         const receipt = await vocab.patchWord({ listId, wordId: id, patch: normalizedPatch });
-        const updated = normalizeMutationWord(receipt.word, listId);
+        return cacheUpdatedWord(receipt.word, listId);
+    }
+
+    function cacheUpdatedWord(word, listId) {
+        const updated = normalizeMutationWord(word, listId);
         if (!updated) return null;
-        const index = listId === state.activeListId ? state.words.findIndex((word) => word.id === id) : -1;
+        const index = listId === state.activeListId ? state.words.findIndex((word) => word.id === updated.id) : -1;
         if (index >= 0) {
             state.words.splice(index, 1, updated);
-            state.wordIndex.set(id, updated);
+            state.wordIndex.set(updated.id, updated);
         }
         state.listCache.delete(listId);
         return cloneValue(updated);
+    }
+
+    async function getStudySession(listId, { refreshWords = false } = {}) {
+        const vocab = await requireVocabData();
+        if (refreshWords && listId === state.activeListId) await refreshActiveListFromStorage();
+        return vocab.getStudySession(listId);
+    }
+
+    async function getStudyProgress(listId) {
+        const vocab = await requireVocabData();
+        const progress = await vocab.getStudyProgress(listId);
+        return { ...progress, listId, words: normalizeStoredListWords(progress.words, listId) };
+    }
+
+    async function saveStudySession(listId, previousId, checkpoint, review, observedWord) {
+        const vocab = await requireVocabData();
+        const studySession = { previousId, checkpoint };
+        if (observedWord) studySession.observedWord = observedWord;
+        const receipt = review
+            ? await vocab.patchWord({ listId, ...review, studySession })
+            : await vocab.saveStudySession({ listId, ...studySession });
+        return {
+            id: receipt.studySessionId,
+            word: review ? cacheUpdatedWord(receipt.word, listId) : null
+        };
     }
 
     function getConfig() {
@@ -794,7 +823,7 @@
         return getConfig();
     }
 
-    async function replaceProgress(words, config, listId) {
+    async function replaceProgress(words, config, listId, checkpoint) {
         if (!config || typeof config !== 'object' || Array.isArray(config)) {
             throw new Error('进度备份缺少有效配置');
         }
@@ -807,7 +836,9 @@
             : [];
         const nextConfig = mergeConfig({ ...config, activeListId: requestedListId });
         const vocab = await requireVocabData();
-        const receipt = await vocab.replaceProgress({ listId: requestedListId, words: normalized, config: nextConfig });
+        const command = { listId: requestedListId, words: normalized, config: nextConfig };
+        if (checkpoint !== undefined) command.checkpoint = checkpoint;
+        const receipt = await vocab.replaceProgress(command);
         const committedWords = Array.isArray(receipt && receipt.words)
             ? receipt.words.map((word) => normalizeMutationWord(word, requestedListId)).filter(Boolean)
             : normalized;
@@ -1183,6 +1214,9 @@
         getWords,
         mergeWords,
         updateWord,
+        getStudySession,
+        getStudyProgress,
+        saveStudySession,
         getConfig,
         setConfig,
         replaceProgress,

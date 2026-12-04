@@ -40,6 +40,7 @@ function patchVocabSessionView(source) {
         handlePrimaryButtonClick,
         updatePrimaryAction,
         prepareSessionQueue,
+        openStudySession,
         startReviewFlow,
         startBatch,
         moveToNextWord,
@@ -340,6 +341,8 @@ function createWindowStub(documentStub) {
 }
 
 function createMockStore(words = [], config = {}) {
+    const studySessions = new Map();
+    let studySessionId = 0;
     const baseConfig = {
         dailyNew: 20,
         reviewLimit: 100,
@@ -392,6 +395,7 @@ function createMockStore(words = [], config = {}) {
             }));
             const activeListId = listId || nextConfig.activeListId || this.config.activeListId || 'default';
             this.config = { ...this.config, ...nextConfig, activeListId };
+            studySessions.delete(activeListId);
             this.replaceProgressCalls.push({
                 listId: activeListId,
                 words: this.words.map((word) => ({ ...word })),
@@ -407,6 +411,19 @@ function createMockStore(words = [], config = {}) {
             const updated = { ...this.words[idx], ...patch };
             this.words[idx] = updated;
             return updated;
+        },
+        async getStudySession(listId) {
+            return studySessions.get(listId) || null;
+        },
+        async getStudyProgress(listId) {
+            return { listId, words: this.words, config: this.config, checkpoint: studySessions.get(listId)?.checkpoint ?? null };
+        },
+        async saveStudySession(listId, previousId, checkpoint, review) {
+            assert.strictEqual(previousId, studySessions.get(listId)?.id ?? null);
+            const word = review ? await this.updateWord(review.wordId, review.patch) : null;
+            const id = String(++studySessionId);
+            studySessions.set(listId, structuredClone({ id, checkpoint }));
+            return { id, word };
         },
         getDueWords(now) {
             const nowTime = now instanceof Date ? now.getTime() : Date.now();
@@ -842,6 +859,78 @@ async function run() {
         assert.ok(hooks.state.session.currentWord);
         assert.strictEqual(hooks.state.session.dueTotal, 1);
         assert.strictEqual(hooks.state.session.newTotal, 1);
+    });
+
+    await record('reopening a round restores the next word and the pending intra-review', async () => {
+        const store = createMockStore([
+            { id: 'resume-a', word: 'alpha', meaning: 'A' },
+            { id: 'resume-b', word: 'beta', meaning: 'B' },
+            { id: 'resume-c', word: 'gamma', meaning: 'G' }
+        ]);
+        hooks.setStore(store);
+        await hooks.openStudySession();
+        const first = hooks.state.session.currentWord;
+        assert.equal(first.id, 'resume-a');
+
+        hooks.state.session.stage = 'spelling';
+        hooks.state.session.recognitionQuality = 'good';
+        await hooks.applyResult('good', { answer: 'alpha', spellingCorrect: true });
+        assert.equal(hooks.state.session.stage, 'feedback');
+        assert.equal(store.words[0].lastReviewed, undefined);
+        hooks.moveToNextWord();
+        assert.equal(hooks.state.session.currentWord.id, 'resume-b');
+
+        const reopenedContext = createVocabContext();
+        const reopened = reopenedContext.hooks;
+        activeDocumentStub = documentStub;
+        reopened.setStore(store);
+        reopened.setScheduler(reopenedContext.window.VocabScheduler);
+        reopened.setRender(() => {});
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-b');
+        assert.equal(reopened.state.session.progress.total, 3);
+        assert.deepEqual(Array.from(reopened.state.session.activeQueue, word => word.id), ['resume-c', 'resume-a']);
+        const repeat = reopened.state.session.activeQueue[1];
+        assert.equal(repeat.__intraReview, true);
+        assert.equal(repeat.intraCycles, 1);
+
+        store.config.activeListId = 'other';
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-a');
+        store.config.activeListId = 'default';
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-b');
+
+        store.words.splice(2, 1);
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-b');
+        assert.equal(reopened.state.session.progress.total, 2);
+        assert.deepEqual(Array.from(reopened.state.session.activeQueue, word => word.id), ['resume-a']);
+        assert.equal(reopened.state.session.activeQueue[0].intraCycles, 1);
+
+        store.words[1].repetitions = 3;
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-a');
+        assert.equal(reopened.state.session.currentWord.intraCycles, 1);
+    });
+
+    await record('a list change during progress lookup opens the new list', async () => {
+        const store = createMockStore([{ id: 'first', word: 'alpha', meaning: 'A' }]);
+        const getStudySession = store.getStudySession.bind(store);
+        let release;
+        const barrier = new Promise(resolve => { release = resolve; });
+        store.getStudySession = async (listId) => {
+            if (listId === 'default') await barrier;
+            return getStudySession(listId);
+        };
+        hooks.setStore(store);
+        const opening = hooks.openStudySession();
+        store.config.activeListId = 'custom';
+        store.words = [{ id: 'custom', word: 'beta', meaning: 'B' }];
+        release();
+        await opening;
+        assert.equal(hooks.state.session.listId, 'custom');
+        assert.equal(hooks.state.session.currentWord.id, 'custom');
     });
 
     await record('recognition to spelling transition', () => {

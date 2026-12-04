@@ -65,6 +65,8 @@
         'js/diagnostics/bootstrapCollector.js', 'js/diagnostics/diagnosticReporter.js', 'js/diagnostics/operationDiagnostics.js',
         'js/diagnostics/diagnosticStore.js', 'js/diagnostics/diagnosticExport.js', 'js/diagnostics/diagnosticChannel.js',
         'js/runtime/lazyLoader.js', 'js/runtime/bootScreen.js', 'js/boot-fallbacks.js',
+        'js/runtime/seasonalEvent.js', 'assets/christmas-2026/christmasVisual.js', 'assets/christmas-2026/christmas-visual.css',
+        'assets/christmas-2026/christmas-visual.bundle.js',
         'css/main.css', 'css/incident-center.css', 'css/heroui-bridge.css', 'css/theme-switcher-scroll.css',
         'css/onboarding.css', 'css/vocab-reader.css', 'css/listening-review-studio.css', 'assets/vendor/three.min.js',
         'assets/images/favicon.svg', 'assets/images/logo.svg',

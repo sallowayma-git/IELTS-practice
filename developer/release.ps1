@@ -81,6 +81,7 @@ function Test-ZipExcluded {
 
     $entry = $EntryName.TrimEnd('/')
     $name = Split-Path -Leaf $entry
+    if ($entry -eq 'assets/christmas-2026/christmasVisual.js') { return $true }
 
     if (-not $IsDirectory) {
         if ($name -eq '.DS_Store') { return $true }
@@ -350,6 +351,8 @@ Require-ZipEntry $zipEntries 'js/bundles/reading-tools.bundle.js'
 Require-ZipEntry $zipEntries 'js/bundles/reading-library.bundle.js'
 Require-ZipEntry $zipEntries 'js/bundles/dictionary.bundle.js'
 Require-ZipEntry $zipEntries 'js/bundles/theme.bundle.js'
+Require-ZipEntry $zipEntries 'assets/christmas-2026/christmas-visual.bundle.js'
+Require-ZipEntry $zipEntries 'assets/christmas-2026/christmas-visual.css'
 Require-ZipEntry $zipEntries 'js/bundles/reading-page.bundle.js'
 Require-ZipEntry $zipEntries 'js/bundles/practice-page-enhancer.bundle.js'
 Require-ZipEntry $zipEntries 'js/bundles/listening-record-bridge.bundle.js'

@@ -18,6 +18,8 @@
     } = internals;
     const kernel = new DataKernel();
     const importPlans = new Map();
+    const VOCAB_STUDY_SESSIONS_KEY = 'vocab.studySessions';
+    const VOCAB_REVIEW_FIELDS = new Set(['easeFactor', 'interval', 'repetitions', 'intraCycles', 'correctCount', 'lastReviewed', 'nextReview', 'box']);
     const RECOVERY_KEYS = Object.freeze({
         activeSession: 'recovery.activeSessions',
         draft: 'recovery.drafts',
@@ -108,11 +110,6 @@
             throw new AppDataError('VALIDATION', `${label} must be JSON-serializable`, { cause: error && error.message });
         }
     }
-    function operationId(command, prefix, semanticPayload = command) {
-        const id = command && command.operationId ? String(command.operationId) : randomId(prefix);
-        jsonValue(semanticPayload, `${prefix} payload`);
-        return id;
-    }
     function mutationOptions(command, prefix, semanticPayload, extra = {}) {
         const source = asObject(command);
         const payload = jsonValue(semanticPayload, `${prefix} payload`);
@@ -121,7 +118,7 @@
             intent.expectedRevision = source.expectedRevision;
         }
         return Object.assign({}, extra, {
-            operationId: operationId(source, prefix, payload),
+            operationId: source.operationId ? String(source.operationId) : randomId(prefix),
             intent
         });
     }
@@ -2310,7 +2307,7 @@
             .filter((entry) => entry.export === true && isImportableEntry(entry))
             .map((entry) => entry.logicalKey);
         const missingKeys = parsed.scope === 'full'
-            ? exportableKeys.filter((key) => !Object.prototype.hasOwnProperty.call(envelopes, key))
+            ? exportableKeys.filter((key) => key !== VOCAB_STUDY_SESSIONS_KEY && !hasOwn(envelopes, key))
             : [];
         const degraded = parsed.scope === 'full' && (missingKeys.length || ignoredKeys.length);
         return {
@@ -2632,6 +2629,14 @@
         const policy = entry.import;
         if (policy === 'merge-by-id') return mergeCollection(existing, incoming, entry.logicalKey);
         if (policy === 'patch') {
+            if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) {
+                // An older backup must not replace a local round or reopen one that ended here.
+                const local = asObject(existing);
+                const recovered = Object.entries(asObject(incoming))
+                    .filter(([listId]) => !hasOwn(local, listId))
+                    .map(([listId, value]) => [listId, { id: randomId('study-import'), checkpoint: asObject(value).checkpoint ?? null }]);
+                return { ...local, ...Object.fromEntries(recovered) };
+            }
             if (entry.logicalKey === 'vocab.lists') {
                 return mergeVocabListPhonetics(existing, incoming);
             }
@@ -2708,6 +2713,7 @@
         // envelopes mean catalog defaults, represented here as explicit clears.
         if (replaceDocuments && parsed.scope === 'full') {
             for (const entry of catalog.list().filter((candidate) => candidate.export === true && isImportableEntry(candidate))) {
+                if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) continue;
                 if (Object.prototype.hasOwnProperty.call(snapshot.envelopes, entry.logicalKey)) continue;
                 snapshot.envelopes[entry.logicalKey] = internals.makeEnvelope(entry, null, {
                     state: 'cleared',
@@ -2718,6 +2724,9 @@
             }
         }
 
+        if (replaceDocuments || options.applyClears === true) {
+            await prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
+        }
         await prepareReadingImport(parsed, snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
 
         // Any successful practice import installs all three stores together. Merge
@@ -3146,6 +3155,66 @@
     }
     function retryVocabMutation(options, task) {
         return enqueueVocabMutation(() => retryMergeConflict(options, task));
+    }
+
+    async function prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments) {
+        const envelopes = snapshot.envelopes;
+        const replaces = (key) => envelopes[key] && (replaceDocuments || envelopes[key].state === 'cleared');
+        const replacesSessions = replaces(VOCAB_STUDY_SESSIONS_KEY);
+        const incoming = envelopes[VOCAB_STUDY_SESSIONS_KEY];
+        const replacesDefault = replaces('vocab.words');
+        const replacesNamed = replaces('vocab.lists');
+        if (!replacesSessions && !replacesDefault && !replacesNamed) return;
+
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        if (!hasOwn(revisionToken.documents, VOCAB_STUDY_SESSIONS_KEY)) {
+            revisionToken.documents[VOCAB_STUDY_SESSIONS_KEY] = metaRevision(current);
+        }
+        const sessions = { ...asObject(current.data) };
+        const imported = asObject(incoming?.data);
+        const affected = new Set(replacesSessions ? [...Object.keys(sessions), ...Object.keys(imported)] : []);
+        if (replacesDefault) affected.add('default');
+        if (replacesNamed) {
+            const named = await kernel.read('vocab.lists');
+            for (const id of [...Object.keys(named), ...Object.keys(asObject(envelopes['vocab.lists'].data)), ...Object.keys(sessions)]) {
+                if (id !== 'default') affected.add(id);
+            }
+        }
+        const replacements = Array.from(affected, (listId) => {
+            const checkpoint = replacesSessions ? (asObject(imported[listId]).checkpoint ?? null) : null;
+            if (sessions[listId]?.checkpoint && !checkpoint && !clearedKeys.includes(VOCAB_STUDY_SESSIONS_KEY)) {
+                clearedKeys.push(VOCAB_STUDY_SESSIONS_KEY);
+            }
+            return [listId, { id: randomId('study-restore'), checkpoint }];
+        });
+        const next = { ...sessions, ...imported, ...Object.fromEntries(replacements) };
+        envelopes[VOCAB_STUDY_SESSIONS_KEY] = internals.makeEnvelope(catalog.get(VOCAB_STUDY_SESSIONS_KEY), next, {
+            operationId: randomId('study-restore')
+        });
+        if (!keys.includes(VOCAB_STUDY_SESSIONS_KEY)) keys.push(VOCAB_STUDY_SESSIONS_KEY);
+    }
+
+    async function studySessionChange(listId, update, id) {
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        const sessions = asObject(current.data);
+        const currentId = sessions[listId]?.id ?? null;
+        if (hasOwn(update, 'previousId') && currentId !== update.previousId && currentId !== id) {
+            throw new AppDataError('CONFLICT', '学习进度已在其他页面更新');
+        }
+        if (update.checkpoint !== null) assertObject(update.checkpoint, 'Vocabulary checkpoint must be an object');
+        return {
+            logicalKey: VOCAB_STUDY_SESSIONS_KEY,
+            data: { ...sessions, [listId]: { id, checkpoint: update.checkpoint } },
+            expectedRevision: metaRevision(current),
+            previouslyCommitted: currentId === id
+        };
+    }
+
+    function checkStudyWord(word, observed) {
+        if (!word || String(word.word || '').trim() !== observed.word
+            || global.VocabScheduler.reviewVersion(word) !== observed.reviewVersion) {
+            throw new AppDataError('CONFLICT', '这个单词的复习进度已更新');
+        }
     }
 
     const READING_STATE_KEY = 'vocab.readingState';
@@ -3882,6 +3951,46 @@
                 return Object.assign({}, receipt, { listId, words: clone(words), updatedCount });
             });
         },
+        async getStudySession(listId) {
+            await ready;
+            await vocabMutationTail;
+            const sessions = await kernel.read(VOCAB_STUDY_SESSIONS_KEY);
+            return hasOwn(sessions, listId) ? clone(sessions[listId]) : null;
+        },
+        async getStudyProgress(listId) {
+            await ready;
+            const wordsKey = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+            const documents = await kernel.readDocuments([wordsKey, 'vocab.userConfig', VOCAB_STUDY_SESSIONS_KEY]);
+            const list = listId === 'default' ? documents[wordsKey] : documents[wordsKey][listId];
+            return {
+                config: { ...documents['vocab.userConfig'], activeListId: listId },
+                words: Array.isArray(list) ? list : asArray(list?.words),
+                checkpoint: documents[VOCAB_STUDY_SESSIONS_KEY][listId]?.checkpoint ?? null
+            };
+        },
+        async saveStudySession(command, options = {}) {
+            await ready; assertObject(command, 'vocab.saveStudySession requires a command');
+            const listId = String(command.listId || 'default');
+            // The slot already fences retries of ordinary card progress. Retain
+            // journal replay when a caller supplies an explicit idempotency key.
+            const mutation = options.operationId ? optionsMutationOptions(options, 'vocab-study-session', command)
+                : { operationId: randomId('vocab-study-session'), journal: false };
+            return retryVocabMutation(options, async () => {
+                const change = await studySessionChange(listId, command, mutation.operationId);
+                let expectedDocumentRevisions;
+                if (command.observedWord && !change.previouslyCommitted) {
+                    const key = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+                    const observed = command.observedWord;
+                    const current = await kernel.read(key, { withMeta: true });
+                    const list = listId === 'default' ? current.data : current.data[listId];
+                    const words = Array.isArray(list) ? list : asArray(list?.words);
+                    checkStudyWord(words.find((word) => idOf(word, ['id', 'word', 'key']) === observed.id), observed);
+                    expectedDocumentRevisions = { [key]: metaRevision(current) };
+                }
+                const receipt = await kernel.mutate([change], { ...mutation, expectedDocumentRevisions });
+                return { ...receipt, studySessionId: mutation.operationId };
+            });
+        },
         async patchWord(command, options = {}) {
             await ready; assertObject(command, 'vocab.patchWord requires a command');
             const listId = String(command.listId || 'default'); const wordId = String(command.wordId || command.id || '');
@@ -3908,6 +4017,11 @@
                     ? asArray(current.data)
                     : (Array.isArray(collectionValue) ? collectionValue : asArray(collection.words));
                 const index = list.findIndex((word) => idOf(word, ['id', 'word', 'key']) === wordId);
+                const studyChange = command.studySession
+                    ? await studySessionChange(listId, command.studySession, mutation.operationId) : null;
+                if (command.studySession?.observedWord && !studyChange.previouslyCommitted) {
+                    checkStudyWord(list[index], command.studySession.observedWord);
+                }
                 if (index < 0) throw new AppDataError('VALIDATION', `Unknown vocab word: ${wordId}`);
                 const updated = Object.assign({}, list[index], normalizedPatch, { id: list[index].id || wordId, updatedAt: nowIso() });
                 const next = list.slice(); next[index] = updated;
@@ -3916,12 +4030,23 @@
                     : Object.assign({}, collections, {
                         [listId]: Object.assign({}, collection, { id: listId, words: next, updatedAt: nowIso() })
                     });
-                const receipt = await mutateVocabDocuments([{
+                const changes = [{
                     logicalKey,
                     data,
                     expectedRevision: options.expectedRevision ?? (current.envelope ? Number(current.envelope.revision) : 0)
-                }], mutation);
-                return Object.assign({}, receipt, { word: clone(updated) });
+                }];
+                if (studyChange) changes.push(studyChange);
+                const reviewOnly = studyChange && list[index].id === wordId
+                    && (listId === 'default' || (collection.id === listId && Array.isArray(collection.words)))
+                    && Object.keys(normalizedPatch).every(key => VOCAB_REVIEW_FIELDS.has(key));
+                // Scheduling fields leave reading associations and vocabulary membership intact.
+                const uniqueWord = reviewOnly && !list.some((word, position) => position !== index
+                    && word?.id === updated.id && word.word === updated.word);
+                const receipt = uniqueWord
+                    ? await kernel.mutate(changes, { ...mutation, folderSyncReview: { listId, word: updated } })
+                    : await mutateVocabDocuments(changes, mutation);
+                return Object.assign({}, receipt, { word: clone(updated) },
+                    command.studySession ? { studySessionId: mutation.operationId } : {});
             });
         },
         async replaceProgress(command, options = {}) {
@@ -3953,6 +4078,7 @@
                     lists[listId] = Object.assign({}, existingList, { id: listId, words: committedWords });
                     changes.push({ logicalKey: 'vocab.lists', data: lists, expectedRevision: listsMeta.envelope ? listsMeta.envelope.revision : 0 });
                 }
+                changes.push(await studySessionChange(listId, { checkpoint: command.checkpoint ?? null }, mutation.operationId));
                 const receipt = await mutateVocabDocuments(changes, mutation);
                 return Object.assign({}, receipt, { listId, words: clone(committedWords) });
             });

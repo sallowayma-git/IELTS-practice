@@ -824,13 +824,14 @@ def _check_release_zip_runtime_payload() -> Tuple[bool, dict]:
     try:
         with zipfile.ZipFile(archive_path, "r") as archive:
             names = [name.rstrip("/") for name in archive.namelist()]
+            release_manifest = json.loads(archive.read("assets/generated/diagnostics/build-manifest.json"))
     except Exception as exc:  # pragma: no cover - defensive guard
         return False, {"error": f"读取压缩包失败：{exc}", "zip": str(archive_path.relative_to(REPO_ROOT))}
 
     name_set = set(names)
     bundled_scripts = sorted(
         name for name in name_set
-        if name.startswith("js/bundles/") and name.endswith(".bundle.js")
+        if name.startswith(("js/bundles/", "assets/christmas-2026/")) and name.endswith(".bundle.js")
     )
     expected_bundles = sorted([
         "js/bundles/runtime-entry.bundle.js",
@@ -843,6 +844,11 @@ def _check_release_zip_runtime_payload() -> Tuple[bool, dict]:
         "js/bundles/diagnostics.bundle.js",
         "js/bundles/more.bundle.js",
         "js/bundles/theme.bundle.js",
+        "assets/christmas-2026/christmas-visual.bundle.js",
+        "js/bundles/vocabulary.bundle.js",
+        "js/bundles/reading-tools.bundle.js",
+        "js/bundles/reading-library.bundle.js",
+        "js/bundles/dictionary.bundle.js",
         "js/bundles/reading-page.bundle.js",
         "js/bundles/practice-page-enhancer.bundle.js",
         "js/bundles/listening-record-bridge.bundle.js",
@@ -852,10 +858,17 @@ def _check_release_zip_runtime_payload() -> Tuple[bool, dict]:
     required_diagnostics = {
         "assets/generated/listening-exams/listening-practice-unified.html",
         "assets/generated/diagnostics/bootstrap-inline.js",
-        "assets/generated/diagnostics/build-manifest.json", "css/incident-center.css",
+        "assets/generated/diagnostics/build-manifest.json", "css/incident-center.css", "assets/christmas-2026/christmas-visual.css",
     }
     missing_diagnostics = sorted(required_diagnostics - name_set)
     unexpected_bundles = sorted(set(bundled_scripts) - set(expected_bundles))
+    seasonal_prefix = "assets/christmas-2026/"
+    seasonal_expected = {
+        entry["path"] for entry in release_manifest["inputs"] if entry["path"].startswith(seasonal_prefix)
+    }
+    seasonal_actual = {name for name in name_set if name.startswith(seasonal_prefix)}
+    missing_seasonal = sorted(seasonal_expected - seasonal_actual)
+    unexpected_seasonal = sorted(seasonal_actual - seasonal_expected)
 
     forbidden_templates = sorted([name for name in name_set if name == "templates" or name.startswith("templates/")])
     forbidden_listening = sorted([
@@ -918,6 +931,8 @@ def _check_release_zip_runtime_payload() -> Tuple[bool, dict]:
         not missing_bundles
         and not missing_diagnostics
         and not unexpected_bundles
+        and not missing_seasonal
+        and not unexpected_seasonal
         and not forbidden_templates
         and not forbidden_listening
         and not unexpected_listening_roots
@@ -935,6 +950,8 @@ def _check_release_zip_runtime_payload() -> Tuple[bool, dict]:
         "missingBundles": missing_bundles,
         "missingDiagnosticRuntime": missing_diagnostics,
         "unexpectedBundles": unexpected_bundles,
+        "missingSeasonalRuntime": missing_seasonal,
+        "unexpectedSeasonalRuntime": unexpected_seasonal,
         "forbiddenTemplates": forbidden_templates,
         "forbiddenListeningPractice": forbidden_listening,
         "unexpectedListeningRoots": unexpected_listening_roots,

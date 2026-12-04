@@ -326,6 +326,9 @@
                 if (entries.some((entry) => !entry)) {
                     throw new Error('进度备份包含无效词汇数据');
                 }
+                if (payload.checkpoint != null && !isPlainObject(payload.checkpoint)) {
+                    throw new Error('进度备份包含无效续练记录');
+                }
                 return buildImportResult('progress', entries, {
                     format: 'json',
                     originalLength: payload.words.length,
@@ -335,6 +338,7 @@
                     category: category || 'user',
                     version: typeof payload.version === 'string' ? payload.version : undefined,
                     config: isPlainObject(payload.config) ? { ...payload.config } : undefined,
+                    checkpoint: payload.checkpoint,
                     name: typeof payload.name === 'string' ? payload.name : undefined,
                     source: typeof payload.source === 'string' ? payload.source : undefined,
                     exportedAt: typeof payload.exportedAt === 'string' ? payload.exportedAt : undefined
@@ -404,19 +408,17 @@
         return normalizedResult;
     }
 
-    async function exportProgress(words) {
-        if (!window.AppData || !window.AppData.vocab) throw new Error('AppData.vocab 未加载');
-        await window.AppData.ready;
-        const config = await window.AppData.vocab.getConfig();
-        const listId = config.activeListId || 'default';
-        let entries;
-        if (Array.isArray(words)) {
-            entries = words.map(cloneProgressEntry);
-        } else {
-            const list = await window.AppData.vocab.readList(listId);
-            const listWords = Array.isArray(list) ? list : (list && Array.isArray(list.words) ? list.words : []);
-            entries = listWords.map(cloneProgressEntry);
+    async function exportProgress(source) {
+        let { config, listId, words, checkpoint } = isPlainObject(source) ? source : {};
+        if (!config || !listId || !Array.isArray(words)) {
+            if (!window.AppData?.vocab) throw new Error('AppData.vocab 未加载');
+            await window.AppData.ready;
+            config = await window.AppData.vocab.getConfig();
+            listId = config.activeListId || 'default';
+            const list = Array.isArray(source) ? source : await window.AppData.vocab.readList(listId);
+            words = Array.isArray(list) ? list : (list?.words || []);
         }
+        const entries = words.map(cloneProgressEntry);
         if (entries.some((entry) => !entry)) {
             throw new Error('当前词表包含无效词汇数据');
         }
@@ -426,6 +428,7 @@
             exportedAt: new Date().toISOString(),
             listId,
             config,
+            ...(checkpoint !== undefined ? { checkpoint } : {}),
             words: entries
         };
         return new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -589,6 +592,18 @@
             repetitions,
             intraCycles
         };
+    }
+
+    // Only scheduling data matters when checking whether a card is still current.
+    function reviewVersion(word) {
+        const count = (value, fallback = 0) => Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+        const date = (value) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : null;
+        const ease = Number.isFinite(word.easeFactor)
+            ? Math.min(SM2_CONSTANTS.MAX_EASE_FACTOR, Math.max(SM2_CONSTANTS.MIN_EASE_FACTOR, word.easeFactor)) : null;
+        return JSON.stringify([
+            ease, count(word.interval, 1), count(word.repetitions), count(word.intraCycles),
+            count(Number(word.correctCount)), date(word.lastReviewed), date(word.nextReview)
+        ]);
     }
 
     /**
@@ -788,6 +803,7 @@
         calculateNextReview,
         scheduleAfterResult,
         normalizeWord,
+        reviewVersion,
         setInitialEaseFactor,
         adjustIntraCycleEF,
 
@@ -1580,15 +1596,44 @@
             }
         }
         const receipt = await vocab.patchWord({ listId, wordId: id, patch: normalizedPatch });
-        const updated = normalizeMutationWord(receipt.word, listId);
+        return cacheUpdatedWord(receipt.word, listId);
+    }
+
+    function cacheUpdatedWord(word, listId) {
+        const updated = normalizeMutationWord(word, listId);
         if (!updated) return null;
-        const index = listId === state.activeListId ? state.words.findIndex((word) => word.id === id) : -1;
+        const index = listId === state.activeListId ? state.words.findIndex((word) => word.id === updated.id) : -1;
         if (index >= 0) {
             state.words.splice(index, 1, updated);
-            state.wordIndex.set(id, updated);
+            state.wordIndex.set(updated.id, updated);
         }
         state.listCache.delete(listId);
         return cloneValue(updated);
+    }
+
+    async function getStudySession(listId, { refreshWords = false } = {}) {
+        const vocab = await requireVocabData();
+        if (refreshWords && listId === state.activeListId) await refreshActiveListFromStorage();
+        return vocab.getStudySession(listId);
+    }
+
+    async function getStudyProgress(listId) {
+        const vocab = await requireVocabData();
+        const progress = await vocab.getStudyProgress(listId);
+        return { ...progress, listId, words: normalizeStoredListWords(progress.words, listId) };
+    }
+
+    async function saveStudySession(listId, previousId, checkpoint, review, observedWord) {
+        const vocab = await requireVocabData();
+        const studySession = { previousId, checkpoint };
+        if (observedWord) studySession.observedWord = observedWord;
+        const receipt = review
+            ? await vocab.patchWord({ listId, ...review, studySession })
+            : await vocab.saveStudySession({ listId, ...studySession });
+        return {
+            id: receipt.studySessionId,
+            word: review ? cacheUpdatedWord(receipt.word, listId) : null
+        };
     }
 
     function getConfig() {
@@ -1606,7 +1651,7 @@
         return getConfig();
     }
 
-    async function replaceProgress(words, config, listId) {
+    async function replaceProgress(words, config, listId, checkpoint) {
         if (!config || typeof config !== 'object' || Array.isArray(config)) {
             throw new Error('进度备份缺少有效配置');
         }
@@ -1619,7 +1664,9 @@
             : [];
         const nextConfig = mergeConfig({ ...config, activeListId: requestedListId });
         const vocab = await requireVocabData();
-        const receipt = await vocab.replaceProgress({ listId: requestedListId, words: normalized, config: nextConfig });
+        const command = { listId: requestedListId, words: normalized, config: nextConfig };
+        if (checkpoint !== undefined) command.checkpoint = checkpoint;
+        const receipt = await vocab.replaceProgress(command);
         const committedWords = Array.isArray(receipt && receipt.words)
             ? receipt.words.map((word) => normalizeMutationWord(word, requestedListId)).filter(Boolean)
             : normalized;
@@ -1995,6 +2042,9 @@
         getWords,
         mergeWords,
         updateWord,
+        getStudySession,
+        getStudyProgress,
+        saveStudySession,
         getConfig,
         setConfig,
         replaceProgress,
@@ -2727,6 +2777,9 @@
         session: {
             stage: 'loading',
             listId: undefined,
+            studySessionId: null,
+            hasProgress: false,
+            saving: false,
             backlog: [],
             activeQueue: [],
             completed: [],
@@ -2862,25 +2915,29 @@
     }
 
     function resetSessionState() {
-        state.session.listId = undefined;
-        state.session.backlog = [];
-        state.session.activeQueue = [];
-        state.session.completed = [];
-        state.session.currentWord = null;
-        state.session.progress = {
-            total: 0,
-            completed: 0,
-            correct: 0,
-            near: 0,
-            wrong: 0
+        state.session = {
+            ...state.session,
+            listId: undefined,
+            studySessionId: null,
+            hasProgress: false,
+            saving: false,
+            backlog: [],
+            activeQueue: [],
+            completed: [],
+            currentWord: null,
+            progress: { total: 0, completed: 0, correct: 0, near: 0, wrong: 0 },
+            batchIndex: 0,
+            dueTotal: 0,
+            newTotal: 0,
+            duePending: 0,
+            meaningVisible: false,
+            recognitionQuality: null,
+            spellingAttempts: 0,
+            lastAnswer: null,
+            typedAnswer: '',
+            stage: 'loading'
         };
-        state.session.batchIndex = 0;
-        state.session.meaningVisible = false;
-        state.session.recognitionQuality = null;
-        state.session.spellingAttempts = 0;
-        state.session.lastAnswer = null;
-        state.session.typedAnswer = '';
-        state.session.stage = 'loading';
+        return state.session;
     }
 
     function setupViewportWatcher() {
@@ -3098,19 +3155,12 @@
         setSidePanelExpanded(false);
     }
 
-    function handleListSwitch(event) {
+    async function handleListSwitch(event) {
         if (!event || !event.detail) {
             return;
         }
         closeMenu();
-        resetSessionState();
-        prepareSessionQueue();
-        showDueBanner(state.session.duePending);
-        if (state.session.stage === 'empty') {
-            render();
-            return;
-        }
-        startBatch(true);
+        await openStudySession();
     }
 
     function ensureListSwitcher() {
@@ -3695,7 +3745,8 @@
                 await state.store.replaceProgress(
                     entries,
                     meta.config && typeof meta.config === 'object' ? meta.config : {},
-                    typeof meta.listId === 'string' ? meta.listId : null
+                    typeof meta.listId === 'string' ? meta.listId : null,
+                    meta.checkpoint
                 );
                 syncListSwitcherFromStore();
                 const latestConfig = state.store.getConfig();
@@ -3703,14 +3754,8 @@
                 if (Number.isFinite(limit) && limit > 0) {
                     state.session.batchSize = Math.max(1, Math.min(limit, DEFAULT_BATCH_SIZE));
                 }
-                resetSessionState();
-                prepareSessionQueue();
+                await openStudySession();
                 refreshDashboard();
-                if (state.session.stage !== 'empty') {
-                    startBatch(true);
-                } else {
-                    render();
-                }
                 const categoryLabel = meta.category === 'user' ? '自设备份' : '学习备份';
                 const suffix = sourceLabel ? `「${sourceLabel}」` : '';
                 showFeedbackMessage(`${categoryLabel}${suffix}导入完成，已同步 ${entries.length} 条词汇`, 'success');
@@ -3770,7 +3815,8 @@
         try {
             state.ui.exporting = true;
             await state.store.init();
-            const blob = await io.exportProgress(state.store.getWords());
+            const listId = state.session.listId || state.store.getActiveListId();
+            const blob = await io.exportProgress(await state.store.getStudyProgress(listId));
             const filename = `vocab-progress-${formatTimestamp()}.json`;
             triggerDownload(blob, filename);
             showFeedbackMessage('词汇进度已导出', 'success');
@@ -3785,6 +3831,11 @@
     function handlePrimaryButtonClick(event) {
         event.preventDefault();
         const intent = event.currentTarget?.dataset?.intent || 'review';
+        if (intent === 'continue') {
+            const card = state.elements.sessionCard;
+            focusElement(card?.querySelector('input, button'));
+            return;
+        }
         if (intent === 'import') {
             handleImportRequest();
             return;
@@ -3932,10 +3983,14 @@
         if (!button) {
             return;
         }
-        const stats = computeStats();
+        const continuing = state.session.hasProgress && ['recognition', 'spelling', 'feedback', 'batch-finished'].includes(state.session.stage);
+        const stats = continuing ? null : computeStats();
         let intent = 'import';
         let label = '导入词表';
-        if (stats) {
+        if (continuing) {
+            intent = 'continue';
+            label = '继续学习';
+        } else if (stats) {
             if (stats.dueCount > 0) {
                 intent = 'review';
                 label = `开始复习（${stats.dueCount}）`;
@@ -4318,7 +4373,7 @@
     }
 
     function handleCardAction(event) {
-        if (isSettingsModalOpen() || isListModalOpen()) {
+        if (isSettingsModalOpen() || isListModalOpen() || state.session.saving) {
             return;
         }
         const trigger = event.target.closest('[data-action]');
@@ -4355,7 +4410,7 @@
             applyResult(null, { skipped: true });
             return;
         }
-        if (action === 'next-word') {
+        if (action === 'next-word' && state.session.stage === 'feedback') {
             moveToNextWord();
             return;
         }
@@ -4460,7 +4515,7 @@
 
     function submitSpelling() {
         const card = state.elements.sessionCard;
-        if (!card) {
+        if (!card || state.session.saving || state.session.stage !== 'spelling') {
             return;
         }
         const input = card.querySelector('input[name="answer"]');
@@ -4511,13 +4566,68 @@
             .filter(key => Object.hasOwn(word, key)).map(key => [key, word[key]]));
     }
 
+    function pendingWordReference(word) {
+        const reference = {
+            id: word.id,
+            word: word.word,
+            lastReviewed: word.lastReviewed ?? null,
+            reviewVersion: word.__reviewBase ?? state.scheduler.reviewVersion(word)
+        };
+        if (word.__intraReview) {
+            reference.lastReviewed = word.__reviewedAt;
+            reference.intra = { cycleType: word.__cycleType, patch: reviewPatch(word) };
+        }
+        return reference;
+    }
+
+    function studyCheckpoint(session, queue, progress) {
+        if (!queue.length && !session.backlog.length) return null;
+        return {
+            activeQueue: queue.map(pendingWordReference),
+            backlog: session.backlog.map(pendingWordReference),
+            batchIndex: session.batchIndex,
+            batchSize: session.batchSize,
+            dueTotal: session.dueTotal,
+            newTotal: session.newTotal,
+            progress
+        };
+    }
+
+    async function saveSessionProgress(session, checkpoint, review, observedWord) {
+        session.saving = true;
+        const card = state.elements.sessionCard;
+        const buttons = Array.from(state.container?.querySelectorAll('[data-action="submit-spelling"], [data-action="skip-spelling"], [data-action="next-batch"], [data-action="end-session"]') || [])
+            .filter((button) => !button.disabled);
+        for (const button of buttons) button.disabled = true;
+        card?.setAttribute('aria-busy', 'true');
+        try {
+            const result = await state.store.saveStudySession(session.listId, session.studySessionId, checkpoint, review, observedWord);
+            session.studySessionId = result.id;
+            return result;
+        } catch (error) {
+            if (state.session === session) {
+                if (error.code === 'CONFLICT') {
+                    showFeedbackMessage('学习进度已有更新，正在重新读取。', 'info');
+                    await openStudySession(undefined, true);
+                } else {
+                    showFeedbackMessage(`学习进度保存失败：${error.message || error}`, 'error');
+                }
+            }
+            return null;
+        } finally {
+            session.saving = false;
+            for (const button of buttons) button.disabled = false;
+            if (!state.session.saving) card?.removeAttribute('aria-busy');
+        }
+    }
+
     async function applyResult(qualityOrStatus, options = {}) {
         const session = state.session;
         const word = session.currentWord;
         if (!word || !state.store || !state.scheduler) {
             return;
         }
-        if (session.stage !== 'spelling' && !options.skipped) {
+        if (session.stage !== 'spelling' || session.saving) {
             return;
         }
         const now = new Date();
@@ -4601,22 +4711,36 @@
             }
         }
 
-        // 安排后续复习
+        const queue = session.activeQueue.slice();
         if (needsEasyVerification) {
-            scheduleIntraReview(patch, 'easy_verification');
+            scheduleIntraReview(queue, word, patch, 'easy_verification');
         } else if (needsContinueIntra) {
-            scheduleIntraReview(patch, 'normal');
+            scheduleIntraReview(queue, word, patch, 'normal');
         }
 
-        // 保存到数据库（除非是临时的轮内状态）
         const shouldSave = !needsContinueIntra && !needsEasyVerification;
-        let updated = patch;
-
+        const progress = { ...session.progress };
         if (shouldSave) {
-            updated = await state.store.updateWord(word.id, reviewPatch(patch), session.listId) || patch;
+            if (finalQuality === 'wrong') {
+                progress.wrong += 1;
+            } else if (finalQuality === 'hard' || spellingAttempts > 0) {
+                progress.near += 1;
+            } else {
+                progress.correct += 1;
+            }
+            progress.completed += 1;
         }
 
-        session.currentWord = updated;
+        // A recorded answer resumes at the next pending word, even if feedback was still open.
+        const review = shouldSave ? { wordId: word.id, patch: reviewPatch(patch) } : null;
+        const observedWord = { id: word.id, word: word.word, reviewVersion: word.__reviewBase ?? state.scheduler.reviewVersion(word) };
+        const result = await saveSessionProgress(session, studyCheckpoint(session, queue, progress), review, observedWord);
+        if (!result || state.session !== session) return;
+
+        session.currentWord = result.word || patch;
+        session.activeQueue = queue;
+        session.progress = progress;
+        session.hasProgress = true;
         session.lastAnswer = {
             recognitionQuality,
             spellingAttempts,
@@ -4635,47 +4759,35 @@
         session.meaningVisible = true;
         state.ui.sidePanelManual = null;
         session.typedAnswer = '';
-
-        // 更新统计（只有正式完成的才计入）
-        if (shouldSave) {
-            if (finalQuality === 'wrong') {
-                session.progress.wrong += 1;
-            } else if (finalQuality === 'hard' || spellingAttempts > 0) {
-                session.progress.near += 1;
-            } else {
-                session.progress.correct += 1;
-            }
-            session.progress.completed += 1;
-        }
-
         render();
     }
 
-    function scheduleIntraReview(word, cycleType = 'normal') {
+    function scheduleIntraReview(queue, word, patch, cycleType) {
         let insertPosition;
 
         if (cycleType === 'easy_verification') {
             // easy验证：插入到第 20-30 个位置
             insertPosition = Math.min(
-                state.session.activeQueue.length,
+                queue.length,
                 Math.floor(Math.random() * 11) + 20  // 20-30 随机
             );
         } else {
             // 正常轮内循环：插入到第 3-8 个位置
             insertPosition = Math.min(
-                state.session.activeQueue.length,
+                queue.length,
                 Math.floor(Math.random() * 6) + 3  // 3-8 随机
             );
         }
 
         const clone = {
-            ...word,
+            ...patch,
             __intraReview: true,
             __cycleType: cycleType,
-            __insertedAt: Date.now()
+            __reviewBase: word.__reviewBase ?? state.scheduler.reviewVersion(word),
+            __reviewedAt: word.__intraReview ? word.__reviewedAt : (word.lastReviewed ?? null)
         };
 
-        state.session.activeQueue.splice(insertPosition, 0, clone);
+        queue.splice(insertPosition, 0, clone);
     }
 
     function requeueForRetry(word, status) {
@@ -4740,14 +4852,15 @@
     }
 
     async function saveCurrentNote() {
-        const word = state.session.currentWord;
+        const session = state.session;
+        const word = session.currentWord;
         if (!word || !state.store || !state.elements.noteInput) {
             return;
         }
         const note = state.elements.noteInput.value.trim();
         let committedWord;
         try {
-            committedWord = await state.store.updateWord(word.id, { note }, state.session.listId);
+            committedWord = await state.store.updateWord(word.id, { note }, session.listId);
             if (!committedWord) {
                 throw new Error('词汇记录不存在');
             }
@@ -4758,7 +4871,8 @@
             showFeedbackMessage(`笔记保存失败：${error.message || error}`, 'error');
             return false;
         }
-        state.session.currentWord = committedWord;
+        if (state.session !== session || session.currentWord !== word) return true;
+        session.currentWord = { ...word, note: committedWord.note };
         if (state.elements.noteStatus) {
             state.elements.noteStatus.textContent = '已保存';
             setTimeout(() => {
@@ -4770,7 +4884,7 @@
         return true;
     }
 
-    function startBatch(force) {
+    async function startBatch(force) {
         const session = state.session;
         if (!force && session.activeQueue.length) {
             return;
@@ -4780,23 +4894,35 @@
             render();
             return;
         }
-        state.ui.sidePanelManual = null;
-        session.batchIndex += 1;
-        session.progress = {
-            total: Math.min(session.batchSize, session.backlog.length + session.activeQueue.length),
-            completed: 0,
-            correct: 0,
-            near: 0,
-            wrong: 0
+        const queue = session.backlog.slice(0, session.batchSize);
+        const batch = {
+            ...session,
+            batchIndex: session.batchIndex + 1,
+            backlog: session.backlog.slice(session.batchSize),
+            activeQueue: queue,
+            progress: { total: queue.length, completed: 0, correct: 0, near: 0, wrong: 0 }
         };
-        session.activeQueue = session.backlog.splice(0, session.batchSize);
+        if (session.stage === 'batch-finished') {
+            const result = await saveSessionProgress(session, studyCheckpoint(batch, queue, batch.progress));
+            if (!result || state.session !== session) return;
+        }
+        state.ui.sidePanelManual = null;
+        Object.assign(session, {
+            batchIndex: batch.batchIndex, backlog: batch.backlog, activeQueue: queue, progress: batch.progress
+        });
         hideDueBanner();
         session.stage = 'recall';
         moveToNextWord();
     }
 
-    function endCurrentSession() {
-        state.session.stage = 'complete';
+    async function endCurrentSession() {
+        const session = state.session;
+        if (session.stage === 'batch-finished') {
+            const result = await saveSessionProgress(session, null);
+            if (!result || state.session !== session) return;
+        }
+        session.hasProgress = false;
+        session.stage = 'complete';
         render();
         navigateToMoreView();
     }
@@ -5136,8 +5262,12 @@
         const newLimit = preferNew
             ? preferredNewLimit
             : Math.max(reviewLimit - dueSelection.length, 0) || preferredNewLimit;
-        const newWords = newLimit > 0 ? store.getNewWords(newLimit) : [];
-        state.session.backlog = dueSelection.concat(newWords).map((word) => ({ ...word }));
+        const dueIds = new Set(dueSelection.map((word) => word.id));
+        const newWords = newLimit > 0 ? store.getNewWords(newLimit + dueIds.size)
+            .filter((word) => !dueIds.has(word.id)).slice(0, newLimit) : [];
+        state.session.backlog = dueSelection.concat(newWords).map((word) => ({
+            ...word, __reviewBase: state.scheduler.reviewVersion(word)
+        }));
         state.session.dueTotal = dueSelection.length;
         state.session.newTotal = newWords.length;
         state.session.duePending = dueAll.length;
@@ -5149,6 +5279,7 @@
     }
 
     function startReviewFlow(options = {}) {
+        if (state.session.saving || state.session.hasProgress && state.session.stage !== 'complete') return;
         const { preferNew = false } = options;
         prepareSessionQueue({ preferNew });
         showDueBanner(state.session.duePending);
@@ -5159,6 +5290,66 @@
             return;
         }
         startBatch(true);
+    }
+
+    function restoreStudyCheckpoint(session, checkpoint) {
+        if (!Array.isArray(checkpoint?.activeQueue) || !Array.isArray(checkpoint.backlog)
+            || !checkpoint.progress) return false;
+        const { batchSize, batchIndex, dueTotal, newTotal } = checkpoint;
+        const { total, completed, correct, near, wrong } = checkpoint.progress;
+        if (![batchSize, batchIndex, dueTotal, newTotal, total, completed, correct, near, wrong]
+            .every(value => Number.isSafeInteger(value) && value >= 0) || !batchSize || !batchIndex
+            || completed !== correct + near + wrong || completed > total) return false;
+
+        const words = new Map(state.store.getWords().map((word) => [word.id, word]));
+        const restoreWord = (reference) => {
+            const word = words.get(reference?.id);
+            if (!word || word.word !== reference.word || (word.lastReviewed ?? null) !== reference.lastReviewed) return null;
+            const reviewVersion = state.scheduler.reviewVersion(word);
+            if (reference.reviewVersion !== undefined && reference.reviewVersion !== reviewVersion) return null;
+            if (!reference.intra) return { ...word, __reviewBase: reviewVersion };
+            return {
+                ...word,
+                ...reviewPatch(reference.intra.patch || {}),
+                __intraReview: true,
+                __cycleType: reference.intra.cycleType,
+                __reviewBase: reviewVersion,
+                __reviewedAt: reference.lastReviewed
+            };
+        };
+        const activeQueue = checkpoint.activeQueue.map(restoreWord).filter(Boolean);
+        const backlog = checkpoint.backlog.map(restoreWord).filter(Boolean);
+        if (!activeQueue.length && !backlog.length) return false;
+
+        const progress = { ...checkpoint.progress };
+        progress.total = Math.max(progress.completed, progress.total - (checkpoint.activeQueue.length - activeQueue.length));
+        Object.assign(session, { activeQueue, backlog, batchSize, batchIndex, progress, dueTotal, newTotal, hasProgress: true });
+        hideDueBanner();
+        moveToNextWord();
+        return true;
+    }
+
+    async function openStudySession(session = resetSessionState(), refreshWords = false) {
+        const store = state.store;
+        session.listId = store.getActiveListId();
+        state.ui.sidePanelManual = null;
+        render();
+        let saved;
+        try {
+            saved = await store.getStudySession(session.listId, { refreshWords });
+        } catch (error) {
+            if (state.session === session) {
+                session.stage = 'empty';
+                render();
+                showFeedbackMessage(`学习进度读取失败：${error.message || error}`, 'error');
+            }
+            return;
+        }
+        if (state.session !== session) return;
+        if (store.getActiveListId() !== session.listId) return openStudySession(undefined, true);
+        session.studySessionId = saved?.id ?? null;
+        if (restoreStudyCheckpoint(session, saved?.checkpoint)) return;
+        startReviewFlow();
     }
 
     function render() {
@@ -5193,32 +5384,24 @@
             }
             return;
         }
-        state.session.stage = 'loading';
+        const session = resetSessionState();
         render();
         try {
             await Promise.all([state.store.init(), shortcutPreferences.load()]);
         } catch (error) {
             console.error('[VocabSessionView] 初始化失败:', error);
-            if (state.elements.sessionCard) {
+            if (state.session === session && state.elements.sessionCard) {
                 state.elements.sessionCard.innerHTML = `<div class="vocab-card-error">初始化失败：${error.message || error}</div>`;
             }
             return;
         }
+        if (state.session !== session) return;
         ensureListSwitcher();
-        prepareSessionQueue();
-        showDueBanner(state.session.duePending);
-        if (state.session.stage === 'empty') {
-            render();
-            return;
-        }
-        startBatch(true);
+        await openStudySession(session);
     }
 
     function startSession() {
-        if (state.session.stage === 'empty') {
-            return;
-        }
-        startBatch(true);
+        if (state.session.stage === 'preparing') return startBatch(true);
     }
 
     function refreshDashboard() {

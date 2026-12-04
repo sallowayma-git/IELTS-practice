@@ -235,6 +235,7 @@
             };
         }
         global.AppData.backups.onDataCommitted(event => {
+            if (event.targets?.length && event.targets.every(target => target.logicalKey === 'vocab.studySessions')) return;
             if (!event.targets?.some(target => target.syncOrigin)) schedule();
         });
         global.document?.addEventListener('visibilitychange', () => {
