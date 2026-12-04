@@ -1,0 +1,123 @@
+<template>
+  <section class="practice-heatmap" aria-label="每月练习次数">
+    <header class="practice-heatmap__bar">
+      <div class="practice-heatmap__month">
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="上个月" @click="changeMonth(-1)"><DoodleIcon name="left" tone="sky" /></button>
+        <strong data-practice-month>{{ monthTitle }}</strong>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="下个月" :disabled="month >= currentMonth" @click="changeMonth(1)"><DoodleIcon name="right" /></button>
+      </div>
+      <p class="section-meta" role="status">
+        {{ loading ? '正在统计练习…' : error || ('完成 ' + total + ' 次练习') }}
+      </p>
+    </header>
+    <template v-if="!loading && !error">
+      <div class="practice-heatmap__grid" aria-hidden="true">
+        <span v-for="weekday in weekdays" :key="weekday">{{ weekday }}</span>
+      </div>
+      <ol class="practice-heatmap__grid practice-heatmap__days" :aria-label="monthTitle">
+        <li v-for="day in dayCount" :key="day" :style="day === 1 ? { gridColumn: firstColumn } : null"
+          :data-heat="heat(counts.get(day) || 0)" :data-practice-count="counts.get(day) || 0"
+          :title="dayLabel(day)">
+          <span aria-hidden="true">{{ day }}</span>
+          <small v-if="counts.has(day)" aria-hidden="true">{{ counts.get(day) }}</small>
+          <span class="sr-only">{{ dayLabel(day) }}</span>
+        </li>
+      </ol>
+      <ul class="practice-heatmap__legend" aria-label="每天练习次数图例">
+        <li v-for="(label, level) in legend" :key="label"><span :data-heat="level" aria-hidden="true" />{{ label }}</li>
+      </ul>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
+import { computed, ref, watch } from 'vue'
+import { listHistoryAll } from '@/api/history-repository.js'
+import { dailyPracticeCounts, practiceMonth } from '../practiceCalendar.js'
+
+const props = defineProps({
+  revision: { type: Number, default: 0 },
+  onlineSuites: { type: Array, default: () => [] }
+})
+const currentMonth = practiceMonth(new Date()).start
+const month = ref(currentMonth)
+const range = computed(() => practiceMonth(month.value))
+const dayCount = computed(() => new Date(range.value.end.getFullYear(), range.value.end.getMonth(), 0).getDate())
+const firstColumn = computed(() => ((range.value.start.getDay() + 6) % 7) + 1)
+const monthTitle = computed(() => `${month.value.getFullYear()}年${month.value.getMonth() + 1}月`)
+const records = ref([])
+const counts = computed(() => dailyPracticeCounts([
+  ...records.value,
+  ...props.onlineSuites.map(suite => ({ status: suite.status, submittedAt: suite.completedAt }))
+], range.value))
+const total = computed(() => [...counts.value.values()].reduce((sum, count) => sum + count, 0))
+const loading = ref(false)
+const error = ref('')
+const weekdays = ['一', '二', '三', '四', '五', '六', '日']
+const legend = ['0 次', '1 次', '2–3 次', '4–6 次', '7+ 次']
+const activities = ['reading', 'listening', 'writing']
+
+function heat(count) {
+  return [1, 2, 4, 7].filter(minimum => count >= minimum).length
+}
+
+function dayLabel(day) {
+  return `${monthTitle.value}${day}日 · ${counts.value.get(day) || 0} 次练习`
+}
+
+function changeMonth(delta) {
+  month.value = new Date(month.value.getFullYear(), month.value.getMonth() + delta, 1)
+}
+
+watch([range, () => props.revision], async ([monthRange], _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  loading.value = true
+  error.value = ''
+  try {
+    const { startDate, endDate } = monthRange
+    const pages = await Promise.all(activities.map(activity => listHistoryAll({ activity, startDate, endDate })))
+    if (current) records.value = pages.flatMap(page => page.items)
+  } catch {
+    if (current) error.value = '暂时无法读取练习次数。'
+  } finally {
+    if (current) loading.value = false
+  }
+}, { immediate: true })
+</script>
+
+<style scoped>
+.practice-heatmap { display: grid; gap: var(--anth-space-2); }
+.practice-heatmap__bar, .practice-heatmap__month, .practice-heatmap__legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--anth-space-2);
+}
+.practice-heatmap__bar { justify-content: space-between; }
+.practice-heatmap__bar p { margin: 0; }
+.practice-heatmap__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.practice-heatmap__days, .practice-heatmap__legend { margin: 0; padding: 0; list-style: none; }
+.practice-heatmap__days li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 4px;
+  min-height: 30px;
+  padding: 3px;
+  border: 1px solid var(--anth-rule);
+  border-radius: var(--anth-radius-xs);
+  font-variant-numeric: tabular-nums;
+}
+.practice-heatmap__days small { font-size: 0.72em; font-weight: var(--anth-weight-semibold); }
+.practice-heatmap__legend { font-size: var(--anth-text-small-size); }
+.practice-heatmap__legend li { display: inline-flex; align-items: center; gap: 4px; }
+.practice-heatmap__legend span { width: 0.9em; height: 0.9em; border: 1px solid var(--anth-rule); border-radius: 3px; }
+[data-heat="0"] { background: var(--anth-surface); }
+[data-heat="1"] { background: color-mix(in srgb, var(--anth-accent) 13%, var(--anth-surface-raised)); }
+[data-heat="2"] { background: color-mix(in srgb, var(--anth-accent) 25%, var(--anth-surface-raised)); }
+[data-heat="3"] { background: color-mix(in srgb, var(--anth-accent) 42%, var(--anth-surface-raised)); }
+[data-heat="4"] { background: color-mix(in srgb, var(--anth-accent) 60%, var(--anth-surface-raised)); }
+</style>

@@ -159,7 +159,8 @@ function testReadingActionOwnership() {
   has(nav, 'id="submit-btn"', 'stable Reading submit identifier')
   has(nav, "$emit('leave')", 'Reading exit event')
   has(page, '@leave="handleLeave"', 'page-owned guarded leave flow')
-  has(page, 'const canSnapshot = computed', 'single snapshot capability')
+  has(page, 'scheduleDraftAutosave()', 'answer changes enqueue an automatic draft save')
+  lacks(page, 'options-snapshot', 'reading options use automatic draft saves')
   has(page, 'src="../modules/reading-unified/styles/unified.css"', 'exam page wears the generated unified skin')
   has(page, 'src="../modules/practice-reading/styles/host-extras.css"', 'host-only surfaces styled separately')
   has(skin, 'GENERATED FILE', 'unified skin is generated from the opensource page')
@@ -188,7 +189,7 @@ function testReadingActionOwnership() {
     migrationSource.indexOf('await preferences.setDurable') < migrationSource.indexOf('removeLocal(key)'),
     'legacy storage must be removed only after SQLite confirms the write'
   )
-  for (const copy of ["return '提交作答'", '保存作答快照', '<h3 class="settings-title">AI 教练</h3>']) {
+  for (const copy of ["return '提交作答'", '<h3 class="settings-title">AI 教练</h3>']) {
     has(page, copy, 'Chinese Reading product copy')
   }
 }

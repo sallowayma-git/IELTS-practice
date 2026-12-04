@@ -43,6 +43,7 @@
             <p v-else class="history-widget__empty">当前范围暂无成绩。</p>
           </section>
         </div>
+        <HistoryPracticeHeatmap v-else-if="widget.id === 'practice-heatmap'" :revision="revision" :online-suites="onlineSuites" />
         <HistoryReviewWidget v-else-if="catalog[widget.id].review" :kind="widget.id" :records="records" />
         <template v-else-if="widget.id === 'question-mix' || (widget.id === 'writing-radar' && widget.activity !== 'writing')">
           <p v-if="questionLoading" class="history-widget__empty" role="status">正在统计历史答题…</p>
@@ -92,7 +93,7 @@
                       <circle v-else-if="widget.id === 'question-mix'" cx="12" cy="12" r="8" />
                       <path v-if="widget.id === 'question-mix'" d="M12 4v8h8" />
                       <path v-if="widget.id === 'writing-criteria'" d="M4 5h16v14H4zM4 10h16M4 14h16M11 10v9" />
-                      <path v-if="widget.id === 'practice-rhythm'" d="M4 6h16v14H4zM4 10h16M8 3v5m8-5v5m-8 6h2m4 0h2" />
+                      <path v-if="widget.id === 'practice-rhythm' || widget.id === 'practice-heatmap'" d="M4 6h16v14H4zM4 10h16M8 3v5m8-5v5m-8 6h2m4 0h2" />
                       <path v-if="widget.id === 'recent-performance'" d="M4 16l5-5 4 3 7-8m-5 0h5v5" />
                       <path v-if="widget.id === 'review-priority'" d="M5 5h14v12H9l-4 4zm4 4h6m-6 4h6" />
                     </svg>
@@ -106,7 +107,7 @@
                     :aria-label="'移除' + catalog[widget.id].label" :disabled="saving" @click="toggle(widget.id, false)">移除</button>
                   <button v-else type="button" class="btn btn-secondary btn-sm widget-settings-card__pill"
                     :aria-label="'添加' + catalog[widget.id].label"
-                    :disabled="saving || (widget.id === 'score-trends' && !availableSubjects.length)" @click="toggle(widget.id, true)">＋ 添加</button>
+                    :disabled="saving || (widget.id === 'score-trends' && !availableSubjects.length)" @click="toggle(widget.id, true)"><DoodleIcon name="plus" tone="olive" /> 添加</button>
                 </div>
 
                 <div v-if="widget.id === 'score-trends'" class="widget-score-options" role="group" aria-label="正确率 / Band 科目">
@@ -125,9 +126,9 @@
                   </div>
                   <div class="widget-settings-segments" role="group" :aria-label="catalog[widget.id].label + '排序'">
                     <button type="button" :aria-label="'上移' + catalog[widget.id].label"
-                      :disabled="saving || draft.widgets[0]?.id === widget.id" @click="move(widget.id, -1)"><span aria-hidden="true">↑</span></button>
+                      :disabled="saving || draft.widgets[0]?.id === widget.id" @click="move(widget.id, -1)"><DoodleIcon name="up" tone="sky" /></button>
                     <button type="button" :aria-label="'下移' + catalog[widget.id].label"
-                      :disabled="saving || draft.widgets.at(-1)?.id === widget.id" @click="move(widget.id, 1)"><span aria-hidden="true">↓</span></button>
+                      :disabled="saving || draft.widgets.at(-1)?.id === widget.id" @click="move(widget.id, 1)"><DoodleIcon name="down" /></button>
                   </div>
                 </div>
               </article>
@@ -154,6 +155,7 @@
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { getQuestionHistoryStatistics, listHistory } from '@/api/history-repository.js'
 import { ACTIVITIES, buildTrendSeries, toRecord } from '../records.js'
@@ -162,10 +164,12 @@ import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import HistoryRadar from './HistoryRadar.vue'
 import HistoryQuestionChart from './HistoryQuestionChart.vue'
 import HistoryReviewWidget from './HistoryReviewWidget.vue'
+import HistoryPracticeHeatmap from './HistoryPracticeHeatmap.vue'
 
 const props = defineProps({
   seriesList: { type: Array, required: true },
   records: { type: Array, required: true },
+  onlineSuites: { type: Array, default: () => [] },
   historyActivity: { type: String, default: '' },
   revision: { type: Number, default: 0 },
   criteria: { type: Object, default: null },
@@ -180,6 +184,7 @@ const catalog = {
   'writing-criteria': { label: '写作四项评分表', preview: 'writing' },
   'question-mix': { label: '错题分布', preview: 'reading' },
   'practice-rhythm': { label: '练习节奏', description: '近 7 天的练习量和用时', preview: 'reading', review: true },
+  'practice-heatmap': { label: '练习热力图', description: '按月查看每天完成的练习', preview: 'reading' },
   'recent-performance': { label: '近期表现', description: '最近 5 次与前 5 次对比', preview: 'writing', review: true },
   'review-priority': { label: '优先复盘', description: '直达最近需要回看的练习', preview: 'writing', review: true }
 }
@@ -463,9 +468,9 @@ async function save() {
   padding: clamp(1rem, 3vw, 1.75rem);
   background: var(--anth-surface-raised);
   color: var(--anth-ink);
-  border: 1px solid var(--anth-card-border);
-  border-radius: 24px;
-  box-shadow: var(--anth-shadow-2);
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-window);
+  box-shadow: var(--shadow-md);
 }
 .history-widget-settings::backdrop { background: rgb(28 25 21 / 45%); }
 .history-widget-settings__form { display: grid; gap: var(--anth-space-4); }

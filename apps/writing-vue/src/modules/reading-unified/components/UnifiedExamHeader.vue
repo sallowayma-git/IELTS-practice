@@ -27,6 +27,7 @@
     <div class="header-right">
       <slot name="extra-controls" />
       <slot name="controls">
+      <template v-if="readingControls">
       <!-- Connection + diagnostics exist only for the opensource host bridge;
            rendered as inert status marks for visual parity. -->
       <div class="header-status" id="connection-indicator" role="status" aria-label="Connected">
@@ -49,6 +50,7 @@
         <svg class="header-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16l4 4v13.5A1.5 1.5 0 0 1 18.5 22h-13A1.5 1.5 0 0 1 4 20.5z"/><polyline points="15 3 15 8 20 8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg>
         <span v-if="noteCount" class="reading-note-count" aria-hidden="true">{{ noteCount }}</span>
       </button>
+      </template>
       <button
         id="settings-btn"
         class="header-btn"
@@ -75,6 +77,7 @@ defineProps({
   title: { type: String, default: '' },
   subtitle: { type: String, default: '' },
   showTimer: { type: Boolean, default: true },
+  readingControls: { type: Boolean, default: true },
   timerText: { type: String, default: '' },
   timerLabel: { type: String, default: '' },
   timerRunning: { type: Boolean, default: false },

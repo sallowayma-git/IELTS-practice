@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import {
   buildEndlessNextRoute,
   buildSuiteReviewNavigationTarget,
-  canSnapshotReadingAnswers,
   findNextActiveSuitePassage,
   mapTauriSubmissionToUi,
   readingDraftOwnerMatches
@@ -93,22 +92,6 @@ assert.deepEqual(endlessRoute, {
   query: { mode: 'endless', endlessSessionId: 'endless-1' }
 })
 assert.equal(buildEndlessNextRoute(''), null)
-
-const snapshotBase = {
-  isTauriRuntime: true,
-  hasAsset: true,
-  hasPayload: true,
-  loading: false,
-  submitting: false,
-  leaving: false,
-  readOnly: false,
-  isEndlessMode: false
-}
-assert.equal(canSnapshotReadingAnswers(snapshotBase), true)
-assert.equal(canSnapshotReadingAnswers({ ...snapshotBase, readOnly: true }), false)
-assert.equal(canSnapshotReadingAnswers({ ...snapshotBase, isEndlessMode: true }), false)
-assert.equal(canSnapshotReadingAnswers({ ...snapshotBase, leaving: true }), false)
-assert.equal(canSnapshotReadingAnswers({ ...snapshotBase, isTauriRuntime: false }), false)
 
 // Endless drafts persist the endless session id as their owner (suite_id).
 // Reloading an endless passage must resume that draft instead of discarding it

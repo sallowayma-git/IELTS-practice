@@ -117,7 +117,7 @@
         </nav>
       </section>
 
-      <h4 ref="wordHeading" class="reading-sources__word-heading" tabindex="-1">{{ selectedSource ? '本篇生词' : '全部阅读生词' }}</h4>
+      <h4 ref="wordHeading" class="reading-sources__word-heading" tabindex="-1">{{ scope ? '本篇生词' : '全部阅读生词' }}</h4>
       <form v-if="manualSource && !manualSource.unmatched" class="reading-sources__actions" @submit.prevent="associateWord">
         <label>手动关联生词
           <input v-model.trim="manualTerm" class="input" placeholder="输入英文单词" maxlength="120" required>
@@ -125,7 +125,7 @@
         <button class="btn btn-primary btn-sm" type="submit" :disabled="busy">添加到本篇</button>
       </form>
 
-      <p v-if="!rows.length" class="section-meta">这个范围还没有阅读生词。</p>
+      <p v-if="!rows.length" class="section-meta reading-sources__empty">这个范围还没有阅读生词。</p>
       <div v-else class="list">
         <article v-for="row in visibleRows" :key="row.item.id" class="list-row reading-sources__word" data-reading-vocab-row>
           <div class="list-row-main">
@@ -599,4 +599,11 @@ async function commitBackup() {
 .reading-shelf__preview li { display: inline-flex; align-items: center; gap: var(--anth-space-1); }
 .reading-sources__actions .reading-shelf__filter { display: flex; align-items: center; gap: var(--anth-space-2); }
 .reading-sources__word-heading { scroll-margin-top: var(--anth-space-5); }
+.reading-sources__empty {
+  margin: 0;
+  padding: var(--anth-space-4);
+  border: 1px solid var(--anth-rule);
+  border-radius: var(--anth-radius-sm);
+  background: var(--anth-surface);
+}
 </style>

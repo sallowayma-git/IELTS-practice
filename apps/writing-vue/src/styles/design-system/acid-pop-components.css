@@ -1,0 +1,58 @@
+/* Keep the legacy Paper controls available inside protected exam dialogs. */
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(
+  .btn, .btn-secondary, .btn-brand, .btn-dark, .submit-btn, .primary-action,
+  .vocab-add, .hero-btn, .agent-run-button, .btn-warm-sand, .btn-outline,
+  .btn-warning, .btn-success, .btn-info, .page-btn, .action-btn, .header-btn,
+  .data-mgmt-btn, .shui-glass-btn
+):not(:where(.btn-ghost, .btn-danger, .btn-danger-ghost, .btn-link, .btn-icon,
+  .btn-text, .btn-text--danger, .hero-btn--danger, .agent-text-button,
+  .btn-icon-inline, .agent-icon-button, .remove-btn, .search-clear-btn, .clock-close-btn)) {
+  --btn-border: var(--border-ink);
+  --btn-shadow: var(--shadow-md);
+  --btn-bg-hover: var(--bg-surface-muted);
+  --btn-border-hover: var(--border-ink);
+  border-width: var(--border-width-thick);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(
+  .btn-primary, .btn-brand, .btn-dark, .submit-btn, .primary-action, .vocab-add,
+  .hero-btn:not(.hero-btn--ghost, .hero-btn--warn, .hero-btn--danger), .agent-run-button
+):not(:disabled, [aria-disabled="true"]) {
+  --btn-bg: var(--ink-primary);
+  --btn-fg: var(--bg-surface);
+  --btn-border: var(--border-ink);
+  --btn-shadow: var(--shadow-sm);
+  --btn-bg-hover: var(--accent-mustard);
+  --btn-fg-hover: var(--ink-primary);
+  --btn-border-hover: var(--border-ink);
+  --btn-bg-active: var(--accent-mustard);
+  border-radius: var(--radius-pill);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(
+  .btn, .btn-primary, .btn-secondary, .btn-brand, .btn-dark, .submit-btn,
+  .primary-action, .vocab-add, .hero-btn, .agent-run-button, .btn-warm-sand,
+  .btn-outline, .btn-warning, .btn-success, .btn-info, .page-btn, .action-btn,
+  .header-btn, .data-mgmt-btn, .shui-glass-btn
+):active:not(:disabled, [aria-disabled="true"], .btn-ghost, .btn-link,
+  .btn-danger-ghost, .btn-icon, .btn-text, .btn-text--danger, .hero-btn--danger) {
+  box-shadow: var(--shadow-active);
+  transform: translate(2px, 2px);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(.card, .panel, .dialog) {
+  border-width: var(--border-width-thin);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(.card, .panel) {
+  box-shadow: var(--shadow-md);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .dialog {
+  border-color: var(--border-ink);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :where(select) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5v14m0 0c0-4 3-6 6-6m-6 6c0-4-3-6-6-6' fill='none' stroke='%231f1d1a' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 16px 16px;
+}

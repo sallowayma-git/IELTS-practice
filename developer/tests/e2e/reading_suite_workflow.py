@@ -211,14 +211,21 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     driver.script('location.reload(); return true')
     click('[data-reading-suite-start-current]')
     wait(driver, "return !!document.querySelector('.suite-pause-cover')")
-    click('.suite-pause-cover button')
-    wait_review()
-    expired = invoke(driver, 'suite_get', {'suiteId':timeout_id})
-    require(expired['aggregate']['submittedPassages']==3 and expired['status']=='completed', 'timeout only submitted one passage')
-    coach_provider.invalid_answer=True
-    failed_ai=driver.script("return window.__TAURI_INTERNALS__.invoke('suite_run_ai_review',{suiteId:arguments[0]})",[timeout_id])
-    require(not failed_ai.get('ok'),'invalid AI output was cached as a valid suite diagnosis')
-    coach_provider.invalid_answer=False
+    # Opening a completed review starts diagnosis automatically. Configure the
+    # fake provider before resuming the clock so the first request fails.
+    coach_provider.invalid_answer = True
+    try:
+        click('.suite-pause-cover button')
+        wait_review()
+        expired = invoke(driver, 'suite_get', {'suiteId':timeout_id})
+        require(expired['aggregate']['submittedPassages']==3 and expired['status']=='completed', 'timeout only submitted one passage')
+        wait(driver, """
+            return window.__TAURI_INTERNALS__.invoke('suite_get_ai_review', {suiteId: arguments[0]})
+              .then(r => r.ok && r.data.thread?.lastError != null
+                && !r.data.messages.some(m => m.role === 'assistant' && m.status === 'completed'));
+        """, args=[timeout_id], label='invalid automatic suite diagnosis stays failed')
+    finally:
+        coach_provider.invalid_answer = False
     retried_ai=invoke(driver,'suite_run_ai_review',{'suiteId':timeout_id})
     require(any(m['role']=='assistant' and m['status']=='completed' for m in retried_ai['messages']),'failed suite AI could not be retried')
     require(invoke(driver,'suite_get',{'suiteId':timeout_id})['aggregate']==expired['aggregate'],'AI failure changed canonical suite score')

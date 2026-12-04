@@ -1,37 +1,31 @@
 <template>
-  <section ref="panel" tabindex="-1" class="card vocab-session" aria-labelledby="vocab-session-title">
-    <header class="vocab-session__header">
-      <div class="vocab-session__heading">
-        <h2 id="vocab-session-title">{{ title }}</h2>
-        <span v-if="stage !== 'complete' && stage !== 'batch-finished'" class="section-meta">第 {{ session.batchNumber }} 批 · 剩余 {{ batchRemaining }}</span>
-      </div>
-      <div class="vocab-session__heading-actions">
-        <button v-if="detailWord && stage !== 'spelling'" class="btn btn-ghost btn-sm" type="button"
-          aria-controls="vocab-word-details" :aria-expanded="showDetails" @click="showDetails = !showDetails">
-          词汇详情
-        </button>
+  <div class="vocab-session">
+    <section ref="panel" tabindex="-1" class="card vocab-session__lesson" aria-labelledby="vocab-session-title">
+      <header class="vocab-session__header">
+        <div class="vocab-session__heading">
+          <h2 id="vocab-session-title">{{ title }}</h2>
+          <span v-if="stage !== 'complete' && stage !== 'batch-finished'" class="section-meta">第 {{ session.batchNumber }} 批 · 剩余 {{ batchRemaining }}</span>
+        </div>
         <button v-if="showClose" class="btn btn-ghost btn-sm" type="button" :disabled="hasPendingSaves" @click="close">
           关闭
         </button>
+      </header>
+
+      <progress v-if="!finished && session.batchTotal" class="vocab-session__progress"
+        :value="session.batchCompleted" :max="session.batchTotal" aria-label="本批复习进度" />
+
+      <div v-if="session.dueTotal + session.freshTotal" class="vocab-session__chips" aria-label="本轮学习统计">
+        <span class="tag tag-neutral">新词 {{ session.freshTotal }}</span>
+        <span class="tag tag-neutral">复习 {{ session.dueTotal }}</span>
+        <span class="tag tag-neutral">正确率 {{ accuracy }}%</span>
       </div>
-    </header>
 
-    <progress v-if="!finished && session.batchTotal" class="vocab-session__progress"
-      :value="session.batchCompleted" :max="session.batchTotal" aria-label="本批复习进度" />
+      <p v-if="saveError" class="inline-message inline-message-error vocab-session__save-error" role="alert">
+        <span>{{ saveError }}</span>
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="saving" @click="drainSaves">重试保存</button>
+      </p>
 
-    <div v-if="session.dueTotal + session.freshTotal" class="vocab-session__chips" aria-label="本轮学习统计">
-      <span class="tag tag-neutral">新词 {{ session.freshTotal }}</span>
-      <span class="tag tag-neutral">复习 {{ session.dueTotal }}</span>
-      <span class="tag tag-neutral">正确率 {{ accuracy }}%</span>
-    </div>
-
-    <p v-if="saveError" class="inline-message inline-message-error vocab-session__save-error" role="alert">
-      <span>{{ saveError }}</span>
-      <button class="btn btn-secondary btn-sm" type="button" :disabled="saving" @click="drainSaves">重试保存</button>
-    </p>
-
-    <div class="vocab-session__layout" :class="{ 'has-details': detailsVisible }">
-      <div class="vocab-session__lesson">
+      <div class="vocab-session__content">
         <template v-if="stage === 'recall' && current">
           <div class="vocab-session__word">
             <div class="vocab-session__wordline">
@@ -42,13 +36,9 @@
               <span v-if="phonetic(current)"><span class="sr-only">音标</span>/{{ phonetic(current) }}/</span>
               <span v-if="current.partOfSpeech">{{ current.partOfSpeech }}</span>
             </p>
-            <div v-if="meaningVisible" id="vocab-recall-meaning" class="vocab-session__meaning">
-              <p>{{ meaning(current) || '这条生词暂无释义。' }}</p>
-              <p v-if="current.example" class="vocab-session__example" lang="en">{{ current.example }}</p>
-            </div>
             <button class="btn btn-ghost btn-sm vocab-session__reveal" type="button" aria-keyshortcuts="F"
-              :aria-expanded="meaningVisible" aria-controls="vocab-recall-meaning" @click="toggleMeaning">
-              {{ meaningVisible ? '隐藏释义' : '看释义' }} <kbd>F</kbd>
+              :aria-expanded="detailsOpen" aria-controls="vocab-word-details" @click="toggleMeaning">
+              {{ detailsOpen ? '隐藏释义' : '看释义' }} <kbd>F</kbd>
             </button>
           </div>
           <div class="vocab-session__ratings" role="group" aria-label="回忆评分">
@@ -91,10 +81,10 @@
             <p class="vocab-session__meta">回忆评分 · {{ feedback.recognition }}</p>
             <p v-if="feedback.answer" class="vocab-session__meta">你的拼写：{{ feedback.answer }}</p>
             <p v-if="feedback.spellingMisses" class="vocab-session__meta">拼写错误 {{ feedback.spellingMisses }} 次</p>
-            <div v-if="meaning(detailWord) || detailWord.example" class="vocab-session__meaning">
-              <p v-if="meaning(detailWord)">{{ meaning(detailWord) }}</p>
-              <p v-if="detailWord.example" class="vocab-session__example" lang="en">{{ detailWord.example }}</p>
-            </div>
+            <button class="btn btn-ghost btn-sm vocab-session__reveal" type="button" aria-keyshortcuts="F"
+              :aria-expanded="detailsOpen" aria-controls="vocab-word-details" @click="toggleMeaning">
+              {{ detailsOpen ? '隐藏释义' : '看释义' }} <kbd>F</kbd>
+            </button>
             <p v-if="cycleFeedback" class="section-meta">{{ cycleFeedback }}</p>
             <p v-if="feedback.dueAt" class="section-meta">下次复习 · {{ feedback.dueAt }}</p>
             <p v-else-if="feedback.recorded" class="section-meta">复习结果已保存。</p>
@@ -130,8 +120,9 @@
           </div>
         </div>
       </div>
-      <aside v-if="detailsVisible" id="vocab-word-details" class="vocab-session__details" aria-label="词汇详情">
-        <div>
+    </section>
+    <aside v-if="detailsVisible" id="vocab-word-details" class="card vocab-session__details" aria-label="词汇详情">
+        <div id="vocab-recall-meaning">
           <h3>释义</h3>
           <p>{{ meaning(detailWord) || '暂无释义' }}</p>
         </div>
@@ -159,9 +150,8 @@
           <button class="btn btn-secondary btn-sm" type="submit" :disabled="noteBusy || !notesReady">保存笔记</button>
           <span v-if="noteStatus" class="section-meta" role="status">{{ noteStatus }}</span>
         </form>
-      </aside>
-    </div>
-  </section>
+    </aside>
+  </div>
 </template>
 
 <script setup>
@@ -202,8 +192,7 @@ const session = ref(createSession(props.items, {
 }))
 const typed = ref('')
 const feedback = ref(null)
-const meaningVisible = ref(false)
-const showDetails = ref(false)
+const detailsOpen = ref(false)
 const notesReady = ref(false)
 const notes = ref({})
 const noteDraft = ref('')
@@ -240,7 +229,7 @@ const accuracy = computed(() => {
 })
 const summaryOutcomes = computed(() => stage.value === 'batch-finished' ? batchOutcomes.value : outcomes.value)
 const detailWord = computed(() => displayWord(feedback.value?.word) || current.value)
-const detailsVisible = computed(() => showDetails.value && detailWord.value && stage.value !== 'spelling')
+const detailsVisible = computed(() => detailsOpen.value && detailWord.value)
 const hasPendingSaves = computed(() => pendingSaves.value.length > 0)
 const queuedIds = computed(() => session.value.batch.concat(session.value.backlog).map(word => word.id))
 defineExpose({ hasPendingSaves, queuedIds })
@@ -328,14 +317,12 @@ function meaning(word) {
 }
 
 function toggleMeaning() {
-  meaningVisible.value = !meaningVisible.value
-  showDetails.value = meaningVisible.value
+  detailsOpen.value = !detailsOpen.value
 }
 
 function rate(value) {
   if (stage.value !== 'recall' || !current.value) return
-  meaningVisible.value = false
-  showDetails.value = false
+  detailsOpen.value = false
   session.value = rateRecall(session.value, value)
   focusWhenActive(inputEl)
 }
@@ -358,7 +345,7 @@ function showFeedback(next, answer, skipped = false) {
     spellingMisses: misses,
     batchRemaining: before.batch.length, dueAt: '', recorded: false
   }
-  showDetails.value = true
+  detailsOpen.value = true
   focusWhenActive(nextEl)
   if (!result.needsReview) return
   outcomes.value[outcome]++
@@ -380,7 +367,7 @@ function skipCurrent() {
 
 function continueAfterFeedback() {
   feedback.value = null
-  showDetails.value = false
+  detailsOpen.value = false
   focusWhenActive(panel)
 }
 
@@ -438,7 +425,7 @@ function handleKeyboard(event) {
       event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return
   if (event.key === 'Escape' && detailsVisible.value) {
     event.preventDefault()
-    showDetails.value = false
+    detailsOpen.value = false
     focusWhenActive(panel)
     return
   }
@@ -454,6 +441,9 @@ function handleKeyboard(event) {
       event.preventDefault()
       toggleMeaning()
     }
+  } else if (stage.value === 'feedback' && !event.shiftKey && (event.key.toUpperCase() === 'F' || event.code === 'KeyF')) {
+    event.preventDefault()
+    toggleMeaning()
   } else if (event.key === 'Enter' && !event.shiftKey && !target?.closest('button, a')) {
     if (stage.value === 'feedback') continueAfterFeedback()
     else if (stage.value === 'batch-finished') startNextBatch()
@@ -473,25 +463,31 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.vocab-session.card {
+.vocab-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--anth-space-4);
+}
+.vocab-session__lesson,
+.vocab-session__content {
   display: flex;
   flex-direction: column;
   gap: var(--anth-space-4);
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
+  min-width: 0;
+}
+.vocab-session__lesson {
+  width: min(100%, 52rem);
+  justify-self: center;
   padding: var(--anth-space-6);
 }
-.vocab-session__layout { display: grid; gap: var(--anth-space-4); }
-.vocab-session__layout.has-details { grid-template-columns: minmax(0, 1fr) minmax(215px, .52fr); }
-.vocab-session__lesson { display: flex; flex-direction: column; gap: var(--anth-space-4); min-width: 0; }
 .vocab-session__details {
   display: grid;
   align-content: start;
   gap: var(--anth-space-4);
   padding: var(--anth-space-4);
-  border: 1px solid var(--anth-rule);
-  border-radius: var(--anth-radius-md);
+  width: min(100%, 52rem);
+  justify-self: center;
   overflow-wrap: anywhere;
 }
 .vocab-session__details h3,
@@ -503,7 +499,7 @@ onBeforeUnmount(() => {
 .vocab-session__review-metrics { display: flex; gap: var(--anth-space-4); flex-wrap: wrap; margin: 0; }
 .vocab-session__review-metrics dt { color: var(--anth-ink-muted); }
 .vocab-session__review-metrics dd { margin: 0; }
-.vocab-session__heading-actions, .vocab-session__chips { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
+.vocab-session__chips { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
 .vocab-session__progress {
   display: block;
   width: 100%;
@@ -563,15 +559,6 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .vocab-session__example { font-style: italic; }
-.vocab-session__meaning {
-  display: grid;
-  gap: var(--anth-space-2);
-  padding: var(--anth-space-3) var(--anth-space-4);
-  border-radius: var(--anth-radius-md);
-  background: var(--anth-canvas);
-  overflow-wrap: anywhere;
-}
-.vocab-session__meaning p { margin: 0; }
 .vocab-session__definition {
   font-family: var(--anth-font-serif);
   overflow-wrap: anywhere;
@@ -610,11 +597,13 @@ onBeforeUnmount(() => {
 .vocab-session__save-error { justify-content: space-between; }
 .vocab-session__stats { justify-content: center; }
 .vocab-session__next { align-self: center; }
-@media (max-width: 760px) {
-  .vocab-session__layout.has-details { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1060px) {
+  .vocab-session { grid-template-columns: minmax(14rem, 1fr) minmax(0, 52rem) minmax(14rem, 1fr); }
+  .vocab-session__lesson { grid-column: 2; }
+  .vocab-session__details { grid-column: 3; width: min(100%, 20rem); justify-self: start; }
 }
 @media (max-width: 520px) {
-  .vocab-session.card { padding: var(--anth-space-5) var(--anth-space-4); }
+  .vocab-session__lesson { padding: var(--anth-space-5) var(--anth-space-4); }
   .vocab-session__ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

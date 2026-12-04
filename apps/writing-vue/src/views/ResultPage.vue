@@ -13,7 +13,7 @@
           </div>
           <div class="page-header-actions">
             <HistoryExitLink v-if="historyBack" class="btn btn-secondary" data-history-back>
-              <template #history>← 返回历史</template>
+              <template #history><DoodleIcon name="left" tone="sky" /> 返回历史</template>
             </HistoryExitLink>
             <button class="btn btn-primary" type="button" @click="writeNew">再写一篇</button>
           </div>
@@ -161,6 +161,7 @@
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi } from '@/api/client.js'

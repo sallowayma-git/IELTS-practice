@@ -29,7 +29,7 @@
       <template v-if="materialMode || vocabularySourceMode" #heading><strong>{{ pageTitle }}</strong></template>
       <template #extra-controls>
         <slot name="review-controls" />
-        <button v-if="readingVocabAsset" class="btn-text" type="button" aria-haspopup="dialog"
+        <button v-if="reviewMode && readingVocabAsset" class="btn-text" type="button" aria-haspopup="dialog"
           @click="openReadingVocabulary">阅读生词</button>
       </template>
       <template v-if="materialMode" #controls>
@@ -57,7 +57,7 @@
     </div>
     <p v-if="vocabularySourceMode && readingVocabExportStatus" class="reading-vocab-source-back" role="status">{{ readingVocabExportStatus }}</p>
     <p v-if="readingVocabLocateStatus" class="reading-vocab-source-back" role="status">{{ readingVocabLocateStatus }}</p>
-    <dialog ref="readingVocabDialog" class="reading-vocabulary-dialog" aria-labelledby="reading-sources-title" @close="readingVocabOpen = false">
+    <dialog ref="readingVocabDialog" class="atlas-paper reading-vocabulary-dialog" aria-labelledby="reading-sources-title" @close="readingVocabOpen = false">
       <ReadingVocabularySources v-if="readingVocabOpen && readingVocabAsset" :key="readingVocabAsset.id" :embedded-asset="readingVocabAsset"
         @close="readingVocabDialog?.close()" @changed="hydrateVocabularyOccurrences" @locate="locateInCurrentArticle" />
     </dialog>
@@ -103,13 +103,6 @@
           <h3 class="settings-title">{{ suiteModeLabel }}</h3><p>本次模式已固定，退出后可继续。</p>
         </div>
         <template #actions>
-          <button
-            v-if="canSnapshot"
-            id="options-snapshot"
-            class="settings-option"
-            type="button"
-            @click="snapshotAnswers"
-          >保存作答快照</button>
           <button
             id="options-leave"
             class="settings-option"
@@ -436,7 +429,7 @@ import { focusReadingSearchMatch } from '@/modules/practice-reading/readingSearc
 import { useReadingModeFlow } from '@/modules/practice-reading/useReadingModeFlow'
 import { applyMemorizeLocatorHighlights, clearMemorizeLocatorHighlights } from '@/modules/practice-reading/memorizeLocators.js'
 import { readSelectedContext } from '@/modules/practice-reading/selectionContext.js'
-import { canSnapshotReadingAnswers, readingDraftOwnerMatches } from '@/modules/practice-reading/readingModeFlowCore.js'
+import { readingDraftOwnerMatches } from '@/modules/practice-reading/readingModeFlowCore.js'
 import { useReadingTimer } from '@/modules/practice-reading/useReadingTimer'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
 import { useReadingAttempt } from '@/modules/practice-reading/useReadingAttempt'
@@ -517,9 +510,10 @@ const readingVocabLocateStatus = ref('')
 const readingVocabAsset = computed(() => !props.embeddedSuiteReview && !loading.value && asset.value && payload.value
   ? { id: asset.value.id, title: pageTitle.value } : null)
 
-function openReadingVocabulary() {
+async function openReadingVocabulary() {
   readingVocabLocateStatus.value = ''
   readingVocabOpen.value = true
+  await nextTick()
   readingVocabDialog.value?.showModal()
 }
 
@@ -1099,16 +1093,6 @@ const canSubmit = computed(() => Boolean(
   && !readOnlyMode.value
   && examReady.value
 ))
-const canSnapshot = computed(() => canSnapshotReadingAnswers({
-  isTauriRuntime: isTauriRuntime(),
-  hasAsset: Boolean(asset.value?.id),
-  hasPayload: Boolean(payload.value),
-  loading: loading.value,
-  submitting: submitting.value,
-  leaving: leaving.value,
-  readOnly: readOnlyMode.value,
-  isEndlessMode: isEndlessMode.value
-}))
 const canRecycleSubmittedAttempt = computed(() => Boolean(
   reviewMode.value
   && !idictationExam.value
@@ -1950,19 +1934,6 @@ async function recycleSubmittedAttempt() {
   showSnapshotMessage('已重置本篇练习，可重新作答。')
 }
 
-async function snapshotAnswers() {
-  if (!canSnapshot.value) return false
-  // Durable truth is Tauri SQLite draft; no Web Storage dual-write.
-  try {
-    if (!await draftQueue.save()) return false
-    showSnapshotMessage('作答快照已保存。')
-    return true
-  } catch (_) {
-    showSnapshotMessage('作答快照保存失败，请重试。')
-    return false
-  }
-}
-
 // Wrappers: useReadingAnswers needs the sync hook before the controls exist.
 function handleQuestionInput(event) { return nativeControls.handleQuestionInput(event) }
 function syncDomAnswers() {
@@ -2422,6 +2393,7 @@ function getQuestionKindLabel(kind) {
 }
 .reading-vocabulary-dialog {
   width: min(46rem, calc(100vw - 2rem));
+  min-height: 0;
   max-height: calc(100dvh - 3rem);
   margin: auto;
   padding: 0;
@@ -2430,8 +2402,32 @@ function getQuestionKindLabel(kind) {
   border-radius: var(--anth-radius-card);
   background: var(--anth-surface-raised);
   color: var(--anth-ink);
+  box-shadow: var(--anth-shadow-lg);
 }
 .reading-vocabulary-dialog::backdrop { background: rgba(25, 21, 19, .45); }
+.reading-vocabulary-dialog > :deep(.reading-sources) {
+  padding: clamp(16px, 3vw, 28px);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.reading-vocabulary-dialog :deep(.reading-sources__head > div > h3) {
+  font-size: var(--anth-text-h2-size);
+  line-height: var(--anth-text-h2-line);
+}
+.reading-vocabulary-dialog :deep(.reading-sources__actions .input) { padding-inline: 0.75rem; }
+.reading-vocabulary-dialog :deep(.reading-sources__actions select) {
+  min-inline-size: 8rem;
+  appearance: auto;
+  background-image: none;
+}
+#runified-root :deep(:is([data-group-kind="true_false_not_given"], [data-group-kind="yes_no_not_given"]) .radio-group) {
+  margin-block-start: 0.5rem;
+}
+#runified-root :deep(:is([data-group-kind="true_false_not_given"], [data-group-kind="yes_no_not_given"]) .radio-group label) {
+  align-items: center;
+  column-gap: 0.5rem;
+}
 </style>
 
 <style scoped>

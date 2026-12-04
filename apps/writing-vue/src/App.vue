@@ -7,7 +7,7 @@
     <NavBar v-if="showShellNav" />
     <main
       id="app-main-content"
-      :class="['app-main', { 'app-main--frameless': !showShellNav, 'app-main--bleed': showShellNav && route.name === 'Notebook' }]"
+      :class="['app-main', { 'app-main--frameless': !showShellNav, 'app-main--bleed': route.name === 'Notebook', 'app-main--compose': route.name === 'Compose' }]"
       tabindex="-1"
     >
       <router-view v-slot="{ Component }">
@@ -94,6 +94,10 @@ const routeViewKey = computed(() => route.path || String(route.name || route.ful
 .app-main--frameless {
   width: 100%;
   padding: 0;
+}
+
+.app-main--compose {
+  padding-top: var(--anth-space-6);
 }
 
 /* Exam freeze: below 900px the frameless exam main has always carried the

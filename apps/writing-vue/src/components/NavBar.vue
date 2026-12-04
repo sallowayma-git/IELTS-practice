@@ -2,6 +2,7 @@
   <nav class="nav-shell" aria-label="主导航">
     <div class="nav-inner">
       <router-link to="/" class="brand-block">
+        <DoodleIcon name="spark" tone="vermilion" />
         <span class="brand-title">IELTS Atlas</span>
       </router-link>
 
@@ -11,9 +12,10 @@
           :key="item.key"
           :to="item.to"
           class="nav-item"
-          :class="{ 'is-active': isNavActive(item) }"
+          :class="{ 'is-active': isNavActive(item), 'nav-item--settings': item.key === 'settings' }"
           :aria-current="isNavActive(item) ? 'page' : undefined"
         >
+          <DoodleIcon :name="item.key" :tone="item.key === 'settings' ? 'pink' : 'plain'" />
           <span class="nav-label">{{ item.label }}</span>
         </router-link>
       </div>
@@ -39,6 +41,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import DoodleIcon from './DoodleIcon.vue'
 import { featureFlags } from '../config/feature-flags.js'
 import { historyReturnPath } from '../modules/history/return.js'
 
@@ -93,9 +96,8 @@ const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
   position: sticky;
   top: 0;
   z-index: var(--anth-z-nav);
-  border-bottom: 1px solid var(--anth-rule);
-  background: var(--anth-surface);
-  box-shadow: var(--anth-shadow-1);
+  border-bottom: 1px solid var(--border-ink);
+  background: var(--bg-canvas);
 }
 
 .nav-inner {
@@ -111,56 +113,69 @@ const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
 
 .brand-block {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  gap: var(--anth-space-2);
+  --doodle-size: 30px;
   color: var(--anth-ink-strong);
   text-decoration: none;
 }
 
 .brand-title {
-  font-family: var(--anth-font-serif);
+  font-family: var(--anth-font-sans);
   font-size: 18px;
-  font-weight: var(--anth-weight-semibold);
+  font-weight: var(--anth-weight-bold);
   letter-spacing: var(--anth-tracking-tight);
 }
 
 .nav-links {
   display: flex;
-  align-items: stretch;
-  gap: clamp(16px, 2.6vw, 32px);
-  overflow: visible;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-primary);
 }
 
 .nav-item {
   display: inline-flex;
   align-items: center;
-  min-height: var(--anth-nav-height);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  color: var(--anth-ink-muted);
-  font-size: var(--anth-text-body-size);
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  color: var(--bg-surface);
+  font-size: var(--anth-text-small-size);
   font-weight: var(--anth-weight-medium);
   text-decoration: none;
   white-space: nowrap;
-  transition: color var(--anth-duration-fast) var(--anth-ease), border-color var(--anth-duration-fast) var(--anth-ease);
+  transition: color var(--anth-duration-fast) var(--anth-ease),
+    background-color var(--anth-duration-fast) var(--anth-ease);
 }
 
 .nav-item:hover {
-  color: var(--anth-ink-strong);
+  background: var(--ink-secondary);
+  color: var(--bg-surface);
 }
 
 .nav-item.is-active {
-  border-bottom-color: var(--anth-accent);
-  color: var(--anth-ink);
+  background: var(--accent-mustard);
+  color: var(--ink-primary);
+}
+
+.nav-item--settings {
+  --doodle-size: 22px;
 }
 
 .nav-item:focus-visible {
+  outline: 2px solid var(--accent-sky);
   outline-offset: -2px;
 }
 
 /* Secondary row for entries with `sub`; same frame as .nav-inner. */
 .nav-sub {
   border-top: 1px solid var(--anth-rule);
-  background: var(--anth-surface);
+  background: var(--bg-surface);
 }
 
 .nav-sub-inner {
@@ -190,7 +205,7 @@ const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
 }
 
 .nav-sub-item.is-active {
-  border-bottom-color: var(--anth-accent);
+  border-bottom-color: var(--accent-vermilion);
   color: var(--anth-ink);
 }
 
@@ -202,19 +217,26 @@ const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
   .nav-inner {
     flex-direction: column;
     align-items: stretch;
-    gap: 0;
-    padding: 10px 16px 0;
+    gap: 8px;
+    padding: 8px 12px;
   }
 
   .nav-links {
     justify-content: space-between;
-    gap: 4px;
+    gap: 0;
   }
 
   .nav-item {
     min-height: 44px;
     justify-content: center;
     flex: 1 1 0;
+    gap: 2px;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+
+  .nav-item:not(.nav-item--settings) .doodle-icon {
+    display: none;
   }
 
   .nav-sub-inner {

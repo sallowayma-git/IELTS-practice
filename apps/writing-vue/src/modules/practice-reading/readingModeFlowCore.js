@@ -110,24 +110,6 @@ export function buildEndlessNextRoute(nextAssetId, endlessSessionId) {
 }
 
 /**
- * One availability predicate for the durable draft action. Modes which own
- * their own lifecycle (endless) and read-only views never pretend a draft was
- * persisted.
- */
-export function canSnapshotReadingAnswers(options = {}) {
-  return Boolean(
-    options.isTauriRuntime
-    && options.hasAsset
-    && options.hasPayload
-    && !options.loading
-    && !options.submitting
-    && !options.leaving
-    && !options.readOnly
-    && !options.isEndlessMode
-  )
-}
-
-/**
  * A resumable reading draft is owned by exactly one practice scope. Suite and
  * endless attempts both persist their owning session id in `suite_id`, so the
  * expected owner is whichever session the page was opened with; a standalone
@@ -144,6 +126,5 @@ export default {
   findNextActiveSuitePassage,
   buildSuiteReviewNavigationTarget,
   buildEndlessNextRoute,
-  canSnapshotReadingAnswers,
   readingDraftOwnerMatches
 }

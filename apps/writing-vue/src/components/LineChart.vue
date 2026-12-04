@@ -296,8 +296,8 @@ const areaD = computed(() => {
   padding: 5px 10px;
   border: 1px solid var(--anth-ink);
   border-radius: var(--anth-radius-xs, 3px);
-  background: var(--anth-surface-raised, #fff);
-  box-shadow: var(--anth-shadow-1, 0 1px 4px rgba(0, 0, 0, 0.14));
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
   pointer-events: none;
   white-space: nowrap;
 }

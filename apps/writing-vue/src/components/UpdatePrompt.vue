@@ -60,7 +60,7 @@ onMounted(() => {
   gap: 12px;
   max-width: min(420px, calc(100vw - 32px));
   padding: 14px 16px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-md);
 }
 
 .update-prompt__copy {

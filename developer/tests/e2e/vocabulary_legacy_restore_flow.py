@@ -70,7 +70,8 @@ def wait_text(driver, text, selector="body"):
 
 
 def restore_fixture(driver, expect_due=True):
-    click(driver, "button", "词库管理")
+    click(driver, 'button[aria-controls="vocabulary-settings-dialog"]', "设置")
+    click(driver, "#vocabulary-settings-dialog[open] button", "词库管理")
     selector = 'input[type="file"][aria-label="恢复学习进度"]'
     wait_for_value(driver, """
         const input = document.querySelector(arguments[0]);
@@ -135,7 +136,8 @@ def read_restore(folder, completed_imports, verify_original_custom=True):
 
 
 def check_shelf(driver, folder):
-    click(driver, "button", "词库管理")
+    click(driver, 'button[aria-controls="vocabulary-settings-dialog"]', "设置")
+    click(driver, "#vocabulary-settings-dialog[open] button", "词库管理")
     click(driver, "button", "阅读生词来源")
     wait_text(driver, "1 篇旧版阅读来源待匹配。")
     wait_text(driver, "A Brief History of Tea", ".reading-shelf__article")

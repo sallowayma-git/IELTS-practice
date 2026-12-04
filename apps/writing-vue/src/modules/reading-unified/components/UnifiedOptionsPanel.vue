@@ -24,7 +24,7 @@
       </button>
     </header>
     <main class="options-content">
-      <div class="settings-section">
+      <div v-if="readingControls" class="settings-section">
         <h3 class="settings-title">字号调整</h3>
         <div class="settings-options">
           <button
@@ -38,14 +38,14 @@
           >{{ size.label }}</button>
         </div>
       </div>
-      <div class="settings-section">
+      <div v-if="readingControls" class="settings-section">
         <h3 class="settings-title">背景颜色</h3>
         <div class="settings-options">
           <button type="button" class="settings-option" :class="{ active: !darkMode }" data-mode="light" @click="$emit('set-dark', false)">浅色</button>
           <button type="button" class="settings-option" :class="{ active: darkMode }" data-mode="dark" @click="$emit('set-dark', true)">深色</button>
         </div>
       </div>
-      <div class="settings-section">
+      <div v-if="readingControls" class="settings-section">
         <h3 class="settings-title">笔记与标注</h3>
         <p class="settings-hint">A 答案定位 · N 笔记高亮 · H 普通高亮 · Q 题卡</p>
         <div id="options-tools">
@@ -79,6 +79,7 @@
         <h3 class="settings-title">Actions</h3>
         <div class="settings-options">
           <button
+            v-if="readingControls"
             id="options-clear-answers"
             class="settings-option"
             type="button"
@@ -96,9 +97,10 @@
 import { onMounted } from 'vue'
 
 defineProps({
-  fontSize: { type: String, required: true },
-  darkMode: { type: Boolean, required: true },
-  annotations: { type: Object, required: true },
+  readingControls: { type: Boolean, default: true },
+  fontSize: { type: String, default: 'normal' },
+  darkMode: { type: Boolean, default: false },
+  annotations: { type: Object, default: () => ({}) },
   questionNavCollapsed: { type: Boolean, default: false },
   clearDisabled: { type: Boolean, default: false },
   clearLabel: { type: String, default: 'Clear answers' }

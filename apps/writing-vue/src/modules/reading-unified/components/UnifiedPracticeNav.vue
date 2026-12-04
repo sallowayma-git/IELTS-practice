@@ -270,7 +270,7 @@ const partSections = computed(() => (
 </script>
 
 <style scoped>
-.suite-part-nav .part-nav-sections { position: relative; display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.suite-part-nav .part-nav-sections { position: relative; display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
 .runified .suite-part-nav .part-nav-section { flex: 1 0 auto; min-width: max-content; gap: 6px; padding: 4px 5px; }
 .runified .suite-part-nav .part-nav-section:not(.active) .part-nav-info { position: static; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; }
 .runified .suite-part-nav .part-nav-section:not(.active) .part-nav-status { display: block; }

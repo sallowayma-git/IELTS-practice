@@ -10,7 +10,7 @@
  *
  * Endpoints:
  *   GET  /health          -> { status: 'ok', commands: n }
- *   POST /invoke          { cmd, args } -> { ok, data | error }
+ *   POST /invoke          { cmd, args } -> command payload or response envelope
  *   POST /api/invoke      same, for direct (non-proxied) use
  */
 import { createServer } from 'node:http'
@@ -74,6 +74,7 @@ function createBackend() {
     }
     try {
       const data = await handler(args ?? {})
+      if (data && typeof data === 'object' && data.__bareInvoke) return data.payload
       return { ok: true, data: data === undefined ? null : data }
     } catch (error) {
       if (error?.envelope) return { ok: false, error: error.envelope }

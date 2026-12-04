@@ -10,15 +10,9 @@
             </p>
           </div>
           <div v-if="!managing" class="page-header-actions">
-            <select :value="requestedListId || studyListId" class="input" aria-label="切换学习词库" :disabled="loading || sessionPanel?.hasPendingSaves"
-              @change="changeStudyList">
-              <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
-            </select>
-            <button v-if="!preferNew && !finished && sessionItems.length && counts.fresh" class="btn btn-ghost" type="button"
-              :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="continueLearning">只学新词</button>
-            <button v-if="preferNew && !finished && counts.due" class="btn btn-ghost" type="button"
-              :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="selectStudyList(studyListId)">开始复习<template v-if="studyPlan.notify">（{{ counts.due }}）</template></button>
-            <button ref="manageButton" class="btn btn-secondary" type="button" :disabled="loading || adding || sessionPanel?.hasPendingSaves" @click="openManagement">词库管理</button>
+            <button ref="settingsButton" class="btn btn-secondary" type="button" aria-haspopup="dialog"
+              aria-controls="vocabulary-settings-dialog" :disabled="loading || adding || sessionPanel?.hasPendingSaves"
+              @click="settingsDialog?.showModal()">设置</button>
           </div>
         </div>
       </header>
@@ -92,6 +86,30 @@
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       </div>
     </section>
+    <Teleport to="body">
+      <dialog id="vocabulary-settings-dialog" ref="settingsDialog" class="atlas-paper vocabulary-study-dialog"
+        aria-labelledby="vocabulary-settings-title">
+        <header class="vocabulary-study-dialog__head">
+          <h2 id="vocabulary-settings-title">生词本设置</h2>
+          <button class="btn btn-ghost btn-sm" type="button" @click="settingsDialog?.close()">关闭</button>
+        </header>
+        <label class="field">
+          <span class="field-label">学习词库</span>
+          <select :value="requestedListId || studyListId" class="input" aria-label="切换学习词库"
+            :disabled="adding || sessionPanel?.hasPendingSaves" @change="changeStudyList">
+            <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
+          </select>
+        </label>
+        <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
+        <footer class="vocabulary-study-dialog__actions">
+          <button v-if="!preferNew && !finished && sessionItems.length && counts.fresh" class="btn btn-secondary" type="button"
+            :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(true)">只学新词</button>
+          <button v-if="preferNew && !finished && counts.due" class="btn btn-secondary" type="button"
+            :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(false)">开始复习<template v-if="studyPlan.notify">（{{ counts.due }}）</template></button>
+          <button class="btn btn-secondary" type="button" :disabled="adding || sessionPanel?.hasPendingSaves" @click="openManagement">词库管理</button>
+        </footer>
+      </dialog>
+    </Teleport>
   </div>
 </template>
 
@@ -132,7 +150,8 @@ const planSaving = ref(false)
 const planNotice = ref('')
 const sessionItems = ref([])
 const sessionPanel = ref(null)
-const manageButton = ref(null)
+const settingsButton = ref(null)
+const settingsDialog = ref(null)
 const managementKeyword = ref('')
 const managementLearnedOnly = ref(false)
 const managementStatus = ref('all')
@@ -323,6 +342,7 @@ function resetPlanDraft() {
 }
 
 function openManagement() {
+  settingsDialog.value?.close()
   initialImportFile.value = null
   resetPlanDraft()
   planNotice.value = ''
@@ -383,7 +403,7 @@ async function returnToStudy() {
   managing.value = false
   if (readingSourcesRequested.value) await router.replace({ name: 'Vocabulary' })
   await nextTick()
-  manageButton.value?.focus({ preventScroll: true })
+  settingsButton.value?.focus({ preventScroll: true })
 }
 
 async function onProgressRestored() {
@@ -399,6 +419,10 @@ async function onProgressRestored() {
 
 async function continueLearning() {
   await selectStudyList(studyListId.value, true)
+}
+
+async function startFromSettings(newOnly) {
+  if (await selectStudyList(studyListId.value, newOnly)) settingsDialog.value?.close()
 }
 
 function finishStudy() {
@@ -422,7 +446,8 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-header { margin-bottom: 0; }
 .vocabulary-head { display: grid; gap: var(--anth-space-1); }
 .vocabulary-head :is(h1, p) { margin: 0; }
-.vocabulary-study { width: min(100%, 52rem); align-self: center; }
+.vocabulary-study { width: 100%; }
+.vocabulary-study > :is(.vocabulary-state, p) { width: min(100%, 52rem); margin-inline: auto; }
 .vocabulary-state { display: grid; justify-items: center; text-align: center; gap: var(--anth-space-3); }
 .vocabulary-state :is(h2, p) { margin: 0; }
 .vocabulary-settings summary { cursor: pointer; font-weight: var(--anth-weight-semibold); }
@@ -433,4 +458,26 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-settings__keys { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); min-width: 0; }
 .vocabulary-settings__keys .input { width: 3rem; text-align: center; }
 .vocabulary-next { display: flex; justify-content: center; gap: var(--anth-space-2); margin-top: var(--anth-space-4); }
+.vocabulary-study-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  min-height: 0;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: var(--anth-space-6);
+  overflow: auto;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--anth-radius-dialog);
+  background: var(--anth-surface-raised);
+  box-shadow: var(--anth-shadow-lg);
+}
+.vocabulary-study-dialog::backdrop { background: rgb(30 24 17 / 40%); }
+.vocabulary-study-dialog__head, .vocabulary-study-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--anth-space-2);
+}
+.vocabulary-study-dialog__head { justify-content: space-between; margin-bottom: var(--anth-space-4); }
+.vocabulary-study-dialog__head h2 { margin: 0; }
+.vocabulary-study-dialog__actions { justify-content: flex-end; margin-top: var(--anth-space-5); }
 </style>

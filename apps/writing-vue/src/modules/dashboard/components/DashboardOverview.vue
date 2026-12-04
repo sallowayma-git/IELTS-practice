@@ -68,7 +68,7 @@
     <section class="card dash-recent" aria-labelledby="dash-recent-title" data-dashboard-recent>
       <div class="panel-header">
         <h3 id="dash-recent-title">最近练习</h3>
-        <RouterLink class="btn btn-ghost btn-sm" to="/history" data-dashboard-link="history">查看全部 →</RouterLink>
+        <RouterLink class="btn btn-ghost btn-sm" to="/history" data-dashboard-link="history">查看全部 <DoodleIcon name="right" /></RouterLink>
       </div>
       <div v-if="recent.length" class="list">
         <button
@@ -104,6 +104,7 @@
 </template>
 
 <script setup>
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import LineChart from '@/components/LineChart.vue'
@@ -231,13 +232,37 @@ function randomWriting(type) {
   padding: var(--anth-space-4) var(--anth-space-5);
 }
 
+.kpi[data-kpi="week"] { --kpi-accent: var(--accent-mustard); }
+.kpi[data-kpi="reading"] { --kpi-accent: var(--accent-sky); }
+.kpi[data-kpi="writing"] { --kpi-accent: var(--accent-pink); }
+.kpi[data-kpi="streak"] { --kpi-accent: var(--accent-olive); }
+
+.kpi :is(.stat-label, .kpi-sub) {
+  color: var(--ink-secondary);
+}
+
+.kpi .stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kpi .stat-label::before {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: 1px solid var(--border-ink);
+  border-radius: 50%;
+  background: var(--kpi-accent);
+  content: "";
+}
+
 .kpi-sub,
 .kpi .stat-delta {
   margin: 0;
 }
 
 .kpi-sub {
-  color: var(--anth-ink-muted);
   font-size: var(--anth-text-small-size);
   line-height: var(--anth-text-small-line);
 }

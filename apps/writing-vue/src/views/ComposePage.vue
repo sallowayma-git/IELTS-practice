@@ -688,6 +688,11 @@ async function submitEssay() {
 <style scoped>
 /* Compose: task and prompt on the left, the essay on the right. Surfaces and controls come from the design system. */
 .compose-page { display: grid; gap: var(--anth-space-6); min-width: 0; }
+.atlas-paper .compose-page > .page-header {
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: var(--anth-space-4);
+}
 
 .practice-shell {
   display: grid;
@@ -793,15 +798,18 @@ async function submitEssay() {
 .editor-card {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--anth-card-border);
+  border: var(--border-width-thin) solid var(--border-ink);
   border-radius: var(--anth-radius-card);
   background: var(--anth-surface-raised);
-  box-shadow: var(--anth-shadow-1);
+  box-shadow: var(--shadow-md);
   transition: border-color var(--anth-duration-fast) var(--anth-ease), box-shadow var(--anth-duration-fast) var(--anth-ease);
 }
-.editor-card:focus-within { border-color: var(--anth-accent); box-shadow: var(--anth-halo-accent); }
+.editor-card:focus-within {
+  outline: 2px solid var(--accent-vermilion);
+  outline-offset: 2px;
+}
 
-/* Essay: large serif writing area inside the card, no field chrome of its own. */
+/* The essay and its footer share a single paper surface. */
 .editor-card .essay-input {
   min-height: 460px;
   padding: var(--anth-space-5) var(--anth-space-6);
@@ -810,7 +818,7 @@ async function submitEssay() {
   background: transparent;
   box-shadow: none;
   color: var(--anth-ink);
-  font-family: var(--anth-font-serif);
+  font-family: var(--anth-font-sans);
   resize: vertical;
 }
 

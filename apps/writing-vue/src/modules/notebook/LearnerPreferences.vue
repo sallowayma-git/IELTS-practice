@@ -217,6 +217,8 @@ defineExpose({ refresh: load })
 
 <style scoped>
 .learner-prefs {
+  --preference-paper: var(--nb-cream, var(--anth-surface-raised));
+  --preference-rule: color-mix(in srgb, var(--nb-ink, var(--anth-ink)) 20%, var(--preference-paper));
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   align-items: start;
@@ -230,9 +232,9 @@ defineExpose({ refresh: load })
   min-width: 0;
   gap: var(--anth-space-4);
   padding: var(--anth-space-5);
-  border: 1px solid var(--anth-card-border);
+  border: 1px solid var(--preference-rule);
   border-radius: var(--anth-radius-card);
-  background: var(--anth-surface-raised);
+  background: var(--preference-paper);
   box-shadow: var(--anth-shadow-1);
 }
 
@@ -303,6 +305,8 @@ defineExpose({ refresh: load })
 
 .learner-prefs__form .input {
   flex: 1 1 auto;
+  --anth-field-bg: color-mix(in srgb, var(--preference-paper) 65%, white);
+  --anth-field-border: var(--preference-rule);
 }
 
 .learner-prefs__count {
@@ -316,7 +320,7 @@ defineExpose({ refresh: load })
 .learner-prefs__add {
   margin: 0;
   padding-top: var(--anth-space-3);
-  border-top: 1px solid var(--anth-rule);
+  border-top: 1px solid var(--preference-rule);
 }
 
 @media (max-width: 640px) {
