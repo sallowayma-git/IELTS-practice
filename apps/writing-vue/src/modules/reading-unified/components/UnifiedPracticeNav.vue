@@ -85,6 +85,8 @@
         v-if="showReset"
         id="reset-btn"
         type="button"
+        :title="resetLabel || undefined"
+        :aria-label="resetLabel || undefined"
         :disabled="resetDisabled"
         @click="$emit('reset')"
       >Reset</button>
@@ -126,6 +128,7 @@ const props = defineProps({
   submitDisabled: { type: Boolean, default: false },
   submitLabel: { type: String, default: 'Submit' },
   resetDisabled: { type: Boolean, default: false },
+  resetLabel: { type: String, default: '' },
   showExit: { type: Boolean, default: false },
   showReset: { type: Boolean, default: false },
   // Suite runs fill the other two parts from the suite sequence:

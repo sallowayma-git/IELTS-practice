@@ -11,8 +11,9 @@
     <UnifiedExamHeader
       :title="pageTitle"
       :subtitle="headerSummary"
-      :show-timer="Boolean(payload) && (!activeSuiteSessionId || examReady && (!suiteSession?.workflow || suiteTimerReady)) && !unavailableVersion && !materialMode && !vocabularySourceMode"
-      :timer-text="embeddedSuiteReview && submission ? formatDuration(submission.duration) : formattedTimer"
+      :show-timer="embeddedSuiteReview ? suiteReviewDuration !== null : Boolean(payload) && (!activeSuiteSessionId || examReady && (!suiteSession?.workflow || suiteTimerReady)) && !unavailableVersion && !materialMode && !vocabularySourceMode"
+      :timer-text="embeddedSuiteReview ? formatDuration(suiteReviewDuration) : formattedTimer"
+      :timer-label="embeddedSuiteReview ? '整套用时' : ''"
       :timer-running="timerRunning"
       :review-mode="reviewMode"
       :note-count="noteEntries.length"
@@ -24,8 +25,10 @@
       @toggle-notes="noteDrawerOpen = !noteDrawerOpen"
       @toggle-options="toggleSettingsPanel"
     >
+      <template #before-timer><slot name="review-title" /></template>
       <template v-if="materialMode || vocabularySourceMode" #heading><strong>{{ pageTitle }}</strong></template>
       <template #extra-controls>
+        <slot name="review-controls" />
         <button v-if="readingVocabAsset" class="btn-text" type="button" aria-haspopup="dialog"
           @click="openReadingVocabulary">阅读生词</button>
       </template>
@@ -45,6 +48,7 @@
         <button class="btn-text" type="button" @click="handleLeave">{{ vocabularySourceMode ? '返回阅读生词' : historyBack ? '返回历史' : '返回阅读题库' }}</button>
       </template>
     </UnifiedExamHeader>
+    <slot v-if="embeddedSuiteReview" />
 
     <div v-if="vocabularySourceMode && !materialMode" class="reading-vocab-source-back">
       <button type="button" class="btn-text" @click="handleLeave">返回阅读生词</button>
@@ -366,13 +370,14 @@
       :submit-label="primaryButtonLabel"
       :show-exit="Boolean(activeSuiteSessionId) || isMemorizeMode"
       :show-reset="reviewMode || isMemorizeMode"
-      :reset-disabled="resetButtonDisabled"
+      :reset-disabled="embeddedSuiteReview ? suiteResetDisabled : resetButtonDisabled"
+      :reset-label="embeddedSuiteReview ? '重做这套题' : ''"
       :part-summaries="suitePartSummaries"
       :is-marked="isMarkedQuestion"
       :flags-read-only="readOnlyMode"
       @scroll-to-question="scrollToQuestion"
       @submit="handlePrimaryButton"
-      @reset="handleResetButton"
+      @reset="embeddedSuiteReview ? $emit('suite-reset') : handleResetButton()"
       @leave="handleLeave"
       @open-part="openReadingPart"
       @toggle-marked-question="toggleMarkedQuestion"
@@ -471,11 +476,13 @@ const coachSelectionActions = [
   { id: 'find_paraphrases', label: '同义替换' }
 ]
 
-const emit = defineEmits(['suite-review-part'])
+const emit = defineEmits(['suite-review-part', 'suite-reset'])
 const props = defineProps({
   embeddedSuiteReview: {type: Boolean, default: false},
   reviewDisplayMaps: {type: Array, default: null},
   reviewAnswerComparisons: {type: Array, default: null},
+  suiteReviewDuration: {type: Number, default: null},
+  suiteResetDisabled: {type: Boolean, default: true},
   assetId: {
     type: String,
     required: true

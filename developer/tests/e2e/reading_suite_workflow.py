@@ -136,9 +136,10 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         passage_durations = [entry['scoreInfo']['duration'] for entry in completed['sequence']]
         require(0 < total_duration == sum(passage_durations) <= completed['workflow']['elapsedMs']/1000,
                 f'{mode}: suite duration {total_duration} does not match passage durations {passage_durations}')
+        total_label = f'{total_duration // 60}分{total_duration % 60}秒' if total_duration >= 60 else f'{total_duration}秒'
         require(driver.script("""
-            return document.querySelector('.suite-review-heading p')?.textContent.trim().endsWith(arguments[0]);
-        """, [f'{total_duration // 60}分{total_duration % 60}秒']), f'{mode}: review header lost suite duration')
+            return document.querySelector('#runified-root .header #timer')?.textContent.trim() === arguments[0];
+        """, [total_label]), f'{mode}: review header lost suite duration')
         history = invoke(driver, 'list_history', {'query': {'limit': 200, 'offset': 0, 'activity':'reading'}})
         require(sum(item['id'] == suite_id for item in history['items']) == 1, 'suite history must have exactly one row')
         require(not any(item.get('suiteId') == suite_id and item['id'] != suite_id for item in history['items']), 'child history duplicates suite')
@@ -146,7 +147,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             require(completed['sequence'][0]['scoreInfo']['totalQuestions']==13 and completed['sequence'][2]['scoreInfo']['totalQuestions']==14, 'checkbox range lost scored positions')
             require(completed['sequence'][0]['scoreInfo']['correct']==3 and completed['sequence'][2]['scoreInfo']['correct']==3, 'native checkbox alias did not reach canonical weighted scorer')
         driver.screenshot(report_dir / f'suite-{mode}-result.png')
-        visible=driver.script("const h=document.querySelector('.suite-review-header');const r=h.getBoundingClientRect();return r.top>=0 && r.bottom<innerHeight && h.contains(document.elementFromPoint(r.left+8,r.top+8))")
+        visible=driver.script("const h=document.querySelector('#runified-root .header');const r=h.getBoundingClientRect();return r.top>=0 && r.bottom<innerHeight && h.contains(document.elementFromPoint(r.left+8,r.top+8))")
         require(visible,'embedded passage obscured the whole-suite header')
         wait(driver, """
             const nav = document.querySelector('[data-unified-practice-nav]');
@@ -172,12 +173,18 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         require(any('passages' in json.dumps(request) and all(p['attemptId'] in json.dumps(request) for p in completed['sequence']) for request in grounded),'provider did not receive all three canonical passage scopes')
         driver.screenshot(report_dir / f'suite-{mode}-review.png')
         if mode=='stationary':
-            driver.script("document.querySelector('.suite-review-actions select').value='simulation';document.querySelector('.suite-review-actions select').dispatchEvent(new Event('change',{bubbles:true}));return true")
-            click('[data-suite-redo]')
+            click('#reset-btn')
             wait_part(1)
             redo_id=driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
             require(redo_id!=suite_id, 'redo reused completed suite')
-            click('#submit-btn')
+            redo = invoke(driver, 'suite_get', {'suiteId':redo_id})
+            require(redo['flowMode'] == mode, 'redo changed the original flow mode')
+            for index in range(3):
+                wait_part(index + 1)
+                click('#submit-btn')
+                if index < 2:
+                    wait(driver, "return !!document.querySelector('[data-practice-reading-page].review-mode [data-reading-review-panel]')")
+                    click('#float-next-btn')
             wait_review()
             compare=invoke(driver,'suite_compare',{'suiteId':suite_id})
             require(len(compare['attempts'])==2,'same-suite comparison lost redo')

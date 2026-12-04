@@ -5,6 +5,7 @@
     <div class="header-left">
       <div class="ielts-brand">IELTS</div>
       <div class="candidate-details">
+        <slot name="before-timer" />
         <slot name="heading">
         <button
           v-if="showTimer"
@@ -12,7 +13,7 @@
           type="button"
           :class="{ paused: !timerRunning && !reviewMode }"
           :disabled="reviewMode"
-          title="点击启停"
+          :title="timerLabel || '点击启停'"
           data-reading-timer
           @click="$emit('toggle-timer')"
         >{{ timerText }}</button>
@@ -75,6 +76,7 @@ defineProps({
   subtitle: { type: String, default: '' },
   showTimer: { type: Boolean, default: true },
   timerText: { type: String, default: '' },
+  timerLabel: { type: String, default: '' },
   timerRunning: { type: Boolean, default: false },
   reviewMode: { type: Boolean, default: false },
   noteCount: { type: Number, default: 0 },
