@@ -110,7 +110,14 @@ export const ACTIVITIES = {
     summary: { unit: '套', metric: '平均正确率', format: percent },
     empty: '还没有听力记录。完成一套听力后，成绩会出现在这里。',
     start: { label: '去做一套听力', to: '/listening' },
-    trend: null
+    trend: {
+      key: 'listening',
+      title: '听力正确率',
+      ...PERCENT_AXIS,
+      prefix: '',
+      suffix: '%',
+      plot: (value) => value * 100
+    }
   }
 }
 

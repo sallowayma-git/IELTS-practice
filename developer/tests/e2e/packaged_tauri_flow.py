@@ -223,7 +223,7 @@ FLOW_CHECKS = (
     "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
     "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-    "historyRetentionBoundary", "readingView", "readingPerformance", "notesDialog",
+    "historyRetentionBoundary", "historyWidgets", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
@@ -2534,13 +2534,13 @@ def main() -> int:
             "return window.__TAURI_INTERNALS__.invoke('history_get_retention_policy')"
         )
         retention_data = (retention or {}).get("data") if isinstance(retention, dict) else None
-        if not isinstance(retention, dict) or not retention.get("ok") or not isinstance(retention_data, dict):
+        if not isinstance(retention, dict) or not retention.get("ok") or retention_data != {"maxTerminalAttempts": None}:
             raise RuntimeError(f"history_get_retention_policy failed: {retention}")
         invalid_retention = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('history_set_retention_policy', {cmd: {maxTerminalAttempts: 51}})"
+            "return window.__TAURI_INTERNALS__.invoke('history_set_retention_policy', {cmd: {maxTerminalAttempts: 50}})"
         )
         if not isinstance(invalid_retention, dict) or invalid_retention.get("ok"):
-            raise RuntimeError(f"invalid retention policy was accepted: {invalid_retention}")
+            raise RuntimeError(f"finite retention policy was accepted: {invalid_retention}")
         checks["historyRetentionBoundary"] = "passed"
         asset_id = assets[0].get("id") or assets[0].get("assetId") or assets[0].get("asset_id")
         if not asset_id:
@@ -2662,18 +2662,28 @@ def main() -> int:
         )
         if not isinstance(created_backup, dict) or not created_backup.get("ok"):
             raise RuntimeError(f"create_backup failed: {created_backup}")
+        created_file = Path(created_backup["data"]["path"])
+        if created_file.parent != runtime_app.parent / "backups" or not created_file.is_file():
+            raise RuntimeError(f"backup was not created inside the installation: {created_file}")
+        legacy_backup = Path(isolated_app_data.name) / "IELTS Practice" / "backups" / "ielts-backup-1700000000000.json"
+        legacy_backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(created_file, legacy_backup)
         backups = driver.script("return window.__TAURI_INTERNALS__.invoke('list_backups')")
         backup_items = (backups or {}).get("data", []) if isinstance(backups, dict) else []
         if not backup_items:
             raise RuntimeError(f"list_backups returned no authorized grants: {backups}")
         if any("path" in item or not item.get("grantId") for item in backup_items):
             raise RuntimeError(f"list_backups leaked raw callable paths: {backup_items}")
-        preview = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('import_backup_path', {grantId: arguments[0], dryRun: true})",
-            [backup_items[0]["grantId"]],
-        )
-        if not isinstance(preview, dict) or not preview.get("ok"):
-            raise RuntimeError(f"authorized backup dry-run failed: {preview}")
+        for path in (created_file, legacy_backup):
+            item = next((entry for entry in backup_items if entry.get("name") == path.name), None)
+            if not item or not item.get("createdAt"):
+                raise RuntimeError(f"backup missing from Time Machine: {path.name}")
+            preview = driver.script(
+                "return window.__TAURI_INTERNALS__.invoke('import_backup_path', {grantId: arguments[0], dryRun: true})",
+                [item["grantId"]],
+            )
+            if not isinstance(preview, dict) or not preview.get("ok") or not preview.get("data", {}).get("ok"):
+                raise RuntimeError(f"authorized backup dry-run failed: {preview}")
         forged_grant = driver.script(
             "return window.__TAURI_INTERNALS__.invoke('import_backup_path', {grantId: 'forged-e2e-grant', dryRun: true})"
         )
@@ -2698,6 +2708,20 @@ def main() -> int:
         marker = f"e2e-{int(time.time())}"
         saved = driver.script("return window.__TAURI_INTERNALS__.invoke('upsert_setting', {cmd:{namespace:'frontend-preferences', key:'restartMarker', value:arguments[0]}})", [marker])
         if not isinstance(saved, dict) or not saved.get("ok"): raise RuntimeError(f"upsert_setting failed: {saved}")
+        widget_layout = {"limit": 30, "widgets": [
+            {"id": "writing-radar", "width": "wide"},
+            {"id": "reading-trend", "width": "standard"},
+        ]}
+        widget_command = """
+            return window.__TAURI_INTERNALS__.invoke('upsert_setting', {cmd: {
+                namespace: 'frontend-preferences', key: 'history-widgets', value: arguments[0]
+            }})
+        """
+        invalid_widgets = driver.script(widget_command, [{"limit": 7, "widgets": widget_layout["widgets"]}])
+        require(invalid_widgets.get("error", {}).get("code") == "settings.invalid_history_widgets",
+                f"invalid history widget layout accepted: {invalid_widgets}")
+        saved_widgets = driver.script(widget_command, [widget_layout])
+        require(saved_widgets.get("ok"), f"could not save history widgets: {saved_widgets}")
         close_native_app(driver, runtime_app)
         local_day = date.today()
         yesterday, today = (local_day - timedelta(days=1)).isoformat(), local_day.isoformat()
@@ -2708,6 +2732,16 @@ def main() -> int:
         restored = driver.script("return window.__TAURI_INTERNALS__.invoke('list_settings', {namespace:'frontend-preferences'})")
         values = (restored or {}).get("data", []) if isinstance(restored, dict) else []
         checks["sqliteRestart"] = "passed" if any(x.get("key") == "restartMarker" and x.get("value") == marker for x in values) else "failed"
+        require(any(entry.get("key") == "history-widgets" and entry.get("value") == widget_layout for entry in values),
+                "history widget layout did not survive restart")
+        driver.script("location.hash = '#/history'")
+        wait_for_value(driver, """
+            const cards = [...document.querySelectorAll('.history-trends [data-widget]')];
+            return cards.map(card => card.dataset.widget).join(',') === 'writing-radar,score-trends'
+                && !!cards[1].querySelector('[data-trend-scale=reading]')
+                && cards[0].classList.contains('history-widget--wide');
+        """, label="restored history widget order and width")
+        checks["historyWidgets"] = "passed"
         from reading_suite_workflow import check_suite_restart
         check_suite_restart(driver, invoke_data, wait_for_value, require, metadata["readingSuiteWorkflow"])
         daily = wait_daily_receipts(Path(isolated_app_data.name), yesterday, today)

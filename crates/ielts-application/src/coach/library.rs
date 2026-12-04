@@ -336,7 +336,12 @@ impl<'a> Library<'a> {
                 }
             }
         }
-        (references, receipt.last_search)
+        let outcome = if references.is_empty() {
+            receipt.last_search
+        } else {
+            Some(SearchOutcome::Found)
+        };
+        (references, outcome)
     }
 }
 

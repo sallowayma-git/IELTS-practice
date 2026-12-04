@@ -9,7 +9,7 @@ use ielts_db::{
     build_daily_facts, create_backup_package, delete_attempt, delete_history_attempts,
     finish_dream_run, format17_attempt_summaries, get_history_retention_policy, import_backup,
     insert_dream_run, insert_journal, migrate, open_connection,
-    prune_operational_records, prune_terminal_attempts_in_transaction,
+    prune_operational_records,
     read_backup_file, snapshot_before, start_dream_run, upsert_attempt, upsert_setting,
     with_delete_gate, write_backup_file, DbError, DbOpenOptions,
     OPERATIONAL_RETENTION_DAYS, SNAPSHOT_KEEP,
@@ -94,21 +94,17 @@ fn fresh_install_is_unlimited_and_submitting_never_prunes() {
     for day in 0..120 {
         upsert_attempt(&conn, &terminal_attempt(&format!("a{day}"), 1 + day % 28)).unwrap();
     }
-    let tx = conn.unchecked_transaction().unwrap();
-    let pruned = prune_terminal_attempts_in_transaction(&tx).unwrap();
-    tx.commit().unwrap();
-    assert_eq!(pruned, 0);
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM attempts"), 120);
 }
 
 #[test]
-fn an_explicit_limit_is_the_only_thing_that_prunes() {
+fn a_finite_limit_cannot_prune_any_records() {
     let (_dir, conn) = open_db();
     for day in 0..60 {
         upsert_attempt(&conn, &terminal_attempt(&format!("b{day}"), 1 + day % 28)).unwrap();
     }
-    ielts_db::set_history_retention_policy(&conn, Some(50)).unwrap();
-    assert_eq!(count(&conn, "SELECT COUNT(*) FROM attempts"), 50);
+    assert!(ielts_db::set_history_retention_policy(&conn, Some(50)).is_err());
+    assert_eq!(count(&conn, "SELECT COUNT(*) FROM attempts"), 60);
 }
 
 // ---- the delete gate -----------------------------------------------------
@@ -356,6 +352,7 @@ fn format_17_backup_with_a_summary_array_still_restores_and_carries_digests() {
     legacy.database.retain(|table| {
         table.name != "weekly_digests" && table.name != "soul_revisions" && !table.name.starts_with("agent_context_")
             && !matches!(table.name.as_str(), "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries")
+            && !table.name.starts_with("remote_reading_suite")
     });
     legacy.manifest.table_count = legacy.database.len() as u32;
     legacy.manifest.row_count = legacy
@@ -409,7 +406,10 @@ fn a_pending_migration_is_preceded_by_a_snapshot_and_a_current_database_is_not()
 
     // Recreate the empty v35 review table too: deleting only the migration record
     // leaves a v36 table that cannot honestly represent a pending rebuild.
-    conn.execute_batch("DROP TABLE vocabulary_book_entries;
+    conn.execute_batch("DROP TABLE remote_reading_suite_parts;
+        DROP TABLE remote_reading_suite_snapshots;
+        DROP TABLE remote_reading_suites;
+        DROP TABLE vocabulary_book_entries;
         DROP TABLE vocabulary_book_units;
         DROP TABLE vocabulary_books;
         DROP TABLE vocabulary_review_state;").unwrap();
@@ -428,25 +428,21 @@ fn a_pending_migration_is_preceded_by_a_snapshot_and_a_current_database_is_not()
 }
 
 #[test]
-fn a_pre_0027_backup_restores_its_untouched_retention_default_as_unlimited() {
+fn a_backup_with_an_explicit_limit_restores_without_the_limit() {
     let (_dir, source) = open_db();
-    // The row migration 0008 wrote and 0027 would have normalised.
     source
         .execute(
-            "UPDATE history_retention_policy SET max_terminal_attempts = 100, updated_at = '2026-01-01T00:00:00Z'",
+            "UPDATE history_retention_policy SET max_terminal_attempts = 50, updated_at = '2026-01-01T00:00:00+00:00'",
             [],
         )
         .unwrap();
-    let mut legacy = create_backup_package(&source, "pre-0027").unwrap();
-    legacy.manifest.database_schema_version = 26;
-    legacy.manifest.checksum_sha256.clear();
-    legacy.manifest.checksum_sha256 =
-        hex::encode(Sha256::digest(serde_json::to_vec(&legacy).unwrap()));
-
     let (_dir2, target) = open_db();
-    let report = import_backup(&target, &legacy, false).unwrap();
+    let report = import_backup(&target, &create_backup_package(&source, "older").unwrap(), false).unwrap();
     assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(get_history_retention_policy(&target).unwrap().max_terminal_attempts, None);
+    let stored: Option<i64> = target
+        .query_row("SELECT max_terminal_attempts FROM history_retention_policy", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(stored, None);
 }
 
 #[test]

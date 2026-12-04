@@ -4,7 +4,7 @@
       <header><h2 id="suite-title">{{ prepared ? '选择练习模式' : '阅读组卷' }}</h2><button type="button" class="btn btn-ghost" :disabled="busy" aria-label="关闭组卷" @click="$emit('close')">×</button></header>
       <template v-if="!prepared">
         <div class="suite-methods">
-          <button type="button" class="btn btn-secondary" :disabled="busy" data-suite-custom @click="$emit('custom')">自由组卷<small>到题库选择 P1、P2、P3</small></button>
+          <button type="button" class="btn btn-secondary" :disabled="busy" data-suite-custom @click="$emit('custom')">自由组卷<small>从本地题库或九分学长选择 P1、P2、P3</small></button>
           <button type="button" class="btn btn-secondary" :disabled="busy" data-suite-random :aria-pressed="random" @click="random = true">随机组卷<small>每个 Part 优先抽取未做题</small></button>
         </div>
         <template v-if="random">
@@ -13,7 +13,7 @@
             <label>频率<select :disabled="busy" :value="frequency" @change="$emit('update:frequency', $event.target.value)"><option value="high">仅高频</option><option value="high_medium">高频＋次高频</option><option value="all">全部频率</option></select></label>
             <label>题源<select :disabled="busy" :value="source" @change="$emit('update:source', $event.target.value)"><option value="all">全部本地</option><option value="builtin">内置题库</option><option value="imported">已导入题库</option></select></label>
           </div>
-          <p>九分学长、爱听写暂不支持自由组卷。PDF 和精读材料不进入抽题范围。</p>
+          <p>随机组卷从本地可作答的阅读题中选题。</p>
           <button class="btn btn-primary" type="button" :disabled="busy" data-suite-prepare @click="$emit('prepare')">{{ busy ? '正在选题…' : '生成三篇预览' }}</button>
         </template>
       </template>

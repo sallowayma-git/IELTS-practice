@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-online-suite-create"
+description = "Enables the online_suite_create command without any pre-configured scope."
+commands.allow = ["online_suite_create"]
+
+[[permission]]
+identifier = "deny-online-suite-create"
+description = "Denies the online_suite_create command without any pre-configured scope."
+commands.deny = ["online_suite_create"]

@@ -168,11 +168,12 @@ assert.deepEqual(listeningRecord.detailRoute, {
 })
 assert.equal(listeningRecord.score.display, '78%')
 assert.equal(listeningRecord.score.label, '正确率')
-assert.equal(ACTIVITIES.listening.trend, null)
+assert.equal(ACTIVITIES.listening.trend.title, '听力正确率')
 
 // Trend: grouped by the activity's own scale, oldest first, unscored records skipped.
 const series = buildTrendSeries([readingRecord, writingRecord, toRecord(legacyInput), listeningRecord])
-assert.deepEqual(series.map((item) => item.key), ['reading', 'writing'], 'series follow the ACTIVITIES order')
+assert.deepEqual(series.map((item) => item.key), ['reading', 'writing', 'listening'], 'series follow the ACTIVITIES order')
+assert.equal(series.find((item) => item.key === 'listening').data[0].score, 78)
 assert.equal(series[0].title, '阅读正确率')
 const readingSeries = series.find((item) => item.key === 'reading')
 assert.deepEqual(readingSeries.data.map((point) => point.score), [100, 80])

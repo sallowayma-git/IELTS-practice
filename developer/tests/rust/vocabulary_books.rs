@@ -91,8 +91,9 @@ fn format22_restore_into_book_schema_keeps_words_and_review_state() {
     let mut package = backup::create_backup_package(&source, "format22-fixture").unwrap();
     package.manifest.schema_version = 22;
     package.manifest.database_schema_version = 41;
-    package.database.retain(|t| !matches!(t.name.as_str(),
-        "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries"));
+    package.database.retain(|t| !t.name.starts_with("remote_reading_suite")
+        && !matches!(t.name.as_str(),
+            "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries"));
     package.manifest.table_count = package.database.len() as u32;
     package.manifest.row_count = package.database.iter().map(|t| t.rows.len() as u64).sum::<u64>()
         + package.secret_refs.len() as u64;

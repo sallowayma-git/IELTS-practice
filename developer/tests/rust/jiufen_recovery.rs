@@ -16,6 +16,7 @@ struct Server {
     lose_receipt: bool,
     fail_review: bool,
     posts: usize,
+    exam_gets: usize,
     listening: bool,
     changed_exam: bool,
     exam_offline: bool,
@@ -91,6 +92,7 @@ fn transport(server: Arc<StdMutex<Server>>) -> test_transport::Transport {
                 );
             }
             if path == "/practice/v1/units/unit-01/exam" {
+                server.exam_gets += 1;
                 if server.exam_offline {
                     return Err(Failure::Message("injected offline".into()));
                 }
@@ -307,6 +309,166 @@ fn fixture_for(db: &AppDb, channel: &str) -> Value {
     json!({"assetId":id,"attemptId":format!("attempt-{}",uuid::Uuid::new_v4()),"channel":channel,
         "answers":answers,"markedQuestions":[],"durationMs":1234,
         "questionTimeline":[{"questionId":"q1","elapsedMs":321,"visitCount":2,"changeCount":1}]})
+}
+
+#[tokio::test]
+async fn listening_official_receipt_can_record_part_one_spelling_once() {
+    use ielts_db::vocab::listening_spelling::{record_listening_spelling, ListeningSpellingCandidate};
+
+    let _cache = PROVIDER_CACHE.lock().await;
+    let temp = tempfile::tempdir().unwrap();
+    let db = test_db(temp.path());
+    let mut cmd = fixture_for(&db, "listening");
+    let question_id = "q11";
+    cmd["answers"][question_id] = json!("lightweigth");
+    let asset_id = cmd["assetId"].as_str().unwrap();
+    let attempt_id = cmd["attemptId"].as_str().unwrap();
+    let exam = db
+        .with_conn(|conn| ielts_db::transient_assets::get(conn, asset_id))
+        .unwrap();
+    assert_eq!(exam["answerKey"], json!({}), "online exam exposes no answers");
+    let group = exam["questionGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| group["questionIds"].as_array().unwrap().contains(&json!(question_id)))
+        .expect("Part contains the spelling question");
+    assert_eq!(group["section"], 1);
+
+    let server = Arc::new(StdMutex::new(Server { listening: true, ..Default::default() }));
+    let current = account(transport(server.clone()));
+    let receipt = submit(&current, &db, &cmd).await.unwrap();
+    let row = receipt["attempt"]["answers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["questionId"] == question_id)
+        .unwrap();
+    let answer = &receipt["review"]["answerKey"][question_id];
+    assert_eq!(receipt["attempt"]["status"], "completed");
+    assert_eq!(row["answer"], "lightweigth");
+    assert_eq!(row["isCorrect"], false);
+    assert_eq!(answer, "lightweight");
+
+    // Exercise the native recorder using the candidate shape emitted by the
+    // webview's tested spelling detector from this receipt and Part metadata.
+    let entries: Vec<ListeningSpellingCandidate> = serde_json::from_value(json!([{
+        "term": answer, "userInput": row["answer"], "questionId": row["questionId"],
+        "section": group["section"], "acceptedAnswers": [answer], "canonicalAnswer": answer,
+        "reasonCode": "transpose", "confidence": 0.909, "tokenIndex": 0, "mode": "single-token"
+    }])).unwrap();
+    db.with_conn(|conn| {
+        assert_eq!(record_listening_spelling(conn, attempt_id, &entries)?, 1);
+        assert_eq!(record_listening_spelling(conn, attempt_id, &entries)?, 0);
+        let detail = ielts_db::get_history_detail(conn, attempt_id)?;
+        assert!(detail.attempt.answers.iter().any(|answer| {
+            answer.question_id == question_id && answer.is_correct == Some(false)
+        }));
+        let words = ielts_db::list_vocab(conn, 10, 0)?;
+        assert_eq!(words.len(), 1);
+        let word = &words[0];
+        assert_eq!(word.term, "lightweight");
+        assert!(word.tags.iter().any(|tag| tag == "listening-spelling"));
+        assert!(word.tags.iter().any(|tag| tag == "listening-spelling-p1"));
+        assert_eq!(word.source_attempt_id.as_deref(), Some(attempt_id));
+        assert_eq!(word.source_asset_id.as_deref(), Some(asset_id));
+        let evidence = settings::get_setting(conn, "vocabulary-spelling", &word.id)?.unwrap().value;
+        assert_eq!(evidence["count"], 1);
+        assert_eq!(evidence["p1"], 1);
+        assert_eq!(evidence["lastP1"]["entry"]["userInput"], "lightweigth");
+        Ok(())
+    }).unwrap();
+    assert_eq!(server.lock().unwrap().posts, 1);
+}
+
+#[tokio::test]
+async fn remote_suite_reuses_saved_examination_and_receipt_without_standalone_history() {
+    let _cache = PROVIDER_CACHE.lock().await;
+    let temp = tempfile::tempdir().unwrap();
+    let db = test_db(temp.path());
+    let server = Arc::new(StdMutex::new(Server {
+        lose_receipt: true,
+        fail_review: true,
+        ..Default::default()
+    }));
+    let api = transport(server.clone());
+    let current = account(api.clone());
+    let owner = practice::suite_owner_scope(&current, &db).await.unwrap();
+    db.with_conn(|conn| {
+        settings::upsert_setting(conn, NS, &format!("catalog-v1-{owner}"), &json!([
+            {"id":"unit-01","title":"fixture","channel":"reading","parts":["P1"],"available":true}
+        ]))
+    }).unwrap();
+    assert!(practice::fetch_suite_reading_unit(&current, &db, "other-owner", "unit-01", 1)
+        .await.is_err());
+    assert!(practice::fetch_suite_reading_unit(&current, &db, &owner, "unit-01", 2)
+        .await.unwrap_err().contains("Part"));
+    let snapshot = practice::fetch_suite_reading_unit(&current, &db, &owner, "unit-01", 1)
+        .await.unwrap();
+    let fetched_before_submit = server.lock().unwrap().exam_gets;
+    let attempt_id = format!("suite-{}", uuid::Uuid::new_v4());
+    let first = practice::submit_suite_reading_passage(
+        &current, &db, &snapshot, &attempt_id, Default::default(), vec![], Some(1234),
+    ).await;
+    assert!(first.unwrap_err().contains("lost response"));
+    assert_eq!(server.lock().unwrap().posts, 1);
+    assert_eq!(server.lock().unwrap().exam_gets, fetched_before_submit + 1);
+    drop(current);
+    let path = db.path.clone();
+    drop(db);
+    let db = AppDb::from_test_connection(ielts_db::open_and_migrate(&path).unwrap(), path);
+    ielts_db::transient_assets::clear_provider("jiufen");
+    server.lock().unwrap().exam_offline = true;
+    let current = account(api);
+    let resumed = practice::submit_suite_reading_passage(
+        &current, &db, &snapshot, &attempt_id, Default::default(), vec![], Some(1234),
+    ).await;
+    assert!(resumed.unwrap_err().contains("review timeout"));
+    assert_eq!(server.lock().unwrap().posts, 2);
+    let reviewed = practice::submit_suite_reading_passage(
+        &current, &db, &snapshot, &attempt_id, Default::default(), vec![], Some(1234),
+    ).await.unwrap();
+    assert_eq!(reviewed["receiptId"], "attempt-01");
+    assert_eq!(reviewed["score"]["total"], 13);
+    assert!(reviewed["review"]["answerKey"]["q1"].is_string());
+    assert_eq!(server.lock().unwrap().posts, 2);
+    assert_eq!(server.lock().unwrap().exam_gets, fetched_before_submit + 1);
+    let stored = db.with_conn(|conn| {
+        conn.query_row("SELECT COUNT(*) FROM attempts WHERE id = ?1", [&attempt_id], |row| {
+            row.get::<_, usize>(0)
+        }).map_err(Into::into)
+    }).unwrap();
+    assert_eq!(stored, 0);
+}
+
+#[tokio::test]
+async fn remote_suite_rejects_changed_exam_without_posting() {
+    let _cache = PROVIDER_CACHE.lock().await;
+    let temp = tempfile::tempdir().unwrap();
+    let db = test_db(temp.path());
+    let cmd = fixture(&db);
+    let asset_id = cmd["assetId"].as_str().unwrap();
+    let snapshot = db.with_conn(|conn| {
+        Ok(ielts_domain::dto::PracticeAssetV2Payload {
+            asset: ielts_db::get_practice_asset(conn, asset_id)?,
+            payload: ielts_db::transient_assets::get(conn, asset_id)?,
+        })
+    }).unwrap();
+    let server = Arc::new(StdMutex::new(Server {
+        changed_exam: true,
+        ..Default::default()
+    }));
+    let current = account(transport(server.clone()));
+    let attempt_id = format!("suite-{}", uuid::Uuid::new_v4());
+    let result = practice::submit_suite_reading_passage(
+        &current, &db, &snapshot, &attempt_id, Default::default(), vec![], None,
+    ).await;
+    assert_eq!(result.unwrap_err(), practice::SUITE_CHANGED_SOURCE);
+    let server = server.lock().unwrap();
+    assert_eq!(server.exam_gets, 1);
+    assert_eq!(server.posts, 0);
+    assert!(db.with_conn(|conn| settings::get_setting(conn, NS, &format!("suite-submit-v1-{attempt_id}")))
+        .unwrap().is_none());
 }
 
 #[tokio::test]

@@ -38,6 +38,12 @@ fn release_and_live_indexes_return_verified_text() {
         .iter()
         .any(|hit| hit["assetId"] == "p1-high-79" && hit["kind"] == "passage"));
     assert_eq!(search("The History of Tea")[0]["kind"], "title");
+    let fishbourne = search("Fishbourne Palace")
+        .into_iter()
+        .find(|hit| hit["assetId"] == "p1-high-171")
+        .unwrap();
+    assert_eq!(fishbourne["kind"], "passage");
+    assert_eq!(fishbourne["matchText"], "Fishbourne Palace");
     assert!(search("notscientificqazxz").is_empty());
 
     let asset = temp.path().join("imported.json");

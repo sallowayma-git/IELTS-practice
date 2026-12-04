@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import {
   BATCH_SIZE,
   GRADE,
+  MAX_INTRA_CYCLES,
   buildQueue,
   createSession,
+  nextBatch,
   rateRecall,
   skip,
   submitSpelling
@@ -48,10 +50,23 @@ function dueWord(id, dueAtMs, term = id) {
   return word(id, term, { dueAt: dueAtMs, lastReviewedAt: dueAtMs - DAY })
 }
 
+function resultOf(session) {
+  const { id, grade, needsReview, requeued, cycleType, intraGrades } = session.lastResult
+  return { id, grade, needsReview, requeued, cycleType, intraGrades }
+}
+
 function answerCorrectly(session, rating = 'easy') {
   const recalled = rateRecall(session, rating)
   return submitSpelling(recalled, recalled.current.term)
 }
+
+test('an imported due date without a last-review timestamp queues the word only once', () => {
+  const item = word('imported', 'apple', { dueAt: NOW - DAY })
+  const session = createSession([item], { now: NOW })
+  assert.equal(session.dueTotal, 1)
+  assert.equal(session.freshTotal, 0)
+  assert.deepEqual(session.batch, [item])
+})
 
 test('constants expose the batch size and the numeric backend ratings', () => {
   assert.equal(BATCH_SIZE, 24)
@@ -109,37 +124,90 @@ test('20 due + 10 fresh: a batch fills with every due word and then fresh words'
   assert.deepEqual(session.backlog.map((item) => item.id), freshWords.slice(4).map((item) => item.id))
 })
 
-test('a new word graded good is requeued once and only the retest is saved and counted', () => {
+test('good and hard defer persistence until a later easy verification', () => {
   const original = fresh('w1', 'Abandon')
-  const session = createSession([original], { now: NOW })
+  let session = createSession([original], { now: NOW })
 
-  const firstPass = answerCorrectly(session, 'good')
-  assert.deepEqual(firstPass.lastResult, { id: 'w1', grade: 'good', needsReview: false, requeued: true })
-  assert.equal(firstPass.stage, 'recall')
-  assert.equal(firstPass.current.id, 'w1')
-  assert.equal(firstPass.current.requeued, true)
-  assert.notEqual(firstPass.current, original)
-  assert.equal(firstPass.batch.length, 1)
-  assert.deepEqual(firstPass.requeuedIds, ['w1'])
-  assert.deepEqual(firstPass.stats, { wrong: 0, hard: 0, good: 0, easy: 0 })
+  session = answerCorrectly(session, 'good')
+  assert.deepEqual(resultOf(session), {
+    id: 'w1', grade: 'good', needsReview: false, requeued: true, cycleType: 'normal', intraGrades: []
+  })
+  assert.notEqual(session.current, original)
   assert.equal(original.requeued, undefined, 'the source item is never mutated')
+  assert.equal(session.current.requeued, true)
+  assert.equal(session.stats.good, 0)
 
-  const secondPass = answerCorrectly(firstPass, 'good')
-  assert.deepEqual(secondPass.lastResult, { id: 'w1', grade: 'good', needsReview: true, requeued: false })
-  assert.equal(secondPass.stage, 'complete')
-  assert.equal(secondPass.current, null)
-  assert.deepEqual(secondPass.requeuedIds, ['w1'])
-  assert.deepEqual(secondPass.stats, { wrong: 0, hard: 0, good: 1, easy: 0 })
+  session = answerCorrectly(session, 'hard')
+  assert.equal(session.lastResult.needsReview, false)
+  session = answerCorrectly(session, 'easy')
+  assert.equal(session.lastResult.cycleType, 'easy_verification')
+  assert.equal(session.lastResult.needsReview, false)
+  session = answerCorrectly(session, 'easy')
+  assert.deepEqual(resultOf(session), {
+    id: 'w1', grade: 'easy', needsReview: true, requeued: false, cycleType: null, intraGrades: [2, 1, 3]
+  })
+  assert.equal(session.stage, 'complete')
+  assert.equal(session.stats.easy, 1)
 })
 
-test('a failed retest saves its grade instead of the first good answer', () => {
-  const session = createSession([fresh('w1', 'abandon')], { now: NOW })
-  const firstPass = answerCorrectly(session, 'good')
-  assert.equal(firstPass.lastResult.needsReview, false)
+test('intra spacing samples both ends of the 3–8 and 20–30 ranges', () => {
+  const items = [fresh('first'), ...Array.from({ length: 34 }, (_, i) => fresh(`other-${i}`))]
+  for (const [random, warmupGap, verificationGap] of [[0, 3, 20], [0.999, 8, 30]]) {
+    const session = createSession(items, { now: NOW, batchSize: 35, random: () => random })
+    const after = answerCorrectly(session, 'hard')
+    assert.equal(after.batch.findIndex(item => item.id === 'first'), warmupGap)
+    assert.equal(after.batchCompleted, 0)
 
-  const retest = skip(firstPass)
-  assert.deepEqual(retest.lastResult, { id: 'w1', grade: 'wrong', needsReview: true, requeued: false })
-  assert.deepEqual(retest.stats, { wrong: 1, hard: 0, good: 0, easy: 0 })
+    const repeated = { ...after, current: after.batch[warmupGap],
+      batch: [after.batch[warmupGap], ...items.slice(1)] }
+    const verify = answerCorrectly(repeated, 'easy')
+    assert.equal(verify.batch.findIndex(item => item.id === 'first'), verificationGap)
+  }
+})
+
+test('a failed verification restarts the normal loop and retains the wrong rating', () => {
+  let session = createSession([fresh('w1', 'abandon')], { now: NOW })
+  session = answerCorrectly(session, 'hard')
+  session = answerCorrectly(session, 'easy')
+  assert.equal(session.lastResult.cycleType, 'easy_verification')
+
+  session = skip(session)
+  assert.equal(session.lastResult.cycleType, 'normal')
+  assert.equal(session.lastResult.intraCycles, 1)
+  assert.equal(session.lastResult.needsReview, false)
+  session = answerCorrectly(session, 'easy')
+  session = answerCorrectly(session, 'easy')
+  assert.deepEqual(session.lastResult.intraGrades, [1, 3, 0, 3])
+})
+
+test('difficulty feedback follows the original temporary SM-2 values across retests', () => {
+  const item = fresh('w1', 'abandon')
+  let session = createSession([item], { now: NOW })
+  const shown = []
+  for (const grade of ['hard', 'good', 'easy', 'wrong', 'hard', 'easy', 'easy']) {
+    session = grade === 'wrong' ? skip(session) : answerCorrectly(session, grade)
+    shown.push(session.lastResult.provisionalEase?.toFixed(2) ?? null)
+  }
+  assert.deepEqual(shown, ['1.80', '1.85', '2.00', '1.90', '1.80', '1.95', null])
+  assert.equal(item.review.ease, 2.5)
+  assert.equal(session.lastResult.needsReview, true)
+  assert.deepEqual(session.lastResult.intraGrades, [1, 2, 3, 0, 1, 3])
+})
+
+test('first due review uses the standard difficulty adjustment and retests honor both bounds', () => {
+  const due = dueWord('w1', NOW - DAY)
+  due.review.ease = 1.4
+  let low = answerCorrectly(createSession([due], { now: NOW }), 'hard')
+  assert.equal(low.lastResult.provisionalEase, 1.3)
+  low = answerCorrectly(low, 'hard')
+  assert.equal(low.lastResult.provisionalEase, 1.3)
+
+  due.review.ease = 2.95
+  const normal = answerCorrectly(createSession([due], { now: NOW }), 'good')
+  assert.equal(normal.lastResult.provisionalEase, 2.95)
+  const verification = answerCorrectly(normal, 'easy')
+  assert.equal(verification.lastResult.provisionalEase, 3)
+  assert.equal(verification.lastResult.needsReview, false)
 })
 
 test('a reviewed word with no due time stays in the fresh queue until it is scheduled', () => {
@@ -156,16 +224,15 @@ test('a reviewed word with no due time stays in the fresh queue until it is sche
   assert.equal(session.freshTotal, 1)
 
   const done = answerCorrectly(session, 'easy')
-  assert.deepEqual(done.lastResult, { id: 'w1', grade: 'easy', needsReview: true, requeued: false })
+  assert.deepEqual(resultOf(done), { id: 'w1', grade: 'easy', needsReview: true, requeued: false, cycleType: null, intraGrades: [] })
 })
 
 test('a new word graded easy is not requeued in the session', () => {
   const session = createSession([fresh('w1', 'Abandon')], { now: NOW })
   const done = answerCorrectly(session, 'easy')
 
-  assert.deepEqual(done.lastResult, { id: 'w1', grade: 'easy', needsReview: true, requeued: false })
+  assert.deepEqual(resultOf(done), { id: 'w1', grade: 'easy', needsReview: true, requeued: false, cycleType: null, intraGrades: [] })
   assert.equal(done.stage, 'complete')
-  assert.deepEqual(done.requeuedIds, [])
   assert.deepEqual(done.stats, { wrong: 0, hard: 0, good: 0, easy: 1 })
 })
 
@@ -207,7 +274,7 @@ test('three spelling misses finalize as wrong immediately', () => {
 
 test('skip finalizes as wrong from either the recall or spelling stage', () => {
   const fromRecall = skip(createSession([fresh('w1', 'abandon')], { now: NOW }))
-  assert.deepEqual(fromRecall.lastResult, { id: 'w1', grade: 'wrong', needsReview: true, requeued: false })
+  assert.deepEqual(resultOf(fromRecall), { id: 'w1', grade: 'wrong', needsReview: true, requeued: false, cycleType: null, intraGrades: [] })
 
   const recalled = rateRecall(createSession([fresh('w2', 'beta')], { now: NOW }), 'good')
   const fromSpelling = skip(recalled)
@@ -237,15 +304,9 @@ test('backend review is requested exactly once per item, after any in-session re
     }
   }
 
-  assert.deepEqual(
-    results.map((result) => [result.id, result.needsReview, result.requeued]),
-    [
-      ['a', false, true],
-      ['b', false, true],
-      ['a', true, false],
-      ['b', true, false]
-    ]
-  )
+  assert.equal(results.length, 2 * MAX_INTRA_CYCLES)
+  assert.ok(results.slice(0, -2).every((result) => result.requeued && !result.needsReview))
+  assert.ok(results.slice(-2).every((result) => result.intraGrades.length === MAX_INTRA_CYCLES - 1))
   const reviewed = {}
   for (const result of results) {
     if (result.needsReview) reviewed[result.id] = (reviewed[result.id] || 0) + 1
@@ -278,7 +339,7 @@ test('stage transitions pull the next batch from the backlog and end in complete
 
   let defaultBatch = createSession(
     Array.from({ length: 26 }, (_, index) => fresh(`w${index}`)),
-    { now: NOW }
+    { now: NOW, newLimit: 26 }
   )
   for (let index = 0; index < BATCH_SIZE; index += 1) defaultBatch = answerCorrectly(defaultBatch, 'easy')
   assert.equal(defaultBatch.stage, 'recall')
@@ -304,7 +365,7 @@ test('buildQueue, createSession and every transition leave inputs and sessions u
   const initial = structuredClone(session)
   assert.equal(session.current.id, 'due')
 
-  const recalled = rateRecall(session, 'good')
+  const recalled = rateRecall(session, 'easy')
   assert.deepEqual(session, initial)
   const missed = submitSpelling(recalled, 'wrong')
   assert.deepEqual(session, initial)
@@ -313,8 +374,11 @@ test('buildQueue, createSession and every transition leave inputs and sessions u
   assert.deepEqual(session, initial)
 
   session = submitSpelling(missed, 'due')
+  assert.equal(session.current.id, 'due')
+  session = answerCorrectly(session, 'easy')
+  session = answerCorrectly(session, 'easy')
   assert.equal(session.current.id, 'new')
-  assert.deepEqual(session.stats, { wrong: 0, hard: 0, good: 1, easy: 0 })
+  assert.deepEqual(session.stats, { wrong: 0, hard: 0, good: 0, easy: 1 })
   assert.equal(due.requeued, undefined)
   assert.equal(due.grade, undefined)
   assert.equal(newWord.requeued, undefined)
@@ -325,4 +389,45 @@ test('buildQueue, createSession and every transition leave inputs and sessions u
   assert.equal(newWord.needsReview, undefined)
   assert.deepEqual(items, [due, newWord])
   assert.equal(items.length, 2)
+})
+
+test('limits apply only to a session and a batch can pause before moving on', () => {
+  const items = [dueWord('d', NOW - DAY), fresh('a'), fresh('b'), fresh('c')]
+  assert.equal(buildQueue(items, NOW).backlog.length, 4)
+  let session = createSession(items, {
+    now: NOW, reviewLimit: 2, newLimit: 1, batchSize: 1, pauseBetweenBatches: true
+  })
+  assert.equal(session.dueTotal, 1)
+  assert.equal(session.freshTotal, 1)
+  session = answerCorrectly(session)
+  assert.equal(session.stage, 'batch-finished')
+  assert.equal(session.batchCompleted, 1)
+  assert.equal(session.current, null)
+  session = nextBatch(session)
+  assert.equal(session.current.id, 'a')
+  assert.equal(session.batchNumber, 2)
+  assert.equal(session.batchCompleted, 0)
+  assert.equal(answerCorrectly(session).stage, 'complete')
+})
+
+test('daily new target is used by new-only review and as a fallback when due fills the review limit', () => {
+  const words = [dueWord('d', NOW - DAY), fresh('a'), fresh('b'), fresh('c')]
+  const normal = createSession(words, { now: NOW, reviewLimit: 1, newLimit: 2 })
+  assert.deepEqual(normal.batch.map(item => item.id), ['d', 'a', 'b'])
+  const onlyNew = createSession(words, { now: NOW, preferNew: true, newLimit: 2 })
+  assert.deepEqual(onlyNew.batch.map(item => item.id), ['a', 'b'])
+  assert.equal(onlyNew.duePending, 1)
+  const defaultWhenZero = createSession(words, { now: NOW, preferNew: true, newLimit: 0 })
+  assert.equal(defaultWhenZero.freshTotal, 3)
+})
+
+test('an edited batch size applies to the next batch and preserves completed work', () => {
+  const active = createSession(['a', 'b', 'c', 'd'].map(id => fresh(id)), { now: NOW, batchSize: 1, pauseBetweenBatches: true })
+  assert.equal(nextBatch(active, 2), active)
+  const finished = answerCorrectly(active)
+  const next = nextBatch(finished, 2)
+  assert.equal(next.batchSize, 2)
+  assert.deepEqual(next.batch.map(item => item.id), ['b', 'c'])
+  assert.deepEqual(next.backlog.map(item => item.id), ['d'])
+  assert.equal(next.stats, finished.stats)
 })

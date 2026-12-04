@@ -380,7 +380,7 @@ def assert_repeated_table_locator(driver, app_data):
     asset = invoke_data(driver, "reading_get_asset_payload", {"assetId": CURRENT})["payload"]
     asset["examId"] = asset_id
     asset["meta"]["title"] = "Local table location fixture"
-    asset["passage"]["blocks"] = [{"blockId": "table/main", "kind": "html", "html": (
+    asset["passage"]["blocks"] = [{"kind": "html", "html": (
         '<table><tr data-qa-row="first"><td>Rio</td><td>harbor</td></tr>'
         '<tr data-qa-row="second"><td>Rio</td><td>harbor</td></tr></table>'
     )}]
@@ -395,9 +395,9 @@ def assert_repeated_table_locator(driver, app_data):
             VALUES (?, 'reading', 'imported', ?, 'P1', ?, 1, ?, 0, '2026-01-01', '2026-01-01')
         """, (asset_id, asset["meta"]["title"], str(fixture), revision))
     hit = invoke_data(driver, "reading_search_library", {"query": "Rio harbor"})[0]
-    require(hit["assetId"] == asset_id and hit["locator"] == "passage/table/main/1", f"unexpected table search match: {hit}")
+    require(hit["assetId"] == asset_id and hit["locator"] == "passage/1/1", f"unexpected table search match: {hit}")
     route = f"#/reading/{asset_id}?" + urlencode({
-        "focusSearch": "passage/table/main/2", "focusText": hit["matchText"],
+        "focusSearch": "passage/1/2", "focusText": hit["matchText"],
         "focusExcerpt": hit["excerpt"], "focusRevision": revision,
     })
     set_route(driver, route)
@@ -410,6 +410,10 @@ def assert_repeated_table_locator(driver, app_data):
         return { row: start.closest('tr')?.dataset.qaRow, start: start.textContent, end: end.textContent };
     """, label="land on the second identical table row and highlight both cells")
     require(result == {"row": "second", "start": "Rio", "end": "harbor"}, str(result))
+    set_route(driver, route.replace("focusSearch=passage%2F1%2F2", "focusSearch=passage%2F1%2F1"))
+    wait_for_value(driver, """
+        return document.querySelector('[data-reading-library-focus]')?.closest('tr')?.dataset.qaRow === 'first';
+    """, label="refocus the first row on a query-only navigation")
     return result
 
 

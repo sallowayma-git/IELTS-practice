@@ -93,7 +93,7 @@ function testLibraryHasOneProductShell() {
   has(library, 'data-practice-reading-home data-library-ready', 'stable Library ready marker')
   has(library, '<h1 class="library-workspace-header__title">{{ headerTitle }}</h1>', 'local workspace title is per view')
   has(library, "browse: Object.freeze({ kicker: '题库 · 阅读', title: '阅读题库' })", 'browse header is the reading library')
-  has(library, "more: Object.freeze({ kicker: 'READING · 阅读', title: '阅读练习' })", 'more header is unchanged')
+  has(library, "more: Object.freeze({ kicker: '', title: '更多工具' })", 'more header covers tools across activities')
   lacks(library, 'library-view-tabs', 'Library views are top-nav entries, not an in-page tab strip')
   for (const view of ['browse', 'more']) has(navBar, `libraryView('${view}')`, `top nav entry for Library ${view}`)
   lacks(library, 'hero-brand-text', 'duplicate Library product brand')

@@ -11,7 +11,6 @@ use ielts_domain::dto::{
 };
 
 use crate::attempts::upsert_attempt;
-use crate::history::prune_terminal_attempts_in_transaction;
 use crate::attempts::persist_completed_attempt;
 use crate::modes::timer::{
     load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,
@@ -220,11 +219,6 @@ pub fn submit_reading_attempt(
 ) -> DbResult<ReadingSubmitResult> {
     let tx = conn.unchecked_transaction()?;
     let result = submit_reading_attempt_in_transaction(&tx, cmd)?;
-    if !result.idempotent_replay {
-        // The terminal attempt, idempotency response and retention cleanup are
-        // one fact. A failed prune rolls the submission back with it.
-        prune_terminal_attempts_in_transaction(&tx)?;
-    }
     tx.commit()?;
     Ok(result)
 }

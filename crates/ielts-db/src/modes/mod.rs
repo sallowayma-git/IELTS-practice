@@ -2,6 +2,7 @@
 
 pub mod endless;
 pub mod memorize;
+pub mod remote_suite;
 pub mod suite;
 pub mod suite_workflow;
 pub mod suite_review;

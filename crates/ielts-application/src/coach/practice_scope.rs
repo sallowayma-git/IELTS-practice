@@ -120,7 +120,7 @@ static ZH_EXERCISE: LazyLock<Regex> = LazyLock::new(|| {
 static CURRENT_MATERIAL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?ix)
-      \b(?:in|of|from|within|on|about|for|to|answer|solve|explain|approach)\s+
+      \b(?:in|of|from|within|on|about|for|to|using|with|answer|solve|explain|approach)\s+
         (?:this|the\s+(?:same|current|next|previous))\s+
         (?:test|passage|material|set|question|exercise|text|paragraph|section|packet|sheet)\b
       | \b(?:explain|answer|solve|approach)\s+q(?:uestion)?\s*[0-9]+\b

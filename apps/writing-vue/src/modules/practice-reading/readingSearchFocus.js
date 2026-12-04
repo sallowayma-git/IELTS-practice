@@ -20,15 +20,24 @@ export function searchParts(value, match) {
   return parts
 }
 
+// Match the backend's locator IDs for imported blocks and question groups.
+export function readingSearchId(id, index) {
+  return typeof id === 'string' && id && new TextEncoder().encode(id).length <= 128
+    ? id
+    : String(index + 1)
+}
+
 function matchingScope(root, locator) {
   const passage = /^passage\/(.+)\/([1-9]\d*)$/.exec(locator)
   if (passage) {
-    const scope = [...root.querySelectorAll('[data-block-id]')].find(node => node.dataset.blockId === passage[1])
+    const scope = [...root.querySelectorAll('.passage-html > [data-reading-search-block-id]')]
+      .find(node => node.dataset.readingSearchBlockId === passage[1])
     return scope && { scope, ordinal: Number(passage[2]) }
   }
   const question = /^questionGroups\/(.+)\/(leadHtml|bodyHtml)\/([1-9]\d*)$/.exec(locator)
   if (question) {
-    const group = [...root.querySelectorAll('[data-question-group-id]')].find(node => node.dataset.questionGroupId === question[1])
+    const group = [...root.querySelectorAll('#question-groups > [data-question-group-id]')]
+      .find(node => node.dataset.questionGroupId === question[1])
     const scope = group?.querySelector(question[2] === 'leadHtml' ? '.group-lead' : '.group-body')
     return scope && { scope, ordinal: Number(question[3]) }
   }

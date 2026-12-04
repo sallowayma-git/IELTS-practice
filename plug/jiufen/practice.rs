@@ -24,6 +24,8 @@ pub(super) use listening_review::Entry as ListeningReviewEntry;
 pub(crate) use remote::{migrate_local_records, prepare_coach_context};
 
 const PREFIX: &str = "jiufen-native-";
+pub(crate) const SUITE_CHANGED_SOURCE: &str =
+    "九分学长已更新题面。本机旧版仍可练习和复盘，本次旧版作答无法提交。";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -220,13 +222,89 @@ pub(super) async fn open_unit(
     channel: String,
 ) -> Result<String, String> {
     let mut session = account.0.lock().await;
+    let loaded = fetch_open_unit(db, &mut session, &unit_id, &channel, None).await?;
+    Ok(loaded.asset.id)
+}
+
+pub(crate) async fn suite_owner_scope(account: &Account, db: &AppDb) -> Result<String, String> {
+    // Reading and saving local progress must not wait for a remote request
+    // holding the session mutex. The credential is deleted on explicit logout.
+    if let Ok(session) = account.0.try_lock() {
+        if let Some(current) = session.as_ref() {
+            return Ok(owner_scope(&current.owner));
+        }
+    }
+    Ok(owner_scope(&saved_suite_session(db)?.owner))
+}
+
+fn saved_suite_session(db: &AppDb) -> Result<super::service::Session, String> {
+    let id = load_setting(db, "installId")?
+        .and_then(|value| identifier(&value))
+        .ok_or("请先登录九分学长")?;
+    super::service::restore_saved(id)?.ok_or_else(|| "请先登录九分学长".into())
+}
+
+fn ensure_suite_session<'a>(
+    db: &AppDb,
+    session: &'a mut Option<super::service::Session>,
+    owner: &str,
+) -> Result<&'a super::service::Session, String> {
+    let wrong_account = "请使用创建组卷时的九分学长账号";
+    if session.is_none() {
+        let saved = saved_suite_session(db)?;
+        if owner_scope(&saved.owner) != owner {
+            return Err(wrong_account.into());
+        }
+        *session = Some(saved);
+    }
+    let current = session.as_ref().ok_or("请先登录九分学长")?;
+    if owner_scope(&current.owner) != owner {
+        return Err(wrong_account.into());
+    }
+    Ok(current)
+}
+
+pub(crate) async fn fetch_suite_reading_unit(
+    account: &Account,
+    db: &AppDb,
+    owner: &str,
+    unit_id: &str,
+    part: u8,
+) -> Result<PracticeAssetV2Payload, String> {
+    if !(1..=3).contains(&part) {
+        return Err("阅读组卷 Part 无效".into());
+    }
+    let needs_catalog = {
+        let mut session = account.0.lock().await;
+        ensure_suite_session(db, &mut session, owner)?.catalog.is_empty()
+    };
+    if needs_catalog {
+        super::catalog::library(account, db, false).await?;
+    }
+    let mut session = account.0.lock().await;
+    ensure_suite_session(db, &mut session, owner)?;
+    fetch_open_unit(db, &mut session, unit_id, "reading", Some(part)).await
+}
+
+async fn fetch_open_unit(
+    db: &AppDb,
+    session: &mut Option<super::service::Session>,
+    unit_id: &str,
+    channel: &str,
+    suite_part: Option<u8>,
+) -> Result<PracticeAssetV2Payload, String> {
     let owner = owner_scope(&session.as_ref().ok_or("请先登录九分学长")?.owner);
-    let activity = activity(&channel)?;
-    let unit = fetch_unit(&mut session, &unit_id).await?;
+    let activity = activity(channel)?;
+    let unit = fetch_unit(session, unit_id).await?;
     if unit["channel"] != channel {
         return Err("题目科目不匹配".into());
     }
     let mut payload = exam(&unit)?;
+    if let Some(part) = suite_part {
+        if payload["meta"]["category"] != format!("P{part}") {
+            return Err("九分学长题目与所选 Part 不匹配".into());
+        }
+    }
     let core = remote::source_fingerprint(&payload);
     let existing = db.with_conn(|conn| {
         use rusqlite::OptionalExtension;
@@ -245,7 +323,7 @@ pub(super) async fn open_unit(
         id: asset_id.clone(),
         activity,
         source_kind: AssetSourceKind::Imported,
-        source_key: Some(unit_id),
+        source_key: Some(unit_id.to_owned()),
         title: string(&unit, "title").into(),
         category: payload["meta"]["category"].as_str().map(str::to_owned),
         difficulty: None,
@@ -263,7 +341,7 @@ pub(super) async fn open_unit(
         ielts_db::reading::upsert_practice_asset(conn, &asset)
     })
     .map_err(|e| e.to_string())?;
-    Ok(asset_id)
+    Ok(PracticeAssetV2Payload { asset, payload })
 }
 
 fn check_owner(asset: &PracticeAssetV2, owner: &str) -> Result<(), String> {
@@ -598,31 +676,8 @@ fn prepare_pending(
     unit: &str,
     pending_key: &str,
 ) -> Result<Pending, String> {
-    let mut frozen: Pending = match load_setting(&db, &pending_key)? {
-        Some(value) => serde_json::from_value(value).map_err(|_| "本机交卷状态损坏")?,
-        None => Pending {
-            asset_id: cmd.asset_id.clone(),
-            body: submission(unit, &questions, &cmd)?,
-            rejected_before_write: true,
-            ..Default::default()
-        },
-    };
-    if frozen.asset_id != cmd.asset_id
-        || frozen.body["unitId"] != unit
-        || frozen.body["channel"] != cmd.channel
-    {
-        return Err("该作答编号已被使用".into());
-    }
-    if identifier(&frozen.body["clientSubmissionId"]).is_none() {
-        return Err("本机提交身份损坏，请保留作答并核对首次结果".into());
-    }
-    if frozen.rejected_before_write {
-        let mut body = submission(unit, &questions, &cmd)?;
-        body["clientSubmissionId"] = frozen.body["clientSubmissionId"].clone();
-        frozen.body = body;
-        frozen.command = Some(cmd.clone());
-        frozen.rejected_before_write = false;
-        frozen.receipt = None;
+    let (frozen, state) = freeze_submission(db, cmd, questions, unit, pending_key)?;
+    if state != SubmissionState::Replay {
         let draft = ielts_db::reading::ReadingDraftCommand {
             attempt_id: cmd.attempt_id.clone(),
             asset_id: cmd.asset_id.clone(),
@@ -647,6 +702,53 @@ fn prepare_pending(
         save_setting(&db, &pending_key, &json!(frozen))?;
     }
     Ok(frozen)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SubmissionState {
+    New,
+    RejectedBeforeWrite,
+    Replay,
+}
+
+fn freeze_submission(
+    db: &AppDb,
+    cmd: &Submit,
+    questions: &[SourceQuestion],
+    unit: &str,
+    pending_key: &str,
+) -> Result<(Pending, SubmissionState), String> {
+    let Some(value) = load_setting(db, pending_key)? else {
+        return Ok((
+            Pending {
+                asset_id: cmd.asset_id.clone(),
+                body: submission(unit, questions, cmd)?,
+                command: Some(cmd.clone()),
+                ..Default::default()
+            },
+            SubmissionState::New,
+        ));
+    };
+    let mut frozen: Pending = serde_json::from_value(value).map_err(|_| "本机交卷状态损坏")?;
+    if frozen.asset_id != cmd.asset_id
+        || frozen.body["unitId"] != unit
+        || frozen.body["channel"] != cmd.channel
+    {
+        return Err("该作答编号已被使用".into());
+    }
+    if identifier(&frozen.body["clientSubmissionId"]).is_none() {
+        return Err("本机提交身份损坏，请保留作答并核对首次结果".into());
+    }
+    if !frozen.rejected_before_write {
+        return Ok((frozen, SubmissionState::Replay));
+    }
+    let mut body = submission(unit, questions, cmd)?;
+    body["clientSubmissionId"] = frozen.body["clientSubmissionId"].clone();
+    frozen.body = body;
+    frozen.command = Some(cmd.clone());
+    frozen.rejected_before_write = false;
+    frozen.receipt = None;
+    Ok((frozen, SubmissionState::RejectedBeforeWrite))
 }
 
 async fn recover_receipt(
@@ -678,6 +780,86 @@ async fn recover_receipt(
         save_setting(&db, &pending_key, &json!(frozen))?;
     }
     Ok(())
+}
+
+fn receipt_id(pending: &Pending) -> Result<String, String> {
+    match pending.receipt.as_deref() {
+        None => Err(format!(
+            "交卷回执尚未取得，首次作答已保留，请再次点击提交核对（{}）",
+            pending.body["clientSubmissionId"]
+        )),
+        Some(receipt) => identifier(&json!(receipt)).ok_or_else(|| "本机回执损坏".into()),
+    }
+}
+
+pub(crate) async fn submit_suite_reading_passage(
+    account: &Account,
+    db: &AppDb,
+    loaded: &PracticeAssetV2Payload,
+    attempt_id: &str,
+    answers: Map<String, Value>,
+    marked_questions: Vec<String>,
+    duration_ms: Option<u64>,
+) -> Result<Value, String> {
+    let meta = loaded.asset.metadata.as_ref().ok_or("缺少本机题源映射")?;
+    if loaded.asset.activity != Activity::Reading || meta["remoteProvider"] != "jiufen" {
+        return Err("题目不属于九分学长阅读".into());
+    }
+    let owner = meta["jiufenOwner"].as_str().ok_or("题面缺少九分学长账号")?;
+    let unit = loaded.asset.source_key.as_deref().ok_or("缺少题源标识")?;
+    if !same_identifier(&loaded.payload["jiufen"]["unitId"], unit)
+        || meta["sourceFingerprint"] != remote::source_fingerprint(&loaded.payload)
+    {
+        return Err("本机题面版本与组卷记录不匹配".into());
+    }
+    let cmd = Submit {
+        asset_id: loaded.asset.id.clone(),
+        attempt_id: attempt_id.into(),
+        channel: "reading".into(),
+        answers,
+        marked_questions,
+        duration_ms,
+        question_timeline: vec![],
+    };
+    let key = scoped_key("suite-submit-v1", attempt_id)?;
+    let questions = source_questions(loaded)?;
+    let mut session = account.0.lock().await;
+    let owner = ensure_suite_session(db, &mut session, owner)?.owner.clone();
+    let (mut pending, state) = freeze_submission(db, &cmd, &questions, unit, &key)?;
+    if state == SubmissionState::New {
+        // An already persisted request may have reached Jiufen. Complete its
+        // existing receipt flow even if the online question has since changed.
+        if !remote::suite_source_matches(&mut session, loaded).await? {
+            return Err(SUITE_CHANGED_SOURCE.into());
+        }
+    }
+    if state != SubmissionState::Replay {
+        // A suite owns its draft and history. The provider persists only its
+        // frozen request and receipt so recovery cannot duplicate a submission.
+        save_setting(db, &key, &json!(pending))?;
+    }
+    recover_receipt(db, &mut session, &mut pending, &key).await?;
+    let receipt = receipt_id(&pending)?;
+    let cmd = pending.command.as_ref().ok_or("本机交卷状态损坏")?;
+    let data = authorized(
+        &mut session,
+        &format!("/practice/v1/results/{receipt}/review"),
+        None,
+    )
+    .await?;
+    let (_, _, mut result) =
+        official_result(loaded, cmd, &questions, &pending, &owner, &data["data"], &HashMap::new())?;
+    let current = session.as_ref().ok_or("请先登录九分学长")?;
+    let requests = analysis_requests(&questions);
+    let analyses = question_analyses(current, requests.clone()).await;
+    if !analyses.is_empty() {
+        (_, _, result) =
+            official_result(loaded, cmd, &questions, &pending, &owner, &data["data"], &analyses)?;
+    }
+    result["receiptId"] = json!(receipt);
+    result["analysesComplete"] = json!(analyses.len() == requests.len());
+    result["studyMaterial"] = remote::reading_review_material(loaded, &questions, &analyses);
+    Ok(result)
 }
 
 #[tauri::command]
@@ -714,15 +896,7 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
     let questions = source_questions(&loaded)?;
     let mut frozen = prepare_pending(db, &loaded, &cmd, &questions, unit, &pending_key)?;
     recover_receipt(db, &mut session, &mut frozen, &pending_key).await?;
-    let receipt = frozen.receipt.as_deref().ok_or_else(|| {
-        format!(
-            "交卷回执尚未取得，首次作答已保留，请再次点击提交核对（{}）",
-            frozen.body["clientSubmissionId"]
-        )
-    })?;
-    if identifier(&json!(receipt)).is_none() {
-        return Err("本机回执损坏".into());
-    }
+    let receipt = receipt_id(&frozen)?;
     let latest_cmd = &cmd;
     let cmd = frozen.command.as_ref().unwrap_or(latest_cmd);
     let response = authorized(
@@ -799,7 +973,6 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
             &json!({"assetId":cmd.asset_id,"receipt":receipt,"owner":owner_scope(&owner),"recoveredDraftId":recovered_draft}),
         )?;
         settings::delete_setting(&tx, NS, &pending_key)?;
-        ielts_db::history::prune_terminal_attempts_in_transaction(&tx)?;
         tx.commit()?;
         Ok(())
     })

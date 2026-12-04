@@ -161,12 +161,18 @@ export async function dismissCoachMemoryCard(messageId, noteIndex) {
   return unwrapCommandResponse(response, 'coach_dismiss_memory_card')
 }
 
-export async function recordMemoryFeedback(memoryId, feedbackKind) {
+export async function recordMemoryFeedback(memoryId, feedbackKind, correction = undefined) {
   const response = await invokeCommand('memory_record_feedback', {
     memoryId,
-    feedbackKind
+    feedbackKind,
+    ...(correction ? { correction } : {})
   })
   return unwrapCommandResponse(response, 'memory_record_feedback')
+}
+
+export async function notebookPreferenceQueue(action) {
+  const command = 'coach_notebook_preference_queue'
+  return unwrapCommandResponse(await invokeCommand(command, { action }), command)
 }
 
 // --- M7 journal / dream ---

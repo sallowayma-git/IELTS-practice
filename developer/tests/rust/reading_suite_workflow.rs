@@ -266,9 +266,8 @@ fn legacy_classic_keeps_out_of_order_progress_without_premature_completion() {
 }
 
 #[test]
-fn retention_keeps_newly_completed_paper_with_old_first_passage() {
+fn completing_a_paper_keeps_all_previous_attempts() {
     let (dir, conn) = open_db(); seed_assets(&conn, &dir, &["p1","p2","p3"]);
-    ielts_db::set_history_retention_policy(&conn,Some(50)).unwrap();
     let session=start(&conn,"classic","retention");
     let first=submit_suite_passage(&conn,&suite_submit_command(&session.session_id,"p1","first")).unwrap();
     conn.execute("UPDATE attempts SET completed_at='2000-01-01T00:00:00Z',submitted_at='2000-01-01T00:00:00Z' WHERE id=?1",[first.submission.attempt.id]).unwrap();
@@ -278,6 +277,7 @@ fn retention_keeps_newly_completed_paper_with_old_first_passage() {
     submit_suite_passage(&conn,&suite_submit_command(&session.session_id,"p2","second")).unwrap();
     submit_suite_passage(&conn,&suite_submit_command(&session.session_id,"p3","third")).unwrap();
     let recovered=get_suite_session(&conn,&session.session_id).unwrap();
+    assert_eq!(conn.query_row("SELECT COUNT(*) FROM attempts WHERE id LIKE 'single-%'", [], |r| r.get::<_, i64>(0)).unwrap(), 50);
     assert_eq!(recovered.aggregate.submitted_passages,3);
     assert_eq!(conn.query_row("SELECT COUNT(*) FROM attempts WHERE suite_id=?1",[session.session_id],|r|r.get::<_,i64>(0)).unwrap(),3);
 }

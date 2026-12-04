@@ -13,6 +13,7 @@ struct LibraryModel {
     expect_exact: bool,
     same_titles: bool,
     stale_source: Option<String>,
+    follow_with_empty_search: bool,
 }
 
 #[async_trait]
@@ -65,11 +66,11 @@ impl AgentModel for LibraryModel {
         let Some(query) = self.query else {
             return Ok(response);
         };
-        let result = request.messages.iter().find_map(|message| match message {
+        let mut results = request.messages.iter().filter_map(|message| match message {
             AgentMessage::ToolResult { content, .. } => Some(content),
             _ => None,
         });
-        if let Some(result) = result {
+        if let Some(result) = results.next() {
             assert!(!result.contains("OFFICIAL_ANSWER_SENTINEL"));
             assert!(!result.contains("PRIVATE_EXPLANATION_SENTINEL"));
             assert!(!result.contains("asset-p2"));
@@ -88,6 +89,23 @@ impl AgentModel for LibraryModel {
             );
             assert_eq!(hits.is_empty(), !self.expect_hit);
             if self.expect_hit {
+                if self.follow_with_empty_search {
+                    match results.next() {
+                        Some(next) => {
+                            let next: Value = serde_json::from_str(next).unwrap();
+                            assert_eq!(next["hits"], json!([]));
+                        }
+                        None => {
+                            response.content = None;
+                            response.tool_calls.push(AgentToolCall {
+                                id: "refine-material".into(),
+                                name: "search_practice_library".into(),
+                                arguments_json: json!({"query":"qzxyvblmp"}).to_string(),
+                            });
+                            return Ok(response);
+                        }
+                    }
+                }
                 let source = &hits[0];
                 assert!(source["excerpt"]
                     .as_str()
@@ -292,6 +310,28 @@ async fn coach_library_uses_distinct_material_and_persists_verified_citations() 
     assert!(audit.contains("asset-wetlands"));
     assert!(!audit.contains("urban wetlands"));
     assert!(!audit.contains("excerpt"));
+}
+
+#[tokio::test]
+async fn cited_source_survives_a_later_empty_search() {
+    let (dir, mut store, thread) = fixture();
+    store.1 = true;
+    add_comparison_material(&dir, &store);
+    let reply = CoachService::run(&store, chat(&thread), || {
+        Ok(LibraryModel {
+            query: Some("urban wetlands"),
+            expect_hit: true,
+            follow_with_empty_search: true,
+            ..Default::default()
+        })
+    })
+    .await
+    .unwrap()
+    .assistant_message;
+    let payload = reply.structured_payload.unwrap();
+    assert_eq!(payload["librarySources"][0]["assetId"], "asset-wetlands");
+    assert_eq!(payload["librarySearchStatus"], "found");
+    assert!(!reply.content.contains("no relevant local exercise preview"));
 }
 
 #[tokio::test]

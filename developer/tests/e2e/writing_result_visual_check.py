@@ -193,7 +193,7 @@ def read_geometry(page):
           const essay = node('.result-layout > .essay-panel');
           const essayBody = node('.essay-panel > .essay-body');
           const sidebar = node('.result-layout > .right-panel');
-          const supportCards = nodes('.right-panel > .result-section');
+          const supportCards = nodes('.result-layout > .right-panel, .result-feedback > .result-section');
           const scoreRow = node('.score-total-row');
           const criteriaTable = node('.criteria-table');
           const criteriaBands = nodes('.criteria-table tbody td.num');
@@ -219,6 +219,7 @@ def read_geometry(page):
             essayBodyClientHeight: essayBody?.clientHeight || 0,
             essayBodyScrollHeight: essayBody?.scrollHeight || 0,
             sidebarBox: box(sidebar),
+            feedbackBox: box(node('.result-feedback')),
             sidebarOverflow: style(sidebar)?.overflowY || '',
             sidebarClientHeight: sidebar?.clientHeight || 0,
             sidebarScrollHeight: sidebar?.scrollHeight || 0,
@@ -362,6 +363,11 @@ def assert_geometry(name, width, data):
             raise AssertionError(f"{name}: desktop Result columns overlap")
     elif data["sidebarBox"]["top"] < data["essayBox"]["bottom"] - 1:
         raise AssertionError(f"{name}: single-column Result surfaces overlap")
+
+    feedback = data["feedbackBox"]
+    if (abs(feedback["width"] - data["layoutBox"]["width"]) > 1
+            or feedback["top"] < max(data["essayBox"]["bottom"], data["sidebarBox"]["bottom"]) - 1):
+        raise AssertionError(f"{name}: feedback must span the full row beneath essay and score")
 
     if data["scoreText"] != "7.5" or not data["scoreRowBox"]:
         raise AssertionError(f"{name}: score summary did not render the persisted Band result")
@@ -600,7 +606,7 @@ def verify_ceiling_evidence(browser):
                 assert task_panel.count() == 0, f"{name}: uncapped task diagnosis must not reappear"
             else:
                 assert "overview present: true" in task_panel.inner_text()
-                assert "没有 overview" not in page.locator(".right-panel").inner_text()
+                assert "没有 overview" not in page.locator(".result-feedback").inner_text()
             report.append({"name": name, "bands": bands, "ceilings": shown_ceilings})
         finally:
             page.close()

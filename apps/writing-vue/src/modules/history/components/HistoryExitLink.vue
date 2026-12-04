@@ -1,0 +1,19 @@
+<template>
+  <RouterLink v-slot="{ href, navigate }" :to="historyBack || fallback" custom>
+    <a :href="href" @click="returnToHistory(router, route, $event) || navigate($event)">
+      <slot v-if="historyBack" name="history">返回历史</slot>
+      <slot v-else />
+    </a>
+  </RouterLink>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { historyReturnPath, returnToHistory } from '../return.js'
+
+defineProps({ fallback: { type: [String, Object], default: '/history' } })
+const router = useRouter()
+const route = useRoute()
+const historyBack = computed(() => historyReturnPath(route))
+</script>

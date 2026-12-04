@@ -47,6 +47,15 @@ export async function readPreferenceStrict(key, fallback) {
   return cache.has(key) ? cache.get(key) : fallback
 }
 
+/** Reload after a native restore updates settings outside this cache. */
+export async function reloadTauriPreferences() {
+  if (!hydrated && hydrationPromise) await hydrationPromise
+  const { items } = await listSettings('frontend-preferences')
+  cache.clear()
+  for (const entry of items) if (entry?.key) cache.set(entry.key, entry.value)
+  hydrated = true
+}
+
 export function useTauriPreferences() {
   const ready = ref(hydrated)
 

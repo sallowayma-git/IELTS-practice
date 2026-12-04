@@ -219,7 +219,49 @@ pub fn record_memory_feedback(
     now: &str,
 ) -> DbResult<MemoryFeedbackRecord> {
     let tx = conn.unchecked_transaction()?;
-    let owned: bool = tx.query_row(
+    let record = record_feedback_in_transaction(&tx, memory_id, kind, user_id, payload, now)?;
+    tx.commit()?;
+    Ok(record)
+}
+
+/// Save the learner's replacement as a Coach preference and retire the old
+/// inference in the same transaction. A rejected preference leaves it intact.
+pub fn correct_memory(
+    conn: &Connection,
+    memory_id: &str,
+    expected_version: u64,
+    user_id: &str,
+    text: &str,
+    now: &str,
+) -> DbResult<MemoryFeedbackRecord> {
+    let tx = conn.unchecked_transaction()?;
+    let scope: String = tx.query_row(
+        "SELECT scope FROM memory_items
+         WHERE id=?1 AND user_id=?2 AND version=?3 AND status='active'",
+        params![memory_id, user_id, expected_version],
+        |row| row.get(0),
+    ).optional()?.ok_or_else(|| DbError::Validation("这条记忆已变化，请刷新后再试。".into()))?;
+    let preference_key = format!("user_note.{}", Uuid::new_v4().simple());
+    crate::memory::upsert_explicit_preference(&tx, &ielts_domain::ExplicitPreferenceUpsert {
+        user_id: user_id.into(), preference_key: preference_key.clone(), scope,
+        value: json!(text), source: "user".into(),
+    })?;
+    let record = record_feedback_in_transaction(
+        &tx, memory_id, MemoryFeedbackKind::Inaccurate, user_id, &json!({"preferenceKey":preference_key}), now,
+    )?;
+    tx.commit()?;
+    Ok(record)
+}
+
+fn record_feedback_in_transaction(
+    conn: &Connection,
+    memory_id: &str,
+    kind: MemoryFeedbackKind,
+    user_id: &str,
+    payload: &Value,
+    now: &str,
+) -> DbResult<MemoryFeedbackRecord> {
+    let owned: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM memory_items
          WHERE id=?1 AND user_id=?2 AND status != 'deleted')",
         params![memory_id, user_id],
@@ -229,7 +271,7 @@ pub fn record_memory_feedback(
         return Err(DbError::Validation("missing or foreign memory".into()));
     }
     let id = format!("mfb-{}", Uuid::new_v4());
-    tx.execute(
+    conn.execute(
         "INSERT INTO memory_feedback (id, memory_id, feedback_kind, user_id, payload_json,
             created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -244,16 +286,15 @@ pub fn record_memory_feedback(
     )?;
     if kind.is_contradiction() || kind.archives_memory() {
         crate::memory::archive_memory_record(
-            &tx,
+            conn,
             memory_id,
             "user",
             Some(user_id),
             kind.as_str(),
             now,
         )?;
-        propagate_support_change_in_transaction(&tx, memory_id, "refuted", now)?;
+        propagate_support_change_in_transaction(conn, memory_id, "refuted", now)?;
     }
-    tx.commit()?;
     Ok(MemoryFeedbackRecord {
         id,
         memory_id: memory_id.to_string(),

@@ -39,6 +39,23 @@
           </div>
           <div class="setting-row">
             <div class="setting-row__copy">
+              <strong id="coach-auto-save-title">自动保存教练偏好</strong>
+              <span id="coach-auto-save-help">你在札记首次看到符合条件的明确偏好后，72 小时未处理就会自动保存。</span>
+              <span v-if="coachAutoSaveError" role="alert">{{ coachAutoSaveError }}</span>
+            </div>
+            <div class="setting-row__control">
+              <label class="check-label">
+                <input type="checkbox" :checked="coachAutoSave ?? true" :disabled="coachAutoSaveBusy || coachAutoSave === null"
+                  aria-labelledby="coach-auto-save-title" aria-describedby="coach-auto-save-help"
+                  @change="saveCoachAutoSave($event.target.checked)">
+                <span>{{ coachAutoSave === null ? '读取设置' : coachAutoSave ? '已开启' : '已关闭' }}</span>
+              </label>
+              <button v-if="coachAutoSave === null && coachAutoSaveError" class="btn btn-secondary btn-sm" type="button"
+                @click="saveCoachAutoSave()">重试</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-row__copy">
               <strong>提示词版本</strong>
               <span>Task 1 / Task 2 的评判提示词</span>
             </div>
@@ -75,7 +92,7 @@
           <div class="panel-header">
             <div class="settings-card__head">
               <h2 id="settings-data-title">数据</h2>
-              <p class="field-help">完整备份、阅读题库、写作数据与历史保留的摘要；具体操作在「管理」中完成。</p>
+              <p class="field-help">管理完整备份、阅读题库和写作数据。</p>
             </div>
           </div>
           <div class="setting-row">
@@ -107,15 +124,6 @@
             </div>
             <div class="setting-row__control">
               <button class="btn btn-secondary" type="button" @click="openDataDialog('writing')">管理</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-row__copy">
-              <strong>历史保留</strong>
-              <span>{{ historyRetentionSummary }}</span>
-            </div>
-            <div class="setting-row__control">
-              <button class="btn btn-secondary" type="button" @click="openDataDialog('all')">调整</button>
             </div>
           </div>
         </section>
@@ -548,84 +556,19 @@
                 </button>
               </div>
             </div>
-            <div v-if="lastBackupPath" class="inline-message inline-message-success" role="status">
-              <div>最近完整备份已写入</div>
-              <code class="settings-path" :title="lastBackupPath">{{ lastBackupPath }}</code>
-            </div>
-            <div v-if="backupsPath" class="setting-row">
-              <div class="setting-row__copy">
-                <strong>备份目录</strong>
-                <span>应用 backups 目录</span>
-              </div>
-              <code class="settings-path" :title="backupsPath">{{ backupsPath }}</code>
-            </div>
           </section>
 
-          <section class="settings-panel" data-writing-settings-backup-list>
+          <section class="settings-panel" data-writing-settings-backup-list aria-labelledby="time-machine-title">
             <div class="panel-header settings-panel__head">
-              <div>
-                <h3>应用备份文件</h3>
-                <p>来自 backups 目录的完整备份。密钥引用仅为元数据，不含明文 API Key。</p>
-              </div>
-              <span class="tag tag-neutral">{{ nativeBackups.length }} 个文件</span>
+              <h3 id="time-machine-title">时光机</h3>
             </div>
-            <div v-if="!nativeBackups.length" class="settings-empty">暂无完整备份文件。可先点「备份全部数据」。</div>
+            <div v-if="backupListError" class="inline-message inline-message-error" role="alert">{{ backupListError }}</div>
+            <div v-else-if="!nativeBackups.length" class="settings-empty">暂无恢复点</div>
             <div v-else class="list settings-list">
               <div v-for="backup in nativeBackups" :key="backup.grantId" class="list-row settings-list__row">
-                <div class="list-row-main">
-                  <div class="settings-list__title">
-                    <strong>{{ backup.name }}</strong>
-                    <span class="tag tag-neutral">{{ formatNativeBackupDate(backup) }}</span>
-                  </div>
-                  <div class="list-row-meta">
-                    <span>{{ formatBytes(backup.sizeBytes || backup.size_bytes || 0) }}</span>
-                    <span class="settings-path" :title="backup.displayPath">{{ backup.displayPath }}</span>
-                  </div>
-                </div>
-                <div class="list-row-trail">
-                  <button class="btn btn-ghost btn-sm" type="button" :disabled="backupBusy" @click="restoreNativeBackupFile(backup)">恢复</button>
-                </div>
+                <time :datetime="backup.createdAt || backup.modifiedAt || undefined">{{ formatNativeBackupDate(backup) }}</time>
+                <button class="btn btn-ghost btn-sm" type="button" :disabled="backupBusy" :aria-label="'恢复 ' + formatNativeBackupDate(backup)" @click="restoreNativeBackupFile(backup)">恢复</button>
               </div>
-            </div>
-          </section>
-
-          <section class="settings-panel">
-            <div class="panel-header settings-panel__head">
-              <div>
-                <h3>历史记录</h3>
-                <p>由本机 SQLite 在写入终态练习时执行的历史保留策略；草稿、进行中和评测中的记录不会被清理。</p>
-              </div>
-              <span class="tag tag-neutral">{{ historyRetentionLabel }}</span>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-row__copy">
-                <strong>自动保留最近记录数量</strong>
-                <span>仅终态记录（完成、取消、失败或中断）会按完成时间裁剪；不限时不自动清理。</span>
-              </div>
-              <div class="setting-row__control">
-                <label class="check-label">
-                  <input v-model="dataSettings.unlimited" type="checkbox" />
-                  <span>不限</span>
-                </label>
-                <label v-if="!dataSettings.unlimited" class="check-label">
-                  <input
-                    class="input settings-number"
-                    type="number"
-                    v-model.number="dataSettings.max_terminal_attempts"
-                    min="50"
-                    max="500"
-                    step="50"
-                  />
-                  <span>条</span>
-                </label>
-              </div>
-            </div>
-            <div class="settings-savebar">
-              <span>{{ dataSettings.unlimited ? '不限：不自动清理历史。' : '允许范围 50-500，按 50 递增。' }}</span>
-              <button class="btn btn-primary" type="button" @click="saveDataSettings" :disabled="dataSaving">
-                {{ dataSaving ? '保存中...' : '保存' }}
-              </button>
             </div>
           </section>
 
@@ -917,14 +860,13 @@
 
 <script setup>
 import SoulSettings from '@/modules/notebook/components/SoulSettings.vue'
+import { notebookPreferenceQueue } from '@/api/memory-repository.js'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppUpdates, AUTO_CHECK_KEY } from '@/composables/useAppUpdates.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { settings, essays, configs, prompts, topics } from '@/api/client.js'
 import {
-  getHistoryRetentionPolicy,
-  setHistoryRetentionPolicy,
   createBackup,
   listBackups,
   pickBackupImportPath,
@@ -1006,7 +948,6 @@ const settingsDetailOpen = ref(false)
 const dataDialogOpen = ref(false)
 const dataDialogTab = ref('all')
 const modelSaving = ref(false)
-const dataSaving = ref(false)
 const apiLoading = ref(false)
 const promptLoading = ref(false)
 const onboardingOpen = ref(false)
@@ -1015,6 +956,26 @@ const updateDialogOpen = ref(false)
 const updates = useAppUpdates()
 const otaPreferences = useTauriPreferences()
 const otaAutoCheck = ref(true)
+const coachAutoSave = ref(null)
+const coachAutoSaveError = ref('')
+const coachAutoSaveBusy = ref(false)
+
+async function saveCoachAutoSave(enabled) {
+  const previous = coachAutoSave.value
+  const updating = typeof enabled === 'boolean'
+  if (updating) coachAutoSave.value = enabled
+  coachAutoSaveBusy.value = true
+  coachAutoSaveError.value = ''
+  try {
+    const state = await notebookPreferenceQueue(updating ? { kind: 'enable', enabled } : { kind: 'list' })
+    coachAutoSave.value = state.enabled
+  } catch (failure) {
+    coachAutoSave.value = previous
+    coachAutoSaveError.value = failure?.message || '暂时无法更新偏好设置，请重试。'
+  } finally {
+    coachAutoSaveBusy.value = false
+  }
+}
 otaPreferences.hydrate().then(() => {
   otaAutoCheck.value = otaPreferences.get(AUTO_CHECK_KEY, true) !== false
 })
@@ -1086,12 +1047,6 @@ const modelSettings = ref({
   temperature_task2: 0.5
 })
 
-const dataSettings = ref({
-  max_terminal_attempts: 100,
-  unlimited: false
-})
-const persistedHistoryRetention = ref(null)
-
 const apiConfigs = ref([])
 const testingConfigId = ref(null)
 const isApiFormUrlLinked = ref(true)
@@ -1131,8 +1086,8 @@ const userDataPath = ref('')
 const backupsPath = ref('')
 const pathsResolved = ref(false)
 const backupBusy = ref(false)
-const lastBackupPath = ref('')
 const nativeBackups = ref([])
+const backupListError = ref('')
 const pathsLoadingLabel = computed(() => (pathsResolved.value ? '未获取' : '加载中...'))
 
 async function loadTauriAboutInfo() {
@@ -1267,22 +1222,6 @@ const activePromptCount = computed(() => (
   promptEntries.value.filter((item) => item.is_active).length
 ))
 
-const historyRetentionLabel = computed(() => {
-  const policy = persistedHistoryRetention.value
-  if (!policy) return '未读取'
-  return policy.maxTerminalAttempts == null
-    ? '不限'
-    : `${policy.maxTerminalAttempts} 条`
-})
-
-const historyRetentionSummary = computed(() => {
-  const policy = persistedHistoryRetention.value
-  if (!policy) return '未读取'
-  return policy.maxTerminalAttempts == null
-    ? '不限，不自动清理'
-    : `保留最近 ${policy.maxTerminalAttempts} 条终态记录`
-})
-
 const writingDataSummary = computed(() => {
   const { total, task1, task2 } = topicLibraryStats.value
   if (typeof total !== 'number') return topicLibraryStatus.value
@@ -1292,7 +1231,7 @@ const writingDataSummary = computed(() => {
 const backupSummary = computed(() => {
   const latest = nativeBackups.value[0]
   if (!latest) return '尚未生成完整备份'
-  return `最近备份 ${formatNativeBackupDate(latest)} · 共 ${nativeBackups.value.length} 个文件`
+  return `最近备份 ${formatNativeBackupDate(latest)}`
 })
 
 const activeTabMeta = computed(() => (
@@ -1626,41 +1565,6 @@ async function loadSettings() {
     console.error('加载设置失败:', error)
     setSectionMessage('model', 'error', '加载设置失败: ' + error.message)
   }
-  await loadHistoryRetentionPolicy()
-}
-
-function normalizeHistoryRetentionPolicy(policy) {
-  const hasCamel = Object.prototype.hasOwnProperty.call(policy || {}, 'maxTerminalAttempts')
-  const hasSnake = Object.prototype.hasOwnProperty.call(policy || {}, 'max_terminal_attempts')
-  if (!hasCamel && !hasSnake) {
-    throw new Error('历史保留策略响应缺少 maxTerminalAttempts')
-  }
-  const raw = hasCamel ? policy.maxTerminalAttempts : policy.max_terminal_attempts
-  if (raw === null || raw === undefined) return null
-  const value = Number(raw)
-  if (!Number.isInteger(value)) {
-    throw new Error('历史保留策略返回了无效上限')
-  }
-  return value
-}
-
-function applyHistoryRetentionPolicy(policy) {
-  const maxTerminalAttempts = normalizeHistoryRetentionPolicy(policy)
-  persistedHistoryRetention.value = { maxTerminalAttempts }
-  dataSettings.value = {
-    max_terminal_attempts: maxTerminalAttempts ?? 100,
-    unlimited: maxTerminalAttempts === null
-  }
-}
-
-async function loadHistoryRetentionPolicy() {
-  try {
-    const policy = await getHistoryRetentionPolicy()
-    applyHistoryRetentionPolicy(policy)
-  } catch (error) {
-    persistedHistoryRetention.value = null
-    setSectionMessage('data', 'error', '历史保留策略加载失败: ' + error.message)
-  }
 }
 
 // 保存模型设置
@@ -1692,34 +1596,6 @@ async function saveModelSettings() {
     setSectionMessage('model', 'error', '保存失败: ' + error.message)
   } finally {
     modelSaving.value = false
-  }
-}
-
-// 保存数据设置
-async function saveDataSettings() {
-  const unlimited = dataSettings.value.unlimited === true
-  const limit = unlimited ? null : Number(dataSettings.value.max_terminal_attempts)
-  if (!unlimited && (!Number.isInteger(limit) || limit < 50 || limit > 500 || limit % 50 !== 0)) {
-    setSectionMessage('data', 'error', '记录保留数量必须是 50-500 之间、且按 50 递增的整数')
-    return
-  }
-
-  dataSaving.value = true
-  clearSectionMessage('data')
-  try {
-    const result = await setHistoryRetentionPolicy(limit)
-    applyHistoryRetentionPolicy(result.policy)
-    const pruned = Number(result.prunedAttemptCount ?? result.pruned_attempt_count ?? 0)
-    const actualLimit = persistedHistoryRetention.value?.maxTerminalAttempts ?? null
-    const policyLabel = actualLimit === null
-      ? '已改为不限，不会自动清理历史'
-      : `已保留最近 ${actualLimit} 条终态记录`
-    setSectionMessage('data', 'success', pruned > 0 ? `${policyLabel}；已清理 ${pruned} 条旧记录` : policyLabel)
-  } catch (error) {
-    console.error('保存失败:', error)
-    setSectionMessage('data', 'error', '保存失败: ' + error.message)
-  } finally {
-    dataSaving.value = false
   }
 }
 
@@ -1860,7 +1736,6 @@ function selectDataTab(tabKey) {
   clearSectionMessage('data')
   if (tabKey === 'all') {
     refreshNativeBackupList()
-    loadHistoryRetentionPolicy()
   }
   if (tabKey === 'writing') loadTopicLibraryStats()
 }
@@ -1869,21 +1744,9 @@ async function createFullAppBackup() {
   if (backupBusy.value) return
   backupBusy.value = true
   try {
-    if (!backupsPath.value) {
-      await loadTauriAboutInfo()
-    }
-    const { manifest, path } = await createBackup(appVersion.value || '0.1.0')
-    const createdPath = String(path || '').trim()
-    lastBackupPath.value = createdPath
+    await createBackup(appVersion.value || '0.1.0')
     await refreshNativeBackupList()
-    const attempts = manifest?.attemptCount ?? manifest?.attempt_count ?? 0
-    const settingsCount = manifest?.settingsCount ?? manifest?.settings_count ?? 0
-    setGlobalMessage(
-      'success',
-      createdPath
-        ? `完整备份已创建（不含明文 API Key）。路径：${createdPath}（练习 ${attempts} 条 · 设置 ${settingsCount} 项）`
-        : `完整备份已创建（不含明文 API Key）：练习 ${attempts} 条 · 设置 ${settingsCount} 项`
-    )
+    setGlobalMessage('success', '已创建恢复点。')
   } catch (error) {
     setGlobalMessage('error', '完整备份失败: ' + (error?.message || error))
   } finally {
@@ -1892,11 +1755,12 @@ async function createFullAppBackup() {
 }
 
 async function refreshNativeBackupList() {
+  backupListError.value = ''
   try {
     const { items } = await listBackups()
     nativeBackups.value = Array.isArray(items) ? items : []
   } catch (error) {
-    console.warn('list backups failed', error)
+    backupListError.value = '恢复点读取失败：' + (error?.message || error)
     nativeBackups.value = []
   }
 }
@@ -1927,7 +1791,7 @@ async function restoreNativeBackupFile(backup) {
   if (!grantId) return
   await previewAndConfirmRestore({
     grantId,
-    displayPath: String(backup?.displayPath || backup?.name || '应用备份')
+    restorePoint: formatNativeBackupDate(backup)
   })
 }
 
@@ -1948,11 +1812,11 @@ async function previewAndConfirmRestore(grant) {
       section: 'data',
       title: '恢复完整备份（替换当前数据）',
       message: [
-        `文件：${displayPath}`,
+        grant.restorePoint ? `恢复时间：${grant.restorePoint}` : `文件：${displayPath}`,
         '恢复会用备份替换本机当前的全部数据，不是合并写入。',
         `当前 → 备份：${describeRestoreDelta(report)}`,
         secretRefs > 0 ? `密钥引用元数据 ${secretRefs} 条。` : '',
-        '恢复前会先把当前数据保存为 backups 目录下的 pre-restore 快照。不会恢复明文 API Key / 系统密钥环内容。',
+        '恢复前会先保存当前数据的快照。备份仅包含密钥引用。',
         warnings.length ? `\n${warnings.join('\n')}` : ''
       ].join('\n'),
       confirmLabel: '确认恢复',
@@ -1997,11 +1861,18 @@ async function applyFullBackupRestore(grantId) {
   )
 }
 
+const backupDateFormat = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+})
+
 function formatNativeBackupDate(backup) {
-  const value = backup?.modifiedAt || backup?.modified_at || ''
+  const value = backup?.createdAt || backup?.modifiedAt || backup?.modified_at
   if (!value) return '未知时间'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+  if (Number.isNaN(date.getTime())) return '未知时间'
+  const parts = Object.fromEntries(backupDateFormat.formatToParts(date).map(({ type, value }) => [type, value]))
+  return `${parts.year} 年 ${parts.month} 月 ${parts.day} 日 ${parts.hour}:${parts.minute}:${parts.second}`
 }
 
 function formatBytes(n) {
@@ -2013,6 +1884,7 @@ function formatBytes(n) {
 
 // 初始化
 onMounted(async () => {
+  void saveCoachAutoSave()
   loadSettings()
   getUserDataPath()
   loadTopicLibraryStats()
@@ -2274,7 +2146,6 @@ function jumpToSection(id) {
 
 .settings-savebar > div { display: grid; gap: 2px; }
 .check-label { display: inline-flex; align-items: center; gap: var(--anth-space-2); color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
-.settings-page .settings-number { width: 96px; }
 
 /* Destructive zone inside the data tab: danger-tinted border, danger heading. */
 .settings-page .danger-zone {

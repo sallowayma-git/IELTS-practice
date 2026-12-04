@@ -30,22 +30,26 @@
     </template>
     <div v-else class="vocab-section">
       <div class="vocab-label">{{ bubble.found ? '释义' : '未收录' }}</div>
-      <div class="vocab-text">{{ bubble.meaning || '未找到该高亮内容。可先加入阅读高亮生词，后续在单词背诵中补充释义。' }}</div>
+      <div class="vocab-text">{{ bubble.meaning || '本地词典未收录。你仍可将它加入生词本。' }}</div>
     </div>
     <div v-for="section in extraSections" :key="section.label" class="vocab-section">
       <div class="vocab-label">{{ section.label }}</div>
       <div class="vocab-text">{{ section.text }}</div>
     </div>
     <div class="vocab-actions">
-      <button class="vocab-add" type="button" :disabled="bubble.saved" @click="$emit('save')">
-        {{ bubble.saved ? '已加入' : '加入生词本' }}
+      <WordPronunciation :term="bubble.term" />
+      <button class="vocab-add" type="button"
+        :disabled="bubble.saving || (bubble.saved && !bubble.occurrenceSaved && !bubble.occurrenceUndo)" @click="$emit('save')">
+        {{ bubble.saving ? '保存中…' : bubble.occurrenceSaved ? '移除此处高亮' : bubble.occurrenceUndo ? '撤销移除' : bubble.saved ? '已加入' : '加入生词本' }}
       </button>
     </div>
+    <p v-if="bubble.saveError" role="status">{{ bubble.saveError }}</p>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import WordPronunciation from '@/modules/vocabulary/components/WordPronunciation.vue'
 
 const props = defineProps({
   bubble: { type: Object, required: true }

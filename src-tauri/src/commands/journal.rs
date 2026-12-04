@@ -588,7 +588,21 @@ pub fn memory_record_feedback(
     db: State<'_, AppDb>,
     memory_id: String,
     feedback_kind: MemoryFeedbackKind,
+    correction: Option<MemoryCorrection>,
 ) -> CommandResponse<ielts_domain::MemoryFeedbackRecord> {
+    if let Some(correction) = correction {
+        if feedback_kind != MemoryFeedbackKind::Inaccurate {
+            return respond(Err(ApplicationError::new(
+                "memory.correction_invalid", "更正只适用于不准确的记忆。", false,
+            )));
+        }
+        return respond(db.with_conn(|conn| ielts_db::consolidation::correct_memory(
+            conn, &memory_id, correction.expected_version, "local", &correction.text, &now_iso(),
+        )).map_err(|error| match error {
+            ielts_db::DbError::Validation(message) => ApplicationError::new("memory.correction_invalid", message, false),
+            _ => ApplicationError::new("memory.correction_failed", "暂时没能保存更正，请重试。", true),
+        }));
+    }
     let store = ApplicationStore::new(db.inner());
     let service = ConsolidationService::new(&store);
     let now = now_iso();
@@ -599,6 +613,13 @@ pub fn memory_record_feedback(
         &serde_json::json!({}),
         &now,
     ))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MemoryCorrection {
+    expected_version: u64,
+    text: String,
 }
 
 /// M8-08: run the stale archive sweep (per-kind policy; archive not delete).

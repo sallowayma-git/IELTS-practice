@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-history-question-statistics"
+description = "Enables the history_question_statistics command without any pre-configured scope."
+commands.allow = ["history_question_statistics"]
+
+[[permission]]
+identifier = "deny-history-question-statistics"
+description = "Denies the history_question_statistics command without any pre-configured scope."
+commands.deny = ["history_question_statistics"]

@@ -12,6 +12,7 @@
     <!-- Remove only applies when the selection covers an existing highlight/note. -->
     <button v-if="canRemove" type="button" id="btnUH" data-role="remove-highlight" @click="$emit('remove')">Remove</button>
     <button type="button" id="btnHL" data-role="highlight" @click="$emit('highlight')">Highlight</button>
+    <button v-if="canLookup" type="button" data-role="lookup" @click="$emit('lookup')">查词</button>
     <button
       v-if="canAskCoach"
       type="button"
@@ -29,6 +30,7 @@ const props = defineProps({
   visible: { type: Boolean, default: false },
   position: { type: Object, default: () => ({}) },
   canRemove: { type: Boolean, default: false },
+  canLookup: { type: Boolean, default: false },
   canAskCoach: { type: Boolean, default: false }
 })
 
@@ -38,5 +40,5 @@ const barStyle = computed(() => {
   return style
 })
 
-defineEmits(['hold', 'note', 'remove', 'highlight', 'ask-coach'])
+defineEmits(['hold', 'note', 'remove', 'highlight', 'lookup', 'ask-coach'])
 </script>

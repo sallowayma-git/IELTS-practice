@@ -2,7 +2,7 @@
   <section class="suite-review" data-suite-review-workspace>
     <header class="suite-review-header">
       <div><h1>整套复盘</h1><p v-if="suite"><template v-if="suite.status==='completed'">{{ modeLabel }} · {{ suite.aggregate.correct }}/{{ suite.aggregate.totalQuestions }} · {{ suite.aggregate.percentage }}% · {{ duration(suite.aggregate.duration) }}</template><template v-else>{{ modeLabel }} · {{ suite.status==='active' ? '进行中' : '记录未完成' }} · {{ suite.aggregate.submittedPassages }}/3 已提交，可回顾已交篇</template></p></div>
-      <div class="suite-review-actions"><router-link :to="{name:'PracticeReadingSuite',params:{sessionId}}">整套概览</router-link><router-link :to="historyTarget">练习记录</router-link>
+      <div class="suite-review-actions"><router-link :to="{name:'PracticeReadingSuite',params:{sessionId}}">整套概览</router-link><HistoryExitLink>练习记录</HistoryExitLink>
         <router-link v-if="continueEntry" data-suite-review-continue :to="{name:'PracticeReading',params:{assetId:continueEntry.assetId},query:{suiteSessionId:sessionId}}">继续当前篇</router-link>
         <select v-model="redoMode" aria-label="重做练习模式"><option value="simulation">模拟机考</option><option value="classic">经典练习</option><option value="stationary">驻足回顾</option></select>
         <button class="btn btn-primary" :disabled="restarting || suite?.status !== 'completed'" data-suite-redo @click="restart">{{ restarting?'正在创建…':'重做这套题' }}</button></div>
@@ -44,14 +44,13 @@ import {computed,nextTick,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {suiteWorkflow} from '@/api/suite-workflow.js'
 import {readingCoachSettingsApi} from '@/modules/practice-reading/api'
-import {historyReturnPath} from '@/modules/history/return.js'
+import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import PracticeReadingPage from './PracticeReadingPage.vue'
 const props=defineProps({sessionId:{type:String,required:true}})
 const route=useRoute(),router=useRouter(),data=ref(null),loading=ref(true),error=ref(''),filter=ref('all')
 const comparisons=ref([]),aiMessages=ref([]),aiBusy=ref(false),aiError=ref(''),aiEnabled=ref(true),redoMode=ref('simulation'),restarting=ref(false)
 let generation=0,alive=true,redoKey=''
 const suite=computed(()=>data.value?.suite),passages=computed(()=>data.value?.passages || [])
-const historyTarget=computed(()=>historyReturnPath(route) || '/history')
 const part=computed(()=>Math.max(0,Math.min(passages.value.length-1,Number(route.query.part)||0)))
 const current=computed(()=>passages.value[part.value])
 const continueEntry=computed(()=>suite.value?.status==='active' ? suite.value.sequence.find(e=>e.index===suite.value.currentIndex && e.status!=='submitted') : null)

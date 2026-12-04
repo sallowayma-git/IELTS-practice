@@ -346,7 +346,7 @@ function readingReviewHarness() {
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),locatedSentences:ref([]),
     readerProgressError:ref(''),readerProgressMessage:ref(''),suiteSession:ref(null),endlessNextAssetId:ref(''),
-    materialMode:ref(false),isEndlessMode:ref(false),isMemorizeMode:ref(false),activeSuiteSessionId:ref(''),
+    materialMode:ref(false),vocabularySourceMode:ref(false),isEndlessMode:ref(false),isMemorizeMode:ref(false),activeSuiteSessionId:ref(''),
     activeEndlessSessionId:ref(''),loading:ref(false),submitting:ref(false),leaving:ref(false),
     readingPassagePane:ref(null),highlightSnapshot:ref([]),RESTORED_ANNOTATION_KINDS:[],
     normalizeLegacyMemorizeQuery:()=>false,isTauriRuntime:()=>true,nextTick:async()=>{},getTextNodes:()=>[],

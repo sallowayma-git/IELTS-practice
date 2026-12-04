@@ -196,6 +196,7 @@ fn rechecksum(package: &mut ielts_domain::dto::BackupPackage) {
 fn as_format_18(package: &mut ielts_domain::dto::BackupPackage) {
     package.database.retain(|table| {
         !table.name.starts_with("agent_context_") && table.name != "soul_revisions"
+            && !table.name.starts_with("remote_reading_suite")
             && !matches!(table.name.as_str(),
                 "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries")
     });

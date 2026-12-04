@@ -830,6 +830,17 @@
 
 /* ---- dictionary bubble and memorize locators ----------------------- */
 
+.runified .reading-vocab-source-back { margin: 8px 18px; align-self: flex-start; }
+
+.runified ::highlight(collected-reading-vocabulary) {
+  text-decoration: underline 2px #ab5b22;
+  text-underline-offset: 3px;
+}
+
+.runified.dark-mode ::highlight(collected-reading-vocabulary) {
+  text-decoration-color: #ffbc72;
+}
+
 .runified .review-dictionary-highlight {
   background: #c3d8ec;
   cursor: pointer;

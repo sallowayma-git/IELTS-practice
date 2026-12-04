@@ -71,7 +71,7 @@
     </section>
     <div class="nav-controls-right">
       <button
-        v-if="showExit"
+        v-if="showExit && !reviewMode"
         id="exit-btn"
         type="button"
         @click="$emit('leave')"
@@ -84,12 +84,20 @@
         @click="$emit('reset')"
       >Reset</button>
       <button
+        v-if="reviewMode"
+        id="exit-btn"
+        class="practice-review-exit"
+        type="button"
+        @click="$emit('leave')"
+      >Exit</button>
+      <button
+        v-else
         id="submit-btn"
         type="button"
         :title="submitLabel"
         :aria-label="submitLabel"
         :disabled="submitDisabled"
-        :class="{ 'is-submitted': reviewMode, 'listening-practice__submit': Boolean(sections) }"
+        :class="{ 'listening-practice__submit': Boolean(sections) }"
         @click="$emit('submit')"
       >
         <svg class="submit-btn-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>

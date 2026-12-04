@@ -115,6 +115,7 @@
             @change="$emit('update:sortMode', $event.target.value)"
           >
             <option value="default">默认排序</option>
+            <option value="hotlist-rank">热榜排名</option>
             <option value="frequency-desc">频率高→低</option>
             <option value="difficulty-desc">难度高→低</option>
           </select>
@@ -203,6 +204,12 @@
             </div>
           </div>
           <footer class="reading-card__footer">
+            <span
+              v-if="accuracies.get(asset.id)"
+              class="reading-card__accuracy"
+              title="九分学长题库平均正确率"
+              data-reading-average-accuracy
+            >平均正确率 <strong>{{ accuracies.get(asset.id) }}</strong></span>
             <button
               v-if="asset.pdfOnly && !customSuiteDraft"
               class="btn btn-primary btn-sm"
@@ -272,7 +279,7 @@
             :disabled="!customSuiteReady || creatingSuite"
             @click="$emit('confirm-custom-suite-selection', $event)"
           >
-            开始 · 选择练习模式
+            {{ customSuiteOnline ? '开始在线练习' : '开始 · 选择练习模式' }}
           </button>
           <button
             class="btn btn-secondary btn-lg"
@@ -291,15 +298,16 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { normalizeCategory, normalizeFrequency } from '../browseFilters.js'
 import { questionKindTags } from '../readingTags.js'
+import { readingAverageAccuracy } from '../../../../../../plug/jiufen/readingCatalog.js'
 import { searchParts } from '../readingSearchFocus.js'
 
 const selectionCollapsed = ref(false)
 
-defineProps({
+const props = defineProps({
   activeView: { type: String, required: true },
   browsePreferencePanelOpen: { type: Boolean, default: false },
   browseRememberPosition: { type: Boolean, default: true },
@@ -310,6 +318,7 @@ defineProps({
   frequencyFilter: { type: String, required: true },
   hotlistOnly: { type: Boolean, default: false },
   sortMode: { type: String, required: true },
+  selectedCategory: { type: String, default: 'all' },
   error: { type: String, default: '' },
   suiteError: { type: String, default: '' },
   loading: { type: Boolean, default: false },
@@ -321,9 +330,14 @@ defineProps({
   customSuiteCategories: { type: Array, required: true },
   customSuitePickedByCategory: { type: Object, required: true },
   customSuiteReady: { type: Boolean, default: false },
+  customSuiteOnline: { type: Boolean, default: false },
   creatingSuite: { type: Boolean, default: false },
   icons: { type: Object, required: true }
 })
+
+const accuracies = computed(() => new Map(props.customSuiteDraft ? [] : props.filteredReadingAssets.map(
+  asset => [asset.id, readingAverageAccuracy(asset, props.selectedCategory)]
+)))
 
 const FREQUENCY_TAGS = {
   high: { label: '高频', cls: 'tag-accent' },
@@ -479,4 +493,16 @@ function handleBrowseRememberPositionChange(event) {
 
 /* PDF stays a quiet secondary action next to the primary select/start button. */
 .reading-card__footer .btn-ghost { color: var(--anth-ink-muted); }
+
+.reading-card__accuracy {
+  margin-inline-end: auto;
+  color: var(--anth-ink-muted);
+  font-size: var(--anth-text-tag-size);
+  white-space: nowrap;
+}
+
+.reading-card__accuracy strong {
+  color: var(--anth-ink);
+  font-variant-numeric: tabular-nums;
+}
 </style>

@@ -15,26 +15,9 @@ use crate::attempts::{parse_writing_task_type, writing_task_type_str};
 use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
 
-pub const HISTORY_RETENTION_MIN: u32 = 50;
-pub const HISTORY_RETENTION_MAX: u32 = 500;
-pub const HISTORY_RETENTION_STEP: u32 = 50;
 /// The most attempts one bulk delete may name. A selection is a screenful, not
 /// a table.
 pub const HISTORY_DELETE_MAX_IDS: usize = 200;
-
-/// Migration 0027's statement, verbatim (a test pins them together): a policy
-/// row still carrying migration 0008's untouched-default stamp (`...Z`) is
-/// unlimited. Explicit choices are stamped `+00:00` and survive. Backup restore
-/// runs it too, since a pre-0027 backup carries the old default row.
-const NORMALIZE_UNTOUCHED_RETENTION_SQL: &str = "UPDATE history_retention_policy
-   SET max_terminal_attempts = NULL
- WHERE max_terminal_attempts = 100 AND updated_at LIKE '%Z'";
-
-/// Turn an untouched pre-0027 default (100, stamped by migration 0008) into the
-/// current default, unlimited. Returns the rows changed.
-pub fn normalize_untouched_retention_default(conn: &Connection) -> DbResult<usize> {
-    Ok(conn.execute(NORMALIZE_UNTOUCHED_RETENTION_SQL, [])?)
-}
 
 const RETAINABLE_TERMINAL_STATUS_SQL: &str =
     "lower(status) IN ('completed', 'cancelled', 'failed', 'interrupted')";
@@ -311,6 +294,63 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
         analysis_signals,
         single_attempt_analysis,
     })
+}
+
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryQuestionStat {
+    pub activity: String,
+    pub kind: String,
+    pub label: String,
+    pub correct: u32,
+    pub wrong: u32,
+}
+
+/// Count graded questions from completed practices. Canonical attempts contain
+/// single passages and listening tests; a grouped reading paper is a history
+/// projection and does not introduce another set of answers.
+pub fn history_question_statistics(conn: &Connection) -> DbResult<Vec<HistoryQuestionStat>> {
+    use crate::reading::analysis::{normalize_question_kind, question_kind_label};
+
+    let mut stmt = conn.prepare(
+        "SELECT a.activity, aa.question_kind,
+                SUM(CASE WHEN aa.is_correct = 1 THEN 1 ELSE 0 END),
+                SUM(CASE WHEN aa.is_correct = 0 THEN 1 ELSE 0 END)
+           FROM attempts a
+           JOIN attempt_answers aa ON aa.attempt_id = a.id
+          WHERE a.activity IN ('reading', 'listening')
+            AND a.status = 'completed' AND a.mode != 'memorize'
+            AND aa.is_correct IN (0, 1)
+          GROUP BY a.activity, aa.question_kind",
+    )?;
+    let records = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, Option<String>>(1)?,
+            row.get::<_, u32>(2)?,
+            row.get::<_, u32>(3)?,
+        ))
+    })?;
+    let mut totals = std::collections::BTreeMap::new();
+    for record in records {
+        let (activity, stored_kind, correct, wrong) = record?;
+        let kind = normalize_question_kind(stored_kind.as_deref());
+        let label = match kind.as_str() {
+            "map_labelling" => "地图标注".into(),
+            "plan_labelling" => "平面图标注".into(),
+            "completion" => "填空题".into(),
+            "judgement" => "判断题".into(),
+            "heading_match" => "标题匹配".into(),
+            "paragraph_match" => "段落匹配".into(),
+            _ => question_kind_label(&kind),
+        };
+        let stat = totals.entry((activity.clone(), kind.clone())).or_insert(HistoryQuestionStat {
+            activity, kind, label, correct: 0, wrong: 0,
+        });
+        stat.correct += correct;
+        stat.wrong += wrong;
+    }
+    Ok(totals.into_values().collect())
 }
 
 /// Aggregate the actual persisted evaluation rows. The prior Vue implementation
@@ -644,83 +684,35 @@ fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
     Ok(())
 }
 
-/// Return the only persisted retention policy. A missing row is database
-/// corruption after migration, not a UI-default opportunity: callers must see
-/// the failure instead of believing a value that SQLite does not own.
-pub fn get_history_retention_policy(conn: &Connection) -> DbResult<HistoryRetentionPolicyDto> {
+/// Compatibility with older clients. History is always retained in full.
+pub fn get_history_retention_policy(_conn: &Connection) -> DbResult<HistoryRetentionPolicyDto> {
     Ok(HistoryRetentionPolicyDto {
-        max_terminal_attempts: load_history_retention_limit(conn)?,
+        max_terminal_attempts: None,
     })
 }
 
-/// Persist a policy and immediately apply it to existing terminal history in
-/// one transaction. `None` is an explicit unlimited/disabled policy.
 pub fn set_history_retention_policy(
     conn: &Connection,
     max_terminal_attempts: Option<u32>,
 ) -> DbResult<SetHistoryRetentionPolicyResult> {
-    validate_history_retention_limit(max_terminal_attempts)?;
-    let tx = conn.unchecked_transaction()?;
-    let now = chrono::Utc::now().to_rfc3339();
-    tx.execute(
-        "INSERT INTO history_retention_policy (singleton, max_terminal_attempts, updated_at)
-         VALUES (1, ?1, ?2)
-         ON CONFLICT(singleton) DO UPDATE SET
-           max_terminal_attempts = excluded.max_terminal_attempts,
-           updated_at = excluded.updated_at",
-        params![max_terminal_attempts.map(i64::from), now],
-    )?;
-    let pruned_attempt_count = prune_terminal_attempts_in_transaction(&tx)?;
-    tx.commit()?;
+    if max_terminal_attempts.is_some() {
+        return Err(DbError::Validation("history retention is unlimited".into()));
+    }
     Ok(SetHistoryRetentionPolicyResult {
-        policy: HistoryRetentionPolicyDto {
-            max_terminal_attempts,
-        },
-        pruned_attempt_count,
+        policy: get_history_retention_policy(conn)?,
+        pruned_attempt_count: 0,
     })
 }
 
-/// How many terminal attempts a limit of `limit` would prune right now. Hosts
-/// use it to decide whether a retention change needs a pre-destructive snapshot.
-pub fn count_retention_prune_candidates(conn: &Connection, limit: Option<u32>) -> DbResult<u32> {
-    validate_history_retention_limit(limit)?;
-    let Some(limit) = limit else { return Ok(0) };
-    Ok(terminal_attempt_ids_beyond(conn, limit)?.len() as u32)
-}
-
-/// A v3 backup predates the policy table but can contain the old app KV. When
-/// restoring it, migrate that value once and erase the mirror again. If there
-/// is no old value, preserve the target's existing policy (normally the
-/// migration default, unlimited since 0027) rather than inventing one.
-pub fn restore_legacy_history_retention_policy(conn: &Connection) -> DbResult<()> {
-    let raw: Option<String> = conn
-        .query_row(
-            "SELECT value_json FROM settings WHERE namespace = 'app' AND key = 'history_limit'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let parsed = raw
-        .as_deref()
-        .and_then(parse_legacy_history_retention_limit)
-        .filter(|limit| validate_history_retention_limit(Some(*limit)).is_ok());
-    let now = chrono::Utc::now().to_rfc3339();
-    if let Some(limit) = parsed {
-        conn.execute(
-            "INSERT INTO history_retention_policy (singleton, max_terminal_attempts, updated_at)
-             VALUES (1, ?1, ?2)
-             ON CONFLICT(singleton) DO UPDATE SET
-               max_terminal_attempts = excluded.max_terminal_attempts,
-               updated_at = excluded.updated_at",
-            params![i64::from(limit), now],
-        )?;
-    } else {
-        conn.execute(
-            "INSERT OR IGNORE INTO history_retention_policy (singleton, max_terminal_attempts, updated_at)
-             VALUES (1, NULL, ?1)",
-            params![now],
-        )?;
-    }
+/// Keep the old backup schema readable while discarding its retention settings.
+pub(crate) fn reset_restored_history_retention(conn: &Connection) -> DbResult<()> {
+    conn.execute(
+        "INSERT INTO history_retention_policy (singleton, max_terminal_attempts, updated_at)
+         VALUES (1, NULL, ?1)
+         ON CONFLICT(singleton) DO UPDATE SET max_terminal_attempts = NULL, updated_at = excluded.updated_at
+         WHERE history_retention_policy.max_terminal_attempts IS NOT NULL",
+        [chrono::Utc::now().to_rfc3339()],
+    )?;
     conn.execute(
         "DELETE FROM settings WHERE namespace = 'app' AND key = 'history_limit'",
         [],
@@ -728,53 +720,10 @@ pub fn restore_legacy_history_retention_policy(conn: &Connection) -> DbResult<()
     Ok(())
 }
 
-/// The terminal attempts beyond the newest `limit`, oldest last.
-fn terminal_attempt_ids_beyond(conn: &Connection, limit: u32) -> DbResult<Vec<String>> {
-    // Keep a completed paper as one retention unit at its completion time.
-    // This also protects a late P3 from deleting its older P1 on finalization.
-    let sql = format!("SELECT id, CASE WHEN EXISTS(SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id) THEN suite_id ELSE id END AS unit,
-        COALESCE((SELECT completed_at FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='completed'), completed_at, submitted_at, started_at, created_at) AS occurred
-        FROM attempts WHERE mode!='memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}
-        AND NOT EXISTS(SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='active')
-        ORDER BY occurred DESC, unit DESC, id DESC");
-    let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map([], |r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?)))?;
-    let mut units = std::collections::HashMap::new();
-    let mut removed = Vec::new();
-    for row in rows {
-        let (id, unit) = row?;
-        let count = units.len();
-        let keep = *units.entry(unit).or_insert(count < limit as usize);
-        if !keep { removed.push(id); }
-    }
-    Ok(removed)
-}
-
-/// Apply the policy the user chose, after a product path has made an attempt
-/// terminal but before that path commits its own transaction. With no limit
-/// (the default, and the only state until the user picks a number in Settings)
-/// this deletes nothing. Cold import and backup restore intentionally never call
-/// this function: they replay durable facts rather than creating a new learner
-/// completion.
-pub fn prune_terminal_attempts_in_transaction(conn: &Connection) -> DbResult<u32> {
-    let Some(limit) = load_history_retention_limit(conn)? else {
-        return Ok(0);
-    };
-    let ids = terminal_attempt_ids_beyond(conn, limit)?;
-    for attempt_id in &ids {
-        delete_attempt_graph_in_transaction(conn, attempt_id)?;
-    }
-    if !ids.is_empty() {
-        crate::learning_observations::learning_observations_rebuild_in_transaction(conn)?;
-    }
-    Ok(ids.len() as u32)
-}
-
 /// Delete an attempt together with every non-FK logical edge that would
 /// otherwise make a backup or idempotent replay lie about an erased record.
 /// The caller owns the transaction. This is the one place raw attempts are
-/// erased: history delete, clear and the user's retention policy all end here,
-/// and it is the one place that opens the raw-data delete gate for them.
+/// erased: explicit history deletion and clearing both use this delete gate.
 fn delete_attempt_graph_in_transaction(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
     with_delete_gate(conn, || delete_attempt_graph_gated(conn, attempt_id))
 }
@@ -979,56 +928,6 @@ fn delete_mode_idempotency_replays_for_attempt(
         params![attempt_id],
     )?;
     Ok(())
-}
-
-fn load_history_retention_limit(conn: &Connection) -> DbResult<Option<u32>> {
-    let stored: Option<Option<i64>> = conn
-        .query_row(
-            "SELECT max_terminal_attempts FROM history_retention_policy WHERE singleton = 1",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(stored) = stored else {
-        return Err(DbError::Validation(
-            "history retention policy missing after migration".into(),
-        ));
-    };
-    let limit = stored
-        .map(|value| {
-            u32::try_from(value).map_err(|_| {
-                DbError::Validation("history retention policy contains a negative limit".into())
-            })
-        })
-        .transpose()?;
-    validate_history_retention_limit(limit)?;
-    Ok(limit)
-}
-
-fn validate_history_retention_limit(limit: Option<u32>) -> DbResult<()> {
-    let Some(limit) = limit else {
-        return Ok(());
-    };
-    if (HISTORY_RETENTION_MIN..=HISTORY_RETENTION_MAX).contains(&limit)
-        && limit % HISTORY_RETENTION_STEP == 0
-    {
-        return Ok(());
-    }
-    Err(DbError::Validation(format!(
-        "history retention limit must be unlimited or {HISTORY_RETENTION_MIN}-{HISTORY_RETENTION_MAX} in increments of {HISTORY_RETENTION_STEP}"
-    )))
-}
-
-fn parse_legacy_history_retention_limit(raw: &str) -> Option<u32> {
-    let value = serde_json::from_str::<serde_json::Value>(raw).ok()?;
-    if let Some(value) = value.as_u64() {
-        return u32::try_from(value).ok();
-    }
-    let text = value.as_str()?;
-    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    text.parse::<u32>().ok()
 }
 
 fn render_csv(items: &[HistoryListItemVm]) -> String {

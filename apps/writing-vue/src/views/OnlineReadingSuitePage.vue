@@ -1,0 +1,279 @@
+<template>
+  <div class="runified online-suite" data-online-reading-suite>
+    <header class="online-suite__header">
+      <div>
+        <p>Atlas · 阅读组卷</p>
+        <h1>{{ selected?.title || '在线自由组卷' }}</h1>
+      </div>
+      <div class="online-suite__actions">
+        <button v-if="complete" type="button" :disabled="busy" @click="restart">重做整套</button>
+        <HistoryExitLink :fallback="{ name: 'PracticeLibrary', query: { view: 'browse' } }">{{ complete ? '返回题库' : '保存并返回题库' }}</HistoryExitLink>
+      </div>
+    </header>
+
+    <div class="online-suite__part-bar">
+      <nav v-if="suite" aria-label="套题篇目">
+        <button v-for="slot in suite.slots" :key="slot.part" type="button" :disabled="busy"
+          :aria-current="selectedPart === slot.part ? 'true' : undefined" :data-online-suite-part="slot.part"
+          @click="selectPart(slot.part)">{{ slot.part }} <span>{{ slotLabel(slot) }}</span></button>
+      </nav>
+      <p v-if="complete" role="status" data-online-suite-score>整套正确率 {{ percentage }}% · {{ suite.correct }}/{{ suite.total }}</p>
+      <p v-else-if="message" role="status">{{ message }}</p>
+    </div>
+
+    <OnlineSuitePassage v-if="selected?.payload" :key="selected.part" :payload="selected.payload"
+      :initial-answers="answersFor(selected)" :review="selected.review" :read-only="busy || isLocked(selected)"
+      :question-offset="questionOffset"
+      @edit="edit(selected.part, $event)" />
+    <section v-else class="online-suite__placeholder" aria-live="polite">
+      <p v-if="selected?.error">{{ selected.error }}</p>
+      <p v-else-if="selected">{{ selected.part !== 'P1' && selected.status === 'pending' ? '等待前一篇就绪。' : '正在读取这篇题目…' }}</p>
+      <p v-else-if="!error">正在读取套题…</p>
+      <button v-if="selected?.error" type="button" :disabled="busy" @click="retry">重试加载</button>
+      <button v-else-if="!suite && error" type="button" :disabled="busy" @click="reload">重试</button>
+    </section>
+
+    <footer class="online-suite__footer">
+      <p v-if="error" role="alert" data-online-suite-error>{{ error }}</p>
+      <p v-else-if="selected?.status === 'completed'">本篇 {{ selected.correct }}/{{ selected.total }} 题正确</p>
+      <p v-else-if="selected?.error && selected.payload" role="status">{{ selected.error }}</p>
+      <span v-else></span>
+      <div v-if="suite && !complete" class="online-suite__actions">
+        <button v-if="selected?.payload && selected.status !== 'completed'" type="button" :disabled="busy"
+          @click="submit(selected.part)">{{ selected.status === 'submitting' ? '继续核对本篇回执' : '提交本篇' }}</button>
+        <button type="button" :disabled="busy || !canSubmitAll" @click="submit(null)">{{ busy ? '处理中…' : '提交整套' }}</button>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { onlineReadingSuite as api } from '@/api/online-reading-suite.js'
+import OnlineSuitePassage from '@/modules/practice-reading/components/OnlineSuitePassage.vue'
+import { suiteDisplayQuestionCount } from '@/modules/practice-reading/suiteNumbering.js'
+import '@/modules/reading-unified/styles/unified.css'
+
+const props = defineProps({ suiteId: { type: String, required: true } })
+const router = useRouter()
+const suite = ref(null)
+const selectedPart = ref('P1')
+const error = ref('')
+const message = ref('')
+const busy = ref(false)
+const complete = computed(() => suite.value?.status === 'completed')
+const selected = computed(() => suite.value?.slots.find(slot => slot.part === selectedPart.value))
+const canSubmitAll = computed(() => suite.value?.slots.every(slot => slot.payload))
+const percentage = computed(() => suite.value?.total > 0 ? Math.round(1000 * suite.value.correct / suite.value.total) / 10 : 0)
+const questionOffset = computed(() => {
+  const slots = suite.value?.slots || []
+  const index = slots.findIndex(slot => slot.part === selectedPart.value)
+  return slots.slice(0, Math.max(0, index)).reduce((offset, { payload }) => offset
+    + (payload?.questionOrder || []).reduce((sum, id) => sum + suiteDisplayQuestionCount(payload.questionDisplayMap?.[id]), 0), 0)
+})
+const drafts = new Map()
+const savedDrafts = new Map()
+let writeChain = Promise.resolve()
+let saveTimer
+let pollTimer
+let disposed = false
+let restarting = false
+let requestVersion = 0
+let reloadError = ''
+let startClock = null
+let restartKey
+
+const isLocked = slot => ['submitting', 'completed'].includes(slot.status)
+const answersFor = slot => drafts.get(slot.part)?.answers || savedDrafts.get(slot.part)?.answers || slot.answers || {}
+
+function slotLabel(slot) {
+  if (slot.status === 'completed') return '已判分'
+  if (slot.status === 'submitting') return '待核对回执'
+  if (slot.payload) return '可作答'
+  if (slot.error) return '加载失败'
+  return slot.status === 'pending' ? '等待加载' : '加载中'
+}
+
+function updateSuite(next) {
+  if (!next || disposed) return
+  suite.value = next
+  if (selected.value?.payload && !isLocked(selected.value) && startClock === null) startClock = performance.now()
+  clearTimeout(pollTimer)
+  if (next.slots.some(slot => !slot.error && ['pending', 'loading'].includes(slot.status))) {
+    pollTimer = setTimeout(() => void reload(), 1200)
+  }
+}
+
+async function reload({ resume = false } = {}) {
+  const version = ++requestVersion
+  try {
+    const next = await api.get(props.suiteId)
+    if (disposed || version !== requestVersion) return
+    if (reloadError && error.value === reloadError) error.value = ''
+    reloadError = ''
+    updateSuite(next)
+    if (resume && next.slots.some(slot => ['pending', 'loading'].includes(slot.status))) void retry()
+  } catch (failure) {
+    if (version !== requestVersion || disposed) return
+    reloadError = failure.message
+    if (!error.value) error.value = reloadError
+    if (suite.value) pollTimer = setTimeout(() => void reload(), 4000)
+  }
+}
+
+function captureClock(slot) {
+  const draft = drafts.get(slot.part) || savedDrafts.get(slot.part)
+  const base = draft?.durationMs ?? slot.durationMs ?? 0
+  const extra = startClock === null || isLocked(slot) ? 0 : Math.max(0, Math.round(performance.now() - startClock))
+  startClock = isLocked(slot) ? null : performance.now()
+  return base + extra
+}
+
+function rememberDraft(slot, answers) {
+  drafts.set(slot.part, { answers, durationMs: captureClock(slot) })
+}
+
+function edit(part, answers) {
+  const slot = selected.value
+  if (slot?.part !== part || isLocked(slot)) return
+  rememberDraft(slot, answers)
+  message.value = '正在保存作答…'
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => void flush(), 450)
+}
+
+function flush() {
+  clearTimeout(saveTimer)
+  writeChain = writeChain.then(async () => {
+    try {
+      for (const [part, draft] of drafts) {
+        await api.save(props.suiteId, part, draft.answers, draft.durationMs)
+        savedDrafts.set(part, draft)
+        if (drafts.get(part) === draft) drafts.delete(part)
+      }
+      message.value = '作答已保存在本机。'
+      return true
+    } catch (failure) {
+      error.value = failure.message
+      return false
+    }
+  })
+  return writeChain
+}
+
+function captureSelected() {
+  if (selected.value?.payload && !isLocked(selected.value) && startClock !== null) {
+    rememberDraft(selected.value, answersFor(selected.value))
+  }
+}
+
+async function selectPart(part) {
+  if (part === selectedPart.value) return
+  captureSelected()
+  selectedPart.value = part
+  startClock = selected.value?.payload && !isLocked(selected.value) ? performance.now() : null
+  await flush()
+}
+
+async function retry() {
+  error.value = ''
+  try {
+    await api.retry(props.suiteId)
+    await reload()
+  } catch (failure) {
+    error.value = failure.message
+  }
+}
+
+async function submit(part) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  clearTimeout(pollTimer)
+  ++requestVersion
+  try {
+    captureSelected()
+    if (!await flush()) return
+    const slot = suite.value.slots.find(item => item.part === part)
+    const next = await api.submit(props.suiteId, part, slot ? answersFor(slot) : null,
+      slot ? savedDrafts.get(part)?.durationMs ?? slot.durationMs ?? null : null)
+    startClock = null
+    updateSuite(next)
+  } catch (failure) {
+    error.value = failure.message
+    await reload()
+  } finally {
+    busy.value = false
+  }
+}
+
+async function restart() {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    restartKey ||= crypto.randomUUID()
+    const next = await api.restart(props.suiteId, restartKey)
+    restarting = true
+    await router.push({ name: 'OnlineReadingSuite', params: { suiteId: next.id } })
+  } catch (failure) {
+    error.value = failure.message
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(() => void reload({ resume: true }))
+onBeforeRouteLeave(async () => {
+  if (restarting) return true
+  if (busy.value) return false
+  captureSelected()
+  return flush()
+})
+onBeforeUnmount(() => {
+  disposed = true
+  clearTimeout(saveTimer)
+  clearTimeout(pollTimer)
+})
+</script>
+
+<style scoped>
+.runified.online-suite { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.online-suite__header, .online-suite__part-bar, .online-suite__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px clamp(14px, 3vw, 36px);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.online-suite__header h1 { margin: 3px 0 0; font-size: clamp(19px, 2vw, 26px); }
+.online-suite :is(p, nav) { margin: 0; }
+.online-suite__header p, .online-suite__part-bar span { color: var(--muted-ink); font-size: 13px; }
+.online-suite__actions, .online-suite__part-bar nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.online-suite__actions > *, .online-suite__part-bar button, .online-suite__placeholder button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 37px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--control-bg);
+  color: var(--ink);
+  text-decoration: none;
+}
+.online-suite__part-bar button[aria-current='true'] { border-color: var(--focus); background: var(--focus-soft); }
+.online-suite__placeholder { align-self: start; display: grid; justify-items: start; gap: 12px; padding: 24px; }
+.online-suite__footer { border-bottom: 0; border-top: 1px solid var(--line); }
+.online-suite__footer [role='alert'] { color: var(--danger); }
+.online-suite__actions button:disabled, .online-suite__part-bar button:disabled { opacity: .5; }
+
+@media (max-width: 760px) {
+  .runified.online-suite { height: auto; min-height: 100dvh; grid-template-rows: auto auto 1fr auto; }
+}
+</style>

@@ -20,7 +20,9 @@ import { createHandlers } from './handlers.js'
 function install() {
   const callbacks = new Map()
   let nextCallbackId = 1
-  const state = createSeedState(Date.now())
+  const urlParams = new URLSearchParams(window.location.search)
+  const jiufenCatalogDemo = urlParams.get('mockJiufen') === '1'
+  const state = createSeedState(Date.now(), { jiufenCatalogDemo })
 
   const transformCallback = (callback, once = false) => {
     const id = nextCallbackId
@@ -40,7 +42,9 @@ function install() {
   // reorders by index, so the mock sends in order with an increasing index.
   const host = {
     // ?mockCoach=card|cards|... seeds a coach thread (coach-scenarios.js); absent means empty.
-    coachScenario: new URLSearchParams(window.location.search).get('mockCoach') || '',
+    coachScenario: urlParams.get('mockCoach') || '',
+    jiufenCatalogDemo,
+    loadCoreVocabulary: async () => (await import('../../../assets/wordlists/ielts_core.json')).default,
     send(channel, index, message) {
       const callback = callbacks.get(channel?.id)
       if (callback) callback({ index, message })

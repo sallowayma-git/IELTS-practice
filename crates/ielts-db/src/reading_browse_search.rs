@@ -135,7 +135,7 @@ pub struct ReadingBrowseHit {
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
-struct Rank(u8, bool);
+struct Rank(bool, u8);
 
 struct Query {
     phrase: String,
@@ -219,7 +219,7 @@ impl Query {
                     Kind::QuestionGroup => 2,
                     _ => 1,
                 };
-                Some((Rank(weight, phrase), Reverse(position), segment, start, end))
+                Some((Rank(phrase, weight), Reverse(position), segment, start, end))
             })
             .max_by(|left, right| (&left.0, left.1).cmp(&(&right.0, right.1)))
             .map(|(rank, _, segment, start, end)| {
@@ -317,10 +317,13 @@ pub fn search_reading_browser(
             {
                 None
             }
-            _ if title_hit.is_some() || pdf_only => title_hit,
+            _ if pdf_only || matches!(title_hit.as_ref(), Some((Rank(true, _), _))) => title_hit,
             Some((_, document)) => query
                 .best(&id, &revision, &title, &document.segments)
-                .filter(|_| load_practice_asset_payload(conn, &id).is_ok()),
+                .filter(|(_, hit)| {
+                    hit.kind == Kind::Title || load_practice_asset_payload(conn, &id).is_ok()
+                })
+                .or(title_hit),
             None => load_practice_asset_payload(conn, &id)
                 .ok()
                 .and_then(|payload| {
@@ -330,7 +333,8 @@ pub fn search_reading_browser(
                             .map(IndexedSegment::from)
                             .collect();
                     query.best(&id, &revision, &title, &segments)
-                }),
+                })
+                .or(title_hit),
         };
         if let Some(hit) = hit {
             hits.push(hit);

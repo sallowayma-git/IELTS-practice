@@ -14,6 +14,12 @@ pub(super) struct Access {
     units: HashMap<String, String>,
 }
 
+impl Access {
+    pub(super) fn is_empty(&self) -> bool {
+        self.units.is_empty()
+    }
+}
+
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or_default()
 }
@@ -38,6 +44,8 @@ pub struct HotlistEntry {
     rank: u64,
     seven_day_report_total: Option<u64>,
     heat_band: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    average_accuracy: Option<f64>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -47,6 +55,12 @@ pub struct Entry {
     channel: String,
     parts: Vec<String>,
     available: bool,
+    #[serde(
+        rename = "averageAccuracy",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    average_accuracy: Option<f64>,
     #[serde(default)]
     albums: Vec<Album>,
     #[serde(default)]
@@ -83,6 +97,15 @@ fn parts(row: &Value) -> Vec<String> {
     labels.dedup();
     labels
 }
+
+fn average_accuracy(row: &Value) -> Option<f64> {
+    // Jiufen sends percentage points (72.44 means 72.44%).
+    row["averageAccuracy"]
+        .as_f64()
+        .filter(|percentage| (0.0..=100.0).contains(percentage))
+        .map(|percentage| percentage / 100.0)
+}
+
 pub(super) async fn fetch_catalog(
     session: &mut Option<super::service::Session>,
 ) -> Result<Catalog, String> {
@@ -317,6 +340,7 @@ fn merge_hotlist_slot(
             rank,
             seven_day_report_total: row["sevenDayReportTotal"].as_u64(),
             heat_band: row["heatBand"].as_str().map(str::to_owned),
+            average_accuracy: average_accuracy(row),
         });
     }
     Ok(())
@@ -343,6 +367,7 @@ fn merge_album(
                 channel: channel.into(),
                 parts: vec![],
                 available: false,
+                average_accuracy: None,
                 albums: vec![],
                 hotlist: vec![],
             });
@@ -350,6 +375,9 @@ fn merge_album(
         entry.parts.sort();
         entry.parts.dedup();
         entry.available |= available;
+        if entry.average_accuracy.is_none() {
+            entry.average_accuracy = average_accuracy(u);
+        }
         let title = text(album, "title").trim();
         if !title.is_empty() && !entry.albums.iter().any(|a| a.id == album_id) {
             entry.albums.push(Album {

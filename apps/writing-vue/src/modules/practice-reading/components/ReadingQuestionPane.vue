@@ -3,11 +3,11 @@
     <slot name="review-tools" />
     <div id="question-groups">
       <article
-        v-for="group in payload.questionGroups"
+        v-for="(group, index) in payload.questionGroups"
         :key="group.groupId"
         class="unified-group question-group"
         :data-group-id="group.groupId"
-        :data-question-group-id="group.groupId"
+        :data-question-group-id="readingSearchId(group.groupId, index)"
         :data-question-ids="(group.questionIds || []).join(',')"
         :data-group-kind="group.kind"
         :data-allow-option-reuse="group.allowOptionReuse === true ? 'true' : null"
@@ -79,6 +79,8 @@
 </template>
 
 <script setup>
+import { readingSearchId } from '../readingSearchFocus.js'
+
 defineProps({
   payload: { type: Object, required: true },
   isMemorizeMode: { type: Boolean, default: false },

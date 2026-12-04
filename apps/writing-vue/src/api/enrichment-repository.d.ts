@@ -52,7 +52,8 @@ export function revalidateAnnotations(
 export function lookupDictionary(term: string): Promise<{ entry?: Record<string, unknown> | null }>
 export function upsertVocab(cmd: Record<string, unknown>): Promise<{ item?: unknown }>
 export function listVocab(limit?: number, offset?: number): Promise<unknown>
-export function reviewVocab(itemId: string, grade: unknown): Promise<unknown>
+export function deleteVocab(id: string): Promise<boolean>
+export function reviewVocab(itemId: string, grade: unknown, intraGrades?: number[] | null, listId?: string | null, requestId?: string | null): Promise<unknown>
 export function ensureCoachThread(cmd: Record<string, unknown>): Promise<unknown>
 export function listCoachMessages(
   threadId: string,

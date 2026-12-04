@@ -282,6 +282,12 @@ fn migrations() -> &'static [Migration] {
                 sql: include_str!("../../migrations/0043_reading_suite_workflow.sql"),
                 rebuilds: None,
             },
+            Migration {
+                version: 44,
+                name: "remote_reading_suites",
+                sql: include_str!("../../migrations/0044_remote_reading_suites.sql"),
+                rebuilds: None,
+            },
         ]
     })
 }
@@ -545,7 +551,7 @@ mod tests {
             interval_days,repetitions,0,0,lapses,due_at,last_reviewed_at FROM vocabulary_review_state ORDER BY item_id");
         let trigger: String = conn.query_row("SELECT sql FROM sqlite_master WHERE name='trg_delete_gate_vocabulary_review_state'",
             [], |row| row.get(0)).unwrap();
-        assert_eq!(migrate(&mut conn).unwrap(), vec![36, 37, 38, 39, 40, 41, 42, 43]);
+        assert_eq!(migrate(&mut conn).unwrap(), vec![36, 37, 38, 39, 40, 41, 42, 43, 44]);
         assert_eq!(rows(&conn,"SELECT * FROM vocabulary_review_state ORDER BY item_id"), expected);
         assert_eq!(rows(&conn,"SELECT * FROM vocabulary_items ORDER BY id"), words);
         assert_eq!(conn.query_row("SELECT sql FROM sqlite_master WHERE name='trg_delete_gate_vocabulary_review_state'",
@@ -666,7 +672,7 @@ mod tests {
              PRAGMA foreign_keys = ON;",
         )
         .unwrap();
-        assert_eq!(migrate(&mut conn).unwrap(), vec![36, 37, 38, 39, 40, 41, 42, 43]);
+        assert_eq!(migrate(&mut conn).unwrap(), vec![36, 37, 38, 39, 40, 41, 42, 43, 44]);
         let left: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM sqlite_master WHERE sql LIKE '%coach_outcome_links%'",
@@ -1061,7 +1067,7 @@ mod tests {
         })
         .unwrap();
 
-        assert_eq!(migrate(&mut conn).unwrap(), vec![39, 40, 41, 42, 43]);
+        assert_eq!(migrate(&mut conn).unwrap(), vec![39, 40, 41, 42, 43, 44]);
         assert_eq!(current_version(&conn).unwrap(), latest_version());
         assert_eq!(foreign_key_check_count(&conn), 0);
     }

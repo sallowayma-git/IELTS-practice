@@ -1,6 +1,9 @@
 //! Settings + secret-ref commands (Phase 4).
 //! Secrets go to vault; SQLite stores refs only.
 
+use ielts_db::vocab::progress::{
+    acknowledge_reading_import, is_reading_import_id, READING_IMPORT_INBOX,
+};
 use ielts_domain::dto::{
     CommandResponse, SecretRef, SetSecretCommand, SettingEntry, UpsertSettingCommand,
 };
@@ -44,7 +47,9 @@ const MAX_SETTING_KEY_CHARS: usize = 200;
 /// The host's allow-list for interface writes. Pure, so it is unit-tested.
 pub(crate) fn check_webview_setting(namespace: &str, key: &str) -> Result<(), String> {
     if !WEBVIEW_WRITABLE_NAMESPACES.contains(&namespace) {
-        return Err(format!("setting namespace {namespace:?} is not writable from the interface"));
+        return Err(format!(
+            "setting namespace {namespace:?} is not writable from the interface"
+        ));
     }
     if key.trim().is_empty() || key.chars().count() > MAX_SETTING_KEY_CHARS {
         return Err("setting key must be 1-200 characters".into());
@@ -55,12 +60,79 @@ pub(crate) fn check_webview_setting(namespace: &str, key: &str) -> Result<(), St
     Ok(())
 }
 
+const HISTORY_WIDGETS: &[&str] = &[
+    "reading-trend",
+    "writing-trend",
+    "writing-radar",
+    "writing-criteria",
+    "question-mix",
+    "score-trends",
+    "practice-rhythm",
+    "recent-performance",
+    "review-priority",
+];
+
+/// Widget settings are written as one row so order and widths commit together.
+fn validate_history_widgets(value: &serde_json::Value) -> Result<(), &'static str> {
+    if !matches!(
+        value.get("limit").and_then(|limit| limit.as_u64()),
+        Some(5 | 15 | 30)
+    ) {
+        return Err("trend range must be 5, 15 or 30");
+    }
+    let widgets = value
+        .get("widgets")
+        .and_then(|widgets| widgets.as_array())
+        .ok_or("widgets must be a list")?;
+    let mut seen = std::collections::HashSet::new();
+    for widget in widgets {
+        let id = widget
+            .get("id")
+            .and_then(|id| id.as_str())
+            .filter(|id| HISTORY_WIDGETS.contains(id))
+            .ok_or("unknown history widget")?;
+        if id == "score-trends" {
+            let activities = widget
+                .get("activities")
+                .and_then(|value| value.as_array())
+                .filter(|values| (1..=3).contains(&values.len()))
+                .ok_or("select at least one trend subject")?;
+            let mut subjects = std::collections::HashSet::new();
+            for activity in activities {
+                if !matches!(activity.as_str(), Some("reading" | "listening" | "writing"))
+                    || !subjects.insert(activity.as_str())
+                {
+                    return Err("trend subjects must be unique IELTS subjects");
+                }
+            }
+        }
+        if !seen.insert(id) {
+            return Err("each history widget may appear only once");
+        }
+        if !matches!(
+            widget.get("width").and_then(|width| width.as_str()),
+            Some("standard" | "wide")
+        ) {
+            return Err("widget width must be standard or wide");
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn upsert_setting(
     db: State<'_, AppDb>,
     cmd: UpsertSettingCommand,
 ) -> CommandResponse<SettingEntry> {
-    if let Err(message) = check_webview_setting(&cmd.namespace, &cmd.key) {
+    let acknowledge = cmd.namespace == READING_IMPORT_INBOX
+        && cmd.value.is_null()
+        && is_reading_import_id(&cmd.key);
+    let permission = if acknowledge {
+        Ok(())
+    } else {
+        check_webview_setting(&cmd.namespace, &cmd.key)
+    };
+    if let Err(message) = permission {
         return CommandResponse::failure(ErrorEnvelope {
             code: "settings.forbidden".into(),
             message,
@@ -69,8 +141,24 @@ pub fn upsert_setting(
             cause_id: None,
         });
     }
-    match db.with_conn(|conn| ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value))
-    {
+    if cmd.namespace == "frontend-preferences" && cmd.key == "history-widgets" {
+        if let Err(message) = validate_history_widgets(&cmd.value) {
+            return CommandResponse::failure(ErrorEnvelope {
+                code: "settings.invalid_history_widgets".into(),
+                message: message.into(),
+                retryable: false,
+                context: None,
+                cause_id: None,
+            });
+        }
+    }
+    match db.with_conn(|conn| {
+        if acknowledge {
+            acknowledge_reading_import(conn, &cmd.key)
+        } else {
+            ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)
+        }
+    }) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_db_err(e)),
     }
@@ -116,6 +204,48 @@ pub fn delete_secret(
 #[cfg(test)]
 mod tests {
     use super::check_webview_setting;
+
+    #[test]
+    fn history_widget_layout_validates_shape_and_unique_ids() {
+        use serde_json::json;
+        let radar = json!({"id": "writing-radar", "width": "wide"});
+        let trend = json!({"id": "reading-trend", "width": "standard"});
+        assert!(
+            super::validate_history_widgets(&json!({"limit": 30, "widgets": [radar, trend]}))
+                .is_ok()
+        );
+        assert!(super::validate_history_widgets(&json!({"limit": 5, "widgets": []})).is_ok());
+        for layout in [
+            json!({"limit": 7, "widgets": []}),
+            json!({"limit": 15, "widgets": {}}),
+            json!({"limit": 15, "widgets": [radar, radar]}),
+            json!({"limit": 15, "widgets": [{"id": "unknown", "width": "wide"}]}),
+            json!({"limit": 15, "widgets": [{"id": "writing-radar", "width": "half"}]}),
+        ] {
+            assert!(
+                super::validate_history_widgets(&layout).is_err(),
+                "{layout}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_combined_trend_requires_unique_supported_subjects() {
+        use serde_json::json;
+        for (activities, valid) in [
+            (json!(["reading", "listening", "writing"]), true),
+            (json!(["writing"]), true),
+            (json!([]), false),
+            (json!(["reading", "reading"]), false),
+            (json!(["speaking"]), false),
+        ] {
+            let layout = json!({"limit": 15, "widgets": [
+                {"id": "score-trends", "width": "wide", "activities": activities},
+                {"id": "review-priority", "width": "standard"}
+            ]});
+            assert_eq!(super::validate_history_widgets(&layout).is_ok(), valid);
+        }
+    }
 
     #[test]
     fn the_interface_may_write_only_its_own_namespaces() {

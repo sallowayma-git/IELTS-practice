@@ -28,6 +28,8 @@ fn authorizes_only_a_new_material_request_explicit_in_this_turn() {
         ("What about the next one?", None),
         ("Could you give me more detail on this question?", None),
         ("Can you find another question in this passage?", None),
+        ("Give me another question using the same passage.", None),
+        ("Can you give me another exercise with this text?", None),
         ("Show me more questions from the next paragraph.", None),
         (
             "Can you recommend a different technique to answer question 14?",

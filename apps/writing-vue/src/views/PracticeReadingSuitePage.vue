@@ -8,7 +8,7 @@
       </div>
       <div class="suite-actions">
         <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">整套复盘</router-link>
-        <router-link class="btn btn-secondary" to="/library">返回练习库</router-link>
+        <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
         <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite">
           {{ loading ? '同步中' : '刷新' }}
         </button>
@@ -24,7 +24,7 @@
 
     <div v-else-if="!suite && !error" class="surface suite-empty-state" role="status">
       <p>这份套题记录已不可用。</p>
-      <router-link class="btn btn-secondary" to="/library">返回练习库</router-link>
+      <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
     </div>
 
     <section v-if="!loading && suite" class="suite-workspace">
@@ -110,6 +110,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { useRouter } from 'vue-router'
 import { practiceReadingSuite } from '@/api/practice-client.js'
 import { suiteWorkflow } from '@/api/suite-workflow.js'
