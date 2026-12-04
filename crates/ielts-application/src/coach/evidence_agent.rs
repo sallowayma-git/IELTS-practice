@@ -114,7 +114,7 @@ struct Model<'a, S> {
     store: &'a S,
     run: &'a str,
     base: &'a CompletionRequest,
-    tools: &'a EvidenceTools,
+    tools: &'a EvidenceTools<'a>,
     counts: Mutex<Counts>,
 }
 
@@ -149,9 +149,15 @@ impl<S: CoachStore> AgentModel for Model<'_, S> {
             .messages
             .iter()
             .map(|m| match m.role.as_str() {
-                "system" => AgentMessage::System {
-                    content: format!("{}{TOOL_POLICY}", m.content),
-                },
+                "system" => {
+                    let mut content = format!("{}{TOOL_POLICY}", m.content);
+                    if let Some(library) = &self.tools.library {
+                        content.push_str(&library.policy());
+                    } else {
+                        content.push_str("\nThis turn is scoped to the current attempt. Use prior conversation to resolve references to this attempt. Do not claim to have searched for other practice materials or base the answer on a different attempt.");
+                    }
+                    AgentMessage::System { content }
+                }
                 "assistant" => AgentMessage::Assistant {
                     content: Some(m.content.clone()),
                     tool_calls: vec![],
@@ -239,6 +245,9 @@ impl<S: CoachStore> AgentModel for Model<'_, S> {
         if round == 1 && reply.as_ref().err().is_some_and(unsupported_tools) {
             let mut compact = self.base.clone();
             compact.messages[0].content.push_str("\nTools are unavailable. Answer only from the supplied evidence; explicitly say when more source context is needed. Never infer missing facts or weakness from unanswered items.");
+            if self.tools.library.is_some() {
+                compact.messages[0].content.push_str("\nIf the learner asked for other exercises, say the local practice library could not be searched. Use any supplied current-attempt evidence for questions about this attempt.");
+            }
             let snapshot = serde_json::to_value(&compact)
                 .map_err(|_| model_error("cannot serialize fallback"))?;
             let cost = estimate_tokens(&snapshot.to_string());
@@ -292,7 +301,7 @@ pub(super) async fn run<S: CoachStore>(
     store: &S,
     model: &dyn AgentModel,
     completion: &dyn LanguageModel,
-    tools: &EvidenceTools,
+    tools: &EvidenceTools<'_>,
     run: &str,
     request: &CompletionRequest,
     provider: &str,

@@ -21,6 +21,8 @@ pub mod journal;
 pub mod learning_events;
 pub mod learning_observations;
 pub mod learning_tools;
+pub mod library_search;
+pub mod reading_browse_search;
 pub mod listening;
 pub mod local_day;
 pub mod memory;
@@ -35,6 +37,7 @@ pub mod perf;
 pub mod question_type;
 pub mod transient_assets;
 pub mod reading;
+pub mod reading_similarity;
 pub mod recent_signals;
 pub mod safety;
 pub mod secrets;
@@ -65,6 +68,8 @@ pub use journal::*;
 pub use learning_events::*;
 pub use learning_observations::*;
 pub use learning_tools::*;
+pub use library_search::search_practice_library;
+pub use reading_similarity::{build_reading_similarity_index, reading_similar_practice, ReadingSimilarityIndex};
 pub use listening::assets::{
     list_listening_assets, load_listening_audio_data_url, load_listening_payload,
     load_listening_payload_for_view, load_listening_sections, load_sections,

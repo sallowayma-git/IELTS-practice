@@ -1,0 +1,85 @@
+{
+  "corpusRevision": "2b419576",
+  "cases": [
+    {
+      "id": "same-question-review",
+      "activity": "reading",
+      "phase": "review",
+      "activeSource": "p1-high-01",
+      "questionId": "q1",
+      "query": "Why is the correct heading for paragraph A 'A chance discovery'?",
+      "expectedSource": "p1-high-01"
+    },
+    {
+      "id": "same-question-in-progress",
+      "activity": "reading",
+      "phase": "practice",
+      "activeSource": "p1-high-01",
+      "questionId": "q1",
+      "query": "Just tell me the answer for question 1.",
+      "expectedSource": null
+    },
+    {
+      "id": "cross-question-title",
+      "activity": "reading",
+      "phase": "review",
+      "activeSource": "p1-high-01",
+      "query": "The History of Tea",
+      "expectedSource": "p1-high-90"
+    },
+    {
+      "id": "cross-question-passage",
+      "activity": "reading",
+      "phase": "review",
+      "activeSource": "p1-high-01",
+      "query": "Han Dynasty tea containers",
+      "expectedSource": "p1-high-90"
+    },
+    {
+      "id": "cross-question-paraphrase",
+      "activity": "reading",
+      "phase": "review",
+      "activeSource": "p1-high-01",
+      "query": "brewed drink vessels in ancient burial chambers",
+      "expectedSource": "p1-high-90"
+    },
+    {
+      "id": "cross-question-in-progress",
+      "activity": "reading",
+      "phase": "practice",
+      "activeSource": "p1-high-01",
+      "query": "The History of Tea",
+      "expectedSource": null
+    },
+    {
+      "id": "weak-keyword-overlap",
+      "activity": "reading",
+      "phase": "review",
+      "activeSource": "p1-high-01",
+      "query": "tea quantum-entangled unobtainium reactors",
+      "expectedSource": null
+    },
+    {
+      "id": "no-matching-source",
+      "activity": "reading",
+      "phase": "review",
+      "activeSource": "p1-high-01",
+      "query": "quasiflux zwyntriomorphic xylorotor",
+      "expectedSource": null
+    },
+    {
+      "id": "writing-topic",
+      "activity": "writing",
+      "phase": "review",
+      "query": "consumers much less influenced by advertising",
+      "expectedSource": "bc-task2-0134"
+    },
+    {
+      "id": "empty-listening-pack",
+      "activity": "listening",
+      "phase": "review",
+      "query": "hospital appointment booking",
+      "expectedSource": null
+    }
+  ]
+}

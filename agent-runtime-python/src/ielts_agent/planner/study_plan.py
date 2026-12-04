@@ -253,7 +253,7 @@ class StudyPlannerOrchestrator:
                         avoidAssetIds=list(need.avoid_asset_ids),
                         reasonCodes=list(need.reason_codes),
                     ),
-                    whyText=self._why_text(need, uncertainty, planner_input),
+                    whyText=self._why_text(need),
                     estimatedMinutes=estimate,
                     questionKind=self._question_kind_for(need.skill_key),
                 )
@@ -399,32 +399,32 @@ class StudyPlannerOrchestrator:
         return QuestionKind.COACH_DRILL
 
     @staticmethod
-    def _why_text(
-        need: SkillReviewNeed,
-        uncertainty: dict[str, float],
-        planner_input: PlannerInput,
-    ) -> str:
-        """Deterministic, human-readable reason for one plan item.
+    def _why_text(need: SkillReviewNeed) -> str:
+        """Explain the host's review reason and the chosen probe to the learner."""
+        evidence = ""
+        if need.evidence_count:
+            evidence = f"这项技能有 {need.evidence_count} 条练习记录"
+            if need.distinct_asset_count:
+                evidence += f"，来自 {need.distinct_asset_count} 份材料"
+            evidence += "，"
 
-        Composed only from factual fields (priority, uncertainty, due_at,
-        target_date). Never invents a numeric fact or profile. Bounded length
-        so it fits the type's 2KB cap.
-        """
-        unc = uncertainty.get(need.skill_key, 0.0)
-        parts = [
-            f"skill={need.skill_key}",
-            f"priority={need.priority:.3f}",
-            f"band={need.priority_band}",
-            f"probe={need.preferred_probe.value}",
-        ]
-        if unc > 0.0:
-            parts.append(f"uncertainty={unc:.2f}")
-        if need.reason_codes:
-            parts.append("reasons=" + ",".join(need.reason_codes[:4]))
-        if planner_input.target_date:
-            parts.append(f"target={planner_input.target_date}")
-        # Deterministic, semicolon-joined, no natural-language invention.
-        return "schedule:" + ";".join(parts)
+        reasons = (
+            ("insufficient_evidence", "目前的记录还不足以判断掌握程度"),
+            ("recent_errors", "最近的练习中出现过错误"),
+            ("low_mastery_estimate", "现有记录提示这项技能还需要巩固"),
+            ("high_uncertainty", "目前还难以判断你能否稳定运用这项技能"),
+            ("review_due", "已到复习时间"),
+        )
+        reason = next((text for code, text in reasons if code in need.reason_codes),
+                      "这次复习可以检验你能否稳定运用这项技能")
+        action = {
+            SkillProbeKind.NOVEL_ITEM: "换一道同类新题，做完后核对思路。",
+            SkillProbeKind.SAME_ITEM_RETENTION: "再做一次之前的练习，核对这次能否独立完成。",
+            SkillProbeKind.CONTRASTIVE_PAIR: "做一组对照题，说出两题的判断依据有何不同。",
+            SkillProbeKind.COACH_MICRO_DRILL: "跟教练做一道短练习，边做边说明判断依据。",
+            SkillProbeKind.WRITING_REWRITE: "选一段自己的作文，围绕这项技能改写，再对照两版。",
+        }[need.preferred_probe]
+        return f"{evidence}{reason}。{action}"
 
     # --- host calls (no-write-bypass) ------------------------------------
 

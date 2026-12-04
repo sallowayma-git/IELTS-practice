@@ -20,6 +20,11 @@ export async function listReadingAssets() {
   }
 }
 
+export async function searchReadingLibrary(query) {
+  const response = await invokeCommand('reading_search_library', { query })
+  return unwrapCommandResponse(response, 'reading_search_library')
+}
+
 export async function getReadingAssetPayload(assetId) {
   const normalizedAssetId = String(assetId || '').trim()
   if (!normalizedAssetId) {
