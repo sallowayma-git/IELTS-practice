@@ -85,6 +85,7 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
       : unref(options.suiteTimerSource)
     return normalizeSuiteTimerState(source)
   })
+  const suiteTimerReady = computed(() => runtimeTimer.value?.source === 'suite')
   const timerDisplaySeconds = computed(() => {
     const timer = runtimeTimer.value ?? suiteTimerState.value
     if (timer?.mode === 'countdown' && timer.limitSeconds != null) {
@@ -103,20 +104,24 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
     }
   }
 
-  function applySuiteTimerState() {
+  function applySuiteTimerState(elapsedMs?: number, resume = false) {
     const timer = suiteTimerState.value
-    if (!activeSuiteSessionId.value || !timer) return
-    applyPracticeTimerState(timer)
+    if (!enabled.value || !activeSuiteSessionId.value || !timer) return
+    if (typeof elapsedMs === 'number' && Number.isFinite(elapsedMs)) {
+      elapsedSeconds.value = Math.max(0, Math.floor(elapsedMs / 1000))
+    }
+    applyPracticeTimerState(timer, resume)
   }
 
-  function applyPracticeTimerState(value: unknown) {
+  function applyPracticeTimerState(value: unknown, resume = false) {
     if (!enabled.value) return false
     const timer = normalizeSuiteTimerState(value)
     if (!timer) return false
     runtimeTimer.value = { ...timer }
     startedAt.value = new Date(timer.anchorMs).toISOString()
     timerRunning.value = timer.running && !reviewMode.value
-    void refreshFromRust()
+    if (resume && !reviewMode.value) startPracticeTimer()
+    else void refreshFromRust()
     return true
   }
 
@@ -227,7 +232,7 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
   watch(enabled, (active) => { if (!active) stopPracticeTimer() }, { flush: 'sync' })
 
   return {
-    elapsedSeconds, timerRunning, timerExpired, startedAt, suiteTimerState, timerDisplaySeconds, formattedTimer,
+    elapsedSeconds, timerRunning, timerExpired, startedAt, suiteTimerState, suiteTimerReady, timerDisplaySeconds, formattedTimer,
     applySuiteTimerState, applyPracticeTimerState, getPracticeTimerSnapshot, resolvePracticeTiming, startPracticeTimer,
     stopPracticeTimer, toggleTimer, resetPracticeTimerClock, setPracticeTimerElapsedSeconds
   }

@@ -231,7 +231,10 @@ def main():
                 assert_bounded(name, geometry)
                 assert_options(name, geometry)
                 assert_painted_surfaces(name, geometry)
-                page.screenshot(path=str(REPORT_DIR / f"reading-suite-selector-{name}-current.png"))
+                page.locator('#suite-mode-selector-modal').evaluate(
+                    "async modal => { await Promise.all(modal.getAnimations({ subtree: true }).map(animation => animation.finished)); }"
+                )
+                page.screenshot(path=str(REPORT_DIR / f"reading-suite-selector-{name}-current.png"), animations="disabled")
 
                 close = page.get_by_role('button', name='关闭组卷', exact=True)
                 close.focus()

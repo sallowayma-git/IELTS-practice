@@ -90,6 +90,8 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         else:
             for index in range(3):
                 wait_part(index + 1)
+                if index > 0:
+                    require(driver.script("return document.querySelector('#float-prev-btn')?.disabled"), f'{mode}: an unfinished suite can navigate back to a submitted passage')
                 before_submit = driver.script("return location.hash")
                 if mode == 'stationary' and index in (0,2):
                     native_name, letters = ('q11',['C','E','G']) if index==0 else ('q12_40',['A','D','E'])

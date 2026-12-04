@@ -11,7 +11,7 @@
     <UnifiedExamHeader
       :title="pageTitle"
       :subtitle="headerSummary"
-      :show-timer="Boolean(payload) && (!activeSuiteSessionId || examReady) && !unavailableVersion && !materialMode && !vocabularySourceMode"
+      :show-timer="Boolean(payload) && (!activeSuiteSessionId || examReady && (!suiteSession?.workflow || suiteTimerReady)) && !unavailableVersion && !materialMode && !vocabularySourceMode"
       :timer-text="embeddedSuiteReview && submission ? formatDuration(submission.duration) : formattedTimer"
       :timer-running="timerRunning"
       :review-mode="reviewMode"
@@ -195,8 +195,7 @@
     <p v-if="loading || localRecordLoading" class="runified-status" role="status" aria-live="polite" aria-busy="true">正在加载阅读内容…</p>
     <p v-else-if="!asset && !error" class="runified-status" role="status">未找到阅读题目，返回练习库重新选择资源。</p>
 
-    <div v-if="suiteSession?.workflow && !timerRunning && !reviewMode && examReady && !loading
-      && !suiteSwitchAssetId && route.query.suiteContinue !== '1' && route.query.suiteStart !== '1'" class="suite-pause-cover" role="status">
+    <div v-if="suiteSession?.workflow && suiteTimerReady && !timerRunning && !reviewMode && examReady && !loading" class="suite-pause-cover" role="status">
       <strong>{{ timerExpired ? '答题时间已到' : '练习已暂停' }}</strong>
       <p>{{ timerExpired ? '作答已锁定，请提交整套试卷。提交失败可在这里重试。' : '暂停期间不计时，作答已保留。' }}</p>
       <button class="btn btn-primary" :disabled="submitting" @click="timerExpired ? submitAnswers() : toggleTimer()">{{ timerExpired ? '提交整套试卷' : '继续作答' }}</button>
@@ -306,8 +305,8 @@
         />
         <SuitePassageNav
           v-if="activeSuiteSessionId"
-          :can-prev="canNavigateSuiteReviewPrev"
-          :can-next="canNavigateSuiteReviewNext"
+          :can-prev="canNavigateSuitePassagePrev"
+          :can-next="canNavigateSuitePassageNext"
           @navigate="navigateSuitePassage"
         />
       </ReadingQuestionPane>
@@ -942,10 +941,9 @@ watch(
   { flush: 'post' }
 )
 const {
-  elapsedSeconds,
   timerRunning,
   timerExpired,
-  suiteTimerState,
+  suiteTimerReady,
   formattedTimer,
   applySuiteTimerState,
   applyPracticeTimerState,
@@ -1220,11 +1218,12 @@ const currentSuitePassageIndex = computed(() => {
     || String(entry?.examId || '').trim() === currentAssetId
   ))
 })
-const canNavigateSuiteReviewPrev = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value - 1], currentSuitePassageIndex.value - 1))
-const canNavigateSuiteReviewNext = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value + 1], currentSuitePassageIndex.value + 1))
+const canSwitchSuiteParts = computed(() => suiteSession.value?.status === 'completed' || suiteSession.value?.flowMode === 'simulation')
+const canNavigateSuitePassagePrev = computed(() => canSwitchSuiteParts.value
+  && canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value - 1], currentSuitePassageIndex.value - 1))
+const canNavigateSuitePassageNext = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value + 1], currentSuitePassageIndex.value + 1))
 const suitePartSummaries = computed(() => {
   if (!activeSuiteSessionId.value || !suiteSequence.value.length) return null
-  const canSwitch = suiteSession.value.status === 'completed' || suiteSession.value.flowMode === 'simulation'
   const summaries = {}
   suiteSequence.value.forEach((entry, index) => {
     const sessionId = String(entry?.sessionId || entry?.attemptId || '').trim()
@@ -1234,7 +1233,7 @@ const suitePartSummaries = computed(() => {
       answeredCount: passage?.answeredCount ?? (entry?.status === 'submitted' ? (total ?? 0) : 0),
       total: total ?? undefined,
       displayMap: props.reviewDisplayMaps?.[index] || passage?.displayMap,
-      link: canSwitch && canOpenSuiteEntry(entry, index) && (entry.status !== 'submitted' || sessionId)
+      link: canSwitchSuiteParts.value && canOpenSuiteEntry(entry, index) && (entry.status !== 'submitted' || sessionId)
         ? { assetId: entry.assetId, sessionId: entry.status === 'submitted' ? sessionId : null, index }
         : null
     }
@@ -1637,11 +1636,8 @@ async function loadAsset() {
     if (!isCurrent()) return
     examReady.value = true
     loadReadingNotes()
-    if (suiteSession.value) {
-      const elapsedMs = suiteSession.value.workflow?.elapsedMs
-      if (Number.isFinite(elapsedMs)) elapsedSeconds.value = Math.floor(elapsedMs / 1000)
-      applySuiteTimerState()
-    } else if (restoredTimer) applyPracticeTimerState(restoredTimer)
+    if (suiteSession.value && !suiteSession.value.workflow) applySuiteTimerState()
+    else if (!suiteSession.value && restoredTimer) applyPracticeTimerState(restoredTimer)
   } catch (loadError) {
     if (!isCurrent()) return
     console.error('加载阅读资源失败:', loadError)
@@ -1672,12 +1668,15 @@ async function loadAsset() {
     const questionId = readRouteQueryValue('question')
     if (activeSuiteSessionId.value && questionId) void scrollToQuestion(questionId)
     applyMemorizeStudyLayer()
+    const resumeSuite = route.query.suiteContinue === '1' || route.query.suiteStart === '1'
+    if (suiteSession.value?.workflow) {
+      applySuiteTimerState(suiteSession.value.workflow.elapsedMs, resumeSuite && !readOnlyMode.value)
+    }
     if (readOnlyMode.value) {
       setPracticeTimerElapsedSeconds(Math.max(0, Number(submission.value?.duration || 0)))
       setReadOnlyDomControls(true)
     } else if (suiteSession.value?.workflow) {
-      if (route.query.suiteContinue === '1' || route.query.suiteStart === '1') {
-        startPracticeTimer()
+      if (resumeSuite) {
         const repeated = route.query.suiteStart === '1'
           ? String(route.query.suiteRepeated || '').split(',').filter(category => /^P[1-3]$/.test(category))
           : []
@@ -2102,6 +2101,7 @@ function snapshotSubmission() { return modeFlow.snapshotSubmission() }
 function clearSubmissionSnapshot() { return modeFlow.clearSubmissionSnapshot() }
 function clearEndlessTimer() { return modeFlow.clearEndlessTimer() }
 function navigateSuitePassage(direction) {
+  if (!(direction === 'prev' ? canNavigateSuitePassagePrev.value : canNavigateSuitePassageNext.value)) return
   const entry = suiteSequence.value[currentSuitePassageIndex.value + (direction === 'prev' ? -1 : 1)]
   if (entry) return openSuitePart({ assetId: entry.assetId, sessionId: entry.status === 'submitted' ? entry.attemptId : null })
 }
