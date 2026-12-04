@@ -11,7 +11,7 @@
     <UnifiedExamHeader
       :title="pageTitle"
       :subtitle="headerSummary"
-      :show-timer="Boolean(payload) && !unavailableVersion && !materialMode && !vocabularySourceMode"
+      :show-timer="Boolean(payload) && (!activeSuiteSessionId || examReady) && !unavailableVersion && !materialMode && !vocabularySourceMode"
       :timer-text="embeddedSuiteReview && submission ? formatDuration(submission.duration) : formattedTimer"
       :timer-running="timerRunning"
       :review-mode="reviewMode"
@@ -195,7 +195,8 @@
     <p v-if="loading || localRecordLoading" class="runified-status" role="status" aria-live="polite" aria-busy="true">正在加载阅读内容…</p>
     <p v-else-if="!asset && !error" class="runified-status" role="status">未找到阅读题目，返回练习库重新选择资源。</p>
 
-    <div v-if="suiteSession?.workflow && !timerRunning && !reviewMode && examReady && !loading" class="suite-pause-cover" role="status">
+    <div v-if="suiteSession?.workflow && !timerRunning && !reviewMode && examReady && !loading
+      && !suiteSwitchAssetId && route.query.suiteContinue !== '1' && route.query.suiteStart !== '1'" class="suite-pause-cover" role="status">
       <strong>{{ timerExpired ? '答题时间已到' : '练习已暂停' }}</strong>
       <p>{{ timerExpired ? '作答已锁定，请提交整套试卷。提交失败可在这里重试。' : '暂停期间不计时，作答已保留。' }}</p>
       <button class="btn btn-primary" :disabled="submitting" @click="timerExpired ? submitAnswers() : toggleTimer()">{{ timerExpired ? '提交整套试卷' : '继续作答' }}</button>
@@ -207,7 +208,7 @@
       ref="shellRef"
       class="shell"
       :class="{ 'review-mode': reviewMode, 'memorize-mode': isMemorizeMode }"
-      :inert="(!materialMode && !examReady) || (suiteSession?.workflow && !timerRunning && !reviewMode) ? true : undefined"
+      :inert="(!materialMode && !examReady) || suiteSwitchAssetId || (suiteSession?.workflow && !timerRunning && !reviewMode) ? true : undefined"
       data-practice-reading-page
       @click="handleWorkspaceClick"
       @keydown="handleWorkspaceKeydown"
@@ -307,7 +308,7 @@
           v-if="activeSuiteSessionId"
           :can-prev="canNavigateSuiteReviewPrev"
           :can-next="canNavigateSuiteReviewNext"
-          @navigate="navigateSuiteReview"
+          @navigate="navigateSuitePassage"
         />
       </ReadingQuestionPane>
     </div>
@@ -587,6 +588,7 @@ const attemptReviewError = ref('')
 const attemptReviewContent = ref('')
 const attemptReviewToolCalls = ref([])
 const suiteSession = ref(null)
+const suiteSwitchAssetId = ref('')
 const interactionCount = ref(0)
 const endlessCountdown = ref(0)
 const endlessNextAssetId = ref('')
@@ -743,7 +745,13 @@ let tauriAttemptId = ''
 let nativeControls = null
 const draftQueue = useDraftSaveQueue(writeTauriDraft)
 const { error: draftError, saving: draftSaving } = draftQueue
-useDraftLeaveGuard(async () => {
+function isSavedSuiteSwitch(to) {
+  return Boolean(suiteSwitchAssetId.value && to?.params?.assetId === suiteSwitchAssetId.value
+    && to.query.suiteSessionId === activeSuiteSessionId.value)
+}
+useDraftLeaveGuard(async (to) => {
+  if (isSavedSuiteSwitch(to)) return true
+  if (suiteSwitchAssetId.value && to) return false
   if (props.embeddedSuiteReview || suiteSession.value?.status === 'completed') return true
   if (!canWriteDraft()) return
   if (submitting.value) return false
@@ -753,8 +761,8 @@ useDraftLeaveGuard(async () => {
   const saved = await (activeSuiteSessionId.value || tauriAttemptId ? draftQueue.save() : draftQueue.flush())
   if (!saved && wasRunning) startPracticeTimer()
   return saved
-}, (to, from) => to.path !== from.path ||
-  ['mode', 'practiceMode', 'suiteSessionId', 'draftAttemptId'].some(key => to.query[key] !== from.query[key]))
+}, (to, from) => !isSavedSuiteSwitch(to) && (to.path !== from.path ||
+  ['mode', 'practiceMode', 'suiteSessionId', 'draftAttemptId'].some(key => to.query[key] !== from.query[key])))
 let snapshotMessageTimer = null
 
 const {
@@ -934,6 +942,7 @@ watch(
   { flush: 'post' }
 )
 const {
+  elapsedSeconds,
   timerRunning,
   timerExpired,
   suiteTimerState,
@@ -1084,6 +1093,7 @@ const canSubmit = computed(() => Boolean(
   && !loading.value
   && !submitting.value
   && !leaving.value
+  && !suiteSwitchAssetId.value
   && !readOnlyMode.value
   && examReady.value
 ))
@@ -1627,8 +1637,11 @@ async function loadAsset() {
     if (!isCurrent()) return
     examReady.value = true
     loadReadingNotes()
-    if (suiteSession.value) applySuiteTimerState()
-    else if (restoredTimer) applyPracticeTimerState(restoredTimer)
+    if (suiteSession.value) {
+      const elapsedMs = suiteSession.value.workflow?.elapsedMs
+      if (Number.isFinite(elapsedMs)) elapsedSeconds.value = Math.floor(elapsedMs / 1000)
+      applySuiteTimerState()
+    } else if (restoredTimer) applyPracticeTimerState(restoredTimer)
   } catch (loadError) {
     if (!isCurrent()) return
     console.error('加载阅读资源失败:', loadError)
@@ -2083,13 +2096,12 @@ const modeFlow = useReadingModeFlow({
 
 function submitAnswers() { return modeFlow.submitAnswers() }
 let suiteCheckpointTimer
-onMounted(() => { suiteCheckpointTimer = window.setInterval(() => { if (suiteSession.value?.workflow && timerRunning.value && canWriteDraft() && !submitting.value) void draftQueue.save() }, 10000) })
+onMounted(() => { suiteCheckpointTimer = window.setInterval(() => { if (suiteSession.value?.workflow && timerRunning.value && canWriteDraft() && !submitting.value && !suiteSwitchAssetId.value) void draftQueue.save() }, 10000) })
 onBeforeUnmount(() => window.clearInterval(suiteCheckpointTimer))
 function snapshotSubmission() { return modeFlow.snapshotSubmission() }
 function clearSubmissionSnapshot() { return modeFlow.clearSubmissionSnapshot() }
 function clearEndlessTimer() { return modeFlow.clearEndlessTimer() }
-function findSuiteReviewNavigationTarget(direction) { return modeFlow.findSuiteReviewNavigationTarget(direction) }
-function navigateSuiteReview(direction) {
+function navigateSuitePassage(direction) {
   const entry = suiteSequence.value[currentSuitePassageIndex.value + (direction === 'prev' ? -1 : 1)]
   if (entry) return openSuitePart({ assetId: entry.assetId, sessionId: entry.status === 'submitted' ? entry.attemptId : null })
 }
@@ -2116,7 +2128,7 @@ function canOpenSuiteEntry(entry, index) {
 }
 
 async function openSuitePart(link) {
-  if (!link?.assetId || submitting.value) return
+  if (!link?.assetId || submitting.value || leaving.value || suiteSwitchAssetId.value) return
   const target = suiteSequence.value.findIndex(entry => entry.assetId === link.assetId)
   if (target === currentSuitePassageIndex.value) return
   if (!canOpenSuiteEntry(suiteSequence.value[target], target)) return
@@ -2126,18 +2138,24 @@ async function openSuitePart(link) {
   }
   const wasRunning = timerRunning.value
   const continuePractice = wasRunning || reviewMode.value
-  stopPracticeTimer()
-  if (canWriteDraft() && !await draftQueue.save()) { if (wasRunning) startPracticeTimer(); return }
+  suiteSwitchAssetId.value = link.assetId
+  if (link.sessionId) stopPracticeTimer()
   try {
+    if (canWriteDraft() && !await draftQueue.save()) return
     if (!link.sessionId && suiteSession.value.workflow) {
       suiteSession.value = await suiteWorkflow.progress({ suiteId: activeSuiteSessionId.value, assetId: asset.value.id, timerSnapshot: getPracticeTimerSnapshot(), nextIndex: target, position: suitePosition() })
     }
-    await router.push({
+    await router.replace({
       name: link.sessionId ? 'PracticeReadingReview' : 'PracticeReading',
       params: { assetId: link.assetId, ...(link.sessionId ? { sessionId: link.sessionId } : {}) },
       query: { suiteSessionId: activeSuiteSessionId.value, question: link.questionId, ...(!link.sessionId && continuePractice ? { suiteContinue: '1' } : {}) }
     })
-  } catch (failure) { submitError.value = failure.message; if (wasRunning) startPracticeTimer() }
+  } catch (failure) {
+    submitError.value = failure.message
+  } finally {
+    if (link.sessionId && wasRunning && route.params.assetId === asset.value?.id) startPracticeTimer()
+    suiteSwitchAssetId.value = ''
+  }
 }
 
 const suiteDisplayMap = computed(() => {

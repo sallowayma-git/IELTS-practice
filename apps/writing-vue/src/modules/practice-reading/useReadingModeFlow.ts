@@ -283,7 +283,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       return
     }
     options.submitting.value = false
-    options.router.push({
+    options.router.replace({
       name: 'PracticeReading',
       params: { assetId: nextPassage.assetId },
       query: { suiteSessionId: activeSuiteSessionId(), suiteContinue: '1' }
