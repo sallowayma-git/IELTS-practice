@@ -33,7 +33,7 @@
         <table v-if="comparisons.length"><thead><tr><th>完成时间</th><th>整套</th><th>用时</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody><tr v-for="row in comparisons" :key="row.suiteId"><td><router-link :to="{name:'PracticeReadingSuiteReview',params:{sessionId:row.suiteId}}">{{ row.completedAt?.slice(0,16).replace('T',' ') }}</router-link></td><td>{{ row.aggregate.correct }}/{{ row.aggregate.totalQuestions }} · {{ row.aggregate.percentage }}%</td><td>{{ duration(row.aggregate.duration) }}</td><td v-for="p in row.passages" :key="p.assetId">{{ p.scoreInfo?.correct }}/{{ p.scoreInfo?.totalQuestions }} · {{ duration(p.scoreInfo?.duration) }}</td></tr></tbody></table>
       </details>
       <template v-if="current">
-        <PracticeReadingPage v-if="current.detail && current.resourceAvailable" :key="current.entry.attemptId" :asset-id="current.entry.assetId" :session-id="current.entry.attemptId" :suite-session-id="sessionId" :embedded-suite-review="true" :review-display-map="current.displayMap" @suite-review-part="selectPart($event)" />
+        <PracticeReadingPage v-if="current.detail && current.resourceAvailable" :key="current.entry.attemptId" :asset-id="current.entry.assetId" :session-id="current.entry.attemptId" :suite-session-id="sessionId" :embedded-suite-review="true" :review-display-maps="displayMaps" @suite-review-part="selectPart" />
         <section v-else class="suite-review-unavailable"><h2>{{ current.entry.category }} · {{ current.entry.title }}</h2><p>{{ current.resourceMessage || '本篇作答尚未提交或已缺失。' }}</p><table v-if="current.detail"><thead><tr><th>题号</th><th>保存的作答</th><th>结果</th></tr></thead><tbody><tr v-for="a in current.detail.attempt.answers" :key="a.questionId"><td>{{ current.displayMap[a.questionId] || a.questionId }}</td><td>{{ Array.isArray(a.answer)?a.answer.join(', '):a.answer || '未作答' }}</td><td>{{ a.isCorrect?'正确':'错误' }}</td></tr></tbody></table></section>
       </template>
     </template>
@@ -51,6 +51,7 @@ const route=useRoute(),router=useRouter(),data=ref(null),loading=ref(true),error
 const comparisons=ref([]),aiMessages=ref([]),aiBusy=ref(false),aiError=ref(''),aiEnabled=ref(true),redoMode=ref('simulation'),restarting=ref(false)
 let generation=0,alive=true,redoKey=''
 const suite=computed(()=>data.value?.suite),passages=computed(()=>data.value?.passages || [])
+const displayMaps=computed(()=>passages.value.map(p=>p.displayMap))
 const part=computed(()=>Math.max(0,Math.min(passages.value.length-1,Number(route.query.part)||0)))
 const current=computed(()=>passages.value[part.value])
 const continueEntry=computed(()=>suite.value?.status==='active' ? suite.value.sequence.find(e=>e.index===suite.value.currentIndex && e.status!=='submitted') : null)
@@ -60,10 +61,10 @@ const blank=a=>a.answer==null || (Array.isArray(a.answer)?!a.answer.some(v=>Stri
 const wrongQuestions=computed(()=>allQuestions.value.filter(q=>q.answer.isCorrect===false))
 const questions=computed(()=>allQuestions.value.filter(q=>filter.value==='all'||filter.value==='wrong'&&q.answer.isCorrect===false||filter.value==='blank'&&blank(q.answer)||filter.value==='marked'&&q.answer.marked))
 const duration=value=>{const n=Math.max(0,Math.floor(Number(value)||0));return `${Math.floor(n/60)}分${n%60}秒`}
-function selectPart(index){rememberPosition();return router.replace({query:{...route.query,part:String(index),suiteSessionId:props.sessionId,question:undefined}})}
+function selectPart(index, question){rememberPosition();return router.replace({query:{...route.query,part:String(index),suiteSessionId:props.sessionId,question}})}
 const positions=new Map()
 function rememberPosition(){positions.set(part.value,{left:document.querySelector('#left')?.scrollTop||0,right:document.querySelector('#right')?.scrollTop||0})}
-async function locate(){await nextTick(); const q=route.query.question; if(q){let tries=0;const find=()=>{if(!alive)return;const target=[...document.querySelectorAll('[data-review-question-id],[data-question-id],[name]')].find(e=>e.dataset.reviewQuestionId===q||e.dataset.questionId===q||e.getAttribute('name')===q);if(target)target.scrollIntoView({block:'center'});else if(tries++<30)window.setTimeout(find,100)};find()}else{const p=positions.get(part.value);if(p)window.setTimeout(()=>{document.querySelector('#left')?.scrollTo(0,p.left);document.querySelector('#right')?.scrollTo(0,p.right)},200)}}
+async function locate(){await nextTick(); const q=route.query.question; if(q){let tries=0;const find=()=>{if(!alive)return;const target=[...document.querySelectorAll('#left [data-question-id], #right :is([data-review-question-id],[data-question-id],[name])')].find(e=>e.dataset.reviewQuestionId===q||e.dataset.questionId===q||e.getAttribute('name')===q);if(target)target.scrollIntoView({block:'center'});else if(tries++<30)window.setTimeout(find,100)};find()}else{const p=positions.get(part.value);if(p)window.setTimeout(()=>{document.querySelector('#left')?.scrollTo(0,p.left);document.querySelector('#right')?.scrollTo(0,p.right)},200)}}
 async function jump(q){rememberPosition();await router.replace({query:{...route.query,part:String(q.part),suiteSessionId:props.sessionId,question:q.answer.questionId}});await locate()}
 function showAi(result){aiMessages.value=(result.messages||[]).filter(m=>m.role==='assistant'&&m.status==='completed')}
 async function runAi() {

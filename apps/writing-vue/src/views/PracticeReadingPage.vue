@@ -474,7 +474,7 @@ const coachSelectionActions = [
 const emit = defineEmits(['suite-review-part'])
 const props = defineProps({
   embeddedSuiteReview: {type: Boolean, default: false},
-  reviewDisplayMap: {type: Object, default: null},
+  reviewDisplayMaps: {type: Array, default: null},
   assetId: {
     type: String,
     required: true
@@ -1212,18 +1212,19 @@ const currentSuitePassageIndex = computed(() => {
 })
 const canNavigateSuiteReviewPrev = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value - 1], currentSuitePassageIndex.value - 1))
 const canNavigateSuiteReviewNext = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value + 1], currentSuitePassageIndex.value + 1))
-// The other two parts of the bottom nav show suite passages; a submitted one
-// opens its review while this passage is itself in review.
 const suitePartSummaries = computed(() => {
   if (!activeSuiteSessionId.value || !suiteSequence.value.length) return null
+  const canSwitch = suiteSession.value.status === 'completed' || suiteSession.value.flowMode === 'simulation'
   const summaries = {}
   suiteSequence.value.forEach((entry, index) => {
     const sessionId = String(entry?.sessionId || entry?.attemptId || '').trim()
-    const total = suiteSession.value?.workflow?.passages[index]?.questionCount || Number(entry?.scoreInfo?.totalQuestions) || null
+    const passage = suiteSession.value.workflow?.passages[index]
+    const total = passage?.questionCount || Number(entry?.scoreInfo?.totalQuestions) || null
     summaries[`p${index + 1}`] = {
-      answeredCount: suiteSession.value?.workflow?.passages[index]?.answeredCount ?? (entry?.status === 'submitted' ? (total ?? 0) : 0),
+      answeredCount: passage?.answeredCount ?? (entry?.status === 'submitted' ? (total ?? 0) : 0),
       total: total ?? undefined,
-      link: canOpenSuiteEntry(entry, index)
+      displayMap: props.reviewDisplayMaps?.[index] || passage?.displayMap,
+      link: canSwitch && canOpenSuiteEntry(entry, index) && (entry.status !== 'submitted' || sessionId)
         ? { assetId: entry.assetId, sessionId: entry.status === 'submitted' ? sessionId : null, index }
         : null
     }
@@ -1655,6 +1656,8 @@ async function loadAsset() {
     restoreHighlightsFromRecords(highlightSnapshot.value)
     const position = suiteSession.value?.workflow?.passages[currentSuitePassageIndex.value]?.position
     if (position) { document.querySelector('#left')?.scrollTo(0, position.passage || 0); document.querySelector('#right')?.scrollTo(0, position.questions || 0) }
+    const questionId = readRouteQueryValue('question')
+    if (activeSuiteSessionId.value && questionId) void scrollToQuestion(questionId)
     applyMemorizeStudyLayer()
     if (readOnlyMode.value) {
       setPracticeTimerElapsedSeconds(Math.max(0, Number(submission.value?.duration || 0)))
@@ -2114,10 +2117,13 @@ function canOpenSuiteEntry(entry, index) {
 
 async function openSuitePart(link) {
   if (!link?.assetId || submitting.value) return
-  if (props.embeddedSuiteReview && link.sessionId) {const index=suiteSequence.value.findIndex(e=>e.assetId===link.assetId);if(index>=0)emit('suite-review-part',index);return}
   const target = suiteSequence.value.findIndex(entry => entry.assetId === link.assetId)
   if (target === currentSuitePassageIndex.value) return
   if (!canOpenSuiteEntry(suiteSequence.value[target], target)) return
+  if (props.embeddedSuiteReview && link.sessionId) {
+    emit('suite-review-part', target, link.questionId)
+    return
+  }
   const wasRunning = timerRunning.value
   const continuePractice = wasRunning || reviewMode.value
   stopPracticeTimer()
@@ -2129,12 +2135,16 @@ async function openSuitePart(link) {
     await router.push({
       name: link.sessionId ? 'PracticeReadingReview' : 'PracticeReading',
       params: { assetId: link.assetId, ...(link.sessionId ? { sessionId: link.sessionId } : {}) },
-      query: { suiteSessionId: activeSuiteSessionId.value, ...(!link.sessionId && continuePractice ? { suiteContinue: '1' } : {}) }
+      query: { suiteSessionId: activeSuiteSessionId.value, question: link.questionId, ...(!link.sessionId && continuePractice ? { suiteContinue: '1' } : {}) }
     })
   } catch (failure) { submitError.value = failure.message; if (wasRunning) startPracticeTimer() }
 }
 
-const suiteDisplayMap = computed(() => props.reviewDisplayMap || suiteSession.value?.workflow?.passages[currentSuitePassageIndex.value]?.displayMap)
+const suiteDisplayMap = computed(() => {
+  const index = currentSuitePassageIndex.value
+  return props.reviewDisplayMaps?.[index < 0 ? Number(route.query.part) || 0 : index]
+    || suiteSession.value?.workflow?.passages[index]?.displayMap
+})
 const suiteModeLabel = computed(() => ({ simulation: '模拟机考', classic: '经典练习', stationary: '驻足回顾' })[suiteSession.value?.flowMode] || '套题练习')
 function suitePosition() { return { passage: document.querySelector('#left')?.scrollTop || 0, questions: document.querySelector('#right')?.scrollTop || 0 } }
 function suiteHtml(html, questionBody = false) { return projectSuiteHtml(html, payload.value?.questionDisplayMap, suiteDisplayMap.value, questionBody) }

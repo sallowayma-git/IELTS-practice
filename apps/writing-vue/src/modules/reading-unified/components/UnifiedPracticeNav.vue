@@ -2,73 +2,78 @@
   <!-- Bottom practice nav: mirrors .practice-nav of the unified page. Single
        practice fills the section matching the asset category; the other two
        keep their placeholder totals and render as inactive strips. -->
-  <div class="practice-nav" data-unified-practice-nav>
-    <section
-      v-for="part in partSections"
-      :key="part.key"
-      class="part-nav-section"
-      :class="{ active: part.key === activePartKey, 'is-placeholder': part.placeholder }"
-      :aria-label="`Part ${part.index} questions`"
-    >
-      <div
-        class="part-nav-info"
-        :class="{ 'is-linked': part.link }"
-        :role="part.link ? 'button' : undefined"
-        :tabindex="part.link ? 0 : undefined"
-        @keydown.enter="part.link && $emit('open-part', part.link)"
-        @keydown.space.prevent="part.link && $emit('open-part', part.link)"
-        @click="part.link && $emit('open-part', part.link)"
+  <div class="practice-nav" :class="{ 'suite-part-nav': partSummaries }" data-unified-practice-nav>
+    <div ref="sectionsEl" class="part-nav-sections">
+      <section
+        v-for="part in partSections"
+        :key="part.key"
+        class="part-nav-section"
+        :class="{ active: part.key === activePartKey, 'is-placeholder': part.placeholder }"
+        :aria-label="`Part ${part.index} questions`"
       >
-        <button
-          v-if="sections"
-          class="listening-section-nav__item"
-          type="button"
-          :disabled="part.total === 0"
-          :aria-pressed="part.key === activePartKey ? 'true' : 'false'"
-          :aria-label="`Part ${part.index}，${part.total} 题`"
-          @click.stop="$emit('open-part', part.index)"
-        >
-          <span class="part-nav-name">Part {{ part.index }}</span>
-          <span class="part-nav-status">{{ part.total }} 题<span v-if="!part.placeholder"> · 已答 {{ part.answeredCount }}</span></span>
-        </button>
-        <template v-else>
-          <div class="part-nav-name" :class="{ inactive: !part.placeholder && part.key !== activePartKey }">Part {{ part.index }}</div>
-          <div class="part-nav-status">{{ part.answeredCount }} of {{ part.total }}</div>
-        </template>
-      </div>
-      <div v-if="!part.placeholder" class="part-nav-questions" :class="{ 'has-flag': part.questions.some(showFlag) }">
-        <!-- Hover/focus on the column (number + its flag) mounts the flag, so
-             moving from the number onto the flag never unmounts it. -->
         <div
-          v-for="question in part.questions"
-          :key="question.questionId"
-          class="q-column"
-          :class="{ 'has-flag': showFlag(question) }"
-          :data-question-id="question.questionId"
-          :data-part="part.key"
-          @mouseenter="hoverId = question.questionId"
-          @mouseleave="onMouseLeave(question.questionId)"
-          @focusin="onFocusIn(question.questionId, $event)"
-          @focusout="onFocusOut(question.questionId, $event)"
+          class="part-nav-info"
+          :class="{ 'is-linked': part.link }"
+          :role="part.link ? 'button' : undefined"
+          :tabindex="part.link ? 0 : undefined"
+          @keydown.enter="part.link && $emit('open-part', part.link)"
+          @keydown.space.prevent="part.link && $emit('open-part', part.link)"
+          @click="part.link && $emit('open-part', part.link)"
         >
-          <div class="q-bar-segment" :class="question.status"></div>
           <button
+            v-if="sections"
+            class="listening-section-nav__item"
             type="button"
-            class="q-item"
-            :class="[question.status, { active: question.questionId === activeQuestionId, 'is-marked': question.marked }]"
-            :title="`第 ${question.label} 题`"
-            @click="$emit('scroll-to-question', question.questionId)"
-          >{{ question.label }}</button>
-          <QuestionFlag
-            v-if="showFlag(question)"
-            :label="question.label"
-            :marked="question.marked"
-            :read-only="flagsReadOnly"
-            @toggle="$emit('toggle-marked-question', question.questionId)"
-          />
+            :disabled="part.total === 0"
+            :aria-pressed="part.key === activePartKey ? 'true' : 'false'"
+            :aria-label="`Part ${part.index}，${part.total} 题`"
+            @click.stop="$emit('open-part', part.index)"
+          >
+            <span class="part-nav-name">Part {{ part.index }}</span>
+            <span class="part-nav-status">{{ part.total }} 题<span v-if="!part.placeholder"> · 已答 {{ part.answeredCount }}</span></span>
+          </button>
+          <template v-else>
+            <div class="part-nav-name" :class="{ inactive: !part.placeholder && part.key !== activePartKey }">Part {{ part.index }}</div>
+            <div class="part-nav-status">{{ part.answeredCount }} of {{ part.total }}</div>
+          </template>
         </div>
-      </div>
-    </section>
+        <div v-if="!part.placeholder || part.questions.length" class="part-nav-questions" :class="{ 'has-flag': part.questions.some(showFlag) }">
+          <!-- Hover/focus on the column (number + its flag) mounts the flag, so
+               moving from the number onto the flag never unmounts it. -->
+          <div
+            v-for="question in part.questions"
+            :key="question.questionId"
+            class="q-column"
+            :class="{ 'has-flag': showFlag(question) }"
+            :data-question-id="question.questionId"
+            :data-part="part.key"
+            @mouseenter="!part.placeholder && (hoverId = question.questionId)"
+            @mouseleave="!part.placeholder && onMouseLeave(question.questionId)"
+            @focusin="!part.placeholder && onFocusIn(question.questionId, $event)"
+            @focusout="!part.placeholder && onFocusOut(question.questionId, $event)"
+          >
+            <div class="q-bar-segment" :class="question.status"></div>
+            <button
+              type="button"
+              class="q-item"
+              :disabled="part.placeholder && !part.link"
+              :class="[question.status, { active: !part.placeholder && question.questionId === activeQuestionId, 'is-marked': question.marked }]"
+              :title="`第 ${question.label} 题`"
+              @click="part.placeholder
+                ? $emit('open-part', { ...part.link, questionId: question.questionId })
+                : $emit('scroll-to-question', question.questionId)"
+            >{{ question.label }}</button>
+            <QuestionFlag
+              v-if="showFlag(question)"
+              :label="question.label"
+              :marked="question.marked"
+              :read-only="flagsReadOnly"
+              @toggle="$emit('toggle-marked-question', question.questionId)"
+            />
+          </div>
+        </div>
+      </section>
+    </div>
     <div class="nav-controls-right">
       <button
         v-if="showExit && !reviewMode"
@@ -107,7 +112,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import QuestionFlag from './QuestionFlag.vue'
 
 const props = defineProps({
@@ -124,7 +129,7 @@ const props = defineProps({
   showExit: { type: Boolean, default: false },
   showReset: { type: Boolean, default: false },
   // Suite runs fill the other two parts from the suite sequence:
-  // { p1: { answeredCount, total, link }, ... }; link is emitted on click.
+  // { p1: { answeredCount, total, displayMap, link }, ... }; link is emitted on click.
   partSummaries: { type: Object, default: null },
   // Question flags: `isMarked(questionId)` is the page's normalizing lookup.
   // Read-only (review/replay) keeps marked flags visible but offers no toggle.
@@ -141,6 +146,7 @@ const hoverId = ref('')
 const focusId = ref('')
 
 function showFlag(question) {
+  if (question.otherPart) return false
   if (question.marked) return true
   if (props.flagsReadOnly) return false
   return hoverId.value === question.questionId || focusId.value === question.questionId
@@ -187,6 +193,23 @@ function comparisonStatus(comparison, questionId, answered) {
 }
 
 const activePartKey = computed(() => partKeyFromCategory(props.category))
+const sectionsEl = ref(null)
+
+function revealActivePart() {
+  if (!props.partSummaries) return
+  const section = sectionsEl.value?.querySelector('.part-nav-section.active')
+  if (!section) return
+  const scrollArea = sectionsEl.value
+  const left = section.offsetLeft
+  const right = left + section.offsetWidth
+  if (left < scrollArea.scrollLeft) scrollArea.scrollLeft = left
+  else if (right > scrollArea.scrollLeft + scrollArea.clientWidth) {
+    scrollArea.scrollLeft = Math.min(left, right - scrollArea.clientWidth)
+  }
+}
+
+onMounted(revealActivePart)
+watch([activePartKey, () => Boolean(props.partSummaries)], revealActivePart, { flush: 'post' })
 
 const partSections = computed(() => (
   (props.sections ? props.sections.map((part) => `p${part.section}`) : PART_KEYS).map((key, sectionIndex) => {
@@ -200,7 +223,9 @@ const partSections = computed(() => (
         answeredCount: summary?.answeredCount ?? 0,
         total: props.sections?.[sectionIndex]?.questionIds.length ?? summary?.total ?? PART_TOTALS[key],
         link: summary?.link || null,
-        questions: []
+        questions: Object.entries(summary?.displayMap || {})
+          .sort(([, a], [, b]) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
+          .map(([questionId, label]) => ({ questionId, label, otherPart: true }))
       }
     }
     const questions = props.questionOrder.map((questionId) => {
@@ -229,3 +254,14 @@ const partSections = computed(() => (
   })
 ))
 </script>
+
+<style scoped>
+.part-nav-sections { display: contents; }
+.suite-part-nav .part-nav-sections { position: relative; display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.runified .suite-part-nav .part-nav-section { flex: 1 0 auto; min-width: max-content; gap: 6px; padding: 4px 5px; }
+.runified .suite-part-nav .part-nav-section:not(.active) .part-nav-info { position: static; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; }
+.runified .suite-part-nav .part-nav-section:not(.active) .part-nav-status { display: block; }
+.runified .suite-part-nav .part-nav-section:not(.active) .part-nav-questions { display: flex; }
+.suite-part-nav .part-nav-info.is-linked { cursor: pointer; }
+.suite-part-nav .q-item:disabled { color: var(--muted-ink); cursor: default; border-color: transparent; background: transparent; }
+</style>
