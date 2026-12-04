@@ -260,6 +260,8 @@ def check_listening_spelling(driver, folder):
     wait_for_spelling_review(driver)
     verify_listening_capture(folder, exam_id, second, 2)
     driver.script("location.hash='#/vocabulary'")
+    click(driver, 'button[aria-controls="vocabulary-settings-dialog"]', "设置")
+    click(driver, "#vocabulary-settings-dialog[open] button", "切换词表")
     wait_for_value(driver, """
         const list = document.querySelector('select[aria-label="切换学习词库"]');
         if (!list || list.disabled || !list.querySelector('option[value="spelling-errors-p1"]')?.textContent.includes('（1）')) return false;
@@ -267,8 +269,9 @@ def check_listening_spelling(driver, folder):
         list.dispatchEvent(new Event('change', {bubbles:true}));
         return true;
     """, label="select the Part 1 spelling list")
+    click(driver, "#vocabulary-settings-dialog[open] button", "关闭")
     wait_text(driver, "waterproof", ".vocab-session__term")
-    click(driver, "button", "词汇详情")
+    driver.script("document.querySelector('.vocab-session__reveal').click()")
     wait_text(driver, "错拼 2 次", ".vocab-session__details")
     wait_text(driver, "waterporof", ".vocab-session__details")
 
@@ -303,7 +306,8 @@ def main(binary):
             require(reviewed["custom"]["lastReviewedAt"] != initial["custom"]["lastReviewedAt"],
                     "Spelling review did not persist")
             check_shelf(driver, folder)
-            click(driver, "button", "返回背词")
+            click(driver, ".management-head button", "返回设置")
+            click(driver, "#vocabulary-settings-dialog[open] button", "关闭")
             restore_fixture(driver, expect_due=False)
             repeated = read_restore(folder, completed_imports=2, verify_original_custom=False)
             require(repeated == reviewed, "Repeating the import rolled back local review progress")
