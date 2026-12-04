@@ -27,7 +27,7 @@
         </details>
       </div>
       <template v-if="current">
-        <PracticeReadingPage v-if="current.detail && current.resourceAvailable" :key="current.entry.attemptId" :asset-id="current.entry.assetId" :session-id="current.entry.attemptId" :suite-session-id="sessionId" :embedded-suite-review="true" :review-display-maps="displayMaps" @suite-review-part="selectPart" />
+        <PracticeReadingPage v-if="current.detail && current.resourceAvailable" :key="current.entry.attemptId" :asset-id="current.entry.assetId" :session-id="current.entry.attemptId" :suite-session-id="sessionId" :embedded-suite-review="true" :review-display-maps="displayMaps" :review-answer-comparisons="answerComparisons" @suite-review-part="selectPart" />
         <section v-else class="suite-review-unavailable">
           <h2>{{ current.entry.category }} · {{ current.entry.title }}</h2>
           <p>{{ current.resourceMessage || '本篇作答尚未提交或已缺失。' }}</p>
@@ -44,6 +44,7 @@
 import {computed,nextTick,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {suiteWorkflow} from '@/api/suite-workflow.js'
+import {mapHistoryDetailToSubmission} from '@/api/history-repository.js'
 import {readingCoachSettingsApi} from '@/modules/practice-reading/api'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import PracticeReadingPage from './PracticeReadingPage.vue'
@@ -53,6 +54,7 @@ const comparisons=ref([]),aiMessages=ref([]),aiBusy=ref(false),aiError=ref(''),a
 let generation=0,alive=true,redoKey=''
 const suite=computed(()=>data.value?.suite),passages=computed(()=>data.value?.passages || [])
 const displayMaps=computed(()=>passages.value.map(p=>p.displayMap))
+const answerComparisons=computed(()=>passages.value.map(p=>mapHistoryDetailToSubmission(p.detail)?.answerComparison))
 const part=computed(()=>Math.max(0,Math.min(passages.value.length-1,Number(route.query.part)||0)))
 const current=computed(()=>passages.value[part.value])
 const otherReviewParts=computed(()=>passages.value.flatMap((p,index)=>p.detail && index!==part.value ? [{index,category:p.entry.category}] : []))

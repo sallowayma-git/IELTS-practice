@@ -475,6 +475,7 @@ const emit = defineEmits(['suite-review-part'])
 const props = defineProps({
   embeddedSuiteReview: {type: Boolean, default: false},
   reviewDisplayMaps: {type: Array, default: null},
+  reviewAnswerComparisons: {type: Array, default: null},
   assetId: {
     type: String,
     required: true
@@ -1230,6 +1231,7 @@ const suitePartSummaries = computed(() => {
       answeredCount: passage?.answeredCount ?? (entry?.status === 'submitted' ? (total ?? 0) : 0),
       total: total ?? undefined,
       displayMap: props.reviewDisplayMaps?.[index] || passage?.displayMap,
+      answerComparison: props.reviewAnswerComparisons?.[index],
       link: canSwitchSuiteParts.value && canOpenSuiteEntry(entry, index) && (entry.status !== 'submitted' || sessionId)
         ? { assetId: entry.assetId, sessionId: entry.status === 'submitted' ? sessionId : null, index }
         : null

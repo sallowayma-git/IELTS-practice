@@ -65,6 +65,13 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             click(f'[data-reading-asset-id="{chosen[1]["id"]}"] [data-action="start"]')
             click('[data-custom-suite-confirm]')
         wait_part(1)
+        wait(driver, """
+            const timer = document.querySelector('#timer')?.textContent.trim();
+            if (!/^[0-9]+:[0-9]{2}$/.test(timer)) return false;
+            const [minutes, seconds] = timer.split(':').map(Number);
+            const displayed = minutes * 60 + seconds;
+            return arguments[0] === 'simulation' ? displayed <= 3598 : displayed >= 2;
+        """, args=[mode], label='suite has at least two seconds of active practice')
         driver.screenshot(report_dir / f'suite-{mode}-start.png')
         suite_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
         session = invoke(driver, 'suite_get', {'suiteId': suite_id})
@@ -125,7 +132,13 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         wait_review()
         completed = invoke(driver, 'suite_get', {'suiteId': suite_id})
         require(completed['status'] == 'completed' and completed['aggregate']['submittedPassages'] == 3, f'{mode}: incomplete paper')
-        require(completed['aggregate']['duration'] <= completed['workflow']['elapsedMs']/1000, 'suite duration counted more than once')
+        total_duration = completed['aggregate']['duration']
+        passage_durations = [entry['scoreInfo']['duration'] for entry in completed['sequence']]
+        require(0 < total_duration == sum(passage_durations) <= completed['workflow']['elapsedMs']/1000,
+                f'{mode}: suite duration {total_duration} does not match passage durations {passage_durations}')
+        require(driver.script("""
+            return document.querySelector('.suite-review-heading p')?.textContent.trim().endsWith(arguments[0]);
+        """, [f'{total_duration // 60}分{total_duration % 60}秒']), f'{mode}: review header lost suite duration')
         history = invoke(driver, 'list_history', {'query': {'limit': 200, 'offset': 0, 'activity':'reading'}})
         require(sum(item['id'] == suite_id for item in history['items']) == 1, 'suite history must have exactly one row')
         require(not any(item.get('suiteId') == suite_id and item['id'] != suite_id for item in history['items']), 'child history duplicates suite')
@@ -135,6 +148,11 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         driver.screenshot(report_dir / f'suite-{mode}-result.png')
         visible=driver.script("const h=document.querySelector('.suite-review-header');const r=h.getBoundingClientRect();return r.top>=0 && r.bottom<innerHeight && h.contains(document.elementFromPoint(r.left+8,r.top+8))")
         require(visible,'embedded passage obscured the whole-suite header')
+        wait(driver, """
+            const nav = document.querySelector('[data-unified-practice-nav]');
+            return ['p2', 'p3'].every(part => nav?.querySelector(
+                `[data-part="${part}"] :is(.q-item.correct, .q-item.incorrect, .q-item.partial)`));
+        """, label='off-part questions show review results')
         click('[data-unified-practice-nav] [data-part="p3"] .q-item')
         wait(driver, """
             return new URLSearchParams(location.hash.split('?')[1]).get('part') === '2'

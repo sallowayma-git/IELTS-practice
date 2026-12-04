@@ -129,7 +129,7 @@ const props = defineProps({
   showExit: { type: Boolean, default: false },
   showReset: { type: Boolean, default: false },
   // Suite runs fill the other two parts from the suite sequence:
-  // { p1: { answeredCount, total, displayMap, link }, ... }; link is emitted on click.
+  // { p1: { answeredCount, total, displayMap, answerComparison, link }, ... }
   partSummaries: { type: Object, default: null },
   // Question flags: `isMarked(questionId)` is the page's normalizing lookup.
   // Read-only (review/replay) keeps marked flags visible but offers no toggle.
@@ -225,7 +225,12 @@ const partSections = computed(() => (
         link: summary?.link || null,
         questions: Object.entries(summary?.displayMap || {})
           .sort(([, a], [, b]) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
-          .map(([questionId, label]) => ({ questionId, label, otherPart: true }))
+          .map(([questionId, label]) => ({
+            questionId,
+            label,
+            otherPart: true,
+            status: props.reviewMode ? comparisonStatus(summary?.answerComparison, questionId, false) : ''
+          }))
       }
     }
     const questions = props.questionOrder.map((questionId) => {
