@@ -195,11 +195,6 @@
     <p v-if="loading || localRecordLoading" class="runified-status" role="status" aria-live="polite" aria-busy="true">正在加载阅读内容…</p>
     <p v-else-if="!asset && !error" class="runified-status" role="status">未找到阅读题目，返回练习库重新选择资源。</p>
 
-    <nav v-if="suiteSession" class="runified-status suite-navigation" aria-label="套题篇章">
-      <strong>{{ suiteModeLabel }}</strong>
-      <button v-for="(entry, index) in suiteSequence" :key="entry.assetId" class="btn-text" :aria-current="index === currentSuitePassageIndex ? 'page' : undefined" :disabled="!canOpenSuiteEntry(entry, index) || submitting" @click="openSuitePart({ assetId: entry.assetId, sessionId: entry.status === 'submitted' ? entry.attemptId : null, index })">{{ entry.category }} {{ entry.status === 'submitted' ? '· 回顾' : '' }}</button>
-      <router-link :to="{ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId } }">{{ suiteSession.status === 'completed' ? '整套结果' : '保存并退出' }}</router-link>
-    </nav>
     <div v-if="suiteSession?.workflow && !timerRunning && !reviewMode && examReady && !loading" class="suite-pause-cover" role="status">
       <strong>{{ timerExpired ? '答题时间已到' : '练习已暂停' }}</strong>
       <p>{{ timerExpired ? '作答已锁定，请提交整套试卷。提交失败可在这里重试。' : '暂停期间不计时，作答已保留。' }}</p>
@@ -369,7 +364,7 @@
       :review-mode="reviewMode"
       :submit-disabled="primaryButtonDisabled"
       :submit-label="primaryButtonLabel"
-      :show-exit="reviewMode || isMemorizeMode"
+      :show-exit="Boolean(activeSuiteSessionId) || isMemorizeMode"
       :show-reset="reviewMode || isMemorizeMode"
       :reset-disabled="resetButtonDisabled"
       :part-summaries="suitePartSummaries"
@@ -2405,7 +2400,5 @@ function getQuestionKindLabel(kind) {
 </style>
 
 <style scoped>
-.suite-navigation { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
-.suite-navigation [aria-current=page] { font-weight: 800; text-decoration: underline; }
 .suite-pause-cover { position: fixed; inset: 135px 0 78px; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg, #f5f3ed); }
 </style>
