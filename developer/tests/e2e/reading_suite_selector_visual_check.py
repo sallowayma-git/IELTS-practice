@@ -68,7 +68,7 @@ def install_tauri_mock(page, assets=ASSETS):
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       window.__TAURI__.core = {
         invoke: async (command) => {
-          if (command === 'suite_list_active') return { ok: true, data: [] };
+          if (command === 'suite_list_active' || command === 'endless_list_active') return { ok: true, data: [] };
           if (command === 'suite_prepare') return { ok: true, data: {
             sequence: assets.map(asset => ({ assetId: asset.id })),
             passages: assets.map(asset => ({ assetId: asset.id, category: asset.category, title: asset.title, questionCount: asset.questionCount || 13 })),

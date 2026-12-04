@@ -52,7 +52,7 @@ def install_tauri_mock(page):
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       window.__TAURI__.core = {
         invoke: async (command) => {
-          if (command === 'suite_list_active') return { ok: true, data: [] };
+          if (command === 'suite_list_active' || command === 'endless_list_active') return { ok: true, data: [] };
           if (command === 'list_history') {
             return { ok: true, data: { items: [], total: 0, limit: 20, offset: 0, nextCursor: null } };
           }
