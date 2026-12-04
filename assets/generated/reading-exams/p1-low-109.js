@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Origin of Paper 造纸术起源",
     "category": "P1",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "23. P1 - The Origin of Paper 造纸术起源.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/23. P1 - The Origin of Paper 造纸术起源/",
     "legacyFilename": "23. P1 - The Origin of Paper 造纸术起源.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/23. P1 - The Origin of Paper 造纸术起源/23. P1 - The Origin of Paper 造纸术起源.html",
     "pdf": "ReadingPractice/PDF/23. P1 - The Origin of Paper 造纸术起源.pdf",
-    "ieltsHtml": "IELTS/P1/The Origin of Paper.html"
+    "ieltsHtml": "IELTS/P1/The Origin of Paper.html",
+    "passageRelease": {
+      "passageId": "passage.b011.new-010.the-origin-of-paper",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b011.new-010.b011-wave1-new-010-the-origin-of-paper.202609-r1",
+        "contentVersion": "1.0.0-202609.integration-r1.t76r1.instructions-20261007-r1.a530bfe4e321379cfb06a021d99d2a18e8ba2f052a462ab7453a23923b915766.official-instructions-20261007-r2.48330d60d60a5f81927d3c21f49a0bd1ace1f2ce2d189a7d3c86f3fe8c31583c.catalog-20261201-r1",
+        "partId": "part.b011.new-010",
+        "sourcePackageSha256": "8c63a91b9931478949444b433500af070bb3f350baf7a26a731e04d6ac15c31a"
+      },
+      "semanticSha256": "4d339696baaffeade65d5b7ead4060d38b12d257e3ee02cb6fee245872b6ddb6"
+    }
   },
   "audit": {
     "matchStatus": "matched",

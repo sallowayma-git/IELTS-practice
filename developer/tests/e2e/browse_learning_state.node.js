@@ -129,10 +129,12 @@ async function verifyThemeContrast(page, mode) {
                 const background = chain.reduce((color, node) => over(rgba(getComputedStyle(node).backgroundColor), color), [1, 1, 1]);
                 const text = over(rgba(getComputedStyle(element).color), background);
                 const lights = [luminance(text), luminance(background)].sort((a, b) => a - b);
-                return { id, ratio: (lights[1] + 0.05) / (lights[0] + 0.05) };
+                return { id, ratio: (lights[1] + 0.05) / (lights[0] + 0.05),
+                    foreground: getComputedStyle(element).color,
+                    backgrounds: chain.map(node => [node.id || node.tagName, getComputedStyle(node).backgroundColor]) };
             });
         });
-        for (const value of values) assert(value.ratio >= 4.5, `${theme || 'default'} ${value.id} contrast ${value.ratio} must reach 4.5:1`);
+        for (const value of values) assert(value.ratio >= 4.5, `${theme || 'default'} ${value.id} contrast must reach 4.5:1: ${JSON.stringify(value)}`);
         contrasts.push({ theme: theme || 'default', values });
         await page.screenshot({ path: path.join(reports, `browse-learning-${mode}-${theme || 'default'}-contrast.png`), fullPage: false });
     }
@@ -140,6 +142,31 @@ async function verifyThemeContrast(page, mode) {
         if (theme) document.body.setAttribute('data-bg-theme', theme);
         else document.body.removeAttribute('data-bg-theme');
     }, original);
+    if (mode === 'http') {
+        const originalClasses = await page.locator('body').getAttribute('class');
+        for (const theme of ['bloom-dark-mode']) {
+            await page.evaluate(({ theme, originalClasses }) => {
+                document.body.className = `${originalClasses || ''} ${theme}`;
+            }, { theme, originalClasses });
+            for (const view of ['browse', 'more']) {
+                await page.evaluate(view => window.showView(view, false), view);
+                await page.locator(`#${view}-view.active`).waitFor();
+                await page.screenshot({ path: path.join(reports, `${view}-${theme.split(' ')[0]}.png`) });
+                const surface = await page.locator(`#${view}-view`).evaluate(node => {
+                    const style = getComputedStyle(node);
+                    return { background: style.backgroundColor, blur: style.backdropFilter };
+                });
+                assert.equal(surface.blur, 'none');
+                const channels = surface.background.match(/[\d.]+/g).slice(0, 3).map(Number);
+                assert.ok(Math.max(...channels) < 80, `${view} preserves a dark surface in ${theme}`);
+            }
+        }
+        await page.evaluate(originalClasses => { document.body.className = originalClasses; }, originalClasses);
+        await page.evaluate(() => window.showView('browse', false));
+        if (!(await page.locator('#browse-learning-panel').isVisible())) {
+            await page.locator('#browse-learning-trigger').click();
+        }
+    }
     return contrasts;
 }
 

@@ -14,6 +14,7 @@
     // default ordering when that read settles.
     let sortSelectionRevision = 0;
     let bound = false;
+    let favoriteIcon = null;
     const labels = { all: '全部状态', unattempted: '未完成', completed: '已完成', wrong: '需复习' };
     const sortModes = new Set(['default', 'frequency-desc', 'difficulty-desc']);
     const normalizeSortMode = (value) => sortModes.has(String(value || '').trim()) ? String(value).trim() : 'default';
@@ -221,10 +222,16 @@
         button.setAttribute('aria-pressed', selected ? 'true' : 'false');
         button.setAttribute('aria-label', `${selected ? '取消收藏' : '收藏'}《${exam.title || exam.id}》`);
         button.title = selected ? '取消收藏' : '收藏';
-        button.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"'
-            + ' stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"'
-            + ' fill="' + (selected ? 'currentColor' : 'none') + '">'
-            + '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/></svg>';
+        if (!favoriteIcon) {
+            const template = document.createElement('template');
+            template.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"'
+                + ' stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">'
+                + '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/></svg>';
+            favoriteIcon = template.content.firstElementChild;
+        }
+        const icon = favoriteIcon.cloneNode(true);
+        icon.setAttribute('fill', selected ? 'currentColor' : 'none');
+        button.appendChild(icon);
         button.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
         });

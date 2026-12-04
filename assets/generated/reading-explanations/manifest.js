@@ -1904,6 +1904,54 @@
     "title": "Learning by example 动物学习",
     "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-10-01-r1.html",
     "matchedTitle": "Learning by example"
+  },
+  "p2-low-252": {
+    "examId": "p2-low-252",
+    "dataKey": "p2-low-252",
+    "script": "../reading-explanations/p2-low-252.js",
+    "title": "Goya's portraits Goya的肖像画",
+    "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-12-01-r2.html",
+    "matchedTitle": "Goya's portraits"
+  },
+  "p2-low-253": {
+    "examId": "p2-low-253",
+    "dataKey": "p2-low-253",
+    "script": "../reading-explanations/p2-low-253.js",
+    "title": "IQ Scores 智商分数",
+    "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-12-01-r2.html",
+    "matchedTitle": "IQ Scores"
+  },
+  "p1-high-254": {
+    "examId": "p1-high-254",
+    "dataKey": "p1-high-254",
+    "script": "../reading-explanations/p1-high-254.js",
+    "title": "Traditional Maori Fish Hooks 传统毛利鱼钩",
+    "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-12-01-r2.html",
+    "matchedTitle": "Traditional Maori Fish Hooks"
+  },
+  "p3-high-255": {
+    "examId": "p3-high-255",
+    "dataKey": "p3-high-255",
+    "script": "../reading-explanations/p3-high-255.js",
+    "title": "Songs of Ourselves 属于我们自己的歌",
+    "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-12-01-r2.html",
+    "matchedTitle": "Songs of Ourselves"
+  },
+  "p3-high-256": {
+    "examId": "p3-high-256",
+    "dataKey": "p3-high-256",
+    "script": "../reading-explanations/p3-high-256.js",
+    "title": "The controversy about the origins of money – did it really originate from bartering? 关于货币起源的争论：货币真的源于物物交换吗？",
+    "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-12-01-r2.html",
+    "matchedTitle": "The controversy about the origins of money – did it really originate from bartering?"
+  },
+  "p1-high-257": {
+    "examId": "p1-high-257",
+    "dataKey": "p1-high-257",
+    "script": "../reading-explanations/p1-high-257.js",
+    "title": "The Sunlight Soap Story 阳光牌肥皂",
+    "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-12-01-r2.html",
+    "matchedTitle": "The Sunlight Soap Story"
   }
 };
 })(typeof window !== "undefined" ? window : globalThis);

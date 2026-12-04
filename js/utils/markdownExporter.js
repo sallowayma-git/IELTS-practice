@@ -27,12 +27,10 @@ class MarkdownExporter {
 
     hasAnswerDetails(record) {
         if (!record) return false;
-        const comparison = record.answerComparison || record.realData?.answerComparison;
-        const answers = record.answers || record.realData?.answers;
-        const details = record.scoreInfo?.details || record.realData?.scoreInfo?.details || record.answerDetails;
-        return (comparison && Object.keys(comparison).length > 0)
-            || (answers && Object.keys(answers).length > 0)
-            || (details && Object.keys(details).length > 0);
+        return [record.answerComparison, record.realData?.answerComparison,
+            record.answers, record.realData?.answers, record.scoreInfo?.details,
+            record.realData?.scoreInfo?.details, record.answerDetails, record.realData?.answerDetails]
+            .some(value => value && typeof value === 'object' && Object.keys(value).length > 0);
     }
 
     isAnswerMap(value) {
@@ -403,7 +401,8 @@ class MarkdownExporter {
     /**
      * 生成单个记录的 Markdown
      */
-    generateRecordMarkdown(record) {
+    generateRecordMarkdown(record, level = 3, passageLabel = '') {
+        record = this.prepareExportRecord(record);
         const { title, category, frequency } = record;
         const metadata = record.metadata || {};
         const displayTitle = this.normalizeTitle(
@@ -418,7 +417,45 @@ class MarkdownExporter {
         const metrics = this.resolveScoreMetrics(record);
         
         // 标题行
-        let markdown = `### ${categoryLabel}-${frequencyLabel}-${displayTitle} ${metrics.correct}/${metrics.total} (${metrics.percentage}%)\n\n`;
+        const heading = passageLabel
+            ? `${passageLabel}: ${metadata.examTitle || metadata.title || title || record.examTitle || record.examId || record.suiteId || '未知题目'}`
+            : `${categoryLabel}-${frequencyLabel}-${displayTitle}`;
+        let markdown = `${'#'.repeat(Math.min(level, 6))} ${this.escapeMarkdownText(heading)} ${metrics.correct}/${metrics.total} (${metrics.percentage}${metrics.percentage === '未知' ? '' : '%'})\n\n`;
+        markdown += `**用时:** ${this.formatDuration(this.resolveDuration(record))}\n\n`;
+
+        const passages = this.getExportPassages(record);
+        if (passages.length) {
+            passages.forEach((passage, index) => {
+                markdown += this.generateRecordMarkdown(passage, level + 1, `第${index + 1}篇`) + '\n';
+            });
+            // Old suites may retain answers only in the root aggregate. Keep
+            // uncovered scoped rows, but do not repeat copies of child answers.
+            const covered = new Map();
+            const collect = (passage, parentScope = '') => {
+                for (const row of window.AnswerComparisonUtils.getNormalizedEntries(passage)) {
+                    const questionKey = row.canonicalKey.split('::').pop();
+                    for (const key of [row.sourceEntryKey, passage.sessionId, passage.id, passage.examId, passage.suiteId, passage.metadata?.examId]) {
+                        if (key == null) continue;
+                        for (const scope of [String(key), parentScope ? `${parentScope}::${key}` : String(key)]) {
+                            if (!covered.has(scope)) covered.set(scope, new Set());
+                            covered.get(scope).add(questionKey);
+                        }
+                    }
+                }
+                const identity = passage.sessionId || passage.id || passage.examId || passage.metadata?.examId;
+                const scope = identity ? [parentScope, identity].filter(Boolean).join('::') : parentScope;
+                this.getExportPassages(passage).forEach(child => collect(child, scope));
+            };
+            passages.forEach(passage => collect(passage));
+            const remaining = window.AnswerComparisonUtils.getNormalizedEntries(record)
+                .filter(entry => !entry.sourceEntryKey
+                    || !covered.get(entry.sourceEntryKey)?.has(entry.canonicalKey.split('::').pop()));
+            if (remaining.length) {
+                markdown += `${'#'.repeat(Math.min(level + 1, 6))} 历史聚合答案明细\n\n`;
+                markdown += this.generateScopedTables(remaining, level + 2);
+            }
+            return markdown;
+        }
         
         // 如果有详细答题数据，生成表格
         if (this.hasAnswerDetails(record)) {
@@ -426,207 +463,163 @@ class MarkdownExporter {
         } else {
             // 如果没有详细数据，显示基本信息
             markdown += `**分数:** ${metrics.correct}/${metrics.total}\n`;
-            markdown += `**准确率:** ${metrics.percentage}%\n`;
-            markdown += `**用时:** ${record.duration || 0}秒\n`;
+            markdown += `**准确率:** ${metrics.percentage}${metrics.percentage === '未知' ? '' : '%'}\n`;
+            markdown += '\n未保存逐题答案明细。\n';
         }
         
         return markdown;
     }
 
-    resolveScoreMetrics(record) {
+    // Export-only views: never migrate, persist, or rewrite the saved record.
+    prepareExportRecord(record) {
+        const source = record || {};
+        const rawData = this.isAnswerMap(source.rawData) ? source.rawData : {};
+        const realData = {
+            ...(this.isAnswerMap(rawData.realData) ? rawData.realData : {}),
+            ...rawData,
+            ...(this.isAnswerMap(source.realData) ? source.realData : {})
+        };
+        const passages = source.suiteEntries || realData.suiteEntries || source.metadata?.suiteEntries;
+        return { ...source, realData, answerDetails: source.answerDetails || realData.answerDetails,
+            suiteEntries: Array.isArray(passages)
+                ? passages.filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry))
+                    .map(entry => this.prepareExportRecord(entry)) : undefined };
+    }
+
+    getExportPassages(record) {
+        const seen = new Set();
+        return (Array.isArray(record.suiteEntries) ? record.suiteEntries : [])
+            .filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry))
+            .map(entry => this.prepareExportRecord(entry))
+            .filter((entry, index) => {
+                const identity = entry.sessionId || entry.id || entry.examId || entry.metadata?.examId || `suite-entry-${index}`;
+                if (seen.has(identity)) return false;
+                seen.add(identity);
+                return true;
+            });
+    }
+
+    resolveDuration(record) {
         const rd = record.realData || {};
-        const scoreInfo = record.scoreInfo || rd.scoreInfo || {};
-
-        const totalFromRecord = typeof record.totalQuestions === 'number' ? record.totalQuestions : null;
-        const totalFromScoreInfo = typeof scoreInfo.total === 'number' ? scoreInfo.total : null;
-        const totalFromAnswers = record.answers ? Object.keys(record.answers).length
-            : (rd.answers ? Object.keys(rd.answers).length : null);
-        const totalFromComparison = record.answerComparison ? Object.keys(record.answerComparison).length : null;
-        let total = totalFromRecord ?? totalFromScoreInfo ?? totalFromAnswers ?? totalFromComparison ?? 0;
-
-        let correct = null;
-        if (typeof record.correctAnswers === 'number') correct = record.correctAnswers;
-        if (correct == null && typeof scoreInfo.correct === 'number') correct = scoreInfo.correct;
-        if (correct == null && typeof record.score === 'number') {
-            if (total && record.score <= total) {
-                correct = record.score;
+        const raw = record.rawData || {};
+        const score = record.scoreInfo || rd.scoreInfo || {};
+        const values = [record.duration, rd.duration, record.durationSeconds, record.duration_seconds,
+            record.elapsedSeconds, record.elapsed_seconds, record.timeSpent, record.time_spent,
+            rd.durationSeconds, rd.elapsedSeconds, rd.timeSpent, score.duration, score.timeSpent,
+            raw.duration, raw.durationSeconds, raw.elapsedSeconds, raw.timeSpent];
+        let saved = null;
+        for (const value of values) {
+            if ((typeof value === 'number' || (typeof value === 'string' && value.trim()))
+                && Number.isFinite(Number(value)) && Number(value) >= 0) {
+                saved = Number(value);
+                break;
             }
         }
-        if (correct == null && record.answerComparison) {
-            try {
-                correct = Object.values(record.answerComparison).filter(item => item && item.isCorrect).length;
-            } catch (_) {}
+        if (saved > 0) return { seconds: saved, source: 'record' };
+        const passages = this.getExportPassages(record);
+        const durations = passages.map(passage => this.resolveDuration(passage));
+        if (passages.length && durations.every(value => value !== null)) {
+            const seconds = durations.reduce((sum, value) => sum + value.seconds, 0);
+            // AppData's summary defaults missing root duration to zero. Its full
+            // projection cannot distinguish that default from an explicit zero.
+            // Label a complete child sum as derived, never as a saved root time.
+            if (saved === null || seconds > 0) return { seconds, source: 'passages' };
         }
-        if (correct == null) correct = 0;
+        return saved === null ? null : { seconds: saved, source: 'record' };
+    }
 
-        let percentage = null;
-        if (typeof record.percentage === 'number') percentage = record.percentage;
-        else if (typeof scoreInfo.percentage === 'number') percentage = scoreInfo.percentage;
-        else if (typeof record.accuracy === 'number') percentage = Math.round(record.accuracy * 100);
+    formatDuration(duration) {
+        if (duration === null) return '未知（未保存）';
+        return `${duration.seconds}秒${duration.source === 'passages' ? '（各篇合计）' : ''}`;
+    }
 
-        if ((!total || total <= 0) && percentage == null) {
-            total = totalFromAnswers ?? totalFromComparison ?? 0;
-        }
-        if ((!total || total <= 0) && correct > 0) {
-            total = correct;
-        }
-        if (!total || total <= 0) total = 0;
+    escapeMarkdownText(value) {
+        return String(value).replace(/[\r\n]+/g, ' ').replace(/([\\`*_{}\[\]<>#|])/g, '\\$1');
+    }
 
-        if ((percentage == null || percentage > 100 || percentage < 0) && total > 0) {
-            percentage = Math.round((correct / total) * 100);
-        }
-        if (percentage == null) percentage = 0;
-
-        if (total > 0 && correct > total) {
-            // 说明 score 字段可能是百分比
-            correct = Math.round((percentage / 100) * total);
-        }
-
-        return {
-            correct,
-            total,
-            percentage: Math.max(0, Math.min(100, Math.round(percentage)))
-        };
+    resolveScoreMetrics(record) {
+        const counts = window.AnswerComparisonUtils.resolveRecordCounts(record);
+        const correct = counts.correct ?? '未知';
+        const total = counts.total ?? '未知';
+        const percentage = counts.correct !== null && counts.total !== null && counts.total > 0
+            ? Math.round(counts.correct / counts.total * 100) : '未知';
+        return { correct, total, percentage };
     }
 
     /**
      * 生成答题表格
      */
     generateAnswerTable(realData, record) {
-        try {
-            // 优先使用answerComparison数据确保一致性（若有则合并补全缺失正确答案）
-            const comparison = record.answerComparison || realData?.answerComparison || null;
-            const hasComparison = comparison && Object.keys(comparison).length > 0;
-            if (hasComparison) {
-                const merged = this.mergeComparisonWithCorrections({ ...record, answerComparison: comparison });
-                return this.generateTableFromComparison(merged, record);
-            }
-            
-            // 降级到原有逻辑（包含 detailSources）
-            const answers = record.answers || realData?.answers || {};
-            const correctAnswers = this.getCorrectAnswers(record);
-            const detailSources = record.answerDetails
-                || record.scoreInfo?.details
-                || record.realData?.scoreInfo?.details
-                || {};
-            
-            let table = '| Question | Your Answer | Correct Answer | Result |\n';
-            table += '| -------- | ----------- | -------------- | ------ |\n';
-            
-            // 获取所有题目编号并排序
-            const questionNumbers = this.extractQuestionNumbers(
-                answers && Object.keys(answers).length ? answers : {},
-                correctAnswers,
-                comparison || {}
-            );
-            
-            // 限制题目数量避免表格过大
-            const maxQuestions = 50;
-            const questionsToProcess = questionNumbers.slice(0, maxQuestions);
-            
-            if (questionNumbers.length > maxQuestions) {
-                console.warn(`[MarkdownExporter] 题目过多，只显示前${maxQuestions}题`);
-            }
-            
-            for (let i = 0; i < questionsToProcess.length; i++) {
-                const qNum = questionsToProcess[i];
-                try {
-                    const detailKeyCandidates = [`q${qNum}`, qNum.toString()];
-                    let userAnswer = this.getUserAnswer(answers, qNum);
-                    if (!userAnswer && comparison && comparison[`q${qNum}`]) {
-                        userAnswer = comparison[`q${qNum}`].userAnswer || comparison[`q${qNum}`].user || userAnswer;
-                    }
-                    if (!userAnswer && detailSources && typeof detailSources === 'object') {
-                        for (const k of detailKeyCandidates) {
-                            if (detailSources[k]) {
-                                const detail = detailSources[k];
-                                userAnswer = detail.userAnswer ?? detail.answer ?? userAnswer;
-                                break;
-                            }
-                        }
-                    }
-                    const correctAnswer = this.getCorrectAnswer(correctAnswers, qNum);
-                    const result = this.compareAnswers(userAnswer, correctAnswer) ? '✓' : '✗';
-                    
-                    // 清理答案文本，避免Markdown格式问题
-                    const cleanUserAnswer = this.cleanAnswerText(userAnswer || 'No Answer');
-                    const cleanCorrectAnswer = this.cleanAnswerText(correctAnswer || 'N/A');
-                    
-                    table += `| ${qNum} | ${cleanUserAnswer} | ${cleanCorrectAnswer} | ${result} |\n`;
-                } catch (error) {
-                    console.warn('[MarkdownExporter] 处理题目失败:', qNum, error);
-                    table += `| ${qNum} | Error | Error | ✗ |\n`;
-                }
-            }
-            
-            return table;
-        } catch (error) {
-            console.error('[MarkdownExporter] 生成答题表格失败:', error);
-            return '答题详情生成失败\n';
+        const source = { ...record, realData: realData || record?.realData };
+        const comparison = source.answerComparison || source.realData?.answerComparison;
+        if (comparison && Object.keys(comparison).length > 0) {
+            return this.generateTableFromComparison(comparison, source);
         }
+        return this.generateTableFromRecord(source);
     }
 
     /**
      * 从answerComparison生成表格
      */
     generateTableFromComparison(answerComparison, record = null) {
-        // 支持将 keys 中的非数字后缀/前缀保留下来，比如 qa/qb 显示为 a/b
+        // Keep the original snapshots: filling missing display answers first could
+        // turn an incomplete stored verdict into apparently valid grading evidence.
+        return this.generateTableFromRecord({ ...record, answerComparison });
+    }
 
+    generateTableFromRecord(record) {
         try {
-            let table = '| Question | Your Answer | Correct Answer | Result |\n';
-            table += '| -------- | ----------- | -------------- | ------ |\n';
-            const noiseKeys = new Set(['volume-slider', 'playback-speed', 'playbackspeed', 'volume']);
-            const correctMap = record ? this.getCorrectAnswers(record) : {};
-            
-            // 按问题编号排序
-            const sortedKeys = Object.keys(answerComparison)
-                .filter(k => !noiseKeys.has(k))
-                .filter(k => {
-                    const entry = answerComparison[k];
-                    return entry && (entry.userAnswer || entry.correctAnswer);
-                })
-                .sort((a, b) => {
-                    const numA = parseInt(a.replace(/\D/g, '')) || 0;
-                    const numB = parseInt(b.replace(/\D/g, '')) || 0;
-                    return numA - numB;
-                });
-            
-            // 限制处理的题目数量
-            const maxQuestions = 50;
-            const keysToProcess = sortedKeys.slice(0, maxQuestions);
-            
-            for (let i = 0; i < keysToProcess.length; i++) {
-                const key = keysToProcess[i];
-                try {
-                    const comparison = answerComparison[key];
-                    // 如果没有数字，fallback 使用去掉前缀 q 的字母编号
-                    let questionNum = key.replace(/\D/g, '');
-                    if (!questionNum) {
-                        questionNum = key.replace(/^q/i, '');
-                    }
-                    let userAnswer = comparison.userAnswer || comparison.user || 'No Answer';
-                    const canonicalCorrect = correctMap[key]
-                        ?? (questionNum ? this.getCorrectAnswer(correctMap, questionNum) : null);
-                    let correctAnswer = canonicalCorrect || comparison.correctAnswer || comparison.correct || 'N/A';
-                    const result = canonicalCorrect
-                        ? (this.compareAnswers(userAnswer, canonicalCorrect) ? '✓' : '✗')
-                        : (comparison.isCorrect ? '✓' : '✗');
-
-                    // 清理答案文本
-                    const cleanUserAnswer = this.cleanAnswerText(userAnswer);
-                    const cleanCorrectAnswer = this.cleanAnswerText(correctAnswer);
-                    
-                    table += `| ${questionNum} | ${cleanUserAnswer} | ${cleanCorrectAnswer} | ${result} |\n`;
-                } catch (error) {
-                    console.warn('[MarkdownExporter] 处理比较数据失败:', key, error);
-                }
+            const utils = window.AnswerComparisonUtils;
+            if (!utils || typeof utils.getNormalizedEntries !== 'function') {
+                throw new Error('MarkdownExporter requires AnswerComparisonUtils.getNormalizedEntries');
             }
-            
-            return table;
+            // History owns snapshot/provenance validation, canonical answer-map
+            // precedence and legacy matching. Export only formats its outcomes.
+            const entries = utils.getNormalizedEntries(record);
+            return this.generateScopedTables(entries);
         } catch (error) {
-            console.error('[MarkdownExporter] 从比较数据生成表格失败:', error);
+            console.error('[MarkdownExporter] 生成答题表格失败:', error);
             return '答题详情生成失败\n';
         }
+    }
+
+    generateScopedTables(entries, level = 4) {
+        const groups = new Map();
+        for (const entry of entries) {
+            const scope = entry.sourceEntryKey || '';
+            if (!groups.has(scope)) groups.set(scope, []);
+            groups.get(scope).push(entry);
+        }
+        let markdown = '';
+        for (const [scope, rows] of groups) {
+            if (scope) {
+                markdown += `${'#'.repeat(Math.min(level, 6))} 篇章: ${this.escapeMarkdownText(scope)}\n\n`;
+            } else if (groups.size > 1) {
+                markdown += `${'#'.repeat(Math.min(level, 6))} 未归属篇章的答案\n\n`;
+            }
+            markdown += '| Question | Your Answer | Correct Answer | Result |\n';
+            markdown += '| -------- | ----------- | -------------- | ------ |\n';
+            for (const entry of rows) {
+                const label = entry.sourceEntryKey && entry.questionNumber == null
+                    ? entry.canonicalKey.split('::').pop().replace(/^q/i, '').toUpperCase() : entry.displayNumber;
+                const question = this.cleanAnswerText(label);
+                const userAnswer = this.cleanAnswerText(entry.userAnswer);
+                const correctAnswer = this.cleanAnswerText(entry.correctAnswer);
+                markdown += `| ${question} | ${userAnswer} | ${correctAnswer} | ${this.formatAnswerOutcome(entry)} |\n`;
+            }
+            markdown += '\n';
+        }
+        return markdown;
+    }
+
+    formatAnswerOutcome(entry) {
+        if (entry.partialCorrectCount > 0 && (entry.partialCorrectCount < entry.weight || entry.isCorrect === false)) {
+            return `Partial ${entry.partialCorrectCount}/${entry.weight}`;
+        }
+        if (!entry.hasUserAnswer) return 'No Answer';
+        if (entry.isCorrect === true) return '✓';
+        if (entry.isCorrect === false) return '✗';
+        return 'Unknown';
     }
 
     /**
@@ -639,8 +632,7 @@ class MarkdownExporter {
             .replace(/\|/g, '\\|')  // 转义管道符
             .replace(/\n/g, ' ')    // 替换换行符
             .replace(/\r/g, '')     // 移除回车符
-            .trim()
-            .substring(0, 100);     // 限制长度
+            .trim();
     }
 
     /**
@@ -742,19 +734,6 @@ class MarkdownExporter {
         }
         
         return null;
-    }
-
-    /**
-     * 比较答案
-     */
-    compareAnswers(userAnswer, correctAnswer) {
-        if (!userAnswer || !correctAnswer) {
-            return false;
-        }
-        
-        // 标准化答案进行比较
-        const normalize = (str) => String(str).trim().toLowerCase();
-        return normalize(userAnswer) === normalize(correctAnswer);
     }
 
     /**

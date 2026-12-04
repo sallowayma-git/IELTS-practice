@@ -70,6 +70,8 @@
         manifest['theme-tools'] = [
             'js/bundles/theme.bundle.js'
         ];
+        manifest['theme-background'] = ['assets/vendor/three.min.js'];
+        manifest['christmas-visual'] = ['assets/christmas-2026/christmas-visual.bundle.js'];
 
         manifest['settings-tools'] = [];
         manifest['reading-tools'] = ['js/bundles/reading-tools.bundle.js'];
@@ -358,6 +360,9 @@
 
         if (groupName === 'exam-data') {
             return sequentialLoad(list).then(ensureOptionalListeningExamData);
+        }
+        if (groupName === 'theme-background' || groupName === 'christmas-visual') {
+            return loadScript(list[0], { optional: true });
         }
 
         if ((groupName === 'browse-runtime' || groupName === 'browse-view') && list.indexOf('js/bundles/browse.bundle.js') === -1) {

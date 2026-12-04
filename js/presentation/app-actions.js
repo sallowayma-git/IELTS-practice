@@ -109,7 +109,7 @@
         var practiceButton = document.querySelector('.main-nav [data-view="practice"]');
         if (practiceButton) {
             ['pointerenter', 'focus'].forEach(function bind(eventName) {
-                practiceButton.addEventListener(eventName, hintGroup('practice-suite'), { once: true });
+                practiceButton.addEventListener(eventName, hintGroup('browse-runtime'), { once: true });
             });
         }
 
@@ -238,27 +238,27 @@
                 host.id = 'suite-mode-selector-modal';
                 host.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;z-index:9999;';
                 host.innerHTML = [
-                    '<div role="dialog" aria-modal="true" style="width:min(420px,92vw);background:var(--color-white, #fff);border:1px solid var(--color-gray-200, #e2e8f0);border-radius:16px;padding:24px;box-shadow:var(--shadow-xl, 0 20px 25px -5px rgba(0,0,0,0.1));font-family:var(--font-family-primary, sans-serif);">',
-                    '<h3 style="margin:0 0 8px;font-size:20px;font-weight:700;color:var(--color-gray-900, #0f172a);letter-spacing:-0.02em;">选择套题流程</h3>',
-                    '<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:var(--color-gray-600, #475569);">本次会话将锁定所选流程，答题中不再切换。</p>',
+                    '<div role="dialog" aria-modal="true" class="suite-flow-dialog">',
+                    '<h3 style="margin:0 0 8px;font-size:20px;font-weight:700;color:var(--shui-text-strong);letter-spacing:-0.02em;">选择套题流程</h3>',
+                    '<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:var(--shui-text-muted);">本次会话将锁定所选流程，答题中不再切换。</p>',
                     '<div style="display:flex;flex-direction:column;gap:10px;">',
-                    '<button type="button" data-suite-flow-mode="simulation" style="padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--color-gray-50, #f8fafc);color:var(--color-gray-800, #1e293b);font-weight:600;cursor:pointer;text-align:left;transition:all 0.2s ease;display:flex;flex-direction:column;gap:4px;">',
+                    '<button type="button" data-suite-flow-mode="simulation" class="suite-flow-option">',
                     '<span style="font-size:15px;">模拟模式</span>',
-                    '<span style="font-size:12px;font-weight:400;color:var(--color-gray-500, #64748b);">贴近官方机考</span>',
+                    '<span style="font-size:12px;font-weight:400;color:var(--shui-text-muted);">贴近官方机考</span>',
                     '</button>',
-                    '<button type="button" data-suite-flow-mode="classic" style="padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--color-gray-50, #f8fafc);color:var(--color-gray-800, #1e293b);font-weight:600;cursor:pointer;text-align:left;transition:all 0.2s ease;display:flex;flex-direction:column;gap:4px;">',
+                    '<button type="button" data-suite-flow-mode="classic" class="suite-flow-option">',
                     '<span style="font-size:15px;">经典模式</span>',
-                    '<span style="font-size:12px;font-weight:400;color:var(--color-gray-500, #64748b);">自动跳转</span>',
+                    '<span style="font-size:12px;font-weight:400;color:var(--shui-text-muted);">自动跳转</span>',
                     '</button>',
-                    '<button type="button" data-suite-flow-mode="stationary" style="padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--color-gray-50, #f8fafc);color:var(--color-gray-800, #1e293b);font-weight:600;cursor:pointer;text-align:left;transition:all 0.2s ease;display:flex;flex-direction:column;gap:4px;">',
+                    '<button type="button" data-suite-flow-mode="stationary" class="suite-flow-option">',
                     '<span style="font-size:15px;">驻足模式</span>',
-                    '<span style="font-size:12px;font-weight:400;color:var(--color-gray-500, #64748b);">提交后停留回看</span>',
+                    '<span style="font-size:12px;font-weight:400;color:var(--shui-text-muted);">提交后停留回看</span>',
                     '</button>',
                     '</div>',
                     '<div style="margin-top:20px;">',
-                    '<label for="suite-frequency-scope" style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--color-gray-700, #334155);">抽题范围</label>',
+                    '<label for="suite-frequency-scope" style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--shui-text-strong);">抽题范围</label>',
                     '<div style="position:relative;">',
-                    '<select id="suite-frequency-scope" style="width:100%;appearance:none;background:var(--color-white, #fff);padding:12px 36px 12px 14px;border:1px solid var(--color-gray-300, #cbd5e1);border-radius:10px;font-size:14px;color:var(--color-gray-900, #0f172a);cursor:pointer;outline:none;transition:border-color 0.2s ease;box-shadow:0 1px 2px rgba(0,0,0,0.05);">',
+                    '<select id="suite-frequency-scope" class="suite-flow-scope">',
                     '<option value="high_medium">高频 + 次高频</option>',
                     '<option value="high">仅高频</option>',
                     '<option value="all">全部频率（默认）</option>',
@@ -270,24 +270,14 @@
                     '</div>',
                     '</div>',
                     '<div style="margin-top:24px;display:flex;justify-content:flex-end;gap:12px;">',
-                    '<button type="button" data-suite-flow-cancel="1" style="padding:10px 16px;border:1px solid var(--color-gray-200, #e2e8f0);border-radius:8px;background:var(--color-white, #fff);color:var(--color-gray-600, #475569);font-weight:500;font-size:14px;cursor:pointer;transition:all 0.2s ease;">取消</button>',
+                    '<button type="button" data-suite-flow-cancel="1" class="btn btn-secondary">取消</button>',
                     '</div>',
                     '</div>'
                 ].join('');
                 var markSelected = function markSelected(mode) {
                     Array.prototype.slice.call(host.querySelectorAll('button[data-suite-flow-mode]')).forEach(function each(btn) {
                         var isSelected = btn.getAttribute('data-suite-flow-mode') === mode;
-                        if (isSelected) {
-                            btn.style.borderColor = 'var(--color-brand-primary, #667eea)';
-                            btn.style.background = 'rgba(102, 126, 234, 0.08)';
-                            btn.style.boxShadow = '0 0 0 1px var(--color-brand-primary, #667eea)';
-                            btn.style.outline = 'none';
-                        } else {
-                            btn.style.borderColor = 'transparent';
-                            btn.style.background = 'var(--color-gray-50, #f8fafc)';
-                            btn.style.boxShadow = 'none';
-                            btn.style.outline = 'none';
-                        }
+                        btn.setAttribute('aria-pressed', String(isSelected));
                     });
                 };
                 markSelected(preselected);
@@ -350,7 +340,7 @@
                     '<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;">',
                     '<button type="button" data-suite-recovery-choice="cancel" style="padding:10px 14px;border:1px solid var(--color-gray-300, #cbd5e1);border-radius:8px;background:var(--color-white, #fff);color:var(--color-gray-700, #334155);font-weight:600;cursor:pointer;">取消</button>',
                     '<button type="button" data-suite-recovery-choice="discard" style="padding:10px 14px;border:1px solid #dc2626;border-radius:8px;background:var(--color-white, #fff);color:#b91c1c;font-weight:600;cursor:pointer;">放弃并新建</button>',
-                    '<button type="button" data-suite-recovery-choice="continue" style="padding:10px 14px;border:1px solid var(--color-brand-primary, #4f46e5);border-radius:8px;background:var(--color-brand-primary, #4f46e5);color:#fff;font-weight:600;cursor:pointer;">继续上次套题</button>',
+                    '<button type="button" data-suite-recovery-choice="continue" style="padding:10px 14px;border:1px solid var(--color-brand-primary, #4f46e5);border-radius:8px;background:var(--color-brand-primary, #4f46e5);color:#fff;font-weight:600;cursor:pointer;">' + (candidate.status === 'finalizing' ? '恢复并确认提交' : '继续上次套题') + '</button>',
                     '</div>',
                     '</div>'
                 ].join('');

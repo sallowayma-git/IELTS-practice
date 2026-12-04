@@ -9,12 +9,12 @@
   "meta": {
     "title": "1115纸笔Should we stop eating meat 是否应该吃素",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素/",
     "legacyFilename": "192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素/192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素/192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素.pdf",
-    "ieltsHtml": "IELTS/P2/Should we stop eating meat.html"
+    "ieltsHtml": "IELTS/P2/Should we stop eating meat.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-024.stop-eating-meat",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-024.stop-eating-meat.v2.wave5",
+        "contentVersion": "1.0.0-b004.wave5.review-v0310.t76r1.instructions-20261007-r1.b6d9adfd73c8888842e51c12977c74f7a97721bd9cc669d6e15e8811f1a8c50d.official-instructions-20261007-r2.7e91af5de31fe4cf8b510f14765cfb3e36a8cfbe345fb5e01bb3222b8a228cc2.catalog-20261201-r1",
+        "partId": "part.b004.p2-024",
+        "sourcePackageSha256": "7d1e1f1f65e90d7cb6e5531e41fcbfa65c5a9b6783116cd9f51656d5b8b9bbdb"
+      },
+      "semanticSha256": "900b4f3e9fff3d1ae2e229b76be0fc7a25d3e57be0b8a2161162195c754b264b"
+    }
   },
   "audit": {
     "matchStatus": "matched",

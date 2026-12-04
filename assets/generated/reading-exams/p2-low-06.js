@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/103. P2 - Biomimicry 仿生学/",
     "legacyFilename": "103. P2 - Biomimicry 仿生学.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/103. P2 - Biomimicry 仿生学/103. P2 - Biomimicry 仿生学.html",
     "pdf": "ReadingPractice/PDF/103. P2 - Biomimicry 仿生学.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b005.p2-052.biomimicry",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-052.biomimicry.v2.wave2",
+        "contentVersion": "1.0.0-b005.wave2.t76r1.instructions-20261007-r1.e85808809b914511ac1d28d742a27cbc8133084c40f520ea06988477fcffc69b.official-instructions-20261007-r2.1cfcf31985ed3ea026babd66c385eb500509d716dfa85dfda97aaed0882fa520",
+        "partId": "part.b005.p2-052",
+        "sourcePackageSha256": "262886e448a32b1a95422c6958ccd2d651e7d872fd0dc09a356b307f03a66624"
+      },
+      "semanticSha256": "687acba5035ae302a2fac709a089165970c645e5d0b1cd83b4435faa048e1cea"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

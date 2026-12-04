@@ -9,12 +9,12 @@
   "meta": {
     "title": "Neanderthal Technology 尼安德特人的生存技艺",
     "category": "P3",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】/",
     "legacyFilename": "118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -91,7 +91,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】/118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】/118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】.pdf",
-    "ieltsHtml": "IELTS/P3/Neanderthal Technology.html"
+    "ieltsHtml": "IELTS/P3/Neanderthal Technology.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-034.neanderthal-technology",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-034.neanderthal-technology.v2.wave5",
+        "contentVersion": "1.0.0-b006.wave5.review-v039.t76r1.instructions-20261007-r1.a6537916bdbd2d90647e52e8fe1e5c0fb91a1f47b6c2029779b770c9361c7cbd.official-instructions-20261007-r2.628bd03c72ef56d17324fa0397e56e005cc561e09505e9f33c7f9e31ac73727d.catalog-20261201-r1.difficulty-20261201-r2",
+        "partId": "part.b006.p3-034",
+        "sourcePackageSha256": "2305a8f654a9da82be684d86540c84e707e305cbaacc91edf9790d6708116d09"
+      },
+      "semanticSha256": "bada149b44d2196f2babb2d886155a08385731a98990ea8ff041db4a22fb0a1c"
+    }
   },
   "audit": {
     "matchStatus": "matched",

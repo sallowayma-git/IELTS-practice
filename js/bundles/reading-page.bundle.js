@@ -1,4 +1,4 @@
-globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":"sha256:444e44a26c1b472f6ec7c9a864695890584d2492f78d298f314867dd8a8a5601","mappingPath":"assets/generated/diagnostics/build-manifest.json","readingResources":["assets/generated/reading-exams/p1-high-01.js","assets/generated/reading-exams/p1-high-05.js","assets/generated/reading-exams/p1-high-101.js","assets/generated/reading-exams/p1-high-105.js","assets/generated/reading-exams/p1-high-110.js","assets/generated/reading-exams/p1-high-118.js","assets/generated/reading-exams/p1-high-171.js","assets/generated/reading-exams/p1-high-194.js","assets/generated/reading-exams/p1-high-200.js","assets/generated/reading-exams/p1-high-211.js","assets/generated/reading-exams/p1-high-216.js","assets/generated/reading-exams/p1-high-227.js","assets/generated/reading-exams/p1-high-229.js","assets/generated/reading-exams/p1-high-230.js","assets/generated/reading-exams/p1-high-231.js","assets/generated/reading-exams/p1-high-24.js","assets/generated/reading-exams/p1-high-240.js","assets/generated/reading-exams/p1-high-27.js","assets/generated/reading-exams/p1-high-31.js","assets/generated/reading-exams/p1-high-79.js","assets/generated/reading-exams/p1-high-82.js","assets/generated/reading-exams/p1-high-90.js","assets/generated/reading-exams/p1-high-92.js","assets/generated/reading-exams/p1-low-02.js","assets/generated/reading-exams/p1-low-106.js","assets/generated/reading-exams/p1-low-107.js","assets/generated/reading-exams/p1-low-108.js","assets/generated/reading-exams/p1-low-109.js","assets/generated/reading-exams/p1-low-11.js","assets/generated/reading-exams/p1-low-111.js","assets/generated/reading-exams/p1-low-112.js","assets/generated/reading-exams/p1-low-113.js","assets/generated/reading-exams/p1-low-114.js","assets/generated/reading-exams/p1-low-116.js","assets/generated/reading-exams/p1-low-127.js","assets/generated/reading-exams/p1-low-13.js","assets/generated/reading-exams/p1-low-138.js","assets/generated/reading-exams/p1-low-149.js","assets/generated/reading-exams/p1-low-160.js","assets/generated/reading-exams/p1-low-223.js","assets/generated/reading-exams/p1-low-30.js","assets/generated/reading-exams/p1-low-34.js","assets/generated/reading-exams/p1-low-35.js","assets/generated/reading-exams/p1-low-40.js","assets/generated/reading-exams/p1-low-45.js","assets/generated/reading-exams/p1-low-46.js","assets/generated/reading-exams/p1-low-47.js","assets/generated/reading-exams/p1-low-48.js","assets/generated/reading-exams/p1-low-52.js","assets/generated/reading-exams/p1-low-53.js","assets/generated/reading-exams/p1-low-61.js","assets/generated/reading-exams/p1-low-67.js","assets/generated/reading-exams/p1-low-68.js","assets/generated/reading-exams/p1-low-69.js","assets/generated/reading-exams/p1-low-70.js","assets/generated/reading-exams/p1-low-72.js","assets/generated/reading-exams/p1-low-80.js","assets/generated/reading-exams/p1-low-81.js","assets/generated/reading-exams/p1-low-84.js","assets/generated/reading-exams/p1-low-99.js","assets/generated/reading-exams/p1-medium-115.js","assets/generated/reading-exams/p1-medium-117.js","assets/generated/reading-exams/p1-medium-119.js","assets/generated/reading-exams/p1-medium-182.js","assets/generated/reading-exams/p1-medium-20.js","assets/generated/reading-exams/p1-medium-246.js","assets/generated/reading-exams/p1-medium-247.js","assets/generated/reading-exams/p1-medium-249.js","assets/generated/reading-exams/p1-medium-251.js","assets/generated/reading-exams/p1-medium-29.js","assets/generated/reading-exams/p1-medium-33.js","assets/generated/reading-exams/p1-medium-57.js","assets/generated/reading-exams/p1-medium-60.js","assets/generated/reading-exams/p1-medium-63.js","assets/generated/reading-exams/p2-high-09.js","assets/generated/reading-exams/p2-high-120.js","assets/generated/reading-exams/p2-high-123.js","assets/generated/reading-exams/p2-high-124.js","assets/generated/reading-exams/p2-high-128.js","assets/generated/reading-exams/p2-high-130.js","assets/generated/reading-exams/p2-high-131.js","assets/generated/reading-exams/p2-high-133.js","assets/generated/reading-exams/p2-high-134.js","assets/generated/reading-exams/p2-high-136.js","assets/generated/reading-exams/p2-high-137.js","assets/generated/reading-exams/p2-high-139.js","assets/generated/reading-exams/p2-high-14.js","assets/generated/reading-exams/p2-high-141.js","assets/generated/reading-exams/p2-high-145.js","assets/generated/reading-exams/p2-high-16.js","assets/generated/reading-exams/p2-high-17.js","assets/generated/reading-exams/p2-high-19.js","assets/generated/reading-exams/p2-high-201.js","assets/generated/reading-exams/p2-high-21.js","assets/generated/reading-exams/p2-high-225.js","assets/generated/reading-exams/p2-high-23.js","assets/generated/reading-exams/p2-high-232.js","assets/generated/reading-exams/p2-high-233.js","assets/generated/reading-exams/p2-high-234.js","assets/generated/reading-exams/p2-high-235.js","assets/generated/reading-exams/p2-high-236.js","assets/generated/reading-exams/p2-high-239.js","assets/generated/reading-exams/p2-high-25.js","assets/generated/reading-exams/p2-high-250.js","assets/generated/reading-exams/p2-high-91.js","assets/generated/reading-exams/p2-low-06.js","assets/generated/reading-exams/p2-low-08.js","assets/generated/reading-exams/p2-low-102.js","assets/generated/reading-exams/p2-low-103.js","assets/generated/reading-exams/p2-low-104.js","assets/generated/reading-exams/p2-low-122.js","assets/generated/reading-exams/p2-low-125.js","assets/generated/reading-exams/p2-low-132.js","assets/generated/reading-exams/p2-low-135.js","assets/generated/reading-exams/p2-low-140.js","assets/generated/reading-exams/p2-low-142.js","assets/generated/reading-exams/p2-low-143.js","assets/generated/reading-exams/p2-low-147.js","assets/generated/reading-exams/p2-low-148.js","assets/generated/reading-exams/p2-low-222.js","assets/generated/reading-exams/p2-low-240.js","assets/generated/reading-exams/p2-low-242.js","assets/generated/reading-exams/p2-low-37.js","assets/generated/reading-exams/p2-low-39.js","assets/generated/reading-exams/p2-low-41.js","assets/generated/reading-exams/p2-low-49.js","assets/generated/reading-exams/p2-low-50.js","assets/generated/reading-exams/p2-low-51.js","assets/generated/reading-exams/p2-low-62.js","assets/generated/reading-exams/p2-low-64.js","assets/generated/reading-exams/p2-low-65.js","assets/generated/reading-exams/p2-low-73.js","assets/generated/reading-exams/p2-low-75.js","assets/generated/reading-exams/p2-low-77.js","assets/generated/reading-exams/p2-low-87.js","assets/generated/reading-exams/p2-low-94.js","assets/generated/reading-exams/p2-low-96.js","assets/generated/reading-exams/p2-medium-10.js","assets/generated/reading-exams/p2-medium-121.js","assets/generated/reading-exams/p2-medium-126.js","assets/generated/reading-exams/p2-medium-129.js","assets/generated/reading-exams/p2-medium-144.js","assets/generated/reading-exams/p2-medium-146.js","assets/generated/reading-exams/p2-medium-209.js","assets/generated/reading-exams/p2-medium-213.js","assets/generated/reading-exams/p2-medium-217.js","assets/generated/reading-exams/p2-medium-243.js","assets/generated/reading-exams/p2-medium-245.js","assets/generated/reading-exams/p2-medium-248.js","assets/generated/reading-exams/p2-medium-58.js","assets/generated/reading-exams/p2-medium-86.js","assets/generated/reading-exams/p2-medium-93.js","assets/generated/reading-exams/p3-high-03.js","assets/generated/reading-exams/p3-high-04.js","assets/generated/reading-exams/p3-high-15.js","assets/generated/reading-exams/p3-high-150.js","assets/generated/reading-exams/p3-high-156.js","assets/generated/reading-exams/p3-high-157.js","assets/generated/reading-exams/p3-high-159.js","assets/generated/reading-exams/p3-high-161.js","assets/generated/reading-exams/p3-high-164.js","assets/generated/reading-exams/p3-high-167.js","assets/generated/reading-exams/p3-high-170.js","assets/generated/reading-exams/p3-high-173.js","assets/generated/reading-exams/p3-high-174.js","assets/generated/reading-exams/p3-high-178.js","assets/generated/reading-exams/p3-high-180.js","assets/generated/reading-exams/p3-high-181.js","assets/generated/reading-exams/p3-high-184.js","assets/generated/reading-exams/p3-high-189.js","assets/generated/reading-exams/p3-high-192.js","assets/generated/reading-exams/p3-high-204.js","assets/generated/reading-exams/p3-high-206.js","assets/generated/reading-exams/p3-high-212.js","assets/generated/reading-exams/p3-high-218.js","assets/generated/reading-exams/p3-high-221.js","assets/generated/reading-exams/p3-high-228.js","assets/generated/reading-exams/p3-high-229.js","assets/generated/reading-exams/p3-high-32.js","assets/generated/reading-exams/p3-high-89.js","assets/generated/reading-exams/p3-low-07.js","assets/generated/reading-exams/p3-low-078.js","assets/generated/reading-exams/p3-low-100.js","assets/generated/reading-exams/p3-low-12.js","assets/generated/reading-exams/p3-low-151.js","assets/generated/reading-exams/p3-low-153.js","assets/generated/reading-exams/p3-low-158.js","assets/generated/reading-exams/p3-low-163.js","assets/generated/reading-exams/p3-low-165.js","assets/generated/reading-exams/p3-low-166.js","assets/generated/reading-exams/p3-low-172.js","assets/generated/reading-exams/p3-low-175.js","assets/generated/reading-exams/p3-low-186.js","assets/generated/reading-exams/p3-low-187.js","assets/generated/reading-exams/p3-low-190.js","assets/generated/reading-exams/p3-low-198.js","assets/generated/reading-exams/p3-low-219.js","assets/generated/reading-exams/p3-low-240.js","assets/generated/reading-exams/p3-low-28.js","assets/generated/reading-exams/p3-low-36.js","assets/generated/reading-exams/p3-low-38.js","assets/generated/reading-exams/p3-low-42.js","assets/generated/reading-exams/p3-low-43.js","assets/generated/reading-exams/p3-low-44.js","assets/generated/reading-exams/p3-low-54.js","assets/generated/reading-exams/p3-low-55.js","assets/generated/reading-exams/p3-low-56.js","assets/generated/reading-exams/p3-low-59.js","assets/generated/reading-exams/p3-low-71.js","assets/generated/reading-exams/p3-low-74.js","assets/generated/reading-exams/p3-low-76.js","assets/generated/reading-exams/p3-low-78.js","assets/generated/reading-exams/p3-low-83.js","assets/generated/reading-exams/p3-low-85.js","assets/generated/reading-exams/p3-low-88.js","assets/generated/reading-exams/p3-low-95.js","assets/generated/reading-exams/p3-low-97.js","assets/generated/reading-exams/p3-low-98.js","assets/generated/reading-exams/p3-low-999.js","assets/generated/reading-exams/p3-medium-152.js","assets/generated/reading-exams/p3-medium-154.js","assets/generated/reading-exams/p3-medium-155.js","assets/generated/reading-exams/p3-medium-162.js","assets/generated/reading-exams/p3-medium-168.js","assets/generated/reading-exams/p3-medium-169.js","assets/generated/reading-exams/p3-medium-176.js","assets/generated/reading-exams/p3-medium-177.js","assets/generated/reading-exams/p3-medium-179.js","assets/generated/reading-exams/p3-medium-18.js","assets/generated/reading-exams/p3-medium-183.js","assets/generated/reading-exams/p3-medium-185.js","assets/generated/reading-exams/p3-medium-188.js","assets/generated/reading-exams/p3-medium-191.js","assets/generated/reading-exams/p3-medium-197.js","assets/generated/reading-exams/p3-medium-22.js","assets/generated/reading-exams/p3-medium-241.js","assets/generated/reading-exams/p3-medium-244.js","assets/generated/reading-exams/p3-medium-248.js","assets/generated/reading-exams/p3-medium-66.js","assets/generated/reading-explanations/p1-high-01.js","assets/generated/reading-explanations/p1-high-05.js","assets/generated/reading-explanations/p1-high-101.js","assets/generated/reading-explanations/p1-high-105.js","assets/generated/reading-explanations/p1-high-110.js","assets/generated/reading-explanations/p1-high-118.js","assets/generated/reading-explanations/p1-high-171.js","assets/generated/reading-explanations/p1-high-194.js","assets/generated/reading-explanations/p1-high-200.js","assets/generated/reading-explanations/p1-high-211.js","assets/generated/reading-explanations/p1-high-216.js","assets/generated/reading-explanations/p1-high-227.js","assets/generated/reading-explanations/p1-high-229.js","assets/generated/reading-explanations/p1-high-230.js","assets/generated/reading-explanations/p1-high-231.js","assets/generated/reading-explanations/p1-high-24.js","assets/generated/reading-explanations/p1-high-240.js","assets/generated/reading-explanations/p1-high-27.js","assets/generated/reading-explanations/p1-high-31.js","assets/generated/reading-explanations/p1-high-79.js","assets/generated/reading-explanations/p1-high-82.js","assets/generated/reading-explanations/p1-high-90.js","assets/generated/reading-explanations/p1-high-92.js","assets/generated/reading-explanations/p1-low-02.js","assets/generated/reading-explanations/p1-low-106.js","assets/generated/reading-explanations/p1-low-107.js","assets/generated/reading-explanations/p1-low-108.js","assets/generated/reading-explanations/p1-low-109.js","assets/generated/reading-explanations/p1-low-11.js","assets/generated/reading-explanations/p1-low-111.js","assets/generated/reading-explanations/p1-low-112.js","assets/generated/reading-explanations/p1-low-113.js","assets/generated/reading-explanations/p1-low-114.js","assets/generated/reading-explanations/p1-low-116.js","assets/generated/reading-explanations/p1-low-127.js","assets/generated/reading-explanations/p1-low-13.js","assets/generated/reading-explanations/p1-low-138.js","assets/generated/reading-explanations/p1-low-149.js","assets/generated/reading-explanations/p1-low-160.js","assets/generated/reading-explanations/p1-low-223.js","assets/generated/reading-explanations/p1-low-30.js","assets/generated/reading-explanations/p1-low-34.js","assets/generated/reading-explanations/p1-low-35.js","assets/generated/reading-explanations/p1-low-40.js","assets/generated/reading-explanations/p1-low-45.js","assets/generated/reading-explanations/p1-low-46.js","assets/generated/reading-explanations/p1-low-47.js","assets/generated/reading-explanations/p1-low-48.js","assets/generated/reading-explanations/p1-low-52.js","assets/generated/reading-explanations/p1-low-53.js","assets/generated/reading-explanations/p1-low-61.js","assets/generated/reading-explanations/p1-low-67.js","assets/generated/reading-explanations/p1-low-68.js","assets/generated/reading-explanations/p1-low-69.js","assets/generated/reading-explanations/p1-low-70.js","assets/generated/reading-explanations/p1-low-72.js","assets/generated/reading-explanations/p1-low-80.js","assets/generated/reading-explanations/p1-low-81.js","assets/generated/reading-explanations/p1-low-84.js","assets/generated/reading-explanations/p1-low-99.js","assets/generated/reading-explanations/p1-medium-115.js","assets/generated/reading-explanations/p1-medium-117.js","assets/generated/reading-explanations/p1-medium-119.js","assets/generated/reading-explanations/p1-medium-182.js","assets/generated/reading-explanations/p1-medium-20.js","assets/generated/reading-explanations/p1-medium-246.js","assets/generated/reading-explanations/p1-medium-247.js","assets/generated/reading-explanations/p1-medium-249.js","assets/generated/reading-explanations/p1-medium-251.js","assets/generated/reading-explanations/p1-medium-29.js","assets/generated/reading-explanations/p1-medium-33.js","assets/generated/reading-explanations/p1-medium-57.js","assets/generated/reading-explanations/p1-medium-60.js","assets/generated/reading-explanations/p1-medium-63.js","assets/generated/reading-explanations/p2-high-09.js","assets/generated/reading-explanations/p2-high-120.js","assets/generated/reading-explanations/p2-high-123.js","assets/generated/reading-explanations/p2-high-124.js","assets/generated/reading-explanations/p2-high-128.js","assets/generated/reading-explanations/p2-high-130.js","assets/generated/reading-explanations/p2-high-131.js","assets/generated/reading-explanations/p2-high-133.js","assets/generated/reading-explanations/p2-high-134.js","assets/generated/reading-explanations/p2-high-136.js","assets/generated/reading-explanations/p2-high-137.js","assets/generated/reading-explanations/p2-high-139.js","assets/generated/reading-explanations/p2-high-14.js","assets/generated/reading-explanations/p2-high-141.js","assets/generated/reading-explanations/p2-high-145.js","assets/generated/reading-explanations/p2-high-16.js","assets/generated/reading-explanations/p2-high-17.js","assets/generated/reading-explanations/p2-high-19.js","assets/generated/reading-explanations/p2-high-201.js","assets/generated/reading-explanations/p2-high-21.js","assets/generated/reading-explanations/p2-high-225.js","assets/generated/reading-explanations/p2-high-23.js","assets/generated/reading-explanations/p2-high-232.js","assets/generated/reading-explanations/p2-high-233.js","assets/generated/reading-explanations/p2-high-234.js","assets/generated/reading-explanations/p2-high-235.js","assets/generated/reading-explanations/p2-high-236.js","assets/generated/reading-explanations/p2-high-239.js","assets/generated/reading-explanations/p2-high-25.js","assets/generated/reading-explanations/p2-high-250.js","assets/generated/reading-explanations/p2-high-91.js","assets/generated/reading-explanations/p2-low-06.js","assets/generated/reading-explanations/p2-low-08.js","assets/generated/reading-explanations/p2-low-102.js","assets/generated/reading-explanations/p2-low-103.js","assets/generated/reading-explanations/p2-low-104.js","assets/generated/reading-explanations/p2-low-122.js","assets/generated/reading-explanations/p2-low-125.js","assets/generated/reading-explanations/p2-low-132.js","assets/generated/reading-explanations/p2-low-135.js","assets/generated/reading-explanations/p2-low-140.js","assets/generated/reading-explanations/p2-low-142.js","assets/generated/reading-explanations/p2-low-143.js","assets/generated/reading-explanations/p2-low-147.js","assets/generated/reading-explanations/p2-low-148.js","assets/generated/reading-explanations/p2-low-222.js","assets/generated/reading-explanations/p2-low-240.js","assets/generated/reading-explanations/p2-low-242.js","assets/generated/reading-explanations/p2-low-37.js","assets/generated/reading-explanations/p2-low-39.js","assets/generated/reading-explanations/p2-low-41.js","assets/generated/reading-explanations/p2-low-49.js","assets/generated/reading-explanations/p2-low-50.js","assets/generated/reading-explanations/p2-low-51.js","assets/generated/reading-explanations/p2-low-62.js","assets/generated/reading-explanations/p2-low-64.js","assets/generated/reading-explanations/p2-low-65.js","assets/generated/reading-explanations/p2-low-73.js","assets/generated/reading-explanations/p2-low-75.js","assets/generated/reading-explanations/p2-low-77.js","assets/generated/reading-explanations/p2-low-87.js","assets/generated/reading-explanations/p2-low-94.js","assets/generated/reading-explanations/p2-low-96.js","assets/generated/reading-explanations/p2-medium-10.js","assets/generated/reading-explanations/p2-medium-121.js","assets/generated/reading-explanations/p2-medium-126.js","assets/generated/reading-explanations/p2-medium-129.js","assets/generated/reading-explanations/p2-medium-144.js","assets/generated/reading-explanations/p2-medium-146.js","assets/generated/reading-explanations/p2-medium-209.js","assets/generated/reading-explanations/p2-medium-213.js","assets/generated/reading-explanations/p2-medium-217.js","assets/generated/reading-explanations/p2-medium-243.js","assets/generated/reading-explanations/p2-medium-245.js","assets/generated/reading-explanations/p2-medium-248.js","assets/generated/reading-explanations/p2-medium-58.js","assets/generated/reading-explanations/p2-medium-86.js","assets/generated/reading-explanations/p2-medium-93.js","assets/generated/reading-explanations/p3-high-03.js","assets/generated/reading-explanations/p3-high-04.js","assets/generated/reading-explanations/p3-high-15.js","assets/generated/reading-explanations/p3-high-150.js","assets/generated/reading-explanations/p3-high-156.js","assets/generated/reading-explanations/p3-high-157.js","assets/generated/reading-explanations/p3-high-159.js","assets/generated/reading-explanations/p3-high-161.js","assets/generated/reading-explanations/p3-high-164.js","assets/generated/reading-explanations/p3-high-167.js","assets/generated/reading-explanations/p3-high-170.js","assets/generated/reading-explanations/p3-high-173.js","assets/generated/reading-explanations/p3-high-174.js","assets/generated/reading-explanations/p3-high-178.js","assets/generated/reading-explanations/p3-high-180.js","assets/generated/reading-explanations/p3-high-181.js","assets/generated/reading-explanations/p3-high-184.js","assets/generated/reading-explanations/p3-high-189.js","assets/generated/reading-explanations/p3-high-192.js","assets/generated/reading-explanations/p3-high-204.js","assets/generated/reading-explanations/p3-high-206.js","assets/generated/reading-explanations/p3-high-212.js","assets/generated/reading-explanations/p3-high-218.js","assets/generated/reading-explanations/p3-high-221.js","assets/generated/reading-explanations/p3-high-228.js","assets/generated/reading-explanations/p3-high-229.js","assets/generated/reading-explanations/p3-high-32.js","assets/generated/reading-explanations/p3-high-89.js","assets/generated/reading-explanations/p3-low-07.js","assets/generated/reading-explanations/p3-low-078.js","assets/generated/reading-explanations/p3-low-100.js","assets/generated/reading-explanations/p3-low-12.js","assets/generated/reading-explanations/p3-low-151.js","assets/generated/reading-explanations/p3-low-153.js","assets/generated/reading-explanations/p3-low-158.js","assets/generated/reading-explanations/p3-low-163.js","assets/generated/reading-explanations/p3-low-165.js","assets/generated/reading-explanations/p3-low-166.js","assets/generated/reading-explanations/p3-low-172.js","assets/generated/reading-explanations/p3-low-175.js","assets/generated/reading-explanations/p3-low-186.js","assets/generated/reading-explanations/p3-low-187.js","assets/generated/reading-explanations/p3-low-190.js","assets/generated/reading-explanations/p3-low-198.js","assets/generated/reading-explanations/p3-low-219.js","assets/generated/reading-explanations/p3-low-28.js","assets/generated/reading-explanations/p3-low-36.js","assets/generated/reading-explanations/p3-low-38.js","assets/generated/reading-explanations/p3-low-42.js","assets/generated/reading-explanations/p3-low-43.js","assets/generated/reading-explanations/p3-low-44.js","assets/generated/reading-explanations/p3-low-54.js","assets/generated/reading-explanations/p3-low-55.js","assets/generated/reading-explanations/p3-low-56.js","assets/generated/reading-explanations/p3-low-59.js","assets/generated/reading-explanations/p3-low-71.js","assets/generated/reading-explanations/p3-low-74.js","assets/generated/reading-explanations/p3-low-76.js","assets/generated/reading-explanations/p3-low-78.js","assets/generated/reading-explanations/p3-low-83.js","assets/generated/reading-explanations/p3-low-85.js","assets/generated/reading-explanations/p3-low-88.js","assets/generated/reading-explanations/p3-low-95.js","assets/generated/reading-explanations/p3-low-97.js","assets/generated/reading-explanations/p3-low-98.js","assets/generated/reading-explanations/p3-low-999.js","assets/generated/reading-explanations/p3-medium-152.js","assets/generated/reading-explanations/p3-medium-154.js","assets/generated/reading-explanations/p3-medium-155.js","assets/generated/reading-explanations/p3-medium-162.js","assets/generated/reading-explanations/p3-medium-168.js","assets/generated/reading-explanations/p3-medium-169.js","assets/generated/reading-explanations/p3-medium-176.js","assets/generated/reading-explanations/p3-medium-177.js","assets/generated/reading-explanations/p3-medium-179.js","assets/generated/reading-explanations/p3-medium-18.js","assets/generated/reading-explanations/p3-medium-183.js","assets/generated/reading-explanations/p3-medium-185.js","assets/generated/reading-explanations/p3-medium-188.js","assets/generated/reading-explanations/p3-medium-191.js","assets/generated/reading-explanations/p3-medium-197.js","assets/generated/reading-explanations/p3-medium-22.js","assets/generated/reading-explanations/p3-medium-241.js","assets/generated/reading-explanations/p3-medium-244.js","assets/generated/reading-explanations/p3-medium-248.js","assets/generated/reading-explanations/p3-medium-66.js"]});
+globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":"sha256:4445f54fd4bccc4d6c77aabe2578917b7f7ac7094761955363402ffbaaf0fc78","mappingPath":"assets/generated/diagnostics/build-manifest.json","readingResources":["assets/generated/reading-exams/p1-high-01.js","assets/generated/reading-exams/p1-high-05.js","assets/generated/reading-exams/p1-high-101.js","assets/generated/reading-exams/p1-high-105.js","assets/generated/reading-exams/p1-high-110.js","assets/generated/reading-exams/p1-high-118.js","assets/generated/reading-exams/p1-high-171.js","assets/generated/reading-exams/p1-high-194.js","assets/generated/reading-exams/p1-high-200.js","assets/generated/reading-exams/p1-high-211.js","assets/generated/reading-exams/p1-high-216.js","assets/generated/reading-exams/p1-high-227.js","assets/generated/reading-exams/p1-high-229.js","assets/generated/reading-exams/p1-high-230.js","assets/generated/reading-exams/p1-high-231.js","assets/generated/reading-exams/p1-high-24.js","assets/generated/reading-exams/p1-high-240.js","assets/generated/reading-exams/p1-high-254.js","assets/generated/reading-exams/p1-high-257.js","assets/generated/reading-exams/p1-high-27.js","assets/generated/reading-exams/p1-high-31.js","assets/generated/reading-exams/p1-high-79.js","assets/generated/reading-exams/p1-high-82.js","assets/generated/reading-exams/p1-high-90.js","assets/generated/reading-exams/p1-high-92.js","assets/generated/reading-exams/p1-low-02.js","assets/generated/reading-exams/p1-low-106.js","assets/generated/reading-exams/p1-low-107.js","assets/generated/reading-exams/p1-low-108.js","assets/generated/reading-exams/p1-low-109.js","assets/generated/reading-exams/p1-low-11.js","assets/generated/reading-exams/p1-low-111.js","assets/generated/reading-exams/p1-low-112.js","assets/generated/reading-exams/p1-low-113.js","assets/generated/reading-exams/p1-low-114.js","assets/generated/reading-exams/p1-low-116.js","assets/generated/reading-exams/p1-low-127.js","assets/generated/reading-exams/p1-low-13.js","assets/generated/reading-exams/p1-low-138.js","assets/generated/reading-exams/p1-low-149.js","assets/generated/reading-exams/p1-low-160.js","assets/generated/reading-exams/p1-low-223.js","assets/generated/reading-exams/p1-low-30.js","assets/generated/reading-exams/p1-low-34.js","assets/generated/reading-exams/p1-low-35.js","assets/generated/reading-exams/p1-low-40.js","assets/generated/reading-exams/p1-low-45.js","assets/generated/reading-exams/p1-low-46.js","assets/generated/reading-exams/p1-low-47.js","assets/generated/reading-exams/p1-low-48.js","assets/generated/reading-exams/p1-low-52.js","assets/generated/reading-exams/p1-low-53.js","assets/generated/reading-exams/p1-low-61.js","assets/generated/reading-exams/p1-low-67.js","assets/generated/reading-exams/p1-low-68.js","assets/generated/reading-exams/p1-low-69.js","assets/generated/reading-exams/p1-low-70.js","assets/generated/reading-exams/p1-low-72.js","assets/generated/reading-exams/p1-low-80.js","assets/generated/reading-exams/p1-low-81.js","assets/generated/reading-exams/p1-low-84.js","assets/generated/reading-exams/p1-low-99.js","assets/generated/reading-exams/p1-medium-115.js","assets/generated/reading-exams/p1-medium-117.js","assets/generated/reading-exams/p1-medium-119.js","assets/generated/reading-exams/p1-medium-182.js","assets/generated/reading-exams/p1-medium-20.js","assets/generated/reading-exams/p1-medium-246.js","assets/generated/reading-exams/p1-medium-247.js","assets/generated/reading-exams/p1-medium-249.js","assets/generated/reading-exams/p1-medium-251.js","assets/generated/reading-exams/p1-medium-29.js","assets/generated/reading-exams/p1-medium-33.js","assets/generated/reading-exams/p1-medium-57.js","assets/generated/reading-exams/p1-medium-60.js","assets/generated/reading-exams/p1-medium-63.js","assets/generated/reading-exams/p2-high-09.js","assets/generated/reading-exams/p2-high-120.js","assets/generated/reading-exams/p2-high-123.js","assets/generated/reading-exams/p2-high-124.js","assets/generated/reading-exams/p2-high-128.js","assets/generated/reading-exams/p2-high-130.js","assets/generated/reading-exams/p2-high-131.js","assets/generated/reading-exams/p2-high-133.js","assets/generated/reading-exams/p2-high-134.js","assets/generated/reading-exams/p2-high-136.js","assets/generated/reading-exams/p2-high-137.js","assets/generated/reading-exams/p2-high-139.js","assets/generated/reading-exams/p2-high-14.js","assets/generated/reading-exams/p2-high-141.js","assets/generated/reading-exams/p2-high-145.js","assets/generated/reading-exams/p2-high-16.js","assets/generated/reading-exams/p2-high-17.js","assets/generated/reading-exams/p2-high-19.js","assets/generated/reading-exams/p2-high-201.js","assets/generated/reading-exams/p2-high-21.js","assets/generated/reading-exams/p2-high-225.js","assets/generated/reading-exams/p2-high-23.js","assets/generated/reading-exams/p2-high-232.js","assets/generated/reading-exams/p2-high-233.js","assets/generated/reading-exams/p2-high-234.js","assets/generated/reading-exams/p2-high-235.js","assets/generated/reading-exams/p2-high-236.js","assets/generated/reading-exams/p2-high-239.js","assets/generated/reading-exams/p2-high-25.js","assets/generated/reading-exams/p2-high-250.js","assets/generated/reading-exams/p2-high-91.js","assets/generated/reading-exams/p2-low-06.js","assets/generated/reading-exams/p2-low-08.js","assets/generated/reading-exams/p2-low-102.js","assets/generated/reading-exams/p2-low-103.js","assets/generated/reading-exams/p2-low-104.js","assets/generated/reading-exams/p2-low-122.js","assets/generated/reading-exams/p2-low-125.js","assets/generated/reading-exams/p2-low-132.js","assets/generated/reading-exams/p2-low-135.js","assets/generated/reading-exams/p2-low-140.js","assets/generated/reading-exams/p2-low-142.js","assets/generated/reading-exams/p2-low-143.js","assets/generated/reading-exams/p2-low-147.js","assets/generated/reading-exams/p2-low-148.js","assets/generated/reading-exams/p2-low-222.js","assets/generated/reading-exams/p2-low-240.js","assets/generated/reading-exams/p2-low-242.js","assets/generated/reading-exams/p2-low-252.js","assets/generated/reading-exams/p2-low-253.js","assets/generated/reading-exams/p2-low-37.js","assets/generated/reading-exams/p2-low-39.js","assets/generated/reading-exams/p2-low-41.js","assets/generated/reading-exams/p2-low-49.js","assets/generated/reading-exams/p2-low-50.js","assets/generated/reading-exams/p2-low-51.js","assets/generated/reading-exams/p2-low-62.js","assets/generated/reading-exams/p2-low-64.js","assets/generated/reading-exams/p2-low-65.js","assets/generated/reading-exams/p2-low-73.js","assets/generated/reading-exams/p2-low-75.js","assets/generated/reading-exams/p2-low-77.js","assets/generated/reading-exams/p2-low-87.js","assets/generated/reading-exams/p2-low-94.js","assets/generated/reading-exams/p2-low-96.js","assets/generated/reading-exams/p2-medium-10.js","assets/generated/reading-exams/p2-medium-121.js","assets/generated/reading-exams/p2-medium-126.js","assets/generated/reading-exams/p2-medium-129.js","assets/generated/reading-exams/p2-medium-144.js","assets/generated/reading-exams/p2-medium-146.js","assets/generated/reading-exams/p2-medium-209.js","assets/generated/reading-exams/p2-medium-213.js","assets/generated/reading-exams/p2-medium-217.js","assets/generated/reading-exams/p2-medium-243.js","assets/generated/reading-exams/p2-medium-245.js","assets/generated/reading-exams/p2-medium-248.js","assets/generated/reading-exams/p2-medium-58.js","assets/generated/reading-exams/p2-medium-86.js","assets/generated/reading-exams/p2-medium-93.js","assets/generated/reading-exams/p3-high-03.js","assets/generated/reading-exams/p3-high-04.js","assets/generated/reading-exams/p3-high-15.js","assets/generated/reading-exams/p3-high-150.js","assets/generated/reading-exams/p3-high-156.js","assets/generated/reading-exams/p3-high-157.js","assets/generated/reading-exams/p3-high-159.js","assets/generated/reading-exams/p3-high-161.js","assets/generated/reading-exams/p3-high-164.js","assets/generated/reading-exams/p3-high-167.js","assets/generated/reading-exams/p3-high-170.js","assets/generated/reading-exams/p3-high-173.js","assets/generated/reading-exams/p3-high-174.js","assets/generated/reading-exams/p3-high-178.js","assets/generated/reading-exams/p3-high-180.js","assets/generated/reading-exams/p3-high-181.js","assets/generated/reading-exams/p3-high-184.js","assets/generated/reading-exams/p3-high-189.js","assets/generated/reading-exams/p3-high-192.js","assets/generated/reading-exams/p3-high-204.js","assets/generated/reading-exams/p3-high-206.js","assets/generated/reading-exams/p3-high-212.js","assets/generated/reading-exams/p3-high-218.js","assets/generated/reading-exams/p3-high-221.js","assets/generated/reading-exams/p3-high-228.js","assets/generated/reading-exams/p3-high-229.js","assets/generated/reading-exams/p3-high-255.js","assets/generated/reading-exams/p3-high-256.js","assets/generated/reading-exams/p3-high-32.js","assets/generated/reading-exams/p3-high-89.js","assets/generated/reading-exams/p3-low-07.js","assets/generated/reading-exams/p3-low-078.js","assets/generated/reading-exams/p3-low-100.js","assets/generated/reading-exams/p3-low-12.js","assets/generated/reading-exams/p3-low-151.js","assets/generated/reading-exams/p3-low-153.js","assets/generated/reading-exams/p3-low-158.js","assets/generated/reading-exams/p3-low-163.js","assets/generated/reading-exams/p3-low-165.js","assets/generated/reading-exams/p3-low-166.js","assets/generated/reading-exams/p3-low-172.js","assets/generated/reading-exams/p3-low-175.js","assets/generated/reading-exams/p3-low-186.js","assets/generated/reading-exams/p3-low-187.js","assets/generated/reading-exams/p3-low-190.js","assets/generated/reading-exams/p3-low-198.js","assets/generated/reading-exams/p3-low-219.js","assets/generated/reading-exams/p3-low-240.js","assets/generated/reading-exams/p3-low-28.js","assets/generated/reading-exams/p3-low-36.js","assets/generated/reading-exams/p3-low-38.js","assets/generated/reading-exams/p3-low-42.js","assets/generated/reading-exams/p3-low-43.js","assets/generated/reading-exams/p3-low-44.js","assets/generated/reading-exams/p3-low-54.js","assets/generated/reading-exams/p3-low-55.js","assets/generated/reading-exams/p3-low-56.js","assets/generated/reading-exams/p3-low-59.js","assets/generated/reading-exams/p3-low-71.js","assets/generated/reading-exams/p3-low-74.js","assets/generated/reading-exams/p3-low-76.js","assets/generated/reading-exams/p3-low-78.js","assets/generated/reading-exams/p3-low-83.js","assets/generated/reading-exams/p3-low-85.js","assets/generated/reading-exams/p3-low-88.js","assets/generated/reading-exams/p3-low-95.js","assets/generated/reading-exams/p3-low-97.js","assets/generated/reading-exams/p3-low-98.js","assets/generated/reading-exams/p3-low-999.js","assets/generated/reading-exams/p3-medium-152.js","assets/generated/reading-exams/p3-medium-154.js","assets/generated/reading-exams/p3-medium-155.js","assets/generated/reading-exams/p3-medium-162.js","assets/generated/reading-exams/p3-medium-168.js","assets/generated/reading-exams/p3-medium-169.js","assets/generated/reading-exams/p3-medium-176.js","assets/generated/reading-exams/p3-medium-177.js","assets/generated/reading-exams/p3-medium-179.js","assets/generated/reading-exams/p3-medium-18.js","assets/generated/reading-exams/p3-medium-183.js","assets/generated/reading-exams/p3-medium-185.js","assets/generated/reading-exams/p3-medium-188.js","assets/generated/reading-exams/p3-medium-191.js","assets/generated/reading-exams/p3-medium-197.js","assets/generated/reading-exams/p3-medium-22.js","assets/generated/reading-exams/p3-medium-241.js","assets/generated/reading-exams/p3-medium-244.js","assets/generated/reading-exams/p3-medium-248.js","assets/generated/reading-exams/p3-medium-66.js","assets/generated/reading-explanations/p1-high-01.js","assets/generated/reading-explanations/p1-high-05.js","assets/generated/reading-explanations/p1-high-101.js","assets/generated/reading-explanations/p1-high-105.js","assets/generated/reading-explanations/p1-high-110.js","assets/generated/reading-explanations/p1-high-118.js","assets/generated/reading-explanations/p1-high-171.js","assets/generated/reading-explanations/p1-high-194.js","assets/generated/reading-explanations/p1-high-200.js","assets/generated/reading-explanations/p1-high-211.js","assets/generated/reading-explanations/p1-high-216.js","assets/generated/reading-explanations/p1-high-227.js","assets/generated/reading-explanations/p1-high-229.js","assets/generated/reading-explanations/p1-high-230.js","assets/generated/reading-explanations/p1-high-231.js","assets/generated/reading-explanations/p1-high-24.js","assets/generated/reading-explanations/p1-high-240.js","assets/generated/reading-explanations/p1-high-254.js","assets/generated/reading-explanations/p1-high-257.js","assets/generated/reading-explanations/p1-high-27.js","assets/generated/reading-explanations/p1-high-31.js","assets/generated/reading-explanations/p1-high-79.js","assets/generated/reading-explanations/p1-high-82.js","assets/generated/reading-explanations/p1-high-90.js","assets/generated/reading-explanations/p1-high-92.js","assets/generated/reading-explanations/p1-low-02.js","assets/generated/reading-explanations/p1-low-106.js","assets/generated/reading-explanations/p1-low-107.js","assets/generated/reading-explanations/p1-low-108.js","assets/generated/reading-explanations/p1-low-109.js","assets/generated/reading-explanations/p1-low-11.js","assets/generated/reading-explanations/p1-low-111.js","assets/generated/reading-explanations/p1-low-112.js","assets/generated/reading-explanations/p1-low-113.js","assets/generated/reading-explanations/p1-low-114.js","assets/generated/reading-explanations/p1-low-116.js","assets/generated/reading-explanations/p1-low-127.js","assets/generated/reading-explanations/p1-low-13.js","assets/generated/reading-explanations/p1-low-138.js","assets/generated/reading-explanations/p1-low-149.js","assets/generated/reading-explanations/p1-low-160.js","assets/generated/reading-explanations/p1-low-223.js","assets/generated/reading-explanations/p1-low-30.js","assets/generated/reading-explanations/p1-low-34.js","assets/generated/reading-explanations/p1-low-35.js","assets/generated/reading-explanations/p1-low-40.js","assets/generated/reading-explanations/p1-low-45.js","assets/generated/reading-explanations/p1-low-46.js","assets/generated/reading-explanations/p1-low-47.js","assets/generated/reading-explanations/p1-low-48.js","assets/generated/reading-explanations/p1-low-52.js","assets/generated/reading-explanations/p1-low-53.js","assets/generated/reading-explanations/p1-low-61.js","assets/generated/reading-explanations/p1-low-67.js","assets/generated/reading-explanations/p1-low-68.js","assets/generated/reading-explanations/p1-low-69.js","assets/generated/reading-explanations/p1-low-70.js","assets/generated/reading-explanations/p1-low-72.js","assets/generated/reading-explanations/p1-low-80.js","assets/generated/reading-explanations/p1-low-81.js","assets/generated/reading-explanations/p1-low-84.js","assets/generated/reading-explanations/p1-low-99.js","assets/generated/reading-explanations/p1-medium-115.js","assets/generated/reading-explanations/p1-medium-117.js","assets/generated/reading-explanations/p1-medium-119.js","assets/generated/reading-explanations/p1-medium-182.js","assets/generated/reading-explanations/p1-medium-20.js","assets/generated/reading-explanations/p1-medium-246.js","assets/generated/reading-explanations/p1-medium-247.js","assets/generated/reading-explanations/p1-medium-249.js","assets/generated/reading-explanations/p1-medium-251.js","assets/generated/reading-explanations/p1-medium-29.js","assets/generated/reading-explanations/p1-medium-33.js","assets/generated/reading-explanations/p1-medium-57.js","assets/generated/reading-explanations/p1-medium-60.js","assets/generated/reading-explanations/p1-medium-63.js","assets/generated/reading-explanations/p2-high-09.js","assets/generated/reading-explanations/p2-high-120.js","assets/generated/reading-explanations/p2-high-123.js","assets/generated/reading-explanations/p2-high-124.js","assets/generated/reading-explanations/p2-high-128.js","assets/generated/reading-explanations/p2-high-130.js","assets/generated/reading-explanations/p2-high-131.js","assets/generated/reading-explanations/p2-high-133.js","assets/generated/reading-explanations/p2-high-134.js","assets/generated/reading-explanations/p2-high-136.js","assets/generated/reading-explanations/p2-high-137.js","assets/generated/reading-explanations/p2-high-139.js","assets/generated/reading-explanations/p2-high-14.js","assets/generated/reading-explanations/p2-high-141.js","assets/generated/reading-explanations/p2-high-145.js","assets/generated/reading-explanations/p2-high-16.js","assets/generated/reading-explanations/p2-high-17.js","assets/generated/reading-explanations/p2-high-19.js","assets/generated/reading-explanations/p2-high-201.js","assets/generated/reading-explanations/p2-high-21.js","assets/generated/reading-explanations/p2-high-225.js","assets/generated/reading-explanations/p2-high-23.js","assets/generated/reading-explanations/p2-high-232.js","assets/generated/reading-explanations/p2-high-233.js","assets/generated/reading-explanations/p2-high-234.js","assets/generated/reading-explanations/p2-high-235.js","assets/generated/reading-explanations/p2-high-236.js","assets/generated/reading-explanations/p2-high-239.js","assets/generated/reading-explanations/p2-high-25.js","assets/generated/reading-explanations/p2-high-250.js","assets/generated/reading-explanations/p2-high-91.js","assets/generated/reading-explanations/p2-low-06.js","assets/generated/reading-explanations/p2-low-08.js","assets/generated/reading-explanations/p2-low-102.js","assets/generated/reading-explanations/p2-low-103.js","assets/generated/reading-explanations/p2-low-104.js","assets/generated/reading-explanations/p2-low-122.js","assets/generated/reading-explanations/p2-low-125.js","assets/generated/reading-explanations/p2-low-132.js","assets/generated/reading-explanations/p2-low-135.js","assets/generated/reading-explanations/p2-low-140.js","assets/generated/reading-explanations/p2-low-142.js","assets/generated/reading-explanations/p2-low-143.js","assets/generated/reading-explanations/p2-low-147.js","assets/generated/reading-explanations/p2-low-148.js","assets/generated/reading-explanations/p2-low-222.js","assets/generated/reading-explanations/p2-low-240.js","assets/generated/reading-explanations/p2-low-242.js","assets/generated/reading-explanations/p2-low-252.js","assets/generated/reading-explanations/p2-low-253.js","assets/generated/reading-explanations/p2-low-37.js","assets/generated/reading-explanations/p2-low-39.js","assets/generated/reading-explanations/p2-low-41.js","assets/generated/reading-explanations/p2-low-49.js","assets/generated/reading-explanations/p2-low-50.js","assets/generated/reading-explanations/p2-low-51.js","assets/generated/reading-explanations/p2-low-62.js","assets/generated/reading-explanations/p2-low-64.js","assets/generated/reading-explanations/p2-low-65.js","assets/generated/reading-explanations/p2-low-73.js","assets/generated/reading-explanations/p2-low-75.js","assets/generated/reading-explanations/p2-low-77.js","assets/generated/reading-explanations/p2-low-87.js","assets/generated/reading-explanations/p2-low-94.js","assets/generated/reading-explanations/p2-low-96.js","assets/generated/reading-explanations/p2-medium-10.js","assets/generated/reading-explanations/p2-medium-121.js","assets/generated/reading-explanations/p2-medium-126.js","assets/generated/reading-explanations/p2-medium-129.js","assets/generated/reading-explanations/p2-medium-144.js","assets/generated/reading-explanations/p2-medium-146.js","assets/generated/reading-explanations/p2-medium-209.js","assets/generated/reading-explanations/p2-medium-213.js","assets/generated/reading-explanations/p2-medium-217.js","assets/generated/reading-explanations/p2-medium-243.js","assets/generated/reading-explanations/p2-medium-245.js","assets/generated/reading-explanations/p2-medium-248.js","assets/generated/reading-explanations/p2-medium-58.js","assets/generated/reading-explanations/p2-medium-86.js","assets/generated/reading-explanations/p2-medium-93.js","assets/generated/reading-explanations/p3-high-03.js","assets/generated/reading-explanations/p3-high-04.js","assets/generated/reading-explanations/p3-high-15.js","assets/generated/reading-explanations/p3-high-150.js","assets/generated/reading-explanations/p3-high-156.js","assets/generated/reading-explanations/p3-high-157.js","assets/generated/reading-explanations/p3-high-159.js","assets/generated/reading-explanations/p3-high-161.js","assets/generated/reading-explanations/p3-high-164.js","assets/generated/reading-explanations/p3-high-167.js","assets/generated/reading-explanations/p3-high-170.js","assets/generated/reading-explanations/p3-high-173.js","assets/generated/reading-explanations/p3-high-174.js","assets/generated/reading-explanations/p3-high-178.js","assets/generated/reading-explanations/p3-high-180.js","assets/generated/reading-explanations/p3-high-181.js","assets/generated/reading-explanations/p3-high-184.js","assets/generated/reading-explanations/p3-high-189.js","assets/generated/reading-explanations/p3-high-192.js","assets/generated/reading-explanations/p3-high-204.js","assets/generated/reading-explanations/p3-high-206.js","assets/generated/reading-explanations/p3-high-212.js","assets/generated/reading-explanations/p3-high-218.js","assets/generated/reading-explanations/p3-high-221.js","assets/generated/reading-explanations/p3-high-228.js","assets/generated/reading-explanations/p3-high-229.js","assets/generated/reading-explanations/p3-high-255.js","assets/generated/reading-explanations/p3-high-256.js","assets/generated/reading-explanations/p3-high-32.js","assets/generated/reading-explanations/p3-high-89.js","assets/generated/reading-explanations/p3-low-07.js","assets/generated/reading-explanations/p3-low-078.js","assets/generated/reading-explanations/p3-low-100.js","assets/generated/reading-explanations/p3-low-12.js","assets/generated/reading-explanations/p3-low-151.js","assets/generated/reading-explanations/p3-low-153.js","assets/generated/reading-explanations/p3-low-158.js","assets/generated/reading-explanations/p3-low-163.js","assets/generated/reading-explanations/p3-low-165.js","assets/generated/reading-explanations/p3-low-166.js","assets/generated/reading-explanations/p3-low-172.js","assets/generated/reading-explanations/p3-low-175.js","assets/generated/reading-explanations/p3-low-186.js","assets/generated/reading-explanations/p3-low-187.js","assets/generated/reading-explanations/p3-low-190.js","assets/generated/reading-explanations/p3-low-198.js","assets/generated/reading-explanations/p3-low-219.js","assets/generated/reading-explanations/p3-low-28.js","assets/generated/reading-explanations/p3-low-36.js","assets/generated/reading-explanations/p3-low-38.js","assets/generated/reading-explanations/p3-low-42.js","assets/generated/reading-explanations/p3-low-43.js","assets/generated/reading-explanations/p3-low-44.js","assets/generated/reading-explanations/p3-low-54.js","assets/generated/reading-explanations/p3-low-55.js","assets/generated/reading-explanations/p3-low-56.js","assets/generated/reading-explanations/p3-low-59.js","assets/generated/reading-explanations/p3-low-71.js","assets/generated/reading-explanations/p3-low-74.js","assets/generated/reading-explanations/p3-low-76.js","assets/generated/reading-explanations/p3-low-78.js","assets/generated/reading-explanations/p3-low-83.js","assets/generated/reading-explanations/p3-low-85.js","assets/generated/reading-explanations/p3-low-88.js","assets/generated/reading-explanations/p3-low-95.js","assets/generated/reading-explanations/p3-low-97.js","assets/generated/reading-explanations/p3-low-98.js","assets/generated/reading-explanations/p3-low-999.js","assets/generated/reading-explanations/p3-medium-152.js","assets/generated/reading-explanations/p3-medium-154.js","assets/generated/reading-explanations/p3-medium-155.js","assets/generated/reading-explanations/p3-medium-162.js","assets/generated/reading-explanations/p3-medium-168.js","assets/generated/reading-explanations/p3-medium-169.js","assets/generated/reading-explanations/p3-medium-176.js","assets/generated/reading-explanations/p3-medium-177.js","assets/generated/reading-explanations/p3-medium-179.js","assets/generated/reading-explanations/p3-medium-18.js","assets/generated/reading-explanations/p3-medium-183.js","assets/generated/reading-explanations/p3-medium-185.js","assets/generated/reading-explanations/p3-medium-188.js","assets/generated/reading-explanations/p3-medium-191.js","assets/generated/reading-explanations/p3-medium-197.js","assets/generated/reading-explanations/p3-medium-22.js","assets/generated/reading-explanations/p3-medium-241.js","assets/generated/reading-explanations/p3-medium-244.js","assets/generated/reading-explanations/p3-medium-248.js","assets/generated/reading-explanations/p3-medium-66.js"]});
 /* Generated by scripts/build-bundles.mjs. Do not edit by hand. */
 
 /* ===== js/diagnostics/diagnosticContract.js ===== */
@@ -22,6 +22,16 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         'BACKEND_UNAVAILABLE', 'QUOTA_EXCEEDED', 'CONFLICT', 'CORRUPT_RECORD', 'VALIDATION',
         'INITIALIZATION_BLOCKED', 'TIMING_FINALIZED', 'TIMING_STALE_WRITER', 'TIMING_STALE_REVISION'
     ]);
+    // Reasons are additive v1 evidence, accepted only with their producer code.
+    // The same public code may describe several independently failed invariants.
+    const TIMING_REASONS = Object.freeze({
+        'writer-mismatch': Object.freeze(['TIMING_STALE_WRITER']),
+        'not-frozen': Object.freeze(['TIMING_STALE_WRITER']),
+        'snapshot-mismatch': Object.freeze(['TIMING_STALE_WRITER', 'VALIDATION']),
+        'finalized-row-conflict': Object.freeze(['TIMING_FINALIZED', 'TIMING_STALE_WRITER']),
+        'missing-row': Object.freeze(['TIMING_STALE_WRITER', 'TIMING_FINALIZED']),
+        'stale-revision': Object.freeze(['TIMING_STALE_REVISION'])
+    });
     const ERROR_NAMES = [
         'Error', 'AppDataError', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError',
         'URIError', 'EvalError', 'AggregateError', 'DOMException', 'QuotaExceededError',
@@ -59,15 +69,17 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         'js/diagnostics/bootstrapCollector.js', 'js/diagnostics/diagnosticReporter.js', 'js/diagnostics/operationDiagnostics.js',
         'js/diagnostics/diagnosticStore.js', 'js/diagnostics/diagnosticExport.js', 'js/diagnostics/diagnosticChannel.js',
         'js/runtime/lazyLoader.js', 'js/runtime/bootScreen.js', 'js/boot-fallbacks.js',
+        'js/runtime/seasonalEvent.js', 'assets/christmas-2026/christmasVisual.js', 'assets/christmas-2026/christmas-visual.css',
+        'assets/christmas-2026/christmas-visual.bundle.js',
         'css/main.css', 'css/incident-center.css', 'css/heroui-bridge.css', 'css/theme-switcher-scroll.css',
-        'css/onboarding.css', 'css/vocab-reader.css', 'assets/vendor/three.min.js',
+        'css/onboarding.css', 'css/vocab-reader.css', 'css/listening-review-studio.css', 'assets/vendor/three.min.js',
         'assets/images/favicon.svg', 'assets/images/logo.svg',
         'assets/generated/listening-exams/manifest.js',
         'assets/generated/listening-exams/listening-index.compat.js',
         'assets/generated/reading-exams/manifest.js',
         'assets/generated/reading-explanations/manifest.js',
         'js/runtime/unifiedReadingPage.js',
-        'js/listeningRecordBridge.js', 'js/listeningUnifiedWrapper.js', 'js/practice-page-enhancer.js',
+        'js/listeningReviewStudio.js', 'js/listeningRecordBridge.js', 'js/listeningUnifiedWrapper.js', 'js/practice-page-enhancer.js',
         'js/diagnostics/practiceDiagnosticBootstrap.js', 'js/diagnostics/practiceDiagnostics.js',
         'assets/generated/reading-exams/reading-practice-unified.html',
         'assets/generated/listening-exams/listening-practice-unified.html',
@@ -268,7 +280,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const cause = field(value, 'cause', context);
         return cause == null ? field(field(value, 'details', context), 'cause', context) : cause;
     }
-    function errorDetails(value, context, depth = 0, seen = new Set()) {
+    function errorDetails(value, context, wire = false, depth = 0, seen = new Set()) {
         const result = { name: 'unknown', message: '[redacted]', code: 'unknown', kind: 'unknown', stack: [], cause: null };
         if (!objectLike(value)) {
             result.kind = choice(typeof value, ['string', 'number', 'boolean', 'bigint', 'symbol', 'undefined']);
@@ -283,6 +295,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         result.name = choice(name, ERROR_NAMES);
         result.code = result.name === 'AppDataError' ? choice(field(value, 'code', context), CAUSE_CODES)
             : result.name === 'QuotaExceededError' ? 'QUOTA_EXCEEDED' : 'unknown';
+        if (result.name === 'AppDataError') {
+            const reason = field(wire ? value : field(value, 'details', context), 'timingReason', context);
+            if (typeof reason === 'string' && reason.length <= 32 && Object.prototype.hasOwnProperty.call(TIMING_REASONS, reason)
+                && TIMING_REASONS[reason].includes(result.code)) result.timingReason = reason;
+        }
         result.message = choice(message, Object.values(MESSAGES).concat('[redacted]'), '[redacted]');
         if (typeof message === 'string' && message.length > LIMITS.inputStringUnits) context.issues.add('input-truncated');
         if (integer(field(value, 'nodeType', context), 1, 12)) {
@@ -295,7 +312,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         const cause = errorCause(value, context);
         if (cause != null) {
-            if (depth < LIMITS.causeDepth) result.cause = errorDetails(cause, context, depth + 1, seen);
+            if (depth < LIMITS.causeDepth) result.cause = errorDetails(cause, context, wire, depth + 1, seen);
             else context.issues.add('causes-truncated');
         }
         // Preserve explicit markers when sanitizing an already normalized record.
@@ -310,6 +327,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             current = current.cause;
         }
         return 'unknown';
+    }
+    function timingReason(error) {
+        for (let current = error; current; current = current.cause) {
+            if (current.timingReason) return current.timingReason;
+        }
+        return undefined;
     }
     function environment(value, context) {
         const browserVersion = field(value, 'browserVersion', context);
@@ -359,6 +382,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         // Only normalized fields enter this non-cryptographic grouping hash.
         const parts = [event.code, event.causeCode, event.module, event.action, event.error.name,
             event.error.stack[0] || null, event.resource.path];
+        // Keep old fingerprints stable when no supported reason was recorded.
+        if (event.timingReason) parts.push(event.timingReason);
         const text = JSON.stringify(parts);
         let hash = 2166136261;
         for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
@@ -440,7 +465,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             return identity;
         }
         function project(input, identity, context, wire) {
-            const error = errorDetails(field(input, 'error', context), context);
+            const error = errorDetails(field(input, 'error', context), context, wire);
+            const reason = timingReason(error);
             const rawResource = field(input, 'resource', context);
             const resource = wire ? frame(rawResource, context) : location(field(rawResource, 'url', context), context);
             if (!wire && resource.path !== 'unknown') {
@@ -468,6 +494,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 fingerprint: '',
                 code: choice(field(input, 'code', context), CODES, 'UNEXPECTED_RUNTIME_ERROR'),
                 causeCode: causeCode(error),
+                ...(reason ? { timingReason: reason } : {}),
                 module: choice(field(input, 'module', context), MODULES),
                 action: choice(field(input, 'action', context), ACTIONS),
                 repetitionCount: 1,
@@ -562,7 +589,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         ]) });
     }
 
-    const api = Object.freeze({ SCHEMA_VERSION, LIMITS, CODES, CAUSE_CODES, MESSAGES, sanitizeTransportStatus, sanitizeEntryCoverage,
+    const api = Object.freeze({ SCHEMA_VERSION, LIMITS, CODES, CAUSE_CODES, TIMING_REASONS, MESSAGES, sanitizeTransportStatus, sanitizeEntryCoverage,
         PROJECT_PATHS, COVERAGE_LIMITATIONS, createCorrelationScope, createWindowIdentity, createNormalizer, utf8Bytes, eventBytes });
     global.AppDiagnosticContract = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -2017,6 +2044,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const events = chosen ? [chosen, ...report.events.filter((event) => event !== chosen)] : report.events;
             for (const event of events.slice(0, 12)) {
                 const line = event.eventId + ' ' + event.code + ' / ' + event.causeCode + ' ' + event.module + '/' + event.action
+                    + (event.timingReason ? '; timing: ' + event.timingReason : '')
                     + '; operation: ' + event.persistence.operation + '; diagnostics: ' + event.persistence.diagnostics
                     + '; resource: ' + event.resource.path + ':' + event.resource.line + ':' + event.resource.column;
                 if (contract.utf8Bytes(lines.join('\n') + '\n' + line) > LIMITS.summaryBytes - 100) break;
@@ -2436,7 +2464,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 ...correlationInput(field(input, 'correlation')), resource: field(input, 'resource'),
                 cancelled: field(input, 'cancelled'),
                 persistence: { operation }, notification: { kind },
-                retry: { available: !expected && operation === 'unconfirmed' && typeof retry === 'function',
+                retry: { available: !expected && typeof retry === 'function'
+                    && (operation === 'unconfirmed' || (operation === 'not-committed'
+                        && field(input, 'retryWhenNotCommitted') === true)),
                     action: field(input, 'retryAction') || action },
                 collection: { source: 'business', coverage: 'partial', aggregation: 'local' } }) || null;
             if (!id || expected) return id;
@@ -2523,6 +2553,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             this.attempts = new Map();
             this.queue = [];
             this.overflow = 0;
+            this.noticesDismissed = false;
             this.root = null;
             this.cardNodes = new Map();
             this.renderTask = null;
@@ -2576,6 +2607,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     regrouped = true;
                 }
                 if (item) {
+                    if (!item.dismissed) this.noticesDismissed = false;
                     if (item.event.eventId === event.eventId) {
                         if (item.key !== key) { item.operation = undefined; item.actionStatus = ''; }
                         item.event = event;
@@ -2768,6 +2800,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 this.root.appendChild(this.cards);
                 this.historyButton = button('查看诊断历史', () => this.openHistory());
                 this.root.appendChild(this.historyButton);
+                this.root.appendChild(button('关闭提示', () => {
+                    for (const item of this.groups.values()) {
+                        if (item.kind === 'persistent') item.dismissed = true;
+                    }
+                    this.overflow = 0;
+                    this.noticesDismissed = true;
+                    this.render();
+                }));
             }
             const focused = global.document.activeElement;
             const focusId = this.cards.contains(focused) ? focused?.getAttribute('data-incident') : null;
@@ -2801,6 +2841,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const hidden = Math.max(0, active.length - LIMITS.notices) + this.overflow;
             const text = active.length || this.overflow ? '有操作异常需要查看。' + (hidden ? '另有 ' + hidden + ' 项，请查看诊断历史。' : '') : '提示已关闭，诊断历史仍可查看。';
             if (this.announcement.textContent !== text) this.announcement.textContent = text;
+            this.root.hidden = this.noticesDismissed && active.length === 0 && this.overflow === 0;
             this.refreshDialog();
         }
 
@@ -3500,6 +3541,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     // not as document keys. import merge identity is resolved in AppData, not here.
     const definitions = [
         {
+            // Installation identity, causal versions and durable outbox. Never portable backup data.
+            logicalKey: 'system.folderSyncStatic', classification: 'system',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: false, import: 'ignore'
+        },
+        {
             logicalKey: 'practice.reviewPlans', classification: 'authoritative',
             defaultValue: arrayDefault, normalize: normalizeArray, validate: isArray,
             export: true, import: 'merge-by-id'
@@ -3586,6 +3633,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         },
         {
             logicalKey: 'vocab.lists', classification: 'authoritative',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: true, import: 'patch'
+        },
+        {
+            logicalKey: 'vocab.studySessions', classification: 'authoritative',
             defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
             export: true, import: 'patch'
         },
@@ -3708,6 +3760,598 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         configurable: true,
         writable: false
     });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===== js/data/v2/syncModel.js ===== */
+/* Portable folder-sync protocol. No filesystem, timers, or database access. */
+(function installFolderSyncModel(global) {
+    'use strict';
+    if (global.FolderSyncModel) return;
+    const FORMAT = 'ielts-atlas-static-folder-sync';
+    const VERSION = 1;
+    // Keep the workspace and IndexedDB binding readable. Older builds reject v2
+    // operations instead of applying a vocabulary structure without its progress.
+    const OPERATION_VERSION = 2;
+    const PROGRESS_PREFIX = 'vocabProgress/';
+    const REVIEW_DEFAULTS = Object.freeze({
+        easeFactor: null, interval: 1, repetitions: 0, intraCycles: 0, correctCount: 0,
+        lastReviewed: null, nextReview: null, box: 1
+    });
+    const REVIEW_FIELDS = Object.keys(REVIEW_DEFAULTS);
+    const STATE_KEY = 'system.folderSyncStatic';
+    const RESET_KEY = 'system.folderSyncStaticResetBarrier';
+    const STORES = ['practiceSummaries', 'practiceDetails', 'practiceAnnotations'];
+    const DOCUMENT_KEYS = ['practice.reviewPlans', 'vocab.words', 'vocab.lists', 'vocab.readingState',
+        'vocab.userConfig', 'goals.items',
+        'achievements.manual', 'preferences.values'];
+    const copy = value => JSON.parse(JSON.stringify(value));
+    const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+    const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
+    const absent = () => ({ exists: false });
+    const present = value => ({ exists: true, value: copy(value) });
+    function fail(message) { const error = new Error(message); error.code = 'VALIDATION'; throw error; }
+    function stable(value) {
+        if (value === null || typeof value !== 'object') return JSON.stringify(value);
+        if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+        return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
+    }
+    const equal = (left, right) => left === right || stable(left) === stable(right);
+    function safeJson(value, depth = 0) {
+        if (depth > 90) fail('同步数据嵌套过深');
+        if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
+        if (typeof value === 'number' && Number.isFinite(value)) return;
+        if (!value || typeof value !== 'object') fail('同步数据不是有效 JSON');
+        for (const key of Object.keys(value)) {
+            if (['__proto__', 'prototype', 'constructor'].includes(key)) fail('同步数据包含不安全的属性');
+            safeJson(value[key], depth + 1);
+        }
+    }
+    function identifier(value) { return typeof value === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(value); }
+    function uuid() {
+        if (!global.crypto || typeof global.crypto.randomUUID !== 'function') fail('当前环境不支持安全的同步身份生成，请使用 Chrome / Edge 或 localhost');
+        return global.crypto.randomUUID();
+    }
+    // SHA-256 over canonical UTF-8 JSON, synchronous so it can run inside IDB transactions.
+    function digest(value) {
+        const bytes = new TextEncoder().encode(stable(value));
+        const length = Math.ceil((bytes.length + 9) / 64) * 64;
+        const padded = new Uint8Array(length); padded.set(bytes); padded[bytes.length] = 128;
+        const view = new DataView(padded.buffer);
+        view.setUint32(length - 8, Math.floor(bytes.length / 0x20000000));
+        view.setUint32(length - 4, (bytes.length * 8) >>> 0);
+        const primes = []; const h = []; const k = [];
+        for (let number = 2; primes.length < 64; number++) {
+            if (primes.some(prime => number % prime === 0)) continue;
+            primes.push(number);
+            if (h.length < 8) h.push((Math.sqrt(number) % 1 * 0x100000000) | 0);
+            k.push((Math.cbrt(number) % 1 * 0x100000000) | 0);
+        }
+        const rotate = (word, bits) => (word >>> bits) | (word << (32 - bits));
+        const words = new Int32Array(64);
+        for (let offset = 0; offset < length; offset += 64) {
+            for (let i = 0; i < 64; i++) {
+                if (i < 16) words[i] = view.getInt32(offset + i * 4);
+                else {
+                    const a = words[i - 15], b = words[i - 2];
+                    words[i] = (words[i - 16] + (rotate(a, 7) ^ rotate(a, 18) ^ (a >>> 3))
+                        + words[i - 7] + (rotate(b, 17) ^ rotate(b, 19) ^ (b >>> 10))) | 0;
+                }
+            }
+            let [a, b, c, d, e, f, g, hh] = h;
+            for (let i = 0; i < 64; i++) {
+                const t1 = (hh + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25))
+                    + ((e & f) ^ (~e & g)) + k[i] + words[i]) | 0;
+                const t2 = ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+                hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+            }
+            [a, b, c, d, e, f, g, hh].forEach((word, i) => { h[i] = (h[i] + word) | 0; });
+        }
+        return h.map(word => (word >>> 0).toString(16).padStart(8, '0')).join('');
+    }
+    function clockJoin(clocks) {
+        const result = {};
+        for (const clock of clocks) for (const [writer, value] of Object.entries(clock || {})) {
+            result[writer] = Math.max(result[writer] || 0, value);
+        }
+        return result;
+    }
+    const covers = (left, right) => Object.entries(right).every(([writer, n]) => (left[writer] || 0) >= n);
+    function valueAt(object, key) { return own(object, key) ? present(object[key]) : absent(); }
+    function arrayMap(array) {
+        const result = {};
+        for (const row of array) {
+            const id = plain(row) && (row.id ?? row.key ?? row.articleId ?? row.word ?? row.examId);
+            if (id === undefined || own(result, String(id))) return null;
+            if (['__proto__', 'constructor', 'prototype'].includes(String(id))) return null;
+            result[String(id)] = row;
+        }
+        return result;
+    }
+    // Conservative, symmetric three-way merge. Unknown arrays and competing scalars conflict.
+    function mergeValue(base, versions, atomic = false) {
+        const changed = versions.filter(value => !equal(value, base));
+        if (!changed.length) return { value: copy(base), conflict: false };
+        if (changed.every(value => equal(value, changed[0]))) return { value: copy(changed[0]), conflict: false };
+        if (atomic || changed.some(value => !value.exists)) return { value: copy(base), conflict: true };
+        const values = changed.map(value => value.value);
+        if (values.every(plain) && (!base.exists || plain(base.value))) {
+            const original = base.exists ? base.value : {};
+            const keys = [...new Set(Object.keys(original).concat(...values.map(Object.keys)))].sort();
+            const merged = {}; let conflict = false;
+            for (const key of keys) {
+                // Metadata clocks may be combined; learning/SM-2 clocks are deliberately excluded.
+                const timestamps = values.map(value => value[key]);
+                if (['createdAt', 'updatedAt', 'titleUpdatedAt', 'firstVisitedAt', 'lastVisitedAt'].includes(key)
+                    && timestamps.every(value => typeof value === 'string' && Number.isFinite(Date.parse(value)))) {
+                    merged[key] = timestamps.sort()[['createdAt', 'firstVisitedAt'].includes(key) ? 0 : timestamps.length - 1];
+                    continue;
+                }
+                const child = mergeValue(valueAt(original, key), values.map(value => valueAt(value, key)),
+                    ['practiceSummaries', 'practiceDetails', 'reviewState'].includes(key));
+                if (child.value.exists) merged[key] = child.value.value;
+                conflict = conflict || child.conflict;
+            }
+            return { value: present(merged), conflict };
+        }
+        if (values.every(Array.isArray) && (!base.exists || Array.isArray(base.value))) {
+            const maps = values.map(arrayMap), original = arrayMap(base.exists ? base.value : []);
+            if (original && maps.every(Boolean)) {
+                const merged = mergeValue(present(original), maps.map(present));
+                const ids = Object.keys(merged.value.value);
+                const order = Object.keys(original).filter(key => own(merged.value.value, key))
+                    .concat(ids.filter(key => !own(original, key)).sort());
+                return { value: present(order.map(key => merged.value.value[key])), conflict: merged.conflict };
+            }
+        }
+        return { value: copy(base), conflict: true };
+    }
+    function vocabValue(documents) {
+        const state = copy(documents['vocab.readingState'] || {});
+        if (Object.keys(state).length) {
+            state.generation = 'folder-sync-v1'; delete state.clockAt;
+            delete state.allowDefaultWordSeed;
+            for (const [table, rows] of Object.entries(state.tombstones || {})) {
+                if (table === 'all') { if (rows) rows.revision = 0; }
+                else for (const stamp of Object.values(rows)) stamp.revision = 0;
+            }
+        }
+        const hasReadingData = Object.values(state.reading || {}).some(value => Array.isArray(value) && value.length)
+            || Object.values(state.tombstones || {}).some(value => value && Object.keys(value).length);
+        return { words: documents['vocab.words'] || [], lists: documents['vocab.lists'] || {},
+            state: hasReadingData ? state : {}, config: documents['vocab.userConfig'] || {} };
+    }
+    function wordProgressKey(listId, word) {
+        const id = word?.id || word?.key || word?.word;
+        if (!id || typeof word.word !== 'string') return null;
+        const key = PROGRESS_PREFIX + JSON.stringify([listId, String(id), word.word]);
+        return key.length <= PROGRESS_PREFIX.length + 2000 ? key : null;
+    }
+    function mapVocabularyWords(value, transform) {
+        const mapList = (list, listId) => {
+            const keys = list.map(word => wordProgressKey(listId, word));
+            const unique = new Set(), duplicates = new Set();
+            for (const key of keys) {
+                if (unique.has(key)) duplicates.add(key);
+                unique.add(key);
+            }
+            return list.map((word, index) => keys[index] && !duplicates.has(keys[index])
+                ? transform(word, keys[index]) : word);
+        };
+        const lists = Object.fromEntries(Object.entries(value.lists).map(([id, list]) => {
+            if (Array.isArray(list)) return [id, mapList(list, id)];
+            return [id, Array.isArray(list?.words) ? { ...list, words: mapList(list.words, id) } : list];
+        }));
+        return { ...value, words: mapList(value.words, null), lists };
+    }
+    function wordReviewValue(word) {
+        const progress = {};
+        for (const field of REVIEW_FIELDS) if (own(word, field)) progress[field] = word[field];
+        if (!REVIEW_FIELDS.some(field => own(progress, field) && progress[field] !== REVIEW_DEFAULTS[field])) return absent();
+        if (own(word, 'updatedAt')) progress.updatedAt = word.updatedAt;
+        return present(progress);
+    }
+    function splitVocabulary(value) {
+        const result = {};
+        const { config, ...structure } = mapVocabularyWords(value, (word, key) => {
+            const structuralWord = { ...word };
+            const progress = wordReviewValue(word);
+            for (const field of REVIEW_FIELDS) delete structuralWord[field];
+            delete structuralWord.updatedAt;
+            if (progress.exists) result[key] = progress;
+            return structuralWord;
+        });
+        for (const [id, list] of Object.entries(structure.lists)) {
+            if (Array.isArray(list?.words)) delete list.updatedAt;
+        }
+        result.vocabulary = present(structure);
+        result.vocabConfig = present(config || {});
+        return result;
+    }
+    function restoreVocabulary(structure, local, units) {
+        const localWords = new Map();
+        mapVocabularyWords(local, (word, key) => { localWords.set(key, word); return word; });
+        const restored = mapVocabularyWords(structure, (word, key) => {
+            const previous = localWords.get(key);
+            const progress = units[key]?.value;
+            if (progress?.exists) return { ...word, ...progress.value };
+            // Keep the local row's field shape for unreviewed words. A progress
+            // tombstone restores defaults without dropping the word or its links.
+            const defaults = {};
+            if (previous) {
+                for (const field of REVIEW_FIELDS) if (own(previous, field)) defaults[field] = REVIEW_DEFAULTS[field];
+                if (own(previous, 'updatedAt')) defaults.updatedAt = previous.updatedAt;
+            }
+            return { ...word, ...defaults };
+        });
+        for (const [id, list] of Object.entries(restored.lists)) {
+            if (Array.isArray(list?.words) && own(local.lists[id] || {}, 'updatedAt')) {
+                list.updatedAt = local.lists[id].updatedAt;
+            }
+        }
+        return restored;
+    }
+    const locatorField = /^(?:url|uri|href|(?:audio|directory|exam|file|resource|source)(?:url|path)|path)$/i;
+    const absoluteLocator = /^(?:[a-z][a-z\d+.-]*:|[\\/])/i;
+    function localLocator(key, value) {
+        return typeof value === 'string' && locatorField.test(key) && absoluteLocator.test(value.trim());
+    }
+    // Completed records may retain the URL of the submitting file or local server.
+    // Strip it from the wire copy and retain each installation's own value on receive.
+    function practiceLayer(value, local) {
+        if (Array.isArray(value)) return value.map((item, index) => practiceLayer(item, local?.[index]));
+        if (!plain(value)) return value;
+        const fields = Object.entries(value)
+            .filter(([key, item]) => !localLocator(key, item))
+            .map(([key, item]) => [key, practiceLayer(item, local?.[key])]);
+        return Object.fromEntries(fields.concat(Object.entries(local || {}).filter(([key, item]) => localLocator(key, item))));
+    }
+    function unitsFrom(snapshot, preferences) {
+        const result = {}, docs = snapshot.documents;
+        const layers = Object.fromEntries(STORES.map(store => [store, new Map((snapshot.entities[store] || []).map(row => [row.recordId, row.data]))]));
+        for (const [id, summary] of layers.practiceSummaries) {
+            const bundle = { practiceSummaries: summary };
+            for (const store of STORES.slice(1)) {
+                if (!layers[store].has(id)) fail('练习记录实体层不完整，无法同步：' + id);
+                bundle[store] = layers[store].get(id);
+            }
+            result['practice/' + id] = present(practiceLayer(bundle));
+        }
+        for (const key of ['practice.reviewPlans', 'goals.items']) for (const row of docs[key] || []) {
+            const id = row.id || row.goalId;
+            if (!id) fail('同步集合缺少稳定 ID：' + key);
+            result[key + '/' + id] = present(row);
+        }
+        Object.assign(result, splitVocabulary(vocabValue(docs)));
+        result.achievements = present(docs['achievements.manual'] || {});
+        if (preferences) {
+            const selected = {};
+            for (const key of ['theme', 'readingDisplay', 'timer']) if (own(docs['preferences.values'] || {}, key)) selected[key] = docs['preferences.values'][key];
+            result.preferences = present(selected);
+        }
+        return result;
+    }
+    function validUnitKey(key) {
+        if (typeof key !== 'string') return false;
+        if (key.startsWith(PROGRESS_PREFIX)) {
+            if (key.length > PROGRESS_PREFIX.length + 2000) return false;
+            try {
+                const parts = JSON.parse(key.slice(PROGRESS_PREFIX.length));
+                return Array.isArray(parts) && parts.length === 3 && (parts[0] === null || typeof parts[0] === 'string')
+                    && typeof parts[1] === 'string' && typeof parts[2] === 'string' && key === PROGRESS_PREFIX + JSON.stringify(parts);
+            } catch (_) { return false; }
+        }
+        return ['vocabulary', 'vocabConfig', 'achievements', 'preferences'].includes(key)
+            || /^(practice|practice\.reviewPlans|goals\.items)\/.{1,2000}$/.test(key);
+    }
+    function validateUnit(key, wrapped) {
+        if (!validUnitKey(key) || !plain(wrapped) || typeof wrapped.exists !== 'boolean') fail('不支持的同步实体');
+        if (!wrapped.exists) return;
+        if (!own(wrapped, 'value')) fail('同步实体缺少内容');
+        const value = wrapped.value;
+        if (key.startsWith('practice/')) {
+            const id = key.slice(9);
+            if (!plain(value) || STORES.some(store => !plain(value[store])
+                || value[store][store === 'practiceSummaries' ? 'id' : 'recordId'] !== id)) fail('同步练习身份或实体层不匹配');
+            if (!equal(value, practiceLayer(value))) fail('同步练习包含本机文件路径或地址');
+        } else if (key === 'vocabulary') {
+            if (!plain(value) || !Array.isArray(value.words) || !plain(value.lists) || !plain(value.state)
+                || (own(value, 'config') && !plain(value.config))) fail('同步词汇格式无效');
+            if (global.ReadingVocabularyModel) global.ReadingVocabularyModel.createSnapshot({
+                words: value.words, lists: value.lists, ...(value.state.reading ? { reading: value.state.reading } : {})
+            });
+        } else {
+            if (!plain(value)) fail('同步实体格式无效');
+            if (key.startsWith(PROGRESS_PREFIX) && Object.keys(value).some(field => field !== 'updatedAt' && !own(REVIEW_DEFAULTS, field))) {
+                fail('同步复习进度格式无效');
+            }
+            if (key.startsWith('practice.reviewPlans/') && (!value.recordId || key !== 'practice.reviewPlans/' + value.id)
+                || key.startsWith('goals.items/') && key !== 'goals.items/' + (value.id || value.goalId)) {
+                fail('同步集合实体身份不匹配');
+            }
+        }
+    }
+    function projection(key, heads) {
+        heads.sort((left, right) => left.id.localeCompare(right.id));
+        if (heads.length === 1 || heads.every(head => equal(head.value, heads[0].value))) {
+            return { value: copy(heads[0].value), conflict: false, viewClock: clockJoin(heads.map(head => head.clock)) };
+        }
+        const sameBase = heads.every(head => equal(head.base, heads[0].base));
+        const base = sameBase ? heads[0].base : absent();
+        let merged = sameBase ? mergeValue(base, heads.map(head => head.value),
+            key.startsWith('practice.reviewPlans/') || key.startsWith(PROGRESS_PREFIX))
+            : { value: copy(heads[0].value), conflict: true };
+        // A conflicting partial merge can violate entity/word relationships. Keep a valid baseline.
+        if (merged.conflict) merged.value = base.exists ? copy(base) : copy(heads.find(head => head.value.exists)?.value || heads[0].value);
+        try { validateUnit(key, merged.value); }
+        catch (_) { merged = { value: copy(heads[0].value), conflict: true }; }
+        return { ...merged, viewClock: merged.conflict ? {} : clockJoin(heads.map(head => head.clock)) };
+    }
+    function installChange(state, change, id, reviewWriter) {
+        const unit = state.units[change.key] || { heads: [] };
+        if (unit.heads.some(head => covers(head.clock, change.clock))) return;
+        unit.heads = unit.heads.filter(head => !covers(change.clock, head.clock));
+        unit.heads.push({ id, clock: copy(change.clock), value: copy(change.value), base: copy(change.base),
+            ...(reviewWriter ? { reviewWriter } : {}) });
+        Object.assign(unit, projection(change.key, unit.heads));
+        state.units[change.key] = unit;
+    }
+    function newState(spaceId, preferences = false) {
+        if (!identifier(spaceId)) fail('数据空间 ID 无效');
+        return { format: FORMAT, version: VERSION, vocabLayout: OPERATION_VERSION, enabled: true, spaceId, writerId: uuid(), seq: 0, preferences,
+            units: {}, materialized: {}, pending: [], seen: {}, blocked: {} };
+    }
+    function assertState(state) {
+        if (!state || state.format !== FORMAT || state.version !== VERSION || !identifier(state.spaceId) || !identifier(state.writerId)
+            || !Number.isSafeInteger(state.seq) || !plain(state.units) || !plain(state.materialized)
+            || !Array.isArray(state.pending) || !plain(state.seen)) fail('同步状态版本无效，请升级所有电脑上的网页');
+    }
+    function splitLegacyChange(change, retainUnchanged) {
+        if (change.key !== 'vocabulary') return [change];
+        const values = change.value.exists ? splitVocabulary(change.value.value) : {};
+        const bases = change.base.exists ? splitVocabulary(change.base.value) : {};
+        return [...new Set([...Object.keys(values), ...Object.keys(bases)])].flatMap(key => {
+            const value = values[key] || absent(), base = bases[key] || absent();
+            return retainUnchanged || key === 'vocabulary' || !equal(value, base)
+                ? [{ ...change, key, value, base }] : [];
+        });
+    }
+    function upgradeVocabulary(state) {
+        if (state.vocabLayout === OPERATION_VERSION) return;
+        const legacy = state.units.vocabulary;
+        delete state.units.vocabulary;
+        for (const head of legacy?.heads || []) {
+            for (const change of splitLegacyChange({ ...head, key: 'vocabulary' }, true)) {
+                installChange(state, change, head.id);
+            }
+        }
+        const materialized = state.materialized.vocabulary;
+        delete state.materialized.vocabulary;
+        if (materialized?.exists) Object.assign(state.materialized, splitVocabulary(materialized.value));
+        // Original queued files, operation IDs and hashes remain byte-compatible.
+        state.vocabLayout = OPERATION_VERSION;
+    }
+    function reviewChange(operation) {
+        if (operation.version !== OPERATION_VERSION || operation.changes.length !== 1) return null;
+        const [change] = operation.changes;
+        return change.key.startsWith(PROGRESS_PREFIX) && change.value.exists ? change : null;
+    }
+    function supersedesReview(next, previous) {
+        const newer = reviewChange(next), older = reviewChange(previous);
+        return !!(newer && older && next.spaceId === previous.spaceId && next.writerId === previous.writerId
+            && next.seq > previous.seq && newer.key === older.key && covers(newer.clock, older.clock));
+    }
+    function retiredReview(state, writerId, seq) {
+        return state.retiredReviews?.[writerId]?.some(([start, end]) => seq >= start && seq <= end);
+    }
+    function retireReview(state, writerId, seq, id) {
+        state.retiredReviews ||= {};
+        const ranges = state.retiredReviews[writerId] ||= [];
+        const position = ranges.findIndex(([, end]) => seq <= end + 1);
+        if (position === -1) ranges.push([seq, seq]);
+        else if (seq + 1 < ranges[position][0]) ranges.splice(position, 0, [seq, seq]);
+        else {
+            const range = ranges[position];
+            range[0] = Math.min(range[0], seq);
+            range[1] = Math.max(range[1], seq);
+            const next = ranges[position + 1];
+            if (next && range[1] + 1 >= next[0]) {
+                range[1] = next[1];
+                ranges.splice(position + 1, 1);
+            }
+        }
+        delete state.seen[id];
+    }
+    function installOperation(state, operation, hash) {
+        const review = reviewChange(operation);
+        if (review) {
+            const { writerId, seq, id } = operation;
+            const ownHeads = (state.units[review.key]?.heads || []).filter(head => head.reviewWriter === writerId);
+            if (ownHeads.some(head => head.clock[writerId] > seq && covers(head.clock, review.clock))) {
+                retireReview(state, writerId, seq, id);
+                return;
+            }
+            // Single-word reviews carry the full value, so a strictly newer
+            // version can replace both the pending update and its old digest.
+            const superseded = ownHeads.filter(head => seq > head.clock[writerId] && covers(review.clock, head.clock));
+            installChange(state, review, id, writerId);
+            if (superseded.length) {
+                for (const head of superseded) retireReview(state, writerId, head.clock[writerId], head.id);
+                state.pending = state.pending.filter(item => !superseded.some(head => head.id === item.id));
+            }
+        } else {
+            for (const change of operation.changes) {
+                const changes = operation.version === VERSION ? splitLegacyChange(change, false) : [change];
+                for (const entry of changes) installChange(state, entry, operation.id);
+            }
+        }
+        state.seen[operation.id] = hash;
+    }
+    function publish(state, entries, sourceId, resolve = false) {
+        if (!entries.length) return;
+        // Large first-time histories are independent complete units, not one ever-growing file.
+        // Keep a bulk delete in one operation so chunking cannot bypass receiver approval.
+        const practiceDeletes = entries.filter(([key, value]) => key.startsWith('practice/') && !value.exists).length;
+        if (entries.length > 100 && practiceDeletes < 10) {
+            for (let offset = 0; offset < entries.length; offset += 100) publish(state, entries.slice(offset, offset + 100), sourceId, resolve);
+            return;
+        }
+        state.seq++;
+        if (!Number.isSafeInteger(state.seq)) fail('同步序号已超出范围');
+        const id = state.writerId + '-' + String(state.seq).padStart(12, '0');
+        const changes = entries.map(([key, value]) => {
+            const unit = state.units[key];
+            const clock = clockJoin(unit ? (resolve || !unit.conflict ? unit.heads.map(head => head.clock) : [unit.viewClock]) : []);
+            clock[state.writerId] = state.seq;
+            return { key, value: copy(value), base: copy(state.materialized[key] || absent()), clock };
+        });
+        const operation = { format: FORMAT, version: OPERATION_VERSION, spaceId: state.spaceId,
+            writerId: state.writerId, seq: state.seq, id, sourceId: String(sourceId || ''),
+            createdAt: new Date().toISOString(), changes };
+        installOperation(state, operation, digest(operation));
+        state.pending.push(operation);
+    }
+    function capture(state, snapshot, sourceId) {
+        assertState(state);
+        if (!state.enabled) return state;
+        upgradeVocabulary(state);
+        const actual = unitsFrom(snapshot, state.preferences);
+        const keys = [...new Set(Object.keys(state.materialized).concat(Object.keys(actual)))].filter(key => key !== 'preferences' || state.preferences);
+        const entries = keys.map(key => [key, actual[key] || absent()]).filter(([key, value]) => !equal(value, state.materialized[key] || absent()));
+        // An empty singleton on a new device is a baseline, not a competing edit.
+        const defaults = unitsFrom({ documents: {}, entities: {} }, state.preferences);
+        const meaningful = entries.filter(([key, value]) => own(state.materialized, key)
+            || !own(defaults, key) || !equal(value, defaults[key]));
+        for (const [key] of meaningful) {
+            if (!own(state.materialized, key) && own(defaults, key)) state.materialized[key] = defaults[key];
+        }
+        publish(state, meaningful, sourceId);
+        // The local user's commit stays visible. Unresolved alternatives remain in heads.
+        rememberMaterialized(state, snapshot, actual);
+        return state;
+    }
+    function captureWordReview(state, { listId, word }, sourceId) {
+        assertState(state);
+        const key = wordProgressKey(listId === 'default' ? null : listId, word);
+        if (!key) return false;
+        upgradeVocabulary(state);
+        if (!state.materialized.vocabulary) return false;
+        const value = wordReviewValue(word);
+        if (!equal(value, state.materialized[key] || absent())) {
+            publish(state, [[key, value]], sourceId);
+            if (value.exists) state.materialized[key] = value;
+            else delete state.materialized[key];
+        }
+        return true;
+    }
+    function validateOperation(operation) {
+        safeJson(operation);
+        if (!plain(operation) || operation.format !== FORMAT || ![VERSION, OPERATION_VERSION].includes(operation.version)
+            || !identifier(operation.spaceId) || !identifier(operation.writerId)
+            || !Number.isSafeInteger(operation.seq) || operation.seq < 1
+            || operation.id !== operation.writerId + '-' + String(operation.seq).padStart(12, '0')
+            || !Array.isArray(operation.changes) || !operation.changes.length || operation.changes.length > 20000) fail('不支持或损坏的同步日志');
+        const keys = new Set();
+        for (const change of operation.changes) {
+            if (operation.version === VERSION && (change.key === 'vocabConfig'
+                || (typeof change.key === 'string' && change.key.startsWith(PROGRESS_PREFIX)))) {
+                fail('同步日志版本与词汇实体不匹配');
+            }
+            if (keys.has(change.key)) fail('同步日志包含重复实体'); keys.add(change.key);
+            validateUnit(change.key, change.value); validateUnit(change.key, change.base);
+            if (!plain(change.clock) || Object.keys(change.clock).length > 1000 || change.clock[operation.writerId] !== operation.seq
+                || Object.entries(change.clock).some(([writer, n]) => !identifier(writer) || !Number.isSafeInteger(n) || n < 1)) fail('同步因果版本无效');
+        }
+        return operation;
+    }
+    function receive(state, operation, allowLargeDelete = false) {
+        assertState(state); validateOperation(operation);
+        if (operation.spaceId !== state.spaceId) fail('日志不属于当前数据空间');
+        const hash = digest(operation);
+        if (own(state.seen, operation.id)) {
+            if (state.seen[operation.id] !== hash) fail('相同同步操作 ID 对应不同内容，已停止应用该文件');
+            return { state, duplicate: true };
+        }
+        if (retiredReview(state, operation.writerId, operation.seq)) return { state, duplicate: true };
+        state.blocked = state.blocked || {};
+        if (state.blocked[operation.id] && digest(state.blocked[operation.id]) !== hash) fail('待确认日志的内容发生变化');
+        const deleting = operation.changes.filter(change => change.key.startsWith('practice/')
+            && !change.value.exists && state.units[change.key]?.value.exists);
+        const count = Object.entries(state.units).filter(([key, unit]) => key.startsWith('practice/') && unit.value.exists).length;
+        if (!allowLargeDelete && deleting.length >= 10 && deleting.length >= count * .5) {
+            state.blocked[operation.id] = copy(operation);
+            return { state, duplicate: false, blocked: true };
+        }
+        upgradeVocabulary(state);
+        installOperation(state, operation, hash);
+        delete state.blocked[operation.id];
+        return { state, duplicate: false };
+    }
+    function resolve(state, key, headId) {
+        assertState(state);
+        upgradeVocabulary(state);
+        const unit = state.units[key];
+        const head = unit?.heads.find(item => item.id === headId);
+        if (!unit?.conflict || !head) fail('冲突已经变化，请刷新后重新选择');
+        publish(state, [[key, head.value]], 'conflict-resolution', true);
+    }
+    function toSnapshot(state, original) {
+        const result = copy(original), docs = result.documents;
+        const localVocabulary = vocabValue(original.documents);
+        const localLayers = Object.fromEntries(STORES.map(store => [store,
+            new Map((original.entities[store] || []).map(row => [row.recordId, row.data]))]));
+        const units = {};
+        for (const [key, unit] of Object.entries(state.units)) units[key] = copy(unit.value);
+        for (const store of STORES) result.entities[store] = [];
+        docs['practice.reviewPlans'] = []; docs['goals.items'] = [];
+        for (const [key, wrapped] of Object.entries(units)) {
+            if (!wrapped.exists) continue;
+            const value = wrapped.value;
+            if (key.startsWith('practice/')) {
+                const recordId = key.slice(9);
+                for (const store of STORES) {
+                    result.entities[store].push({ recordId, data: practiceLayer(value[store], localLayers[store].get(recordId)) });
+                }
+            } else if (key.startsWith('practice.reviewPlans/')) docs['practice.reviewPlans'].push(value);
+            else if (key.startsWith('goals.items/')) docs['goals.items'].push(value);
+            else if (key === 'vocabulary' && !equal(value.state, localVocabulary.state)) {
+                docs['vocab.readingState'] = value.state;
+            } else if (key === 'vocabConfig') {
+                docs['vocab.userConfig'] = value;
+            } else if (key === 'achievements') docs['achievements.manual'] = value;
+            else if (key === 'preferences' && state.preferences) {
+                const prefs = docs['preferences.values'] || {};
+                for (const field of ['theme', 'readingDisplay', 'timer']) delete prefs[field];
+                docs['preferences.values'] = Object.assign(prefs, value);
+            }
+        }
+        if (units.vocabulary?.exists) {
+            const vocabulary = restoreVocabulary(units.vocabulary.value, localVocabulary, state.units);
+            docs['vocab.words'] = vocabulary.words;
+            docs['vocab.lists'] = vocabulary.lists;
+        }
+        for (const store of STORES) result.entities[store].sort((a, b) => a.recordId.localeCompare(b.recordId));
+        for (const key of ['practice.reviewPlans', 'goals.items']) docs[key].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const owners = new Set(result.entities.practiceSummaries.map(row => row.recordId));
+        docs['practice.reviewPlans'] = docs['practice.reviewPlans'].filter(plan => owners.has(plan.recordId));
+        return result;
+    }
+    function rememberMaterialized(state, snapshot, actual = unitsFrom(snapshot, state.preferences)) {
+        if (!state.preferences && state.materialized.preferences) actual.preferences = state.materialized.preferences;
+        state.materialized = actual;
+    }
+    function status(state) {
+        if (!state?.version) return { enabled: false, pending: 0, conflicts: [], blocked: [], spaceId: null };
+        assertState(state);
+        return { enabled: state.enabled, spaceId: state.spaceId, writerId: state.writerId, preferences: state.preferences,
+            pending: state.pending.length, blocked: Object.values(state.blocked || {}).map(op => ({ id: op.id, createdAt: op.createdAt,
+                count: op.changes.filter(change => change.key.startsWith('practice/') && !change.value.exists).length })),
+            conflicts: Object.entries(state.units).filter(([, unit]) => unit.conflict)
+                .map(([key, unit]) => ({ key, versions: copy(unit.heads) })) };
+    }
+    global.FolderSyncModel = Object.freeze({ FORMAT, VERSION, OPERATION_VERSION, STATE_KEY, RESET_KEY, STORES, DOCUMENT_KEYS,
+        copy, stable, equal, digest, safeJson, identifier, uuid, unitsFrom, newState, capture, captureWordReview, reviewChange, supersedesReview,
+        validateOperation, receive, resolve, toSnapshot, rememberMaterialized, status, assertState });
 })(typeof window !== 'undefined' ? window : globalThis);
 
 
@@ -3846,7 +4490,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             for (const key of Object.keys(value).sort()) {
                 const descriptor = Object.getOwnPropertyDescriptor(value, key);
                 if (!descriptor || descriptor.get || descriptor.set) throw validation(`Accessor property at ${path}.${key}`, { path });
-                result[key] = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                const normalized = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                if (key === '__proto__') {
+                    Object.defineProperty(result, key, { value: normalized, enumerable: true, configurable: true, writable: true });
+                } else {
+                    result[key] = normalized;
+                }
             }
             return result;
         } finally { ancestors.delete(value); }
@@ -3857,12 +4506,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringifyCanonical(value[key])}`).join(',')}}`;
     }
     function stableStringify(value) { return stableStringifyCanonical(canonicalizeJson(value)); }
-    function checksum(value) {
-        const input = stableStringify(value);
+    function checksumCanonical(value) {
+        const input = stableStringifyCanonical(value);
         let hash = 2166136261;
         for (let index = 0; index < input.length; index += 1) { hash ^= input.charCodeAt(index); hash = Math.imul(hash, 16777619); }
         return `fnv1a-${(hash >>> 0).toString(16).padStart(8, '0')}`;
     }
+    function checksum(value) { return checksumCanonical(canonicalizeJson(value)); }
     function legacyTimestamp(value) {
         if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return -Infinity;
         if (Number.isFinite(Number(value))) return Number(value);
@@ -4022,7 +4672,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (!Number.isSafeInteger(revision) || revision < 1 || revision >= Number.MAX_SAFE_INTEGER) throw validation(`Invalid revision for ${entry.logicalKey}`);
         const payload = { schemaVersion: entry.schemaVersion, revision, operationId: String(options.operationId || randomId('op')),
             updatedAt: options.updatedAt || nowIso(), state, data: normalized };
-        payload.checksum = checksum(payload.data);
+        // The payload was already validated and detached above. Avoid a
+        // second complete canonicalization inside the IDB transaction.
+        payload.checksum = checksumCanonical(payload.data);
         return Object.freeze(payload);
     }
     function validateEnvelope(entry, envelope) {
@@ -4047,7 +4699,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (envelope.state === 'present' && !entry.validate(data)) {
             throw corruption(`Invalid envelope data: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
-        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksum(data)) {
+        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksumCanonical(data)) {
             throw corruption(`Envelope checksum mismatch: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
         return envelope;
@@ -4117,7 +4769,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             operationId: spec.operationId,
             normalized: true
         });
-        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope: canonicalizeJson(envelope) });
+        // makeEnvelope owns the normalized journal and this metadata is
+        // generated here; IDB clones it before returning from put().
+        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope });
     }
 
     const ENTITY_REVISION_LOGICAL_KEY = 'system.entityRevisions';
@@ -4181,6 +4835,43 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         tx.objectStore(SYSTEM_STORE).put({ logicalKey: ENTITY_REVISION_LOGICAL_KEY, envelope: canonicalizeJson(envelope) });
     }
 
+    // Read the receipt, all record layers and deletion history in one transaction.
+    // A missing journal entry alone is never evidence of non-commit.
+    function readPracticeCommit(tx, recordId, opId, done, fail) {
+        const requests = [
+            tx.objectStore(SYSTEM_STORE).get('system.operationJournal'),
+            tx.objectStore(SYSTEM_STORE).get(ENTITY_REVISION_LOGICAL_KEY),
+            ...ENTITY_STORES.map(store => tx.objectStore(store).get(recordId))
+        ];
+        let remaining = requests.length;
+        for (const request of requests) {
+            request.onerror = () => fail(request.error || new Error('Commit reconciliation read failed'));
+            request.onsuccess = () => {
+                if (--remaining) return;
+                try {
+                    const journalRow = requests[0].result;
+                    if (journalRow && !validateEnvelope(lookupEntry('system.operationJournal'), journalRow.envelope)) {
+                        throw corruption('Invalid operation journal');
+                    }
+                    const journal = readJournal(journalRow);
+                    const revisions = readEntityRevisionState(requests[1].result || null);
+                    const rows = requests.slice(2).map(request => request.result || null);
+                    rows.forEach((row, i) => { if (row) validateEntityRow(ENTITY_STORES[i], row); });
+                    const layers = Object.fromEntries(ENTITY_STORES.map((store, i) => [store, rows[i] ? [clone(rows[i].data)] : []]));
+                    const detail = layers.practiceDetails[0];
+                    const sameOperation = detail?.operationId === opId
+                        || rows.filter(Boolean).every(row => row.operationId === opId);
+                    const committed = rows.every(Boolean) && sameOperation;
+                    const absent = rows.every((row, i) => !row
+                        && trackedEntityRevision(revisions, ENTITY_STORES[i], recordId, row) === 0);
+                    done({ verified: true, operation: committed ? 'committed'
+                        : absent && !journal[opId] ? 'not-committed' : 'unconfirmed',
+                    operationId: opId, recordId, layers });
+                } catch (error) { fail(error); }
+            };
+        }
+    }
+
     class IndexedDBDriver {
         constructor(indexedDBApi, options) {
             this.indexedDB = indexedDBApi;
@@ -4242,7 +4933,22 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 const request = tx.objectStore(store).get(logicalKey);
                 request.onsuccess = () => done(request.result ? request.result.envelope : null);
                 request.onerror = () => fail(request.error || new Error(`Read failed: ${logicalKey}`));
-            });
+            }, false, true);
+        }
+        readEnvelopes(keys) {
+            const stores = [...new Set(keys.map(storeFor))];
+            return this._transaction(stores, 'readonly', 'read documents', (tx, done, fail) => {
+                const rows = {};
+                let remaining = keys.length;
+                for (const key of keys) {
+                    const request = tx.objectStore(storeFor(key)).get(key);
+                    request.onsuccess = () => {
+                        rows[key] = request.result?.envelope ?? null;
+                        if (!--remaining) done(rows);
+                    };
+                    request.onerror = () => fail(request.error || new Error(`Read failed: ${key}`));
+                }
+            }, false, true);
         }
         readEntity(store, recordId) {
             return this._transaction([store], 'readonly', `read ${store}/${recordId}`, (tx, done, fail) => {
@@ -4270,33 +4976,30 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const stores = Array.isArray(options.stores) && options.stores.length
                 ? Array.from(new Set(options.stores.map((store) => entityStore(store))))
                 : ENTITY_STORES.slice();
-            const requested = recordIds === null || recordIds === undefined
-                ? null
-                : new Set((Array.isArray(recordIds) ? recordIds : [recordIds])
-                    .map((value) => String(value || ''))
-                    .filter(Boolean));
+            // Match getAll's primary-key order for both full and selective reads.
+            const keys = recordIds == null ? null : Array.from(new Set(
+                (Array.isArray(recordIds) ? recordIds : [recordIds]).map(id => String(id || '')).filter(Boolean)
+            )).sort();
             return this._transaction(stores, 'readonly', 'read practice snapshot', (tx, done, fail) => {
-                const result = Object.fromEntries(stores.map((store) => [store, []]));
-                let remaining = stores.length;
-                const finishStore = (store, rows) => {
-                    result[store] = (rows || []).filter((row) => !requested || requested.has(String(row && row.recordId || '')));
-                    remaining -= 1;
-                    if (!remaining) done(result);
-                };
+                const result = Object.fromEntries(stores.map(store => [store, []]));
+                done(result); // Resolved only after the transaction completes.
                 for (const store of stores) {
                     const objectStore = tx.objectStore(store);
-                    const request = requested && requested.size === 1
-                        ? objectStore.get(Array.from(requested)[0])
-                        : objectStore.getAll();
-                    request.onsuccess = () => {
-                        const rows = requested && requested.size === 1
-                            ? (request.result ? [request.result] : [])
-                            : request.result;
-                        finishStore(store, rows);
-                    };
-                    request.onerror = () => fail(request.error || new Error(`Practice snapshot read failed: ${store}`));
+                    if (keys === null) {
+                        const request = objectStore.getAll();
+                        request.onsuccess = () => { result[store] = request.result; };
+                        request.onerror = () => fail(request.error);
+                        continue;
+                    }
+                    for (const key of keys) {
+                        const request = objectStore.get(key);
+                        request.onsuccess = () => {
+                            if (request.result) result[store].push(request.result);
+                        };
+                        request.onerror = () => fail(request.error);
+                    }
                 }
-            });
+            }, false, true);
         }
         listEntities(store) {
             return this._transaction([store], 'readonly', `list ${store}`, (tx, done, fail) => {
@@ -4305,13 +5008,29 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 request.onerror = () => fail(request.error || new Error('Entity list failed'));
             }, false, true);
         }
+        readPracticeCommit(recordId, opId) {
+            return this._transaction([SYSTEM_STORE, ...ENTITY_STORES], 'readonly', 'reconcile practice commit',
+                (tx, done, fail) => readPracticeCommit(tx, recordId, opId, done, fail));
+        }
         atomic(spec) {
             return this._transaction(spec.stores, 'readwrite', `mutation ${spec.operationId}`, (tx, done, fail) => {
+                const guardedApply = (journalRow) => {
+                    const apply = () => {
+                        try { spec.apply(tx, journalRow, readJournal(journalRow), done, fail); }
+                        catch (error) { fail(error); }
+                    };
+                    if (!folderSyncModel() || spec.resetAllowed) { apply(); return; }
+                    const barrier = tx.objectStore(SYSTEM_STORE).get(folderSyncModel().RESET_KEY);
+                    barrier.onerror = () => fail(barrier.error);
+                    barrier.onsuccess = () => {
+                        if (barrier.result) fail(validation('本机正在清理数据，请等待清理完成后重新打开网页'));
+                        else apply();
+                    };
+                };
+                if (spec.journal === false) { guardedApply(null); return; }
                 const journalRequest = tx.objectStore(SYSTEM_STORE).get('system.operationJournal');
                 journalRequest.onerror = () => fail(journalRequest.error || new Error('Journal read failed'));
-                journalRequest.onsuccess = () => {
-                    try { spec.apply(tx, journalRequest.result || null, readJournal(journalRequest.result), done, fail); } catch (error) { fail(error); }
-                };
+                journalRequest.onsuccess = () => guardedApply(journalRequest.result || null);
             }, true);
         }
         exportSnapshot(envelopeKeys) {
@@ -4418,6 +5137,68 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return receipt;
     }
 
+    function folderSyncModel() { return global.FolderSyncModel || null; }
+    function syncStores(stores, capture = true) { return folderSyncModel() && capture ? STORE_NAMES.slice() : stores; }
+    function readSyncSnapshot(tx, complete, fail) {
+        const model = folderSyncModel();
+        const keys = model.DOCUMENT_KEYS.concat(['vocab.readingVocabWords', 'vocab.readingBookshelfExams']);
+        const snapshot = { documents: {}, revisions: {}, entities: {} };
+        const reads = keys.map(logicalKey => ({ logicalKey,
+            request: tx.objectStore(storeFor(logicalKey)).get(logicalKey) }))
+            .concat(ENTITY_STORES.map(store => ({ store, request: tx.objectStore(store).getAll() })));
+        let remaining = reads.length;
+        for (const read of reads) {
+            read.request.onerror = () => fail(read.request.error || validation('同步快照读取失败'));
+            read.request.onsuccess = () => {
+                try {
+                    if (read.logicalKey) {
+                        const entry = lookupEntry(read.logicalKey), row = read.request.result;
+                        if (row && !validateEnvelope(entry, row.envelope)) throw corruption('Invalid sync source: ' + read.logicalKey);
+                        snapshot.documents[read.logicalKey] = row?.envelope.state === 'present' ? clone(row.envelope.data) : entry.defaultValue();
+                        snapshot.revisions[read.logicalKey] = row?.envelope.revision || 0;
+                    } else {
+                        snapshot.entities[read.store] = (read.request.result || []).map(row => {
+                            validateEntityRow(read.store, row);
+                            return clone(row);
+                        });
+                    }
+                    if (!--remaining) complete(snapshot);
+                } catch (error) { fail(error); }
+            };
+        }
+    }
+    function putSyncState(tx, previous, data, opId) {
+        const key = folderSyncModel().STATE_KEY;
+        const envelope = makeEnvelope(lookupEntry(key), data, {
+            revision: incrementCounter(previous?.envelope?.revision || 0, key), operationId: opId, normalized: true
+        });
+        tx.objectStore(SYSTEM_STORE).put({ logicalKey: key, envelope });
+    }
+    function captureFolderSync(tx, opId, relevant, complete, fail, review) {
+        const model = folderSyncModel();
+        if (!model || !relevant) { complete(); return; }
+        const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
+        request.onerror = () => fail(request.error || validation('同步队列读取失败'));
+        request.onsuccess = () => {
+            try {
+                const row = request.result;
+                if (!row?.envelope?.data?.enabled) { complete(); return; }
+                if (!validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                if (review && model.captureWordReview(row.envelope.data, review, opId)) {
+                    putSyncState(tx, row, row.envelope.data, opId);
+                    complete(); return;
+                }
+                readSyncSnapshot(tx, snapshot => {
+                    try {
+                        const state = model.capture(row.envelope.data, snapshot, opId);
+                        putSyncState(tx, row, state, opId);
+                        complete();
+                    } catch (error) { fail(error instanceof AppDataError ? error : validation(error.message)); }
+                }, fail);
+            } catch (error) { fail(error); }
+        };
+    }
+
     class DataKernel {
         constructor(options = {}) {
             this.driver = null;
@@ -4515,7 +5296,23 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         async read(logicalKey, options = {}) {
             const entry = lookupEntry(logicalKey); const envelope = await this.getEnvelope(logicalKey);
             const data = !envelope || envelope.state === 'cleared' ? entry.defaultValue() : envelope.data;
-            return options.withMeta ? { data: clone(data), envelope: envelope ? clone(envelope) : null } : clone(data);
+            // Each IndexedDB request owns its result. Only the metadata view needs
+            // a separate data copy so editing it cannot mutate envelope.data.
+            return options.withMeta ? { data: clone(data), envelope } : data;
+        }
+        async readDocuments(logicalKeys) {
+            this._assertReady();
+            const keys = [...new Set(logicalKeys)];
+            if (!keys.length) return {};
+            try {
+                const rows = await this.driver.readEnvelopes(keys);
+                return Object.fromEntries(keys.map((key) => {
+                    const entry = lookupEntry(key);
+                    const envelope = rows[key];
+                    if (envelope && !validateEnvelope(entry, envelope)) throw corruption(`Invalid envelope: ${key}`, { logicalKey: key });
+                    return [key, envelope?.state === 'present' ? envelope.data : entry.defaultValue()];
+                }));
+            } catch (error) { if (error instanceof AppDataError) throw error; throw this._latch(error); }
         }
         async getEntityRevisionEpochs() {
             const envelope = await this.getEnvelope(ENTITY_REVISION_LOGICAL_KEY);
@@ -4545,7 +5342,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const prepared = changes.map((change, index) => {
                 if (!change || typeof change !== 'object' || Array.isArray(change)) throw validation(`Invalid mutation change at index ${index}`);
                 const logicalKey = String(change.logicalKey || ''); const entry = lookupEntry(logicalKey);
-                if (logicalKey === 'system.operationJournal' || logicalKey === 'system.readingViewToken' || logicalKey === ENTITY_REVISION_LOGICAL_KEY) {
+                if (logicalKey === 'system.operationJournal' || logicalKey === 'system.readingViewToken'
+                    || logicalKey === ENTITY_REVISION_LOGICAL_KEY || logicalKey === folderSyncModel()?.STATE_KEY) {
                     throw validation(`${logicalKey} is managed by DataKernel`);
                 }
                 if (seen.has(logicalKey)) throw validation(`Duplicate mutation key: ${logicalKey}`); seen.add(logicalKey);
@@ -4558,20 +5356,52 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             });
             const warnings = options.warnings === undefined ? [] : canonicalizeJson(options.warnings, '$.warnings');
             if (!Array.isArray(warnings) || warnings.some((item) => typeof item !== 'string')) throw validation('warnings must be an array of strings');
-            const fingerprint = requestFingerprint(options, {
+            const revisionChecks = Object.entries(options.expectedDocumentRevisions || {}).map(([logicalKey, revision]) => ({
+                logicalKey, expected: expectedRevision(revision, logicalKey)
+            }));
+            const journal = options.journal !== false;
+            if (!journal && (prepared.length !== 1 || prepared[0].logicalKey !== 'vocab.studySessions'
+                || prepared[0].expectedRevision === null || options.uncommittedPractice)) {
+                throw validation('Only a guarded vocabulary checkpoint can skip the operation journal');
+            }
+            const fingerprint = journal ? requestFingerprint(options, {
                 changes: prepared.map((item) => ({ logicalKey: item.logicalKey, state: item.state, data: item.data, expectedRevision: item.expectedRevision })),
+                ...(revisionChecks.length ? { revisionChecks } : {}),
                 warnings
-            }, warnings);
-            return { operationId: opId, changes: prepared, pending: [], warnings, fingerprint, stores: Array.from(new Set([SYSTEM_STORE].concat(prepared.map((item) => storeFor(item.logicalKey))))) };
+            }, warnings) : null;
+            const captureSync = prepared.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey));
+            const stores = Array.from(new Set([SYSTEM_STORE].concat([...prepared, ...revisionChecks].map(item => storeFor(item.logicalKey)))));
+            return { operationId: opId, changes: prepared, revisionChecks, pending: [], warnings, fingerprint, journal, captureSync, stores: syncStores(stores, captureSync) };
+        }
+        async getPracticeCommitState(recordId, opId) {
+            this._assertReady();
+            if (!String(recordId || '').trim()) throw validation('Commit reconciliation requires recordId');
+            return this.driver.readPracticeCommit(String(recordId), operationId(opId));
         }
         async mutate(changes, options = {}) {
             this._assertReady(); const spec = this._documentSpec(changes, options);
+            const guard = options.uncommittedPractice;
+            if (guard) {
+                if (!String(guard.recordId || '').trim()) throw validation('Commit fence requires recordId');
+                operationId(guard.operationId);
+                spec.fingerprint = checksum({ fingerprint: spec.fingerprint, uncommittedPractice: guard });
+                spec.stores = Array.from(new Set([...spec.stores, ...ENTITY_STORES]));
+            }
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
-                    const replay = journalResult(journal, spec); if (replay) { done(replay); return; }
+                    const replay = spec.journal ? journalResult(journal, spec) : null; if (replay) { done(replay); return; }
+                    const applyChanges = () => {
                     const reads = spec.changes.map((change) => ({ change, request: tx.objectStore(storeFor(change.logicalKey)).get(change.logicalKey) }));
-                    let remaining = reads.length;
+                    const checks = spec.revisionChecks.map(({ logicalKey, expected }) => ({
+                        logicalKey, expected, request: tx.objectStore(storeFor(logicalKey)).get(logicalKey)
+                    }));
+                    let remaining = reads.length + checks.length;
                     const finish = () => {
+                        for (const { logicalKey, expected, request } of checks) {
+                            if ((request.result?.envelope.revision ?? 0) !== expected) {
+                                throw new AppDataError('CONFLICT', `Revision conflict for ${logicalKey}`);
+                            }
+                        }
                         const revisions = {};
                         for (const item of reads) {
                             const current = item.request.result ? item.request.result.envelope : null;
@@ -4588,11 +5418,20 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                         }
                         invalidateReadingView(tx, spec.changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, spec.warnings, []);
-                        putJournal(tx, journalRow, journal, spec, receipt);
-                        done(receipt);
+                        if (spec.journal) putJournal(tx, journalRow, journal, spec, receipt);
+                        captureFolderSync(tx, spec.operationId, spec.captureSync, () => done(receipt), fail, options.folderSyncReview);
                     };
                     if (!remaining) { finish(); return; }
-                    for (const item of reads) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    for (const item of [...reads, ...checks]) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    };
+                    if (!guard) { applyChanges(); return; }
+                    readPracticeCommit(tx, String(guard.recordId), guard.operationId, state => {
+                        if (state.operation !== 'not-committed') {
+                            fail(new AppDataError('CONFLICT', 'Practice completion changed during recovery'));
+                        } else {
+                            try { applyChanges(); } catch (error) { fail(error); }
+                        }
+                    }, fail);
                 } }));
                 const targets = spec.changes.filter((change) => change.entry.owner !== 'backups' && (change.entry.classification === 'authoritative' || change.entry.classification === 'preference')).map((change) => ({ logicalKey: change.logicalKey, state: change.state, owner: change.entry.owner, classification: change.entry.classification }));
                 this._notifyCommitted(targets, receipt); return receipt;
@@ -4697,7 +5536,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 pending: [],
                 fingerprint: requestFingerprint(options, { operations: items,
                     ...(documents.length ? { documents: documents.map(({ entry, ...item }) => item) } : {}), warnings }, warnings),
-                stores: Array.from(new Set([SYSTEM_STORE].concat(items.map((item) => item.store), documents.map(item => storeFor(item.logicalKey)))))
+                stores: syncStores(Array.from(new Set([SYSTEM_STORE].concat(items.map((item) => item.store), documents.map(item => storeFor(item.logicalKey))))))
             };
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
@@ -4781,7 +5620,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                             invalidateReadingView(tx, documents, spec.operationId);
                             const receipt = receiptFor(spec.operationId, revisions, warnings, []);
                             putJournal(tx, journalRow, journal, spec, receipt);
-                            done(receipt);
+                            captureFolderSync(tx, spec.operationId, true, () => done(receipt), fail);
                         };
                         for (const read of reads.concat(documentReads)) {
                             read.request.onerror = () => fail(read.request.error || new Error('Entity mutation read failed'));
@@ -5012,7 +5851,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                         invalidateReadingView(tx, changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, warnings, []);
                         putJournal(tx, journalRow, resetJournal ? {} : journal, spec, receipt);
-                        done(receipt);
+                        captureFolderSync(tx, spec.operationId, Object.keys(entityRows).length > 0
+                            || changes.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey)),
+                            () => done(receipt), fail);
                     };
                     let remaining = reads.length;
                     for (const read of reads) {
@@ -5028,6 +5869,137 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 return receipt;
             }
             catch (error) { if (error instanceof AppDataError && (error.code === 'VALIDATION' || error.code === 'CONFLICT' || error.code === 'CORRUPT_RECORD')) throw error; throw this._latch(error); }
+        }
+        async folderSyncAction(action, input = {}, project = null) {
+            this._assertReady();
+            const model = folderSyncModel();
+            if (!model) throw validation('同步模块未加载，请更新所有网页文件');
+            if (['status', 'pending', 'known'].includes(action)) {
+                const state = await this.read(model.STATE_KEY);
+                if (action === 'status') return { result: model.status(state) };
+                if (state.version) model.assertState(state);
+                return { result: action === 'pending' ? (state.pending || []) : (state.seen || {}) };
+            }
+            const command = canonicalizeJson(input);
+            const opId = randomId('folder-sync-' + action);
+            const stateOnly = action === 'ack' || action === 'disconnect';
+            const spec = { operationId: opId, stores: stateOnly ? [SYSTEM_STORE] : STORE_NAMES.slice(),
+                resetAllowed: action === 'ack' || action === 'receive' };
+            const targets = [];
+            let result;
+            const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, _journalRow, _journal, done, fail) => {
+                const reject = error => fail(error instanceof AppDataError ? error : validation(error.message || String(error)));
+                const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
+                request.onerror = () => reject(request.error || validation('同步状态读取失败'));
+                request.onsuccess = () => {
+                    try {
+                        const row = request.result;
+                        if (row && !validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                        let state = clone(row?.envelope?.data || {});
+                        function finish(revisions = {}) {
+                            putSyncState(tx, row, state, opId);
+                            result = model.status(state);
+                            done(receiptFor(opId, revisions, [], []));
+                        }
+                        if (stateOnly) {
+                            model.assertState(state);
+                            if (action === 'disconnect') state.enabled = false;
+                            else {
+                                const ids = new Set(command.ids || []);
+                                state.pending = state.pending.filter(item => !ids.has(item.id));
+                            }
+                            finish(); return;
+                        }
+                        readSyncSnapshot(tx, original => {
+                            try {
+                                let apply = false;
+                                if (action === 'connect') {
+                                    if (state.enabled && state.spaceId !== command.spaceId) throw validation('请先断开当前数据空间');
+                                    if (state.pending?.length && state.spaceId !== command.spaceId) {
+                                        throw validation('原空间仍有未写入的学习记录，请重新连接原文件夹并先同步');
+                                    }
+                                    if (state.spaceId !== command.spaceId || !state.version) state = model.newState(command.spaceId, command.preferences === true);
+                                    state.enabled = true;
+                                    model.capture(state, original, opId);
+                                } else {
+                                    model.assertState(state);
+                                    if (action === 'preferences') {
+                                        state.preferences = command.enabled === true;
+                                        model.capture(state, original, opId);
+                                        apply = state.preferences;
+                                    } else {
+                                        if (!state.enabled) throw validation('同步已暂停');
+                                        // Reconcile any local write before observing incoming versions.
+                                        model.capture(state, original, opId);
+                                        if (action === 'receive') {
+                                            const received = model.receive(state, command.operation);
+                                            apply = !received.duplicate && !received.blocked;
+                                        }
+                                        else if (action === 'approveDelete') {
+                                            const operation = state.blocked?.[command.id];
+                                            if (!operation) throw validation('批量删除请求已变化，请刷新');
+                                            model.receive(state, operation, true); apply = true;
+                                        }
+                                        else if (action === 'resolve') { model.resolve(state, command.key, command.headId); apply = true; }
+                                        else throw validation('未知同步操作');
+                                    }
+                                }
+                                const revisions = {};
+                                if (apply) {
+                                    let next = model.toSnapshot(state, original);
+                                    if (project) next = project(next, original, opId);
+                                    const docs = [];
+                                    for (const [key, data] of Object.entries(next.documents)) {
+                                        if (model.equal(data, original.documents[key])) continue;
+                                        const entry = lookupEntry(key), normalized = canonicalizeJson(entry.normalize(data));
+                                        if (!entry.validate(normalized)) throw validation('同步文档格式无效：' + key);
+                                        const envelope = makeEnvelope(entry, normalized, { revision: incrementCounter(original.revisions[key] || 0, key), operationId: opId, normalized: true });
+                                        tx.objectStore(storeFor(key)).put({ logicalKey: key, envelope: canonicalizeJson(envelope) });
+                                        revisions[key] = envelope.revision; docs.push({ logicalKey: key });
+                                        targets.push({ logicalKey: key, owner: entry.owner, classification: entry.classification });
+                                    }
+                                    invalidateReadingView(tx, docs, opId);
+                                    const revisionRequest = tx.objectStore(SYSTEM_STORE).get(ENTITY_REVISION_LOGICAL_KEY);
+                                    revisionRequest.onerror = () => reject(revisionRequest.error);
+                                    revisionRequest.onsuccess = () => {
+                                        try {
+                                            const tracked = readEntityRevisionState(revisionRequest.result || null);
+                                            let changed = false;
+                                            for (const store of ENTITY_STORES) {
+                                                const previous = new Map(original.entities[store].map(item => [item.recordId, item]));
+                                                const incoming = new Map(next.entities[store].map(item => [item.recordId, item]));
+                                                let affected = false;
+                                                for (const id of new Set([...previous.keys(), ...incoming.keys()])) {
+                                                    const old = previous.get(id), value = incoming.get(id);
+                                                    if (old && value && model.equal(old.data, value.data)) continue;
+                                                    const revision = incrementCounter(trackedEntityRevision(tracked, store, id, old), store + '/' + id);
+                                                    if (!value) tx.objectStore(store).delete(id);
+                                                    else {
+                                                        assertEntityIdentity(store, id, value.data);
+                                                        tx.objectStore(store).put({ recordId: id, revision, operationId: opId, updatedAt: nowIso(),
+                                                            data: canonicalizeJson(value.data), checksum: checksum(value.data) });
+                                                    }
+                                                    trackEntityRevision(tracked, store, id, revision);
+                                                    revisions[store + '/' + id] = revision;
+                                                    targets.push({ store, recordId: id, type: value ? 'put' : 'delete' });
+                                                    affected = changed = true;
+                                                }
+                                                if (affected) bumpEntityEpoch(tracked, store);
+                                            }
+                                            if (changed) putEntityRevisionState(tx, revisionRequest.result || null, tracked, opId);
+                                            invalidateReadingView(tx, docs, opId);
+                                            model.rememberMaterialized(state, next);
+                                            finish(revisions);
+                                        } catch (error) { reject(error); }
+                                    };
+                                } else finish(revisions);
+                            } catch (error) { reject(error); }
+                        }, reject);
+                    } catch (error) { reject(error); }
+                };
+            } }));
+            if (targets.length) this._notifyCommitted(targets.concat({ logicalKey: model.STATE_KEY, syncOrigin: true }), receipt);
+            return { ...receipt, result: clone(result) };
         }
         status() { return Object.freeze({ state: this.state, backend: this.backend, failure: this.failure ? this.failure.message : null }); }
     }
@@ -5179,6 +6151,18 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             repetitions,
             intraCycles
         };
+    }
+
+    // Only scheduling data matters when checking whether a card is still current.
+    function reviewVersion(word) {
+        const count = (value, fallback = 0) => Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+        const date = (value) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : null;
+        const ease = Number.isFinite(word.easeFactor)
+            ? Math.min(SM2_CONSTANTS.MAX_EASE_FACTOR, Math.max(SM2_CONSTANTS.MIN_EASE_FACTOR, word.easeFactor)) : null;
+        return JSON.stringify([
+            ease, count(word.interval, 1), count(word.repetitions), count(word.intraCycles),
+            count(Number(word.correctCount)), date(word.lastReviewed), date(word.nextReview)
+        ]);
     }
 
     /**
@@ -5378,6 +6362,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         calculateNextReview,
         scheduleAfterResult,
         normalizeWord,
+        reviewVersion,
         setInitialEaseFactor,
         adjustIntraCycleEF,
 
@@ -5918,6 +6903,30 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function collect(snapshot, command) {
+        const next = writable(snapshot);
+        collectInto(next, command);
+        return finish(next);
+    }
+
+    function collectBatch(snapshot, command) {
+        if (!Array.isArray(command.words) || !command.words.length) fail('Expected highlighted words');
+        const article = articleId(command.source, command.article.examId);
+        const existing = new Set(snapshot.reading.associations
+            .filter(row => row.articleId === article).map(row => row.termId));
+        const next = writable(snapshot);
+        let added = 0;
+        for (const value of command.words) {
+            const id = termId(value);
+            if (existing.has(id)) continue;
+            existing.add(id);
+            collectInto(next, { source: command.source, article: command.article, at: command.at,
+                word: { word: value, meaning: '待补充释义' }, manual: true });
+            added++;
+        }
+        return { snapshot: finish(next), added };
+    }
+
+    function collectInto(next, command) {
         object(command, 'collect command');
         const at = timestamp(command.at);
         const input = object(command.word, 'word');
@@ -5932,7 +6941,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (own(command, 'manual') && typeof command.manual !== 'boolean') fail('manual must be boolean');
         const manual = own(command, 'manual') ? command.manual : !selection;
         if (!manual && !selection) fail('Collection requires a manual association or selected occurrence');
-        const next = writable(snapshot);
         const article = ensureArticle(next, command, at);
         const termKey = termId(input.word);
         let term = next.reading.terms.find((row) => row.id === termKey);
@@ -5965,7 +6973,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 occurrence.updatedAt = at > occurrence.updatedAt ? at : occurrence.updatedAt;
             }
         }
-        return finish(next);
     }
 
     function recordVisit(snapshot, command) {
@@ -6256,7 +7263,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     const model = Object.freeze({
-        SCHEMA_VERSION, READING_LIST_ID, normalizeTerm, sourceId, articleId, contentRef, termId, occurrenceId,
+        collectBatch, SCHEMA_VERSION, READING_LIST_ID, normalizeTerm, sourceId, articleId, contentRef, termId, occurrenceId,
         createSnapshot, validate, collect, recordVisit, removeOccurrence, removeArticleTerm,
         clearArticle, deleteCanonicalTerm, merge, query, toPlainText, listVisits, serialize, deserialize
     });
@@ -6676,6 +7683,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     } = internals;
     const kernel = new DataKernel();
     const importPlans = new Map();
+    const VOCAB_STUDY_SESSIONS_KEY = 'vocab.studySessions';
+    const VOCAB_REVIEW_FIELDS = new Set(['easeFactor', 'interval', 'repetitions', 'intraCycles', 'correctCount', 'lastReviewed', 'nextReview', 'box']);
     const RECOVERY_KEYS = Object.freeze({
         activeSession: 'recovery.activeSessions',
         draft: 'recovery.drafts',
@@ -6687,7 +7696,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         theme: 'theme', browse: 'browse', timer: 'timer', suite: 'suite', candidateCode: 'candidateCode',
         resourceBasePrefix: 'resourceBasePrefix', onboarding: 'onboarding', readingDisplay: 'readingDisplay',
         threeBackground: 'threeBackground', themePortal: 'themePortal', practiceWidget: 'practiceWidget',
-        practiceDashboard: 'practiceDashboard',
+        practiceDashboard: 'practiceDashboard', vocabShortcuts: 'vocabShortcuts',
         consent: 'consent', logConfig: 'logConfig'
     });
     const PRACTICE_ENTITY_STORES = Object.freeze(['practiceSummaries', 'practiceDetails', 'practiceAnnotations']);
@@ -6766,11 +7775,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             throw new AppDataError('VALIDATION', `${label} must be JSON-serializable`, { cause: error && error.message });
         }
     }
-    function operationId(command, prefix, semanticPayload = command) {
-        const id = command && command.operationId ? String(command.operationId) : randomId(prefix);
-        jsonValue(semanticPayload, `${prefix} payload`);
-        return id;
-    }
     function mutationOptions(command, prefix, semanticPayload, extra = {}) {
         const source = asObject(command);
         const payload = jsonValue(semanticPayload, `${prefix} payload`);
@@ -6779,7 +7783,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             intent.expectedRevision = source.expectedRevision;
         }
         return Object.assign({}, extra, {
-            operationId: operationId(source, prefix, payload),
+            operationId: source.operationId ? String(source.operationId) : randomId(prefix),
             intent
         });
     }
@@ -7220,7 +8224,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return first === undefined ? {} : clone(first);
     }
 
-    const SUMMARY_FIELDS = new Set(['id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
+    const SUMMARY_FIELDS = new Set(['browseScore', 'id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
     const ANNOTATION_FIELDS = new Set(['markedQuestions', 'highlights', 'notes', 'noteOutlines', 'noteText', 'scrollY', 'interactions', 'annotations']);
 
     function withoutRawData(value) {
@@ -7249,7 +8253,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             if (ANNOTATION_FIELDS.has(key)) annotations[key] = withoutRawData(value);
             else if (key === 'suiteEntries') detail.suiteEntries = asArray(value).map((entry) => {
                 const next = Object.assign({}, asObject(entry));
-                const replaySource = Object.assign({}, asObject(next.rawData), asObject(next.realData));
+                const rawReplay = asObject(next.rawData);
+                const replaySource = Object.assign({}, asObject(rawReplay.realData), rawReplay, asObject(next.realData));
                 for (const replayKey of [
                     'answers', 'correctAnswerMap', 'answerComparison', 'answerDetails', 'scoreInfo', 'questionTypePerformance', 'readingTiming',
                     'startTime', 'startedAt', 'endTime', 'completedAt', 'timestamp', 'date',
@@ -7333,7 +8338,10 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return result;
     }
 
-    function projectDetail(record) { return joinPracticeRecord(splitPracticeRecord(record).summary, splitPracticeRecord(record).detail, null, 'detail'); }
+    function projectDetail(record) {
+        const { summary, detail } = splitPracticeRecord(record);
+        return joinPracticeRecord(summary, detail, null, 'detail');
+    }
 
     // “什么算真实练习记录”只有一份定义（js/data/practiceRecordSource.js）。
     // 这里必须硬性依赖而不是本地兜底：曾经投影器与 js/main.js 各写一套判定，
@@ -7607,15 +8615,29 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return new Date(leftIso).getTime() >= new Date(rightIso).getTime() ? leftIso : rightIso;
     }
 
-    function computeAchievementProgress(records, manual, existing) {
-        const items = asArray(records).filter(isRealPracticeRecord).map(canonicalizeRecord)
-            .map((record, index) => ({
+    async function computeAchievementProgress(records, manual, existing) {
+        const items = [];
+        const now = () => global.performance?.now ? global.performance.now() : Date.now();
+        let sliceStart = now();
+        for (const source of asArray(records)) {
+            if (!isRealPracticeRecord(source)) continue;
+            const record = canonicalizeRecord(source);
+            items.push({
                 record,
-                index,
+                index: items.length,
+                accuracy: accuracyRatio(record),
                 unlockedAt: validIso(record.completedAt || record.timestamp),
                 time: new Date(record.completedAt || record.timestamp).getTime()
-            }))
-            .sort((left, right) => {
+            });
+            // The checked snapshot is complete and no IDB transaction is
+            // open. Yield between bounded slices, then publish one result.
+            if (now() - sliceStart >= 6) {
+                if (global.scheduler?.yield) await global.scheduler.yield();
+                else await new Promise(resolve => global.setTimeout(resolve, 0));
+                sliceStart = now();
+            }
+        }
+        items.sort((left, right) => {
                 const leftTime = Number.isFinite(left.time) ? left.time : Number.MAX_SAFE_INTEGER;
                 const rightTime = Number.isFinite(right.time) ? right.time : Number.MAX_SAFE_INTEGER;
                 return leftTime - rightTime || left.index - right.index;
@@ -7649,7 +8671,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         let speedCount = 0;
         for (let index = 0; index < items.length; index += 1) {
             const item = items[index];
-            const accuracy = accuracyRatio(item.record);
+            const accuracy = item.accuracy;
             const duration = durationSeconds(item.record);
             cumulativeDuration += duration;
             cumulativeAccuracy += accuracy;
@@ -7872,7 +8894,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     function rememberOperationFailure(error, attempted, receipt) {
         if (!error || (typeof error !== 'object' && typeof error !== 'function')) return;
         try {
-            const operation = receipt?.committed === true ? 'committed' : !attempted ? 'not-committed'
+            const operation = error.code === 'SUITE_COMMIT_UNCONFIRMED' ? 'unconfirmed'
+                : receipt?.committed === true ? 'committed' : !attempted ? 'not-committed'
                 : error instanceof AppDataError && error.details?.reason !== 'timeout' ? 'not-committed' : 'unconfirmed';
             operationFailures.set(error, operation);
         } catch (_) { /* Unknown is safer than changing the business failure. */ }
@@ -7882,12 +8905,43 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             ? operationFailures.get(error) || 'unconfirmed' : 'unconfirmed';
     }
 
+    async function suiteCommitState(recordId, operationId) {
+        await ready;
+        const state = await kernel.getPracticeCommitState(recordId, operationId);
+        const record = state.operation === 'committed'
+            ? await joinedPractice(recordId, 'full', state.layers) : null;
+        return { verified: true, operation: state.operation, operationId, record };
+    }
+
+    async function recentPracticeInsights(summaries, requestedLimit) {
+        const limit = Math.max(1, Math.min(50, Number(requestedLimit) || 10));
+        const recent = summaries.slice()
+            .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
+                .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
+            .slice(0, limit);
+        return Promise.all(recent.map(async (summary) => {
+            if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
+            const detail = await kernel.readEntity('practiceDetails', summary.id);
+            return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
+                questionTypeErrorCounts: questionTypeErrorCounts(detail)
+            }), 'practice insight'));
+        }));
+    }
+
     const practice = Object.freeze({
+        async getSuiteCommitState(recordId, operationId) { return suiteCommitState(recordId, operationId); },
+        async recoverSuiteFinalization(command) { return recoverSuiteFinalization(command); },
         async list(options = {}) {
             await ready;
             const projection = String(options.projection || 'full').toLowerCase();
             if (projection === 'light' || projection === 'summary') {
-                return (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                const summaries = (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                if (!(Number(options.insightLimit) > 0)) return summaries;
+                // Dashboard facts and recent insights share one checked summary
+                // read. Never accept a caller-supplied authoritative snapshot.
+                const insights = new Map((await recentPracticeInsights(summaries, options.insightLimit))
+                    .map(record => [String(record.id), record]));
+                return summaries.map(record => insights.get(String(record.id)) || record);
             }
             const stores = projection === 'detail' || projection === 'medium'
                 ? ['practiceSummaries', 'practiceDetails']
@@ -7955,7 +9009,20 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 children.delete(recordId);
                 attempted = true;
                 receipt = await retryMergeConflict(command, async () => {
+                    if (mutation.operationId === `practice-suite:${recordId}:finalize`) {
+                        const state = await suiteCommitState(recordId, mutation.operationId);
+                        if (state.operation === 'committed') {
+                            return { committed: true, operationId: mutation.operationId, reconciled: true };
+                        }
+                        if (state.operation !== 'not-committed') {
+                            throw new AppDataError('SUITE_COMMIT_UNCONFIRMED', 'The original suite outcome requires reconciliation');
+                        }
+                    }
                     const existing = await practiceLayersForUpsert(recordId);
+                    if (mutation.operationId === `practice-suite:${recordId}:finalize`
+                        && Object.values(existing).some(Boolean)) {
+                        throw new AppDataError('CONFLICT', 'Suite completion appeared after reconciliation');
+                    }
                     const deletes = Array.from(children).flatMap((id) => ['practiceSummaries', 'practiceDetails', 'practiceAnnotations'].map((store) => ({ type: 'delete', store, recordId: id })));
                     return kernel.mutateEntities(deletes.concat(practiceUpserts(recordId, layers, existing)),
                         { ...mutation, documentChanges: [await reviewPlanChange(layers, input, existing, Array.from(children)), ...await sealReadingTiming(input, recordId, existing.detail?.data, children)] });
@@ -8111,19 +9178,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         },
         async listInsights(options = {}) {
             await ready;
-            const limit = Math.max(1, Math.min(50, Number(options.limit) || 10));
-            const summaries = (await kernel.listEntities('practiceSummaries'))
-                .slice()
-                .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
-                    .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
-                .slice(0, limit);
-            return Promise.all(summaries.map(async (summary) => {
-                if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
-                const detail = await kernel.readEntity('practiceDetails', summary.id);
-                return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
-                    questionTypeErrorCounts: questionTypeErrorCounts(detail)
-                }), 'practice insight'));
-            }));
+            return recentPracticeInsights(await kernel.listEntities('practiceSummaries'), options.limit);
         },
         async getStats() { await ready; return computeStats(await kernel.listEntities('practiceSummaries')); },
         projectLight,
@@ -8289,8 +9344,23 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             receipt = await enqueueRecoveryMutation(key, () => retryMergeConflict(options, async () => {
                 const current = await readCollectionMeta(key);
                 const index = current.items.findIndex((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) === id);
+                const previous = index >= 0 ? current.items[index] : null;
+                const suite = kind === 'activeSession' && item.schema === 'suite-session-v2';
+                if (suite && previous && (Number(item.revision) <= Number(previous.revision)
+                    || (previous.finalizeRecord && (item.status !== 'finalizing'
+                        || ['finalizeRecord', 'results', 'draftsByExam', 'sequence', 'finalizeOperationId',
+                            'finalizeSubmissionId', 'finalizeRecoveryVersion'].some(field =>
+                            checksum(previous[field] ?? null) !== checksum(item[field] ?? null)))))) {
+                    // A late checkpoint must not replace an accepted or repaired submission.
+                    if (checksum({ ...item, updatedAt: null }) !== checksum({ ...previous, updatedAt: null })) {
+                        throw new AppDataError('CONFLICT', 'Suite recovery has advanced');
+                    }
+                }
                 if (index >= 0) current.items[index] = item; else current.items.push(item);
-                return kernel.mutate([{ logicalKey: key, data: current.items, expectedRevision: current.revision }], mutation);
+                return kernel.mutate([{ logicalKey: key, data: current.items, expectedRevision: current.revision }], {
+                    ...mutation,
+                    ...(suite ? { uncommittedPractice: { recordId: id, operationId: `practice-suite:${id}:finalize` } } : {})
+                });
             }));
             const committedItem = (await kernel.read(key))
                 .find((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) === id);
@@ -8307,8 +9377,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const mutation = optionsMutationOptions(options, `recovery-${kind}-discard`, { id: String(id) });
         return enqueueRecoveryMutation(key, () => retryMergeConflict(options, async () => {
             const current = await readCollectionMeta(key);
+            const previous = current.items.find(entry => idOf(entry, ['id', 'sessionId', 'recordId']) === String(id));
             const next = current.items.filter((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) !== String(id));
-            return kernel.mutate([{ logicalKey: key, data: next, expectedRevision: current.revision }], mutation);
+            return kernel.mutate([{ logicalKey: key, data: next, expectedRevision: current.revision }], {
+                ...mutation,
+                ...(options.requireUncommitted && previous?.schema === 'suite-session-v2'
+                    ? { uncommittedPractice: { recordId: String(id), operationId: `practice-suite:${id}:finalize` } } : {})
+            });
         }));
     }
     async function clearRecovery(kind, options = {}) {
@@ -8347,6 +9422,169 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             throw new AppDataError('VALIDATION', 'Reading timing totals, coverage or mapping regressed');
         }
     }
+    async function recoverSuiteFinalization(command) {
+        let outcome = 'unconfirmed';
+        const id = String(command?.sessionId || '');
+        const opId = String(command?.operationId || '');
+        try {
+            await ready;
+            if (!id || opId !== `practice-suite:${id}:finalize`) {
+                throw new AppDataError('VALIDATION', 'Original suite finalization identity is required');
+            }
+            const state = await suiteCommitState(id, opId);
+            outcome = state.operation;
+            if (outcome !== 'not-committed') return state;
+            const sessions = await readCollectionMeta(RECOVERY_KEYS.activeSession);
+            const session = sessions.items.find(item => item.id === id);
+            const reject = message => { throw new AppDataError('VALIDATION', message); };
+            if (!session || session.status !== 'finalizing' || session.schema !== 'suite-session-v2' || Number(session.version) !== 2
+                || session.finalizeOperationId !== opId) reject('A durable finalizing suite is required');
+            const record = clone(session.finalizeRecord);
+            const sequence = asArray(session.sequence);
+            const results = asArray(session.results);
+            const entries = asArray(record?.suiteEntries);
+            if (!record || record.id !== id || record.sessionId !== id || record.operationId !== opId
+                || record.metadata?.suiteSessionId !== id || !record.suiteMode || !sequence.length
+                || sequence.length !== results.length || sequence.length !== entries.length
+                || new Set(sequence.map(entry => entry.examId)).size !== sequence.length
+                || new Set(results.map(entry => entry.examId)).size !== results.length) {
+                reject('Invalid suite recovery identity or coverage');
+            }
+            if (session.finalizeSubmissionId && record.submissionId
+                && session.finalizeSubmissionId !== record.submissionId) reject('Submission identity mismatch');
+            if (command.submissionId && session.finalizeSubmissionId && command.submissionId !== session.finalizeSubmissionId) {
+                reject('Original submission identity changed');
+            }
+            const timing = await readCollectionMeta(RECOVERY_KEYS.readingTiming);
+            const seen = new Set();
+            const answers = {};
+            const comparison = {};
+            let correct = 0;
+            let total = 0;
+            for (let i = 0; i < sequence.length; i++) {
+                const source = sequence[i];
+                const entry = entries[i];
+                const result = results.find(item => item.examId === source.examId);
+                const draft = session.draftsByExam?.[source.examId];
+                if (!result || entry.examId !== source.examId || !result.answers || !result.answerComparison
+                    || checksum(entry.answers) !== checksum(result.answers)
+                    || checksum(entry.answerComparison) !== checksum(result.answerComparison)
+                    || checksum(entry.scoreInfo) !== checksum(result.scoreInfo)
+                    || entry.duration !== result.duration
+                    || (draft?.answers && checksum(draft.answers) !== checksum(result.answers))) {
+                    reject('Retained suite answers or score disagree');
+                }
+                for (const field of ['highlights', 'notes', 'noteOutlines', 'noteText', 'markedQuestions']) {
+                    const retained = draft?.[field] ?? result[field] ?? result.rawData?.[field];
+                    if (retained !== undefined && checksum(entry[field]) !== checksum(retained)) {
+                        reject('Retained suite annotations disagree');
+                    }
+                }
+                if (!Number.isSafeInteger(result.scoreInfo?.total) || result.scoreInfo.total <= 0
+                    || !Number.isSafeInteger(result.scoreInfo.correct) || result.scoreInfo.correct < 0
+                    || result.scoreInfo.correct > result.scoreInfo.total) reject('Invalid retained score');
+                correct += result.scoreInfo.correct;
+                total += result.scoreInfo.total;
+                Object.entries(result.answers).forEach(([key, value]) => { answers[`${source.examId}::${key}`] = value; });
+                Object.entries(result.answerComparison).forEach(([key, value]) => { comparison[`${source.examId}::${key}`] = value; });
+                const retainedTiming = [entry.readingTiming, result.readingTiming, draft?.readingTiming];
+                if (retainedTiming.every(value => value == null)) {
+                    // Legacy passages may predate Reading timing. A live row still
+                    // proves timing existed, so missing snapshots cannot bypass it.
+                    if (timing.items.some(row => row.snapshot?.parentAttemptId === id
+                        && (row.snapshot.examId === source.examId || row.snapshot.sequenceIndex === i))) {
+                        reject('Retained passage timing is missing');
+                    }
+                    continue;
+                }
+                const accepted = requireReadingTiming(entry.readingTiming);
+                const candidates = retainedTiming.filter(value => value != null).map(requireReadingTiming);
+                if (seen.has(accepted.attemptId) || accepted.parentAttemptId !== id || accepted.sequenceIndex !== i
+                    || accepted.examId !== source.examId) reject('Invalid retained passage identity');
+                seen.add(accepted.attemptId);
+                const provenance = [source.exam, source, entry.metadata, result.metadata, record.metadata]
+                    .filter(value => hasOwn(value, 'libraryConfigurationId'));
+                if (!provenance.length || provenance.some(value => value.libraryConfigurationId !== accepted.libraryConfigurationId)) {
+                    reject('Retained passage source mismatch');
+                }
+                const row = timing.items.find(item => item.id === accepted.attemptId);
+                if (!row || row.recordId || (row.finalizationOperationId && row.finalizationOperationId !== opId)) {
+                    throw new AppDataError('TIMING_FINALIZED', 'Timing is missing or belongs to another completion', {
+                        timingReason: row ? 'finalized-row-conflict' : 'missing-row'
+                    });
+                }
+                const saved = requireReadingTiming(row.snapshot);
+                for (const value of [saved, ...candidates]) {
+                    if (value.attemptId !== accepted.attemptId || value.parentAttemptId !== id || value.sequenceIndex !== i
+                        || !global.ReadingTiming.sameSource(value, accepted)) reject('Timing source or attempt mismatch');
+                    if (value.writer !== accepted.writer) throw new AppDataError('TIMING_STALE_WRITER', 'Another writer owns the retained timing', { timingReason: 'writer-mismatch' });
+                }
+                candidates.sort((a, b) => a.revision - b.revision);
+                const latest = candidates[candidates.length - 1];
+                if (saved.revision > latest.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Timing advanced after the accepted submission', { timingReason: 'stale-revision' });
+                for (const value of [saved, ...candidates]) {
+                    if (value.revision === latest.revision && checksum(value) !== checksum(latest)) {
+                        reject('Conflicting retained timing revision');
+                    }
+                    validateTimingAdvance(value, latest);
+                }
+                if (session.finalizeRecoveryVersion === 1) {
+                    if (row.finalizationOperationId !== opId || !accepted.frozen || checksum(saved) !== checksum(accepted)
+                        || checksum(latest) !== checksum(accepted)) {
+                        reject('Repaired finalization fence changed');
+                    }
+                    continue;
+                }
+                const frozen = { ...clone(latest), frozen: true, revision: latest.revision + 1 };
+                requireReadingTiming(frozen);
+                row.snapshot = frozen;
+                row.finalizationOperationId = opId;
+                row.updatedAt = nowIso();
+                entry.readingTiming = clone(frozen);
+                result.readingTiming = clone(frozen);
+                if (draft) draft.readingTiming = clone(frozen);
+            }
+            if (record.correctAnswers !== correct || record.totalQuestions !== total
+                || record.scoreInfo?.correct !== correct || record.scoreInfo?.total !== total
+                || !Number.isFinite(record.scoreInfo?.accuracy)
+                || Math.abs(record.scoreInfo.accuracy - correct / total) > 1e-9
+                || record.scoreInfo.percentage !== Math.round(correct / total * 100)
+                || checksum(record.answers) !== checksum(answers) || checksum(record.answerComparison) !== checksum(comparison)) {
+                reject('Retained aggregate does not match its passages');
+            }
+            if (session.finalizeRecoveryVersion !== 1) {
+                // Older snapshots omitted the receipt ID. A retransmission can
+                // supply it; host-only recovery never invents a substitute ID.
+                session.finalizeSubmissionId = session.finalizeSubmissionId || command.submissionId || null;
+                if (session.finalizeSubmissionId) record.submissionId = session.finalizeSubmissionId;
+                session.finalizeRecord = record;
+                session.finalizeRecoveryVersion = 1;
+                session.revision = (Number(session.revision) || 0) + 1;
+                session.lastUpdate = Date.now();
+                session.updatedAt = nowIso();
+                // Both documents and the absence of the original completion are
+                // checked inside one transaction. A late commit or writer wins
+                // by invalidating this fence, never by losing its data.
+                await kernel.mutate([
+                    { logicalKey: RECOVERY_KEYS.activeSession, data: sessions.items, expectedRevision: sessions.revision },
+                    { logicalKey: RECOVERY_KEYS.readingTiming, data: timing.items, expectedRevision: timing.revision }
+                ], { operationId: `suite-repair:${id}:${session.revision}`,
+                    uncommittedPractice: { recordId: id, operationId: opId } });
+            }
+            return { verified: true, operation: 'not-committed', operationId: opId,
+                prepared: true, session: clone(session), record: clone(session.finalizeRecord) };
+        } catch (error) {
+            if (id && opId === `practice-suite:${id}:finalize`) {
+                try {
+                    const latest = await suiteCommitState(id, opId);
+                    if (latest.operation === 'committed') return latest;
+                    outcome = latest.operation;
+                } catch (_) { outcome = 'unconfirmed'; }
+            }
+            operationFailures.set(error, outcome);
+            throw error;
+        }
+    }
     async function mutateReadingTiming(value, acquire, savedSnapshot = null) {
         await ready;
         const snapshot = requireReadingTiming(value);
@@ -8359,7 +9597,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const current = await readCollectionMeta(key);
             const index = current.items.findIndex(item => item.id === snapshot.attemptId);
             const previous = index >= 0 ? current.items[index] : null;
-            if (previous?.recordId) throw new AppDataError('TIMING_FINALIZED', 'Reading timing is already submitted');
+            if (previous?.recordId || previous?.finalizationOperationId) {
+                throw new AppDataError('TIMING_FINALIZED', 'Reading timing is sealed for submission', { timingReason: 'finalized-row-conflict' });
+            }
             if (previous && !global.ReadingTiming.sameSource(previous.snapshot, snapshot)) {
                 throw new AppDataError('VALIDATION', 'Reading timing source mismatch');
             }
@@ -8370,7 +9610,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 // Only the current writer's newer cumulative snapshot may advance it.
                 if (saved?.writer === next.writer && saved.revision >= next.revision) {
                     if (saved.revision === next.revision && checksum(saved) !== checksum(next)) {
-                        throw new AppDataError('VALIDATION', 'Conflicting Reading timing draft revision');
+                        throw new AppDataError('VALIDATION', 'Conflicting Reading timing draft revision', { timingReason: 'snapshot-mismatch' });
                     }
                     validateTimingAdvance(next, saved);
                     next = clone(saved);
@@ -8380,12 +9620,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 if (!next.partialReasons.includes('recovery-tail')) next.partialReasons.push('recovery-tail');
             } else if (!acquire) {
                 if (!previous || previous.snapshot.writer !== snapshot.writer) {
-                    throw new AppDataError('TIMING_STALE_WRITER', 'Reading timing writer has changed');
+                    throw new AppDataError('TIMING_STALE_WRITER', 'Reading timing writer has changed', {
+                        timingReason: previous ? 'writer-mismatch' : 'missing-row'
+                    });
                 }
                 const before = requireReadingTiming(previous.snapshot);
-                if (snapshot.revision < before.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Stale Reading timing snapshot');
+                if (snapshot.revision < before.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Stale Reading timing snapshot', { timingReason: 'stale-revision' });
                 if (snapshot.revision === before.revision) {
-                    if (checksum(snapshot) !== checksum(before)) throw new AppDataError('VALIDATION', 'Conflicting Reading timing revision');
+                    if (checksum(snapshot) !== checksum(before)) throw new AppDataError('VALIDATION', 'Conflicting Reading timing revision', { timingReason: 'snapshot-mismatch' });
                     return clone(previous);
                 }
                 validateTimingAdvance(before, snapshot);
@@ -8403,7 +9645,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const savedValues = [existing, ...asArray(existing?.suiteEntries)].map(value => global.ReadingTiming?.extract(value)).filter(Boolean);
         for (const saved of savedValues) {
             if (!values.some(value => checksum(value) === checksum(saved))) {
-                throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable');
+                throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable', { timingReason: 'finalized-row-conflict' });
             }
         }
         if (!values.length) return [];
@@ -8415,12 +9657,17 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             // Imported/historical records have no live writer to seal.
             if (!item) continue;
             if (item.recordId === recordId) {
-                if (checksum(item.snapshot) !== checksum(value)) throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable');
+                if (checksum(item.snapshot) !== checksum(value)) throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable', { timingReason: 'finalized-row-conflict' });
                 continue;
             }
-            if ((item.recordId && !consumedChildren.has(item.recordId)) || item.snapshot.writer !== value.writer || !value.frozen
-                || checksum(item.snapshot) !== checksum(value)) {
-                throw new AppDataError('TIMING_STALE_WRITER', 'Submitted Reading timing does not match its saved writer');
+            // Report the first failed invariant in this order, retaining the
+            // legacy public code and the historical missing-row bypass above.
+            const timingReason = item.recordId && !consumedChildren.has(item.recordId) ? 'finalized-row-conflict'
+                : item.snapshot.writer !== value.writer ? 'writer-mismatch'
+                : !value.frozen ? 'not-frozen'
+                : checksum(item.snapshot) !== checksum(value) ? 'snapshot-mismatch' : null;
+            if (timingReason) {
+                throw new AppDataError('TIMING_STALE_WRITER', 'Submitted Reading timing does not match its saved writer', { timingReason });
             }
             item.recordId = recordId;
             item.updatedAt = nowIso();
@@ -8725,7 +9972,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             .filter((entry) => entry.export === true && isImportableEntry(entry))
             .map((entry) => entry.logicalKey);
         const missingKeys = parsed.scope === 'full'
-            ? exportableKeys.filter((key) => !Object.prototype.hasOwnProperty.call(envelopes, key))
+            ? exportableKeys.filter((key) => key !== VOCAB_STUDY_SESSIONS_KEY && !hasOwn(envelopes, key))
             : [];
         const degraded = parsed.scope === 'full' && (missingKeys.length || ignoredKeys.length);
         return {
@@ -9047,6 +10294,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const policy = entry.import;
         if (policy === 'merge-by-id') return mergeCollection(existing, incoming, entry.logicalKey);
         if (policy === 'patch') {
+            if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) {
+                // An older backup must not replace a local round or reopen one that ended here.
+                const local = asObject(existing);
+                const recovered = Object.entries(asObject(incoming))
+                    .filter(([listId]) => !hasOwn(local, listId))
+                    .map(([listId, value]) => [listId, { id: randomId('study-import'), checkpoint: asObject(value).checkpoint ?? null }]);
+                return { ...local, ...Object.fromEntries(recovered) };
+            }
             if (entry.logicalKey === 'vocab.lists') {
                 return mergeVocabListPhonetics(existing, incoming);
             }
@@ -9123,6 +10378,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         // envelopes mean catalog defaults, represented here as explicit clears.
         if (replaceDocuments && parsed.scope === 'full') {
             for (const entry of catalog.list().filter((candidate) => candidate.export === true && isImportableEntry(candidate))) {
+                if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) continue;
                 if (Object.prototype.hasOwnProperty.call(snapshot.envelopes, entry.logicalKey)) continue;
                 snapshot.envelopes[entry.logicalKey] = internals.makeEnvelope(entry, null, {
                     state: 'cleared',
@@ -9133,6 +10389,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             }
         }
 
+        if (replaceDocuments || options.applyClears === true) {
+            await prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
+        }
         await prepareReadingImport(parsed, snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
 
         // Any successful practice import installs all three stores together. Merge
@@ -9563,6 +10822,66 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return enqueueVocabMutation(() => retryMergeConflict(options, task));
     }
 
+    async function prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments) {
+        const envelopes = snapshot.envelopes;
+        const replaces = (key) => envelopes[key] && (replaceDocuments || envelopes[key].state === 'cleared');
+        const replacesSessions = replaces(VOCAB_STUDY_SESSIONS_KEY);
+        const incoming = envelopes[VOCAB_STUDY_SESSIONS_KEY];
+        const replacesDefault = replaces('vocab.words');
+        const replacesNamed = replaces('vocab.lists');
+        if (!replacesSessions && !replacesDefault && !replacesNamed) return;
+
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        if (!hasOwn(revisionToken.documents, VOCAB_STUDY_SESSIONS_KEY)) {
+            revisionToken.documents[VOCAB_STUDY_SESSIONS_KEY] = metaRevision(current);
+        }
+        const sessions = { ...asObject(current.data) };
+        const imported = asObject(incoming?.data);
+        const affected = new Set(replacesSessions ? [...Object.keys(sessions), ...Object.keys(imported)] : []);
+        if (replacesDefault) affected.add('default');
+        if (replacesNamed) {
+            const named = await kernel.read('vocab.lists');
+            for (const id of [...Object.keys(named), ...Object.keys(asObject(envelopes['vocab.lists'].data)), ...Object.keys(sessions)]) {
+                if (id !== 'default') affected.add(id);
+            }
+        }
+        const replacements = Array.from(affected, (listId) => {
+            const checkpoint = replacesSessions ? (asObject(imported[listId]).checkpoint ?? null) : null;
+            if (sessions[listId]?.checkpoint && !checkpoint && !clearedKeys.includes(VOCAB_STUDY_SESSIONS_KEY)) {
+                clearedKeys.push(VOCAB_STUDY_SESSIONS_KEY);
+            }
+            return [listId, { id: randomId('study-restore'), checkpoint }];
+        });
+        const next = { ...sessions, ...imported, ...Object.fromEntries(replacements) };
+        envelopes[VOCAB_STUDY_SESSIONS_KEY] = internals.makeEnvelope(catalog.get(VOCAB_STUDY_SESSIONS_KEY), next, {
+            operationId: randomId('study-restore')
+        });
+        if (!keys.includes(VOCAB_STUDY_SESSIONS_KEY)) keys.push(VOCAB_STUDY_SESSIONS_KEY);
+    }
+
+    async function studySessionChange(listId, update, id) {
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        const sessions = asObject(current.data);
+        const currentId = sessions[listId]?.id ?? null;
+        if (hasOwn(update, 'previousId') && currentId !== update.previousId && currentId !== id) {
+            throw new AppDataError('CONFLICT', '学习进度已在其他页面更新');
+        }
+        if (update.checkpoint !== null) assertObject(update.checkpoint, 'Vocabulary checkpoint must be an object');
+        return {
+            logicalKey: VOCAB_STUDY_SESSIONS_KEY,
+            data: { ...sessions, [listId]: { id, checkpoint: update.checkpoint } },
+            expectedRevision: metaRevision(current),
+            previouslyCommitted: currentId === id
+        };
+    }
+
+    function checkStudyWord(word, observed) {
+        if (!word || String(word.word || '').trim() !== observed.word
+            || global.VocabScheduler.reviewVersion(word) !== observed.reviewVersion) {
+            throw new AppDataError('CONFLICT', '这个单词的复习进度已更新');
+        }
+    }
+
     const READING_STATE_KEY = 'vocab.readingState';
     const READING_DOCUMENT_KEYS = ['vocab.words', 'vocab.lists', READING_STATE_KEY,
         'vocab.readingVocabWords', 'vocab.readingBookshelfExams'];
@@ -9810,7 +11129,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return retryVocabMutation(options, async () => {
             const current = initial || await readReadingDocuments();
             initial = null;
-            assertFreshReadingIntent(current, type, command, observed);
+            if (type === 'collectBatch') {
+                if (!Array.isArray(command.words) || !command.words.length) throw new AppDataError('VALIDATION', 'Expected highlighted words');
+                for (const word of command.words) {
+                    assertFreshReadingIntent(current, 'collect', { ...command, word: { word } }, observed);
+                }
+            } else assertFreshReadingIntent(current, type, command, observed);
             const model = readingModel(); let next = current.snapshot;
             const state = clone(current.state); const tombstones = state.tombstones;
             if (typeof command.at !== 'string' || !Number.isFinite(Date.parse(command.at))
@@ -9823,7 +11147,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             state.clockAt = command.at;
             const stamp = { at: command.at, revision: current.revision + 1 };
             const mark = (table, id) => { tombstones[table][id] = stamp; };
-            if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
+            let addedCount;
+            if (type === 'collectBatch') {
+                const batch = model.collectBatch(next, command);
+                addedCount = batch.added;
+                if (!addedCount) return { saved: true, addedCount: 0 };
+                next = model.recordVisit(batch.snapshot, command);
+            } else if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
             else if (type === 'recordVisit') next = model.recordVisit(next, command);
             else if (type === 'removeOccurrence') { next = model.removeOccurrence(next, command); mark('occurrences', command.occurrenceId); }
             else if (type === 'removeArticleTerm') {
@@ -9858,6 +11188,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const receipt = await kernel.mutate(readingChanges(current, next, state, { visitOnly: type === 'recordVisit' }), mutation);
             if (!receipt || receipt.committed !== true) throw new AppDataError('BACKEND_UNAVAILABLE', 'Reading save was not acknowledged');
             // A replay may acknowledge an earlier operation; return current durable data.
+            if (type === 'collectBatch') return { saved: true, addedCount };
             const committed = await readReadingDocuments({ includeMirrors: false });
             if (type === 'collect') {
                 const articleId = model.articleId(command.source, command.article.examId);
@@ -10285,6 +11616,46 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 return Object.assign({}, receipt, { listId, words: clone(words), updatedCount });
             });
         },
+        async getStudySession(listId) {
+            await ready;
+            await vocabMutationTail;
+            const sessions = await kernel.read(VOCAB_STUDY_SESSIONS_KEY);
+            return hasOwn(sessions, listId) ? clone(sessions[listId]) : null;
+        },
+        async getStudyProgress(listId) {
+            await ready;
+            const wordsKey = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+            const documents = await kernel.readDocuments([wordsKey, 'vocab.userConfig', VOCAB_STUDY_SESSIONS_KEY]);
+            const list = listId === 'default' ? documents[wordsKey] : documents[wordsKey][listId];
+            return {
+                config: { ...documents['vocab.userConfig'], activeListId: listId },
+                words: Array.isArray(list) ? list : asArray(list?.words),
+                checkpoint: documents[VOCAB_STUDY_SESSIONS_KEY][listId]?.checkpoint ?? null
+            };
+        },
+        async saveStudySession(command, options = {}) {
+            await ready; assertObject(command, 'vocab.saveStudySession requires a command');
+            const listId = String(command.listId || 'default');
+            // The slot already fences retries of ordinary card progress. Retain
+            // journal replay when a caller supplies an explicit idempotency key.
+            const mutation = options.operationId ? optionsMutationOptions(options, 'vocab-study-session', command)
+                : { operationId: randomId('vocab-study-session'), journal: false };
+            return retryVocabMutation(options, async () => {
+                const change = await studySessionChange(listId, command, mutation.operationId);
+                let expectedDocumentRevisions;
+                if (command.observedWord && !change.previouslyCommitted) {
+                    const key = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+                    const observed = command.observedWord;
+                    const current = await kernel.read(key, { withMeta: true });
+                    const list = listId === 'default' ? current.data : current.data[listId];
+                    const words = Array.isArray(list) ? list : asArray(list?.words);
+                    checkStudyWord(words.find((word) => idOf(word, ['id', 'word', 'key']) === observed.id), observed);
+                    expectedDocumentRevisions = { [key]: metaRevision(current) };
+                }
+                const receipt = await kernel.mutate([change], { ...mutation, expectedDocumentRevisions });
+                return { ...receipt, studySessionId: mutation.operationId };
+            });
+        },
         async patchWord(command, options = {}) {
             await ready; assertObject(command, 'vocab.patchWord requires a command');
             const listId = String(command.listId || 'default'); const wordId = String(command.wordId || command.id || '');
@@ -10311,6 +11682,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     ? asArray(current.data)
                     : (Array.isArray(collectionValue) ? collectionValue : asArray(collection.words));
                 const index = list.findIndex((word) => idOf(word, ['id', 'word', 'key']) === wordId);
+                const studyChange = command.studySession
+                    ? await studySessionChange(listId, command.studySession, mutation.operationId) : null;
+                if (command.studySession?.observedWord && !studyChange.previouslyCommitted) {
+                    checkStudyWord(list[index], command.studySession.observedWord);
+                }
                 if (index < 0) throw new AppDataError('VALIDATION', `Unknown vocab word: ${wordId}`);
                 const updated = Object.assign({}, list[index], normalizedPatch, { id: list[index].id || wordId, updatedAt: nowIso() });
                 const next = list.slice(); next[index] = updated;
@@ -10319,12 +11695,23 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     : Object.assign({}, collections, {
                         [listId]: Object.assign({}, collection, { id: listId, words: next, updatedAt: nowIso() })
                     });
-                const receipt = await mutateVocabDocuments([{
+                const changes = [{
                     logicalKey,
                     data,
                     expectedRevision: options.expectedRevision ?? (current.envelope ? Number(current.envelope.revision) : 0)
-                }], mutation);
-                return Object.assign({}, receipt, { word: clone(updated) });
+                }];
+                if (studyChange) changes.push(studyChange);
+                const reviewOnly = studyChange && list[index].id === wordId
+                    && (listId === 'default' || (collection.id === listId && Array.isArray(collection.words)))
+                    && Object.keys(normalizedPatch).every(key => VOCAB_REVIEW_FIELDS.has(key));
+                // Scheduling fields leave reading associations and vocabulary membership intact.
+                const uniqueWord = reviewOnly && !list.some((word, position) => position !== index
+                    && word?.id === updated.id && word.word === updated.word);
+                const receipt = uniqueWord
+                    ? await kernel.mutate(changes, { ...mutation, folderSyncReview: { listId, word: updated } })
+                    : await mutateVocabDocuments(changes, mutation);
+                return Object.assign({}, receipt, { word: clone(updated) },
+                    command.studySession ? { studySessionId: mutation.operationId } : {});
             });
         },
         async replaceProgress(command, options = {}) {
@@ -10356,6 +11743,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     lists[listId] = Object.assign({}, existingList, { id: listId, words: committedWords });
                     changes.push({ logicalKey: 'vocab.lists', data: lists, expectedRevision: listsMeta.envelope ? listsMeta.envelope.revision : 0 });
                 }
+                changes.push(await studySessionChange(listId, { checkpoint: command.checkpoint ?? null }, mutation.operationId));
                 const receipt = await mutateVocabDocuments(changes, mutation);
                 return Object.assign({}, receipt, { listId, words: clone(committedWords) });
             });
@@ -10457,6 +11845,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     const preferences = Object.freeze({
         setReadingFavorite,
         async getAll() { return readPreferences(); },
+        async getVocabShortcuts() { return clone((await readPreferences())[PREFERENCE_FIELDS.vocabShortcuts] ?? null); },
+        async setVocabShortcuts(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.vocabShortcuts, value, options); },
         async getTheme() { return (await readPreferences())[PREFERENCE_FIELDS.theme] ?? null; }, async setTheme(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.theme, value, options); },
         async getBrowse() { return clone((await readPreferences())[PREFERENCE_FIELDS.browse] ?? null); }, async setBrowse(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.browse, value, options); }, async patchBrowse(value, options) { return patchPreference(PREFERENCE_FIELDS.browse, value, options); },
         async getTimer(scope) { const timer = clone((await readPreferences())[PREFERENCE_FIELDS.timer] ?? {}); return scope ? clone(timer[String(scope)] ?? null) : timer; }, async setTimer(scope, value, options) { return patchPreference(PREFERENCE_FIELDS.timer, { [String(scope)]: clone(value) }, options); },
@@ -10515,7 +11905,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     kernel.read('achievements.manual'),
                     kernel.read('achievements.progress', { withMeta: true })
                 ]);
-                const projected = asObject(computeAchievementProgress(summaries, manual, current.data));
+                const projected = asObject(await computeAchievementProgress(summaries, manual, current.data));
                 if (checksum(projected) !== checksum(asObject(current.data))) {
                     await kernel.mutate([{
                         logicalKey: 'achievements.progress',
@@ -10919,7 +12309,47 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         else if (typeof global.setTimeout === 'function') global.setTimeout(run, 5000);
     }).catch(() => {});
 
-    const AppData = { practice, settings, library, recovery, backups, vocab, preferences, goals, achievements };
+    function projectFolderSync(next, original, opId) {
+        const model = global.FolderSyncModel;
+        const readingChanged = !model.equal(next.documents[READING_STATE_KEY], original.documents[READING_STATE_KEY]);
+        const wordsChanged = ['vocab.words', 'vocab.lists'].some(key => !model.equal(next.documents[key], original.documents[key]));
+        if (readingChanged || wordsChanged) {
+            const state = normalizeReadingState(next.documents[READING_STATE_KEY]);
+            const snapshot = readingModel().createSnapshot({ words: next.documents['vocab.words'],
+                lists: next.documents['vocab.lists'], reading: state.reading });
+            if (readingChanged) {
+                state.generation = opId;
+                state.allowDefaultWordSeed = false;
+                for (const [table, rows] of Object.entries(state.tombstones)) {
+                    for (const stamp of table === 'all' ? (rows ? [rows] : []) : Object.values(rows)) {
+                        stamp.revision = (original.revisions[READING_STATE_KEY] || 0) + 1;
+                    }
+                }
+                next.documents[READING_STATE_KEY] = state;
+            }
+            const mirrors = readingProjection(snapshot);
+            next.documents['vocab.readingVocabWords'] = mirrors.words;
+            next.documents['vocab.readingBookshelfExams'] = mirrors.bookshelf;
+        }
+        return next;
+    }
+    const folderSync = Object.freeze({
+        async status() { await ready; return (await kernel.folderSyncAction('status')).result; },
+        async pending() { await ready; return (await kernel.folderSyncAction('pending')).result; },
+        async known() { await ready; return (await kernel.folderSyncAction('known')).result; },
+        async connect(spaceId, options = {}) {
+            await ready;
+            await backups.create({ type: 'pre-folder-sync' });
+            return kernel.folderSyncAction('connect', { spaceId, preferences: options.preferences === true });
+        },
+        async disconnect() { await ready; return kernel.folderSyncAction('disconnect'); },
+        async acknowledge(ids) { await ready; return kernel.folderSyncAction('ack', { ids }); },
+        async receive(operation) { await ready; return kernel.folderSyncAction('receive', { operation }, projectFolderSync); },
+        async resolve(key, headId) { await ready; return kernel.folderSyncAction('resolve', { key, headId }, projectFolderSync); },
+        async approveDelete(id) { await ready; return kernel.folderSyncAction('approveDelete', { id }, projectFolderSync); },
+        async setPreferences(enabled) { await ready; return kernel.folderSyncAction('preferences', { enabled }, projectFolderSync); }
+    });
+    const AppData = { practice, settings, library, recovery, backups, vocab, preferences, goals, achievements, folderSync };
     Object.defineProperties(AppData, {
         ready: { value: ready, enumerable: false },
         getOperationFailureState: { value: getOperationFailureState, enumerable: false },
@@ -10932,6 +12362,565 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
     if (!Reflect.deleteProperty(global, '__AppDataV2Catalog')) {
         throw new Error('AppData v2 failed to close its catalog bootstrap channel');
+    }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===== js/services/syncFolderAdapter.js ===== */
+/* Local directory transport. OneDrive itself transports these files between computers. */
+(function installSyncFolderAdapter(global) {
+    'use strict';
+    const model = global.FolderSyncModel;
+    const DB = 'IELTSAtlasExternalBackupV2', STORE = 'binding', KEY = 'onedrive-static-sync-binding-v1';
+    const MAX_BYTES = 32 * 1024 * 1024;
+    const REVIEW_CACHE_MS = 30000;
+    const REVIEW_RECHECK_LIMIT = 32;
+    const cache = new Map();
+    const fileSignature = file => file.lastModified + ':' + file.size;
+    const remember = (path, signature) => cache.set(path, { signature, readAt: Date.now() });
+    function supported() { return global.isSecureContext !== false && typeof global.showDirectoryPicker === 'function' && !!global.navigator?.locks; }
+    function pick() {
+        if (!supported()) throw new Error('请使用桌面 Chrome / Edge；若直接打开文件不支持，请通过固定 localhost 地址打开');
+        // Invoke before awaiting anything: directory selection needs the original click activation.
+        return global.showDirectoryPicker({ id: 'ielts-atlas-onedrive-sync', mode: 'readwrite', startIn: 'documents' });
+    }
+    async function binding(value) {
+        const db = await new Promise((resolve, reject) => {
+            const request = global.indexedDB.open(DB, 1);
+            request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE); };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        try {
+            return await new Promise((resolve, reject) => {
+                const write = value !== undefined;
+                const tx = db.transaction(STORE, write ? 'readwrite' : 'readonly');
+                const store = tx.objectStore(STORE);
+                const request = write ? (value === null ? store.delete(KEY) : store.put(value, KEY)) : store.get(KEY);
+                tx.oncomplete = () => resolve(write ? value : request.result || null);
+                tx.onerror = tx.onabort = () => reject(tx.error || new Error('同步文件夹绑定保存失败'));
+            });
+        } finally { db.close(); }
+    }
+    async function resetBarrier(active) {
+        const db = await new Promise((resolve, reject) => {
+            const request = global.indexedDB.open('IELTSAtlasDataV2');
+            let absent = false;
+            request.onupgradeneeded = () => { absent = true; request.transaction.abort(); };
+            request.onerror = () => absent ? resolve(null) : reject(request.error);
+            request.onsuccess = () => resolve(request.result);
+        });
+        if (!db) return { enabled: false, pending: 0 };
+        try {
+            if (!db.objectStoreNames.contains('system')) return { enabled: false, pending: 0 };
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction('system', 'readwrite');
+                const store = tx.objectStore('system');
+                const request = store.get(model.STATE_KEY);
+                if (active) {
+                    request.onsuccess = () => {
+                        if (request.result?.envelope?.data?.enabled || request.result?.envelope?.data?.pending?.length) {
+                            store.put({ logicalKey: model.RESET_KEY, active: true });
+                        }
+                    };
+                } else store.delete(model.RESET_KEY);
+                tx.oncomplete = () => {
+                    const state = request.result?.envelope?.data;
+                    try {
+                        if (active && request.result) model.assertState(state);
+                        resolve(active && state ? model.status(state) : { enabled: false, pending: 0 });
+                    }
+                    catch (error) { reject(error); }
+                };
+                tx.onabort = tx.onerror = () => reject(tx.error || new Error('无法建立数据清理屏障'));
+            });
+        } finally { db.close(); }
+    }
+    function requestPermission(handle) {
+        if (!handle?.requestPermission) return Promise.resolve('denied');
+        return handle.requestPermission({ mode: 'readwrite' });
+    }
+    async function permission(handle) {
+        if (!handle?.queryPermission) return 'denied';
+        return handle.queryPermission({ mode: 'readwrite' });
+    }
+    async function parseFile(file) {
+        if (!file.size || file.size > MAX_BYTES) throw new Error('同步文件为空或超过 32 MB，请保留文件并检查');
+        const text = await file.text();
+        let value;
+        try { value = JSON.parse(text); } catch (_) { throw new Error('同步文件尚未完整下载或 JSON 损坏，将自动重试'); }
+        model.safeJson(value);
+        return value;
+    }
+    async function readJson(dir, name) {
+        const handle = await dir.getFileHandle(name, { create: false });
+        return parseFile(await handle.getFile());
+    }
+    async function readOperationFile(file) {
+        const envelope = await parseFile(file);
+        if (envelope.format !== model.FORMAT + '-file' || envelope.version !== envelope.operation?.version) {
+            throw new Error('同步日志格式不兼容，请更新两台电脑上的项目');
+        }
+        model.validateOperation(envelope.operation);
+        if (envelope.sha256 !== model.digest(envelope.operation)) throw new Error('同步日志摘要校验失败');
+        return envelope;
+    }
+    async function writeJson(dir, name, value, expectedHash) {
+        const text = JSON.stringify(value);
+        if (new TextEncoder().encode(text).length > MAX_BYTES) throw new Error('单条同步操作超过 32 MB，已保留待发送队列');
+        const marker = name === 'workspace.json';
+        if (marker) {
+            try {
+                await dir.getFileHandle(name);
+                throw new Error('同步空间已出现，请重新连接；不会覆盖原有空间');
+            } catch (error) { if (error.name !== 'NotFoundError') throw error; }
+        }
+        const file = await dir.getFileHandle(name, { create: true });
+        const writer = await file.createWritable({ mode: 'exclusive' });
+        try {
+            if (marker && (await file.getFile()).size) throw new Error('同步空间已出现，请重新连接；不会覆盖原有空间');
+            if (expectedHash !== undefined) {
+                const current = await file.getFile();
+                const actual = current.size ? (await readOperationFile(current)).sha256 : null;
+                if (actual !== expectedHash) throw new Error('同步文件已变化，稍后会重试');
+            }
+            await writer.write(text); await writer.close();
+        }
+        catch (error) { try { await writer.abort(); } catch (_) { /* already closed */ } throw error; }
+        const storedFile = await file.getFile();
+        const stored = await parseFile(storedFile);
+        if (!model.equal(stored, value)) throw new Error('同步文件回读校验失败，稍后会重试');
+        return fileSignature(storedFile);
+    }
+    function assertWorkspace(value, expected) {
+        if (!value || value.format !== model.FORMAT || value.version !== model.VERSION || !model.identifier(value.spaceId)) {
+            throw new Error('空间标记不完整或格式不兼容，请等待下载并确认所有电脑使用同版本静态版。原有空间会保留。');
+        }
+        if (expected && value.spaceId !== expected) throw new Error('文件夹的数据空间标识已改变，请重新连接；本机记录仍然保留');
+        return value;
+    }
+    async function openWorkspace(selected, confirmCreate = () => false) {
+        const found = async dir => {
+            try { return assertWorkspace(await readJson(dir, 'workspace.json')); }
+            catch (error) { if (error.name !== 'NotFoundError') throw error; return null; }
+        };
+        const direct = await found(selected);
+        if (direct) return { directory: selected, spaceId: direct.spaceId, name: selected.name, existing: true };
+        let child;
+        try { child = await selected.getDirectoryHandle('user-data'); }
+        catch (error) { if (error.name !== 'NotFoundError') throw error; }
+        if (child) {
+            const existing = await found(child);
+            if (existing) return { directory: child, spaceId: existing.spaceId, name: child.name, existing: true };
+            throw new Error('未找到 user-data 的空间标记。已有空间请等待 OneDrive 下载完成，首次使用请直接选择空的专用目录。');
+        }
+        async function requireEmpty() {
+            for await (const entry of selected.values()) {
+                throw new Error('文件夹已有内容或尚未完整下载。请直接选择空的专用目录，或等待已有空间下载完成。');
+            }
+        }
+        await requireEmpty();
+        if (typeof confirmCreate !== 'function' || !await confirmCreate()) throw new Error('已取消初始化，本机学习记录仍保留');
+        // OneDrive may have downloaded the existing marker while confirmation was open.
+        const late = await found(selected);
+        if (late) return { directory: selected, spaceId: late.spaceId, name: selected.name, existing: true };
+        await requireEmpty();
+        const workspace = { format: model.FORMAT, version: model.VERSION, spaceId: model.uuid(), createdAt: new Date().toISOString() };
+        await writeJson(selected, 'workspace.json', workspace);
+        return { directory: selected, spaceId: workspace.spaceId, name: selected.name, existing: false };
+    }
+    async function workspace(binding) {
+        assertWorkspace(await readJson(binding.directory, 'workspace.json'), binding.spaceId);
+        const version = await binding.directory.getDirectoryHandle('sync-v1', { create: true });
+        const space = await version.getDirectoryHandle(binding.spaceId, { create: true });
+        return space.getDirectoryHandle('ops', { create: true });
+    }
+    async function assertBackupDestination(directory) {
+        const saved = await binding();
+        const withinSync = saved?.directory && await saved.directory.resolve(directory) !== null;
+        const marker = await readJson(directory, 'workspace.json').catch(() => null);
+        if (withinSync || marker?.format === model.FORMAT) {
+            throw new Error('请为本地磁盘备份选择另一个文件夹，避免将整份备份写进 OneDrive 同步空间');
+        }
+    }
+    async function publishReview(folder, envelope, change) {
+        const operation = envelope.operation;
+        const stem = 'review-' + model.digest(change.key);
+        // Each slot remains a normal operation file. Replacing one file avoids
+        // depending on the cloud to deliver a new file before a deletion.
+        for (let slot = 0; ; slot++) {
+            const name = stem + (slot ? '-' + slot : '') + '.json';
+            const path = operation.writerId + '/' + name;
+            let existing;
+            try { existing = await folder.getFileHandle(name, { create: false }); }
+            catch (error) { if (error.name !== 'NotFoundError') throw error; }
+            if (!existing) {
+                remember(path, await writeJson(folder, name, envelope, null));
+                return;
+            }
+            const file = await existing.getFile();
+            let previous;
+            try { previous = await readOperationFile(file); }
+            catch (_) { continue; } // Leave incomplete or damaged files intact.
+            if (previous.operation.id === operation.id) {
+                if (!model.equal(previous, envelope)) throw new Error('同一复习日志 ID 对应不同内容，已保留队列');
+                remember(path, fileSignature(file));
+                return;
+            }
+            if (model.supersedesReview(previous.operation, operation)) return;
+            if (model.supersedesReview(operation, previous.operation)) {
+                remember(path, await writeJson(folder, name, envelope, previous.sha256));
+                return;
+            }
+            // Keep genuinely concurrent branches in separate files.
+        }
+    }
+    async function publish(root, operation) {
+        model.validateOperation(operation);
+        const folder = await root.getDirectoryHandle(operation.writerId, { create: true });
+        const name = operation.id + '.json';
+        const path = operation.writerId + '/' + name;
+        const envelope = { format: model.FORMAT + '-file', version: operation.version, sha256: model.digest(operation), operation };
+        const review = model.reviewChange(operation);
+        if (review) return publishReview(folder, envelope, review);
+        let previous = null;
+        try { previous = await folder.getFileHandle(name, { create: false }); }
+        catch (error) { if (error.name !== 'NotFoundError') throw error; }
+        if (previous) {
+            const file = await previous.getFile();
+            let existing = null;
+            try { existing = await parseFile(file); } catch (_) { /* an interrupted own write can be recovered */ }
+            if (existing && model.equal(existing, envelope)) {
+                remember(path, fileSignature(file));
+                return;
+            }
+            if (existing?.format === model.FORMAT + '-file' && existing.sha256 === model.digest(existing.operation)) {
+                throw new Error('日志文件名已存在但内容不同，已保留队列：' + name);
+            }
+            // Only an own pending filename is repaired, preserving the incomplete bytes for recovery.
+            const recovery = await folder.getFileHandle(name + '.incomplete-' + model.uuid() + '.txt', { create: true });
+            const writer = await recovery.createWritable();
+            try { await writer.write(await file.text()); await writer.close(); }
+            catch (error) { try { await writer.abort(); } catch (_) { } throw error; }
+        }
+        remember(path, await writeJson(folder, name, envelope));
+    }
+    async function scan(root, visit) {
+        const errors = [];
+        const rechecks = [];
+        let files = 0;
+        const read = async (path, file, signature) => {
+            const envelope = await readOperationFile(file);
+            await visit(envelope.operation, envelope.sha256);
+            remember(path, signature); files++;
+        };
+        for await (const writer of root.values()) {
+            if (writer.kind !== 'directory') continue;
+            for await (const handle of writer.values()) {
+                if (handle.kind !== 'file' || !/\.json$/i.test(handle.name)) continue;
+                const path = writer.name + '/' + handle.name;
+                try {
+                    const file = await handle.getFile();
+                    const signature = fileSignature(file);
+                    const cached = cache.get(path);
+                    if (cached?.signature === signature) {
+                        if (handle.name.startsWith('review-') && Date.now() - cached.readAt >= REVIEW_CACHE_MS) {
+                            rechecks.push({ path, file, signature, readAt: cached.readAt });
+                        }
+                        continue;
+                    }
+                    await read(path, file, signature);
+                } catch (error) { errors.push({ path, message: error.message }); }
+            }
+        }
+        // File timestamps can be coarse. Recheck old signatures gradually so
+        // an unchanged large vocabulary does not force a full reread at once.
+        rechecks.sort((left, right) => left.readAt - right.readAt);
+        for (const { path, file, signature } of rechecks.slice(0, REVIEW_RECHECK_LIMIT)) {
+            try { await read(path, file, signature); }
+            catch (error) {
+                remember(path, signature); // Rotate failed rechecks too.
+                errors.push({ path, message: error.message });
+            }
+        }
+        return { files, errors };
+    }
+    global.SyncFolderAdapter = Object.freeze({ supported, pick, binding, permission, requestPermission,
+        openWorkspace, workspace, assertBackupDestination, publish, scan, resetBarrier, clearCache() { cache.clear(); } });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===== js/services/syncService.js ===== */
+(function installFolderSyncService(global) {
+    'use strict';
+    if (global.FolderSyncService) return;
+    const adapter = global.SyncFolderAdapter, model = global.FolderSyncModel;
+    const LOCK = 'ielts-atlas-external-backup-write'; // Shares the existing full-reset barrier.
+    const POLL_MS = 5000;
+    const listeners = new Set();
+    let binding = null, timer = null, running = null, initPromise = null, suspended = false;
+    let channel = null, resumeAttempted = false, earlyInteraction = false, recovery = null, skipInteractionClick = false;
+    let view = { supported: adapter.supported(), enabled: false, bound: false, pending: 0, conflicts: [], blocked: [],
+        permission: 'prompt', initializing: true, recovering: false, busy: false, completedSyncs: 0,
+        errors: [], lastCheckAt: null, lastPublishAt: null, lastReceiveAt: null };
+    function emit(patch = {}) {
+        view = Object.assign({}, view, patch);
+        for (const listener of listeners) { try { listener(getStatus()); } catch (_) { /* isolated UI */ } }
+    }
+    function getStatus() { return model.copy({ ...view, suspended }); }
+    async function refresh() {
+        const state = await global.AppData.folderSync.status();
+        emit({ ...state, bound: !!binding, directoryName: binding?.name || null,
+            lastPublishAt: binding?.lastPublishAt || null, lastReceiveAt: binding?.lastReceiveAt || null });
+        return state;
+    }
+    function announce(type) { try { channel?.postMessage({ type }); } catch (_) { /* best effort */ } }
+    function withLock(task, background = false) {
+        if (!global.navigator?.locks?.request) throw new Error('当前浏览器缺少安全的跨标签页锁，请使用桌面 Chrome / Edge');
+        return global.navigator.locks.request(LOCK, { mode: 'exclusive', ...(background ? { ifAvailable: true } : {}) },
+            lock => lock ? task() : { skipped: true });
+    }
+    function schedule(delay = 1000) {
+        if (suspended || timer || !binding || !view.enabled) return;
+        timer = global.setTimeout(() => { timer = null; syncNow(true).catch(() => {}); }, delay);
+    }
+    async function runUnlocked() {
+        if (suspended) return;
+        binding = await adapter.binding();
+        const state = await refresh();
+        if (!binding || !state.enabled) return;
+        if (binding.spaceId !== state.spaceId) throw new Error('本机绑定与数据空间不一致，请重新连接');
+        const permission = await adapter.permission(binding.directory);
+        emit({ permission });
+        if (permission !== 'granted') return;
+        const root = await adapter.workspace(binding);
+        const pending = await global.AppData.folderSync.pending();
+        const errors = [];
+        const written = [];
+        let received = 0;
+        for (const operation of pending.slice(0, 100)) {
+            try {
+                await adapter.publish(root, operation);
+                written.push(operation.id);
+            } catch (error) { errors.push({ path: operation.id, message: error.message }); }
+        }
+        if (written.length) await global.AppData.folderSync.acknowledge(written);
+        const published = written.length;
+        const known = await global.AppData.folderSync.known();
+        const scan = await adapter.scan(root, async (operation, hash) => {
+            if (suspended) throw new Error('本机同步已暂停');
+            if (operation.spaceId !== state.spaceId) throw new Error('该日志不属于当前数据空间');
+            if (known[operation.id] === hash) return;
+            await global.AppData.folderSync.receive(operation);
+            known[operation.id] = hash;
+            received++;
+        });
+        errors.push(...scan.errors);
+        if (published) binding.lastPublishAt = new Date().toISOString();
+        if (received) binding.lastReceiveAt = new Date().toISOString();
+        if (published || received) await adapter.binding(binding);
+        emit({ errors, lastCheckAt: new Date().toISOString(), completedSyncs: view.completedSyncs + (errors.length ? 0 : 1) });
+        const latest = await refresh();
+        if (received && typeof global.syncPracticeRecords === 'function') {
+            try { await global.syncPracticeRecords({ forceRender: true }); } catch (_) { /* next view activation reads durable data */ }
+        }
+        if (latest.pending && !errors.length) schedule(1000);
+        return { published, received, errors };
+    }
+    function syncNow(background = false) {
+        if (running) return running;
+        emit({ busy: true });
+        running = init().then(() => withLock(runUnlocked, background)).then(result => {
+            if (result?.skipped) schedule();
+            return result;
+        }).catch(error => {
+            emit({ errors: [{ path: '', message: error.message }] });
+            if (!background) throw error;
+        }).finally(() => { running = null; emit({ busy: false }); });
+        return running;
+    }
+    async function connect() {
+        const selection = adapter.pick();
+        const selected = await selection;
+        await init();
+        const result = await withLock(async () => {
+            const current = await global.AppData.folderSync.status();
+            const backup = global.ExternalBackupService;
+            const space = await adapter.openWorkspace(selected, async () => {
+                if (current.spaceId) throw new Error('本机已有同步空间，请选择原同步文件夹并等待 OneDrive 下载完成');
+                await backup?.assertSyncDestination?.(selected);
+                return global.confirm('这个专用文件夹为空。仅在首次启用、确认 OneDrive 已完成下载时创建。同步日志将以明文写入文件夹，确定创建空间吗？');
+            });
+            if (space.existing) await backup?.assertSyncDestination?.(space.directory);
+            if (current.enabled && current.spaceId !== space.spaceId) throw new Error('请先断开当前空间，再连接其他空间');
+            const previous = await adapter.binding();
+            const next = { directory: space.directory, spaceId: space.spaceId, name: space.name };
+            await adapter.binding(next);
+            try { await global.AppData.folderSync.connect(space.spaceId); }
+            catch (error) { await adapter.binding(previous); throw error; }
+            binding = next;
+            adapter.clearCache(); suspended = false; resumeAttempted = false;
+            emit({ permission: await adapter.permission(binding.directory), errors: [], lastCheckAt: null });
+            await refresh();
+            return { existing: space.existing, spaceId: space.spaceId };
+        });
+        announce('binding-changed');
+        await syncNow();
+        return result;
+    }
+    // Starts requestPermission directly inside the click handler, before any asynchronous read.
+    function reauthorize() {
+        if (recovery) return recovery;
+        if (!binding?.directory) return Promise.reject(new Error('请先连接同步文件夹'));
+        resumeAttempted = true;
+        emit({ recovering: true });
+        let request;
+        try { request = adapter.requestPermission(binding.directory); }
+        catch (error) { request = Promise.reject(error); }
+        recovery = Promise.resolve(request).then(async permission => {
+            emit({ permission, ...(permission === 'granted' ? { errors: [] } : {}) });
+            if (permission !== 'granted') throw new Error('尚未获得同步文件夹读写权限');
+            announce('binding-changed');
+            // A worker may already have observed prompt; finish it, then run with the new grant.
+            if (running) await running.catch(() => {});
+            return syncNow();
+        }).catch(error => {
+            if (error.name === 'SecurityError') resumeAttempted = false;
+            throw error;
+        }).finally(() => { recovery = null; emit({ recovering: false }); });
+        return recovery;
+    }
+    async function disconnect() {
+        await withLock(async () => {
+            await global.AppData.folderSync.disconnect();
+            await adapter.binding(null);
+            binding = null; adapter.clearCache();
+            emit({ errors: [], permission: 'prompt' }); await refresh();
+        });
+        announce('binding-changed');
+    }
+    async function resolve(key, headId) {
+        await withLock(() => global.AppData.folderSync.resolve(key, headId));
+        await refresh(); await syncNow();
+    }
+    async function setPreferences(enabled) {
+        await withLock(() => global.AppData.folderSync.setPreferences(enabled));
+        await refresh(); await syncNow();
+    }
+    async function approveDelete(id) {
+        await withLock(() => global.AppData.folderSync.approveDelete(id));
+        await refresh(); await syncNow();
+    }
+    async function withReset(task) {
+        // Called while the shared full-reset lock is already held.
+        // This durable flag and every learning write share the system-store transaction.
+        // Earlier writes finish first; later writes abort even in another tab.
+        let success = false;
+        try {
+            const state = await adapter.resetBarrier(true);
+            binding = await adapter.binding();
+            if (binding || state.enabled || state.pending) {
+                await global.AppData.ready;
+                let pending = state.pending;
+                while (pending) {
+                    const result = await runUnlocked();
+                    const latest = await global.AppData.folderSync.status();
+                    if (!latest.pending) break;
+                    if (!result?.published || latest.pending >= pending) {
+                        throw new Error('还有未写入 OneDrive 文件夹的记录，请连接原空间并同步后再清理本机');
+                    }
+                    pending = latest.pending;
+                }
+            }
+            suspended = true; announce('reset-pause');
+            if (timer) { global.clearTimeout(timer); timer = null; }
+            const result = await task();
+            success = result?.success === true;
+            return result;
+        } finally {
+            if (!success) {
+                await adapter.resetBarrier(false);
+                suspended = false; announce('reset-resume');
+            }
+        }
+    }
+    function init() {
+        if (!initPromise) initPromise = initialize().catch(error => { initPromise = null; emit({ initializing: false }); throw error; });
+        return initPromise;
+    }
+    function resumeFromInteraction(event) {
+        if (!event.isTrusted) return;
+        // A failed activation request can retry on the next gesture, not its trailing click.
+        if (event.type === 'click' && skipInteractionClick) { skipInteractionClick = false; return; }
+        if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+        if (event.type === 'pointerup' && event.pointerType === 'mouse') return;
+        if (event.type === 'keydown' && (event.key === 'Escape' || event.ctrlKey || event.altKey || event.metaKey)) return;
+        earlyInteraction = true;
+        if (resumeAttempted || suspended || recovery
+            || !binding || !view.enabled || view.permission !== 'prompt') return;
+        // Explicit sync controls keep their own click handler, with no duplicate permission request.
+        if (event.target?.closest?.('#folder-sync-permission-btn, #folder-sync-enable-btn, #folder-sync-disconnect-btn, #folder-sync-startup-dialog')) return;
+        skipInteractionClick = ['pointerdown', 'pointerup', 'keydown'].includes(event.type);
+        // Call synchronously during a trusted click: browsers require transient user activation.
+        reauthorize().catch(error => {
+            if (!['SecurityError', 'AbortError'].includes(error.name)) emit({ errors: [{ path: '', message: error.message }] });
+        });
+    }
+    async function initialize() {
+        // Read the saved handle as soon as the module loads, alongside data initialization.
+        const [, savedBinding] = await Promise.all([
+            adapter.supported() ? withLock(() => adapter.resetBarrier(false), true) : null,
+            adapter.binding()
+        ]);
+        await global.AppData.ready;
+        binding = savedBinding;
+        if (binding) emit({ permission: await adapter.permission(binding.directory) });
+        await refresh();
+        if (earlyInteraction && global.navigator?.userActivation?.isActive) resumeFromInteraction({ isTrusted: true });
+        if (typeof global.BroadcastChannel === 'function') {
+            channel = new global.BroadcastChannel('ielts-atlas-folder-sync-control-v1');
+            channel.onmessage = event => {
+                if (event.data?.type === 'reset-pause') { suspended = true; emit(); }
+                else if (event.data?.type === 'reset-resume') { suspended = false; schedule(); }
+                else if (event.data?.type === 'binding-changed') {
+                    adapter.binding().then(value => { binding = value; adapter.clearCache(); return refresh(); }).then(() => schedule()).catch(error => emit({ errors: [{ path: '', message: error.message }] }));
+                }
+            };
+        }
+        global.AppData.backups.onDataCommitted(event => {
+            if (event.targets?.length && event.targets.every(target => target.logicalKey === 'vocab.studySessions')) return;
+            if (!event.targets?.some(target => target.syncOrigin)) schedule();
+        });
+        global.document?.addEventListener('visibilitychange', () => {
+            if (global.document.visibilityState === 'visible') schedule(0);
+        });
+        global.addEventListener?.('online', () => schedule(0));
+        global.addEventListener?.('focus', () => schedule(0));
+        global.setInterval(() => {
+            if (global.document?.visibilityState !== 'hidden') schedule(0);
+        }, POLL_MS);
+        // Complete the first background pass during startup, without waiting for settings or a timer.
+        if (binding && view.enabled) {
+            emit({ busy: true });
+            try {
+                const result = await withLock(runUnlocked, true);
+                if (result?.skipped) schedule();
+            }
+            catch (error) { emit({ errors: [{ path: '', message: error.message }] }); }
+            finally { emit({ busy: false }); }
+        }
+        emit({ initializing: false });
+    }
+    global.FolderSyncService = Object.freeze({ init, connect, disconnect, reauthorize, syncNow, resolve,
+        setPreferences, approveDelete, withReset, getStatus,
+        deferAutomaticRecovery() { resumeAttempted = true; },
+        onStatusChange(listener) {
+            listeners.add(listener); listener(getStatus()); return () => listeners.delete(listener);
+        } });
+    if (global.document) {
+        for (const type of ['pointerdown', 'pointerup', 'keydown', 'click'])
+            global.document.addEventListener(type, resumeFromInteraction, true);
+        init().catch(error => emit({ errors: [{ path: '', message: error.message }] }));
     }
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -11638,6 +13627,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 correctAnswer: normalizedCorrect,
                 isCorrect: typeof entry.isCorrect === 'boolean' ? entry.isCorrect : null
             };
+            // Preserve submission evidence and the display-only exclusion marker.
+            ['weight', 'partialCorrectCount', 'answeredCount', 'isCorrectSource'].forEach(function (field) {
+                if (Object.prototype.hasOwnProperty.call(entry, field)) sanitized[key][field] = entry[field];
+            });
+            if (!Object.prototype.hasOwnProperty.call(entry, 'answeredCount') && entry.weight === 1
+                && Array.isArray(entry.userAnswer ?? entry.user ?? entry.answer)) {
+                sanitized[key].answeredCount = null;
+            }
             var acceptedAnswers = normalizeValueList(entry.acceptedAnswers);
             if (acceptedAnswers.length) {
                 sanitized[key].acceptedAnswers = acceptedAnswers;
@@ -12703,6 +14700,31 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 })(typeof window !== 'undefined' ? window : globalThis);
 
 
+/* ===== js/utils/wordPronunciation.js ===== */
+(function (global) {
+    'use strict';
+
+    function isAvailable() {
+        return !!global.speechSynthesis && typeof global.SpeechSynthesisUtterance === 'function';
+    }
+
+    function speak(word) {
+        if (!word || !isAvailable()) return;
+        try {
+            const utterance = new global.SpeechSynthesisUtterance(word);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+            global.speechSynthesis.cancel();
+            global.speechSynthesis.speak(utterance);
+        } catch (error) {
+            console.warn('[WordPronunciation] 朗读失败:', error);
+        }
+    }
+
+    global.WordPronunciation = { isAvailable, speak };
+})(window);
+
+
 /* ===== js/components/readingVocabContent.js ===== */
 (function (global) {
     'use strict';
@@ -13405,7 +15427,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             if (this._commitBound || !global.AppData?.backups?.onDataCommitted) return;
             this._commitBound = true;
             global.AppData.backups.onDataCommitted(event => {
-                if (!event?.targets?.some(target => target.logicalKey?.startsWith('vocab.'))) return;
+                if (!event?.targets?.some(target => target.logicalKey !== 'vocab.studySessions'
+                    && target.logicalKey?.startsWith('vocab.'))) return;
                 this.reload().catch(error => {
                     console.warn('[ReadingVocabStore] Unable to refresh committed data:', error);
                     if (global.ReadingVocabReader?.currentExamId) {
@@ -13415,24 +15438,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             });
         }
     };
-
-    // ============================================================================
-    // 语音朗读
-    // ============================================================================
-    function speakWord(word) {
-        if (!('speechSynthesis' in window) || !word) {
-            return;
-        }
-        try {
-            window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(word);
-            utterance.lang = 'en-US';
-            utterance.rate = 0.9;
-            window.speechSynthesis.speak(utterance);
-        } catch (e) {
-            console.warn('[ReadingVocabReader] 朗读失败:', e);
-        }
-    }
 
     // ============================================================================
     // 异步加载试卷与解析数据
@@ -14123,7 +16128,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     const deleteButton = event.target.closest('.vocab-delete-btn');
                     if (speakButton && vocabList.contains(speakButton)) {
                         event.stopPropagation();
-                        speakWord(speakButton.dataset.speakWord);
+                        global.WordPronunciation?.speak(speakButton.dataset.speakWord);
                     } else if (deleteButton && vocabList.contains(deleteButton)) {
                         event.stopPropagation();
                         if (deleteButton.disabled) return;
@@ -14838,7 +16843,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             actions.innerHTML = '<span>' + escapeHtml(mark.dataset.word) + '</span> <button type="button" data-action="remove-occurrence" data-occurrence-id="'
                 + escapeHtml(mark.dataset.occurrenceId) + '">移除这一处高亮</button>';
             actions.querySelector('button').focus({ preventScroll: true });
-            speakWord(mark.dataset.word);
+            global.WordPronunciation?.speak(mark.dataset.word);
         },
 
         renderAnchorStatus() {
@@ -15190,6 +17195,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     if (!timing) return;
     const now = () => global.performance.now();
     const token = () => global.crypto?.randomUUID?.() || `${Date.now()}:${Math.random().toString(36).slice(2)}`;
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const immutable = value => {
+        Object.values(value).forEach(child => { if (child && typeof child === 'object') immutable(child); });
+        return Object.freeze(value);
+    };
+    const failure = (code, message) => Object.assign(new Error(message), { code });
     const ACQUISITION_RETRY_BASE_MS = 1000;
     const ACQUISITION_RETRY_MAX_MS = 30000;
     const NON_RETRYABLE_ACQUISITION_ERRORS = new Set([
@@ -15213,6 +17224,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             this.failedActivation = null;
             this.active = null;
             this.generation = 0;
+            this.submission = null;
             this.error = '';
             this.retryTimer = null;
             this.retryAttempt = 0;
@@ -15225,12 +17237,20 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             }, 1000);
         }
         key(ctx) { return JSON.stringify([ctx.parentAttemptId || ctx.sessionId, ctx.libraryConfigurationId, ctx.examId, ctx.sequenceIndex ?? null]); }
+        attemptKey(ctx) { return JSON.stringify([ctx.parentAttemptId || ctx.sessionId, ctx.libraryConfigurationId]); }
+        locked(ctx = this.context()) { return this.submission?.attemptKey === this.attemptKey(ctx); }
+        releaseSubmission(owner) {
+            if (this.submission?.owner !== owner) return false;
+            this.submission = null;
+            return true;
+        }
         eligible() {
             const ctx = this.context();
-            return Boolean(ctx.editable && ctx.running && document.visibilityState === 'visible'
+            return Boolean(!this.locked(ctx) && ctx.editable && ctx.running && document.visibilityState === 'visible'
                 && document.hasFocus() && this.active?.owned && this.active.key === this.key(ctx));
         }
         refresh() {
+            if (this.locked()) return;
             this.active?.meter.eligibility(this.eligible(), now());
             if (this.active && !this.active.meter.value.frozen && this.active.meter.value.paused !== !this.context().running) {
                 this.active.meter.value.paused = !this.context().running;
@@ -15239,6 +17259,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             this.render();
         }
         stop() {
+            if (this.locked()) return;
             if (this.active) {
                 this.active.meter.eligibility(false, now());
                 this.save(this.active).catch(() => {});
@@ -15301,13 +17322,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             if (previous) initial.partial('recovery-tail');
             if (this.failedActivation?.key === key) initial.partial('save-failed');
             const row = await global.AppData.recovery.acquireReadingTiming(initial.snapshot(), previous);
-            const entry = { key, meter: new timing.Meter(ctx.dataset, identity, row.snapshot), owned: true,
+            const entry = { key, context: { ...ctx }, meter: new timing.Meter(ctx.dataset, identity, row.snapshot), owned: true,
                 savedAt: Date.parse(row.updatedAt), savedClock: now(), acknowledged: row.snapshot, pending: null, saving: null };
             this.entries.set(key, entry);
             return entry;
         }
         async activate(draft = null, options = {}) {
             const ctx = this.context();
+            if (this.locked(ctx)) return;
             if (!ctx.sessionId || !ctx.examId || !ctx.dataset || !ctx.editable
                 || !Object.prototype.hasOwnProperty.call(ctx, 'libraryConfigurationId')
                 || ctx.libraryConfigurationId === undefined) {
@@ -15333,7 +17355,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             try {
                 const entry = await this.loadEntry(ctx, draft);
                 const current = this.context();
-                if (generation !== this.generation || this.key(current) !== key || !current.editable) return;
+                if (generation !== this.generation || this.key(current) !== key || !current.editable || this.locked(current)) return;
                 this.active = entry;
                 // Retain the first activation's timer revision through failures,
                 // retries and repeated INITs. Later learner actions supersede the
@@ -15358,7 +17380,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         async retry() {
             const ctx = this.context();
-            if (!ctx.editable) return;
+            if (!ctx.editable || this.locked(ctx)) return;
             const key = this.key(ctx);
             if (this.active?.key === key) return this.save();
             if (this.failedActivation?.key === key) {
@@ -15369,13 +17391,15 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         snapshot(examId = null) {
             const entry = examId
-                ? [...this.entries.values()].find(item => item.meter.value.examId === examId)
+                ? [...this.entries.values()].find(item => item.meter.value.examId === examId
+                    && this.attemptKey(item.context) === this.attemptKey(this.context()))
                 : (this.active?.key === this.key(this.context()) ? this.active : null);
-            return entry ? entry.meter.snapshot(now()) : null;
+            return entry ? entry.meter.snapshot(this.locked(entry.context) ? undefined : now()) : null;
         }
-        async save(entry = this.active) {
+        async save(entry = this.active, submission = null) {
+            if (entry && this.locked(entry.context) && this.submission !== submission) return entry.saving;
             if (!entry?.owned) return;
-            const snapshot = entry.meter.snapshot(now());
+            const snapshot = entry.meter.snapshot(submission ? undefined : now());
             if (entry.acknowledged?.revision === snapshot.revision && !entry.pending) return;
             entry.pending = snapshot;
             if (entry.saving) return entry.saving;
@@ -15385,17 +17409,19 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     entry.pending = null;
                     try {
                         const row = await global.AppData.recovery.saveReadingTiming(next);
-                        entry.acknowledged = row.snapshot;
+                        entry.acknowledged = clone(row.snapshot);
                         entry.savedAt = Date.parse(row.updatedAt);
                         entry.savedClock = now();
-                        if (entry === this.active) this.error = '';
+                        if (entry === this.active && this.key(this.context()) === entry.key) this.error = '';
                     } catch (error) {
                         entry.meter.partial('save-failed');
                         if (['TIMING_STALE_WRITER', 'TIMING_FINALIZED'].includes(error.code)) {
                             entry.owned = false;
                             entry.meter.eligibility(false, now());
                         }
-                        this.error = entry.owned ? '计时保存失败，未保存的尾段可能丢失；可重试保存。' : '计时已由另一窗口接管或提交。';
+                        if (this.attemptKey(entry.context) === this.attemptKey(this.context())) {
+                            this.error = entry.owned ? '计时保存失败，未保存的尾段可能丢失；可重试保存。' : '计时已由另一窗口接管或提交。';
+                        }
                         throw error;
                     } finally { this.render(); }
                 }
@@ -15403,7 +17429,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             return entry.saving;
         }
         select(questionId) {
-            if (!this.active || !this.context().editable) return;
+            if (!this.active?.owned || this.active.key !== this.key(this.context()) || !this.context().editable || this.locked()) return;
             // A fresh learner action after a failed submission explicitly resumes
             // answering. A retry without editing retains the same frozen snapshot.
             if (this.active.meter.value.frozen) this.active.meter.thaw(now());
@@ -15412,16 +17438,65 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             this.save(this.active).catch(() => {});
             this.render();
         }
-        async freezeAll(passages = []) {
-            for (const entry of this.entries.values()) entry.meter.freeze(now());
-            // A restored inline suite may submit without revisiting its inactive
-            // children. Recover and seal their own committed totals as well.
-            for (const passage of passages) {
-                const entry = await this.loadEntry(passage.context, passage.draft);
-                entry.meter.freeze(now());
+        async freezeAll(passages = [], owner = {}) {
+            if (this.submission) throw failure('TIMING_SUBMISSION_PENDING', 'Reading submission already owns timing');
+            const ctx = this.context();
+            const required = passages.length ? passages : [{ context: ctx, draft: this.failedActivation?.draft }];
+            const submission = { owner, attemptKey: this.attemptKey(ctx), key: this.key(ctx), entries: [] };
+            this.submission = submission;
+            this.generation++; // Pending activation may load an entry, but cannot make it editable.
+            this.clearAcquisitionRetry();
+            const assertCurrent = () => {
+                if (this.submission !== submission || this.key(this.context()) !== submission.key
+                    || (owner.isCurrent && !owner.isCurrent())) {
+                    throw failure('TIMING_SUBMISSION_STALE', 'Reading submission ownership changed');
+                }
+            };
+            try {
+                const keys = new Set();
+                for (const passage of required) {
+                    const source = passage.context;
+                    if (!source.sessionId || !source.examId || !source.dataset
+                        || source.libraryConfigurationId === undefined
+                        || this.attemptKey(source) !== submission.attemptKey || keys.has(this.key(source))) {
+                        throw failure('VALIDATION', 'Invalid required Reading passage');
+                    }
+                    keys.add(this.key(source));
+                }
+                // Stop all already acquired children synchronously, before any await.
+                for (const key of keys) {
+                    const entry = this.entries.get(key);
+                    if (entry) { entry.meter.freeze(now()); submission.entries.push(entry); }
+                }
+                for (const passage of required) {
+                    assertCurrent();
+                    const entry = await this.loadEntry(passage.context, passage.draft);
+                    assertCurrent();
+                    if (!entry.owned) throw failure('TIMING_STALE_WRITER', 'Reading timing ownership lost');
+                    entry.meter.freeze(now());
+                    if (!submission.entries.includes(entry)) submission.entries.push(entry);
+                }
+                // Drain every write before releasing a failed barrier. A slow sibling
+                // save must never arrive after the learner is allowed to edit again.
+                const results = await Promise.allSettled(submission.entries.map(entry => this.save(entry, submission)));
+                assertCurrent();
+                const rejected = results.find(result => result.status === 'rejected');
+                if (rejected) throw rejected.reason;
+                return immutable(required.map(passage => {
+                    const entry = this.entries.get(this.key(passage.context));
+                    const snapshot = entry.meter.snapshot();
+                    if (!entry.owned || !snapshot.frozen || snapshot.writer !== this.writer
+                        || !timing.sameSource(snapshot, entry.context)
+                        || JSON.stringify(snapshot) !== JSON.stringify(entry.acknowledged)) {
+                        throw failure('TIMING_STALE_WRITER', 'Frozen Reading timing was not acknowledged');
+                    }
+                    return { key: entry.key, snapshot: clone(entry.acknowledged) };
+                }));
+            } catch (error) {
+                await Promise.allSettled(submission.entries.map(entry => entry.saving));
+                this.releaseSubmission(owner);
+                throw error;
             }
-            this.render();
-            await Promise.all([...this.entries.values()].map(entry => this.save(entry)));
         }
         attach() {
             const gesture = event => {
@@ -15456,8 +17531,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             document.addEventListener('freeze', () => this.stop());
             global.addEventListener('pageshow', async event => {
                 if (event.persisted && this.active) {
-                    const row = await global.AppData.recovery.getReadingTiming(this.active.meter.value.attemptId).catch(() => null);
-                    if (!row || row.recordId || row.snapshot.writer !== this.writer) this.active.owned = false;
+                    const entry = this.active;
+                    const generation = this.generation;
+                    const row = await global.AppData.recovery.getReadingTiming(entry.meter.value.attemptId).catch(() => null);
+                    if (generation !== this.generation || entry !== this.active || this.key(this.context()) !== entry.key) return;
+                    if (!row || row.recordId || row.snapshot.writer !== this.writer) entry.owned = false;
                 }
                 this.refresh();
             });
@@ -15487,6 +17565,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     const MEMORIZE_STYLE_ID = 'reading-memorize-style';
     const READING_NOTE_STYLE_ID = 'reading-note-style';
     const READING_DISPLAY_CONTROL_STYLE_ID = 'reading-display-control-style';
+    const PASSAGE_NAV_WINDOW_KEY = 'reading-passage-nav-hidden-suite';
     const OPTION_CONSUMED_STYLE_ID = 'reading-option-consumed-style';
     // 候选池容器/选项 class 不统一，统一选择器覆盖所有变体。
     // .headings-pool 当前都包裹 .pool-items 但作为防御一并纳入。
@@ -15583,6 +17662,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         ready: false,
         submitted: false,
         submissionStatus: 'draft',
+        submissionPhase: 'draft',
         submissionId: '',
         submissionAckTimer: null,
         pendingSubmissionPresentation: null,
@@ -15634,6 +17714,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             highlights: true
         },
         questionNavCollapsed: false,
+        passageNavHidden: false,
+        passageNavHiddenForSuite: null,
         lastInitSignature: '',
         lastReplaySignature: '',
         sessionReadySent: false,
@@ -15650,6 +17732,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     let diagnosticBinding = null;
     let handshakeDeadline = null;
     let pendingSubmission = null; // Business-owned snapshot; never given to diagnostics.
+    let restoredFinalization = null;
+    let submissionPreparation = null;
+    const freezeSubmissionValue = value => {
+        Object.values(value).forEach(child => { if (child && typeof child === 'object') freezeSubmissionValue(child); });
+        return Object.freeze(value);
+    };
     try { diagnosticTransport = global.AppDiagnosticChannel?.createChild({
         reporter: global.AppDiagnostics, store: global.AppDiagnosticStore
     }); } catch (_) { }
@@ -15726,12 +17814,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             examId: state.examId, libraryConfigurationId: state.libraryConfigurationId,
             dataset: state.dataset, running: interaction.timerRunning && !state.timerLocked,
             timerInteractionRevision: interaction.timerInteractionRevision,
-            editable: !state.reviewMode && !state.memorizeMode && !state.readOnly && !state.submitted && !isSubmissionUnconfirmed()
+            editable: !state.reviewMode && !state.memorizeMode && !state.readOnly && !state.submitted && !isSubmissionEditingLocked()
                 && state.submissionStatus === 'draft' && !state.suite.activating,
             restorePause: () => setTimerRunning(false)
         };
     }
     async function activateReadingTiming(draft = null) {
+        if (restoredFinalization) return;
         if (!global.ReadingTimingController) return;
         if (!readingTimingController) readingTimingController = new global.ReadingTimingController(readingTimingContext);
         await readingTimingController.activate(draft);
@@ -15935,10 +18024,10 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         document.body.classList.toggle('timer-locked-mode', locked);
         getPracticeFormControls().forEach((control) => {
             if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement) {
-                control.disabled = locked || state.readOnly || isSubmissionUnconfirmed();
+                control.disabled = locked || state.readOnly || isSubmissionEditingLocked();
             }
         });
-        if (dom.resetBtn) dom.resetBtn.disabled = locked || state.readOnly || isSubmissionUnconfirmed();
+        if (dom.resetBtn) dom.resetBtn.disabled = locked || state.readOnly || isSubmissionEditingLocked();
         syncOptionsClearAnswersAction();
         document.querySelectorAll('#reading-note-drawer [data-note-outline-add], #reading-note-drawer [data-note-outline-toggle], #reading-note-drawer [data-note-outline-title], #reading-note-drawer [data-note-outline-delete], #reading-note-drawer [data-note-drag-handle], #reading-note-drawer [data-note-delete]').forEach((control) => {
             if ('disabled' in control) control.disabled = locked;
@@ -15947,6 +18036,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function handleTimerExpired(preferences) {
+        if (isSubmissionEditingLocked()) return;
         if (state.timerExpiryHandled || state.submitted || state.readOnly || state.reviewMode || state.memorizeMode) {
             return;
         }
@@ -15954,7 +18044,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const action = preferences && preferences.expiryAction ? preferences.expiryAction : 'warn';
         if (action === 'auto-submit') {
             global.setTimeout(() => {
-                if (!state.submitted && !state.readOnly) {
+                if (!state.submitted && !state.readOnly && !isSubmissionEditingLocked()) {
                     handleSubmit();
                 }
             }, 0);
@@ -16095,6 +18185,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function setTimerRunning(nextRunning) {
+        if (isSubmissionEditingLocked()) return;
         const nowMs = Date.now();
         syncActiveSuiteTimer(Boolean(nextRunning), nowMs);
         interaction.timerRunning = !!nextRunning;
@@ -16110,6 +18201,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function handleCountdownExpired() {
+        if (isSubmissionEditingLocked()) return;
         setTimerRunning(false);
         if (typeof handleSubmit === 'function' && !state.submitted) {
             handleSubmit().catch(function () {});
@@ -16121,6 +18213,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const timer = document.getElementById('timer');
         if (timer) {
             timer.addEventListener('click', event => {
+                if (isSubmissionEditingLocked()) return;
                 if (event.isTrusted) interaction.timerInteractionRevision++;
                 setTimerRunning(!interaction.timerRunning);
             });
@@ -16266,6 +18359,24 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             event.stopPropagation();
         });
         settingsPanel?.addEventListener('keydown', trapSettingsFocus);
+        settingsPanel?.querySelectorAll('[data-passage-nav-display]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const mode = button.dataset.passageNavDisplay;
+                const wasHidden = state.passageNavHidden;
+                state.passageNavHidden = mode === 'hidden';
+                state.passageNavHiddenForSuite = mode === 'suite' ? state.suiteSessionId : null;
+                try {
+                    const windowSession = global.AppData.recovery.windowSession;
+                    if (state.passageNavHiddenForSuite) {
+                        windowSession.save(PASSAGE_NAV_WINDOW_KEY, state.passageNavHiddenForSuite);
+                    } else {
+                        windowSession.discard(PASSAGE_NAV_WINDOW_KEY);
+                    }
+                } catch (_) { /* The in-page setting still applies when storage is unavailable. */ }
+                syncPassageNavDisplay();
+                if (state.passageNavHidden !== wasHidden) saveReadingDisplayPreferences();
+            });
+        });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && isSettingsPanelOpen()) {
                 closeFloatingPanels();
@@ -16371,47 +18482,102 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
     }
 
-    function isAtomicPrimaryHighlightSelection(range, highlightNode) {
-        if (
-            !range
-            || range.collapsed
-            || !(highlightNode instanceof HTMLElement)
-            || !highlightNode.matches('.hl')
-            || !highlightNode.isConnected
-            || highlightNode.dataset.hlLevel === 'secondary'
-            || typeof range.comparePoint !== 'function'
-        ) {
-            return false;
-        }
-
-        const textNodes = getNonEmptyTextNodes(highlightNode);
-        if (!textNodes.length) {
-            return false;
-        }
-
-        try {
-            const ownerDocument = highlightNode.ownerDocument || document;
-            const scope = highlightNode.closest('#left, #right') || ownerDocument;
-            const intersectedHighlights = Array.from(scope.querySelectorAll('.hl'))
-                .filter((node) => rangeHasPositiveTextOverlap(range, node));
-            if (intersectedHighlights.length !== 1 || intersectedHighlights[0] !== highlightNode) {
-                return false;
+    // Split only the highlight wrapper; extractContents preserves inline markup
+    // and cloning the wrapper keeps every fragment associated with its note.
+    function splitHighlightAtTextOffset(highlight, offset) {
+        const nodes = getNonEmptyTextNodes(highlight);
+        let remaining = offset;
+        for (const node of nodes) {
+            if (remaining > node.data.length) {
+                remaining -= node.data.length;
+                continue;
             }
-
-            const firstTextNode = textNodes[0];
-            const lastTextNode = textNodes[textNodes.length - 1];
-            return range.comparePoint(firstTextNode, 0) === 0
-                && range.comparePoint(lastTextNode, lastTextNode.data.length) === 0
-                && range.toString() === String(highlightNode.textContent || '');
-        } catch (_) {
-            return false;
+            const tailRange = document.createRange();
+            tailRange.selectNodeContents(highlight);
+            tailRange.setStart(node, remaining);
+            const tail = highlight.cloneNode(false);
+            tail.removeAttribute('id');
+            tail.appendChild(tailRange.extractContents());
+            highlight.after(tail);
+            return tail;
         }
+        return highlight;
+    }
+
+    function highlightSelectionRange(range) {
+        const startElement = range.startContainer.nodeType === Node.TEXT_NODE
+            ? range.startContainer.parentElement : range.startContainer;
+        const pane = startElement.closest?.('#left, #right');
+        if (!pane || !pane.contains(range.endContainer)) return false;
+
+        // Snapshot every text interval before mutating the DOM. Ranges can start
+        // or end on elements as well as text nodes (notably in Safari).
+        const plainSegments = [];
+        const highlightedSegments = new Map();
+        let overlapsHighlight = false;
+        for (const node of getNonEmptyTextNodes(pane)) {
+            const textRange = document.createRange();
+            textRange.selectNodeContents(node);
+            if (range.compareBoundaryPoints(Range.START_TO_END, textRange) <= 0
+                || range.compareBoundaryPoints(Range.END_TO_START, textRange) >= 0) continue;
+            const start = node === range.startContainer ? range.startOffset : 0;
+            const end = node === range.endContainer ? range.endOffset : node.data.length;
+            if (end <= start) continue;
+            const highlight = node.parentElement.closest('.hl');
+            if (highlight) {
+                overlapsHighlight = true;
+                if (highlight.dataset.hlLevel === 'secondary') continue;
+                const prefix = document.createRange();
+                prefix.selectNodeContents(highlight);
+                prefix.setEnd(node, start);
+                const offset = prefix.toString().length;
+                const segment = highlightedSegments.get(highlight);
+                highlightedSegments.set(highlight, {
+                    start: segment ? segment.start : offset,
+                    end: offset + end - start
+                });
+            } else {
+                plainSegments.push({ node, start, end });
+            }
+        }
+
+        // Keep a new contiguous highlight as one wrapper whenever the DOM
+        // permits it. Partial inline/block selections use the text segments.
+        if (!overlapsHighlight && plainSegments.length) {
+            const span = document.createElement('span');
+            span.className = 'hl';
+            try {
+                range.cloneRange().surroundContents(span);
+                return true;
+            } catch (_) {
+                // surroundContents rejects partially selected elements.
+            }
+        }
+
+        for (const [highlight, { start, end }] of highlightedSegments) {
+            if (end < highlight.textContent.length) splitHighlightAtTextOffset(highlight, end);
+            const selected = start > 0 ? splitHighlightAtTextOffset(highlight, start) : highlight;
+            selected.dataset.hlLevel = 'secondary';
+        }
+        for (const { node, start, end } of plainSegments) {
+            const selectedRange = document.createRange();
+            selectedRange.setStart(node, start);
+            selectedRange.setEnd(node, end);
+            const span = document.createElement('span');
+            span.className = 'hl';
+            selectedRange.surroundContents(span);
+        }
+        return highlightedSegments.size > 0 || plainSegments.length > 0;
+    }
+
+    function canMarkReadingHighlight() {
+        return canEditReadingNotes() || (state.memorizeMode && !state.timerLocked && !isSubmissionEditingLocked());
     }
 
     function updateSelectionToolbar() {
         const toolbar = document.getElementById('selbar');
         if (!toolbar) return;
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             toolbar.style.display = 'none';
             return;
         }
@@ -16460,6 +18626,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         interaction.lastRange = range.cloneRange();
         interaction.currentHighlightNode = finalHighlightNode || null;
 
+        const noteButton = document.getElementById('btnNote');
+        if (noteButton) noteButton.hidden = !canEditReadingNotes();
         const btnUH = document.getElementById('btnUH');
         if (btnUH) {
             btnUH.style.display = hasHighlight ? '' : 'none';
@@ -16470,7 +18638,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 
     function applySelectionHighlight(kind = 'highlight') {
         const toolbar = document.getElementById('selbar');
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             if (toolbar) toolbar.style.display = 'none';
             return;
         }
@@ -16478,21 +18646,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (!interaction.lastRange || interaction.lastRange.collapsed) {
             return;
         }
-        if (kind === 'highlight' && interaction.currentHighlightNode instanceof HTMLElement) {
-            const shouldPromote = isAtomicPrimaryHighlightSelection(
-                interaction.lastRange,
-                interaction.currentHighlightNode
-            );
-            if (shouldPromote) {
-                interaction.currentHighlightNode.dataset.hlLevel = 'secondary';
-            }
+        if (kind === 'highlight') {
+            const changed = highlightSelectionRange(interaction.lastRange);
             selection?.removeAllRanges();
             if (toolbar) toolbar.style.display = 'none';
             interaction.lastRange = null;
             interaction.currentHighlightNode = null;
-            if (shouldPromote) {
-                syncReadingAnnotation('highlight');
-            }
+            if (changed) syncReadingAnnotation('highlight');
             return;
         }
         if (interaction.currentHighlightNode) {
@@ -16521,7 +18681,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 
     function removeSelectionHighlight() {
         const toolbar = document.getElementById('selbar');
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             if (toolbar) toolbar.style.display = 'none';
             return;
         }
@@ -16534,6 +18694,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 : ancestor.closest?.('.hl');
         }
         const removedNoteId = target instanceof HTMLElement ? String(target.dataset.noteId || '') : '';
+        if (removedNoteId && !canEditReadingNotes()) return;
         if (target && target.parentNode) {
             const parent = target.parentNode;
             while (target.firstChild) {
@@ -17162,7 +19323,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return merged;
     }
 
-    function mergeSuiteDraftPayload(data = {}) {
+    function mergeSuiteDraftPayload(data = {}, recoveryOwner = null) {
+        if (isSubmissionEditingLocked() && (!recoveryOwner || restoredFinalization !== recoveryOwner)) return;
         if (!state.suite?.inline) {
             return;
         }
@@ -17247,6 +19409,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function updateActiveSlotFromCurrentDom(reason = 'snapshot') {
+        if (isSubmissionEditingLocked()) return null;
         if (!state.suite?.inline || state.suite.activating) {
             return null;
         }
@@ -17330,7 +19493,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
     }
 
-    async function ensureSuiteDatasets(rawSequence = []) {
+    async function ensureSuiteDatasets(rawSequence = [], recoveryOwner = null) {
+        const sessionId = state.sessionId;
+        const suiteSessionId = state.suiteSessionId;
         const sequence = normalizeSuiteSequence(rawSequence);
         if (!sequence.length) {
             return false;
@@ -17340,6 +19505,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         state.suite.sequence = sequence;
         await Promise.all(sequence.map(async (entry) => {
             const loaded = await loadDatasetByEntry(entry);
+            if ((isSubmissionEditingLocked() && (!recoveryOwner || restoredFinalization !== recoveryOwner))
+                || state.sessionId !== sessionId || state.suiteSessionId !== suiteSessionId) return;
             const existing = getSuiteSlot(entry.examId);
             const inheritedDraft = state.simulationCtx?.draft
                 && state.simulationCtx.examId === entry.examId
@@ -17448,6 +19615,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     async function activateSuiteSlot(examId, options = {}) {
+        if (submissionPreparation) return false;
         if (!state.suite?.inline) {
             return false;
         }
@@ -17464,7 +19632,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         state.suite.activating = true;
         state.suite.activeExamId = targetExamId;
-        state.suite.activeStartedAtMs = interaction.timerRunning ? Date.now() : null;
+        state.suite.activeStartedAtMs = !isSubmissionEditingLocked() && interaction.timerRunning ? Date.now() : null;
         state.examId = targetExamId;
         state.dataKey = slot.dataKey || targetExamId;
         state.dataset = slot.dataset;
@@ -17477,7 +19645,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         renderDataset(slot.dataset);
         refreshDynamicQuestionEnhancements();
         clearCurrentAnswers();
-        applyDraftToDom(slot.draft || buildEmptyDraft());
+        applyDraftToDom(slot.draft || buildEmptyDraft(), { presentationOnly: true });
         syncSimulationCtxForActiveSlot();
         syncInlineSuiteIdentity();
         state.simulationMode = true;
@@ -17499,7 +19667,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             syncSimulationDraftSnapshot('activate');
         }
         if (state.sessionReadySent) await activateReadingTiming(slot.draft);
-        if (!options.silent) {
+        if (!isCurrentSuiteActivation(targetExamId, activationGeneration) || submissionPreparation) return false;
+        if (!options.silent && !isSubmissionEditingLocked()) {
             postMessage('SIMULATION_ACTIVE_EXAM_CHANGE', {
                 examId: targetExamId,
                 currentIndex: state.suite.currentIndex,
@@ -17526,6 +19695,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             .reading-display-toggle-group{display:inline-flex;align-items:center;gap:4px;padding:2px;border:1px solid #dbe4ef;border-radius:8px;background:#f8fafc}
             .reading-display-toggle{border:0;border-radius:6px;min-width:30px;height:28px;padding:0 8px;cursor:pointer;color:#64748b;background:transparent;font-size:12px;font-weight:700}
             .reading-display-toggle:hover{background:#eef2f7;color:#0f172a}.reading-display-toggle.is-on{background:#dbeafe;color:#1d4ed8}
+            body:not(.reading-memorize-mode) .reading-memorize-vocab{display:none}
             body.hide-reading-locators .reading-locator-highlight{background:transparent!important;box-shadow:none!important;outline:none!important}
             body.hide-reading-locators .reading-locator-overlap{text-decoration:none!important;outline:none!important}
             body.hide-reading-locators .reading-passage-locator-target.is-review-jump-target{background:transparent!important;outline:none!important}
@@ -17559,7 +19729,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     function saveReadingDisplayPreferences() {
         global.AppData.preferences.setReadingDisplay({
             highlightVisibility: state.highlightVisibility,
-            questionNavCollapsed: state.questionNavCollapsed
+            questionNavCollapsed: state.questionNavCollapsed,
+            passageNavHidden: state.passageNavHidden
         }).catch((error) => console.warn('[ReadingDisplay] 保存失败:', error));
     }
 
@@ -17574,8 +19745,28 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 };
             }
             state.questionNavCollapsed = Boolean(saved?.questionNavCollapsed);
+            state.passageNavHidden = saved?.passageNavHidden === true;
         } catch (_) { /* Ignore invalid preference payloads. */ }
+        try {
+            state.passageNavHiddenForSuite = global.AppData.recovery.windowSession.get(PASSAGE_NAV_WINDOW_KEY);
+        } catch (_) { /* Window storage is optional. */ }
         applyReadingDisplayState();
+    }
+
+    function syncPassageNavDisplay() {
+        const nav = document.getElementById('floating-passage-nav');
+        const options = document.getElementById('options-passage-nav');
+        if (!nav || !options) return;
+        const inSuite = Boolean(state.suiteSessionId);
+        const hiddenForSuite = inSuite && state.passageNavHiddenForSuite === state.suiteSessionId;
+        const mode = state.passageNavHidden ? 'hidden' : hiddenForSuite ? 'suite' : 'visible';
+        nav.hidden = !inSuite || mode !== 'visible';
+        options.hidden = !inSuite;
+        options.querySelectorAll('[data-passage-nav-display]').forEach((button) => {
+            const selected = button.dataset.passageNavDisplay === mode;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', String(selected));
+        });
     }
 
     function applyReadingDisplayState() {
@@ -17598,6 +19789,36 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             navToggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
             navToggle.title = collapsed ? '显示题卡' : '隐藏题卡';
             navToggle.textContent = 'Q';
+        }
+    }
+
+    async function collectOrdinaryHighlights(button, status) {
+        if (!state.memorizeMode || button.disabled) return;
+        const words = new Map();
+        for (const mark of collectHighlights()) {
+            if (mark.kind !== 'highlight' || mark.noteId) continue;
+            const word = mark.text.trim();
+            if (word) words.set(word.toLowerCase(), word);
+        }
+        if (!words.size) {
+            status.textContent = '本篇没有可加入的普通高亮';
+            return;
+        }
+        button.disabled = true;
+        try {
+            const context = getReviewDictionaryContext();
+            if (!context.examId || context.libraryConfigurationId === undefined) throw new Error('Missing article identity');
+            const library = context.libraryConfigurationId;
+            const source = library == null || library === '' ? { kind: 'builtin', id: 'default' }
+                : { kind: 'imported', id: String(library) };
+            const result = await global.AppData.vocab.mutateReading('collectBatch', {
+                source, article: { examId: context.examId, title: context.title }, words: [...words.values()]
+            });
+            status.textContent = '新增 ' + result.addedCount + ' 个，本篇已收录 ' + (words.size - result.addedCount) + ' 个';
+        } catch (error) {
+            status.textContent = '收藏失败，请重新打开本篇后重试';
+        } finally {
+            button.disabled = false;
         }
     }
 
@@ -17629,6 +19850,16 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 const settingsButton = document.getElementById('settings-btn');
                 toolsHost.insertBefore(group, settingsButton?.parentNode === toolsHost ? settingsButton : null);
             }
+            const batch = document.createElement('div');
+            batch.className = 'reading-memorize-vocab';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = '将本篇普通高亮加入生词本';
+            const status = document.createElement('span');
+            status.setAttribute('role', 'status');
+            batch.append(button, status);
+            group.after(batch);
+            button.addEventListener('click', () => collectOrdinaryHighlights(button, status));
             group.addEventListener('click', (event) => {
                 const target = event.target instanceof HTMLElement ? event.target : null;
                 if (!target) return;
@@ -18053,7 +20284,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 
     function canEditReadingNotes() {
         if (state.timerLocked) return false;
-        if (isSubmissionUnconfirmed()) return false;
+        if (isSubmissionEditingLocked()) return false;
         const activePracticeCanEdit = Boolean(
             !state.readOnly
             && !state.memorizeMode
@@ -19473,6 +21704,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function navigateToPart(partKey, options = {}) {
+        if (submissionPreparation) return;
         const targetPartKey = PART_ORDER.includes(partKey) ? partKey : '';
         if (!targetPartKey) return;
         const questionId = options.questionId || '';
@@ -19557,7 +21789,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         });
     }
 
-    function attachFloatingNavListeners() {
+    function attachPassageNavListeners() {
         const prevBtn = document.getElementById('float-prev-btn');
         const nextBtn = document.getElementById('float-next-btn');
 
@@ -20181,7 +22413,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         item.dataset.dragBound = '1';
         item.addEventListener('dragstart', (event) => {
-            if (isSubmissionUnconfirmed()) {
+            if (isSubmissionEditingLocked()) {
                 event.preventDefault();
                 return;
             }
@@ -20225,7 +22457,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             item.dataset.answerLabel = normalizedLabel;
             item.setAttribute('draggable', 'true');
             item.addEventListener('click', () => {
-                if (isSubmissionUnconfirmed()) return;
+                if (isSubmissionEditingLocked()) return;
                 clearDropzone(dropzone);
                 updateNavStatuses();
             });
@@ -20368,7 +22600,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 item.classList.remove('option-consumed');
                 // 恢复可用性时需保留当前交互锁：计时器锁定或只读状态下
                 // 不允许重新启用选项，否则可绕过锁定继续作答
-                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionUnconfirmed());
+                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionEditingLocked());
                 item.setAttribute('draggable', interactionLocked ? 'false' : 'true');
                 item.classList.toggle('drag-item-locked', interactionLocked);
             }
@@ -20462,7 +22694,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             target?.classList?.remove('drag-over');
         });
         document.addEventListener('drop', (event) => {
-            if (isSubmissionUnconfirmed()) {
+            if (isSubmissionEditingLocked()) {
                 event.preventDefault();
                 return;
             }
@@ -21100,6 +23332,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 ? selectedTokens.slice()
                 : (assignedToken || answers[normalizedTargetId] || ''),
             expectedToken,
+            answeredCount: assignedToken ? 1 : 0,
             isCorrect: !overSelected
                 && Boolean(assignedToken && expectedToken && areAnswerTokensEquivalent(assignedToken, expectedToken))
         };
@@ -21179,10 +23412,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             let isCorrect = compareAnswers(userAnswer, correctAnswer);
             let weight = questionWeight(correctAnswer, questionGroup);
             let partialCorrectCount = isCorrect ? weight : 0;
+            let answeredCount = splitAnswerTokens(userAnswer).length ? weight : 0;
 
             if (isSplitMultiChoiceGroup) {
                 const splitSelection = resolveSplitMultiChoiceSelection(answers, answerKey, questionGroup, normalizedQuestionId);
                 displayUserAnswer = splitSelection.displayUserAnswer || userAnswer;
+                answeredCount = splitSelection.answeredCount;
                 if (!splitSelection.expectedToken) {
                     isCorrect = null;
                     partialCorrectCount = 0;
@@ -21203,6 +23438,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     && matchedTokens.length === expectedTokens.length
                     && selectedTokens.length === expectedTokens.length;
                 weight = expectedTokens.length || 1;
+                answeredCount = Math.min(weight, selectedTokens.length);
             }
 
             if (!questionTypePerformance[questionType]) {
@@ -21225,6 +23461,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 isCorrect,
                 questionType,
                 partialCorrectCount,
+                answeredCount,
                 weight
             };
             details[questionId] = {
@@ -21234,6 +23471,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 isCorrect,
                 questionType,
                 partialCorrectCount,
+                answeredCount,
                 weight
             };
         });
@@ -21803,7 +24041,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         document.body.classList.toggle('review-readonly-mode', state.readOnly);
         // Pending confirmation locks answer editing without presenting saved results.
         const answerRoot = getPracticeAnswerRoot();
-        if (answerRoot) answerRoot.inert = isSubmissionUnconfirmed();
+        if (answerRoot) answerRoot.inert = isSubmissionEditingLocked();
         if (dom.submitBtn) {
             if (!dom.submitBtn.dataset.defaultLabel) {
                 dom.submitBtn.dataset.defaultLabel = dom.submitBtn.title || 'Submit';
@@ -21838,7 +24076,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     control.disabled = false;
                     return;
                 }
-                control.disabled = state.readOnly || state.timerLocked || isSubmissionUnconfirmed();
+                control.disabled = state.readOnly || state.timerLocked || isSubmissionEditingLocked();
             }
         });
         renderNotesDrawer();
@@ -21848,7 +24086,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function disableDragInteractions() {
-        const locked = Boolean(state.readOnly || state.timerLocked || isSubmissionUnconfirmed());
+        const locked = Boolean(state.readOnly || state.timerLocked || isSubmissionEditingLocked());
         document.querySelectorAll('.drag-item, .draggable-word, .card').forEach((item) => {
             if (!(item instanceof HTMLElement)) return;
             // 如果选项已被使用（option-consumed），始终保持不可拖拽
@@ -21866,6 +24104,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     function enterSubmittedReadOnlyState(reason = 'submit') {
         clearSubmissionAckTimer();
         state.submissionStatus = 'submitted';
+        state.submissionPhase = 'committed';
         state.submitted = true;
         setReadOnlyMode(true, reason);
         disableDragInteractions();
@@ -21905,6 +24144,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         clearSubmissionAckTimer();
         state.submissionStatus = 'draft';
+        state.submissionPhase = ownsPendingSubmission(pendingSubmission) ? 'unconfirmed' : 'draft';
         state.submitted = false;
         syncPrimaryActionButtons();
         return true;
@@ -21927,8 +24167,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             && submission.generation === state.windowSessionGeneration);
     }
 
-    function isSubmissionUnconfirmed() {
-        return ownsPendingSubmission(pendingSubmission) && state.submissionStatus !== 'submitted';
+    function isSubmissionEditingLocked() {
+        return Boolean(restoredFinalization && state.submissionStatus !== 'submitted') || Boolean(submissionPreparation)
+            || (ownsPendingSubmission(pendingSubmission) && state.submissionStatus !== 'submitted');
     }
 
     function settleSubmissionRetry(operation) {
@@ -21946,6 +24187,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     function dispatchPendingSubmission(submission) {
         if (!ownsPendingSubmission(submission) || state.submissionStatus === 'submitted') return false;
         state.submissionStatus = 'submitting';
+        state.submissionPhase = 'handoff';
         state.pendingSubmissionPresentation = submission.presentation;
         setReadOnlyMode(state.readOnly, state.readOnlyReason);
         disableDragInteractions();
@@ -21977,7 +24219,25 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         });
     }
 
-    function beginSubmission(messageType, payload, presentation = null) {
+    function confirmRestoredFinalization() {
+        if (!restoredFinalization || state.submissionStatus === 'submitting' || state.submitted) return;
+        const owner = restoredFinalization;
+        state.submissionStatus = 'submitting';
+        syncPrimaryActionButtons();
+        postMessage('SIMULATION_SUBMIT', { recoverFinalization: true, suiteSessionId: state.suiteSessionId,
+            submissionId: owner.submissionId, operationId: owner.operationId });
+        clearSubmissionAckTimer();
+        state.submissionAckTimer = setTimeout(() => {
+            if (restoredFinalization !== owner || state.submitted) return;
+            state.submissionStatus = 'draft';
+            state.submissionPhase = 'unconfirmed';
+            syncPrimaryActionButtons();
+            readingFailure('PRACTICE_CHANNEL_TIMEOUT', 'submit', new Error('Recovery acknowledgement timed out'), 'unconfirmed');
+        }, submissionAckTimeoutMs);
+    }
+
+    function beginSubmission(messageType, payload, presentation = null, timingOwner = null) {
+        if (submissionPreparation && submissionPreparation !== timingOwner) return false;
         if (state.submissionStatus === 'submitting' || state.submissionStatus === 'submitted') {
             return false;
         }
@@ -21991,7 +24251,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             generation: state.windowSessionGeneration, type: messageType,
             finalSuiteSubmission: Boolean(state.simulationMode && state.simulationCtx?.isLast && state.suiteSessionId),
             operationId: `practice-complete:${state.examId}:${state.sessionId || 'session'}:${state.submissionId}`,
-            payload: JSON.parse(JSON.stringify(payload || {})), presentation };
+            payload: freezeSubmissionValue(JSON.parse(JSON.stringify(payload || {}))), presentation, timingOwner };
+        submissionPreparation = null;
         return dispatchPendingSubmission(pendingSubmission);
     }
 
@@ -22199,7 +24460,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                         reviewMode: state.reviewMode,
                         timerLocked: state.timerLocked,
                         submissionStatus: state.submissionStatus,
-                        submissionEditingLocked: isSubmissionUnconfirmed(),
+                        submissionPhase: state.submissionPhase,
+                        submissionEditingLocked: isSubmissionEditingLocked(),
                         submissionId: state.submissionId,
                         parentOrigin: state.parentOrigin,
                         parentOriginIsOpaque: state.parentOriginIsOpaque,
@@ -22279,7 +24541,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     function canClearDraftAnswers() {
         return Boolean(
             state.submissionStatus === 'draft'
-            && !isSubmissionUnconfirmed()
+            && !isSubmissionEditingLocked()
             && !state.readOnly
             && !state.submitted
             && !state.reviewMode
@@ -22335,12 +24597,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             }
         };
 
-        if (isSubmissionUnconfirmed()) {
+        if (isSubmissionEditingLocked()) {
             if (dom.submitBtn) {
                 dom.submitBtn.style.display = '';
                 dom.submitBtn.setAttribute('type', 'button');
-                setSubmitLabel(state.submissionStatus === 'submitting' ? '正在确认保存' : '确认上次提交');
-                dom.submitBtn.disabled = state.submissionStatus === 'submitting';
+                setSubmitLabel(submissionPreparation ? '正在保存作答' : (state.submissionStatus === 'submitting' ? '正在确认保存' : restoredFinalization ? '恢复并确认提交' : '确认上次提交'));
+                dom.submitBtn.disabled = Boolean(submissionPreparation) || state.submissionStatus === 'submitting';
             }
             if (dom.resetBtn) dom.resetBtn.style.display = 'none';
             return;
@@ -22474,12 +24736,16 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function resetToAnsweringPresentation() {
+        if (isSubmissionEditingLocked()) return;
+        readingTimingController?.releaseSubmission(pendingSubmission?.timingOwner);
         settleSubmissionRetry('unconfirmed');
         pendingSubmission = null;
+        restoredFinalization = null;
         clearSubmissionAckTimer();
         state.lastResults = null;
         state.submitted = false;
         state.submissionStatus = 'draft';
+        state.submissionPhase = 'draft';
         state.submissionId = '';
         state.pendingSubmissionPresentation = null;
         state.submittedRecordId = '';
@@ -22904,6 +25170,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     function restartInitHandshake() {
         settleSubmissionRetry('unconfirmed');
         pendingSubmission = null;
+        restoredFinalization = null;
         clearSubmissionAckTimer();
         state.submissionStatus = 'draft';
         state.submissionId = '';
@@ -23084,7 +25351,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 
     function canSyncReadingDraft() {
         return Boolean(
-            !state.simulationMode
+            !isSubmissionEditingLocked()
+            && !state.simulationMode
             && !state.reviewMode
             && !state.readOnly
             && !state.timerLocked
@@ -23161,6 +25429,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function syncSimulationDraftSnapshot(reason = 'periodic') {
+        if (isSubmissionEditingLocked()) return;
         if (state.timerLocked) return;
         const isSuiteReviewAnnotation = Boolean(
             state.suiteReviewMode
@@ -23197,7 +25466,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 
     function refreshSimulationDraftSyncLifecycle() {
         const shouldSync = Boolean(
-            state.simulationMode
+            !isSubmissionEditingLocked()
+            && state.simulationMode
             && state.simulationContextReady
             && !state.readOnly
             && state.suiteSessionId
@@ -23215,7 +25485,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         syncSimulationDraftSnapshot('activate');
     }
 
-    function applyDraftToDom(draft) {
+    function applyDraftToDom(draft, options = {}) {
+        if (isSubmissionEditingLocked() && !options.presentationOnly) return;
         if (!draft || typeof draft !== 'object') {
             return;
         }
@@ -23425,7 +25696,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             if (item.dataset.consumed || item.classList.contains('option-consumed')) {
                 delete item.dataset.consumed;
                 item.classList.remove('option-consumed');
-                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionUnconfirmed());
+                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionEditingLocked());
                 item.setAttribute('draggable', interactionLocked ? 'false' : 'true');
             }
         });
@@ -23454,6 +25725,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function dispatchSimulationNavigate(direction, submissionSnapshot = null, options = {}) {
+        if (submissionPreparation || (isSubmissionEditingLocked() && !state.suite?.inline)) return;
         if (!state.simulationMode || !state.simulationCtx || state.readOnly) {
             return;
         }
@@ -23516,7 +25788,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             handleExitClick();
             return;
         }
-        if (state.readOnly || state.submissionStatus !== 'draft' || state.timingSubmitPending) {
+        if (restoredFinalization) { confirmRestoredFinalization(); return; }
+        if (state.readOnly || state.submissionStatus !== 'draft' || submissionPreparation || state.suite.activating) {
             return;
         }
         if (ownsPendingSubmission(pendingSubmission)) {
@@ -23525,30 +25798,74 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             dispatchPendingSubmission(pendingSubmission);
             return;
         }
-        state.timingSubmitPending = true;
+        // Accept answers, annotations and elapsed time in one synchronous turn.
+        // Only acknowledged timing is attached after the asynchronous barrier.
+        flushActiveNoteFromEditor();
+        const acceptedDraft = freezeSubmissionValue(JSON.parse(JSON.stringify(state.suite?.inline
+            ? buildInlineSuiteSubmissionSnapshot()
+            : buildSubmissionSnapshot())));
+        const submissionSnapshot = { ...acceptedDraft,
+            ...(acceptedDraft.suiteEntries ? { suiteEntries: acceptedDraft.suiteEntries.map(entry => ({ ...entry })) } : {}) };
+        if (state.simulationMode) syncSimulationDraftSnapshot('submit');
+        else syncReadingDraftSnapshot('submit');
+        const activeSlot = state.suite?.inline ? getActiveSuiteSlot() : null;
+        const results = freezeSubmissionValue(JSON.parse(JSON.stringify(activeSlot?.lastResults || submissionSnapshot.results)));
+        const highlightSnapshot = state.suite?.inline
+            ? JSON.parse(JSON.stringify(activeSlot?.draft?.highlights || []))
+            : submissionSnapshot.highlights;
+        const identity = [state.sessionId, state.suiteSessionId, state.examId, state.libraryConfigurationId,
+            state.parentWindow, state.windowSessionToken, state.windowSessionGeneration];
+        const preparation = { isCurrent: () => submissionPreparation === preparation
+            && identity.every((value, index) => value === [state.sessionId, state.suiteSessionId, state.examId,
+                state.libraryConfigurationId, state.parentWindow, state.windowSessionToken, state.windowSessionGeneration][index]) };
+        submissionPreparation = preparation;
+        state.submissionPhase = 'freezing';
+        setReadOnlyMode(state.readOnly, state.readOnlyReason);
+        disableDragInteractions();
         try {
             const passages = state.suite?.inline ? state.suite.sequence.map((entry, sequenceIndex) => {
                 const slot = getSuiteSlot(entry.examId);
                 return { context: { ...readingTimingContext(), examId: entry.examId, sequenceIndex,
                     dataset: slot?.dataset }, draft: slot?.draft };
-            }) : [];
-            await readingTimingController?.freezeAll(passages);
+            }) : [{ context: readingTimingContext(), draft: collectCurrentDraft() }];
+            if (!readingTimingController && global.ReadingTimingController) {
+                readingTimingController = new global.ReadingTimingController(readingTimingContext);
+            }
+            const frozen = await readingTimingController?.freezeAll(passages, preparation);
+            if (!preparation.isCurrent()) return;
+            if (readingTimingController) {
+                const snapshots = new Map(frozen.map(value => [value.key, value.snapshot]));
+                passages.forEach((passage, index) => {
+                    const snapshot = snapshots.get(readingTimingController.key(passage.context));
+                    if (!snapshot) throw new Error('Required Reading timing snapshot is missing');
+                    if (state.suite?.inline) submissionSnapshot.suiteEntries[index].readingTiming = snapshot;
+                    else submissionSnapshot.readingTiming = snapshot;
+                });
+            }
+            state.submissionPhase = 'persisted';
         } catch (error) {
-            readingFailure('RECOVERY_SAVE_FAILED', 'save-draft', error);
+            if (!preparation.isCurrent()) return;
+            submissionPreparation = null;
+            readingTimingController?.releaseSubmission(preparation);
+            state.submissionPhase = 'failed';
+            readingFailure('RECOVERY_SAVE_FAILED', 'save-draft', error, 'not-committed');
             global.alert?.('计时保存失败，请稍后重试提交。作答仍然保留。');
             return;
-        } finally { state.timingSubmitPending = false; }
-        const submissionSnapshot = state.suite?.inline
-            ? buildInlineSuiteSubmissionSnapshot()
-            : buildSubmissionSnapshot();
-        if (state.simulationMode) {
-            syncSimulationDraftSnapshot('submit');
+        } finally {
+            if (!preparation.isCurrent()) {
+                if (submissionPreparation === preparation) submissionPreparation = null;
+                readingTimingController?.releaseSubmission(preparation);
+                // Failed or canceled preparation has drained its saves. Restore
+                // the current registration without unlocking a newer submission.
+                if (!isSubmissionEditingLocked()) {
+                    setReadOnlyMode(state.readOnly, state.readOnlyReason);
+                    disableDragInteractions();
+                    refreshReadingDraftSyncLifecycle();
+                    activateReadingTiming(state.suite?.inline ? getActiveSuiteSlot()?.draft : collectCurrentDraft()).catch(() => {});
+                }
+            }
         }
-        const activeSlot = state.suite?.inline ? getActiveSuiteSlot() : null;
-        const results = activeSlot?.lastResults || submissionSnapshot.results;
-        const highlightSnapshot = state.suite?.inline
-            ? (Array.isArray(activeSlot?.draft?.highlights) ? activeSlot.draft.highlights : [])
-            : (Array.isArray(submissionSnapshot.highlights) ? submissionSnapshot.highlights : []);
+        freezeSubmissionValue(submissionSnapshot);
         const postedResults = submissionSnapshot.results || results;
         if (activeSlot) {
             activeSlot.lastResults = results;
@@ -23574,9 +25891,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 practiceMode: state.suiteSessionId ? 'suite' : 'single',
                 renderMode: 'unified-reading',
                 dataKey: state.dataKey,
-                markedQuestions: (typeof global.getPracticeMarkedQuestions === 'function')
-                    ? global.getPracticeMarkedQuestions()
-                    : normalizeMarkedQuestions(submissionSnapshot.markedQuestions)
+                markedQuestions: normalizeMarkedQuestions(submissionSnapshot.markedQuestions)
             },
             answers: submissionSnapshot.answers || {},
             highlights: Array.isArray(submissionSnapshot.highlights) ? submissionSnapshot.highlights : [],
@@ -23591,10 +25906,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         } : {}, postedResults), {
             results,
             highlights: highlightSnapshot
-        });
+        }, preparation);
     }
 
     function handleReset() {
+        if (isSubmissionEditingLocked()) return;
         if (state.memorizeMode) {
             requestNormalPracticeRestart('memorize-start-test');
             return;
@@ -23669,6 +25985,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (document.body && document.body.dataset) {
             document.body.dataset.suiteMode = isSuiteMode ? 'true' : 'false';
         }
+        syncPassageNavDisplay();
         const candidateId = document.getElementById('candidate-id');
         if (candidateId) {
             const candidateCode = resolveReadingCandidateCode();
@@ -23690,6 +26007,10 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     async function initializeInlineSimulationSuite(data = {}, options = {}) {
+        const recoveryOwner = data.finalization?.operationId === restoredFinalization?.operationId ? restoredFinalization : null;
+        if (isSubmissionEditingLocked() && !recoveryOwner) return false;
+        const sessionId = state.sessionId;
+        const suiteSessionId = state.suiteSessionId;
         const sequence = Array.isArray(data && data.suiteSequence) ? data.suiteSequence : [];
         if (!sequence.length) {
             return false;
@@ -23700,9 +26021,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (flowMode && flowMode !== 'simulation') {
             return false;
         }
-        await ensureSuiteDatasets(sequence);
+        await ensureSuiteDatasets(sequence, recoveryOwner);
+        if ((isSubmissionEditingLocked() && (!recoveryOwner || restoredFinalization !== recoveryOwner))
+            || state.sessionId !== sessionId || state.suiteSessionId !== suiteSessionId) return false;
         captureInlineSuiteDraftBeforeReinit('reinit');
-        mergeSuiteDraftPayload(data || {});
+        mergeSuiteDraftPayload(data || {}, recoveryOwner);
         const targetExamId = resolveSuiteTargetExamId(data || {}, options);
         if (!targetExamId) {
             return false;
@@ -23758,6 +26081,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 && normalizeWindowSessionToken(data.windowSessionToken) === state.windowSessionToken) {
                 return;
             }
+            // Same-attempt initialization/checkpoints cannot replace an accepted
+            // draft. A new host registration invalidates any pre-handoff work.
+            if (isSubmissionEditingLocked() && data.sessionId === state.sessionId
+                && normalizeWindowSessionToken(data.windowSessionToken) === state.windowSessionToken) return;
+            if (submissionPreparation) {
+                submissionPreparation = null;
+                state.submissionPhase = 'draft';
+            }
             if (pendingSubmission && normalizeWindowSessionToken(data.windowSessionToken) !== state.windowSessionToken) {
                 settleSubmissionRetry('unconfirmed');
                 pendingSubmission = { ...pendingSubmission, token: normalizeWindowSessionToken(data.windowSessionToken),
@@ -23769,6 +26100,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 state.examId = incomingExamId;
             }
             if (data.sessionId && state.sessionId && String(data.sessionId) !== String(state.sessionId)) {
+                readingTimingController?.releaseSubmission(pendingSubmission?.timingOwner);
+                submissionPreparation = null;
                 settleSubmissionRetry('unconfirmed');
                 pendingSubmission = null;
                 clearSubmissionAckTimer();
@@ -23785,6 +26118,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             if (data.suiteSessionId) {
                 state.suiteSessionId = data.suiteSessionId;
             }
+            restoredFinalization = data.finalization?.operationId === `practice-suite:${state.suiteSessionId}:finalize`
+                ? { ...data.finalization } : null;
+            if (restoredFinalization) state.submissionPhase = 'unconfirmed';
             connectReadingDiagnostics(data);
             applyPracticeMode(data.practiceMode || data.mode || '');
             const initTimerAnchorMs = Number(data.suiteTimerAnchorMs ?? data.globalTimerAnchorMs);
@@ -23892,6 +26228,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (!isTrustedHostMessage(event, payload, data)) {
             return;
         }
+        if (isSubmissionEditingLocked() && ['REPLAY_PRACTICE_RECORD', 'REVIEW_CONTEXT', 'SUITE_NAVIGATE'].includes(type)) return;
         if (type === 'REPLAY_PRACTICE_RECORD') {
             const replaySignature = buildReplaySignature(data || {});
             if (replaySignature && replaySignature === state.lastReplaySignature) {
@@ -23918,11 +26255,16 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 restoreDraftSubmissionState(String(data.submissionId || ''));
                 settleSubmissionRetry(operation);
                 if (operation === 'not-committed') {
+                    readingTimingController?.releaseSubmission(submission.timingOwner);
                     pendingSubmission = null;
                     state.submissionId = '';
                     state.pendingSubmissionPresentation = null;
+                    state.submissionPhase = 'failed';
                     setReadOnlyMode(false);
                     disableDragInteractions();
+                    // Pending read-only navigation may have changed the visible
+                    // passage while timing remained attached to the submitted one.
+                    activateReadingTiming(state.suite?.inline ? getActiveSuiteSlot()?.draft : collectCurrentDraft()).catch(() => {});
                 }
                 reportSubmissionFailure(Object.assign(new Error('Host could not confirm submission'), { name: 'AppDataError', code: data.errorCode }),
                     'PRACTICE_SAVE_FAILED', operation, submission);
@@ -23964,7 +26306,25 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             global.location.href = data.url;
             return;
         }
+        if (type === 'SUITE_RECOVERY_OUTCOME') {
+            if (!restoredFinalization || state.submissionStatus === 'submitted' || !shouldAcceptWindowSessionMessage(data, sourceWindow)
+                || data.suiteSessionId !== state.suiteSessionId || data.operationId !== restoredFinalization.operationId
+                || data.submissionId !== restoredFinalization.submissionId) return;
+            clearSubmissionAckTimer();
+            if (data.operation === 'committed') {
+                enterSubmittedReadOnlyState('simulation-final-submit');
+                readingStep('storage-confirmed', 'succeeded');
+            } else {
+                state.submissionStatus = 'draft';
+                state.submissionPhase = 'unconfirmed';
+                syncPrimaryActionButtons();
+                readingFailure('PRACTICE_SAVE_FAILED', 'submit', new Error('Suite recovery remains pending'),
+                    data.operation === 'not-committed' ? 'not-committed' : 'unconfirmed');
+            }
+            return;
+        }
         if (type === 'SIMULATION_CONTEXT') {
+            if (isSubmissionEditingLocked()) return;
             if (!shouldAcceptWindowSessionMessage(data, sourceWindow)) {
                 return;
             }
@@ -24142,6 +26502,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 
     function attachPracticeTimerBridge() {
         global.addEventListener(PRACTICE_TIMER_EVENT, (event) => {
+            if (isSubmissionEditingLocked()) return;
             const detail = event && event.detail && typeof event.detail === 'object'
                 ? event.detail
                 : null;
@@ -24181,7 +26542,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         updateRedesignedSubHeader();
         buildQuestionNav();
         attachNavListeners();
-        attachFloatingNavListeners();
+        attachPassageNavListeners();
         attachMemorizeLocatorListeners();
         attachDragDrop();
         attachPaneResizer();
@@ -24239,6 +26600,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     "js/presentation/message-center.js",
     "js/data/practiceRecordSource.js",
     "js/data/v2/dataCatalog.js",
+    "js/data/v2/syncModel.js",
     "js/data/v2/dataKernel.js",
     "js/core/vocabScheduler.js",
     "js/core/practiceReviewScheduler.js",
@@ -24246,6 +26608,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     "js/services/readingTiming.js",
     "js/data/v2/readingViewCache.js",
     "js/data/v2/appData.js",
+    "js/services/syncFolderAdapter.js",
+    "js/services/syncService.js",
     "js/runtime/readingExamRegistry.js",
     "js/runtime/readingExplanationRegistry.js",
     "js/runtime/readingHighlightShared.js",
@@ -24254,6 +26618,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     "js/runtime/dictionaryLoader.js",
     "js/runtime/reviewHighlightDictionary.js",
     "js/utils/practiceTimerPreferences.js",
+    "js/utils/wordPronunciation.js",
     "js/components/readingVocabContent.js",
     "js/components/readingVocabAnchors.js",
     "js/components/readingVocabReader.js",

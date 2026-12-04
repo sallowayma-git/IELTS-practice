@@ -1314,6 +1314,1178 @@
 })();
 
 
+/* ===== js/utils/answerMatchCore.js ===== */
+(function initAnswerMatchCore(global) {
+    'use strict';
+
+    const BOOLEAN_SYNONYMS = new Map([
+        ['true', 'true'],
+        ['t', 'true'],
+        ['yes', 'true'],
+        ['y', 'true'],
+        ['false', 'false'],
+        ['f', 'false'],
+        ['no', 'false'],
+        ['n', 'false']
+    ]);
+
+    const NOT_GIVEN_SYNONYMS = new Map([
+        ['ng', 'not given'],
+        ['notgiven', 'not given'],
+        ['not-given', 'not given']
+    ]);
+
+    function normalizeToken(value) {
+        if (value == null) {
+            return '';
+        }
+        const cleaned = String(value)
+            .replace(/[“”]/g, '"')
+            .replace(/[‘’]/g, "'")
+            .replace(/[‐‑‒–—]/g, '-')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/^[\s"'`()[\]{}<>.,;:!?]+|[\s"'`()[\]{}<>.,;:!?]+$/g, '');
+        if (!cleaned) {
+            return '';
+        }
+
+        const lowered = cleaned.toLowerCase();
+        if (BOOLEAN_SYNONYMS.has(lowered)) {
+            return BOOLEAN_SYNONYMS.get(lowered);
+        }
+        if (NOT_GIVEN_SYNONYMS.has(lowered)) {
+            return NOT_GIVEN_SYNONYMS.get(lowered);
+        }
+        if (/^[a-z]$/i.test(cleaned)) {
+            return cleaned.toUpperCase();
+        }
+        const leadingOption = cleaned.match(/^([A-Za-z])[.)]\s+/);
+        if (leadingOption && cleaned.length > 2) {
+            return leadingOption[1].toUpperCase();
+        }
+        return cleaned;
+    }
+
+    function normalizeLooseToken(value) {
+        return String(value == null ? '' : value)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '');
+    }
+
+    function splitAnswerTokens(value) {
+        if (Array.isArray(value)) {
+            return value
+                .map((entry) => normalizeToken(entry))
+                .filter(Boolean);
+        }
+
+        const raw = String(value == null ? '' : value)
+            .replace(/[“”]/g, '"')
+            .replace(/[‘’]/g, "'")
+            .replace(/[‐‑‒–—]/g, '-')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!raw) {
+            return [];
+        }
+
+        if (/^[A-Za-z](?:\s*[,/;，、]\s*[A-Za-z])+$/.test(raw)) {
+            return raw
+                .split(/[,/;，、]/)
+                .map((entry) => normalizeToken(entry))
+                .filter(Boolean);
+        }
+
+        if (/^[A-Za-z](?:\s+[A-Za-z])+$/.test(raw)) {
+            return raw
+                .split(/\s+/)
+                .map((entry) => normalizeToken(entry))
+                .filter(Boolean);
+        }
+
+        const normalized = normalizeToken(raw);
+        if (!normalized) {
+            return [];
+        }
+        return [normalized];
+    }
+
+    function areTokensEquivalent(left, right) {
+        const normalizedLeft = normalizeToken(left);
+        const normalizedRight = normalizeToken(right);
+        if (!normalizedLeft || !normalizedRight) {
+            return false;
+        }
+        if (normalizedLeft === normalizedRight) {
+            return true;
+        }
+        if (/^[A-Z]$/.test(normalizedLeft) || /^[A-Z]$/.test(normalizedRight)) {
+            return false;
+        }
+        return normalizeLooseToken(normalizedLeft) === normalizeLooseToken(normalizedRight);
+    }
+
+    function compareTokenSets(leftValues, rightValues) {
+        const left = Array.from(new Set((leftValues || []).map((entry) => normalizeToken(entry)).filter(Boolean)));
+        const right = Array.from(new Set((rightValues || []).map((entry) => normalizeToken(entry)).filter(Boolean)));
+        if (left.length !== right.length) {
+            return false;
+        }
+        return left.every((leftItem) => right.some((rightItem) => areTokensEquivalent(leftItem, rightItem)));
+    }
+
+    function compareAnswers(userAnswer, correctAnswer) {
+        const expected = splitAnswerTokens(correctAnswer);
+        let actual = splitAnswerTokens(userAnswer);
+
+        if (
+            expected.length === 1
+            && /^[A-Z]$/.test(expected[0])
+            && actual.length === 1
+            && !/^[A-Z]$/.test(actual[0])
+            && typeof userAnswer === 'string'
+        ) {
+            const labeledOption = userAnswer.trim().match(/^([A-Z])\s+\S/);
+            if (labeledOption) {
+                actual = [labeledOption[1]];
+            }
+        }
+
+        if (expected.length === 0 && actual.length === 0) {
+            return null;
+        }
+        if (expected.length === 0 || actual.length === 0) {
+            return false;
+        }
+
+        if (Array.isArray(correctAnswer)) {
+            if (actual.length === 1) {
+                return expected.some((token) => areTokensEquivalent(token, actual[0]));
+            }
+            return compareTokenSets(expected, actual);
+        }
+
+        if (expected.length > 1 || actual.length > 1) {
+            return compareTokenSets(expected, actual);
+        }
+        return areTokensEquivalent(expected[0], actual[0]);
+    }
+
+    function ensureAnswerMatchCoreReady(options = {}) {
+        const targetGlobal = options && options.global && typeof options.global === 'object'
+            ? options.global
+            : global;
+        const timeoutMs = Number.isFinite(Number(options.timeoutMs))
+            ? Math.max(0, Number(options.timeoutMs))
+            : 4500;
+        const pollMs = Number.isFinite(Number(options.pollMs))
+            ? Math.max(10, Number(options.pollMs))
+            : 40;
+
+        return new Promise((resolve) => {
+            const isReady = () => !!(
+                targetGlobal
+                && targetGlobal.AnswerMatchCore
+                && typeof targetGlobal.AnswerMatchCore.compareAnswers === 'function'
+            );
+            if (isReady()) {
+                resolve(true);
+                return;
+            }
+            let settled = false;
+            const finish = (ready) => {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                clearInterval(intervalId);
+                clearTimeout(timeoutId);
+                resolve(Boolean(ready));
+            };
+            const intervalId = setInterval(() => {
+                if (isReady()) {
+                    finish(true);
+                }
+            }, pollMs);
+            const timeoutId = setTimeout(() => {
+                finish(isReady());
+            }, timeoutMs);
+        });
+    }
+
+    const api = {
+        normalizeToken,
+        splitAnswerTokens,
+        areTokensEquivalent,
+        compareTokenSets,
+        compareAnswers,
+        ensureReady: ensureAnswerMatchCoreReady
+    };
+
+    global.AnswerMatchCore = api;
+    global.ensureAnswerMatchCoreReady = ensureAnswerMatchCoreReady;
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = api;
+    }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===== js/utils/answerComparisonUtils.js ===== */
+(function(global) {
+    'use strict';
+
+    const MAX_QUESTION_NUMBER = 200;
+    const NOISE_KEYS = new Set([
+        'playback-speed',
+        'playbackspeed',
+        'volume-slider',
+        'volumeslider',
+        'audio-volume',
+        'audiocurrenttime',
+        'audio-duration',
+        'audioduration',
+        'settings',
+        'lastfocuselement',
+        'sessionid',
+        'examid',
+        'nextexamid',
+        'previousexamid',
+        'folder',
+        'source',
+        'result',
+        'metadata',
+        'practicesettings'
+    ]);
+    const NOISE_PATTERNS = [
+        /playback/i,
+        /volume/i,
+        /slider/i,
+        /speed/i,
+        /audio/i,
+        /duration/i,
+        /config/i
+    ];
+    const NO_ANSWER_MARKERS = new Set([
+        'no answer',
+        '未作答',
+        'none',
+        'n/a',
+        'null',
+        'undefined',
+        'no-answer'
+    ]);
+    function getAnswerMatchCore() {
+        const core = global.AnswerMatchCore;
+        if (!core || typeof core !== 'object') {
+            return null;
+        }
+        return core;
+    }
+
+    function getPracticeCoreContracts() {
+        const core = global.PracticeCore;
+        return core && core.contracts && typeof core.contracts === 'object'
+            ? core.contracts
+            : null;
+    }
+
+    function toStringKey(value) {
+        if (value == null) {
+            return '';
+        }
+        return String(value).trim();
+    }
+
+    function normalizeKey(rawKey) {
+        const original = toStringKey(rawKey);
+        if (!original) {
+            return { canonicalKey: null, questionNumber: null, originalKey: original };
+        }
+
+        const separator = original.lastIndexOf('::');
+        if (separator >= 0) {
+            const scope = original.slice(0, separator);
+            const question = normalizeKey(original.slice(separator + 2));
+            return { ...question, originalKey: original, sourceEntryKey: scope,
+                canonicalKey: question.canonicalKey ? `${scope}::${question.canonicalKey}` : null };
+        }
+
+        const lowered = original.toLowerCase();
+
+        // 处理范围题号（如 q21-22 或 21-22），保留完整键用于展示
+        const rangeMatch = lowered.match(/^q?(\d+)\s*-\s*(\d+)$/);
+        if (rangeMatch) {
+            const start = parseInt(rangeMatch[1], 10);
+            const end = parseInt(rangeMatch[2], 10);
+            const canonicalKey = `q${start}-${end}`;
+            return {
+                canonicalKey,
+                questionNumber: Number.isFinite(start) ? start : null,
+                originalKey: original,
+                rangeLabel: `${start}-${end}`
+            };
+        }
+
+        let preferredDigits = null;
+        try {
+            const qDigitPattern = /(?:^|[^a-z0-9])q(\d{1,4})/g;
+            let match = null;
+            while ((match = qDigitPattern.exec(lowered)) !== null) {
+                preferredDigits = match[1];
+            }
+        } catch (_) {
+            preferredDigits = null;
+        }
+
+        const digitMatch = preferredDigits
+            ? [null, preferredDigits]
+            : lowered.match(/(\d{1,4})/);
+        let questionNumber = null;
+        let canonicalKey = lowered;
+
+        if (digitMatch) {
+            questionNumber = parseInt(digitMatch[1], 10);
+            if (Number.isFinite(questionNumber)) {
+                canonicalKey = `q${questionNumber}`;
+            } else {
+                questionNumber = null;
+            }
+        } else if (/^q[a-z]+$/.test(lowered)) {
+            canonicalKey = lowered;
+        } else if (/^[a-z]$/.test(lowered)) {
+            canonicalKey = `q${lowered}`;
+        } else if (lowered.startsWith('question')) {
+            const numeric = lowered.replace(/question/i, '').trim();
+            if (numeric) {
+                return normalizeKey(numeric);
+            }
+        }
+
+        return { canonicalKey, questionNumber, originalKey: original };
+    }
+
+    function isNoiseKey(canonicalKey, questionNumber) {
+        if (!canonicalKey) {
+            return true;
+        }
+        canonicalKey = canonicalKey.split('::').pop();
+
+        if (NOISE_KEYS.has(canonicalKey)) {
+            return true;
+        }
+
+        for (const pattern of NOISE_PATTERNS) {
+            if (pattern.test(canonicalKey)) {
+                return true;
+            }
+        }
+
+        if (questionNumber != null) {
+            if (!Number.isFinite(questionNumber) || questionNumber <= 0 || questionNumber > MAX_QUESTION_NUMBER) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    function normalizeForComparison(value) {
+        if (value == null) {
+            return { display: null, normalized: null };
+        }
+
+        if (Array.isArray(value)) {
+            const joined = value
+                .map(item => toStringKey(item))
+                .filter(Boolean)
+                .join(', ');
+            return normalizeForComparison(joined);
+        }
+
+        if (typeof value === 'object') {
+            if (value.answer != null) {
+                return normalizeForComparison(value.answer);
+            }
+            if (value.value != null) {
+                return normalizeForComparison(value.value);
+            }
+            // 无法提取有效值的对象，返回null
+            return { display: null, normalized: null };
+        }
+
+        const str = toStringKey(value);
+        if (!str) {
+            return { display: null, normalized: null };
+        }
+
+        const collapsed = str.replace(/\s+/g, ' ').trim();
+
+        // 过滤 [object Object] 这样的无效字符串
+        if (/^\[object\s/i.test(collapsed)) {
+            return { display: null, normalized: null };
+        }
+
+        const lowered = collapsed.toLowerCase();
+
+        if (NO_ANSWER_MARKERS.has(lowered)) {
+            return { display: null, normalized: null };
+        }
+
+        const core = getAnswerMatchCore();
+        if (core && typeof core.splitAnswerTokens === 'function') {
+            const tokens = core.splitAnswerTokens(collapsed);
+            if (!Array.isArray(tokens) || !tokens.length) {
+                return { display: null, normalized: null };
+            }
+            if (tokens.length === 1) {
+                const normalizedText = String(tokens[0]);
+                return { display: normalizedText, normalized: normalizedText };
+            }
+            return { display: tokens.join(', '), normalized: tokens.slice() };
+        }
+        if (core && typeof core.normalizeToken === 'function') {
+            const normalized = core.normalizeToken(collapsed);
+            if (!normalized) {
+                return { display: null, normalized: null };
+            }
+            const normalizedText = String(normalized);
+            return { display: normalizedText, normalized: normalizedText };
+        }
+
+        return { display: collapsed, normalized: lowered };
+    }
+
+    function answersMatch(userInfo, correctInfo) {
+        if (!userInfo || !correctInfo) {
+            return null;
+        }
+
+        if (userInfo.normalized == null && correctInfo.normalized == null) {
+            return null;
+        }
+
+        if (userInfo.normalized == null) {
+            return false;
+        }
+
+        if (correctInfo.normalized == null) {
+            return null;
+        }
+
+        const core = getAnswerMatchCore();
+        if (core && typeof core.compareAnswers === 'function') {
+            return core.compareAnswers(userInfo.normalized, correctInfo.normalized) === true;
+        }
+        return String(userInfo.normalized) === String(correctInfo.normalized);
+    }
+
+    function isPlainObject(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function mergeSourceMaps(sources) {
+        const target = {};
+        sources.forEach(source => {
+            if (!isPlainObject(source)) {
+                return;
+            }
+            Object.keys(source).forEach(key => {
+                if (key == null) {
+                    return;
+                }
+                const strKey = String(key).trim();
+                if (!strKey) {
+                    return;
+                }
+                if (target[strKey] == null || target[strKey] === '') {
+                    target[strKey] = source[key];
+                }
+            });
+        });
+        return target;
+    }
+
+    function extractFromComparison(comparison, selector) {
+        if (!comparison || typeof comparison !== 'object') {
+            return {};
+        }
+        const result = {};
+        Object.keys(comparison).forEach(key => {
+            const entry = comparison[key];
+            if (entry && typeof entry === 'object') {
+                const value = selector(entry);
+                if (value != null) {
+                    result[key] = value;
+                }
+            }
+        });
+        return result;
+    }
+
+    function extractFromDetails(details, selector) {
+        if (!details || typeof details !== 'object') {
+            return {};
+        }
+        const result = {};
+        Object.keys(details).forEach(key => {
+            const entry = details[key];
+            if (entry && typeof entry === 'object') {
+                const value = selector(entry);
+                if (value != null) {
+                    result[key] = value;
+                }
+            }
+        });
+        return result;
+    }
+
+    function lookupAnswer(map, keyVariants) {
+        for (const key of keyVariants) {
+            if (key && map[key] != null) {
+                return map[key];
+            }
+        }
+        return null;
+    }
+
+    function matchesAnswerSnapshot(value, answerInfo) {
+        const snapshot = normalizeForComparison(value);
+        const tokens = info => info.normalized == null
+            ? []
+            : [].concat(info.normalized).map(token => String(token).toLowerCase()).sort();
+        // Compare complete snapshots, not grading equivalence (which can accept
+        // one token from an array of alternatives). Selection order is irrelevant.
+        return JSON.stringify(tokens(snapshot)) === JSON.stringify(tokens(answerInfo));
+    }
+
+    function resolveStoredGrade(entry) {
+        let metadata = null;
+        for (const candidate of entry.correctnessCandidates) {
+            if (matchesAnswerSnapshot(candidate.userAnswer ?? candidate.user ?? candidate.answer, entry.userInfo)
+                && matchesAnswerSnapshot(candidate.correctAnswer ?? candidate.correct, entry.correctInfo)) {
+                if (typeof candidate.isCorrect === 'boolean') return candidate;
+                if (!metadata) metadata = candidate;
+            }
+        }
+        return metadata;
+    }
+
+    function alignLetterKeys(entryMap) {
+        const letterKeys = Object.keys(entryMap).filter(key => /^q[a-z]+$/.test(key) && entryMap[key]);
+        if (letterKeys.length === 0) {
+            return;
+        }
+
+        const numericEntries = Object.keys(entryMap)
+            .map(key => ({ key, entry: entryMap[key] }))
+            .filter(item => item.entry && Number.isFinite(item.entry.questionNumber))
+            .sort((a, b) => a.entry.questionNumber - b.entry.questionNumber);
+
+        if (numericEntries.length === 0) {
+            return;
+        }
+
+        const sortedLetterKeys = letterKeys.slice().sort();
+        const requiredLength = sortedLetterKeys.length;
+
+        for (let start = 0; start <= numericEntries.length - requiredLength; start += 1) {
+            const firstNumber = numericEntries[start].entry.questionNumber;
+            const lastNumber = numericEntries[start + requiredLength - 1].entry.questionNumber;
+
+            if (!Number.isFinite(firstNumber) || !Number.isFinite(lastNumber)) {
+                continue;
+            }
+
+            if ((lastNumber - firstNumber + 1) !== requiredLength) {
+                continue;
+            }
+
+            for (let index = 0; index < requiredLength; index += 1) {
+                const letterKey = sortedLetterKeys[index];
+                const numericKey = numericEntries[start + index].key;
+                const letterEntry = entryMap[letterKey];
+                const numericEntry = entryMap[numericKey];
+
+                if (!letterEntry || !numericEntry) {
+                    continue;
+                }
+
+                if (!numericEntry.hasUserAnswer && letterEntry.hasUserAnswer) {
+                    numericEntry.userAnswer = letterEntry.userAnswer;
+                    numericEntry.userInfo = letterEntry.userInfo;
+                    numericEntry.hasUserAnswer = true;
+                }
+
+                if (!numericEntry.hasCorrectAnswer && letterEntry.hasCorrectAnswer) {
+                    numericEntry.correctAnswer = letterEntry.correctAnswer;
+                    numericEntry.correctInfo = letterEntry.correctInfo;
+                    numericEntry.hasCorrectAnswer = true;
+                }
+
+                numericEntry.correctnessCandidates.push(...letterEntry.correctnessCandidates);
+            }
+
+            sortedLetterKeys.forEach(letterKey => {
+                delete entryMap[letterKey];
+            });
+            break;
+        }
+    }
+
+    function finaliseEntry(entry) {
+        const displayNumber = entry.rangeLabel
+            ? entry.rangeLabel
+            : entry.questionNumber != null
+            ? String(entry.questionNumber)
+            : entry.canonicalKey ? entry.canonicalKey.replace(/^q/i, '').toUpperCase() : '';
+
+        const userDisplay = entry.hasUserAnswer ? entry.userAnswer : 'No Answer';
+        const correctDisplay = entry.hasCorrectAnswer ? entry.correctAnswer : 'N/A';
+        // Preserve submission grading only for the final displayed answer snapshot,
+        // including any letter-to-number alignment. Legacy rows still recompute.
+        const storedGrade = resolveStoredGrade(entry);
+        const storedCorrect = entry.hasCorrectAnswer && storedGrade ? storedGrade.isCorrect : null;
+        const recomputedCorrect = answersMatch(entry.userInfo, entry.correctInfo);
+        const isCorrect = typeof storedCorrect === 'boolean'
+            ? storedCorrect
+            : recomputedCorrect;
+
+        const weight = storedGrade && Number.isSafeInteger(storedGrade.weight) && storedGrade.weight > 0
+            ? storedGrade.weight : 1;
+        const partial = entry.hasCorrectAnswer && storedGrade ? storedGrade.partialCorrectCount : null;
+        const partialCorrectCount = Number.isSafeInteger(partial) && partial >= 0 && partial <= weight
+            ? partial : (isCorrect === true ? weight : (isCorrect === false && weight === 1 ? 0 : null));
+        const selected = entry.hasUserAnswer ? [].concat(entry.userInfo.normalized).length : 0;
+        const savedAnswered = storedGrade?.answeredCount;
+        const hasOccupancyEvidence = storedGrade && Object.prototype.hasOwnProperty.call(storedGrade, 'answeredCount');
+        const legacySelectionSet = weight === 1 && (selected > weight || entry.correctnessCandidates.some(candidate => (
+            Array.isArray(candidate.userAnswer ?? candidate.user ?? candidate.answer)
+            && matchesAnswerSnapshot(candidate.userAnswer ?? candidate.user ?? candidate.answer, entry.userInfo)
+            && matchesAnswerSnapshot(candidate.correctAnswer ?? candidate.correct, entry.correctInfo)
+        )));
+        // Shared split-key rows display all selections, not their assigned slot.
+        // Only matching submission occupancy may classify those rows as filled.
+        const answered = Number.isSafeInteger(savedAnswered) && savedAnswered >= 0
+            && savedAnswered <= Math.min(weight, selected) ? savedAnswered
+            : (selected > 0 && (hasOccupancyEvidence || legacySelectionSet) ? null : Math.min(weight, selected));
+        const unanswered = answered === null ? 0 : weight - answered;
+        const credit = partialCorrectCount !== null && (answered === null || partialCorrectCount <= answered)
+            ? partialCorrectCount : null;
+        const incorrect = credit === null || answered === null ? 0 : answered - credit;
+        const scoredCounts = {
+            total: weight, correct: credit ?? 0,
+            incorrect, unanswered, unknown: weight - (credit ?? 0) - incorrect - unanswered
+        };
+
+        return {
+            canonicalKey: entry.canonicalKey,
+            sourceEntryKey: entry.sourceEntryKey,
+            originalKeys: Array.from(entry.originalKeys),
+            questionNumber: entry.questionNumber,
+            displayNumber,
+            userAnswer: userDisplay,
+            correctAnswer: correctDisplay,
+            isCorrect,
+            weight,
+            partialCorrectCount: credit,
+            scoredCounts,
+            hasUserAnswer: entry.hasUserAnswer,
+            hasCorrectAnswer: entry.hasCorrectAnswer
+        };
+    }
+
+    function getNormalizedEntries(record) {
+        if (!record || typeof record !== 'object') {
+            return [];
+        }
+
+        const comparisonSources = [
+            record.answerComparison,
+            record.realData && record.realData.answerComparison
+        ].filter(Boolean);
+
+        const userSources = [
+            extractFromComparison(record.answerComparison, entry => entry.userAnswer ?? entry.user ?? entry.answer),
+            extractFromComparison(record.realData && record.realData.answerComparison, entry => entry.userAnswer ?? entry.user ?? entry.answer),
+            record.answers,
+            record.realData && record.realData.answers,
+            extractFromDetails(record.scoreInfo && record.scoreInfo.details, entry => entry.userAnswer ?? entry.user ?? entry.answer),
+            extractFromDetails(record.realData && record.realData.scoreInfo && record.realData.scoreInfo.details, entry => entry.userAnswer ?? entry.user ?? entry.answer),
+            extractFromDetails(record.answerDetails, entry => entry.userAnswer ?? entry.user ?? entry.answer)
+        ].filter(Boolean);
+
+        const coreContracts = getPracticeCoreContracts();
+        if (!coreContracts || typeof coreContracts.resolveRecordCorrectAnswerMap !== 'function') {
+            throw new Error('AnswerComparisonUtils requires PracticeCore.contracts.resolveRecordCorrectAnswerMap');
+        }
+        const correctMap = coreContracts.resolveRecordCorrectAnswerMap(record);
+
+        const comparisonMap = mergeSourceMaps(comparisonSources);
+        const userMap = mergeSourceMaps(userSources);
+
+        // Keep candidates in source order so missing or stale verdicts cannot hide
+        // a valid boolean in a later source. Display-generated flags are not grades.
+        const correctnessSources = [
+            { entries: record.answerComparison },
+            { entries: record.realData && record.realData.answerComparison },
+            { entries: record.scoreInfo && record.scoreInfo.details, producer: record.scoreInfo && record.scoreInfo.source },
+            { entries: record.realData && record.realData.scoreInfo && record.realData.scoreInfo.details,
+                producer: record.realData && record.realData.scoreInfo && record.realData.scoreInfo.source },
+            { entries: record.answerDetails },
+            { entries: record.realData && record.realData.answerDetails }
+        ];
+        const correctnessMap = new Map();
+        correctnessSources.forEach(({ entries: source, producer }) => {
+            if (!isPlainObject(source)) {
+                return;
+            }
+            Object.entries(source).forEach(([rawKey, candidate]) => {
+                if (!isPlainObject(candidate)
+                    || candidate.isCorrectSource === 'display') {
+                    return;
+                }
+                // Older display enrichment also stored unmarked booleans. Only
+                // weighted grades or details from a submission producer can
+                // override matching; a questionId alone is normalization metadata.
+                const hasGradingEvidence = (Number.isSafeInteger(candidate.weight) && candidate.weight > 0)
+                    || producer === 'unified_reading_page'
+                    || producer === 'listening_record_bridge';
+                if (!hasGradingEvidence) {
+                    return;
+                }
+                const { canonicalKey } = normalizeKey(rawKey);
+                if (!correctnessMap.has(canonicalKey)) {
+                    correctnessMap.set(canonicalKey, []);
+                }
+                correctnessMap.get(canonicalKey).push(candidate);
+            });
+        });
+
+        const allKeys = new Set([
+            ...Object.keys(comparisonMap),
+            ...Object.keys(userMap),
+            ...Object.keys(correctMap)
+        ]);
+
+        const entryMap = {};
+
+        allKeys.forEach(rawKey => {
+            const keyInfo = normalizeKey(rawKey);
+            if (!keyInfo.canonicalKey) {
+                return;
+            }
+            if (isNoiseKey(keyInfo.canonicalKey, keyInfo.questionNumber)) {
+                return;
+            }
+
+            if (!entryMap[keyInfo.canonicalKey]) {
+                entryMap[keyInfo.canonicalKey] = {
+                    canonicalKey: keyInfo.canonicalKey,
+                    sourceEntryKey: keyInfo.sourceEntryKey,
+                    questionNumber: keyInfo.questionNumber,
+                    rangeLabel: keyInfo.rangeLabel || null,
+                    originalKeys: new Set(),
+                    userAnswer: null,
+                    correctAnswer: null,
+                    hasUserAnswer: false,
+                    hasCorrectAnswer: false,
+                    correctnessCandidates: (correctnessMap.get(keyInfo.canonicalKey) || []).slice(),
+                    userInfo: { display: null, normalized: null },
+                    correctInfo: { display: null, normalized: null }
+                };
+            }
+
+            const entry = entryMap[keyInfo.canonicalKey];
+            entry.originalKeys.add(keyInfo.originalKey);
+
+            if (keyInfo.questionNumber != null && entry.questionNumber == null) {
+                entry.questionNumber = keyInfo.questionNumber;
+            }
+            if (keyInfo.rangeLabel && !entry.rangeLabel) {
+                entry.rangeLabel = keyInfo.rangeLabel;
+            }
+
+            const lookupKeys = [
+                keyInfo.originalKey,
+                keyInfo.canonicalKey,
+                !keyInfo.sourceEntryKey && keyInfo.questionNumber != null ? String(keyInfo.questionNumber) : null,
+                !keyInfo.sourceEntryKey && keyInfo.questionNumber != null ? `q${keyInfo.questionNumber}` : null
+            ].filter(Boolean);
+
+            const userValue = lookupAnswer(userMap, lookupKeys);
+            if (!entry.hasUserAnswer && userValue != null) {
+                const userInfo = normalizeForComparison(userValue);
+                if (userInfo.display != null) {
+                    entry.userAnswer = userInfo.display;
+                    entry.hasUserAnswer = true;
+                }
+                entry.userInfo = userInfo;
+            }
+
+            const correctValue = lookupAnswer(correctMap, lookupKeys);
+            if (!entry.hasCorrectAnswer && correctValue != null) {
+                const correctInfo = normalizeForComparison(correctValue);
+                if (correctInfo.display != null) {
+                    entry.correctAnswer = correctInfo.display;
+                    entry.hasCorrectAnswer = true;
+                }
+                entry.correctInfo = correctInfo;
+            }
+
+            if ((!entry.hasUserAnswer || !entry.hasCorrectAnswer) && comparisonMap[keyInfo.originalKey]) {
+                const fromComparison = comparisonMap[keyInfo.originalKey];
+                if (fromComparison && typeof fromComparison === 'object') {
+                    if (!entry.hasUserAnswer && (fromComparison.userAnswer || fromComparison.user || fromComparison.answer)) {
+                        const compUserInfo = normalizeForComparison(fromComparison.userAnswer ?? fromComparison.user ?? fromComparison.answer);
+                        if (compUserInfo.display != null) {
+                            entry.userAnswer = compUserInfo.display;
+                            entry.hasUserAnswer = true;
+                        }
+                        entry.userInfo = compUserInfo;
+                    }
+                    if (!entry.hasCorrectAnswer && (fromComparison.correctAnswer || fromComparison.correct)) {
+                        const compCorrectInfo = normalizeForComparison(fromComparison.correctAnswer ?? fromComparison.correct);
+                        if (compCorrectInfo.display != null) {
+                            entry.correctAnswer = compCorrectInfo.display;
+                            entry.hasCorrectAnswer = true;
+                        }
+                        entry.correctInfo = compCorrectInfo;
+                    }
+                }
+            }
+        });
+
+        alignLetterKeys(entryMap);
+
+        const entries = Object.keys(entryMap)
+            .map(key => entryMap[key])
+            .filter(Boolean);
+
+        const finalEntries = entries.map(finaliseEntry);
+
+        return finalEntries.sort((a, b) => {
+            const aNumber = Number.isFinite(a.questionNumber) ? a.questionNumber : null;
+            const bNumber = Number.isFinite(b.questionNumber) ? b.questionNumber : null;
+
+            if (aNumber != null && bNumber != null) {
+                return aNumber - bNumber;
+            }
+            if (aNumber != null) {
+                return -1;
+            }
+            if (bNumber != null) {
+                return 1;
+            }
+            return a.displayNumber.localeCompare(b.displayNumber, undefined, { sensitivity: 'base' });
+        });
+    }
+
+    function summariseEntries(entries) {
+        if (!Array.isArray(entries) || entries.length === 0) {
+            return {
+                total: 0,
+                correct: 0,
+                incorrect: 0,
+                unanswered: 0,
+                unknown: 0
+            };
+        }
+
+        let correct = 0;
+        let incorrect = 0;
+        let unanswered = 0;
+        let unknown = 0;
+        let total = 0;
+
+        entries.forEach(entry => {
+            if (!entry) {
+                return;
+            }
+            if (entry.scoredCounts) {
+                const counts = entry.scoredCounts;
+                total += counts.total;
+                correct += counts.correct;
+                incorrect += counts.incorrect;
+                unanswered += counts.unanswered;
+                unknown += counts.unknown;
+                return;
+            }
+            total += 1;
+            if (!entry.hasUserAnswer || entry.userAnswer == null || entry.userAnswer === 'No Answer') {
+                unanswered += 1;
+                return;
+            }
+            if (entry.isCorrect === true) {
+                correct += 1;
+            } else if (entry.isCorrect === false) {
+                incorrect += 1;
+            } else {
+                unknown += 1;
+            }
+        });
+
+        return {
+            total,
+            correct,
+            incorrect,
+            unanswered,
+            unknown
+        };
+    }
+
+    function passageIdentity(record, index) {
+        return record.sessionId || record.id || record.examId || record.metadata?.examId || `suite-entry-${index}`;
+    }
+
+    function uniquePassages(record) {
+        const seen = new Set();
+        return (Array.isArray(record?.suiteEntries) ? record.suiteEntries : []).filter((entry, index) => {
+            if (!entry || typeof entry !== 'object') return false;
+            const identity = passageIdentity(entry, index);
+            if (seen.has(identity)) return false;
+            seen.add(identity);
+            return true;
+        });
+    }
+
+    function getRecordEntries(record, normalize = getNormalizedEntries) {
+        const entries = [];
+        const collect = (source, scope = []) => {
+            const passages = uniquePassages(source);
+            if (passages.length) {
+                passages.forEach((passage, index) => collect(passage, [...scope, passageIdentity(passage, index)]));
+                return; // Root suite maps are copies of the passage results.
+            }
+            for (const entry of normalize(source)) {
+                entries.push({ ...entry, sourceEntryKey: JSON.stringify([...scope, entry.sourceEntryKey || '']) });
+            }
+        };
+        if (record && typeof record === 'object') collect(record);
+        const seen = new Set();
+        return entries.filter(entry => {
+            const key = JSON.stringify([entry.sourceEntryKey, entry.canonicalKey || entry.questionId || entry.displayNumber]);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }
+
+    function countValue(value) {
+        if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+        const number = Number(value);
+        return Number.isSafeInteger(number) && number >= 0 ? number : null;
+    }
+
+    function savedCountCandidates(record) {
+        const candidates = [];
+        // AppData captures original evidence before supplying legacy display zeros.
+        if (Object.prototype.hasOwnProperty.call(record, 'browseScore')) {
+            candidates.push([record.browseScore?.earned, record.browseScore?.possible]);
+        } else {
+            candidates.push([record.correctAnswers, record.totalQuestions]);
+        }
+        for (const score of [record.scoreInfo, record.realData?.scoreInfo]) {
+            if (!score || score.source === 'comparison_calculation' || score.source === 'display') continue;
+            candidates.push([score.correct, score.total], [score.correct, score.totalQuestions]);
+        }
+        candidates.push([record.score, record.total]);
+        return candidates;
+    }
+
+    function savedCounts(record, detailTotal) {
+        for (const [earned, possible] of savedCountCandidates(record)) {
+            const correct = countValue(earned);
+            const total = countValue(possible);
+            if (correct !== null && total !== null && correct <= total && (total > 0 || detailTotal === 0)) {
+                return { correct, total };
+            }
+        }
+        return null;
+    }
+
+    // Shared history/export count contract. Aggregate grades never create row verdicts.
+    function resolveRecordCounts(record, entries = null, normalize = getNormalizedEntries) {
+        record = record || {};
+        if (entries === null) entries = getRecordEntries(record, normalize);
+        const detail = summariseEntries(entries);
+        const saved = savedCounts(record, detail.total);
+        if (!saved) {
+            const passages = uniquePassages(record);
+            const grades = passages.map(passage => resolveRecordCounts(passage, null, normalize));
+            if (grades.length) {
+                const sum = field => grades.reduce((value, grade) => value + (grade[field] ?? 0), 0);
+                // Unknown final totals still carry slots established by descendants.
+                // Count that lower bound before filling any parent denominator gap.
+                const knownTotal = sum('minimumTotal');
+                const possible = savedCountCandidates(record).map(([, value]) => countValue(value))
+                    .find(value => value !== null && value >= knownTotal);
+                const total = possible ?? (grades.every(grade => grade.total !== null) ? knownTotal : null);
+                const completeGrade = total !== null && total === knownTotal
+                    && grades.every(grade => grade.correct !== null && grade.total !== null);
+                const correct = completeGrade ? sum('correct') : null;
+                const missed = completeGrade ? total - correct : null;
+                const incorrect = sum('incorrect');
+                const unanswered = sum('unanswered');
+                const unknown = sum('unknown') + (total === null ? 0 : total - knownTotal);
+                // Missing child grades, including empty/unknown-size passages,
+                // must not disappear into a complete subset of flattened rows.
+                const detailStatus = grades.some(grade => grade.detailStatus === 'conflict') ? 'conflict'
+                    : (completeGrade && !unknown && grades.every(grade => grade.detailStatus === 'complete') ? 'complete' : 'partial');
+                return { total, minimumTotal: total ?? knownTotal, correct, missed, incorrect, unanswered, unknown, source: 'passages', detailStatus,
+                    unclassifiedMissed: missed === null ? null : missed - incorrect - unanswered };
+            }
+        }
+        if (saved) {
+            const missed = saved.total - saved.correct;
+            const compatible = detail.total <= saved.total && detail.correct <= saved.correct
+                && detail.incorrect + detail.unanswered <= missed;
+            const incorrect = compatible ? detail.incorrect : 0;
+            const unanswered = compatible ? detail.unanswered : 0;
+            const unknown = compatible ? detail.unknown + saved.total - detail.total : saved.total;
+            return { ...saved, minimumTotal: saved.total, missed, incorrect, unanswered, unknown, source: 'saved',
+                unclassifiedMissed: missed - incorrect - unanswered,
+                detailStatus: !compatible ? 'conflict' : (unknown ? 'partial' : 'complete') };
+        }
+        // Missing saved evidence must also exclude synthesized display totals.
+        const possible = savedCountCandidates(record).map(([, value]) => countValue(value))
+            .find(value => value !== null && value >= detail.total);
+        const total = possible ?? (detail.total || null);
+        const unknown = detail.unknown + (total === null ? 0 : total - detail.total);
+        const complete = total !== null && unknown === 0;
+        return { ...detail, total, minimumTotal: total ?? detail.total, correct: complete ? detail.correct : null,
+            missed: complete ? detail.incorrect + detail.unanswered : null, unknown,
+            unclassifiedMissed: null, source: 'detail', detailStatus: complete ? 'complete' : 'partial' };
+    }
+
+    function inferCategory(record, metadata, examEntry) {
+        if (metadata && metadata.category && metadata.category !== 'Unknown') {
+            return metadata.category;
+        }
+
+        if (record && record.category && record.category !== 'Unknown') {
+            return record.category;
+        }
+
+        if (examEntry && examEntry.category) {
+            return examEntry.category;
+        }
+
+        const candidates = [
+            record && record.examId,
+            metadata && metadata.examId,
+            metadata && metadata.title,
+            metadata && metadata.examTitle,
+            record && record.originalExamId
+        ]
+            .map(toStringKey)
+            .filter(Boolean);
+
+        for (const item of candidates) {
+            const match = item.match(/p([1-4])/i);
+            if (match) {
+                return `P${match[1]}`;
+            }
+        }
+
+        if (examEntry && examEntry.type === 'listening') {
+            return examEntry.category || 'Listening';
+        }
+
+        return metadata && metadata.category ? metadata.category : 'Unknown';
+    }
+
+    function enrichRecordMetadata(record, examEntry = null) {
+        if (!record || typeof record !== 'object') {
+            return {
+                category: 'Unknown',
+                frequency: 'unknown',
+                examTitle: record && record.examId ? record.examId : '未知题目'
+            };
+        }
+
+        const metadata = Object.assign({}, record.metadata || {});
+
+        if (metadata.__enrichedMetadata) {
+            record.metadata = metadata;
+            return metadata;
+        }
+
+        const resolvedExam = examEntry && typeof examEntry === 'object' ? examEntry : null;
+
+        if (resolvedExam) {
+            if (resolvedExam.title && !metadata.examTitle) {
+                metadata.examTitle = resolvedExam.title;
+            }
+            if (resolvedExam.frequency && !metadata.frequency) {
+                metadata.frequency = resolvedExam.frequency;
+            }
+            if (resolvedExam.type && !metadata.type) {
+                metadata.type = resolvedExam.type;
+            }
+        }
+
+        metadata.category = inferCategory(record, metadata, resolvedExam);
+        if (!metadata.frequency) {
+            if (resolvedExam && resolvedExam.frequency) {
+                metadata.frequency = resolvedExam.frequency;
+            } else if (metadata.frequency == null) {
+                metadata.frequency = 'unknown';
+            }
+        }
+
+        if (!metadata.examTitle) {
+            metadata.examTitle = record.title || record.examId || '未知题目';
+        }
+
+        metadata.__enrichedMetadata = true;
+
+        record.metadata = metadata;
+
+        if (!record.category || record.category === 'Unknown') {
+            record.category = metadata.category;
+        }
+
+        if (!record.frequency || record.frequency === 'unknown') {
+            record.frequency = metadata.frequency;
+        }
+
+        if (!record.title && metadata.examTitle) {
+            record.title = metadata.examTitle;
+        }
+
+        return metadata;
+    }
+
+    function withEnrichedMetadata(record, examEntry = null) {
+        if (!record || typeof record !== 'object') {
+            return record;
+        }
+        const clone = Object.assign({}, record);
+        clone.metadata = Object.assign({}, record.metadata || {});
+        enrichRecordMetadata(clone, examEntry);
+        return clone;
+    }
+
+    const AnswerComparisonUtils = {
+        getNormalizedEntries,
+        getRecordEntries,
+        resolveRecordCounts,
+        summariseEntries,
+        enrichRecordMetadata,
+        withEnrichedMetadata
+    };
+
+    global.AnswerComparisonUtils = AnswerComparisonUtils;
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = AnswerComparisonUtils;
+    }
+
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
 /* ===== js/utils/markdownExporter.js ===== */
 /**
  * Markdown 导出器
@@ -1344,12 +2516,10 @@ class MarkdownExporter {
 
     hasAnswerDetails(record) {
         if (!record) return false;
-        const comparison = record.answerComparison || record.realData?.answerComparison;
-        const answers = record.answers || record.realData?.answers;
-        const details = record.scoreInfo?.details || record.realData?.scoreInfo?.details || record.answerDetails;
-        return (comparison && Object.keys(comparison).length > 0)
-            || (answers && Object.keys(answers).length > 0)
-            || (details && Object.keys(details).length > 0);
+        return [record.answerComparison, record.realData?.answerComparison,
+            record.answers, record.realData?.answers, record.scoreInfo?.details,
+            record.realData?.scoreInfo?.details, record.answerDetails, record.realData?.answerDetails]
+            .some(value => value && typeof value === 'object' && Object.keys(value).length > 0);
     }
 
     isAnswerMap(value) {
@@ -1720,7 +2890,8 @@ class MarkdownExporter {
     /**
      * 生成单个记录的 Markdown
      */
-    generateRecordMarkdown(record) {
+    generateRecordMarkdown(record, level = 3, passageLabel = '') {
+        record = this.prepareExportRecord(record);
         const { title, category, frequency } = record;
         const metadata = record.metadata || {};
         const displayTitle = this.normalizeTitle(
@@ -1735,7 +2906,45 @@ class MarkdownExporter {
         const metrics = this.resolveScoreMetrics(record);
 
         // 标题行
-        let markdown = `### ${categoryLabel}-${frequencyLabel}-${displayTitle} ${metrics.correct}/${metrics.total} (${metrics.percentage}%)\n\n`;
+        const heading = passageLabel
+            ? `${passageLabel}: ${metadata.examTitle || metadata.title || title || record.examTitle || record.examId || record.suiteId || '未知题目'}`
+            : `${categoryLabel}-${frequencyLabel}-${displayTitle}`;
+        let markdown = `${'#'.repeat(Math.min(level, 6))} ${this.escapeMarkdownText(heading)} ${metrics.correct}/${metrics.total} (${metrics.percentage}${metrics.percentage === '未知' ? '' : '%'})\n\n`;
+        markdown += `**用时:** ${this.formatDuration(this.resolveDuration(record))}\n\n`;
+
+        const passages = this.getExportPassages(record);
+        if (passages.length) {
+            passages.forEach((passage, index) => {
+                markdown += this.generateRecordMarkdown(passage, level + 1, `第${index + 1}篇`) + '\n';
+            });
+            // Old suites may retain answers only in the root aggregate. Keep
+            // uncovered scoped rows, but do not repeat copies of child answers.
+            const covered = new Map();
+            const collect = (passage, parentScope = '') => {
+                for (const row of window.AnswerComparisonUtils.getNormalizedEntries(passage)) {
+                    const questionKey = row.canonicalKey.split('::').pop();
+                    for (const key of [row.sourceEntryKey, passage.sessionId, passage.id, passage.examId, passage.suiteId, passage.metadata?.examId]) {
+                        if (key == null) continue;
+                        for (const scope of [String(key), parentScope ? `${parentScope}::${key}` : String(key)]) {
+                            if (!covered.has(scope)) covered.set(scope, new Set());
+                            covered.get(scope).add(questionKey);
+                        }
+                    }
+                }
+                const identity = passage.sessionId || passage.id || passage.examId || passage.metadata?.examId;
+                const scope = identity ? [parentScope, identity].filter(Boolean).join('::') : parentScope;
+                this.getExportPassages(passage).forEach(child => collect(child, scope));
+            };
+            passages.forEach(passage => collect(passage));
+            const remaining = window.AnswerComparisonUtils.getNormalizedEntries(record)
+                .filter(entry => !entry.sourceEntryKey
+                    || !covered.get(entry.sourceEntryKey)?.has(entry.canonicalKey.split('::').pop()));
+            if (remaining.length) {
+                markdown += `${'#'.repeat(Math.min(level + 1, 6))} 历史聚合答案明细\n\n`;
+                markdown += this.generateScopedTables(remaining, level + 2);
+            }
+            return markdown;
+        }
 
         // 如果有详细答题数据，生成表格
         if (this.hasAnswerDetails(record)) {
@@ -1743,207 +2952,163 @@ class MarkdownExporter {
         } else {
             // 如果没有详细数据，显示基本信息
             markdown += `**分数:** ${metrics.correct}/${metrics.total}\n`;
-            markdown += `**准确率:** ${metrics.percentage}%\n`;
-            markdown += `**用时:** ${record.duration || 0}秒\n`;
+            markdown += `**准确率:** ${metrics.percentage}${metrics.percentage === '未知' ? '' : '%'}\n`;
+            markdown += '\n未保存逐题答案明细。\n';
         }
 
         return markdown;
     }
 
-    resolveScoreMetrics(record) {
+    // Export-only views: never migrate, persist, or rewrite the saved record.
+    prepareExportRecord(record) {
+        const source = record || {};
+        const rawData = this.isAnswerMap(source.rawData) ? source.rawData : {};
+        const realData = {
+            ...(this.isAnswerMap(rawData.realData) ? rawData.realData : {}),
+            ...rawData,
+            ...(this.isAnswerMap(source.realData) ? source.realData : {})
+        };
+        const passages = source.suiteEntries || realData.suiteEntries || source.metadata?.suiteEntries;
+        return { ...source, realData, answerDetails: source.answerDetails || realData.answerDetails,
+            suiteEntries: Array.isArray(passages)
+                ? passages.filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry))
+                    .map(entry => this.prepareExportRecord(entry)) : undefined };
+    }
+
+    getExportPassages(record) {
+        const seen = new Set();
+        return (Array.isArray(record.suiteEntries) ? record.suiteEntries : [])
+            .filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry))
+            .map(entry => this.prepareExportRecord(entry))
+            .filter((entry, index) => {
+                const identity = entry.sessionId || entry.id || entry.examId || entry.metadata?.examId || `suite-entry-${index}`;
+                if (seen.has(identity)) return false;
+                seen.add(identity);
+                return true;
+            });
+    }
+
+    resolveDuration(record) {
         const rd = record.realData || {};
-        const scoreInfo = record.scoreInfo || rd.scoreInfo || {};
-
-        const totalFromRecord = typeof record.totalQuestions === 'number' ? record.totalQuestions : null;
-        const totalFromScoreInfo = typeof scoreInfo.total === 'number' ? scoreInfo.total : null;
-        const totalFromAnswers = record.answers ? Object.keys(record.answers).length
-            : (rd.answers ? Object.keys(rd.answers).length : null);
-        const totalFromComparison = record.answerComparison ? Object.keys(record.answerComparison).length : null;
-        let total = totalFromRecord ?? totalFromScoreInfo ?? totalFromAnswers ?? totalFromComparison ?? 0;
-
-        let correct = null;
-        if (typeof record.correctAnswers === 'number') correct = record.correctAnswers;
-        if (correct == null && typeof scoreInfo.correct === 'number') correct = scoreInfo.correct;
-        if (correct == null && typeof record.score === 'number') {
-            if (total && record.score <= total) {
-                correct = record.score;
+        const raw = record.rawData || {};
+        const score = record.scoreInfo || rd.scoreInfo || {};
+        const values = [record.duration, rd.duration, record.durationSeconds, record.duration_seconds,
+            record.elapsedSeconds, record.elapsed_seconds, record.timeSpent, record.time_spent,
+            rd.durationSeconds, rd.elapsedSeconds, rd.timeSpent, score.duration, score.timeSpent,
+            raw.duration, raw.durationSeconds, raw.elapsedSeconds, raw.timeSpent];
+        let saved = null;
+        for (const value of values) {
+            if ((typeof value === 'number' || (typeof value === 'string' && value.trim()))
+                && Number.isFinite(Number(value)) && Number(value) >= 0) {
+                saved = Number(value);
+                break;
             }
         }
-        if (correct == null && record.answerComparison) {
-            try {
-                correct = Object.values(record.answerComparison).filter(item => item && item.isCorrect).length;
-            } catch (_) {}
+        if (saved > 0) return { seconds: saved, source: 'record' };
+        const passages = this.getExportPassages(record);
+        const durations = passages.map(passage => this.resolveDuration(passage));
+        if (passages.length && durations.every(value => value !== null)) {
+            const seconds = durations.reduce((sum, value) => sum + value.seconds, 0);
+            // AppData's summary defaults missing root duration to zero. Its full
+            // projection cannot distinguish that default from an explicit zero.
+            // Label a complete child sum as derived, never as a saved root time.
+            if (saved === null || seconds > 0) return { seconds, source: 'passages' };
         }
-        if (correct == null) correct = 0;
+        return saved === null ? null : { seconds: saved, source: 'record' };
+    }
 
-        let percentage = null;
-        if (typeof record.percentage === 'number') percentage = record.percentage;
-        else if (typeof scoreInfo.percentage === 'number') percentage = scoreInfo.percentage;
-        else if (typeof record.accuracy === 'number') percentage = Math.round(record.accuracy * 100);
+    formatDuration(duration) {
+        if (duration === null) return '未知（未保存）';
+        return `${duration.seconds}秒${duration.source === 'passages' ? '（各篇合计）' : ''}`;
+    }
 
-        if ((!total || total <= 0) && percentage == null) {
-            total = totalFromAnswers ?? totalFromComparison ?? 0;
-        }
-        if ((!total || total <= 0) && correct > 0) {
-            total = correct;
-        }
-        if (!total || total <= 0) total = 0;
+    escapeMarkdownText(value) {
+        return String(value).replace(/[\r\n]+/g, ' ').replace(/([\\`*_{}\[\]<>#|])/g, '\\$1');
+    }
 
-        if ((percentage == null || percentage > 100 || percentage < 0) && total > 0) {
-            percentage = Math.round((correct / total) * 100);
-        }
-        if (percentage == null) percentage = 0;
-
-        if (total > 0 && correct > total) {
-            // 说明 score 字段可能是百分比
-            correct = Math.round((percentage / 100) * total);
-        }
-
-        return {
-            correct,
-            total,
-            percentage: Math.max(0, Math.min(100, Math.round(percentage)))
-        };
+    resolveScoreMetrics(record) {
+        const counts = window.AnswerComparisonUtils.resolveRecordCounts(record);
+        const correct = counts.correct ?? '未知';
+        const total = counts.total ?? '未知';
+        const percentage = counts.correct !== null && counts.total !== null && counts.total > 0
+            ? Math.round(counts.correct / counts.total * 100) : '未知';
+        return { correct, total, percentage };
     }
 
     /**
      * 生成答题表格
      */
     generateAnswerTable(realData, record) {
-        try {
-            // 优先使用answerComparison数据确保一致性（若有则合并补全缺失正确答案）
-            const comparison = record.answerComparison || realData?.answerComparison || null;
-            const hasComparison = comparison && Object.keys(comparison).length > 0;
-            if (hasComparison) {
-                const merged = this.mergeComparisonWithCorrections({ ...record, answerComparison: comparison });
-                return this.generateTableFromComparison(merged, record);
-            }
-
-            // 降级到原有逻辑（包含 detailSources）
-            const answers = record.answers || realData?.answers || {};
-            const correctAnswers = this.getCorrectAnswers(record);
-            const detailSources = record.answerDetails
-                || record.scoreInfo?.details
-                || record.realData?.scoreInfo?.details
-                || {};
-
-            let table = '| Question | Your Answer | Correct Answer | Result |\n';
-            table += '| -------- | ----------- | -------------- | ------ |\n';
-
-            // 获取所有题目编号并排序
-            const questionNumbers = this.extractQuestionNumbers(
-                answers && Object.keys(answers).length ? answers : {},
-                correctAnswers,
-                comparison || {}
-            );
-
-            // 限制题目数量避免表格过大
-            const maxQuestions = 50;
-            const questionsToProcess = questionNumbers.slice(0, maxQuestions);
-
-            if (questionNumbers.length > maxQuestions) {
-                console.warn(`[MarkdownExporter] 题目过多，只显示前${maxQuestions}题`);
-            }
-
-            for (let i = 0; i < questionsToProcess.length; i++) {
-                const qNum = questionsToProcess[i];
-                try {
-                    const detailKeyCandidates = [`q${qNum}`, qNum.toString()];
-                    let userAnswer = this.getUserAnswer(answers, qNum);
-                    if (!userAnswer && comparison && comparison[`q${qNum}`]) {
-                        userAnswer = comparison[`q${qNum}`].userAnswer || comparison[`q${qNum}`].user || userAnswer;
-                    }
-                    if (!userAnswer && detailSources && typeof detailSources === 'object') {
-                        for (const k of detailKeyCandidates) {
-                            if (detailSources[k]) {
-                                const detail = detailSources[k];
-                                userAnswer = detail.userAnswer ?? detail.answer ?? userAnswer;
-                                break;
-                            }
-                        }
-                    }
-                    const correctAnswer = this.getCorrectAnswer(correctAnswers, qNum);
-                    const result = this.compareAnswers(userAnswer, correctAnswer) ? '✓' : '✗';
-
-                    // 清理答案文本，避免Markdown格式问题
-                    const cleanUserAnswer = this.cleanAnswerText(userAnswer || 'No Answer');
-                    const cleanCorrectAnswer = this.cleanAnswerText(correctAnswer || 'N/A');
-
-                    table += `| ${qNum} | ${cleanUserAnswer} | ${cleanCorrectAnswer} | ${result} |\n`;
-                } catch (error) {
-                    console.warn('[MarkdownExporter] 处理题目失败:', qNum, error);
-                    table += `| ${qNum} | Error | Error | ✗ |\n`;
-                }
-            }
-
-            return table;
-        } catch (error) {
-            console.error('[MarkdownExporter] 生成答题表格失败:', error);
-            return '答题详情生成失败\n';
+        const source = { ...record, realData: realData || record?.realData };
+        const comparison = source.answerComparison || source.realData?.answerComparison;
+        if (comparison && Object.keys(comparison).length > 0) {
+            return this.generateTableFromComparison(comparison, source);
         }
+        return this.generateTableFromRecord(source);
     }
 
     /**
      * 从answerComparison生成表格
      */
     generateTableFromComparison(answerComparison, record = null) {
-        // 支持将 keys 中的非数字后缀/前缀保留下来，比如 qa/qb 显示为 a/b
+        // Keep the original snapshots: filling missing display answers first could
+        // turn an incomplete stored verdict into apparently valid grading evidence.
+        return this.generateTableFromRecord({ ...record, answerComparison });
+    }
 
+    generateTableFromRecord(record) {
         try {
-            let table = '| Question | Your Answer | Correct Answer | Result |\n';
-            table += '| -------- | ----------- | -------------- | ------ |\n';
-            const noiseKeys = new Set(['volume-slider', 'playback-speed', 'playbackspeed', 'volume']);
-            const correctMap = record ? this.getCorrectAnswers(record) : {};
-
-            // 按问题编号排序
-            const sortedKeys = Object.keys(answerComparison)
-                .filter(k => !noiseKeys.has(k))
-                .filter(k => {
-                    const entry = answerComparison[k];
-                    return entry && (entry.userAnswer || entry.correctAnswer);
-                })
-                .sort((a, b) => {
-                    const numA = parseInt(a.replace(/\D/g, '')) || 0;
-                    const numB = parseInt(b.replace(/\D/g, '')) || 0;
-                    return numA - numB;
-                });
-
-            // 限制处理的题目数量
-            const maxQuestions = 50;
-            const keysToProcess = sortedKeys.slice(0, maxQuestions);
-
-            for (let i = 0; i < keysToProcess.length; i++) {
-                const key = keysToProcess[i];
-                try {
-                    const comparison = answerComparison[key];
-                    // 如果没有数字，fallback 使用去掉前缀 q 的字母编号
-                    let questionNum = key.replace(/\D/g, '');
-                    if (!questionNum) {
-                        questionNum = key.replace(/^q/i, '');
-                    }
-                    let userAnswer = comparison.userAnswer || comparison.user || 'No Answer';
-                    const canonicalCorrect = correctMap[key]
-                        ?? (questionNum ? this.getCorrectAnswer(correctMap, questionNum) : null);
-                    let correctAnswer = canonicalCorrect || comparison.correctAnswer || comparison.correct || 'N/A';
-                    const result = canonicalCorrect
-                        ? (this.compareAnswers(userAnswer, canonicalCorrect) ? '✓' : '✗')
-                        : (comparison.isCorrect ? '✓' : '✗');
-
-                    // 清理答案文本
-                    const cleanUserAnswer = this.cleanAnswerText(userAnswer);
-                    const cleanCorrectAnswer = this.cleanAnswerText(correctAnswer);
-
-                    table += `| ${questionNum} | ${cleanUserAnswer} | ${cleanCorrectAnswer} | ${result} |\n`;
-                } catch (error) {
-                    console.warn('[MarkdownExporter] 处理比较数据失败:', key, error);
-                }
+            const utils = window.AnswerComparisonUtils;
+            if (!utils || typeof utils.getNormalizedEntries !== 'function') {
+                throw new Error('MarkdownExporter requires AnswerComparisonUtils.getNormalizedEntries');
             }
-
-            return table;
+            // History owns snapshot/provenance validation, canonical answer-map
+            // precedence and legacy matching. Export only formats its outcomes.
+            const entries = utils.getNormalizedEntries(record);
+            return this.generateScopedTables(entries);
         } catch (error) {
-            console.error('[MarkdownExporter] 从比较数据生成表格失败:', error);
+            console.error('[MarkdownExporter] 生成答题表格失败:', error);
             return '答题详情生成失败\n';
         }
+    }
+
+    generateScopedTables(entries, level = 4) {
+        const groups = new Map();
+        for (const entry of entries) {
+            const scope = entry.sourceEntryKey || '';
+            if (!groups.has(scope)) groups.set(scope, []);
+            groups.get(scope).push(entry);
+        }
+        let markdown = '';
+        for (const [scope, rows] of groups) {
+            if (scope) {
+                markdown += `${'#'.repeat(Math.min(level, 6))} 篇章: ${this.escapeMarkdownText(scope)}\n\n`;
+            } else if (groups.size > 1) {
+                markdown += `${'#'.repeat(Math.min(level, 6))} 未归属篇章的答案\n\n`;
+            }
+            markdown += '| Question | Your Answer | Correct Answer | Result |\n';
+            markdown += '| -------- | ----------- | -------------- | ------ |\n';
+            for (const entry of rows) {
+                const label = entry.sourceEntryKey && entry.questionNumber == null
+                    ? entry.canonicalKey.split('::').pop().replace(/^q/i, '').toUpperCase() : entry.displayNumber;
+                const question = this.cleanAnswerText(label);
+                const userAnswer = this.cleanAnswerText(entry.userAnswer);
+                const correctAnswer = this.cleanAnswerText(entry.correctAnswer);
+                markdown += `| ${question} | ${userAnswer} | ${correctAnswer} | ${this.formatAnswerOutcome(entry)} |\n`;
+            }
+            markdown += '\n';
+        }
+        return markdown;
+    }
+
+    formatAnswerOutcome(entry) {
+        if (entry.partialCorrectCount > 0 && (entry.partialCorrectCount < entry.weight || entry.isCorrect === false)) {
+            return `Partial ${entry.partialCorrectCount}/${entry.weight}`;
+        }
+        if (!entry.hasUserAnswer) return 'No Answer';
+        if (entry.isCorrect === true) return '✓';
+        if (entry.isCorrect === false) return '✗';
+        return 'Unknown';
     }
 
     /**
@@ -1956,8 +3121,7 @@ class MarkdownExporter {
             .replace(/\|/g, '\\|')  // 转义管道符
             .replace(/\n/g, ' ')    // 替换换行符
             .replace(/\r/g, '')     // 移除回车符
-            .trim()
-            .substring(0, 100);     // 限制长度
+            .trim();
     }
 
     /**
@@ -2059,19 +3223,6 @@ class MarkdownExporter {
         }
 
         return null;
-    }
-
-    /**
-     * 比较答案
-     */
-    compareAnswers(userAnswer, correctAnswer) {
-        if (!userAnswer || !correctAnswer) {
-            return false;
-        }
-
-        // 标准化答案进行比较
-        const normalize = (str) => String(str).trim().toLowerCase();
-        return normalize(userAnswer) === normalize(correctAnswer);
     }
 
     /**
@@ -2184,6 +3335,7 @@ class PracticeRecordModal {
         this.boundBackdropHandler = null;
         this.boundEscHandler = null;
         this.replayTriggerElement = null;
+        this.replayCtaElement = null;
         this.boundReplayClickHandler = null;
         this.boundReplayKeyHandler = null;
 
@@ -2264,10 +3416,14 @@ class PracticeRecordModal {
         if (this.replayTriggerElement && this.boundReplayKeyHandler) {
             this.replayTriggerElement.removeEventListener('keydown', this.boundReplayKeyHandler);
         }
+        if (this.replayCtaElement && this.boundReplayClickHandler) {
+            this.replayCtaElement.removeEventListener('click', this.boundReplayClickHandler);
+        }
 
         this.boundBackdropHandler = null;
         this.boundEscHandler = null;
         this.replayTriggerElement = null;
+        this.replayCtaElement = null;
         this.boundReplayClickHandler = null;
         this.boundReplayKeyHandler = null;
     }
@@ -2299,8 +3455,10 @@ class PracticeRecordModal {
         document.addEventListener('keydown', this.boundEscHandler);
 
         const replayTrigger = modal.querySelector('.record-summary-replay-trigger');
-        if (replayTrigger) {
-            this.replayTriggerElement = replayTrigger;
+        const replayCta = modal.querySelector('.record-replay-cta-btn');
+        if (replayTrigger || replayCta) {
+            this.replayTriggerElement = replayTrigger || null;
+            this.replayCtaElement = replayCta || null;
             const launchReplay = async () => {
                 const recordId = this.currentRecordId
                     || (this.currentRecord && (this.currentRecord.id || this.currentRecord.sessionId))
@@ -2318,6 +3476,25 @@ class PracticeRecordModal {
                     return;
                 }
 
+                let reservedWindow = null;
+                if (typeof window.open === 'function') {
+                    try {
+                        reservedWindow = window.open(
+                            'about:blank',
+                            '_blank',
+                            'width=1360,height=880,scrollbars=yes,resizable=yes,status=yes,toolbar=yes'
+                        );
+                    } catch (_) {
+                        reservedWindow = null;
+                    }
+                }
+                const closeReservedWindow = () => {
+                    if (reservedWindow && !reservedWindow.closed) {
+                        try { reservedWindow.close(); } catch (_) { }
+                    }
+                };
+
+                const snapshotRecord = this.currentRecord;
                 closeModal();
                 try {
                     // 回顾必须 full：重新按 id 拉取含 highlights/notes 的完整记录。
@@ -2325,20 +3502,24 @@ class PracticeRecordModal {
                     let replayRecord = null;
                     if (window.AppData && recordId) {
                         replayRecord = await window.AppData.practice.get(recordId, { projection: 'full' });
-                    } else if (this.currentRecord && (
-                        Array.isArray(this.currentRecord.highlights)
-                        || Array.isArray(this.currentRecord.notes)
-                        || this.currentRecord.realData
-                        || this.currentRecord.rawData
+                    } else if (snapshotRecord && (
+                        Array.isArray(snapshotRecord.highlights)
+                        || Array.isArray(snapshotRecord.notes)
+                        || snapshotRecord.realData
+                        || snapshotRecord.rawData
                     )) {
                         // 无 API 时仅允许已是 full 形态的 currentRecord。
-                        replayRecord = this.currentRecord;
+                        replayRecord = snapshotRecord;
                     }
                     if (!replayRecord) {
                         throw new Error('无法加载完整记录用于回顾');
                     }
-                    await window.app.openPracticeRecordReplay(replayRecord);
+                    const replayOptions = reservedWindow
+                        ? { reuseWindow: reservedWindow, ownsReservedWindow: true }
+                        : {};
+                    await window.app.openPracticeRecordReplay(replayRecord, replayOptions);
                 } catch (error) {
+                    closeReservedWindow();
                     console.error('[PracticeRecordModal] 启动回放失败:', error);
                     if (typeof window.showMessage === 'function') {
                         window.showMessage(`无法回放该记录：${error.message || '未知错误'}`, 'error');
@@ -2348,6 +3529,7 @@ class PracticeRecordModal {
 
             this.boundReplayClickHandler = (event) => {
                 event.preventDefault();
+                if (Number(event.detail) > 1) return;
                 launchReplay();
             };
             this.boundReplayKeyHandler = (event) => {
@@ -2357,8 +3539,13 @@ class PracticeRecordModal {
                 }
             };
 
-            replayTrigger.addEventListener('click', this.boundReplayClickHandler);
-            replayTrigger.addEventListener('keydown', this.boundReplayKeyHandler);
+            if (replayTrigger) {
+                replayTrigger.addEventListener('click', this.boundReplayClickHandler);
+                replayTrigger.addEventListener('keydown', this.boundReplayKeyHandler);
+            }
+            if (replayCta) {
+                replayCta.addEventListener('click', this.boundReplayClickHandler);
+            }
         }
     }
 
@@ -2386,12 +3573,16 @@ class PracticeRecordModal {
         const formattedStart = this.formatDate(startTimestamp);
         const durationSeconds = this.resolveDuration(record);
         const formattedDuration = this.formatDuration(durationSeconds);
-        const score = this.resolveScore(record);
-        const accuracy = this.resolveAccuracy(record);
+        const summaryCounts = window.AnswerComparisonUtils.resolveRecordCounts(record, this.collectAllEntries(record),
+            source => this.getNormalizedEntries(this.prepareRecordForDisplay(source)));
+        const score = this.resolveScore(record, summaryCounts);
+        const accuracy = summaryCounts.correct !== null && summaryCounts.total > 0
+            ? summaryCounts.correct / summaryCounts.total : null;
         const accuracyPercent = accuracy != null ? Math.round(accuracy * 100) : null;
-        const summaryCounts = this.getEntriesSummary(this.collectAllEntries(record));
-        const incorrectCount = summaryCounts.incorrect || 0;
-        const unansweredCount = summaryCounts.unanswered || 0;
+        const missedCount = summaryCounts.missed ?? '未知';
+        const countNote = summaryCounts.detailStatus === 'conflict'
+            ? '明细与保存成绩不一致；统计以保存成绩为准。'
+            : '按计分题数统计；未得分包含答错、未答或明细未知的题目。';
 
         // 多套题模式的额外信息
         let multiSuiteInfo = '';
@@ -2419,9 +3610,14 @@ class PracticeRecordModal {
                     </div>
                     <div class="modal-body">
                         <div class="record-summary">
-                            <h4 class="record-summary-replay-trigger" role="button" tabindex="0" aria-label="打开该练习记录回放">
-                                ${this.escapeHtml(category)} - ${this.escapeHtml(frequencyLabel)} - ${this.escapeHtml(examTitle)}
-                            </h4>
+                            <div class="record-summary-header">
+                                <h4 class="record-summary-replay-trigger" role="button" tabindex="0" aria-label="打开该练习记录回放" title="点击打开原卷复盘（保留本次对错答案）">
+                                    ${this.escapeHtml(category)} - ${this.escapeHtml(frequencyLabel)} - ${this.escapeHtml(examTitle)}
+                                </h4>
+                                <button type="button" class="record-replay-cta-btn" data-action="modal-replay" title="打开与考试一致的原卷页面，对照查看本次对错答案">
+                                    📖 打开原卷复盘
+                                </button>
+                            </div>
                             <div class="record-meta">
                                 <div class="meta-item">
                                     <span class="meta-label">\u7ec3\u4e60\u65f6\u95f4\uff1a</span>
@@ -2440,15 +3636,24 @@ class PracticeRecordModal {
                                     <span class="meta-value">${accuracyPercent != null ? `${accuracyPercent}%` : '\u672a\u77e5'}</span>
                                 </div>
                                 <div class="meta-item">
-                                    <span class="meta-label">\u9519\u9898\u6570\uff1a</span>
-                                    <span class="meta-value error-count">${incorrectCount}</span>
+                                    <span class="meta-label">未得分：</span>
+                                    <span class="meta-value error-count">${missedCount}</span>
                                 </div>
                                 <div class="meta-item">
-                                    <span class="meta-label">\u672a\u4f5c\u7b54\uff1a</span>
-                                    <span class="meta-value unanswered-count">${unansweredCount}</span>
+                                    <span class="meta-label">已知答错：</span>
+                                    <span class="meta-value incorrect-count">${summaryCounts.incorrect}</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span class="meta-label">已知未答：</span>
+                                    <span class="meta-value unanswered-count">${summaryCounts.unanswered}</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span class="meta-label">明细未知：</span>
+                                    <span class="meta-value unknown-count">${summaryCounts.unknown}</span>
                                 </div>
                                 ${multiSuiteInfo}
                             </div>
+                            <p class="count-semantics">${countNote}</p>
                         </div>
                         <div class="answer-details">
                             ${record.type === 'reading' || record.type === 'reading-suite' ? (window.ReadingTimingView?.render(record) || '') : ''}
@@ -2515,20 +3720,8 @@ class PracticeRecordModal {
         return null;
     }
 
-    resolveScore(record) {
-        if (typeof record.correctAnswers === 'number' && typeof record.totalQuestions === 'number') {
-            return `${record.correctAnswers}/${record.totalQuestions}`;
-        }
-        if (record.scoreInfo && typeof record.scoreInfo.correct === 'number' && typeof record.scoreInfo.total === 'number') {
-            return `${record.scoreInfo.correct}/${record.scoreInfo.total}`;
-        }
-        if (record.realData && record.realData.scoreInfo && typeof record.realData.scoreInfo.correct === 'number' && typeof record.realData.scoreInfo.total === 'number') {
-            return `${record.realData.scoreInfo.correct}/${record.realData.scoreInfo.total}`;
-        }
-        if (typeof record.score === 'number' && typeof record.total === 'number') {
-            return `${record.score}/${record.total}`;
-        }
-        return '\u672a\u77e5';
+    resolveScore(record, counts = window.AnswerComparisonUtils.resolveRecordCounts(record)) {
+        return counts.total === null ? '未知' : `${counts.correct ?? '未知'}/${counts.total}`;
     }
 
     resolveAccuracy(record) {
@@ -2700,48 +3893,8 @@ class PracticeRecordModal {
     }
 
     collectAllEntries(record) {
-        const utils = window.AnswerComparisonUtils;
-        if (!utils || !record) {
-            return [];
-        }
-
-        const suites = this.getSuiteEntries(record);
-        const hasSuites = Array.isArray(suites) && suites.length > 0;
-        let entries = [];
-
-        // 套题详情优先使用分篇数据，避免顶层聚合数据导致错题数固定或重复统计。
-        if (!hasSuites) {
-            entries = this.getNormalizedEntries(this.prepareRecordForDisplay(record));
-        }
-
-        if (hasSuites) {
-            suites.forEach((entry, index) => {
-                const subset = this.getNormalizedEntries(this.prepareRecordForDisplay(entry));
-                for (const item of subset) {
-                    entries.push({
-                        ...item,
-                        sourceEntryKey: item.sourceEntryKey || entry.examId || entry.id || `suite-entry-${index}`,
-                        examId: item.examId || entry.examId || entry.id || `suite-entry-${index}`
-                    });
-                }
-            });
-        }
-
-        if (!entries.length) {
-            return entries;
-        }
-
-        const seen = new Set();
-        return entries.filter((entry) => {
-            const questionKey = entry && (entry.questionId || entry.canonicalKey || entry.displayNumber || entry.key || '');
-            const examKey = entry && (entry.sourceEntryKey || entry.examId || '');
-            const dedupeKey = `${examKey}::${questionKey}::${entry && entry.correctAnswer ? String(entry.correctAnswer) : ''}`;
-            if (seen.has(dedupeKey)) {
-                return false;
-            }
-            seen.add(dedupeKey);
-            return true;
-        });
+        return window.AnswerComparisonUtils.getRecordEntries(record,
+            source => this.getNormalizedEntries(this.prepareRecordForDisplay(source)));
     }
 
     getEntriesSummary(entries) {
@@ -2792,7 +3945,13 @@ class PracticeRecordModal {
                 let resultIcon = '\u2753';
                 let resultClass = 'unknown';
 
-                if (entry.isCorrect === true) {
+                if (entry.partialCorrectCount > 0 && (entry.partialCorrectCount < entry.weight || entry.isCorrect === false)) {
+                    resultIcon = `部分得分 ${entry.partialCorrectCount}/${entry.weight}`;
+                    resultClass = 'partial';
+                } else if (!entry.hasUserAnswer) {
+                    resultIcon = '未作答';
+                    resultClass = 'unanswered';
+                } else if (entry.isCorrect === true) {
                     resultIcon = '\u2705';
                     resultClass = 'correct';
                 } else if (entry.isCorrect === false) {
@@ -3915,6 +5074,14 @@ if (document.readyState === 'loading') {
                 correctAnswer: normalizedCorrect,
                 isCorrect: typeof entry.isCorrect === 'boolean' ? entry.isCorrect : null
             };
+            // Preserve submission evidence and the display-only exclusion marker.
+            ['weight', 'partialCorrectCount', 'answeredCount', 'isCorrectSource'].forEach(function (field) {
+                if (Object.prototype.hasOwnProperty.call(entry, field)) sanitized[key][field] = entry[field];
+            });
+            if (!Object.prototype.hasOwnProperty.call(entry, 'answeredCount') && entry.weight === 1
+                && Array.isArray(entry.userAnswer ?? entry.user ?? entry.answer)) {
+                sanitized[key].answeredCount = null;
+            }
             var acceptedAnswers = normalizeValueList(entry.acceptedAnswers);
             if (acceptedAnswers.length) {
                 sanitized[key].acceptedAnswers = acceptedAnswers;
@@ -6778,6 +7945,8 @@ if (window.app && typeof window.app.instantiatePracticeRecorder === 'function') 
     if (global.AppLazyLoader && typeof global.AppLazyLoader.markProvided === "function") {
         global.AppLazyLoader.markProvided([
     "js/app/spellingErrorCollector.js",
+    "js/utils/answerMatchCore.js",
+    "js/utils/answerComparisonUtils.js",
     "js/utils/markdownExporter.js",
     "js/components/practiceRecordModal.js",
     "js/components/practiceHistoryEnhancer.js",

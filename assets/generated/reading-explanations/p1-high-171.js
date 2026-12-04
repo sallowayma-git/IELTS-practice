@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "8. P1 - Fishbourne Roman Palace 罗马宫殿.pdf",
     "noteType": "翻译+解析",
-    "matchedTitle": "Fishbourne Roman Palace 罗马宫殿"
+    "matchedTitle": "Fishbourne Roman Palace 罗马宫殿",
+    "passageReleaseSource": {
+      "packageId": "package.b002.p1-010.fishbourne-roman-palace.v2.wave1a",
+      "contentVersion": "1.0.0-b002.wave1a.t76r1.instructions-20261007-r1.a41a7d0c7ba970dda05f471fca2fd913b1aeec7aab1e8a8c723747f97075ef1f.official-instructions-20261007-r2.afdb56e237542ccfe2f8bab7fdf66d5a69fda1966bba185b7223d8e5a0f581d2",
+      "partId": "part.b002.p1-010",
+      "sourcePackageSha256": "3bc325b82c09076eb71ab835cb6938dcbe3f70fa83f6236c61e6cfba27527ed4"
+    }
   },
   "passageNotes": [
     {
@@ -46,8 +52,11 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断正误（Questions 1–6）",
-      "mode": "group",
+      "sectionTitle": "Questions 1–6",
+      "questionRange": {
+        "start": 1,
+        "end": 6
+      },
       "items": [
         {
           "questionNumber": 1,
@@ -80,68 +89,52 @@
           "questionId": "q6"
         }
       ],
-      "questionRange": {
-        "start": 1,
-        "end": 6
-      },
-      "text": "题目 1：宫殿是否为遗址首座建筑。答案：FALSE。解析：早于宫殿的建筑已在 43AD 存在。\n题目 2：宫殿是否多次改建。答案：TRUE。解析：2、3 世纪均有改建且后期仍在施工。\n题目 3：宫殿是否在与意大利宫殿比较中可直接判为“很大”。答案：FALSE。解析：原文表述是与部分宫殿大致相当。\n题目 4：附近研究是否仍在继续。答案：TRUE。解析：附近遗址持续发掘。\n题目 5：建造对象身份是否已达成一致。答案：FALSE。解析：存在多套互斥理论。\n题目 6：是否由当地人焚毁。答案：NOT GIVEN。解析：原文未交代纵火主体。"
+      "text": "题目：Fishbourne Palace was the first structure to be built on its site.\n题目翻译：菲什伯恩宫殿是该遗址上最早建成的建筑。\n答案：FALSE\n解析：文章写明 43AD 征服初期就有更早建筑，之后还有木结构建筑和石屋，宫殿并非第一座建筑。\n\n题目：Fishbourne Palace was renovated more than once.\n题目翻译：菲什伯恩宫殿经历过不止一次改建。\n答案：TRUE\n解析：原文指出 2 世纪和 3 世纪都有大规模改建，且 270AD 前仍在继续改造，明显超过一次。\n\n题目：Fishbourne Palace was large in comparison with Roman palaces in Italy.\n题目翻译：与意大利的罗马宫殿相比，菲什伯恩宫殿规模很大。\n答案：FALSE\n解析：文中是“approximately equivalent to some of the great Roman palaces of Italy”，强调与部分意大利宫殿大致相当，并未支持题干这种泛化比较结论。\n\n题目：Research is continuing in the area close to Fishbourne Palace.\n题目翻译：菲什伯恩宫殿附近区域的研究仍在继续。\n答案：TRUE\n解析：文章明确写到志愿者和专业考古学家正在附近遗址持续发掘，和题干一致。\n\n题目：Researchers agree on the identity of the person for whom Fishbourne Palace was constructed.\n题目翻译：研究者对菲什伯恩宫殿最初为谁建造已经达成一致。\n答案：FALSE\n解析：原文列出多种相互竞争的主人理论（Cogidubnus、Lucullus、Verica、Catuarus），不存在一致意见。\n\n题目：Fishbourne Palace was burnt down by local people.\n题目翻译：菲什伯恩宫殿是被当地人烧毁的。\n答案：NOT GIVEN\n解析：文章只说宫殿约在 270AD 焚毁，没有给出纵火者身份或是否由当地人造成。"
     },
     {
-      "sectionTitle": "2. 笔记填空（Questions 7–11）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 7,
-          "text": "题目：The first buildings on the site contained food for the ____.\n题目翻译：该遗址最早建筑中储存的是供 ____ 使用的粮食。\n答案：Roman army\n解析：首段写明该地最初是罗马入侵后建立的“Roman army grain stores”，对应 Roman army。",
-          "questionId": "q7"
-        },
-        {
-          "questionNumber": 8,
-          "text": "题目：The palace building surrounded ____.\n题目翻译：宫殿建筑围绕着 ____ 建造。\n答案：formal gardens\n解析：原文原句是 “The rectangular palace was built around formal gardens.”，直接定位。",
-          "questionId": "q8"
-        },
-        {
-          "questionNumber": 9,
-          "text": "题目：In the 2nd and 3rd centuries colour was added to the ____ of the palace.\n题目翻译：在 2-3 世纪，宫殿的 ____ 被加入了彩色装饰。\n答案：mosaic floors\n解析：文中说明黑白马赛克地面被更复杂的彩色马赛克覆盖，关键词即 mosaic floors。",
-          "questionId": "q9"
-        },
-        {
-          "questionNumber": 10,
-          "text": "题目：The first part of the palace to be found was part of a ____.\n题目翻译：最先被发现的宫殿遗迹是一段 ____。\n答案：wall\n解析：第二段写到工人铺设水管时“accidentally uncovered a wall”，因此填 wall。",
-          "questionId": "q10"
-        },
-        {
-          "questionNumber": 11,
-          "text": "题目：Sallustius Lucullus may have lived there until approximately ____ AD.\n题目翻译：Sallustius Lucullus 可能在大约 ____ 年前后仍居住于此。\n答案：93\n解析：文中依据史家 Suetonius 记载，Lucullus 于 93AD 或之后不久被处决，因此空格对应 93。",
-          "questionId": "q11"
-        }
-      ],
+      "sectionTitle": "Questions 7–13",
       "questionRange": {
         "start": 7,
-        "end": 11
-      },
-      "text": "题目 7：最早建筑储粮对象。答案：Roman army。解析：来自 Roman army grain stores。\n题目 8：宫殿围绕何物建造。答案：formal gardens。解析：built around formal gardens。\n题目 9：被加上彩色的是哪一部分。答案：mosaic floors。解析：黑白马赛克地板被彩色覆盖。\n题目 10：最早被发现的是哪类遗迹。答案：wall。解析：工人先发现一堵墙。\n题目 11：Lucullus 可能住到大约哪一年。答案：93。解析：93AD 或稍后被处决。"
-    },
-    {
-      "sectionTitle": "多项选择（Questions 12–13）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 12,
-          "text": "题目：Catuarus - his ____ was found there.\n题目翻译：关于 Catuarus：在那里发现了他的 ____。\n答案：ring\n解析：文中写到“following the recent discovery of a gold ring belonging to him”，可填 ring（gold ring 也可）。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 13,
-          "text": "题目：A ____ has been built on the site to help protect it.\n题目翻译：现场已建成一座 ____ 来帮助保护遗址。\n答案：museum\n解析：末段写明遗址建有现代博物馆保护可见遗迹，因此 museum（modern museum 也可）成立。",
-          "questionId": "q13"
-        }
-      ],
-      "questionRange": {
-        "start": 12,
         "end": 13
       },
-      "text": "题目 12：Catuarus 被发现的物件。答案：ring。解析：原文是 gold ring。\n题目 13：遗址上建成的保护设施。答案：museum。解析：现代博物馆用于保护遗迹。"
+      "items": [
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：Roman army\n对应内容：Roman army\n定位：第1段，第2句\n原文：on the site of Roman army grain stores\n译文：建在罗马军队粮仓所在地。\n解析：原文把早期设施称为 Roman army grain stores，即“罗马军队的粮仓”。题目把 grain stores 改写成 contained food，询问这些食物供谁使用，因此定位到 Roman army。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：formal gardens\n对应内容：formal gardens\n定位：第1段，第3句\n原文：The rectangular palace was built around formal gardens\n译文：这座长方形宫殿环绕正式花园而建。\n解析：题干 surrounded 对应原文 was built around，被宫殿环绕的是 formal gardens。courtyards 只描述北翼和东翼房间的内部布局，不是宫殿整体环绕的对象。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：mosaic floors\n对应内容：mosaic floors\n定位：第1段，第4句\n原文：the original black-and-white mosaic floors being overlaid with more sophisticated coloured ones\n译文：原有的黑白马赛克地面上覆盖了更精致的彩色地面。\n解析：原文说原有的 black-and-white mosaic floors 被彩色版本覆盖，说明色彩加在地面上。coloured ones 只是回指这些地面的表达，不能替代空格所需的名词。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：wall\n对应内容：wall\n定位：第2段，第2句\n原文：workmen had accidentally uncovered a wall while they were laying a water main\n译文：工人在铺设自来水主管时意外发现了一堵墙。\n解析：原文明确说工人 uncovered a wall；water main 是当时正在铺设的设施，并不是被发现的宫殿遗迹。题干已经给出冠词 a，空格只填 wall。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：93\n对应内容：93\n定位：第5段，末句\n原文：Lucullus was executed by the Emperor Domitian in or shortly after 93 AD\n译文：Lucullus 在公元93年或稍后被 Domitian 皇帝处决。\n解析：in or shortly after 93 AD 对应 approximately；所问年份为 93，题干已经给出 AD。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：ring\n对应内容：ring\n定位：第6段，第1句\n原文：the recent discovery of a gold ring belonging to him\n译文：最近发现了一枚属于他的金戒指。\n解析：原文说被发现的是 a gold ring belonging to him；题目询问被发现的物品，因此定位到 ring。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：museum\n对应内容：museum\n定位：第2段，第3句\n原文：The Roman villa excavated by Cunliffe’s team was so grand that it became known as Fishbourne Roman Palace, and a museum was erected to preserve some of the remains.\n译文：Cunliffe 团队发掘出的这座罗马别墅极为宏伟，因而被称为菲什伯恩罗马宫殿；人们还建起一座博物馆，用来保护部分遗迹。\n定位：第7段，第1句\n原文：A modern museum has been built by the Sussex Archaeological Society, incorporating most of the visible remains\n译文：苏塞克斯考古学会建造了一座现代博物馆，把大部分可见遗迹纳入其中。\n解析：第2段明确说 a museum was erected to preserve some of the remains：建馆的目的就是保护部分遗迹，直接对应题干的帮助保护遗址，因此填 museum。第7段的 A modern museum has been built 也支持 modern museum 这一两词答案。Sussex Archaeological Society 是建馆机构，不是题目所问的建筑物。"
+        }
+      ],
+      "text": "第7题\n答案：Roman army\n对应内容：Roman army\n定位：第1段，第2句\n原文：on the site of Roman army grain stores\n译文：建在罗马军队粮仓所在地。\n解析：原文把早期设施称为 Roman army grain stores，即“罗马军队的粮仓”。题目把 grain stores 改写成 contained food，询问这些食物供谁使用，因此定位到 Roman army。\n\n第8题\n答案：formal gardens\n对应内容：formal gardens\n定位：第1段，第3句\n原文：The rectangular palace was built around formal gardens\n译文：这座长方形宫殿环绕正式花园而建。\n解析：题干 surrounded 对应原文 was built around，被宫殿环绕的是 formal gardens。courtyards 只描述北翼和东翼房间的内部布局，不是宫殿整体环绕的对象。\n\n第9题\n答案：mosaic floors\n对应内容：mosaic floors\n定位：第1段，第4句\n原文：the original black-and-white mosaic floors being overlaid with more sophisticated coloured ones\n译文：原有的黑白马赛克地面上覆盖了更精致的彩色地面。\n解析：原文说原有的 black-and-white mosaic floors 被彩色版本覆盖，说明色彩加在地面上。coloured ones 只是回指这些地面的表达，不能替代空格所需的名词。\n\n第10题\n答案：wall\n对应内容：wall\n定位：第2段，第2句\n原文：workmen had accidentally uncovered a wall while they were laying a water main\n译文：工人在铺设自来水主管时意外发现了一堵墙。\n解析：原文明确说工人 uncovered a wall；water main 是当时正在铺设的设施，并不是被发现的宫殿遗迹。题干已经给出冠词 a，空格只填 wall。\n\n第11题\n答案：93\n对应内容：93\n定位：第5段，末句\n原文：Lucullus was executed by the Emperor Domitian in or shortly after 93 AD\n译文：Lucullus 在公元93年或稍后被 Domitian 皇帝处决。\n解析：in or shortly after 93 AD 对应 approximately；所问年份为 93，题干已经给出 AD。\n\n第12题\n答案：ring\n对应内容：ring\n定位：第6段，第1句\n原文：the recent discovery of a gold ring belonging to him\n译文：最近发现了一枚属于他的金戒指。\n解析：原文说被发现的是 a gold ring belonging to him；题目询问被发现的物品，因此定位到 ring。\n\n第13题\n答案：museum\n对应内容：museum\n定位：第2段，第3句\n原文：The Roman villa excavated by Cunliffe’s team was so grand that it became known as Fishbourne Roman Palace, and a museum was erected to preserve some of the remains.\n译文：Cunliffe 团队发掘出的这座罗马别墅极为宏伟，因而被称为菲什伯恩罗马宫殿；人们还建起一座博物馆，用来保护部分遗迹。\n定位：第7段，第1句\n原文：A modern museum has been built by the Sussex Archaeological Society, incorporating most of the visible remains\n译文：苏塞克斯考古学会建造了一座现代博物馆，把大部分可见遗迹纳入其中。\n解析：第2段明确说 a museum was erected to preserve some of the remains：建馆的目的就是保护部分遗迹，直接对应题干的帮助保护遗址，因此填 museum。第7段的 A modern museum has been built 也支持 modern museum 这一两词答案。Sussex Archaeological Society 是建馆机构，不是题目所问的建筑物。"
     }
   ]
 });

@@ -14,6 +14,8 @@ const bundles = {
         'js/presentation/threeBackground.js',
         'js/runtime/bootScreen.js',
         'js/runtime/lazyLoader.js',
+        'js/runtime/seasonalEvent.js',
+        'js/utils/wordPronunciation.js',
         'js/utils/suitePreference.js',
         'js/presentation/app-actions.js'
     ],
@@ -28,6 +30,7 @@ const bundles = {
         'js/utils/logger.js',
         'js/data/practiceRecordSource.js',
         'js/data/v2/dataCatalog.js',
+        'js/data/v2/syncModel.js',
         'js/data/v2/dataKernel.js',
         'js/core/vocabScheduler.js',
         'js/core/practiceReviewScheduler.js',
@@ -35,8 +38,11 @@ const bundles = {
         'js/services/readingTiming.js',
         'js/data/v2/readingViewCache.js',
         'js/data/v2/appData.js',
+        'js/services/syncFolderAdapter.js',
+        'js/services/syncService.js',
         'js/core/externalBackupService.js',
         'js/core/siteDataReset.js',
+        'js/presentation/syncPanel.js',
         'js/core/practiceCore.js',
         'js/core/resourceCore.js',
         'assets/generated/reading-exams/manifest.js',
@@ -55,6 +61,7 @@ const bundles = {
         'js/presentation/message-center.js',
         'js/components/diagnosticSettingsPanel.js',
         'js/utils/practiceTimerPreferences.js',
+        'js/utils/vocabShortcutPreferences.js',
         'js/components/practiceSettingsPanel.js',
         'js/components/libraryManagerPanel.js',
         'js/app/main-entry.js',
@@ -80,8 +87,6 @@ const bundles = {
         'js/components/PDFHandler.js',
         'js/components/BrowseStateManager.js',
         'js/utils/suiteBackGuard.js',
-        'js/utils/answerMatchCore.js',
-        'js/utils/answerComparisonUtils.js',
         'js/utils/BrowsePreferencesUtils.js',
         'js/components/browseLearningControls.js',
         'js/components/interruptedPracticeHistory.js',
@@ -96,6 +101,9 @@ const bundles = {
     ],
     'js/bundles/practice.bundle.js': [
         'js/app/spellingErrorCollector.js',
+        // History and cold exports need the same resolver without loading Browse.
+        'js/utils/answerMatchCore.js',
+        'js/utils/answerComparisonUtils.js',
         'js/utils/markdownExporter.js',
         'js/components/practiceRecordModal.js',
         'js/components/practiceHistoryEnhancer.js',
@@ -117,6 +125,7 @@ const bundles = {
         'js/presentation/message-center.js',
         'js/data/practiceRecordSource.js',
         'js/data/v2/dataCatalog.js',
+        'js/data/v2/syncModel.js',
         'js/data/v2/dataKernel.js',
         'js/core/vocabScheduler.js',
         'js/core/practiceReviewScheduler.js',
@@ -124,6 +133,8 @@ const bundles = {
         'js/services/readingTiming.js',
         'js/data/v2/readingViewCache.js',
         'js/data/v2/appData.js',
+        'js/services/syncFolderAdapter.js',
+        'js/services/syncService.js',
         'js/runtime/readingExamRegistry.js',
         'js/runtime/readingExplanationRegistry.js',
         'js/runtime/readingHighlightShared.js',
@@ -132,6 +143,7 @@ const bundles = {
         'js/runtime/dictionaryLoader.js',
         'js/runtime/reviewHighlightDictionary.js',
         'js/utils/practiceTimerPreferences.js',
+        'js/utils/wordPronunciation.js',
         'js/components/readingVocabContent.js',
         'js/components/readingVocabAnchors.js',
         'js/components/readingVocabReader.js',
@@ -152,6 +164,7 @@ const bundles = {
         'js/presentation/message-center.js',
         'js/data/practiceRecordSource.js',
         'js/data/v2/dataCatalog.js',
+        'js/data/v2/syncModel.js',
         'js/data/v2/dataKernel.js',
         'js/core/vocabScheduler.js',
         'js/core/practiceReviewScheduler.js',
@@ -159,6 +172,8 @@ const bundles = {
         'js/services/readingTiming.js',
         'js/data/v2/readingViewCache.js',
         'js/data/v2/appData.js',
+        'js/services/syncFolderAdapter.js',
+        'js/services/syncService.js',
         'js/utils/suiteBackGuard.js',
         'js/utils/answerMatchCore.js',
         'js/app/spellingErrorCollector.js',
@@ -178,6 +193,7 @@ const bundles = {
         'js/presentation/message-center.js',
         'js/data/practiceRecordSource.js',
         'js/data/v2/dataCatalog.js',
+        'js/data/v2/syncModel.js',
         'js/data/v2/dataKernel.js',
         'js/core/vocabScheduler.js',
         'js/core/practiceReviewScheduler.js',
@@ -185,9 +201,12 @@ const bundles = {
         'js/services/readingTiming.js',
         'js/data/v2/readingViewCache.js',
         'js/data/v2/appData.js',
+        'js/services/syncFolderAdapter.js',
+        'js/services/syncService.js',
          'js/utils/answerMatchCore.js',
          'js/app/spellingErrorCollector.js',
          'js/utils/safeObjectLiteralParser.js',
+         'js/listeningReviewStudio.js',
          'js/listeningRecordBridge.js'
      ],
     'js/bundles/listening-wrapper.bundle.js': [
@@ -204,6 +223,7 @@ const bundles = {
         'js/presentation/message-center.js',
         'js/data/practiceRecordSource.js',
         'js/data/v2/dataCatalog.js',
+        'js/data/v2/syncModel.js',
         'js/data/v2/dataKernel.js',
         'js/core/vocabScheduler.js',
         'js/core/practiceReviewScheduler.js',
@@ -211,6 +231,8 @@ const bundles = {
         'js/services/readingTiming.js',
         'js/data/v2/readingViewCache.js',
         'js/data/v2/appData.js',
+        'js/services/syncFolderAdapter.js',
+        'js/services/syncService.js',
         'js/utils/practiceTimerPreferences.js',
         'js/listeningUnifiedWrapper.js'
     ],
@@ -238,6 +260,7 @@ const bundles = {
         'js/presentation/miniGames.js',
         'js/services/achievementManager.js'
     ],
+    'assets/christmas-2026/christmas-visual.bundle.js': ['assets/christmas-2026/christmasVisual.js'],
     'js/bundles/theme.bundle.js': [
         'js/theme-switcher.js'
     ]
@@ -602,8 +625,20 @@ const staleOutputs = [];
 const artifacts = buildDiagnosticArtifacts({
     renderedBundles: Object.fromEntries(Object.entries(bundles).map(([output, inputs]) => [output, renderBundle(output, inputs)])),
     bundleInputs: bundles,
-    readSource
+    readSource,
+    readAsset: relativePath => fs.readFileSync(path.join(root, relativePath))
 });
+const seasonalDirectory = 'assets/christmas-2026/';
+const seasonalManifest = JSON.parse(artifacts.generated['assets/generated/diagnostics/build-manifest.json']);
+const seasonalFiles = new Set(seasonalManifest.inputs
+    .map(({ path }) => path)
+    .filter((file) => file.startsWith(seasonalDirectory)));
+seasonalFiles.add(seasonalDirectory + 'christmasVisual.js');
+const extraSeasonalFiles = fs.readdirSync(path.join(root, seasonalDirectory))
+    .filter((name) => !seasonalFiles.has(seasonalDirectory + name));
+if (extraSeasonalFiles.length) {
+    throw new Error(`Move non-runtime Christmas files out of ${seasonalDirectory}: ${extraSeasonalFiles.join(', ')}`);
+}
 for (const [outputPath, expected] of Object.entries({ ...artifacts.bundles, ...artifacts.generated })) {
     const absoluteOutput = path.join(root, outputPath);
     if (checkOnly) {

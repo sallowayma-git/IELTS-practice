@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/76. P3 - Living dunes 流动沙丘【高】/",
     "legacyFilename": "76. P3 - Living dunes 流动沙丘【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -61,7 +61,8 @@
         "q13",
         "q14"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q11-12-13-14-group\">\n                <h4>Questions 37–40</h4>\n                <p>Complete the summary below.</p>\n                <p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n                <div class=\"summary-completion\">\n                    <h4>Singing dunes</h4>\n                    <p>\n                    Singing dunes, which belong to the type of dunes known as <strong>37</strong> <input name=\"q11\" type=\"text\" id=\"q37_input\">, produce a very loud sound which is transmitted at a low frequency. Researchers have worked out that sand grains fall down the dune and start vibrating against other grains, forming a sound wave.\n                    </p>\n                    <p>\n                    Research proves that the individual grains have a similar <strong>38</strong> <input name=\"q12\" type=\"text\" id=\"q38_input\">, but the differences in dimensions alter the <strong>39</strong> <input name=\"q13\" type=\"text\" id=\"q39_input\"> of the 'song'. Each grain is covered with a mixture of different <strong>40</strong> <input name=\"q14\" type=\"text\" id=\"q40_input\">, and this is vital to the sound production.\n                    </p>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 37–40</h4><p>Complete the summary. Write NO MORE THAN TWO WORDS from the text for each answer.</p><h5>Singing dunes</h5><p>Singing dunes, which belong to the type of dunes known as <strong>37</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 37\" autocomplete=\"off\">, produce a very loud sound which is transmitted at a low frequency. Researchers have worked out that sand grains fall down the dune and start vibrating against other grains, forming a sound wave.</p><p>Research proves that the individual grains have a similar <strong>38</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 38\" autocomplete=\"off\">, but the differences in dimensions alter the <strong>39</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 39\" autocomplete=\"off\"> of the ‘song’. Each grain is covered with a mixture of different <strong>40</strong> <input type=\"text\" name=\"q14\" id=\"q14\" aria-label=\"Question 40\" autocomplete=\"off\">, and this is vital to the sound production.</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -83,7 +84,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/76. P3 - Living dunes 流动沙丘【高】/76. P3 - Living dunes 流动沙丘【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/76. P3 - Living dunes 流动沙丘【高】/76. P3 - Living dunes 流动沙丘【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Living dunes.html"
+    "ieltsHtml": "IELTS/P3/Living dunes.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-037.living-dunes",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-037.living-dunes.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.review-v039.t76r1.instructions-20261007-r1.23346c8030282176960958cbe0a1def5d2c9622a12904418ee341b7f6366cc81.official-instructions-20261007-r2.d81c9d407100dcb77ff465ee9dc15ceea63e4ae3a541bd0f6e10ff668091237f",
+        "partId": "part.b006.p3-037",
+        "sourcePackageSha256": "6f42bb9d53514ff71eaade6bc95f879e669be7150a111aabd10b2dc35177b1fd"
+      },
+      "semanticSha256": "da11b93f41619678f709e6177669dd98721c18aa38f3f3f555b34f5e0e78a820"
+    }
   },
   "audit": {
     "matchStatus": "matched",

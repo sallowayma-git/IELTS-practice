@@ -1,0 +1,1247 @@
+/* Christmas 2026 visual skin for IELTS Atlas.
+   Aesthetic: Flat matte handmade paper & hand-drawn ink/crayon Christmas printmaking × Woolly Sheep IP.
+   ZERO digital gradients on base colors, surfaces, or controls.
+   ALL rules are strictly scoped to body[data-seasonal-event="christmas-2026"].
+   See developer/doc/Christmas-Visual-Plugin.md. */
+
+@keyframes xmas26PaperSway {
+    0%, 100% {
+        transform: rotate(-1.3deg) translateY(0);
+    }
+    50% {
+        transform: rotate(1.3deg) translateY(2px);
+    }
+}
+
+@keyframes xmas26SheepHop {
+    0%, 100% {
+        transform: translateY(0) rotate(-0.6deg);
+    }
+    50% {
+        transform: translateY(-4px) rotate(0.7deg);
+    }
+}
+
+@keyframes xmas26SnowmanTilt {
+    0%, 100% {
+        transform: rotate(-0.5deg);
+    }
+    50% {
+        transform: rotate(0.6deg);
+    }
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual[hidden] {
+    display: none;
+}
+
+/* ============================================================
+   1. Scoped Flat Matte Paper Tokens & Base Paper Backdrop
+   ============================================================ */
+html body.hero-body[data-seasonal-event="christmas-2026"],
+html:root body[data-seasonal-event="christmas-2026"] {
+    /* Flat matte vintage printmaking palette (NO gradients) */
+    --xmas-pine-paper: #24564d;
+    --xmas-pine-dark: #1c443c;
+    --xmas-cream-paper: #f5eede;
+    --xmas-cream-card: #fbf5e6;
+    --xmas-cream-hover: #fffaf0;
+    --xmas-ink: #241f1c;
+    --xmas-ink-muted: #564f47;
+    --xmas-red: #dc3a2c;
+    --xmas-red-dark: #b92b1f;
+    --xmas-terracotta: #d95541;
+    --xmas-mint: #5ec28c;
+    --xmas-gold: #e5b84b;
+    --xmas-cobalt: #1f70b3;
+    --xmas-paper-shadow: 4px 4px 0 rgba(19, 43, 38, 0.28);
+    --xmas-card-shadow: 3px 3px 0 rgba(36, 31, 28, 0.16);
+    --xmas-btn-shadow: 2px 2px 0 #241f1c;
+
+    /* Override app CSS tokens inside seasonal scope */
+    --color-brand-primary: #dc3a2c;
+    --color-brand-secondary: #24564d;
+    --color-brand-gradient: #dc3a2c;
+    --color-success: #1b7a46;
+    --color-success-bg: #eaf8ef;
+    --color-warning: #b45309;
+    --color-warning-bg: #fdf3d7;
+    --color-error: #c82820;
+    --color-error-bg: #fdecec;
+    --color-info: #1f70b3;
+    --color-info-bg: #eaf3fb;
+
+    --color-gray-900: #241f1c;
+    --color-gray-800: #2f2925;
+    --color-gray-700: #423b35;
+    --color-gray-600: #564f47;
+    --color-gray-500: #6f675d;
+    --color-gray-400: #8e857a;
+    --color-gray-300: #c8bfa9;
+    --color-gray-200: #ded5c1;
+    --color-gray-100: #efe7d5;
+    --color-gray-50: #f5eede;
+
+    --shui-panel-bg: #f5eede;
+    --shui-panel-border: #241f1c;
+    --shui-panel-shadow: 5px 5px 0 rgba(16, 38, 33, 0.34);
+    --shui-surface-bg: #f5eede;
+    --shui-surface-border: #241f1c;
+    --shui-text-strong: #241f1c;
+    --shui-text-muted: #564f47;
+    --shui-accent: #dc3a2c;
+    --shui-accent-alt: #24564d;
+    --shui-info: #1f70b3;
+    --shui-success: #1b7a46;
+    --shui-warning: #b45309;
+    --shui-gradient-start: #dc3a2c;
+    --shui-gradient-end: #dc3a2c;
+    --shui-blur: 0px;
+
+    --bauhaus-text-main: #241f1c;
+    --bauhaus-text-muted: #564f47;
+    --bauhaus-accent-red: #dc3a2c;
+    --bauhaus-accent-blue: #24564d;
+    --bauhaus-accent-dark: #241f1c;
+
+    --exam-item-bg: #fbf5e6;
+    --exam-item-border-color: #241f1c;
+    --exam-item-border-width: 1.5px;
+
+    --library-config-bg: #fbf5e6;
+    --library-config-border: #241f1c;
+    --library-config-text: #241f1c;
+    --library-config-meta: #564f47;
+    --library-config-item-bg: #f5eede;
+    --library-config-item-border: rgba(36, 31, 28, 0.25);
+    --library-config-item-active-bg: #fae5df;
+    --library-config-item-active-border: #dc3a2c;
+
+    --bg: #f5eede;
+    --panel: #fbf5e6;
+    --line: #d4cab4;
+    --lineSubtle: #e5dcc9;
+    --text: #241f1c;
+    --muted: #564f47;
+    --accent: #dc3a2c;
+    --accentSoft: #fae6e1;
+
+    background-color: #24564d !important;
+    background-image: url("./paper-pine-tile.webp") !important;
+    background-repeat: repeat !important;
+    background-size: 320px 320px !important;
+    background-attachment: fixed !important;
+    animation: none !important;
+    color: var(--xmas-ink) !important;
+}
+
+/* Suppress any ordinary theme background layers/pseudo-elements during active event */
+html:root body[data-seasonal-event="christmas-2026"]::before,
+html:root body[data-seasonal-event="christmas-2026"]::after,
+html:root body[data-seasonal-event="christmas-2026"] .newjeans-bg-container,
+html:root body[data-seasonal-event="christmas-2026"] .ascii-bg-container {
+    display: none !important;
+    content: none !important;
+    animation: none !important;
+}
+
+/* ============================================================
+   2. Seasonal Visual Host Stage (#atlas-seasonal-visual)
+   Pure matte textured paper + hand-drawn storybook illustrations
+   ============================================================ */
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    contain: layout paint style;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-backdrop {
+    position: absolute;
+    inset: 0;
+    background-color: #24564d;
+    background-image: url("./paper-pine-tile.webp");
+    background-repeat: repeat;
+    background-size: 320px 320px;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-ornaments {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art {
+    position: absolute;
+    display: block;
+    user-select: none;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 260ms ease;
+    will-change: transform;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art.is-loaded {
+    opacity: 1;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--bough-left {
+    top: -20px;
+    left: -16px;
+    width: clamp(165px, 19.5vw, 286px);
+    height: auto;
+    transform-origin: top left;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--bough-right {
+    top: -20px;
+    right: -16px;
+    width: clamp(165px, 19.5vw, 286px);
+    height: auto;
+    transform-origin: top right;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--tree-left {
+    bottom: 2px;
+    left: 10px;
+    width: clamp(150px, 16vw, 232px);
+    height: auto;
+    transform-origin: bottom left;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--sheep-hero {
+    bottom: 2px;
+    right: 12px;
+    width: clamp(178px, 19vw, 274px);
+    height: auto;
+    transform-origin: bottom right;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--sheep-badge {
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(58px, 5vw, 74px);
+    height: auto;
+    opacity: 0;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--sheep-badge.is-loaded {
+    opacity: 1;
+}
+
+/* Hand-drawn paper storybook sway when motion is active */
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-stage[data-motion="running"] .xmas26-art--bough-left {
+    animation: xmas26PaperSway 6.6s ease-in-out infinite;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-stage[data-motion="running"] .xmas26-art--bough-right {
+    animation: xmas26PaperSway 7.4s ease-in-out infinite reverse;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-stage[data-motion="running"] .xmas26-art--tree-left {
+    animation: xmas26SnowmanTilt 7.8s ease-in-out infinite;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-stage[data-motion="running"] .xmas26-art--sheep-hero {
+    animation: xmas26SheepHop 5.6s ease-in-out infinite;
+}
+
+body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-stage[data-motion="paused"] .xmas26-art {
+    animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+@media (max-width: 1180px) {
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--bough-left,
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--bough-right {
+        width: clamp(140px, 22vw, 225px);
+        opacity: 0.9;
+    }
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--tree-left {
+        width: clamp(136px, 20vw, 205px);
+        opacity: 0.82;
+    }
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--sheep-hero {
+        width: clamp(158px, 24vw, 240px);
+        opacity: 0.88;
+    }
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--sheep-badge {
+        display: none;
+    }
+}
+
+/* ============================================================
+   3. Shell, Logo Wearing Santa Hat & Matte Paper Navigation
+   ============================================================ */
+html:root body[data-seasonal-event="christmas-2026"] .container,
+html:root body[data-seasonal-event="christmas-2026"] .hero-shell {
+    position: relative;
+    z-index: 1;
+    color: var(--xmas-ink);
+}
+
+/* Foreground bottom characters ONLY on Overview view (#overview-view.active).
+   On Browse / Practice / More / Settings views, hide these foreground layers so the background
+   copies inside #atlas-seasonal-visual stay naturally behind and partially occluded by the cards! */
+body[data-seasonal-event="christmas-2026"]:has(#overview-view.active) #atlas-seasonal-visual .xmas26-art--tree-left,
+body[data-seasonal-event="christmas-2026"]:has(#overview-view.active) #atlas-seasonal-visual .xmas26-art--sheep-hero {
+    opacity: 0 !important;
+    visibility: hidden !important;
+}
+
+/* Foreground Bottom-Left Snowman & Red Christmas Tree (Overview only, stays below modals/toasts) */
+html:root body[data-seasonal-event="christmas-2026"] .hero-shell:has(#overview-view.active)::after {
+    content: '';
+    position: fixed;
+    left: 6px;
+    bottom: 20px;
+    width: clamp(158px, 15.2vw, 214px);
+    height: clamp(212px, 20.4vw, 288px);
+    background: url("./tree-sheep-left.webp") left bottom / contain no-repeat;
+    filter: drop-shadow(3px 4px 0 rgba(16, 38, 33, 0.24));
+    transform-origin: bottom left;
+    pointer-events: none;
+    z-index: 20;
+}
+
+/* Foreground Bottom-Right Woolly Sheep IP (Overview only, stays below modals/toasts) */
+html:root body[data-seasonal-event="christmas-2026"] .hero-shell:has(#overview-view.active)::before {
+    content: '';
+    position: fixed;
+    right: 8px;
+    bottom: 14px;
+    width: clamp(168px, 16.5vw, 232px);
+    height: clamp(188px, 18.4vw, 258px);
+    background: url("./sheep-hero.webp") right bottom / contain no-repeat;
+    filter: drop-shadow(-3px 4px 0 rgba(16, 38, 33, 0.24));
+    transform-origin: bottom right;
+    pointer-events: none;
+    z-index: 20;
+}
+
+/* Sync foreground character gentle sway/hop with seasonal motion state */
+html:root body[data-seasonal-event="christmas-2026"]:has(.xmas26-stage[data-motion="running"]) .hero-shell:has(#overview-view.active)::after {
+    animation: xmas26SnowmanTilt 7.8s ease-in-out infinite;
+}
+
+html:root body[data-seasonal-event="christmas-2026"]:has(.xmas26-stage[data-motion="running"]) .hero-shell:has(#overview-view.active)::before {
+    animation: xmas26SheepHop 5.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:root body[data-seasonal-event="christmas-2026"] .hero-shell::before,
+    html:root body[data-seasonal-event="christmas-2026"] .hero-shell::after {
+        animation: none !important;
+    }
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-header {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Logo card in warm cotton paper, wearing a hand-drawn Santa hat! */
+html:root body[data-seasonal-event="christmas-2026"] .hero-brand-mark {
+    position: relative !important;
+    overflow: visible !important;
+    background-color: #fbf5e6 !important;
+    background-image: url("./paper-cream-tile.webp") !important;
+    background-size: 200px 200px !important;
+    border: 2px solid #241f1c !important;
+    box-shadow: 3px 3px 0 rgba(16, 38, 33, 0.42) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-brand-mark::after {
+    content: '';
+    position: absolute;
+    top: -24px;
+    left: -10px;
+    width: 62px;
+    height: 48px;
+    background: url("./santa-hat.webp") center / contain no-repeat;
+    transform: rotate(-10deg);
+    pointer-events: none;
+    z-index: 4;
+}
+
+/* Chunky knitted wool yarn display lettering for IELTS Atlas header */
+html:root body[data-seasonal-event="christmas-2026"] .hero-brand-text {
+    position: relative;
+    display: inline-block;
+    font-family: 'Arial Rounded MT Bold', 'Inter', 'Nunito', 'Segoe UI', system-ui, sans-serif !important;
+    font-weight: 900 !important;
+    letter-spacing: -0.015em !important;
+    background-image: url("./yarn-text-cream.webp") !important;
+    background-size: 36px 34px !important;
+    background-repeat: repeat !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    -webkit-text-stroke: 0.9px rgba(255, 250, 236, 0.42);
+    text-shadow: none !important;
+    filter: drop-shadow(0 2px 0 #14332c) drop-shadow(0 4px 2px rgba(10, 26, 22, 0.38));
+}
+
+/* Hand-drawn Santa hat perched jauntily on the apex of "A" in "IELTS Atlas" */
+html:root body[data-seasonal-event="christmas-2026"] .hero-brand-text::after {
+    content: '';
+    position: absolute;
+    top: -0.36em;
+    left: 61.9%;
+    width: 0.78em;
+    height: 0.61em;
+    background: url("./santa-hat.webp") center / contain no-repeat;
+    transform: translateX(-43%) rotate(12deg);
+    transform-origin: 43% 75%;
+    pointer-events: none;
+    z-index: 4;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-brand-subtitle {
+    color: #efe7d1 !important;
+    text-shadow: 1px 1px 0 #163730;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-badge--cta,
+html:root body[data-seasonal-event="christmas-2026"] .hero-badge--redbook {
+    background: #dc3a2c !important;
+    background-image: none !important;
+    color: #fbf5e6 !important;
+    border: 2px solid #241f1c !important;
+    box-shadow: 2px 2px 0 #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-badge--cta:hover {
+    background: #c62e22 !important;
+    box-shadow: 3px 3px 0 #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-header .inline-hover-link {
+    color: #fbf4e1 !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-header .inline-hover-link:hover {
+    color: #e5b84b !important;
+}
+
+/* Chunky Forest-Green Knitted Wool Navigation Bar with Aran Cable-Knit Fuzzy Border */
+html:root body[data-seasonal-event="christmas-2026"] .hero-nav,
+html:root body[data-seasonal-event="christmas-2026"] nav.main-nav {
+    background-color: #20503b !important;
+    background-image: url("./knit-pine-tile.webp") !important;
+    background-size: 160px 163px !important;
+    background-clip: padding-box !important;
+    border: 9px solid transparent !important;
+    border-radius: 18px !important;
+    border-image-source: url("./knit-nav-border.webp") !important;
+    border-image-slice: 80 !important;
+    border-image-width: 24px !important;
+    border-image-outset: 14px !important;
+    border-image-repeat: round !important;
+    box-shadow: none !important;
+    margin-bottom: 30px !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn,
+html:root body[data-seasonal-event="christmas-2026"] .nav-btn {
+    position: relative !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: 1.5px solid transparent !important;
+    color: #f8f1de !important;
+    text-shadow: 0 1px 1px rgba(10, 28, 22, 0.65) !important;
+    box-shadow: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn:hover,
+html:root body[data-seasonal-event="christmas-2026"] .nav-btn:hover {
+    background: rgba(251, 245, 230, 0.14) !important;
+    border-color: #e5b84b !important;
+    color: #fffbf0 !important;
+    box-shadow: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active,
+html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active {
+    position: relative !important;
+    overflow: visible !important;
+    background-color: #f6efe0 !important;
+    background-image: url("./knit-cream-tile.webp") !important;
+    background-size: 136px 132px !important;
+    border: 2px solid #241f1c !important;
+    color: #c22e24 !important;
+    box-shadow: 2px 2px 0 #241f1c !important;
+    text-shadow: none !important;
+    padding-left: 36px !important;
+    padding-right: 36px !important;
+}
+
+/* Knitted crimson wool bow on the left blank area of the active nav pill */
+html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active::before,
+html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active::before {
+    content: '' !important;
+    display: block !important;
+    position: absolute !important;
+    inset: auto !important;
+    left: 14px !important;
+    top: 50% !important;
+    width: 26px !important;
+    height: 26px !important;
+    background: url("./knit-nav-bow.webp") center / contain no-repeat !important;
+    transform: translateY(-50%) rotate(-7deg) !important;
+    filter: drop-shadow(0 1px 1px rgba(36, 31, 28, 0.2)) !important;
+    transition: none !important;
+    pointer-events: none;
+    z-index: 2 !important;
+}
+
+/* Knitted pine holly leaves & crimson berries on the right blank area of the active nav pill */
+html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active::after,
+html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active::after {
+    content: '' !important;
+    display: block !important;
+    position: absolute !important;
+    inset: auto !important;
+    right: 14px !important;
+    top: 50% !important;
+    width: 26px !important;
+    height: 26px !important;
+    background: url("./knit-nav-holly.webp") center / contain no-repeat !important;
+    transform: translateY(-50%) rotate(7deg) !important;
+    filter: drop-shadow(0 1px 1px rgba(36, 31, 28, 0.2)) !important;
+    transition: none !important;
+    pointer-events: none;
+    z-index: 2 !important;
+}
+
+/* ============================================================
+   4. Outer Knitted Wool Panels (Aran Cable-Knit Fuzzy Border)
+      & Inner Cotton-Paper Sub-Cards + Knitted Yarn Titles
+   ============================================================ */
+html:root body[data-seasonal-event="christmas-2026"] .hero-shell > .view.hero-panel,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view.hero-panel,
+html:root body[data-seasonal-event="christmas-2026"] #more-view.hero-panel,
+html:root body[data-seasonal-event="christmas-2026"] .practice-history.hero-panel {
+    background-color: #f4edde !important;
+    background-image: url("./knit-cream-tile.webp") !important;
+    background-repeat: repeat !important;
+    background-size: 168px 162px !important;
+    background-clip: padding-box !important;
+    border: 14px solid transparent !important;
+    border-radius: 18px !important;
+    border-image-source: url("./knit-frame-border.webp") !important;
+    border-image-slice: 80 !important;
+    border-image-width: 34px !important;
+    border-image-outset: 18px !important;
+    border-image-repeat: round !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: var(--xmas-ink) !important;
+}
+
+/* Knitted Yarn Display Typography ONLY for UI section/module headings
+   (学习总览、题库浏览、练习记录、练习历史、更多工具、设置标题、弹窗标题 — never touches exam content!) */
+html:root body[data-seasonal-event="christmas-2026"] .hero-panel__title,
+html:root body[data-seasonal-event="christmas-2026"] .view > h2,
+html:root body[data-seasonal-event="christmas-2026"] .overview-section-title,
+html:root body[data-seasonal-event="christmas-2026"] #settings-view h3,
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal-header h3 {
+    font-family: 'YouYuan', 'STYuanti', 'PingFang SC', 'Hiragino Maru Gothic ProN', 'Microsoft YaHei UI', ui-rounded, sans-serif !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.06em !important;
+    background-image: url("./yarn-text-red.webp") !important;
+    background-size: 24px 22px !important;
+    background-repeat: repeat !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    -webkit-text-stroke: 0.65px rgba(120, 24, 20, 0.65);
+    filter: drop-shadow(0 1.5px 0 rgba(116, 24, 19, 0.72)) drop-shadow(0 3px 2px rgba(36, 31, 28, 0.18));
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-panel__title {
+    font-size: clamp(1.52rem, 2.2vw, 1.82rem) !important;
+}
+
+/* Keep SVG emoji icons inside knitted headings crisp & visible */
+html:root body[data-seasonal-event="christmas-2026"] .hero-panel__title .ui-emoji-icon,
+html:root body[data-seasonal-event="christmas-2026"] .overview-section-title .ui-emoji-icon,
+html:root body[data-seasonal-event="christmas-2026"] #settings-view h3 .ui-emoji-icon,
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal-header h3 .ui-emoji-icon {
+    color: #bd2d24 !important;
+    -webkit-text-fill-color: #bd2d24 !important;
+    -webkit-text-stroke: 0 !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-panel__muted,
+html:root body[data-seasonal-event="christmas-2026"] .more-view-subtitle,
+html:root body[data-seasonal-event="christmas-2026"] #settings-view .hero-panel__muted {
+    color: #564f47 !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-shell > .view.active.hero-panel {
+    position: relative !important;
+    overflow: visible !important;
+}
+
+/* Botanical poinsettia & pinecone crest embedded at the top-center seam between nav bar and study card */
+html:root body[data-seasonal-event="christmas-2026"] .hero-shell > .view.active.hero-panel::before {
+    content: '';
+    position: absolute;
+    top: -62px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 118px;
+    height: 134px;
+    background: url("./poinsettia-crest.webp") center / contain no-repeat;
+    filter: drop-shadow(0 3px 4px rgba(15, 36, 32, 0.3));
+    pointer-events: none;
+    z-index: 6;
+}
+
+/* Dashed hand-stitched holiday stationery divider under main panel titles */
+html:root body[data-seasonal-event="christmas-2026"] .view > .hero-panel__header {
+    position: relative;
+    padding-bottom: 14px;
+    border-bottom: 2px dashed rgba(36, 31, 28, 0.25);
+}
+
+/* Category Cards (P1 / P2 / P3) in handmade cotton paper pinned onto the knitted wool panel */
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card {
+    position: relative !important;
+    overflow: visible !important;
+    background-color: #fbf5e6 !important;
+    background-image: url("./paper-cream-tile.webp") !important;
+    background-size: 260px 260px !important;
+    border: 2px solid #241f1c !important;
+    box-shadow: 4px 4px 0 rgba(36, 31, 28, 0.2) !important;
+    color: var(--xmas-ink) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* Replace gradient top bar with flat hand-printed solid accent band */
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 68px;
+    height: 4px;
+    border-radius: 0 0 3px 3px;
+    background: #24564d !important;
+    background-image: none !important;
+    opacity: 0.9;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card:nth-child(3n+2)::before {
+    background: #dc3a2c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card:nth-child(3n)::before {
+    background: #d99b32 !important;
+}
+
+/* Hand-drawn paper Christmas hanging charms tucked on each category card's top-right corner */
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card::after {
+    content: '';
+    position: absolute;
+    inset: auto !important;
+    top: -16px !important;
+    right: 12px !important;
+    width: 46px !important;
+    height: 54px !important;
+    background: url("./charm-tree.webp") center / contain no-repeat !important;
+    mix-blend-mode: normal !important;
+    pointer-events: none;
+    z-index: 3;
+    transform: rotate(6deg);
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card:nth-child(3n+2)::after {
+    background: url("./charm-candy.webp") center / contain no-repeat !important;
+    transform: rotate(-8deg);
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card:nth-child(3n)::after {
+    background: url("./charm-bell.webp") center / contain no-repeat !important;
+    width: 46px !important;
+    height: 46px !important;
+    top: -12px !important;
+    transform: rotate(10deg);
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card:hover {
+    border-color: #dc3a2c !important;
+    box-shadow: 5px 5px 0 #dc3a2c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .category-card h3,
+html:root body[data-seasonal-event="christmas-2026"] .category-card h4,
+html:root body[data-seasonal-event="christmas-2026"] .category-card .category-count {
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .category-card p,
+html:root body[data-seasonal-event="christmas-2026"] .category-card .category-meta {
+    color: #564f47 !important;
+}
+
+/* Practice Stat Cards & Insights Cards — handmade cotton paper cardstock */
+html:root body[data-seasonal-event="christmas-2026"] .hero-card,
+html:root body[data-seasonal-event="christmas-2026"] .stat-card,
+html:root body[data-seasonal-event="christmas-2026"] .practice-trend-card__face {
+    background-color: #fbf5e6 !important;
+    background-image: url("./paper-cream-tile.webp") !important;
+    background-size: 260px 260px !important;
+    border: 2px solid #241f1c !important;
+    box-shadow: 4px 4px 0 rgba(36, 31, 28, 0.18) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: var(--xmas-ink) !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-card::after,
+html:root body[data-seasonal-event="christmas-2026"] .practice-trend-card__face::before {
+    background: none !important;
+    display: none !important;
+}
+
+/* Tuck little hand-drawn charms cleanly inside the top-right corner of the first & last practice stat cards */
+html:root body[data-seasonal-event="christmas-2026"] .practice-stats .hero-card:first-child::after {
+    content: '';
+    display: block !important;
+    position: absolute !important;
+    top: 14px !important;
+    right: 16px !important;
+    bottom: auto !important;
+    left: auto !important;
+    width: 40px !important;
+    height: 46px !important;
+    background: url("./charm-tree.webp") center / contain no-repeat !important;
+    pointer-events: none;
+    z-index: 2;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .practice-stats .hero-card:last-child::after {
+    content: '';
+    display: block !important;
+    position: absolute !important;
+    top: 16px !important;
+    right: 16px !important;
+    bottom: auto !important;
+    left: auto !important;
+    width: 38px !important;
+    height: 38px !important;
+    background: url("./charm-bell.webp") center / contain no-repeat !important;
+    pointer-events: none;
+    z-index: 2;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-card__value,
+html:root body[data-seasonal-event="christmas-2026"] .stat-number,
+html:root body[data-seasonal-event="christmas-2026"] .practice-trend-card__title,
+html:root body[data-seasonal-event="christmas-2026"] .practice-trend-card__metric-value {
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-card__label,
+html:root body[data-seasonal-event="christmas-2026"] .hero-card__meta,
+html:root body[data-seasonal-event="christmas-2026"] .stat-label,
+html:root body[data-seasonal-event="christmas-2026"] .practice-trend-card__metric-label,
+html:root body[data-seasonal-event="christmas-2026"] .practice-trend-card__range {
+    color: #564f47 !important;
+}
+
+/* Practice heatmap flat vintage green tones */
+html:root body[data-seasonal-event="christmas-2026"] .practice-heatmap__legend-cell--0 { background: #e8e0cc; }
+html:root body[data-seasonal-event="christmas-2026"] .practice-heatmap__legend-cell--1 { background: #bfe0c6; }
+html:root body[data-seasonal-event="christmas-2026"] .practice-heatmap__legend-cell--2 { background: #6ec494; }
+html:root body[data-seasonal-event="christmas-2026"] .practice-heatmap__legend-cell--3 { background: #2f845d; }
+html:root body[data-seasonal-event="christmas-2026"] .practice-heatmap__legend-cell--4 { background: #1d5742; }
+
+/* Browse Exam Items, History Items & More Tool Cards — crisp handmade paper index cards */
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item,
+html:root body[data-seasonal-event="christmas-2026"] .history-item,
+html:root body[data-seasonal-event="christmas-2026"] #more-view .tool-card {
+    position: relative;
+    background-color: #fbf5e6 !important;
+    background-image: url("./paper-cream-tile.webp") !important;
+    background-size: 260px 260px !important;
+    border: 1.5px solid #241f1c !important;
+    box-shadow: 3px 3px 0 rgba(36, 31, 28, 0.16) !important;
+    color: var(--xmas-ink) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* Subtle festive candy-cane / holly charm on Browse view title bar */
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-title-bar::after {
+    content: '';
+    display: inline-block;
+    width: 30px;
+    height: 34px;
+    margin-left: 4px;
+    background: url("./charm-candy.webp") center / contain no-repeat;
+    pointer-events: none;
+    flex: 0 0 auto;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item:hover,
+html:root body[data-seasonal-event="christmas-2026"] .history-item:hover,
+html:root body[data-seasonal-event="christmas-2026"] #more-view .tool-card:hover,
+html:root body[data-seasonal-event="christmas-2026"] #more-view .tool-card:focus-visible {
+    background-color: #fffbf0 !important;
+    border-color: #dc3a2c !important;
+    box-shadow: 4px 4px 0 #dc3a2c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item h4,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item .exam-title,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item .exam-info h4,
+html:root body[data-seasonal-event="christmas-2026"] .history-item .record-title,
+html:root body[data-seasonal-event="christmas-2026"] .history-item .practice-record-title,
+html:root body[data-seasonal-event="christmas-2026"] .history-item .record-percentage,
+html:root body[data-seasonal-event="christmas-2026"] #more-view .tool-card-content h3 {
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item .exam-meta,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item .exam-desc,
+html:root body[data-seasonal-event="christmas-2026"] .history-item .record-meta-line,
+html:root body[data-seasonal-event="christmas-2026"] .history-item .record-date,
+html:root body[data-seasonal-event="christmas-2026"] .history-item .record-duration-value,
+html:root body[data-seasonal-event="christmas-2026"] #more-view .tool-card-content p {
+    color: #564f47 !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #more-view .tool-card-arrow {
+    color: #dc3a2c !important;
+    font-weight: 700;
+}
+
+/* Settings Sub-Panels & System Info — handmade cotton paper sub-cards inside the outer knitted frame */
+html:root body[data-seasonal-event="christmas-2026"] #settings-view .hero-panel,
+html:root body[data-seasonal-event="christmas-2026"] #settings-view > div > div {
+    background-color: #fbf5e6 !important;
+    background-image: url("./paper-cream-tile.webp") !important;
+    background-size: 260px 260px !important;
+    border: 2px solid #241f1c !important;
+    border-image: none !important;
+    border-radius: var(--shui-radius-lg) !important;
+    box-shadow: 4px 4px 0 rgba(36, 31, 28, 0.18) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: var(--xmas-ink) !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #settings-view .hero-panel::before {
+    display: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .hero-surface,
+html:root body[data-seasonal-event="christmas-2026"] .settings-system-info {
+    background: #efe7d5 !important;
+    border: 1.5px solid rgba(36, 31, 28, 0.25) !important;
+    box-shadow: none !important;
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .settings-footer a {
+    color: #24564d !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .settings-footer a:hover {
+    color: #dc3a2c !important;
+}
+
+/* ============================================================
+   5. Flat Letterpress Buttons, Filters & Form Controls (ZERO gradients)
+   ============================================================ */
+html:root body[data-seasonal-event="christmas-2026"] .shui-glass-btn,
+html:root body[data-seasonal-event="christmas-2026"] .category-card .btn[data-action="browse-category"],
+html:root body[data-seasonal-event="christmas-2026"] .category-card .btn[data-action="start-random-practice"],
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item-action-btn,
+html:root body[data-seasonal-event="christmas-2026"] #settings-view .btn,
+html:root body[data-seasonal-event="christmas-2026"] .hero-panel .btn.btn-secondary {
+    background: #f5eede !important;
+    background-image: none !important;
+    border: 1.5px solid #241f1c !important;
+    color: #241f1c !important;
+    box-shadow: 2px 2px 0 rgba(36, 31, 28, 0.22) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    text-shadow: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-glass-btn:hover:not(:disabled),
+html:root body[data-seasonal-event="christmas-2026"] .category-card .btn[data-action="browse-category"]:hover:not(:disabled),
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item-action-btn:hover:not(:disabled),
+html:root body[data-seasonal-event="christmas-2026"] #settings-view .btn:hover:not(:disabled) {
+    background: #fae8c8 !important;
+    border-color: #241f1c !important;
+    color: #b92b1f !important;
+    box-shadow: 3px 3px 0 #241f1c !important;
+}
+
+/* Primary Flat Vermilion Red CTA Buttons */
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item-action-btn[data-action="start"],
+html:root body[data-seasonal-event="christmas-2026"] .category-card .btn[data-action="start-random-practice"],
+html:root body[data-seasonal-event="christmas-2026"] .hero-panel .btn.btn-primary,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .shui-secondary-btn--primary,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal #external-backup-bind-btn,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal #external-backup-write-btn,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal #load-library-btn {
+    background: #dc3a2c !important;
+    background-image: none !important;
+    border: 1.5px solid #241f1c !important;
+    color: #fbf5e6 !important;
+    box-shadow: 2px 2px 0 #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .exam-item-action-btn[data-action="start"]:hover:not(:disabled),
+html:root body[data-seasonal-event="christmas-2026"] .category-card .btn[data-action="start-random-practice"]:hover:not(:disabled),
+html:root body[data-seasonal-event="christmas-2026"] .hero-panel .btn.btn-primary:hover:not(:disabled) {
+    background: #c62e22 !important;
+    border-color: #241f1c !important;
+    color: #ffffff !important;
+    box-shadow: 3px 3px 0 #241f1c !important;
+}
+
+/* Semantic danger, success, warning and disabled states remain unmistakable */
+html:root body[data-seasonal-event="christmas-2026"] #settings-view #clear-cache-btn,
+html:root body[data-seasonal-event="christmas-2026"] .btn-danger {
+    background: #fdecec !important;
+    border: 1.5px solid #b91c1c !important;
+    color: #b91c1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #settings-view #clear-cache-btn:hover:not(:disabled),
+html:root body[data-seasonal-event="christmas-2026"] .btn-danger:hover:not(:disabled) {
+    background: #c82820 !important;
+    border-color: #241f1c !important;
+    color: #ffffff !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .btn-success {
+    background: #1b7a46 !important;
+    border: 1.5px solid #241f1c !important;
+    color: #ffffff !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .btn-warning {
+    background: #e5b84b !important;
+    border: 1.5px solid #241f1c !important;
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] button:disabled,
+html:root body[data-seasonal-event="christmas-2026"] input:disabled,
+html:root body[data-seasonal-event="christmas-2026"] select:disabled {
+    opacity: 0.48 !important;
+    cursor: not-allowed !important;
+    filter: grayscale(0.25);
+}
+
+/* Segmented Controls & Frequency Chips — flat matte paper */
+html:root body[data-seasonal-event="christmas-2026"] .shui-segmented-control,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-frequency-filter {
+    background: #ebe2cd !important;
+    background-image: none !important;
+    border: 1.5px solid #241f1c !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-segmented-btn,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-frequency-chip {
+    background: transparent !important;
+    border: 1.5px solid transparent !important;
+    color: #4b443c !important;
+    text-shadow: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-segmented-btn:hover,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-frequency-chip:hover {
+    color: #241f1c !important;
+    background: #f7f0df !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-segmented-btn.active,
+html:root body[data-seasonal-event="christmas-2026"] .shui-segmented-btn[aria-pressed="true"],
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-frequency-chip.active,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-frequency-chip[aria-pressed="true"] {
+    background: #24564d !important;
+    border: 1.5px solid #241f1c !important;
+    color: #fbf5e6 !important;
+    box-shadow: 1.5px 1.5px 0 #241f1c !important;
+}
+
+/* Search Input & Form Fields */
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .search-input,
+html:root body[data-seasonal-event="christmas-2026"] input[type="text"],
+html:root body[data-seasonal-event="christmas-2026"] input[type="search"],
+html:root body[data-seasonal-event="christmas-2026"] input[type="number"],
+html:root body[data-seasonal-event="christmas-2026"] select,
+html:root body[data-seasonal-event="christmas-2026"] textarea {
+    background: #fffcf4 !important;
+    border: 1.5px solid #241f1c !important;
+    color: #241f1c !important;
+    box-shadow: inset 2px 2px 0 rgba(36, 31, 28, 0.06) !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .search-input::placeholder {
+    color: #776f65 !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .search-input:focus,
+html:root body[data-seasonal-event="christmas-2026"] input:focus-visible,
+html:root body[data-seasonal-event="christmas-2026"] select:focus-visible,
+html:root body[data-seasonal-event="christmas-2026"] textarea:focus-visible,
+html:root body[data-seasonal-event="christmas-2026"] button:focus-visible,
+html:root body[data-seasonal-event="christmas-2026"] a:focus-visible,
+html:root body[data-seasonal-event="christmas-2026"] [tabindex="0"]:focus-visible {
+    outline: 2.5px solid #dc3a2c !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 4px rgba(229, 184, 75, 0.45) !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-learning-panel,
+html:root body[data-seasonal-event="christmas-2026"] #browse-view .browse-preference-panel {
+    background: #fbf5e6 !important;
+    border: 2px solid #241f1c !important;
+    color: #241f1c !important;
+    box-shadow: 4px 4px 0 rgba(20, 42, 37, 0.3) !important;
+}
+
+/* ============================================================
+   6. Modals, Seasonal Notice Banner & Notifications
+   ============================================================ */
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal {
+    background: rgba(20, 44, 39, 0.62) !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal-content {
+    background-color: #f4edde !important;
+    background-image: url("./knit-cream-tile.webp") !important;
+    background-size: 160px 155px !important;
+    background-clip: padding-box !important;
+    border: 14px solid transparent !important;
+    border-radius: 18px !important;
+    border-image-source: url("./knit-frame-border.webp") !important;
+    border-image-slice: 80 !important;
+    border-image-width: 30px !important;
+    border-image-outset: 16px !important;
+    border-image-repeat: round !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal-content::before {
+    display: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal-header {
+    border-bottom: 2px dashed rgba(36, 31, 28, 0.22) !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal-close {
+    background: #fbf5e6 !important;
+    color: #241f1c !important;
+    border: 1.5px solid #241f1c !important;
+    box-shadow: 1.5px 1.5px 0 #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .theme-modal-close:hover {
+    background: #dc3a2c !important;
+    color: #fbf5e6 !important;
+}
+
+/* Seasonal active notice inside Theme Switcher modal — flat vintage postcard strip */
+html:root body[data-seasonal-event="christmas-2026"] #seasonal-theme-notice {
+    margin: 0 0 14px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    border: 1.5px solid #241f1c;
+    border-left: 5px solid #dc3a2c;
+    background: #fae8dd;
+    color: #241f1c;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .message {
+    background: #fbf5e6 !important;
+    border: 2px solid #241f1c !important;
+    color: #241f1c !important;
+    box-shadow: 3px 3px 0 rgba(16, 36, 32, 0.34) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .practice-settings-block,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .practice-settings-cards > .practice-timer-card {
+    background: #fbf5e6 !important;
+    border: 1.5px solid #241f1c !important;
+    box-shadow: 3px 3px 0 rgba(36, 31, 28, 0.14) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .practice-settings-block__head h4,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .library-manager-modal__section-head h4,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .practice-timer-card__header h4 {
+    color: #241f1c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .shui-secondary-modal__eyebrow {
+    color: #dc3a2c !important;
+}
+
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .hero-panel__muted,
+html:root body[data-seasonal-event="christmas-2026"] .shui-secondary-modal .library-manager-modal__hint {
+    color: #564f47 !important;
+}
+
+/* ============================================================
+   7. Mobile Responsive Adaptations (Zero Overflow)
+   ============================================================ */
+@media (max-width: 960px) {
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active,
+    html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active {
+        padding-left: 26px !important;
+        padding-right: 26px !important;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active::before,
+    html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active::before {
+        left: 6px !important;
+        width: 20px !important;
+        height: 20px !important;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active::after,
+    html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active::after {
+        right: 6px !important;
+        width: 20px !important;
+        height: 20px !important;
+    }
+}
+
+@media (max-width: 767px) {
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--bough-left,
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--bough-right {
+        width: 122px;
+        top: -14px;
+        opacity: 0.8;
+    }
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--tree-left {
+        width: 112px;
+        left: -16px;
+        bottom: -8px;
+        opacity: 0.65;
+    }
+    body[data-seasonal-event="christmas-2026"] #atlas-seasonal-visual .xmas26-art--sheep-hero {
+        width: 138px;
+        right: -8px;
+        bottom: -4px;
+        opacity: 0.78;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-brand-mark::after {
+        top: -19px;
+        left: -8px;
+        width: 48px;
+        height: 38px;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-shell:has(#overview-view.active)::after {
+        left: 2px;
+        bottom: 8px;
+        width: 96px;
+        height: 128px;
+        opacity: 0.88;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-shell:has(#overview-view.active)::before {
+        right: 2px;
+        bottom: 6px;
+        width: 108px;
+        height: 120px;
+        opacity: 0.88;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-shell > .view.active.hero-panel::before {
+        top: -44px;
+        width: 80px;
+        height: 92px;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .category-grid .category-card::after {
+        width: 38px !important;
+        height: 44px !important;
+        top: -12px !important;
+        right: 8px !important;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav,
+    html:root body[data-seasonal-event="christmas-2026"] nav.main-nav {
+        border-width: 8px !important;
+        border-image-width: 18px !important;
+        border-image-outset: 8px !important;
+        padding: 8px !important;
+        margin-bottom: 22px !important;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-shell > .view.hero-panel,
+    html:root body[data-seasonal-event="christmas-2026"] #browse-view.hero-panel,
+    html:root body[data-seasonal-event="christmas-2026"] #more-view.hero-panel,
+    html:root body[data-seasonal-event="christmas-2026"] .practice-history.hero-panel {
+        border-width: 10px !important;
+        border-image-width: 22px !important;
+        border-image-outset: 10px !important;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn,
+    html:root body[data-seasonal-event="christmas-2026"] .nav-btn {
+        border-radius: 14px !important;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active,
+    html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active {
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+    }
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active::before,
+    html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active::before,
+    html:root body[data-seasonal-event="christmas-2026"] .hero-nav__btn.active::after,
+    html:root body[data-seasonal-event="christmas-2026"] .nav-btn.active::after {
+        display: none !important;
+    }
+}

@@ -336,6 +336,24 @@ async function main() {
 
             const kernel = new DataKernel();
             await kernel.initialize();
+            const internals = window.__AppDataV2Internals;
+            const specialKeyData = JSON.parse('{"safe":1,"__proto__":{"nested":2}}');
+            const specialEntry = { logicalKey: 'test.special', schemaVersion: 1,
+                normalize: value => value, validate: () => true };
+            const specialEnvelope = internals.makeEnvelope(specialEntry, specialKeyData, { normalized: true });
+            if (Object.getPrototypeOf(specialEnvelope.data) !== Object.prototype
+                || !Object.hasOwn(specialEnvelope.data, '__proto__')
+                || specialEnvelope.checksum !== internals.checksum(specialKeyData)
+                || specialEnvelope.checksum === internals.checksum({ safe: 1 })
+                || !internals.validateEnvelope(specialEntry, specialEnvelope)) {
+                throw new Error('Canonical envelopes must preserve and hash every own JSON key');
+            }
+            const forgedEnvelope = { ...specialEnvelope, checksum: internals.checksum({ safe: 1 }) };
+            if (internals.validateEnvelope(specialEntry, forgedEnvelope)) {
+                throw new Error('Envelope validation accepted a checksum that omitted a JSON key');
+            }
+            specialKeyData.__proto__.nested = 3;
+            if (specialEnvelope.data.__proto__.nested !== 2) throw new Error('Envelope data aliases its caller');
             const remoteKernel = new DataKernel();
             await remoteKernel.initialize();
             // The view token must follow owner changes atomically, including
@@ -409,6 +427,17 @@ async function main() {
                 { type: 'upsert', store: 'practiceAnnotations', recordId: 'r1', data: { recordId: 'r1', notes: ['review'] }, expectedRevision: 0 }
             ], { operationId: 'entity-1' });
             const practiceProjection = await kernel.readPracticeSnapshot(['r1']);
+            // A sparse multi-ID request must not materialize unrelated history.
+            const originalGetAll = IDBObjectStore.prototype.getAll;
+            IDBObjectStore.prototype.getAll = () => { throw new Error('Unexpected full scan'); };
+            try {
+                const selected = await kernel.readPracticeSnapshot(['missing', 'r1', 'r1']);
+                if (JSON.stringify(selected) !== JSON.stringify(practiceProjection)) throw new Error('Incorrect selective read');
+                const empty = await kernel.readPracticeSnapshot([]);
+                if (Object.values(empty).some(rows => rows.length)) throw new Error('Expected no selected rows');
+            } finally {
+                IDBObjectStore.prototype.getAll = originalGetAll;
+            }
             let detailsListCode = null;
             try { await kernel.listEntities('practiceDetails'); } catch (error) { detailsListCode = error.code; }
             const snapshot = await kernel.exportSnapshot({ includeSystem: true });

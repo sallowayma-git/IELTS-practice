@@ -18,6 +18,8 @@
     } = internals;
     const kernel = new DataKernel();
     const importPlans = new Map();
+    const VOCAB_STUDY_SESSIONS_KEY = 'vocab.studySessions';
+    const VOCAB_REVIEW_FIELDS = new Set(['easeFactor', 'interval', 'repetitions', 'intraCycles', 'correctCount', 'lastReviewed', 'nextReview', 'box']);
     const RECOVERY_KEYS = Object.freeze({
         activeSession: 'recovery.activeSessions',
         draft: 'recovery.drafts',
@@ -29,7 +31,7 @@
         theme: 'theme', browse: 'browse', timer: 'timer', suite: 'suite', candidateCode: 'candidateCode',
         resourceBasePrefix: 'resourceBasePrefix', onboarding: 'onboarding', readingDisplay: 'readingDisplay',
         threeBackground: 'threeBackground', themePortal: 'themePortal', practiceWidget: 'practiceWidget',
-        practiceDashboard: 'practiceDashboard',
+        practiceDashboard: 'practiceDashboard', vocabShortcuts: 'vocabShortcuts',
         consent: 'consent', logConfig: 'logConfig'
     });
     const PRACTICE_ENTITY_STORES = Object.freeze(['practiceSummaries', 'practiceDetails', 'practiceAnnotations']);
@@ -108,11 +110,6 @@
             throw new AppDataError('VALIDATION', `${label} must be JSON-serializable`, { cause: error && error.message });
         }
     }
-    function operationId(command, prefix, semanticPayload = command) {
-        const id = command && command.operationId ? String(command.operationId) : randomId(prefix);
-        jsonValue(semanticPayload, `${prefix} payload`);
-        return id;
-    }
     function mutationOptions(command, prefix, semanticPayload, extra = {}) {
         const source = asObject(command);
         const payload = jsonValue(semanticPayload, `${prefix} payload`);
@@ -121,7 +118,7 @@
             intent.expectedRevision = source.expectedRevision;
         }
         return Object.assign({}, extra, {
-            operationId: operationId(source, prefix, payload),
+            operationId: source.operationId ? String(source.operationId) : randomId(prefix),
             intent
         });
     }
@@ -562,7 +559,7 @@
         return first === undefined ? {} : clone(first);
     }
 
-    const SUMMARY_FIELDS = new Set(['id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
+    const SUMMARY_FIELDS = new Set(['browseScore', 'id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
     const ANNOTATION_FIELDS = new Set(['markedQuestions', 'highlights', 'notes', 'noteOutlines', 'noteText', 'scrollY', 'interactions', 'annotations']);
 
     function withoutRawData(value) {
@@ -591,7 +588,8 @@
             if (ANNOTATION_FIELDS.has(key)) annotations[key] = withoutRawData(value);
             else if (key === 'suiteEntries') detail.suiteEntries = asArray(value).map((entry) => {
                 const next = Object.assign({}, asObject(entry));
-                const replaySource = Object.assign({}, asObject(next.rawData), asObject(next.realData));
+                const rawReplay = asObject(next.rawData);
+                const replaySource = Object.assign({}, asObject(rawReplay.realData), rawReplay, asObject(next.realData));
                 for (const replayKey of [
                     'answers', 'correctAnswerMap', 'answerComparison', 'answerDetails', 'scoreInfo', 'questionTypePerformance', 'readingTiming',
                     'startTime', 'startedAt', 'endTime', 'completedAt', 'timestamp', 'date',
@@ -675,7 +673,10 @@
         return result;
     }
 
-    function projectDetail(record) { return joinPracticeRecord(splitPracticeRecord(record).summary, splitPracticeRecord(record).detail, null, 'detail'); }
+    function projectDetail(record) {
+        const { summary, detail } = splitPracticeRecord(record);
+        return joinPracticeRecord(summary, detail, null, 'detail');
+    }
 
     // “什么算真实练习记录”只有一份定义（js/data/practiceRecordSource.js）。
     // 这里必须硬性依赖而不是本地兜底：曾经投影器与 js/main.js 各写一套判定，
@@ -949,15 +950,29 @@
         return new Date(leftIso).getTime() >= new Date(rightIso).getTime() ? leftIso : rightIso;
     }
 
-    function computeAchievementProgress(records, manual, existing) {
-        const items = asArray(records).filter(isRealPracticeRecord).map(canonicalizeRecord)
-            .map((record, index) => ({
+    async function computeAchievementProgress(records, manual, existing) {
+        const items = [];
+        const now = () => global.performance?.now ? global.performance.now() : Date.now();
+        let sliceStart = now();
+        for (const source of asArray(records)) {
+            if (!isRealPracticeRecord(source)) continue;
+            const record = canonicalizeRecord(source);
+            items.push({
                 record,
-                index,
+                index: items.length,
+                accuracy: accuracyRatio(record),
                 unlockedAt: validIso(record.completedAt || record.timestamp),
                 time: new Date(record.completedAt || record.timestamp).getTime()
-            }))
-            .sort((left, right) => {
+            });
+            // The checked snapshot is complete and no IDB transaction is
+            // open. Yield between bounded slices, then publish one result.
+            if (now() - sliceStart >= 6) {
+                if (global.scheduler?.yield) await global.scheduler.yield();
+                else await new Promise(resolve => global.setTimeout(resolve, 0));
+                sliceStart = now();
+            }
+        }
+        items.sort((left, right) => {
                 const leftTime = Number.isFinite(left.time) ? left.time : Number.MAX_SAFE_INTEGER;
                 const rightTime = Number.isFinite(right.time) ? right.time : Number.MAX_SAFE_INTEGER;
                 return leftTime - rightTime || left.index - right.index;
@@ -991,7 +1006,7 @@
         let speedCount = 0;
         for (let index = 0; index < items.length; index += 1) {
             const item = items[index];
-            const accuracy = accuracyRatio(item.record);
+            const accuracy = item.accuracy;
             const duration = durationSeconds(item.record);
             cumulativeDuration += duration;
             cumulativeAccuracy += accuracy;
@@ -1214,7 +1229,8 @@
     function rememberOperationFailure(error, attempted, receipt) {
         if (!error || (typeof error !== 'object' && typeof error !== 'function')) return;
         try {
-            const operation = receipt?.committed === true ? 'committed' : !attempted ? 'not-committed'
+            const operation = error.code === 'SUITE_COMMIT_UNCONFIRMED' ? 'unconfirmed'
+                : receipt?.committed === true ? 'committed' : !attempted ? 'not-committed'
                 : error instanceof AppDataError && error.details?.reason !== 'timeout' ? 'not-committed' : 'unconfirmed';
             operationFailures.set(error, operation);
         } catch (_) { /* Unknown is safer than changing the business failure. */ }
@@ -1224,12 +1240,43 @@
             ? operationFailures.get(error) || 'unconfirmed' : 'unconfirmed';
     }
 
+    async function suiteCommitState(recordId, operationId) {
+        await ready;
+        const state = await kernel.getPracticeCommitState(recordId, operationId);
+        const record = state.operation === 'committed'
+            ? await joinedPractice(recordId, 'full', state.layers) : null;
+        return { verified: true, operation: state.operation, operationId, record };
+    }
+
+    async function recentPracticeInsights(summaries, requestedLimit) {
+        const limit = Math.max(1, Math.min(50, Number(requestedLimit) || 10));
+        const recent = summaries.slice()
+            .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
+                .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
+            .slice(0, limit);
+        return Promise.all(recent.map(async (summary) => {
+            if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
+            const detail = await kernel.readEntity('practiceDetails', summary.id);
+            return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
+                questionTypeErrorCounts: questionTypeErrorCounts(detail)
+            }), 'practice insight'));
+        }));
+    }
+
     const practice = Object.freeze({
+        async getSuiteCommitState(recordId, operationId) { return suiteCommitState(recordId, operationId); },
+        async recoverSuiteFinalization(command) { return recoverSuiteFinalization(command); },
         async list(options = {}) {
             await ready;
             const projection = String(options.projection || 'full').toLowerCase();
             if (projection === 'light' || projection === 'summary') {
-                return (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                const summaries = (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                if (!(Number(options.insightLimit) > 0)) return summaries;
+                // Dashboard facts and recent insights share one checked summary
+                // read. Never accept a caller-supplied authoritative snapshot.
+                const insights = new Map((await recentPracticeInsights(summaries, options.insightLimit))
+                    .map(record => [String(record.id), record]));
+                return summaries.map(record => insights.get(String(record.id)) || record);
             }
             const stores = projection === 'detail' || projection === 'medium'
                 ? ['practiceSummaries', 'practiceDetails']
@@ -1297,7 +1344,20 @@
                 children.delete(recordId);
                 attempted = true;
                 receipt = await retryMergeConflict(command, async () => {
+                    if (mutation.operationId === `practice-suite:${recordId}:finalize`) {
+                        const state = await suiteCommitState(recordId, mutation.operationId);
+                        if (state.operation === 'committed') {
+                            return { committed: true, operationId: mutation.operationId, reconciled: true };
+                        }
+                        if (state.operation !== 'not-committed') {
+                            throw new AppDataError('SUITE_COMMIT_UNCONFIRMED', 'The original suite outcome requires reconciliation');
+                        }
+                    }
                     const existing = await practiceLayersForUpsert(recordId);
+                    if (mutation.operationId === `practice-suite:${recordId}:finalize`
+                        && Object.values(existing).some(Boolean)) {
+                        throw new AppDataError('CONFLICT', 'Suite completion appeared after reconciliation');
+                    }
                     const deletes = Array.from(children).flatMap((id) => ['practiceSummaries', 'practiceDetails', 'practiceAnnotations'].map((store) => ({ type: 'delete', store, recordId: id })));
                     return kernel.mutateEntities(deletes.concat(practiceUpserts(recordId, layers, existing)),
                         { ...mutation, documentChanges: [await reviewPlanChange(layers, input, existing, Array.from(children)), ...await sealReadingTiming(input, recordId, existing.detail?.data, children)] });
@@ -1453,19 +1513,7 @@
         },
         async listInsights(options = {}) {
             await ready;
-            const limit = Math.max(1, Math.min(50, Number(options.limit) || 10));
-            const summaries = (await kernel.listEntities('practiceSummaries'))
-                .slice()
-                .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
-                    .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
-                .slice(0, limit);
-            return Promise.all(summaries.map(async (summary) => {
-                if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
-                const detail = await kernel.readEntity('practiceDetails', summary.id);
-                return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
-                    questionTypeErrorCounts: questionTypeErrorCounts(detail)
-                }), 'practice insight'));
-            }));
+            return recentPracticeInsights(await kernel.listEntities('practiceSummaries'), options.limit);
         },
         async getStats() { await ready; return computeStats(await kernel.listEntities('practiceSummaries')); },
         projectLight,
@@ -1631,8 +1679,23 @@
             receipt = await enqueueRecoveryMutation(key, () => retryMergeConflict(options, async () => {
                 const current = await readCollectionMeta(key);
                 const index = current.items.findIndex((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) === id);
+                const previous = index >= 0 ? current.items[index] : null;
+                const suite = kind === 'activeSession' && item.schema === 'suite-session-v2';
+                if (suite && previous && (Number(item.revision) <= Number(previous.revision)
+                    || (previous.finalizeRecord && (item.status !== 'finalizing'
+                        || ['finalizeRecord', 'results', 'draftsByExam', 'sequence', 'finalizeOperationId',
+                            'finalizeSubmissionId', 'finalizeRecoveryVersion'].some(field =>
+                            checksum(previous[field] ?? null) !== checksum(item[field] ?? null)))))) {
+                    // A late checkpoint must not replace an accepted or repaired submission.
+                    if (checksum({ ...item, updatedAt: null }) !== checksum({ ...previous, updatedAt: null })) {
+                        throw new AppDataError('CONFLICT', 'Suite recovery has advanced');
+                    }
+                }
                 if (index >= 0) current.items[index] = item; else current.items.push(item);
-                return kernel.mutate([{ logicalKey: key, data: current.items, expectedRevision: current.revision }], mutation);
+                return kernel.mutate([{ logicalKey: key, data: current.items, expectedRevision: current.revision }], {
+                    ...mutation,
+                    ...(suite ? { uncommittedPractice: { recordId: id, operationId: `practice-suite:${id}:finalize` } } : {})
+                });
             }));
             const committedItem = (await kernel.read(key))
                 .find((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) === id);
@@ -1649,8 +1712,13 @@
         const mutation = optionsMutationOptions(options, `recovery-${kind}-discard`, { id: String(id) });
         return enqueueRecoveryMutation(key, () => retryMergeConflict(options, async () => {
             const current = await readCollectionMeta(key);
+            const previous = current.items.find(entry => idOf(entry, ['id', 'sessionId', 'recordId']) === String(id));
             const next = current.items.filter((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) !== String(id));
-            return kernel.mutate([{ logicalKey: key, data: next, expectedRevision: current.revision }], mutation);
+            return kernel.mutate([{ logicalKey: key, data: next, expectedRevision: current.revision }], {
+                ...mutation,
+                ...(options.requireUncommitted && previous?.schema === 'suite-session-v2'
+                    ? { uncommittedPractice: { recordId: String(id), operationId: `practice-suite:${id}:finalize` } } : {})
+            });
         }));
     }
     async function clearRecovery(kind, options = {}) {
@@ -1689,6 +1757,169 @@
             throw new AppDataError('VALIDATION', 'Reading timing totals, coverage or mapping regressed');
         }
     }
+    async function recoverSuiteFinalization(command) {
+        let outcome = 'unconfirmed';
+        const id = String(command?.sessionId || '');
+        const opId = String(command?.operationId || '');
+        try {
+            await ready;
+            if (!id || opId !== `practice-suite:${id}:finalize`) {
+                throw new AppDataError('VALIDATION', 'Original suite finalization identity is required');
+            }
+            const state = await suiteCommitState(id, opId);
+            outcome = state.operation;
+            if (outcome !== 'not-committed') return state;
+            const sessions = await readCollectionMeta(RECOVERY_KEYS.activeSession);
+            const session = sessions.items.find(item => item.id === id);
+            const reject = message => { throw new AppDataError('VALIDATION', message); };
+            if (!session || session.status !== 'finalizing' || session.schema !== 'suite-session-v2' || Number(session.version) !== 2
+                || session.finalizeOperationId !== opId) reject('A durable finalizing suite is required');
+            const record = clone(session.finalizeRecord);
+            const sequence = asArray(session.sequence);
+            const results = asArray(session.results);
+            const entries = asArray(record?.suiteEntries);
+            if (!record || record.id !== id || record.sessionId !== id || record.operationId !== opId
+                || record.metadata?.suiteSessionId !== id || !record.suiteMode || !sequence.length
+                || sequence.length !== results.length || sequence.length !== entries.length
+                || new Set(sequence.map(entry => entry.examId)).size !== sequence.length
+                || new Set(results.map(entry => entry.examId)).size !== results.length) {
+                reject('Invalid suite recovery identity or coverage');
+            }
+            if (session.finalizeSubmissionId && record.submissionId
+                && session.finalizeSubmissionId !== record.submissionId) reject('Submission identity mismatch');
+            if (command.submissionId && session.finalizeSubmissionId && command.submissionId !== session.finalizeSubmissionId) {
+                reject('Original submission identity changed');
+            }
+            const timing = await readCollectionMeta(RECOVERY_KEYS.readingTiming);
+            const seen = new Set();
+            const answers = {};
+            const comparison = {};
+            let correct = 0;
+            let total = 0;
+            for (let i = 0; i < sequence.length; i++) {
+                const source = sequence[i];
+                const entry = entries[i];
+                const result = results.find(item => item.examId === source.examId);
+                const draft = session.draftsByExam?.[source.examId];
+                if (!result || entry.examId !== source.examId || !result.answers || !result.answerComparison
+                    || checksum(entry.answers) !== checksum(result.answers)
+                    || checksum(entry.answerComparison) !== checksum(result.answerComparison)
+                    || checksum(entry.scoreInfo) !== checksum(result.scoreInfo)
+                    || entry.duration !== result.duration
+                    || (draft?.answers && checksum(draft.answers) !== checksum(result.answers))) {
+                    reject('Retained suite answers or score disagree');
+                }
+                for (const field of ['highlights', 'notes', 'noteOutlines', 'noteText', 'markedQuestions']) {
+                    const retained = draft?.[field] ?? result[field] ?? result.rawData?.[field];
+                    if (retained !== undefined && checksum(entry[field]) !== checksum(retained)) {
+                        reject('Retained suite annotations disagree');
+                    }
+                }
+                if (!Number.isSafeInteger(result.scoreInfo?.total) || result.scoreInfo.total <= 0
+                    || !Number.isSafeInteger(result.scoreInfo.correct) || result.scoreInfo.correct < 0
+                    || result.scoreInfo.correct > result.scoreInfo.total) reject('Invalid retained score');
+                correct += result.scoreInfo.correct;
+                total += result.scoreInfo.total;
+                Object.entries(result.answers).forEach(([key, value]) => { answers[`${source.examId}::${key}`] = value; });
+                Object.entries(result.answerComparison).forEach(([key, value]) => { comparison[`${source.examId}::${key}`] = value; });
+                const retainedTiming = [entry.readingTiming, result.readingTiming, draft?.readingTiming];
+                if (retainedTiming.every(value => value == null)) {
+                    // Legacy passages may predate Reading timing. A live row still
+                    // proves timing existed, so missing snapshots cannot bypass it.
+                    if (timing.items.some(row => row.snapshot?.parentAttemptId === id
+                        && (row.snapshot.examId === source.examId || row.snapshot.sequenceIndex === i))) {
+                        reject('Retained passage timing is missing');
+                    }
+                    continue;
+                }
+                const accepted = requireReadingTiming(entry.readingTiming);
+                const candidates = retainedTiming.filter(value => value != null).map(requireReadingTiming);
+                if (seen.has(accepted.attemptId) || accepted.parentAttemptId !== id || accepted.sequenceIndex !== i
+                    || accepted.examId !== source.examId) reject('Invalid retained passage identity');
+                seen.add(accepted.attemptId);
+                const provenance = [source.exam, source, entry.metadata, result.metadata, record.metadata]
+                    .filter(value => hasOwn(value, 'libraryConfigurationId'));
+                if (!provenance.length || provenance.some(value => value.libraryConfigurationId !== accepted.libraryConfigurationId)) {
+                    reject('Retained passage source mismatch');
+                }
+                const row = timing.items.find(item => item.id === accepted.attemptId);
+                if (!row || row.recordId || (row.finalizationOperationId && row.finalizationOperationId !== opId)) {
+                    throw new AppDataError('TIMING_FINALIZED', 'Timing is missing or belongs to another completion', {
+                        timingReason: row ? 'finalized-row-conflict' : 'missing-row'
+                    });
+                }
+                const saved = requireReadingTiming(row.snapshot);
+                for (const value of [saved, ...candidates]) {
+                    if (value.attemptId !== accepted.attemptId || value.parentAttemptId !== id || value.sequenceIndex !== i
+                        || !global.ReadingTiming.sameSource(value, accepted)) reject('Timing source or attempt mismatch');
+                    if (value.writer !== accepted.writer) throw new AppDataError('TIMING_STALE_WRITER', 'Another writer owns the retained timing', { timingReason: 'writer-mismatch' });
+                }
+                candidates.sort((a, b) => a.revision - b.revision);
+                const latest = candidates[candidates.length - 1];
+                if (saved.revision > latest.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Timing advanced after the accepted submission', { timingReason: 'stale-revision' });
+                for (const value of [saved, ...candidates]) {
+                    if (value.revision === latest.revision && checksum(value) !== checksum(latest)) {
+                        reject('Conflicting retained timing revision');
+                    }
+                    validateTimingAdvance(value, latest);
+                }
+                if (session.finalizeRecoveryVersion === 1) {
+                    if (row.finalizationOperationId !== opId || !accepted.frozen || checksum(saved) !== checksum(accepted)
+                        || checksum(latest) !== checksum(accepted)) {
+                        reject('Repaired finalization fence changed');
+                    }
+                    continue;
+                }
+                const frozen = { ...clone(latest), frozen: true, revision: latest.revision + 1 };
+                requireReadingTiming(frozen);
+                row.snapshot = frozen;
+                row.finalizationOperationId = opId;
+                row.updatedAt = nowIso();
+                entry.readingTiming = clone(frozen);
+                result.readingTiming = clone(frozen);
+                if (draft) draft.readingTiming = clone(frozen);
+            }
+            if (record.correctAnswers !== correct || record.totalQuestions !== total
+                || record.scoreInfo?.correct !== correct || record.scoreInfo?.total !== total
+                || !Number.isFinite(record.scoreInfo?.accuracy)
+                || Math.abs(record.scoreInfo.accuracy - correct / total) > 1e-9
+                || record.scoreInfo.percentage !== Math.round(correct / total * 100)
+                || checksum(record.answers) !== checksum(answers) || checksum(record.answerComparison) !== checksum(comparison)) {
+                reject('Retained aggregate does not match its passages');
+            }
+            if (session.finalizeRecoveryVersion !== 1) {
+                // Older snapshots omitted the receipt ID. A retransmission can
+                // supply it; host-only recovery never invents a substitute ID.
+                session.finalizeSubmissionId = session.finalizeSubmissionId || command.submissionId || null;
+                if (session.finalizeSubmissionId) record.submissionId = session.finalizeSubmissionId;
+                session.finalizeRecord = record;
+                session.finalizeRecoveryVersion = 1;
+                session.revision = (Number(session.revision) || 0) + 1;
+                session.lastUpdate = Date.now();
+                session.updatedAt = nowIso();
+                // Both documents and the absence of the original completion are
+                // checked inside one transaction. A late commit or writer wins
+                // by invalidating this fence, never by losing its data.
+                await kernel.mutate([
+                    { logicalKey: RECOVERY_KEYS.activeSession, data: sessions.items, expectedRevision: sessions.revision },
+                    { logicalKey: RECOVERY_KEYS.readingTiming, data: timing.items, expectedRevision: timing.revision }
+                ], { operationId: `suite-repair:${id}:${session.revision}`,
+                    uncommittedPractice: { recordId: id, operationId: opId } });
+            }
+            return { verified: true, operation: 'not-committed', operationId: opId,
+                prepared: true, session: clone(session), record: clone(session.finalizeRecord) };
+        } catch (error) {
+            if (id && opId === `practice-suite:${id}:finalize`) {
+                try {
+                    const latest = await suiteCommitState(id, opId);
+                    if (latest.operation === 'committed') return latest;
+                    outcome = latest.operation;
+                } catch (_) { outcome = 'unconfirmed'; }
+            }
+            operationFailures.set(error, outcome);
+            throw error;
+        }
+    }
     async function mutateReadingTiming(value, acquire, savedSnapshot = null) {
         await ready;
         const snapshot = requireReadingTiming(value);
@@ -1701,7 +1932,9 @@
             const current = await readCollectionMeta(key);
             const index = current.items.findIndex(item => item.id === snapshot.attemptId);
             const previous = index >= 0 ? current.items[index] : null;
-            if (previous?.recordId) throw new AppDataError('TIMING_FINALIZED', 'Reading timing is already submitted');
+            if (previous?.recordId || previous?.finalizationOperationId) {
+                throw new AppDataError('TIMING_FINALIZED', 'Reading timing is sealed for submission', { timingReason: 'finalized-row-conflict' });
+            }
             if (previous && !global.ReadingTiming.sameSource(previous.snapshot, snapshot)) {
                 throw new AppDataError('VALIDATION', 'Reading timing source mismatch');
             }
@@ -1712,7 +1945,7 @@
                 // Only the current writer's newer cumulative snapshot may advance it.
                 if (saved?.writer === next.writer && saved.revision >= next.revision) {
                     if (saved.revision === next.revision && checksum(saved) !== checksum(next)) {
-                        throw new AppDataError('VALIDATION', 'Conflicting Reading timing draft revision');
+                        throw new AppDataError('VALIDATION', 'Conflicting Reading timing draft revision', { timingReason: 'snapshot-mismatch' });
                     }
                     validateTimingAdvance(next, saved);
                     next = clone(saved);
@@ -1722,12 +1955,14 @@
                 if (!next.partialReasons.includes('recovery-tail')) next.partialReasons.push('recovery-tail');
             } else if (!acquire) {
                 if (!previous || previous.snapshot.writer !== snapshot.writer) {
-                    throw new AppDataError('TIMING_STALE_WRITER', 'Reading timing writer has changed');
+                    throw new AppDataError('TIMING_STALE_WRITER', 'Reading timing writer has changed', {
+                        timingReason: previous ? 'writer-mismatch' : 'missing-row'
+                    });
                 }
                 const before = requireReadingTiming(previous.snapshot);
-                if (snapshot.revision < before.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Stale Reading timing snapshot');
+                if (snapshot.revision < before.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Stale Reading timing snapshot', { timingReason: 'stale-revision' });
                 if (snapshot.revision === before.revision) {
-                    if (checksum(snapshot) !== checksum(before)) throw new AppDataError('VALIDATION', 'Conflicting Reading timing revision');
+                    if (checksum(snapshot) !== checksum(before)) throw new AppDataError('VALIDATION', 'Conflicting Reading timing revision', { timingReason: 'snapshot-mismatch' });
                     return clone(previous);
                 }
                 validateTimingAdvance(before, snapshot);
@@ -1745,7 +1980,7 @@
         const savedValues = [existing, ...asArray(existing?.suiteEntries)].map(value => global.ReadingTiming?.extract(value)).filter(Boolean);
         for (const saved of savedValues) {
             if (!values.some(value => checksum(value) === checksum(saved))) {
-                throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable');
+                throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable', { timingReason: 'finalized-row-conflict' });
             }
         }
         if (!values.length) return [];
@@ -1757,12 +1992,17 @@
             // Imported/historical records have no live writer to seal.
             if (!item) continue;
             if (item.recordId === recordId) {
-                if (checksum(item.snapshot) !== checksum(value)) throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable');
+                if (checksum(item.snapshot) !== checksum(value)) throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable', { timingReason: 'finalized-row-conflict' });
                 continue;
             }
-            if ((item.recordId && !consumedChildren.has(item.recordId)) || item.snapshot.writer !== value.writer || !value.frozen
-                || checksum(item.snapshot) !== checksum(value)) {
-                throw new AppDataError('TIMING_STALE_WRITER', 'Submitted Reading timing does not match its saved writer');
+            // Report the first failed invariant in this order, retaining the
+            // legacy public code and the historical missing-row bypass above.
+            const timingReason = item.recordId && !consumedChildren.has(item.recordId) ? 'finalized-row-conflict'
+                : item.snapshot.writer !== value.writer ? 'writer-mismatch'
+                : !value.frozen ? 'not-frozen'
+                : checksum(item.snapshot) !== checksum(value) ? 'snapshot-mismatch' : null;
+            if (timingReason) {
+                throw new AppDataError('TIMING_STALE_WRITER', 'Submitted Reading timing does not match its saved writer', { timingReason });
             }
             item.recordId = recordId;
             item.updatedAt = nowIso();
@@ -2067,7 +2307,7 @@
             .filter((entry) => entry.export === true && isImportableEntry(entry))
             .map((entry) => entry.logicalKey);
         const missingKeys = parsed.scope === 'full'
-            ? exportableKeys.filter((key) => !Object.prototype.hasOwnProperty.call(envelopes, key))
+            ? exportableKeys.filter((key) => key !== VOCAB_STUDY_SESSIONS_KEY && !hasOwn(envelopes, key))
             : [];
         const degraded = parsed.scope === 'full' && (missingKeys.length || ignoredKeys.length);
         return {
@@ -2389,6 +2629,14 @@
         const policy = entry.import;
         if (policy === 'merge-by-id') return mergeCollection(existing, incoming, entry.logicalKey);
         if (policy === 'patch') {
+            if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) {
+                // An older backup must not replace a local round or reopen one that ended here.
+                const local = asObject(existing);
+                const recovered = Object.entries(asObject(incoming))
+                    .filter(([listId]) => !hasOwn(local, listId))
+                    .map(([listId, value]) => [listId, { id: randomId('study-import'), checkpoint: asObject(value).checkpoint ?? null }]);
+                return { ...local, ...Object.fromEntries(recovered) };
+            }
             if (entry.logicalKey === 'vocab.lists') {
                 return mergeVocabListPhonetics(existing, incoming);
             }
@@ -2465,6 +2713,7 @@
         // envelopes mean catalog defaults, represented here as explicit clears.
         if (replaceDocuments && parsed.scope === 'full') {
             for (const entry of catalog.list().filter((candidate) => candidate.export === true && isImportableEntry(candidate))) {
+                if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) continue;
                 if (Object.prototype.hasOwnProperty.call(snapshot.envelopes, entry.logicalKey)) continue;
                 snapshot.envelopes[entry.logicalKey] = internals.makeEnvelope(entry, null, {
                     state: 'cleared',
@@ -2475,6 +2724,9 @@
             }
         }
 
+        if (replaceDocuments || options.applyClears === true) {
+            await prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
+        }
         await prepareReadingImport(parsed, snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
 
         // Any successful practice import installs all three stores together. Merge
@@ -2905,6 +3157,66 @@
         return enqueueVocabMutation(() => retryMergeConflict(options, task));
     }
 
+    async function prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments) {
+        const envelopes = snapshot.envelopes;
+        const replaces = (key) => envelopes[key] && (replaceDocuments || envelopes[key].state === 'cleared');
+        const replacesSessions = replaces(VOCAB_STUDY_SESSIONS_KEY);
+        const incoming = envelopes[VOCAB_STUDY_SESSIONS_KEY];
+        const replacesDefault = replaces('vocab.words');
+        const replacesNamed = replaces('vocab.lists');
+        if (!replacesSessions && !replacesDefault && !replacesNamed) return;
+
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        if (!hasOwn(revisionToken.documents, VOCAB_STUDY_SESSIONS_KEY)) {
+            revisionToken.documents[VOCAB_STUDY_SESSIONS_KEY] = metaRevision(current);
+        }
+        const sessions = { ...asObject(current.data) };
+        const imported = asObject(incoming?.data);
+        const affected = new Set(replacesSessions ? [...Object.keys(sessions), ...Object.keys(imported)] : []);
+        if (replacesDefault) affected.add('default');
+        if (replacesNamed) {
+            const named = await kernel.read('vocab.lists');
+            for (const id of [...Object.keys(named), ...Object.keys(asObject(envelopes['vocab.lists'].data)), ...Object.keys(sessions)]) {
+                if (id !== 'default') affected.add(id);
+            }
+        }
+        const replacements = Array.from(affected, (listId) => {
+            const checkpoint = replacesSessions ? (asObject(imported[listId]).checkpoint ?? null) : null;
+            if (sessions[listId]?.checkpoint && !checkpoint && !clearedKeys.includes(VOCAB_STUDY_SESSIONS_KEY)) {
+                clearedKeys.push(VOCAB_STUDY_SESSIONS_KEY);
+            }
+            return [listId, { id: randomId('study-restore'), checkpoint }];
+        });
+        const next = { ...sessions, ...imported, ...Object.fromEntries(replacements) };
+        envelopes[VOCAB_STUDY_SESSIONS_KEY] = internals.makeEnvelope(catalog.get(VOCAB_STUDY_SESSIONS_KEY), next, {
+            operationId: randomId('study-restore')
+        });
+        if (!keys.includes(VOCAB_STUDY_SESSIONS_KEY)) keys.push(VOCAB_STUDY_SESSIONS_KEY);
+    }
+
+    async function studySessionChange(listId, update, id) {
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        const sessions = asObject(current.data);
+        const currentId = sessions[listId]?.id ?? null;
+        if (hasOwn(update, 'previousId') && currentId !== update.previousId && currentId !== id) {
+            throw new AppDataError('CONFLICT', '学习进度已在其他页面更新');
+        }
+        if (update.checkpoint !== null) assertObject(update.checkpoint, 'Vocabulary checkpoint must be an object');
+        return {
+            logicalKey: VOCAB_STUDY_SESSIONS_KEY,
+            data: { ...sessions, [listId]: { id, checkpoint: update.checkpoint } },
+            expectedRevision: metaRevision(current),
+            previouslyCommitted: currentId === id
+        };
+    }
+
+    function checkStudyWord(word, observed) {
+        if (!word || String(word.word || '').trim() !== observed.word
+            || global.VocabScheduler.reviewVersion(word) !== observed.reviewVersion) {
+            throw new AppDataError('CONFLICT', '这个单词的复习进度已更新');
+        }
+    }
+
     const READING_STATE_KEY = 'vocab.readingState';
     const READING_DOCUMENT_KEYS = ['vocab.words', 'vocab.lists', READING_STATE_KEY,
         'vocab.readingVocabWords', 'vocab.readingBookshelfExams'];
@@ -3152,7 +3464,12 @@
         return retryVocabMutation(options, async () => {
             const current = initial || await readReadingDocuments();
             initial = null;
-            assertFreshReadingIntent(current, type, command, observed);
+            if (type === 'collectBatch') {
+                if (!Array.isArray(command.words) || !command.words.length) throw new AppDataError('VALIDATION', 'Expected highlighted words');
+                for (const word of command.words) {
+                    assertFreshReadingIntent(current, 'collect', { ...command, word: { word } }, observed);
+                }
+            } else assertFreshReadingIntent(current, type, command, observed);
             const model = readingModel(); let next = current.snapshot;
             const state = clone(current.state); const tombstones = state.tombstones;
             if (typeof command.at !== 'string' || !Number.isFinite(Date.parse(command.at))
@@ -3165,7 +3482,13 @@
             state.clockAt = command.at;
             const stamp = { at: command.at, revision: current.revision + 1 };
             const mark = (table, id) => { tombstones[table][id] = stamp; };
-            if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
+            let addedCount;
+            if (type === 'collectBatch') {
+                const batch = model.collectBatch(next, command);
+                addedCount = batch.added;
+                if (!addedCount) return { saved: true, addedCount: 0 };
+                next = model.recordVisit(batch.snapshot, command);
+            } else if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
             else if (type === 'recordVisit') next = model.recordVisit(next, command);
             else if (type === 'removeOccurrence') { next = model.removeOccurrence(next, command); mark('occurrences', command.occurrenceId); }
             else if (type === 'removeArticleTerm') {
@@ -3200,6 +3523,7 @@
             const receipt = await kernel.mutate(readingChanges(current, next, state, { visitOnly: type === 'recordVisit' }), mutation);
             if (!receipt || receipt.committed !== true) throw new AppDataError('BACKEND_UNAVAILABLE', 'Reading save was not acknowledged');
             // A replay may acknowledge an earlier operation; return current durable data.
+            if (type === 'collectBatch') return { saved: true, addedCount };
             const committed = await readReadingDocuments({ includeMirrors: false });
             if (type === 'collect') {
                 const articleId = model.articleId(command.source, command.article.examId);
@@ -3627,6 +3951,46 @@
                 return Object.assign({}, receipt, { listId, words: clone(words), updatedCount });
             });
         },
+        async getStudySession(listId) {
+            await ready;
+            await vocabMutationTail;
+            const sessions = await kernel.read(VOCAB_STUDY_SESSIONS_KEY);
+            return hasOwn(sessions, listId) ? clone(sessions[listId]) : null;
+        },
+        async getStudyProgress(listId) {
+            await ready;
+            const wordsKey = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+            const documents = await kernel.readDocuments([wordsKey, 'vocab.userConfig', VOCAB_STUDY_SESSIONS_KEY]);
+            const list = listId === 'default' ? documents[wordsKey] : documents[wordsKey][listId];
+            return {
+                config: { ...documents['vocab.userConfig'], activeListId: listId },
+                words: Array.isArray(list) ? list : asArray(list?.words),
+                checkpoint: documents[VOCAB_STUDY_SESSIONS_KEY][listId]?.checkpoint ?? null
+            };
+        },
+        async saveStudySession(command, options = {}) {
+            await ready; assertObject(command, 'vocab.saveStudySession requires a command');
+            const listId = String(command.listId || 'default');
+            // The slot already fences retries of ordinary card progress. Retain
+            // journal replay when a caller supplies an explicit idempotency key.
+            const mutation = options.operationId ? optionsMutationOptions(options, 'vocab-study-session', command)
+                : { operationId: randomId('vocab-study-session'), journal: false };
+            return retryVocabMutation(options, async () => {
+                const change = await studySessionChange(listId, command, mutation.operationId);
+                let expectedDocumentRevisions;
+                if (command.observedWord && !change.previouslyCommitted) {
+                    const key = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+                    const observed = command.observedWord;
+                    const current = await kernel.read(key, { withMeta: true });
+                    const list = listId === 'default' ? current.data : current.data[listId];
+                    const words = Array.isArray(list) ? list : asArray(list?.words);
+                    checkStudyWord(words.find((word) => idOf(word, ['id', 'word', 'key']) === observed.id), observed);
+                    expectedDocumentRevisions = { [key]: metaRevision(current) };
+                }
+                const receipt = await kernel.mutate([change], { ...mutation, expectedDocumentRevisions });
+                return { ...receipt, studySessionId: mutation.operationId };
+            });
+        },
         async patchWord(command, options = {}) {
             await ready; assertObject(command, 'vocab.patchWord requires a command');
             const listId = String(command.listId || 'default'); const wordId = String(command.wordId || command.id || '');
@@ -3653,6 +4017,11 @@
                     ? asArray(current.data)
                     : (Array.isArray(collectionValue) ? collectionValue : asArray(collection.words));
                 const index = list.findIndex((word) => idOf(word, ['id', 'word', 'key']) === wordId);
+                const studyChange = command.studySession
+                    ? await studySessionChange(listId, command.studySession, mutation.operationId) : null;
+                if (command.studySession?.observedWord && !studyChange.previouslyCommitted) {
+                    checkStudyWord(list[index], command.studySession.observedWord);
+                }
                 if (index < 0) throw new AppDataError('VALIDATION', `Unknown vocab word: ${wordId}`);
                 const updated = Object.assign({}, list[index], normalizedPatch, { id: list[index].id || wordId, updatedAt: nowIso() });
                 const next = list.slice(); next[index] = updated;
@@ -3661,12 +4030,23 @@
                     : Object.assign({}, collections, {
                         [listId]: Object.assign({}, collection, { id: listId, words: next, updatedAt: nowIso() })
                     });
-                const receipt = await mutateVocabDocuments([{
+                const changes = [{
                     logicalKey,
                     data,
                     expectedRevision: options.expectedRevision ?? (current.envelope ? Number(current.envelope.revision) : 0)
-                }], mutation);
-                return Object.assign({}, receipt, { word: clone(updated) });
+                }];
+                if (studyChange) changes.push(studyChange);
+                const reviewOnly = studyChange && list[index].id === wordId
+                    && (listId === 'default' || (collection.id === listId && Array.isArray(collection.words)))
+                    && Object.keys(normalizedPatch).every(key => VOCAB_REVIEW_FIELDS.has(key));
+                // Scheduling fields leave reading associations and vocabulary membership intact.
+                const uniqueWord = reviewOnly && !list.some((word, position) => position !== index
+                    && word?.id === updated.id && word.word === updated.word);
+                const receipt = uniqueWord
+                    ? await kernel.mutate(changes, { ...mutation, folderSyncReview: { listId, word: updated } })
+                    : await mutateVocabDocuments(changes, mutation);
+                return Object.assign({}, receipt, { word: clone(updated) },
+                    command.studySession ? { studySessionId: mutation.operationId } : {});
             });
         },
         async replaceProgress(command, options = {}) {
@@ -3698,6 +4078,7 @@
                     lists[listId] = Object.assign({}, existingList, { id: listId, words: committedWords });
                     changes.push({ logicalKey: 'vocab.lists', data: lists, expectedRevision: listsMeta.envelope ? listsMeta.envelope.revision : 0 });
                 }
+                changes.push(await studySessionChange(listId, { checkpoint: command.checkpoint ?? null }, mutation.operationId));
                 const receipt = await mutateVocabDocuments(changes, mutation);
                 return Object.assign({}, receipt, { listId, words: clone(committedWords) });
             });
@@ -3799,6 +4180,8 @@
     const preferences = Object.freeze({
         setReadingFavorite,
         async getAll() { return readPreferences(); },
+        async getVocabShortcuts() { return clone((await readPreferences())[PREFERENCE_FIELDS.vocabShortcuts] ?? null); },
+        async setVocabShortcuts(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.vocabShortcuts, value, options); },
         async getTheme() { return (await readPreferences())[PREFERENCE_FIELDS.theme] ?? null; }, async setTheme(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.theme, value, options); },
         async getBrowse() { return clone((await readPreferences())[PREFERENCE_FIELDS.browse] ?? null); }, async setBrowse(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.browse, value, options); }, async patchBrowse(value, options) { return patchPreference(PREFERENCE_FIELDS.browse, value, options); },
         async getTimer(scope) { const timer = clone((await readPreferences())[PREFERENCE_FIELDS.timer] ?? {}); return scope ? clone(timer[String(scope)] ?? null) : timer; }, async setTimer(scope, value, options) { return patchPreference(PREFERENCE_FIELDS.timer, { [String(scope)]: clone(value) }, options); },
@@ -3857,7 +4240,7 @@
                     kernel.read('achievements.manual'),
                     kernel.read('achievements.progress', { withMeta: true })
                 ]);
-                const projected = asObject(computeAchievementProgress(summaries, manual, current.data));
+                const projected = asObject(await computeAchievementProgress(summaries, manual, current.data));
                 if (checksum(projected) !== checksum(asObject(current.data))) {
                     await kernel.mutate([{
                         logicalKey: 'achievements.progress',
@@ -4261,7 +4644,47 @@
         else if (typeof global.setTimeout === 'function') global.setTimeout(run, 5000);
     }).catch(() => {});
 
-    const AppData = { practice, settings, library, recovery, backups, vocab, preferences, goals, achievements };
+    function projectFolderSync(next, original, opId) {
+        const model = global.FolderSyncModel;
+        const readingChanged = !model.equal(next.documents[READING_STATE_KEY], original.documents[READING_STATE_KEY]);
+        const wordsChanged = ['vocab.words', 'vocab.lists'].some(key => !model.equal(next.documents[key], original.documents[key]));
+        if (readingChanged || wordsChanged) {
+            const state = normalizeReadingState(next.documents[READING_STATE_KEY]);
+            const snapshot = readingModel().createSnapshot({ words: next.documents['vocab.words'],
+                lists: next.documents['vocab.lists'], reading: state.reading });
+            if (readingChanged) {
+                state.generation = opId;
+                state.allowDefaultWordSeed = false;
+                for (const [table, rows] of Object.entries(state.tombstones)) {
+                    for (const stamp of table === 'all' ? (rows ? [rows] : []) : Object.values(rows)) {
+                        stamp.revision = (original.revisions[READING_STATE_KEY] || 0) + 1;
+                    }
+                }
+                next.documents[READING_STATE_KEY] = state;
+            }
+            const mirrors = readingProjection(snapshot);
+            next.documents['vocab.readingVocabWords'] = mirrors.words;
+            next.documents['vocab.readingBookshelfExams'] = mirrors.bookshelf;
+        }
+        return next;
+    }
+    const folderSync = Object.freeze({
+        async status() { await ready; return (await kernel.folderSyncAction('status')).result; },
+        async pending() { await ready; return (await kernel.folderSyncAction('pending')).result; },
+        async known() { await ready; return (await kernel.folderSyncAction('known')).result; },
+        async connect(spaceId, options = {}) {
+            await ready;
+            await backups.create({ type: 'pre-folder-sync' });
+            return kernel.folderSyncAction('connect', { spaceId, preferences: options.preferences === true });
+        },
+        async disconnect() { await ready; return kernel.folderSyncAction('disconnect'); },
+        async acknowledge(ids) { await ready; return kernel.folderSyncAction('ack', { ids }); },
+        async receive(operation) { await ready; return kernel.folderSyncAction('receive', { operation }, projectFolderSync); },
+        async resolve(key, headId) { await ready; return kernel.folderSyncAction('resolve', { key, headId }, projectFolderSync); },
+        async approveDelete(id) { await ready; return kernel.folderSyncAction('approveDelete', { id }, projectFolderSync); },
+        async setPreferences(enabled) { await ready; return kernel.folderSyncAction('preferences', { enabled }, projectFolderSync); }
+    });
+    const AppData = { practice, settings, library, recovery, backups, vocab, preferences, goals, achievements, folderSync };
     Object.defineProperties(AppData, {
         ready: { value: ready, enumerable: false },
         getOperationFailureState: { value: getOperationFailureState, enumerable: false },

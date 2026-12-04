@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const requiredDiagnosticAssets = [
-    'index.html', 'css/main.css', 'css/incident-center.css',
+    'index.html', 'css/main.css', 'css/incident-center.css', 'assets/christmas-2026/christmas-visual.css',
+    'assets/christmas-2026/christmas-visual.bundle.js',
+    'assets/images/floral-bloom.webp',
     'assets/generated/diagnostics/bootstrap-inline.js', 'assets/generated/diagnostics/build-manifest.json',
     'assets/generated/reading-exams/reading-practice-unified.html',
     'assets/generated/listening-exams/listening-practice-unified.html',

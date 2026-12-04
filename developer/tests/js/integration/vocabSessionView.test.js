@@ -40,6 +40,7 @@ function patchVocabSessionView(source) {
         handlePrimaryButtonClick,
         updatePrimaryAction,
         prepareSessionQueue,
+        openStudySession,
         startReviewFlow,
         startBatch,
         moveToNextWord,
@@ -209,6 +210,9 @@ function createElementStub(tag = 'div', overrides = {}) {
             return [];
         },
         closest(selector) {
+            if (selector === '[inert]') {
+                return attributes.has('inert') ? this : this.parentNode?.closest(selector) ?? null;
+            }
             if (selector === '[data-action]' && this.dataset && this.dataset.action) {
                 return this;
             }
@@ -337,6 +341,8 @@ function createWindowStub(documentStub) {
 }
 
 function createMockStore(words = [], config = {}) {
+    const studySessions = new Map();
+    let studySessionId = 0;
     const baseConfig = {
         dailyNew: 20,
         reviewLimit: 100,
@@ -389,6 +395,7 @@ function createMockStore(words = [], config = {}) {
             }));
             const activeListId = listId || nextConfig.activeListId || this.config.activeListId || 'default';
             this.config = { ...this.config, ...nextConfig, activeListId };
+            studySessions.delete(activeListId);
             this.replaceProgressCalls.push({
                 listId: activeListId,
                 words: this.words.map((word) => ({ ...word })),
@@ -404,6 +411,19 @@ function createMockStore(words = [], config = {}) {
             const updated = { ...this.words[idx], ...patch };
             this.words[idx] = updated;
             return updated;
+        },
+        async getStudySession(listId) {
+            return studySessions.get(listId) || null;
+        },
+        async getStudyProgress(listId) {
+            return { listId, words: this.words, config: this.config, checkpoint: studySessions.get(listId)?.checkpoint ?? null };
+        },
+        async saveStudySession(listId, previousId, checkpoint, review) {
+            assert.strictEqual(previousId, studySessions.get(listId)?.id ?? null);
+            const word = review ? await this.updateWord(review.wordId, review.patch) : null;
+            const id = String(++studySessionId);
+            studySessions.set(listId, structuredClone({ id, checkpoint }));
+            return { id, word };
         },
         getDueWords(now) {
             const nowTime = now instanceof Date ? now.getTime() : Date.now();
@@ -578,6 +598,9 @@ function createVocabContext() {
 
     const context = vm.createContext(sandbox);
     vm.runInContext(readSource('js/core/vocabScheduler.js'), context, { filename: 'js/core/vocabScheduler.js' });
+    for (const file of ['js/utils/vocabShortcutPreferences.js', 'js/utils/wordPronunciation.js']) {
+        vm.runInContext(readSource(file), context, { filename: file });
+    }
     vm.runInContext(patchVocabSessionView(readSource('js/components/vocabSessionView.js')),
         context,
         { filename: 'js/components/vocabSessionView.js' }
@@ -838,6 +861,78 @@ async function run() {
         assert.strictEqual(hooks.state.session.newTotal, 1);
     });
 
+    await record('reopening a round restores the next word and the pending intra-review', async () => {
+        const store = createMockStore([
+            { id: 'resume-a', word: 'alpha', meaning: 'A' },
+            { id: 'resume-b', word: 'beta', meaning: 'B' },
+            { id: 'resume-c', word: 'gamma', meaning: 'G' }
+        ]);
+        hooks.setStore(store);
+        await hooks.openStudySession();
+        const first = hooks.state.session.currentWord;
+        assert.equal(first.id, 'resume-a');
+
+        hooks.state.session.stage = 'spelling';
+        hooks.state.session.recognitionQuality = 'good';
+        await hooks.applyResult('good', { answer: 'alpha', spellingCorrect: true });
+        assert.equal(hooks.state.session.stage, 'feedback');
+        assert.equal(store.words[0].lastReviewed, undefined);
+        hooks.moveToNextWord();
+        assert.equal(hooks.state.session.currentWord.id, 'resume-b');
+
+        const reopenedContext = createVocabContext();
+        const reopened = reopenedContext.hooks;
+        activeDocumentStub = documentStub;
+        reopened.setStore(store);
+        reopened.setScheduler(reopenedContext.window.VocabScheduler);
+        reopened.setRender(() => {});
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-b');
+        assert.equal(reopened.state.session.progress.total, 3);
+        assert.deepEqual(Array.from(reopened.state.session.activeQueue, word => word.id), ['resume-c', 'resume-a']);
+        const repeat = reopened.state.session.activeQueue[1];
+        assert.equal(repeat.__intraReview, true);
+        assert.equal(repeat.intraCycles, 1);
+
+        store.config.activeListId = 'other';
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-a');
+        store.config.activeListId = 'default';
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-b');
+
+        store.words.splice(2, 1);
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-b');
+        assert.equal(reopened.state.session.progress.total, 2);
+        assert.deepEqual(Array.from(reopened.state.session.activeQueue, word => word.id), ['resume-a']);
+        assert.equal(reopened.state.session.activeQueue[0].intraCycles, 1);
+
+        store.words[1].repetitions = 3;
+        await reopened.openStudySession();
+        assert.equal(reopened.state.session.currentWord.id, 'resume-a');
+        assert.equal(reopened.state.session.currentWord.intraCycles, 1);
+    });
+
+    await record('a list change during progress lookup opens the new list', async () => {
+        const store = createMockStore([{ id: 'first', word: 'alpha', meaning: 'A' }]);
+        const getStudySession = store.getStudySession.bind(store);
+        let release;
+        const barrier = new Promise(resolve => { release = resolve; });
+        store.getStudySession = async (listId) => {
+            if (listId === 'default') await barrier;
+            return getStudySession(listId);
+        };
+        hooks.setStore(store);
+        const opening = hooks.openStudySession();
+        store.config.activeListId = 'custom';
+        store.words = [{ id: 'custom', word: 'beta', meaning: 'B' }];
+        release();
+        await opening;
+        assert.equal(hooks.state.session.listId, 'custom');
+        assert.equal(hooks.state.session.currentWord.id, 'custom');
+    });
+
     await record('recognition to spelling transition', () => {
         hooks.resetSessionState();
         hooks.state.session.stage = 'recognition';
@@ -854,6 +949,112 @@ async function run() {
 
         assert.strictEqual(hooks.state.session.stage, 'spelling');
         assert.strictEqual(hooks.state.session.recognitionQuality, 'good');
+    });
+
+    await record('rating shortcuts use default and saved bindings only on an active recognition card', async () => {
+        const container = createElementStub('div');
+        container.classList.add('active');
+        const background = createElementStub('main');
+        background.appendChild(container);
+        container.appendChild(elements.sessionCard);
+        hooks.setContainer(container);
+        hooks.resetSessionState();
+        hooks.state.session.stage = 'recognition';
+        hooks.state.session.currentWord = { id: 'w-1', word: 'alpha', meaning: 'A' };
+        documentStub.activeElement = null;
+
+        for (const rating of ['easy', 'good', 'hard']) {
+            const button = createElementStub('button');
+            button.dataset.action = `recognize-${rating}`;
+            elements.sessionCard.appendChild(button);
+            button.addEventListener('click', (event) => hooks.handleCardAction({ ...event, preventDefault() {} }));
+            elements.sessionCard.__queryMap[`[data-action="recognize-${rating}"]`] = button;
+        }
+        const press = (key, options = {}) => {
+            let prevented = false;
+            documentStub.dispatchEvent({
+                type: 'keydown', key, ...options,
+                preventDefault() { prevented = true; }
+            });
+            return prevented;
+        };
+        background.setAttribute('inert', '');
+        assert.equal(press('1'), false);
+        assert.equal(hooks.state.session.stage, 'recognition');
+        background.removeAttribute('inert');
+
+        assert.equal(press('&', { code: 'Digit1' }), false);
+        assert.equal(press('1', { code: 'Digit1', shiftKey: true }), true);
+        assert.equal(hooks.state.session.recognitionQuality, 'easy');
+
+        for (const [key, rating] of Object.entries({ 1: 'easy', 2: 'good', 3: 'hard' })) {
+            hooks.state.session.stage = 'recognition';
+            assert.equal(press(key), true);
+            assert.equal(hooks.state.session.stage, 'spelling');
+            assert.equal(hooks.state.session.recognitionQuality, rating);
+        }
+        assert.equal(press('1'), false);
+
+        let storedBindings = null;
+        windowStub.AppData = { preferences: {
+            getVocabShortcuts: async () => storedBindings,
+            setVocabShortcuts: async (value) => { storedBindings = value; }
+        } };
+        const preferences = windowStub.VocabShortcutPreferences;
+        await assert.rejects(preferences.save({ easy: 'A', good: 'A', hard: 'D' }));
+        await preferences.save({ easy: 'A', good: 'S', hard: '9' });
+        await preferences.load();
+        hooks.state.session.stage = 'recognition';
+        hooks.renderCard();
+        assert.match(elements.sessionCard.innerHTML, /aria-keyshortcuts="A"/);
+        assert.equal(press('1'), false);
+        assert.equal(press('a', { repeat: true }), false);
+        assert.equal(press('a', { ctrlKey: true }), false);
+        assert.equal(press('A', { shiftKey: true }), false);
+        assert.equal(press('9', { code: 'Digit9', shiftKey: true, altKey: true }), false);
+        assert.equal(press('9', { code: 'Digit9', shiftKey: true }), true);
+        assert.equal(hooks.state.session.recognitionQuality, 'hard');
+        hooks.state.session.stage = 'recognition';
+        documentStub.activeElement = createElementStub('textarea', { closest: () => true });
+        assert.equal(press('a'), false);
+        documentStub.activeElement = null;
+        container.classList.remove('active');
+        assert.equal(press('a'), false);
+        container.classList.add('active');
+        assert.equal(press('a'), true);
+        assert.equal(hooks.state.session.recognitionQuality, 'easy');
+
+        storedBindings = null;
+        await preferences.load();
+        hooks.setContainer(createElementStub('div'));
+    });
+
+    await record('pronunciation plays for each new recognition card and can be replayed', () => {
+        const container = createElementStub('div');
+        container.classList.add('active');
+        hooks.setContainer(container);
+        hooks.resetSessionState();
+        const spoken = [];
+        windowStub.SpeechSynthesisUtterance = function (text) { this.text = text; };
+        windowStub.speechSynthesis = { cancel() {}, speak(utterance) { spoken.push(utterance); } };
+        hooks.state.session.activeQueue = [{ word: 'alpha' }, { word: 'beta' }];
+
+        hooks.moveToNextWord();
+        hooks.renderCard();
+        hooks.renderCard();
+        assert.match(elements.sessionCard.innerHTML, /data-action="speak-word"/);
+        assert.deepEqual(spoken.map(({ text, lang, rate }) => [text, lang, rate]), [['alpha', 'en-US', 0.9]]);
+        hooks.handleCardAction({
+            preventDefault() {},
+            target: { closest: () => ({ dataset: { action: 'speak-word' } }) }
+        });
+        hooks.moveToNextWord();
+        hooks.moveToNextWord();
+        assert.deepEqual(spoken.map(({ text }) => text), ['alpha', 'alpha', 'beta']);
+
+        delete windowStub.speechSynthesis;
+        delete windowStub.SpeechSynthesisUtterance;
+        hooks.setContainer(createElementStub('div'));
     });
 
     await record('submit spelling correct answer', async () => {
@@ -1434,6 +1635,17 @@ async function run() {
         assert.strictEqual(store.config.masteryCount, 5);
         assert.strictEqual(store.config.notify, true);
         assert.strictEqual(elements.settingsModal.dataset.open, 'false');
+    });
+
+    await record('an open settings form saves only edited fields after a remote update', async () => {
+        const store = createMockStore();
+        hooks.setStore(store);
+        hooks.openSettingsModal(elements.menuButton);
+        store.config.dailyNew = 55;
+        elements.settingsForm.__fields = { dailyNew: '20', reviewLimit: '100', masteryCount: '4' };
+        await hooks.handleSettingsSubmit({ preventDefault() {}, currentTarget: elements.settingsForm });
+        assert.strictEqual(store.config.notify, false);
+        assert.strictEqual(store.config.dailyNew, 55);
     });
 
     await record('Tab stays inside the active modal', async () => {

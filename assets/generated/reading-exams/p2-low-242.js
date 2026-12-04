@@ -9,12 +9,12 @@
   "meta": {
     "title": "Walking and shoes in eighteenth-century London 伦敦鞋子的发展史",
     "category": "P2",
-    "frequency": "high",
+    "frequency": "low",
     "pdfFilename": "242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -79,7 +79,19 @@
     "q13": "pavements"
   },
   "sourceRefs": {
-    "pdf": "ReadingPractice/PDF/242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf"
+    "pdf": "ReadingPractice/PDF/242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-001.walking-and-shoes",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-001.walking-and-shoes.v2.wave4",
+        "contentVersion": "1.0.0-b004.wave4.v0215.review-v0310.t76r1.instructions-20261007-r1.8822d1fe687dcc12d985c00c680e8df247dcf42202ebe8d42696e798fe660d14.official-instructions-20261007-r2.26a80b918e168f65fd94cc02544c3ea09f3afc25c9035ba33e3ab6a136ad12e0.catalog-20261201-r1",
+        "partId": "part.b004.p2-001",
+        "sourcePackageSha256": "f04fc46ae3922f0c1991caa12d0b8b1c7b0c0541ec9eb37986ca7e47f8aacac2"
+      },
+      "semanticSha256": "0e046b5eb4bd8e0071d83cc7cb07b027e1c8cbbf7a4e439de15345aa8abbf08c"
+    }
   },
   "audit": {
     "matchStatus": "manual",

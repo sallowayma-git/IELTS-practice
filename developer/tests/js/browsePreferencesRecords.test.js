@@ -488,6 +488,54 @@ async function testPartialWritePreservesInterveningPreferenceCommit() {
     recordResult('Partial preference writes preserve intervening sort and favorite commits', readPersistedBrowse());
 }
 
+async function testUnchangedNavigationSkipsWritesButRepairsExternalChanges() {
+    let writes = 0;
+    const { window, commitBrowsePatch, readPersistedBrowse } = createHarness({
+        browseWriteHook: async () => { writes += 1; }
+    });
+    const anchors = { 'P1|reading': { examId: 'p1', timestamp: 1800000000000 } };
+    window.commitBrowseAnchorUpdates(anchors, { practiceProjectionGeneration: 1 });
+    window.saveBrowseViewPreferences({ scrollPositions: { 'P1|reading': 0 } });
+    await window.flushBrowsePreferenceWrites();
+    assert.strictEqual(writes, 2);
+    window.commitBrowseAnchorUpdates(anchors, { practiceProjectionGeneration: 2 });
+    window.saveBrowseViewPreferences({ scrollPositions: { 'P1|reading': 0 } });
+    await window.flushBrowsePreferenceWrites();
+    assert.strictEqual(writes, 2, 'unchanged navigation must not rewrite preferences or the operation journal');
+    assert.strictEqual(window.getBrowseAnchorProjectionState().persistence, 'persisted');
+
+    commitBrowsePatch({ listAnchors: {}, scrollPositions: { 'P2|reading': 50 } });
+    window.commitBrowseAnchorUpdates(anchors, { practiceProjectionGeneration: 3 });
+    window.saveBrowseViewPreferences({ scrollPositions: { 'P1|reading': 0 } });
+    await window.flushBrowsePreferenceWrites();
+    assert.strictEqual(writes, 4, 'external changes must be compared against durable values, not the old projection');
+    assert.strictEqual(readPersistedBrowse().listAnchors['P1|reading'].examId, 'p1');
+    assert.deepStrictEqual(readPersistedBrowse().scrollPositions, { 'P2|reading': 50, 'P1|reading': 0 });
+    recordResult('Unchanged navigation skips writes and external changes remain visible', { writes });
+}
+
+async function testArticleTitlesDoNotBecomeAnchorCategories() {
+    const { window } = createHarness();
+    const exams = [{ id: 'p1', title: 'A shared title', category: 'P1', type: 'reading' },
+        { id: 'p2', title: 'Second article', category: 'P2', type: 'reading' }];
+    const rows = Array.from({ length: 1000 }, (_, i) => ({ id: `r${i}`, examId: i % 2 ? 'p1' : 'p2',
+        title: `Article ${i}`, type: 'reading', timestamp: 1800000000000 + i }));
+    const anchors = window.prepareBrowseAnchorUpdates(rows, exams);
+    assert.deepStrictEqual(Object.keys(anchors).sort(), ['P1|reading', 'P2|reading']);
+    assert.strictEqual(anchors['P1|reading'].title, 'Article 999');
+    const unknown = window.resolveRecordExamInfo({ title: 'Unlisted article', type: 'reading' }, []);
+    assert.strictEqual(unknown.category, 'all');
+    assert.strictEqual(window.resolveRecordExamInfo({ title: 'P10 article', type: 'reading' }, []).category, 'all');
+    assert.strictEqual(window.resolveRecordExamInfo({ title: 'Old Part 3 article', type: 'reading' }, []).category, 'P3');
+    assert.strictEqual(window.resolveRecordExamInfo({ title: 'A shared title', type: 'reading' }, exams).category, 'P1');
+    const explicit = window.resolveRecordExamInfo({ title: 'Unlisted article', category: 'Custom', type: 'reading' }, []);
+    assert.strictEqual(explicit.category, 'Custom');
+    const custom = window.resolveRecordExamInfo({ examId: 'custom', title: 'Article', type: 'reading' },
+        [{ id: 'custom', category: 'Custom', type: 'reading' }]);
+    assert.strictEqual(custom.category, 'Custom');
+    recordResult('Article titles never create unbounded preference categories', Object.keys(anchors));
+}
+
 async function main() {
     try {
         await testRecordMetadataBuildsAnchorWithoutCurrentExamIndex();
@@ -500,6 +548,8 @@ async function main() {
         await testFirstReadCanAwaitPersistedPreferences();
         await testQueuedPartialWriteHydratesLateAppData();
         await testPartialWritePreservesInterveningPreferenceCommit();
+        await testUnchangedNavigationSkipsWritesButRepairsExternalChanges();
+        await testArticleTitlesDoNotBecomeAnchorCategories();
         console.log(JSON.stringify({
             status: 'pass',
             detail: `${results.length}/${results.length} 测试通过`,

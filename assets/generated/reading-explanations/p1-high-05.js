@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "P1 1-32之_副本.md",
     "noteType": "翻译",
-    "matchedTitle": "Katherine Mansfield 新西兰作家【高】"
+    "matchedTitle": "Katherine Mansfield 新西兰作家【高】",
+    "passageReleaseSource": {
+      "packageId": "package.b002.p1-006.katherine-mansfield.v2.wave2b",
+      "contentVersion": "1.0.0-b002.wave2b.v0215.t76r1.instructions-20261007-r1.f85a179478387dcf19bf5574c626dce662448e06ce177be4d9126e09bd1c19b9.official-instructions-20261007-r2.98ccf15bc4f84fd95086311ec0686570c4139b27b339566b9d77f3260a18d61b",
+      "partId": "part.b002.p1-006",
+      "sourcePackageSha256": "8f8569f1b91ccb2773403f78c43567f687317df0e739b472efd88b247b56d6df"
+    }
   },
   "passageNotes": [
     {
@@ -54,8 +60,11 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断题（Questions 1–6）",
-      "mode": "per_question",
+      "sectionTitle": "Questions 1–6",
+      "questionRange": {
+        "start": 1,
+        "end": 6
+      },
       "items": [
         {
           "questionNumber": 1,
@@ -88,57 +97,52 @@
           "questionId": "q6"
         }
       ],
-      "questionRange": {
-        "start": 1,
-        "end": 6
-      },
-      "text": "答案：FALSE\n解析：第一段明确指出“Katherine Mansfield”是她的笔名（pen name），而她的原名是“Katherine Mansfield Beauchamp Murry”，两者并不完全相同。\n答案：NOT GIVEN\n解析：第二段只提到她的故事“appeared in”（发表在）该杂志上，并未提及是否获奖。\n答案：TRUE\n解析：第二段提到毛利人“were often portrayed in a sympathetic light in her later stories”，即以同情的眼光描绘，这与“favourable way”（有利的方式）意思相符。\n答案：FALSE\n解析：第三段说她在女王学院时，相信自己会专业从事大提琴演奏（take up professionally）；而第四段指出，她是在回到新西兰后才下定决心成为职业作家的。\n答案：FALSE\n解析：第三段说她因其“lively and charismatic approach”而受到同学们的“appreciated”（欣赏），与“unpopular”（不受欢迎）相反。\n答案：TRUE\n解析：第三段明确提到“Mansfield did not become involved in much political activity when she lived in London”，即她在伦敦生活时没有参与太多政治活动，与题目意思一致。"
+      "text": "(1) 题目 1：The name Katherine Mansfield, which appears on the writer’s books, was exactly the same as her original name. （出现在作者书上的名字凯瑟琳·曼斯菲尔德，与她的原名完全相同。）\n答案：FALSE\n解析：第一段明确指出“Katherine Mansfield”是她的笔名（pen name），而她的原名是“Katherine Mansfield Beauchamp Murry”，两者并不完全相同。\n\n(2) 题目 2：Mansfield won a prize for a story she wrote for the High School Reporter. （曼斯菲尔德因其为《高中记者》写的故事而获奖。）\n答案：NOT GIVEN\n解析：第二段只提到她的故事“appeared in”（发表在）该杂志上，并未提及是否获奖。\n\n(3) 题目 3：How Pearl Button Was Kidnapped portrayed Maori people in a favourable way. （《珍珠巴顿是如何被绑架的》以一种有利的方式描绘了毛利人。）\n答案：TRUE\n解析：第二段提到毛利人“were often portrayed in a sympathetic light in her later stories”，即以同情的眼光描绘，这与“favourable way”（有利的方式）意思相符。\n\n(4) 题目 4：When Mansfield was at Queen’s College, she planned to be a professional writer. （当曼斯菲尔德在女王学院时，她计划成为一名职业作家。）\n答案：FALSE\n解析：第三段说她在女王学院时，相信自己会专业从事大提琴演奏（take up professionally）；而第四段指出，她是在回到新西兰后才下定决心成为职业作家的。\n\n(5) 题目 5：Mansfield was unpopular with the other students at Queen’s College. （曼斯菲尔德在女王学院不受其他学生欢迎。）\n答案：FALSE\n解析：第三段说她因其“lively and charismatic approach”而受到同学们的“appreciated”（欣赏），与“unpopular”（不受欢迎）相反。\n\n(6) 题目 6：In London, Mansfield showed little interest in politics. （在伦敦，曼斯菲尔德对政治表现出很少的兴趣。）\n答案：TRUE\n解析：第三段明确提到“Mansfield did not become involved in much political activity when she lived in London”，即她在伦敦生活时没有参与太多政治活动，与题目意思一致。"
     },
     {
-      "sectionTitle": "2. 笔记填空（Questions 7–13）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 7,
-          "text": "(1) 题目 7：\\___\\___ - moved from England back to New Zealand （\\___\\___年 - 从英国搬回新西兰）\n答案：1906\n解析：第四段提到“she returned to her New Zealand home in 1906”。",
-          "questionId": "q7"
-        },
-        {
-          "questionNumber": 8,
-          "text": "(2) 题目 8：first paid writing work was in a publication based in \\___\\___ （第一次有报酬的写作工作是在一份总部位于_\\___\\__的出版物上）\n答案：Australia\n解析：第四段提到她“published in Australia in a magazine called Native Companion, which was her first paid writing work”。",
-          "questionId": "q8"
-        },
-        {
-          "questionNumber": 9,
-          "text": "(3) 题目 9：her \\___\\___ and the New Zealand way of life made her feel dissatisfied （她的_\\___\\__和新西兰的生活方式让她感到不满）\n答案：family\n解析：第五段说她对“the provincial New Zealand lifestyle, and with her family”感到不满。",
-          "questionId": "q9"
-        },
-        {
-          "questionNumber": 10,
-          "text": "(4) 题目 10：\\___\\___ prevented Mansfield and Murry from staying longer in Paris （\\___\\___阻止了曼斯菲尔德和穆里在巴黎待更久）\n答案：bankruptcy\n解析：第六段提到他们留在巴黎的尝试因穆里的“bankruptcy”（破产）而中断。",
-          "questionId": "q10"
-        },
-        {
-          "questionNumber": 11,
-          "text": "(5) 题目 11：spent time with distinguished \\___\\___ （与杰出的_\\___\\__共度时光）\n答案：writers\n解析：第七段列举了她和穆里接触的D. H. Lawrence等，并总结为“other well-known writers of the time”。",
-          "questionId": "q11"
-        },
-        {
-          "questionNumber": 12,
-          "text": "(6) 题目 12：her \\___\\___ was consolidated when Bliss and Other Stories was published （当《极乐及其他故事》出版时，她的_\\___\\__得以巩固）\n答案：reputation\n解析：第七段说这本书的出版“was to solidify Mansfield's reputation as a writer.”。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 13,
-          "text": "(7) 题目 13：Mansfield’s \\___\\___ published more of her works after her death （曼斯菲尔德的_\\___\\__在她去世后出版了她更多的作品）\n答案：husband\n解析：第九段明确指出“her husband, Murry, took on the task of editing and publishing her works.”。",
-          "questionId": "q13"
-        }
-      ],
+      "sectionTitle": "Questions 7–13",
       "questionRange": {
         "start": 7,
         "end": 13
       },
-      "text": "答案：1906\n解析：第四段提到“she returned to her New Zealand home in 1906”。\n答案：Australia\n解析：第四段提到她“published in Australia in a magazine called The Native Companion, which was her first paid writing work”。\n答案：family\n解析：第五段说她对“the provincial New Zealand lifestyle, and with her family”感到不满。\n答案：bankruptcy\n解析：第六段提到他们留在巴黎的尝试因穆里的“bankruptcy”（破产）而中断。\n答案：writers\n解析：第七段列举了她和穆里接触的D. H. Lawrence等，并总结为“other well-known writers of the time”。\n答案：reputation\n解析：第七段说这本书的出版“was to solidify Mansfield's reputation as a writer.”。\n答案：husband\n解析：第九段明确指出“her husband, Murry, took on the task of editing and publishing her works.”。"
+      "items": [
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：1906\n对应内容：1906\n定位：第4段，第2句\n原文：she returned to her New Zealand home in 1906\n译文：她于1906年回到新西兰的家。\n解析：题目询问 moved from England back to New Zealand 的时间。原文直接给出 returned ... in 1906，因此答案为 1906。1903–1906 是她前往欧洲旅行的大致时期，不是返回新西兰这一动作的具体年份。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：Australia\n对应内容：Australia\n定位：第4段，第3句\n原文：She had several works published in Australia in a magazine called Native Companion, which was her first paid writing work\n译文：她有几篇作品发表在澳大利亚的一本名为《Native Companion》的杂志上，这是她第一次获得报酬的写作工作。\n解析：题干问 publication based in 的地点。原文说作品 published in Australia，随后才给出杂志名 Native Companion，因此空格应填地点 Australia。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：family\n对应内容：family\n定位：第4段，第6句\n原文：Mansfield rapidly grew discontented with the provincial New Zealand lifestyle, and with her family.\n译文：Mansfield 很快对新西兰地方化的生活方式以及自己的家庭感到不满。\n解析：题干的 made her feel dissatisfied 对应原文 grew discontented；与 New Zealand lifestyle 并列的是 her family。题干已给出 Her，空格只需填 family。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：bankruptcy\n对应内容：bankruptcy\n定位：第5段，第6句\n原文：Their attempt to set up as writers in Paris was cut short by Murry’s bankruptcy\n译文：他们试图在巴黎以作家身份立足，但因 Murry 破产而中断。\n解析：was cut short 对应题干 prevented ... from staying longer，直接原因是 Murry’s bankruptcy。由于只能填一个单词，保留核心原因名词 bankruptcy。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：writers\n对应内容：writers\n定位：第6段，第2句\n原文：She and Murry developed close contact with other well-known writers of the time\n译文：她和 Murry 与当时其他著名作家建立了密切联系。\n解析：题干的 spent time with 对应 developed close contact with，distinguished 对应 well-known；被修饰的核心人物类别是 writers，因此答案为 writers。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：reputation\n对应内容：reputation\n定位：第6段，末句\n原文：the publication of Bliss and Other Stories in 1920 that was to solidify Mansfield’s reputation as a writer\n译文：1920年出版的《Bliss and Other Stories》巩固了 Mansfield 作为作家的声誉。\n解析：题干 consolidated 对应原文 solidify；被巩固的是 Mansfield’s reputation as a writer。题干已有 Her，空格填核心名词 reputation。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：husband\n对应内容：husband\n定位：第8段，第2句\n原文：After her death her husband, Murry, took on the task of editing and publishing her works.\n译文：她去世后，丈夫 Murry 承担了编辑和出版她作品的工作。\n解析：题干用所有格 Mansfield’s ______ 询问关系身份。原文明确说 her husband, Murry，因此需要填关系名词 husband；若填 Murry，会形成不自然的 Mansfield’s Murry。"
+        }
+      ],
+      "text": "第7题\n答案：1906\n对应内容：1906\n定位：第4段，第2句\n原文：she returned to her New Zealand home in 1906\n译文：她于1906年回到新西兰的家。\n解析：题目询问 moved from England back to New Zealand 的时间。原文直接给出 returned ... in 1906，因此答案为 1906。1903–1906 是她前往欧洲旅行的大致时期，不是返回新西兰这一动作的具体年份。\n\n第8题\n答案：Australia\n对应内容：Australia\n定位：第4段，第3句\n原文：She had several works published in Australia in a magazine called Native Companion, which was her first paid writing work\n译文：她有几篇作品发表在澳大利亚的一本名为《Native Companion》的杂志上，这是她第一次获得报酬的写作工作。\n解析：题干问 publication based in 的地点。原文说作品 published in Australia，随后才给出杂志名 Native Companion，因此空格应填地点 Australia。\n\n第9题\n答案：family\n对应内容：family\n定位：第4段，第6句\n原文：Mansfield rapidly grew discontented with the provincial New Zealand lifestyle, and with her family.\n译文：Mansfield 很快对新西兰地方化的生活方式以及自己的家庭感到不满。\n解析：题干的 made her feel dissatisfied 对应原文 grew discontented；与 New Zealand lifestyle 并列的是 her family。题干已给出 Her，空格只需填 family。\n\n第10题\n答案：bankruptcy\n对应内容：bankruptcy\n定位：第5段，第6句\n原文：Their attempt to set up as writers in Paris was cut short by Murry’s bankruptcy\n译文：他们试图在巴黎以作家身份立足，但因 Murry 破产而中断。\n解析：was cut short 对应题干 prevented ... from staying longer，直接原因是 Murry’s bankruptcy。由于只能填一个单词，保留核心原因名词 bankruptcy。\n\n第11题\n答案：writers\n对应内容：writers\n定位：第6段，第2句\n原文：She and Murry developed close contact with other well-known writers of the time\n译文：她和 Murry 与当时其他著名作家建立了密切联系。\n解析：题干的 spent time with 对应 developed close contact with，distinguished 对应 well-known；被修饰的核心人物类别是 writers，因此答案为 writers。\n\n第12题\n答案：reputation\n对应内容：reputation\n定位：第6段，末句\n原文：the publication of Bliss and Other Stories in 1920 that was to solidify Mansfield’s reputation as a writer\n译文：1920年出版的《Bliss and Other Stories》巩固了 Mansfield 作为作家的声誉。\n解析：题干 consolidated 对应原文 solidify；被巩固的是 Mansfield’s reputation as a writer。题干已有 Her，空格填核心名词 reputation。\n\n第13题\n答案：husband\n对应内容：husband\n定位：第8段，第2句\n原文：After her death her husband, Murry, took on the task of editing and publishing her works.\n译文：她去世后，丈夫 Murry 承担了编辑和出版她作品的工作。\n解析：题干用所有格 Mansfield’s ______ 询问关系身份。原文明确说 her husband, Murry，因此需要填关系名词 husband；若填 Murry，会形成不自然的 Mansfield’s Murry。"
     }
   ]
 }

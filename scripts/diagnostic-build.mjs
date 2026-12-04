@@ -15,8 +15,9 @@ const requiredResources = [
     'js/bundles/ui-shell.bundle.js', 'js/bundles/legacy-app.bundle.js'
 ];
 const optionalResources = [
+    'assets/christmas-2026/christmas-visual.bundle.js', 'assets/christmas-2026/christmas-visual.css',
     'assets/vendor/three.min.js', 'assets/images/favicon.svg', 'assets/images/logo.svg',
-    'css/heroui-bridge.css', 'css/theme-switcher-scroll.css', 'css/onboarding.css', 'css/vocab-reader.css',
+    'css/heroui-bridge.css', 'css/theme-switcher-scroll.css', 'css/onboarding.css', 'css/vocab-reader.css', 'css/folder-sync.css',
     'assets/generated/listening-exams/manifest.js', 'assets/generated/listening-exams/listening-index.compat.js'
 ];
 const digest = (text) => createHash('sha256').update(text).digest('hex');
@@ -44,7 +45,7 @@ function mapSections(content, paths, readSource) {
 
 // All inputs are content-derived and project-relative. No Git/worktree paths, clock,
 // cache query, environment variable, generated stamp or generated mapping enters identity.
-export function buildDiagnosticArtifacts({ renderedBundles, bundleInputs, readSource }) {
+export function buildDiagnosticArtifacts({ renderedBundles, bundleInputs, readSource, readAsset }) {
     const entries = Object.fromEntries(Object.keys(entryOptions).map((file) => {
         const html = readSource(file);
         if (!BLOCK.test(html)) throw new Error(`Missing diagnostic bootstrap markers in ${file}`);
@@ -58,6 +59,17 @@ export function buildDiagnosticArtifacts({ renderedBundles, bundleInputs, readSo
         'css/incident-center.css',
         ...requiredResources.filter((value) => value.endsWith('.css')), ...optionalResources.filter((value) => value.endsWith('.css'))]) {
         inputs[source] = readSource(source);
+    }
+    inputs['assets/images/floral-bloom.webp'] = readAsset('assets/images/floral-bloom.webp');
+    const seasonalDir = 'assets/christmas-2026/';
+    const seasonalStyle = inputs[seasonalDir + 'christmas-visual.css'];
+    const seasonalScript = renderedBundles[seasonalDir + 'christmas-visual.bundle.js'];
+    const seasonalAssets = new Set([
+        ...Array.from(seasonalStyle.matchAll(/url\(\s*["']?\.\/([a-z0-9-]+\.webp)["']?\s*\)/g), match => match[1]),
+        ...Array.from(seasonalScript.matchAll(/assets\/christmas-2026\/([a-z0-9-]+\.webp)/g), match => match[1])
+    ]);
+    for (const name of seasonalAssets) {
+        inputs[seasonalDir + name] = readAsset(seasonalDir + name);
     }
     const hashes = Object.keys(inputs).sort().map((path) => ({ path, sha256: digest(inputs[path]) }));
     const buildId = 'sha256:' + digest(JSON.stringify(hashes));

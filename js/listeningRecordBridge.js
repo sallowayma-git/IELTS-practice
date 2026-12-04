@@ -27,6 +27,9 @@
     startTime: Date.now(),
     initialized: false,
     completed: false,
+    reviewMode: false,
+    readOnly: false,
+    lastReplaySignature: '',
     parentWindow: null,
     expectedParentOrigin: deriveParentOriginFromReferrer(),
     parentOrigin: '',
@@ -901,10 +904,12 @@
     };
     if (contentSuiteId) payload.suiteId = contentSuiteId;
     if (totalSuites) payload.totalSuites = totalSuites;
+    if (typeof context.noteText === 'string') payload.noteText = context.noteText;
     return payload;
   }
 
   function sendPendingCompletion(reason, completionKey) {
+    if (state.reviewMode || state.readOnly) return false;
     var key = completionKey || 'default';
     var pending = state.pendingCompletions[key];
     if (!pending || isCompletionSettled(key)) return false;
@@ -930,6 +935,11 @@
   }
 
   function onComplete(options) {
+    if (resetAwaitingNative) return false;
+    if (state.reviewMode || state.readOnly) {
+      log('review/readOnly mode active, skipping PRACTICE_COMPLETE');
+      return false;
+    }
     options = Object.assign({}, options || {});
     var suiteId = resolveCompletionSuiteId(options);
     if (suiteId) options.suiteId = suiteId;
@@ -962,12 +972,15 @@
       return false;
     }
 
+    var noteEl = window.document && typeof window.document.getElementById === 'function'
+      ? window.document.getElementById('notes-textarea') : null;
     state.pendingCompletions[completionKey] = {
       completionKey: completionKey,
       suiteId: suiteId || null,
       totalSuites: suiteId ? countSuiteContainers(window.document) : 0,
       submissionId: createSubmissionId(suiteId),
       details: details,
+      noteText: noteEl && typeof noteEl.value === 'string' ? noteEl.value : undefined,
       options: Object.assign({}, options),
       payload: null
     };
@@ -978,6 +991,49 @@
     sendPendingCompletion(state.initialized ? 'completion_created' : 'complete_before_init', completionKey);
     scheduleCompletionRetries(options);
     return true;
+  }
+
+  var practiceRestart = null;
+  var resetAwaitingNative = false;
+  function finishPracticeRestart(success) {
+    if (!practiceRestart) return;
+    var restart = practiceRestart;
+    practiceRestart = null;
+    clearTimeout(restart.timeout);
+    restart.resolve(success);
+  }
+
+  function requestRestartAfterSave() {
+    if (!practiceRestart || practiceRestart.previousSessionId || !isCompletionSettled('default')) return;
+    resetAwaitingNative = true;
+    practiceRestart.previousSessionId = state.sessionId;
+    if (!sendMessage('PRACTICE_RESET_REQUEST', {
+      reason: 'listening-retry',
+      examId: state.examId,
+      sessionId: state.sessionId,
+      submissionId: state.completedCompletions.default.submissionId
+    })) finishPracticeRestart(false);
+  }
+
+  function restartPractice() {
+    if (state.reviewMode || state.readOnly) return Promise.resolve(false);
+    if (!state.parentWindow || state.suiteSessionId || resolveCompletionSuiteId({})) return Promise.resolve(true);
+    // A native Finish may still have its capture queued. Preserve those answers
+    // before allowing a reset to clear the form.
+    if (!resetAwaitingNative && completionDebounceTimers.default && !onComplete(completionDebounceOptions.default)) {
+      return Promise.resolve(false);
+    }
+    if (!state.pendingCompletions.default && !isCompletionSettled('default')) return Promise.resolve(true);
+    if (practiceRestart) return practiceRestart.promise;
+    var restart = { previousSessionId: null };
+    restart.promise = new Promise(function (resolve) {
+      restart.resolve = resolve;
+      restart.timeout = setTimeout(function () { finishPracticeRestart(false); }, 10000);
+    });
+    practiceRestart = restart;
+    if (state.pendingCompletions.default) onComplete({ allowGenerated: true });
+    requestRestartAfterSave();
+    return restart.promise;
   }
 
   var completionDebounceTimers = Object.create(null);
@@ -1012,11 +1068,12 @@
   }
 
   function debouncedOnComplete(delay, options) {
+    if (state.reviewMode || state.readOnly || resetAwaitingNative) return;
     options = Object.assign({}, options || {});
     var suiteId = resolveCompletionSuiteId(options);
     if (suiteId) options.suiteId = suiteId;
     var completionKey = completionKeyForSuite(suiteId);
-    if (isCompletionSettled(completionKey)) return;
+    if (isCompletionSettled(completionKey) || (practiceRestart && completionKey === 'default')) return;
     if (completionDebounceTimers[completionKey]) clearTimeout(completionDebounceTimers[completionKey]);
     completionDebounceOptions[completionKey] = options;
     completionDebounceTimers[completionKey] = setTimeout(function () {
@@ -1031,6 +1088,8 @@
 
   function hookAppFinish() {
     var app = window.App;
+    hookPracticeReset(app, 'resetTest');
+    hookPracticeReset(window, 'resetTest');
     if (app) {
       var methods = ['finishTest', 'gradeAnswers', 'enterReviewMode', 'finishSuite'];
       for (var mi = 0; mi < methods.length; mi++) {
@@ -1040,6 +1099,7 @@
             var original = app[m];
             if (original._bridgeOriginal) return;
             app[m] = function () {
+              if (state.reviewMode || state.readOnly) return false;
               var suiteId = m === 'finishSuite' ? normalizeSuiteId(arguments[0]) : '';
               var result = original.apply(this, arguments);
               debouncedOnComplete(500, {
@@ -1061,6 +1121,7 @@
       var origWindowFinish = window.finishTest;
       if (!origWindowFinish._bridgeOriginal) {
         window.finishTest = function () {
+          if (state.reviewMode || state.readOnly) return false;
           var result = origWindowFinish.apply(this, arguments);
           debouncedOnComplete(500, { allowGenerated: true });
           return result;
@@ -1073,6 +1134,7 @@
       var origGrade = window.gradeAnswers;
       if (!origGrade._bridgeOriginal) {
         window.gradeAnswers = function () {
+          if (state.reviewMode || state.readOnly) return false;
           var result = origGrade.apply(this, arguments);
           debouncedOnComplete(500, { allowGenerated: true });
           return result;
@@ -1080,6 +1142,69 @@
         window.gradeAnswers._bridgeOriginal = origGrade;
       }
     }
+  }
+
+  function hookPracticeReset(owner, name) {
+    var original = owner && owner[name];
+    if (typeof original !== 'function' || original._bridgeResetOriginal) return;
+    var pendingReset = null;
+    owner[name] = function () {
+      if (pendingReset) return pendingReset;
+      var receiver = this;
+      var args = arguments;
+      if (state.reviewMode || state.readOnly) return false;
+      if (!state.pendingCompletions.default && !isCompletionSettled('default') && !completionDebounceTimers.default) {
+        var result = original.apply(receiver, args);
+        confirmNativeReset(result);
+        return result;
+      }
+      pendingReset = restartPractice().then(function (ready) {
+        if (ready) return Promise.resolve(original.apply(receiver, args)).then(function (result) {
+          confirmNativeReset(result);
+          return result;
+        });
+        warn('Reset deferred: the previous save or new session is not confirmed');
+        return false;
+      }).finally(function () {
+        pendingReset = null;
+      });
+      return pendingReset;
+    };
+    owner[name]._bridgeResetOriginal = original;
+  }
+
+  function confirmNativeReset(result) {
+    // Cancelled/failed resets and late INIT replies must not make old result
+    // DOM eligible for a new completion. Keep the fence until reset succeeds.
+    var appState = window.App && window.App.state;
+    if (result !== false && (appState ? appState.isReviewing === false : !hasReviewArtifacts(window.document))) {
+      resetAwaitingNative = false;
+    }
+  }
+
+  function hookButtonReset() {
+    var replayingClick = false;
+    var pendingClick = false;
+    window.document.addEventListener('click', function (event) {
+      var button = event.target && event.target.closest && event.target.closest(
+        '#clear-btn, #reset-btn, #resetBtn, [data-action="reset"], button[type="reset"], input[type="reset"]'
+      );
+      if (!button || replayingClick) return;
+      if (!state.reviewMode && !state.readOnly && !state.pendingCompletions.default
+        && !isCompletionSettled('default') && !completionDebounceTimers.default && !resetAwaitingNative) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (state.reviewMode || state.readOnly || pendingClick) return;
+      pendingClick = true;
+      // Also gates native handlers which close over resetTest rather than App.resetTest.
+      restartPractice().then(function (ready) {
+        if (!ready || !button.isConnected) return;
+        replayingClick = true;
+        try { button.click(); confirmNativeReset(); } finally { replayingClick = false; }
+      }).finally(function () {
+        pendingClick = false;
+      });
+    }, true);
   }
 
   function areCoreFinishHooksReady() {
@@ -1250,6 +1375,218 @@
     observer.observe(doc.body, { childList: true, subtree: true });
   }
 
+  function isAuthenticatedHostEvent(event, data, payload) {
+    if (!state.parentWindow || event.source !== state.parentWindow || data.source !== HOST_MESSAGE_SOURCE) return false;
+    var incomingOrigin = typeof event.origin === 'string' ? event.origin : '';
+    if (state.parentOriginIsOpaque ? incomingOrigin !== 'null' : (!state.parentOrigin || incomingOrigin !== state.parentOrigin)) return false;
+    if (!payload || !state.windowSessionToken || String(payload.windowSessionToken || '') !== String(state.windowSessionToken || '')) return false;
+    return true;
+  }
+
+  function clearAllPendingCompletionsForReview() {
+    Object.keys(completionDebounceTimers).forEach(function (k) {
+      clearTimeout(completionDebounceTimers[k]);
+      delete completionDebounceTimers[k];
+      delete completionDebounceOptions[k];
+    });
+    Object.keys(completionRetryTimers).forEach(function (k) {
+      clearCompletionRetryTimers(k);
+    });
+    state.pendingCompletions = Object.create(null);
+    syncLegacyCompletionState();
+  }
+
+  function replayKeys(question) {
+    var q = String(question).replace(/^q/i, '').replace(/_/g, '-');
+    return ['q' + q.replace(/-/g, '_'), 'q' + q, q.replace(/-/g, '_'), q, 'Q' + q];
+  }
+
+  function replayValue(map, question) {
+    var keys = replayKeys(question);
+    for (var i = 0; i < keys.length; i++) {
+      if (map && Object.prototype.hasOwnProperty.call(map, keys[i])) return map[keys[i]];
+    }
+    return undefined;
+  }
+
+  function replayAnswer(entry, question) {
+    var answer = replayValue(entry.answers, question);
+    if (answer !== undefined) return answer; // An explicit blank is an answer.
+    var comparison = replayValue(entry.answerComparison, question);
+    var fallback = comparison && comparison.userAnswer;
+    return /^(?:未作答|unanswered)$/i.test(String(fallback || '').trim()) ? '' : (fallback == null ? '' : fallback);
+  }
+
+  function replayLetters(value) {
+    return (Array.isArray(value) ? value : String(value == null ? '' : value).split(/[\s,;/、]+/))
+      .map(function (v) { return String(v).trim().toUpperCase(); }).filter(function (v) { return /^[A-Z]$/.test(v); });
+  }
+
+  function replayControlQuestion(el) {
+    // Legacy collectors accept data-q as well as name; unrelated DOM ids or
+    // names must not hide a valid question identifier.
+    return [el.name, el.getAttribute('data-q'), el.id].find(function (key) {
+      return /^q?\d+(?:[_-]\d+)?$/i.test(key || '');
+    }) || '';
+  }
+
+  function applyListeningReplay(payload) {
+    var doc = window.document;
+    var entry = payload && payload.entry;
+    if (!entry || typeof entry !== 'object' || !doc || typeof doc.querySelectorAll !== 'function') return false;
+    var root = (doc.getElementById && doc.getElementById('questionsPage')) || doc;
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="text"], input:not([type]), textarea:not(#notes-textarea), select'), function (el) {
+      var key = replayControlQuestion(el);
+      if (!/^q?\d+$/i.test(key)) return;
+      var value = replayAnswer(entry, key);
+      el.value = Array.isArray(value) ? value.join(', ') : String(value == null ? '' : value);
+      if (el.tagName === 'SELECT') el.disabled = true;
+      else el.readOnly = true;
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="radio"], input[type="checkbox"]'), function (el) {
+      var key = replayControlQuestion(el);
+      var pair = key.match(/^q?(\d+)[_-](\d+)$/i);
+      var value;
+      if (pair) {
+        // Prefer the saved group as a whole. Never union it with stale aliases.
+        value = replayValue(entry.answers, key);
+        if (value === undefined) {
+          var first = replayValue(entry.answers, pair[1]);
+          var second = replayValue(entry.answers, pair[2]);
+          if (first !== undefined || second !== undefined) value = replayLetters(first).concat(replayLetters(second));
+          else {
+            var group = replayValue(entry.answerComparison, key);
+            value = group ? group.userAnswer : replayLetters(replayAnswer(entry, pair[1])).concat(replayLetters(replayAnswer(entry, pair[2])));
+          }
+        }
+      } else {
+        if (!/^q?\d+$/i.test(key)) return;
+        value = replayAnswer(entry, key);
+      }
+      el.checked = replayLetters(value).indexOf(String(el.value || '').trim().toUpperCase()) >= 0;
+      el.disabled = true;
+    });
+    var notes = doc.getElementById && doc.getElementById('notes-textarea');
+    if (notes) {
+      notes.value = typeof entry.noteText === 'string' ? entry.noteText : '';
+      notes.readOnly = true;
+      var notesButton = doc.getElementById('toggle-notes-btn');
+      if (notesButton) {
+        notesButton.dataset.hasSavedNotes = String(Boolean(notes.value.trim()));
+        notesButton.textContent = notes.value.trim() ? 'Notes •' : 'Notes';
+      }
+    }
+    Array.prototype.forEach.call(doc.querySelectorAll('#finish-btn, #submit-btn, #clear-btn, #reset-btn, [data-action="reset"], [data-action="submit"]'), function (el) {
+      el.disabled = true;
+    });
+
+    // Host already normalizes historical records. This transient view is the
+    // only extra representation; no native submit, regrade or storage write.
+    var questions = new Set();
+    [entry.answers, entry.answerComparison, entry.correctAnswerMap || entry.correctAnswers].forEach(function (map) {
+      Object.keys(map || {}).forEach(function (key) {
+        var q = key.replace(/^q/i, '').replace(/_/g, '-');
+        if (/^\d+(?:-\d+)?$/.test(q)) questions.add(q);
+      });
+    });
+    var rows = Array.from(questions).filter(function (q) {
+      var pair = q.split('-');
+      // A saved group selection supplements the two scored rows; it is not
+      // a third question. Old records with only a group row still render it.
+      return pair.length !== 2 || !pair.every(function (part) { return questions.has(part); });
+    }).sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); }).map(function (q) {
+      var comparison = replayValue(entry.answerComparison, q) || {};
+      var correct = comparison.correctAnswer;
+      if (correct == null) correct = replayValue(entry.correctAnswerMap || entry.correctAnswers, q);
+      return { q: q, userAnswer: replayAnswer(entry, q), correctAnswer: correct == null ? '' : correct,
+        isCorrect: typeof comparison.isCorrect === 'boolean' ? comparison.isCorrect : null };
+    });
+    if (!rows.length) return false;
+    var result = { rows: rows, scoreInfo: entry.scoreInfo || {} };
+    var host = doc.getElementById && doc.getElementById('results-table-host');
+    if (!host) {
+      host = doc.getElementById && doc.getElementById('listening-replay-results');
+      if (!host && doc.body) {
+        host = doc.createElement('section');
+        host.id = 'listening-replay-results';
+        doc.body.appendChild(host);
+      }
+    }
+    if (host) {
+      host.textContent = '';
+      var title = doc.createElement('h3');
+      title.textContent = '历史原卷复盘 · 只读';
+      host.appendChild(title);
+      var table = doc.createElement('table');
+      table.className = 'results-table';
+      var body = doc.createElement('tbody');
+      rows.forEach(function (row) {
+        var tr = doc.createElement('tr');
+        [row.q, row.userAnswer, row.correctAnswer, row.isCorrect === null ? '未保存判分' : (row.isCorrect ? '✓' : '✗')].forEach(function (value) {
+          var cell = doc.createElement('td');
+          cell.textContent = Array.isArray(value) ? value.join(', ') : String(value == null ? '' : value);
+          tr.appendChild(cell);
+        });
+        body.appendChild(tr);
+        Array.prototype.forEach.call(doc.querySelectorAll('.q-nav-item[data-qnum="' + row.q + '"]'), function (nav) {
+          nav.classList.toggle('correct', row.isCorrect === true);
+          nav.classList.toggle('incorrect', row.isCorrect === false);
+        });
+      });
+      table.appendChild(body);
+      host.appendChild(table);
+      var card = doc.getElementById('results-card');
+      if (card) card.classList.add('show');
+    }
+    if (window.App && window.App.state) window.App.state.isReviewing = true;
+    var studio = window.__listeningReviewStudio;
+    if (studio && typeof studio.applyReplayRecord === 'function') return studio.applyReplayRecord(payload, result) === true;
+    return Boolean(host);
+  }
+
+  function applyListeningReviewContext(context) {
+    var doc = window.document;
+    if (!state.reviewMode || !doc.body || !context.reviewSessionId
+      || String(context.examId || '') !== String(state.examId || '')) return;
+    var index = context.currentIndex;
+    var total = context.total;
+    if (!Number.isInteger(index) || !Number.isInteger(total) || index < 0 || index >= total) return;
+    var nav = doc.getElementById('listening-review-nav');
+    if (!nav) {
+      nav = doc.createElement('nav');
+      nav.id = 'listening-review-nav';
+      nav.setAttribute('aria-label', '历史套题导航');
+      doc.body.insertBefore(nav, doc.body.firstChild);
+    }
+    nav.hidden = total <= 1;
+    nav.textContent = '';
+    var label = doc.createElement('span');
+    label.textContent = '历史条目 ' + (index + 1) + ' / ' + total + ' · ' + (context.title || state.examId);
+    nav.appendChild(label);
+    ['prev', 'next'].forEach(function (direction) {
+      var button = doc.createElement('button');
+      var targetIndex = index + (direction === 'prev' ? -1 : 1);
+      button.type = 'button';
+      button.dataset.reviewNav = direction;
+      button.textContent = direction === 'prev' ? '上一条' : '下一条';
+      button.disabled = targetIndex < 0 || targetIndex >= total
+        || !(direction === 'prev' ? context.canPrev : context.canNext);
+      button.addEventListener('click', function () {
+        if (button.disabled || !state.reviewMode) return;
+        // An absolute index makes repeated clicks on the same rendered entry
+        // idempotent. Navigation carries no editable answers or annotations.
+        sendMessage('REVIEW_NAVIGATE', {
+          examId: state.examId,
+          sessionId: state.sessionId,
+          reviewSessionId: context.reviewSessionId,
+          currentIndex: index,
+          targetIndex: targetIndex
+        });
+      });
+      nav.appendChild(button);
+    });
+  }
+
   function initMessageListener() {
     window.addEventListener('message', function (event) {
       if (!event || !event.data) return;
@@ -1294,26 +1631,73 @@
         state.examId = payload.examId || state.examId;
         state.suiteSessionId = payload.suiteSessionId || state.suiteSessionId || null;
         state.startTime = toTimestampMs(payload.startTime, toTimestampMs(state.startTime, Date.now()));
+        state.reviewMode = !!(payload.reviewMode || payload.readOnly);
+        state.readOnly = !!(payload.readOnly || payload.reviewMode);
         state.initialized = true;
         diagnostics?.connect(state, payload);
         stopInitRequestLoop();
+        if (state.reviewMode || state.readOnly) {
+          clearAllPendingCompletionsForReview();
+        }
         if (String(previousSessionId || '') !== String(state.sessionId || '')) {
+          if (isCompletionSettled('default') && !state.suiteSessionId) {
+            delete state.completedCompletions.default;
+            clearTimeout(completionDebounceTimers.default);
+            delete completionDebounceTimers.default;
+            delete completionDebounceOptions.default;
+            clearCompletionRetryTimers('default');
+            syncLegacyCompletionState();
+            if (practiceRestart?.previousSessionId === previousSessionId) finishPracticeRestart(true);
+          }
           Object.keys(state.pendingCompletions).forEach(function (completionKey) {
             state.pendingCompletions[completionKey].payload = null;
           });
         }
 
-        log('INIT_SESSION received — examId=' + state.examId + ' sessionId=' + state.sessionId);
+        log('INIT_SESSION received — examId=' + state.examId + ' sessionId=' + state.sessionId + (state.reviewMode ? ' [reviewMode]' : ''));
         sendSessionReady('ready');
-        Object.keys(state.pendingCompletions).forEach(function (completionKey) {
-          sendPendingCompletion('init_received', completionKey);
+        if (!state.reviewMode && !state.readOnly) {
+          Object.keys(state.pendingCompletions).forEach(function (completionKey) {
+            sendPendingCompletion('init_received', completionKey);
+          });
+        }
+      } else if (type === 'REPLAY_PRACTICE_RECORD') {
+        var replayPayload = data.data || data;
+        if (!isAuthenticatedHostEvent(event, data, replayPayload)) return;
+        state.reviewMode = true;
+        state.readOnly = true;
+        clearAllPendingCompletionsForReview();
+        var replaySig = [
+          replayPayload.reviewSessionId || '',
+          replayPayload.reviewAttemptId || '',
+          replayPayload.recordId || '',
+          Number.isInteger(replayPayload.reviewEntryIndex) ? replayPayload.reviewEntryIndex : 0,
+          (replayPayload.entry && replayPayload.entry.examId) || state.examId || ''
+        ].join('|');
+        if (replaySig !== state.lastReplaySignature) {
+          try {
+            if (!applyListeningReplay(replayPayload)) return;
+          } catch (error) {
+            warn('Historical replay failed; retaining retry eligibility:', error);
+            return;
+          }
+          state.lastReplaySignature = replaySig;
+        }
+        sendMessage('REPLAY_APPLIED', {
+          examId: state.examId,
+          sessionId: state.sessionId,
+          reviewSessionId: replayPayload.reviewSessionId || null,
+          reviewAttemptId: replayPayload.reviewAttemptId || null,
+          recordId: replayPayload.recordId || null,
+          reviewEntryIndex: Number.isInteger(replayPayload.reviewEntryIndex) ? replayPayload.reviewEntryIndex : 0
         });
+      } else if (type === 'REVIEW_CONTEXT') {
+        var reviewContext = data.data || data;
+        if (!isAuthenticatedHostEvent(event, data, reviewContext)) return;
+        applyListeningReviewContext(reviewContext);
       } else if (type === 'PRACTICE_SUBMIT_ACK' || type === 'PRACTICE_SUBMIT_FAILED') {
         var outcome = data.data || data;
-        if (!state.parentWindow || event.source !== state.parentWindow || data.source !== HOST_MESSAGE_SOURCE) return;
-        var outcomeOrigin = typeof event.origin === 'string' ? event.origin : '';
-        if (state.parentOriginIsOpaque ? outcomeOrigin !== 'null' : (!state.parentOrigin || outcomeOrigin !== state.parentOrigin)) return;
-        if (!outcome || String(outcome.windowSessionToken || '') !== String(state.windowSessionToken || '')) return;
+        if (!isAuthenticatedHostEvent(event, data, outcome)) return;
         var pendingKey = Object.keys(state.pendingCompletions).find(function (completionKey) {
           return String(state.pendingCompletions[completionKey].submissionId || '') === String(outcome.submissionId || '');
         });
@@ -1331,6 +1715,7 @@
           clearCompletionRetryTimers(pendingKey);
           syncLegacyCompletionState();
           log('PRACTICE_COMPLETE persisted, submissionId=' + outcome.submissionId);
+          if (pendingKey === 'default') requestRestartAfterSave();
         } else {
           // Existing retries may already have committed; a rejection cannot
           // establish that every attempt failed to persist.
@@ -1379,6 +1764,7 @@
     hookAppFinish();
     startHookSync();
     hookButtonFinish();
+    hookButtonReset();
 
     if (window.document.body) {
       hookMutationObserver();
@@ -1394,6 +1780,7 @@
   }
 
   window.__listeningBridgeComplete = onComplete;
+  window.__listeningBridgeRestart = restartPractice;
   window.__listeningBridgeGetState = function () { return state; };
 
   function startBridge() {

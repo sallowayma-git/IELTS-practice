@@ -9,12 +9,12 @@
   "meta": {
     "title": "Sorry—who are you 脸盲症",
     "category": "P1",
-    "frequency": "high",
+    "frequency": "medium",
     "pdfFilename": "152. P1 - Sorry—who are you 脸盲症【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/152. P1 - Sorry—who are you 脸盲症【次】/",
     "legacyFilename": "152. P1 - Sorry—who are you 脸盲症【次】.html",
     "questionIntroHtml": "<h3>Questions 1–7</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/152. P1 - Sorry—who are you 脸盲症【次】/152. P1 - Sorry—who are you 脸盲症【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/152. P1 - Sorry—who are you 脸盲症【次】/152. P1 - Sorry—who are you 脸盲症【次】.pdf",
-    "ieltsHtml": "IELTS/P1/Sorry—who are you.html"
+    "ieltsHtml": "IELTS/P1/Sorry—who are you.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p1-024.sorry-who-are-you",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-024.sorry-who-are-you.v2.wave3",
+        "contentVersion": "1.0.1-b007.wave3.t76r1.instructions-20261007-r1.28da75a85d20b743c66e0630781ef15a6401f4c8e49f22d34a70544287c4f722.official-instructions-20261007-r2.81438789342f18f75405dc0d88582da4c4cd5a944122bd71e17cb5c0bc675160.catalog-20261201-r1",
+        "partId": "part.b007.p1-024",
+        "sourcePackageSha256": "f25580e4b4218cdadec3914f39e25c255625c293fb9bae03ad47ac10faa9930a"
+      },
+      "semanticSha256": "c6be12422b70bed5ce48ac16d839ec067e21b59a00df988b973447867d44ae71"
+    }
   },
   "audit": {
     "matchStatus": "matched",

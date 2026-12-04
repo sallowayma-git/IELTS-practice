@@ -9,12 +9,12 @@
   "meta": {
     "title": "A new look for Talbot Park 奥克兰社区改造",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "33. P2 - A new look for Talbot Park 奥克兰社区改造【高】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/33. P2 - A new look for Talbot Park 奥克兰社区改造【高】/",
     "legacyFilename": "ai_studio_code (9).html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/33. P2 - A new look for Talbot Park 奥克兰社区改造【高】/ai_studio_code (9).html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/33. P2 - A new look for Talbot Park 奥克兰社区改造【高】/33. P2 - A new look for Talbot Park 奥克兰社区改造【高】.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b004.p2-014.talbot-park",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-014.talbot-park.v2.wave1",
+        "contentVersion": "1.0.0-b004.wave1.review-v0310.t76r1.instructions-20261007-r1.c7cabf1ba9765165792cc8df0ae8d10c3aa9fdc22bb3cf52a3c2a85dd053d76a.official-instructions-20261007-r2.3023add634b5f520c0230ab2a0ef3561244f007ffe088dd9b37d3c11341454eb.catalog-20261201-r1",
+        "partId": "part.b004.p2-014",
+        "sourcePackageSha256": "2ab4dcd3f8e9f8704248dd3d3cd81ddc509d32a4f885cb8405f310c490473265"
+      },
+      "semanticSha256": "56f8e8c010125e87e01bf6006f2d7b7954c124dc7f2cf717cfb4be2ff6650301"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

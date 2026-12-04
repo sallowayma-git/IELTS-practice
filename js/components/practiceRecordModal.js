@@ -7,6 +7,7 @@ class PracticeRecordModal {
         this.boundBackdropHandler = null;
         this.boundEscHandler = null;
         this.replayTriggerElement = null;
+        this.replayCtaElement = null;
         this.boundReplayClickHandler = null;
         this.boundReplayKeyHandler = null;
 
@@ -87,10 +88,14 @@ class PracticeRecordModal {
         if (this.replayTriggerElement && this.boundReplayKeyHandler) {
             this.replayTriggerElement.removeEventListener('keydown', this.boundReplayKeyHandler);
         }
+        if (this.replayCtaElement && this.boundReplayClickHandler) {
+            this.replayCtaElement.removeEventListener('click', this.boundReplayClickHandler);
+        }
 
         this.boundBackdropHandler = null;
         this.boundEscHandler = null;
         this.replayTriggerElement = null;
+        this.replayCtaElement = null;
         this.boundReplayClickHandler = null;
         this.boundReplayKeyHandler = null;
     }
@@ -122,8 +127,10 @@ class PracticeRecordModal {
         document.addEventListener('keydown', this.boundEscHandler);
 
         const replayTrigger = modal.querySelector('.record-summary-replay-trigger');
-        if (replayTrigger) {
-            this.replayTriggerElement = replayTrigger;
+        const replayCta = modal.querySelector('.record-replay-cta-btn');
+        if (replayTrigger || replayCta) {
+            this.replayTriggerElement = replayTrigger || null;
+            this.replayCtaElement = replayCta || null;
             const launchReplay = async () => {
                 const recordId = this.currentRecordId
                     || (this.currentRecord && (this.currentRecord.id || this.currentRecord.sessionId))
@@ -141,6 +148,25 @@ class PracticeRecordModal {
                     return;
                 }
 
+                let reservedWindow = null;
+                if (typeof window.open === 'function') {
+                    try {
+                        reservedWindow = window.open(
+                            'about:blank',
+                            '_blank',
+                            'width=1360,height=880,scrollbars=yes,resizable=yes,status=yes,toolbar=yes'
+                        );
+                    } catch (_) {
+                        reservedWindow = null;
+                    }
+                }
+                const closeReservedWindow = () => {
+                    if (reservedWindow && !reservedWindow.closed) {
+                        try { reservedWindow.close(); } catch (_) { }
+                    }
+                };
+
+                const snapshotRecord = this.currentRecord;
                 closeModal();
                 try {
                     // 回顾必须 full：重新按 id 拉取含 highlights/notes 的完整记录。
@@ -148,20 +174,24 @@ class PracticeRecordModal {
                     let replayRecord = null;
                     if (window.AppData && recordId) {
                         replayRecord = await window.AppData.practice.get(recordId, { projection: 'full' });
-                    } else if (this.currentRecord && (
-                        Array.isArray(this.currentRecord.highlights)
-                        || Array.isArray(this.currentRecord.notes)
-                        || this.currentRecord.realData
-                        || this.currentRecord.rawData
+                    } else if (snapshotRecord && (
+                        Array.isArray(snapshotRecord.highlights)
+                        || Array.isArray(snapshotRecord.notes)
+                        || snapshotRecord.realData
+                        || snapshotRecord.rawData
                     )) {
                         // 无 API 时仅允许已是 full 形态的 currentRecord。
-                        replayRecord = this.currentRecord;
+                        replayRecord = snapshotRecord;
                     }
                     if (!replayRecord) {
                         throw new Error('无法加载完整记录用于回顾');
                     }
-                    await window.app.openPracticeRecordReplay(replayRecord);
+                    const replayOptions = reservedWindow
+                        ? { reuseWindow: reservedWindow, ownsReservedWindow: true }
+                        : {};
+                    await window.app.openPracticeRecordReplay(replayRecord, replayOptions);
                 } catch (error) {
+                    closeReservedWindow();
                     console.error('[PracticeRecordModal] 启动回放失败:', error);
                     if (typeof window.showMessage === 'function') {
                         window.showMessage(`无法回放该记录：${error.message || '未知错误'}`, 'error');
@@ -171,6 +201,7 @@ class PracticeRecordModal {
 
             this.boundReplayClickHandler = (event) => {
                 event.preventDefault();
+                if (Number(event.detail) > 1) return;
                 launchReplay();
             };
             this.boundReplayKeyHandler = (event) => {
@@ -180,8 +211,13 @@ class PracticeRecordModal {
                 }
             };
 
-            replayTrigger.addEventListener('click', this.boundReplayClickHandler);
-            replayTrigger.addEventListener('keydown', this.boundReplayKeyHandler);
+            if (replayTrigger) {
+                replayTrigger.addEventListener('click', this.boundReplayClickHandler);
+                replayTrigger.addEventListener('keydown', this.boundReplayKeyHandler);
+            }
+            if (replayCta) {
+                replayCta.addEventListener('click', this.boundReplayClickHandler);
+            }
         }
     }
 
@@ -209,12 +245,16 @@ class PracticeRecordModal {
         const formattedStart = this.formatDate(startTimestamp);
         const durationSeconds = this.resolveDuration(record);
         const formattedDuration = this.formatDuration(durationSeconds);
-        const score = this.resolveScore(record);
-        const accuracy = this.resolveAccuracy(record);
+        const summaryCounts = window.AnswerComparisonUtils.resolveRecordCounts(record, this.collectAllEntries(record),
+            source => this.getNormalizedEntries(this.prepareRecordForDisplay(source)));
+        const score = this.resolveScore(record, summaryCounts);
+        const accuracy = summaryCounts.correct !== null && summaryCounts.total > 0
+            ? summaryCounts.correct / summaryCounts.total : null;
         const accuracyPercent = accuracy != null ? Math.round(accuracy * 100) : null;
-        const summaryCounts = this.getEntriesSummary(this.collectAllEntries(record));
-        const incorrectCount = summaryCounts.incorrect || 0;
-        const unansweredCount = summaryCounts.unanswered || 0;
+        const missedCount = summaryCounts.missed ?? '未知';
+        const countNote = summaryCounts.detailStatus === 'conflict'
+            ? '明细与保存成绩不一致；统计以保存成绩为准。'
+            : '按计分题数统计；未得分包含答错、未答或明细未知的题目。';
 
         // 多套题模式的额外信息
         let multiSuiteInfo = '';
@@ -242,9 +282,14 @@ class PracticeRecordModal {
                     </div>
                     <div class="modal-body">
                         <div class="record-summary">
-                            <h4 class="record-summary-replay-trigger" role="button" tabindex="0" aria-label="打开该练习记录回放">
-                                ${this.escapeHtml(category)} - ${this.escapeHtml(frequencyLabel)} - ${this.escapeHtml(examTitle)}
-                            </h4>
+                            <div class="record-summary-header">
+                                <h4 class="record-summary-replay-trigger" role="button" tabindex="0" aria-label="打开该练习记录回放" title="点击打开原卷复盘（保留本次对错答案）">
+                                    ${this.escapeHtml(category)} - ${this.escapeHtml(frequencyLabel)} - ${this.escapeHtml(examTitle)}
+                                </h4>
+                                <button type="button" class="record-replay-cta-btn" data-action="modal-replay" title="打开与考试一致的原卷页面，对照查看本次对错答案">
+                                    📖 打开原卷复盘
+                                </button>
+                            </div>
                             <div class="record-meta">
                                 <div class="meta-item">
                                     <span class="meta-label">\u7ec3\u4e60\u65f6\u95f4\uff1a</span>
@@ -263,15 +308,24 @@ class PracticeRecordModal {
                                     <span class="meta-value">${accuracyPercent != null ? `${accuracyPercent}%` : '\u672a\u77e5'}</span>
                                 </div>
                                 <div class="meta-item">
-                                    <span class="meta-label">\u9519\u9898\u6570\uff1a</span>
-                                    <span class="meta-value error-count">${incorrectCount}</span>
+                                    <span class="meta-label">未得分：</span>
+                                    <span class="meta-value error-count">${missedCount}</span>
                                 </div>
                                 <div class="meta-item">
-                                    <span class="meta-label">\u672a\u4f5c\u7b54\uff1a</span>
-                                    <span class="meta-value unanswered-count">${unansweredCount}</span>
+                                    <span class="meta-label">已知答错：</span>
+                                    <span class="meta-value incorrect-count">${summaryCounts.incorrect}</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span class="meta-label">已知未答：</span>
+                                    <span class="meta-value unanswered-count">${summaryCounts.unanswered}</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span class="meta-label">明细未知：</span>
+                                    <span class="meta-value unknown-count">${summaryCounts.unknown}</span>
                                 </div>
                                 ${multiSuiteInfo}
                             </div>
+                            <p class="count-semantics">${countNote}</p>
                         </div>
                         <div class="answer-details">
                             ${record.type === 'reading' || record.type === 'reading-suite' ? (window.ReadingTimingView?.render(record) || '') : ''}
@@ -338,20 +392,8 @@ class PracticeRecordModal {
         return null;
     }
 
-    resolveScore(record) {
-        if (typeof record.correctAnswers === 'number' && typeof record.totalQuestions === 'number') {
-            return `${record.correctAnswers}/${record.totalQuestions}`;
-        }
-        if (record.scoreInfo && typeof record.scoreInfo.correct === 'number' && typeof record.scoreInfo.total === 'number') {
-            return `${record.scoreInfo.correct}/${record.scoreInfo.total}`;
-        }
-        if (record.realData && record.realData.scoreInfo && typeof record.realData.scoreInfo.correct === 'number' && typeof record.realData.scoreInfo.total === 'number') {
-            return `${record.realData.scoreInfo.correct}/${record.realData.scoreInfo.total}`;
-        }
-        if (typeof record.score === 'number' && typeof record.total === 'number') {
-            return `${record.score}/${record.total}`;
-        }
-        return '\u672a\u77e5';
+    resolveScore(record, counts = window.AnswerComparisonUtils.resolveRecordCounts(record)) {
+        return counts.total === null ? '未知' : `${counts.correct ?? '未知'}/${counts.total}`;
     }
 
     resolveAccuracy(record) {
@@ -523,48 +565,8 @@ class PracticeRecordModal {
     }
 
     collectAllEntries(record) {
-        const utils = window.AnswerComparisonUtils;
-        if (!utils || !record) {
-            return [];
-        }
-
-        const suites = this.getSuiteEntries(record);
-        const hasSuites = Array.isArray(suites) && suites.length > 0;
-        let entries = [];
-
-        // 套题详情优先使用分篇数据，避免顶层聚合数据导致错题数固定或重复统计。
-        if (!hasSuites) {
-            entries = this.getNormalizedEntries(this.prepareRecordForDisplay(record));
-        }
-
-        if (hasSuites) {
-            suites.forEach((entry, index) => {
-                const subset = this.getNormalizedEntries(this.prepareRecordForDisplay(entry));
-                for (const item of subset) {
-                    entries.push({
-                        ...item,
-                        sourceEntryKey: item.sourceEntryKey || entry.examId || entry.id || `suite-entry-${index}`,
-                        examId: item.examId || entry.examId || entry.id || `suite-entry-${index}`
-                    });
-                }
-            });
-        }
-
-        if (!entries.length) {
-            return entries;
-        }
-
-        const seen = new Set();
-        return entries.filter((entry) => {
-            const questionKey = entry && (entry.questionId || entry.canonicalKey || entry.displayNumber || entry.key || '');
-            const examKey = entry && (entry.sourceEntryKey || entry.examId || '');
-            const dedupeKey = `${examKey}::${questionKey}::${entry && entry.correctAnswer ? String(entry.correctAnswer) : ''}`;
-            if (seen.has(dedupeKey)) {
-                return false;
-            }
-            seen.add(dedupeKey);
-            return true;
-        });
+        return window.AnswerComparisonUtils.getRecordEntries(record,
+            source => this.getNormalizedEntries(this.prepareRecordForDisplay(source)));
     }
 
     getEntriesSummary(entries) {
@@ -615,7 +617,13 @@ class PracticeRecordModal {
                 let resultIcon = '\u2753';
                 let resultClass = 'unknown';
 
-                if (entry.isCorrect === true) {
+                if (entry.partialCorrectCount > 0 && (entry.partialCorrectCount < entry.weight || entry.isCorrect === false)) {
+                    resultIcon = `部分得分 ${entry.partialCorrectCount}/${entry.weight}`;
+                    resultClass = 'partial';
+                } else if (!entry.hasUserAnswer) {
+                    resultIcon = '未作答';
+                    resultClass = 'unanswered';
+                } else if (entry.isCorrect === true) {
                     resultIcon = '\u2705';
                     resultClass = 'correct';
                 } else if (entry.isCorrect === false) {

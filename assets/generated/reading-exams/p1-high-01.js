@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/1. P1 - A Brief History of Tea 茶叶简史【高】/",
     "legacyFilename": "1. P1 - A Brief History of Tea 茶叶简史【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -75,7 +75,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/1. P1 - A Brief History of Tea 茶叶简史【高】/1. P1 - A Brief History of Tea 茶叶简史【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/1. P1 - A Brief History of Tea 茶叶简史【高】/1. P1 - A Brief History of Tea 茶叶简史【高】.pdf",
-    "ieltsHtml": "IELTS/P1/A Brief History of Tea.html"
+    "ieltsHtml": "IELTS/P1/A Brief History of Tea.html",
+    "passageRelease": {
+      "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b011.new-005.b011-wave1-new-005-a-brief-history-of-tea.202609-r1",
+        "contentVersion": "1.0.0-202609.integration-r1.instructions-20261007-r1.d87a60546097a40acdbbb93caa71e39e757f810028ec45fb9b7d49b03f30c1a7.official-instructions-20261007-r2.50e7ceb80052ee0a2adf8117e51632b18d6ec8d6f497fc91f69894cac21e5363",
+        "partId": "part.b011.new-005",
+        "sourcePackageSha256": "0cc9a4627896a85515d8728071f9a4ce28fe456328b50bcbd4014ca9cb42833a"
+      },
+      "semanticSha256": "290edf4a30b06b742f316e63e79e01cac715316999abc21a56113e9ea7a29fb0"
+    }
   },
   "audit": {
     "matchStatus": "matched",

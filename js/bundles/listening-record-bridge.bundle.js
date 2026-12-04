@@ -1,4 +1,4 @@
-globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":"sha256:444e44a26c1b472f6ec7c9a864695890584d2492f78d298f314867dd8a8a5601","mappingPath":"assets/generated/diagnostics/build-manifest.json","readingResources":["assets/generated/reading-exams/p1-high-01.js","assets/generated/reading-exams/p1-high-05.js","assets/generated/reading-exams/p1-high-101.js","assets/generated/reading-exams/p1-high-105.js","assets/generated/reading-exams/p1-high-110.js","assets/generated/reading-exams/p1-high-118.js","assets/generated/reading-exams/p1-high-171.js","assets/generated/reading-exams/p1-high-194.js","assets/generated/reading-exams/p1-high-200.js","assets/generated/reading-exams/p1-high-211.js","assets/generated/reading-exams/p1-high-216.js","assets/generated/reading-exams/p1-high-227.js","assets/generated/reading-exams/p1-high-229.js","assets/generated/reading-exams/p1-high-230.js","assets/generated/reading-exams/p1-high-231.js","assets/generated/reading-exams/p1-high-24.js","assets/generated/reading-exams/p1-high-240.js","assets/generated/reading-exams/p1-high-27.js","assets/generated/reading-exams/p1-high-31.js","assets/generated/reading-exams/p1-high-79.js","assets/generated/reading-exams/p1-high-82.js","assets/generated/reading-exams/p1-high-90.js","assets/generated/reading-exams/p1-high-92.js","assets/generated/reading-exams/p1-low-02.js","assets/generated/reading-exams/p1-low-106.js","assets/generated/reading-exams/p1-low-107.js","assets/generated/reading-exams/p1-low-108.js","assets/generated/reading-exams/p1-low-109.js","assets/generated/reading-exams/p1-low-11.js","assets/generated/reading-exams/p1-low-111.js","assets/generated/reading-exams/p1-low-112.js","assets/generated/reading-exams/p1-low-113.js","assets/generated/reading-exams/p1-low-114.js","assets/generated/reading-exams/p1-low-116.js","assets/generated/reading-exams/p1-low-127.js","assets/generated/reading-exams/p1-low-13.js","assets/generated/reading-exams/p1-low-138.js","assets/generated/reading-exams/p1-low-149.js","assets/generated/reading-exams/p1-low-160.js","assets/generated/reading-exams/p1-low-223.js","assets/generated/reading-exams/p1-low-30.js","assets/generated/reading-exams/p1-low-34.js","assets/generated/reading-exams/p1-low-35.js","assets/generated/reading-exams/p1-low-40.js","assets/generated/reading-exams/p1-low-45.js","assets/generated/reading-exams/p1-low-46.js","assets/generated/reading-exams/p1-low-47.js","assets/generated/reading-exams/p1-low-48.js","assets/generated/reading-exams/p1-low-52.js","assets/generated/reading-exams/p1-low-53.js","assets/generated/reading-exams/p1-low-61.js","assets/generated/reading-exams/p1-low-67.js","assets/generated/reading-exams/p1-low-68.js","assets/generated/reading-exams/p1-low-69.js","assets/generated/reading-exams/p1-low-70.js","assets/generated/reading-exams/p1-low-72.js","assets/generated/reading-exams/p1-low-80.js","assets/generated/reading-exams/p1-low-81.js","assets/generated/reading-exams/p1-low-84.js","assets/generated/reading-exams/p1-low-99.js","assets/generated/reading-exams/p1-medium-115.js","assets/generated/reading-exams/p1-medium-117.js","assets/generated/reading-exams/p1-medium-119.js","assets/generated/reading-exams/p1-medium-182.js","assets/generated/reading-exams/p1-medium-20.js","assets/generated/reading-exams/p1-medium-246.js","assets/generated/reading-exams/p1-medium-247.js","assets/generated/reading-exams/p1-medium-249.js","assets/generated/reading-exams/p1-medium-251.js","assets/generated/reading-exams/p1-medium-29.js","assets/generated/reading-exams/p1-medium-33.js","assets/generated/reading-exams/p1-medium-57.js","assets/generated/reading-exams/p1-medium-60.js","assets/generated/reading-exams/p1-medium-63.js","assets/generated/reading-exams/p2-high-09.js","assets/generated/reading-exams/p2-high-120.js","assets/generated/reading-exams/p2-high-123.js","assets/generated/reading-exams/p2-high-124.js","assets/generated/reading-exams/p2-high-128.js","assets/generated/reading-exams/p2-high-130.js","assets/generated/reading-exams/p2-high-131.js","assets/generated/reading-exams/p2-high-133.js","assets/generated/reading-exams/p2-high-134.js","assets/generated/reading-exams/p2-high-136.js","assets/generated/reading-exams/p2-high-137.js","assets/generated/reading-exams/p2-high-139.js","assets/generated/reading-exams/p2-high-14.js","assets/generated/reading-exams/p2-high-141.js","assets/generated/reading-exams/p2-high-145.js","assets/generated/reading-exams/p2-high-16.js","assets/generated/reading-exams/p2-high-17.js","assets/generated/reading-exams/p2-high-19.js","assets/generated/reading-exams/p2-high-201.js","assets/generated/reading-exams/p2-high-21.js","assets/generated/reading-exams/p2-high-225.js","assets/generated/reading-exams/p2-high-23.js","assets/generated/reading-exams/p2-high-232.js","assets/generated/reading-exams/p2-high-233.js","assets/generated/reading-exams/p2-high-234.js","assets/generated/reading-exams/p2-high-235.js","assets/generated/reading-exams/p2-high-236.js","assets/generated/reading-exams/p2-high-239.js","assets/generated/reading-exams/p2-high-25.js","assets/generated/reading-exams/p2-high-250.js","assets/generated/reading-exams/p2-high-91.js","assets/generated/reading-exams/p2-low-06.js","assets/generated/reading-exams/p2-low-08.js","assets/generated/reading-exams/p2-low-102.js","assets/generated/reading-exams/p2-low-103.js","assets/generated/reading-exams/p2-low-104.js","assets/generated/reading-exams/p2-low-122.js","assets/generated/reading-exams/p2-low-125.js","assets/generated/reading-exams/p2-low-132.js","assets/generated/reading-exams/p2-low-135.js","assets/generated/reading-exams/p2-low-140.js","assets/generated/reading-exams/p2-low-142.js","assets/generated/reading-exams/p2-low-143.js","assets/generated/reading-exams/p2-low-147.js","assets/generated/reading-exams/p2-low-148.js","assets/generated/reading-exams/p2-low-222.js","assets/generated/reading-exams/p2-low-240.js","assets/generated/reading-exams/p2-low-242.js","assets/generated/reading-exams/p2-low-37.js","assets/generated/reading-exams/p2-low-39.js","assets/generated/reading-exams/p2-low-41.js","assets/generated/reading-exams/p2-low-49.js","assets/generated/reading-exams/p2-low-50.js","assets/generated/reading-exams/p2-low-51.js","assets/generated/reading-exams/p2-low-62.js","assets/generated/reading-exams/p2-low-64.js","assets/generated/reading-exams/p2-low-65.js","assets/generated/reading-exams/p2-low-73.js","assets/generated/reading-exams/p2-low-75.js","assets/generated/reading-exams/p2-low-77.js","assets/generated/reading-exams/p2-low-87.js","assets/generated/reading-exams/p2-low-94.js","assets/generated/reading-exams/p2-low-96.js","assets/generated/reading-exams/p2-medium-10.js","assets/generated/reading-exams/p2-medium-121.js","assets/generated/reading-exams/p2-medium-126.js","assets/generated/reading-exams/p2-medium-129.js","assets/generated/reading-exams/p2-medium-144.js","assets/generated/reading-exams/p2-medium-146.js","assets/generated/reading-exams/p2-medium-209.js","assets/generated/reading-exams/p2-medium-213.js","assets/generated/reading-exams/p2-medium-217.js","assets/generated/reading-exams/p2-medium-243.js","assets/generated/reading-exams/p2-medium-245.js","assets/generated/reading-exams/p2-medium-248.js","assets/generated/reading-exams/p2-medium-58.js","assets/generated/reading-exams/p2-medium-86.js","assets/generated/reading-exams/p2-medium-93.js","assets/generated/reading-exams/p3-high-03.js","assets/generated/reading-exams/p3-high-04.js","assets/generated/reading-exams/p3-high-15.js","assets/generated/reading-exams/p3-high-150.js","assets/generated/reading-exams/p3-high-156.js","assets/generated/reading-exams/p3-high-157.js","assets/generated/reading-exams/p3-high-159.js","assets/generated/reading-exams/p3-high-161.js","assets/generated/reading-exams/p3-high-164.js","assets/generated/reading-exams/p3-high-167.js","assets/generated/reading-exams/p3-high-170.js","assets/generated/reading-exams/p3-high-173.js","assets/generated/reading-exams/p3-high-174.js","assets/generated/reading-exams/p3-high-178.js","assets/generated/reading-exams/p3-high-180.js","assets/generated/reading-exams/p3-high-181.js","assets/generated/reading-exams/p3-high-184.js","assets/generated/reading-exams/p3-high-189.js","assets/generated/reading-exams/p3-high-192.js","assets/generated/reading-exams/p3-high-204.js","assets/generated/reading-exams/p3-high-206.js","assets/generated/reading-exams/p3-high-212.js","assets/generated/reading-exams/p3-high-218.js","assets/generated/reading-exams/p3-high-221.js","assets/generated/reading-exams/p3-high-228.js","assets/generated/reading-exams/p3-high-229.js","assets/generated/reading-exams/p3-high-32.js","assets/generated/reading-exams/p3-high-89.js","assets/generated/reading-exams/p3-low-07.js","assets/generated/reading-exams/p3-low-078.js","assets/generated/reading-exams/p3-low-100.js","assets/generated/reading-exams/p3-low-12.js","assets/generated/reading-exams/p3-low-151.js","assets/generated/reading-exams/p3-low-153.js","assets/generated/reading-exams/p3-low-158.js","assets/generated/reading-exams/p3-low-163.js","assets/generated/reading-exams/p3-low-165.js","assets/generated/reading-exams/p3-low-166.js","assets/generated/reading-exams/p3-low-172.js","assets/generated/reading-exams/p3-low-175.js","assets/generated/reading-exams/p3-low-186.js","assets/generated/reading-exams/p3-low-187.js","assets/generated/reading-exams/p3-low-190.js","assets/generated/reading-exams/p3-low-198.js","assets/generated/reading-exams/p3-low-219.js","assets/generated/reading-exams/p3-low-240.js","assets/generated/reading-exams/p3-low-28.js","assets/generated/reading-exams/p3-low-36.js","assets/generated/reading-exams/p3-low-38.js","assets/generated/reading-exams/p3-low-42.js","assets/generated/reading-exams/p3-low-43.js","assets/generated/reading-exams/p3-low-44.js","assets/generated/reading-exams/p3-low-54.js","assets/generated/reading-exams/p3-low-55.js","assets/generated/reading-exams/p3-low-56.js","assets/generated/reading-exams/p3-low-59.js","assets/generated/reading-exams/p3-low-71.js","assets/generated/reading-exams/p3-low-74.js","assets/generated/reading-exams/p3-low-76.js","assets/generated/reading-exams/p3-low-78.js","assets/generated/reading-exams/p3-low-83.js","assets/generated/reading-exams/p3-low-85.js","assets/generated/reading-exams/p3-low-88.js","assets/generated/reading-exams/p3-low-95.js","assets/generated/reading-exams/p3-low-97.js","assets/generated/reading-exams/p3-low-98.js","assets/generated/reading-exams/p3-low-999.js","assets/generated/reading-exams/p3-medium-152.js","assets/generated/reading-exams/p3-medium-154.js","assets/generated/reading-exams/p3-medium-155.js","assets/generated/reading-exams/p3-medium-162.js","assets/generated/reading-exams/p3-medium-168.js","assets/generated/reading-exams/p3-medium-169.js","assets/generated/reading-exams/p3-medium-176.js","assets/generated/reading-exams/p3-medium-177.js","assets/generated/reading-exams/p3-medium-179.js","assets/generated/reading-exams/p3-medium-18.js","assets/generated/reading-exams/p3-medium-183.js","assets/generated/reading-exams/p3-medium-185.js","assets/generated/reading-exams/p3-medium-188.js","assets/generated/reading-exams/p3-medium-191.js","assets/generated/reading-exams/p3-medium-197.js","assets/generated/reading-exams/p3-medium-22.js","assets/generated/reading-exams/p3-medium-241.js","assets/generated/reading-exams/p3-medium-244.js","assets/generated/reading-exams/p3-medium-248.js","assets/generated/reading-exams/p3-medium-66.js","assets/generated/reading-explanations/p1-high-01.js","assets/generated/reading-explanations/p1-high-05.js","assets/generated/reading-explanations/p1-high-101.js","assets/generated/reading-explanations/p1-high-105.js","assets/generated/reading-explanations/p1-high-110.js","assets/generated/reading-explanations/p1-high-118.js","assets/generated/reading-explanations/p1-high-171.js","assets/generated/reading-explanations/p1-high-194.js","assets/generated/reading-explanations/p1-high-200.js","assets/generated/reading-explanations/p1-high-211.js","assets/generated/reading-explanations/p1-high-216.js","assets/generated/reading-explanations/p1-high-227.js","assets/generated/reading-explanations/p1-high-229.js","assets/generated/reading-explanations/p1-high-230.js","assets/generated/reading-explanations/p1-high-231.js","assets/generated/reading-explanations/p1-high-24.js","assets/generated/reading-explanations/p1-high-240.js","assets/generated/reading-explanations/p1-high-27.js","assets/generated/reading-explanations/p1-high-31.js","assets/generated/reading-explanations/p1-high-79.js","assets/generated/reading-explanations/p1-high-82.js","assets/generated/reading-explanations/p1-high-90.js","assets/generated/reading-explanations/p1-high-92.js","assets/generated/reading-explanations/p1-low-02.js","assets/generated/reading-explanations/p1-low-106.js","assets/generated/reading-explanations/p1-low-107.js","assets/generated/reading-explanations/p1-low-108.js","assets/generated/reading-explanations/p1-low-109.js","assets/generated/reading-explanations/p1-low-11.js","assets/generated/reading-explanations/p1-low-111.js","assets/generated/reading-explanations/p1-low-112.js","assets/generated/reading-explanations/p1-low-113.js","assets/generated/reading-explanations/p1-low-114.js","assets/generated/reading-explanations/p1-low-116.js","assets/generated/reading-explanations/p1-low-127.js","assets/generated/reading-explanations/p1-low-13.js","assets/generated/reading-explanations/p1-low-138.js","assets/generated/reading-explanations/p1-low-149.js","assets/generated/reading-explanations/p1-low-160.js","assets/generated/reading-explanations/p1-low-223.js","assets/generated/reading-explanations/p1-low-30.js","assets/generated/reading-explanations/p1-low-34.js","assets/generated/reading-explanations/p1-low-35.js","assets/generated/reading-explanations/p1-low-40.js","assets/generated/reading-explanations/p1-low-45.js","assets/generated/reading-explanations/p1-low-46.js","assets/generated/reading-explanations/p1-low-47.js","assets/generated/reading-explanations/p1-low-48.js","assets/generated/reading-explanations/p1-low-52.js","assets/generated/reading-explanations/p1-low-53.js","assets/generated/reading-explanations/p1-low-61.js","assets/generated/reading-explanations/p1-low-67.js","assets/generated/reading-explanations/p1-low-68.js","assets/generated/reading-explanations/p1-low-69.js","assets/generated/reading-explanations/p1-low-70.js","assets/generated/reading-explanations/p1-low-72.js","assets/generated/reading-explanations/p1-low-80.js","assets/generated/reading-explanations/p1-low-81.js","assets/generated/reading-explanations/p1-low-84.js","assets/generated/reading-explanations/p1-low-99.js","assets/generated/reading-explanations/p1-medium-115.js","assets/generated/reading-explanations/p1-medium-117.js","assets/generated/reading-explanations/p1-medium-119.js","assets/generated/reading-explanations/p1-medium-182.js","assets/generated/reading-explanations/p1-medium-20.js","assets/generated/reading-explanations/p1-medium-246.js","assets/generated/reading-explanations/p1-medium-247.js","assets/generated/reading-explanations/p1-medium-249.js","assets/generated/reading-explanations/p1-medium-251.js","assets/generated/reading-explanations/p1-medium-29.js","assets/generated/reading-explanations/p1-medium-33.js","assets/generated/reading-explanations/p1-medium-57.js","assets/generated/reading-explanations/p1-medium-60.js","assets/generated/reading-explanations/p1-medium-63.js","assets/generated/reading-explanations/p2-high-09.js","assets/generated/reading-explanations/p2-high-120.js","assets/generated/reading-explanations/p2-high-123.js","assets/generated/reading-explanations/p2-high-124.js","assets/generated/reading-explanations/p2-high-128.js","assets/generated/reading-explanations/p2-high-130.js","assets/generated/reading-explanations/p2-high-131.js","assets/generated/reading-explanations/p2-high-133.js","assets/generated/reading-explanations/p2-high-134.js","assets/generated/reading-explanations/p2-high-136.js","assets/generated/reading-explanations/p2-high-137.js","assets/generated/reading-explanations/p2-high-139.js","assets/generated/reading-explanations/p2-high-14.js","assets/generated/reading-explanations/p2-high-141.js","assets/generated/reading-explanations/p2-high-145.js","assets/generated/reading-explanations/p2-high-16.js","assets/generated/reading-explanations/p2-high-17.js","assets/generated/reading-explanations/p2-high-19.js","assets/generated/reading-explanations/p2-high-201.js","assets/generated/reading-explanations/p2-high-21.js","assets/generated/reading-explanations/p2-high-225.js","assets/generated/reading-explanations/p2-high-23.js","assets/generated/reading-explanations/p2-high-232.js","assets/generated/reading-explanations/p2-high-233.js","assets/generated/reading-explanations/p2-high-234.js","assets/generated/reading-explanations/p2-high-235.js","assets/generated/reading-explanations/p2-high-236.js","assets/generated/reading-explanations/p2-high-239.js","assets/generated/reading-explanations/p2-high-25.js","assets/generated/reading-explanations/p2-high-250.js","assets/generated/reading-explanations/p2-high-91.js","assets/generated/reading-explanations/p2-low-06.js","assets/generated/reading-explanations/p2-low-08.js","assets/generated/reading-explanations/p2-low-102.js","assets/generated/reading-explanations/p2-low-103.js","assets/generated/reading-explanations/p2-low-104.js","assets/generated/reading-explanations/p2-low-122.js","assets/generated/reading-explanations/p2-low-125.js","assets/generated/reading-explanations/p2-low-132.js","assets/generated/reading-explanations/p2-low-135.js","assets/generated/reading-explanations/p2-low-140.js","assets/generated/reading-explanations/p2-low-142.js","assets/generated/reading-explanations/p2-low-143.js","assets/generated/reading-explanations/p2-low-147.js","assets/generated/reading-explanations/p2-low-148.js","assets/generated/reading-explanations/p2-low-222.js","assets/generated/reading-explanations/p2-low-240.js","assets/generated/reading-explanations/p2-low-242.js","assets/generated/reading-explanations/p2-low-37.js","assets/generated/reading-explanations/p2-low-39.js","assets/generated/reading-explanations/p2-low-41.js","assets/generated/reading-explanations/p2-low-49.js","assets/generated/reading-explanations/p2-low-50.js","assets/generated/reading-explanations/p2-low-51.js","assets/generated/reading-explanations/p2-low-62.js","assets/generated/reading-explanations/p2-low-64.js","assets/generated/reading-explanations/p2-low-65.js","assets/generated/reading-explanations/p2-low-73.js","assets/generated/reading-explanations/p2-low-75.js","assets/generated/reading-explanations/p2-low-77.js","assets/generated/reading-explanations/p2-low-87.js","assets/generated/reading-explanations/p2-low-94.js","assets/generated/reading-explanations/p2-low-96.js","assets/generated/reading-explanations/p2-medium-10.js","assets/generated/reading-explanations/p2-medium-121.js","assets/generated/reading-explanations/p2-medium-126.js","assets/generated/reading-explanations/p2-medium-129.js","assets/generated/reading-explanations/p2-medium-144.js","assets/generated/reading-explanations/p2-medium-146.js","assets/generated/reading-explanations/p2-medium-209.js","assets/generated/reading-explanations/p2-medium-213.js","assets/generated/reading-explanations/p2-medium-217.js","assets/generated/reading-explanations/p2-medium-243.js","assets/generated/reading-explanations/p2-medium-245.js","assets/generated/reading-explanations/p2-medium-248.js","assets/generated/reading-explanations/p2-medium-58.js","assets/generated/reading-explanations/p2-medium-86.js","assets/generated/reading-explanations/p2-medium-93.js","assets/generated/reading-explanations/p3-high-03.js","assets/generated/reading-explanations/p3-high-04.js","assets/generated/reading-explanations/p3-high-15.js","assets/generated/reading-explanations/p3-high-150.js","assets/generated/reading-explanations/p3-high-156.js","assets/generated/reading-explanations/p3-high-157.js","assets/generated/reading-explanations/p3-high-159.js","assets/generated/reading-explanations/p3-high-161.js","assets/generated/reading-explanations/p3-high-164.js","assets/generated/reading-explanations/p3-high-167.js","assets/generated/reading-explanations/p3-high-170.js","assets/generated/reading-explanations/p3-high-173.js","assets/generated/reading-explanations/p3-high-174.js","assets/generated/reading-explanations/p3-high-178.js","assets/generated/reading-explanations/p3-high-180.js","assets/generated/reading-explanations/p3-high-181.js","assets/generated/reading-explanations/p3-high-184.js","assets/generated/reading-explanations/p3-high-189.js","assets/generated/reading-explanations/p3-high-192.js","assets/generated/reading-explanations/p3-high-204.js","assets/generated/reading-explanations/p3-high-206.js","assets/generated/reading-explanations/p3-high-212.js","assets/generated/reading-explanations/p3-high-218.js","assets/generated/reading-explanations/p3-high-221.js","assets/generated/reading-explanations/p3-high-228.js","assets/generated/reading-explanations/p3-high-229.js","assets/generated/reading-explanations/p3-high-32.js","assets/generated/reading-explanations/p3-high-89.js","assets/generated/reading-explanations/p3-low-07.js","assets/generated/reading-explanations/p3-low-078.js","assets/generated/reading-explanations/p3-low-100.js","assets/generated/reading-explanations/p3-low-12.js","assets/generated/reading-explanations/p3-low-151.js","assets/generated/reading-explanations/p3-low-153.js","assets/generated/reading-explanations/p3-low-158.js","assets/generated/reading-explanations/p3-low-163.js","assets/generated/reading-explanations/p3-low-165.js","assets/generated/reading-explanations/p3-low-166.js","assets/generated/reading-explanations/p3-low-172.js","assets/generated/reading-explanations/p3-low-175.js","assets/generated/reading-explanations/p3-low-186.js","assets/generated/reading-explanations/p3-low-187.js","assets/generated/reading-explanations/p3-low-190.js","assets/generated/reading-explanations/p3-low-198.js","assets/generated/reading-explanations/p3-low-219.js","assets/generated/reading-explanations/p3-low-28.js","assets/generated/reading-explanations/p3-low-36.js","assets/generated/reading-explanations/p3-low-38.js","assets/generated/reading-explanations/p3-low-42.js","assets/generated/reading-explanations/p3-low-43.js","assets/generated/reading-explanations/p3-low-44.js","assets/generated/reading-explanations/p3-low-54.js","assets/generated/reading-explanations/p3-low-55.js","assets/generated/reading-explanations/p3-low-56.js","assets/generated/reading-explanations/p3-low-59.js","assets/generated/reading-explanations/p3-low-71.js","assets/generated/reading-explanations/p3-low-74.js","assets/generated/reading-explanations/p3-low-76.js","assets/generated/reading-explanations/p3-low-78.js","assets/generated/reading-explanations/p3-low-83.js","assets/generated/reading-explanations/p3-low-85.js","assets/generated/reading-explanations/p3-low-88.js","assets/generated/reading-explanations/p3-low-95.js","assets/generated/reading-explanations/p3-low-97.js","assets/generated/reading-explanations/p3-low-98.js","assets/generated/reading-explanations/p3-low-999.js","assets/generated/reading-explanations/p3-medium-152.js","assets/generated/reading-explanations/p3-medium-154.js","assets/generated/reading-explanations/p3-medium-155.js","assets/generated/reading-explanations/p3-medium-162.js","assets/generated/reading-explanations/p3-medium-168.js","assets/generated/reading-explanations/p3-medium-169.js","assets/generated/reading-explanations/p3-medium-176.js","assets/generated/reading-explanations/p3-medium-177.js","assets/generated/reading-explanations/p3-medium-179.js","assets/generated/reading-explanations/p3-medium-18.js","assets/generated/reading-explanations/p3-medium-183.js","assets/generated/reading-explanations/p3-medium-185.js","assets/generated/reading-explanations/p3-medium-188.js","assets/generated/reading-explanations/p3-medium-191.js","assets/generated/reading-explanations/p3-medium-197.js","assets/generated/reading-explanations/p3-medium-22.js","assets/generated/reading-explanations/p3-medium-241.js","assets/generated/reading-explanations/p3-medium-244.js","assets/generated/reading-explanations/p3-medium-248.js","assets/generated/reading-explanations/p3-medium-66.js"]});
+globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":"sha256:4445f54fd4bccc4d6c77aabe2578917b7f7ac7094761955363402ffbaaf0fc78","mappingPath":"assets/generated/diagnostics/build-manifest.json","readingResources":["assets/generated/reading-exams/p1-high-01.js","assets/generated/reading-exams/p1-high-05.js","assets/generated/reading-exams/p1-high-101.js","assets/generated/reading-exams/p1-high-105.js","assets/generated/reading-exams/p1-high-110.js","assets/generated/reading-exams/p1-high-118.js","assets/generated/reading-exams/p1-high-171.js","assets/generated/reading-exams/p1-high-194.js","assets/generated/reading-exams/p1-high-200.js","assets/generated/reading-exams/p1-high-211.js","assets/generated/reading-exams/p1-high-216.js","assets/generated/reading-exams/p1-high-227.js","assets/generated/reading-exams/p1-high-229.js","assets/generated/reading-exams/p1-high-230.js","assets/generated/reading-exams/p1-high-231.js","assets/generated/reading-exams/p1-high-24.js","assets/generated/reading-exams/p1-high-240.js","assets/generated/reading-exams/p1-high-254.js","assets/generated/reading-exams/p1-high-257.js","assets/generated/reading-exams/p1-high-27.js","assets/generated/reading-exams/p1-high-31.js","assets/generated/reading-exams/p1-high-79.js","assets/generated/reading-exams/p1-high-82.js","assets/generated/reading-exams/p1-high-90.js","assets/generated/reading-exams/p1-high-92.js","assets/generated/reading-exams/p1-low-02.js","assets/generated/reading-exams/p1-low-106.js","assets/generated/reading-exams/p1-low-107.js","assets/generated/reading-exams/p1-low-108.js","assets/generated/reading-exams/p1-low-109.js","assets/generated/reading-exams/p1-low-11.js","assets/generated/reading-exams/p1-low-111.js","assets/generated/reading-exams/p1-low-112.js","assets/generated/reading-exams/p1-low-113.js","assets/generated/reading-exams/p1-low-114.js","assets/generated/reading-exams/p1-low-116.js","assets/generated/reading-exams/p1-low-127.js","assets/generated/reading-exams/p1-low-13.js","assets/generated/reading-exams/p1-low-138.js","assets/generated/reading-exams/p1-low-149.js","assets/generated/reading-exams/p1-low-160.js","assets/generated/reading-exams/p1-low-223.js","assets/generated/reading-exams/p1-low-30.js","assets/generated/reading-exams/p1-low-34.js","assets/generated/reading-exams/p1-low-35.js","assets/generated/reading-exams/p1-low-40.js","assets/generated/reading-exams/p1-low-45.js","assets/generated/reading-exams/p1-low-46.js","assets/generated/reading-exams/p1-low-47.js","assets/generated/reading-exams/p1-low-48.js","assets/generated/reading-exams/p1-low-52.js","assets/generated/reading-exams/p1-low-53.js","assets/generated/reading-exams/p1-low-61.js","assets/generated/reading-exams/p1-low-67.js","assets/generated/reading-exams/p1-low-68.js","assets/generated/reading-exams/p1-low-69.js","assets/generated/reading-exams/p1-low-70.js","assets/generated/reading-exams/p1-low-72.js","assets/generated/reading-exams/p1-low-80.js","assets/generated/reading-exams/p1-low-81.js","assets/generated/reading-exams/p1-low-84.js","assets/generated/reading-exams/p1-low-99.js","assets/generated/reading-exams/p1-medium-115.js","assets/generated/reading-exams/p1-medium-117.js","assets/generated/reading-exams/p1-medium-119.js","assets/generated/reading-exams/p1-medium-182.js","assets/generated/reading-exams/p1-medium-20.js","assets/generated/reading-exams/p1-medium-246.js","assets/generated/reading-exams/p1-medium-247.js","assets/generated/reading-exams/p1-medium-249.js","assets/generated/reading-exams/p1-medium-251.js","assets/generated/reading-exams/p1-medium-29.js","assets/generated/reading-exams/p1-medium-33.js","assets/generated/reading-exams/p1-medium-57.js","assets/generated/reading-exams/p1-medium-60.js","assets/generated/reading-exams/p1-medium-63.js","assets/generated/reading-exams/p2-high-09.js","assets/generated/reading-exams/p2-high-120.js","assets/generated/reading-exams/p2-high-123.js","assets/generated/reading-exams/p2-high-124.js","assets/generated/reading-exams/p2-high-128.js","assets/generated/reading-exams/p2-high-130.js","assets/generated/reading-exams/p2-high-131.js","assets/generated/reading-exams/p2-high-133.js","assets/generated/reading-exams/p2-high-134.js","assets/generated/reading-exams/p2-high-136.js","assets/generated/reading-exams/p2-high-137.js","assets/generated/reading-exams/p2-high-139.js","assets/generated/reading-exams/p2-high-14.js","assets/generated/reading-exams/p2-high-141.js","assets/generated/reading-exams/p2-high-145.js","assets/generated/reading-exams/p2-high-16.js","assets/generated/reading-exams/p2-high-17.js","assets/generated/reading-exams/p2-high-19.js","assets/generated/reading-exams/p2-high-201.js","assets/generated/reading-exams/p2-high-21.js","assets/generated/reading-exams/p2-high-225.js","assets/generated/reading-exams/p2-high-23.js","assets/generated/reading-exams/p2-high-232.js","assets/generated/reading-exams/p2-high-233.js","assets/generated/reading-exams/p2-high-234.js","assets/generated/reading-exams/p2-high-235.js","assets/generated/reading-exams/p2-high-236.js","assets/generated/reading-exams/p2-high-239.js","assets/generated/reading-exams/p2-high-25.js","assets/generated/reading-exams/p2-high-250.js","assets/generated/reading-exams/p2-high-91.js","assets/generated/reading-exams/p2-low-06.js","assets/generated/reading-exams/p2-low-08.js","assets/generated/reading-exams/p2-low-102.js","assets/generated/reading-exams/p2-low-103.js","assets/generated/reading-exams/p2-low-104.js","assets/generated/reading-exams/p2-low-122.js","assets/generated/reading-exams/p2-low-125.js","assets/generated/reading-exams/p2-low-132.js","assets/generated/reading-exams/p2-low-135.js","assets/generated/reading-exams/p2-low-140.js","assets/generated/reading-exams/p2-low-142.js","assets/generated/reading-exams/p2-low-143.js","assets/generated/reading-exams/p2-low-147.js","assets/generated/reading-exams/p2-low-148.js","assets/generated/reading-exams/p2-low-222.js","assets/generated/reading-exams/p2-low-240.js","assets/generated/reading-exams/p2-low-242.js","assets/generated/reading-exams/p2-low-252.js","assets/generated/reading-exams/p2-low-253.js","assets/generated/reading-exams/p2-low-37.js","assets/generated/reading-exams/p2-low-39.js","assets/generated/reading-exams/p2-low-41.js","assets/generated/reading-exams/p2-low-49.js","assets/generated/reading-exams/p2-low-50.js","assets/generated/reading-exams/p2-low-51.js","assets/generated/reading-exams/p2-low-62.js","assets/generated/reading-exams/p2-low-64.js","assets/generated/reading-exams/p2-low-65.js","assets/generated/reading-exams/p2-low-73.js","assets/generated/reading-exams/p2-low-75.js","assets/generated/reading-exams/p2-low-77.js","assets/generated/reading-exams/p2-low-87.js","assets/generated/reading-exams/p2-low-94.js","assets/generated/reading-exams/p2-low-96.js","assets/generated/reading-exams/p2-medium-10.js","assets/generated/reading-exams/p2-medium-121.js","assets/generated/reading-exams/p2-medium-126.js","assets/generated/reading-exams/p2-medium-129.js","assets/generated/reading-exams/p2-medium-144.js","assets/generated/reading-exams/p2-medium-146.js","assets/generated/reading-exams/p2-medium-209.js","assets/generated/reading-exams/p2-medium-213.js","assets/generated/reading-exams/p2-medium-217.js","assets/generated/reading-exams/p2-medium-243.js","assets/generated/reading-exams/p2-medium-245.js","assets/generated/reading-exams/p2-medium-248.js","assets/generated/reading-exams/p2-medium-58.js","assets/generated/reading-exams/p2-medium-86.js","assets/generated/reading-exams/p2-medium-93.js","assets/generated/reading-exams/p3-high-03.js","assets/generated/reading-exams/p3-high-04.js","assets/generated/reading-exams/p3-high-15.js","assets/generated/reading-exams/p3-high-150.js","assets/generated/reading-exams/p3-high-156.js","assets/generated/reading-exams/p3-high-157.js","assets/generated/reading-exams/p3-high-159.js","assets/generated/reading-exams/p3-high-161.js","assets/generated/reading-exams/p3-high-164.js","assets/generated/reading-exams/p3-high-167.js","assets/generated/reading-exams/p3-high-170.js","assets/generated/reading-exams/p3-high-173.js","assets/generated/reading-exams/p3-high-174.js","assets/generated/reading-exams/p3-high-178.js","assets/generated/reading-exams/p3-high-180.js","assets/generated/reading-exams/p3-high-181.js","assets/generated/reading-exams/p3-high-184.js","assets/generated/reading-exams/p3-high-189.js","assets/generated/reading-exams/p3-high-192.js","assets/generated/reading-exams/p3-high-204.js","assets/generated/reading-exams/p3-high-206.js","assets/generated/reading-exams/p3-high-212.js","assets/generated/reading-exams/p3-high-218.js","assets/generated/reading-exams/p3-high-221.js","assets/generated/reading-exams/p3-high-228.js","assets/generated/reading-exams/p3-high-229.js","assets/generated/reading-exams/p3-high-255.js","assets/generated/reading-exams/p3-high-256.js","assets/generated/reading-exams/p3-high-32.js","assets/generated/reading-exams/p3-high-89.js","assets/generated/reading-exams/p3-low-07.js","assets/generated/reading-exams/p3-low-078.js","assets/generated/reading-exams/p3-low-100.js","assets/generated/reading-exams/p3-low-12.js","assets/generated/reading-exams/p3-low-151.js","assets/generated/reading-exams/p3-low-153.js","assets/generated/reading-exams/p3-low-158.js","assets/generated/reading-exams/p3-low-163.js","assets/generated/reading-exams/p3-low-165.js","assets/generated/reading-exams/p3-low-166.js","assets/generated/reading-exams/p3-low-172.js","assets/generated/reading-exams/p3-low-175.js","assets/generated/reading-exams/p3-low-186.js","assets/generated/reading-exams/p3-low-187.js","assets/generated/reading-exams/p3-low-190.js","assets/generated/reading-exams/p3-low-198.js","assets/generated/reading-exams/p3-low-219.js","assets/generated/reading-exams/p3-low-240.js","assets/generated/reading-exams/p3-low-28.js","assets/generated/reading-exams/p3-low-36.js","assets/generated/reading-exams/p3-low-38.js","assets/generated/reading-exams/p3-low-42.js","assets/generated/reading-exams/p3-low-43.js","assets/generated/reading-exams/p3-low-44.js","assets/generated/reading-exams/p3-low-54.js","assets/generated/reading-exams/p3-low-55.js","assets/generated/reading-exams/p3-low-56.js","assets/generated/reading-exams/p3-low-59.js","assets/generated/reading-exams/p3-low-71.js","assets/generated/reading-exams/p3-low-74.js","assets/generated/reading-exams/p3-low-76.js","assets/generated/reading-exams/p3-low-78.js","assets/generated/reading-exams/p3-low-83.js","assets/generated/reading-exams/p3-low-85.js","assets/generated/reading-exams/p3-low-88.js","assets/generated/reading-exams/p3-low-95.js","assets/generated/reading-exams/p3-low-97.js","assets/generated/reading-exams/p3-low-98.js","assets/generated/reading-exams/p3-low-999.js","assets/generated/reading-exams/p3-medium-152.js","assets/generated/reading-exams/p3-medium-154.js","assets/generated/reading-exams/p3-medium-155.js","assets/generated/reading-exams/p3-medium-162.js","assets/generated/reading-exams/p3-medium-168.js","assets/generated/reading-exams/p3-medium-169.js","assets/generated/reading-exams/p3-medium-176.js","assets/generated/reading-exams/p3-medium-177.js","assets/generated/reading-exams/p3-medium-179.js","assets/generated/reading-exams/p3-medium-18.js","assets/generated/reading-exams/p3-medium-183.js","assets/generated/reading-exams/p3-medium-185.js","assets/generated/reading-exams/p3-medium-188.js","assets/generated/reading-exams/p3-medium-191.js","assets/generated/reading-exams/p3-medium-197.js","assets/generated/reading-exams/p3-medium-22.js","assets/generated/reading-exams/p3-medium-241.js","assets/generated/reading-exams/p3-medium-244.js","assets/generated/reading-exams/p3-medium-248.js","assets/generated/reading-exams/p3-medium-66.js","assets/generated/reading-explanations/p1-high-01.js","assets/generated/reading-explanations/p1-high-05.js","assets/generated/reading-explanations/p1-high-101.js","assets/generated/reading-explanations/p1-high-105.js","assets/generated/reading-explanations/p1-high-110.js","assets/generated/reading-explanations/p1-high-118.js","assets/generated/reading-explanations/p1-high-171.js","assets/generated/reading-explanations/p1-high-194.js","assets/generated/reading-explanations/p1-high-200.js","assets/generated/reading-explanations/p1-high-211.js","assets/generated/reading-explanations/p1-high-216.js","assets/generated/reading-explanations/p1-high-227.js","assets/generated/reading-explanations/p1-high-229.js","assets/generated/reading-explanations/p1-high-230.js","assets/generated/reading-explanations/p1-high-231.js","assets/generated/reading-explanations/p1-high-24.js","assets/generated/reading-explanations/p1-high-240.js","assets/generated/reading-explanations/p1-high-254.js","assets/generated/reading-explanations/p1-high-257.js","assets/generated/reading-explanations/p1-high-27.js","assets/generated/reading-explanations/p1-high-31.js","assets/generated/reading-explanations/p1-high-79.js","assets/generated/reading-explanations/p1-high-82.js","assets/generated/reading-explanations/p1-high-90.js","assets/generated/reading-explanations/p1-high-92.js","assets/generated/reading-explanations/p1-low-02.js","assets/generated/reading-explanations/p1-low-106.js","assets/generated/reading-explanations/p1-low-107.js","assets/generated/reading-explanations/p1-low-108.js","assets/generated/reading-explanations/p1-low-109.js","assets/generated/reading-explanations/p1-low-11.js","assets/generated/reading-explanations/p1-low-111.js","assets/generated/reading-explanations/p1-low-112.js","assets/generated/reading-explanations/p1-low-113.js","assets/generated/reading-explanations/p1-low-114.js","assets/generated/reading-explanations/p1-low-116.js","assets/generated/reading-explanations/p1-low-127.js","assets/generated/reading-explanations/p1-low-13.js","assets/generated/reading-explanations/p1-low-138.js","assets/generated/reading-explanations/p1-low-149.js","assets/generated/reading-explanations/p1-low-160.js","assets/generated/reading-explanations/p1-low-223.js","assets/generated/reading-explanations/p1-low-30.js","assets/generated/reading-explanations/p1-low-34.js","assets/generated/reading-explanations/p1-low-35.js","assets/generated/reading-explanations/p1-low-40.js","assets/generated/reading-explanations/p1-low-45.js","assets/generated/reading-explanations/p1-low-46.js","assets/generated/reading-explanations/p1-low-47.js","assets/generated/reading-explanations/p1-low-48.js","assets/generated/reading-explanations/p1-low-52.js","assets/generated/reading-explanations/p1-low-53.js","assets/generated/reading-explanations/p1-low-61.js","assets/generated/reading-explanations/p1-low-67.js","assets/generated/reading-explanations/p1-low-68.js","assets/generated/reading-explanations/p1-low-69.js","assets/generated/reading-explanations/p1-low-70.js","assets/generated/reading-explanations/p1-low-72.js","assets/generated/reading-explanations/p1-low-80.js","assets/generated/reading-explanations/p1-low-81.js","assets/generated/reading-explanations/p1-low-84.js","assets/generated/reading-explanations/p1-low-99.js","assets/generated/reading-explanations/p1-medium-115.js","assets/generated/reading-explanations/p1-medium-117.js","assets/generated/reading-explanations/p1-medium-119.js","assets/generated/reading-explanations/p1-medium-182.js","assets/generated/reading-explanations/p1-medium-20.js","assets/generated/reading-explanations/p1-medium-246.js","assets/generated/reading-explanations/p1-medium-247.js","assets/generated/reading-explanations/p1-medium-249.js","assets/generated/reading-explanations/p1-medium-251.js","assets/generated/reading-explanations/p1-medium-29.js","assets/generated/reading-explanations/p1-medium-33.js","assets/generated/reading-explanations/p1-medium-57.js","assets/generated/reading-explanations/p1-medium-60.js","assets/generated/reading-explanations/p1-medium-63.js","assets/generated/reading-explanations/p2-high-09.js","assets/generated/reading-explanations/p2-high-120.js","assets/generated/reading-explanations/p2-high-123.js","assets/generated/reading-explanations/p2-high-124.js","assets/generated/reading-explanations/p2-high-128.js","assets/generated/reading-explanations/p2-high-130.js","assets/generated/reading-explanations/p2-high-131.js","assets/generated/reading-explanations/p2-high-133.js","assets/generated/reading-explanations/p2-high-134.js","assets/generated/reading-explanations/p2-high-136.js","assets/generated/reading-explanations/p2-high-137.js","assets/generated/reading-explanations/p2-high-139.js","assets/generated/reading-explanations/p2-high-14.js","assets/generated/reading-explanations/p2-high-141.js","assets/generated/reading-explanations/p2-high-145.js","assets/generated/reading-explanations/p2-high-16.js","assets/generated/reading-explanations/p2-high-17.js","assets/generated/reading-explanations/p2-high-19.js","assets/generated/reading-explanations/p2-high-201.js","assets/generated/reading-explanations/p2-high-21.js","assets/generated/reading-explanations/p2-high-225.js","assets/generated/reading-explanations/p2-high-23.js","assets/generated/reading-explanations/p2-high-232.js","assets/generated/reading-explanations/p2-high-233.js","assets/generated/reading-explanations/p2-high-234.js","assets/generated/reading-explanations/p2-high-235.js","assets/generated/reading-explanations/p2-high-236.js","assets/generated/reading-explanations/p2-high-239.js","assets/generated/reading-explanations/p2-high-25.js","assets/generated/reading-explanations/p2-high-250.js","assets/generated/reading-explanations/p2-high-91.js","assets/generated/reading-explanations/p2-low-06.js","assets/generated/reading-explanations/p2-low-08.js","assets/generated/reading-explanations/p2-low-102.js","assets/generated/reading-explanations/p2-low-103.js","assets/generated/reading-explanations/p2-low-104.js","assets/generated/reading-explanations/p2-low-122.js","assets/generated/reading-explanations/p2-low-125.js","assets/generated/reading-explanations/p2-low-132.js","assets/generated/reading-explanations/p2-low-135.js","assets/generated/reading-explanations/p2-low-140.js","assets/generated/reading-explanations/p2-low-142.js","assets/generated/reading-explanations/p2-low-143.js","assets/generated/reading-explanations/p2-low-147.js","assets/generated/reading-explanations/p2-low-148.js","assets/generated/reading-explanations/p2-low-222.js","assets/generated/reading-explanations/p2-low-240.js","assets/generated/reading-explanations/p2-low-242.js","assets/generated/reading-explanations/p2-low-252.js","assets/generated/reading-explanations/p2-low-253.js","assets/generated/reading-explanations/p2-low-37.js","assets/generated/reading-explanations/p2-low-39.js","assets/generated/reading-explanations/p2-low-41.js","assets/generated/reading-explanations/p2-low-49.js","assets/generated/reading-explanations/p2-low-50.js","assets/generated/reading-explanations/p2-low-51.js","assets/generated/reading-explanations/p2-low-62.js","assets/generated/reading-explanations/p2-low-64.js","assets/generated/reading-explanations/p2-low-65.js","assets/generated/reading-explanations/p2-low-73.js","assets/generated/reading-explanations/p2-low-75.js","assets/generated/reading-explanations/p2-low-77.js","assets/generated/reading-explanations/p2-low-87.js","assets/generated/reading-explanations/p2-low-94.js","assets/generated/reading-explanations/p2-low-96.js","assets/generated/reading-explanations/p2-medium-10.js","assets/generated/reading-explanations/p2-medium-121.js","assets/generated/reading-explanations/p2-medium-126.js","assets/generated/reading-explanations/p2-medium-129.js","assets/generated/reading-explanations/p2-medium-144.js","assets/generated/reading-explanations/p2-medium-146.js","assets/generated/reading-explanations/p2-medium-209.js","assets/generated/reading-explanations/p2-medium-213.js","assets/generated/reading-explanations/p2-medium-217.js","assets/generated/reading-explanations/p2-medium-243.js","assets/generated/reading-explanations/p2-medium-245.js","assets/generated/reading-explanations/p2-medium-248.js","assets/generated/reading-explanations/p2-medium-58.js","assets/generated/reading-explanations/p2-medium-86.js","assets/generated/reading-explanations/p2-medium-93.js","assets/generated/reading-explanations/p3-high-03.js","assets/generated/reading-explanations/p3-high-04.js","assets/generated/reading-explanations/p3-high-15.js","assets/generated/reading-explanations/p3-high-150.js","assets/generated/reading-explanations/p3-high-156.js","assets/generated/reading-explanations/p3-high-157.js","assets/generated/reading-explanations/p3-high-159.js","assets/generated/reading-explanations/p3-high-161.js","assets/generated/reading-explanations/p3-high-164.js","assets/generated/reading-explanations/p3-high-167.js","assets/generated/reading-explanations/p3-high-170.js","assets/generated/reading-explanations/p3-high-173.js","assets/generated/reading-explanations/p3-high-174.js","assets/generated/reading-explanations/p3-high-178.js","assets/generated/reading-explanations/p3-high-180.js","assets/generated/reading-explanations/p3-high-181.js","assets/generated/reading-explanations/p3-high-184.js","assets/generated/reading-explanations/p3-high-189.js","assets/generated/reading-explanations/p3-high-192.js","assets/generated/reading-explanations/p3-high-204.js","assets/generated/reading-explanations/p3-high-206.js","assets/generated/reading-explanations/p3-high-212.js","assets/generated/reading-explanations/p3-high-218.js","assets/generated/reading-explanations/p3-high-221.js","assets/generated/reading-explanations/p3-high-228.js","assets/generated/reading-explanations/p3-high-229.js","assets/generated/reading-explanations/p3-high-255.js","assets/generated/reading-explanations/p3-high-256.js","assets/generated/reading-explanations/p3-high-32.js","assets/generated/reading-explanations/p3-high-89.js","assets/generated/reading-explanations/p3-low-07.js","assets/generated/reading-explanations/p3-low-078.js","assets/generated/reading-explanations/p3-low-100.js","assets/generated/reading-explanations/p3-low-12.js","assets/generated/reading-explanations/p3-low-151.js","assets/generated/reading-explanations/p3-low-153.js","assets/generated/reading-explanations/p3-low-158.js","assets/generated/reading-explanations/p3-low-163.js","assets/generated/reading-explanations/p3-low-165.js","assets/generated/reading-explanations/p3-low-166.js","assets/generated/reading-explanations/p3-low-172.js","assets/generated/reading-explanations/p3-low-175.js","assets/generated/reading-explanations/p3-low-186.js","assets/generated/reading-explanations/p3-low-187.js","assets/generated/reading-explanations/p3-low-190.js","assets/generated/reading-explanations/p3-low-198.js","assets/generated/reading-explanations/p3-low-219.js","assets/generated/reading-explanations/p3-low-28.js","assets/generated/reading-explanations/p3-low-36.js","assets/generated/reading-explanations/p3-low-38.js","assets/generated/reading-explanations/p3-low-42.js","assets/generated/reading-explanations/p3-low-43.js","assets/generated/reading-explanations/p3-low-44.js","assets/generated/reading-explanations/p3-low-54.js","assets/generated/reading-explanations/p3-low-55.js","assets/generated/reading-explanations/p3-low-56.js","assets/generated/reading-explanations/p3-low-59.js","assets/generated/reading-explanations/p3-low-71.js","assets/generated/reading-explanations/p3-low-74.js","assets/generated/reading-explanations/p3-low-76.js","assets/generated/reading-explanations/p3-low-78.js","assets/generated/reading-explanations/p3-low-83.js","assets/generated/reading-explanations/p3-low-85.js","assets/generated/reading-explanations/p3-low-88.js","assets/generated/reading-explanations/p3-low-95.js","assets/generated/reading-explanations/p3-low-97.js","assets/generated/reading-explanations/p3-low-98.js","assets/generated/reading-explanations/p3-low-999.js","assets/generated/reading-explanations/p3-medium-152.js","assets/generated/reading-explanations/p3-medium-154.js","assets/generated/reading-explanations/p3-medium-155.js","assets/generated/reading-explanations/p3-medium-162.js","assets/generated/reading-explanations/p3-medium-168.js","assets/generated/reading-explanations/p3-medium-169.js","assets/generated/reading-explanations/p3-medium-176.js","assets/generated/reading-explanations/p3-medium-177.js","assets/generated/reading-explanations/p3-medium-179.js","assets/generated/reading-explanations/p3-medium-18.js","assets/generated/reading-explanations/p3-medium-183.js","assets/generated/reading-explanations/p3-medium-185.js","assets/generated/reading-explanations/p3-medium-188.js","assets/generated/reading-explanations/p3-medium-191.js","assets/generated/reading-explanations/p3-medium-197.js","assets/generated/reading-explanations/p3-medium-22.js","assets/generated/reading-explanations/p3-medium-241.js","assets/generated/reading-explanations/p3-medium-244.js","assets/generated/reading-explanations/p3-medium-248.js","assets/generated/reading-explanations/p3-medium-66.js"]});
 /* Generated by scripts/build-bundles.mjs. Do not edit by hand. */
 
 /* ===== js/diagnostics/diagnosticContract.js ===== */
@@ -22,6 +22,16 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         'BACKEND_UNAVAILABLE', 'QUOTA_EXCEEDED', 'CONFLICT', 'CORRUPT_RECORD', 'VALIDATION',
         'INITIALIZATION_BLOCKED', 'TIMING_FINALIZED', 'TIMING_STALE_WRITER', 'TIMING_STALE_REVISION'
     ]);
+    // Reasons are additive v1 evidence, accepted only with their producer code.
+    // The same public code may describe several independently failed invariants.
+    const TIMING_REASONS = Object.freeze({
+        'writer-mismatch': Object.freeze(['TIMING_STALE_WRITER']),
+        'not-frozen': Object.freeze(['TIMING_STALE_WRITER']),
+        'snapshot-mismatch': Object.freeze(['TIMING_STALE_WRITER', 'VALIDATION']),
+        'finalized-row-conflict': Object.freeze(['TIMING_FINALIZED', 'TIMING_STALE_WRITER']),
+        'missing-row': Object.freeze(['TIMING_STALE_WRITER', 'TIMING_FINALIZED']),
+        'stale-revision': Object.freeze(['TIMING_STALE_REVISION'])
+    });
     const ERROR_NAMES = [
         'Error', 'AppDataError', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError',
         'URIError', 'EvalError', 'AggregateError', 'DOMException', 'QuotaExceededError',
@@ -59,15 +69,17 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         'js/diagnostics/bootstrapCollector.js', 'js/diagnostics/diagnosticReporter.js', 'js/diagnostics/operationDiagnostics.js',
         'js/diagnostics/diagnosticStore.js', 'js/diagnostics/diagnosticExport.js', 'js/diagnostics/diagnosticChannel.js',
         'js/runtime/lazyLoader.js', 'js/runtime/bootScreen.js', 'js/boot-fallbacks.js',
+        'js/runtime/seasonalEvent.js', 'assets/christmas-2026/christmasVisual.js', 'assets/christmas-2026/christmas-visual.css',
+        'assets/christmas-2026/christmas-visual.bundle.js',
         'css/main.css', 'css/incident-center.css', 'css/heroui-bridge.css', 'css/theme-switcher-scroll.css',
-        'css/onboarding.css', 'css/vocab-reader.css', 'assets/vendor/three.min.js',
+        'css/onboarding.css', 'css/vocab-reader.css', 'css/listening-review-studio.css', 'assets/vendor/three.min.js',
         'assets/images/favicon.svg', 'assets/images/logo.svg',
         'assets/generated/listening-exams/manifest.js',
         'assets/generated/listening-exams/listening-index.compat.js',
         'assets/generated/reading-exams/manifest.js',
         'assets/generated/reading-explanations/manifest.js',
         'js/runtime/unifiedReadingPage.js',
-        'js/listeningRecordBridge.js', 'js/listeningUnifiedWrapper.js', 'js/practice-page-enhancer.js',
+        'js/listeningReviewStudio.js', 'js/listeningRecordBridge.js', 'js/listeningUnifiedWrapper.js', 'js/practice-page-enhancer.js',
         'js/diagnostics/practiceDiagnosticBootstrap.js', 'js/diagnostics/practiceDiagnostics.js',
         'assets/generated/reading-exams/reading-practice-unified.html',
         'assets/generated/listening-exams/listening-practice-unified.html',
@@ -268,7 +280,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const cause = field(value, 'cause', context);
         return cause == null ? field(field(value, 'details', context), 'cause', context) : cause;
     }
-    function errorDetails(value, context, depth = 0, seen = new Set()) {
+    function errorDetails(value, context, wire = false, depth = 0, seen = new Set()) {
         const result = { name: 'unknown', message: '[redacted]', code: 'unknown', kind: 'unknown', stack: [], cause: null };
         if (!objectLike(value)) {
             result.kind = choice(typeof value, ['string', 'number', 'boolean', 'bigint', 'symbol', 'undefined']);
@@ -283,6 +295,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         result.name = choice(name, ERROR_NAMES);
         result.code = result.name === 'AppDataError' ? choice(field(value, 'code', context), CAUSE_CODES)
             : result.name === 'QuotaExceededError' ? 'QUOTA_EXCEEDED' : 'unknown';
+        if (result.name === 'AppDataError') {
+            const reason = field(wire ? value : field(value, 'details', context), 'timingReason', context);
+            if (typeof reason === 'string' && reason.length <= 32 && Object.prototype.hasOwnProperty.call(TIMING_REASONS, reason)
+                && TIMING_REASONS[reason].includes(result.code)) result.timingReason = reason;
+        }
         result.message = choice(message, Object.values(MESSAGES).concat('[redacted]'), '[redacted]');
         if (typeof message === 'string' && message.length > LIMITS.inputStringUnits) context.issues.add('input-truncated');
         if (integer(field(value, 'nodeType', context), 1, 12)) {
@@ -295,7 +312,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         }
         const cause = errorCause(value, context);
         if (cause != null) {
-            if (depth < LIMITS.causeDepth) result.cause = errorDetails(cause, context, depth + 1, seen);
+            if (depth < LIMITS.causeDepth) result.cause = errorDetails(cause, context, wire, depth + 1, seen);
             else context.issues.add('causes-truncated');
         }
         // Preserve explicit markers when sanitizing an already normalized record.
@@ -310,6 +327,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             current = current.cause;
         }
         return 'unknown';
+    }
+    function timingReason(error) {
+        for (let current = error; current; current = current.cause) {
+            if (current.timingReason) return current.timingReason;
+        }
+        return undefined;
     }
     function environment(value, context) {
         const browserVersion = field(value, 'browserVersion', context);
@@ -359,6 +382,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         // Only normalized fields enter this non-cryptographic grouping hash.
         const parts = [event.code, event.causeCode, event.module, event.action, event.error.name,
             event.error.stack[0] || null, event.resource.path];
+        // Keep old fingerprints stable when no supported reason was recorded.
+        if (event.timingReason) parts.push(event.timingReason);
         const text = JSON.stringify(parts);
         let hash = 2166136261;
         for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
@@ -440,7 +465,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             return identity;
         }
         function project(input, identity, context, wire) {
-            const error = errorDetails(field(input, 'error', context), context);
+            const error = errorDetails(field(input, 'error', context), context, wire);
+            const reason = timingReason(error);
             const rawResource = field(input, 'resource', context);
             const resource = wire ? frame(rawResource, context) : location(field(rawResource, 'url', context), context);
             if (!wire && resource.path !== 'unknown') {
@@ -468,6 +494,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 fingerprint: '',
                 code: choice(field(input, 'code', context), CODES, 'UNEXPECTED_RUNTIME_ERROR'),
                 causeCode: causeCode(error),
+                ...(reason ? { timingReason: reason } : {}),
                 module: choice(field(input, 'module', context), MODULES),
                 action: choice(field(input, 'action', context), ACTIONS),
                 repetitionCount: 1,
@@ -562,7 +589,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         ]) });
     }
 
-    const api = Object.freeze({ SCHEMA_VERSION, LIMITS, CODES, CAUSE_CODES, MESSAGES, sanitizeTransportStatus, sanitizeEntryCoverage,
+    const api = Object.freeze({ SCHEMA_VERSION, LIMITS, CODES, CAUSE_CODES, TIMING_REASONS, MESSAGES, sanitizeTransportStatus, sanitizeEntryCoverage,
         PROJECT_PATHS, COVERAGE_LIMITATIONS, createCorrelationScope, createWindowIdentity, createNormalizer, utf8Bytes, eventBytes });
     global.AppDiagnosticContract = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -2031,6 +2058,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const events = chosen ? [chosen, ...report.events.filter((event) => event !== chosen)] : report.events;
             for (const event of events.slice(0, 12)) {
                 const line = event.eventId + ' ' + event.code + ' / ' + event.causeCode + ' ' + event.module + '/' + event.action
+                    + (event.timingReason ? '; timing: ' + event.timingReason : '')
                     + '; operation: ' + event.persistence.operation + '; diagnostics: ' + event.persistence.diagnostics
                     + '; resource: ' + event.resource.path + ':' + event.resource.line + ':' + event.resource.column;
                 if (contract.utf8Bytes(lines.join('\n') + '\n' + line) > LIMITS.summaryBytes - 100) break;
@@ -2450,7 +2478,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 ...correlationInput(field(input, 'correlation')), resource: field(input, 'resource'),
                 cancelled: field(input, 'cancelled'),
                 persistence: { operation }, notification: { kind },
-                retry: { available: !expected && operation === 'unconfirmed' && typeof retry === 'function',
+                retry: { available: !expected && typeof retry === 'function'
+                    && (operation === 'unconfirmed' || (operation === 'not-committed'
+                        && field(input, 'retryWhenNotCommitted') === true)),
                     action: field(input, 'retryAction') || action },
                 collection: { source: 'business', coverage: 'partial', aggregation: 'local' } }) || null;
             if (!id || expected) return id;
@@ -2700,6 +2730,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             this.attempts = new Map();
             this.queue = [];
             this.overflow = 0;
+            this.noticesDismissed = false;
             this.root = null;
             this.cardNodes = new Map();
             this.renderTask = null;
@@ -2753,6 +2784,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     regrouped = true;
                 }
                 if (item) {
+                    if (!item.dismissed) this.noticesDismissed = false;
                     if (item.event.eventId === event.eventId) {
                         if (item.key !== key) { item.operation = undefined; item.actionStatus = ''; }
                         item.event = event;
@@ -2945,6 +2977,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 this.root.appendChild(this.cards);
                 this.historyButton = button('查看诊断历史', () => this.openHistory());
                 this.root.appendChild(this.historyButton);
+                this.root.appendChild(button('关闭提示', () => {
+                    for (const item of this.groups.values()) {
+                        if (item.kind === 'persistent') item.dismissed = true;
+                    }
+                    this.overflow = 0;
+                    this.noticesDismissed = true;
+                    this.render();
+                }));
             }
             const focused = global.document.activeElement;
             const focusId = this.cards.contains(focused) ? focused?.getAttribute('data-incident') : null;
@@ -2978,6 +3018,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const hidden = Math.max(0, active.length - LIMITS.notices) + this.overflow;
             const text = active.length || this.overflow ? '有操作异常需要查看。' + (hidden ? '另有 ' + hidden + ' 项，请查看诊断历史。' : '') : '提示已关闭，诊断历史仍可查看。';
             if (this.announcement.textContent !== text) this.announcement.textContent = text;
+            this.root.hidden = this.noticesDismissed && active.length === 0 && this.overflow === 0;
             this.refreshDialog();
         }
 
@@ -3677,6 +3718,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     // not as document keys. import merge identity is resolved in AppData, not here.
     const definitions = [
         {
+            // Installation identity, causal versions and durable outbox. Never portable backup data.
+            logicalKey: 'system.folderSyncStatic', classification: 'system',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: false, import: 'ignore'
+        },
+        {
             logicalKey: 'practice.reviewPlans', classification: 'authoritative',
             defaultValue: arrayDefault, normalize: normalizeArray, validate: isArray,
             export: true, import: 'merge-by-id'
@@ -3763,6 +3810,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         },
         {
             logicalKey: 'vocab.lists', classification: 'authoritative',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: true, import: 'patch'
+        },
+        {
+            logicalKey: 'vocab.studySessions', classification: 'authoritative',
             defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
             export: true, import: 'patch'
         },
@@ -3885,6 +3937,598 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         configurable: true,
         writable: false
     });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===== js/data/v2/syncModel.js ===== */
+/* Portable folder-sync protocol. No filesystem, timers, or database access. */
+(function installFolderSyncModel(global) {
+    'use strict';
+    if (global.FolderSyncModel) return;
+    const FORMAT = 'ielts-atlas-static-folder-sync';
+    const VERSION = 1;
+    // Keep the workspace and IndexedDB binding readable. Older builds reject v2
+    // operations instead of applying a vocabulary structure without its progress.
+    const OPERATION_VERSION = 2;
+    const PROGRESS_PREFIX = 'vocabProgress/';
+    const REVIEW_DEFAULTS = Object.freeze({
+        easeFactor: null, interval: 1, repetitions: 0, intraCycles: 0, correctCount: 0,
+        lastReviewed: null, nextReview: null, box: 1
+    });
+    const REVIEW_FIELDS = Object.keys(REVIEW_DEFAULTS);
+    const STATE_KEY = 'system.folderSyncStatic';
+    const RESET_KEY = 'system.folderSyncStaticResetBarrier';
+    const STORES = ['practiceSummaries', 'practiceDetails', 'practiceAnnotations'];
+    const DOCUMENT_KEYS = ['practice.reviewPlans', 'vocab.words', 'vocab.lists', 'vocab.readingState',
+        'vocab.userConfig', 'goals.items',
+        'achievements.manual', 'preferences.values'];
+    const copy = value => JSON.parse(JSON.stringify(value));
+    const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+    const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
+    const absent = () => ({ exists: false });
+    const present = value => ({ exists: true, value: copy(value) });
+    function fail(message) { const error = new Error(message); error.code = 'VALIDATION'; throw error; }
+    function stable(value) {
+        if (value === null || typeof value !== 'object') return JSON.stringify(value);
+        if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+        return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
+    }
+    const equal = (left, right) => left === right || stable(left) === stable(right);
+    function safeJson(value, depth = 0) {
+        if (depth > 90) fail('同步数据嵌套过深');
+        if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
+        if (typeof value === 'number' && Number.isFinite(value)) return;
+        if (!value || typeof value !== 'object') fail('同步数据不是有效 JSON');
+        for (const key of Object.keys(value)) {
+            if (['__proto__', 'prototype', 'constructor'].includes(key)) fail('同步数据包含不安全的属性');
+            safeJson(value[key], depth + 1);
+        }
+    }
+    function identifier(value) { return typeof value === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(value); }
+    function uuid() {
+        if (!global.crypto || typeof global.crypto.randomUUID !== 'function') fail('当前环境不支持安全的同步身份生成，请使用 Chrome / Edge 或 localhost');
+        return global.crypto.randomUUID();
+    }
+    // SHA-256 over canonical UTF-8 JSON, synchronous so it can run inside IDB transactions.
+    function digest(value) {
+        const bytes = new TextEncoder().encode(stable(value));
+        const length = Math.ceil((bytes.length + 9) / 64) * 64;
+        const padded = new Uint8Array(length); padded.set(bytes); padded[bytes.length] = 128;
+        const view = new DataView(padded.buffer);
+        view.setUint32(length - 8, Math.floor(bytes.length / 0x20000000));
+        view.setUint32(length - 4, (bytes.length * 8) >>> 0);
+        const primes = []; const h = []; const k = [];
+        for (let number = 2; primes.length < 64; number++) {
+            if (primes.some(prime => number % prime === 0)) continue;
+            primes.push(number);
+            if (h.length < 8) h.push((Math.sqrt(number) % 1 * 0x100000000) | 0);
+            k.push((Math.cbrt(number) % 1 * 0x100000000) | 0);
+        }
+        const rotate = (word, bits) => (word >>> bits) | (word << (32 - bits));
+        const words = new Int32Array(64);
+        for (let offset = 0; offset < length; offset += 64) {
+            for (let i = 0; i < 64; i++) {
+                if (i < 16) words[i] = view.getInt32(offset + i * 4);
+                else {
+                    const a = words[i - 15], b = words[i - 2];
+                    words[i] = (words[i - 16] + (rotate(a, 7) ^ rotate(a, 18) ^ (a >>> 3))
+                        + words[i - 7] + (rotate(b, 17) ^ rotate(b, 19) ^ (b >>> 10))) | 0;
+                }
+            }
+            let [a, b, c, d, e, f, g, hh] = h;
+            for (let i = 0; i < 64; i++) {
+                const t1 = (hh + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25))
+                    + ((e & f) ^ (~e & g)) + k[i] + words[i]) | 0;
+                const t2 = ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+                hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+            }
+            [a, b, c, d, e, f, g, hh].forEach((word, i) => { h[i] = (h[i] + word) | 0; });
+        }
+        return h.map(word => (word >>> 0).toString(16).padStart(8, '0')).join('');
+    }
+    function clockJoin(clocks) {
+        const result = {};
+        for (const clock of clocks) for (const [writer, value] of Object.entries(clock || {})) {
+            result[writer] = Math.max(result[writer] || 0, value);
+        }
+        return result;
+    }
+    const covers = (left, right) => Object.entries(right).every(([writer, n]) => (left[writer] || 0) >= n);
+    function valueAt(object, key) { return own(object, key) ? present(object[key]) : absent(); }
+    function arrayMap(array) {
+        const result = {};
+        for (const row of array) {
+            const id = plain(row) && (row.id ?? row.key ?? row.articleId ?? row.word ?? row.examId);
+            if (id === undefined || own(result, String(id))) return null;
+            if (['__proto__', 'constructor', 'prototype'].includes(String(id))) return null;
+            result[String(id)] = row;
+        }
+        return result;
+    }
+    // Conservative, symmetric three-way merge. Unknown arrays and competing scalars conflict.
+    function mergeValue(base, versions, atomic = false) {
+        const changed = versions.filter(value => !equal(value, base));
+        if (!changed.length) return { value: copy(base), conflict: false };
+        if (changed.every(value => equal(value, changed[0]))) return { value: copy(changed[0]), conflict: false };
+        if (atomic || changed.some(value => !value.exists)) return { value: copy(base), conflict: true };
+        const values = changed.map(value => value.value);
+        if (values.every(plain) && (!base.exists || plain(base.value))) {
+            const original = base.exists ? base.value : {};
+            const keys = [...new Set(Object.keys(original).concat(...values.map(Object.keys)))].sort();
+            const merged = {}; let conflict = false;
+            for (const key of keys) {
+                // Metadata clocks may be combined; learning/SM-2 clocks are deliberately excluded.
+                const timestamps = values.map(value => value[key]);
+                if (['createdAt', 'updatedAt', 'titleUpdatedAt', 'firstVisitedAt', 'lastVisitedAt'].includes(key)
+                    && timestamps.every(value => typeof value === 'string' && Number.isFinite(Date.parse(value)))) {
+                    merged[key] = timestamps.sort()[['createdAt', 'firstVisitedAt'].includes(key) ? 0 : timestamps.length - 1];
+                    continue;
+                }
+                const child = mergeValue(valueAt(original, key), values.map(value => valueAt(value, key)),
+                    ['practiceSummaries', 'practiceDetails', 'reviewState'].includes(key));
+                if (child.value.exists) merged[key] = child.value.value;
+                conflict = conflict || child.conflict;
+            }
+            return { value: present(merged), conflict };
+        }
+        if (values.every(Array.isArray) && (!base.exists || Array.isArray(base.value))) {
+            const maps = values.map(arrayMap), original = arrayMap(base.exists ? base.value : []);
+            if (original && maps.every(Boolean)) {
+                const merged = mergeValue(present(original), maps.map(present));
+                const ids = Object.keys(merged.value.value);
+                const order = Object.keys(original).filter(key => own(merged.value.value, key))
+                    .concat(ids.filter(key => !own(original, key)).sort());
+                return { value: present(order.map(key => merged.value.value[key])), conflict: merged.conflict };
+            }
+        }
+        return { value: copy(base), conflict: true };
+    }
+    function vocabValue(documents) {
+        const state = copy(documents['vocab.readingState'] || {});
+        if (Object.keys(state).length) {
+            state.generation = 'folder-sync-v1'; delete state.clockAt;
+            delete state.allowDefaultWordSeed;
+            for (const [table, rows] of Object.entries(state.tombstones || {})) {
+                if (table === 'all') { if (rows) rows.revision = 0; }
+                else for (const stamp of Object.values(rows)) stamp.revision = 0;
+            }
+        }
+        const hasReadingData = Object.values(state.reading || {}).some(value => Array.isArray(value) && value.length)
+            || Object.values(state.tombstones || {}).some(value => value && Object.keys(value).length);
+        return { words: documents['vocab.words'] || [], lists: documents['vocab.lists'] || {},
+            state: hasReadingData ? state : {}, config: documents['vocab.userConfig'] || {} };
+    }
+    function wordProgressKey(listId, word) {
+        const id = word?.id || word?.key || word?.word;
+        if (!id || typeof word.word !== 'string') return null;
+        const key = PROGRESS_PREFIX + JSON.stringify([listId, String(id), word.word]);
+        return key.length <= PROGRESS_PREFIX.length + 2000 ? key : null;
+    }
+    function mapVocabularyWords(value, transform) {
+        const mapList = (list, listId) => {
+            const keys = list.map(word => wordProgressKey(listId, word));
+            const unique = new Set(), duplicates = new Set();
+            for (const key of keys) {
+                if (unique.has(key)) duplicates.add(key);
+                unique.add(key);
+            }
+            return list.map((word, index) => keys[index] && !duplicates.has(keys[index])
+                ? transform(word, keys[index]) : word);
+        };
+        const lists = Object.fromEntries(Object.entries(value.lists).map(([id, list]) => {
+            if (Array.isArray(list)) return [id, mapList(list, id)];
+            return [id, Array.isArray(list?.words) ? { ...list, words: mapList(list.words, id) } : list];
+        }));
+        return { ...value, words: mapList(value.words, null), lists };
+    }
+    function wordReviewValue(word) {
+        const progress = {};
+        for (const field of REVIEW_FIELDS) if (own(word, field)) progress[field] = word[field];
+        if (!REVIEW_FIELDS.some(field => own(progress, field) && progress[field] !== REVIEW_DEFAULTS[field])) return absent();
+        if (own(word, 'updatedAt')) progress.updatedAt = word.updatedAt;
+        return present(progress);
+    }
+    function splitVocabulary(value) {
+        const result = {};
+        const { config, ...structure } = mapVocabularyWords(value, (word, key) => {
+            const structuralWord = { ...word };
+            const progress = wordReviewValue(word);
+            for (const field of REVIEW_FIELDS) delete structuralWord[field];
+            delete structuralWord.updatedAt;
+            if (progress.exists) result[key] = progress;
+            return structuralWord;
+        });
+        for (const [id, list] of Object.entries(structure.lists)) {
+            if (Array.isArray(list?.words)) delete list.updatedAt;
+        }
+        result.vocabulary = present(structure);
+        result.vocabConfig = present(config || {});
+        return result;
+    }
+    function restoreVocabulary(structure, local, units) {
+        const localWords = new Map();
+        mapVocabularyWords(local, (word, key) => { localWords.set(key, word); return word; });
+        const restored = mapVocabularyWords(structure, (word, key) => {
+            const previous = localWords.get(key);
+            const progress = units[key]?.value;
+            if (progress?.exists) return { ...word, ...progress.value };
+            // Keep the local row's field shape for unreviewed words. A progress
+            // tombstone restores defaults without dropping the word or its links.
+            const defaults = {};
+            if (previous) {
+                for (const field of REVIEW_FIELDS) if (own(previous, field)) defaults[field] = REVIEW_DEFAULTS[field];
+                if (own(previous, 'updatedAt')) defaults.updatedAt = previous.updatedAt;
+            }
+            return { ...word, ...defaults };
+        });
+        for (const [id, list] of Object.entries(restored.lists)) {
+            if (Array.isArray(list?.words) && own(local.lists[id] || {}, 'updatedAt')) {
+                list.updatedAt = local.lists[id].updatedAt;
+            }
+        }
+        return restored;
+    }
+    const locatorField = /^(?:url|uri|href|(?:audio|directory|exam|file|resource|source)(?:url|path)|path)$/i;
+    const absoluteLocator = /^(?:[a-z][a-z\d+.-]*:|[\\/])/i;
+    function localLocator(key, value) {
+        return typeof value === 'string' && locatorField.test(key) && absoluteLocator.test(value.trim());
+    }
+    // Completed records may retain the URL of the submitting file or local server.
+    // Strip it from the wire copy and retain each installation's own value on receive.
+    function practiceLayer(value, local) {
+        if (Array.isArray(value)) return value.map((item, index) => practiceLayer(item, local?.[index]));
+        if (!plain(value)) return value;
+        const fields = Object.entries(value)
+            .filter(([key, item]) => !localLocator(key, item))
+            .map(([key, item]) => [key, practiceLayer(item, local?.[key])]);
+        return Object.fromEntries(fields.concat(Object.entries(local || {}).filter(([key, item]) => localLocator(key, item))));
+    }
+    function unitsFrom(snapshot, preferences) {
+        const result = {}, docs = snapshot.documents;
+        const layers = Object.fromEntries(STORES.map(store => [store, new Map((snapshot.entities[store] || []).map(row => [row.recordId, row.data]))]));
+        for (const [id, summary] of layers.practiceSummaries) {
+            const bundle = { practiceSummaries: summary };
+            for (const store of STORES.slice(1)) {
+                if (!layers[store].has(id)) fail('练习记录实体层不完整，无法同步：' + id);
+                bundle[store] = layers[store].get(id);
+            }
+            result['practice/' + id] = present(practiceLayer(bundle));
+        }
+        for (const key of ['practice.reviewPlans', 'goals.items']) for (const row of docs[key] || []) {
+            const id = row.id || row.goalId;
+            if (!id) fail('同步集合缺少稳定 ID：' + key);
+            result[key + '/' + id] = present(row);
+        }
+        Object.assign(result, splitVocabulary(vocabValue(docs)));
+        result.achievements = present(docs['achievements.manual'] || {});
+        if (preferences) {
+            const selected = {};
+            for (const key of ['theme', 'readingDisplay', 'timer']) if (own(docs['preferences.values'] || {}, key)) selected[key] = docs['preferences.values'][key];
+            result.preferences = present(selected);
+        }
+        return result;
+    }
+    function validUnitKey(key) {
+        if (typeof key !== 'string') return false;
+        if (key.startsWith(PROGRESS_PREFIX)) {
+            if (key.length > PROGRESS_PREFIX.length + 2000) return false;
+            try {
+                const parts = JSON.parse(key.slice(PROGRESS_PREFIX.length));
+                return Array.isArray(parts) && parts.length === 3 && (parts[0] === null || typeof parts[0] === 'string')
+                    && typeof parts[1] === 'string' && typeof parts[2] === 'string' && key === PROGRESS_PREFIX + JSON.stringify(parts);
+            } catch (_) { return false; }
+        }
+        return ['vocabulary', 'vocabConfig', 'achievements', 'preferences'].includes(key)
+            || /^(practice|practice\.reviewPlans|goals\.items)\/.{1,2000}$/.test(key);
+    }
+    function validateUnit(key, wrapped) {
+        if (!validUnitKey(key) || !plain(wrapped) || typeof wrapped.exists !== 'boolean') fail('不支持的同步实体');
+        if (!wrapped.exists) return;
+        if (!own(wrapped, 'value')) fail('同步实体缺少内容');
+        const value = wrapped.value;
+        if (key.startsWith('practice/')) {
+            const id = key.slice(9);
+            if (!plain(value) || STORES.some(store => !plain(value[store])
+                || value[store][store === 'practiceSummaries' ? 'id' : 'recordId'] !== id)) fail('同步练习身份或实体层不匹配');
+            if (!equal(value, practiceLayer(value))) fail('同步练习包含本机文件路径或地址');
+        } else if (key === 'vocabulary') {
+            if (!plain(value) || !Array.isArray(value.words) || !plain(value.lists) || !plain(value.state)
+                || (own(value, 'config') && !plain(value.config))) fail('同步词汇格式无效');
+            if (global.ReadingVocabularyModel) global.ReadingVocabularyModel.createSnapshot({
+                words: value.words, lists: value.lists, ...(value.state.reading ? { reading: value.state.reading } : {})
+            });
+        } else {
+            if (!plain(value)) fail('同步实体格式无效');
+            if (key.startsWith(PROGRESS_PREFIX) && Object.keys(value).some(field => field !== 'updatedAt' && !own(REVIEW_DEFAULTS, field))) {
+                fail('同步复习进度格式无效');
+            }
+            if (key.startsWith('practice.reviewPlans/') && (!value.recordId || key !== 'practice.reviewPlans/' + value.id)
+                || key.startsWith('goals.items/') && key !== 'goals.items/' + (value.id || value.goalId)) {
+                fail('同步集合实体身份不匹配');
+            }
+        }
+    }
+    function projection(key, heads) {
+        heads.sort((left, right) => left.id.localeCompare(right.id));
+        if (heads.length === 1 || heads.every(head => equal(head.value, heads[0].value))) {
+            return { value: copy(heads[0].value), conflict: false, viewClock: clockJoin(heads.map(head => head.clock)) };
+        }
+        const sameBase = heads.every(head => equal(head.base, heads[0].base));
+        const base = sameBase ? heads[0].base : absent();
+        let merged = sameBase ? mergeValue(base, heads.map(head => head.value),
+            key.startsWith('practice.reviewPlans/') || key.startsWith(PROGRESS_PREFIX))
+            : { value: copy(heads[0].value), conflict: true };
+        // A conflicting partial merge can violate entity/word relationships. Keep a valid baseline.
+        if (merged.conflict) merged.value = base.exists ? copy(base) : copy(heads.find(head => head.value.exists)?.value || heads[0].value);
+        try { validateUnit(key, merged.value); }
+        catch (_) { merged = { value: copy(heads[0].value), conflict: true }; }
+        return { ...merged, viewClock: merged.conflict ? {} : clockJoin(heads.map(head => head.clock)) };
+    }
+    function installChange(state, change, id, reviewWriter) {
+        const unit = state.units[change.key] || { heads: [] };
+        if (unit.heads.some(head => covers(head.clock, change.clock))) return;
+        unit.heads = unit.heads.filter(head => !covers(change.clock, head.clock));
+        unit.heads.push({ id, clock: copy(change.clock), value: copy(change.value), base: copy(change.base),
+            ...(reviewWriter ? { reviewWriter } : {}) });
+        Object.assign(unit, projection(change.key, unit.heads));
+        state.units[change.key] = unit;
+    }
+    function newState(spaceId, preferences = false) {
+        if (!identifier(spaceId)) fail('数据空间 ID 无效');
+        return { format: FORMAT, version: VERSION, vocabLayout: OPERATION_VERSION, enabled: true, spaceId, writerId: uuid(), seq: 0, preferences,
+            units: {}, materialized: {}, pending: [], seen: {}, blocked: {} };
+    }
+    function assertState(state) {
+        if (!state || state.format !== FORMAT || state.version !== VERSION || !identifier(state.spaceId) || !identifier(state.writerId)
+            || !Number.isSafeInteger(state.seq) || !plain(state.units) || !plain(state.materialized)
+            || !Array.isArray(state.pending) || !plain(state.seen)) fail('同步状态版本无效，请升级所有电脑上的网页');
+    }
+    function splitLegacyChange(change, retainUnchanged) {
+        if (change.key !== 'vocabulary') return [change];
+        const values = change.value.exists ? splitVocabulary(change.value.value) : {};
+        const bases = change.base.exists ? splitVocabulary(change.base.value) : {};
+        return [...new Set([...Object.keys(values), ...Object.keys(bases)])].flatMap(key => {
+            const value = values[key] || absent(), base = bases[key] || absent();
+            return retainUnchanged || key === 'vocabulary' || !equal(value, base)
+                ? [{ ...change, key, value, base }] : [];
+        });
+    }
+    function upgradeVocabulary(state) {
+        if (state.vocabLayout === OPERATION_VERSION) return;
+        const legacy = state.units.vocabulary;
+        delete state.units.vocabulary;
+        for (const head of legacy?.heads || []) {
+            for (const change of splitLegacyChange({ ...head, key: 'vocabulary' }, true)) {
+                installChange(state, change, head.id);
+            }
+        }
+        const materialized = state.materialized.vocabulary;
+        delete state.materialized.vocabulary;
+        if (materialized?.exists) Object.assign(state.materialized, splitVocabulary(materialized.value));
+        // Original queued files, operation IDs and hashes remain byte-compatible.
+        state.vocabLayout = OPERATION_VERSION;
+    }
+    function reviewChange(operation) {
+        if (operation.version !== OPERATION_VERSION || operation.changes.length !== 1) return null;
+        const [change] = operation.changes;
+        return change.key.startsWith(PROGRESS_PREFIX) && change.value.exists ? change : null;
+    }
+    function supersedesReview(next, previous) {
+        const newer = reviewChange(next), older = reviewChange(previous);
+        return !!(newer && older && next.spaceId === previous.spaceId && next.writerId === previous.writerId
+            && next.seq > previous.seq && newer.key === older.key && covers(newer.clock, older.clock));
+    }
+    function retiredReview(state, writerId, seq) {
+        return state.retiredReviews?.[writerId]?.some(([start, end]) => seq >= start && seq <= end);
+    }
+    function retireReview(state, writerId, seq, id) {
+        state.retiredReviews ||= {};
+        const ranges = state.retiredReviews[writerId] ||= [];
+        const position = ranges.findIndex(([, end]) => seq <= end + 1);
+        if (position === -1) ranges.push([seq, seq]);
+        else if (seq + 1 < ranges[position][0]) ranges.splice(position, 0, [seq, seq]);
+        else {
+            const range = ranges[position];
+            range[0] = Math.min(range[0], seq);
+            range[1] = Math.max(range[1], seq);
+            const next = ranges[position + 1];
+            if (next && range[1] + 1 >= next[0]) {
+                range[1] = next[1];
+                ranges.splice(position + 1, 1);
+            }
+        }
+        delete state.seen[id];
+    }
+    function installOperation(state, operation, hash) {
+        const review = reviewChange(operation);
+        if (review) {
+            const { writerId, seq, id } = operation;
+            const ownHeads = (state.units[review.key]?.heads || []).filter(head => head.reviewWriter === writerId);
+            if (ownHeads.some(head => head.clock[writerId] > seq && covers(head.clock, review.clock))) {
+                retireReview(state, writerId, seq, id);
+                return;
+            }
+            // Single-word reviews carry the full value, so a strictly newer
+            // version can replace both the pending update and its old digest.
+            const superseded = ownHeads.filter(head => seq > head.clock[writerId] && covers(review.clock, head.clock));
+            installChange(state, review, id, writerId);
+            if (superseded.length) {
+                for (const head of superseded) retireReview(state, writerId, head.clock[writerId], head.id);
+                state.pending = state.pending.filter(item => !superseded.some(head => head.id === item.id));
+            }
+        } else {
+            for (const change of operation.changes) {
+                const changes = operation.version === VERSION ? splitLegacyChange(change, false) : [change];
+                for (const entry of changes) installChange(state, entry, operation.id);
+            }
+        }
+        state.seen[operation.id] = hash;
+    }
+    function publish(state, entries, sourceId, resolve = false) {
+        if (!entries.length) return;
+        // Large first-time histories are independent complete units, not one ever-growing file.
+        // Keep a bulk delete in one operation so chunking cannot bypass receiver approval.
+        const practiceDeletes = entries.filter(([key, value]) => key.startsWith('practice/') && !value.exists).length;
+        if (entries.length > 100 && practiceDeletes < 10) {
+            for (let offset = 0; offset < entries.length; offset += 100) publish(state, entries.slice(offset, offset + 100), sourceId, resolve);
+            return;
+        }
+        state.seq++;
+        if (!Number.isSafeInteger(state.seq)) fail('同步序号已超出范围');
+        const id = state.writerId + '-' + String(state.seq).padStart(12, '0');
+        const changes = entries.map(([key, value]) => {
+            const unit = state.units[key];
+            const clock = clockJoin(unit ? (resolve || !unit.conflict ? unit.heads.map(head => head.clock) : [unit.viewClock]) : []);
+            clock[state.writerId] = state.seq;
+            return { key, value: copy(value), base: copy(state.materialized[key] || absent()), clock };
+        });
+        const operation = { format: FORMAT, version: OPERATION_VERSION, spaceId: state.spaceId,
+            writerId: state.writerId, seq: state.seq, id, sourceId: String(sourceId || ''),
+            createdAt: new Date().toISOString(), changes };
+        installOperation(state, operation, digest(operation));
+        state.pending.push(operation);
+    }
+    function capture(state, snapshot, sourceId) {
+        assertState(state);
+        if (!state.enabled) return state;
+        upgradeVocabulary(state);
+        const actual = unitsFrom(snapshot, state.preferences);
+        const keys = [...new Set(Object.keys(state.materialized).concat(Object.keys(actual)))].filter(key => key !== 'preferences' || state.preferences);
+        const entries = keys.map(key => [key, actual[key] || absent()]).filter(([key, value]) => !equal(value, state.materialized[key] || absent()));
+        // An empty singleton on a new device is a baseline, not a competing edit.
+        const defaults = unitsFrom({ documents: {}, entities: {} }, state.preferences);
+        const meaningful = entries.filter(([key, value]) => own(state.materialized, key)
+            || !own(defaults, key) || !equal(value, defaults[key]));
+        for (const [key] of meaningful) {
+            if (!own(state.materialized, key) && own(defaults, key)) state.materialized[key] = defaults[key];
+        }
+        publish(state, meaningful, sourceId);
+        // The local user's commit stays visible. Unresolved alternatives remain in heads.
+        rememberMaterialized(state, snapshot, actual);
+        return state;
+    }
+    function captureWordReview(state, { listId, word }, sourceId) {
+        assertState(state);
+        const key = wordProgressKey(listId === 'default' ? null : listId, word);
+        if (!key) return false;
+        upgradeVocabulary(state);
+        if (!state.materialized.vocabulary) return false;
+        const value = wordReviewValue(word);
+        if (!equal(value, state.materialized[key] || absent())) {
+            publish(state, [[key, value]], sourceId);
+            if (value.exists) state.materialized[key] = value;
+            else delete state.materialized[key];
+        }
+        return true;
+    }
+    function validateOperation(operation) {
+        safeJson(operation);
+        if (!plain(operation) || operation.format !== FORMAT || ![VERSION, OPERATION_VERSION].includes(operation.version)
+            || !identifier(operation.spaceId) || !identifier(operation.writerId)
+            || !Number.isSafeInteger(operation.seq) || operation.seq < 1
+            || operation.id !== operation.writerId + '-' + String(operation.seq).padStart(12, '0')
+            || !Array.isArray(operation.changes) || !operation.changes.length || operation.changes.length > 20000) fail('不支持或损坏的同步日志');
+        const keys = new Set();
+        for (const change of operation.changes) {
+            if (operation.version === VERSION && (change.key === 'vocabConfig'
+                || (typeof change.key === 'string' && change.key.startsWith(PROGRESS_PREFIX)))) {
+                fail('同步日志版本与词汇实体不匹配');
+            }
+            if (keys.has(change.key)) fail('同步日志包含重复实体'); keys.add(change.key);
+            validateUnit(change.key, change.value); validateUnit(change.key, change.base);
+            if (!plain(change.clock) || Object.keys(change.clock).length > 1000 || change.clock[operation.writerId] !== operation.seq
+                || Object.entries(change.clock).some(([writer, n]) => !identifier(writer) || !Number.isSafeInteger(n) || n < 1)) fail('同步因果版本无效');
+        }
+        return operation;
+    }
+    function receive(state, operation, allowLargeDelete = false) {
+        assertState(state); validateOperation(operation);
+        if (operation.spaceId !== state.spaceId) fail('日志不属于当前数据空间');
+        const hash = digest(operation);
+        if (own(state.seen, operation.id)) {
+            if (state.seen[operation.id] !== hash) fail('相同同步操作 ID 对应不同内容，已停止应用该文件');
+            return { state, duplicate: true };
+        }
+        if (retiredReview(state, operation.writerId, operation.seq)) return { state, duplicate: true };
+        state.blocked = state.blocked || {};
+        if (state.blocked[operation.id] && digest(state.blocked[operation.id]) !== hash) fail('待确认日志的内容发生变化');
+        const deleting = operation.changes.filter(change => change.key.startsWith('practice/')
+            && !change.value.exists && state.units[change.key]?.value.exists);
+        const count = Object.entries(state.units).filter(([key, unit]) => key.startsWith('practice/') && unit.value.exists).length;
+        if (!allowLargeDelete && deleting.length >= 10 && deleting.length >= count * .5) {
+            state.blocked[operation.id] = copy(operation);
+            return { state, duplicate: false, blocked: true };
+        }
+        upgradeVocabulary(state);
+        installOperation(state, operation, hash);
+        delete state.blocked[operation.id];
+        return { state, duplicate: false };
+    }
+    function resolve(state, key, headId) {
+        assertState(state);
+        upgradeVocabulary(state);
+        const unit = state.units[key];
+        const head = unit?.heads.find(item => item.id === headId);
+        if (!unit?.conflict || !head) fail('冲突已经变化，请刷新后重新选择');
+        publish(state, [[key, head.value]], 'conflict-resolution', true);
+    }
+    function toSnapshot(state, original) {
+        const result = copy(original), docs = result.documents;
+        const localVocabulary = vocabValue(original.documents);
+        const localLayers = Object.fromEntries(STORES.map(store => [store,
+            new Map((original.entities[store] || []).map(row => [row.recordId, row.data]))]));
+        const units = {};
+        for (const [key, unit] of Object.entries(state.units)) units[key] = copy(unit.value);
+        for (const store of STORES) result.entities[store] = [];
+        docs['practice.reviewPlans'] = []; docs['goals.items'] = [];
+        for (const [key, wrapped] of Object.entries(units)) {
+            if (!wrapped.exists) continue;
+            const value = wrapped.value;
+            if (key.startsWith('practice/')) {
+                const recordId = key.slice(9);
+                for (const store of STORES) {
+                    result.entities[store].push({ recordId, data: practiceLayer(value[store], localLayers[store].get(recordId)) });
+                }
+            } else if (key.startsWith('practice.reviewPlans/')) docs['practice.reviewPlans'].push(value);
+            else if (key.startsWith('goals.items/')) docs['goals.items'].push(value);
+            else if (key === 'vocabulary' && !equal(value.state, localVocabulary.state)) {
+                docs['vocab.readingState'] = value.state;
+            } else if (key === 'vocabConfig') {
+                docs['vocab.userConfig'] = value;
+            } else if (key === 'achievements') docs['achievements.manual'] = value;
+            else if (key === 'preferences' && state.preferences) {
+                const prefs = docs['preferences.values'] || {};
+                for (const field of ['theme', 'readingDisplay', 'timer']) delete prefs[field];
+                docs['preferences.values'] = Object.assign(prefs, value);
+            }
+        }
+        if (units.vocabulary?.exists) {
+            const vocabulary = restoreVocabulary(units.vocabulary.value, localVocabulary, state.units);
+            docs['vocab.words'] = vocabulary.words;
+            docs['vocab.lists'] = vocabulary.lists;
+        }
+        for (const store of STORES) result.entities[store].sort((a, b) => a.recordId.localeCompare(b.recordId));
+        for (const key of ['practice.reviewPlans', 'goals.items']) docs[key].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const owners = new Set(result.entities.practiceSummaries.map(row => row.recordId));
+        docs['practice.reviewPlans'] = docs['practice.reviewPlans'].filter(plan => owners.has(plan.recordId));
+        return result;
+    }
+    function rememberMaterialized(state, snapshot, actual = unitsFrom(snapshot, state.preferences)) {
+        if (!state.preferences && state.materialized.preferences) actual.preferences = state.materialized.preferences;
+        state.materialized = actual;
+    }
+    function status(state) {
+        if (!state?.version) return { enabled: false, pending: 0, conflicts: [], blocked: [], spaceId: null };
+        assertState(state);
+        return { enabled: state.enabled, spaceId: state.spaceId, writerId: state.writerId, preferences: state.preferences,
+            pending: state.pending.length, blocked: Object.values(state.blocked || {}).map(op => ({ id: op.id, createdAt: op.createdAt,
+                count: op.changes.filter(change => change.key.startsWith('practice/') && !change.value.exists).length })),
+            conflicts: Object.entries(state.units).filter(([, unit]) => unit.conflict)
+                .map(([key, unit]) => ({ key, versions: copy(unit.heads) })) };
+    }
+    global.FolderSyncModel = Object.freeze({ FORMAT, VERSION, OPERATION_VERSION, STATE_KEY, RESET_KEY, STORES, DOCUMENT_KEYS,
+        copy, stable, equal, digest, safeJson, identifier, uuid, unitsFrom, newState, capture, captureWordReview, reviewChange, supersedesReview,
+        validateOperation, receive, resolve, toSnapshot, rememberMaterialized, status, assertState });
 })(typeof window !== 'undefined' ? window : globalThis);
 
 
@@ -4023,7 +4667,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             for (const key of Object.keys(value).sort()) {
                 const descriptor = Object.getOwnPropertyDescriptor(value, key);
                 if (!descriptor || descriptor.get || descriptor.set) throw validation(`Accessor property at ${path}.${key}`, { path });
-                result[key] = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                const normalized = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                if (key === '__proto__') {
+                    Object.defineProperty(result, key, { value: normalized, enumerable: true, configurable: true, writable: true });
+                } else {
+                    result[key] = normalized;
+                }
             }
             return result;
         } finally { ancestors.delete(value); }
@@ -4034,12 +4683,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringifyCanonical(value[key])}`).join(',')}}`;
     }
     function stableStringify(value) { return stableStringifyCanonical(canonicalizeJson(value)); }
-    function checksum(value) {
-        const input = stableStringify(value);
+    function checksumCanonical(value) {
+        const input = stableStringifyCanonical(value);
         let hash = 2166136261;
         for (let index = 0; index < input.length; index += 1) { hash ^= input.charCodeAt(index); hash = Math.imul(hash, 16777619); }
         return `fnv1a-${(hash >>> 0).toString(16).padStart(8, '0')}`;
     }
+    function checksum(value) { return checksumCanonical(canonicalizeJson(value)); }
     function legacyTimestamp(value) {
         if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return -Infinity;
         if (Number.isFinite(Number(value))) return Number(value);
@@ -4199,7 +4849,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (!Number.isSafeInteger(revision) || revision < 1 || revision >= Number.MAX_SAFE_INTEGER) throw validation(`Invalid revision for ${entry.logicalKey}`);
         const payload = { schemaVersion: entry.schemaVersion, revision, operationId: String(options.operationId || randomId('op')),
             updatedAt: options.updatedAt || nowIso(), state, data: normalized };
-        payload.checksum = checksum(payload.data);
+        // The payload was already validated and detached above. Avoid a
+        // second complete canonicalization inside the IDB transaction.
+        payload.checksum = checksumCanonical(payload.data);
         return Object.freeze(payload);
     }
     function validateEnvelope(entry, envelope) {
@@ -4224,7 +4876,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (envelope.state === 'present' && !entry.validate(data)) {
             throw corruption(`Invalid envelope data: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
-        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksum(data)) {
+        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksumCanonical(data)) {
             throw corruption(`Envelope checksum mismatch: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
         return envelope;
@@ -4294,7 +4946,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             operationId: spec.operationId,
             normalized: true
         });
-        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope: canonicalizeJson(envelope) });
+        // makeEnvelope owns the normalized journal and this metadata is
+        // generated here; IDB clones it before returning from put().
+        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope });
     }
 
     const ENTITY_REVISION_LOGICAL_KEY = 'system.entityRevisions';
@@ -4358,6 +5012,43 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         tx.objectStore(SYSTEM_STORE).put({ logicalKey: ENTITY_REVISION_LOGICAL_KEY, envelope: canonicalizeJson(envelope) });
     }
 
+    // Read the receipt, all record layers and deletion history in one transaction.
+    // A missing journal entry alone is never evidence of non-commit.
+    function readPracticeCommit(tx, recordId, opId, done, fail) {
+        const requests = [
+            tx.objectStore(SYSTEM_STORE).get('system.operationJournal'),
+            tx.objectStore(SYSTEM_STORE).get(ENTITY_REVISION_LOGICAL_KEY),
+            ...ENTITY_STORES.map(store => tx.objectStore(store).get(recordId))
+        ];
+        let remaining = requests.length;
+        for (const request of requests) {
+            request.onerror = () => fail(request.error || new Error('Commit reconciliation read failed'));
+            request.onsuccess = () => {
+                if (--remaining) return;
+                try {
+                    const journalRow = requests[0].result;
+                    if (journalRow && !validateEnvelope(lookupEntry('system.operationJournal'), journalRow.envelope)) {
+                        throw corruption('Invalid operation journal');
+                    }
+                    const journal = readJournal(journalRow);
+                    const revisions = readEntityRevisionState(requests[1].result || null);
+                    const rows = requests.slice(2).map(request => request.result || null);
+                    rows.forEach((row, i) => { if (row) validateEntityRow(ENTITY_STORES[i], row); });
+                    const layers = Object.fromEntries(ENTITY_STORES.map((store, i) => [store, rows[i] ? [clone(rows[i].data)] : []]));
+                    const detail = layers.practiceDetails[0];
+                    const sameOperation = detail?.operationId === opId
+                        || rows.filter(Boolean).every(row => row.operationId === opId);
+                    const committed = rows.every(Boolean) && sameOperation;
+                    const absent = rows.every((row, i) => !row
+                        && trackedEntityRevision(revisions, ENTITY_STORES[i], recordId, row) === 0);
+                    done({ verified: true, operation: committed ? 'committed'
+                        : absent && !journal[opId] ? 'not-committed' : 'unconfirmed',
+                    operationId: opId, recordId, layers });
+                } catch (error) { fail(error); }
+            };
+        }
+    }
+
     class IndexedDBDriver {
         constructor(indexedDBApi, options) {
             this.indexedDB = indexedDBApi;
@@ -4419,7 +5110,22 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 const request = tx.objectStore(store).get(logicalKey);
                 request.onsuccess = () => done(request.result ? request.result.envelope : null);
                 request.onerror = () => fail(request.error || new Error(`Read failed: ${logicalKey}`));
-            });
+            }, false, true);
+        }
+        readEnvelopes(keys) {
+            const stores = [...new Set(keys.map(storeFor))];
+            return this._transaction(stores, 'readonly', 'read documents', (tx, done, fail) => {
+                const rows = {};
+                let remaining = keys.length;
+                for (const key of keys) {
+                    const request = tx.objectStore(storeFor(key)).get(key);
+                    request.onsuccess = () => {
+                        rows[key] = request.result?.envelope ?? null;
+                        if (!--remaining) done(rows);
+                    };
+                    request.onerror = () => fail(request.error || new Error(`Read failed: ${key}`));
+                }
+            }, false, true);
         }
         readEntity(store, recordId) {
             return this._transaction([store], 'readonly', `read ${store}/${recordId}`, (tx, done, fail) => {
@@ -4447,33 +5153,30 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const stores = Array.isArray(options.stores) && options.stores.length
                 ? Array.from(new Set(options.stores.map((store) => entityStore(store))))
                 : ENTITY_STORES.slice();
-            const requested = recordIds === null || recordIds === undefined
-                ? null
-                : new Set((Array.isArray(recordIds) ? recordIds : [recordIds])
-                    .map((value) => String(value || ''))
-                    .filter(Boolean));
+            // Match getAll's primary-key order for both full and selective reads.
+            const keys = recordIds == null ? null : Array.from(new Set(
+                (Array.isArray(recordIds) ? recordIds : [recordIds]).map(id => String(id || '')).filter(Boolean)
+            )).sort();
             return this._transaction(stores, 'readonly', 'read practice snapshot', (tx, done, fail) => {
-                const result = Object.fromEntries(stores.map((store) => [store, []]));
-                let remaining = stores.length;
-                const finishStore = (store, rows) => {
-                    result[store] = (rows || []).filter((row) => !requested || requested.has(String(row && row.recordId || '')));
-                    remaining -= 1;
-                    if (!remaining) done(result);
-                };
+                const result = Object.fromEntries(stores.map(store => [store, []]));
+                done(result); // Resolved only after the transaction completes.
                 for (const store of stores) {
                     const objectStore = tx.objectStore(store);
-                    const request = requested && requested.size === 1
-                        ? objectStore.get(Array.from(requested)[0])
-                        : objectStore.getAll();
-                    request.onsuccess = () => {
-                        const rows = requested && requested.size === 1
-                            ? (request.result ? [request.result] : [])
-                            : request.result;
-                        finishStore(store, rows);
-                    };
-                    request.onerror = () => fail(request.error || new Error(`Practice snapshot read failed: ${store}`));
+                    if (keys === null) {
+                        const request = objectStore.getAll();
+                        request.onsuccess = () => { result[store] = request.result; };
+                        request.onerror = () => fail(request.error);
+                        continue;
+                    }
+                    for (const key of keys) {
+                        const request = objectStore.get(key);
+                        request.onsuccess = () => {
+                            if (request.result) result[store].push(request.result);
+                        };
+                        request.onerror = () => fail(request.error);
+                    }
                 }
-            });
+            }, false, true);
         }
         listEntities(store) {
             return this._transaction([store], 'readonly', `list ${store}`, (tx, done, fail) => {
@@ -4482,13 +5185,29 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 request.onerror = () => fail(request.error || new Error('Entity list failed'));
             }, false, true);
         }
+        readPracticeCommit(recordId, opId) {
+            return this._transaction([SYSTEM_STORE, ...ENTITY_STORES], 'readonly', 'reconcile practice commit',
+                (tx, done, fail) => readPracticeCommit(tx, recordId, opId, done, fail));
+        }
         atomic(spec) {
             return this._transaction(spec.stores, 'readwrite', `mutation ${spec.operationId}`, (tx, done, fail) => {
+                const guardedApply = (journalRow) => {
+                    const apply = () => {
+                        try { spec.apply(tx, journalRow, readJournal(journalRow), done, fail); }
+                        catch (error) { fail(error); }
+                    };
+                    if (!folderSyncModel() || spec.resetAllowed) { apply(); return; }
+                    const barrier = tx.objectStore(SYSTEM_STORE).get(folderSyncModel().RESET_KEY);
+                    barrier.onerror = () => fail(barrier.error);
+                    barrier.onsuccess = () => {
+                        if (barrier.result) fail(validation('本机正在清理数据，请等待清理完成后重新打开网页'));
+                        else apply();
+                    };
+                };
+                if (spec.journal === false) { guardedApply(null); return; }
                 const journalRequest = tx.objectStore(SYSTEM_STORE).get('system.operationJournal');
                 journalRequest.onerror = () => fail(journalRequest.error || new Error('Journal read failed'));
-                journalRequest.onsuccess = () => {
-                    try { spec.apply(tx, journalRequest.result || null, readJournal(journalRequest.result), done, fail); } catch (error) { fail(error); }
-                };
+                journalRequest.onsuccess = () => guardedApply(journalRequest.result || null);
             }, true);
         }
         exportSnapshot(envelopeKeys) {
@@ -4595,6 +5314,68 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return receipt;
     }
 
+    function folderSyncModel() { return global.FolderSyncModel || null; }
+    function syncStores(stores, capture = true) { return folderSyncModel() && capture ? STORE_NAMES.slice() : stores; }
+    function readSyncSnapshot(tx, complete, fail) {
+        const model = folderSyncModel();
+        const keys = model.DOCUMENT_KEYS.concat(['vocab.readingVocabWords', 'vocab.readingBookshelfExams']);
+        const snapshot = { documents: {}, revisions: {}, entities: {} };
+        const reads = keys.map(logicalKey => ({ logicalKey,
+            request: tx.objectStore(storeFor(logicalKey)).get(logicalKey) }))
+            .concat(ENTITY_STORES.map(store => ({ store, request: tx.objectStore(store).getAll() })));
+        let remaining = reads.length;
+        for (const read of reads) {
+            read.request.onerror = () => fail(read.request.error || validation('同步快照读取失败'));
+            read.request.onsuccess = () => {
+                try {
+                    if (read.logicalKey) {
+                        const entry = lookupEntry(read.logicalKey), row = read.request.result;
+                        if (row && !validateEnvelope(entry, row.envelope)) throw corruption('Invalid sync source: ' + read.logicalKey);
+                        snapshot.documents[read.logicalKey] = row?.envelope.state === 'present' ? clone(row.envelope.data) : entry.defaultValue();
+                        snapshot.revisions[read.logicalKey] = row?.envelope.revision || 0;
+                    } else {
+                        snapshot.entities[read.store] = (read.request.result || []).map(row => {
+                            validateEntityRow(read.store, row);
+                            return clone(row);
+                        });
+                    }
+                    if (!--remaining) complete(snapshot);
+                } catch (error) { fail(error); }
+            };
+        }
+    }
+    function putSyncState(tx, previous, data, opId) {
+        const key = folderSyncModel().STATE_KEY;
+        const envelope = makeEnvelope(lookupEntry(key), data, {
+            revision: incrementCounter(previous?.envelope?.revision || 0, key), operationId: opId, normalized: true
+        });
+        tx.objectStore(SYSTEM_STORE).put({ logicalKey: key, envelope });
+    }
+    function captureFolderSync(tx, opId, relevant, complete, fail, review) {
+        const model = folderSyncModel();
+        if (!model || !relevant) { complete(); return; }
+        const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
+        request.onerror = () => fail(request.error || validation('同步队列读取失败'));
+        request.onsuccess = () => {
+            try {
+                const row = request.result;
+                if (!row?.envelope?.data?.enabled) { complete(); return; }
+                if (!validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                if (review && model.captureWordReview(row.envelope.data, review, opId)) {
+                    putSyncState(tx, row, row.envelope.data, opId);
+                    complete(); return;
+                }
+                readSyncSnapshot(tx, snapshot => {
+                    try {
+                        const state = model.capture(row.envelope.data, snapshot, opId);
+                        putSyncState(tx, row, state, opId);
+                        complete();
+                    } catch (error) { fail(error instanceof AppDataError ? error : validation(error.message)); }
+                }, fail);
+            } catch (error) { fail(error); }
+        };
+    }
+
     class DataKernel {
         constructor(options = {}) {
             this.driver = null;
@@ -4692,7 +5473,23 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         async read(logicalKey, options = {}) {
             const entry = lookupEntry(logicalKey); const envelope = await this.getEnvelope(logicalKey);
             const data = !envelope || envelope.state === 'cleared' ? entry.defaultValue() : envelope.data;
-            return options.withMeta ? { data: clone(data), envelope: envelope ? clone(envelope) : null } : clone(data);
+            // Each IndexedDB request owns its result. Only the metadata view needs
+            // a separate data copy so editing it cannot mutate envelope.data.
+            return options.withMeta ? { data: clone(data), envelope } : data;
+        }
+        async readDocuments(logicalKeys) {
+            this._assertReady();
+            const keys = [...new Set(logicalKeys)];
+            if (!keys.length) return {};
+            try {
+                const rows = await this.driver.readEnvelopes(keys);
+                return Object.fromEntries(keys.map((key) => {
+                    const entry = lookupEntry(key);
+                    const envelope = rows[key];
+                    if (envelope && !validateEnvelope(entry, envelope)) throw corruption(`Invalid envelope: ${key}`, { logicalKey: key });
+                    return [key, envelope?.state === 'present' ? envelope.data : entry.defaultValue()];
+                }));
+            } catch (error) { if (error instanceof AppDataError) throw error; throw this._latch(error); }
         }
         async getEntityRevisionEpochs() {
             const envelope = await this.getEnvelope(ENTITY_REVISION_LOGICAL_KEY);
@@ -4722,7 +5519,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const prepared = changes.map((change, index) => {
                 if (!change || typeof change !== 'object' || Array.isArray(change)) throw validation(`Invalid mutation change at index ${index}`);
                 const logicalKey = String(change.logicalKey || ''); const entry = lookupEntry(logicalKey);
-                if (logicalKey === 'system.operationJournal' || logicalKey === 'system.readingViewToken' || logicalKey === ENTITY_REVISION_LOGICAL_KEY) {
+                if (logicalKey === 'system.operationJournal' || logicalKey === 'system.readingViewToken'
+                    || logicalKey === ENTITY_REVISION_LOGICAL_KEY || logicalKey === folderSyncModel()?.STATE_KEY) {
                     throw validation(`${logicalKey} is managed by DataKernel`);
                 }
                 if (seen.has(logicalKey)) throw validation(`Duplicate mutation key: ${logicalKey}`); seen.add(logicalKey);
@@ -4735,20 +5533,52 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             });
             const warnings = options.warnings === undefined ? [] : canonicalizeJson(options.warnings, '$.warnings');
             if (!Array.isArray(warnings) || warnings.some((item) => typeof item !== 'string')) throw validation('warnings must be an array of strings');
-            const fingerprint = requestFingerprint(options, {
+            const revisionChecks = Object.entries(options.expectedDocumentRevisions || {}).map(([logicalKey, revision]) => ({
+                logicalKey, expected: expectedRevision(revision, logicalKey)
+            }));
+            const journal = options.journal !== false;
+            if (!journal && (prepared.length !== 1 || prepared[0].logicalKey !== 'vocab.studySessions'
+                || prepared[0].expectedRevision === null || options.uncommittedPractice)) {
+                throw validation('Only a guarded vocabulary checkpoint can skip the operation journal');
+            }
+            const fingerprint = journal ? requestFingerprint(options, {
                 changes: prepared.map((item) => ({ logicalKey: item.logicalKey, state: item.state, data: item.data, expectedRevision: item.expectedRevision })),
+                ...(revisionChecks.length ? { revisionChecks } : {}),
                 warnings
-            }, warnings);
-            return { operationId: opId, changes: prepared, pending: [], warnings, fingerprint, stores: Array.from(new Set([SYSTEM_STORE].concat(prepared.map((item) => storeFor(item.logicalKey))))) };
+            }, warnings) : null;
+            const captureSync = prepared.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey));
+            const stores = Array.from(new Set([SYSTEM_STORE].concat([...prepared, ...revisionChecks].map(item => storeFor(item.logicalKey)))));
+            return { operationId: opId, changes: prepared, revisionChecks, pending: [], warnings, fingerprint, journal, captureSync, stores: syncStores(stores, captureSync) };
+        }
+        async getPracticeCommitState(recordId, opId) {
+            this._assertReady();
+            if (!String(recordId || '').trim()) throw validation('Commit reconciliation requires recordId');
+            return this.driver.readPracticeCommit(String(recordId), operationId(opId));
         }
         async mutate(changes, options = {}) {
             this._assertReady(); const spec = this._documentSpec(changes, options);
+            const guard = options.uncommittedPractice;
+            if (guard) {
+                if (!String(guard.recordId || '').trim()) throw validation('Commit fence requires recordId');
+                operationId(guard.operationId);
+                spec.fingerprint = checksum({ fingerprint: spec.fingerprint, uncommittedPractice: guard });
+                spec.stores = Array.from(new Set([...spec.stores, ...ENTITY_STORES]));
+            }
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
-                    const replay = journalResult(journal, spec); if (replay) { done(replay); return; }
+                    const replay = spec.journal ? journalResult(journal, spec) : null; if (replay) { done(replay); return; }
+                    const applyChanges = () => {
                     const reads = spec.changes.map((change) => ({ change, request: tx.objectStore(storeFor(change.logicalKey)).get(change.logicalKey) }));
-                    let remaining = reads.length;
+                    const checks = spec.revisionChecks.map(({ logicalKey, expected }) => ({
+                        logicalKey, expected, request: tx.objectStore(storeFor(logicalKey)).get(logicalKey)
+                    }));
+                    let remaining = reads.length + checks.length;
                     const finish = () => {
+                        for (const { logicalKey, expected, request } of checks) {
+                            if ((request.result?.envelope.revision ?? 0) !== expected) {
+                                throw new AppDataError('CONFLICT', `Revision conflict for ${logicalKey}`);
+                            }
+                        }
                         const revisions = {};
                         for (const item of reads) {
                             const current = item.request.result ? item.request.result.envelope : null;
@@ -4765,11 +5595,20 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                         }
                         invalidateReadingView(tx, spec.changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, spec.warnings, []);
-                        putJournal(tx, journalRow, journal, spec, receipt);
-                        done(receipt);
+                        if (spec.journal) putJournal(tx, journalRow, journal, spec, receipt);
+                        captureFolderSync(tx, spec.operationId, spec.captureSync, () => done(receipt), fail, options.folderSyncReview);
                     };
                     if (!remaining) { finish(); return; }
-                    for (const item of reads) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    for (const item of [...reads, ...checks]) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    };
+                    if (!guard) { applyChanges(); return; }
+                    readPracticeCommit(tx, String(guard.recordId), guard.operationId, state => {
+                        if (state.operation !== 'not-committed') {
+                            fail(new AppDataError('CONFLICT', 'Practice completion changed during recovery'));
+                        } else {
+                            try { applyChanges(); } catch (error) { fail(error); }
+                        }
+                    }, fail);
                 } }));
                 const targets = spec.changes.filter((change) => change.entry.owner !== 'backups' && (change.entry.classification === 'authoritative' || change.entry.classification === 'preference')).map((change) => ({ logicalKey: change.logicalKey, state: change.state, owner: change.entry.owner, classification: change.entry.classification }));
                 this._notifyCommitted(targets, receipt); return receipt;
@@ -4874,7 +5713,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 pending: [],
                 fingerprint: requestFingerprint(options, { operations: items,
                     ...(documents.length ? { documents: documents.map(({ entry, ...item }) => item) } : {}), warnings }, warnings),
-                stores: Array.from(new Set([SYSTEM_STORE].concat(items.map((item) => item.store), documents.map(item => storeFor(item.logicalKey)))))
+                stores: syncStores(Array.from(new Set([SYSTEM_STORE].concat(items.map((item) => item.store), documents.map(item => storeFor(item.logicalKey))))))
             };
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
@@ -4958,7 +5797,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                             invalidateReadingView(tx, documents, spec.operationId);
                             const receipt = receiptFor(spec.operationId, revisions, warnings, []);
                             putJournal(tx, journalRow, journal, spec, receipt);
-                            done(receipt);
+                            captureFolderSync(tx, spec.operationId, true, () => done(receipt), fail);
                         };
                         for (const read of reads.concat(documentReads)) {
                             read.request.onerror = () => fail(read.request.error || new Error('Entity mutation read failed'));
@@ -5189,7 +6028,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                         invalidateReadingView(tx, changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, warnings, []);
                         putJournal(tx, journalRow, resetJournal ? {} : journal, spec, receipt);
-                        done(receipt);
+                        captureFolderSync(tx, spec.operationId, Object.keys(entityRows).length > 0
+                            || changes.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey)),
+                            () => done(receipt), fail);
                     };
                     let remaining = reads.length;
                     for (const read of reads) {
@@ -5205,6 +6046,137 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 return receipt;
             }
             catch (error) { if (error instanceof AppDataError && (error.code === 'VALIDATION' || error.code === 'CONFLICT' || error.code === 'CORRUPT_RECORD')) throw error; throw this._latch(error); }
+        }
+        async folderSyncAction(action, input = {}, project = null) {
+            this._assertReady();
+            const model = folderSyncModel();
+            if (!model) throw validation('同步模块未加载，请更新所有网页文件');
+            if (['status', 'pending', 'known'].includes(action)) {
+                const state = await this.read(model.STATE_KEY);
+                if (action === 'status') return { result: model.status(state) };
+                if (state.version) model.assertState(state);
+                return { result: action === 'pending' ? (state.pending || []) : (state.seen || {}) };
+            }
+            const command = canonicalizeJson(input);
+            const opId = randomId('folder-sync-' + action);
+            const stateOnly = action === 'ack' || action === 'disconnect';
+            const spec = { operationId: opId, stores: stateOnly ? [SYSTEM_STORE] : STORE_NAMES.slice(),
+                resetAllowed: action === 'ack' || action === 'receive' };
+            const targets = [];
+            let result;
+            const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, _journalRow, _journal, done, fail) => {
+                const reject = error => fail(error instanceof AppDataError ? error : validation(error.message || String(error)));
+                const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
+                request.onerror = () => reject(request.error || validation('同步状态读取失败'));
+                request.onsuccess = () => {
+                    try {
+                        const row = request.result;
+                        if (row && !validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                        let state = clone(row?.envelope?.data || {});
+                        function finish(revisions = {}) {
+                            putSyncState(tx, row, state, opId);
+                            result = model.status(state);
+                            done(receiptFor(opId, revisions, [], []));
+                        }
+                        if (stateOnly) {
+                            model.assertState(state);
+                            if (action === 'disconnect') state.enabled = false;
+                            else {
+                                const ids = new Set(command.ids || []);
+                                state.pending = state.pending.filter(item => !ids.has(item.id));
+                            }
+                            finish(); return;
+                        }
+                        readSyncSnapshot(tx, original => {
+                            try {
+                                let apply = false;
+                                if (action === 'connect') {
+                                    if (state.enabled && state.spaceId !== command.spaceId) throw validation('请先断开当前数据空间');
+                                    if (state.pending?.length && state.spaceId !== command.spaceId) {
+                                        throw validation('原空间仍有未写入的学习记录，请重新连接原文件夹并先同步');
+                                    }
+                                    if (state.spaceId !== command.spaceId || !state.version) state = model.newState(command.spaceId, command.preferences === true);
+                                    state.enabled = true;
+                                    model.capture(state, original, opId);
+                                } else {
+                                    model.assertState(state);
+                                    if (action === 'preferences') {
+                                        state.preferences = command.enabled === true;
+                                        model.capture(state, original, opId);
+                                        apply = state.preferences;
+                                    } else {
+                                        if (!state.enabled) throw validation('同步已暂停');
+                                        // Reconcile any local write before observing incoming versions.
+                                        model.capture(state, original, opId);
+                                        if (action === 'receive') {
+                                            const received = model.receive(state, command.operation);
+                                            apply = !received.duplicate && !received.blocked;
+                                        }
+                                        else if (action === 'approveDelete') {
+                                            const operation = state.blocked?.[command.id];
+                                            if (!operation) throw validation('批量删除请求已变化，请刷新');
+                                            model.receive(state, operation, true); apply = true;
+                                        }
+                                        else if (action === 'resolve') { model.resolve(state, command.key, command.headId); apply = true; }
+                                        else throw validation('未知同步操作');
+                                    }
+                                }
+                                const revisions = {};
+                                if (apply) {
+                                    let next = model.toSnapshot(state, original);
+                                    if (project) next = project(next, original, opId);
+                                    const docs = [];
+                                    for (const [key, data] of Object.entries(next.documents)) {
+                                        if (model.equal(data, original.documents[key])) continue;
+                                        const entry = lookupEntry(key), normalized = canonicalizeJson(entry.normalize(data));
+                                        if (!entry.validate(normalized)) throw validation('同步文档格式无效：' + key);
+                                        const envelope = makeEnvelope(entry, normalized, { revision: incrementCounter(original.revisions[key] || 0, key), operationId: opId, normalized: true });
+                                        tx.objectStore(storeFor(key)).put({ logicalKey: key, envelope: canonicalizeJson(envelope) });
+                                        revisions[key] = envelope.revision; docs.push({ logicalKey: key });
+                                        targets.push({ logicalKey: key, owner: entry.owner, classification: entry.classification });
+                                    }
+                                    invalidateReadingView(tx, docs, opId);
+                                    const revisionRequest = tx.objectStore(SYSTEM_STORE).get(ENTITY_REVISION_LOGICAL_KEY);
+                                    revisionRequest.onerror = () => reject(revisionRequest.error);
+                                    revisionRequest.onsuccess = () => {
+                                        try {
+                                            const tracked = readEntityRevisionState(revisionRequest.result || null);
+                                            let changed = false;
+                                            for (const store of ENTITY_STORES) {
+                                                const previous = new Map(original.entities[store].map(item => [item.recordId, item]));
+                                                const incoming = new Map(next.entities[store].map(item => [item.recordId, item]));
+                                                let affected = false;
+                                                for (const id of new Set([...previous.keys(), ...incoming.keys()])) {
+                                                    const old = previous.get(id), value = incoming.get(id);
+                                                    if (old && value && model.equal(old.data, value.data)) continue;
+                                                    const revision = incrementCounter(trackedEntityRevision(tracked, store, id, old), store + '/' + id);
+                                                    if (!value) tx.objectStore(store).delete(id);
+                                                    else {
+                                                        assertEntityIdentity(store, id, value.data);
+                                                        tx.objectStore(store).put({ recordId: id, revision, operationId: opId, updatedAt: nowIso(),
+                                                            data: canonicalizeJson(value.data), checksum: checksum(value.data) });
+                                                    }
+                                                    trackEntityRevision(tracked, store, id, revision);
+                                                    revisions[store + '/' + id] = revision;
+                                                    targets.push({ store, recordId: id, type: value ? 'put' : 'delete' });
+                                                    affected = changed = true;
+                                                }
+                                                if (affected) bumpEntityEpoch(tracked, store);
+                                            }
+                                            if (changed) putEntityRevisionState(tx, revisionRequest.result || null, tracked, opId);
+                                            invalidateReadingView(tx, docs, opId);
+                                            model.rememberMaterialized(state, next);
+                                            finish(revisions);
+                                        } catch (error) { reject(error); }
+                                    };
+                                } else finish(revisions);
+                            } catch (error) { reject(error); }
+                        }, reject);
+                    } catch (error) { reject(error); }
+                };
+            } }));
+            if (targets.length) this._notifyCommitted(targets.concat({ logicalKey: model.STATE_KEY, syncOrigin: true }), receipt);
+            return { ...receipt, result: clone(result) };
         }
         status() { return Object.freeze({ state: this.state, backend: this.backend, failure: this.failure ? this.failure.message : null }); }
     }
@@ -5356,6 +6328,18 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             repetitions,
             intraCycles
         };
+    }
+
+    // Only scheduling data matters when checking whether a card is still current.
+    function reviewVersion(word) {
+        const count = (value, fallback = 0) => Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+        const date = (value) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : null;
+        const ease = Number.isFinite(word.easeFactor)
+            ? Math.min(SM2_CONSTANTS.MAX_EASE_FACTOR, Math.max(SM2_CONSTANTS.MIN_EASE_FACTOR, word.easeFactor)) : null;
+        return JSON.stringify([
+            ease, count(word.interval, 1), count(word.repetitions), count(word.intraCycles),
+            count(Number(word.correctCount)), date(word.lastReviewed), date(word.nextReview)
+        ]);
     }
 
     /**
@@ -5555,6 +6539,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         calculateNextReview,
         scheduleAfterResult,
         normalizeWord,
+        reviewVersion,
         setInitialEaseFactor,
         adjustIntraCycleEF,
 
@@ -6095,6 +7080,30 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     function collect(snapshot, command) {
+        const next = writable(snapshot);
+        collectInto(next, command);
+        return finish(next);
+    }
+
+    function collectBatch(snapshot, command) {
+        if (!Array.isArray(command.words) || !command.words.length) fail('Expected highlighted words');
+        const article = articleId(command.source, command.article.examId);
+        const existing = new Set(snapshot.reading.associations
+            .filter(row => row.articleId === article).map(row => row.termId));
+        const next = writable(snapshot);
+        let added = 0;
+        for (const value of command.words) {
+            const id = termId(value);
+            if (existing.has(id)) continue;
+            existing.add(id);
+            collectInto(next, { source: command.source, article: command.article, at: command.at,
+                word: { word: value, meaning: '待补充释义' }, manual: true });
+            added++;
+        }
+        return { snapshot: finish(next), added };
+    }
+
+    function collectInto(next, command) {
         object(command, 'collect command');
         const at = timestamp(command.at);
         const input = object(command.word, 'word');
@@ -6109,7 +7118,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         if (own(command, 'manual') && typeof command.manual !== 'boolean') fail('manual must be boolean');
         const manual = own(command, 'manual') ? command.manual : !selection;
         if (!manual && !selection) fail('Collection requires a manual association or selected occurrence');
-        const next = writable(snapshot);
         const article = ensureArticle(next, command, at);
         const termKey = termId(input.word);
         let term = next.reading.terms.find((row) => row.id === termKey);
@@ -6142,7 +7150,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 occurrence.updatedAt = at > occurrence.updatedAt ? at : occurrence.updatedAt;
             }
         }
-        return finish(next);
     }
 
     function recordVisit(snapshot, command) {
@@ -6433,7 +7440,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
 
     const model = Object.freeze({
-        SCHEMA_VERSION, READING_LIST_ID, normalizeTerm, sourceId, articleId, contentRef, termId, occurrenceId,
+        collectBatch, SCHEMA_VERSION, READING_LIST_ID, normalizeTerm, sourceId, articleId, contentRef, termId, occurrenceId,
         createSnapshot, validate, collect, recordVisit, removeOccurrence, removeArticleTerm,
         clearArticle, deleteCanonicalTerm, merge, query, toPlainText, listVisits, serialize, deserialize
     });
@@ -6853,6 +7860,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     } = internals;
     const kernel = new DataKernel();
     const importPlans = new Map();
+    const VOCAB_STUDY_SESSIONS_KEY = 'vocab.studySessions';
+    const VOCAB_REVIEW_FIELDS = new Set(['easeFactor', 'interval', 'repetitions', 'intraCycles', 'correctCount', 'lastReviewed', 'nextReview', 'box']);
     const RECOVERY_KEYS = Object.freeze({
         activeSession: 'recovery.activeSessions',
         draft: 'recovery.drafts',
@@ -6864,7 +7873,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         theme: 'theme', browse: 'browse', timer: 'timer', suite: 'suite', candidateCode: 'candidateCode',
         resourceBasePrefix: 'resourceBasePrefix', onboarding: 'onboarding', readingDisplay: 'readingDisplay',
         threeBackground: 'threeBackground', themePortal: 'themePortal', practiceWidget: 'practiceWidget',
-        practiceDashboard: 'practiceDashboard',
+        practiceDashboard: 'practiceDashboard', vocabShortcuts: 'vocabShortcuts',
         consent: 'consent', logConfig: 'logConfig'
     });
     const PRACTICE_ENTITY_STORES = Object.freeze(['practiceSummaries', 'practiceDetails', 'practiceAnnotations']);
@@ -6943,11 +7952,6 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             throw new AppDataError('VALIDATION', `${label} must be JSON-serializable`, { cause: error && error.message });
         }
     }
-    function operationId(command, prefix, semanticPayload = command) {
-        const id = command && command.operationId ? String(command.operationId) : randomId(prefix);
-        jsonValue(semanticPayload, `${prefix} payload`);
-        return id;
-    }
     function mutationOptions(command, prefix, semanticPayload, extra = {}) {
         const source = asObject(command);
         const payload = jsonValue(semanticPayload, `${prefix} payload`);
@@ -6956,7 +7960,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             intent.expectedRevision = source.expectedRevision;
         }
         return Object.assign({}, extra, {
-            operationId: operationId(source, prefix, payload),
+            operationId: source.operationId ? String(source.operationId) : randomId(prefix),
             intent
         });
     }
@@ -7397,7 +8401,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return first === undefined ? {} : clone(first);
     }
 
-    const SUMMARY_FIELDS = new Set(['id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
+    const SUMMARY_FIELDS = new Set(['browseScore', 'id', 'sessionId', 'examId', 'title', 'type', 'mode', 'timestamp', 'completedAt', 'date', 'startTime', 'endTime', 'duration', 'totalQuestions', 'correctAnswers', 'accuracy', 'percentage', 'score', 'questionTypeErrorCounts', 'dataSource', 'metadata', 'suite', 'suiteEntrySummaries', 'readingAnalytics', 'readingTimingSummary']);
     const ANNOTATION_FIELDS = new Set(['markedQuestions', 'highlights', 'notes', 'noteOutlines', 'noteText', 'scrollY', 'interactions', 'annotations']);
 
     function withoutRawData(value) {
@@ -7426,7 +8430,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             if (ANNOTATION_FIELDS.has(key)) annotations[key] = withoutRawData(value);
             else if (key === 'suiteEntries') detail.suiteEntries = asArray(value).map((entry) => {
                 const next = Object.assign({}, asObject(entry));
-                const replaySource = Object.assign({}, asObject(next.rawData), asObject(next.realData));
+                const rawReplay = asObject(next.rawData);
+                const replaySource = Object.assign({}, asObject(rawReplay.realData), rawReplay, asObject(next.realData));
                 for (const replayKey of [
                     'answers', 'correctAnswerMap', 'answerComparison', 'answerDetails', 'scoreInfo', 'questionTypePerformance', 'readingTiming',
                     'startTime', 'startedAt', 'endTime', 'completedAt', 'timestamp', 'date',
@@ -7510,7 +8515,10 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return result;
     }
 
-    function projectDetail(record) { return joinPracticeRecord(splitPracticeRecord(record).summary, splitPracticeRecord(record).detail, null, 'detail'); }
+    function projectDetail(record) {
+        const { summary, detail } = splitPracticeRecord(record);
+        return joinPracticeRecord(summary, detail, null, 'detail');
+    }
 
     // “什么算真实练习记录”只有一份定义（js/data/practiceRecordSource.js）。
     // 这里必须硬性依赖而不是本地兜底：曾经投影器与 js/main.js 各写一套判定，
@@ -7784,15 +8792,29 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return new Date(leftIso).getTime() >= new Date(rightIso).getTime() ? leftIso : rightIso;
     }
 
-    function computeAchievementProgress(records, manual, existing) {
-        const items = asArray(records).filter(isRealPracticeRecord).map(canonicalizeRecord)
-            .map((record, index) => ({
+    async function computeAchievementProgress(records, manual, existing) {
+        const items = [];
+        const now = () => global.performance?.now ? global.performance.now() : Date.now();
+        let sliceStart = now();
+        for (const source of asArray(records)) {
+            if (!isRealPracticeRecord(source)) continue;
+            const record = canonicalizeRecord(source);
+            items.push({
                 record,
-                index,
+                index: items.length,
+                accuracy: accuracyRatio(record),
                 unlockedAt: validIso(record.completedAt || record.timestamp),
                 time: new Date(record.completedAt || record.timestamp).getTime()
-            }))
-            .sort((left, right) => {
+            });
+            // The checked snapshot is complete and no IDB transaction is
+            // open. Yield between bounded slices, then publish one result.
+            if (now() - sliceStart >= 6) {
+                if (global.scheduler?.yield) await global.scheduler.yield();
+                else await new Promise(resolve => global.setTimeout(resolve, 0));
+                sliceStart = now();
+            }
+        }
+        items.sort((left, right) => {
                 const leftTime = Number.isFinite(left.time) ? left.time : Number.MAX_SAFE_INTEGER;
                 const rightTime = Number.isFinite(right.time) ? right.time : Number.MAX_SAFE_INTEGER;
                 return leftTime - rightTime || left.index - right.index;
@@ -7826,7 +8848,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         let speedCount = 0;
         for (let index = 0; index < items.length; index += 1) {
             const item = items[index];
-            const accuracy = accuracyRatio(item.record);
+            const accuracy = item.accuracy;
             const duration = durationSeconds(item.record);
             cumulativeDuration += duration;
             cumulativeAccuracy += accuracy;
@@ -8049,7 +9071,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     function rememberOperationFailure(error, attempted, receipt) {
         if (!error || (typeof error !== 'object' && typeof error !== 'function')) return;
         try {
-            const operation = receipt?.committed === true ? 'committed' : !attempted ? 'not-committed'
+            const operation = error.code === 'SUITE_COMMIT_UNCONFIRMED' ? 'unconfirmed'
+                : receipt?.committed === true ? 'committed' : !attempted ? 'not-committed'
                 : error instanceof AppDataError && error.details?.reason !== 'timeout' ? 'not-committed' : 'unconfirmed';
             operationFailures.set(error, operation);
         } catch (_) { /* Unknown is safer than changing the business failure. */ }
@@ -8059,12 +9082,43 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             ? operationFailures.get(error) || 'unconfirmed' : 'unconfirmed';
     }
 
+    async function suiteCommitState(recordId, operationId) {
+        await ready;
+        const state = await kernel.getPracticeCommitState(recordId, operationId);
+        const record = state.operation === 'committed'
+            ? await joinedPractice(recordId, 'full', state.layers) : null;
+        return { verified: true, operation: state.operation, operationId, record };
+    }
+
+    async function recentPracticeInsights(summaries, requestedLimit) {
+        const limit = Math.max(1, Math.min(50, Number(requestedLimit) || 10));
+        const recent = summaries.slice()
+            .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
+                .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
+            .slice(0, limit);
+        return Promise.all(recent.map(async (summary) => {
+            if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
+            const detail = await kernel.readEntity('practiceDetails', summary.id);
+            return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
+                questionTypeErrorCounts: questionTypeErrorCounts(detail)
+            }), 'practice insight'));
+        }));
+    }
+
     const practice = Object.freeze({
+        async getSuiteCommitState(recordId, operationId) { return suiteCommitState(recordId, operationId); },
+        async recoverSuiteFinalization(command) { return recoverSuiteFinalization(command); },
         async list(options = {}) {
             await ready;
             const projection = String(options.projection || 'full').toLowerCase();
             if (projection === 'light' || projection === 'summary') {
-                return (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                const summaries = (await resolveBrowseSummaries(await kernel.listEntities('practiceSummaries'))).map(withCurrentExamIds);
+                if (!(Number(options.insightLimit) > 0)) return summaries;
+                // Dashboard facts and recent insights share one checked summary
+                // read. Never accept a caller-supplied authoritative snapshot.
+                const insights = new Map((await recentPracticeInsights(summaries, options.insightLimit))
+                    .map(record => [String(record.id), record]));
+                return summaries.map(record => insights.get(String(record.id)) || record);
             }
             const stores = projection === 'detail' || projection === 'medium'
                 ? ['practiceSummaries', 'practiceDetails']
@@ -8132,7 +9186,20 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 children.delete(recordId);
                 attempted = true;
                 receipt = await retryMergeConflict(command, async () => {
+                    if (mutation.operationId === `practice-suite:${recordId}:finalize`) {
+                        const state = await suiteCommitState(recordId, mutation.operationId);
+                        if (state.operation === 'committed') {
+                            return { committed: true, operationId: mutation.operationId, reconciled: true };
+                        }
+                        if (state.operation !== 'not-committed') {
+                            throw new AppDataError('SUITE_COMMIT_UNCONFIRMED', 'The original suite outcome requires reconciliation');
+                        }
+                    }
                     const existing = await practiceLayersForUpsert(recordId);
+                    if (mutation.operationId === `practice-suite:${recordId}:finalize`
+                        && Object.values(existing).some(Boolean)) {
+                        throw new AppDataError('CONFLICT', 'Suite completion appeared after reconciliation');
+                    }
                     const deletes = Array.from(children).flatMap((id) => ['practiceSummaries', 'practiceDetails', 'practiceAnnotations'].map((store) => ({ type: 'delete', store, recordId: id })));
                     return kernel.mutateEntities(deletes.concat(practiceUpserts(recordId, layers, existing)),
                         { ...mutation, documentChanges: [await reviewPlanChange(layers, input, existing, Array.from(children)), ...await sealReadingTiming(input, recordId, existing.detail?.data, children)] });
@@ -8288,19 +9355,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         },
         async listInsights(options = {}) {
             await ready;
-            const limit = Math.max(1, Math.min(50, Number(options.limit) || 10));
-            const summaries = (await kernel.listEntities('practiceSummaries'))
-                .slice()
-                .sort((left, right) => String(right.date || right.completedAt || right.timestamp || '')
-                    .localeCompare(String(left.date || left.completedAt || left.timestamp || '')))
-                .slice(0, limit);
-            return Promise.all(summaries.map(async (summary) => {
-                if (Object.keys(asObject(summary.questionTypeErrorCounts)).length) return withCurrentExamIds(clone(summary));
-                const detail = await kernel.readEntity('practiceDetails', summary.id);
-                return withCurrentExamIds(jsonValue(Object.assign({}, clone(summary), {
-                    questionTypeErrorCounts: questionTypeErrorCounts(detail)
-                }), 'practice insight'));
-            }));
+            return recentPracticeInsights(await kernel.listEntities('practiceSummaries'), options.limit);
         },
         async getStats() { await ready; return computeStats(await kernel.listEntities('practiceSummaries')); },
         projectLight,
@@ -8466,8 +9521,23 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             receipt = await enqueueRecoveryMutation(key, () => retryMergeConflict(options, async () => {
                 const current = await readCollectionMeta(key);
                 const index = current.items.findIndex((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) === id);
+                const previous = index >= 0 ? current.items[index] : null;
+                const suite = kind === 'activeSession' && item.schema === 'suite-session-v2';
+                if (suite && previous && (Number(item.revision) <= Number(previous.revision)
+                    || (previous.finalizeRecord && (item.status !== 'finalizing'
+                        || ['finalizeRecord', 'results', 'draftsByExam', 'sequence', 'finalizeOperationId',
+                            'finalizeSubmissionId', 'finalizeRecoveryVersion'].some(field =>
+                            checksum(previous[field] ?? null) !== checksum(item[field] ?? null)))))) {
+                    // A late checkpoint must not replace an accepted or repaired submission.
+                    if (checksum({ ...item, updatedAt: null }) !== checksum({ ...previous, updatedAt: null })) {
+                        throw new AppDataError('CONFLICT', 'Suite recovery has advanced');
+                    }
+                }
                 if (index >= 0) current.items[index] = item; else current.items.push(item);
-                return kernel.mutate([{ logicalKey: key, data: current.items, expectedRevision: current.revision }], mutation);
+                return kernel.mutate([{ logicalKey: key, data: current.items, expectedRevision: current.revision }], {
+                    ...mutation,
+                    ...(suite ? { uncommittedPractice: { recordId: id, operationId: `practice-suite:${id}:finalize` } } : {})
+                });
             }));
             const committedItem = (await kernel.read(key))
                 .find((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) === id);
@@ -8484,8 +9554,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const mutation = optionsMutationOptions(options, `recovery-${kind}-discard`, { id: String(id) });
         return enqueueRecoveryMutation(key, () => retryMergeConflict(options, async () => {
             const current = await readCollectionMeta(key);
+            const previous = current.items.find(entry => idOf(entry, ['id', 'sessionId', 'recordId']) === String(id));
             const next = current.items.filter((entry) => idOf(entry, ['id', 'sessionId', 'recordId']) !== String(id));
-            return kernel.mutate([{ logicalKey: key, data: next, expectedRevision: current.revision }], mutation);
+            return kernel.mutate([{ logicalKey: key, data: next, expectedRevision: current.revision }], {
+                ...mutation,
+                ...(options.requireUncommitted && previous?.schema === 'suite-session-v2'
+                    ? { uncommittedPractice: { recordId: String(id), operationId: `practice-suite:${id}:finalize` } } : {})
+            });
         }));
     }
     async function clearRecovery(kind, options = {}) {
@@ -8524,6 +9599,169 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             throw new AppDataError('VALIDATION', 'Reading timing totals, coverage or mapping regressed');
         }
     }
+    async function recoverSuiteFinalization(command) {
+        let outcome = 'unconfirmed';
+        const id = String(command?.sessionId || '');
+        const opId = String(command?.operationId || '');
+        try {
+            await ready;
+            if (!id || opId !== `practice-suite:${id}:finalize`) {
+                throw new AppDataError('VALIDATION', 'Original suite finalization identity is required');
+            }
+            const state = await suiteCommitState(id, opId);
+            outcome = state.operation;
+            if (outcome !== 'not-committed') return state;
+            const sessions = await readCollectionMeta(RECOVERY_KEYS.activeSession);
+            const session = sessions.items.find(item => item.id === id);
+            const reject = message => { throw new AppDataError('VALIDATION', message); };
+            if (!session || session.status !== 'finalizing' || session.schema !== 'suite-session-v2' || Number(session.version) !== 2
+                || session.finalizeOperationId !== opId) reject('A durable finalizing suite is required');
+            const record = clone(session.finalizeRecord);
+            const sequence = asArray(session.sequence);
+            const results = asArray(session.results);
+            const entries = asArray(record?.suiteEntries);
+            if (!record || record.id !== id || record.sessionId !== id || record.operationId !== opId
+                || record.metadata?.suiteSessionId !== id || !record.suiteMode || !sequence.length
+                || sequence.length !== results.length || sequence.length !== entries.length
+                || new Set(sequence.map(entry => entry.examId)).size !== sequence.length
+                || new Set(results.map(entry => entry.examId)).size !== results.length) {
+                reject('Invalid suite recovery identity or coverage');
+            }
+            if (session.finalizeSubmissionId && record.submissionId
+                && session.finalizeSubmissionId !== record.submissionId) reject('Submission identity mismatch');
+            if (command.submissionId && session.finalizeSubmissionId && command.submissionId !== session.finalizeSubmissionId) {
+                reject('Original submission identity changed');
+            }
+            const timing = await readCollectionMeta(RECOVERY_KEYS.readingTiming);
+            const seen = new Set();
+            const answers = {};
+            const comparison = {};
+            let correct = 0;
+            let total = 0;
+            for (let i = 0; i < sequence.length; i++) {
+                const source = sequence[i];
+                const entry = entries[i];
+                const result = results.find(item => item.examId === source.examId);
+                const draft = session.draftsByExam?.[source.examId];
+                if (!result || entry.examId !== source.examId || !result.answers || !result.answerComparison
+                    || checksum(entry.answers) !== checksum(result.answers)
+                    || checksum(entry.answerComparison) !== checksum(result.answerComparison)
+                    || checksum(entry.scoreInfo) !== checksum(result.scoreInfo)
+                    || entry.duration !== result.duration
+                    || (draft?.answers && checksum(draft.answers) !== checksum(result.answers))) {
+                    reject('Retained suite answers or score disagree');
+                }
+                for (const field of ['highlights', 'notes', 'noteOutlines', 'noteText', 'markedQuestions']) {
+                    const retained = draft?.[field] ?? result[field] ?? result.rawData?.[field];
+                    if (retained !== undefined && checksum(entry[field]) !== checksum(retained)) {
+                        reject('Retained suite annotations disagree');
+                    }
+                }
+                if (!Number.isSafeInteger(result.scoreInfo?.total) || result.scoreInfo.total <= 0
+                    || !Number.isSafeInteger(result.scoreInfo.correct) || result.scoreInfo.correct < 0
+                    || result.scoreInfo.correct > result.scoreInfo.total) reject('Invalid retained score');
+                correct += result.scoreInfo.correct;
+                total += result.scoreInfo.total;
+                Object.entries(result.answers).forEach(([key, value]) => { answers[`${source.examId}::${key}`] = value; });
+                Object.entries(result.answerComparison).forEach(([key, value]) => { comparison[`${source.examId}::${key}`] = value; });
+                const retainedTiming = [entry.readingTiming, result.readingTiming, draft?.readingTiming];
+                if (retainedTiming.every(value => value == null)) {
+                    // Legacy passages may predate Reading timing. A live row still
+                    // proves timing existed, so missing snapshots cannot bypass it.
+                    if (timing.items.some(row => row.snapshot?.parentAttemptId === id
+                        && (row.snapshot.examId === source.examId || row.snapshot.sequenceIndex === i))) {
+                        reject('Retained passage timing is missing');
+                    }
+                    continue;
+                }
+                const accepted = requireReadingTiming(entry.readingTiming);
+                const candidates = retainedTiming.filter(value => value != null).map(requireReadingTiming);
+                if (seen.has(accepted.attemptId) || accepted.parentAttemptId !== id || accepted.sequenceIndex !== i
+                    || accepted.examId !== source.examId) reject('Invalid retained passage identity');
+                seen.add(accepted.attemptId);
+                const provenance = [source.exam, source, entry.metadata, result.metadata, record.metadata]
+                    .filter(value => hasOwn(value, 'libraryConfigurationId'));
+                if (!provenance.length || provenance.some(value => value.libraryConfigurationId !== accepted.libraryConfigurationId)) {
+                    reject('Retained passage source mismatch');
+                }
+                const row = timing.items.find(item => item.id === accepted.attemptId);
+                if (!row || row.recordId || (row.finalizationOperationId && row.finalizationOperationId !== opId)) {
+                    throw new AppDataError('TIMING_FINALIZED', 'Timing is missing or belongs to another completion', {
+                        timingReason: row ? 'finalized-row-conflict' : 'missing-row'
+                    });
+                }
+                const saved = requireReadingTiming(row.snapshot);
+                for (const value of [saved, ...candidates]) {
+                    if (value.attemptId !== accepted.attemptId || value.parentAttemptId !== id || value.sequenceIndex !== i
+                        || !global.ReadingTiming.sameSource(value, accepted)) reject('Timing source or attempt mismatch');
+                    if (value.writer !== accepted.writer) throw new AppDataError('TIMING_STALE_WRITER', 'Another writer owns the retained timing', { timingReason: 'writer-mismatch' });
+                }
+                candidates.sort((a, b) => a.revision - b.revision);
+                const latest = candidates[candidates.length - 1];
+                if (saved.revision > latest.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Timing advanced after the accepted submission', { timingReason: 'stale-revision' });
+                for (const value of [saved, ...candidates]) {
+                    if (value.revision === latest.revision && checksum(value) !== checksum(latest)) {
+                        reject('Conflicting retained timing revision');
+                    }
+                    validateTimingAdvance(value, latest);
+                }
+                if (session.finalizeRecoveryVersion === 1) {
+                    if (row.finalizationOperationId !== opId || !accepted.frozen || checksum(saved) !== checksum(accepted)
+                        || checksum(latest) !== checksum(accepted)) {
+                        reject('Repaired finalization fence changed');
+                    }
+                    continue;
+                }
+                const frozen = { ...clone(latest), frozen: true, revision: latest.revision + 1 };
+                requireReadingTiming(frozen);
+                row.snapshot = frozen;
+                row.finalizationOperationId = opId;
+                row.updatedAt = nowIso();
+                entry.readingTiming = clone(frozen);
+                result.readingTiming = clone(frozen);
+                if (draft) draft.readingTiming = clone(frozen);
+            }
+            if (record.correctAnswers !== correct || record.totalQuestions !== total
+                || record.scoreInfo?.correct !== correct || record.scoreInfo?.total !== total
+                || !Number.isFinite(record.scoreInfo?.accuracy)
+                || Math.abs(record.scoreInfo.accuracy - correct / total) > 1e-9
+                || record.scoreInfo.percentage !== Math.round(correct / total * 100)
+                || checksum(record.answers) !== checksum(answers) || checksum(record.answerComparison) !== checksum(comparison)) {
+                reject('Retained aggregate does not match its passages');
+            }
+            if (session.finalizeRecoveryVersion !== 1) {
+                // Older snapshots omitted the receipt ID. A retransmission can
+                // supply it; host-only recovery never invents a substitute ID.
+                session.finalizeSubmissionId = session.finalizeSubmissionId || command.submissionId || null;
+                if (session.finalizeSubmissionId) record.submissionId = session.finalizeSubmissionId;
+                session.finalizeRecord = record;
+                session.finalizeRecoveryVersion = 1;
+                session.revision = (Number(session.revision) || 0) + 1;
+                session.lastUpdate = Date.now();
+                session.updatedAt = nowIso();
+                // Both documents and the absence of the original completion are
+                // checked inside one transaction. A late commit or writer wins
+                // by invalidating this fence, never by losing its data.
+                await kernel.mutate([
+                    { logicalKey: RECOVERY_KEYS.activeSession, data: sessions.items, expectedRevision: sessions.revision },
+                    { logicalKey: RECOVERY_KEYS.readingTiming, data: timing.items, expectedRevision: timing.revision }
+                ], { operationId: `suite-repair:${id}:${session.revision}`,
+                    uncommittedPractice: { recordId: id, operationId: opId } });
+            }
+            return { verified: true, operation: 'not-committed', operationId: opId,
+                prepared: true, session: clone(session), record: clone(session.finalizeRecord) };
+        } catch (error) {
+            if (id && opId === `practice-suite:${id}:finalize`) {
+                try {
+                    const latest = await suiteCommitState(id, opId);
+                    if (latest.operation === 'committed') return latest;
+                    outcome = latest.operation;
+                } catch (_) { outcome = 'unconfirmed'; }
+            }
+            operationFailures.set(error, outcome);
+            throw error;
+        }
+    }
     async function mutateReadingTiming(value, acquire, savedSnapshot = null) {
         await ready;
         const snapshot = requireReadingTiming(value);
@@ -8536,7 +9774,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const current = await readCollectionMeta(key);
             const index = current.items.findIndex(item => item.id === snapshot.attemptId);
             const previous = index >= 0 ? current.items[index] : null;
-            if (previous?.recordId) throw new AppDataError('TIMING_FINALIZED', 'Reading timing is already submitted');
+            if (previous?.recordId || previous?.finalizationOperationId) {
+                throw new AppDataError('TIMING_FINALIZED', 'Reading timing is sealed for submission', { timingReason: 'finalized-row-conflict' });
+            }
             if (previous && !global.ReadingTiming.sameSource(previous.snapshot, snapshot)) {
                 throw new AppDataError('VALIDATION', 'Reading timing source mismatch');
             }
@@ -8547,7 +9787,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 // Only the current writer's newer cumulative snapshot may advance it.
                 if (saved?.writer === next.writer && saved.revision >= next.revision) {
                     if (saved.revision === next.revision && checksum(saved) !== checksum(next)) {
-                        throw new AppDataError('VALIDATION', 'Conflicting Reading timing draft revision');
+                        throw new AppDataError('VALIDATION', 'Conflicting Reading timing draft revision', { timingReason: 'snapshot-mismatch' });
                     }
                     validateTimingAdvance(next, saved);
                     next = clone(saved);
@@ -8557,12 +9797,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 if (!next.partialReasons.includes('recovery-tail')) next.partialReasons.push('recovery-tail');
             } else if (!acquire) {
                 if (!previous || previous.snapshot.writer !== snapshot.writer) {
-                    throw new AppDataError('TIMING_STALE_WRITER', 'Reading timing writer has changed');
+                    throw new AppDataError('TIMING_STALE_WRITER', 'Reading timing writer has changed', {
+                        timingReason: previous ? 'writer-mismatch' : 'missing-row'
+                    });
                 }
                 const before = requireReadingTiming(previous.snapshot);
-                if (snapshot.revision < before.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Stale Reading timing snapshot');
+                if (snapshot.revision < before.revision) throw new AppDataError('TIMING_STALE_REVISION', 'Stale Reading timing snapshot', { timingReason: 'stale-revision' });
                 if (snapshot.revision === before.revision) {
-                    if (checksum(snapshot) !== checksum(before)) throw new AppDataError('VALIDATION', 'Conflicting Reading timing revision');
+                    if (checksum(snapshot) !== checksum(before)) throw new AppDataError('VALIDATION', 'Conflicting Reading timing revision', { timingReason: 'snapshot-mismatch' });
                     return clone(previous);
                 }
                 validateTimingAdvance(before, snapshot);
@@ -8580,7 +9822,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const savedValues = [existing, ...asArray(existing?.suiteEntries)].map(value => global.ReadingTiming?.extract(value)).filter(Boolean);
         for (const saved of savedValues) {
             if (!values.some(value => checksum(value) === checksum(saved))) {
-                throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable');
+                throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable', { timingReason: 'finalized-row-conflict' });
             }
         }
         if (!values.length) return [];
@@ -8592,12 +9834,17 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             // Imported/historical records have no live writer to seal.
             if (!item) continue;
             if (item.recordId === recordId) {
-                if (checksum(item.snapshot) !== checksum(value)) throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable');
+                if (checksum(item.snapshot) !== checksum(value)) throw new AppDataError('TIMING_FINALIZED', 'Submitted Reading timing is immutable', { timingReason: 'finalized-row-conflict' });
                 continue;
             }
-            if ((item.recordId && !consumedChildren.has(item.recordId)) || item.snapshot.writer !== value.writer || !value.frozen
-                || checksum(item.snapshot) !== checksum(value)) {
-                throw new AppDataError('TIMING_STALE_WRITER', 'Submitted Reading timing does not match its saved writer');
+            // Report the first failed invariant in this order, retaining the
+            // legacy public code and the historical missing-row bypass above.
+            const timingReason = item.recordId && !consumedChildren.has(item.recordId) ? 'finalized-row-conflict'
+                : item.snapshot.writer !== value.writer ? 'writer-mismatch'
+                : !value.frozen ? 'not-frozen'
+                : checksum(item.snapshot) !== checksum(value) ? 'snapshot-mismatch' : null;
+            if (timingReason) {
+                throw new AppDataError('TIMING_STALE_WRITER', 'Submitted Reading timing does not match its saved writer', { timingReason });
             }
             item.recordId = recordId;
             item.updatedAt = nowIso();
@@ -8902,7 +10149,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             .filter((entry) => entry.export === true && isImportableEntry(entry))
             .map((entry) => entry.logicalKey);
         const missingKeys = parsed.scope === 'full'
-            ? exportableKeys.filter((key) => !Object.prototype.hasOwnProperty.call(envelopes, key))
+            ? exportableKeys.filter((key) => key !== VOCAB_STUDY_SESSIONS_KEY && !hasOwn(envelopes, key))
             : [];
         const degraded = parsed.scope === 'full' && (missingKeys.length || ignoredKeys.length);
         return {
@@ -9224,6 +10471,14 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         const policy = entry.import;
         if (policy === 'merge-by-id') return mergeCollection(existing, incoming, entry.logicalKey);
         if (policy === 'patch') {
+            if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) {
+                // An older backup must not replace a local round or reopen one that ended here.
+                const local = asObject(existing);
+                const recovered = Object.entries(asObject(incoming))
+                    .filter(([listId]) => !hasOwn(local, listId))
+                    .map(([listId, value]) => [listId, { id: randomId('study-import'), checkpoint: asObject(value).checkpoint ?? null }]);
+                return { ...local, ...Object.fromEntries(recovered) };
+            }
             if (entry.logicalKey === 'vocab.lists') {
                 return mergeVocabListPhonetics(existing, incoming);
             }
@@ -9300,6 +10555,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         // envelopes mean catalog defaults, represented here as explicit clears.
         if (replaceDocuments && parsed.scope === 'full') {
             for (const entry of catalog.list().filter((candidate) => candidate.export === true && isImportableEntry(candidate))) {
+                if (entry.logicalKey === VOCAB_STUDY_SESSIONS_KEY) continue;
                 if (Object.prototype.hasOwnProperty.call(snapshot.envelopes, entry.logicalKey)) continue;
                 snapshot.envelopes[entry.logicalKey] = internals.makeEnvelope(entry, null, {
                     state: 'cleared',
@@ -9310,6 +10566,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             }
         }
 
+        if (replaceDocuments || options.applyClears === true) {
+            await prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
+        }
         await prepareReadingImport(parsed, snapshot, revisionToken, keys, clearedKeys, replaceDocuments);
 
         // Any successful practice import installs all three stores together. Merge
@@ -9740,6 +10999,66 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return enqueueVocabMutation(() => retryMergeConflict(options, task));
     }
 
+    async function prepareStudySessionReplacement(snapshot, revisionToken, keys, clearedKeys, replaceDocuments) {
+        const envelopes = snapshot.envelopes;
+        const replaces = (key) => envelopes[key] && (replaceDocuments || envelopes[key].state === 'cleared');
+        const replacesSessions = replaces(VOCAB_STUDY_SESSIONS_KEY);
+        const incoming = envelopes[VOCAB_STUDY_SESSIONS_KEY];
+        const replacesDefault = replaces('vocab.words');
+        const replacesNamed = replaces('vocab.lists');
+        if (!replacesSessions && !replacesDefault && !replacesNamed) return;
+
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        if (!hasOwn(revisionToken.documents, VOCAB_STUDY_SESSIONS_KEY)) {
+            revisionToken.documents[VOCAB_STUDY_SESSIONS_KEY] = metaRevision(current);
+        }
+        const sessions = { ...asObject(current.data) };
+        const imported = asObject(incoming?.data);
+        const affected = new Set(replacesSessions ? [...Object.keys(sessions), ...Object.keys(imported)] : []);
+        if (replacesDefault) affected.add('default');
+        if (replacesNamed) {
+            const named = await kernel.read('vocab.lists');
+            for (const id of [...Object.keys(named), ...Object.keys(asObject(envelopes['vocab.lists'].data)), ...Object.keys(sessions)]) {
+                if (id !== 'default') affected.add(id);
+            }
+        }
+        const replacements = Array.from(affected, (listId) => {
+            const checkpoint = replacesSessions ? (asObject(imported[listId]).checkpoint ?? null) : null;
+            if (sessions[listId]?.checkpoint && !checkpoint && !clearedKeys.includes(VOCAB_STUDY_SESSIONS_KEY)) {
+                clearedKeys.push(VOCAB_STUDY_SESSIONS_KEY);
+            }
+            return [listId, { id: randomId('study-restore'), checkpoint }];
+        });
+        const next = { ...sessions, ...imported, ...Object.fromEntries(replacements) };
+        envelopes[VOCAB_STUDY_SESSIONS_KEY] = internals.makeEnvelope(catalog.get(VOCAB_STUDY_SESSIONS_KEY), next, {
+            operationId: randomId('study-restore')
+        });
+        if (!keys.includes(VOCAB_STUDY_SESSIONS_KEY)) keys.push(VOCAB_STUDY_SESSIONS_KEY);
+    }
+
+    async function studySessionChange(listId, update, id) {
+        const current = await kernel.read(VOCAB_STUDY_SESSIONS_KEY, { withMeta: true });
+        const sessions = asObject(current.data);
+        const currentId = sessions[listId]?.id ?? null;
+        if (hasOwn(update, 'previousId') && currentId !== update.previousId && currentId !== id) {
+            throw new AppDataError('CONFLICT', '学习进度已在其他页面更新');
+        }
+        if (update.checkpoint !== null) assertObject(update.checkpoint, 'Vocabulary checkpoint must be an object');
+        return {
+            logicalKey: VOCAB_STUDY_SESSIONS_KEY,
+            data: { ...sessions, [listId]: { id, checkpoint: update.checkpoint } },
+            expectedRevision: metaRevision(current),
+            previouslyCommitted: currentId === id
+        };
+    }
+
+    function checkStudyWord(word, observed) {
+        if (!word || String(word.word || '').trim() !== observed.word
+            || global.VocabScheduler.reviewVersion(word) !== observed.reviewVersion) {
+            throw new AppDataError('CONFLICT', '这个单词的复习进度已更新');
+        }
+    }
+
     const READING_STATE_KEY = 'vocab.readingState';
     const READING_DOCUMENT_KEYS = ['vocab.words', 'vocab.lists', READING_STATE_KEY,
         'vocab.readingVocabWords', 'vocab.readingBookshelfExams'];
@@ -9987,7 +11306,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         return retryVocabMutation(options, async () => {
             const current = initial || await readReadingDocuments();
             initial = null;
-            assertFreshReadingIntent(current, type, command, observed);
+            if (type === 'collectBatch') {
+                if (!Array.isArray(command.words) || !command.words.length) throw new AppDataError('VALIDATION', 'Expected highlighted words');
+                for (const word of command.words) {
+                    assertFreshReadingIntent(current, 'collect', { ...command, word: { word } }, observed);
+                }
+            } else assertFreshReadingIntent(current, type, command, observed);
             const model = readingModel(); let next = current.snapshot;
             const state = clone(current.state); const tombstones = state.tombstones;
             if (typeof command.at !== 'string' || !Number.isFinite(Date.parse(command.at))
@@ -10000,7 +11324,13 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             state.clockAt = command.at;
             const stamp = { at: command.at, revision: current.revision + 1 };
             const mark = (table, id) => { tombstones[table][id] = stamp; };
-            if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
+            let addedCount;
+            if (type === 'collectBatch') {
+                const batch = model.collectBatch(next, command);
+                addedCount = batch.added;
+                if (!addedCount) return { saved: true, addedCount: 0 };
+                next = model.recordVisit(batch.snapshot, command);
+            } else if (type === 'collect') next = model.recordVisit(model.collect(next, command), command);
             else if (type === 'recordVisit') next = model.recordVisit(next, command);
             else if (type === 'removeOccurrence') { next = model.removeOccurrence(next, command); mark('occurrences', command.occurrenceId); }
             else if (type === 'removeArticleTerm') {
@@ -10035,6 +11365,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             const receipt = await kernel.mutate(readingChanges(current, next, state, { visitOnly: type === 'recordVisit' }), mutation);
             if (!receipt || receipt.committed !== true) throw new AppDataError('BACKEND_UNAVAILABLE', 'Reading save was not acknowledged');
             // A replay may acknowledge an earlier operation; return current durable data.
+            if (type === 'collectBatch') return { saved: true, addedCount };
             const committed = await readReadingDocuments({ includeMirrors: false });
             if (type === 'collect') {
                 const articleId = model.articleId(command.source, command.article.examId);
@@ -10462,6 +11793,46 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                 return Object.assign({}, receipt, { listId, words: clone(words), updatedCount });
             });
         },
+        async getStudySession(listId) {
+            await ready;
+            await vocabMutationTail;
+            const sessions = await kernel.read(VOCAB_STUDY_SESSIONS_KEY);
+            return hasOwn(sessions, listId) ? clone(sessions[listId]) : null;
+        },
+        async getStudyProgress(listId) {
+            await ready;
+            const wordsKey = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+            const documents = await kernel.readDocuments([wordsKey, 'vocab.userConfig', VOCAB_STUDY_SESSIONS_KEY]);
+            const list = listId === 'default' ? documents[wordsKey] : documents[wordsKey][listId];
+            return {
+                config: { ...documents['vocab.userConfig'], activeListId: listId },
+                words: Array.isArray(list) ? list : asArray(list?.words),
+                checkpoint: documents[VOCAB_STUDY_SESSIONS_KEY][listId]?.checkpoint ?? null
+            };
+        },
+        async saveStudySession(command, options = {}) {
+            await ready; assertObject(command, 'vocab.saveStudySession requires a command');
+            const listId = String(command.listId || 'default');
+            // The slot already fences retries of ordinary card progress. Retain
+            // journal replay when a caller supplies an explicit idempotency key.
+            const mutation = options.operationId ? optionsMutationOptions(options, 'vocab-study-session', command)
+                : { operationId: randomId('vocab-study-session'), journal: false };
+            return retryVocabMutation(options, async () => {
+                const change = await studySessionChange(listId, command, mutation.operationId);
+                let expectedDocumentRevisions;
+                if (command.observedWord && !change.previouslyCommitted) {
+                    const key = listId === 'default' ? 'vocab.words' : 'vocab.lists';
+                    const observed = command.observedWord;
+                    const current = await kernel.read(key, { withMeta: true });
+                    const list = listId === 'default' ? current.data : current.data[listId];
+                    const words = Array.isArray(list) ? list : asArray(list?.words);
+                    checkStudyWord(words.find((word) => idOf(word, ['id', 'word', 'key']) === observed.id), observed);
+                    expectedDocumentRevisions = { [key]: metaRevision(current) };
+                }
+                const receipt = await kernel.mutate([change], { ...mutation, expectedDocumentRevisions });
+                return { ...receipt, studySessionId: mutation.operationId };
+            });
+        },
         async patchWord(command, options = {}) {
             await ready; assertObject(command, 'vocab.patchWord requires a command');
             const listId = String(command.listId || 'default'); const wordId = String(command.wordId || command.id || '');
@@ -10488,6 +11859,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     ? asArray(current.data)
                     : (Array.isArray(collectionValue) ? collectionValue : asArray(collection.words));
                 const index = list.findIndex((word) => idOf(word, ['id', 'word', 'key']) === wordId);
+                const studyChange = command.studySession
+                    ? await studySessionChange(listId, command.studySession, mutation.operationId) : null;
+                if (command.studySession?.observedWord && !studyChange.previouslyCommitted) {
+                    checkStudyWord(list[index], command.studySession.observedWord);
+                }
                 if (index < 0) throw new AppDataError('VALIDATION', `Unknown vocab word: ${wordId}`);
                 const updated = Object.assign({}, list[index], normalizedPatch, { id: list[index].id || wordId, updatedAt: nowIso() });
                 const next = list.slice(); next[index] = updated;
@@ -10496,12 +11872,23 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     : Object.assign({}, collections, {
                         [listId]: Object.assign({}, collection, { id: listId, words: next, updatedAt: nowIso() })
                     });
-                const receipt = await mutateVocabDocuments([{
+                const changes = [{
                     logicalKey,
                     data,
                     expectedRevision: options.expectedRevision ?? (current.envelope ? Number(current.envelope.revision) : 0)
-                }], mutation);
-                return Object.assign({}, receipt, { word: clone(updated) });
+                }];
+                if (studyChange) changes.push(studyChange);
+                const reviewOnly = studyChange && list[index].id === wordId
+                    && (listId === 'default' || (collection.id === listId && Array.isArray(collection.words)))
+                    && Object.keys(normalizedPatch).every(key => VOCAB_REVIEW_FIELDS.has(key));
+                // Scheduling fields leave reading associations and vocabulary membership intact.
+                const uniqueWord = reviewOnly && !list.some((word, position) => position !== index
+                    && word?.id === updated.id && word.word === updated.word);
+                const receipt = uniqueWord
+                    ? await kernel.mutate(changes, { ...mutation, folderSyncReview: { listId, word: updated } })
+                    : await mutateVocabDocuments(changes, mutation);
+                return Object.assign({}, receipt, { word: clone(updated) },
+                    command.studySession ? { studySessionId: mutation.operationId } : {});
             });
         },
         async replaceProgress(command, options = {}) {
@@ -10533,6 +11920,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     lists[listId] = Object.assign({}, existingList, { id: listId, words: committedWords });
                     changes.push({ logicalKey: 'vocab.lists', data: lists, expectedRevision: listsMeta.envelope ? listsMeta.envelope.revision : 0 });
                 }
+                changes.push(await studySessionChange(listId, { checkpoint: command.checkpoint ?? null }, mutation.operationId));
                 const receipt = await mutateVocabDocuments(changes, mutation);
                 return Object.assign({}, receipt, { listId, words: clone(committedWords) });
             });
@@ -10634,6 +12022,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     const preferences = Object.freeze({
         setReadingFavorite,
         async getAll() { return readPreferences(); },
+        async getVocabShortcuts() { return clone((await readPreferences())[PREFERENCE_FIELDS.vocabShortcuts] ?? null); },
+        async setVocabShortcuts(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.vocabShortcuts, value, options); },
         async getTheme() { return (await readPreferences())[PREFERENCE_FIELDS.theme] ?? null; }, async setTheme(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.theme, value, options); },
         async getBrowse() { return clone((await readPreferences())[PREFERENCE_FIELDS.browse] ?? null); }, async setBrowse(value, options) { await ready; return writePreference(PREFERENCE_FIELDS.browse, value, options); }, async patchBrowse(value, options) { return patchPreference(PREFERENCE_FIELDS.browse, value, options); },
         async getTimer(scope) { const timer = clone((await readPreferences())[PREFERENCE_FIELDS.timer] ?? {}); return scope ? clone(timer[String(scope)] ?? null) : timer; }, async setTimer(scope, value, options) { return patchPreference(PREFERENCE_FIELDS.timer, { [String(scope)]: clone(value) }, options); },
@@ -10692,7 +12082,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
                     kernel.read('achievements.manual'),
                     kernel.read('achievements.progress', { withMeta: true })
                 ]);
-                const projected = asObject(computeAchievementProgress(summaries, manual, current.data));
+                const projected = asObject(await computeAchievementProgress(summaries, manual, current.data));
                 if (checksum(projected) !== checksum(asObject(current.data))) {
                     await kernel.mutate([{
                         logicalKey: 'achievements.progress',
@@ -11096,7 +12486,47 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         else if (typeof global.setTimeout === 'function') global.setTimeout(run, 5000);
     }).catch(() => {});
 
-    const AppData = { practice, settings, library, recovery, backups, vocab, preferences, goals, achievements };
+    function projectFolderSync(next, original, opId) {
+        const model = global.FolderSyncModel;
+        const readingChanged = !model.equal(next.documents[READING_STATE_KEY], original.documents[READING_STATE_KEY]);
+        const wordsChanged = ['vocab.words', 'vocab.lists'].some(key => !model.equal(next.documents[key], original.documents[key]));
+        if (readingChanged || wordsChanged) {
+            const state = normalizeReadingState(next.documents[READING_STATE_KEY]);
+            const snapshot = readingModel().createSnapshot({ words: next.documents['vocab.words'],
+                lists: next.documents['vocab.lists'], reading: state.reading });
+            if (readingChanged) {
+                state.generation = opId;
+                state.allowDefaultWordSeed = false;
+                for (const [table, rows] of Object.entries(state.tombstones)) {
+                    for (const stamp of table === 'all' ? (rows ? [rows] : []) : Object.values(rows)) {
+                        stamp.revision = (original.revisions[READING_STATE_KEY] || 0) + 1;
+                    }
+                }
+                next.documents[READING_STATE_KEY] = state;
+            }
+            const mirrors = readingProjection(snapshot);
+            next.documents['vocab.readingVocabWords'] = mirrors.words;
+            next.documents['vocab.readingBookshelfExams'] = mirrors.bookshelf;
+        }
+        return next;
+    }
+    const folderSync = Object.freeze({
+        async status() { await ready; return (await kernel.folderSyncAction('status')).result; },
+        async pending() { await ready; return (await kernel.folderSyncAction('pending')).result; },
+        async known() { await ready; return (await kernel.folderSyncAction('known')).result; },
+        async connect(spaceId, options = {}) {
+            await ready;
+            await backups.create({ type: 'pre-folder-sync' });
+            return kernel.folderSyncAction('connect', { spaceId, preferences: options.preferences === true });
+        },
+        async disconnect() { await ready; return kernel.folderSyncAction('disconnect'); },
+        async acknowledge(ids) { await ready; return kernel.folderSyncAction('ack', { ids }); },
+        async receive(operation) { await ready; return kernel.folderSyncAction('receive', { operation }, projectFolderSync); },
+        async resolve(key, headId) { await ready; return kernel.folderSyncAction('resolve', { key, headId }, projectFolderSync); },
+        async approveDelete(id) { await ready; return kernel.folderSyncAction('approveDelete', { id }, projectFolderSync); },
+        async setPreferences(enabled) { await ready; return kernel.folderSyncAction('preferences', { enabled }, projectFolderSync); }
+    });
+    const AppData = { practice, settings, library, recovery, backups, vocab, preferences, goals, achievements, folderSync };
     Object.defineProperties(AppData, {
         ready: { value: ready, enumerable: false },
         getOperationFailureState: { value: getOperationFailureState, enumerable: false },
@@ -11109,6 +12539,565 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     }
     if (!Reflect.deleteProperty(global, '__AppDataV2Catalog')) {
         throw new Error('AppData v2 failed to close its catalog bootstrap channel');
+    }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===== js/services/syncFolderAdapter.js ===== */
+/* Local directory transport. OneDrive itself transports these files between computers. */
+(function installSyncFolderAdapter(global) {
+    'use strict';
+    const model = global.FolderSyncModel;
+    const DB = 'IELTSAtlasExternalBackupV2', STORE = 'binding', KEY = 'onedrive-static-sync-binding-v1';
+    const MAX_BYTES = 32 * 1024 * 1024;
+    const REVIEW_CACHE_MS = 30000;
+    const REVIEW_RECHECK_LIMIT = 32;
+    const cache = new Map();
+    const fileSignature = file => file.lastModified + ':' + file.size;
+    const remember = (path, signature) => cache.set(path, { signature, readAt: Date.now() });
+    function supported() { return global.isSecureContext !== false && typeof global.showDirectoryPicker === 'function' && !!global.navigator?.locks; }
+    function pick() {
+        if (!supported()) throw new Error('请使用桌面 Chrome / Edge；若直接打开文件不支持，请通过固定 localhost 地址打开');
+        // Invoke before awaiting anything: directory selection needs the original click activation.
+        return global.showDirectoryPicker({ id: 'ielts-atlas-onedrive-sync', mode: 'readwrite', startIn: 'documents' });
+    }
+    async function binding(value) {
+        const db = await new Promise((resolve, reject) => {
+            const request = global.indexedDB.open(DB, 1);
+            request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE); };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        try {
+            return await new Promise((resolve, reject) => {
+                const write = value !== undefined;
+                const tx = db.transaction(STORE, write ? 'readwrite' : 'readonly');
+                const store = tx.objectStore(STORE);
+                const request = write ? (value === null ? store.delete(KEY) : store.put(value, KEY)) : store.get(KEY);
+                tx.oncomplete = () => resolve(write ? value : request.result || null);
+                tx.onerror = tx.onabort = () => reject(tx.error || new Error('同步文件夹绑定保存失败'));
+            });
+        } finally { db.close(); }
+    }
+    async function resetBarrier(active) {
+        const db = await new Promise((resolve, reject) => {
+            const request = global.indexedDB.open('IELTSAtlasDataV2');
+            let absent = false;
+            request.onupgradeneeded = () => { absent = true; request.transaction.abort(); };
+            request.onerror = () => absent ? resolve(null) : reject(request.error);
+            request.onsuccess = () => resolve(request.result);
+        });
+        if (!db) return { enabled: false, pending: 0 };
+        try {
+            if (!db.objectStoreNames.contains('system')) return { enabled: false, pending: 0 };
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction('system', 'readwrite');
+                const store = tx.objectStore('system');
+                const request = store.get(model.STATE_KEY);
+                if (active) {
+                    request.onsuccess = () => {
+                        if (request.result?.envelope?.data?.enabled || request.result?.envelope?.data?.pending?.length) {
+                            store.put({ logicalKey: model.RESET_KEY, active: true });
+                        }
+                    };
+                } else store.delete(model.RESET_KEY);
+                tx.oncomplete = () => {
+                    const state = request.result?.envelope?.data;
+                    try {
+                        if (active && request.result) model.assertState(state);
+                        resolve(active && state ? model.status(state) : { enabled: false, pending: 0 });
+                    }
+                    catch (error) { reject(error); }
+                };
+                tx.onabort = tx.onerror = () => reject(tx.error || new Error('无法建立数据清理屏障'));
+            });
+        } finally { db.close(); }
+    }
+    function requestPermission(handle) {
+        if (!handle?.requestPermission) return Promise.resolve('denied');
+        return handle.requestPermission({ mode: 'readwrite' });
+    }
+    async function permission(handle) {
+        if (!handle?.queryPermission) return 'denied';
+        return handle.queryPermission({ mode: 'readwrite' });
+    }
+    async function parseFile(file) {
+        if (!file.size || file.size > MAX_BYTES) throw new Error('同步文件为空或超过 32 MB，请保留文件并检查');
+        const text = await file.text();
+        let value;
+        try { value = JSON.parse(text); } catch (_) { throw new Error('同步文件尚未完整下载或 JSON 损坏，将自动重试'); }
+        model.safeJson(value);
+        return value;
+    }
+    async function readJson(dir, name) {
+        const handle = await dir.getFileHandle(name, { create: false });
+        return parseFile(await handle.getFile());
+    }
+    async function readOperationFile(file) {
+        const envelope = await parseFile(file);
+        if (envelope.format !== model.FORMAT + '-file' || envelope.version !== envelope.operation?.version) {
+            throw new Error('同步日志格式不兼容，请更新两台电脑上的项目');
+        }
+        model.validateOperation(envelope.operation);
+        if (envelope.sha256 !== model.digest(envelope.operation)) throw new Error('同步日志摘要校验失败');
+        return envelope;
+    }
+    async function writeJson(dir, name, value, expectedHash) {
+        const text = JSON.stringify(value);
+        if (new TextEncoder().encode(text).length > MAX_BYTES) throw new Error('单条同步操作超过 32 MB，已保留待发送队列');
+        const marker = name === 'workspace.json';
+        if (marker) {
+            try {
+                await dir.getFileHandle(name);
+                throw new Error('同步空间已出现，请重新连接；不会覆盖原有空间');
+            } catch (error) { if (error.name !== 'NotFoundError') throw error; }
+        }
+        const file = await dir.getFileHandle(name, { create: true });
+        const writer = await file.createWritable({ mode: 'exclusive' });
+        try {
+            if (marker && (await file.getFile()).size) throw new Error('同步空间已出现，请重新连接；不会覆盖原有空间');
+            if (expectedHash !== undefined) {
+                const current = await file.getFile();
+                const actual = current.size ? (await readOperationFile(current)).sha256 : null;
+                if (actual !== expectedHash) throw new Error('同步文件已变化，稍后会重试');
+            }
+            await writer.write(text); await writer.close();
+        }
+        catch (error) { try { await writer.abort(); } catch (_) { /* already closed */ } throw error; }
+        const storedFile = await file.getFile();
+        const stored = await parseFile(storedFile);
+        if (!model.equal(stored, value)) throw new Error('同步文件回读校验失败，稍后会重试');
+        return fileSignature(storedFile);
+    }
+    function assertWorkspace(value, expected) {
+        if (!value || value.format !== model.FORMAT || value.version !== model.VERSION || !model.identifier(value.spaceId)) {
+            throw new Error('空间标记不完整或格式不兼容，请等待下载并确认所有电脑使用同版本静态版。原有空间会保留。');
+        }
+        if (expected && value.spaceId !== expected) throw new Error('文件夹的数据空间标识已改变，请重新连接；本机记录仍然保留');
+        return value;
+    }
+    async function openWorkspace(selected, confirmCreate = () => false) {
+        const found = async dir => {
+            try { return assertWorkspace(await readJson(dir, 'workspace.json')); }
+            catch (error) { if (error.name !== 'NotFoundError') throw error; return null; }
+        };
+        const direct = await found(selected);
+        if (direct) return { directory: selected, spaceId: direct.spaceId, name: selected.name, existing: true };
+        let child;
+        try { child = await selected.getDirectoryHandle('user-data'); }
+        catch (error) { if (error.name !== 'NotFoundError') throw error; }
+        if (child) {
+            const existing = await found(child);
+            if (existing) return { directory: child, spaceId: existing.spaceId, name: child.name, existing: true };
+            throw new Error('未找到 user-data 的空间标记。已有空间请等待 OneDrive 下载完成，首次使用请直接选择空的专用目录。');
+        }
+        async function requireEmpty() {
+            for await (const entry of selected.values()) {
+                throw new Error('文件夹已有内容或尚未完整下载。请直接选择空的专用目录，或等待已有空间下载完成。');
+            }
+        }
+        await requireEmpty();
+        if (typeof confirmCreate !== 'function' || !await confirmCreate()) throw new Error('已取消初始化，本机学习记录仍保留');
+        // OneDrive may have downloaded the existing marker while confirmation was open.
+        const late = await found(selected);
+        if (late) return { directory: selected, spaceId: late.spaceId, name: selected.name, existing: true };
+        await requireEmpty();
+        const workspace = { format: model.FORMAT, version: model.VERSION, spaceId: model.uuid(), createdAt: new Date().toISOString() };
+        await writeJson(selected, 'workspace.json', workspace);
+        return { directory: selected, spaceId: workspace.spaceId, name: selected.name, existing: false };
+    }
+    async function workspace(binding) {
+        assertWorkspace(await readJson(binding.directory, 'workspace.json'), binding.spaceId);
+        const version = await binding.directory.getDirectoryHandle('sync-v1', { create: true });
+        const space = await version.getDirectoryHandle(binding.spaceId, { create: true });
+        return space.getDirectoryHandle('ops', { create: true });
+    }
+    async function assertBackupDestination(directory) {
+        const saved = await binding();
+        const withinSync = saved?.directory && await saved.directory.resolve(directory) !== null;
+        const marker = await readJson(directory, 'workspace.json').catch(() => null);
+        if (withinSync || marker?.format === model.FORMAT) {
+            throw new Error('请为本地磁盘备份选择另一个文件夹，避免将整份备份写进 OneDrive 同步空间');
+        }
+    }
+    async function publishReview(folder, envelope, change) {
+        const operation = envelope.operation;
+        const stem = 'review-' + model.digest(change.key);
+        // Each slot remains a normal operation file. Replacing one file avoids
+        // depending on the cloud to deliver a new file before a deletion.
+        for (let slot = 0; ; slot++) {
+            const name = stem + (slot ? '-' + slot : '') + '.json';
+            const path = operation.writerId + '/' + name;
+            let existing;
+            try { existing = await folder.getFileHandle(name, { create: false }); }
+            catch (error) { if (error.name !== 'NotFoundError') throw error; }
+            if (!existing) {
+                remember(path, await writeJson(folder, name, envelope, null));
+                return;
+            }
+            const file = await existing.getFile();
+            let previous;
+            try { previous = await readOperationFile(file); }
+            catch (_) { continue; } // Leave incomplete or damaged files intact.
+            if (previous.operation.id === operation.id) {
+                if (!model.equal(previous, envelope)) throw new Error('同一复习日志 ID 对应不同内容，已保留队列');
+                remember(path, fileSignature(file));
+                return;
+            }
+            if (model.supersedesReview(previous.operation, operation)) return;
+            if (model.supersedesReview(operation, previous.operation)) {
+                remember(path, await writeJson(folder, name, envelope, previous.sha256));
+                return;
+            }
+            // Keep genuinely concurrent branches in separate files.
+        }
+    }
+    async function publish(root, operation) {
+        model.validateOperation(operation);
+        const folder = await root.getDirectoryHandle(operation.writerId, { create: true });
+        const name = operation.id + '.json';
+        const path = operation.writerId + '/' + name;
+        const envelope = { format: model.FORMAT + '-file', version: operation.version, sha256: model.digest(operation), operation };
+        const review = model.reviewChange(operation);
+        if (review) return publishReview(folder, envelope, review);
+        let previous = null;
+        try { previous = await folder.getFileHandle(name, { create: false }); }
+        catch (error) { if (error.name !== 'NotFoundError') throw error; }
+        if (previous) {
+            const file = await previous.getFile();
+            let existing = null;
+            try { existing = await parseFile(file); } catch (_) { /* an interrupted own write can be recovered */ }
+            if (existing && model.equal(existing, envelope)) {
+                remember(path, fileSignature(file));
+                return;
+            }
+            if (existing?.format === model.FORMAT + '-file' && existing.sha256 === model.digest(existing.operation)) {
+                throw new Error('日志文件名已存在但内容不同，已保留队列：' + name);
+            }
+            // Only an own pending filename is repaired, preserving the incomplete bytes for recovery.
+            const recovery = await folder.getFileHandle(name + '.incomplete-' + model.uuid() + '.txt', { create: true });
+            const writer = await recovery.createWritable();
+            try { await writer.write(await file.text()); await writer.close(); }
+            catch (error) { try { await writer.abort(); } catch (_) { } throw error; }
+        }
+        remember(path, await writeJson(folder, name, envelope));
+    }
+    async function scan(root, visit) {
+        const errors = [];
+        const rechecks = [];
+        let files = 0;
+        const read = async (path, file, signature) => {
+            const envelope = await readOperationFile(file);
+            await visit(envelope.operation, envelope.sha256);
+            remember(path, signature); files++;
+        };
+        for await (const writer of root.values()) {
+            if (writer.kind !== 'directory') continue;
+            for await (const handle of writer.values()) {
+                if (handle.kind !== 'file' || !/\.json$/i.test(handle.name)) continue;
+                const path = writer.name + '/' + handle.name;
+                try {
+                    const file = await handle.getFile();
+                    const signature = fileSignature(file);
+                    const cached = cache.get(path);
+                    if (cached?.signature === signature) {
+                        if (handle.name.startsWith('review-') && Date.now() - cached.readAt >= REVIEW_CACHE_MS) {
+                            rechecks.push({ path, file, signature, readAt: cached.readAt });
+                        }
+                        continue;
+                    }
+                    await read(path, file, signature);
+                } catch (error) { errors.push({ path, message: error.message }); }
+            }
+        }
+        // File timestamps can be coarse. Recheck old signatures gradually so
+        // an unchanged large vocabulary does not force a full reread at once.
+        rechecks.sort((left, right) => left.readAt - right.readAt);
+        for (const { path, file, signature } of rechecks.slice(0, REVIEW_RECHECK_LIMIT)) {
+            try { await read(path, file, signature); }
+            catch (error) {
+                remember(path, signature); // Rotate failed rechecks too.
+                errors.push({ path, message: error.message });
+            }
+        }
+        return { files, errors };
+    }
+    global.SyncFolderAdapter = Object.freeze({ supported, pick, binding, permission, requestPermission,
+        openWorkspace, workspace, assertBackupDestination, publish, scan, resetBarrier, clearCache() { cache.clear(); } });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ===== js/services/syncService.js ===== */
+(function installFolderSyncService(global) {
+    'use strict';
+    if (global.FolderSyncService) return;
+    const adapter = global.SyncFolderAdapter, model = global.FolderSyncModel;
+    const LOCK = 'ielts-atlas-external-backup-write'; // Shares the existing full-reset barrier.
+    const POLL_MS = 5000;
+    const listeners = new Set();
+    let binding = null, timer = null, running = null, initPromise = null, suspended = false;
+    let channel = null, resumeAttempted = false, earlyInteraction = false, recovery = null, skipInteractionClick = false;
+    let view = { supported: adapter.supported(), enabled: false, bound: false, pending: 0, conflicts: [], blocked: [],
+        permission: 'prompt', initializing: true, recovering: false, busy: false, completedSyncs: 0,
+        errors: [], lastCheckAt: null, lastPublishAt: null, lastReceiveAt: null };
+    function emit(patch = {}) {
+        view = Object.assign({}, view, patch);
+        for (const listener of listeners) { try { listener(getStatus()); } catch (_) { /* isolated UI */ } }
+    }
+    function getStatus() { return model.copy({ ...view, suspended }); }
+    async function refresh() {
+        const state = await global.AppData.folderSync.status();
+        emit({ ...state, bound: !!binding, directoryName: binding?.name || null,
+            lastPublishAt: binding?.lastPublishAt || null, lastReceiveAt: binding?.lastReceiveAt || null });
+        return state;
+    }
+    function announce(type) { try { channel?.postMessage({ type }); } catch (_) { /* best effort */ } }
+    function withLock(task, background = false) {
+        if (!global.navigator?.locks?.request) throw new Error('当前浏览器缺少安全的跨标签页锁，请使用桌面 Chrome / Edge');
+        return global.navigator.locks.request(LOCK, { mode: 'exclusive', ...(background ? { ifAvailable: true } : {}) },
+            lock => lock ? task() : { skipped: true });
+    }
+    function schedule(delay = 1000) {
+        if (suspended || timer || !binding || !view.enabled) return;
+        timer = global.setTimeout(() => { timer = null; syncNow(true).catch(() => {}); }, delay);
+    }
+    async function runUnlocked() {
+        if (suspended) return;
+        binding = await adapter.binding();
+        const state = await refresh();
+        if (!binding || !state.enabled) return;
+        if (binding.spaceId !== state.spaceId) throw new Error('本机绑定与数据空间不一致，请重新连接');
+        const permission = await adapter.permission(binding.directory);
+        emit({ permission });
+        if (permission !== 'granted') return;
+        const root = await adapter.workspace(binding);
+        const pending = await global.AppData.folderSync.pending();
+        const errors = [];
+        const written = [];
+        let received = 0;
+        for (const operation of pending.slice(0, 100)) {
+            try {
+                await adapter.publish(root, operation);
+                written.push(operation.id);
+            } catch (error) { errors.push({ path: operation.id, message: error.message }); }
+        }
+        if (written.length) await global.AppData.folderSync.acknowledge(written);
+        const published = written.length;
+        const known = await global.AppData.folderSync.known();
+        const scan = await adapter.scan(root, async (operation, hash) => {
+            if (suspended) throw new Error('本机同步已暂停');
+            if (operation.spaceId !== state.spaceId) throw new Error('该日志不属于当前数据空间');
+            if (known[operation.id] === hash) return;
+            await global.AppData.folderSync.receive(operation);
+            known[operation.id] = hash;
+            received++;
+        });
+        errors.push(...scan.errors);
+        if (published) binding.lastPublishAt = new Date().toISOString();
+        if (received) binding.lastReceiveAt = new Date().toISOString();
+        if (published || received) await adapter.binding(binding);
+        emit({ errors, lastCheckAt: new Date().toISOString(), completedSyncs: view.completedSyncs + (errors.length ? 0 : 1) });
+        const latest = await refresh();
+        if (received && typeof global.syncPracticeRecords === 'function') {
+            try { await global.syncPracticeRecords({ forceRender: true }); } catch (_) { /* next view activation reads durable data */ }
+        }
+        if (latest.pending && !errors.length) schedule(1000);
+        return { published, received, errors };
+    }
+    function syncNow(background = false) {
+        if (running) return running;
+        emit({ busy: true });
+        running = init().then(() => withLock(runUnlocked, background)).then(result => {
+            if (result?.skipped) schedule();
+            return result;
+        }).catch(error => {
+            emit({ errors: [{ path: '', message: error.message }] });
+            if (!background) throw error;
+        }).finally(() => { running = null; emit({ busy: false }); });
+        return running;
+    }
+    async function connect() {
+        const selection = adapter.pick();
+        const selected = await selection;
+        await init();
+        const result = await withLock(async () => {
+            const current = await global.AppData.folderSync.status();
+            const backup = global.ExternalBackupService;
+            const space = await adapter.openWorkspace(selected, async () => {
+                if (current.spaceId) throw new Error('本机已有同步空间，请选择原同步文件夹并等待 OneDrive 下载完成');
+                await backup?.assertSyncDestination?.(selected);
+                return global.confirm('这个专用文件夹为空。仅在首次启用、确认 OneDrive 已完成下载时创建。同步日志将以明文写入文件夹，确定创建空间吗？');
+            });
+            if (space.existing) await backup?.assertSyncDestination?.(space.directory);
+            if (current.enabled && current.spaceId !== space.spaceId) throw new Error('请先断开当前空间，再连接其他空间');
+            const previous = await adapter.binding();
+            const next = { directory: space.directory, spaceId: space.spaceId, name: space.name };
+            await adapter.binding(next);
+            try { await global.AppData.folderSync.connect(space.spaceId); }
+            catch (error) { await adapter.binding(previous); throw error; }
+            binding = next;
+            adapter.clearCache(); suspended = false; resumeAttempted = false;
+            emit({ permission: await adapter.permission(binding.directory), errors: [], lastCheckAt: null });
+            await refresh();
+            return { existing: space.existing, spaceId: space.spaceId };
+        });
+        announce('binding-changed');
+        await syncNow();
+        return result;
+    }
+    // Starts requestPermission directly inside the click handler, before any asynchronous read.
+    function reauthorize() {
+        if (recovery) return recovery;
+        if (!binding?.directory) return Promise.reject(new Error('请先连接同步文件夹'));
+        resumeAttempted = true;
+        emit({ recovering: true });
+        let request;
+        try { request = adapter.requestPermission(binding.directory); }
+        catch (error) { request = Promise.reject(error); }
+        recovery = Promise.resolve(request).then(async permission => {
+            emit({ permission, ...(permission === 'granted' ? { errors: [] } : {}) });
+            if (permission !== 'granted') throw new Error('尚未获得同步文件夹读写权限');
+            announce('binding-changed');
+            // A worker may already have observed prompt; finish it, then run with the new grant.
+            if (running) await running.catch(() => {});
+            return syncNow();
+        }).catch(error => {
+            if (error.name === 'SecurityError') resumeAttempted = false;
+            throw error;
+        }).finally(() => { recovery = null; emit({ recovering: false }); });
+        return recovery;
+    }
+    async function disconnect() {
+        await withLock(async () => {
+            await global.AppData.folderSync.disconnect();
+            await adapter.binding(null);
+            binding = null; adapter.clearCache();
+            emit({ errors: [], permission: 'prompt' }); await refresh();
+        });
+        announce('binding-changed');
+    }
+    async function resolve(key, headId) {
+        await withLock(() => global.AppData.folderSync.resolve(key, headId));
+        await refresh(); await syncNow();
+    }
+    async function setPreferences(enabled) {
+        await withLock(() => global.AppData.folderSync.setPreferences(enabled));
+        await refresh(); await syncNow();
+    }
+    async function approveDelete(id) {
+        await withLock(() => global.AppData.folderSync.approveDelete(id));
+        await refresh(); await syncNow();
+    }
+    async function withReset(task) {
+        // Called while the shared full-reset lock is already held.
+        // This durable flag and every learning write share the system-store transaction.
+        // Earlier writes finish first; later writes abort even in another tab.
+        let success = false;
+        try {
+            const state = await adapter.resetBarrier(true);
+            binding = await adapter.binding();
+            if (binding || state.enabled || state.pending) {
+                await global.AppData.ready;
+                let pending = state.pending;
+                while (pending) {
+                    const result = await runUnlocked();
+                    const latest = await global.AppData.folderSync.status();
+                    if (!latest.pending) break;
+                    if (!result?.published || latest.pending >= pending) {
+                        throw new Error('还有未写入 OneDrive 文件夹的记录，请连接原空间并同步后再清理本机');
+                    }
+                    pending = latest.pending;
+                }
+            }
+            suspended = true; announce('reset-pause');
+            if (timer) { global.clearTimeout(timer); timer = null; }
+            const result = await task();
+            success = result?.success === true;
+            return result;
+        } finally {
+            if (!success) {
+                await adapter.resetBarrier(false);
+                suspended = false; announce('reset-resume');
+            }
+        }
+    }
+    function init() {
+        if (!initPromise) initPromise = initialize().catch(error => { initPromise = null; emit({ initializing: false }); throw error; });
+        return initPromise;
+    }
+    function resumeFromInteraction(event) {
+        if (!event.isTrusted) return;
+        // A failed activation request can retry on the next gesture, not its trailing click.
+        if (event.type === 'click' && skipInteractionClick) { skipInteractionClick = false; return; }
+        if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+        if (event.type === 'pointerup' && event.pointerType === 'mouse') return;
+        if (event.type === 'keydown' && (event.key === 'Escape' || event.ctrlKey || event.altKey || event.metaKey)) return;
+        earlyInteraction = true;
+        if (resumeAttempted || suspended || recovery
+            || !binding || !view.enabled || view.permission !== 'prompt') return;
+        // Explicit sync controls keep their own click handler, with no duplicate permission request.
+        if (event.target?.closest?.('#folder-sync-permission-btn, #folder-sync-enable-btn, #folder-sync-disconnect-btn, #folder-sync-startup-dialog')) return;
+        skipInteractionClick = ['pointerdown', 'pointerup', 'keydown'].includes(event.type);
+        // Call synchronously during a trusted click: browsers require transient user activation.
+        reauthorize().catch(error => {
+            if (!['SecurityError', 'AbortError'].includes(error.name)) emit({ errors: [{ path: '', message: error.message }] });
+        });
+    }
+    async function initialize() {
+        // Read the saved handle as soon as the module loads, alongside data initialization.
+        const [, savedBinding] = await Promise.all([
+            adapter.supported() ? withLock(() => adapter.resetBarrier(false), true) : null,
+            adapter.binding()
+        ]);
+        await global.AppData.ready;
+        binding = savedBinding;
+        if (binding) emit({ permission: await adapter.permission(binding.directory) });
+        await refresh();
+        if (earlyInteraction && global.navigator?.userActivation?.isActive) resumeFromInteraction({ isTrusted: true });
+        if (typeof global.BroadcastChannel === 'function') {
+            channel = new global.BroadcastChannel('ielts-atlas-folder-sync-control-v1');
+            channel.onmessage = event => {
+                if (event.data?.type === 'reset-pause') { suspended = true; emit(); }
+                else if (event.data?.type === 'reset-resume') { suspended = false; schedule(); }
+                else if (event.data?.type === 'binding-changed') {
+                    adapter.binding().then(value => { binding = value; adapter.clearCache(); return refresh(); }).then(() => schedule()).catch(error => emit({ errors: [{ path: '', message: error.message }] }));
+                }
+            };
+        }
+        global.AppData.backups.onDataCommitted(event => {
+            if (event.targets?.length && event.targets.every(target => target.logicalKey === 'vocab.studySessions')) return;
+            if (!event.targets?.some(target => target.syncOrigin)) schedule();
+        });
+        global.document?.addEventListener('visibilitychange', () => {
+            if (global.document.visibilityState === 'visible') schedule(0);
+        });
+        global.addEventListener?.('online', () => schedule(0));
+        global.addEventListener?.('focus', () => schedule(0));
+        global.setInterval(() => {
+            if (global.document?.visibilityState !== 'hidden') schedule(0);
+        }, POLL_MS);
+        // Complete the first background pass during startup, without waiting for settings or a timer.
+        if (binding && view.enabled) {
+            emit({ busy: true });
+            try {
+                const result = await withLock(runUnlocked, true);
+                if (result?.skipped) schedule();
+            }
+            catch (error) { emit({ errors: [{ path: '', message: error.message }] }); }
+            finally { emit({ busy: false }); }
+        }
+        emit({ initializing: false });
+    }
+    global.FolderSyncService = Object.freeze({ init, connect, disconnect, reauthorize, syncNow, resolve,
+        setPreferences, approveDelete, withReset, getStatus,
+        deferAutomaticRecovery() { resumeAttempted = true; },
+        onStatusChange(listener) {
+            listeners.add(listener); listener(getStatus()); return () => listeners.delete(listener);
+        } });
+    if (global.document) {
+        for (const type of ['pointerdown', 'pointerup', 'keydown', 'click'])
+            global.document.addEventListener(type, resumeFromInteraction, true);
+        init().catch(error => emit({ errors: [{ path: '', message: error.message }] }));
     }
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -12948,6 +14937,1841 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 });
 
 
+/* ===== js/listeningReviewStudio.js ===== */
+/**
+ * Listening Review Studio
+ * Upgrades IELTS listening practice pages with:
+ * - Resizable left/right split-screen review (Questions + Interactive Audioscript)
+ * - Structured native HTML audioscript with grading-linked evidence highlights
+ * - Clear side-by-side mistake comparison cards (User Answer -> Correct Answer + option text)
+ * - Bidirectional question <-> transcript navigation, wrong-only filter, and mistake stepper
+ * - Independent transcript font zoom, search, and original scan fallback + lightbox
+ */
+(function initListeningReviewStudio(global) {
+  'use strict';
+
+  if (global.__LISTENING_REVIEW_STUDIO_LOADED__) return;
+  global.__LISTENING_REVIEW_STUDIO_LOADED__ = true;
+
+  var scriptUrl = global.document && global.document.currentScript && global.document.currentScript.src;
+
+  var MIN_SCRIPT_SIZE = 13;
+  var MAX_SCRIPT_SIZE = 22;
+  var DEFAULT_SCRIPT_SIZE = 16;
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function truncateText(text, maxLen) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length <= maxLen) return clean;
+    return clean.slice(0, Math.max(1, maxLen - 1)).trim() + '…';
+  }
+
+  function partOfQuestion(qNum) {
+    var n = Number(qNum) || 1;
+    if (n >= 31) return 4;
+    if (n >= 21) return 3;
+    if (n >= 11) return 2;
+    return 1;
+  }
+
+  function partQuestionRange(partNumber) {
+    var p = Math.min(4, Math.max(1, Number(partNumber) || 1));
+    var start = (p - 1) * 10 + 1;
+    return { start: start, end: start + 9 };
+  }
+
+  function bootstrap() {
+    var doc = global.document;
+    if (!doc || !doc.body || typeof doc.querySelector !== 'function' || typeof doc.getElementById !== 'function') return;
+    var shell = doc.querySelector('main.shell');
+    var questionsPage = doc.getElementById('questionsPage');
+    if (!shell || !questionsPage) return;
+
+    if (scriptUrl && !doc.querySelector('link[data-listening-review-studio]')) {
+      var style = doc.createElement('link');
+      style.rel = 'stylesheet';
+      style.dataset.listeningReviewStudio = 'true';
+      style.href = new URL(/\/bundles\//.test(scriptUrl) ? '../../css/listening-review-studio.css' : '../css/listening-review-studio.css', scriptUrl).href;
+      (doc.head || doc.documentElement).appendChild(style);
+    }
+
+    var config = global.CONFIG_DATA || (global.App && global.App.config) || {};
+    var isFullTest = Boolean(config.isFullTest || doc.querySelector('.part-panel[data-part-panel="2"]'));
+    var transcriptData = parseTranscriptData(doc, config, isFullTest);
+    var legacyImagesByPart = collectLegacyScanImages(doc, config, isFullTest);
+
+    // Ensure every part knows its scan image list even if embedded JSON omitted it
+    transcriptData.parts.forEach(function attachImages(part) {
+      if (!Array.isArray(part.images) || !part.images.length) {
+        part.images = legacyImagesByPart[part.part] || [];
+      }
+    });
+
+    var hasStructuredText = transcriptData.parts.some(function (p) {
+      return Array.isArray(p.blocks) && p.blocks.length > 0;
+    });
+
+    var state = {
+      splitOpen: false,
+      isReviewing: false,
+      isFullTest: isFullTest,
+      activePart: isFullTest ? 1 : (Number(config.part) || (transcriptData.parts[0] && transcriptData.parts[0].part) || 1),
+      viewMode: hasStructuredText ? 'text' : 'scan',
+      filterMode: 'all', // 'all' | 'wrong'
+      onlyWrongMarks: false,
+      hideMarksPreSubmit: false,
+      scriptFontPx: DEFAULT_SCRIPT_SIZE,
+      scanZoomPct: 100,
+      mobilePane: 'questions',
+      searchOpen: false,
+      searchQuery: '',
+      searchMatches: [],
+      searchIndex: -1,
+      focusedUnitKey: '',
+      grading: null, // { rows, byQ, units, mistakes, correctCount, totalCount, percentage, band }
+      mistakeCursor: -1,
+      isHistoricalReplay: false,
+      replayMeta: null
+    };
+
+    doc.body.classList.add('lrs-enabled');
+    doc.body.dataset.lrsMobilePane = state.mobilePane;
+    applyScriptFontSize(doc, state.scriptFontPx);
+
+    // Build split workspace DOM inside main.shell
+    var ui = buildWorkspaceDom(doc, shell, questionsPage, transcriptData, state, hasStructuredText);
+
+    // Wire everything
+    wireResizer(doc, ui, state);
+    wireTranscriptToggleButtons(doc, ui, state);
+    wireRightPaneControls(doc, ui, state, transcriptData);
+    wireLeftPaneDelegation(doc, ui, state);
+    wireAppHooks(doc, ui, state, transcriptData);
+    wireLightbox(doc, ui);
+
+    // Initial render of transcript panes
+    renderAllTranscriptParts(doc, ui, transcriptData, state);
+    setActiveTranscriptPart(doc, ui, state, state.activePart, { syncLeft: false });
+    syncHeaderTranscriptButton(doc, state);
+
+    // Expose inspection & replay API
+    global.__listeningReviewStudio = {
+      state: state,
+      openSplit: function () { setSplitOpen(doc, ui, state, true); },
+      closeSplit: function () { setSplitOpen(doc, ui, state, false); },
+      toggleSplit: function () { setSplitOpen(doc, ui, state, !state.splitOpen); },
+      focusQuestion: function (q) { focusQuestion(doc, ui, state, q, { openSplit: true, scrollLeft: true, scrollRight: true }); },
+      setFilterMode: function (mode) { setFilterMode(doc, ui, state, mode); },
+      setViewMode: function (mode) { setViewMode(doc, ui, state, mode); },
+      applyReplayRecord: function (payload, result) { return applyReplayRecord(doc, ui, state, payload, result); }
+    };
+
+
+  }
+
+  function clampScriptSize(value) {
+    if (!Number.isFinite(value)) return DEFAULT_SCRIPT_SIZE;
+    return Math.min(MAX_SCRIPT_SIZE, Math.max(MIN_SCRIPT_SIZE, Math.round(value)));
+  }
+
+  function applyScriptFontSize(doc, px) {
+    doc.documentElement.style.setProperty('--lrs-script-size', px + 'px');
+  }
+
+  function parseTranscriptData(doc, config, isFullTest) {
+    var el = doc.getElementById('listening-transcript-data');
+    if (el && el.textContent) {
+      try {
+        var parsed = JSON.parse(el.textContent);
+        if (parsed && Array.isArray(parsed.parts) && parsed.parts.length) {
+          return parsed;
+        }
+      } catch (err) {
+        console.warn('[ListeningReviewStudio] Failed to parse transcript JSON:', err);
+      }
+    }
+    if (isFullTest) {
+      return {
+        version: 1,
+        parts: [1, 2, 3, 4].map(function (p) {
+          return { part: p, title: 'Part ' + p, kind: (p === 1 || p === 3) ? 'dialogue' : 'monologue', blocks: [], images: [] };
+        })
+      };
+    }
+    var partNum = Number(config.part) || 1;
+    return {
+      version: 1,
+      parts: [{
+        part: partNum,
+        title: String(config.examTitle || ('Part ' + partNum)),
+        kind: (partNum === 1 || partNum === 3) ? 'dialogue' : 'monologue',
+        blocks: [],
+        images: []
+      }]
+    };
+  }
+
+  function collectLegacyScanImages(doc, config, isFullTest) {
+    var map = {};
+    var panel = doc.getElementById('transcript-panel');
+    if (!panel) return map;
+
+    if (isFullTest) {
+      Array.prototype.slice.call(panel.querySelectorAll('.transcript-part-pane')).forEach(function (pane) {
+        var partNum = Number(pane.dataset.transcriptPane) || 1;
+        var imgs = Array.prototype.slice.call(pane.querySelectorAll('img.transcript-img'))
+          .map(function (img) { return img.getAttribute('src') || ''; })
+          .filter(Boolean);
+        map[partNum] = imgs;
+      });
+    } else {
+      var partNum = Number(config.part) || 1;
+      map[partNum] = Array.prototype.slice.call(panel.querySelectorAll('img.transcript-img'))
+        .map(function (img) { return img.getAttribute('src') || ''; })
+        .filter(Boolean);
+    }
+    return map;
+  }
+
+  function buildWorkspaceDom(doc, shell, questionsPage, transcriptData, state, hasStructuredText) {
+    // Mobile pane switcher right above main.shell
+    var mobileSwitcher = doc.createElement('div');
+    mobileSwitcher.className = 'lrs-mobile-switcher';
+    mobileSwitcher.id = 'lrs-mobile-switcher';
+    mobileSwitcher.innerHTML = [
+      '<button type="button" class="lrs-mobile-tab active" data-lrs-mobile-tab="questions" data-answer-ignore="true">题目与批改</button>',
+      '<button type="button" class="lrs-mobile-tab" data-lrs-mobile-tab="transcript" data-answer-ignore="true">听力原文</button>'
+    ].join('');
+    shell.parentNode.insertBefore(mobileSwitcher, shell);
+
+    // Left pane wrapping existing #questionsPage
+    var leftPane = doc.createElement('div');
+    leftPane.className = 'lrs-left-pane';
+    leftPane.id = 'lrs-left-pane';
+
+    // Sticky Review Summary Bar at top of left pane
+    var reviewBar = doc.createElement('div');
+    reviewBar.className = 'lrs-review-bar';
+    reviewBar.id = 'lrs-review-bar';
+    reviewBar.hidden = true;
+    leftPane.appendChild(reviewBar);
+
+    shell.insertBefore(leftPane, questionsPage);
+    leftPane.appendChild(questionsPage);
+
+    // Resizer handle
+    var resizer = doc.createElement('div');
+    resizer.className = 'lrs-resizer';
+    resizer.id = 'lrs-resizer';
+    resizer.setAttribute('role', 'separator');
+    resizer.setAttribute('aria-orientation', 'vertical');
+    resizer.setAttribute('aria-label', '拖动调整左右栏宽度，双击重置 50/50');
+    resizer.title = '拖动调整宽度 · 双击还原 50/50';
+    resizer.tabIndex = 0;
+    shell.appendChild(resizer);
+
+    // Right pane (Interactive Audioscript)
+    var rightPane = doc.createElement('section');
+    rightPane.className = 'lrs-right-pane';
+    rightPane.id = 'lrs-right-pane';
+    rightPane.setAttribute('aria-label', 'Interactive Audioscript');
+
+    var partTabsHtml = '';
+    if (transcriptData.parts.length > 1) {
+      partTabsHtml = '<div class="lrs-script-part-tabs" id="lrs-script-part-tabs">' +
+        transcriptData.parts.map(function (p) {
+          return '<button type="button" class="lrs-script-part-tab' + (p.part === state.activePart ? ' active' : '') +
+            '" data-lrs-script-part="' + p.part + '" data-answer-ignore="true">Part ' + p.part +
+            '<span class="lrs-tab-dot" data-lrs-tab-err="' + p.part + '" hidden></span></button>';
+        }).join('') + '</div>';
+    }
+
+    rightPane.innerHTML = [
+      '<div class="lrs-script-header">',
+      '  <div class="lrs-script-header-row">',
+      '    <div class="lrs-script-title-wrap">',
+      '      <span class="lrs-script-badge">原文对照</span>',
+      '      <span class="lrs-script-title" id="lrs-script-title">Audioscript</span>',
+      '    </div>',
+      '    <div class="lrs-script-tools">',
+      '      <button type="button" class="lrs-icon-btn" id="lrs-font-dec" title="缩小原文字号" data-answer-ignore="true">A-</button>',
+      '      <span class="lrs-font-readout" id="lrs-font-readout">' + state.scriptFontPx + 'px</span>',
+      '      <button type="button" class="lrs-icon-btn" id="lrs-font-inc" title="放大原文字号" data-answer-ignore="true">A+</button>',
+      '      <button type="button" class="lrs-icon-btn" id="lrs-marks-toggle" title="切换考点高亮显示" data-answer-ignore="true">全部考点</button>',
+      '      <button type="button" class="lrs-icon-btn" id="lrs-search-toggle" title="搜索原文关键词" data-answer-ignore="true">🔍</button>',
+      hasStructuredText
+        ? '<div class="lrs-seg-group" role="group" aria-label="原文视图模式">' +
+          '  <button type="button" class="lrs-seg-btn active" data-lrs-view="text" data-answer-ignore="true">精排文本</button>' +
+          '  <button type="button" class="lrs-seg-btn" data-lrs-view="scan" data-answer-ignore="true">原版扫描</button>' +
+          '</div>'
+        : '',
+      '      <button type="button" class="lrs-icon-btn" id="lrs-close-split" title="收起原文分屏" data-answer-ignore="true">✕</button>',
+      '    </div>',
+      '  </div>',
+      partTabsHtml,
+      '  <div class="lrs-q-jump-strip" id="lrs-q-jump-strip"></div>',
+      '  <div class="lrs-search-bar" id="lrs-search-bar">',
+      '    <input type="search" class="lrs-search-input" id="lrs-search-input" placeholder="在当前 Part 原文中搜索关键词..." data-answer-ignore="true" />',
+      '    <span class="lrs-search-count" id="lrs-search-count"></span>',
+      '    <button type="button" class="lrs-icon-btn" id="lrs-search-prev" title="上一处" data-answer-ignore="true">↑</button>',
+      '    <button type="button" class="lrs-icon-btn" id="lrs-search-next" title="下一处" data-answer-ignore="true">↓</button>',
+      '    <button type="button" class="lrs-icon-btn" id="lrs-search-close" title="关闭搜索" data-answer-ignore="true">✕</button>',
+      '  </div>',
+      '</div>',
+      '<div class="lrs-script-body" id="lrs-script-body">',
+      '  <div class="lrs-script-content" id="lrs-script-text-host"></div>',
+      '  <div class="lrs-script-scans" id="lrs-script-scan-host" hidden></div>',
+      '</div>'
+    ].join('\n');
+
+    shell.appendChild(rightPane);
+
+    // Fullscreen Lightbox for original scans
+    var lightbox = doc.createElement('div');
+    lightbox.className = 'lrs-lightbox';
+    lightbox.id = 'lrs-lightbox';
+    lightbox.innerHTML = [
+      '<div class="lrs-lightbox-bar">',
+      '  <span id="lrs-lightbox-caption">原版扫描页</span>',
+      '  <button type="button" class="lrs-btn" id="lrs-lightbox-close" data-answer-ignore="true">关闭 (Esc)</button>',
+      '</div>',
+      '<div class="lrs-lightbox-stage" id="lrs-lightbox-stage"><img id="lrs-lightbox-img" alt="Original scan zoom" /></div>'
+    ].join('');
+    doc.body.appendChild(lightbox);
+
+    return {
+      shell: shell,
+      mobileSwitcher: mobileSwitcher,
+      leftPane: leftPane,
+      reviewBar: reviewBar,
+      resizer: resizer,
+      rightPane: rightPane,
+      scriptTitle: rightPane.querySelector('#lrs-script-title'),
+      fontDec: rightPane.querySelector('#lrs-font-dec'),
+      fontInc: rightPane.querySelector('#lrs-font-inc'),
+      fontReadout: rightPane.querySelector('#lrs-font-readout'),
+      marksToggle: rightPane.querySelector('#lrs-marks-toggle'),
+      searchToggle: rightPane.querySelector('#lrs-search-toggle'),
+      searchBar: rightPane.querySelector('#lrs-search-bar'),
+      searchInput: rightPane.querySelector('#lrs-search-input'),
+      searchCount: rightPane.querySelector('#lrs-search-count'),
+      searchPrev: rightPane.querySelector('#lrs-search-prev'),
+      searchNext: rightPane.querySelector('#lrs-search-next'),
+      searchClose: rightPane.querySelector('#lrs-search-close'),
+      closeSplit: rightPane.querySelector('#lrs-close-split'),
+      partTabs: rightPane.querySelector('#lrs-script-part-tabs'),
+      qJumpStrip: rightPane.querySelector('#lrs-q-jump-strip'),
+      scriptBody: rightPane.querySelector('#lrs-script-body'),
+      textHost: rightPane.querySelector('#lrs-script-text-host'),
+      scanHost: rightPane.querySelector('#lrs-script-scan-host'),
+      lightbox: lightbox,
+      lightboxImg: lightbox.querySelector('#lrs-lightbox-img'),
+      lightboxCaption: lightbox.querySelector('#lrs-lightbox-caption'),
+      lightboxClose: lightbox.querySelector('#lrs-lightbox-close')
+    };
+  }
+
+  function renderAllTranscriptParts(doc, ui, transcriptData, state) {
+    ui.textHost.innerHTML = '';
+    ui.scanHost.innerHTML = '';
+
+    transcriptData.parts.forEach(function (part) {
+      // Text pane
+      var partEl = doc.createElement('div');
+      partEl.className = 'lrs-script-part';
+      partEl.dataset.lrsPart = String(part.part);
+      partEl.hidden = part.part !== state.activePart;
+
+      var range = partQuestionRange(part.part);
+      var heading = doc.createElement('div');
+      heading.className = 'lrs-part-heading';
+      heading.dataset.partFullTitle = 'Part ' + part.part + ' · ' + (part.title || '');
+      heading.innerHTML = '<span class="lrs-part-heading-sub">Official Audioscript · Part ' + part.part + ' · Questions ' + range.start + '–' + range.end + '</span>' +
+        '<span class="lrs-part-heading-sub">' + (part.kind === 'dialogue' ? '对话 Dialogue' : '独白 Monologue') + '</span>';
+      partEl.appendChild(heading);
+
+      var speakerMap = Object.create(null);
+      var speakerCount = 0;
+
+      (part.blocks || []).forEach(function (block, blockIdx) {
+        if (!block) return;
+        if (block.type === 'pause') {
+          var pauseEl = doc.createElement('div');
+          pauseEl.className = 'lrs-pause-divider';
+          pauseEl.textContent = block.label || '录音中段停顿 · Pause';
+          partEl.appendChild(pauseEl);
+          return;
+        }
+
+        var qsInBlock = [];
+        var segmentsHtml = renderSegmentsHtml(block.segments || [], qsInBlock);
+        var uniqueQs = dedupeNumbers(qsInBlock);
+
+        if (block.type === 'turn') {
+          var spName = String(block.speaker || 'SPEAKER').trim();
+          var spKey = spName.toUpperCase();
+          if (speakerMap[spKey] === undefined) {
+            speakerMap[spKey] = speakerCount % 4;
+            speakerCount += 1;
+          }
+          var turn = doc.createElement('article');
+          turn.className = 'lrs-turn';
+          turn.dataset.speaker = spName;
+          turn.dataset.speakerIdx = String(speakerMap[spKey]);
+          turn.dataset.blockIndex = String(blockIdx);
+          if (uniqueQs.length) turn.dataset.qs = uniqueQs.join(',');
+          turn.innerHTML = '<div class="lrs-turn-speaker"><span class="lrs-speaker-badge" title="' + escapeHtml(spName) + '">' + escapeHtml(spName) + '</span></div>' +
+            '<div class="lrs-turn-body"><p class="lrs-turn-text">' + segmentsHtml + '</p><div class="lrs-verdicts"></div></div>';
+          partEl.appendChild(turn);
+        } else {
+          var para = doc.createElement('article');
+          para.className = 'lrs-para';
+          para.dataset.blockIndex = String(blockIdx);
+          if (uniqueQs.length) para.dataset.qs = uniqueQs.join(',');
+          para.innerHTML = '<p class="lrs-para-text">' + segmentsHtml + '</p><div class="lrs-verdicts"></div>';
+          partEl.appendChild(para);
+        }
+      });
+
+      ui.textHost.appendChild(partEl);
+
+      // Scan fallback pane
+      var scanPartEl = doc.createElement('div');
+      scanPartEl.className = 'lrs-scan-part';
+      scanPartEl.dataset.lrsScanPart = String(part.part);
+      scanPartEl.hidden = part.part !== state.activePart;
+
+      var imgs = Array.isArray(part.images) ? part.images : [];
+      var toolbarHtml = '<div class="lrs-scan-toolbar">' +
+        '<span>点击任意扫描页可全屏放大查看</span>' +
+        '<div class="lrs-scan-zoom-wrap">' +
+        '  <button type="button" class="lrs-icon-btn" data-lrs-scan-zoom="-15" data-answer-ignore="true">－</button>' +
+        '  <span class="lrs-font-readout" data-lrs-scan-readout>' + state.scanZoomPct + '%</span>' +
+        '  <button type="button" class="lrs-icon-btn" data-lrs-scan-zoom="15" data-answer-ignore="true">＋</button>' +
+        '  <button type="button" class="lrs-icon-btn" data-lrs-scan-reset data-answer-ignore="true">适配</button>' +
+        '</div></div>';
+      var imgsHtml = imgs.length
+        ? '<div class="lrs-scan-list">' + imgs.map(function (src, i) {
+            return '<img class="lrs-scan-img" src="' + escapeHtml(src) + '" alt="Part ' + part.part + ' Audioscript page ' + (i + 1) + '" loading="lazy" decoding="async" />';
+          }).join('') + '</div>'
+        : '<p style="color:var(--lrs-muted);text-align:center;padding:32px 0;">暂无原版扫描图</p>';
+
+      scanPartEl.innerHTML = toolbarHtml + imgsHtml;
+      ui.scanHost.appendChild(scanPartEl);
+    });
+
+    updateViewModeDom(ui, state);
+  }
+
+  function formatQListLabel(qList) {
+    if (!qList || !qList.length) return '';
+    var sorted = qList.slice().sort(function (a, b) { return a - b; });
+    if (sorted.length === 1) return 'Q' + sorted[0];
+    if (sorted.length === 2 && sorted[1] === sorted[0] + 1) return 'Q' + sorted[0] + '–' + sorted[1];
+    return 'Q' + sorted.join('/');
+  }
+
+  function renderSegmentsHtml(segments, qsCollector) {
+    return segments.map(function (seg) {
+      if (!seg || typeof seg.t !== 'string') return '';
+      var qList = Array.isArray(seg.q)
+        ? seg.q.map(function (n) { return Number(n); }).filter(function (n) { return Number.isFinite(n) && n > 0; })
+        : [];
+      if (!qList.length) {
+        return escapeHtml(seg.t);
+      }
+      qList.forEach(function (n) { qsCollector.push(n); });
+      var qLabel = formatQListLabel(qList);
+      var primaryQ = Math.min.apply(null, qList);
+      return '<mark class="lrs-ev" data-q-list="' + qList.join(',') + '" data-primary-q="' + primaryQ + '" data-q-label="' + escapeHtml(qLabel) + '" tabindex="0" title="点击定位第 ' + qList.join('、') + ' 题">' +
+        '<span class="lrs-ev-badge">' + escapeHtml(qLabel) + '</span>' +
+        '<span class="lrs-ev-text">' + escapeHtml(seg.t) + '</span>' +
+        '</mark>';
+    }).join('');
+  }
+
+  function dedupeNumbers(list) {
+    var seen = Object.create(null);
+    var out = [];
+    list.forEach(function (n) {
+      if (!seen[n]) {
+        seen[n] = true;
+        out.push(n);
+      }
+    });
+    return out;
+  }
+
+  function updateViewModeDom(ui, state) {
+    var showText = state.viewMode === 'text';
+    ui.textHost.hidden = !showText;
+    ui.scanHost.hidden = showText;
+    Array.prototype.slice.call(ui.rightPane.querySelectorAll('[data-lrs-view]')).forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.lrsView === state.viewMode);
+    });
+    if (ui.fontDec) ui.fontDec.hidden = !showText;
+    if (ui.fontInc) ui.fontInc.hidden = !showText;
+    if (ui.fontReadout) ui.fontReadout.hidden = !showText;
+    if (ui.marksToggle) ui.marksToggle.hidden = !showText;
+    if (ui.searchToggle) ui.searchToggle.hidden = !showText;
+    if (!showText && ui.searchBar) ui.searchBar.classList.remove('open');
+  }
+
+  function setViewMode(doc, ui, state, mode) {
+    state.viewMode = mode === 'scan' ? 'scan' : 'text';
+    updateViewModeDom(ui, state);
+  }
+
+  function setSplitOpen(doc, ui, state, open) {
+    state.splitOpen = Boolean(open);
+    doc.body.classList.toggle('lrs-split-open', state.splitOpen);
+    syncHeaderTranscriptButton(doc, state);
+  }
+
+  function syncHeaderTranscriptButton(doc, state) {
+    var inlineBtn = doc.getElementById('open-transcript-inline-btn');
+    if (inlineBtn) {
+      inlineBtn.textContent = state.splitOpen ? '收起原文' : '对照原文';
+      inlineBtn.classList.toggle('active', state.splitOpen);
+    }
+    var reviewBtn = doc.getElementById('review-transcript-btn');
+    if (reviewBtn) {
+      reviewBtn.textContent = state.splitOpen ? '收起原文分屏' : '打开原文对照';
+    }
+    var toggleSplitReviewBtn = doc.getElementById('lrs-toggle-split-btn');
+    if (toggleSplitReviewBtn) {
+      toggleSplitReviewBtn.textContent = state.splitOpen ? '收起原文' : '对照原文';
+      toggleSplitReviewBtn.classList.toggle('lrs-btn-primary', !state.splitOpen);
+    }
+  }
+
+  function setActiveTranscriptPart(doc, ui, state, partNumber, options) {
+    var opts = options || {};
+    var p = Math.min(4, Math.max(1, Number(partNumber) || 1));
+    // Clamp to available parts if single-part exam
+    var available = Array.prototype.slice.call(ui.textHost.querySelectorAll('.lrs-script-part'))
+      .map(function (el) { return Number(el.dataset.lrsPart); });
+    if (available.length && available.indexOf(p) === -1) {
+      p = available[0];
+    }
+    state.activePart = p;
+
+    Array.prototype.slice.call(ui.textHost.querySelectorAll('.lrs-script-part')).forEach(function (el) {
+      el.hidden = Number(el.dataset.lrsPart) !== p;
+    });
+    Array.prototype.slice.call(ui.scanHost.querySelectorAll('.lrs-scan-part')).forEach(function (el) {
+      el.hidden = Number(el.dataset.lrsScanPart) !== p;
+    });
+    if (ui.partTabs) {
+      Array.prototype.slice.call(ui.partTabs.querySelectorAll('[data-lrs-script-part]')).forEach(function (btn) {
+        btn.classList.toggle('active', Number(btn.dataset.lrsScriptPart) === p);
+      });
+    }
+    Array.prototype.slice.call(ui.reviewBar.querySelectorAll('[data-lrs-part-chip]')).forEach(function (chip) {
+      chip.classList.toggle('active', Number(chip.dataset.lrsPartChip) === p);
+    });
+
+    var activePartEl = ui.textHost.querySelector('.lrs-script-part[data-lrs-part="' + p + '"]');
+    var headingEl = activePartEl && activePartEl.querySelector('.lrs-part-heading');
+    if (ui.scriptTitle && headingEl) {
+      ui.scriptTitle.textContent = headingEl.dataset.partFullTitle || ('Part ' + p);
+    }
+
+    renderQuestionJumpStrip(doc, ui, state);
+
+    if (state.searchOpen && state.searchQuery) {
+      runTranscriptSearch(doc, ui, state, state.searchQuery);
+    }
+
+    if (opts.syncLeft && state.isFullTest && global.App && typeof global.App.switchPart === 'function') {
+      if (global.App.state && Number(global.App.state.activePart) !== p) {
+        global.App.switchPart(p, { scrollToTop: opts.scrollToTop !== false });
+      }
+    }
+  }
+
+  function renderQuestionJumpStrip(doc, ui, state) {
+    if (!ui.qJumpStrip) return;
+    var config = global.CONFIG_DATA || (global.App && global.App.config) || {};
+    var range = partQuestionRange(state.activePart);
+    var qList = Array.isArray(config.questionList) ? config.questionList : [];
+    var partQs = qList.filter(function (q) {
+      var n = Number(q);
+      return n >= range.start && n <= range.end;
+    });
+    if (!partQs.length) {
+      ui.qJumpStrip.innerHTML = '';
+      return;
+    }
+
+    var renderedPairs = Object.create(null);
+    var pills = [];
+    partQs.forEach(function (qNum) {
+      var unit = state.grading && state.grading.byQ[qNum];
+      if (unit && unit.isPair) {
+        if (renderedPairs[unit.key]) return;
+        renderedPairs[unit.key] = true;
+        var cls = unit.status === 'unknown' ? '' : unit.status === 'correct' ? ' is-correct' : (unit.status === 'partial' ? ' is-partial' : ' is-incorrect');
+        var activeCls = state.focusedUnitKey === unit.key ? ' is-active' : '';
+        pills.push('<button type="button" class="lrs-q-pill' + cls + activeCls + '" data-lrs-jump-q="' + unit.primaryQ + '" data-answer-ignore="true" title="定位 Q' + unit.label + '">' + escapeHtml(unit.shortLabel) + '</button>');
+        return;
+      }
+      var statusCls = '';
+      if (unit) {
+        statusCls = unit.status === 'unknown' ? '' : unit.status === 'correct' ? ' is-correct' : ' is-incorrect';
+      }
+      var active = unit && state.focusedUnitKey === unit.key ? ' is-active' : '';
+      pills.push('<button type="button" class="lrs-q-pill' + statusCls + active + '" data-lrs-jump-q="' + qNum + '" data-answer-ignore="true" title="定位第 ' + qNum + ' 题">Q' + qNum + '</button>');
+    });
+
+    ui.qJumpStrip.innerHTML = '<span class="lrs-q-jump-label">定位题号:</span>' + pills.join('');
+  }
+
+  /* ========================================================================
+     Grading Analysis & Option Label Resolution
+     ======================================================================== */
+  function resolveOptionText(doc, qNum, letter, pairKey) {
+    var L = String(letter || '').trim().toUpperCase();
+    if (!L) return '';
+
+    // 1. Multi-choice pair option
+    if (pairKey) {
+      var mOpt = doc.querySelector('.multi-option[data-pair="' + pairKey + '"][data-val="' + L + '"] .opt-text');
+      if (mOpt && mOpt.textContent) return mOpt.textContent.trim();
+    }
+
+    // 2. Single choice option
+    var sOpt = doc.querySelector('.choice-option[data-q="' + qNum + '"][data-val="' + L + '"] .opt-text');
+    if (sOpt && sOpt.textContent) return sOpt.textContent.trim();
+
+    // 3. Matching option inside enclosing .matching-group
+    var anchor = doc.getElementById('q-anchor-' + qNum);
+    var group = anchor && anchor.closest ? anchor.closest('.matching-group') : null;
+    if (group) {
+      var boxRow = group.querySelector('.option-box-row[data-opt-letter="' + L + '"] .opt-box-text');
+      if (boxRow && boxRow.textContent) return boxRow.textContent.trim();
+    }
+    return '';
+  }
+
+  function formatLetterWithText(doc, qNum, letter, pairKey, maxLen) {
+    var L = String(letter || '').trim().toUpperCase();
+    if (!L) return '';
+    var text = resolveOptionText(doc, qNum, L, pairKey);
+    if (!text) return L;
+    return L + ' (' + truncateText(text, maxLen || 40) + ')';
+  }
+
+  function buildGradingModel(doc, result) {
+    var config = global.CONFIG_DATA || (global.App && global.App.config) || {};
+    var ak = config.answerKey || {};
+    var historical = Boolean(result && result.scoreInfo);
+    var mult = historical ? Object.create(null) : (ak.multiple || {});
+    if (historical) {
+      Array.prototype.forEach.call(doc.querySelectorAll('input[type="checkbox"][name]'), function (el) {
+        if (/^q\d+_\d+$/.test(el.name)) mult[el.name] = [];
+      });
+    }
+    var rows = Array.isArray(result && result.rows) ? result.rows : [];
+    var byQ = Object.create(null);
+    var units = [];
+    var seenPair = Object.create(null);
+
+    // Map pairs first
+    var pairByQ = Object.create(null);
+    Object.keys(mult).forEach(function (key) {
+      var m = key.match(/^q(\d+)_(\d+)$/);
+      if (!m) return;
+      var q1 = Number(m[1]);
+      var q2 = Number(m[2]);
+      var info = { key: key, pairAttr: q1 + ',' + q2, fbKey: q1 + '_' + q2, q1: q1, q2: q2, correct: mult[key].map(function (v) { return String(v).toUpperCase(); }).sort() };
+      pairByQ[q1] = info;
+      pairByQ[q2] = info;
+    });
+
+    rows.forEach(function (row) {
+      var qNum = parseInt(row.q, 10);
+      var pair = pairByQ[qNum];
+      if (pair) {
+        if (seenPair[pair.key]) return;
+        seenPair[pair.key] = true;
+        var checked = Array.prototype.slice.call(doc.querySelectorAll('input[name="' + pair.key + '"]:checked'))
+          .map(function (el) { return String(el.value || '').trim().toUpperCase(); })
+          .sort();
+        var hits;
+        if (historical) {
+          var savedRows = rows.filter(function (r) { return [pair.q1, pair.q2].indexOf(parseInt(r.q, 10)) >= 0; });
+          pair.correct = Array.from(new Set(savedRows.flatMap(function (r) {
+            return (Array.isArray(r.correctAnswer) ? r.correctAnswer : String(r.correctAnswer || '').split(/[\s,;/、]+/))
+              .map(function (v) { return String(v).trim().toUpperCase(); }).filter(Boolean);
+          })));
+          hits = savedRows.length === 1 && /-/.test(String(savedRows[0].q))
+            ? (savedRows[0].isCorrect === true ? 2 : 0)
+            : savedRows.filter(function (r) { return r.isCorrect === true; }).length;
+        } else {
+          hits = checked.filter(function (v) { return pair.correct.indexOf(v) >= 0; }).length;
+        }
+        if (historical && savedRows.some(function (r) { return r.isCorrect === null; })) hits = null;
+        var status = hits === null ? 'unknown' : hits === 2 ? 'correct' : (hits === 1 ? 'partial' : 'incorrect');
+        var userRich = checked.length
+          ? checked.map(function (l) { return formatLetterWithText(doc, pair.q1, l, pair.pairAttr, 32); }).join('、')
+          : '';
+        var correctRich = pair.correct.map(function (l) { return formatLetterWithText(doc, pair.q1, l, pair.pairAttr, 32); }).join('、');
+        var unit = {
+          key: 'pair:' + pair.q1 + '-' + pair.q2,
+          isPair: true,
+          qs: [pair.q1, pair.q2],
+          primaryQ: pair.q1,
+          part: partOfQuestion(pair.q1),
+          label: pair.q1 + '–' + pair.q2,
+          shortLabel: 'Q' + pair.q1 + '–' + pair.q2,
+          fbKey: pair.fbKey,
+          pairAttr: pair.pairAttr,
+          hits: hits,
+          status: status,
+          isCorrect: hits === null ? null : hits === 2,
+          userRaw: checked.join(', '),
+          correctRaw: pair.correct.join(', '),
+          userDisplay: userRich,
+          correctDisplay: correctRich
+        };
+        byQ[pair.q1] = unit;
+        byQ[pair.q2] = unit;
+        units.push(unit);
+        return;
+      }
+
+      var qKey = 'q' + qNum;
+      var isSingle = Boolean(ak.single && ak.single[qKey] != null);
+      var userRaw = String(row.userAnswer || '').trim();
+      var correctRaw = String(row.displayCorrect || row.correctAnswer || '').trim();
+      var userDisplay = isSingle && userRaw ? formatLetterWithText(doc, qNum, userRaw, null, 44) : userRaw;
+      var correctDisplay = isSingle && correctRaw ? formatLetterWithText(doc, qNum, correctRaw, null, 44) : correctRaw;
+
+      var unit = {
+        key: 'q:' + qNum,
+        isPair: false,
+        isSingle: isSingle,
+        isText: Boolean(ak.text && ak.text[qKey] != null),
+        qs: [qNum],
+        primaryQ: qNum,
+        part: partOfQuestion(qNum),
+        label: String(qNum),
+        shortLabel: 'Q' + qNum,
+        fbKey: String(qNum),
+        status: row.isCorrect === null ? 'unknown' : (row.isCorrect ? 'correct' : 'incorrect'),
+        isCorrect: row.isCorrect === null ? null : Boolean(row.isCorrect),
+        userRaw: userRaw,
+        correctRaw: correctRaw,
+        userDisplay: userDisplay,
+        correctDisplay: correctDisplay
+      };
+      byQ[qNum] = unit;
+      units.push(unit);
+    });
+
+    var mistakes = units.filter(function (u) { return u.isCorrect === false; });
+    var correctCount = rows.filter(function (r) { return r.isCorrect; }).length;
+    var totalCount = rows.length;
+    if (historical) {
+      if (Number.isFinite(result.scoreInfo.correct)) correctCount = result.scoreInfo.correct;
+      if (Number.isFinite(result.scoreInfo.total)) totalCount = result.scoreInfo.total;
+    }
+    var percentage = totalCount ? Math.round((correctCount / totalCount) * 100) : 0;
+
+    return {
+      rows: rows,
+      byQ: byQ,
+      units: units,
+      mistakes: mistakes,
+      correctCount: correctCount,
+      totalCount: totalCount,
+      wrongCount: rows.filter(function (r) { return r.isCorrect === false; }).length,
+      unknownCount: rows.filter(function (r) { return r.isCorrect === null; }).length,
+      percentage: percentage,
+      band: result && result.band ? result.band : null
+    };
+  }
+
+  /* ========================================================================
+     Applying Review Mode to Left Pane & Right Pane
+     ======================================================================== */
+  function enterReviewMode(doc, ui, state, result) {
+    var grading = buildGradingModel(doc, result);
+    state.isReviewing = true;
+    state.grading = grading;
+    state.mistakeCursor = -1;
+    state.filterMode = 'all';
+    doc.body.classList.add('lrs-reviewing');
+    doc.body.classList.remove('lrs-filter-wrong');
+
+    enhanceLeftQuestions(doc, grading);
+    enhanceResultsTable(doc, grading);
+    renderReviewBar(doc, ui, state);
+    applyGradingToTranscript(doc, ui, state);
+    updateMarksToggleLabel(ui, state);
+    renderQuestionJumpStrip(doc, ui, state);
+
+    // Automatically open split-screen side-by-side comparison!
+    setSplitOpen(doc, ui, state, true);
+
+    // Keep left pane scrolled neatly to the top (overriding original scroll-to-bottom results-card jump)
+    global.setTimeout(function () {
+      if (ui.leftPane) ui.leftPane.scrollTo({ top: 0, behavior: 'smooth' });
+      if (ui.scriptBody) ui.scriptBody.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 60);
+  }
+
+  function exitReviewMode(doc, ui, state) {
+    state.isReviewing = false;
+    state.grading = null;
+    state.mistakeCursor = -1;
+    state.filterMode = 'all';
+    state.onlyWrongMarks = false;
+    state.focusedUnitKey = '';
+    doc.body.classList.remove('lrs-reviewing', 'lrs-filter-wrong');
+
+    ui.reviewBar.hidden = true;
+    ui.reviewBar.innerHTML = '';
+
+    // Clear left-pane classes added during review
+    Array.prototype.slice.call(doc.querySelectorAll('.lrs-q-correct, .lrs-q-incorrect, .lrs-line-correct, .lrs-line-incorrect, .lrs-q-focused')).forEach(function (el) {
+      el.classList.remove('lrs-q-correct', 'lrs-q-incorrect', 'lrs-line-correct', 'lrs-line-incorrect', 'lrs-q-focused');
+    });
+
+    // Clear transcript grading styles & verdict cards
+    ui.rightPane.classList.remove('lrs-only-wrong-marks');
+    Array.prototype.slice.call(ui.textHost.querySelectorAll('.lrs-ev')).forEach(function (mark) {
+      mark.classList.remove('is-correct', 'is-incorrect', 'is-partial', 'is-focused');
+      var badge = mark.querySelector('.lrs-ev-badge');
+      if (badge) badge.textContent = mark.dataset.qLabel || '';
+    });
+    Array.prototype.slice.call(ui.textHost.querySelectorAll('.lrs-turn, .lrs-para')).forEach(function (block) {
+      block.classList.remove('has-mistake', 'has-partial');
+      var v = block.querySelector('.lrs-verdicts');
+      if (v) v.innerHTML = '';
+    });
+    Array.prototype.slice.call(ui.rightPane.querySelectorAll('[data-lrs-tab-err]')).forEach(function (dot) {
+      dot.hidden = true;
+      dot.textContent = '';
+    });
+
+    updateMarksToggleLabel(ui, state);
+    renderQuestionJumpStrip(doc, ui, state);
+    setSplitOpen(doc, ui, state, false);
+  }
+
+  function enhanceLeftQuestions(doc, grading) {
+    // Clear previous state classes first
+    Array.prototype.slice.call(doc.querySelectorAll('.lrs-q-correct, .lrs-q-incorrect, .lrs-line-correct, .lrs-line-incorrect')).forEach(function (el) {
+      el.classList.remove('lrs-q-correct', 'lrs-q-incorrect', 'lrs-line-correct', 'lrs-line-incorrect');
+    });
+
+    var containerLines = new Map(); // li / tr -> { hasWrong: bool }
+
+    grading.units.forEach(function (unit) {
+      var fb = doc.querySelector('[data-feedback-for="' + unit.fbKey + '"]');
+      var anchor = doc.getElementById('q-anchor-' + unit.primaryQ);
+
+      if (anchor) {
+        if (anchor.classList.contains('question-block') || anchor.classList.contains('matching-item')) {
+          if (unit.isCorrect !== null) anchor.classList.add(unit.isCorrect ? 'lrs-q-correct' : 'lrs-q-incorrect');
+        } else {
+          // Blank inside <li> or <tr>
+          var line = anchor.closest('li, tr');
+          if (line && unit.isCorrect !== null && !line.closest('#results-card')) {
+            var info = containerLines.get(line) || { hasWrong: false };
+            if (unit.isCorrect === false) info.hasWrong = true;
+            containerLines.set(line, info);
+          }
+        }
+      }
+
+      if (!fb) return;
+      if (unit.isCorrect === null) {
+        fb.className = 'inline-feedback';
+        fb.textContent = '历史记录未保存判分';
+        return;
+      }
+
+      if (unit.isPair) {
+        if (unit.status === 'correct') {
+          fb.className = 'inline-feedback ok';
+          fb.innerHTML = '<span class="lrs-fb-chip is-ok">✓ 2/2 全对</span>' +
+            '<button type="button" class="lrs-locate-btn" data-lrs-locate="' + unit.primaryQ + '" data-answer-ignore="true">📍 原文</button>';
+        } else {
+          var chipCls = unit.status === 'partial' ? 'is-partial' : 'is-err';
+          var labelTxt = unit.status === 'partial' ? '◐ 对 1/2' : '✗ 0/2';
+          var userTxt = unit.userRaw ? (' · 你选 ' + escapeHtml(unit.userRaw)) : ' · 未作答';
+          fb.className = 'inline-feedback err';
+          fb.innerHTML = '<span class="lrs-fb-chip ' + chipCls + '">' + labelTxt + userTxt + '</span>' +
+            '<span class="lrs-fb-ans">正解: ' + escapeHtml(unit.correctRaw) + '</span>' +
+            '<button type="button" class="lrs-locate-btn is-err-btn" data-lrs-locate="' + unit.primaryQ + '" data-answer-ignore="true">📍 定位原文 Q' + escapeHtml(unit.label) + '</button>';
+        }
+        return;
+      }
+
+      if (unit.isCorrect) {
+        fb.className = 'inline-feedback ok';
+        var okText = unit.isText ? '✓' : '✓ 正确';
+        fb.innerHTML = '<span class="lrs-fb-chip is-ok">' + okText + '</span>' +
+          '<button type="button" class="lrs-locate-btn" data-lrs-locate="' + unit.primaryQ + '" data-answer-ignore="true" title="在右侧原文中定位该题依据">📍 原文</button>';
+      } else {
+        var wrongLabel = unit.userRaw ? (unit.isSingle ? ('✗ 你选 ' + unit.userRaw) : '✗ 错') : '✗ 未作答';
+        var ansText = unit.isSingle ? unit.correctDisplay : unit.correctRaw;
+        fb.className = 'inline-feedback err';
+        fb.innerHTML = '<span class="lrs-fb-chip is-err">' + escapeHtml(wrongLabel) + '</span>' +
+          '<span class="lrs-fb-ans">正解: ' + escapeHtml(ansText) + '</span>' +
+          '<button type="button" class="lrs-locate-btn is-err-btn" data-lrs-locate="' + unit.primaryQ + '" data-answer-ignore="true">📍 原文 Q' + unit.primaryQ + '</button>';
+      }
+    });
+
+    containerLines.forEach(function (info, line) {
+      line.classList.add(info.hasWrong ? 'lrs-line-incorrect' : 'lrs-line-correct');
+    });
+  }
+
+  function enhanceResultsTable(doc, grading) {
+    var rows = Array.prototype.slice.call(doc.querySelectorAll('#results-table-host .results-table tbody tr'));
+    rows.forEach(function (tr, idx) {
+      var rowData = grading.rows[idx];
+      if (!rowData) return;
+      tr.dataset.jumpQ = String(rowData.q);
+      tr.classList.toggle('lrs-row-correct', Boolean(rowData.isCorrect));
+      tr.classList.toggle('lrs-row-incorrect', rowData.isCorrect === false);
+      tr.title = '点击定位第 ' + rowData.q + ' 题和原文依据';
+    });
+  }
+
+  function renderReviewBar(doc, ui, state) {
+    var g = state.grading;
+    if (!g) return;
+
+    var wrongCount = g.wrongCount;
+    var mistakeUnitsCount = g.mistakes.length;
+    var summaryHtml = g.unknownCount > 0
+      ? '<span class="lrs-mistake-summary">' + g.unknownCount + ' 题未保存判分</span>'
+      : wrongCount === 0
+      ? '<span class="lrs-mistake-summary"><strong class="is-ok">全部正确 🎉</strong></span>'
+      : '<span class="lrs-mistake-summary">错题 / 未答 <strong class="is-err">' + wrongCount + '</strong> 题</span>';
+
+    var bandHtml = g.band
+      ? '<span class="lrs-band-pill">Band ' + escapeHtml(g.band) + '</span>'
+      : '';
+
+    var partChipsHtml = '';
+    if (state.isFullTest) {
+      var chips = [1, 2, 3, 4].map(function (p) {
+        var pRows = g.rows.filter(function (r) { return partOfQuestion(r.q) === p; });
+        var pOk = pRows.filter(function (r) { return r.isCorrect; }).length;
+        var pWrong = pRows.filter(function (r) { return r.isCorrect === false; }).length;
+        var pUnknown = pRows.some(function (r) { return r.isCorrect === null; });
+        var badge = pUnknown ? '<span>判分不完整</span>' : pWrong > 0
+          ? '<span class="lrs-part-chip-err">' + pWrong + '错</span>'
+          : '<span class="lrs-part-chip-ok">全对</span>';
+        return '<button type="button" class="lrs-part-chip' + (p === state.activePart ? ' active' : '') +
+          '" data-lrs-part-chip="' + p + '" data-answer-ignore="true">Part ' + p + ' · ' + pOk + '/' + pRows.length + ' ' + badge + '</button>';
+      });
+      partChipsHtml = '<div class="lrs-part-chips">' + chips.join('') + '</div>';
+    }
+
+    var stepperLabel = mistakeUnitsCount > 0
+      ? (state.mistakeCursor >= 0 ? ('错题 ' + (state.mistakeCursor + 1) + '/' + mistakeUnitsCount) : '开始看错题 →')
+      : '';
+
+    var stepperHtml = mistakeUnitsCount > 0
+      ? '<button type="button" class="lrs-btn" id="lrs-prev-mistake" title="上一道错题" data-answer-ignore="true">← 上一错题</button>' +
+        '<button type="button" class="lrs-btn lrs-btn-err" id="lrs-next-mistake" title="下一道错题" data-answer-ignore="true">' + escapeHtml(stepperLabel) + '</button>'
+      : '';
+
+    var replayBannerHtml = '';
+    if (state.isHistoricalReplay) {
+      var meta = state.replayMeta || {};
+      var metaBits = [];
+      if (meta.dateLabel) metaBits.push('完成于 ' + meta.dateLabel);
+      if (meta.durationLabel) metaBits.push('用时 ' + meta.durationLabel);
+      metaBits.push('只读复盘 · 保留当时判分');
+      replayBannerHtml = [
+        '<div class="lrs-replay-banner" id="lrs-replay-banner">',
+        '  <div class="lrs-replay-banner-left">',
+        '    <span class="lrs-replay-pill">📜 历史原卷复盘</span>',
+        '    <span class="lrs-replay-meta">' + escapeHtml(metaBits.join(' · ')) + '</span>',
+        '  </div>',
+        '  <button type="button" class="lrs-btn lrs-replay-close-btn" id="lrs-close-replay-btn" data-answer-ignore="true">关闭复盘</button>',
+        '</div>'
+      ].join('\n');
+    }
+
+    ui.reviewBar.innerHTML = [
+      replayBannerHtml,
+      '<div class="lrs-review-top">',
+      '  <div class="lrs-score-cluster">',
+      '    <span class="lrs-score-pill">' + g.correctCount + ' / ' + g.totalCount + '<span class="lrs-score-pct">(' + g.percentage + '%)</span></span>',
+      bandHtml,
+      summaryHtml,
+      '  </div>',
+      '  <div class="lrs-review-actions">',
+      '    <div class="lrs-seg-group" role="group" aria-label="题目筛选">',
+      '      <button type="button" class="lrs-seg-btn' + (state.filterMode === 'all' ? ' active' : '') + '" data-lrs-filter="all" data-answer-ignore="true">全部 (' + g.totalCount + ')</button>',
+      '      <button type="button" class="lrs-seg-btn is-wrong-tab' + (state.filterMode === 'wrong' ? ' active' : '') + '" data-lrs-filter="wrong" data-answer-ignore="true"' + (wrongCount === 0 ? ' disabled' : '') + '>仅看错题 (' + wrongCount + ')</button>',
+      '    </div>',
+      stepperHtml,
+      '    <button type="button" class="lrs-btn" id="lrs-jump-results" data-answer-ignore="true">答题总表</button>',
+      '    <button type="button" class="lrs-btn' + (state.splitOpen ? '' : ' lrs-btn-primary') + '" id="lrs-toggle-split-btn" data-answer-ignore="true">' + (state.splitOpen ? '收起原文' : '对照原文') + '</button>',
+      '  </div>',
+      '</div>',
+      partChipsHtml
+    ].join('\n');
+    ui.reviewBar.hidden = false;
+  }
+
+  function applyGradingToTranscript(doc, ui, state) {
+    var g = state.grading;
+    if (!g) return;
+
+    // 1. Color every <mark class="lrs-ev"> according to grading status
+    var lastBlockByUnitKey = Object.create(null);
+
+    Array.prototype.slice.call(ui.textHost.querySelectorAll('.lrs-turn, .lrs-para')).forEach(function (block) {
+      block.classList.remove('has-mistake', 'has-partial');
+      var verdictsHost = block.querySelector('.lrs-verdicts');
+      if (verdictsHost) verdictsHost.innerHTML = '';
+
+      var blockHasErr = false;
+      var blockHasPartial = false;
+
+      Array.prototype.slice.call(block.querySelectorAll('.lrs-ev')).forEach(function (mark) {
+        mark.classList.remove('is-correct', 'is-incorrect', 'is-partial');
+        var qNums = String(mark.dataset.qList || '').split(',').map(Number).filter(Boolean);
+        var primaryQ = qNums[0];
+        var unit = g.byQ[primaryQ];
+        if (!unit) return;
+
+        var status = unit.status;
+        mark.classList.add('is-' + status);
+        var badge = mark.querySelector('.lrs-ev-badge');
+        if (badge) {
+          var icon = status === 'correct' ? '✓ ' : (status === 'partial' ? '◐ ' : (status === 'unknown' ? '? ' : '✗ '));
+          badge.textContent = icon + (mark.dataset.qLabel || ('Q' + primaryQ));
+        }
+
+        if (status === 'incorrect') blockHasErr = true;
+        else if (status === 'partial') blockHasPartial = true;
+
+        if (unit.isCorrect === false) {
+          lastBlockByUnitKey[unit.key] = { block: block, unit: unit };
+        }
+      });
+
+      if (blockHasErr) block.classList.add('has-mistake');
+      else if (blockHasPartial) block.classList.add('has-partial');
+    });
+
+    // 2. Render clean Mistake Comparison Callout Cards under the concluding block of each wrong/partial unit
+    Object.keys(lastBlockByUnitKey).forEach(function (key) {
+      var entry = lastBlockByUnitKey[key];
+      var host = entry.block.querySelector('.lrs-verdicts');
+      if (!host) return;
+      var unit = entry.unit;
+
+      var card = doc.createElement('div');
+      card.className = 'lrs-verdict-card' + (unit.status === 'partial' ? ' is-partial' : '');
+      card.dataset.verdictQ = String(unit.primaryQ);
+
+      var badgeText = unit.status === 'partial'
+        ? ('◐ Q' + unit.label + ' · 对 1/2')
+        : ('✗ Q' + unit.label);
+
+      var userPrefix = (unit.isSingle || unit.isPair) ? '你选:' : '你填:';
+      var userText = unit.userDisplay || unit.userRaw;
+      var userSpan = userText
+        ? '<span class="lrs-verdict-user" title="你的答案"><span class="lrs-verdict-user-label">' + userPrefix + '</span><span class="lrs-verdict-user-val">' + escapeHtml(userText) + '</span></span>'
+        : '<span class="lrs-verdict-user is-empty">未作答</span>';
+
+      var correctText = unit.correctDisplay || unit.correctRaw;
+      var correctSpan = '<span class="lrs-verdict-correct" title="正确答案"><span class="lrs-verdict-correct-label">正解:</span><span>' + escapeHtml(correctText) + '</span></span>';
+
+      card.innerHTML = [
+        '<span class="lrs-verdict-q">' + escapeHtml(badgeText) + '</span>',
+        '<span class="lrs-verdict-diff">',
+        userSpan,
+        '  <span class="lrs-verdict-arrow">→</span>',
+        correctSpan,
+        '</span>',
+        '<button type="button" class="lrs-verdict-jump" data-lrs-jump-left="' + unit.primaryQ + '" data-answer-ignore="true">跳到第 ' + escapeHtml(unit.label) + ' 题 ↗</button>'
+      ].join('');
+
+      host.appendChild(card);
+    });
+
+    // 3. Update Full-Test Part Tab mistake badges
+    if (state.isFullTest) {
+      [1, 2, 3, 4].forEach(function (p) {
+        var dot = ui.rightPane.querySelector('[data-lrs-tab-err="' + p + '"]');
+        if (!dot) return;
+        var wrongInPart = g.rows.filter(function (r) { return partOfQuestion(r.q) === p && r.isCorrect === false; }).length;
+        if (wrongInPart > 0) {
+          dot.textContent = wrongInPart + '错';
+          dot.hidden = false;
+        } else {
+          dot.textContent = '';
+          dot.hidden = true;
+        }
+      });
+    }
+  }
+
+  /* ========================================================================
+     Bidirectional Focus & Mistake Stepping
+     ======================================================================== */
+  function focusQuestion(doc, ui, state, qNum, options) {
+    var opts = options || {};
+    var n = Number(qNum) || 1;
+    var targetPart = partOfQuestion(n);
+
+    if (opts.openSplit) {
+      setSplitOpen(doc, ui, state, true);
+    }
+
+    // Switch part if needed (Full Test)
+    if (state.isFullTest && global.App && typeof global.App.switchPart === 'function') {
+      if (global.App.state && Number(global.App.state.activePart) !== targetPart) {
+        global.App.switchPart(targetPart, { scrollToTop: false });
+      }
+    }
+    setActiveTranscriptPart(doc, ui, state, targetPart, { syncLeft: false });
+
+    // On mobile narrow view, flip to the destination pane
+    if (opts.mobileTarget) {
+      setMobilePane(doc, ui, state, opts.mobileTarget);
+    }
+
+    var unit = state.grading && state.grading.byQ[n];
+    state.focusedUnitKey = unit ? unit.key : ('q:' + n);
+    if (state.grading && unit && unit.isCorrect === false) {
+      var idx = state.grading.mistakes.indexOf(unit);
+      if (idx >= 0) {
+        state.mistakeCursor = idx;
+        updateMistakeStepperLabel(ui, state);
+      }
+    }
+
+    // Highlight active pill
+    renderQuestionJumpStrip(doc, ui, state);
+
+    // Scroll & pulse left question
+    if (opts.scrollLeft !== false) {
+      global.setTimeout(function () {
+        var anchor = doc.getElementById('q-anchor-' + n);
+        if (!anchor && unit && unit.isPair) {
+          anchor = doc.getElementById('q-anchor-' + unit.primaryQ);
+        }
+        if (anchor) {
+          var targetEl = anchor.classList.contains('pair-anchor') ? anchor.closest('.question-block') : anchor;
+          if (targetEl) {
+            Array.prototype.slice.call(doc.querySelectorAll('.lrs-q-focused')).forEach(function (el) {
+              el.classList.remove('lrs-q-focused');
+            });
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // Retrigger pulse animation
+            void targetEl.offsetWidth;
+            targetEl.classList.add('lrs-q-focused');
+          }
+        }
+      }, 35);
+    }
+
+    // Scroll & pulse right transcript evidence
+    if (opts.scrollRight !== false && state.splitOpen && state.viewMode === 'text') {
+      global.setTimeout(function () {
+        var activePartEl = ui.textHost.querySelector('.lrs-script-part[data-lrs-part="' + targetPart + '"]');
+        if (!activePartEl) return;
+        Array.prototype.slice.call(ui.textHost.querySelectorAll('.lrs-ev.is-focused')).forEach(function (m) {
+          m.classList.remove('is-focused');
+        });
+        var marks = Array.prototype.slice.call(activePartEl.querySelectorAll('.lrs-ev')).filter(function (m) {
+          var list = String(m.dataset.qList || '').split(',').map(Number);
+          return list.indexOf(n) >= 0;
+        });
+        if (marks.length) {
+          marks.forEach(function (m) {
+            void m.offsetWidth;
+            m.classList.add('is-focused');
+          });
+          marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 45);
+    }
+  }
+
+  function stepMistake(doc, ui, state, delta) {
+    if (!state.grading || !state.grading.mistakes.length) return;
+    var total = state.grading.mistakes.length;
+    if (state.mistakeCursor < 0) {
+      state.mistakeCursor = delta >= 0 ? 0 : total - 1;
+    } else {
+      state.mistakeCursor = (state.mistakeCursor + delta + total) % total;
+    }
+    var unit = state.grading.mistakes[state.mistakeCursor];
+    updateMistakeStepperLabel(ui, state);
+    if (unit) {
+      focusQuestion(doc, ui, state, unit.primaryQ, { openSplit: true, scrollLeft: true, scrollRight: true });
+    }
+  }
+
+  function updateMistakeStepperLabel(ui, state) {
+    var nextBtn = ui.reviewBar.querySelector('#lrs-next-mistake');
+    if (!nextBtn || !state.grading || !state.grading.mistakes.length) return;
+    var total = state.grading.mistakes.length;
+    nextBtn.textContent = state.mistakeCursor >= 0
+      ? ('错题 ' + (state.mistakeCursor + 1) + '/' + total + ' →')
+      : '下一错题 →';
+  }
+
+  function setFilterMode(doc, ui, state, mode) {
+    state.filterMode = mode === 'wrong' ? 'wrong' : 'all';
+    doc.body.classList.toggle('lrs-filter-wrong', state.filterMode === 'wrong');
+    Array.prototype.slice.call(ui.reviewBar.querySelectorAll('[data-lrs-filter]')).forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.lrsFilter === state.filterMode);
+    });
+    // In wrong-only filter on Full Test, if current part has 0 mistakes, jump to first part with mistakes
+    if (state.filterMode === 'wrong' && state.isFullTest && state.grading && state.grading.mistakes.length) {
+      var hasMistakeHere = state.grading.mistakes.some(function (u) { return u.part === state.activePart; });
+      if (!hasMistakeHere) {
+        var firstMistake = state.grading.mistakes[0];
+        focusQuestion(doc, ui, state, firstMistake.primaryQ, { scrollLeft: true, scrollRight: true });
+      }
+    }
+  }
+
+  function updateMarksToggleLabel(ui, state) {
+    if (!ui.marksToggle) return;
+    if (state.isReviewing) {
+      ui.rightPane.classList.remove('lrs-hide-marks');
+      ui.rightPane.classList.toggle('lrs-only-wrong-marks', state.onlyWrongMarks);
+      ui.marksToggle.textContent = state.onlyWrongMarks ? '仅标错题' : '全部考点';
+      ui.marksToggle.classList.toggle('active', state.onlyWrongMarks);
+      ui.marksToggle.title = '切换显示全部考点高亮或仅高亮错题';
+    } else {
+      ui.rightPane.classList.remove('lrs-only-wrong-marks');
+      ui.rightPane.classList.toggle('lrs-hide-marks', state.hideMarksPreSubmit);
+      ui.marksToggle.textContent = state.hideMarksPreSubmit ? '显示考点' : '隐藏考点';
+      ui.marksToggle.classList.toggle('active', !state.hideMarksPreSubmit);
+      ui.marksToggle.title = '做题前可隐藏官方 Q 考点下划线防止剧透';
+    }
+  }
+
+  function setMobilePane(doc, ui, state, pane) {
+    state.mobilePane = pane === 'transcript' ? 'transcript' : 'questions';
+    doc.body.dataset.lrsMobilePane = state.mobilePane;
+    Array.prototype.slice.call(ui.mobileSwitcher.querySelectorAll('[data-lrs-mobile-tab]')).forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.lrsMobileTab === state.mobilePane);
+    });
+  }
+
+  /* ========================================================================
+     Transcript Search (Safe DOM Text-Node Highlighting)
+     ======================================================================== */
+  function clearTranscriptSearch(ui, state) {
+    Array.prototype.slice.call(ui.textHost.querySelectorAll('span.lrs-search-hit')).forEach(function (span) {
+      var parent = span.parentNode;
+      if (!parent) return;
+      parent.replaceChild(span.ownerDocument.createTextNode(span.textContent || ''), span);
+      parent.normalize();
+    });
+    state.searchMatches = [];
+    state.searchIndex = -1;
+    if (ui.searchCount) ui.searchCount.textContent = '';
+  }
+
+  function runTranscriptSearch(doc, ui, state, rawQuery) {
+    clearTranscriptSearch(ui, state);
+    var query = String(rawQuery || '').trim();
+    state.searchQuery = query;
+    if (!query) return;
+
+    var activePartEl = ui.textHost.querySelector('.lrs-script-part[data-lrs-part="' + state.activePart + '"]');
+    if (!activePartEl) return;
+
+    var lowerQuery = query.toLowerCase();
+    var walker = doc.createTreeWalker(activePartEl, global.NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return global.NodeFilter.FILTER_REJECT;
+        var parent = node.parentElement;
+        if (!parent) return global.NodeFilter.FILTER_REJECT;
+        if (parent.closest('.lrs-ev-badge, .lrs-verdicts, .lrs-turn-speaker, .lrs-part-heading')) {
+          return global.NodeFilter.FILTER_REJECT;
+        }
+        return global.NodeFilter.FILTER_ACCEPT;
+      }
+    });
+
+    var textNodes = [];
+    var current;
+    while ((current = walker.nextNode())) {
+      if (current.nodeValue.toLowerCase().indexOf(lowerQuery) >= 0) {
+        textNodes.push(current);
+      }
+    }
+
+    textNodes.forEach(function (node) {
+      var text = node.nodeValue;
+      var lower = text.toLowerCase();
+      var frag = doc.createDocumentFragment();
+      var pos = 0;
+      var foundAt;
+      while ((foundAt = lower.indexOf(lowerQuery, pos)) >= 0) {
+        if (foundAt > pos) {
+          frag.appendChild(doc.createTextNode(text.slice(pos, foundAt)));
+        }
+        var hit = doc.createElement('span');
+        hit.className = 'lrs-search-hit';
+        hit.textContent = text.slice(foundAt, foundAt + query.length);
+        frag.appendChild(hit);
+        state.searchMatches.push(hit);
+        pos = foundAt + query.length;
+      }
+      if (pos < text.length) {
+        frag.appendChild(doc.createTextNode(text.slice(pos)));
+      }
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+    });
+
+    if (state.searchMatches.length) {
+      jumpSearchMatch(ui, state, 0);
+    } else if (ui.searchCount) {
+      ui.searchCount.textContent = '0 处';
+    }
+  }
+
+  function jumpSearchMatch(ui, state, index) {
+    if (!state.searchMatches.length) return;
+    var total = state.searchMatches.length;
+    var next = ((index % total) + total) % total;
+    state.searchMatches.forEach(function (el) { el.classList.remove('is-current'); });
+    state.searchIndex = next;
+    var target = state.searchMatches[next];
+    target.classList.add('is-current');
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (ui.searchCount) ui.searchCount.textContent = (next + 1) + ' / ' + total;
+  }
+
+  /* ========================================================================
+     Event Wiring
+     ======================================================================== */
+  function wireResizer(doc, ui, state) {
+    var dragging = false;
+
+    function updateWidthFromClientX(clientX) {
+      var rect = ui.shell.getBoundingClientRect();
+      if (!rect.width) return;
+      var pct = ((clientX - rect.left) / rect.width) * 100;
+      pct = Math.min(70, Math.max(30, pct));
+      doc.documentElement.style.setProperty('--lrs-left-width', pct.toFixed(1) + '%');
+    }
+
+    ui.resizer.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      dragging = true;
+      ui.resizer.classList.add('is-dragging');
+      doc.body.classList.add('lrs-resizing');
+      try { ui.resizer.setPointerCapture(e.pointerId); } catch (_) { }
+    });
+
+    ui.resizer.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      updateWidthFromClientX(e.clientX);
+    });
+
+    function endDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      ui.resizer.classList.remove('is-dragging');
+      doc.body.classList.remove('lrs-resizing');
+      try { if (e && e.pointerId != null) ui.resizer.releasePointerCapture(e.pointerId); } catch (_) { }
+    }
+
+    ui.resizer.addEventListener('pointerup', endDrag);
+    ui.resizer.addEventListener('pointercancel', endDrag);
+
+    ui.resizer.addEventListener('dblclick', function () {
+      doc.documentElement.style.setProperty('--lrs-left-width', '50%');
+    });
+
+    ui.resizer.addEventListener('keydown', function (e) {
+      var current = parseFloat(doc.documentElement.style.getPropertyValue('--lrs-left-width')) || 50;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        var leftNext = Math.max(30, current - 3);
+        doc.documentElement.style.setProperty('--lrs-left-width', leftNext + '%');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        var rightNext = Math.min(70, current + 3);
+        doc.documentElement.style.setProperty('--lrs-left-width', rightNext + '%');
+      }
+    });
+  }
+
+  function wireTranscriptToggleButtons(doc, ui, state) {
+    ['open-transcript-inline-btn', 'toggle-transcript-btn', 'review-transcript-btn'].forEach(function (id) {
+      var btn = doc.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var settingsPanel = doc.getElementById('settings-panel');
+        if (settingsPanel) settingsPanel.classList.remove('open');
+        setSplitOpen(doc, ui, state, !state.splitOpen);
+        if (state.splitOpen && global.innerWidth <= 960) {
+          setMobilePane(doc, ui, state, 'transcript');
+        }
+      }, true);
+    });
+  }
+
+  function wireRightPaneControls(doc, ui, state, transcriptData) {
+    ui.mobileSwitcher.addEventListener('click', function (e) {
+      var tab = e.target.closest('[data-lrs-mobile-tab]');
+      if (!tab) return;
+      setMobilePane(doc, ui, state, tab.dataset.lrsMobileTab);
+    });
+
+    if (ui.closeSplit) {
+      ui.closeSplit.addEventListener('click', function () {
+        setSplitOpen(doc, ui, state, false);
+      });
+    }
+
+    if (ui.fontDec) {
+      ui.fontDec.addEventListener('click', function () {
+        state.scriptFontPx = clampScriptSize(state.scriptFontPx - 1);
+        applyScriptFontSize(doc, state.scriptFontPx);
+        if (ui.fontReadout) ui.fontReadout.textContent = state.scriptFontPx + 'px';
+      });
+    }
+
+    if (ui.fontInc) {
+      ui.fontInc.addEventListener('click', function () {
+        state.scriptFontPx = clampScriptSize(state.scriptFontPx + 1);
+        applyScriptFontSize(doc, state.scriptFontPx);
+        if (ui.fontReadout) ui.fontReadout.textContent = state.scriptFontPx + 'px';
+      });
+    }
+
+    if (ui.marksToggle) {
+      ui.marksToggle.addEventListener('click', function () {
+        if (state.isReviewing) {
+          state.onlyWrongMarks = !state.onlyWrongMarks;
+        } else {
+          state.hideMarksPreSubmit = !state.hideMarksPreSubmit;
+        }
+        updateMarksToggleLabel(ui, state);
+      });
+    }
+
+    // View mode switch (精排文本 | 原版扫描)
+    ui.rightPane.addEventListener('click', function (e) {
+      var viewBtn = e.target.closest('[data-lrs-view]');
+      if (viewBtn) {
+        setViewMode(doc, ui, state, viewBtn.dataset.lrsView);
+        return;
+      }
+
+      var partTab = e.target.closest('[data-lrs-script-part]');
+      if (partTab) {
+        setActiveTranscriptPart(doc, ui, state, Number(partTab.dataset.lrsScriptPart), { syncLeft: true });
+        return;
+      }
+
+      var qPill = e.target.closest('[data-lrs-jump-q]');
+      if (qPill) {
+        focusQuestion(doc, ui, state, Number(qPill.dataset.lrsJumpQ), { scrollLeft: true, scrollRight: true });
+        return;
+      }
+
+      var jumpLeftBtn = e.target.closest('[data-lrs-jump-left]');
+      if (jumpLeftBtn) {
+        focusQuestion(doc, ui, state, Number(jumpLeftBtn.dataset.lrsJumpLeft), {
+          scrollLeft: true,
+          scrollRight: false,
+          mobileTarget: global.innerWidth <= 960 ? 'questions' : ''
+        });
+        return;
+      }
+
+      var evMark = e.target.closest('.lrs-ev');
+      if (evMark && !ui.rightPane.classList.contains('lrs-hide-marks')) {
+        var primaryQ = Number(evMark.dataset.primaryQ);
+        if (primaryQ) {
+          focusQuestion(doc, ui, state, primaryQ, {
+            scrollLeft: true,
+            scrollRight: false,
+            mobileTarget: global.innerWidth <= 960 ? 'questions' : ''
+          });
+        }
+        return;
+      }
+
+      // Scan zoom buttons
+      var zoomBtn = e.target.closest('[data-lrs-scan-zoom]');
+      if (zoomBtn) {
+        var delta = Number(zoomBtn.dataset.lrsScanZoom) || 0;
+        state.scanZoomPct = Math.min(220, Math.max(60, state.scanZoomPct + delta));
+        applyScanZoom(ui, state);
+        return;
+      }
+
+      if (e.target.closest('[data-lrs-scan-reset]')) {
+        state.scanZoomPct = 100;
+        applyScanZoom(ui, state);
+        return;
+      }
+
+      // Click scan image -> open lightbox
+      var scanImg = e.target.closest('img.lrs-scan-img');
+      if (scanImg) {
+        openLightbox(ui, scanImg.getAttribute('src'), scanImg.getAttribute('alt'));
+      }
+    });
+
+    // Keyboard activation on focused <mark class="lrs-ev">
+    ui.textHost.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('lrs-ev')) {
+        e.preventDefault();
+        var primaryQ = Number(e.target.dataset.primaryQ);
+        if (primaryQ) focusQuestion(doc, ui, state, primaryQ, { scrollLeft: true, scrollRight: false });
+      }
+    });
+
+    // Search controls
+    if (ui.searchToggle && ui.searchBar && ui.searchInput) {
+      ui.searchToggle.addEventListener('click', function () {
+        state.searchOpen = !state.searchOpen;
+        ui.searchBar.classList.toggle('open', state.searchOpen);
+        ui.searchToggle.classList.toggle('active', state.searchOpen);
+        if (state.searchOpen) {
+          ui.searchInput.focus();
+          ui.searchInput.select();
+        } else {
+          clearTranscriptSearch(ui, state);
+        }
+      });
+
+      ui.searchInput.addEventListener('input', function () {
+        runTranscriptSearch(doc, ui, state, ui.searchInput.value);
+      });
+
+      ui.searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          jumpSearchMatch(ui, state, state.searchIndex + (e.shiftKey ? -1 : 1));
+        } else if (e.key === 'Escape') {
+          state.searchOpen = false;
+          ui.searchBar.classList.remove('open');
+          ui.searchToggle.classList.remove('active');
+          clearTranscriptSearch(ui, state);
+        }
+      });
+
+      if (ui.searchPrev) ui.searchPrev.addEventListener('click', function () { jumpSearchMatch(ui, state, state.searchIndex - 1); });
+      if (ui.searchNext) ui.searchNext.addEventListener('click', function () { jumpSearchMatch(ui, state, state.searchIndex + 1); });
+      if (ui.searchClose) {
+        ui.searchClose.addEventListener('click', function () {
+          state.searchOpen = false;
+          ui.searchBar.classList.remove('open');
+          ui.searchToggle.classList.remove('active');
+          clearTranscriptSearch(ui, state);
+        });
+      }
+    }
+  }
+
+  function applyScanZoom(ui, state) {
+    ui.scanHost.style.setProperty('--lrs-scan-scale', state.scanZoomPct + '%');
+    Array.prototype.slice.call(ui.scanHost.querySelectorAll('[data-lrs-scan-readout]')).forEach(function (el) {
+      el.textContent = state.scanZoomPct + '%';
+    });
+  }
+
+  function wireLeftPaneDelegation(doc, ui, state) {
+    // Review Bar controls
+    ui.reviewBar.addEventListener('click', function (e) {
+      var filterBtn = e.target.closest('[data-lrs-filter]');
+      if (filterBtn) {
+        setFilterMode(doc, ui, state, filterBtn.dataset.lrsFilter);
+        return;
+      }
+      var partChip = e.target.closest('[data-lrs-part-chip]');
+      if (partChip) {
+        setActiveTranscriptPart(doc, ui, state, Number(partChip.dataset.lrsPartChip), { syncLeft: true, scrollToTop: true });
+        return;
+      }
+      if (e.target.closest('#lrs-prev-mistake')) {
+        stepMistake(doc, ui, state, -1);
+        return;
+      }
+      if (e.target.closest('#lrs-next-mistake')) {
+        stepMistake(doc, ui, state, 1);
+        return;
+      }
+      if (e.target.closest('#lrs-jump-results')) {
+        var card = doc.getElementById('results-card');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (e.target.closest('#lrs-toggle-split-btn')) {
+        setSplitOpen(doc, ui, state, !state.splitOpen);
+        return;
+      }
+      if (e.target.closest('#lrs-close-replay-btn')) {
+        try {
+          if (global.top && typeof global.top.close === 'function') {
+            global.top.close();
+          } else if (typeof global.close === 'function') {
+            global.close();
+          }
+        } catch (_) {
+          try { global.close(); } catch (_) { }
+        }
+      }
+    });
+
+    // Locate-in-transcript buttons on inline feedbacks & results table rows
+    ui.leftPane.addEventListener('click', function (e) {
+      var locBtn = e.target.closest('[data-lrs-locate]');
+      if (locBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        var q = Number(locBtn.dataset.lrsLocate);
+        if (q) {
+          focusQuestion(doc, ui, state, q, {
+            openSplit: true,
+            scrollLeft: false,
+            scrollRight: true,
+            mobileTarget: global.innerWidth <= 960 ? 'transcript' : ''
+          });
+        }
+        return;
+      }
+
+      var resultRow = e.target.closest('#results-table-host tbody tr[data-jump-q]');
+      if (resultRow) {
+        var rq = Number(resultRow.dataset.jumpQ);
+        if (rq) {
+          focusQuestion(doc, ui, state, rq, { openSplit: true, scrollLeft: true, scrollRight: true });
+        }
+      }
+    });
+
+    // Sync bottom nav question click -> also highlight right transcript when split is open
+    doc.addEventListener('click', function (e) {
+      var navItem = e.target && e.target.closest ? e.target.closest('.q-nav-item[data-qnum]') : null;
+      if (navItem && state.splitOpen) {
+        var qNum = Number(navItem.dataset.qnum);
+        if (qNum) {
+          global.setTimeout(function () {
+            focusQuestion(doc, ui, state, qNum, { scrollLeft: false, scrollRight: true });
+          }, 50);
+        }
+      }
+    });
+  }
+
+  function wireAppHooks(doc, ui, state) {
+    var app = global.App;
+    if (app && typeof app.finishTest === 'function') {
+      var origFinish = app.finishTest;
+      var wrappedFinish = function () {
+        if (state.isHistoricalReplay) return false;
+        var res = origFinish.apply(this, arguments);
+        try { enterReviewMode(doc, ui, state, res); } catch (err) { console.error('[ListeningReviewStudio] enterReviewMode failed:', err); }
+        return res;
+      };
+      app.finishTest = wrappedFinish;
+    }
+
+    if (app && typeof app.resetTest === 'function') {
+      var origReset = app.resetTest;
+      app.resetTest = async function () {
+        if (state.isHistoricalReplay) return false;
+        var res = await origReset.apply(this, arguments);
+        if (!app.state || !app.state.isReviewing) {
+          exitReviewMode(doc, ui, state);
+        }
+        return res;
+      };
+    }
+
+    if (app && typeof app.switchPart === 'function') {
+      var origSwitch = app.switchPart;
+      app.switchPart = function (partNumber, options) {
+        var res = origSwitch.apply(this, arguments);
+        var p = (app.state && Number(app.state.activePart)) || Number(partNumber) || 1;
+        if (state.activePart !== p) {
+          setActiveTranscriptPart(doc, ui, state, p, { syncLeft: false });
+        }
+        return res;
+      };
+    }
+
+    // Observe #results-card so closure-scoped resetTest() clicks on #clear-btn ALWAYS exit review mode cleanly
+    var resultsCard = doc.getElementById('results-card');
+    if (resultsCard && typeof global.MutationObserver === 'function') {
+      var observer = new global.MutationObserver(function () {
+        if (!state.isHistoricalReplay && state.isReviewing && !resultsCard.classList.contains('show')) {
+          exitReviewMode(doc, ui, state);
+        }
+      });
+      observer.observe(resultsCard, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    // Sync Full-Test part tabs when user clicks part buttons directly
+    if (state.isFullTest) {
+      doc.addEventListener('click', function (e) {
+        var el = e.target && e.target.closest ? e.target.closest('[data-switch-part], [data-step-to-part], [data-review-part], #prev-part-btn, #next-part-btn, .listening-part-nav-section .part-nav-info') : null;
+        if (!el) return;
+        global.setTimeout(function () {
+          var currentPart = (global.App && global.App.state && Number(global.App.state.activePart)) || 1;
+          if (state.activePart !== currentPart) {
+            setActiveTranscriptPart(doc, ui, state, currentPart, { syncLeft: false });
+          }
+        }, 20);
+      });
+    }
+  }
+
+  /* ========================================================================
+     Historical Practice Record Replay
+     ======================================================================== */
+  function formatReplayDate(rawTs) {
+    if (!rawTs) return '';
+    try {
+      var d = new Date(rawTs);
+      if (isNaN(d.getTime())) return '';
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function formatReplayDuration(seconds) {
+    var total = Number(seconds);
+    if (!Number.isFinite(total) || total < 0) return '';
+    var rounded = Math.round(total);
+    var mins = Math.floor(rounded / 60);
+    var secs = rounded % 60;
+    if (mins <= 0) return secs + '秒';
+    return mins + '分' + (secs > 0 ? (secs + '秒') : '');
+  }
+
+  function syncNativeAnswerUi(doc, config) {
+    var ak = (config && config.answerKey) || {};
+    var mult = ak.multiple || {};
+
+    Array.prototype.slice.call(doc.querySelectorAll('.choice-option, .letter-pill')).forEach(function (label) {
+      var inp = label.querySelector('input');
+      if (inp) label.classList.toggle('selected', Boolean(inp.checked));
+    });
+
+    Array.prototype.slice.call(doc.querySelectorAll('.matching-group[data-allow-reuse="false"]')).forEach(function (group) {
+      var used = Object.create(null);
+      Array.prototype.slice.call(group.querySelectorAll('input[type="radio"]:checked')).forEach(function (r) {
+        used[r.value] = true;
+      });
+      Array.prototype.slice.call(group.querySelectorAll('.option-box-row')).forEach(function (row) {
+        row.classList.toggle('is-used', Boolean(used[row.dataset.optLetter]));
+      });
+    });
+
+    Object.keys(mult).forEach(function (key) {
+      var m = key.match(/^q(\d+)_(\d+)$/);
+      if (!m) return;
+      var count = doc.querySelectorAll('input[name="' + key + '"]:checked').length;
+      var counter = doc.querySelector('[data-pair-counter="' + m[1] + ',' + m[2] + '"]');
+      if (counter) counter.textContent = count + ' / 2 selected';
+    });
+
+    if (Array.isArray(config && config.questionList)) {
+      var partCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      var pairByQ = Object.create(null);
+      Object.keys(mult).forEach(function (key) {
+        var m = key.match(/^q(\d+)_(\d+)$/);
+        if (!m) return;
+        var q1 = Number(m[1]);
+        var q2 = Number(m[2]);
+        pairByQ[q1] = { key: key, q1: q1, q2: q2 };
+        pairByQ[q2] = { key: key, q1: q1, q2: q2 };
+      });
+      config.questionList.forEach(function (qNum) {
+        var pair = pairByQ[qNum];
+        var answered = false;
+        if (pair) {
+          var cnt = doc.querySelectorAll('input[name="' + pair.key + '"]:checked').length;
+          answered = qNum === pair.q1 ? cnt >= 1 : cnt >= 2;
+        } else {
+          var textEl = doc.querySelector('input[type="text"][name="q' + qNum + '"]');
+          if (textEl) answered = textEl.value.trim().length > 0;
+          else answered = Boolean(doc.querySelector('input[name="q' + qNum + '"]:checked'));
+        }
+        if (answered) partCounts[partOfQuestion(qNum)] += 1;
+      });
+      for (var p = 1; p <= 4; p++) {
+        var countEl = doc.querySelector('[data-part-count="' + p + '"]');
+        if (countEl) countEl.textContent = '(' + partCounts[p] + '/10)';
+      }
+    }
+  }
+
+  function applyReplayRecord(doc, ui, state, payload, result) {
+    if (!payload || !payload.entry || !result || !result.rows.length) return false;
+    var entry = payload.entry;
+    state.isHistoricalReplay = true;
+    state.replayMeta = {
+      dateLabel: formatReplayDate(entry.endTime || entry.date || entry.startTime),
+      durationLabel: formatReplayDuration(entry.duration)
+    };
+    doc.body.classList.add('lrs-historical-replay');
+    syncNativeAnswerUi(doc, global.CONFIG_DATA || (global.App && global.App.config) || {});
+    enterReviewMode(doc, ui, state, result);
+    return true;
+  }
+
+  function openLightbox(ui, src, caption) {
+    if (!ui.lightbox || !ui.lightboxImg || !src) return;
+    ui.lightboxImg.src = src;
+    if (ui.lightboxCaption) ui.lightboxCaption.textContent = caption || '原版扫描页';
+    ui.lightbox.classList.add('open');
+  }
+
+  function wireLightbox(doc, ui) {
+    if (!ui.lightbox) return;
+    function close() { ui.lightbox.classList.remove('open'); }
+    if (ui.lightboxClose) ui.lightboxClose.addEventListener('click', close);
+    ui.lightbox.addEventListener('click', function (e) {
+      if (e.target === ui.lightbox || e.target.id === 'lrs-lightbox-stage') close();
+    });
+    doc.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && ui.lightbox.classList.contains('open')) close();
+    });
+  }
+
+  if (global.document && global.document.readyState === 'loading' && typeof global.document.addEventListener === 'function') {
+    global.document.addEventListener('DOMContentLoaded', bootstrap);
+  } else {
+    bootstrap();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
 /* ===== js/listeningRecordBridge.js ===== */
 (function () {
   'use strict';
@@ -12978,6 +16802,9 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     startTime: Date.now(),
     initialized: false,
     completed: false,
+    reviewMode: false,
+    readOnly: false,
+    lastReplaySignature: '',
     parentWindow: null,
     expectedParentOrigin: deriveParentOriginFromReferrer(),
     parentOrigin: '',
@@ -13852,10 +17679,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     };
     if (contentSuiteId) payload.suiteId = contentSuiteId;
     if (totalSuites) payload.totalSuites = totalSuites;
+    if (typeof context.noteText === 'string') payload.noteText = context.noteText;
     return payload;
   }
 
   function sendPendingCompletion(reason, completionKey) {
+    if (state.reviewMode || state.readOnly) return false;
     var key = completionKey || 'default';
     var pending = state.pendingCompletions[key];
     if (!pending || isCompletionSettled(key)) return false;
@@ -13881,6 +17710,11 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
   }
 
   function onComplete(options) {
+    if (resetAwaitingNative) return false;
+    if (state.reviewMode || state.readOnly) {
+      log('review/readOnly mode active, skipping PRACTICE_COMPLETE');
+      return false;
+    }
     options = Object.assign({}, options || {});
     var suiteId = resolveCompletionSuiteId(options);
     if (suiteId) options.suiteId = suiteId;
@@ -13913,12 +17747,15 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
       return false;
     }
 
+    var noteEl = window.document && typeof window.document.getElementById === 'function'
+      ? window.document.getElementById('notes-textarea') : null;
     state.pendingCompletions[completionKey] = {
       completionKey: completionKey,
       suiteId: suiteId || null,
       totalSuites: suiteId ? countSuiteContainers(window.document) : 0,
       submissionId: createSubmissionId(suiteId),
       details: details,
+      noteText: noteEl && typeof noteEl.value === 'string' ? noteEl.value : undefined,
       options: Object.assign({}, options),
       payload: null
     };
@@ -13929,6 +17766,49 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     sendPendingCompletion(state.initialized ? 'completion_created' : 'complete_before_init', completionKey);
     scheduleCompletionRetries(options);
     return true;
+  }
+
+  var practiceRestart = null;
+  var resetAwaitingNative = false;
+  function finishPracticeRestart(success) {
+    if (!practiceRestart) return;
+    var restart = practiceRestart;
+    practiceRestart = null;
+    clearTimeout(restart.timeout);
+    restart.resolve(success);
+  }
+
+  function requestRestartAfterSave() {
+    if (!practiceRestart || practiceRestart.previousSessionId || !isCompletionSettled('default')) return;
+    resetAwaitingNative = true;
+    practiceRestart.previousSessionId = state.sessionId;
+    if (!sendMessage('PRACTICE_RESET_REQUEST', {
+      reason: 'listening-retry',
+      examId: state.examId,
+      sessionId: state.sessionId,
+      submissionId: state.completedCompletions.default.submissionId
+    })) finishPracticeRestart(false);
+  }
+
+  function restartPractice() {
+    if (state.reviewMode || state.readOnly) return Promise.resolve(false);
+    if (!state.parentWindow || state.suiteSessionId || resolveCompletionSuiteId({})) return Promise.resolve(true);
+    // A native Finish may still have its capture queued. Preserve those answers
+    // before allowing a reset to clear the form.
+    if (!resetAwaitingNative && completionDebounceTimers.default && !onComplete(completionDebounceOptions.default)) {
+      return Promise.resolve(false);
+    }
+    if (!state.pendingCompletions.default && !isCompletionSettled('default')) return Promise.resolve(true);
+    if (practiceRestart) return practiceRestart.promise;
+    var restart = { previousSessionId: null };
+    restart.promise = new Promise(function (resolve) {
+      restart.resolve = resolve;
+      restart.timeout = setTimeout(function () { finishPracticeRestart(false); }, 10000);
+    });
+    practiceRestart = restart;
+    if (state.pendingCompletions.default) onComplete({ allowGenerated: true });
+    requestRestartAfterSave();
+    return restart.promise;
   }
 
   var completionDebounceTimers = Object.create(null);
@@ -13963,11 +17843,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
   }
 
   function debouncedOnComplete(delay, options) {
+    if (state.reviewMode || state.readOnly || resetAwaitingNative) return;
     options = Object.assign({}, options || {});
     var suiteId = resolveCompletionSuiteId(options);
     if (suiteId) options.suiteId = suiteId;
     var completionKey = completionKeyForSuite(suiteId);
-    if (isCompletionSettled(completionKey)) return;
+    if (isCompletionSettled(completionKey) || (practiceRestart && completionKey === 'default')) return;
     if (completionDebounceTimers[completionKey]) clearTimeout(completionDebounceTimers[completionKey]);
     completionDebounceOptions[completionKey] = options;
     completionDebounceTimers[completionKey] = setTimeout(function () {
@@ -13982,6 +17863,8 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
 
   function hookAppFinish() {
     var app = window.App;
+    hookPracticeReset(app, 'resetTest');
+    hookPracticeReset(window, 'resetTest');
     if (app) {
       var methods = ['finishTest', 'gradeAnswers', 'enterReviewMode', 'finishSuite'];
       for (var mi = 0; mi < methods.length; mi++) {
@@ -13991,6 +17874,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
             var original = app[m];
             if (original._bridgeOriginal) return;
             app[m] = function () {
+              if (state.reviewMode || state.readOnly) return false;
               var suiteId = m === 'finishSuite' ? normalizeSuiteId(arguments[0]) : '';
               var result = original.apply(this, arguments);
               debouncedOnComplete(500, {
@@ -14012,6 +17896,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
       var origWindowFinish = window.finishTest;
       if (!origWindowFinish._bridgeOriginal) {
         window.finishTest = function () {
+          if (state.reviewMode || state.readOnly) return false;
           var result = origWindowFinish.apply(this, arguments);
           debouncedOnComplete(500, { allowGenerated: true });
           return result;
@@ -14024,6 +17909,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
       var origGrade = window.gradeAnswers;
       if (!origGrade._bridgeOriginal) {
         window.gradeAnswers = function () {
+          if (state.reviewMode || state.readOnly) return false;
           var result = origGrade.apply(this, arguments);
           debouncedOnComplete(500, { allowGenerated: true });
           return result;
@@ -14031,6 +17917,69 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         window.gradeAnswers._bridgeOriginal = origGrade;
       }
     }
+  }
+
+  function hookPracticeReset(owner, name) {
+    var original = owner && owner[name];
+    if (typeof original !== 'function' || original._bridgeResetOriginal) return;
+    var pendingReset = null;
+    owner[name] = function () {
+      if (pendingReset) return pendingReset;
+      var receiver = this;
+      var args = arguments;
+      if (state.reviewMode || state.readOnly) return false;
+      if (!state.pendingCompletions.default && !isCompletionSettled('default') && !completionDebounceTimers.default) {
+        var result = original.apply(receiver, args);
+        confirmNativeReset(result);
+        return result;
+      }
+      pendingReset = restartPractice().then(function (ready) {
+        if (ready) return Promise.resolve(original.apply(receiver, args)).then(function (result) {
+          confirmNativeReset(result);
+          return result;
+        });
+        warn('Reset deferred: the previous save or new session is not confirmed');
+        return false;
+      }).finally(function () {
+        pendingReset = null;
+      });
+      return pendingReset;
+    };
+    owner[name]._bridgeResetOriginal = original;
+  }
+
+  function confirmNativeReset(result) {
+    // Cancelled/failed resets and late INIT replies must not make old result
+    // DOM eligible for a new completion. Keep the fence until reset succeeds.
+    var appState = window.App && window.App.state;
+    if (result !== false && (appState ? appState.isReviewing === false : !hasReviewArtifacts(window.document))) {
+      resetAwaitingNative = false;
+    }
+  }
+
+  function hookButtonReset() {
+    var replayingClick = false;
+    var pendingClick = false;
+    window.document.addEventListener('click', function (event) {
+      var button = event.target && event.target.closest && event.target.closest(
+        '#clear-btn, #reset-btn, #resetBtn, [data-action="reset"], button[type="reset"], input[type="reset"]'
+      );
+      if (!button || replayingClick) return;
+      if (!state.reviewMode && !state.readOnly && !state.pendingCompletions.default
+        && !isCompletionSettled('default') && !completionDebounceTimers.default && !resetAwaitingNative) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (state.reviewMode || state.readOnly || pendingClick) return;
+      pendingClick = true;
+      // Also gates native handlers which close over resetTest rather than App.resetTest.
+      restartPractice().then(function (ready) {
+        if (!ready || !button.isConnected) return;
+        replayingClick = true;
+        try { button.click(); confirmNativeReset(); } finally { replayingClick = false; }
+      }).finally(function () {
+        pendingClick = false;
+      });
+    }, true);
   }
 
   function areCoreFinishHooksReady() {
@@ -14201,6 +18150,218 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     observer.observe(doc.body, { childList: true, subtree: true });
   }
 
+  function isAuthenticatedHostEvent(event, data, payload) {
+    if (!state.parentWindow || event.source !== state.parentWindow || data.source !== HOST_MESSAGE_SOURCE) return false;
+    var incomingOrigin = typeof event.origin === 'string' ? event.origin : '';
+    if (state.parentOriginIsOpaque ? incomingOrigin !== 'null' : (!state.parentOrigin || incomingOrigin !== state.parentOrigin)) return false;
+    if (!payload || !state.windowSessionToken || String(payload.windowSessionToken || '') !== String(state.windowSessionToken || '')) return false;
+    return true;
+  }
+
+  function clearAllPendingCompletionsForReview() {
+    Object.keys(completionDebounceTimers).forEach(function (k) {
+      clearTimeout(completionDebounceTimers[k]);
+      delete completionDebounceTimers[k];
+      delete completionDebounceOptions[k];
+    });
+    Object.keys(completionRetryTimers).forEach(function (k) {
+      clearCompletionRetryTimers(k);
+    });
+    state.pendingCompletions = Object.create(null);
+    syncLegacyCompletionState();
+  }
+
+  function replayKeys(question) {
+    var q = String(question).replace(/^q/i, '').replace(/_/g, '-');
+    return ['q' + q.replace(/-/g, '_'), 'q' + q, q.replace(/-/g, '_'), q, 'Q' + q];
+  }
+
+  function replayValue(map, question) {
+    var keys = replayKeys(question);
+    for (var i = 0; i < keys.length; i++) {
+      if (map && Object.prototype.hasOwnProperty.call(map, keys[i])) return map[keys[i]];
+    }
+    return undefined;
+  }
+
+  function replayAnswer(entry, question) {
+    var answer = replayValue(entry.answers, question);
+    if (answer !== undefined) return answer; // An explicit blank is an answer.
+    var comparison = replayValue(entry.answerComparison, question);
+    var fallback = comparison && comparison.userAnswer;
+    return /^(?:未作答|unanswered)$/i.test(String(fallback || '').trim()) ? '' : (fallback == null ? '' : fallback);
+  }
+
+  function replayLetters(value) {
+    return (Array.isArray(value) ? value : String(value == null ? '' : value).split(/[\s,;/、]+/))
+      .map(function (v) { return String(v).trim().toUpperCase(); }).filter(function (v) { return /^[A-Z]$/.test(v); });
+  }
+
+  function replayControlQuestion(el) {
+    // Legacy collectors accept data-q as well as name; unrelated DOM ids or
+    // names must not hide a valid question identifier.
+    return [el.name, el.getAttribute('data-q'), el.id].find(function (key) {
+      return /^q?\d+(?:[_-]\d+)?$/i.test(key || '');
+    }) || '';
+  }
+
+  function applyListeningReplay(payload) {
+    var doc = window.document;
+    var entry = payload && payload.entry;
+    if (!entry || typeof entry !== 'object' || !doc || typeof doc.querySelectorAll !== 'function') return false;
+    var root = (doc.getElementById && doc.getElementById('questionsPage')) || doc;
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="text"], input:not([type]), textarea:not(#notes-textarea), select'), function (el) {
+      var key = replayControlQuestion(el);
+      if (!/^q?\d+$/i.test(key)) return;
+      var value = replayAnswer(entry, key);
+      el.value = Array.isArray(value) ? value.join(', ') : String(value == null ? '' : value);
+      if (el.tagName === 'SELECT') el.disabled = true;
+      else el.readOnly = true;
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="radio"], input[type="checkbox"]'), function (el) {
+      var key = replayControlQuestion(el);
+      var pair = key.match(/^q?(\d+)[_-](\d+)$/i);
+      var value;
+      if (pair) {
+        // Prefer the saved group as a whole. Never union it with stale aliases.
+        value = replayValue(entry.answers, key);
+        if (value === undefined) {
+          var first = replayValue(entry.answers, pair[1]);
+          var second = replayValue(entry.answers, pair[2]);
+          if (first !== undefined || second !== undefined) value = replayLetters(first).concat(replayLetters(second));
+          else {
+            var group = replayValue(entry.answerComparison, key);
+            value = group ? group.userAnswer : replayLetters(replayAnswer(entry, pair[1])).concat(replayLetters(replayAnswer(entry, pair[2])));
+          }
+        }
+      } else {
+        if (!/^q?\d+$/i.test(key)) return;
+        value = replayAnswer(entry, key);
+      }
+      el.checked = replayLetters(value).indexOf(String(el.value || '').trim().toUpperCase()) >= 0;
+      el.disabled = true;
+    });
+    var notes = doc.getElementById && doc.getElementById('notes-textarea');
+    if (notes) {
+      notes.value = typeof entry.noteText === 'string' ? entry.noteText : '';
+      notes.readOnly = true;
+      var notesButton = doc.getElementById('toggle-notes-btn');
+      if (notesButton) {
+        notesButton.dataset.hasSavedNotes = String(Boolean(notes.value.trim()));
+        notesButton.textContent = notes.value.trim() ? 'Notes •' : 'Notes';
+      }
+    }
+    Array.prototype.forEach.call(doc.querySelectorAll('#finish-btn, #submit-btn, #clear-btn, #reset-btn, [data-action="reset"], [data-action="submit"]'), function (el) {
+      el.disabled = true;
+    });
+
+    // Host already normalizes historical records. This transient view is the
+    // only extra representation; no native submit, regrade or storage write.
+    var questions = new Set();
+    [entry.answers, entry.answerComparison, entry.correctAnswerMap || entry.correctAnswers].forEach(function (map) {
+      Object.keys(map || {}).forEach(function (key) {
+        var q = key.replace(/^q/i, '').replace(/_/g, '-');
+        if (/^\d+(?:-\d+)?$/.test(q)) questions.add(q);
+      });
+    });
+    var rows = Array.from(questions).filter(function (q) {
+      var pair = q.split('-');
+      // A saved group selection supplements the two scored rows; it is not
+      // a third question. Old records with only a group row still render it.
+      return pair.length !== 2 || !pair.every(function (part) { return questions.has(part); });
+    }).sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); }).map(function (q) {
+      var comparison = replayValue(entry.answerComparison, q) || {};
+      var correct = comparison.correctAnswer;
+      if (correct == null) correct = replayValue(entry.correctAnswerMap || entry.correctAnswers, q);
+      return { q: q, userAnswer: replayAnswer(entry, q), correctAnswer: correct == null ? '' : correct,
+        isCorrect: typeof comparison.isCorrect === 'boolean' ? comparison.isCorrect : null };
+    });
+    if (!rows.length) return false;
+    var result = { rows: rows, scoreInfo: entry.scoreInfo || {} };
+    var host = doc.getElementById && doc.getElementById('results-table-host');
+    if (!host) {
+      host = doc.getElementById && doc.getElementById('listening-replay-results');
+      if (!host && doc.body) {
+        host = doc.createElement('section');
+        host.id = 'listening-replay-results';
+        doc.body.appendChild(host);
+      }
+    }
+    if (host) {
+      host.textContent = '';
+      var title = doc.createElement('h3');
+      title.textContent = '历史原卷复盘 · 只读';
+      host.appendChild(title);
+      var table = doc.createElement('table');
+      table.className = 'results-table';
+      var body = doc.createElement('tbody');
+      rows.forEach(function (row) {
+        var tr = doc.createElement('tr');
+        [row.q, row.userAnswer, row.correctAnswer, row.isCorrect === null ? '未保存判分' : (row.isCorrect ? '✓' : '✗')].forEach(function (value) {
+          var cell = doc.createElement('td');
+          cell.textContent = Array.isArray(value) ? value.join(', ') : String(value == null ? '' : value);
+          tr.appendChild(cell);
+        });
+        body.appendChild(tr);
+        Array.prototype.forEach.call(doc.querySelectorAll('.q-nav-item[data-qnum="' + row.q + '"]'), function (nav) {
+          nav.classList.toggle('correct', row.isCorrect === true);
+          nav.classList.toggle('incorrect', row.isCorrect === false);
+        });
+      });
+      table.appendChild(body);
+      host.appendChild(table);
+      var card = doc.getElementById('results-card');
+      if (card) card.classList.add('show');
+    }
+    if (window.App && window.App.state) window.App.state.isReviewing = true;
+    var studio = window.__listeningReviewStudio;
+    if (studio && typeof studio.applyReplayRecord === 'function') return studio.applyReplayRecord(payload, result) === true;
+    return Boolean(host);
+  }
+
+  function applyListeningReviewContext(context) {
+    var doc = window.document;
+    if (!state.reviewMode || !doc.body || !context.reviewSessionId
+      || String(context.examId || '') !== String(state.examId || '')) return;
+    var index = context.currentIndex;
+    var total = context.total;
+    if (!Number.isInteger(index) || !Number.isInteger(total) || index < 0 || index >= total) return;
+    var nav = doc.getElementById('listening-review-nav');
+    if (!nav) {
+      nav = doc.createElement('nav');
+      nav.id = 'listening-review-nav';
+      nav.setAttribute('aria-label', '历史套题导航');
+      doc.body.insertBefore(nav, doc.body.firstChild);
+    }
+    nav.hidden = total <= 1;
+    nav.textContent = '';
+    var label = doc.createElement('span');
+    label.textContent = '历史条目 ' + (index + 1) + ' / ' + total + ' · ' + (context.title || state.examId);
+    nav.appendChild(label);
+    ['prev', 'next'].forEach(function (direction) {
+      var button = doc.createElement('button');
+      var targetIndex = index + (direction === 'prev' ? -1 : 1);
+      button.type = 'button';
+      button.dataset.reviewNav = direction;
+      button.textContent = direction === 'prev' ? '上一条' : '下一条';
+      button.disabled = targetIndex < 0 || targetIndex >= total
+        || !(direction === 'prev' ? context.canPrev : context.canNext);
+      button.addEventListener('click', function () {
+        if (button.disabled || !state.reviewMode) return;
+        // An absolute index makes repeated clicks on the same rendered entry
+        // idempotent. Navigation carries no editable answers or annotations.
+        sendMessage('REVIEW_NAVIGATE', {
+          examId: state.examId,
+          sessionId: state.sessionId,
+          reviewSessionId: context.reviewSessionId,
+          currentIndex: index,
+          targetIndex: targetIndex
+        });
+      });
+      nav.appendChild(button);
+    });
+  }
+
   function initMessageListener() {
     window.addEventListener('message', function (event) {
       if (!event || !event.data) return;
@@ -14245,26 +18406,73 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
         state.examId = payload.examId || state.examId;
         state.suiteSessionId = payload.suiteSessionId || state.suiteSessionId || null;
         state.startTime = toTimestampMs(payload.startTime, toTimestampMs(state.startTime, Date.now()));
+        state.reviewMode = !!(payload.reviewMode || payload.readOnly);
+        state.readOnly = !!(payload.readOnly || payload.reviewMode);
         state.initialized = true;
         diagnostics?.connect(state, payload);
         stopInitRequestLoop();
+        if (state.reviewMode || state.readOnly) {
+          clearAllPendingCompletionsForReview();
+        }
         if (String(previousSessionId || '') !== String(state.sessionId || '')) {
+          if (isCompletionSettled('default') && !state.suiteSessionId) {
+            delete state.completedCompletions.default;
+            clearTimeout(completionDebounceTimers.default);
+            delete completionDebounceTimers.default;
+            delete completionDebounceOptions.default;
+            clearCompletionRetryTimers('default');
+            syncLegacyCompletionState();
+            if (practiceRestart?.previousSessionId === previousSessionId) finishPracticeRestart(true);
+          }
           Object.keys(state.pendingCompletions).forEach(function (completionKey) {
             state.pendingCompletions[completionKey].payload = null;
           });
         }
 
-        log('INIT_SESSION received — examId=' + state.examId + ' sessionId=' + state.sessionId);
+        log('INIT_SESSION received — examId=' + state.examId + ' sessionId=' + state.sessionId + (state.reviewMode ? ' [reviewMode]' : ''));
         sendSessionReady('ready');
-        Object.keys(state.pendingCompletions).forEach(function (completionKey) {
-          sendPendingCompletion('init_received', completionKey);
+        if (!state.reviewMode && !state.readOnly) {
+          Object.keys(state.pendingCompletions).forEach(function (completionKey) {
+            sendPendingCompletion('init_received', completionKey);
+          });
+        }
+      } else if (type === 'REPLAY_PRACTICE_RECORD') {
+        var replayPayload = data.data || data;
+        if (!isAuthenticatedHostEvent(event, data, replayPayload)) return;
+        state.reviewMode = true;
+        state.readOnly = true;
+        clearAllPendingCompletionsForReview();
+        var replaySig = [
+          replayPayload.reviewSessionId || '',
+          replayPayload.reviewAttemptId || '',
+          replayPayload.recordId || '',
+          Number.isInteger(replayPayload.reviewEntryIndex) ? replayPayload.reviewEntryIndex : 0,
+          (replayPayload.entry && replayPayload.entry.examId) || state.examId || ''
+        ].join('|');
+        if (replaySig !== state.lastReplaySignature) {
+          try {
+            if (!applyListeningReplay(replayPayload)) return;
+          } catch (error) {
+            warn('Historical replay failed; retaining retry eligibility:', error);
+            return;
+          }
+          state.lastReplaySignature = replaySig;
+        }
+        sendMessage('REPLAY_APPLIED', {
+          examId: state.examId,
+          sessionId: state.sessionId,
+          reviewSessionId: replayPayload.reviewSessionId || null,
+          reviewAttemptId: replayPayload.reviewAttemptId || null,
+          recordId: replayPayload.recordId || null,
+          reviewEntryIndex: Number.isInteger(replayPayload.reviewEntryIndex) ? replayPayload.reviewEntryIndex : 0
         });
+      } else if (type === 'REVIEW_CONTEXT') {
+        var reviewContext = data.data || data;
+        if (!isAuthenticatedHostEvent(event, data, reviewContext)) return;
+        applyListeningReviewContext(reviewContext);
       } else if (type === 'PRACTICE_SUBMIT_ACK' || type === 'PRACTICE_SUBMIT_FAILED') {
         var outcome = data.data || data;
-        if (!state.parentWindow || event.source !== state.parentWindow || data.source !== HOST_MESSAGE_SOURCE) return;
-        var outcomeOrigin = typeof event.origin === 'string' ? event.origin : '';
-        if (state.parentOriginIsOpaque ? outcomeOrigin !== 'null' : (!state.parentOrigin || outcomeOrigin !== state.parentOrigin)) return;
-        if (!outcome || String(outcome.windowSessionToken || '') !== String(state.windowSessionToken || '')) return;
+        if (!isAuthenticatedHostEvent(event, data, outcome)) return;
         var pendingKey = Object.keys(state.pendingCompletions).find(function (completionKey) {
           return String(state.pendingCompletions[completionKey].submissionId || '') === String(outcome.submissionId || '');
         });
@@ -14282,6 +18490,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
           clearCompletionRetryTimers(pendingKey);
           syncLegacyCompletionState();
           log('PRACTICE_COMPLETE persisted, submissionId=' + outcome.submissionId);
+          if (pendingKey === 'default') requestRestartAfterSave();
         } else {
           // Existing retries may already have committed; a rejection cannot
           // establish that every attempt failed to persist.
@@ -14330,6 +18539,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     hookAppFinish();
     startHookSync();
     hookButtonFinish();
+    hookButtonReset();
 
     if (window.document.body) {
       hookMutationObserver();
@@ -14345,6 +18555,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
   }
 
   window.__listeningBridgeComplete = onComplete;
+  window.__listeningBridgeRestart = restartPractice;
   window.__listeningBridgeGetState = function () { return state; };
 
   function startBridge() {
@@ -14376,6 +18587,7 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     "js/presentation/message-center.js",
     "js/data/practiceRecordSource.js",
     "js/data/v2/dataCatalog.js",
+    "js/data/v2/syncModel.js",
     "js/data/v2/dataKernel.js",
     "js/core/vocabScheduler.js",
     "js/core/practiceReviewScheduler.js",
@@ -14383,9 +18595,12 @@ globalThis.AppDiagnosticBuild = Object.freeze({"appVersion":"0.6.3.2","buildId":
     "js/services/readingTiming.js",
     "js/data/v2/readingViewCache.js",
     "js/data/v2/appData.js",
+    "js/services/syncFolderAdapter.js",
+    "js/services/syncService.js",
     "js/utils/answerMatchCore.js",
     "js/app/spellingErrorCollector.js",
     "js/utils/safeObjectLiteralParser.js",
+    "js/listeningReviewStudio.js",
     "js/listeningRecordBridge.js"
 ]);
     }

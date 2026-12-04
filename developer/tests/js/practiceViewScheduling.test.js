@@ -124,12 +124,43 @@ test('section failures do not prevent later sections and non-browser rendering s
     assert.equal(immediate, true);
 });
 
-function loadStatistics(DateClass = Date) {
+function loadStatistics(DateClass = Date, document) {
     const window = {};
-    const context = vm.createContext({ window, Date: DateClass, console });
+    const context = vm.createContext({ window, Date: DateClass, console, document });
     vm.runInContext(fs.readFileSync(path.join(root, 'js/views/legacyViewBundle.js'), 'utf8'), context);
     return window;
 }
+
+test('hidden trend settings defer chart work and returning redraws the latest range at visible size', () => {
+    const window = loadStatistics(Date, {});
+    const renderer = new window.PracticeTrendRenderer();
+    const classes = new Set(['is-flipped']);
+    const card = { classList: { contains: name => classes.has(name),
+        add: name => classes.add(name), remove: name => classes.delete(name) }, setAttribute() {} };
+    const canvas = { getContext() {} };
+    renderer._getElement = name => name === 'card' ? card : canvas;
+    let selected = 0, drawn = 0;
+    renderer._selectPoints = () => { selected++; return [{ value: 50 }]; };
+    renderer._formatAverage = () => '50%';
+    renderer._setText = () => {};
+    renderer._syncOptionState = () => {};
+    renderer._drawChart = () => {
+        assert.equal(classes.has('is-flipped'), false, 'chart must measure after its panel is visible');
+        drawn++;
+    };
+    renderer.render();
+    assert.equal(selected, 0);
+    assert.equal(drawn, 0);
+    renderer.setRange('recent20');
+    assert.equal(renderer.rangeKey, 'recent20');
+    assert.equal(selected, 1);
+    assert.equal(drawn, 1);
+    renderer.flipToBack();
+    renderer.render();
+    assert.equal(drawn, 1);
+    renderer.flipToFront();
+    assert.equal(drawn, 2);
+});
 
 test('history date sorting parses each date once and preserves ordering including invalid dates', () => {
     let dateCount = 0;

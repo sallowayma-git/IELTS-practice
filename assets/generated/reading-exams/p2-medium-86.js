@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/176. P2 - Urban Regeneration 柏林公园改造【次】/",
     "legacyFilename": "176. P2 - Urban Regeneration 柏林公园改造.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -57,7 +57,8 @@
         "q9",
         "q10"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q9-10-anchor\">\n                <h4>Questions 22–23</h4>\n                <p>Choose <strong>TWO</strong> letters, <strong>A–E</strong>.</p>\n                <p>Which <strong>TWO</strong> things did the State of Berlin hope to achieve with the Gleisdreieck development?</p>\n                <div class=\"checkbox-options\" data-group=\"q9-10\" data-limit=\"2\">\n                    <label><input name=\"q9-10\" type=\"checkbox\" value=\"A\"><span><strong>A</strong> to bring people of different ages together</span></label>\n                    <label><input name=\"q9-10\" type=\"checkbox\" value=\"B\"><span><strong>B</strong> to encourage tourism</span></label>\n                    <label><input name=\"q9-10\" type=\"checkbox\" value=\"C\"><span><strong>C</strong> to improve transport links</span></label>\n                    <label><input name=\"q9-10\" type=\"checkbox\" value=\"D\"><span><strong>D</strong> to preserve industrial remains</span></label>\n                    <label><input name=\"q9-10\" type=\"checkbox\" value=\"E\"><span><strong>E</strong> to generate income for the city</span></label>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 22–23</h4><p>Choose TWO correct answers.</p><p>The list below identifies some of the possible aims of urban redevelopment projects.</p><p>Which TWO things did the State of Berlin hope to achieve with the Gleisdreieck development?</p><div class=\"checkbox-options\"><label><input type=\"checkbox\" name=\"q9-q10\" value=\"A\">A. to bring people of different ages together</label><label><input type=\"checkbox\" name=\"q9-q10\" value=\"B\">B. to encourage tourism</label><label><input type=\"checkbox\" name=\"q9-q10\" value=\"C\">C. to improve transport links</label><label><input type=\"checkbox\" name=\"q9-q10\" value=\"D\">D. to preserve industrial remains</label><label><input type=\"checkbox\" name=\"q9-q10\" value=\"E\">E. to generate income for the city</label></div></div>",
+      "allowOptionReuse": false
     },
     {
       "groupId": "group-4",
@@ -88,7 +89,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/176. P2 - Urban Regeneration 柏林公园改造【次】/176. P2 - Urban Regeneration 柏林公园改造.html",
     "pdf": "ReadingPractice/PDF/176. P2 - Urban Regeneration 柏林公园改造.pdf",
-    "ieltsHtml": "IELTS/P2/Urban Regeneration.html"
+    "ieltsHtml": "IELTS/P2/Urban Regeneration.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-037.urban-regeneration",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-037.urban-regeneration.v2.wave4",
+        "contentVersion": "1.0.0-b005.wave4.v0215.review-v0310.t76r1.instructions-20261007-r1.4e70b041854a8a05ac3999d2587e0df7b1766b7a1f55cd4be10ce79480c7226b.official-instructions-20261007-r2.e1a1ce9233d55776154858ba547ee386fd47f2b16774487e2171369679ea6d07.difficulty-20261201-r2",
+        "partId": "part.b005.p2-037",
+        "sourcePackageSha256": "ae66a451e0c0201ec3fccca7b69674077694709a18c452831a9f0f85791d3095"
+      },
+      "semanticSha256": "31ed4c3dc345895d71b6a2ed6ee3ed25d5396ba7745302b6129725d28662aac5"
+    }
   },
   "audit": {
     "matchStatus": "matched",

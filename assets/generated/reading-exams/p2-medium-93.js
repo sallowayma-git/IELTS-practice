@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/182. P2 - Antarctic research 南极考察【次】/",
     "legacyFilename": "182. P2 - Antarctic research 南极考察.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/182. P2 - Antarctic research 南极考察【次】/182. P2 - Antarctic research 南极考察.html",
     "pdf": "ReadingPractice/PDF/182. P2 - Antarctic research 南极考察.pdf",
-    "ieltsHtml": "IELTS/P2/Antarctic research.html"
+    "ieltsHtml": "IELTS/P2/Antarctic research.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-047.antarctic-research",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-047.antarctic-research.v2.wave3",
+        "contentVersion": "1.0.0-b005.wave3.review-v039.t76r1.instructions-20261007-r1.dac805a5b83a620fad75aabccae50f1da918cda42acbaecd380245b7a1a8f413.official-instructions-20261007-r2.d500d0ed0eef011a5a9b0c5c109725c7885b29d211d702d2eeaa83d220866935",
+        "partId": "part.b005.p2-047",
+        "sourcePackageSha256": "04b1ae03cbbaf5c7699708353ef38ae5571b845ba200945a690d188be6b1517f"
+      },
+      "semanticSha256": "f0a17c134f15848d0c0accc96c50be7238089e9d96e5322be20817b6cdc9e2c2"
+    }
   },
   "audit": {
     "matchStatus": "matched",

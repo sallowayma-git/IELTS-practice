@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
@@ -55,10 +55,17 @@ function testAnswerDetailUnknownState() {
 }
 
 async function testBrowserInteractions() {
-    const executablePath = resolveBrowserExecutable();
-    const browser = await chromium.launch(executablePath ? { headless: true, executablePath } : { headless: true });
+    const browserType = process.env.READING_TEST_BROWSER === 'webkit' ? webkit : chromium;
+    const executablePath = browserType === chromium ? resolveBrowserExecutable() : undefined;
+    const browser = await browserType.launch(executablePath ? { headless: true, executablePath } : { headless: true });
     const page = await browser.newPage();
     try {
+        if (process.env.READING_TEST_BUNDLE === '1') {
+            await page.route('http://reading.test/**', (route) => route.fulfill({
+                contentType: 'text/html', body: '<!doctype html><html><body></body></html>'
+            }));
+            await page.goto('http://reading.test/');
+        }
         await page.setContent(`<!doctype html>
             <html><head></head><body>
                 <header><div class="header-right"></div></header>
@@ -131,7 +138,8 @@ async function testBrowserInteractions() {
         });
         await page.addScriptTag({ content: read('js/utils/answerSanitizer.js') });
         await page.addScriptTag({ content: read('js/utils/answerMatchCore.js') });
-        await page.addScriptTag({ content: read('js/runtime/unifiedReadingPage.js') });
+        await page.addScriptTag({ content: read(process.env.READING_TEST_BUNDLE === '1'
+            ? 'js/bundles/reading-page.bundle.js' : 'js/runtime/unifiedReadingPage.js') });
 
         const highlightSelectionChecks = await page.evaluate(() => {
             const hooks = window.__IELTS_UNIFIED_READING_PAGE_TEST__;
@@ -159,8 +167,23 @@ async function testBrowserInteractions() {
                 const selectionRangeCount = selection.rangeCount;
                 const toolbarDisplay = document.getElementById('selbar').style.display;
                 selection.removeAllRanges();
+                const nestedCount = left.querySelectorAll('.hl .hl').length;
+                const records = window.__READING_HIGHLIGHT_SHARED__.snapshotHighlights({ left });
+                const highlightedHtml = left.innerHTML;
+                const highlightedText = Array.from(left.querySelectorAll('.hl')).map((node) => ({
+                    text: node.textContent,
+                    level: node.dataset.hlLevel || 'primary',
+                    noteId: node.dataset.noteId || ''
+                }));
+                window.__READING_HIGHLIGHT_SHARED__.unwrapHighlights(left);
+                window.__READING_HIGHLIGHT_SHARED__.restoreHighlights({ left }, records);
+                const restored = window.__READING_HIGHLIGHT_SHARED__.snapshotHighlights({ left });
                 return {
-                    html: left.innerHTML,
+                    html: highlightedHtml,
+                    highlightedText,
+                    nestedCount,
+                    records,
+                    restored,
                     text: left.textContent,
                     highlightCount: left.querySelectorAll('.hl').length,
                     levels: Array.from(left.querySelectorAll('.hl')).map((node) => node.dataset.hlLevel || 'primary'),
@@ -210,7 +233,52 @@ async function testBrowserInteractions() {
                 (range, [highlight]) => range.selectNodeContents(highlight)
             );
 
+            const outwardRight = runSelection(single, (range, [highlight]) => {
+                range.setStart(highlight.firstChild, 2);
+                range.setEnd(left.lastChild, 3);
+            });
+            const inlinePartial = runSelection(
+                '<span class="hl"><em>AB</em>C<strong>DE</strong></span>',
+                (range, [highlight]) => {
+                    range.setStart(highlight.querySelector('em').firstChild, 1);
+                    range.setEnd(highlight.querySelector('strong').firstChild, 1);
+                }
+            );
+            const notePartial = runSelection(
+                '<span class="hl" data-hl-type="note" data-note-id="note-overlap"><em>ABCDE</em></span>',
+                (range, [highlight]) => {
+                    range.setStart(highlight.firstChild.firstChild, 1);
+                    range.setEnd(highlight.firstChild.firstChild, 4);
+                }
+            );
+            const mixedLevels = runSelection(
+                '<span class="hl">AB</span>gap<span class="hl" data-hl-level="secondary">CD</span>',
+                (range) => range.selectNodeContents(left)
+            );
+            const freshInline = runSelection('<p>A<em>BC</em></p><p>DE</p>', (range) => {
+                range.setStart(left.firstChild.firstChild, 0);
+                range.setEnd(left.lastChild.firstChild, 1);
+            });
+            const repeated = runSelection('plain ABCDE tail', (range) => {
+                range.setStart(left.firstChild, 6);
+                range.setEnd(left.firstChild, 11);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                hooks.updateSelectionToolbar();
+                hooks.applySelectionHighlight('highlight');
+                const highlight = left.querySelector('.hl');
+                range.setStart(highlight.firstChild, 1);
+                range.setEnd(highlight.firstChild, 4);
+            });
+
             return {
+                outwardRight,
+                inlinePartial,
+                notePartial,
+                mixedLevels,
+                freshInline,
+                repeated,
                 single,
                 partial,
                 mixedPartial,
@@ -222,25 +290,43 @@ async function testBrowserInteractions() {
                 exactNodeContents
             };
         });
-        for (const result of [
-            highlightSelectionChecks.partial,
-            highlightSelectionChecks.mixedPartial,
-            highlightSelectionChecks.mixedFull
-        ]) {
-            assert.equal(result.html, highlightSelectionChecks.single, 'partial or mixed selections must leave the primary highlight unchanged');
-            assert.equal(result.highlightCount, 1, 'partial or mixed selections must not create nested highlights');
-            assert.deepEqual(result.levels, ['primary']);
-            assert.equal(result.text, 'plain ABCDE tail');
-            assert.equal(result.selectionRangeCount, 0, 'a rejected highlight action must clear the browser selection');
-            assert.equal(result.toolbarDisplay, 'none', 'a rejected highlight action must dismiss the selection toolbar');
-            assert.deepEqual(result.selectionState, {
-                hasLastRange: false,
-                hasCurrentHighlightNode: false
-            });
+        for (const result of Object.values(highlightSelectionChecks).filter((value) => value?.records)) {
+            assert.equal(result.nestedCount, 0, 'applying overlapping highlights must not nest wrappers');
+            assert.deepEqual(result.restored, result.records, 'highlight offsets, levels and notes must survive restoration');
+            assert.equal(result.selectionRangeCount, 0);
+            assert.equal(result.toolbarDisplay, 'none');
+            assert.deepEqual(result.selectionState, { hasLastRange: false, hasCurrentHighlightNode: false });
         }
-        assert.equal(highlightSelectionChecks.multiple.highlightCount, 2, 'a selection crossing highlights must not merge or nest spans');
-        assert.deepEqual(highlightSelectionChecks.multiple.levels, ['primary', 'primary']);
+        assert.deepEqual(highlightSelectionChecks.partial.highlightedText, [
+            { text: 'A', level: 'primary', noteId: '' },
+            { text: 'BCD', level: 'secondary', noteId: '' },
+            { text: 'E', level: 'primary', noteId: '' }
+        ]);
+        assert.deepEqual(highlightSelectionChecks.mixedPartial.highlightedText, [
+            { text: 'ain ', level: 'primary', noteId: '' },
+            { text: 'ABC', level: 'secondary', noteId: '' },
+            { text: 'DE', level: 'primary', noteId: '' }
+        ]);
+        assert.deepEqual(highlightSelectionChecks.mixedFull.levels, ['primary', 'secondary']);
+        assert.deepEqual(highlightSelectionChecks.multiple.levels, ['secondary', 'primary', 'secondary']);
         assert.equal(highlightSelectionChecks.multiple.text, 'ABC gap DEF');
+        assert.deepEqual(highlightSelectionChecks.outwardRight.highlightedText, [
+            { text: 'AB', level: 'primary', noteId: '' },
+            { text: 'CDE', level: 'secondary', noteId: '' },
+            { text: ' ta', level: 'primary', noteId: '' }
+        ]);
+        assert.deepEqual(highlightSelectionChecks.inlinePartial.highlightedText.map(({ text, level }) => [text, level]),
+            [['A', 'primary'], ['BCD', 'secondary'], ['E', 'primary']]);
+        assert.match(highlightSelectionChecks.inlinePartial.html, /<em>B<\/em>C<strong>D<\/strong>/,
+            'splitting an existing highlight must preserve inline formatting');
+        assert.deepEqual(highlightSelectionChecks.notePartial.highlightedText.map(({ noteId }) => noteId),
+            ['note-overlap', 'note-overlap', 'note-overlap']);
+        assert.deepEqual(highlightSelectionChecks.notePartial.levels, ['primary', 'secondary', 'primary']);
+        assert.deepEqual(highlightSelectionChecks.mixedLevels.levels, ['secondary', 'primary', 'secondary']);
+        assert.equal(highlightSelectionChecks.freshInline.text, 'ABCDE');
+        assert.deepEqual(highlightSelectionChecks.freshInline.highlightedText.map(({ text }) => text), ['A', 'BC', 'D']);
+        assert.deepEqual(highlightSelectionChecks.repeated.highlightedText, highlightSelectionChecks.partial.highlightedText,
+            'a second action on the live DOM must promote only the newly selected word');
         assert.equal(highlightSelectionChecks.secondary.highlightCount, 1);
         assert.deepEqual(highlightSelectionChecks.secondary.levels, ['secondary'], 'an already-secondary highlight must remain unchanged');
         assert.equal(highlightSelectionChecks.secondary.selectionRangeCount, 0);
@@ -689,7 +775,7 @@ async function main() {
     await testBrowserInteractions();
     console.log(JSON.stringify({
         status: 'pass',
-        detail: 'reading duplicate highlights, grouped/card-pool replay, unknown results and inline-suite locks covered'
+        detail: 'reading overlapping highlights and persistence, grouped/card-pool replay, unknown results and inline-suite locks covered'
     }));
 }
 

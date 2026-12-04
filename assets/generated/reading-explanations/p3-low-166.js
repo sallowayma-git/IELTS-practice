@@ -12,136 +12,115 @@
     "category": "P3",
     "sourceDoc": "P3 解析+1202高频_副本.md",
     "noteType": "总结",
-    "matchedTitle": "Life on Mars 火星地球化改造"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph 1",
-      "text": "尽管载人火星任务计划推进，但质疑者提出 “为何前往火星”—— 火星荒芜、大气稀薄、气候严寒，且距离遥远。然而，火星可能是人类长期生存的关键：地球人口超 70 亿且持续增长，人类可能被迫寻找太阳系其他宜居地，火星或许比照片显示的更具潜力。"
-    },
-    {
-      "label": "Paragraph 2",
-      "text": "如今火星寒冷干燥，但与地球有相似之处：自转周期（火星 24 小时 37 分 vs 地球 23 小时 56 分）、轴倾角（火星 24° vs 地球 23.5°）、重力（火星为地球 1/3），且拥有支撑生命的元素（二氧化碳形式的碳氧、氮、极地冰盖的冻结水）。数十亿年前，地球大气与如今火星有显著相似性 —— 当时地球也无生命，大气全由二氧化碳和氮构成，直到光合细菌产生氧气，才孕育动植物。"
-    },
-    {
-      "label": "Paragraph 3",
-      "text": "因此，部分科学家认为 “地球大气从二氧化碳转为可呼吸空气” 的过程可在火星重演（通过技术而非自然进化），这一过程称为 “地球化改造（terraforming）”。初期将制造温室效应加热火星，进而创造动植物生存所需条件，但该过程极具挑战，可能需数千年才能将火星改造为类地环境。"
-    },
-    {
-      "label": "Paragraph 4",
-      "text": "已提出三种地球化方法，第一种技术已在开发（用途不同）：NASA 正研发 “大型镜面捕获太阳辐射” 的航天器推进系统，稍作修改即可用类似镜面反射阳光加热火星表面（20 万英里外聚焦镜面可使表面升温，集中照射极地冰盖可融化冰层、释放被困二氧化碳，逐步引发火星温室效应，为生命生存奠定基础）。"
-    },
-    {
-      "label": "Paragraph 5",
-      "text": "第二种方法是建立 “温室气体工厂”：工业产生的温室气体导致地球升温，火星上建造数百座排放温室气体的工厂可产生类似效果，工厂将二氧化碳、甲烷等泵入火星大气，同时模仿植物光合作用产氧（吸入二氧化碳、释放氧气），还可通过 “播种光合细菌” 加速产氧，最终人类需借助类似登山者的设备呼吸。"
-    },
-    {
-      "label": "Paragraph 6",
-      "text": "第三种（最极端）方法由太空科学家罗伯特・祖布林（Robert Zubrin）和克里斯托弗・麦凯（Christopher McKay）提出：发射含氨小行星撞击火星，每颗小行星重约 100 亿吨，由巨型火箭驱动（时速超 1 万英里），需十年抵达。撞击产生的能量可使火星升温 3℃，融化 1 万亿吨极地冰；他们认为需多颗小行星和至少 50 年，才能形成温带气候和覆盖 1/4 火星表面的水。"
-    },
-    {
-      "label": "Paragraph 7",
-      "text": "火星地球化改造成本高、难度大、耗时久（乐观者认为需 50-60 年，实际可能需数百年甚至数千年），将考验人类创造力和决心，但这一挑战或许能拯救人类。"
+    "matchedTitle": "Life on Mars 火星地球化改造",
+    "passageReleaseSource": {
+      "packageId": "package.owner.20261005.adjudication.n097",
+      "contentVersion": "1.0.0-owner-adjudication-2dcdc8b28445.instructions-20261007-r1.501a5345783707230ec979ca407805c92d47874243afeca18700c0430aa1f483.official-instructions-20261007-r2.2e1c6c8ad9560da5b7de4e731c5d40eb4e00269622839fe52893ed5ecb2d3366.difficulty-20261201-r2",
+      "partId": "part.owner.20261005.adjudication.n097",
+      "sourcePackageSha256": "2dcdc8b2844504c5ef6b6aa1308a321b4711d9f0c4fac4777a994c14181879a4"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断题（Questions 27–31：YES/NO/NOT GIVEN）",
-      "mode": "per_question",
-      "items": [
-        {
-          "questionNumber": 27,
-          "text": "（1）题目 27：Pictures of Mars suggest it might make a good place for people to settle.（火星照片暗示其可能是人类宜居之地）\n答案：NO（错误）\n解析：定位 Paragraph 1 中 “contrary to photographic evidence, Mars may be more promising than it appears”，“与照片显示的相反” 表明 “照片未暗示火星宜居”，与题干描述矛盾，因此判定为 NO。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 28,
-          "text": "（2）题目 28：Modern Mars and ancient Earth looked remarkably similar.（现代火星与远古地球外观极其相似）\n答案：NOT GIVEN（未提及）\n解析：定位 Paragraph 2 中 “you would notice some remarkable parallels between the atmosphere on Earth then and Mars today”，仅提到 “大气层相似”，未提及 “整体外观相似”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 29,
-          "text": "（3）题目 29：One method of terraforming could involve adapting technology that is already under development.（一种地球化方法可能涉及改造已在研发的技术）\n答案：YES（正确）\n解析：定位 Paragraph 4 中 “At present, the American space agency NASA is working on a system that will use large mirrors... With a few changes, it might be possible to use similar mirrors to reflect the Sun’s radiation and heat the surface of Mars”，“NASA 研发的镜面系统稍作修改即可用于火星加热”，与题干描述一致，因此判定为 YES。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 30,
-          "text": "（4）题目 30：Greenhouse-gas factories would provide enough oxygen for people to breathe without special equipment.（温室气体工厂将产生足够氧气，使人无需特殊设备即可呼吸）\n答案：NO（错误）\n解析：定位 Paragraph 5 中 “Eventually, there would be enough oxygen on the planet for humans to breathe using only special apparatus similar to that used by mountain climbers”，“需类似登山者的设备” 与题干 “无需特殊设备” 描述矛盾，因此判定为 NO。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 31,
-          "text": "（5）题目 31：Terraforming Mars would be an extreme test of human skill and intelligence.（火星地球化改造将是对人类技能和智慧的极端考验）\n答案：YES（正确）\n解析：定位 Paragraph 7 中 “it will stretch human ingenuity to its limits, and will require levels of will and commitment that have rarely been seen before”，“将人类创造力推到极限” 对应 “极端考验技能和智慧”，与题干描述一致，因此判定为 YES。",
-          "questionId": "q5"
-        }
-      ],
+      "sectionTitle": "Questions 1–6",
       "questionRange": {
         "start": 27,
-        "end": 31
+        "end": 32
       },
-      "text": "答案：NO（错误）\n解析：定位 Paragraph 1 中 “contrary to photographic evidence, Mars may be more promising than it appears”，“与照片显示的相反” 表明 “照片未暗示火星宜居”，与题干描述矛盾，因此判定为 NO。\n答案：NOT GIVEN（未提及）\n解析：定位 Paragraph 2 中 “you would notice some remarkable parallels between the atmosphere on Earth then and Mars today”，仅提到 “大气层相似”，未提及 “整体外观相似”，无相关信息，因此判定为 NOT GIVEN。\n答案：YES（正确）\n解析：定位 Paragraph 4 中 “At present, the American space agency NASA is working on a system that will use large mirrors... With a few changes, it might be possible to use similar mirrors to reflect the Sun’s radiation and heat the surface of Mars”，“NASA 研发的镜面系统稍作修改即可用于火星加热”，与题干描述一致，因此判定为 YES。\n答案：NO（错误）\n解析：定位 Paragraph 5 中 “Eventually, there would be enough oxygen on the planet for humans to breathe using only special apparatus similar to that used by mountain climbers”，“需类似登山者的设备” 与题干 “无需特殊设备” 描述矛盾，因此判定为 NO。\n答案：YES（正确）\n解析：定位 Paragraph 7 中 “it will stretch human ingenuity to its limits, and will require levels of will and commitment that have rarely been seen before”，“将人类创造力推到极限” 对应 “极端考验技能和智慧”，与题干描述一致，因此判定为 YES。"
-    },
-    {
-      "sectionTitle": "2. 单选题（Questions 32–35：Choose A–D）",
-      "mode": "per_question",
       "items": [
         {
+          "questionId": "q1",
+          "questionNumber": 27,
+          "text": "第27题\n答案：D\n对应内容：D — Paragraph D\n定位：D段，第03句\n原文：Analysis carried out by NASA scientist Imre Friedmann showed that the meteorite contained elements identical to those found on Mars by the Viking probes, and revealed chains of crystals similar to those created by earthbound bacteria.\n译文：NASA科学家Imre Friedmann的分析显示，这块陨石含有与Viking探测器在火星上发现的相同元素，还发现了与地球细菌形成的晶体相似的晶体链。\n解析：D段说陨石含有与Viking在火星发现的相同元素，提供其火星来源的证据；不是只说它落在南极。"
+        },
+        {
+          "questionId": "q2",
+          "questionNumber": 28,
+          "text": "第28题\n答案：G\n对应内容：G — Paragraph G\n定位：G段，第02句\n原文：These are aimed at conducting experiments to detect the presence of a substance called carbon-13 in soil and rock samples on Mars; this would be, according to some researchers, an unequivocal indicator of the presence of living organisms, past or present.\n译文：这些项目旨在通过实验，检测火星土壤和岩石样本中是否存在一种叫碳-13的物质；一些研究者认为，这将明确表明过去或现在曾有生物存在。\n解析：G段直接提出检测火星土壤和岩石中的碳-13，对应计划分析火星物质。题干的analyse material对应分析soil and rock samples，其他段没有提出这项检测计划。"
+        },
+        {
+          "questionId": "q3",
+          "questionNumber": 29,
+          "text": "第29题\n答案：E\n对应内容：E — Paragraph E\n定位：E段，第05句\n原文：‘Mars lost its magnetic field several billion years ago,’ explains British astronomer Paul Murdin.\n译文：英国天文学家Paul Murdin解释说：“火星在数十亿年前失去了磁场。”\n定位：E段，第06句\n原文：‘Earth retained one, and it protects our atmosphere.\n译文：“地球保留了磁场，而它保护着我们的大气。”\n定位：E段，第07句\n原文：Without that protection, Mars’s gases and water boiled off.’\n译文：“失去这种保护后，火星的大气和水便蒸散了。”\n定位：E段，第08句\n原文：That is why they are so different today.\n译文：这就是如今两个星球如此不同的原因。\n解析：E段说火星失去磁场后，气体和水蒸散；地球保留磁场，因而仍受保护。这正是两颗星球如今不同的原因。"
+        },
+        {
+          "questionId": "q4",
+          "questionNumber": 30,
+          "text": "第30题\n答案：F\n对应内容：F — Paragraph F\n定位：F段，第03句\n原文：In 2002, the Mars Odyssey probe began to map the chemical make-up of the Mars soil, and discovered that much of the ground in the southern hemisphere of Mars is mixed with large quantities of ice, and where there is ice there is likely to be liquid water, probably underneath.\n译文：2002年，火星奥德赛号（Mars Odyssey）探测器开始绘制火星土壤的化学组成分布图，并发现火星南半球许多地表都混有大量冰；而有冰的地方很可能也有液态水，可能就在下方。\n解析：F 段写探测器发现火星南半球的土壤中混有大量冰，由此推测冰层下方可能有液态水。题干的 suggesting 对应这一推测。"
+        },
+        {
+          "questionId": "q5",
+          "questionNumber": 31,
+          "text": "第31题\n答案：A\n对应内容：A — Paragraph A\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n解析：A段Lowell说先进火星人修建了运河来输水，直接对应construction的建设活动。"
+        },
+        {
+          "questionId": "q6",
           "questionNumber": 32,
-          "text": "（1）题目 32：Which one of these factors suggests that Mars might be a good place for people to settle?（以下哪一因素暗示火星可能适合人类定居？）\n答案：D（It has some similarities with Earth. 与地球有相似之处）\n解析：定位 Paragraph 2 中 “it does have some things in common with our own planet. For example, it has a daily rotation rate... axial tilt... gravitational pull... holds many of the elements that are required to support life”，明确提到 “与地球的相似性” 是积极因素，因此选 D。",
-          "questionId": "q6"
-        },
-        {
-          "questionNumber": 33,
-          "text": "（2）题目 33：The first step in terraforming Mars would be to（火星地球化改造的第一步是？）\n答案：A（make the planet warmer. 使火星升温）\n解析：定位 Paragraph 3 中 “Terraforming... would initially create a greenhouse effect that would heat the planet, which in turn would create other conditions necessary to provide a suitable living environment for plants and animals”，“初期制造温室效应加热火星” 是第一步，因此选 A。",
-          "questionId": "q7"
-        },
-        {
-          "questionNumber": 34,
-          "text": "（3）题目 34：Special factories on Mars could be used to（火星上的特殊工厂可用于？）\n答案：C（produce oxygen in a manner similar to plants. 以类似植物的方式产氧）\n解析：定位 Paragraph 5 中 “The same factories would then produce oxygen by mimicking the natural process of plant photosynthesis”，“模仿植物光合作用产氧” 对应 “类似植物的方式产氧”，因此选 C。",
-          "questionId": "q8"
-        },
-        {
-          "questionNumber": 35,
-          "text": "（4）题目 35：What is the writer’s main purpose in the passage?（作者的主要写作目的是？）\n答案：C（To consider how and why Mars might be terraformed. 探讨火星为何及如何进行地球化改造）\n解析：全文先说明 “火星地球化的必要性（人类生存）”，再详细介绍三种改造方法，A “仅说明原因”、B “仅说明步骤”、D “证明改造简单” 均片面，因此选 C。",
-          "questionId": "q9"
+          "text": "第32题\n答案：H\n对应内容：H — Paragraph H\n定位：H段，第05句\n原文：If DNA is located, it would mean that life on Mars and on Earth may spring from the same source.\n译文：如果发现了DNA，就意味着火星和地球上的生命可能有共同的起源。\n解析：H 段说，如果发现 DNA，火星和地球上的生命就可能有共同的起源。题干把对象具体写成了人类和火星人，对应的是这段关于共同起源的推测。"
         }
       ],
-      "questionRange": {
-        "start": 32,
-        "end": 35
-      },
-      "text": "答案：D（It has some similarities with Earth. 与地球有相似之处）\n解析：定位 Paragraph 2 中 “it does have some things in common with our own planet. For example, it has a daily rotation rate... axial tilt... gravitational pull... holds many of the elements that are required to support life”，明确提到 “与地球的相似性” 是积极因素，因此选 D。\n答案：A（make the planet warmer. 使火星升温）\n解析：定位 Paragraph 3 中 “Terraforming... would initially create a greenhouse effect that would heat the planet, which in turn would create other conditions necessary to provide a suitable living environment for plants and animals”，“初期制造温室效应加热火星” 是第一步，因此选 A。\n答案：C（produce oxygen in a manner similar to plants. 以类似植物的方式产氧）\n解析：定位 Paragraph 5 中 “The same factories would then produce oxygen by mimicking the natural process of plant photosynthesis”，“模仿植物光合作用产氧” 对应 “类似植物的方式产氧”，因此选 C。\n答案：C（To consider how and why Mars might be terraformed. 探讨火星为何及如何进行地球化改造）\n解析：全文先说明 “火星地球化的必要性（人类生存）”，再详细介绍三种改造方法，A “仅说明原因”、B “仅说明步骤”、D “证明改造简单” 均片面，因此选 C。"
+      "text": "第27题\n答案：D\n对应内容：D — Paragraph D\n定位：D段，第03句\n原文：Analysis carried out by NASA scientist Imre Friedmann showed that the meteorite contained elements identical to those found on Mars by the Viking probes, and revealed chains of crystals similar to those created by earthbound bacteria.\n译文：NASA科学家Imre Friedmann的分析显示，这块陨石含有与Viking探测器在火星上发现的相同元素，还发现了与地球细菌形成的晶体相似的晶体链。\n解析：D段说陨石含有与Viking在火星发现的相同元素，提供其火星来源的证据；不是只说它落在南极。\n\n第28题\n答案：G\n对应内容：G — Paragraph G\n定位：G段，第02句\n原文：These are aimed at conducting experiments to detect the presence of a substance called carbon-13 in soil and rock samples on Mars; this would be, according to some researchers, an unequivocal indicator of the presence of living organisms, past or present.\n译文：这些项目旨在通过实验，检测火星土壤和岩石样本中是否存在一种叫碳-13的物质；一些研究者认为，这将明确表明过去或现在曾有生物存在。\n解析：G段直接提出检测火星土壤和岩石中的碳-13，对应计划分析火星物质。题干的analyse material对应分析soil and rock samples，其他段没有提出这项检测计划。\n\n第29题\n答案：E\n对应内容：E — Paragraph E\n定位：E段，第05句\n原文：‘Mars lost its magnetic field several billion years ago,’ explains British astronomer Paul Murdin.\n译文：英国天文学家Paul Murdin解释说：“火星在数十亿年前失去了磁场。”\n定位：E段，第06句\n原文：‘Earth retained one, and it protects our atmosphere.\n译文：“地球保留了磁场，而它保护着我们的大气。”\n定位：E段，第07句\n原文：Without that protection, Mars’s gases and water boiled off.’\n译文：“失去这种保护后，火星的大气和水便蒸散了。”\n定位：E段，第08句\n原文：That is why they are so different today.\n译文：这就是如今两个星球如此不同的原因。\n解析：E段说火星失去磁场后，气体和水蒸散；地球保留磁场，因而仍受保护。这正是两颗星球如今不同的原因。\n\n第30题\n答案：F\n对应内容：F — Paragraph F\n定位：F段，第03句\n原文：In 2002, the Mars Odyssey probe began to map the chemical make-up of the Mars soil, and discovered that much of the ground in the southern hemisphere of Mars is mixed with large quantities of ice, and where there is ice there is likely to be liquid water, probably underneath.\n译文：2002年，火星奥德赛号（Mars Odyssey）探测器开始绘制火星土壤的化学组成分布图，并发现火星南半球许多地表都混有大量冰；而有冰的地方很可能也有液态水，可能就在下方。\n解析：F 段写探测器发现火星南半球的土壤中混有大量冰，由此推测冰层下方可能有液态水。题干的 suggesting 对应这一推测。\n\n第31题\n答案：A\n对应内容：A — Paragraph A\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n解析：A段Lowell说先进火星人修建了运河来输水，直接对应construction的建设活动。\n\n第32题\n答案：H\n对应内容：H — Paragraph H\n定位：H段，第05句\n原文：If DNA is located, it would mean that life on Mars and on Earth may spring from the same source.\n译文：如果发现了DNA，就意味着火星和地球上的生命可能有共同的起源。\n解析：H 段说，如果发现 DNA，火星和地球上的生命就可能有共同的起源。题干把对象具体写成了人类和火星人，对应的是这段关于共同起源的推测。"
     },
     {
-      "sectionTitle": "3. 摘要填空（Questions 36–40：Choose A–I）",
-      "mode": "group",
+      "sectionTitle": "Questions 7–10",
+      "questionRange": {
+        "start": 33,
+        "end": 36
+      },
       "items": [
         {
+          "questionId": "q7",
+          "questionNumber": 33,
+          "text": "第33题\n答案：B\n对应内容：B — the Martian environment resembled that of Earth.\n定位：A段，第02句\n原文：The 18th-century astronomer William Herschel, noting the seasons and atmosphere of Mars, declared that ‘its inhabitants enjoy a situation similar to our own’.\n译文：18世纪天文学家William Herschel注意到火星有季节变化和大气，因而宣称：“那里的居民享有与我们相似的处境。”\n解析：Herschel根据季节和大气说居民处境与我们相似，谈的是环境，所以选B。A把环境改成身体外形；C原始程度没有提及；D干旱是后文其他人的看法。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 34,
+          "text": "第34题\n答案：C\n对应内容：C — a work of literature.\n定位：B段，第01句\n原文：The vision of an advanced culture trapped on a drying world was taken up by the British writer H. G. Wells in 1898 in his masterpiece The War of the Worlds, in which Earth is subjected to a pitiless invasion from Mars of hideous Martians armed with poison gas and heat rays.\n译文：1898年，英国作家H. G. Wells在其杰作《世界大战》（The War of the Worlds）中采用了这种图景：一个先进文明被困在日益干旱的星球上；书中，面目可憎的火星人携带毒气和热射线，从火星出发，对地球展开了残酷的入侵。\n定位：B段，第02句\n原文：Martians became synonymous with grotesque monsters, at least as far as the public was concerned.\n译文：至少在公众眼中，火星人成了怪诞怪物的代名词。\n解析：B段将19世纪末公众心中怪物形象的形成归于Wells的《世界大战》，属于文学作品，选C。A科学讨论、B媒体报道、D杂志插图都不是该段给出的改变原因。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 35,
+          "text": "第35题\n答案：D\n对应内容：D — Earlier beliefs about Mars were disproven.\n定位：C段，第01句\n原文：Then, in the late 1960s, rocket science changed our image of Mars forever.\n译文：随后，20世纪60年代末的火箭技术永久改变了我们对火星的印象。\n定位：C段，第02句\n原文：The US Mariner probes swept past Mars and sent back pictures not of a world covered in vegetation, as many scientists still expected, but of vistas of cratered, arid deserts.\n译文：美国的水手号（Mariner）探测器掠过火星，传回的照片呈现出布满陨石坑的干旱荒漠，而不是许多科学家仍在期待的、植被覆盖的世界。\n解析：C段说Mariner的照片展示荒漠，推翻了科学家此前对植被世界的期待，选D。A把人们认识改变误写成地貌本身变化；B生物证据未在此时找到；C该段未说检验大气。"
+        },
+        {
+          "questionId": "q10",
           "questionNumber": 36,
-          "text": "（1）题目 36：One method of terraforming Mars would be to \\___\\___ asteroids at the planet.（一种火星地球化方法是向火星_\\___\\__小行星。）\n答案：I（shoot，发射）\n解析：定位 Paragraph 6 中 “by firing large, ammonia-bearing asteroids at the planet”，“firing” 对应 “shoot”，因此选 I。",
-          "questionId": "q10"
-        },
-        {
-          "questionNumber": 37,
-          "text": "（2）题目 37：Rockets attached to an enormous asteroid would propel it towards Mars, taking ten years to \\___\\___ the enormous distances required.（附着在巨型小行星上的火箭将推动其前往火星，需十年_\\___\\__所需的遥远距离。）\n答案：A（cover，覆盖）\n解析：定位 Paragraph 6 中 “it would take each asteroid about ten years to reach its destination”，“reach” 对应 “cover the distance”（覆盖距离），因此选 A。",
-          "questionId": "q11"
-        },
-        {
-          "questionNumber": 38,
-          "text": "（3）题目 38：The asteroid would \\___\\___ the planet with incredible force.（小行星将以惊人力量_\\___\\__火星。）\n答案：C（hit，撞击）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface”，“slamming into” 对应 “hit”，因此选 C。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 39,
-          "text": "（4）题目 39：and \\___\\___ enough energy to \\___\\___ the planet’s temperature.（并_\\___\\__足够能量以_\\___\\__火星温度。）\n答案：B（create，产生）；D（increase，升高）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface... would raise the temperature of the planet by three degrees Celsius”，“produced” 对应 “create”，“raise” 对应 “increase”，因此依次选 B、D。",
-          "questionId": "q13"
+          "text": "第36题\n答案：A\n对应内容：A — organisms can survive on Mars.\n定位：D段，第06句\n原文：A second area of support for the idea that living organisms could survive Mars’s harshness has been provided by the study of extremophiles, bacteria that have been found in increasingly hostile landscapes on Earth – acid lakes, for example, and volcanoes.\n译文：另一项支持生物能在火星严酷环境中存活的依据，来自对嗜极生物（extremophiles）的研究；这类细菌在地球上越来越恶劣的环境中被发现，例如酸性湖泊和火山。\n解析：D段将地球极端环境中仍有细菌作为生物可能承受火星严酷条件的依据，支持A。B预设已经在火星找到生物；C只因都严酷便断言环境相似；D把生物换成晶体，均不符合这项研究。"
         }
       ],
+      "text": "第33题\n答案：B\n对应内容：B — the Martian environment resembled that of Earth.\n定位：A段，第02句\n原文：The 18th-century astronomer William Herschel, noting the seasons and atmosphere of Mars, declared that ‘its inhabitants enjoy a situation similar to our own’.\n译文：18世纪天文学家William Herschel注意到火星有季节变化和大气，因而宣称：“那里的居民享有与我们相似的处境。”\n解析：Herschel根据季节和大气说居民处境与我们相似，谈的是环境，所以选B。A把环境改成身体外形；C原始程度没有提及；D干旱是后文其他人的看法。\n\n第34题\n答案：C\n对应内容：C — a work of literature.\n定位：B段，第01句\n原文：The vision of an advanced culture trapped on a drying world was taken up by the British writer H. G. Wells in 1898 in his masterpiece The War of the Worlds, in which Earth is subjected to a pitiless invasion from Mars of hideous Martians armed with poison gas and heat rays.\n译文：1898年，英国作家H. G. Wells在其杰作《世界大战》（The War of the Worlds）中采用了这种图景：一个先进文明被困在日益干旱的星球上；书中，面目可憎的火星人携带毒气和热射线，从火星出发，对地球展开了残酷的入侵。\n定位：B段，第02句\n原文：Martians became synonymous with grotesque monsters, at least as far as the public was concerned.\n译文：至少在公众眼中，火星人成了怪诞怪物的代名词。\n解析：B段将19世纪末公众心中怪物形象的形成归于Wells的《世界大战》，属于文学作品，选C。A科学讨论、B媒体报道、D杂志插图都不是该段给出的改变原因。\n\n第35题\n答案：D\n对应内容：D — Earlier beliefs about Mars were disproven.\n定位：C段，第01句\n原文：Then, in the late 1960s, rocket science changed our image of Mars forever.\n译文：随后，20世纪60年代末的火箭技术永久改变了我们对火星的印象。\n定位：C段，第02句\n原文：The US Mariner probes swept past Mars and sent back pictures not of a world covered in vegetation, as many scientists still expected, but of vistas of cratered, arid deserts.\n译文：美国的水手号（Mariner）探测器掠过火星，传回的照片呈现出布满陨石坑的干旱荒漠，而不是许多科学家仍在期待的、植被覆盖的世界。\n解析：C段说Mariner的照片展示荒漠，推翻了科学家此前对植被世界的期待，选D。A把人们认识改变误写成地貌本身变化；B生物证据未在此时找到；C该段未说检验大气。\n\n第36题\n答案：A\n对应内容：A — organisms can survive on Mars.\n定位：D段，第06句\n原文：A second area of support for the idea that living organisms could survive Mars’s harshness has been provided by the study of extremophiles, bacteria that have been found in increasingly hostile landscapes on Earth – acid lakes, for example, and volcanoes.\n译文：另一项支持生物能在火星严酷环境中存活的依据，来自对嗜极生物（extremophiles）的研究；这类细菌在地球上越来越恶劣的环境中被发现，例如酸性湖泊和火山。\n解析：D段将地球极端环境中仍有细菌作为生物可能承受火星严酷条件的依据，支持A。B预设已经在火星找到生物；C只因都严酷便断言环境相似；D把生物换成晶体，均不符合这项研究。"
+    },
+    {
+      "sectionTitle": "Questions 11–14",
       "questionRange": {
-        "start": 36,
+        "start": 37,
         "end": 40
       },
-      "text": "答案：I（shoot，发射）\n解析：定位 Paragraph 6 中 “by firing large, ammonia-bearing asteroids at the planet”，“firing” 对应 “shoot”，因此选 I。\n答案：A（cover，覆盖）\n解析：定位 Paragraph 6 中 “it would take each asteroid about ten years to reach its destination”，“reach” 对应 “cover the distance”（覆盖距离），因此选 A。\n答案：C（hit，撞击）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface”，“slamming into” 对应 “hit”，因此选 C。\n答案：B（create，产生）；D（increase，升高）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface... would raise the temperature of the planet by three degrees Celsius”，“produced” 对应 “create”，“raise” 对应 “increase”，因此依次选 B、D。"
+      "items": [
+        {
+          "questionId": "q11",
+          "questionNumber": 37,
+          "text": "第37题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n定位：A段，第05句\n原文：‘Martian folk are possessed of inventions of which we have not dreamed,’ he argued.\n译文：他认为：“火星人拥有我们连做梦都没想到的发明。”\n解析：A段说火星人拥有我们连想都没想到的发明，结合technologically advanced，表明Lowell认为其技术更先进，与题干一致。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 38,
+          "text": "第38题\n答案：FALSE\n对应内容：FALSE — FALSE\n定位：C段，第06句\n原文：Mars was declared officially dead – for a while.\n译文：火星被正式宣布为一颗没有生命的星球——至少暂时如此。\n定位：D段，第01句\n原文：Since that time, two critical pieces of evidence have been found on Earth which support the idea that Mars has life.\n译文：自那以后，人们在地球上发现了两项关键证据，支持火星存在生命的观点。\n解析：C 段说，根据 Viking 探测结果得出的“火星没有生命”这一结论只维持了一段时间。D 段接着给出了支持火星可能有生命的新证据。受到质疑的是当时的结论，文章没有说探测器记录的数据有误。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 39,
+          "text": "第39题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：E段，第01句\n原文：In the past few years, astronomers have become convinced that the Martian surface, although hostile and arid today, was once lush and welcoming.\n译文：过去几年中，天文学家逐渐确信，火星表面如今虽然恶劣干旱，过去却曾经生机盎然、适宜生存。\n定位：E段，第02句\n原文：Images sent back by recent probes such as the Mars Global Surveyor have revealed dried-up riverbeds and old estuaries.\n译文：火星全球勘测者号（Mars Global Surveyor）等近年的探测器传回的图像，揭示了干涸的河床和古老的河口。\n定位：E段，第03句\n原文：Rivers poured into ancient seas, it appears, and rain swept the sodden terrain.\n译文：看起来，河流曾流入古代海洋，雨水曾掠过湿透的地表。\n解析：E段把如今恶劣干旱的表面与过去湿润、有河流海洋及降雨的状态对比，明确支持显著气候变化。"
+        },
+        {
+          "questionId": "q14",
+          "questionNumber": 40,
+          "text": "第40题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：H段，第07句（相关范围）\n原文：The discovery of any evidence of living organisms on Mars would also mean renewed purpose for manned space flight projects.\n译文：在火星上发现任何生物存在的证据，也将为载人航天项目赋予新的目标。\n解析：H段只说发现生物证据会为载人航天项目带来新目标，没有说西班牙科学家有发射探测器的计划，更没有以找到DNA为该计划的启动条件。"
+        }
+      ],
+      "text": "第37题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n定位：A段，第05句\n原文：‘Martian folk are possessed of inventions of which we have not dreamed,’ he argued.\n译文：他认为：“火星人拥有我们连做梦都没想到的发明。”\n解析：A段说火星人拥有我们连想都没想到的发明，结合technologically advanced，表明Lowell认为其技术更先进，与题干一致。\n\n第38题\n答案：FALSE\n对应内容：FALSE — FALSE\n定位：C段，第06句\n原文：Mars was declared officially dead – for a while.\n译文：火星被正式宣布为一颗没有生命的星球——至少暂时如此。\n定位：D段，第01句\n原文：Since that time, two critical pieces of evidence have been found on Earth which support the idea that Mars has life.\n译文：自那以后，人们在地球上发现了两项关键证据，支持火星存在生命的观点。\n解析：C 段说，根据 Viking 探测结果得出的“火星没有生命”这一结论只维持了一段时间。D 段接着给出了支持火星可能有生命的新证据。受到质疑的是当时的结论，文章没有说探测器记录的数据有误。\n\n第39题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：E段，第01句\n原文：In the past few years, astronomers have become convinced that the Martian surface, although hostile and arid today, was once lush and welcoming.\n译文：过去几年中，天文学家逐渐确信，火星表面如今虽然恶劣干旱，过去却曾经生机盎然、适宜生存。\n定位：E段，第02句\n原文：Images sent back by recent probes such as the Mars Global Surveyor have revealed dried-up riverbeds and old estuaries.\n译文：火星全球勘测者号（Mars Global Surveyor）等近年的探测器传回的图像，揭示了干涸的河床和古老的河口。\n定位：E段，第03句\n原文：Rivers poured into ancient seas, it appears, and rain swept the sodden terrain.\n译文：看起来，河流曾流入古代海洋，雨水曾掠过湿透的地表。\n解析：E段把如今恶劣干旱的表面与过去湿润、有河流海洋及降雨的状态对比，明确支持显著气候变化。\n\n第40题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：H段，第07句（相关范围）\n原文：The discovery of any evidence of living organisms on Mars would also mean renewed purpose for manned space flight projects.\n译文：在火星上发现任何生物存在的证据，也将为载人航天项目赋予新的目标。\n解析：H段只说发现生物证据会为载人航天项目带来新目标，没有说西班牙科学家有发射探测器的计划，更没有以找到DNA为该计划的启动条件。"
     }
   ]
 }

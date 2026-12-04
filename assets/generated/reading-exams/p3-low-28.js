@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/123. P3 - Images and Places 风景与印记/",
     "legacyFilename": "123. P3 - Images and Places 风景与印记.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -84,7 +84,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/123. P3 - Images and Places 风景与印记/123. P3 - Images and Places 风景与印记.html",
     "pdf": "ReadingPractice/PDF/123. P3 - Images and Places 风景与印记.pdf",
-    "ieltsHtml": "IELTS/P3/Images and Places.html"
+    "ieltsHtml": "IELTS/P3/Images and Places.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-051.images-and-places",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-051.images-and-places.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.review-v039.instructions-20261007-r1.5c5e99cbfe2b47c7aac8a9ccf884bc4aabcbe59b7e5b6af9846106914889f9c3.official-instructions-20261007-r2.27bc66aef6456fb93fb96b34c8c7b995c989865295fbcf1a4a3a85fe352c5807",
+        "partId": "part.b006.p3-051",
+        "sourcePackageSha256": "f693ca4b8236db5cb8006af70d8bf0688288ae458a5fc541ba18d56c2dc50fec"
+      },
+      "semanticSha256": "6f2f81da6b75b7c440001d7e7248946dc6974b8786eccce7b62bda8331b3376d"
+    }
   },
   "audit": {
     "matchStatus": "matched",

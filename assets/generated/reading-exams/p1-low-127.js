@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/4. P1 - Ambergris 龙涎香/",
     "legacyFilename": "4. P1 - Ambergris 龙涎香.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/4. P1 - Ambergris 龙涎香/4. P1 - Ambergris 龙涎香.html",
     "pdf": "ReadingPractice/PDF/4. P1 - Ambergris 龙涎香.pdf",
-    "ieltsHtml": "IELTS/P1/Ambergris.html"
+    "ieltsHtml": "IELTS/P1/Ambergris.html",
+    "passageRelease": {
+      "passageId": "passage.matching-variants.features-main.ambergris",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.ambergris.p1.v2.wave3",
+        "contentVersion": "1.0.0-b001.wave3.t76r1.instructions-20261007-r1.ee271625bf5a6ccff800bfc49dd8bde9d821a5ea885c687bab1aa3ffd306f680.official-instructions-20261007-r2.9f90ed062a31687fe4369c4163f6996d72da61c7febb97043dee52129edc7c75",
+        "partId": "part.b001.ambergris.p1",
+        "sourcePackageSha256": "eb81cfe96f518197d49f269b1a057b0d7d36410b07f6e8bcfe6170e7b9670c9a"
+      },
+      "semanticSha256": "93bec4b253fb72ae3fa9f40fbd5c670bbbf03b294680c7cd9422f0358dbc6c32"
+    }
   },
   "audit": {
     "matchStatus": "matched",

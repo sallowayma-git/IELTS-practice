@@ -19,7 +19,8 @@
     var BACKUP_FORMAT = 'ielts-atlas-data-v2';
     var V2_SCHEMA_VERSION = 2;
     var LATEST_FILENAME = 'ielts-atlas-backup-latest.json';
-    var DATED_GENERATION_PATTERN = /^ielts-atlas-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{9}))?\.json$/;
+    var AUTOMATIC_FILENAME = 'ielts-atlas-backup-autosave.json';
+    var DATED_GENERATION_PATTERN = /^ielts-atlas-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{9})|-s(\d{16}))?\.json$/;
     var WRITE_DELAY_MS = 8000;
     var REMINDER_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
     var ENTRY_ID = 'external-backup-entry-btn';
@@ -52,6 +53,7 @@
             directoryName: null,
             lastWriteAt: null,
             lastChecksum: null,
+            writeSequence: 0,
             lastWriteError: null,
             awaitingRestore: false
         }
@@ -74,11 +76,16 @@
             directoryName: source.directoryName ? String(source.directoryName) : null,
             lastWriteAt: source.lastWriteAt ? String(source.lastWriteAt) : null,
             lastChecksum: source.lastChecksum ? String(source.lastChecksum) : null,
+            writeSequence: backupWriteSequence(source),
             lastWriteError: source.lastWriteError ? String(source.lastWriteError) : null,
             lastRemindedAt: source.lastRemindedAt ? String(source.lastRemindedAt) : null,
             storageIdentity: source.storageIdentity ? String(source.storageIdentity) : null,
             awaitingRestore: source.awaitingRestore === true
         };
+    }
+
+    function backupWriteSequence(value) {
+        return Number.isSafeInteger(value?.writeSequence) && value.writeSequence > 0 ? value.writeSequence : 0;
     }
 
     function getIndexedDB() {
@@ -326,6 +333,7 @@
         if (!stored || stored.format !== BACKUP_FORMAT
             || stored.schemaVersion !== snapshot.schemaVersion
             || stored.checksum !== snapshot.checksum
+            || stored.writeSequence !== snapshot.writeSequence
             || !isValidV2Snapshot(stored, snapshot.schemaVersion)) {
             throw new Error('Backup verification failed: snapshot metadata mismatch');
         }
@@ -396,6 +404,8 @@
         filenames.sort(function (left, right) {
             var leftMatch = DATED_GENERATION_PATTERN.exec(left);
             var rightMatch = DATED_GENERATION_PATTERN.exec(right);
+            var bySequence = Number(rightMatch[3] || 0) - Number(leftMatch[3] || 0);
+            if (bySequence) return bySequence;
             var leftKey = leftMatch[1] + '-' + (leftMatch[2] || '000000000');
             var rightKey = rightMatch[1] + '-' + (rightMatch[2] || '000000000');
             if (leftKey === rightKey) return right.localeCompare(left);
@@ -403,7 +413,8 @@
         });
         for (var i = 0; i < filenames.length; i += 1) {
             var payload = await readValidatedV2File(directoryHandle, filenames[i], V2_SCHEMA_VERSION);
-            if (payload) return payload;
+            var expected = DATED_GENERATION_PATTERN.exec(filenames[i])[3];
+            if (payload && (!expected || backupWriteSequence(payload) === Number(expected))) return payload;
         }
         return null;
     }
@@ -416,16 +427,6 @@
             if (error && error.name === 'NotFoundError') return false;
             throw error;
         }
-    }
-
-    function uniqueGenerationFilename(date) {
-        var time = [
-            String(date.getHours()).padStart(2, '0'),
-            String(date.getMinutes()).padStart(2, '0'),
-            String(date.getSeconds()).padStart(2, '0'),
-            String(date.getMilliseconds()).padStart(3, '0')
-        ].join('');
-        return 'ielts-atlas-backup-' + dayKey(date) + '-' + time + '.json';
     }
 
     function requireBackupApi() {
@@ -515,6 +516,7 @@
                     return { success: false, reason: 'permission_denied' };
                 }
 
+                await global.SyncFolderAdapter?.assertBackupDestination?.(state.directoryHandle);
                 var backups = requireBackupApi();
                 var storageIdentity = typeof backups.getStorageIdentity === 'function' ? await backups.getStorageIdentity() : null;
                 if (state.meta.storageIdentity && storageIdentity && state.meta.storageIdentity !== storageIdentity
@@ -527,8 +529,9 @@
                 if (!isValidV2Snapshot(snapshot, V2_SCHEMA_VERSION)) {
                     throw new Error('AppData returned an invalid v2 backup snapshot');
                 }
+                var latest;
                 if (!opts.force && snapshot.checksum === state.meta.lastChecksum) {
-                    var latest = await readValidatedV2File(
+                    latest = await readValidatedV2File(
                         state.directoryHandle,
                         LATEST_FILENAME,
                         snapshot.schemaVersion
@@ -546,14 +549,33 @@
                     state.dirty = true;
                 }
 
-                var text = JSON.stringify(snapshot, null, 2);
-                var writeDate = new Date();
-                generationFilename = 'ielts-atlas-backup-' + dayKey(writeDate) + '.json';
-                if (await fileExists(state.directoryHandle, generationFilename)) {
-                    generationFilename = uniqueGenerationFilename(writeDate);
+                // Reserve before either file write so a failed or interrupted
+                // write cannot reuse a sequence after the next page load.
+                var writeSequence = state.meta.writeSequence + 1;
+                if (!Number.isSafeInteger(writeSequence) || !await persistMeta({ writeSequence }, { ...opts, requireDurable: true })) {
+                    throw new Error('无法保存本地备份写入顺序');
                 }
-                await writeAndVerify(state.directoryHandle, generationFilename, text, snapshot);
-                var bytes = await writeAndVerify(state.directoryHandle, LATEST_FILENAME, text, snapshot);
+                snapshot = { ...snapshot, writeSequence };
+                var text = JSON.stringify(snapshot, null, 2);
+                var bytes;
+                if (opts.rolling === true) {
+                    if (latest === undefined) {
+                        latest = await readValidatedV2File(state.directoryHandle, LATEST_FILENAME, V2_SCHEMA_VERSION);
+                    }
+                    generationFilename = AUTOMATIC_FILENAME;
+                    // Keep a valid copy untouched until its replacement is verified.
+                    var first = latest ? AUTOMATIC_FILENAME : LATEST_FILENAME;
+                    var second = latest ? LATEST_FILENAME : AUTOMATIC_FILENAME;
+                    await writeAndVerify(state.directoryHandle, first, text, snapshot);
+                    bytes = await writeAndVerify(state.directoryHandle, second, text, snapshot);
+                } else {
+                    generationFilename = 'ielts-atlas-backup-' + dayKey(new Date()) + '-s' + String(writeSequence).padStart(16, '0') + '.json';
+                    if (await fileExists(state.directoryHandle, generationFilename)) {
+                        throw new Error('本地备份归档已存在，请先恢复已有备份');
+                    }
+                    await writeAndVerify(state.directoryHandle, generationFilename, text, snapshot);
+                    bytes = await writeAndVerify(state.directoryHandle, LATEST_FILENAME, text, snapshot);
+                }
 
                 var latestSnapshot = await backups.export();
                 var changedDuringWrite = state.dirtyGeneration !== startedGeneration
@@ -659,9 +681,10 @@
             if (state.suspended || state.resetPreparing) throw new Error('本地备份服务正在重置');
             // An unreadable or unsupported latest file must remain protected even
             // when this version cannot restore it and no valid generation exists.
-            var existingLatestFound = await fileExists(handle, LATEST_FILENAME);
-            var existingGeneration = existingLatestFound ? null : await findLatestDatedGeneration(handle);
-            existingBackupFound = existingLatestFound || Boolean(existingGeneration);
+            await global.SyncFolderAdapter?.assertBackupDestination?.(handle);
+            var existingRollingFound = await fileExists(handle, LATEST_FILENAME) || await fileExists(handle, AUTOMATIC_FILENAME);
+            var existingGeneration = existingRollingFound ? null : await findLatestDatedGeneration(handle);
+            existingBackupFound = existingRollingFound || Boolean(existingGeneration);
             meta = cloneMeta({
                 directoryName: handle.name || 'backup',
                 lastWriteAt: null,
@@ -776,14 +799,15 @@
             };
         }
 
+        var restoredMeta = cloneMeta(preparation.recoveryMeta || preparation.previousMeta);
+        // A reserved sequence may already identify a verified archive on disk.
+        restoredMeta.writeSequence = Math.max(restoredMeta.writeSequence, state.meta.writeSequence);
         var recoveryError = null;
         try {
             if (preparation.previousHandle) {
                 var restoreValues = {};
                 restoreValues[HANDLE_KEY] = preparation.previousHandle;
-                restoreValues[META_KEY] = cloneMeta(
-                    preparation.recoveryMeta || preparation.previousMeta
-                );
+                restoreValues[META_KEY] = restoredMeta;
                 restoreValues[RESET_EPOCH_KEY] = normalizeResetEpoch(
                     preparation.resetEpoch === null
                         ? state.resetEpoch
@@ -805,11 +829,12 @@
         if (!recoveryError) {
             state.directoryHandle = preparation.previousHandle || null;
             state.permission = preparation.previousPermission || 'prompt';
-            state.meta = cloneMeta(preparation.recoveryMeta || preparation.previousMeta);
+            state.meta = restoredMeta;
         } else {
             state.directoryHandle = null;
             state.permission = 'prompt';
             state.meta = cloneMeta({
+                writeSequence: restoredMeta.writeSequence,
                 lastWriteError: recoveryError && recoveryError.message
                     ? recoveryError.message
                     : String(recoveryError)
@@ -1096,10 +1121,21 @@
             LATEST_FILENAME,
             V2_SCHEMA_VERSION
         );
-        if (latest) return latest;
-
+        var automatic = await readValidatedV2File(state.directoryHandle, AUTOMATIC_FILENAME, V2_SCHEMA_VERSION);
         var generation = await findLatestDatedGeneration(state.directoryHandle);
-        if (generation) return generation;
+        // Matching legacy rolling copies are stronger evidence than a legacy timestamp.
+        if (latest && automatic && latest.checksum === automatic.checksum
+            && ![latest, automatic, generation].some(backupWriteSequence)) return latest;
+        var newest = latest;
+        for (var candidate of [automatic, generation]) {
+            if (!candidate) continue;
+            var order = backupWriteSequence(candidate), currentOrder = backupWriteSequence(newest);
+            if (!newest || order > currentOrder || (!order && !currentOrder
+                && (Date.parse(candidate.createdAt) || 0) > (Date.parse(newest.createdAt) || 0))) {
+                newest = candidate;
+            }
+        }
+        if (newest) return newest;
         throw new Error('未找到有效的 v2 本地备份文件');
     }
 
@@ -1256,6 +1292,7 @@
                     }
                     var metadataPersisted = await persistMeta({
                         lastChecksum: payload && payload.checksum ? payload.checksum : state.meta.lastChecksum,
+                        writeSequence: Math.max(state.meta.writeSequence, backupWriteSequence(payload)),
                         storageIdentity: restoredIdentity,
                         lastWriteError: null,
                         awaitingRestore: false
@@ -1323,7 +1360,7 @@
             refreshPanel();
             return { success: false, reason: 'permission_denied' };
         }
-        return writeToBoundDirectory({ interactive: false, force: false });
+        return writeToBoundDirectory({ interactive: false, force: false, rolling: true });
     }
 
     function getStatus() {
@@ -1889,6 +1926,12 @@
         openModal: openModal,
         closeModal: closeModal,
         bindDirectory: bindDirectory,
+        async assertSyncDestination(directory) {
+            const handle = await readStoredValue(HANDLE_KEY);
+            if (handle && await directory.resolve(handle) !== null) {
+                throw new Error('这个同步目录包含本地磁盘备份的位置，请选择独立的 OneDrive 同步目录');
+            }
+        },
         unbindDirectory: unbindDirectory,
         withFullResetLock: withFullResetLock,
         prepareForFullReset: prepareForFullReset,

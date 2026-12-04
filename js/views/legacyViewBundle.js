@@ -506,7 +506,7 @@
         }
         var card = this._getElement('card');
         var canvas = this._getElement('canvas');
-        if (!card || !canvas || !canvas.getContext) {
+        if (!card || !canvas || !canvas.getContext || card.classList.contains('is-flipped')) {
             return;
         }
 
@@ -544,6 +544,7 @@
         card.classList.remove('is-flipped');
         card.setAttribute('aria-pressed', 'false');
         card.setAttribute('aria-label', '打开练习趋势筛选范围');
+        this.render();
     };
 
     PracticeTrendRenderer.prototype.setRange = function setRange(rangeKey) {
@@ -551,7 +552,6 @@
             return;
         }
         this.rangeKey = rangeKey;
-        this.render();
         this.flipToFront();
     };
 
@@ -2675,6 +2675,7 @@
         if (record && record.recordId) recordId = String(record.recordId);
         var item = createNode('div', {
             className: 'history-item history-record-item',
+            title: bulkDeleteMode ? null : '双击打开原卷复盘（保留本次对错答案）',
             dataset: { recordId: recordId }
         });
 
@@ -2756,6 +2757,13 @@
         var actions = null;
         if (!bulkDeleteMode) {
             var actionChildren = [];
+            actionChildren.push(createNode('button', {
+                type: 'button',
+                className: 'replay-record-btn',
+                title: '打开原卷复盘（查看当时对错答案）',
+                'aria-label': '打开原卷复盘',
+                dataset: { recordAction: 'replay', recordId: recordId }
+            }, '📄'));
             // 复盘入口只对确实有复盘计划的记录出现（首版仅阅读），听力历史保持原样。
             if (reviewBadge) {
                 actionChildren.push(createNode('button', {
@@ -2829,6 +2837,7 @@
 
             var wrapper = document.createElement('div');
             wrapper.style.position = 'absolute';
+            wrapper.style.contain = 'layout style';
             wrapper.style.visibility = 'hidden';
             wrapper.style.pointerEvents = 'none';
             wrapper.style.width = '100%';
@@ -2881,9 +2890,6 @@
                 options.scroller.renderer = itemFactory;
                 options.scroller.layoutCalculator = scrollerOpts.layoutCalculator;
                 options.scroller.updateItems(list);
-                if (typeof options.scroller.recalculate === 'function') {
-                    options.scroller.recalculate();
-                }
                 return options.scroller;
             }
             return scrollerFactory(container, list, itemFactory, scrollerOpts);
@@ -3046,7 +3052,9 @@
     // --- Exam list view ---
     var DEFAULT_CONTAINER_ID = 'exam-list-container';
     var DEFAULT_LOADING_SELECTOR = '#browse-view .loading';
-    var DEFAULT_BATCH_SIZE = 20;
+    // DOM creation is only part of a slice; leave room for the new cards'
+    // style/layout/paint work before the next input event.
+    var DEFAULT_BATCH_SIZE = 8;
 
     function LegacyExamListView(options) {
         options = options || {};
@@ -3066,6 +3074,7 @@
             return false;
         }
 
+        if (this._cancelBatchRender) this._cancelBatchRender();
         var loadingSelector = options.loadingSelector || this.loadingSelector;
         var loadingIndicator = this._getLoadingIndicator(loadingSelector);
 
@@ -3077,9 +3086,8 @@
         }
 
         var examList = this._createExamList();
-        if (normalizedExams.length > this.batchSize) {
-            this._renderBatched(normalizedExams, examList, options);
-        } else {
+        var needsBatches = normalizedExams.length > this.batchSize;
+        if (!needsBatches) {
             var fragment = document.createDocumentFragment();
             for (var i = 0; i < normalizedExams.length; i += 1) {
                 var element = this._createExamElement(normalizedExams[i], i, options);
@@ -3091,6 +3099,7 @@
         }
 
         this._replaceContent(container, [examList]);
+        if (needsBatches) this._renderBatched(normalizedExams, examList, options);
         this._hideLoading(loadingIndicator);
         return true;
     };
@@ -3102,27 +3111,63 @@
     LegacyExamListView.prototype._renderBatched = function _renderBatched(exams, listElement, options) {
         var view = this;
         var index = 0;
+        var frame = null;
+        var timer = null;
+        var cancelled = false;
+        var owner = listElement.closest ? listElement.closest('.view') : null;
+        var observer = null;
+        var now = global.performance && typeof global.performance.now === 'function'
+            ? function () { return global.performance.now(); } : Date.now;
+
+        function cancel() {
+            cancelled = true;
+            if (frame !== null) global.cancelAnimationFrame(frame);
+            if (timer !== null) global.clearTimeout(timer);
+            if (observer) observer.disconnect();
+            document.removeEventListener('visibilitychange', schedule);
+            if (view._cancelBatchRender === cancel) view._cancelBatchRender = null;
+        }
+
+        function schedule() {
+            if (cancelled || frame !== null || timer !== null) return;
+            if (listElement.isConnected === false) { cancel(); return; }
+            if (document.hidden || (owner && !owner.classList.contains('active'))) return;
+            // Let the selected view paint before building another small slice.
+            frame = global.requestAnimationFrame(function () {
+                frame = null;
+                timer = global.setTimeout(processBatch, 0);
+            });
+        }
 
         function processBatch() {
+            timer = null;
+            if (cancelled) return;
+            if (listElement.isConnected === false) { cancel(); return; }
+            if (document.hidden || (owner && !owner.classList.contains('active'))) return;
             var endIndex = Math.min(index + view.batchSize, exams.length);
             var fragment = document.createDocumentFragment();
+            var started = now();
 
-            for (var i = index; i < endIndex; i += 1) {
-                var element = view._createExamElement(exams[i], i, options);
+            do {
+                var element = view._createExamElement(exams[index], index, options);
                 if (element) {
                     fragment.appendChild(element);
                 }
-            }
+                index += 1;
+            } while (index < endIndex && now() - started < 6);
 
             listElement.appendChild(fragment);
-            index = endIndex;
-
-            if (index < exams.length) {
-                requestAnimationFrame(processBatch);
-            }
+            if (index < exams.length) schedule();
+            else cancel();
         }
 
-        requestAnimationFrame(processBatch);
+        view._cancelBatchRender = cancel;
+        if (owner && typeof global.MutationObserver === 'function') {
+            observer = new global.MutationObserver(schedule);
+            observer.observe(owner, { attributes: true, attributeFilter: ['class'] });
+        }
+        document.addEventListener('visibilitychange', schedule);
+        schedule();
     };
 
     LegacyExamListView.prototype._createExamElement = function _createExamElement(exam, index, options) {

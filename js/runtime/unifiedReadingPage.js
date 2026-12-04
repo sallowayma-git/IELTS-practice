@@ -13,6 +13,7 @@
     const MEMORIZE_STYLE_ID = 'reading-memorize-style';
     const READING_NOTE_STYLE_ID = 'reading-note-style';
     const READING_DISPLAY_CONTROL_STYLE_ID = 'reading-display-control-style';
+    const PASSAGE_NAV_WINDOW_KEY = 'reading-passage-nav-hidden-suite';
     const OPTION_CONSUMED_STYLE_ID = 'reading-option-consumed-style';
     // 候选池容器/选项 class 不统一，统一选择器覆盖所有变体。
     // .headings-pool 当前都包裹 .pool-items 但作为防御一并纳入。
@@ -109,6 +110,7 @@
         ready: false,
         submitted: false,
         submissionStatus: 'draft',
+        submissionPhase: 'draft',
         submissionId: '',
         submissionAckTimer: null,
         pendingSubmissionPresentation: null,
@@ -160,6 +162,8 @@
             highlights: true
         },
         questionNavCollapsed: false,
+        passageNavHidden: false,
+        passageNavHiddenForSuite: null,
         lastInitSignature: '',
         lastReplaySignature: '',
         sessionReadySent: false,
@@ -176,6 +180,12 @@
     let diagnosticBinding = null;
     let handshakeDeadline = null;
     let pendingSubmission = null; // Business-owned snapshot; never given to diagnostics.
+    let restoredFinalization = null;
+    let submissionPreparation = null;
+    const freezeSubmissionValue = value => {
+        Object.values(value).forEach(child => { if (child && typeof child === 'object') freezeSubmissionValue(child); });
+        return Object.freeze(value);
+    };
     try { diagnosticTransport = global.AppDiagnosticChannel?.createChild({
         reporter: global.AppDiagnostics, store: global.AppDiagnosticStore
     }); } catch (_) { }
@@ -252,12 +262,13 @@
             examId: state.examId, libraryConfigurationId: state.libraryConfigurationId,
             dataset: state.dataset, running: interaction.timerRunning && !state.timerLocked,
             timerInteractionRevision: interaction.timerInteractionRevision,
-            editable: !state.reviewMode && !state.memorizeMode && !state.readOnly && !state.submitted && !isSubmissionUnconfirmed()
+            editable: !state.reviewMode && !state.memorizeMode && !state.readOnly && !state.submitted && !isSubmissionEditingLocked()
                 && state.submissionStatus === 'draft' && !state.suite.activating,
             restorePause: () => setTimerRunning(false)
         };
     }
     async function activateReadingTiming(draft = null) {
+        if (restoredFinalization) return;
         if (!global.ReadingTimingController) return;
         if (!readingTimingController) readingTimingController = new global.ReadingTimingController(readingTimingContext);
         await readingTimingController.activate(draft);
@@ -461,10 +472,10 @@
         document.body.classList.toggle('timer-locked-mode', locked);
         getPracticeFormControls().forEach((control) => {
             if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement) {
-                control.disabled = locked || state.readOnly || isSubmissionUnconfirmed();
+                control.disabled = locked || state.readOnly || isSubmissionEditingLocked();
             }
         });
-        if (dom.resetBtn) dom.resetBtn.disabled = locked || state.readOnly || isSubmissionUnconfirmed();
+        if (dom.resetBtn) dom.resetBtn.disabled = locked || state.readOnly || isSubmissionEditingLocked();
         syncOptionsClearAnswersAction();
         document.querySelectorAll('#reading-note-drawer [data-note-outline-add], #reading-note-drawer [data-note-outline-toggle], #reading-note-drawer [data-note-outline-title], #reading-note-drawer [data-note-outline-delete], #reading-note-drawer [data-note-drag-handle], #reading-note-drawer [data-note-delete]').forEach((control) => {
             if ('disabled' in control) control.disabled = locked;
@@ -473,6 +484,7 @@
     }
 
     function handleTimerExpired(preferences) {
+        if (isSubmissionEditingLocked()) return;
         if (state.timerExpiryHandled || state.submitted || state.readOnly || state.reviewMode || state.memorizeMode) {
             return;
         }
@@ -480,7 +492,7 @@
         const action = preferences && preferences.expiryAction ? preferences.expiryAction : 'warn';
         if (action === 'auto-submit') {
             global.setTimeout(() => {
-                if (!state.submitted && !state.readOnly) {
+                if (!state.submitted && !state.readOnly && !isSubmissionEditingLocked()) {
                     handleSubmit();
                 }
             }, 0);
@@ -621,6 +633,7 @@
     }
 
     function setTimerRunning(nextRunning) {
+        if (isSubmissionEditingLocked()) return;
         const nowMs = Date.now();
         syncActiveSuiteTimer(Boolean(nextRunning), nowMs);
         interaction.timerRunning = !!nextRunning;
@@ -636,6 +649,7 @@
     }
 
     function handleCountdownExpired() {
+        if (isSubmissionEditingLocked()) return;
         setTimerRunning(false);
         if (typeof handleSubmit === 'function' && !state.submitted) {
             handleSubmit().catch(function () {});
@@ -647,6 +661,7 @@
         const timer = document.getElementById('timer');
         if (timer) {
             timer.addEventListener('click', event => {
+                if (isSubmissionEditingLocked()) return;
                 if (event.isTrusted) interaction.timerInteractionRevision++;
                 setTimerRunning(!interaction.timerRunning);
             });
@@ -792,6 +807,24 @@
             event.stopPropagation();
         });
         settingsPanel?.addEventListener('keydown', trapSettingsFocus);
+        settingsPanel?.querySelectorAll('[data-passage-nav-display]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const mode = button.dataset.passageNavDisplay;
+                const wasHidden = state.passageNavHidden;
+                state.passageNavHidden = mode === 'hidden';
+                state.passageNavHiddenForSuite = mode === 'suite' ? state.suiteSessionId : null;
+                try {
+                    const windowSession = global.AppData.recovery.windowSession;
+                    if (state.passageNavHiddenForSuite) {
+                        windowSession.save(PASSAGE_NAV_WINDOW_KEY, state.passageNavHiddenForSuite);
+                    } else {
+                        windowSession.discard(PASSAGE_NAV_WINDOW_KEY);
+                    }
+                } catch (_) { /* The in-page setting still applies when storage is unavailable. */ }
+                syncPassageNavDisplay();
+                if (state.passageNavHidden !== wasHidden) saveReadingDisplayPreferences();
+            });
+        });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && isSettingsPanelOpen()) {
                 closeFloatingPanels();
@@ -897,47 +930,102 @@
         }
     }
 
-    function isAtomicPrimaryHighlightSelection(range, highlightNode) {
-        if (
-            !range
-            || range.collapsed
-            || !(highlightNode instanceof HTMLElement)
-            || !highlightNode.matches('.hl')
-            || !highlightNode.isConnected
-            || highlightNode.dataset.hlLevel === 'secondary'
-            || typeof range.comparePoint !== 'function'
-        ) {
-            return false;
-        }
-
-        const textNodes = getNonEmptyTextNodes(highlightNode);
-        if (!textNodes.length) {
-            return false;
-        }
-
-        try {
-            const ownerDocument = highlightNode.ownerDocument || document;
-            const scope = highlightNode.closest('#left, #right') || ownerDocument;
-            const intersectedHighlights = Array.from(scope.querySelectorAll('.hl'))
-                .filter((node) => rangeHasPositiveTextOverlap(range, node));
-            if (intersectedHighlights.length !== 1 || intersectedHighlights[0] !== highlightNode) {
-                return false;
+    // Split only the highlight wrapper; extractContents preserves inline markup
+    // and cloning the wrapper keeps every fragment associated with its note.
+    function splitHighlightAtTextOffset(highlight, offset) {
+        const nodes = getNonEmptyTextNodes(highlight);
+        let remaining = offset;
+        for (const node of nodes) {
+            if (remaining > node.data.length) {
+                remaining -= node.data.length;
+                continue;
             }
-
-            const firstTextNode = textNodes[0];
-            const lastTextNode = textNodes[textNodes.length - 1];
-            return range.comparePoint(firstTextNode, 0) === 0
-                && range.comparePoint(lastTextNode, lastTextNode.data.length) === 0
-                && range.toString() === String(highlightNode.textContent || '');
-        } catch (_) {
-            return false;
+            const tailRange = document.createRange();
+            tailRange.selectNodeContents(highlight);
+            tailRange.setStart(node, remaining);
+            const tail = highlight.cloneNode(false);
+            tail.removeAttribute('id');
+            tail.appendChild(tailRange.extractContents());
+            highlight.after(tail);
+            return tail;
         }
+        return highlight;
+    }
+
+    function highlightSelectionRange(range) {
+        const startElement = range.startContainer.nodeType === Node.TEXT_NODE
+            ? range.startContainer.parentElement : range.startContainer;
+        const pane = startElement.closest?.('#left, #right');
+        if (!pane || !pane.contains(range.endContainer)) return false;
+
+        // Snapshot every text interval before mutating the DOM. Ranges can start
+        // or end on elements as well as text nodes (notably in Safari).
+        const plainSegments = [];
+        const highlightedSegments = new Map();
+        let overlapsHighlight = false;
+        for (const node of getNonEmptyTextNodes(pane)) {
+            const textRange = document.createRange();
+            textRange.selectNodeContents(node);
+            if (range.compareBoundaryPoints(Range.START_TO_END, textRange) <= 0
+                || range.compareBoundaryPoints(Range.END_TO_START, textRange) >= 0) continue;
+            const start = node === range.startContainer ? range.startOffset : 0;
+            const end = node === range.endContainer ? range.endOffset : node.data.length;
+            if (end <= start) continue;
+            const highlight = node.parentElement.closest('.hl');
+            if (highlight) {
+                overlapsHighlight = true;
+                if (highlight.dataset.hlLevel === 'secondary') continue;
+                const prefix = document.createRange();
+                prefix.selectNodeContents(highlight);
+                prefix.setEnd(node, start);
+                const offset = prefix.toString().length;
+                const segment = highlightedSegments.get(highlight);
+                highlightedSegments.set(highlight, {
+                    start: segment ? segment.start : offset,
+                    end: offset + end - start
+                });
+            } else {
+                plainSegments.push({ node, start, end });
+            }
+        }
+
+        // Keep a new contiguous highlight as one wrapper whenever the DOM
+        // permits it. Partial inline/block selections use the text segments.
+        if (!overlapsHighlight && plainSegments.length) {
+            const span = document.createElement('span');
+            span.className = 'hl';
+            try {
+                range.cloneRange().surroundContents(span);
+                return true;
+            } catch (_) {
+                // surroundContents rejects partially selected elements.
+            }
+        }
+
+        for (const [highlight, { start, end }] of highlightedSegments) {
+            if (end < highlight.textContent.length) splitHighlightAtTextOffset(highlight, end);
+            const selected = start > 0 ? splitHighlightAtTextOffset(highlight, start) : highlight;
+            selected.dataset.hlLevel = 'secondary';
+        }
+        for (const { node, start, end } of plainSegments) {
+            const selectedRange = document.createRange();
+            selectedRange.setStart(node, start);
+            selectedRange.setEnd(node, end);
+            const span = document.createElement('span');
+            span.className = 'hl';
+            selectedRange.surroundContents(span);
+        }
+        return highlightedSegments.size > 0 || plainSegments.length > 0;
+    }
+
+    function canMarkReadingHighlight() {
+        return canEditReadingNotes() || (state.memorizeMode && !state.timerLocked && !isSubmissionEditingLocked());
     }
 
     function updateSelectionToolbar() {
         const toolbar = document.getElementById('selbar');
         if (!toolbar) return;
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             toolbar.style.display = 'none';
             return;
         }
@@ -986,6 +1074,8 @@
         interaction.lastRange = range.cloneRange();
         interaction.currentHighlightNode = finalHighlightNode || null;
 
+        const noteButton = document.getElementById('btnNote');
+        if (noteButton) noteButton.hidden = !canEditReadingNotes();
         const btnUH = document.getElementById('btnUH');
         if (btnUH) {
             btnUH.style.display = hasHighlight ? '' : 'none';
@@ -996,7 +1086,7 @@
 
     function applySelectionHighlight(kind = 'highlight') {
         const toolbar = document.getElementById('selbar');
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             if (toolbar) toolbar.style.display = 'none';
             return;
         }
@@ -1004,21 +1094,13 @@
         if (!interaction.lastRange || interaction.lastRange.collapsed) {
             return;
         }
-        if (kind === 'highlight' && interaction.currentHighlightNode instanceof HTMLElement) {
-            const shouldPromote = isAtomicPrimaryHighlightSelection(
-                interaction.lastRange,
-                interaction.currentHighlightNode
-            );
-            if (shouldPromote) {
-                interaction.currentHighlightNode.dataset.hlLevel = 'secondary';
-            }
+        if (kind === 'highlight') {
+            const changed = highlightSelectionRange(interaction.lastRange);
             selection?.removeAllRanges();
             if (toolbar) toolbar.style.display = 'none';
             interaction.lastRange = null;
             interaction.currentHighlightNode = null;
-            if (shouldPromote) {
-                syncReadingAnnotation('highlight');
-            }
+            if (changed) syncReadingAnnotation('highlight');
             return;
         }
         if (interaction.currentHighlightNode) {
@@ -1047,7 +1129,7 @@
 
     function removeSelectionHighlight() {
         const toolbar = document.getElementById('selbar');
-        if (!canEditReadingNotes()) {
+        if (!canMarkReadingHighlight()) {
             if (toolbar) toolbar.style.display = 'none';
             return;
         }
@@ -1060,6 +1142,7 @@
                 : ancestor.closest?.('.hl');
         }
         const removedNoteId = target instanceof HTMLElement ? String(target.dataset.noteId || '') : '';
+        if (removedNoteId && !canEditReadingNotes()) return;
         if (target && target.parentNode) {
             const parent = target.parentNode;
             while (target.firstChild) {
@@ -1688,7 +1771,8 @@
         return merged;
     }
 
-    function mergeSuiteDraftPayload(data = {}) {
+    function mergeSuiteDraftPayload(data = {}, recoveryOwner = null) {
+        if (isSubmissionEditingLocked() && (!recoveryOwner || restoredFinalization !== recoveryOwner)) return;
         if (!state.suite?.inline) {
             return;
         }
@@ -1773,6 +1857,7 @@
     }
 
     function updateActiveSlotFromCurrentDom(reason = 'snapshot') {
+        if (isSubmissionEditingLocked()) return null;
         if (!state.suite?.inline || state.suite.activating) {
             return null;
         }
@@ -1856,7 +1941,9 @@
         }
     }
 
-    async function ensureSuiteDatasets(rawSequence = []) {
+    async function ensureSuiteDatasets(rawSequence = [], recoveryOwner = null) {
+        const sessionId = state.sessionId;
+        const suiteSessionId = state.suiteSessionId;
         const sequence = normalizeSuiteSequence(rawSequence);
         if (!sequence.length) {
             return false;
@@ -1866,6 +1953,8 @@
         state.suite.sequence = sequence;
         await Promise.all(sequence.map(async (entry) => {
             const loaded = await loadDatasetByEntry(entry);
+            if ((isSubmissionEditingLocked() && (!recoveryOwner || restoredFinalization !== recoveryOwner))
+                || state.sessionId !== sessionId || state.suiteSessionId !== suiteSessionId) return;
             const existing = getSuiteSlot(entry.examId);
             const inheritedDraft = state.simulationCtx?.draft
                 && state.simulationCtx.examId === entry.examId
@@ -1974,6 +2063,7 @@
     }
 
     async function activateSuiteSlot(examId, options = {}) {
+        if (submissionPreparation) return false;
         if (!state.suite?.inline) {
             return false;
         }
@@ -1990,7 +2080,7 @@
         }
         state.suite.activating = true;
         state.suite.activeExamId = targetExamId;
-        state.suite.activeStartedAtMs = interaction.timerRunning ? Date.now() : null;
+        state.suite.activeStartedAtMs = !isSubmissionEditingLocked() && interaction.timerRunning ? Date.now() : null;
         state.examId = targetExamId;
         state.dataKey = slot.dataKey || targetExamId;
         state.dataset = slot.dataset;
@@ -2003,7 +2093,7 @@
         renderDataset(slot.dataset);
         refreshDynamicQuestionEnhancements();
         clearCurrentAnswers();
-        applyDraftToDom(slot.draft || buildEmptyDraft());
+        applyDraftToDom(slot.draft || buildEmptyDraft(), { presentationOnly: true });
         syncSimulationCtxForActiveSlot();
         syncInlineSuiteIdentity();
         state.simulationMode = true;
@@ -2025,7 +2115,8 @@
             syncSimulationDraftSnapshot('activate');
         }
         if (state.sessionReadySent) await activateReadingTiming(slot.draft);
-        if (!options.silent) {
+        if (!isCurrentSuiteActivation(targetExamId, activationGeneration) || submissionPreparation) return false;
+        if (!options.silent && !isSubmissionEditingLocked()) {
             postMessage('SIMULATION_ACTIVE_EXAM_CHANGE', {
                 examId: targetExamId,
                 currentIndex: state.suite.currentIndex,
@@ -2052,6 +2143,7 @@
             .reading-display-toggle-group{display:inline-flex;align-items:center;gap:4px;padding:2px;border:1px solid #dbe4ef;border-radius:8px;background:#f8fafc}
             .reading-display-toggle{border:0;border-radius:6px;min-width:30px;height:28px;padding:0 8px;cursor:pointer;color:#64748b;background:transparent;font-size:12px;font-weight:700}
             .reading-display-toggle:hover{background:#eef2f7;color:#0f172a}.reading-display-toggle.is-on{background:#dbeafe;color:#1d4ed8}
+            body:not(.reading-memorize-mode) .reading-memorize-vocab{display:none}
             body.hide-reading-locators .reading-locator-highlight{background:transparent!important;box-shadow:none!important;outline:none!important}
             body.hide-reading-locators .reading-locator-overlap{text-decoration:none!important;outline:none!important}
             body.hide-reading-locators .reading-passage-locator-target.is-review-jump-target{background:transparent!important;outline:none!important}
@@ -2085,7 +2177,8 @@
     function saveReadingDisplayPreferences() {
         global.AppData.preferences.setReadingDisplay({
             highlightVisibility: state.highlightVisibility,
-            questionNavCollapsed: state.questionNavCollapsed
+            questionNavCollapsed: state.questionNavCollapsed,
+            passageNavHidden: state.passageNavHidden
         }).catch((error) => console.warn('[ReadingDisplay] 保存失败:', error));
     }
 
@@ -2100,8 +2193,28 @@
                 };
             }
             state.questionNavCollapsed = Boolean(saved?.questionNavCollapsed);
+            state.passageNavHidden = saved?.passageNavHidden === true;
         } catch (_) { /* Ignore invalid preference payloads. */ }
+        try {
+            state.passageNavHiddenForSuite = global.AppData.recovery.windowSession.get(PASSAGE_NAV_WINDOW_KEY);
+        } catch (_) { /* Window storage is optional. */ }
         applyReadingDisplayState();
+    }
+
+    function syncPassageNavDisplay() {
+        const nav = document.getElementById('floating-passage-nav');
+        const options = document.getElementById('options-passage-nav');
+        if (!nav || !options) return;
+        const inSuite = Boolean(state.suiteSessionId);
+        const hiddenForSuite = inSuite && state.passageNavHiddenForSuite === state.suiteSessionId;
+        const mode = state.passageNavHidden ? 'hidden' : hiddenForSuite ? 'suite' : 'visible';
+        nav.hidden = !inSuite || mode !== 'visible';
+        options.hidden = !inSuite;
+        options.querySelectorAll('[data-passage-nav-display]').forEach((button) => {
+            const selected = button.dataset.passageNavDisplay === mode;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', String(selected));
+        });
     }
 
     function applyReadingDisplayState() {
@@ -2124,6 +2237,36 @@
             navToggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
             navToggle.title = collapsed ? '显示题卡' : '隐藏题卡';
             navToggle.textContent = 'Q';
+        }
+    }
+
+    async function collectOrdinaryHighlights(button, status) {
+        if (!state.memorizeMode || button.disabled) return;
+        const words = new Map();
+        for (const mark of collectHighlights()) {
+            if (mark.kind !== 'highlight' || mark.noteId) continue;
+            const word = mark.text.trim();
+            if (word) words.set(word.toLowerCase(), word);
+        }
+        if (!words.size) {
+            status.textContent = '本篇没有可加入的普通高亮';
+            return;
+        }
+        button.disabled = true;
+        try {
+            const context = getReviewDictionaryContext();
+            if (!context.examId || context.libraryConfigurationId === undefined) throw new Error('Missing article identity');
+            const library = context.libraryConfigurationId;
+            const source = library == null || library === '' ? { kind: 'builtin', id: 'default' }
+                : { kind: 'imported', id: String(library) };
+            const result = await global.AppData.vocab.mutateReading('collectBatch', {
+                source, article: { examId: context.examId, title: context.title }, words: [...words.values()]
+            });
+            status.textContent = '新增 ' + result.addedCount + ' 个，本篇已收录 ' + (words.size - result.addedCount) + ' 个';
+        } catch (error) {
+            status.textContent = '收藏失败，请重新打开本篇后重试';
+        } finally {
+            button.disabled = false;
         }
     }
 
@@ -2155,6 +2298,16 @@
                 const settingsButton = document.getElementById('settings-btn');
                 toolsHost.insertBefore(group, settingsButton?.parentNode === toolsHost ? settingsButton : null);
             }
+            const batch = document.createElement('div');
+            batch.className = 'reading-memorize-vocab';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = '将本篇普通高亮加入生词本';
+            const status = document.createElement('span');
+            status.setAttribute('role', 'status');
+            batch.append(button, status);
+            group.after(batch);
+            button.addEventListener('click', () => collectOrdinaryHighlights(button, status));
             group.addEventListener('click', (event) => {
                 const target = event.target instanceof HTMLElement ? event.target : null;
                 if (!target) return;
@@ -2579,7 +2732,7 @@
 
     function canEditReadingNotes() {
         if (state.timerLocked) return false;
-        if (isSubmissionUnconfirmed()) return false;
+        if (isSubmissionEditingLocked()) return false;
         const activePracticeCanEdit = Boolean(
             !state.readOnly
             && !state.memorizeMode
@@ -3999,6 +4152,7 @@
     }
 
     function navigateToPart(partKey, options = {}) {
+        if (submissionPreparation) return;
         const targetPartKey = PART_ORDER.includes(partKey) ? partKey : '';
         if (!targetPartKey) return;
         const questionId = options.questionId || '';
@@ -4083,7 +4237,7 @@
         });
     }
 
-    function attachFloatingNavListeners() {
+    function attachPassageNavListeners() {
         const prevBtn = document.getElementById('float-prev-btn');
         const nextBtn = document.getElementById('float-next-btn');
         
@@ -4707,7 +4861,7 @@
         }
         item.dataset.dragBound = '1';
         item.addEventListener('dragstart', (event) => {
-            if (isSubmissionUnconfirmed()) {
+            if (isSubmissionEditingLocked()) {
                 event.preventDefault();
                 return;
             }
@@ -4751,7 +4905,7 @@
             item.dataset.answerLabel = normalizedLabel;
             item.setAttribute('draggable', 'true');
             item.addEventListener('click', () => {
-                if (isSubmissionUnconfirmed()) return;
+                if (isSubmissionEditingLocked()) return;
                 clearDropzone(dropzone);
                 updateNavStatuses();
             });
@@ -4894,7 +5048,7 @@
                 item.classList.remove('option-consumed');
                 // 恢复可用性时需保留当前交互锁：计时器锁定或只读状态下
                 // 不允许重新启用选项，否则可绕过锁定继续作答
-                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionUnconfirmed());
+                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionEditingLocked());
                 item.setAttribute('draggable', interactionLocked ? 'false' : 'true');
                 item.classList.toggle('drag-item-locked', interactionLocked);
             }
@@ -4988,7 +5142,7 @@
             target?.classList?.remove('drag-over');
         });
         document.addEventListener('drop', (event) => {
-            if (isSubmissionUnconfirmed()) {
+            if (isSubmissionEditingLocked()) {
                 event.preventDefault();
                 return;
             }
@@ -5626,6 +5780,7 @@
                 ? selectedTokens.slice()
                 : (assignedToken || answers[normalizedTargetId] || ''),
             expectedToken,
+            answeredCount: assignedToken ? 1 : 0,
             isCorrect: !overSelected
                 && Boolean(assignedToken && expectedToken && areAnswerTokensEquivalent(assignedToken, expectedToken))
         };
@@ -5705,10 +5860,12 @@
             let isCorrect = compareAnswers(userAnswer, correctAnswer);
             let weight = questionWeight(correctAnswer, questionGroup);
             let partialCorrectCount = isCorrect ? weight : 0;
+            let answeredCount = splitAnswerTokens(userAnswer).length ? weight : 0;
 
             if (isSplitMultiChoiceGroup) {
                 const splitSelection = resolveSplitMultiChoiceSelection(answers, answerKey, questionGroup, normalizedQuestionId);
                 displayUserAnswer = splitSelection.displayUserAnswer || userAnswer;
+                answeredCount = splitSelection.answeredCount;
                 if (!splitSelection.expectedToken) {
                     isCorrect = null;
                     partialCorrectCount = 0;
@@ -5729,6 +5886,7 @@
                     && matchedTokens.length === expectedTokens.length
                     && selectedTokens.length === expectedTokens.length;
                 weight = expectedTokens.length || 1;
+                answeredCount = Math.min(weight, selectedTokens.length);
             }
 
             if (!questionTypePerformance[questionType]) {
@@ -5751,6 +5909,7 @@
                 isCorrect,
                 questionType,
                 partialCorrectCount,
+                answeredCount,
                 weight
             };
             details[questionId] = {
@@ -5760,6 +5919,7 @@
                 isCorrect,
                 questionType,
                 partialCorrectCount,
+                answeredCount,
                 weight
             };
         });
@@ -6329,7 +6489,7 @@
         document.body.classList.toggle('review-readonly-mode', state.readOnly);
         // Pending confirmation locks answer editing without presenting saved results.
         const answerRoot = getPracticeAnswerRoot();
-        if (answerRoot) answerRoot.inert = isSubmissionUnconfirmed();
+        if (answerRoot) answerRoot.inert = isSubmissionEditingLocked();
         if (dom.submitBtn) {
             if (!dom.submitBtn.dataset.defaultLabel) {
                 dom.submitBtn.dataset.defaultLabel = dom.submitBtn.title || 'Submit';
@@ -6364,7 +6524,7 @@
                     control.disabled = false;
                     return;
                 }
-                control.disabled = state.readOnly || state.timerLocked || isSubmissionUnconfirmed();
+                control.disabled = state.readOnly || state.timerLocked || isSubmissionEditingLocked();
             }
         });
         renderNotesDrawer();
@@ -6374,7 +6534,7 @@
     }
 
     function disableDragInteractions() {
-        const locked = Boolean(state.readOnly || state.timerLocked || isSubmissionUnconfirmed());
+        const locked = Boolean(state.readOnly || state.timerLocked || isSubmissionEditingLocked());
         document.querySelectorAll('.drag-item, .draggable-word, .card').forEach((item) => {
             if (!(item instanceof HTMLElement)) return;
             // 如果选项已被使用（option-consumed），始终保持不可拖拽
@@ -6392,6 +6552,7 @@
     function enterSubmittedReadOnlyState(reason = 'submit') {
         clearSubmissionAckTimer();
         state.submissionStatus = 'submitted';
+        state.submissionPhase = 'committed';
         state.submitted = true;
         setReadOnlyMode(true, reason);
         disableDragInteractions();
@@ -6431,6 +6592,7 @@
         }
         clearSubmissionAckTimer();
         state.submissionStatus = 'draft';
+        state.submissionPhase = ownsPendingSubmission(pendingSubmission) ? 'unconfirmed' : 'draft';
         state.submitted = false;
         syncPrimaryActionButtons();
         return true;
@@ -6453,8 +6615,9 @@
             && submission.generation === state.windowSessionGeneration);
     }
 
-    function isSubmissionUnconfirmed() {
-        return ownsPendingSubmission(pendingSubmission) && state.submissionStatus !== 'submitted';
+    function isSubmissionEditingLocked() {
+        return Boolean(restoredFinalization && state.submissionStatus !== 'submitted') || Boolean(submissionPreparation)
+            || (ownsPendingSubmission(pendingSubmission) && state.submissionStatus !== 'submitted');
     }
 
     function settleSubmissionRetry(operation) {
@@ -6472,6 +6635,7 @@
     function dispatchPendingSubmission(submission) {
         if (!ownsPendingSubmission(submission) || state.submissionStatus === 'submitted') return false;
         state.submissionStatus = 'submitting';
+        state.submissionPhase = 'handoff';
         state.pendingSubmissionPresentation = submission.presentation;
         setReadOnlyMode(state.readOnly, state.readOnlyReason);
         disableDragInteractions();
@@ -6503,7 +6667,25 @@
         });
     }
 
-    function beginSubmission(messageType, payload, presentation = null) {
+    function confirmRestoredFinalization() {
+        if (!restoredFinalization || state.submissionStatus === 'submitting' || state.submitted) return;
+        const owner = restoredFinalization;
+        state.submissionStatus = 'submitting';
+        syncPrimaryActionButtons();
+        postMessage('SIMULATION_SUBMIT', { recoverFinalization: true, suiteSessionId: state.suiteSessionId,
+            submissionId: owner.submissionId, operationId: owner.operationId });
+        clearSubmissionAckTimer();
+        state.submissionAckTimer = setTimeout(() => {
+            if (restoredFinalization !== owner || state.submitted) return;
+            state.submissionStatus = 'draft';
+            state.submissionPhase = 'unconfirmed';
+            syncPrimaryActionButtons();
+            readingFailure('PRACTICE_CHANNEL_TIMEOUT', 'submit', new Error('Recovery acknowledgement timed out'), 'unconfirmed');
+        }, submissionAckTimeoutMs);
+    }
+
+    function beginSubmission(messageType, payload, presentation = null, timingOwner = null) {
+        if (submissionPreparation && submissionPreparation !== timingOwner) return false;
         if (state.submissionStatus === 'submitting' || state.submissionStatus === 'submitted') {
             return false;
         }
@@ -6517,7 +6699,8 @@
             generation: state.windowSessionGeneration, type: messageType,
             finalSuiteSubmission: Boolean(state.simulationMode && state.simulationCtx?.isLast && state.suiteSessionId),
             operationId: `practice-complete:${state.examId}:${state.sessionId || 'session'}:${state.submissionId}`,
-            payload: JSON.parse(JSON.stringify(payload || {})), presentation };
+            payload: freezeSubmissionValue(JSON.parse(JSON.stringify(payload || {}))), presentation, timingOwner };
+        submissionPreparation = null;
         return dispatchPendingSubmission(pendingSubmission);
     }
 
@@ -6725,7 +6908,8 @@
                         reviewMode: state.reviewMode,
                         timerLocked: state.timerLocked,
                         submissionStatus: state.submissionStatus,
-                        submissionEditingLocked: isSubmissionUnconfirmed(),
+                        submissionPhase: state.submissionPhase,
+                        submissionEditingLocked: isSubmissionEditingLocked(),
                         submissionId: state.submissionId,
                         parentOrigin: state.parentOrigin,
                         parentOriginIsOpaque: state.parentOriginIsOpaque,
@@ -6805,7 +6989,7 @@
     function canClearDraftAnswers() {
         return Boolean(
             state.submissionStatus === 'draft'
-            && !isSubmissionUnconfirmed()
+            && !isSubmissionEditingLocked()
             && !state.readOnly
             && !state.submitted
             && !state.reviewMode
@@ -6861,12 +7045,12 @@
             }
         };
 
-        if (isSubmissionUnconfirmed()) {
+        if (isSubmissionEditingLocked()) {
             if (dom.submitBtn) {
                 dom.submitBtn.style.display = '';
                 dom.submitBtn.setAttribute('type', 'button');
-                setSubmitLabel(state.submissionStatus === 'submitting' ? '正在确认保存' : '确认上次提交');
-                dom.submitBtn.disabled = state.submissionStatus === 'submitting';
+                setSubmitLabel(submissionPreparation ? '正在保存作答' : (state.submissionStatus === 'submitting' ? '正在确认保存' : restoredFinalization ? '恢复并确认提交' : '确认上次提交'));
+                dom.submitBtn.disabled = Boolean(submissionPreparation) || state.submissionStatus === 'submitting';
             }
             if (dom.resetBtn) dom.resetBtn.style.display = 'none';
             return;
@@ -7000,12 +7184,16 @@
     }
 
     function resetToAnsweringPresentation() {
+        if (isSubmissionEditingLocked()) return;
+        readingTimingController?.releaseSubmission(pendingSubmission?.timingOwner);
         settleSubmissionRetry('unconfirmed');
         pendingSubmission = null;
+        restoredFinalization = null;
         clearSubmissionAckTimer();
         state.lastResults = null;
         state.submitted = false;
         state.submissionStatus = 'draft';
+        state.submissionPhase = 'draft';
         state.submissionId = '';
         state.pendingSubmissionPresentation = null;
         state.submittedRecordId = '';
@@ -7430,6 +7618,7 @@
     function restartInitHandshake() {
         settleSubmissionRetry('unconfirmed');
         pendingSubmission = null;
+        restoredFinalization = null;
         clearSubmissionAckTimer();
         state.submissionStatus = 'draft';
         state.submissionId = '';
@@ -7610,7 +7799,8 @@
 
     function canSyncReadingDraft() {
         return Boolean(
-            !state.simulationMode
+            !isSubmissionEditingLocked()
+            && !state.simulationMode
             && !state.reviewMode
             && !state.readOnly
             && !state.timerLocked
@@ -7687,6 +7877,7 @@
     }
 
     function syncSimulationDraftSnapshot(reason = 'periodic') {
+        if (isSubmissionEditingLocked()) return;
         if (state.timerLocked) return;
         const isSuiteReviewAnnotation = Boolean(
             state.suiteReviewMode
@@ -7723,7 +7914,8 @@
 
     function refreshSimulationDraftSyncLifecycle() {
         const shouldSync = Boolean(
-            state.simulationMode
+            !isSubmissionEditingLocked()
+            && state.simulationMode
             && state.simulationContextReady
             && !state.readOnly
             && state.suiteSessionId
@@ -7741,7 +7933,8 @@
         syncSimulationDraftSnapshot('activate');
     }
 
-    function applyDraftToDom(draft) {
+    function applyDraftToDom(draft, options = {}) {
+        if (isSubmissionEditingLocked() && !options.presentationOnly) return;
         if (!draft || typeof draft !== 'object') {
             return;
         }
@@ -7951,7 +8144,7 @@
             if (item.dataset.consumed || item.classList.contains('option-consumed')) {
                 delete item.dataset.consumed;
                 item.classList.remove('option-consumed');
-                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionUnconfirmed());
+                const interactionLocked = Boolean(state.readOnly || state.timerLocked || isSubmissionEditingLocked());
                 item.setAttribute('draggable', interactionLocked ? 'false' : 'true');
             }
         });
@@ -7980,6 +8173,7 @@
     }
 
     function dispatchSimulationNavigate(direction, submissionSnapshot = null, options = {}) {
+        if (submissionPreparation || (isSubmissionEditingLocked() && !state.suite?.inline)) return;
         if (!state.simulationMode || !state.simulationCtx || state.readOnly) {
             return;
         }
@@ -8042,7 +8236,8 @@
             handleExitClick();
             return;
         }
-        if (state.readOnly || state.submissionStatus !== 'draft' || state.timingSubmitPending) {
+        if (restoredFinalization) { confirmRestoredFinalization(); return; }
+        if (state.readOnly || state.submissionStatus !== 'draft' || submissionPreparation || state.suite.activating) {
             return;
         }
         if (ownsPendingSubmission(pendingSubmission)) {
@@ -8051,30 +8246,74 @@
             dispatchPendingSubmission(pendingSubmission);
             return;
         }
-        state.timingSubmitPending = true;
+        // Accept answers, annotations and elapsed time in one synchronous turn.
+        // Only acknowledged timing is attached after the asynchronous barrier.
+        flushActiveNoteFromEditor();
+        const acceptedDraft = freezeSubmissionValue(JSON.parse(JSON.stringify(state.suite?.inline
+            ? buildInlineSuiteSubmissionSnapshot()
+            : buildSubmissionSnapshot())));
+        const submissionSnapshot = { ...acceptedDraft,
+            ...(acceptedDraft.suiteEntries ? { suiteEntries: acceptedDraft.suiteEntries.map(entry => ({ ...entry })) } : {}) };
+        if (state.simulationMode) syncSimulationDraftSnapshot('submit');
+        else syncReadingDraftSnapshot('submit');
+        const activeSlot = state.suite?.inline ? getActiveSuiteSlot() : null;
+        const results = freezeSubmissionValue(JSON.parse(JSON.stringify(activeSlot?.lastResults || submissionSnapshot.results)));
+        const highlightSnapshot = state.suite?.inline
+            ? JSON.parse(JSON.stringify(activeSlot?.draft?.highlights || []))
+            : submissionSnapshot.highlights;
+        const identity = [state.sessionId, state.suiteSessionId, state.examId, state.libraryConfigurationId,
+            state.parentWindow, state.windowSessionToken, state.windowSessionGeneration];
+        const preparation = { isCurrent: () => submissionPreparation === preparation
+            && identity.every((value, index) => value === [state.sessionId, state.suiteSessionId, state.examId,
+                state.libraryConfigurationId, state.parentWindow, state.windowSessionToken, state.windowSessionGeneration][index]) };
+        submissionPreparation = preparation;
+        state.submissionPhase = 'freezing';
+        setReadOnlyMode(state.readOnly, state.readOnlyReason);
+        disableDragInteractions();
         try {
             const passages = state.suite?.inline ? state.suite.sequence.map((entry, sequenceIndex) => {
                 const slot = getSuiteSlot(entry.examId);
                 return { context: { ...readingTimingContext(), examId: entry.examId, sequenceIndex,
                     dataset: slot?.dataset }, draft: slot?.draft };
-            }) : [];
-            await readingTimingController?.freezeAll(passages);
+            }) : [{ context: readingTimingContext(), draft: collectCurrentDraft() }];
+            if (!readingTimingController && global.ReadingTimingController) {
+                readingTimingController = new global.ReadingTimingController(readingTimingContext);
+            }
+            const frozen = await readingTimingController?.freezeAll(passages, preparation);
+            if (!preparation.isCurrent()) return;
+            if (readingTimingController) {
+                const snapshots = new Map(frozen.map(value => [value.key, value.snapshot]));
+                passages.forEach((passage, index) => {
+                    const snapshot = snapshots.get(readingTimingController.key(passage.context));
+                    if (!snapshot) throw new Error('Required Reading timing snapshot is missing');
+                    if (state.suite?.inline) submissionSnapshot.suiteEntries[index].readingTiming = snapshot;
+                    else submissionSnapshot.readingTiming = snapshot;
+                });
+            }
+            state.submissionPhase = 'persisted';
         } catch (error) {
-            readingFailure('RECOVERY_SAVE_FAILED', 'save-draft', error);
+            if (!preparation.isCurrent()) return;
+            submissionPreparation = null;
+            readingTimingController?.releaseSubmission(preparation);
+            state.submissionPhase = 'failed';
+            readingFailure('RECOVERY_SAVE_FAILED', 'save-draft', error, 'not-committed');
             global.alert?.('计时保存失败，请稍后重试提交。作答仍然保留。');
             return;
-        } finally { state.timingSubmitPending = false; }
-        const submissionSnapshot = state.suite?.inline
-            ? buildInlineSuiteSubmissionSnapshot()
-            : buildSubmissionSnapshot();
-        if (state.simulationMode) {
-            syncSimulationDraftSnapshot('submit');
+        } finally {
+            if (!preparation.isCurrent()) {
+                if (submissionPreparation === preparation) submissionPreparation = null;
+                readingTimingController?.releaseSubmission(preparation);
+                // Failed or canceled preparation has drained its saves. Restore
+                // the current registration without unlocking a newer submission.
+                if (!isSubmissionEditingLocked()) {
+                    setReadOnlyMode(state.readOnly, state.readOnlyReason);
+                    disableDragInteractions();
+                    refreshReadingDraftSyncLifecycle();
+                    activateReadingTiming(state.suite?.inline ? getActiveSuiteSlot()?.draft : collectCurrentDraft()).catch(() => {});
+                }
+            }
         }
-        const activeSlot = state.suite?.inline ? getActiveSuiteSlot() : null;
-        const results = activeSlot?.lastResults || submissionSnapshot.results;
-        const highlightSnapshot = state.suite?.inline
-            ? (Array.isArray(activeSlot?.draft?.highlights) ? activeSlot.draft.highlights : [])
-            : (Array.isArray(submissionSnapshot.highlights) ? submissionSnapshot.highlights : []);
+        freezeSubmissionValue(submissionSnapshot);
         const postedResults = submissionSnapshot.results || results;
         if (activeSlot) {
             activeSlot.lastResults = results;
@@ -8100,9 +8339,7 @@
                 practiceMode: state.suiteSessionId ? 'suite' : 'single',
                 renderMode: 'unified-reading',
                 dataKey: state.dataKey,
-                markedQuestions: (typeof global.getPracticeMarkedQuestions === 'function')
-                    ? global.getPracticeMarkedQuestions()
-                    : normalizeMarkedQuestions(submissionSnapshot.markedQuestions)
+                markedQuestions: normalizeMarkedQuestions(submissionSnapshot.markedQuestions)
             },
             answers: submissionSnapshot.answers || {},
             highlights: Array.isArray(submissionSnapshot.highlights) ? submissionSnapshot.highlights : [],
@@ -8117,10 +8354,11 @@
         } : {}, postedResults), {
             results,
             highlights: highlightSnapshot
-        });
+        }, preparation);
     }
 
     function handleReset() {
+        if (isSubmissionEditingLocked()) return;
         if (state.memorizeMode) {
             requestNormalPracticeRestart('memorize-start-test');
             return;
@@ -8195,6 +8433,7 @@
         if (document.body && document.body.dataset) {
             document.body.dataset.suiteMode = isSuiteMode ? 'true' : 'false';
         }
+        syncPassageNavDisplay();
         const candidateId = document.getElementById('candidate-id');
         if (candidateId) {
             const candidateCode = resolveReadingCandidateCode();
@@ -8216,6 +8455,10 @@
     }
 
     async function initializeInlineSimulationSuite(data = {}, options = {}) {
+        const recoveryOwner = data.finalization?.operationId === restoredFinalization?.operationId ? restoredFinalization : null;
+        if (isSubmissionEditingLocked() && !recoveryOwner) return false;
+        const sessionId = state.sessionId;
+        const suiteSessionId = state.suiteSessionId;
         const sequence = Array.isArray(data && data.suiteSequence) ? data.suiteSequence : [];
         if (!sequence.length) {
             return false;
@@ -8226,9 +8469,11 @@
         if (flowMode && flowMode !== 'simulation') {
             return false;
         }
-        await ensureSuiteDatasets(sequence);
+        await ensureSuiteDatasets(sequence, recoveryOwner);
+        if ((isSubmissionEditingLocked() && (!recoveryOwner || restoredFinalization !== recoveryOwner))
+            || state.sessionId !== sessionId || state.suiteSessionId !== suiteSessionId) return false;
         captureInlineSuiteDraftBeforeReinit('reinit');
-        mergeSuiteDraftPayload(data || {});
+        mergeSuiteDraftPayload(data || {}, recoveryOwner);
         const targetExamId = resolveSuiteTargetExamId(data || {}, options);
         if (!targetExamId) {
             return false;
@@ -8284,6 +8529,14 @@
                 && normalizeWindowSessionToken(data.windowSessionToken) === state.windowSessionToken) {
                 return;
             }
+            // Same-attempt initialization/checkpoints cannot replace an accepted
+            // draft. A new host registration invalidates any pre-handoff work.
+            if (isSubmissionEditingLocked() && data.sessionId === state.sessionId
+                && normalizeWindowSessionToken(data.windowSessionToken) === state.windowSessionToken) return;
+            if (submissionPreparation) {
+                submissionPreparation = null;
+                state.submissionPhase = 'draft';
+            }
             if (pendingSubmission && normalizeWindowSessionToken(data.windowSessionToken) !== state.windowSessionToken) {
                 settleSubmissionRetry('unconfirmed');
                 pendingSubmission = { ...pendingSubmission, token: normalizeWindowSessionToken(data.windowSessionToken),
@@ -8295,6 +8548,8 @@
                 state.examId = incomingExamId;
             }
             if (data.sessionId && state.sessionId && String(data.sessionId) !== String(state.sessionId)) {
+                readingTimingController?.releaseSubmission(pendingSubmission?.timingOwner);
+                submissionPreparation = null;
                 settleSubmissionRetry('unconfirmed');
                 pendingSubmission = null;
                 clearSubmissionAckTimer();
@@ -8311,6 +8566,9 @@
             if (data.suiteSessionId) {
                 state.suiteSessionId = data.suiteSessionId;
             }
+            restoredFinalization = data.finalization?.operationId === `practice-suite:${state.suiteSessionId}:finalize`
+                ? { ...data.finalization } : null;
+            if (restoredFinalization) state.submissionPhase = 'unconfirmed';
             connectReadingDiagnostics(data);
             applyPracticeMode(data.practiceMode || data.mode || '');
             const initTimerAnchorMs = Number(data.suiteTimerAnchorMs ?? data.globalTimerAnchorMs);
@@ -8418,6 +8676,7 @@
         if (!isTrustedHostMessage(event, payload, data)) {
             return;
         }
+        if (isSubmissionEditingLocked() && ['REPLAY_PRACTICE_RECORD', 'REVIEW_CONTEXT', 'SUITE_NAVIGATE'].includes(type)) return;
         if (type === 'REPLAY_PRACTICE_RECORD') {
             const replaySignature = buildReplaySignature(data || {});
             if (replaySignature && replaySignature === state.lastReplaySignature) {
@@ -8444,11 +8703,16 @@
                 restoreDraftSubmissionState(String(data.submissionId || ''));
                 settleSubmissionRetry(operation);
                 if (operation === 'not-committed') {
+                    readingTimingController?.releaseSubmission(submission.timingOwner);
                     pendingSubmission = null;
                     state.submissionId = '';
                     state.pendingSubmissionPresentation = null;
+                    state.submissionPhase = 'failed';
                     setReadOnlyMode(false);
                     disableDragInteractions();
+                    // Pending read-only navigation may have changed the visible
+                    // passage while timing remained attached to the submitted one.
+                    activateReadingTiming(state.suite?.inline ? getActiveSuiteSlot()?.draft : collectCurrentDraft()).catch(() => {});
                 }
                 reportSubmissionFailure(Object.assign(new Error('Host could not confirm submission'), { name: 'AppDataError', code: data.errorCode }),
                     'PRACTICE_SAVE_FAILED', operation, submission);
@@ -8490,7 +8754,25 @@
             global.location.href = data.url;
             return;
         }
+        if (type === 'SUITE_RECOVERY_OUTCOME') {
+            if (!restoredFinalization || state.submissionStatus === 'submitted' || !shouldAcceptWindowSessionMessage(data, sourceWindow)
+                || data.suiteSessionId !== state.suiteSessionId || data.operationId !== restoredFinalization.operationId
+                || data.submissionId !== restoredFinalization.submissionId) return;
+            clearSubmissionAckTimer();
+            if (data.operation === 'committed') {
+                enterSubmittedReadOnlyState('simulation-final-submit');
+                readingStep('storage-confirmed', 'succeeded');
+            } else {
+                state.submissionStatus = 'draft';
+                state.submissionPhase = 'unconfirmed';
+                syncPrimaryActionButtons();
+                readingFailure('PRACTICE_SAVE_FAILED', 'submit', new Error('Suite recovery remains pending'),
+                    data.operation === 'not-committed' ? 'not-committed' : 'unconfirmed');
+            }
+            return;
+        }
         if (type === 'SIMULATION_CONTEXT') {
+            if (isSubmissionEditingLocked()) return;
             if (!shouldAcceptWindowSessionMessage(data, sourceWindow)) {
                 return;
             }
@@ -8668,6 +8950,7 @@
 
     function attachPracticeTimerBridge() {
         global.addEventListener(PRACTICE_TIMER_EVENT, (event) => {
+            if (isSubmissionEditingLocked()) return;
             const detail = event && event.detail && typeof event.detail === 'object'
                 ? event.detail
                 : null;
@@ -8707,7 +8990,7 @@
         updateRedesignedSubHeader();
         buildQuestionNav();
         attachNavListeners();
-        attachFloatingNavListeners();
+        attachPassageNavListeners();
         attachMemorizeLocatorListeners();
         attachDragDrop();
         attachPaneResizer();

@@ -133,19 +133,19 @@ async def main() -> int:
         )
         step("picked_exam", examId=exam_id)
 
+        # The recorder and the exam-launch mixin load from independent groups.
+        await page.evaluate("() => window.AppEntry.ensureBrowseGroup()")
         async with context.expect_page(timeout=30000) as popup_info:
             open_result = await page.evaluate(
                 """async (examId) => {
-                    try {
-                        await window.app.openExam(examId, { practiceMode: 'single' });
-                        return { ok: true };
-                    } catch (error) {
-                        return { ok: false, error: String(error && error.message || error) };
-                    }
+                    const popup = await window.app.openExam(examId, { practiceMode: 'single' });
+                    return { ok: !!popup && !popup.closed };
                 }""",
                 exam_id,
             )
-        step("openExam", result=open_result)
+            step("openExam", result=open_result)
+            if not open_result["ok"]:
+                raise AssertionError("openExam did not return an open practice window")
         child = await popup_info.value
         await wait_for_practice_popup(page, child, exam_id)
         child_meta = await child.evaluate(

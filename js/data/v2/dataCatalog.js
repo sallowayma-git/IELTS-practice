@@ -58,6 +58,12 @@
     // not as document keys. import merge identity is resolved in AppData, not here.
     const definitions = [
         {
+            // Installation identity, causal versions and durable outbox. Never portable backup data.
+            logicalKey: 'system.folderSyncStatic', classification: 'system',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: false, import: 'ignore'
+        },
+        {
             logicalKey: 'practice.reviewPlans', classification: 'authoritative',
             defaultValue: arrayDefault, normalize: normalizeArray, validate: isArray,
             export: true, import: 'merge-by-id'
@@ -144,6 +150,11 @@
         },
         {
             logicalKey: 'vocab.lists', classification: 'authoritative',
+            defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
+            export: true, import: 'patch'
+        },
+        {
+            logicalKey: 'vocab.studySessions', classification: 'authoritative',
             defaultValue: objectDefault, normalize: normalizeObject, validate: isObject,
             export: true, import: 'patch'
         },

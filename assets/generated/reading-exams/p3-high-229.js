@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "237. P3 - All in the family 兄弟姐妹的影响.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -50,7 +50,7 @@
     },
     {
       "groupId": "group-3",
-      "kind": "matching",
+      "kind": "summary_completion",
       "questionIds": [
         "q9",
         "q10",
@@ -59,8 +59,8 @@
         "q13",
         "q14"
       ],
-      "allowOptionReuse": false,
-      "bodyHtml": "<div class=\"group\" id=\"q9-q10-q11-q12-q13-q14-anchor\"><h4>Questions 35-40</h4><p>Complete the summary using the list of phrases, A-K, below.</p><p>Write the correct letter, A-K, in boxes 35-40 on your answer sheet.</p><div class=\"match-question-item\" id=\"q9-anchor\"><p><strong>35</strong> Annette Henderson suggests that young children’s interactions with older siblings involve ...</p><div class=\"match-dropzone\" data-question=\"q9\"></div></div><div class=\"match-question-item\" id=\"q10-anchor\"><p><strong>36</strong> a Cambridge study found that siblings still enjoy ...</p><div class=\"match-dropzone\" data-question=\"q10\"></div></div><div class=\"match-question-item\" id=\"q11-anchor\"><p><strong>37</strong> Research conducted in 2003 suggests that children develop ...</p><div class=\"match-dropzone\" data-question=\"q11\"></div></div><div class=\"match-question-item\" id=\"q12-anchor\"><p><strong>38</strong> the trend for smaller families may mean today’s siblings enjoy ... as adults.</p><div class=\"match-dropzone\" data-question=\"q12\"></div></div><div class=\"match-question-item\" id=\"q13-anchor\"><p><strong>39</strong> a 2010 American study linked having a sister with ... among children aged 10-14.</p><div class=\"match-dropzone\" data-question=\"q13\"></div></div><div class=\"match-question-item\" id=\"q14-anchor\"><p><strong>40</strong> having a sibling may promote ... according to the same study.</p><div class=\"match-dropzone\" data-question=\"q14\"></div></div><div class=\"options-pool\"><div class=\"pool-items\"><div class=\"drag-item\" draggable=\"true\" data-option=\"A\">A parental love</div><div class=\"drag-item\" draggable=\"true\" data-option=\"B\">B imaginative games</div><div class=\"drag-item\" draggable=\"true\" data-option=\"C\">C physical development</div><div class=\"drag-item\" draggable=\"true\" data-option=\"D\">D generous behaviour</div><div class=\"drag-item\" draggable=\"true\" data-option=\"E\">E strong marriages</div><div class=\"drag-item\" draggable=\"true\" data-option=\"F\">F greater individuality</div><div class=\"drag-item\" draggable=\"true\" data-option=\"G\">G learning experiences</div><div class=\"drag-item\" draggable=\"true\" data-option=\"H\">H career success</div><div class=\"drag-item\" draggable=\"true\" data-option=\"I\">I closer relationships</div><div class=\"drag-item\" draggable=\"true\" data-option=\"J\">J healthy competition</div><div class=\"drag-item\" draggable=\"true\" data-option=\"K\">K mental well-being</div></div></div></div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 35–40</h4><p>Complete the summary using the list of phrases. Choose the correct answer and move it into the gap.</p><h5>The positive aspects of sibling relationships</h5><p>Annette Henderson suggests that young children’s interactions with older siblings involve <strong>35</strong> <select name=\"q9\" id=\"q9\" aria-label=\"Question 35\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option><option value=\"I\">I</option><option value=\"J\">J</option><option value=\"K\">K</option></select>. Also, a Cambridge study found that siblings still enjoy <strong>36</strong> <select name=\"q10\" id=\"q10\" aria-label=\"Question 36\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option><option value=\"I\">I</option><option value=\"J\">J</option><option value=\"K\">K</option></select> even when they have a tendency to fight. Research conducted in 2003 suggests that children develop <strong>37</strong> <select name=\"q11\" id=\"q11\" aria-label=\"Question 37\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option><option value=\"I\">I</option><option value=\"J\">J</option><option value=\"K\">K</option></select> as a result of seeking attention. Another factor is the trend for smaller families, which may mean today’s siblings enjoy <strong>38</strong> <select name=\"q12\" id=\"q12\" aria-label=\"Question 38\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option><option value=\"I\">I</option><option value=\"J\">J</option><option value=\"K\">K</option></select> as adults. A 2010 American study linked having a sister with <strong>39</strong> <select name=\"q13\" id=\"q13\" aria-label=\"Question 39\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option><option value=\"I\">I</option><option value=\"J\">J</option><option value=\"K\">K</option></select> among children aged 10–14. Finally, having a sibling may promote <strong>40</strong> <select name=\"q14\" id=\"q14\" aria-label=\"Question 40\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option><option value=\"I\">I</option><option value=\"J\">J</option><option value=\"K\">K</option></select> according to the same study.</p><div class=\"options-pool\"><p>A. parental love</p><p>B. imaginative games</p><p>C. physical development</p><p>D. generous behaviour</p><p>E. strong marriages</p><p>F. greater individuality</p><p>G. learning experiences</p><p>H. career success</p><p>I. closer relationships</p><p>J. healthy competition</p><p>K. mental well-being</p></div></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": "ReadingPractice/PDF/237. P3 - All in the family 兄弟姐妹的影响.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b006.p3-004.all-in-family",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-004.all-in-family.v2.wave1",
+        "contentVersion": "1.0.0-b006.wave1.instructions-20261007-r1.160377fc98df6938762020587ec7eb21d949ea23230b29019360a7f6df0a8ce2.official-instructions-20261007-r2.ac832a3e0227da9e97c5ec446e0e960e81fdf58935a451ae466bb8b7f6604555",
+        "partId": "part.b006.p3-004",
+        "sourcePackageSha256": "705c5e7e91dc6d779558937568f04fb42f238fb2186ac079dcf775448f7b346e"
+      },
+      "semanticSha256": "c0790351058b391512275fc6b0a9e575a16d9d1b48b5f0da3b8efdca0a3c160b"
+    }
   },
   "audit": {
     "matchStatus": "pdf_visual_answer_verified",

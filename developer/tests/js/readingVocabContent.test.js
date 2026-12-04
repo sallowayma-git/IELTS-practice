@@ -30,14 +30,20 @@ test('passage normalization retains production content and assigns structural id
                 rendered.innerHTML = data.blocks.map(block => block.html).join('\n');
                 const expectedParagraphs = [...source.querySelectorAll('p')].map(node => node.textContent.trim())
                     .filter(text => text && !/^You should spend\b/.test(text));
+                const expectedInstructions = [...source.querySelectorAll('p')].map(node => node.textContent.trim())
+                    .filter(text => /^You should spend\b/.test(text));
+                const instruction = document.createElement('div');
+                instruction.innerHTML = data.instructionHtml;
                 const allContent = document.createElement('div');
                 allContent.innerHTML = data.subtitleHtml + rendered.innerHTML;
                 return {
                     id, blockCount: data.blocks.length, ids: data.blocks.map(block => block.id),
-                    expectedParagraphs,
+                    expectedParagraphs, expectedInstructions,
+                    actualInstructions: [...instruction.querySelectorAll('p')].map(node => node.textContent.trim()),
                     actualParagraphs: [...allContent.querySelectorAll('p')].map(node => node.textContent.trim()).filter(Boolean),
                     labels: data.blocks.map(block => block.letter),
                     explicitLabels: data.blocks.map(block => block.explicitLabel),
+                    intro: data.blocks[0].introLabel,
                     instruction: data.instructionHtml, subtitle: data.subtitleHtml,
                     title: data.passageTitle,
                     stable: JSON.stringify(data) === JSON.stringify(ReadingVocabContent.normalizePassage(payload.passage, payload.meta.title))
@@ -49,13 +55,19 @@ test('passage normalization retains production content and assigns structural id
                 assert.equal(new Set(result.ids).size, result.ids.length, `${result.id} identities are unique`);
                 assert.ok(result.ids.every(id => /^p-\d+$/.test(id)), result.id);
                 assert.ok(result.stable, `${result.id} normalization is deterministic`);
-                assert.match(result.instruction, /You should spend about 20 minutes/, result.id);
+                assert.deepEqual(result.actualInstructions, result.expectedInstructions, `${result.id} preserves source instructions`);
+                if (['p1-high-216', 'p2-low-140'].includes(result.id)) assert.equal(result.instruction, '', result.id);
+                else assert.match(result.instruction, /You should spend about 20 minutes/, result.id);
             }
             for (const id of ['p1-high-101', 'p1-high-171', 'p1-high-229']) {
                 assert.ok(results.find(result => result.id === id).explicitLabels.every(value => !value), `${id} ordinary A sentences are not labels`);
             }
             assert.deepEqual(results.find(result => result.id === 'p2-high-25').labels, 'ABCDEFGHI'.split(''));
-            assert.deepEqual(results.find(result => result.id === 'p2-low-140').labels, 'ABCDEFGH'.split(''));
+            const dingo = results.find(result => result.id === 'p2-low-140');
+            assert.deepEqual(dingo.labels, ['', ...'ABCDEFGH']);
+            assert.equal(dingo.intro, 'Intro');
+            assert.equal(dingo.explicitLabels[0], false);
+            assert.match(dingo.actualParagraphs[0], /^Graziers see them as pests/);
             const petri = results.find(result => result.id === 'p2-low-08');
             assert.match(petri.subtitle, /<h5>A simple piece of scientific equipment/);
             assert.match(petri.instruction, /Questions 14–29/);

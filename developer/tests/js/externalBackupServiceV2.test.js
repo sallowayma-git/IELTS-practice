@@ -458,7 +458,7 @@ async function testBindingWritesVerifiedV2Snapshots() {
     assert.equal(result.directoryName, 'atlas-backups');
     assert.equal(result.writeResult.success, true);
     assert.ok(harness.directory.files.has('ielts-atlas-backup-latest.json'));
-    assert.ok(Array.from(harness.directory.files.keys()).some((name) => /^ielts-atlas-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name)));
+    assert.match(result.writeResult.generationFilename, /^ielts-atlas-backup-\d{4}-\d{2}-\d{2}-s\d{16}\.json$/);
 
     const latest = JSON.parse(harness.directory.files.get('ielts-atlas-backup-latest.json'));
     assert.equal(latest.format, 'ielts-atlas-data-v2');
@@ -526,6 +526,86 @@ async function testCommittedDataDebouncesSilentWriteWithoutPrompt() {
     await harness.flushTimers();
     assert.equal(harness.service.getStatus().dirty, true);
     assert.equal(harness.directory.state.permissionRequests, 0);
+}
+
+async function testAutomaticBackupsReuseFixedFilesAndProtectRecoveryCopy() {
+    const latestName = 'ielts-atlas-backup-latest.json';
+    const automaticName = 'ielts-atlas-backup-autosave.json';
+    const harness = createHarness();
+    await harness.ready();
+    const bound = await harness.service.bindDirectory({ writeNow: true });
+    const archiveName = bound.writeResult.generationFilename;
+    const archive = harness.directory.files.get(archiveName);
+
+    for (let revision = 1; revision <= 4; revision += 1) {
+        const checksum = `study-revision-${revision}`;
+        harness.setSnapshot(makeSnapshot(checksum));
+        harness.emitCommitted({ targets: [{ logicalKey: 'vocab.studySessions' }] });
+        await harness.flushTimers();
+        assert.deepEqual([...harness.directory.files.keys()].sort(), [archiveName, automaticName, latestName].sort());
+        assert.equal(JSON.parse(harness.directory.files.get(latestName)).checksum, checksum);
+        assert.equal(harness.directory.files.get(automaticName), harness.directory.files.get(latestName));
+        assert.equal(harness.directory.files.get(archiveName), archive);
+    }
+
+    const saved = harness.directory.files.get(automaticName);
+    harness.directory.files.set(latestName, '{broken latest');
+    harness.directory.state.failWritesFor.add(latestName);
+    harness.setSnapshot(makeSnapshot('study-revision-failed'));
+    harness.emitCommitted({ targets: [{ logicalKey: 'vocab.studySessions' }] });
+    assert.equal((await harness.service.flushSilentlyIfPermitted()).success, false);
+    assert.equal(harness.directory.files.get(automaticName), saved);
+
+    const directory = createDirectory();
+    directory.files.set(automaticName, saved);
+    const fresh = createHarness({ directory });
+    await fresh.ready();
+    const rebound = await fresh.service.bindDirectory({ writeNow: true });
+    assert.equal(rebound.existingBackupFound, true);
+    assert.equal(rebound.writeResult, null);
+    assert.equal((await fresh.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(fresh.calls.preview[0].payload.checksum, 'study-revision-4');
+}
+
+async function testRestoreUsesNewerAutosaveAfterLatestWriteFails() {
+    const latestName = 'ielts-atlas-backup-latest.json';
+    const harness = createHarness();
+    await harness.ready();
+    await harness.service.bindDirectory({ writeNow: true });
+    const originalLatest = harness.directory.files.get(latestName);
+    const newer = makeSnapshot('study-revision-survives', 'light');
+    newer.createdAt = '2026-07-25T23:55:00.000Z';
+    harness.setSnapshot(newer);
+    harness.service.markDirty();
+    harness.directory.state.failWritesFor.add(latestName);
+
+    assert.equal((await harness.service.flushSilentlyIfPermitted()).reason, 'write_error');
+    assert.equal(harness.directory.files.get(latestName), originalLatest);
+    assert.equal(JSON.parse(harness.directory.files.get('ielts-atlas-backup-autosave.json')).checksum, newer.checksum);
+    assert.equal((await harness.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(harness.calls.preview[0].payload.checksum, newer.checksum);
+}
+
+async function testRestoreKeepsSuccessfulRollingBackupAfterClockMovesBack() {
+    const harness = createHarness({ snapshot: { ...makeSnapshot('archive-before-clock-change'), createdAt: '2026-07-26T12:05:00Z' } });
+    await harness.ready();
+    await harness.service.bindDirectory({ writeNow: true });
+    const saved = { ...makeSnapshot('rolling-after-clock-change'), createdAt: '2026-07-26T12:00:00Z' };
+    harness.setSnapshot(saved);
+    harness.service.markDirty();
+    assert.equal((await harness.service.flushSilentlyIfPermitted()).success, true);
+
+    const fresh = createHarness({ directory: harness.directory });
+    await fresh.ready();
+    await fresh.service.bindDirectory({ writeNow: false });
+    assert.equal((await fresh.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(fresh.calls.preview[0].payload.checksum, saved.checksum);
+
+    const next = makeSnapshot('archive-after-restore');
+    fresh.setSnapshot(next);
+    assert.equal((await fresh.service.writeNow()).success, true);
+    assert.equal((await fresh.service.restoreFromLatest({ confirmed: true })).success, true);
+    assert.equal(fresh.calls.preview.at(-1).payload.checksum, next.checksum);
 }
 
 async function testPermissionDeniedStopsBindAndSilentFlush() {
@@ -1122,6 +1202,32 @@ async function testFullResetWriteFailurePreservesBindingState() {
     assert.equal(harness.directory.files.get('ielts-atlas-backup-latest.json'), originalLatest);
 }
 
+async function testFullResetRetryKeepsArchiveSequenceWhenLatestWriteFails() {
+    const harness = createHarness();
+    await harness.ready();
+    await harness.service.bindDirectory({ writeNow: true });
+    const latestName = harness.service.LATEST_FILENAME;
+    const originalLatest = harness.directory.files.get(latestName);
+    assert.equal(harness.service.getStatus().dirty, false);
+    harness.directory.state.failWritesFor.add(latestName);
+
+    const failed = await harness.service.prepareForFullReset();
+    assert.equal(failed.reason, 'external_backup_write_failed');
+    assert.equal(harness.directory.files.get(latestName), originalLatest);
+    const archiveName = failed.writeResult.generationFilename;
+    const archive = harness.directory.files.get(archiveName);
+    assert.equal(JSON.parse(archive).writeSequence, 2);
+    assert.equal(harness.service.getStatus().dirty, false);
+    const sequenceAfterRollback = harness.indexedDB.values.get('metadata').writeSequence;
+
+    harness.directory.state.failWritesFor.delete(latestName);
+    const retry = await harness.service.prepareForFullReset();
+    assert.equal(retry.success, true, 'retry should reserve a new sequence after the partial write');
+    assert.equal(sequenceAfterRollback, 2);
+    assert.equal(JSON.parse(harness.directory.files.get(latestName)).writeSequence, 3);
+    assert.equal(harness.directory.files.get(archiveName), archive);
+}
+
 async function testFullResetBindingDbFailureCanBeRetriedWithoutPermanentSuspension() {
     const harness = createHarness();
     await harness.ready();
@@ -1302,7 +1408,7 @@ async function testLatestFailureLeavesGenerationForFallbackRestore() {
     assert.equal(harness.directory.files.get('ielts-atlas-backup-latest.json'), originalLatest);
 
     const generation = Array.from(harness.directory.files.entries()).find(([filename, text]) => {
-        if (!/^ielts-atlas-backup-\d{4}-\d{2}-\d{2}(?:-\d{9})?\.json$/.test(filename)) return false;
+        if (!/^ielts-atlas-backup-\d{4}-\d{2}-\d{2}-s\d{16}\.json$/.test(filename)) return false;
         try { return JSON.parse(text).checksum === 'fnv1a-generation-survives'; }
         catch (_) { return false; }
     });
@@ -1645,6 +1751,9 @@ async function main() {
     await testMissingCrossTabLockFailsClosed();
     await testPublicWriteNowRejectsWithoutCrossTabLock();
     await testCommittedDataDebouncesSilentWriteWithoutPrompt();
+    await testAutomaticBackupsReuseFixedFilesAndProtectRecoveryCopy();
+    await testRestoreKeepsSuccessfulRollingBackupAfterClockMovesBack();
+    await testRestoreUsesNewerAutosaveAfterLatestWriteFails();
     await testPermissionDeniedStopsBindAndSilentFlush();
     await testRestoreUsesPreviewSafetyBackupAndAtomicCommit();
     await testRestorePreviewFailurePreservesRestoreGate();
@@ -1667,6 +1776,7 @@ async function main() {
     await testFullResetWorksWhenAppDataReadyRejects();
     await testFullResetAllowsDirtyStateWhenNoDirectoryIsBound();
     await testFullResetWriteFailurePreservesBindingState();
+    await testFullResetRetryKeepsArchiveSequenceWhenLatestWriteFails();
     await testFullResetBindingDbFailureCanBeRetriedWithoutPermanentSuspension();
     await testFullResetFailsClosedWhenCommitArrivesDuringBindingCleanup();
     await testFullResetDetectsMissedCrossTabCommitBeforeDeletion();

@@ -88,9 +88,20 @@ try {
     record('自定义卡片 DOM 结构守卫');
 
     assertContains(css, '.practice-custom-card__icon-btn', '图标按钮样式应存在');
-    assertContains(css, '.practice-custom-options {\n    display: grid;', '背面组件选择区应使用单列 grid，避免横向挤压');
-    assertContains(css, 'grid-template-columns: 1fr;', '背面组件选择区应使用单列布局');
-    assertContains(css, 'grid-template-columns: 38px minmax(0, 1fr) 18px;', '组件选项应有稳定的图标/文本/状态列');
+    const picker = css.match(/^\.practice-custom-options\s*\{([^{}]*)\}/m)?.[1] || '';
+    const option = css.match(/^\.practice-custom-option\s*\{([^{}]*)\}/m)?.[1] || '';
+    assertContains(picker, 'display: grid;', '背面组件选择区应使用 grid');
+    assertContains(picker, 'grid-template-columns: repeat(2, minmax(0, 1fr));', '背面组件选择区应默认使用双列布局');
+    assert.match(css, /\.practice-custom-card__back\s*\{[^{}]*container-type:\s*inline-size;/,
+        '组件选择区应按卡片容器宽度切换布局');
+    assert.match(css, /@container\s*\(width < 16rem\)\s*\{\s*\.practice-custom-options\s*\{[^{}]*grid-template-columns:\s*minmax\(0, 1fr\);/,
+        '窄容器中的组件选择区应回退到单列');
+    assertContains(picker, 'min-height: 0;', '组件列表应能收缩到卡片内的可用高度');
+    assertContains(picker, 'overflow: hidden auto;', '组件列表应在卡片内纵向滚动');
+    assertContains(picker, 'scrollbar-width: none;', '组件列表应隐藏滚动条');
+    assert.match(css, /\.practice-custom-options::-webkit-scrollbar\s*\{[^{}]*display:\s*none;/,
+        '组件列表也应隐藏 WebKit 滚动条');
+    assertContains(option, 'grid-template-columns: 30px minmax(0, 1fr) 12px;', '每个选项应依次保留图标、弹性文本和状态列');
     assertContains(css, '.practice-custom-option__icon', '组件选项图标样式应存在');
     assertContains(css, '.practice-custom-option__check', '组件选项激活指示样式应存在');
     assertContains(css, '.practice-custom-card__front {\n    gap: 12px;', '热力图正面应保持紧凑但不能靠强塞破坏对齐');

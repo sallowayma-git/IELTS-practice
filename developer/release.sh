@@ -130,6 +130,7 @@ zip -r "${ZIP_PATH}" \
        "*/__pycache__/" \
        "*/__pycache__/*" \
        "assets/developer/*" \
+       "assets/christmas-2026/christmasVisual.js" \
        ".git/*" \
        ".gitignore" \
        ".claude/*" \
@@ -180,6 +181,7 @@ require_entry "css/onboarding.css"
 require_entry "css/vocab-reader.css"
 require_entry "assets/images/favicon.svg"
 require_entry "assets/images/logo.svg"
+require_entry "assets/images/floral-bloom.webp"
 require_entry "assets/vendor/three.min.js"
 require_entry "assets/wordlists/ielts_core.bundle.js"
 require_entry "assets/wordlists/ecdict_reading.bundle.js"
@@ -203,6 +205,8 @@ require_entry "js/bundles/reading-tools.bundle.js"
 require_entry "js/bundles/reading-library.bundle.js"
 require_entry "js/bundles/dictionary.bundle.js"
 require_entry "js/bundles/theme.bundle.js"
+require_entry "assets/christmas-2026/christmas-visual.bundle.js"
+require_entry "assets/christmas-2026/christmas-visual.css"
 require_entry "js/bundles/reading-page.bundle.js"
 require_entry "js/bundles/practice-page-enhancer.bundle.js"
 require_entry "js/bundles/listening-record-bridge.bundle.js"

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/16. P1 - The Clipper Races 帆船竞速/",
     "legacyFilename": "16. P1 - The Clipper Races 帆船竞速.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/16. P1 - The Clipper Races 帆船竞速/16. P1 - The Clipper Races 帆船竞速.html",
     "pdf": "ReadingPractice/PDF/16. P1 - The Clipper Races 帆船竞速.pdf",
-    "ieltsHtml": "IELTS/P1/The Clipper Races.html"
+    "ieltsHtml": "IELTS/P1/The Clipper Races.html",
+    "passageRelease": {
+      "passageId": "passage.b008.p1-045.clipper-races",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p1-045.clipper-races.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.review-v039.t76r1.instructions-20261007-r1.c30313e6f4d25aabc44fd55f01f9c7c526bc1579711a972c5c0dd06fca020af8.official-instructions-20261007-r2.09c595add91da340209772f28456f66d5668da1a0677eb83aa6a1ea308c02063",
+        "partId": "part.b008.p1-045",
+        "sourcePackageSha256": "240446818ae9195fd5d1ccc36bb4409e7c8bca0ce5948cbe28e8654bf1622422"
+      },
+      "semanticSha256": "e86bfd4641ab8743ed4784d986b55a59c27620e5d06d227c5eb603de2ec9caa8"
+    }
   },
   "audit": {
     "matchStatus": "matched",

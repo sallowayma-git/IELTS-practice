@@ -1794,7 +1794,36 @@ async function testRetiredExamIdsReadAsCurrentPassage() {
     assert.strictEqual(favorites[other], true);
 }
 
+async function testNestedLegacySuiteFactsSurviveProjection() {
+    const { app } = harness();
+    await app.ready;
+    const nested = { answers: { q1: 'nested' }, correctAnswerMap: { q1: 'A' },
+        answerComparison: { q1: { userAnswer: 'nested', correctAnswer: 'A', isCorrect: false } },
+        scoreInfo: { correct: 0, total: 1 }, duration: 27 };
+    const input = { id: 'nested-suite-facts', type: 'reading', suiteEntries: [
+        { examId: 'nested-only', rawData: { realData: nested } },
+        { examId: 'raw-wins', rawData: { realData: nested, answers: { q1: 'raw' } } },
+        { examId: 'real-wins', rawData: { realData: nested, answers: { q1: 'raw' } }, realData: { answers: { q1: 'real' } } },
+        { examId: 'authored-wins', answers: {}, duration: 0, rawData: { realData: nested } }
+    ] };
+    const before = clone(input);
+    await app.practice.completeAttempt({ record: input });
+    for (const projection of ['detail', 'full']) {
+        const saved = await app.practice.get(input.id, { projection });
+        assert.deepStrictEqual(saved.suiteEntries.map(entry => entry.answers),
+            [{ q1: 'nested' }, { q1: 'raw' }, { q1: 'real' }, {}]);
+        assert.strictEqual(saved.suiteEntries[0].duration, 27);
+        assert.strictEqual(saved.suiteEntries[3].duration, 0);
+        assert.deepStrictEqual(saved.suiteEntries[0].answerComparison, nested.answerComparison);
+        assert.deepStrictEqual(saved.suiteEntries[0].correctAnswerMap, nested.correctAnswerMap);
+        assert.deepStrictEqual(saved.suiteEntries[0].scoreInfo, nested.scoreInfo);
+        assert.ok(saved.suiteEntries.every(entry => !('rawData' in entry) && !('realData' in entry)));
+    }
+    assert.deepStrictEqual(input, before, 'legacy normalization must not mutate caller inputs');
+}
+
 async function run() {
+    await testNestedLegacySuiteFactsSurviveProjection();
     await testRetiredExamIdsReadAsCurrentPassage();
     await testCompletionEvidenceThroughLightAnalytics();
     await testLegacyBrowseGradingUpgrade();
@@ -1982,6 +2011,36 @@ async function run() {
         ['practiceDetails'],
         'insight backfill may read only the bounded missing detail, never annotations'
     );
+    const dashboardFixture = harness();
+    for (let i = 0; i < 12; i++) {
+        await dashboardFixture.app.practice.completeAttempt({ operationId: `dashboard-${i}`, record: {
+            id: `dashboard-${i}`, examId: `exam-${i}`, type: 'reading',
+            date: new Date(Date.UTC(2026, 0, i + 1)).toISOString(),
+            totalQuestions: 2, correctAnswers: 1,
+            questionTypePerformance: { matching_information: { total: 2, correct: 1 } }
+        } });
+        const row = dashboardFixture.shared.entities.get('practiceSummaries').get(`dashboard-${i}`);
+        delete row.data.questionTypeErrorCounts;
+        row.checksum = checksum(row.data);
+    }
+    dashboardFixture.shared.reads = []; dashboardFixture.shared.lists = [];
+    const dashboardRecords = await dashboardFixture.app.practice.list({ projection: 'light', insightLimit: 2 });
+    assert.deepStrictEqual(dashboardFixture.shared.lists, ['practiceSummaries'], 'dashboard reads summaries once');
+    assert.deepStrictEqual(dashboardFixture.shared.reads, ['practiceDetails', 'practiceDetails'], 'only recent insight details are loaded');
+    assert.strictEqual(dashboardRecords.length, 12, 'insight limit must not narrow the history');
+    assert.deepStrictEqual(dashboardRecords.find(record => record.id === 'dashboard-11').questionTypeErrorCounts,
+        { matching_information: 1 }, 'recent insights retain the existing error projection');
+    assert.strictEqual(dashboardRecords[0].id, 'dashboard-0', 'history order is independent of insight sorting');
+    dashboardRecords[0].title = 'caller mutation';
+    dashboardFixture.shared.reads = []; dashboardFixture.shared.lists = [];
+    const plainDashboardRecords = await dashboardFixture.app.practice.list({ projection: 'light' });
+    assert.deepStrictEqual(dashboardFixture.shared.reads, [], 'plain light reads never fetch insight details');
+    assert.notStrictEqual(plainDashboardRecords[0].title, 'caller mutation');
+    await dashboardFixture.app.practice.delete('dashboard-11');
+    const afterDelete = await dashboardFixture.app.practice.list({ projection: 'light', insightLimit: 1 });
+    assert.strictEqual(afterDelete.some(record => record.id === 'dashboard-11'), false, 'fresh reads cannot resurrect deleted insights');
+    assert.deepStrictEqual(afterDelete.find(record => record.id === 'dashboard-10').questionTypeErrorCounts,
+        { matching_information: 1 });
     shared.reads = []; shared.lists = []; await app.practice.getStats(); assert.deepStrictEqual(shared.lists, ['practiceSummaries']); assert.deepStrictEqual(shared.reads, []);
     shared.reads = []; shared.lists = []; await app.achievements.getAll(); assert.deepStrictEqual(shared.lists, ['practiceSummaries']); assert.deepStrictEqual(shared.reads, []);
     const durableAchievements = harness();
@@ -1995,7 +2054,13 @@ async function run() {
             correctAnswers: 1
         }
     });
+    let achievementYields = 0;
+    durableAchievements.sandbox.scheduler = { async yield() { achievementYields += 1; } };
+    // Force the first slice to exceed its budget deterministically.
+    let achievementClock = 0;
+    durableAchievements.sandbox.performance = { now: () => (achievementClock += 10) };
     const firstUnlock = await durableAchievements.app.achievements.getAll();
+    assert.ok(achievementYields > 0, 'achievement projection yields without publishing a partial result');
     assert.strictEqual(firstUnlock.first_step.unlockedAt, '2026-01-02T00:00:00.000Z');
     await durableAchievements.app.practice.clear();
     const retainedUnlock = await durableAchievements.app.achievements.getAll();

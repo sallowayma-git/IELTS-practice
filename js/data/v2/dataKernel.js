@@ -132,7 +132,12 @@
             for (const key of Object.keys(value).sort()) {
                 const descriptor = Object.getOwnPropertyDescriptor(value, key);
                 if (!descriptor || descriptor.get || descriptor.set) throw validation(`Accessor property at ${path}.${key}`, { path });
-                result[key] = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                const normalized = canonicalizeJson(descriptor.value, `${path}.${key}`, ancestors);
+                if (key === '__proto__') {
+                    Object.defineProperty(result, key, { value: normalized, enumerable: true, configurable: true, writable: true });
+                } else {
+                    result[key] = normalized;
+                }
             }
             return result;
         } finally { ancestors.delete(value); }
@@ -143,12 +148,13 @@
         return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringifyCanonical(value[key])}`).join(',')}}`;
     }
     function stableStringify(value) { return stableStringifyCanonical(canonicalizeJson(value)); }
-    function checksum(value) {
-        const input = stableStringify(value);
+    function checksumCanonical(value) {
+        const input = stableStringifyCanonical(value);
         let hash = 2166136261;
         for (let index = 0; index < input.length; index += 1) { hash ^= input.charCodeAt(index); hash = Math.imul(hash, 16777619); }
         return `fnv1a-${(hash >>> 0).toString(16).padStart(8, '0')}`;
     }
+    function checksum(value) { return checksumCanonical(canonicalizeJson(value)); }
     function legacyTimestamp(value) {
         if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return -Infinity;
         if (Number.isFinite(Number(value))) return Number(value);
@@ -308,7 +314,9 @@
         if (!Number.isSafeInteger(revision) || revision < 1 || revision >= Number.MAX_SAFE_INTEGER) throw validation(`Invalid revision for ${entry.logicalKey}`);
         const payload = { schemaVersion: entry.schemaVersion, revision, operationId: String(options.operationId || randomId('op')),
             updatedAt: options.updatedAt || nowIso(), state, data: normalized };
-        payload.checksum = checksum(payload.data);
+        // The payload was already validated and detached above. Avoid a
+        // second complete canonicalization inside the IDB transaction.
+        payload.checksum = checksumCanonical(payload.data);
         return Object.freeze(payload);
     }
     function validateEnvelope(entry, envelope) {
@@ -333,7 +341,7 @@
         if (envelope.state === 'present' && !entry.validate(data)) {
             throw corruption(`Invalid envelope data: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
-        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksum(data)) {
+        if (typeof envelope.checksum !== 'string' || envelope.checksum !== checksumCanonical(data)) {
             throw corruption(`Envelope checksum mismatch: ${entry.logicalKey}`, { logicalKey: entry.logicalKey });
         }
         return envelope;
@@ -403,7 +411,9 @@
             operationId: spec.operationId,
             normalized: true
         });
-        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope: canonicalizeJson(envelope) });
+        // makeEnvelope owns the normalized journal and this metadata is
+        // generated here; IDB clones it before returning from put().
+        tx.objectStore(SYSTEM_STORE).put({ logicalKey: 'system.operationJournal', envelope });
     }
 
     const ENTITY_REVISION_LOGICAL_KEY = 'system.entityRevisions';
@@ -467,6 +477,43 @@
         tx.objectStore(SYSTEM_STORE).put({ logicalKey: ENTITY_REVISION_LOGICAL_KEY, envelope: canonicalizeJson(envelope) });
     }
 
+    // Read the receipt, all record layers and deletion history in one transaction.
+    // A missing journal entry alone is never evidence of non-commit.
+    function readPracticeCommit(tx, recordId, opId, done, fail) {
+        const requests = [
+            tx.objectStore(SYSTEM_STORE).get('system.operationJournal'),
+            tx.objectStore(SYSTEM_STORE).get(ENTITY_REVISION_LOGICAL_KEY),
+            ...ENTITY_STORES.map(store => tx.objectStore(store).get(recordId))
+        ];
+        let remaining = requests.length;
+        for (const request of requests) {
+            request.onerror = () => fail(request.error || new Error('Commit reconciliation read failed'));
+            request.onsuccess = () => {
+                if (--remaining) return;
+                try {
+                    const journalRow = requests[0].result;
+                    if (journalRow && !validateEnvelope(lookupEntry('system.operationJournal'), journalRow.envelope)) {
+                        throw corruption('Invalid operation journal');
+                    }
+                    const journal = readJournal(journalRow);
+                    const revisions = readEntityRevisionState(requests[1].result || null);
+                    const rows = requests.slice(2).map(request => request.result || null);
+                    rows.forEach((row, i) => { if (row) validateEntityRow(ENTITY_STORES[i], row); });
+                    const layers = Object.fromEntries(ENTITY_STORES.map((store, i) => [store, rows[i] ? [clone(rows[i].data)] : []]));
+                    const detail = layers.practiceDetails[0];
+                    const sameOperation = detail?.operationId === opId
+                        || rows.filter(Boolean).every(row => row.operationId === opId);
+                    const committed = rows.every(Boolean) && sameOperation;
+                    const absent = rows.every((row, i) => !row
+                        && trackedEntityRevision(revisions, ENTITY_STORES[i], recordId, row) === 0);
+                    done({ verified: true, operation: committed ? 'committed'
+                        : absent && !journal[opId] ? 'not-committed' : 'unconfirmed',
+                    operationId: opId, recordId, layers });
+                } catch (error) { fail(error); }
+            };
+        }
+    }
+
     class IndexedDBDriver {
         constructor(indexedDBApi, options) {
             this.indexedDB = indexedDBApi;
@@ -528,7 +575,22 @@
                 const request = tx.objectStore(store).get(logicalKey);
                 request.onsuccess = () => done(request.result ? request.result.envelope : null);
                 request.onerror = () => fail(request.error || new Error(`Read failed: ${logicalKey}`));
-            });
+            }, false, true);
+        }
+        readEnvelopes(keys) {
+            const stores = [...new Set(keys.map(storeFor))];
+            return this._transaction(stores, 'readonly', 'read documents', (tx, done, fail) => {
+                const rows = {};
+                let remaining = keys.length;
+                for (const key of keys) {
+                    const request = tx.objectStore(storeFor(key)).get(key);
+                    request.onsuccess = () => {
+                        rows[key] = request.result?.envelope ?? null;
+                        if (!--remaining) done(rows);
+                    };
+                    request.onerror = () => fail(request.error || new Error(`Read failed: ${key}`));
+                }
+            }, false, true);
         }
         readEntity(store, recordId) {
             return this._transaction([store], 'readonly', `read ${store}/${recordId}`, (tx, done, fail) => {
@@ -556,33 +618,30 @@
             const stores = Array.isArray(options.stores) && options.stores.length
                 ? Array.from(new Set(options.stores.map((store) => entityStore(store))))
                 : ENTITY_STORES.slice();
-            const requested = recordIds === null || recordIds === undefined
-                ? null
-                : new Set((Array.isArray(recordIds) ? recordIds : [recordIds])
-                    .map((value) => String(value || ''))
-                    .filter(Boolean));
+            // Match getAll's primary-key order for both full and selective reads.
+            const keys = recordIds == null ? null : Array.from(new Set(
+                (Array.isArray(recordIds) ? recordIds : [recordIds]).map(id => String(id || '')).filter(Boolean)
+            )).sort();
             return this._transaction(stores, 'readonly', 'read practice snapshot', (tx, done, fail) => {
-                const result = Object.fromEntries(stores.map((store) => [store, []]));
-                let remaining = stores.length;
-                const finishStore = (store, rows) => {
-                    result[store] = (rows || []).filter((row) => !requested || requested.has(String(row && row.recordId || '')));
-                    remaining -= 1;
-                    if (!remaining) done(result);
-                };
+                const result = Object.fromEntries(stores.map(store => [store, []]));
+                done(result); // Resolved only after the transaction completes.
                 for (const store of stores) {
                     const objectStore = tx.objectStore(store);
-                    const request = requested && requested.size === 1
-                        ? objectStore.get(Array.from(requested)[0])
-                        : objectStore.getAll();
-                    request.onsuccess = () => {
-                        const rows = requested && requested.size === 1
-                            ? (request.result ? [request.result] : [])
-                            : request.result;
-                        finishStore(store, rows);
-                    };
-                    request.onerror = () => fail(request.error || new Error(`Practice snapshot read failed: ${store}`));
+                    if (keys === null) {
+                        const request = objectStore.getAll();
+                        request.onsuccess = () => { result[store] = request.result; };
+                        request.onerror = () => fail(request.error);
+                        continue;
+                    }
+                    for (const key of keys) {
+                        const request = objectStore.get(key);
+                        request.onsuccess = () => {
+                            if (request.result) result[store].push(request.result);
+                        };
+                        request.onerror = () => fail(request.error);
+                    }
                 }
-            });
+            }, false, true);
         }
         listEntities(store) {
             return this._transaction([store], 'readonly', `list ${store}`, (tx, done, fail) => {
@@ -591,13 +650,29 @@
                 request.onerror = () => fail(request.error || new Error('Entity list failed'));
             }, false, true);
         }
+        readPracticeCommit(recordId, opId) {
+            return this._transaction([SYSTEM_STORE, ...ENTITY_STORES], 'readonly', 'reconcile practice commit',
+                (tx, done, fail) => readPracticeCommit(tx, recordId, opId, done, fail));
+        }
         atomic(spec) {
             return this._transaction(spec.stores, 'readwrite', `mutation ${spec.operationId}`, (tx, done, fail) => {
+                const guardedApply = (journalRow) => {
+                    const apply = () => {
+                        try { spec.apply(tx, journalRow, readJournal(journalRow), done, fail); }
+                        catch (error) { fail(error); }
+                    };
+                    if (!folderSyncModel() || spec.resetAllowed) { apply(); return; }
+                    const barrier = tx.objectStore(SYSTEM_STORE).get(folderSyncModel().RESET_KEY);
+                    barrier.onerror = () => fail(barrier.error);
+                    barrier.onsuccess = () => {
+                        if (barrier.result) fail(validation('本机正在清理数据，请等待清理完成后重新打开网页'));
+                        else apply();
+                    };
+                };
+                if (spec.journal === false) { guardedApply(null); return; }
                 const journalRequest = tx.objectStore(SYSTEM_STORE).get('system.operationJournal');
                 journalRequest.onerror = () => fail(journalRequest.error || new Error('Journal read failed'));
-                journalRequest.onsuccess = () => {
-                    try { spec.apply(tx, journalRequest.result || null, readJournal(journalRequest.result), done, fail); } catch (error) { fail(error); }
-                };
+                journalRequest.onsuccess = () => guardedApply(journalRequest.result || null);
             }, true);
         }
         exportSnapshot(envelopeKeys) {
@@ -704,6 +779,68 @@
         return receipt;
     }
 
+    function folderSyncModel() { return global.FolderSyncModel || null; }
+    function syncStores(stores, capture = true) { return folderSyncModel() && capture ? STORE_NAMES.slice() : stores; }
+    function readSyncSnapshot(tx, complete, fail) {
+        const model = folderSyncModel();
+        const keys = model.DOCUMENT_KEYS.concat(['vocab.readingVocabWords', 'vocab.readingBookshelfExams']);
+        const snapshot = { documents: {}, revisions: {}, entities: {} };
+        const reads = keys.map(logicalKey => ({ logicalKey,
+            request: tx.objectStore(storeFor(logicalKey)).get(logicalKey) }))
+            .concat(ENTITY_STORES.map(store => ({ store, request: tx.objectStore(store).getAll() })));
+        let remaining = reads.length;
+        for (const read of reads) {
+            read.request.onerror = () => fail(read.request.error || validation('同步快照读取失败'));
+            read.request.onsuccess = () => {
+                try {
+                    if (read.logicalKey) {
+                        const entry = lookupEntry(read.logicalKey), row = read.request.result;
+                        if (row && !validateEnvelope(entry, row.envelope)) throw corruption('Invalid sync source: ' + read.logicalKey);
+                        snapshot.documents[read.logicalKey] = row?.envelope.state === 'present' ? clone(row.envelope.data) : entry.defaultValue();
+                        snapshot.revisions[read.logicalKey] = row?.envelope.revision || 0;
+                    } else {
+                        snapshot.entities[read.store] = (read.request.result || []).map(row => {
+                            validateEntityRow(read.store, row);
+                            return clone(row);
+                        });
+                    }
+                    if (!--remaining) complete(snapshot);
+                } catch (error) { fail(error); }
+            };
+        }
+    }
+    function putSyncState(tx, previous, data, opId) {
+        const key = folderSyncModel().STATE_KEY;
+        const envelope = makeEnvelope(lookupEntry(key), data, {
+            revision: incrementCounter(previous?.envelope?.revision || 0, key), operationId: opId, normalized: true
+        });
+        tx.objectStore(SYSTEM_STORE).put({ logicalKey: key, envelope });
+    }
+    function captureFolderSync(tx, opId, relevant, complete, fail, review) {
+        const model = folderSyncModel();
+        if (!model || !relevant) { complete(); return; }
+        const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
+        request.onerror = () => fail(request.error || validation('同步队列读取失败'));
+        request.onsuccess = () => {
+            try {
+                const row = request.result;
+                if (!row?.envelope?.data?.enabled) { complete(); return; }
+                if (!validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                if (review && model.captureWordReview(row.envelope.data, review, opId)) {
+                    putSyncState(tx, row, row.envelope.data, opId);
+                    complete(); return;
+                }
+                readSyncSnapshot(tx, snapshot => {
+                    try {
+                        const state = model.capture(row.envelope.data, snapshot, opId);
+                        putSyncState(tx, row, state, opId);
+                        complete();
+                    } catch (error) { fail(error instanceof AppDataError ? error : validation(error.message)); }
+                }, fail);
+            } catch (error) { fail(error); }
+        };
+    }
+
     class DataKernel {
         constructor(options = {}) {
             this.driver = null;
@@ -801,7 +938,23 @@
         async read(logicalKey, options = {}) {
             const entry = lookupEntry(logicalKey); const envelope = await this.getEnvelope(logicalKey);
             const data = !envelope || envelope.state === 'cleared' ? entry.defaultValue() : envelope.data;
-            return options.withMeta ? { data: clone(data), envelope: envelope ? clone(envelope) : null } : clone(data);
+            // Each IndexedDB request owns its result. Only the metadata view needs
+            // a separate data copy so editing it cannot mutate envelope.data.
+            return options.withMeta ? { data: clone(data), envelope } : data;
+        }
+        async readDocuments(logicalKeys) {
+            this._assertReady();
+            const keys = [...new Set(logicalKeys)];
+            if (!keys.length) return {};
+            try {
+                const rows = await this.driver.readEnvelopes(keys);
+                return Object.fromEntries(keys.map((key) => {
+                    const entry = lookupEntry(key);
+                    const envelope = rows[key];
+                    if (envelope && !validateEnvelope(entry, envelope)) throw corruption(`Invalid envelope: ${key}`, { logicalKey: key });
+                    return [key, envelope?.state === 'present' ? envelope.data : entry.defaultValue()];
+                }));
+            } catch (error) { if (error instanceof AppDataError) throw error; throw this._latch(error); }
         }
         async getEntityRevisionEpochs() {
             const envelope = await this.getEnvelope(ENTITY_REVISION_LOGICAL_KEY);
@@ -831,7 +984,8 @@
             const prepared = changes.map((change, index) => {
                 if (!change || typeof change !== 'object' || Array.isArray(change)) throw validation(`Invalid mutation change at index ${index}`);
                 const logicalKey = String(change.logicalKey || ''); const entry = lookupEntry(logicalKey);
-                if (logicalKey === 'system.operationJournal' || logicalKey === 'system.readingViewToken' || logicalKey === ENTITY_REVISION_LOGICAL_KEY) {
+                if (logicalKey === 'system.operationJournal' || logicalKey === 'system.readingViewToken'
+                    || logicalKey === ENTITY_REVISION_LOGICAL_KEY || logicalKey === folderSyncModel()?.STATE_KEY) {
                     throw validation(`${logicalKey} is managed by DataKernel`);
                 }
                 if (seen.has(logicalKey)) throw validation(`Duplicate mutation key: ${logicalKey}`); seen.add(logicalKey);
@@ -844,20 +998,52 @@
             });
             const warnings = options.warnings === undefined ? [] : canonicalizeJson(options.warnings, '$.warnings');
             if (!Array.isArray(warnings) || warnings.some((item) => typeof item !== 'string')) throw validation('warnings must be an array of strings');
-            const fingerprint = requestFingerprint(options, {
+            const revisionChecks = Object.entries(options.expectedDocumentRevisions || {}).map(([logicalKey, revision]) => ({
+                logicalKey, expected: expectedRevision(revision, logicalKey)
+            }));
+            const journal = options.journal !== false;
+            if (!journal && (prepared.length !== 1 || prepared[0].logicalKey !== 'vocab.studySessions'
+                || prepared[0].expectedRevision === null || options.uncommittedPractice)) {
+                throw validation('Only a guarded vocabulary checkpoint can skip the operation journal');
+            }
+            const fingerprint = journal ? requestFingerprint(options, {
                 changes: prepared.map((item) => ({ logicalKey: item.logicalKey, state: item.state, data: item.data, expectedRevision: item.expectedRevision })),
+                ...(revisionChecks.length ? { revisionChecks } : {}),
                 warnings
-            }, warnings);
-            return { operationId: opId, changes: prepared, pending: [], warnings, fingerprint, stores: Array.from(new Set([SYSTEM_STORE].concat(prepared.map((item) => storeFor(item.logicalKey))))) };
+            }, warnings) : null;
+            const captureSync = prepared.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey));
+            const stores = Array.from(new Set([SYSTEM_STORE].concat([...prepared, ...revisionChecks].map(item => storeFor(item.logicalKey)))));
+            return { operationId: opId, changes: prepared, revisionChecks, pending: [], warnings, fingerprint, journal, captureSync, stores: syncStores(stores, captureSync) };
+        }
+        async getPracticeCommitState(recordId, opId) {
+            this._assertReady();
+            if (!String(recordId || '').trim()) throw validation('Commit reconciliation requires recordId');
+            return this.driver.readPracticeCommit(String(recordId), operationId(opId));
         }
         async mutate(changes, options = {}) {
             this._assertReady(); const spec = this._documentSpec(changes, options);
+            const guard = options.uncommittedPractice;
+            if (guard) {
+                if (!String(guard.recordId || '').trim()) throw validation('Commit fence requires recordId');
+                operationId(guard.operationId);
+                spec.fingerprint = checksum({ fingerprint: spec.fingerprint, uncommittedPractice: guard });
+                spec.stores = Array.from(new Set([...spec.stores, ...ENTITY_STORES]));
+            }
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
-                    const replay = journalResult(journal, spec); if (replay) { done(replay); return; }
+                    const replay = spec.journal ? journalResult(journal, spec) : null; if (replay) { done(replay); return; }
+                    const applyChanges = () => {
                     const reads = spec.changes.map((change) => ({ change, request: tx.objectStore(storeFor(change.logicalKey)).get(change.logicalKey) }));
-                    let remaining = reads.length;
+                    const checks = spec.revisionChecks.map(({ logicalKey, expected }) => ({
+                        logicalKey, expected, request: tx.objectStore(storeFor(logicalKey)).get(logicalKey)
+                    }));
+                    let remaining = reads.length + checks.length;
                     const finish = () => {
+                        for (const { logicalKey, expected, request } of checks) {
+                            if ((request.result?.envelope.revision ?? 0) !== expected) {
+                                throw new AppDataError('CONFLICT', `Revision conflict for ${logicalKey}`);
+                            }
+                        }
                         const revisions = {};
                         for (const item of reads) {
                             const current = item.request.result ? item.request.result.envelope : null;
@@ -874,11 +1060,20 @@
                         }
                         invalidateReadingView(tx, spec.changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, spec.warnings, []);
-                        putJournal(tx, journalRow, journal, spec, receipt);
-                        done(receipt);
+                        if (spec.journal) putJournal(tx, journalRow, journal, spec, receipt);
+                        captureFolderSync(tx, spec.operationId, spec.captureSync, () => done(receipt), fail, options.folderSyncReview);
                     };
                     if (!remaining) { finish(); return; }
-                    for (const item of reads) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    for (const item of [...reads, ...checks]) { item.request.onerror = () => fail(item.request.error || new Error('Mutation read failed')); item.request.onsuccess = () => { remaining -= 1; if (!remaining) { try { finish(); } catch (error) { fail(error); } } }; }
+                    };
+                    if (!guard) { applyChanges(); return; }
+                    readPracticeCommit(tx, String(guard.recordId), guard.operationId, state => {
+                        if (state.operation !== 'not-committed') {
+                            fail(new AppDataError('CONFLICT', 'Practice completion changed during recovery'));
+                        } else {
+                            try { applyChanges(); } catch (error) { fail(error); }
+                        }
+                    }, fail);
                 } }));
                 const targets = spec.changes.filter((change) => change.entry.owner !== 'backups' && (change.entry.classification === 'authoritative' || change.entry.classification === 'preference')).map((change) => ({ logicalKey: change.logicalKey, state: change.state, owner: change.entry.owner, classification: change.entry.classification }));
                 this._notifyCommitted(targets, receipt); return receipt;
@@ -983,7 +1178,7 @@
                 pending: [],
                 fingerprint: requestFingerprint(options, { operations: items,
                     ...(documents.length ? { documents: documents.map(({ entry, ...item }) => item) } : {}), warnings }, warnings),
-                stores: Array.from(new Set([SYSTEM_STORE].concat(items.map((item) => item.store), documents.map(item => storeFor(item.logicalKey)))))
+                stores: syncStores(Array.from(new Set([SYSTEM_STORE].concat(items.map((item) => item.store), documents.map(item => storeFor(item.logicalKey))))))
             };
             try {
                 const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, journalRow, journal, done, fail) => {
@@ -1067,7 +1262,7 @@
                             invalidateReadingView(tx, documents, spec.operationId);
                             const receipt = receiptFor(spec.operationId, revisions, warnings, []);
                             putJournal(tx, journalRow, journal, spec, receipt);
-                            done(receipt);
+                            captureFolderSync(tx, spec.operationId, true, () => done(receipt), fail);
                         };
                         for (const read of reads.concat(documentReads)) {
                             read.request.onerror = () => fail(read.request.error || new Error('Entity mutation read failed'));
@@ -1298,7 +1493,9 @@
                         invalidateReadingView(tx, changes, spec.operationId);
                         const receipt = receiptFor(spec.operationId, revisions, warnings, []);
                         putJournal(tx, journalRow, resetJournal ? {} : journal, spec, receipt);
-                        done(receipt);
+                        captureFolderSync(tx, spec.operationId, Object.keys(entityRows).length > 0
+                            || changes.some(change => folderSyncModel()?.DOCUMENT_KEYS.includes(change.logicalKey)),
+                            () => done(receipt), fail);
                     };
                     let remaining = reads.length;
                     for (const read of reads) {
@@ -1314,6 +1511,137 @@
                 return receipt;
             }
             catch (error) { if (error instanceof AppDataError && (error.code === 'VALIDATION' || error.code === 'CONFLICT' || error.code === 'CORRUPT_RECORD')) throw error; throw this._latch(error); }
+        }
+        async folderSyncAction(action, input = {}, project = null) {
+            this._assertReady();
+            const model = folderSyncModel();
+            if (!model) throw validation('同步模块未加载，请更新所有网页文件');
+            if (['status', 'pending', 'known'].includes(action)) {
+                const state = await this.read(model.STATE_KEY);
+                if (action === 'status') return { result: model.status(state) };
+                if (state.version) model.assertState(state);
+                return { result: action === 'pending' ? (state.pending || []) : (state.seen || {}) };
+            }
+            const command = canonicalizeJson(input);
+            const opId = randomId('folder-sync-' + action);
+            const stateOnly = action === 'ack' || action === 'disconnect';
+            const spec = { operationId: opId, stores: stateOnly ? [SYSTEM_STORE] : STORE_NAMES.slice(),
+                resetAllowed: action === 'ack' || action === 'receive' };
+            const targets = [];
+            let result;
+            const receipt = await this.driver.atomic(Object.assign(spec, { apply: (tx, _journalRow, _journal, done, fail) => {
+                const reject = error => fail(error instanceof AppDataError ? error : validation(error.message || String(error)));
+                const request = tx.objectStore(SYSTEM_STORE).get(model.STATE_KEY);
+                request.onerror = () => reject(request.error || validation('同步状态读取失败'));
+                request.onsuccess = () => {
+                    try {
+                        const row = request.result;
+                        if (row && !validateEnvelope(lookupEntry(model.STATE_KEY), row.envelope)) throw corruption('Invalid folder sync state');
+                        let state = clone(row?.envelope?.data || {});
+                        function finish(revisions = {}) {
+                            putSyncState(tx, row, state, opId);
+                            result = model.status(state);
+                            done(receiptFor(opId, revisions, [], []));
+                        }
+                        if (stateOnly) {
+                            model.assertState(state);
+                            if (action === 'disconnect') state.enabled = false;
+                            else {
+                                const ids = new Set(command.ids || []);
+                                state.pending = state.pending.filter(item => !ids.has(item.id));
+                            }
+                            finish(); return;
+                        }
+                        readSyncSnapshot(tx, original => {
+                            try {
+                                let apply = false;
+                                if (action === 'connect') {
+                                    if (state.enabled && state.spaceId !== command.spaceId) throw validation('请先断开当前数据空间');
+                                    if (state.pending?.length && state.spaceId !== command.spaceId) {
+                                        throw validation('原空间仍有未写入的学习记录，请重新连接原文件夹并先同步');
+                                    }
+                                    if (state.spaceId !== command.spaceId || !state.version) state = model.newState(command.spaceId, command.preferences === true);
+                                    state.enabled = true;
+                                    model.capture(state, original, opId);
+                                } else {
+                                    model.assertState(state);
+                                    if (action === 'preferences') {
+                                        state.preferences = command.enabled === true;
+                                        model.capture(state, original, opId);
+                                        apply = state.preferences;
+                                    } else {
+                                        if (!state.enabled) throw validation('同步已暂停');
+                                        // Reconcile any local write before observing incoming versions.
+                                        model.capture(state, original, opId);
+                                        if (action === 'receive') {
+                                            const received = model.receive(state, command.operation);
+                                            apply = !received.duplicate && !received.blocked;
+                                        }
+                                        else if (action === 'approveDelete') {
+                                            const operation = state.blocked?.[command.id];
+                                            if (!operation) throw validation('批量删除请求已变化，请刷新');
+                                            model.receive(state, operation, true); apply = true;
+                                        }
+                                        else if (action === 'resolve') { model.resolve(state, command.key, command.headId); apply = true; }
+                                        else throw validation('未知同步操作');
+                                    }
+                                }
+                                const revisions = {};
+                                if (apply) {
+                                    let next = model.toSnapshot(state, original);
+                                    if (project) next = project(next, original, opId);
+                                    const docs = [];
+                                    for (const [key, data] of Object.entries(next.documents)) {
+                                        if (model.equal(data, original.documents[key])) continue;
+                                        const entry = lookupEntry(key), normalized = canonicalizeJson(entry.normalize(data));
+                                        if (!entry.validate(normalized)) throw validation('同步文档格式无效：' + key);
+                                        const envelope = makeEnvelope(entry, normalized, { revision: incrementCounter(original.revisions[key] || 0, key), operationId: opId, normalized: true });
+                                        tx.objectStore(storeFor(key)).put({ logicalKey: key, envelope: canonicalizeJson(envelope) });
+                                        revisions[key] = envelope.revision; docs.push({ logicalKey: key });
+                                        targets.push({ logicalKey: key, owner: entry.owner, classification: entry.classification });
+                                    }
+                                    invalidateReadingView(tx, docs, opId);
+                                    const revisionRequest = tx.objectStore(SYSTEM_STORE).get(ENTITY_REVISION_LOGICAL_KEY);
+                                    revisionRequest.onerror = () => reject(revisionRequest.error);
+                                    revisionRequest.onsuccess = () => {
+                                        try {
+                                            const tracked = readEntityRevisionState(revisionRequest.result || null);
+                                            let changed = false;
+                                            for (const store of ENTITY_STORES) {
+                                                const previous = new Map(original.entities[store].map(item => [item.recordId, item]));
+                                                const incoming = new Map(next.entities[store].map(item => [item.recordId, item]));
+                                                let affected = false;
+                                                for (const id of new Set([...previous.keys(), ...incoming.keys()])) {
+                                                    const old = previous.get(id), value = incoming.get(id);
+                                                    if (old && value && model.equal(old.data, value.data)) continue;
+                                                    const revision = incrementCounter(trackedEntityRevision(tracked, store, id, old), store + '/' + id);
+                                                    if (!value) tx.objectStore(store).delete(id);
+                                                    else {
+                                                        assertEntityIdentity(store, id, value.data);
+                                                        tx.objectStore(store).put({ recordId: id, revision, operationId: opId, updatedAt: nowIso(),
+                                                            data: canonicalizeJson(value.data), checksum: checksum(value.data) });
+                                                    }
+                                                    trackEntityRevision(tracked, store, id, revision);
+                                                    revisions[store + '/' + id] = revision;
+                                                    targets.push({ store, recordId: id, type: value ? 'put' : 'delete' });
+                                                    affected = changed = true;
+                                                }
+                                                if (affected) bumpEntityEpoch(tracked, store);
+                                            }
+                                            if (changed) putEntityRevisionState(tx, revisionRequest.result || null, tracked, opId);
+                                            invalidateReadingView(tx, docs, opId);
+                                            model.rememberMaterialized(state, next);
+                                            finish(revisions);
+                                        } catch (error) { reject(error); }
+                                    };
+                                } else finish(revisions);
+                            } catch (error) { reject(error); }
+                        }, reject);
+                    } catch (error) { reject(error); }
+                };
+            } }));
+            if (targets.length) this._notifyCommitted(targets.concat({ logicalKey: model.STATE_KEY, syncOrigin: true }), receipt);
+            return { ...receipt, result: clone(result) };
         }
         status() { return Object.freeze({ state: this.state, backend: this.backend, failure: this.failure ? this.failure.message : null }); }
     }
