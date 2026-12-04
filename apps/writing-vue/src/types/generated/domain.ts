@@ -420,6 +420,7 @@ export interface SaveDraftCommand {
   assetId?: string | null
   contentText?: string | null
   promptSnapshot?: string | null
+  chartFacts?: string | null
   taskType?: WritingTaskType | null
   idempotencyKey: string
 }

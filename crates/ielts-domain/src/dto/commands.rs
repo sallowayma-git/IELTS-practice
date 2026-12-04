@@ -570,6 +570,8 @@ pub struct SaveDraftCommand {
     pub content_text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_snapshot: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart_facts: Option<String>,
     /// Required by the writing repository at runtime. It stays optional in
     /// the transport DTO only so older clients receive a clear validation
     /// error instead of a serde decode failure.

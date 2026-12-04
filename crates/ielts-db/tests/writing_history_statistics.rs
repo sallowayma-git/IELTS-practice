@@ -31,6 +31,7 @@ fn complete(conn: &rusqlite::Connection, id: &str, task_type: WritingTaskType, e
             asset_id: None,
             content_text: Some(essay.into()),
             prompt_snapshot: Some("Discuss both views and give your opinion.".into()),
+            chart_facts: None,
             task_type: Some(task_type),
             idempotency_key: format!("draft-{id}"),
         },

@@ -33,6 +33,7 @@ fn draft_cmd(id: &str, text: &str, key: &str) -> SaveDraftCommand {
         asset_id: None,
         content_text: Some(text.into()),
         prompt_snapshot: Some("Discuss both views.".into()),
+        chart_facts: None,
         task_type: Some(WritingTaskType::Task2),
         idempotency_key: key.into(),
     }

@@ -39,6 +39,7 @@ fn draft_command(id: &str, task_type: WritingTaskType, key: &str) -> SaveDraftCo
         asset_id: None,
         content_text: Some("A complete essay body with enough words to submit.".into()),
         prompt_snapshot: Some("Discuss both views and give your opinion.".into()),
+        chart_facts: None,
         task_type: Some(task_type),
         idempotency_key: key.into(),
     }

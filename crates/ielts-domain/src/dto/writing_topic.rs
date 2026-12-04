@@ -25,6 +25,8 @@ pub struct WritingTopicDto {
     pub title_json: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "chart_facts")]
+    pub chart_facts: Option<String>,
     #[serde(default)]
     pub is_official: bool,
     /// Derived from writing attempts; never independently written by a UI.
@@ -58,6 +60,8 @@ pub struct UpsertWritingTopicCommand {
     pub title_json: String,
     #[serde(default, skip_serializing_if = "Option::is_none", alias = "image_path")]
     pub image_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "chart_facts")]
+    pub chart_facts: Option<String>,
     /// Omitted edits preserve an existing topic's official flag. Imports may
     /// explicitly retain the flag from a legacy package.
     #[serde(

@@ -22,6 +22,7 @@ export async function saveDraft(payload) {
     assetId: payload.assetId || null,
     contentText: payload.contentText || '',
     promptSnapshot: payload.promptSnapshot || null,
+    chartFacts: payload.chartFacts || null,
     taskType,
     idempotencyKey: payload.idempotencyKey || newIdempotencyKey('draft')
   }

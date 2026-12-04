@@ -7,7 +7,7 @@ use ielts_domain::domain::WritingTaskType;
 
 use crate::settings::get_setting;
 use crate::sqlite::DbResult;
-use crate::writing::active_writing_prompt;
+use super::prompts::{load_active_writing_prompt, migrate_legacy_writing_prompts};
 
 /// The Settings product facade writes user preferences to `app`.
 /// `model` is read-only compatibility for pre-cutover databases.
@@ -61,7 +61,20 @@ pub fn resolve_writing_eval_policy(
     conn: &Connection,
     task_type: Option<WritingTaskType>,
 ) -> DbResult<ResolvedWritingEvalPolicy> {
-    let prompt = resolve_active_prompt(conn, task_type)?;
+    if task_type.is_some() {
+        migrate_legacy_writing_prompts(conn)?;
+    }
+    load_writing_eval_policy(conn, task_type)
+}
+
+pub(super) fn load_writing_eval_policy(
+    conn: &Connection,
+    task_type: Option<WritingTaskType>,
+) -> DbResult<ResolvedWritingEvalPolicy> {
+    let prompt = task_type
+        .map(|task_type| load_active_writing_prompt(conn, task_type))
+        .transpose()?
+        .flatten();
     let temperature = resolve_temperature(conn, task_type)?;
     let (system_prompt, prompt_id, prompt_version) = match prompt {
         Some(p) => (p.body, Some(p.id), p.version),
@@ -77,20 +90,6 @@ pub fn resolve_writing_eval_policy(
         prompt_id,
         prompt_version,
     })
-}
-
-fn resolve_active_prompt(
-    conn: &Connection,
-    task_type: Option<WritingTaskType>,
-) -> DbResult<Option<ielts_domain::dto::WritingPromptDto>> {
-    // A custom evaluation prompt is task-specific policy.  If the caller has no
-    // task type, there is no safe way to select one, so use the built-in schema
-    // instruction instead of arbitrarily applying a Task 1/2 prompt.
-    let Some(task_type) = task_type else {
-        return Ok(None);
-    };
-
-    active_writing_prompt(conn, task_type)
 }
 
 fn resolve_temperature(conn: &Connection, task_type: Option<WritingTaskType>) -> DbResult<f32> {

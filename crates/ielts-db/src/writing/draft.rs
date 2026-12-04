@@ -11,6 +11,8 @@ use uuid::Uuid;
 use crate::attempts::{parse_writing_task_type, upsert_attempt, writing_task_type_str};
 use crate::sqlite::{DbError, DbResult};
 
+use super::topics::normalize_chart_facts;
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WritingDraft {
@@ -24,6 +26,8 @@ pub struct WritingDraft {
     pub mode: Option<AttemptMode>,
     pub content_text: String,
     pub prompt_snapshot: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart_facts: Option<String>,
     pub task_type: Option<WritingTaskType>,
     pub word_count: u32,
     pub idempotency_key: Option<String>,
@@ -48,6 +52,9 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
         DbError::Validation("writing drafts require an explicit task_type (task1 or task2)".into())
     })?;
     validate_topic_task_type(conn, cmd.asset_id.as_deref(), task_type)?;
+    let chart_facts = normalize_chart_facts(cmd.chart_facts.as_deref())?;
+    let chart_facts =
+        chart_facts.filter(|_| task_type == WritingTaskType::Task1 && cmd.asset_id.is_none());
 
     // Take the write lock before inspecting an existing attempt.  A stale
     // autosave must either see the newer terminal state and fail, or lose the
@@ -86,6 +93,7 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
         annotations: vec![],
     };
     upsert_attempt(&tx, &attempt)?;
+    set_chart_facts_snapshot(&tx, &cmd.attempt_id, chart_facts.as_deref())?;
 
     tx.execute(
         "INSERT INTO writing_drafts (
@@ -127,6 +135,7 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
         mode: Some(cmd.mode),
         content_text: content,
         prompt_snapshot: cmd.prompt_snapshot.clone(),
+        chart_facts,
         task_type: Some(task_type),
         word_count,
         idempotency_key: Some(cmd.idempotency_key.clone()),
@@ -137,7 +146,8 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
 pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingDraft>> {
     let mut stmt = conn.prepare(
         "SELECT d.attempt_id, a.asset_id, a.mode, d.content_text, d.prompt_snapshot,
-                a.task_type, d.task_type, d.word_count, d.idempotency_key, d.updated_at
+                a.task_type, d.task_type, d.word_count, d.idempotency_key, d.updated_at,
+                a.chart_facts_snapshot
          FROM writing_drafts d
          LEFT JOIN attempts a ON a.id = d.attempt_id
          WHERE d.attempt_id = ?1",
@@ -155,6 +165,7 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
                 .map(parse_attempt_mode),
             content_text: row.get(3)?,
             prompt_snapshot: row.get(4)?,
+            chart_facts: row.get(10)?,
             task_type: parse_writing_task_type(persisted_task_type)
                 .or_else(|| parse_writing_task_type(legacy_task_type)),
             word_count: row.get::<_, i64>(7)? as u32,
@@ -252,6 +263,7 @@ pub fn clone_writing_draft(
         annotations: vec![],
     };
     upsert_attempt(&tx, &attempt)?;
+    set_chart_facts_snapshot(&tx, &attempt_id, source_draft.chart_facts.as_deref())?;
     tx.execute(
         "INSERT INTO writing_drafts (
             attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
@@ -285,6 +297,7 @@ pub fn clone_writing_draft(
         mode: Some(mode),
         content_text: source_draft.content_text,
         prompt_snapshot: source_draft.prompt_snapshot,
+        chart_facts: source_draft.chart_facts,
         task_type: Some(task_type),
         word_count: source_draft.word_count,
         idempotency_key: Some(cmd.idempotency_key.clone()),
@@ -441,6 +454,7 @@ pub fn submit_writing_attempt(
         return Err(DbError::Validation("cannot submit empty essay".into()));
     }
 
+    snapshot_chart_facts(&tx, &draft, draft.task_type)?;
     let mut attempt = load_attempt_minimal(&tx, &cmd.attempt_id)?;
     attempt.status = AttemptStatus::Submitted;
     attempt.submitted_at = Some(now.clone());
@@ -463,6 +477,38 @@ pub fn submit_writing_attempt(
     tx.commit()?;
 
     Ok(attempt)
+}
+
+/// Resolve a linked topic once, when the attempt first stops being editable.
+pub(super) fn snapshot_chart_facts(
+    conn: &Connection,
+    draft: &WritingDraft,
+    task_type: Option<WritingTaskType>,
+) -> DbResult<Option<String>> {
+    if task_type != Some(WritingTaskType::Task1) {
+        return Ok(None);
+    }
+    let Some(asset_id) = draft.asset_id.as_deref() else {
+        return Ok(draft.chart_facts.clone());
+    };
+    let facts = conn
+        .query_row(
+            "SELECT chart_facts FROM writing_topics WHERE asset_id = ?1 AND task_type = 'task1'",
+            [asset_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten();
+    set_chart_facts_snapshot(conn, &draft.attempt_id, facts.as_deref())?;
+    Ok(facts)
+}
+
+fn set_chart_facts_snapshot(conn: &Connection, attempt_id: &str, facts: Option<&str>) -> DbResult<()> {
+    conn.execute(
+        "UPDATE attempts SET chart_facts_snapshot = ?1 WHERE id = ?2",
+        params![facts, attempt_id],
+    )?;
+    Ok(())
 }
 
 #[derive(Debug)]
