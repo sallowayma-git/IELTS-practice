@@ -71,7 +71,7 @@ def wait_text(driver, text, selector="body"):
 
 def restore_fixture(driver, expect_due=True):
     click(driver, 'button[aria-controls="vocabulary-settings-dialog"]', "设置")
-    click(driver, "#vocabulary-settings-dialog[open] button", "词库管理")
+    click(driver, "#vocabulary-settings-dialog[open] button", "导入词表")
     selector = 'input[type="file"][aria-label="恢复学习进度"]'
     wait_for_value(driver, """
         const input = document.querySelector(arguments[0]);
@@ -94,10 +94,13 @@ def restore_fixture(driver, expect_due=True):
         """, [selector, FIXTURE.read_text(encoding="utf-8"), FIXTURE.name])
     wait_text(driver, "同时恢复 2 篇阅读来源", "dialog[open]")
     click(driver, "dialog[open] button", "确认恢复")
+    click(driver, 'button[aria-controls="vocabulary-settings-dialog"]', "设置")
+    click(driver, "#vocabulary-settings-dialog[open] button", "切换词表")
     wait_for_value(driver, """
         const list = document.querySelector('select[aria-label="切换学习词库"]');
         return list?.value === "custom" && !list.disabled;
     """, label="restored custom study list")
+    click(driver, "#vocabulary-settings-dialog[open] button", "关闭")
     if expect_due:
         wait_text(driver, "embassy", ".vocab-session__term")
 
@@ -137,7 +140,7 @@ def read_restore(folder, completed_imports, verify_original_custom=True):
 
 def check_shelf(driver, folder):
     click(driver, 'button[aria-controls="vocabulary-settings-dialog"]', "设置")
-    click(driver, "#vocabulary-settings-dialog[open] button", "词库管理")
+    click(driver, "#vocabulary-settings-dialog[open] button", "查看词表")
     click(driver, "button", "阅读生词来源")
     wait_text(driver, "1 篇旧版阅读来源待匹配。")
     wait_text(driver, "A Brief History of Tea", ".reading-shelf__article")

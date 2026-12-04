@@ -12,34 +12,17 @@
           <div v-if="!managing" class="page-header-actions">
             <button ref="settingsButton" class="btn btn-secondary" type="button" aria-haspopup="dialog"
               aria-controls="vocabulary-settings-dialog" :disabled="loading || adding || sessionPanel?.hasPendingSaves"
-              @click="settingsDialog?.showModal()">设置</button>
+              @click="openSettings">设置</button>
           </div>
         </div>
       </header>
 
       <template v-if="managing">
-        <details class="card vocabulary-settings">
-          <summary>学习计划</summary>
-          <form class="vocabulary-settings__form" @submit.prevent="saveStudyPlan">
-            <label>单独学习新词时的数量 <input v-model.number="planDraft.newLimit" class="input" type="number" min="0" max="200" required /></label>
-            <label>每轮到期复习上限 <input v-model.number="planDraft.reviewLimit" class="input" type="number" min="1" max="300" required /></label>
-            <label>掌握所需正确次数 <input v-model.number="planDraft.masteryCount" class="input" type="number" min="1" max="10" required /></label>
-            <label class="vocabulary-settings__checkbox"><input v-model="planDraft.notify" type="checkbox" /> 显示到期词提醒</label>
-            <fieldset class="vocabulary-settings__keys">
-              <legend>回忆评分快捷键</legend>
-              <label v-for="[rating, label] in shortcutNames" :key="rating">{{ label }}
-                <input v-model.trim="planDraft.shortcuts[rating]" class="input" maxlength="1" required />
-              </label>
-            </fieldset>
-            <button class="btn btn-secondary" type="submit" :disabled="planSaving">保存学习计划</button>
-            <p v-if="planNotice" class="section-meta" role="status">{{ planNotice }}</p>
-          </form>
-        </details>
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
-        <VocabularyManagementPanel :initial-list-id="studyListId" :mastery-count="globalPlan.masteryCount"
+        <VocabularyManagementPanel :initial-list-id="studyListId" :mode="managementMode" :mastery-count="globalPlan.masteryCount"
           :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" :initial-import-file="initialImportFile"
           v-model:keyword="managementKeyword" v-model:learned-only="managementLearnedOnly" v-model:status="managementStatus"
-          @close="returnToStudy" @changed="onManagementChanged" @study="studySelection" @restored="onProgressRestored" />
+          @close="returnToSettings" @changed="onManagementChanged" @study="studySelection" @restored="onProgressRestored" />
       </template>
 
       <div v-show="!managing" class="vocabulary-study" :inert="adding">
@@ -93,20 +76,46 @@
           <h2 id="vocabulary-settings-title">生词本设置</h2>
           <button class="btn btn-ghost btn-sm" type="button" @click="settingsDialog?.close()">关闭</button>
         </header>
-        <label class="field">
-          <span class="field-label">学习词库</span>
-          <select :value="requestedListId || studyListId" class="input" aria-label="切换学习词库"
-            :disabled="adding || sessionPanel?.hasPendingSaves" @change="changeStudyList">
-            <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
-          </select>
-        </label>
+        <nav v-if="!settingsSection" class="vocabulary-settings-menu" aria-label="生词本设置分类">
+          <button v-for="entry in settingsEntries" :key="entry.key" class="btn btn-secondary"
+            type="button" @click="openSettingsSection(entry.key)">{{ entry.label }}</button>
+        </nav>
+        <template v-else>
+          <button class="btn btn-ghost btn-sm" type="button" @click="settingsSection = ''">返回设置</button>
+          <section v-if="settingsSection === 'switch'" class="vocabulary-settings-section" aria-labelledby="vocabulary-switch-title">
+            <h3 id="vocabulary-switch-title">切换词表</h3>
+            <label class="field">
+              <span class="field-label">学习词库</span>
+              <select :value="requestedListId || studyListId" class="input" aria-label="切换学习词库"
+                :disabled="adding || sessionPanel?.hasPendingSaves" @change="changeStudyList">
+                <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
+              </select>
+            </label>
+          </section>
+          <section v-else-if="settingsSection === 'study'" class="vocabulary-settings-section" aria-labelledby="vocabulary-plan-title">
+            <h3 id="vocabulary-plan-title">学习计划</h3>
+            <form class="vocabulary-settings__form" @submit.prevent="saveStudyPlan">
+              <label>单独学习新词时的数量 <input v-model.number="planDraft.newLimit" class="input" type="number" min="0" max="200" required /></label>
+              <label>每轮到期复习上限 <input v-model.number="planDraft.reviewLimit" class="input" type="number" min="1" max="300" required /></label>
+              <label>掌握所需正确次数 <input v-model.number="planDraft.masteryCount" class="input" type="number" min="1" max="10" required /></label>
+              <label class="vocabulary-settings__checkbox"><input v-model="planDraft.notify" type="checkbox" /> 显示到期词提醒</label>
+              <fieldset class="vocabulary-settings__keys">
+                <legend>回忆评分快捷键</legend>
+                <label v-for="[rating, label] in shortcutNames" :key="rating">{{ label }}
+                  <input v-model.trim="planDraft.shortcuts[rating]" class="input" maxlength="1" required />
+                </label>
+              </fieldset>
+              <button class="btn btn-secondary" type="submit" :disabled="planSaving">保存学习计划</button>
+              <p v-if="planNotice" class="section-meta" role="status">{{ planNotice }}</p>
+            </form>
+          </section>
+        </template>
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
-        <footer class="vocabulary-study-dialog__actions">
+        <footer v-if="settingsSection === 'study'" class="vocabulary-study-dialog__actions">
           <button v-if="!preferNew && !finished && sessionItems.length && counts.fresh" class="btn btn-secondary" type="button"
             :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(true)">只学新词</button>
           <button v-if="preferNew && !finished && counts.due" class="btn btn-secondary" type="button"
             :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(false)">开始复习<template v-if="studyPlan.notify">（{{ counts.due }}）</template></button>
-          <button class="btn btn-secondary" type="button" :disabled="adding || sessionPanel?.hasPendingSaves" @click="openManagement">词库管理</button>
         </footer>
       </dialog>
     </Teleport>
@@ -152,6 +161,38 @@ const sessionItems = ref([])
 const sessionPanel = ref(null)
 const settingsButton = ref(null)
 const settingsDialog = ref(null)
+const settingsSection = ref('')
+const managementMode = ref('browse')
+const settingsEntries = [
+  { key: 'switch', label: '切换词表' },
+  { key: 'browse', label: '查看词表' },
+  { key: 'import', label: '导入词表' },
+  { key: 'export', label: '导出进度' },
+  { key: 'study', label: '学习设置' }
+]
+
+function openSettings() {
+  settingsSection.value = ''
+  settingsDialog.value?.showModal()
+}
+
+function openSettingsSection(section) {
+  if (['browse', 'import', 'export'].includes(section)) {
+    managementMode.value = section
+    openManagement()
+    return
+  }
+  if (section === 'study') {
+    resetPlanDraft()
+    planNotice.value = ''
+  }
+  settingsSection.value = section
+}
+
+async function returnToSettings() {
+  await returnToStudy()
+  openSettings()
+}
 const managementKeyword = ref('')
 const managementLearnedOnly = ref(false)
 const managementStatus = ref('all')
@@ -331,6 +372,7 @@ function importFromEmptyList(event) {
   const file = input.files?.[0]
   input.value = ''
   if (file) {
+    managementMode.value = 'import'
     openManagement()
     initialImportFile.value = file
   }
@@ -450,7 +492,10 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-study > :is(.vocabulary-state, p) { width: min(100%, 52rem); margin-inline: auto; }
 .vocabulary-state { display: grid; justify-items: center; text-align: center; gap: var(--anth-space-3); }
 .vocabulary-state :is(h2, p) { margin: 0; }
-.vocabulary-settings summary { cursor: pointer; font-weight: var(--anth-weight-semibold); }
+.vocabulary-settings-menu { display: grid; gap: var(--anth-space-3); }
+.vocabulary-settings-menu .btn { justify-content: flex-start; }
+.vocabulary-settings-section { display: grid; gap: var(--anth-space-3); margin-top: var(--anth-space-4); }
+.vocabulary-settings-section h3 { margin: 0; }
 .vocabulary-settings__form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--anth-space-3); margin-top: var(--anth-space-3); }
 .vocabulary-settings__form label { display: grid; gap: var(--anth-space-1); }
 .vocabulary-settings__form .input { width: 9rem; }

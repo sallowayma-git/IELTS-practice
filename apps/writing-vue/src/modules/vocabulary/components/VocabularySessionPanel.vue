@@ -30,7 +30,7 @@
           <div class="vocab-session__word">
             <div class="vocab-session__wordline">
               <p class="vocab-session__term heading-serif" lang="en">{{ current.term }}</p>
-              <WordPronunciation :key="current.id" :term="current.term" :autoplay="active" />
+              <WordPronunciation :key="current.id" :term="current.term" />
             </div>
             <p v-if="phonetic(current) || current.partOfSpeech" class="vocab-session__meta">
               <span v-if="phonetic(current)"><span class="sr-only">音标</span>/{{ phonetic(current) }}/</span>
