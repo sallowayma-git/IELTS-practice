@@ -238,6 +238,18 @@
             </div>
 
             <div v-if="editorForm.type === 'task1'" class="field">
+              <label for="topic-editor-chart-facts">图表数据</label>
+              <textarea
+                id="topic-editor-chart-facts"
+                v-model="editorForm.chartFacts"
+                class="textarea"
+                rows="4"
+                maxlength="2000"
+                placeholder="用英文逐行填写图表中的数字和趋势"
+              ></textarea>
+            </div>
+
+            <div v-if="editorForm.type === 'task1'" class="field">
               <span class="field-label" id="topic-editor-image-label">题目图片</span>
               <div
                 class="image-uploader"
@@ -379,6 +391,7 @@ const editorForm = ref({
   title: '',
   imageFile: null,
   imagePreview: null,
+  chartFacts: '',
   imageRemoved: false
 })
 const editorError = ref('')
@@ -524,6 +537,7 @@ function openEditor(topic = null) {
       title: extractTextFromTiptap(topic.title_json),
       imageFile: null,
       imagePreview: safeTopicImageUrl(topic.image_url || topic.image_path),
+      chartFacts: topic.chart_facts || '',
       imageRemoved: false
     }
   } else {
@@ -534,6 +548,7 @@ function openEditor(topic = null) {
       title: '',
       imageFile: null,
       imagePreview: null,
+      chartFacts: '',
       imageRemoved: false
     }
   }
@@ -570,7 +585,8 @@ async function saveTopic() {
           content: [{ type: 'text', text: editorForm.value.title }]
         }]
       }),
-      image_path: imagePath
+      image_path: imagePath,
+      chart_facts: editorForm.value.type === 'task1' ? editorForm.value.chartFacts : null
     }
 
     if (editingTopic.value) {

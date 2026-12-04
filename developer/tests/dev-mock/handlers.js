@@ -32,6 +32,14 @@ function bare(payload) {
   return { __bareInvoke: true, payload }
 }
 
+function writingChartFacts(value) {
+  if (value == null) return null
+  if (typeof value !== 'string' || Array.from(value).length > 2000) {
+    throw fail('writing.validation', 'chart facts must contain at most 2000 characters')
+  }
+  return value.trim() || null
+}
+
 const clone = (value) => JSON.parse(JSON.stringify(value ?? null))
 const idFrom = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 const dateOf = (iso) => String(iso || '').slice(0, 10)
@@ -801,16 +809,17 @@ export function createHandlers(state, host) {
       const now = new Date().toISOString()
       const existing = cmd.id ? state.topics.find((topic) => topic.id === cmd.id) : null
       const image = cmd.imagePath || null
+      const chartFacts = writingChartFacts(cmd.chartFacts)
       if (existing) {
         Object.assign(existing, {
           taskType: cmd.taskType, category: cmd.category, difficulty: cmd.difficulty, titleJson: cmd.titleJson,
-          imagePath: image, isOfficial: cmd.isOfficial ?? existing.isOfficial, updatedAt: now,
+          imagePath: image, chartFacts, isOfficial: cmd.isOfficial ?? existing.isOfficial, updatedAt: now,
         })
         return clone(existing)
       }
       const created = {
         id: cmd.id || idFrom('topic'), taskType: cmd.taskType, category: cmd.category, difficulty: cmd.difficulty,
-        titleJson: cmd.titleJson, imagePath: image, isOfficial: Boolean(cmd.isOfficial), usageCount: 0, createdAt: now, updatedAt: now,
+        titleJson: cmd.titleJson, imagePath: image, chartFacts, isOfficial: Boolean(cmd.isOfficial), usageCount: 0, createdAt: now, updatedAt: now,
       }
       state.topics.unshift(created)
       return clone(created)
@@ -822,9 +831,12 @@ export function createHandlers(state, host) {
     },
     writing_topic_import: ({ cmd }) => {
       let created = 0
-      for (const topic of cmd?.topics || []) {
+      const topics = (cmd?.topics || []).map((topic) => ({
+        ...topic, chartFacts: writingChartFacts(topic.chartFacts),
+      }))
+      for (const topic of topics) {
         const now = new Date().toISOString()
-        state.topics.unshift({ id: topic.id || idFrom('topic'), taskType: topic.taskType, category: topic.category, difficulty: topic.difficulty, titleJson: topic.titleJson, imagePath: topic.imagePath || null, isOfficial: false, usageCount: 0, createdAt: now, updatedAt: now })
+        state.topics.unshift({ id: topic.id || idFrom('topic'), taskType: topic.taskType, category: topic.category, difficulty: topic.difficulty, titleJson: topic.titleJson, imagePath: topic.imagePath || null, chartFacts: topic.chartFacts, isOfficial: false, usageCount: 0, createdAt: now, updatedAt: now })
         created += 1
       }
       return { created, updated: 0 }
@@ -864,7 +876,15 @@ export function createHandlers(state, host) {
       return state.prompts.length < before
     },
     writing_save_draft: ({ cmd }) => {
-      const draft = { attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null, contentText: cmd.contentText || '', promptSnapshot: cmd.promptSnapshot ?? null, taskType: cmd.taskType ?? null, wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length, updatedAt: new Date().toISOString() }
+      const chartFacts = writingChartFacts(cmd.chartFacts)
+      const draft = {
+        attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null,
+        contentText: cmd.contentText || '', promptSnapshot: cmd.promptSnapshot ?? null,
+        chartFacts: cmd.taskType === 'task1' && !cmd.assetId ? chartFacts : null,
+        taskType: cmd.taskType ?? null,
+        wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length,
+        updatedAt: new Date().toISOString(),
+      }
       state.writing.drafts[cmd.attemptId] = draft
       return clone(draft)
     },
@@ -872,16 +892,27 @@ export function createHandlers(state, host) {
     writing_clone_draft: ({ cmd }) => {
       const source = ownOf(state.writing.drafts, cmd.sourceAttemptId)
       if (!source) throw fail('writing.draft_not_found', 'draft not found')
-      const attemptId = idFrom('writing')
+      const attemptId = idFrom('attempt')
       const copy = { ...source, attemptId, updatedAt: new Date().toISOString() }
       state.writing.drafts[attemptId] = copy
       return clone(copy)
     },
     writing_submit_attempt: ({ cmd }) => {
       const draft = ownOf(state.writing.drafts, cmd.attemptId) || { contentText: '', promptSnapshot: null, mode: 'freeform' }
-      const submittedAt = new Date().toISOString()
-      state.writing.attempts[cmd.attemptId] = { attemptId: cmd.attemptId, submittedAt, mode: draft.mode, promptSnapshot: draft.promptSnapshot, taskType: draft.taskType }
-      return { id: cmd.attemptId, attemptId: cmd.attemptId, status: 'submitted', submittedAt, contentText: draft.contentText }
+      const existing = ownOf(state.writing.attempts, cmd.attemptId)
+      if (existing) return clone(existing)
+      const topic = state.topics.find((row) => row.id === draft.assetId)
+      const chartFactsSnapshot = draft.taskType === 'task1'
+        ? (draft.assetId ? topic?.chartFacts : draft.chartFacts) ?? null
+        : null
+      draft.chartFacts = chartFactsSnapshot
+      const attempt = {
+        id: cmd.attemptId, attemptId: cmd.attemptId, status: 'submitted', submittedAt: new Date().toISOString(),
+        mode: draft.mode, promptSnapshot: draft.promptSnapshot, contentText: draft.contentText,
+        taskType: draft.taskType, chartFactsSnapshot,
+      }
+      state.writing.attempts[cmd.attemptId] = attempt
+      return clone(attempt)
     },
     writing_start_evaluation: ({ cmd, onEvent }) => {
       const evaluationId = `eval-${cmd.attemptId}-${Date.now().toString(36)}`

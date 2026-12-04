@@ -35,6 +35,7 @@ fn a_retry_beats_the_original_call_that_finishes_after_it() {
         asset_id: None,
         content_text: Some("A retry must win over a late provider response. ".repeat(40)),
         prompt_snapshot: Some("Discuss both views.".into()),
+        chart_facts: None,
         task_type: Some(WritingTaskType::Task2),
         idempotency_key: "draft".into(),
     };
@@ -97,6 +98,7 @@ fn a_late_original_in_the_next_week_is_not_that_week_s_essay() {
         asset_id: None,
         content_text: Some("A retry must win across a weekly boundary as well. ".repeat(40)),
         prompt_snapshot: Some("Discuss both views.".into()),
+        chart_facts: None,
         task_type: Some(WritingTaskType::Task2),
         idempotency_key: "draft".into(),
     };

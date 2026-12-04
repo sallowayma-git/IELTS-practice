@@ -240,6 +240,7 @@ fn make_topic(
         difficulty: 3,
         title_json,
         image_path: image.map(str::to_owned),
+        chart_facts: None,
         is_official: Some(false),
     })
 }

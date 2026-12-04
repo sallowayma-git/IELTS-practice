@@ -328,6 +328,7 @@ export const evaluate = {
           : payload.assetId || null,
       contentText: content,
       promptSnapshot,
+      chartFacts: payload.chart_facts ?? payload.chartFacts ?? null,
       taskType,
       idempotencyKey: newIdempotencyKey('draft')
     })

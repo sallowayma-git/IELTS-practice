@@ -38,12 +38,15 @@ const DISAGREEMENT_BANDS: f64 = 1.0;
 const SCORING_CONTRACT: &str = r#"Output contract (overrides any format instructions above):
 Return one JSON object only, no markdown fence, with keys in this order so evidence comes before bands:
 {"diagnosis":{"task":{"task_fulfillment":""},"rationale":{"task_achievement":"","coherence_cohesion":"","lexical_resource":"","grammatical_range":""}},
- "checks":{"relevance":"on_topic","memorised":false,"overviewPresent":true,"unaddressedParts":"none"},
+ "checks":{"relevance":"on_topic","memorised":false,"overviewPresent":true,"unaddressedParts":"none","dataAccuracy":"unknown"},
  "score":{"taskResponse":0,"coherence":0,"lexical":0,"grammar":0}}
 Rules:
 - checks records observations only; the application turns them into official band ceilings, so report them honestly and do not lower bands for them yourself. relevance is on_topic, barely_related or unrelated. memorised is true only when large stretches are memorised or lifted from the prompt. overviewPresent applies to Task 1 (false when there is no attempt at an overview). unaddressedParts applies to Task 2: none, some (a main part of the prompt is not addressed) or all.
+- dataAccuracy applies to Task 1: accurate, minor_errors, major_errors, or unknown. Use major_errors for multiple key figures or trends that conflict with the chart facts. Explain any minor errors in the task rationale.
 - diagnosis.task keys for Task 1: task_fulfillment, overview_quality, key_features_coverage, data_support_quality. For Task 2: task_fulfillment, prompt_response_quality, position_clarity, argument_development, conclusion_effectiveness.
-- Each rationale cites concrete evidence from the essay and names the band it supports.
+- Each rationale quotes the essay (in double quotes) for both what earns the band and what holds it back, then names the band it supports.
+- State precisely what is wrong and avoid over-diagnosis; an unclear point is not a contradiction.
+- For Task 1, judge figures only against the chart facts in the user message; if none are given, set checks.dataAccuracy to "unknown" and do not comment on data accuracy.
 - Each criterion band is a number from 0 to 9 in steps of 0.5. The overall band is computed by the application; do not return it.
 - Trust the measured facts in the user message (word count, paragraph count) instead of counting yourself.
 - Write the diagnosis in Simplified Chinese."#;
@@ -57,6 +60,7 @@ Rules:
 - paragraphIndex counts from 0 in the essay's order.
 - sentences quote the original sentence exactly; kind is one of grammar, spelling, word_choice, sentence_structure, coherence. Prefer errors that cost bands over cosmetic ones.
 - rewrites are improved versions of weak sentences or a model paragraph, in English.
+- For Task 1, judge figures only against the chart facts in the user message. If no chart facts are provided, omit comments on data accuracy.
 - Write overall, plan, summaries and issues in Simplified Chinese; keep quoted sentences, corrections and rewrites in English."#;
 
 #[derive(Debug)]
@@ -114,6 +118,11 @@ const NO_OVERVIEW: Ceiling = Ceiling {
     limit: 5.0,
     reason: "没有 overview，任务项封顶 5 分（6 分档要求有相关的 overview 尝试）",
 };
+const DATA_INACCURATE: Ceiling = Ceiling {
+    criteria: &[TASK],
+    limit: 5.0,
+    reason: "关键数据多处与图表不符，任务项封顶 5 分（5 分档：数据描述可能不准确）",
+};
 const PART_UNADDRESSED: Ceiling = Ceiling {
     criteria: &[TASK],
     limit: 5.0,
@@ -139,6 +148,7 @@ struct ScoringChecks {
     relevance: Relevance,
     memorised: bool,
     overview_present: Option<bool>,
+    data_accuracy: DataAccuracy,
     unaddressed_parts: UnaddressedParts,
 }
 
@@ -158,6 +168,16 @@ enum UnaddressedParts {
     None,
     Some,
     All,
+}
+
+#[derive(Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum DataAccuracy {
+    Accurate,
+    MinorErrors,
+    MajorErrors,
+    #[default]
+    Unknown,
 }
 
 /// Criterion bands as the model returns them; the overall band is ours.
@@ -339,7 +359,12 @@ async fn score_sample<M: LanguageModel>(
         })
         .await?;
     let facts = measure_essay(&prepared.essay, prepared.task_type);
-    parse_scoring(&response.content, prepared.task_type, &facts)
+    parse_scoring(
+        &response.content,
+        prepared.task_type,
+        &facts,
+        prepared.chart_facts.is_some(),
+    )
 }
 
 async fn review<M: LanguageModel>(
@@ -541,7 +566,7 @@ fn user_message(prepared: &PreparedEvaluation) -> String {
     } else {
         "meets the minimum"
     };
-    format!(
+    let mut message = format!(
         "Task type: {}\nTask prompt: {}\nMeasured facts: {} words (minimum {}; {length}), {} paragraphs.\n\nEssay:\n{}",
         task_label(prepared.task_type),
         prepared.prompt.as_deref().unwrap_or("not provided"),
@@ -549,7 +574,17 @@ fn user_message(prepared: &PreparedEvaluation) -> String {
         facts.minimum_words,
         facts.paragraphs,
         prepared.essay
-    )
+    );
+    if prepared.task_type == Some(WritingTaskType::Task1) {
+        match prepared.chart_facts.as_deref() {
+            Some(chart_facts) => {
+                message.push_str("\n\nChart facts (authoritative; judge data accuracy only against these):\n");
+                message.push_str(chart_facts);
+            }
+            None => message.push_str("\n\nChart facts: not provided. Do not judge data accuracy or invent figures; judge the overview only by internal consistency."),
+        }
+    }
+    message
 }
 
 fn task_label(task_type: Option<WritingTaskType>) -> &'static str {
@@ -603,6 +638,7 @@ fn parse_scoring(
     content: &str,
     task_type: Option<WritingTaskType>,
     facts: &EssayFacts,
+    has_chart_facts: bool,
 ) -> Result<ScoringSample, ProviderError> {
     let value: serde_json::Value = serde_json::from_str(strip_fence(content))
         .map_err(|error| provider_error(format!("AI evaluation JSON invalid: {error}"), false))?;
@@ -618,7 +654,7 @@ fn parse_scoring(
         .get("diagnosis")
         .cloned()
         .and_then(|diagnosis| serde_json::from_value(diagnosis).ok());
-    let checks = parse_checks(value.get("checks"), task_type)?;
+    let checks = parse_checks(value.get("checks"), task_type, has_chart_facts)?;
     let raw = score_from_bands(&bands)?;
     let ceilings = triggered_ceilings(&checks, task_type, facts);
     Ok(ScoringSample {
@@ -636,6 +672,7 @@ fn parse_scoring(
 fn parse_checks(
     value: Option<&serde_json::Value>,
     task_type: Option<WritingTaskType>,
+    has_chart_facts: bool,
 ) -> Result<ScoringChecks, ProviderError> {
     let Some(value) = value.filter(|value| !value.is_null()) else {
         return Ok(ScoringChecks::default());
@@ -665,6 +702,11 @@ fn parse_checks(
         relevance: field(object, "relevance", true)?,
         memorised: field(object, "memorised", true)?,
         overview_present: field(object, "overviewPresent", is_task1)?,
+        data_accuracy: if is_task1 && has_chart_facts {
+            field(object, "dataAccuracy", true)?
+        } else {
+            DataAccuracy::Unknown
+        },
         unaddressed_parts: field(object, "unaddressedParts", !is_task1)?,
     })
 }
@@ -690,6 +732,9 @@ fn triggered_ceilings(
         Some(WritingTaskType::Task1) => {
             if checks.overview_present == Some(false) {
                 ceilings.push(NO_OVERVIEW);
+            }
+            if checks.data_accuracy == DataAccuracy::MajorErrors {
+                ceilings.push(DATA_INACCURATE);
             }
         }
         _ => match checks.unaddressed_parts {
@@ -1132,7 +1177,7 @@ mod tests {
             paragraphs: 4,
             minimum_words: 250,
         };
-        parse_scoring(content, Some(WritingTaskType::Task2), &facts)
+        parse_scoring(content, Some(WritingTaskType::Task2), &facts, false)
     }
 
     fn score_json(tr: f64, cc: f64, lr: f64, gra: f64) -> String {
@@ -1265,6 +1310,7 @@ mod tests {
                 paragraphs: 3,
                 minimum_words: 150,
             },
+            false,
         )
         .unwrap()
     }
@@ -1379,7 +1425,7 @@ mod tests {
         let content = format!(
             r#"{{"checks":{checks},"score":{{"taskResponse":{tr},"coherence":{cc},"lexical":{lr},"grammar":{gra}}}}}"#
         );
-        parse_scoring(&content, Some(task_type), &facts)
+        parse_scoring(&content, Some(task_type), &facts, false)
     }
 
     #[test]
@@ -1581,6 +1627,8 @@ mod tests {
         assert!(requests[2].messages[1].content.contains("Final bands"));
     }
 
+    include!("../../../developer/tests/rust/writing_task1_chart_evaluation.rs");
+
     #[tokio::test]
     async fn disagreement_buys_a_third_sample() {
         let model = ScriptedModel::new(vec![
@@ -1616,6 +1664,7 @@ mod tests {
                     asset_id: None,
                     content_text: Some("The chart shows changes in public transport use. ".repeat(20)),
                     prompt_snapshot: Some("Summarise the information in the chart.".into()),
+                    chart_facts: None,
                     task_type: Some(WritingTaskType::Task1),
                     idempotency_key: "draft-evidence".into(),
                 },
@@ -1874,6 +1923,7 @@ mod tests {
             session_id: "session-1".into(),
             essay: "A sufficiently detailed IELTS essay.".into(),
             prompt: Some("Discuss both views.".into()),
+            chart_facts: None,
             task_type: None,
             system_prompt: "Return the required JSON schema.".into(),
             temperature: 0.2,

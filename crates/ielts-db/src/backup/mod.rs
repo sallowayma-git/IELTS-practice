@@ -1208,13 +1208,15 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
     }
 }
 
-/// (table, column, database schema version that added it) for migrations that
-/// only add a nullable column: 26 (submission revision), 31 (the coach
-/// thread's frozen learner profile).
+/// (table, nullable column, first database schema version requiring it in backups).
 const NULLABLE_COLUMN_ADDITIONS: &[(&str, &str, i64)] = &[
     ("attempts", "submitted_asset_fingerprint", 26),
     ("coach_threads", "learner_profile_json", 31),
     ("practice_assets", "question_kinds_json", 34),
+    ("attempts", "chart_facts_snapshot", 40),
+    // Fresh databases create the topic column in version 6. Historical backups
+    // from before the attempt snapshot schema may lack it.
+    ("writing_topics", "chart_facts", 40),
     ("reading_suites", "workflow_json", 43),
 ];
 

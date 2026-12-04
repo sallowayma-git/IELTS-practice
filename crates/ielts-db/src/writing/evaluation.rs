@@ -4,7 +4,7 @@
 //! Checkpoints after each stage. Cancel aborts executor only; inputs remain.
 //! Retries create lineage via `retry_of` without losing prior evaluation rows.
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -20,9 +20,8 @@ use crate::attempts::writing_task_type_str;
 use crate::learning_events::{append_learning_event_if_enabled, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 use crate::writing::draft::get_writing_draft;
-use crate::writing::eval_resolve::{
-    default_system_prompt, resolve_writing_eval_policy, ResolvedWritingEvalPolicy,
-};
+use crate::writing::eval_resolve::{default_system_prompt, load_writing_eval_policy};
+use crate::writing::prompts::migrate_legacy_writing_prompts_in_transaction;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +98,7 @@ pub struct PreparedEvaluation {
     pub session_id: String,
     pub essay: String,
     pub prompt: Option<String>,
+    pub chart_facts: Option<String>,
     pub task_type: Option<WritingTaskType>,
     /// Active system prompt body (Settings prompt bank or default schema instruction).
     pub system_prompt: String,
@@ -281,28 +281,31 @@ pub fn prepare_evaluation(
         return Err(DbError::Validation("idempotency_key required".into()));
     }
 
-    // Idempotent start
-    let existing_eval: Result<Option<String>, rusqlite::Error> = conn.query_row(
+    // Hold the same write lock as autosave and submit from the first read
+    // through queuing, so the prompt, essay and chart facts share one snapshot.
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let existing_eval: Option<String> = tx.query_row(
         "SELECT evaluation_id FROM attempt_idempotency
          WHERE scope = 'writing.evaluate' AND idempotency_key = ?1",
         params![cmd.idempotency_key],
         |r| r.get(0),
-    );
-    if let Ok(Some(eval_id)) = existing_eval {
-        if let Some(session) = load_session_by_evaluation(conn, &eval_id)? {
-            let evaluation = load_evaluation_result(conn, &eval_id)?.unwrap_or_else(|| {
+    ).optional()?.flatten();
+    if let Some(eval_id) = existing_eval {
+        if let Some(session) = load_session_by_evaluation(&tx, &eval_id)? {
+            let evaluation = load_evaluation_result(&tx, &eval_id)?.unwrap_or_else(|| {
                 empty_eval(
                     eval_id.clone(),
                     EvaluationStatus::Running,
                     EvaluationStage::Preparing,
                 )
             });
-            let events = list_events(conn, &eval_id, 0)?;
+            let events = list_events(&tx, &eval_id, 0)?;
             return Ok(PreparedEvaluation {
                 evaluation_id: eval_id,
                 session_id: session.id.clone(),
                 essay: String::new(),
                 prompt: None,
+                chart_facts: None,
                 task_type: None,
                 system_prompt: default_system_prompt(None),
                 temperature: 0.2,
@@ -318,7 +321,7 @@ pub fn prepare_evaluation(
         }
     }
 
-    let draft = get_writing_draft(conn, &cmd.attempt_id)?
+    let draft = get_writing_draft(&tx, &cmd.attempt_id)?
         .ok_or_else(|| DbError::Validation("draft required before evaluation".into()))?;
     if draft.content_text.trim().is_empty() {
         return Err(DbError::Validation("empty essay".into()));
@@ -326,7 +329,10 @@ pub fn prepare_evaluation(
 
     let requested_task_type = parse_task(cmd.task_type.as_deref())?;
     let task_type = reconcile_attempt_task_type(draft.task_type, requested_task_type)?;
-    let policy: ResolvedWritingEvalPolicy = resolve_writing_eval_policy(conn, task_type)?;
+    if task_type.is_some() {
+        migrate_legacy_writing_prompts_in_transaction(&tx)?;
+    }
+    let policy = load_writing_eval_policy(&tx, task_type)?;
     let now = chrono::Utc::now().to_rfc3339();
     let evaluation_id = Uuid::new_v4().to_string();
     let session_id = Uuid::new_v4().to_string();
@@ -340,10 +346,23 @@ pub fn prepare_evaluation(
     let initial_result_json = serde_json::to_string(&initial_evaluation)
         .map_err(|error| DbError::Message(error.to_string()))?;
 
-    // Create evaluation row first, then session — transactionally related.
-    let tx = conn.unchecked_transaction()?;
-
     persist_attempt_task_type(&tx, &cmd.attempt_id, task_type)?;
+    // The ordinary submit command already captured the snapshot. Direct starts
+    // can also evaluate an open draft, so capture its topic before queuing.
+    let chart_facts = if task_type == Some(WritingTaskType::Task1) {
+        let is_open: bool = tx.query_row(
+            "SELECT status IN ('draft', 'active') AND submitted_at IS NULL FROM attempts WHERE id = ?1",
+            [&cmd.attempt_id],
+            |row| row.get(0),
+        )?;
+        if is_open {
+            super::draft::snapshot_chart_facts(&tx, &draft, task_type)?
+        } else {
+            draft.chart_facts.clone()
+        }
+    } else {
+        None
+    };
 
     tx.execute(
         "INSERT INTO writing_evaluations (
@@ -433,6 +452,7 @@ pub fn prepare_evaluation(
         session_id: session_id.clone(),
         essay: draft.content_text,
         prompt: draft.prompt_snapshot,
+        chart_facts,
         task_type,
         system_prompt: policy.system_prompt,
         temperature: policy.temperature,
