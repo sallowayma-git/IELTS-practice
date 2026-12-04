@@ -163,10 +163,10 @@
     </div>
 
     <div v-if="unavailableVersion" class="runified-status is-error" role="alert" data-reading-version-unavailable>
-      <span>{{ activeSuiteSessionId ? '这套试卷使用的旧版题面已不可用，交卷已停用。已保存的原作答可在套题进度页查看。' : '这份草稿使用的旧版题面已不可用。原作答已保留，无法按新版题目评分。' }}</span>
-      <router-link v-if="activeSuiteSessionId" class="btn-text" :to="returnRoute">返回套题进度</router-link>
+      <span>{{ activeSuiteSessionId ? '这套试卷使用的旧版题面已不可用，交卷已停用。可从练习记录打开套题，查看已保存的作答。' : '这份草稿使用的旧版题面已不可用。原作答已保留，无法按新版题目评分。' }}</span>
+      <button v-if="activeSuiteSessionId" class="btn-text" type="button" @click="handleLeave">{{ returnLabel }}</button>
       <button v-else-if="!isEndlessMode && asset && !error" class="btn-text" type="button" @click="startCurrentRevision">开始新版单篇</button>
-      <router-link v-if="!activeSuiteSessionId && !isEndlessMode" class="btn-text" :to="returnRoute">返回练习库</router-link>
+      <router-link v-if="!activeSuiteSessionId && !isEndlessMode" class="btn-text" :to="{ name: 'PracticeLibrary' }">返回练习库</router-link>
       <button class="btn-text" type="button" :disabled="loading" @click="loadAsset">重新检查旧版题面</button>
     </div>
     <p v-else-if="error" class="runified-status is-error" role="alert">
@@ -857,13 +857,9 @@ const headerSummary = computed(() => {
     : (isEndlessMode.value ? '无尽练习' : (isMemorizeMode.value ? '背题模式' : '单篇练习'))
   return `${category} · ${questionCount} 题 · ${mode}`
 })
-const returnRoute = computed(() => (
-  activeSuiteSessionId.value
-    ? { name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId.value } }
-    : { name: 'PracticeLibrary' }
-))
 const historyBack = computed(() => historyReturnPath(route))
-const returnLabel = computed(() => (vocabularySourceMode.value ? '返回阅读生词' : historyBack.value ? '返回历史' : activeSuiteSessionId.value ? '返回套题进度' : '返回练习库'))
+const returnRoute = computed(() => historyBack.value || { name: 'PracticeLibrary' })
+const returnLabel = computed(() => (vocabularySourceMode.value ? '返回阅读生词' : historyBack.value ? '返回练习记录' : '返回练习库'))
 const replaySessionId = computed(() => String(props.sessionId || route.params.sessionId || '').trim())
 const reviewMode = computed(() => Boolean(vocabularySourceMode.value || replaySessionId.value || submission.value))
 watch(submission, ready => { if (ready) void loadStudyMaterial() })
