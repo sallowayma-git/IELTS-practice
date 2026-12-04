@@ -96,7 +96,9 @@ impl PreparedUpdate {
         self.file.rewind().map_err(|error| error.to_string())?;
         let mut bytes = Vec::new();
         self.file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
-        self.update.install(bytes).map_err(|error| error.to_string())
+        self.update.install(bytes).map_err(|error| {
+            format!("无法启动更新安装，已保留安装包。请稍后重试安装。{error}")
+        })
     }
 }
 

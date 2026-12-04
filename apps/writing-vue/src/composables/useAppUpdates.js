@@ -85,6 +85,7 @@ async function check() {
 async function installContent() {
   if (state.content.installing || state.app.restarting) return
   state.content.installing = true
+  state.content.results = []
   state.content.downloadedBytes = 0
   state.content.totalBytes = 0
   const onEvent = new Channel()

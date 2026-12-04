@@ -285,7 +285,7 @@ impl UpdaterBuilder {
         self
     }
 
-    /// Function to run before we run the installer and exit the app through `std::process::exit(0)` on Windows
+    /// Function to run after the installer launches successfully and before the app exits on Windows.
     pub fn on_before_exit<F: Fn() + Send + Sync + 'static>(mut self, f: F) -> Self {
         self.on_before_exit.replace(Arc::new(f));
         self
@@ -774,30 +774,27 @@ impl Update {
 
 #[cfg(windows)]
 enum WindowsUpdaterType {
-    Nsis {
-        path: PathBuf,
-        #[allow(unused)]
-        temp: Option<tempfile::TempPath>,
-    },
-    Msi {
-        path: PathBuf,
-        #[allow(unused)]
-        temp: Option<tempfile::TempPath>,
-    },
+    Nsis(PathBuf),
+    Msi(PathBuf),
 }
 
 #[cfg(windows)]
-impl WindowsUpdaterType {
-    fn nsis(path: PathBuf, temp: Option<tempfile::TempPath>) -> Self {
-        Self::Nsis { path, temp }
+fn finish_windows_install(
+    shell_result: isize,
+    installer_dir: tempfile::TempDir,
+    cleanup: impl FnOnce(),
+    exit: impl FnOnce(),
+) -> Result<()> {
+    // ShellExecuteW reports errors as values at or below 32.
+    if shell_result <= 32 {
+        return Err(Error::WindowsInstallerLaunchFailed(shell_result));
     }
 
-    fn msi(path: PathBuf, temp: Option<tempfile::TempPath>) -> Self {
-        Self::Msi {
-            path: path.wrap_in_quotes(),
-            temp,
-        }
-    }
+    // The launched installer may need its files after this process exits.
+    let _ = installer_dir.keep();
+    cleanup();
+    exit();
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -828,7 +825,10 @@ impl Update {
             Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOW},
         };
 
-        let updater_type = self.extract(bytes)?;
+        let installer_dir = tempfile::Builder::new()
+            .prefix(&format!("{}-{}-updater-", self.app_name, self.version))
+            .tempdir()?;
+        let updater_type = self.extract(bytes, installer_dir.path())?;
 
         let install_mode = self.config.install_mode();
         let current_args = &self.current_exe_args()[1..];
@@ -836,7 +836,7 @@ impl Update {
         let nsis_args;
 
         let installer_args: Vec<&OsStr> = match &updater_type {
-            WindowsUpdaterType::Nsis { .. } => {
+            WindowsUpdaterType::Nsis(_) => {
                 nsis_args = current_args
                     .iter()
                     .map(escape_nsis_current_exe_arg)
@@ -852,7 +852,7 @@ impl Update {
                     .chain(self.installer_args())
                     .collect()
             }
-            WindowsUpdaterType::Msi { path, .. } => {
+            WindowsUpdaterType::Msi(path) => {
                 let escaped_args = current_args
                     .iter()
                     .map(escape_msi_property_arg)
@@ -871,14 +871,9 @@ impl Update {
             }
         };
 
-        if let Some(on_before_exit) = self.on_before_exit.as_ref() {
-            log::debug!("running on_before_exit hook");
-            on_before_exit();
-        }
-
         let file = match &updater_type {
-            WindowsUpdaterType::Nsis { path, .. } => path.as_os_str().to_os_string(),
-            WindowsUpdaterType::Msi { .. } => std::env::var("SYSTEMROOT").as_ref().map_or_else(
+            WindowsUpdaterType::Nsis(path) => path.as_os_str().to_os_string(),
+            WindowsUpdaterType::Msi(_) => std::env::var("SYSTEMROOT").as_ref().map_or_else(
                 |_| OsString::from("msiexec.exe"),
                 |p| OsString::from(format!("{p}\\System32\\msiexec.exe")),
             ),
@@ -888,7 +883,7 @@ impl Update {
         let parameters = installer_args.join(OsStr::new(" "));
         let parameters = encode_wide(parameters);
 
-        unsafe {
+        let shell_result = unsafe {
             ShellExecuteW(
                 std::ptr::null_mut(),
                 w!("open"),
@@ -897,9 +892,19 @@ impl Update {
                 std::ptr::null(),
                 SW_SHOW,
             )
-        };
+        } as isize;
 
-        std::process::exit(0);
+        finish_windows_install(
+            shell_result,
+            installer_dir,
+            || {
+                if let Some(on_before_exit) = self.on_before_exit.as_ref() {
+                    log::debug!("running on_before_exit hook");
+                    on_before_exit();
+                }
+            },
+            || std::process::exit(0),
+        )
     }
 
     fn installer_args(&self) -> Vec<&OsStr> {
@@ -916,73 +921,48 @@ impl Update {
             .collect::<Vec<_>>()
     }
 
-    fn extract(&self, bytes: &[u8]) -> Result<WindowsUpdaterType> {
+    fn extract(&self, bytes: &[u8], installer_dir: &Path) -> Result<WindowsUpdaterType> {
         #[cfg(feature = "zip")]
         if infer::archive::is_zip(bytes) {
-            return self.extract_zip(bytes);
+            return self.extract_zip(bytes, installer_dir);
         }
 
-        self.extract_exe(bytes)
-    }
-
-    fn make_temp_dir(&self) -> Result<PathBuf> {
-        Ok(tempfile::Builder::new()
-            .prefix(&format!("{}-{}-updater-", self.app_name, self.version))
-            .tempdir()?
-            .keep())
+        self.extract_exe(bytes, installer_dir)
     }
 
     #[cfg(feature = "zip")]
-    fn extract_zip(&self, bytes: &[u8]) -> Result<WindowsUpdaterType> {
-        let temp_dir = self.make_temp_dir()?;
-
+    fn extract_zip(&self, bytes: &[u8], installer_dir: &Path) -> Result<WindowsUpdaterType> {
         let archive = Cursor::new(bytes);
         let mut extractor = zip::ZipArchive::new(archive)?;
-        extractor.extract(&temp_dir)?;
+        extractor.extract(installer_dir)?;
 
-        let paths = std::fs::read_dir(&temp_dir)?;
+        let paths = std::fs::read_dir(installer_dir)?;
         for path in paths {
             let path = path?.path();
             let ext = path.extension();
             if ext == Some(OsStr::new("exe")) {
-                return Ok(WindowsUpdaterType::nsis(path, None));
+                return Ok(WindowsUpdaterType::Nsis(path));
             } else if ext == Some(OsStr::new("msi")) {
-                return Ok(WindowsUpdaterType::msi(path, None));
+                return Ok(WindowsUpdaterType::Msi(path.wrap_in_quotes()));
             }
         }
 
         Err(crate::Error::BinaryNotFoundInArchive)
     }
 
-    fn extract_exe(&self, bytes: &[u8]) -> Result<WindowsUpdaterType> {
+    fn extract_exe(&self, bytes: &[u8], installer_dir: &Path) -> Result<WindowsUpdaterType> {
+        let name = format!("{}-{}-installer", self.app_name, self.version);
         if infer::app::is_exe(bytes) {
-            let (path, temp) = self.write_to_temp(bytes, ".exe")?;
-            Ok(WindowsUpdaterType::nsis(path, temp))
+            let path = installer_dir.join(format!("{name}.exe"));
+            std::fs::write(&path, bytes)?;
+            Ok(WindowsUpdaterType::Nsis(path))
         } else if infer::archive::is_msi(bytes) {
-            let (path, temp) = self.write_to_temp(bytes, ".msi")?;
-            Ok(WindowsUpdaterType::msi(path, temp))
+            let path = installer_dir.join(format!("{name}.msi"));
+            std::fs::write(&path, bytes)?;
+            Ok(WindowsUpdaterType::Msi(path.wrap_in_quotes()))
         } else {
             Err(crate::Error::InvalidUpdaterFormat)
         }
-    }
-
-    fn write_to_temp(
-        &self,
-        bytes: &[u8],
-        ext: &str,
-    ) -> Result<(PathBuf, Option<tempfile::TempPath>)> {
-        use std::io::Write;
-
-        let temp_dir = self.make_temp_dir()?;
-        let mut temp_file = tempfile::Builder::new()
-            .prefix(&format!("{}-{}-installer", self.app_name, self.version))
-            .suffix(ext)
-            .rand_bytes(0)
-            .tempfile_in(temp_dir)?;
-        temp_file.write_all(bytes)?;
-
-        let temp = temp_file.into_temp_path();
-        Ok((temp.to_path_buf(), Some(temp)))
     }
 }
 
@@ -1596,6 +1576,57 @@ fn escape_msi_property_arg(arg: impl AsRef<OsStr>) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[cfg(windows)]
+    fn failed_windows_launch_leaves_the_app_running() {
+        use super::{finish_windows_install, Error};
+
+        for code in [0, 5, 32] {
+            let installer_dir = tempfile::tempdir().unwrap();
+            let directory = installer_dir.path().to_path_buf();
+            std::fs::write(directory.join("installer.exe"), b"installer").unwrap();
+
+            let result = finish_windows_install(
+                code,
+                installer_dir,
+                || panic!("failed launch ran the cleanup hook"),
+                || panic!("failed launch requested process exit"),
+            );
+
+            assert!(
+                matches!(result, Err(Error::WindowsInstallerLaunchFailed(status)) if status == code)
+            );
+            assert!(!directory.exists());
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn successful_windows_launch_keeps_installer_and_cleans_up_before_exit() {
+        use super::finish_windows_install;
+        use std::cell::Cell;
+
+        let temp = tempfile::tempdir().unwrap();
+        let installer_dir = tempfile::tempdir_in(temp.path()).unwrap();
+        let installer = installer_dir.path().join("installer.exe");
+        std::fs::write(&installer, b"installer").unwrap();
+        let step = Cell::new(0);
+
+        finish_windows_install(
+            33,
+            installer_dir,
+            || step.set(1),
+            || {
+                assert_eq!(step.get(), 1);
+                assert!(installer.is_file());
+                step.set(2);
+            },
+        )
+        .unwrap();
+
+        assert_eq!(step.get(), 2);
+        assert!(installer.is_file());
+    }
 
     #[test]
     #[cfg(windows)]

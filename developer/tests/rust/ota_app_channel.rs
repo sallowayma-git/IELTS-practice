@@ -1,6 +1,11 @@
 use super::{check_installer_endpoint, select_installer, OtaState};
-use ielts_ota::{fetch::VerifiedManifest, manifest::parse_manifest};
-use std::cell::RefCell;
+use ielts_ota::{
+    fetch::{fetch_manifest, Progress, Transport},
+    manifest::parse_manifest,
+    publication_store::PublicationStore,
+    sources::SourceConfig,
+};
+use std::{cell::RefCell, sync::Arc, time::Duration};
 use tauri_plugin_updater::UpdaterExt;
 
 fn b_policy() -> AppDecision {
@@ -224,30 +229,52 @@ where
     (selection, responses_served.get())
 }
 
-fn refresh_signed_fixture(
+struct SignedFixture {
+    body: String,
+    signature: String,
+}
+
+#[async_trait::async_trait]
+impl Transport for SignedFixture {
+    async fn get(
+        &self,
+        url: &str,
+        max_bytes: u64,
+        _progress: Progress<'_>,
+    ) -> Result<Vec<u8>, String> {
+        let response = match url {
+            "https://fixtures.example.invalid/ota.json" => &self.body,
+            "https://fixtures.example.invalid/ota.json.sig" => &self.signature,
+            _ => return Err(format!("unexpected fixture URL {url}")),
+        };
+        assert!(response.len() as u64 <= max_bytes);
+        Ok(response.as_bytes().to_vec())
+    }
+}
+
+async fn refresh_signed_fixture(
     state: &OtaState,
-    sequence: u64,
-    version: &str,
-    signature: &str,
-    min_ota: &str,
+    store: &PublicationStore,
+    name: &str,
 ) -> Result<OtaStatus, String> {
-    // The network verifier has its own signed-byte tests. Model its output
-    // here to drive the same policy cache and reconciliation as the commands.
-    let manifest = parse_manifest(
-        json!({
-            "schemaVersion": 1,
-            "channel": "stable",
-            "publication": {"sequence": sequence, "updaterSha256": FIXTURE_DIGEST},
-            "app": {
-                "version": version,
-                "installerSignatures": [signature],
-                "minOtaVersion": min_ota,
-            },
-        })
-        .to_string()
-        .as_bytes(),
-    )
-    .unwrap();
+    let fixtures: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/ota-updater/publications.json")).unwrap();
+    let pubkey = fixtures["pubkey"].as_str().unwrap();
+    let fixture = &fixtures[name];
+    let transport = Arc::new(SignedFixture {
+        body: fixture[0].as_str().unwrap().to_owned(),
+        signature: fixture[1].as_str().unwrap().to_owned(),
+    });
+    let config = SourceConfig::parse(br#"{
+        "canonical": "https://fixtures.example.invalid/{file}",
+        "manifestFile": "ota.json",
+        "updaterFile": "latest.json",
+        "sources": [{"id": "fixture", "label": "Fixture", "template": "https://fixtures.example.invalid/{file}"}]
+    }"#).unwrap();
+    let verified = fetch_manifest(transport, &config, pubkey, "stable", Duration::from_secs(1))
+        .await
+        .unwrap();
+    let manifest = &verified.manifest;
     let current = semver::Version::new(1, 0, 0);
     let status = OtaStatus {
         configured: true,
@@ -262,76 +289,74 @@ fn refresh_signed_fixture(
         source: None,
         message: String::new(),
     };
-    state.remember(VerifiedManifest {
-        manifest,
-        source_order: Vec::new(),
-    })?;
+    state.remember(store, pubkey, verified)?;
     Ok(status)
 }
 
-#[test]
-fn an_older_signed_policy_preserves_the_staged_file_and_blocks_apply_until_a_retry() {
+#[tokio::test]
+async fn an_older_signed_policy_preserves_the_staged_file_and_blocks_apply_until_a_retry() {
+    let root = tempfile::tempdir().unwrap();
+    let store = PublicationStore::new(root.path());
     let ota = OtaState::default();
-    refresh_signed_fixture(&ota, 10, "1.1.0", "app-a", "1.0.0").unwrap();
-    refresh_signed_fixture(&ota, 11, "1.2.0", "app-b", "1.0.0").unwrap();
+    refresh_signed_fixture(&ota, &store, "old").await.unwrap();
+    refresh_signed_fixture(&ota, &store, "offered").await.unwrap();
     let file = tempfile::NamedTempFile::new().unwrap();
     let path = file.path().to_owned();
     let mut pending = Some(file);
     let staged_target: fn(&tempfile::NamedTempFile) -> (&str, &str, &str) =
         |_| ("1.2.0", "app-b", FIXTURE_DIGEST);
 
-    for (sequence, version, signature) in [
-        (10, "1.1.0", "app-a"),
-        (10, "1.2.0", "app-b"),
-        (11, "1.2.0", "conflicting"),
-    ] {
-        let refreshed = refresh_signed_fixture(&ota, sequence, version, signature, "1.0.0");
+    for fixture in ["old", "stale_installer_release", "same_sequence_conflict"] {
+        let refreshed = refresh_signed_fixture(&ota, &store, fixture).await;
         assert!(reconcile_prepared(&mut pending, refreshed, staged_target).is_err());
         assert!(path.exists());
     }
 
-    let refreshed = refresh_signed_fixture(&ota, 11, "1.2.0", "app-b", "1.0.0");
+    let refreshed = refresh_signed_fixture(&ota, &store, "offered").await;
     let status = reconcile_prepared(&mut pending, refreshed, staged_target).unwrap();
     assert_eq!(status.prepared_version.as_deref(), Some("1.2.0"));
     apply_prepared(&mut pending, |_| Ok(())).unwrap();
     assert!(!path.exists());
 }
 
-#[test]
-fn a_newer_signed_policy_retires_an_unauthorized_file_and_cannot_be_replayed_back() {
-    for (version, signature, min_ota) in [
-        ("1.0.0", "app-a", "1.0.0"),       // withdrawal
-        ("1.2.0", "replacement", "1.0.0"), // signature change
-        ("1.2.0", "app-b", "1.1.0"),       // new reinstall floor
-        ("1.3.0", "app-c", "1.0.0"),       // next release
-    ] {
+#[tokio::test]
+async fn a_newer_signed_policy_retires_an_unauthorized_file_and_cannot_be_replayed_back() {
+    for fixture in ["withdrawal", "replacement", "reinstall", "next_release"] {
+        let root = tempfile::tempdir().unwrap();
+        let store = PublicationStore::new(root.path());
         let ota = OtaState::default();
-        refresh_signed_fixture(&ota, 11, "1.2.0", "app-b", "1.0.0").unwrap();
+        refresh_signed_fixture(&ota, &store, "offered").await.unwrap();
         let file = tempfile::NamedTempFile::new().unwrap();
         let path = file.path().to_owned();
         let mut pending = Some(file);
-        let refreshed = refresh_signed_fixture(&ota, 12, version, signature, min_ota);
+        let refreshed = refresh_signed_fixture(&ota, &store, fixture).await;
         let status = reconcile_prepared(&mut pending, refreshed, |_| {
             ("1.2.0", "app-b", FIXTURE_DIGEST)
         }).unwrap();
         assert!(status.prepared_version.is_none());
         assert!(!path.exists());
-        assert!(refresh_signed_fixture(&ota, 11, "1.2.0", "app-b", "1.0.0").is_err());
+
+        drop(ota);
+        drop(store);
+        let restarted = OtaState::default();
+        let reopened = PublicationStore::new(root.path());
+        assert!(refresh_signed_fixture(&restarted, &reopened, "offered").await.is_err());
     }
 }
 
-#[test]
-fn content_publication_preserves_the_staged_installer_until_its_manifest_changes() {
+#[tokio::test]
+async fn content_publication_preserves_the_staged_installer_until_its_manifest_changes() {
+    let root = tempfile::tempdir().unwrap();
+    let store = PublicationStore::new(root.path());
     let ota = OtaState::default();
     let mut pending = Some(("1.2.0", "app-b", FIXTURE_DIGEST));
-    refresh_signed_fixture(&ota, 11, "1.2.0", "app-b", "1.0.0").unwrap();
-    let content_refresh = refresh_signed_fixture(&ota, 12, "1.2.0", "app-b", "1.0.0");
+    refresh_signed_fixture(&ota, &store, "offered").await.unwrap();
+    let content_refresh = refresh_signed_fixture(&ota, &store, "content").await;
     let status = reconcile_prepared(&mut pending, content_refresh, |target| *target).unwrap();
     assert_eq!(status.prepared_version.as_deref(), Some("1.2.0"));
 
-    let mut metadata_refresh = refresh_signed_fixture(&ota, 13, "1.2.0", "app-b", "1.0.0").unwrap();
-    metadata_refresh.updater_sha256 = Some("b".repeat(64));
-    let status = reconcile_prepared(&mut pending, Ok(metadata_refresh), |target| *target).unwrap();
+    let metadata_refresh = refresh_signed_fixture(&ota, &store, "metadata").await;
+    let status = reconcile_prepared(&mut pending, metadata_refresh, |target| *target).unwrap();
     assert!(status.prepared_version.is_none());
     assert!(pending.is_none());
 }

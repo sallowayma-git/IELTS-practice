@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 
 use crate::app::state::AppDb;
 use ielts_db::{
-    export_reading_archive, get_open_reading_draft_with_timer, import_reading_archive_value,
+    export_reading_archive, get_selected_open_reading_draft, import_reading_archive_value,
     list_assets, load_pdf_data_url, load_practice_asset_payload_for_view, patch_reading_answer,
     pick_reading_practice_asset, save_reading_draft, submit_reading_attempt, AssetIndexEntry,
     PickReadingPracticeAssetCommand, PickedReadingPracticeAsset, ReadingArchiveImportResult,
@@ -162,13 +162,15 @@ pub fn reading_get_open_draft(
     asset_id: String,
     suite_id: Option<String>,
     endless_session_id: Option<String>,
+    attempt_id: Option<String>,
 ) -> CommandResponse<Option<ReadingOpenDraft>> {
     match db.with_conn(|conn| {
-        get_open_reading_draft_with_timer(
+        get_selected_open_reading_draft(
             conn,
             &asset_id,
             suite_id.as_deref(),
             endless_session_id.as_deref(),
+            attempt_id.as_deref(),
         )
     }) {
         Ok(a) => CommandResponse::success(a),

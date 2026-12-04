@@ -20,7 +20,18 @@ fn live_update_keeps_single_draft_scorable_and_allows_retry_after_submission() {
         "answers": {"q1": "TRUE"}, "idempotencyKey": "initial-draft"
     });
     db.with_conn(|conn| {
-        ielts_db::save_reading_draft(conn, &serde_json::from_value(input.clone()).unwrap())
+        ielts_db::save_reading_draft(conn, &serde_json::from_value(input.clone()).unwrap())?;
+        let mut later = input.clone();
+        later["attemptId"] = json!("later-empty");
+        later["answers"] = json!({});
+        later["idempotencyKey"] = json!("later-empty-draft");
+        ielts_db::save_reading_draft(conn, &serde_json::from_value(later).unwrap())?;
+        let selected = ielts_db::get_selected_open_reading_draft(conn, "a", None, None, Some("open-attempt"))?
+            .expect("the link can select a specific draft");
+        assert_eq!(selected.attempt.id, "open-attempt");
+        assert_eq!(selected.attempt.answers[0].answer, json!("TRUE"));
+        assert!(ielts_db::get_selected_open_reading_draft(conn, "a", Some("wrong-scope"), None, Some("open-attempt"))?.is_none());
+        Ok(())
     })
     .unwrap();
 
@@ -29,7 +40,10 @@ fn live_update_keeps_single_draft_scorable_and_allows_retry_after_submission() {
     let before = reading_rows(&db);
     let blocked =
         activate_prepared_pack(&store, &db, "reading", 3, "changed", &changed, &safe).unwrap_err();
-    assert!(blocked.contains("新版包含正在作答的阅读题"), "{blocked}");
+    assert!(blocked.to_string().contains("新版包含正在作答的阅读题"), "{blocked}");
+    assert_eq!(serde_json::to_value(&blocked.reading_blockers).unwrap(), json!([{
+        "assetId": "a", "title": "a", "mode": "single", "sessionId": null, "attemptId": "open-attempt"
+    }]));
     assert_eq!(store.active_version("reading"), Some(2));
     assert_eq!(reading_rows(&db), before);
 
@@ -77,6 +91,15 @@ fn startup_keeps_pending_suite_revisions_when_new_bundle_wins() {
         })).unwrap())
         })
         .unwrap();
+
+    let rejection = seed_slot(&db, "reading", &bundled, ReadingPackImport::Live).unwrap_err();
+    let ielts_db::DbError::ReadingPackBlocked(blockers) = rejection else {
+        panic!("unexpected rejection: {rejection}");
+    };
+    assert_eq!(blockers.iter().map(|item| item.asset_id.as_str()).collect::<Vec<_>>(), ids);
+    assert!(blockers.iter().all(|item| {
+        item.mode == "suite" && item.session_id.as_deref() == Some(suite.session_id.as_str())
+    }));
 
     db.with_conn(|conn| {
         ielts_db::save_suite_passage_draft(
@@ -238,6 +261,58 @@ fn empty_endless_drafts_allow_updates_and_saved_answers_are_resumable_and_endabl
         ielts_db::cancel_endless(conn, &second)?;
         let saved = ielts_db::get_open_reading_draft_with_timer(conn, "a", None, Some(&second))?.unwrap();
         assert_eq!(saved.attempt.answers[0].answer, json!("FALSE"));
+        Ok(())
+    }).unwrap();
+    seed_slot(&db, "reading", &changed, ReadingPackImport::Live).unwrap();
+}
+
+
+#[test]
+fn empty_single_drafts_allow_updates_and_clearing_marked_drafts_releases_the_pack() {
+    use serde_json::json;
+
+    let temp = tempfile::tempdir().unwrap();
+    let db = crate::app::state::test_support::test_db(temp.path());
+    let old = temp.path().join("old");
+    let updated = temp.path().join("updated");
+    let changed = temp.path().join("changed");
+    reading_fixture(&old, 1, &["a"]);
+    reading_fixture_with_answer(&updated, 2, &["a"], "FALSE");
+    reading_fixture(&changed, 3, &["a"]);
+    seed_slot(&db, "reading", &old, ReadingPackImport::Startup).unwrap();
+    db.with_conn(|conn| {
+        for (id, answers) in [
+            ("timer-only", json!({})),
+            ("placeholders", json!({"q1": ["", "　", null, {"left": " "}]})),
+        ] {
+            ielts_db::save_reading_draft(conn, &serde_json::from_value(json!({
+                "attemptId": id, "assetId": "a", "idempotencyKey": id, "answers": answers,
+            })).unwrap())?;
+        }
+        conn.execute("UPDATE attempts SET status = 'active' WHERE id = 'placeholders'", [])?;
+        Ok(())
+    }).unwrap();
+    seed_slot(&db, "reading", &updated, ReadingPackImport::Live).unwrap();
+
+    let mut marked = json!({
+        "attemptId": "marked", "assetId": "a", "idempotencyKey": "mark-question",
+        "answers": {}, "markedQuestions": ["q1"]
+    });
+    db.with_conn(|conn| {
+        ielts_db::save_reading_draft(conn, &serde_json::from_value(marked.clone()).unwrap())?;
+        Ok(())
+    }).unwrap();
+    let rejection = seed_slot(&db, "reading", &changed, ReadingPackImport::Live).unwrap_err();
+    let ielts_db::DbError::ReadingPackBlocked(blockers) = rejection else {
+        panic!("unexpected rejection: {rejection}");
+    };
+    assert_eq!(blockers.len(), 1);
+    assert_eq!(blockers[0].attempt_id.as_deref(), Some("marked"));
+
+    marked["markedQuestions"] = json!([]);
+    marked["idempotencyKey"] = json!("clear-question");
+    db.with_conn(|conn| {
+        ielts_db::save_reading_draft(conn, &serde_json::from_value(marked).unwrap())?;
         Ok(())
     }).unwrap();
     seed_slot(&db, "reading", &changed, ReadingPackImport::Live).unwrap();

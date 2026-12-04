@@ -8,6 +8,7 @@
       </div>
       <div class="suite-actions">
         <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">整套复盘</router-link>
+        <button v-if="suite?.status === 'active' && !unavailableVersion" class="btn btn-secondary" type="button" :disabled="closing || loading" @click="closeSuite">结束这套练习</button>
         <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
         <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite">
           {{ loading ? '同步中' : '刷新' }}
@@ -23,7 +24,7 @@
       <strong>这套试卷使用的旧版题面已不可用，无法继续交卷。</strong>
       <p>已保存的作答可在下方查看。你可以回练习库重新组卷。</p>
       <div class="suite-actions">
-        <button v-if="suite.status === 'active'" class="btn btn-secondary" type="button" :disabled="closing" @click="closeUnavailableSuite">结束这套练习</button>
+        <button v-if="suite.status === 'active'" class="btn btn-secondary" type="button" :disabled="closing" @click="closeSuite">结束这套练习</button>
         <router-link class="btn btn-primary" :to="{ name: 'PracticeLibrary' }">回练习库重新组卷</router-link>
       </div>
     </div>
@@ -204,8 +205,9 @@ async function loadSuite() {
   }
 }
 
-async function closeUnavailableSuite() {
-  if (!unavailableVersion.value || closing.value) return
+async function closeSuite() {
+  if (suite.value?.status !== 'active' || closing.value || loading.value) return
+  if (!unavailableVersion.value && !window.confirm('结束后无法继续作答这套练习。确定结束吗？')) return
   const sessionId = suite.value.sessionId
   closing.value = true
   error.value = ''

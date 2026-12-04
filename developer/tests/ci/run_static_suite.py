@@ -284,6 +284,10 @@ def main() -> int:
             ["cargo", "test", "-p", "ielts-practice-tauri", "--lib"],
         ),
         run_command(
+            "Rust Windows updater launch contract",
+            ["cargo", "test", "-p", "tauri-plugin-updater", "--lib", "--locked"],
+        ),
+        run_command(
             "Rust developer-tools build (memory generation)",
             ["cargo", "check", "-p", "ielts-practice-tauri", "--features", "developer-tools", "--tests", "--locked"],
         ),
@@ -441,7 +445,7 @@ def main() -> int:
         ),
         run_command(
             "OTA frontend policy and failure reporting",
-            ["node", "--test", "developer/tests/js/appUpdates.test.mjs"],
+            ["node", "--test", "developer/tests/js/appUpdates.test.mjs", "developer/tests/js/readingUpdateRecovery.test.mjs"],
         ),
         run_command(
             "OTA client core (manifest, signature, sources, packs)",

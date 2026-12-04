@@ -122,8 +122,20 @@ shipping and workspace gates; production signatures, notarization, signed bundle
 and updater verification, and installed update/restart acceptance still require
 their actual release evidence.
 
-1. Set the same semantic version in `src-tauri/tauri.conf.json`,
-   `src-tauri/Cargo.toml`, and `apps/writing-vue/package.json`.
+1. Set the same semantic version in `src-tauri/tauri.conf.json` and
+   `src-tauri/Cargo.toml`. From the repository root, replace `X.Y.Z` with that
+   version and run:
+
+   ```powershell
+   npm --prefix apps/writing-vue version X.Y.Z --no-git-tag-version
+   cargo update --workspace
+   ```
+
+   The npm command updates `apps/writing-vue/package.json` and
+   `apps/writing-vue/package-lock.json`. The Cargo command synchronizes the
+   `ielts-practice-tauri` package version in `Cargo.lock` for the locked gates.
+   Review and commit the matching version files and lockfiles together.
+
    Write the user-facing changes for that tag in
    `developer/docs/release-notes/vX.Y.Z.md`, using a short list within 4,000
    characters. CI reads this file from the tagged checkout on both the first
@@ -177,10 +189,11 @@ their actual release evidence.
 ## Install and restart
 
 The Settings update dialog calls Rust commands only. Rust checks the configured
-endpoint, downloads the archive, verifies its signature, installs it, and marks the
-current process as restart-ready. The restart command rejects calls unless install
-completed successfully in that process. A failed download, signature check, or
-install leaves the current installation running.
+endpoint, downloads the package, verifies its signature, and stages it for
+installation. The restart command rechecks the signed policy before installing.
+On Windows a successful installer launch triggers application cleanup and exit.
+If the installer fails to launch, the current app stays open and can retry with
+the staged package.
 
 ## Rollback
 
@@ -190,8 +203,8 @@ replay attack.
 Rollback is a forward release of stable code:
 
 1. Branch from the last known-good source commit or revert the faulty changes.
-2. Increment to a version higher than the faulty release in all three shipping
-   version files.
+2. Use the version and lockfile procedure above with a version higher than the
+   faulty release.
 3. Run both shipping gates and publish the new signed tag normally.
 4. Keep the faulty GitHub release available for audit, but remove it from the active
    update channel only after the forward rollback release is published.

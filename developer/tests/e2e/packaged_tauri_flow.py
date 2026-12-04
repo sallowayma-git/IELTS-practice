@@ -1115,14 +1115,17 @@ def native_app_pids(app: Path) -> list[int]:
     require(os.name == "nt", "native process exit verification requires Windows")
     quoted = str(app.resolve()).replace("'", "''")
     name = app.stem.replace("'", "''")
+    # Avoid loading cmdlet modules on every poll while Windows shuts down the app.
     command = (
-        f"@(Get-Process -Name '{name}' -ErrorAction SilentlyContinue "
-        f"| Where-Object {{ $_.Path -eq '{quoted}' }} "
-        "| ForEach-Object { $_.Id }) | ConvertTo-Json -Compress"
+        "$ErrorActionPreference = 'Stop'; "
+        f"foreach ($process in [System.Diagnostics.Process]::GetProcessesByName('{name}')) {{ "
+        "try { $path = $process.MainModule.FileName } "
+        "catch [System.ComponentModel.Win32Exception], [System.InvalidOperationException] { continue }; "
+        f"if ($path -eq '{quoted}') {{ [Console]::WriteLine($process.Id) }} "
+        "}"
     )
     result = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True, timeout=10, check=True)
-    value = json.loads(result.stdout.strip() or "[]")
-    return value if isinstance(value, list) else [value]
+    return [int(pid) for pid in result.stdout.splitlines()]
 
 
 def close_native_app(driver: Driver, app: Path):

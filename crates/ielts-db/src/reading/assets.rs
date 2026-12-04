@@ -11,7 +11,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use ielts_domain::domain::{Activity, AssetSourceKind};
-use ielts_domain::dto::{PracticeAssetV2, PracticeAssetV2Payload};
+use ielts_domain::dto::{answer_value_is_given, PracticeAssetV2, PracticeAssetV2Payload};
 
 use crate::sqlite::{DbError, DbResult};
 
@@ -78,6 +78,21 @@ pub enum ReadingPackImport {
     Startup,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingPackBlocker {
+    pub asset_id: String,
+    pub title: String,
+    pub mode: String,
+    pub session_id: Option<String>,
+    pub attempt_id: Option<String>,
+}
+
+struct ProtectedReadingAsset {
+    fingerprint: String,
+    blockers: Vec<ReadingPackBlocker>,
+}
+
 pub fn fingerprint_payload(payload: &Value) -> String {
     let bytes = serde_json::to_vec(payload).unwrap_or_default();
     let mut hasher = Sha256::new();
@@ -118,8 +133,9 @@ pub fn seed_builtin_reading_pack_for_ota(
     }
 
     let tx = conn.unchecked_transaction()?;
-    let protected = open_reading_asset_fingerprints(&tx)?;
+    let protected = protected_reading_assets(&tx)?;
     let mut retained = 0;
+    let mut blockers = Vec::new();
     for entry in &manifest.entries {
         let relative = Path::new(&entry.file);
         // Manifest paths are always forward-slash relative. A rooted path like
@@ -170,14 +186,15 @@ pub fn seed_builtin_reading_pack_for_ota(
             pdf_only: false,
             metadata: Some(json!({ "resourcePack": &manifest.pack_id, "sha256": &entry.sha256 })),
         };
-        if protected
+        if let Some(previous) = protected
             .get(&asset.id)
-            .is_some_and(|fingerprint| *fingerprint != asset.fingerprint)
+            .filter(|previous| previous.fingerprint != asset.fingerprint)
         {
             match import {
-                ReadingPackImport::Live => return Err(DbError::Validation(
-                    "新版包含正在作答的阅读题。请先结束相关练习，再安装阅读题库更新。".into(),
-                )),
+                ReadingPackImport::Live => {
+                    blockers.extend_from_slice(&previous.blockers);
+                    continue;
+                }
                 // A newer app can bundle a replacement pack. Keep the exact
                 // question and answer key for resumable work when still readable.
                 ReadingPackImport::Startup if load_practice_asset_payload(&tx, &asset.id).is_ok() => {
@@ -193,6 +210,9 @@ pub fn seed_builtin_reading_pack_for_ota(
             &asset.id,
             &crate::reading::question_kinds::classify_question_kinds(&payload),
         )?;
+    }
+    if !blockers.is_empty() {
+        return Err(DbError::ReadingPackBlocked(blockers));
     }
     tx.commit()?;
 
@@ -211,7 +231,7 @@ pub fn preserve_bundled_reading_sessions(
     retained: &Path,
 ) -> DbResult<()> {
     let tx = conn.unchecked_transaction()?;
-    for id in open_reading_asset_fingerprints(&tx)?.keys() {
+    for id in protected_reading_assets(&tx)?.keys() {
         let asset = get_practice_asset(&tx, id)?;
         if !asset.content_ref.as_deref().is_some_and(|path| Path::new(path).starts_with(bundle)) {
             continue;
@@ -234,30 +254,72 @@ pub fn preserve_bundled_reading_sessions(
     Ok(())
 }
 
-fn open_reading_asset_fingerprints(conn: &Connection) -> DbResult<HashMap<String, String>> {
+fn protected_reading_assets(
+    conn: &Connection,
+) -> DbResult<HashMap<String, ProtectedReadingAsset>> {
     let mut stmt = conn.prepare(
-        "SELECT pa.id, pa.fingerprint FROM practice_assets pa
-         WHERE pa.activity = 'reading' AND pa.id IN (
-            SELECT a.asset_id FROM attempts a
-            WHERE activity = 'reading' AND mode = 'single'
-              AND suite_id IS NULL AND lower(status) IN ('draft', 'active')
-              AND (a.submitted_asset_fingerprint IS NULL OR a.submitted_asset_fingerprint = pa.fingerprint)
-            UNION
-            SELECT item.asset_id FROM reading_suite_items item
-            JOIN reading_suites suite ON suite.id = item.suite_id
-            LEFT JOIN attempts draft ON draft.id = item.attempt_id
-            WHERE suite.status = 'active' AND item.status <> 'submitted'
-              AND COALESCE(json_extract(suite.workflow_json, '$.passages[' || item.item_index || '].fingerprint'),
-                           draft.submitted_asset_fingerprint, pa.fingerprint) = pa.fingerprint
-         )",
+        "SELECT pa.id, pa.fingerprint, pa.title, 'single', NULL, a.id, answer.answer_json, answer.marked
+         FROM practice_assets pa
+         JOIN attempts a ON a.asset_id = pa.id
+         JOIN attempt_answers answer ON answer.attempt_id = a.id
+         WHERE pa.activity = 'reading' AND a.activity = 'reading' AND a.mode = 'single'
+           AND a.suite_id IS NULL AND lower(a.status) IN ('draft', 'active')
+           AND (a.submitted_asset_fingerprint IS NULL OR a.submitted_asset_fingerprint = pa.fingerprint)
+         UNION ALL
+         SELECT pa.id, pa.fingerprint, pa.title, 'suite', suite.id, NULL, NULL, 0
+         FROM practice_assets pa
+         JOIN reading_suite_items item ON item.asset_id = pa.id
+         JOIN reading_suites suite ON suite.id = item.suite_id
+         LEFT JOIN attempts draft ON draft.id = item.attempt_id
+         WHERE pa.activity = 'reading' AND suite.status = 'active' AND item.status <> 'submitted'
+           AND COALESCE(json_extract(suite.workflow_json, '$.passages[' || item.item_index || '].fingerprint'),
+                        draft.submitted_asset_fingerprint, pa.fingerprint) = pa.fingerprint
+         ORDER BY 1, 4, 5, 6",
     )?;
-    let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    let mut protected = rows.collect::<Result<HashMap<_, _>, _>>()?;
+    let mut protected = HashMap::new();
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let mode: String = row.get(3)?;
+        if mode == "single" && !row.get::<_, bool>(7)? {
+            let value = row
+                .get::<_, Option<String>>(6)?
+                .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
+            if !value.as_ref().is_some_and(answer_value_is_given) {
+                continue;
+            }
+        }
+        add_reading_pack_blocker(&mut protected, row.get(1)?, ReadingPackBlocker {
+            asset_id: row.get(0)?,
+            title: row.get(2)?,
+            mode,
+            session_id: row.get(4)?,
+            attempt_id: row.get(5)?,
+        });
+    }
     for session in crate::modes::endless::list_endless_with_saved_answers(conn, true)? {
         let asset = get_practice_asset(conn, &session.current_asset_id)?;
-        protected.insert(asset.id, asset.fingerprint);
+        add_reading_pack_blocker(&mut protected, asset.fingerprint, ReadingPackBlocker {
+            asset_id: asset.id,
+            title: asset.title,
+            mode: "endless".into(),
+            session_id: Some(session.id),
+            attempt_id: None,
+        });
     }
     Ok(protected)
+}
+
+fn add_reading_pack_blocker(
+    protected: &mut HashMap<String, ProtectedReadingAsset>,
+    fingerprint: String,
+    blocker: ReadingPackBlocker,
+) {
+    let asset = protected
+        .entry(blocker.asset_id.clone())
+        .or_insert_with(|| ProtectedReadingAsset { fingerprint, blockers: Vec::new() });
+    if !asset.blockers.contains(&blocker) {
+        asset.blockers.push(blocker);
+    }
 }
 
 /// Canonical SQL name of an activity. `practice_assets.activity` is the one

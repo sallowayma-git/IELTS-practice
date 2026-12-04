@@ -174,7 +174,11 @@
       <button class="btn-text" type="button" :disabled="loading || localRecordLoading" @click="loadAsset">重试</button>
       <button v-if="localRecord || reviewMode || historyBack" class="btn-text" type="button" @click="handleLeave">{{ returnLabel }}</button>
     </p>
-    <p v-else-if="submitError" class="runified-status is-error" role="alert">{{ submitError }}</p>
+    <p v-if="requestedDraftAttemptId && examReady && !readOnlyMode" class="runified-status">
+      完成这份作答后，可以重试题库更新。
+      <button class="btn-text" type="button" :disabled="draftSaving || submitting" @click="handleResetButton">清空作答</button>
+    </p>
+    <p v-if="submitError" class="runified-status is-error" role="alert">{{ submitError }}</p>
     <p v-else-if="highlightRestoreWarning" class="runified-status is-error" role="status">{{ highlightRestoreWarning }}</p>
     <p v-else-if="snapshotMessage" class="runified-status snapshot-message" role="status" aria-live="polite">{{ snapshotMessage }}</p>
     <p v-if="reviewLoadError" class="runified-status is-error" role="alert" data-reading-review-error>
@@ -660,6 +664,7 @@ const materialError = ref('')
 const reviewLoadError = ref('')
 const localRecord = ref(null)
 const unavailableVersion = ref(false)
+const requestedDraftAttemptId = computed(() => readRouteQueryValue('draftAttemptId'))
 const previousVersionRecord = ref(null)
 const localRecordLoading = ref(false)
 const reviewLoading = ref(false)
@@ -754,7 +759,7 @@ useDraftLeaveGuard(async () => {
   if (!saved && wasRunning) startPracticeTimer()
   return saved
 }, (to, from) => to.path !== from.path ||
-  ['mode', 'practiceMode', 'suiteSessionId'].some(key => to.query[key] !== from.query[key]))
+  ['mode', 'practiceMode', 'suiteSessionId', 'draftAttemptId'].some(key => to.query[key] !== from.query[key]))
 let snapshotMessageTimer = null
 
 const {
@@ -1414,12 +1419,12 @@ watch([() => readRouteQueryValue('mode'), () => readRouteQueryValue('practiceMod
   loadAsset()
 })
 
-watch(() => readRouteQueryValue('newRevision'), () => {
+watch([() => readRouteQueryValue('newRevision'), requestedDraftAttemptId], () => {
   loadAsset()
 })
 
 function startCurrentRevision() {
-  return router.push({ query: { ...route.query, newRevision: '1' } })
+  return router.push({ query: { ...route.query, draftAttemptId: undefined, newRevision: '1' } })
 }
 
 watch(
@@ -1527,8 +1532,12 @@ async function loadAsset() {
     }
     if (!savedDraft && !replaySessionId && isTauriRuntime() && !materialMode.value
       && !vocabularySourceMode.value && !isMemorizeMode.value) {
-      savedDraft = await getOpenReadingDraft(normalizedAssetId, activeSuiteSessionId.value, activeEndlessSessionId.value)
+      const requestedAttemptId = readRouteQueryValue('draftAttemptId')
+      savedDraft = await getOpenReadingDraft(
+        normalizedAssetId, activeSuiteSessionId.value, activeEndlessSessionId.value, requestedAttemptId
+      )
       if (!isCurrent()) return
+      if (requestedAttemptId && !savedDraft.attempt) throw new Error('这份草稿已结束，请返回设置重试更新。')
     }
     localRecordLoading.value = false
     const data = await loadReadingAsset(normalizedAssetId)

@@ -740,6 +740,15 @@
           <template v-if="updates.state.status?.source"> · 线路：{{ updates.state.status.source }}</template>
         </p>
 
+        <div v-if="readingUpdateBlockers.length" aria-label="待处理的阅读练习">
+          <ul class="update-list">
+            <li v-for="blocker in readingUpdateBlockers" :key="JSON.stringify(blocker)">
+              <router-link :to="readingUpdateBlockerRoute(blocker)">{{ blocker.title }} · {{ blocker.assetId }}</router-link>
+              <span class="update-notes">{{ readingUpdateBlockerHint(blocker.mode) }}</span>
+            </li>
+          </ul>
+        </div>
+
         <section v-if="updates.availableContent.value.length" class="update-tier" data-update-tier="content">
           <h4>题库更新 <span class="tag tag-neutral">无需重启</span></h4>
           <ul class="update-list">
@@ -1697,6 +1706,26 @@ async function openUpdateManager(event) {
 function closeUpdateDialog() {
   if (updates.state.content.installing || updates.state.app.restarting) return
   updateDialogOpen.value = false
+}
+
+const readingUpdateBlockers = computed(() => updates.state.content.results.flatMap(
+  result => result.readingBlockers || []
+))
+
+function readingUpdateBlockerRoute(blocker) {
+  if (blocker.mode === 'suite') {
+    return { name: 'PracticeReadingSuite', params: { sessionId: blocker.sessionId } }
+  }
+  const query = blocker.mode === 'endless'
+    ? { mode: 'endless', endlessSessionId: blocker.sessionId }
+    : { draftAttemptId: blocker.attemptId }
+  return { name: 'PracticeReading', params: { assetId: blocker.assetId }, query }
+}
+
+function readingUpdateBlockerHint(mode) {
+  if (mode === 'suite') return '继续作答并交卷，或放弃本套练习。'
+  if (mode === 'endless') return '继续作答，或退出无尽模式。'
+  return '继续作答并提交，或在练习页清空作答。'
 }
 
 const CONTENT_LABELS = { reading: '阅读题库', 'writing-topics': '写作题库' }

@@ -98,11 +98,12 @@ export async function saveReadingDraft(payload) {
   return { source: 'tauri', attempt: unwrapCommandResponse(response, 'reading_save_draft') }
 }
 
-export async function getOpenReadingDraft(assetId, suiteId = null, endlessSessionId = null) {
+export async function getOpenReadingDraft(assetId, suiteId = null, endlessSessionId = null, attemptId = null) {
   const response = await invokeCommand('reading_get_open_draft', {
     assetId: String(assetId || '').trim(),
     suiteId: String(suiteId || '').trim() || null,
-    endlessSessionId: String(endlessSessionId || '').trim() || null
+    endlessSessionId: String(endlessSessionId || '').trim() || null,
+    ...(attemptId ? { attemptId } : {})
   })
   const draft = unwrapCommandResponse(response, 'reading_get_open_draft') || null
   return {

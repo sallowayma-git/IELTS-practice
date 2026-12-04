@@ -54,15 +54,19 @@
       <strong>继续套题</strong>
       <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="{ name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
     </section>
-    <section v-if="activeEndless.length || endlessError" class="surface online-suite-resume" aria-label="未完成无尽练习">
+    <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" aria-label="未完成无尽练习">
       <strong>未完成的无尽练习</strong>
-      <p v-if="endlessError" role="alert">{{ endlessError }} <button class="btn-text" type="button" @click="loadActiveEndless">重试</button></p>
+      <p v-if="endlessLoadError" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">重试读取</button></p>
       <div v-for="session in activeEndless" :key="session.id">
         <router-link class="btn btn-secondary btn-sm"
           :to="{ name: 'PracticeReading', params: { assetId: session.currentAssetId }, query: { mode: 'endless', endlessSessionId: session.id } }">
           继续{{ readingAssets.find(asset => asset.id === session.currentAssetId)?.title || session.currentAssetId }}
         </router-link>
         <button class="btn btn-secondary btn-sm" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">结束</button>
+        <p v-if="endlessCancelErrors[session.id]" role="alert">
+          {{ endlessCancelErrors[session.id] }}
+          <button class="btn-text" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">重试结束</button>
+        </p>
       </div>
     </section>
     <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" aria-label="未完成在线套题">
@@ -317,7 +321,9 @@ const suiteSourceScope = ref('all')
 const customSuiteSource = ref('all')
 const activeSuites = ref([])
 const activeEndless = ref([])
-const endlessError = ref('')
+const endlessLoadError = ref('')
+const loadingActiveEndless = ref(false)
+const endlessCancelErrors = ref({})
 const endingEndless = ref(false)
 let suiteCreateKey = ''
 let suiteSelectionMode = 'random'
@@ -732,24 +738,27 @@ async function startEndlessMode() {
 }
 
 async function loadActiveEndless() {
-  if (!isTauriRuntime()) return
-  endlessError.value = ''
+  if (!isTauriRuntime() || loadingActiveEndless.value) return
+  loadingActiveEndless.value = true
   try {
     activeEndless.value = await listActiveEndless()
+    endlessLoadError.value = ''
   } catch (failure) {
-    endlessError.value = libraryFailureMessage('读取无尽练习失败', failure)
+    endlessLoadError.value = libraryFailureMessage('读取无尽练习失败', failure)
+  } finally {
+    loadingActiveEndless.value = false
   }
 }
 
 async function endSavedEndless(sessionId) {
   if (endingEndless.value) return
   endingEndless.value = true
-  endlessError.value = ''
   try {
     await cancelEndless(sessionId)
     activeEndless.value = activeEndless.value.filter(session => session.id !== sessionId)
+    delete endlessCancelErrors.value[sessionId]
   } catch (failure) {
-    endlessError.value = libraryFailureMessage('结束无尽练习失败', failure)
+    endlessCancelErrors.value[sessionId] = libraryFailureMessage('结束无尽练习失败', failure)
   } finally {
     endingEndless.value = false
   }

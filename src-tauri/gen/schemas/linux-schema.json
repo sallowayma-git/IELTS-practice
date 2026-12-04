@@ -1047,6 +1047,12 @@
           "markdownDescription": "Enables the reading_get_pdf_data_url command without any pre-configured scope."
         },
         {
+          "description": "Enables the reading_get_similar_practice command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reading-get-similar-practice",
+          "markdownDescription": "Enables the reading_get_similar_practice command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reading_import_archive command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reading-import-archive",
@@ -1075,6 +1081,12 @@
           "type": "string",
           "const": "allow-reading-save-draft",
           "markdownDescription": "Enables the reading_save_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reading_search_library command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reading-search-library",
+          "markdownDescription": "Enables the reading_search_library command without any pre-configured scope."
         },
         {
           "description": "Enables the reading_submit_attempt command without any pre-configured scope.",
@@ -2013,6 +2025,12 @@
           "markdownDescription": "Denies the reading_get_pdf_data_url command without any pre-configured scope."
         },
         {
+          "description": "Denies the reading_get_similar_practice command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reading-get-similar-practice",
+          "markdownDescription": "Denies the reading_get_similar_practice command without any pre-configured scope."
+        },
+        {
           "description": "Denies the reading_import_archive command without any pre-configured scope.",
           "type": "string",
           "const": "deny-reading-import-archive",
@@ -2041,6 +2059,12 @@
           "type": "string",
           "const": "deny-reading-save-draft",
           "markdownDescription": "Denies the reading_save_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reading_search_library command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reading-search-library",
+          "markdownDescription": "Denies the reading_search_library command without any pre-configured scope."
         },
         {
           "description": "Denies the reading_submit_attempt command without any pre-configured scope.",

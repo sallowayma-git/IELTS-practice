@@ -15,6 +15,7 @@ use ielts_ota::pack::{ContentStore, PackOrigin};
 use ielts_ota::policy::{
     decide_app, decide_content, AppDecision, AppTier, ContentDecision, ContentState,
 };
+use ielts_ota::publication_store::{PublicationError, PublicationStore};
 use ielts_ota::sources::SourceConfig;
 use semver::Version;
 use serde::Serialize;
@@ -22,6 +23,7 @@ use tauri::{ipc::Channel, AppHandle, Manager, State};
 
 use crate::app::state::{AppDb, AppPaths};
 
+const OTA_CHANNEL: &str = "stable";
 const BUNDLED_SOURCES: &str = include_str!("../../ota/sources.json");
 const PROBE_TIMEOUT: Duration = Duration::from_secs(12);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
@@ -42,9 +44,14 @@ pub struct OtaState {
 }
 
 impl OtaState {
-    pub(super) fn remember(&self, check: VerifiedManifest) -> Result<(), String> {
+    pub(super) fn remember(
+        &self,
+        store: &PublicationStore,
+        pubkey: &str,
+        check: VerifiedManifest,
+    ) -> Result<(), String> {
         let mut slot = self.last_check.lock().map_err(|error| error.to_string())?;
-        if let Some(previous) = slot.as_ref() {
+        if let Some(previous) = slot.as_ref().filter(|_| check.manifest.publication.is_none()) {
             let order = check.manifest.compare_revision(&previous.manifest);
             if order.is_lt() {
                 return Err("更新源暂时只返回了旧版签名策略，请稍后重试。".into());
@@ -53,6 +60,11 @@ impl OtaState {
                 return Err("更新源返回了相互冲突的签名策略，请稍后重试。".into());
             }
         }
+        store.accept(&check, pubkey).map_err(|error| match error {
+            PublicationError::Rollback => "更新源暂时只返回了旧版签名策略，请稍后重试。".into(),
+            PublicationError::Conflict => "更新源返回了相互冲突的签名策略，请稍后重试。".into(),
+            error => format!("无法验证或保存本机更新策略，请稍后重试。{error}"),
+        })?;
         *slot = Some(check);
         Ok(())
     }
@@ -258,7 +270,7 @@ pub async fn check_channel(
     };
     let config = source_config(paths);
     let transport: Arc<dyn Transport> = Arc::new(HttpTransport::new(PROBE_TIMEOUT)?);
-    let verified = fetch_manifest(transport, &config, &pubkey, PROBE_TIMEOUT)
+    let verified = fetch_manifest(transport, &config, &pubkey, OTA_CHANNEL, PROBE_TIMEOUT)
         .await
         .map_err(|error| format!("所有更新源都不可用：{error}"))?;
     let manifest = &verified.manifest;
@@ -290,7 +302,7 @@ pub async fn check_channel(
         content,
         source,
     };
-    state.remember(verified)?;
+    state.remember(&PublicationStore::new(&ota_root(paths)), &pubkey, verified)?;
     Ok(status)
 }
 
@@ -367,6 +379,21 @@ pub struct OtaContentResult {
     pub version: u64,
     pub ok: bool,
     pub message: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reading_blockers: Vec<ielts_db::ReadingPackBlocker>,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
+struct ContentInstallError {
+    message: String,
+    reading_blockers: Vec<ielts_db::ReadingPackBlocker>,
+}
+
+impl From<String> for ContentInstallError {
+    fn from(message: String) -> Self {
+        Self { message, reading_blockers: Vec::new() }
+    }
 }
 
 #[tauri::command]
@@ -423,11 +450,15 @@ pub async fn ota_install_content(
                         &archive,
                     )
                 }
-                Err(error) => Err(error.to_string()),
+                Err(error) => Err(error.to_string().into()),
             };
-        let (ok, message) = match outcome {
-            Ok(message) => (true, message),
-            Err(error) => (false, format!("更新失败，已保留当前题库：{error}")),
+        let (ok, message, reading_blockers) = match outcome {
+            Ok(message) => (true, message, Vec::new()),
+            Err(error) => (
+                false,
+                format!("更新失败，已保留当前题库：{error}"),
+                error.reading_blockers,
+            ),
         };
         send(if ok { "installed" } else { "failed" }, pack.size, &message);
         results.push(OtaContentResult {
@@ -435,6 +466,7 @@ pub async fn ota_install_content(
             version: pack.version,
             ok,
             message,
+            reading_blockers,
         });
     }
     Ok(results)
@@ -451,14 +483,14 @@ fn install_pack(
     version: u64,
     sha256: &str,
     archive: &[u8],
-) -> Result<String, String> {
+) -> Result<String, ContentInstallError> {
     if id == "reading" {
         let target = store.version_dir(id, version);
         let indexed = db
             .with_conn(reading_content_refs)
             .map_err(|error| error.to_string())?;
         if indexed.iter().any(|path| path.starts_with(&target)) {
-            return Err("该阅读题库版本仍有本地题目引用，无法覆盖。".into());
+            return Err("该阅读题库版本仍有本地题目引用，无法覆盖。".to_owned().into());
         }
     }
     let dir = store
@@ -469,7 +501,7 @@ fn install_pack(
         .map(|bundled| store.resolve(id, &bundled, &app_version(app)).dir);
     let Some(previous) = previous else {
         let _ = store.discard(id, version);
-        return Err(format!("未知题库 {id}"));
+        return Err(format!("未知题库 {id}").into());
     };
     activate_prepared_pack(store, db, id, version, sha256, &dir, &previous)
 }
@@ -482,16 +514,26 @@ fn activate_prepared_pack(
     sha256: &str,
     dir: &Path,
     previous: &Path,
-) -> Result<String, String> {
+) -> Result<String, ContentInstallError> {
     // Validate the history superset before making the new marker durable.
     if id == "reading" {
         require_reading_superset(previous, dir)?;
     }
+    let mut reading_blockers = Vec::new();
     let summary = store
         .activate_and_apply(id, version, sha256, || {
-            seed_slot(db, id, dir, ReadingPackImport::Live).map_err(ielts_ota::OtaError::Pack)
+            seed_slot(db, id, dir, ReadingPackImport::Live).map_err(|error| {
+                let message = error.to_string();
+                if let ielts_db::DbError::ReadingPackBlocked(blockers) = error {
+                    reading_blockers = blockers;
+                }
+                ielts_ota::OtaError::Pack(message)
+            })
         })
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| ContentInstallError {
+            message: error.to_string(),
+            reading_blockers,
+        })?;
     // On errors above retain the candidate: its marker may still be active if
     // restoring the old marker failed. Startup can safely prune it later.
     let _ = prune_content(store, db, id);
@@ -511,12 +553,11 @@ fn seed_slot(
     id: &str,
     dir: &Path,
     import: ReadingPackImport,
-) -> Result<String, String> {
+) -> ielts_db::DbResult<String> {
     match id {
         "reading" => {
             let report = db
-                .with_conn(|conn| ielts_db::seed_builtin_reading_pack_for_ota(conn, dir, import))
-                .map_err(|error| error.to_string())?;
+                .with_conn(|conn| ielts_db::seed_builtin_reading_pack_for_ota(conn, dir, import))?;
             let retained = report.declared - report.imported;
             if retained > 0 {
                 tracing::info!(retained, "retained reading payloads for open practice");
@@ -527,14 +568,13 @@ fn seed_slot(
             let report = db
                 .with_conn(|conn| {
                     ielts_db::seed_builtin_writing_catalog(conn, &dir.join(WRITING_CATALOG_FILE))
-                })
-                .map_err(|error| error.to_string())?;
+                })?;
             Ok(format!(
                 "写作题库已更新：新增 {}，更新 {}。",
                 report.created, report.updated
             ))
         }
-        other => Err(format!("未知题库 {other}")),
+        other => Err(ielts_db::DbError::Message(format!("未知题库 {other}"))),
     }
 }
 
@@ -626,7 +666,7 @@ fn seed_content_slot(
         (Err(error), PackOrigin::Downloaded) => {
             tracing::error!(id, %error, "downloaded content pack failed; using the bundled pack");
             let _ = store.deactivate(id);
-            seed_slot(db, id, bundled, ReadingPackImport::Startup)?;
+            seed_slot(db, id, bundled, ReadingPackImport::Startup).map_err(|error| error.to_string())?;
         }
         (Err(error), PackOrigin::Bundled) => return Err(format!("bundled {id} pack: {error}")),
     }
@@ -732,6 +772,11 @@ mod tests {
                  VALUES ('draft-a', 'reading', 'a', 'single', 'draft', 't', 2, 't', 't')",
                 [],
             )?;
+            conn.execute(
+                "INSERT INTO attempt_answers (attempt_id, question_id, answer_json)
+                 VALUES ('draft-a', 'q1', ?1)",
+                [serde_json::json!("TRUE").to_string()],
+            )?;
             ielts_db::preserve_bundled_reading_sessions(conn, &bundle, &retained)
         }).unwrap();
         let rows = reading_rows(&db);
@@ -766,6 +811,11 @@ mod tests {
                 "INSERT INTO attempts (id, activity, asset_id, mode, status, started_at,
                  schema_version, created_at, updated_at)
                  VALUES ('draft-a', 'reading', 'a', 'single', 'draft', 't', 2, 't', 't')", [],
+            )?;
+            conn.execute(
+                "INSERT INTO attempt_answers (attempt_id, question_id, answer_json)
+                 VALUES ('draft-a', 'q1', ?1)",
+                [serde_json::json!("TRUE").to_string()],
             )?;
             ielts_db::preserve_bundled_reading_sessions(conn, &bundle, &temp.path().join("retained"))
         });

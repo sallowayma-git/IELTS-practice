@@ -487,6 +487,16 @@ pub fn get_open_reading_draft_with_timer(
     suite_id: Option<&str>,
     endless_session_id: Option<&str>,
 ) -> DbResult<Option<ReadingOpenDraft>> {
+    get_selected_open_reading_draft(conn, asset_id, suite_id, endless_session_id, None)
+}
+
+pub fn get_selected_open_reading_draft(
+    conn: &Connection,
+    asset_id: &str,
+    suite_id: Option<&str>,
+    endless_session_id: Option<&str>,
+    attempt_id: Option<&str>,
+) -> DbResult<Option<ReadingOpenDraft>> {
     let endless_session_id = endless_session_id
         .map(str::trim)
         .filter(|value| !value.is_empty());
@@ -503,7 +513,9 @@ pub fn get_open_reading_draft_with_timer(
     } else {
         (AttemptMode::Single, None)
     };
-    let Some(attempt) = get_open_reading_draft_for_identity(conn, asset_id, mode, owner_id)? else {
+    let Some(attempt) = load_open_reading_draft(
+        conn, asset_id, attempt_mode_name(mode), owner_id, false, attempt_id,
+    )? else {
         return Ok(None);
     };
     let timer = match mode {
@@ -520,7 +532,7 @@ pub fn get_open_reading_draft_with_timer(
     let asset_version_unavailable = load_existing_reading_attempt(conn, &attempt.id)?
         .is_some_and(|existing| existing.asset_version_unavailable);
     let previous_version_attempt = if mode == AttemptMode::Single && !asset_version_unavailable {
-        load_open_reading_draft(conn, asset_id, "single", None, true)?
+        load_open_reading_draft(conn, asset_id, "single", None, true, None)?
     } else {
         None
     };
@@ -533,7 +545,7 @@ fn get_open_reading_draft_for_identity(
     mode: AttemptMode,
     owner_id: Option<&str>,
 ) -> DbResult<Option<AttemptRecord>> {
-    load_open_reading_draft(conn, asset_id, attempt_mode_name(mode), owner_id, false)
+    load_open_reading_draft(conn, asset_id, attempt_mode_name(mode), owner_id, false, None)
 }
 
 fn load_open_reading_draft(
@@ -542,6 +554,7 @@ fn load_open_reading_draft(
     mode_name: &str,
     owner_id: Option<&str>,
     previous_version_only: bool,
+    attempt_id: Option<&str>,
 ) -> DbResult<Option<AttemptRecord>> {
     let asset_id = asset_id.trim();
     if asset_id.is_empty() {
@@ -557,13 +570,14 @@ fn load_open_reading_draft(
                AND lower(a.status) IN ('draft', 'active')
                AND a.mode = ?2
                AND ((?3 IS NULL AND a.suite_id IS NULL) OR a.suite_id = ?3)
+               AND (?5 IS NULL OR a.id = ?5)
                AND (NOT ?4 OR (a.submitted_asset_fingerprint IS NOT NULL
                                AND a.submitted_asset_fingerprint IS NOT pa.fingerprint))
              ORDER BY (a.submitted_asset_fingerprint IS NULL OR a.submitted_asset_fingerprint IS pa.fingerprint) DESC,
                       CASE WHEN a.asset_id LIKE 'jiufen-native-%' THEN a.updated_at ELSE a.started_at END DESC,
                       a.started_at DESC, a.id DESC
              LIMIT 1",
-            params![asset_id, mode_name, owner_id, previous_version_only],
+            params![asset_id, mode_name, owner_id, previous_version_only, attempt_id],
             |row| row.get(0),
         )
         .optional()?;

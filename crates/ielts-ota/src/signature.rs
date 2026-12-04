@@ -7,6 +7,7 @@
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use minisign_verify::{PublicKey, Signature};
+use sha2::{Digest, Sha256};
 
 use crate::OtaError;
 
@@ -20,6 +21,25 @@ pub fn verify_signature(data: &[u8], signature: &str, pubkey: &str) -> Result<()
     public_key
         .verify(data, &signature, false)
         .map_err(|error| OtaError::Signature(error.to_string()))
+}
+
+/// Identify the verification key and its key ID, excluding the display
+/// comment and the Minisign record's interchangeable algorithm tag.
+pub(crate) fn key_fingerprint(pubkey: &str) -> Result<[u8; 32], OtaError> {
+    let text = base64_text(pubkey)?;
+    let key = text
+        .lines()
+        .nth(1)
+        .ok_or_else(|| OtaError::Signature("missing public key record".into()))?;
+    let bytes = STANDARD
+        .decode(key)
+        .map_err(|error| OtaError::Signature(format!("public key: {error}")))?;
+    if bytes.len() != 42 {
+        return Err(OtaError::Signature(
+            "invalid public key record length".into(),
+        ));
+    }
+    Ok(Sha256::digest(&bytes[2..]).into())
 }
 
 fn base64_text(value: &str) -> Result<String, OtaError> {

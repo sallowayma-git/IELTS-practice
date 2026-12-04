@@ -78,6 +78,9 @@ pub enum Error {
     PackageInstallFailed,
     #[error("invalid updater binary format")]
     InvalidUpdaterFormat,
+    #[cfg(windows)]
+    #[error("Failed to launch Windows update installer (ShellExecuteW status {0})")]
+    WindowsInstallerLaunchFailed(isize),
     #[error(transparent)]
     Http(#[from] http::Error),
     #[error(transparent)]
