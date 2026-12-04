@@ -208,7 +208,7 @@ def main():
                 page.wait_for_selector("[data-reading-suite-summary]")
 
                 set_mode(page, "loading")
-                page.locator(".suite-actions .btn-secondary").nth(1).click()
+                page.get_by_role("button", name="刷新", exact=True).click()
                 page.wait_for_selector(".reading-suite-page > .loading")
                 loading = read_geometry(page)
                 assert_no_overflow(f"{name}: loading", loading)
@@ -218,7 +218,7 @@ def main():
                 page.wait_for_selector("[data-reading-suite-summary]")
 
                 set_mode(page, "error")
-                page.locator(".suite-actions .btn-secondary").nth(1).click()
+                page.get_by_role("button", name="刷新", exact=True).click()
                 page.wait_for_selector(".inline-message-error")
                 error = read_geometry(page)
                 assert_no_overflow(f"{name}: error", error)

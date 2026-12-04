@@ -2,6 +2,6 @@
   "minOtaVersion": "0.1.0",
   "minSupportedVersion": null,
   "downloadPages": [
-    { "label": "GitHub", "url": "https://github.com/sallowayma-git/IELTS-practice/releases/latest" }
+    { "label": "GitHub", "url": "https://github.com/{repository}/releases/tag/{tag}" }
   ]
 }

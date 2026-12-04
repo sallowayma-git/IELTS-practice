@@ -1,0 +1,43 @@
+{
+  "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qga2V5ClJXUmhkR3hoY3pNek1Pb0g5SmV3b1g3M3FoNGt5aHVsUVFUY3BhbTJUSnN2ak5ENyt6Qk11QTdZCg==",
+  "old": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":10,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.1.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"app-a\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1Cc0puV2VSZXcxWkM1dlJWeUo1aWtvTUFxRnJmTnhsNHBTYUtRRzBUbFB3dnZHRjc2aXlXTENKVjY4amlnMFdxV2JtNk1mdVRLZ05mUXR6OUxhTTNRdz0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQozdnVXZEw5SEg0Q3dzYzZ3NkJMV0tNTERnU2dPdk43TFZpaFpBcXRDcnd4ZTAwVDl0VW5ROFRqNzZmYk1ycTBrTDJ0WjBCVXZQRXNXQXNjYU1oT0dCZz09Cg=="
+  ],
+  "stale_installer_release": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":10,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.2.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"app-b\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1JVXNScFhFS2Ewb3d5RWtlVVhpRWRZMU1sckZYb2w5QmRGVDdaSk9rLzdscHZFRVJsd0ZPdEdTaU1aTFlQZU03ejBVZDc4bnlFOVNPZlI3N3dzMnhnST0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQo2TDZrbW00OWFDNW1oM2QvWEdxOHIzT1FuRVRQbFc2ajlzR0FLVVBHQjNNMkNBUVkzZmkrd2lzQis0TUNKSC8rT1FJWGdPNk8vUU9hanR5T1NHdDdEUT09Cg=="
+  ],
+  "offered": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":11,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.2.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"app-b\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1DTlZIZGRVTWVFUzZMbk5qa242TGh6K1o5UlFjVG5TemxZQmovZ2hNT0Z6SFc3T0JUWEswclRqR1BSRWtLZjJsdUtHWGJkV0UxakRKQTV6aW9rbWN3Zz0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQpvL3BScS9XSmszalVWc09LamVzQzdEUFBtNEo2ZFNhbU45WWlVa3hEdlErWjVHUG5hRi8wNGtHeGllaGsyK0F1SG1vV2Z1UVJhNDFpc3NLOW9HWHRBdz09Cg=="
+  ],
+  "same_sequence_conflict": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":11,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.2.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"conflicting\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1JRVRRSXBaRGFJZUU1Y1A1OXB6MTJMenllM0ZhK0JaeXVVWVM2YkJWYko4b1ZPU2lQaFoxdmY5TDZqZ0N1SVhDTVo2VGxqV1dHaGRISTZySFR1NytBVT0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQpoZzMvUlRIb09NRTBkV1BGWVAwODVGM01QUVhwVVVKYnZiM0xmMU0vK1BJR1Q5Y0luaU5rOWo4dEhoNmxYM21hNjhJQ0J3Y1U2b0RiMjNHVktrakZCZz09Cg=="
+  ],
+  "withdrawal": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":12,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.0.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"app-a\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1QNTdOcyt4Q1ByZkc5dzhoZFNhZC9KaFdTWitPWVBvUFlzQTFUY1crZytTZTNXTS9sYUQ3emMySjgrcjl1NmVHbkRJenVPMUs5Y005dzNNRHdpYjRRVT0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQpyQ1JLaWNuMnlsbTRFcEpnZ0d0KzQzM2Q3N1JUOGxaRXFTQnlFWWN6Smp2RFFyWmRVSUE1Y2NtKys3NDJHdlhJWEkzWlhSdm8zL1RBSEJPYlIwb0dDUT09Cg=="
+  ],
+  "replacement": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":12,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.2.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"replacement\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1LZ0tPa1cxanBPdlVvZE5DdE1OWU1NYTVxb21JY21VQkZNT3BlRk5US3F1VUpMVmwyUWZPQVJMa2J6SHdYcGJsdUg0eENiZWF5YlFiRVRXK2VEWThRVT0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQpwNFlkOFoxTEJvTEVlNTk1VkV6bStKV2FlR1dDcklvVkFZYTN3WHYzMVpjbFpFOE0vZi8zRG9sem1QaTNJb1B6c2J3THN6UUl6OXpvbkpEVk53bHpCdz09Cg=="
+  ],
+  "reinstall": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":12,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.2.0\",\"minOtaVersion\":\"1.1.0\",\"installerSignatures\":[\"app-b\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1BL3JDK3VXN0VtSlJNR2t6T0wwbVFVVHJqVEVlMzF3OW5Vb2EzNUIvdWxXbFFseGJFWGNPY2FWMTBqSDRvV1dUMzU1LzAxYWkvTzZ4ckc5ekZtODBBYz0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQpIY0VIUFFhdyt1dThaRzFtUDhRdnZyVHkrRzNSOGNBcVVFY25Tc1ZVd3lrQkltSHBVNGJHdU1MaFU2Z1VYWHdKR1I2UmVvWVhuOXp1UU9GeUpxb25CQT09Cg=="
+  ],
+  "next_release": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":12,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.3.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"app-c\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1QRnVCblZjS3AvMU9RdFRQWHFlZVM1THNDbzlscHFsOXdqVEMzU1VzcWJnbTBkdGgxZ1UvUUVVcGh5T2h6QTdRYkFhcHZvMXNvRmdqQU5WQ3ZpcSt3MD0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQpPN3Z2TWJINU9xZDBOOUJpVjQwcWJwZ3lMd004T1lVZjUvV2xta2E1OXE3cHFOQmNTamQ1NkQ4TmdlbWx4bEFpSFZMREhDU3dDcEZYOVFPbWZydHVCZz09Cg=="
+  ],
+  "content": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":12,\"updaterSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"app\":{\"version\":\"1.2.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"app-b\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1QbExQNmY3WHRjcUlPbEdzdGRmeUFOVEt2cHRJMkFiTFpNM2xvKzdNOUpZalNtaFRRbzFlbzJjRjlvOUpJb1hOVHJMUHRkRytwUFFzQmtKUm80RitBND0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQpqbXo2SHJzOWtET1BBZ1l0UzNMblZNR0dkV2NVWWFWUmYySGRvQUlNYzBSbktyb0t5SnF0SDRHYkJUK28rczl0Zm9jSXBEQW8xcXNYcTJjMUttQ3RDQT09Cg=="
+  ],
+  "metadata": [
+    "{\"schemaVersion\":1,\"channel\":\"stable\",\"publication\":{\"sequence\":13,\"updaterSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"app\":{\"version\":\"1.2.0\",\"minOtaVersion\":\"1.0.0\",\"installerSignatures\":[\"app-b\"]}}",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IE9UQSBhcHAgcG9saWN5IHRlc3Qgc2lnbmF0dXJlClJVUmhkR3hoY3pNek1OSUtjZ3NUTVUyaWY4M09ubWhtVGpuTUg4b3ZkSmJPeGE4Wk5YaS9DUXVuMmR6MkVDNWNXM2hoRWZWdVRzQzBEZllsQTd0MFNpaVE4ZDZRa201c2pRUT0KdHJ1c3RlZCBjb21tZW50OiB0ZXN0IHBvbGljeQp4dWV0dnZvaTQ3aC9Kb2p5OXg3Nk1iclEzYkxLOTc4aGhMaWg3L29Xc2oyZnRaQTdYNi9sRDFJZlpyQm5tU3pUOTBpY1ZsZG13Y1ExNFVmTGU1OHFEUT09Cg=="
+  ]
+}

@@ -8,6 +8,7 @@
       </div>
       <div class="suite-actions">
         <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">整套复盘</router-link>
+        <button v-if="suite?.status === 'active' && !unavailableVersion && route.query.resolveReadingUpdate === '1'" class="btn btn-secondary" type="button" :disabled="closing || loading" @click="closeSuite">结束这套练习</button>
         <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
         <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite">
           {{ loading ? '同步中' : '刷新' }}
@@ -18,6 +19,14 @@
     <div v-if="error" class="inline-message inline-message-error" role="alert" aria-live="assertive">
       <span>{{ error }}</span>
       <button class="btn-text" type="button" @click="loadSuite">重试</button>
+    </div>
+    <div v-if="unavailableVersion" class="surface suite-summary" role="status" data-suite-version-unavailable>
+      <strong>这套试卷使用的旧版题面已不可用，无法继续交卷。</strong>
+      <p>已保存的作答可在下方查看。你可以回练习库重新组卷。</p>
+      <div class="suite-actions">
+        <button v-if="suite.status === 'active'" class="btn btn-secondary" type="button" :disabled="closing" @click="closeSuite">结束这套练习</button>
+        <router-link class="btn btn-primary" :to="{ name: 'PracticeLibrary' }">回练习库重新组卷</router-link>
+      </div>
     </div>
 
     <div v-if="loading" class="surface loading" role="status" aria-live="polite" aria-busy="true">正在加载套题状态...</div>
@@ -85,7 +94,7 @@
           </div>
           <div class="passage-actions">
             <button
-              v-if="suite.status === 'active' && (entry.index === suite.currentIndex || suite.workflow && suite.flowMode === 'simulation') && entry.status !== 'submitted'"
+              v-if="suite.status === 'active' && !unavailableVersion && (entry.index === suite.currentIndex || suite.workflow && suite.flowMode === 'simulation') && entry.status !== 'submitted'"
               class="btn btn-primary"
               type="button"
               @click="openPassage(entry)"
@@ -100,8 +109,12 @@
             >
               复盘
             </button>
-            <span v-else class="passage-lock">{{ entry.status === 'submitted' ? '原记录已不可用' : '等待前一篇' }}</span>
+            <span v-else class="passage-lock">{{ entry.assetVersionUnavailable ? '旧版题面不可用' : entry.status === 'submitted' ? '原记录已不可用' : unavailableVersion ? '原作答已保留' : '等待前一篇' }}</span>
           </div>
+          <details v-if="savedDrafts[entry.assetId]" class="passage-main">
+            <summary>查看已保存的作答</summary>
+            <LocalPracticeRecord :record="savedDrafts[entry.assetId]" />
+          </details>
         </article>
       </main>
     </section>
@@ -110,10 +123,12 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { practiceReadingSuite } from '@/api/practice-client.js'
 import { suiteWorkflow } from '@/api/suite-workflow.js'
+import { getOpenReadingDraft } from '@/api/reading-repository.js'
 
 const props = defineProps({
   sessionId: {
@@ -123,14 +138,19 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const route = useRoute()
 const suite = ref(null)
 const loading = ref(false)
 const error = ref('')
+const closing = ref(false)
+const savedDrafts = ref({})
+let suiteLoadGeneration = 0
 const modeLabel = computed(() => ({ simulation: '模拟机考', classic: '经典练习', stationary: '驻足回顾' })[suite.value?.flowMode] || '阅读套题')
 const scopeLabel = computed(() => suite.value?.workflow?.selectionMode === 'custom' ? '自由组卷' : ({ all: '全部频率', high: '仅高频', high_medium: '高频＋次高频', custom: '自由组卷' })[suite.value?.frequencyScope])
+const unavailableVersion = computed(() => suite.value?.sequence.some(entry => entry.assetVersionUnavailable))
 
 const currentPassage = computed(() => {
-  if (!suite.value || suite.value.status !== 'active') {
+  if (!suite.value || suite.value.status !== 'active' || unavailableVersion.value) {
     return null
   }
   return suite.value.sequence?.find((entry) => entry.index === suite.value.currentIndex && entry.status !== 'submitted') || null
@@ -152,23 +172,53 @@ watch(() => props.sessionId, () => {
 })
 
 async function loadSuite() {
+  const generation = ++suiteLoadGeneration
   const normalizedSessionId = String(props.sessionId || '').trim()
   if (!normalizedSessionId) {
+    loading.value = false
     error.value = '缺少套题 session'
     return
   }
   loading.value = true
   error.value = ''
+  savedDrafts.value = {}
   try {
-    suite.value = await practiceReadingSuite.get(normalizedSessionId)
+    const current = await practiceReadingSuite.get(normalizedSessionId)
+    if (generation !== suiteLoadGeneration) return
+    suite.value = current
+    if (unavailableVersion.value) {
+      const results = await Promise.allSettled(current.sequence
+        .filter(entry => entry.status !== 'submitted')
+        .map(async entry => [entry.assetId, (await getOpenReadingDraft(entry.assetId, normalizedSessionId)).attempt]))
+      if (generation !== suiteLoadGeneration) return
+      savedDrafts.value = Object.fromEntries(results.filter(result => result.status === 'fulfilled').map(result => result.value))
+      if (results.some(result => result.status === 'rejected')) error.value = '部分保存的作答未能载入，请重试。'
+    }
   } catch (loadError) {
+    if (generation !== suiteLoadGeneration) return
     console.error('加载阅读套题失败:', loadError)
     suite.value = null
     error.value = loadError?.message
       ? `阅读套题加载失败：${loadError.message}`
       : '阅读套题加载失败，请稍后重试'
   } finally {
-    loading.value = false
+    if (generation === suiteLoadGeneration) loading.value = false
+  }
+}
+
+async function closeSuite() {
+  if (suite.value?.status !== 'active' || closing.value || loading.value) return
+  if (!unavailableVersion.value && !window.confirm('结束后无法继续作答这套练习。确定结束吗？')) return
+  const sessionId = suite.value.sessionId
+  closing.value = true
+  error.value = ''
+  try {
+    const cancelled = await practiceReadingSuite.cancel(sessionId)
+    if (suite.value?.sessionId === sessionId) suite.value = cancelled
+  } catch (failure) {
+    if (suite.value?.sessionId === sessionId) error.value = `结束套题失败：${failure.message}`
+  } finally {
+    closing.value = false
   }
 }
 

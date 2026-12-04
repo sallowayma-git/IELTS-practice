@@ -676,6 +676,7 @@ export function createHandlers(state, host) {
     suite_cancel: ({ suiteId }) => ({ id: suiteId, status: 'cancelled' }),
     endless_create: sessionStub('endless'),
     endless_get: ({ sessionId }) => ({ id: sessionId, kind: 'endless', status: 'active', passages: [] }),
+    endless_list_active: () => [],
     endless_save_passage_draft: () => ({ status: 'in_progress' }),
     endless_cancel: ({ sessionId }) => ({ id: sessionId, status: 'cancelled' }),
     endless_advance: ({ sessionId }) => ({ id: sessionId, status: 'active' }),

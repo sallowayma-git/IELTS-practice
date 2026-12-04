@@ -111,6 +111,10 @@ impl ReadingSubmitResult {
 #[serde(rename_all = "camelCase")]
 pub struct ReadingOpenDraft {
     pub attempt: AttemptRecord,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asset_version_unavailable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_version_attempt: Option<AttemptRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timer: Option<TimerState>,
 }
@@ -193,6 +197,10 @@ pub(crate) fn save_reading_draft_in_scope(
         annotations: vec![],
     };
     upsert_attempt(conn, &attempt)?;
+    conn.execute(
+        "UPDATE attempts SET submitted_asset_fingerprint = ?1 WHERE id = ?2",
+        params![loaded.asset.fingerprint, attempt.id],
+    )?;
     if mode == AttemptMode::Single {
         if let Some(timer) = cmd.timer_snapshot.as_ref() {
             save_reading_timer_state(conn, TimerOwnerScope::Attempt, &cmd.attempt_id, timer)?;
@@ -356,6 +364,7 @@ struct ExistingReadingAttempt {
     mode: String,
     suite_id: Option<String>,
     status: String,
+    asset_version_unavailable: bool,
 }
 
 fn ensure_open_reading_attempt_scope(
@@ -386,7 +395,10 @@ fn load_existing_reading_attempt(
     attempt_id: &str,
 ) -> DbResult<Option<ExistingReadingAttempt>> {
     conn.query_row(
-        "SELECT activity, asset_id, mode, suite_id, status FROM attempts WHERE id = ?1",
+        "SELECT a.activity, a.asset_id, a.mode, a.suite_id, a.status,
+                a.submitted_asset_fingerprint IS NOT NULL
+                   AND a.submitted_asset_fingerprint IS NOT pa.fingerprint
+         FROM attempts a LEFT JOIN practice_assets pa ON pa.id = a.asset_id WHERE a.id = ?1",
         params![attempt_id],
         |row| {
             Ok(ExistingReadingAttempt {
@@ -395,6 +407,7 @@ fn load_existing_reading_attempt(
                 mode: row.get(2)?,
                 suite_id: row.get(3)?,
                 status: row.get(4)?,
+                asset_version_unavailable: row.get(5)?,
             })
         },
     )
@@ -422,6 +435,11 @@ fn validate_open_reading_attempt_scope(
     if !matches!(existing.status.as_str(), "draft" | "active") {
         return Err(DbError::Validation(
             "only an open reading attempt may be changed".into(),
+        ));
+    }
+    if existing.asset_version_unavailable {
+        return Err(DbError::Validation(
+            "此草稿使用的阅读题目版本已不可用，原作答已保留。".into(),
         ));
     }
     Ok(())
@@ -469,6 +487,16 @@ pub fn get_open_reading_draft_with_timer(
     suite_id: Option<&str>,
     endless_session_id: Option<&str>,
 ) -> DbResult<Option<ReadingOpenDraft>> {
+    get_selected_open_reading_draft(conn, asset_id, suite_id, endless_session_id, None)
+}
+
+pub fn get_selected_open_reading_draft(
+    conn: &Connection,
+    asset_id: &str,
+    suite_id: Option<&str>,
+    endless_session_id: Option<&str>,
+    attempt_id: Option<&str>,
+) -> DbResult<Option<ReadingOpenDraft>> {
     let endless_session_id = endless_session_id
         .map(str::trim)
         .filter(|value| !value.is_empty());
@@ -485,7 +513,9 @@ pub fn get_open_reading_draft_with_timer(
     } else {
         (AttemptMode::Single, None)
     };
-    let Some(attempt) = get_open_reading_draft_for_identity(conn, asset_id, mode, owner_id)? else {
+    let Some(attempt) = load_open_reading_draft(
+        conn, asset_id, attempt_mode_name(mode), owner_id, false, attempt_id,
+    )? else {
         return Ok(None);
     };
     let timer = match mode {
@@ -499,7 +529,14 @@ pub fn get_open_reading_draft_with_timer(
         )?,
         _ => None,
     };
-    Ok(Some(ReadingOpenDraft { attempt, timer }))
+    let asset_version_unavailable = load_existing_reading_attempt(conn, &attempt.id)?
+        .is_some_and(|existing| existing.asset_version_unavailable);
+    let previous_version_attempt = if mode == AttemptMode::Single && !asset_version_unavailable {
+        load_open_reading_draft(conn, asset_id, "single", None, true, None)?
+    } else {
+        None
+    };
+    Ok(Some(ReadingOpenDraft { attempt, timer, asset_version_unavailable, previous_version_attempt }))
 }
 
 fn get_open_reading_draft_for_identity(
@@ -508,29 +545,39 @@ fn get_open_reading_draft_for_identity(
     mode: AttemptMode,
     owner_id: Option<&str>,
 ) -> DbResult<Option<AttemptRecord>> {
+    load_open_reading_draft(conn, asset_id, attempt_mode_name(mode), owner_id, false, None)
+}
+
+fn load_open_reading_draft(
+    conn: &Connection,
+    asset_id: &str,
+    mode_name: &str,
+    owner_id: Option<&str>,
+    previous_version_only: bool,
+    attempt_id: Option<&str>,
+) -> DbResult<Option<AttemptRecord>> {
     let asset_id = asset_id.trim();
     if asset_id.is_empty() {
         return Err(DbError::Validation("asset_id required".into()));
     }
     let owner_id = owner_id.map(str::trim).filter(|value| !value.is_empty());
-    let mode_name = match mode {
-        AttemptMode::Suite => "suite",
-        AttemptMode::Endless => "endless",
-        _ => "single",
-    };
     // Open drafts include both `draft` and `active`: patch_reading_answer may promote
     // an in-progress attempt to active, and callers must still resume it.
     let attempt_id: Option<String> = conn
         .query_row(
-            "SELECT id FROM attempts
-             WHERE activity = 'reading' AND asset_id = ?1
-               AND lower(status) IN ('draft', 'active')
-               AND mode = ?2
-               AND ((?3 IS NULL AND suite_id IS NULL) OR suite_id = ?3)
-             ORDER BY CASE WHEN asset_id LIKE 'jiufen-native-%' THEN updated_at ELSE started_at END DESC,
-                      started_at DESC, id DESC
+            "SELECT a.id FROM attempts a LEFT JOIN practice_assets pa ON pa.id = a.asset_id
+             WHERE a.activity = 'reading' AND a.asset_id = ?1
+               AND lower(a.status) IN ('draft', 'active')
+               AND a.mode = ?2
+               AND ((?3 IS NULL AND a.suite_id IS NULL) OR a.suite_id = ?3)
+               AND (?5 IS NULL OR a.id = ?5)
+               AND (NOT ?4 OR (a.submitted_asset_fingerprint IS NOT NULL
+                               AND a.submitted_asset_fingerprint IS NOT pa.fingerprint))
+             ORDER BY (a.submitted_asset_fingerprint IS NULL OR a.submitted_asset_fingerprint IS pa.fingerprint) DESC,
+                      CASE WHEN a.asset_id LIKE 'jiufen-native-%' THEN a.updated_at ELSE a.started_at END DESC,
+                      a.started_at DESC, a.id DESC
              LIMIT 1",
-            params![asset_id, mode_name, owner_id],
+            params![asset_id, mode_name, owner_id, previous_version_only, attempt_id],
             |row| row.get(0),
         )
         .optional()?;

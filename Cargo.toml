@@ -7,3 +7,6 @@ members = [
   "crates/ielts-ota",
   "src-tauri",
 ]
+
+[patch.crates-io]
+tauri-plugin-updater = { path = "vendor/tauri-plugin-updater" }

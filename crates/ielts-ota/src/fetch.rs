@@ -5,11 +5,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use semver::Version;
 use sha2::{Digest, Sha256};
 use tokio::task::JoinSet;
 
-use crate::manifest::{parse_manifest, parse_version, OtaManifest, MAX_MANIFEST_BYTES};
+use crate::manifest::{parse_manifest, OtaManifest, MAX_MANIFEST_BYTES};
 use crate::signature::verify_signature;
 use crate::sources::{Candidate, SourceConfig};
 use crate::OtaError;
@@ -33,6 +32,27 @@ pub struct VerifiedManifest {
     pub manifest: OtaManifest,
     /// Source ids that answered with a valid manifest, fastest first.
     pub source_order: Vec<String>,
+    pub(crate) signed: SignedManifest,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct SignedManifest {
+    pub(crate) body: Vec<u8>,
+    pub(crate) signature: String,
+}
+
+impl SignedManifest {
+    pub(crate) fn verify(&self, pubkey: &str, channel: &str) -> Result<OtaManifest, OtaError> {
+        verify_signature(&self.body, &self.signature, pubkey)?;
+        let manifest = parse_manifest(&self.body)?;
+        if manifest.channel != channel {
+            return Err(OtaError::Manifest(format!(
+                "unexpected signed OTA channel {:?}",
+                manifest.channel
+            )));
+        }
+        Ok(manifest)
+    }
 }
 
 /// Once the canonical (GitHub) probe has finished and some source answered,
@@ -45,6 +65,7 @@ pub async fn fetch_manifest(
     transport: Arc<dyn Transport>,
     config: &SourceConfig,
     pubkey: &str,
+    channel: &str,
     timeout: Duration,
 ) -> Result<VerifiedManifest, OtaError> {
     let mut tasks = JoinSet::new();
@@ -58,15 +79,19 @@ pub async fn fetch_manifest(
     for candidate in config.channel_candidates(&file, &[]) {
         let transport = Arc::clone(&transport);
         let pubkey = pubkey.to_string();
+        let channel = channel.to_owned();
         tasks.spawn(async move {
-            let result = tokio::time::timeout(timeout, probe(&*transport, &candidate.url, &pubkey))
-                .await
-                .unwrap_or_else(|_| Err("timed out".into()));
+            let result = tokio::time::timeout(
+                timeout,
+                probe(&*transport, &candidate.url, &pubkey, &channel),
+            )
+            .await
+            .unwrap_or_else(|_| Err("timed out".into()));
             (candidate.source_id, result)
         });
     }
 
-    let mut answers: Vec<(String, OtaManifest)> = Vec::new();
+    let mut answers = Vec::new();
     let mut errors = Vec::new();
     let mut deadline: Option<tokio::time::Instant> = None;
     loop {
@@ -83,7 +108,7 @@ pub async fn fetch_manifest(
         };
         canonical_done |= canonical_id.as_deref() == Some(source_id.as_str());
         match result {
-            Ok(manifest) => answers.push((source_id, manifest)),
+            Ok((manifest, signed)) => answers.push((source_id, manifest, signed)),
             Err(error) => errors.push(format!("{}: {error}", config.label(&source_id))),
         }
         if canonical_done && !answers.is_empty() {
@@ -92,40 +117,48 @@ pub async fn fetch_manifest(
     }
     tasks.abort_all();
 
-    let newest = answers
+    let (_, newest, signed) = answers
         .iter()
-        .max_by(|(_, a), (_, b)| freshness(a).cmp(&freshness(b)))
-        .map(|(_, manifest)| manifest.clone())
+        .max_by(|(_, a, _), (_, b, _)| a.compare_revision(b))
         .ok_or(OtaError::AllSourcesFailed(errors))?;
+    if answers
+        .iter()
+        .any(|(_, manifest, _)| manifest != newest && manifest.compare_revision(newest).is_eq())
+    {
+        return Err(OtaError::Manifest(
+            "conflicting signed manifests for the latest publication".into(),
+        ));
+    }
     // Fastest-first, but only sources that serve the newest manifest: a
     // stale mirror would not have the files it names.
     let source_order = answers
-        .into_iter()
-        .filter(|(_, manifest)| *manifest == newest)
-        .map(|(id, _)| id)
+        .iter()
+        .filter(|(_, manifest, _)| manifest == newest)
+        .map(|(id, _, _)| id.clone())
         .collect();
     Ok(VerifiedManifest {
-        manifest: newest,
+        manifest: newest.clone(),
         source_order,
+        signed: signed.clone(),
     })
 }
 
-fn freshness(manifest: &OtaManifest) -> (Version, String, u64) {
-    (
-        parse_version(&manifest.app.version).unwrap_or_else(|_| Version::new(0, 0, 0)),
-        manifest.published_at.clone().unwrap_or_default(),
-        manifest.content.iter().map(|pack| pack.version).sum(),
-    )
-}
-
-async fn probe(transport: &dyn Transport, url: &str, pubkey: &str) -> Result<OtaManifest, String> {
+async fn probe(
+    transport: &dyn Transport,
+    url: &str,
+    pubkey: &str,
+    channel: &str,
+) -> Result<(OtaManifest, SignedManifest), String> {
     let quiet: Progress<'_> = &|_, _| {};
     let body = transport.get(url, MAX_MANIFEST_BYTES, quiet).await?;
     let signature = transport.get(&format!("{url}.sig"), 4096, quiet).await?;
     let signature =
         String::from_utf8(signature).map_err(|_| "signature is not UTF-8".to_string())?;
-    verify_signature(&body, &signature, pubkey).map_err(|error| error.to_string())?;
-    parse_manifest(&body).map_err(|error| error.to_string())
+    let signed = SignedManifest { body, signature };
+    let manifest = signed
+        .verify(pubkey, channel)
+        .map_err(|error| error.to_string())?;
+    Ok((manifest, signed))
 }
 
 /// Download from each candidate in turn until one returns exactly `size`
@@ -199,7 +232,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn config() -> SourceConfig {
+    pub(crate) fn config() -> SourceConfig {
         SourceConfig::parse(
             br#"{"canonical":"https://gh/{file}","manifestFile":"ota.json","updaterFile":"latest.json",
                 "sources":[{"id":"gh","label":"GitHub","template":"https://gh/{file}"},
@@ -230,6 +263,7 @@ pub(crate) mod tests {
             Arc::new(transport),
             &config(),
             TEST_PUBKEY,
+            "stable",
             Duration::from_secs(10),
         )
         .await
@@ -255,6 +289,7 @@ pub(crate) mod tests {
             Arc::new(transport),
             &config(),
             TEST_PUBKEY,
+            "stable",
             Duration::from_secs(10),
         )
         .await
@@ -274,6 +309,7 @@ pub(crate) mod tests {
             Arc::new(transport),
             &config(),
             TEST_PUBKEY,
+            "stable",
             Duration::from_secs(10),
         )
         .await
@@ -287,6 +323,7 @@ pub(crate) mod tests {
             Arc::new(FakeTransport::default()),
             &config(),
             TEST_PUBKEY,
+            "stable",
             Duration::from_secs(1),
         )
         .await

@@ -38,7 +38,18 @@ export function getReadingAssetPayload(assetId: string): Promise<ReadingAssetEnv
 export function getReadingPdfDataUrl(assetId: string): Promise<string>
 export function normalizeReadingAssetEnvelope(value: unknown): ReadingAssetEnvelope
 export function saveReadingDraft(payload: ReadingDraftInput): Promise<{ source: 'tauri'; attempt: AttemptRecord }>
-export function getOpenReadingDraft(assetId: string): Promise<{ source: 'tauri'; attempt: AttemptRecord | null }>
+export function getOpenReadingDraft(
+  assetId: string,
+  suiteId?: string | null,
+  endlessSessionId?: string | null,
+  attemptId?: string | null
+): Promise<{
+  source: 'tauri'
+  attempt: AttemptRecord | null
+  assetVersionUnavailable: boolean
+  previousVersionAttempt: AttemptRecord | null
+  timer: unknown
+}>
 export function patchReadingAnswer(attemptId: string, questionId: string, answer: unknown, marked?: boolean): Promise<boolean>
 export function submitReadingAttempt(payload: ReadingDraftInput & { durationMs?: number | null }): Promise<{ source: 'tauri'; result: unknown }>
 export const readingRepository: {

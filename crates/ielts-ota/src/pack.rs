@@ -76,11 +76,15 @@ impl ContentStore {
         self.root.join(id)
     }
 
+    pub fn version_dir(&self, id: &str, version: u64) -> PathBuf {
+        self.slot(id).join(version.to_string())
+    }
+
     /// The downloaded pack the app should load, if any and still valid.
     fn active(&self, id: &str, app: &Version) -> Option<ResolvedPack> {
         let raw = fs::read(self.slot(id).join(ACTIVE_FILE)).ok()?;
         let record: ActiveRecord = serde_json::from_slice(&raw).ok()?;
-        let dir = self.slot(id).join(record.version.to_string());
+        let dir = self.version_dir(id, record.version);
         let marker = read_marker(&dir)?;
         let compatible = marker
             .min_app_version
@@ -136,7 +140,7 @@ impl ContentStore {
                     marker.id, marker.version
                 )));
             }
-            let target = slot.join(version.to_string());
+            let target = self.version_dir(id, version);
             remove_dir_if_exists(&target)?;
             fs::rename(&staging, &target)?;
             Ok(target)

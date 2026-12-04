@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  queue: max
+
 env:
   CARGO_TERM_COLOR: always
   TAURI_CLI_VERSION: 2.11.4
@@ -130,11 +134,33 @@ jobs:
       - name: Rust workspace tests
         run: cargo test --workspace --locked
 
-  tauri-release:
+  release-preflight:
     needs: rust-test
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # Draft releases are visible only with push access.
     permissions:
       contents: write
+    outputs:
+      staged: ${{ steps.release.outputs.staged }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Detect a frozen or ready release for this tag
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          staged="$(python developer/tests/ci/publish_release_assets.py --preflight \
+            --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME")"
+          echo "staged=$staged" >> "$GITHUB_OUTPUT"
+
+  tauri-release:
+    needs: release-preflight
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.release-preflight.outputs.staged == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -229,7 +255,11 @@ jobs:
         shell: bash
         run: python developer/tests/ci/ota_channel.py add-mirror --template "${{ vars.OTA_MIRROR_TEMPLATE }}"
       - name: Generate fail-closed release config
-        run: python developer/tests/ci/prepare_tauri_release.py --require-signing-key --platform ${{ matrix.platformKey }} --tag "${{ github.ref_name }}" --output developer/tests/e2e/reports/tauri.release.generated.json
+        shell: bash
+        run: >-
+          python developer/tests/ci/prepare_tauri_release.py --require-signing-key
+          --platform ${{ matrix.platformKey }} --tag "$GITHUB_REF_NAME"
+          --output developer/tests/e2e/reports/tauri.release.generated.json
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -245,25 +275,15 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      - name: Build, sign, and attach Tauri release
-        uses: tauri-apps/tauri-action@v0
+      - name: Build and sign Tauri bundles
+        run: tauri build --ci ${{ matrix.args }} --config developer/tests/e2e/reports/tauri.release.generated.json
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: IELTS Practice ${{ github.ref_name }}
-          releaseBody: Signed Tauri 2 desktop release for Windows, macOS, and Linux.
-          releaseDraft: true
-          prerelease: false
-          updaterJsonPreferNsis: true
-          tauriScript: tauri
-          args: ${{ matrix.args }} --config developer/tests/e2e/reports/tauri.release.generated.json
       - name: Verify packaged host identity and sidecar startup
         if: matrix.platformKey != 'linux'
         run: python developer/tests/ci/verify_packaged_sidecar.py --platform ${{ matrix.platformKey }} --report developer/tests/e2e/reports/packaged-sidecar-${{ matrix.platformKey }}.json
@@ -272,89 +292,133 @@ jobs:
       - name: Verify operating-system code signature
         if: matrix.platformKey != 'linux'
         run: python developer/tests/ci/verify_code_signature.py --platform ${{ matrix.platformKey }} --report developer/tests/e2e/reports/code-sign-${{ matrix.platform }}.json
-      - name: Upload Tauri artifacts
+      - name: Upload verified Tauri packages and evidence
         uses: actions/upload-artifact@v4
         with:
-          name: tauri-${{ matrix.platform }}
+          name: tauri-downloads-${{ matrix.platformKey }}
           path: |
-            target/**/release/bundle/**
+            target/**/release/bundle/nsis/*-setup.exe*
+            target/**/release/bundle/msi/*.msi*
+            target/**/release/bundle/dmg/*.dmg
+            target/**/release/bundle/macos/*.app.tar.gz*
+            target/**/release/bundle/appimage/*.AppImage*
+            target/**/release/bundle/deb/*.deb*
+            target/**/release/bundle/rpm/*.rpm*
             developer/tests/e2e/reports/tauri-bundle-${{ matrix.platform }}.json
             developer/tests/e2e/reports/code-sign-${{ matrix.platform }}.json
             developer/tests/e2e/reports/packaged-sidecar-*.json
+          compression-level: 0
+          overwrite: true
           if-no-files-found: error
 
   publish-release:
-    needs: tauri-release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [release-preflight, tauri-release]
+    if: >-
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !cancelled() &&
+      needs.release-preflight.result == 'success' &&
+      (needs.tauri-release.result == 'success' ||
+        (needs.release-preflight.outputs.staged == 'true' && needs.tauri-release.result == 'skipped'))
     # Shares the lock with ota-content.yml: both read-merge-write ota.json.
     concurrency:
       group: ota-channel
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+      OTA_MIRROR_BUCKET: ${{ vars.OTA_MIRROR_BUCKET }}
+      OTA_MIRROR_TEMPLATE: ${{ vars.OTA_MIRROR_TEMPLATE }}
+      OTA_MIRROR_PREFIX: ${{ vars.OTA_MIRROR_PREFIX }}
+      OTA_MIRROR_ENDPOINT: ${{ vars.OTA_MIRROR_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.OTA_MIRROR_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OTA_MIRROR_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.OTA_MIRROR_REGION || 'auto' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Download updater manifest from draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release download "${{ github.ref_name }}" --pattern latest.json --dir developer/tests/e2e/reports
-      - name: Verify cross-platform updater manifest
-        run: python developer/tests/ci/verify_updater_manifest.py --manifest developer/tests/e2e/reports/latest.json --tag "${{ github.ref_name }}"
-      - name: Publish verified release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ github.ref_name }}" --draft=false
-      # OTA channel: the signed ota.json (app tier + reinstall policy) and a
-      # copy of latest.json, on GitHub and on the optional mainland mirror.
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Install pinned Tauri CLI (signer)
-        run: npm install --global @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} --no-fund --no-audit
-      - name: Compose OTA channel manifest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install the OTA signature verifier
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Recover the last signed publication
+        id: channel
         run: |
           set -euo pipefail
           ./developer/tests/ci/ota_channel_release.sh ensure
-          mkdir -p dist/ota
-          python developer/tests/ci/ota_channel.py fetch-previous --out dist/ota/previous/ota.json
-          gh release view "${{ github.ref_name }}" --json body --jq .body > dist/ota/notes.md
+          state="$(python developer/tests/ci/ota_channel_publish.py prepare --out dist/ota/previous)"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - name: Recheck the frozen build under the publication lock
+        if: steps.channel.outputs.state == 'new'
+        id: release
+        run: |
+          set -euo pipefail
+          staged="$(python developer/tests/ci/publish_release_assets.py --preflight \
+            --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME")"
+          echo "staged=$staged" >> "$GITHUB_OUTPUT"
+      - name: Download verified packages from the release matrix
+        if: steps.channel.outputs.state == 'new' && steps.release.outputs.staged == 'false'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tauri-downloads-*
+          path: dist/artifacts
+          merge-multiple: false
+      - name: Stage desktop installers and signed updater assets
+        if: steps.channel.outputs.state == 'new' && steps.release.outputs.staged == 'false'
+        run: >-
+          python developer/tests/ci/stage_release_assets.py --artifacts dist/artifacts
+          --out dist/release --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
+      - name: Recover previously staged installer metadata
+        if: steps.channel.outputs.state == 'new' && steps.release.outputs.staged == 'true'
+        run: >-
+          python developer/tests/ci/publish_release_assets.py --out dist/release --read-manifest
+          --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
+      - name: Verify cross-platform updater manifest
+        if: steps.channel.outputs.state == 'new'
+        run: >-
+          python developer/tests/ci/stage_release_assets.py --manifest dist/release/latest.json
+          --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
+      - uses: actions/setup-node@v4
+        if: steps.channel.outputs.state == 'new'
+        with:
+          node-version: 20
+      - name: Install pinned Tauri CLI (signer)
+        if: steps.channel.outputs.state == 'new'
+        run: npm install --global @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} --no-fund --no-audit
+      - name: Compose OTA channel manifest
+        if: steps.channel.outputs.state == 'new'
+        run: |
+          set -euo pipefail
+          python developer/tests/ci/ota_channel_publish.py check-app \
+            --previous dist/ota/previous/ota.json --app-version "$GITHUB_REF_NAME" \
+            --commit-time "$(git log -1 --format=%ct)" \
+            --bundled-manifest assets/resource-pack/reading/manifest.json
           python developer/tests/ci/ota_channel.py manifest --previous dist/ota/previous/ota.json \
-            --app-version "${{ github.ref_name }}" --updater-manifest developer/tests/e2e/reports/latest.json \
-            --notes-file dist/ota/notes.md --out dist/ota/ota.json
-          cp developer/tests/e2e/reports/latest.json dist/ota/latest.json
+            --publication-id "$GITHUB_RUN_ID" \
+            --app-version "$GITHUB_REF_NAME" --updater-manifest dist/release/latest.json \
+            --repository "$GITHUB_REPOSITORY" \
+            --out dist/ota/ota.json
+          cp dist/release/latest.json dist/ota/latest.json
           cat dist/ota/ota.json
       - name: Sign OTA channel manifest
+        if: steps.channel.outputs.state == 'new'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: tauri signer sign dist/ota/ota.json
-      - name: Mirror release installers
-        if: vars.OTA_MIRROR_BUCKET != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OTA_MIRROR_BUCKET: ${{ vars.OTA_MIRROR_BUCKET }}
-          OTA_MIRROR_PREFIX: ${{ vars.OTA_MIRROR_PREFIX }}
-          OTA_MIRROR_ENDPOINT: ${{ vars.OTA_MIRROR_ENDPOINT }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.OTA_MIRROR_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.OTA_MIRROR_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: ${{ vars.OTA_MIRROR_REGION || 'auto' }}
-        run: |
-          set -euo pipefail
-          gh release download "${{ github.ref_name }}" --dir dist/release
-          ./developer/tests/ci/ota_channel_release.sh mirror dist/release/*
+      - name: Publish the staged downloads and machine assets
+        if: steps.channel.outputs.state == 'new' && steps.release.outputs.staged == 'false'
+        run: >-
+          python developer/tests/ci/publish_release_assets.py --out dist/release
+          --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
+      - name: Complete a previously staged publication
+        if: steps.channel.outputs.state == 'new' && steps.release.outputs.staged == 'true'
+        run: >-
+          python developer/tests/ci/publish_release_assets.py --out dist/release --recover
+          --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
       - name: Publish OTA channel
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OTA_MIRROR_BUCKET: ${{ vars.OTA_MIRROR_BUCKET }}
-          OTA_MIRROR_PREFIX: ${{ vars.OTA_MIRROR_PREFIX }}
-          OTA_MIRROR_ENDPOINT: ${{ vars.OTA_MIRROR_ENDPOINT }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.OTA_MIRROR_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.OTA_MIRROR_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: ${{ vars.OTA_MIRROR_REGION || 'auto' }}
-        run: ./developer/tests/ci/ota_channel_release.sh publish dist/ota/latest.json
+        if: steps.channel.outputs.state == 'new'
+        run: |
+          cmp dist/release/latest.json dist/ota/latest.json
+          ./developer/tests/ci/ota_channel_release.sh publish

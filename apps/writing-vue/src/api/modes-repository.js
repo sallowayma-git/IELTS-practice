@@ -76,6 +76,11 @@ export async function getEndless(sessionId) {
   return { source: 'tauri', session: unwrapCommandResponse(response, 'endless_get') }
 }
 
+export async function listActiveEndless() {
+  const response = await invokeCommand('endless_list_active')
+  return unwrapCommandResponse(response, 'endless_list_active')
+}
+
 export async function advanceEndless(sessionId) {
   const response = await invokeCommand('endless_advance', {
     cmd: { sessionId }

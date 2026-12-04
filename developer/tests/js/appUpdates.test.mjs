@@ -7,12 +7,13 @@ const source = readFileSync(new URL('../../../apps/writing-vue/src/composables/u
   .replace(/^import .*$/gm, '')
   .replace(/^export /gm, '')
 
-function harness(invokeCommand) {
+function harness(invokeCommand, storage = new Map()) {
   const timers = []
   const events = []
+  const delays = []
   const window = {
-    localStorage: { getItem: () => null, setItem() {} },
-    setTimeout: (fn) => timers.push(fn),
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    setTimeout(fn, delay) { timers.push(fn); delays.push(delay) },
     dispatchEvent: (event) => events.push(event)
   }
   const updates = new Function('computed', 'reactive', 'Channel', 'invokeCommand', 'isTauriRuntime', 'window', 'CustomEvent', source + '\nreturn useAppUpdates()')(
@@ -20,7 +21,7 @@ function harness(invokeCommand) {
     (value) => value, class {}, invokeCommand, () => true, window,
     class { constructor(type, options) { this.type = type; this.detail = options.detail } }
   )
-  return { updates, timers, events }
+  return { updates, timers, delays, events }
 }
 const available = {
   configured: true, app: { tier: 'upToDate' },
@@ -88,4 +89,145 @@ test('disabled and unreadable preferences prevent background network calls', asy
     await timers[0]()
     assert.equal(calls, 0)
   }
+})
+
+test('downloading pins the offered version and applying needs a separate user action', async () => {
+  const calls = []
+  const { updates } = harness(async (command, args) => {
+    calls.push([command, args?.expectedVersion])
+    return command === 'install_update' ? { requiresRestart: true, latestVersion: '1.2.0' } : null
+  })
+  updates.state.status = { app: { tier: 'ota', latestVersion: '1.2.0' } }
+  await updates.restart()
+  await Promise.all([updates.installApp(), updates.installApp()])
+  assert.deepEqual(calls, [['install_update', '1.2.0']])
+  assert.equal(updates.state.app.preparedVersion, '1.2.0')
+  await updates.restart()
+  assert.equal(calls[1][0], 'restart_after_update')
+})
+
+test('a periodic check and a concurrent manual check share one request', async () => {
+  let resolve
+  let calls = 0
+  const { updates, timers, delays } = harness(() => {
+    calls++
+    return new Promise(done => { resolve = done })
+  })
+  updates.scheduleStartupCheck()
+  const automatic = timers[0]()
+  await Promise.resolve()
+  const manual = updates.check()
+  resolve(available)
+  await Promise.all([automatic, manual])
+  assert.equal(calls, 1)
+  assert.equal(timers.length, 2)
+  assert.equal(delays[1], 6 * 60 * 60 * 1000)
+})
+
+test('snoozing survives a relaunch and newer versions stay visible to manual checks', async () => {
+  const storage = new Map()
+  const first = harness(async () => available, storage)
+  first.updates.snoozePrompt()
+  const newer = { ...available, app: { tier: 'ota', latestVersion: '2.0.0' } }
+  const next = harness(async () => newer, storage)
+  next.updates.scheduleStartupCheck()
+  await next.timers[0]()
+  assert.equal(next.updates.state.promptVisible, false)
+  assert.deepEqual(await next.updates.check(), newer)
+})
+
+test('manual recheck can retire a prepared package while offline checks preserve it', async () => {
+  let online = false
+  const { updates } = harness(async () => {
+    if (!online) throw new Error('offline')
+    return { ...available, app: { tier: 'ota', latestVersion: '3.0.0' }, preparedVersion: null }
+  })
+  updates.state.app.preparedVersion = '2.0.0'
+  await updates.check()
+  assert.equal(updates.state.app.preparedVersion, '2.0.0')
+  online = true
+  await updates.check()
+  assert.equal(updates.state.app.preparedVersion, null)
+  assert.equal(updates.state.status.app.latestVersion, '3.0.0')
+})
+
+test('applying a revoked package clears it and immediately shows the refreshed install tier', async () => {
+  const refreshed = {
+    ...available,
+    app: { tier: 'reinstall', latestVersion: '2.0.0' },
+    downloadPages: [{ index: 0, label: 'GitHub' }],
+    preparedVersion: null,
+    message: '新版本 2.0.0 需要重新安装。'
+  }
+  const { updates } = harness(async (command) => {
+    assert.equal(command, 'restart_after_update')
+    return refreshed
+  })
+  updates.state.app.preparedVersion = '2.0.0'
+  updates.state.app.downloadedBytes = 100
+  updates.state.app.contentLength = 100
+  await updates.restart()
+  assert.equal(updates.state.app.preparedVersion, null)
+  assert.equal(updates.state.app.restarting, false)
+  assert.equal(updates.appProgressPercent.value, null)
+  assert.equal(updates.appTier.value, 'reinstall')
+  assert.deepEqual(updates.state.status.downloadPages, refreshed.downloadPages)
+  assert.match(updates.state.message, /已移除失效的安装包/)
+})
+
+test('reinstall download requests use the version shown in the dialog', async () => {
+  const calls = []
+  const { updates } = harness(async (command, args) => {
+    calls.push([command, args])
+    throw new Error('更新版本已变化，请重新检查更新。')
+  })
+  await updates.openDownloadPage()
+  updates.state.status = { app: { tier: 'reinstall', latestVersion: '2.0.0' } }
+  await updates.openDownloadPage(1)
+  assert.deepEqual(calls, [['ota_open_download_page', { index: 1, expectedVersion: '2.0.0' }]])
+  assert.match(updates.state.message, /重新检查更新/)
+})
+
+test('an offline final check keeps the package and permits a later install attempt', async () => {
+  let calls = 0
+  const { updates } = harness(async (command) => {
+    assert.equal(command, 'restart_after_update')
+    if (++calls === 1) throw new Error('offline')
+    return null
+  })
+  updates.state.app.preparedVersion = '2.0.0'
+  await updates.restart()
+  assert.equal(updates.state.app.preparedVersion, '2.0.0')
+  assert.equal(updates.state.app.restarting, false)
+  assert.match(updates.state.message, /offline/)
+  await updates.restart()
+  assert.equal(calls, 2)
+  assert.equal(updates.state.app.restarting, true)
+})
+
+test('an in-flight background check cannot overwrite a newer install rejection', async () => {
+  let finishCheck
+  const refreshed = { ...available, app: { tier: 'reinstall', latestVersion: '2.0.0' } }
+  const { updates, timers } = harness(async (command) => {
+    if (command === 'ota_check') return new Promise(resolve => { finishCheck = resolve })
+    return refreshed
+  })
+  updates.scheduleStartupCheck()
+  const backgroundCheck = timers[0]()
+  await Promise.resolve()
+  updates.state.app.preparedVersion = '2.0.0'
+  await updates.restart()
+  finishCheck({ ...available, app: { tier: 'ota', latestVersion: '2.0.0' } })
+  await backgroundCheck
+  assert.equal(updates.appTier.value, 'reinstall')
+  assert.match(updates.state.message, /已移除失效的安装包/)
+})
+
+test('content installation blocks applying a prepared application package', async () => {
+  let calls = 0
+  const { updates } = harness(async () => { calls++ })
+  updates.state.app.preparedVersion = '2.0.0'
+  updates.state.content.installing = true
+  await updates.restart()
+  assert.equal(calls, 0)
 })

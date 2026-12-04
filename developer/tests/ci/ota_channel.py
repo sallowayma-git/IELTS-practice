@@ -27,11 +27,12 @@ import io
 import json
 import re
 import sys
-import subprocess
-import tempfile
 import tarfile
-from datetime import datetime, timezone
+import time
+from collections.abc import Sequence
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,13 +43,19 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 MARKER_FILE = "ota-pack.json"
 KNOWN_SLOTS = {"reading", "writing-topics"}
 POLICY_PATH = ROOT / "src-tauri/ota/release-policy.json"
+RELEASE_NOTES_DIR = ROOT / "developer/docs/release-notes"
+RELEASE_REPOSITORY = "sallowayma-git/IELTS-practice"
 
 
 def semver_key(value: str) -> tuple:
     core, _, pre = value.split("+", 1)[0].partition("-")
     major, minor, patch = (int(part) for part in core.split("."))
     # A release orders after any of its prereleases.
-    return (major, minor, patch, pre == "", pre)
+    identifiers = tuple(
+        (0, int(part)) if part.isdigit() else (1, part)
+        for part in pre.split(".")
+    )
+    return (major, minor, patch, pre == "", identifiers)
 
 
 def require_semver(value: str, name: str) -> str:
@@ -64,22 +71,32 @@ def require_https(url: str, name: str) -> str:
     return url
 
 
+def require_repository(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value):
+        raise ValueError("repository must have the form owner/repo")
+    return value
+
+
 # ------------------------------------------------------------------ packs
 
 def exam_ids(directory: Path) -> set[str]:
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    return manifest_exam_ids((directory / "manifest.json").read_bytes())
+
+
+def manifest_exam_ids(data: bytes) -> set[str]:
+    manifest = json.loads(data)
     return {entry["examId"] for entry in manifest["entries"]}
 
 
-def validate_slot(pack_id: str, source: Path, baseline: Path | None) -> None:
+def validate_slot(pack_id: str, source: Path, baselines: Sequence[Path]) -> None:
     if pack_id == "reading":
         from verify_reading_resources import verify_reading_resources
 
         verify_reading_resources(source)
-        if baseline is not None:
-            missing = exam_ids(baseline) - exam_ids(source)
-            if missing:
-                raise ValueError(f"reading pack drops existing exams: {sorted(missing)[:5]}")
+        previous_ids = {exam for baseline in baselines for exam in exam_ids(baseline)}
+        missing = previous_ids - exam_ids(source)
+        if missing:
+            raise ValueError(f"reading pack drops existing exams: {sorted(missing)[:5]}")
     elif pack_id == "writing-topics":
         catalogs = list(source.glob("*.catalog.json"))
         if [path.name for path in catalogs] != ["bc-task2-2024-12_2025-01.catalog.json"]:
@@ -122,25 +139,26 @@ def build_pack(
     min_app_version: str | None = None,
     title: str | None = None,
     notes: str | None = None,
-    baseline: Path | None = None,
+    baselines: Sequence[Path] = (),
 ) -> dict:
     if not SAFE_NAME.match(pack_id):
         raise ValueError(f"invalid pack id {pack_id!r}")
     if version <= 0:
         raise ValueError("pack version must be positive")
-    validate_slot(pack_id, source, baseline)
+    validate_slot(pack_id, source, baselines)
     marker = {"id": pack_id, "version": version}
     if min_app_version:
         marker["minAppVersion"] = require_semver(min_app_version, "minAppVersion")
     data = deterministic_tar_gz(source, marker)
     out.mkdir(parents=True, exist_ok=True)
-    file_name = f"content-{pack_id}-{version}.tar.gz"
+    sha256 = hashlib.sha256(data).hexdigest()
+    file_name = f"content-{pack_id}-{version}-{sha256}.tar.gz"
     (out / file_name).write_bytes(data)
     entry = {
         "id": pack_id,
         "version": version,
         "file": file_name,
-        "sha256": hashlib.sha256(data).hexdigest(),
+        "sha256": sha256,
         "size": len(data),
     }
     for key, value in (("minAppVersion", marker.get("minAppVersion")), ("title", title), ("notes", notes)):
@@ -156,6 +174,14 @@ def load_policy(path: Path = POLICY_PATH) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+def read_release_notes(app_version: str, directory: Path = RELEASE_NOTES_DIR) -> str:
+    version = require_semver(app_version, "release notes version")
+    try:
+        return (directory / f"v{version}.md").read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""
+
+
 def compose_manifest(
     previous: dict | None,
     *,
@@ -163,9 +189,13 @@ def compose_manifest(
     updater_manifest: dict | None = None,
     notes: str | None = None,
     policy: dict | None = None,
+    repository: str = RELEASE_REPOSITORY,
     packs: list[dict] = (),
     channel: str = "stable",
     now: str | None = None,
+    publication_id: str | None = None,
+    updater_bytes: bytes | None = None,
+    previous_updater_bytes: bytes | None = None,
 ) -> dict:
     """Merge into the previous manifest: packs replace same-id packs, an app
     release replaces the app section. Nothing ever moves backwards."""
@@ -194,10 +224,18 @@ def compose_manifest(
                 if semver_key(floor) > semver_key(version):
                     raise ValueError(f"{key} {floor} is newer than the release {version}")
                 app[key] = floor
-        if notes:
+        if notes and notes.strip():
             app["notes"] = notes.strip()[:4000]
+        tag = quote(f"v{version}", safe="")
+        repository = require_repository(repository)
         pages = [
-            {"label": page["label"], "url": require_https(page["url"], "downloadPages.url")}
+            {
+                "label": page["label"],
+                "url": require_https(
+                    page["url"].replace("{repository}", repository).replace("{tag}", tag),
+                    "downloadPages.url",
+                ),
+            }
             for page in policy.get("downloadPages") or []
         ]
         if pages:
@@ -211,13 +249,28 @@ def compose_manifest(
         if old and int(pack["version"]) <= int(old["version"]):
             raise ValueError(f"pack {pack['id']} version {pack['version']} is not newer than {old['version']}")
         content[pack["id"]] = pack
-    return {
+    result = {
         "schemaVersion": SCHEMA_VERSION,
         "channel": channel,
         "publishedAt": now or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "app": app,
         "content": [content[key] for key in sorted(content)],
     }
+    if publication_id is not None:
+        if not re.fullmatch(r"[1-9][0-9]*", publication_id):
+            raise ValueError("publication ID must be a GitHub run ID")
+        last = previous.get("publication", {})
+        publication = {"id": publication_id, "sequence": last.get("sequence", 0) + 1}
+        if app_version:
+            if updater_bytes is None or json.loads(updater_bytes) != updater_manifest:
+                raise ValueError("publication requires the exact updater manifest bytes")
+            publication["updaterSha256"] = hashlib.sha256(updater_bytes).hexdigest()
+        elif last.get("updaterSha256"):
+            publication["updaterSha256"] = last["updaterSha256"]
+        elif previous_updater_bytes is not None:
+            publication["updaterSha256"] = hashlib.sha256(previous_updater_bytes).hexdigest()
+        result["publication"] = publication
+    return result
 
 
 # ------------------------------------------------------------------ sources
@@ -251,33 +304,50 @@ def stamp_bundled(version: int, slots: dict[str, Path] = BUNDLED_SLOTS) -> None:
         (directory / MARKER_FILE).write_text(json.dumps(marker) + "\n", encoding="utf-8")
 
 
-def download_previous_manifest(tag: str, output: Path) -> None:
-    """Bootstrap only an empty channel; any read failure must stop publishing."""
-    release = subprocess.run(
-        ["gh", "release", "view", tag, "--json", "assets"],
-        check=True, capture_output=True, text=True, encoding="utf-8",
-    )
-    assets = json.loads(release.stdout)["assets"]
-    if not isinstance(assets, list):
-        raise ValueError("channel release returned an invalid asset list")
-    if not any(asset.get("name") == "ota.json" for asset in assets):
-        if assets:
-            raise ValueError("nonempty OTA channel is missing ota.json; refusing to reset it")
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text("{}\n", encoding="utf-8")
-        return
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
-        subprocess.run(
-            ["gh", "release", "download", tag, "--pattern", "ota.json", "--dir", temporary],
-            check=True,
-        )
-        downloaded = Path(temporary) / "ota.json"
-        document = json.loads(downloaded.read_text(encoding="utf-8"))
-        if document.get("schemaVersion") != SCHEMA_VERSION or not document.get("app", {}).get("version"):
-            raise ValueError("published OTA channel manifest is invalid")
-        # Do not overwrite a previously fetched copy until download and parsing succeed.
-        downloaded.replace(output)
+def next_content_minute(previous: dict, bundled_time: int, now: datetime) -> datetime:
+    """Keep the existing client clock. Only wait when two publications share a minute."""
+    published = [pack["version"] for pack in previous.get("content", [])]
+    floor = max(bundled_pack_version(bundled_time), max(published, default=0))
+    minute = int(now.strftime("%Y%m%d%H%M"))
+    if floor > minute:
+        raise ValueError(f"published content clock {floor} is ahead of UTC {minute}")
+    if floor == minute:
+        return now.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    return now
+
+
+def bundled_pack_version(commit_time: int) -> int:
+    return int(datetime.fromtimestamp(commit_time, timezone.utc).strftime("%Y%m%d%H%M"))
+
+
+def winning_reading_entry(manifest: dict, app_version: str, commit_time: int) -> dict | None:
+    bundled = bundled_pack_version(commit_time)
+    app = semver_key(require_semver(app_version, "app version"))
+    for pack in manifest.get("content", []):
+        if pack["id"] != "reading" or pack["version"] <= bundled:
+            continue
+        floor = pack.get("minAppVersion")
+        if not floor or app >= semver_key(require_semver(floor, "minAppVersion")):
+            return pack
+    return None
+
+
+def verify_winning_reading_pack(pack: dict, archive: bytes, bundled_manifest: Path) -> None:
+    if len(archive) != pack["size"] or hashlib.sha256(archive).hexdigest() != pack["sha256"]:
+        raise ValueError("winning reading pack does not match the signed size and SHA-256")
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+        marker_file = tar.extractfile(MARKER_FILE)
+        reading_file = tar.extractfile("manifest.json")
+        if marker_file is None or reading_file is None:
+            raise ValueError("winning reading pack is missing its marker or manifest")
+        marker = json.load(marker_file)
+        if (marker["id"], marker["version"], marker.get("minAppVersion")) != (
+            pack["id"], pack["version"], pack.get("minAppVersion"),
+        ):
+            raise ValueError("winning reading pack marker does not match the signed channel")
+        missing = manifest_exam_ids(bundled_manifest.read_bytes()) - manifest_exam_ids(reading_file.read())
+        if missing:
+            raise ValueError(f"winning channel reading pack drops exams bundled in the new app: {sorted(missing)[:5]}")
 
 
 def previous_pack_file(manifest_path: Path, pack_id: str) -> str:
@@ -305,14 +375,19 @@ def main() -> int:
     pack.add_argument("--min-app-version")
     pack.add_argument("--title")
     pack.add_argument("--notes")
-    pack.add_argument("--baseline", type=Path, help="previous pack dir; reading packs must keep its exams")
+    pack.add_argument("--baseline", type=Path, action="append", default=[], help="repeat for each published reading baseline")
+
+    version = sub.add_parser("content-version")
+    version.add_argument("--previous", type=Path, required=True)
+    version.add_argument("--bundled-time", type=int, required=True)
 
     manifest = sub.add_parser("manifest")
     manifest.add_argument("--previous", type=Path)
     manifest.add_argument("--app-version")
     manifest.add_argument("--updater-manifest", type=Path)
-    manifest.add_argument("--notes-file", type=Path)
+    manifest.add_argument("--repository", default=RELEASE_REPOSITORY)
     manifest.add_argument("--policy", type=Path, default=POLICY_PATH)
+    manifest.add_argument("--publication-id")
     manifest.add_argument("--pack", type=Path, action="append", default=[])
     manifest.add_argument("--out", type=Path, required=True)
 
@@ -322,10 +397,6 @@ def main() -> int:
 
     stamp = sub.add_parser("stamp-bundled")
     stamp.add_argument("--version", type=int, required=True, help="YYYYMMDDHHMM")
-
-    fetch = sub.add_parser("fetch-previous")
-    fetch.add_argument("--tag", default="ota-stable")
-    fetch.add_argument("--out", type=Path, required=True)
 
     previous = sub.add_parser("previous-file")
     previous.add_argument("--manifest", type=Path, required=True)
@@ -337,26 +408,38 @@ def main() -> int:
             entry = build_pack(
                 args.id, args.source, args.version, args.out,
                 min_app_version=args.min_app_version, title=args.title,
-                notes=args.notes, baseline=args.baseline,
+                notes=args.notes, baselines=args.baseline,
             )
             print(json.dumps(entry, indent=2))
+        elif args.command == "content-version":
+            now = datetime.now(timezone.utc)
+            previous = json.loads(args.previous.read_text(encoding="utf-8"))
+            instant = next_content_minute(previous, args.bundled_time, now)
+            time.sleep((instant - now).total_seconds())
+            print(instant.strftime("%Y%m%d%H%M"))
         elif args.command == "manifest":
             previous = None
+            previous_updater_bytes = None
             if args.previous:
                 previous = json.loads(args.previous.read_text(encoding="utf-8"))
+                previous_updater = args.previous.with_name("latest.json")
+                if not args.app_version and previous_updater.is_file():
+                    previous_updater_bytes = previous_updater.read_bytes()
+            updater_bytes = args.updater_manifest.read_bytes() if args.updater_manifest else None
             result = compose_manifest(
                 previous,
                 app_version=args.app_version,
-                updater_manifest=json.loads(args.updater_manifest.read_text(encoding="utf-8")) if args.updater_manifest else None,
-                notes=args.notes_file.read_text(encoding="utf-8") if args.notes_file else None,
+                updater_manifest=json.loads(updater_bytes) if updater_bytes is not None else None,
+                notes=read_release_notes(args.app_version) if args.app_version else None,
                 policy=load_policy(args.policy),
+                repository=args.repository,
                 packs=[json.loads(path.read_text(encoding="utf-8")) for path in args.pack],
+                publication_id=args.publication_id,
+                updater_bytes=updater_bytes,
+                previous_updater_bytes=previous_updater_bytes,
             )
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            print(args.out)
-        elif args.command == "fetch-previous":
-            download_previous_manifest(args.tag, args.out)
             print(args.out)
         elif args.command == "previous-file":
             print(previous_pack_file(args.manifest, args.id))
@@ -365,7 +448,7 @@ def main() -> int:
         else:
             add_mirror_source(args.sources, args.template)
             print(args.sources)
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+    except (ValueError, KeyError, OSError) as error:
         parser.error(str(error))
     return 0
 

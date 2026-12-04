@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 DEFAULT_ENDPOINT = (
     "https://github.com/sallowayma-git/IELTS-practice/"
-    "releases/latest/download/latest.json"
+    "releases/download/ota-stable/latest.json"
 )
 
 

@@ -49,7 +49,7 @@ def install_tauri_mock(page, list_response=REAL_LIST_RESPONSE):
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       window.__TAURI__.core = {
         invoke: async (command) => {
-          if (command === 'suite_list_active') return { ok: true, data: [] };
+          if (command === 'suite_list_active' || command === 'endless_list_active') return { ok: true, data: [] };
           if (command === 'reading_list_assets') return __LIST_RESPONSE__;
           if (command === 'reading_get_pdf_data_url') {
             return { ok: true, data: 'data:application/pdf;base64,JVBERi0xLjQK' };

@@ -740,6 +740,15 @@
           <template v-if="updates.state.status?.source"> · 线路：{{ updates.state.status.source }}</template>
         </p>
 
+        <div v-if="readingUpdateBlockers.length" aria-label="待处理的阅读练习">
+          <ul class="update-list">
+            <li v-for="blocker in readingUpdateBlockers" :key="JSON.stringify(blocker)">
+              <router-link :to="readingUpdateBlockerRoute(blocker)">{{ blocker.title }} · {{ blocker.assetId }}</router-link>
+              <span class="update-notes">{{ readingUpdateBlockerHint(blocker.mode) }}</span>
+            </li>
+          </ul>
+        </div>
+
         <section v-if="updates.availableContent.value.length" class="update-tier" data-update-tier="content">
           <h4>题库更新 <span class="tag tag-neutral">无需重启</span></h4>
           <ul class="update-list">
@@ -760,13 +769,13 @@
           </button>
         </section>
 
-        <section v-if="updates.appTier.value === 'ota'" class="update-tier" data-update-tier="app">
+        <section v-if="updates.state.app.preparedVersion || updates.appTier.value === 'ota'" class="update-tier" data-update-tier="app">
           <h4>
-            新版本 {{ updates.state.status?.app?.latestVersion }}
-            <span class="tag tag-neutral">下载后重启生效</span>
-            <span v-if="updates.state.status?.app?.forced" class="tag tag-warning">必须更新</span>
+            新版本 {{ updates.state.app.preparedVersion || updates.state.status?.app?.latestVersion }}
+            <span class="tag tag-neutral">下载后可稍后安装</span>
+            <span v-if="!updates.state.app.preparedVersion && updates.state.status?.app?.forced" class="tag tag-warning">必须更新</span>
           </h4>
-          <p v-if="updates.state.status?.notes" class="update-notes">{{ updates.state.status.notes }}</p>
+          <p v-if="!updates.state.app.preparedVersion && updates.state.status?.notes" class="update-notes">{{ updates.state.status.notes }}</p>
           <progress
             v-if="updates.state.app.installing"
             class="update-progress"
@@ -776,26 +785,26 @@
           />
           <p v-if="updates.state.app.installing && updates.appProgressPercent.value != null">{{ updates.appProgressPercent.value }}%</p>
           <button
-            v-if="!updates.state.app.restartReady"
+            v-if="!updates.state.app.preparedVersion"
             class="btn btn-primary"
             type="button"
             :disabled="updateBusy"
             @click="updates.installApp()"
           >
-            {{ updates.state.app.installing ? '下载中...' : '下载并安装' }}
+            {{ updates.state.app.installing ? '下载中...' : '下载更新' }}
           </button>
           <button
             v-else
             class="btn btn-primary"
             type="button"
-            :disabled="updates.state.app.restarting"
+            :disabled="updateBusy"
             @click="updates.restart()"
           >
-            {{ updates.state.app.restarting ? '正在重启...' : '重启完成更新' }}
+            {{ updates.state.app.restarting ? '正在安装并重启...' : '安装并重启' }}
           </button>
         </section>
 
-        <section v-if="updates.appTier.value === 'reinstall'" class="update-tier" data-update-tier="reinstall">
+        <section v-if="!updates.state.app.preparedVersion && updates.appTier.value === 'reinstall'" class="update-tier" data-update-tier="reinstall">
           <h4>
             新版本 {{ updates.state.status?.app?.latestVersion }}
             <span class="tag tag-neutral">需要重新安装</span>
@@ -817,7 +826,7 @@
         </section>
 
         <div class="dialog-actions">
-          <button class="btn btn-secondary btn-warm-sand" type="button" :disabled="updateBusy" @click="closeUpdateDialog">关闭</button>
+          <button class="btn btn-secondary btn-warm-sand" type="button" :disabled="updates.state.content.installing || updates.state.app.restarting" @click="closeUpdateDialog">关闭</button>
           <button class="btn btn-secondary" type="button" :disabled="updateBusy" @click="updates.check()">
             {{ updates.state.checking ? '检查中...' : '重新检查' }}
           </button>
@@ -1691,12 +1700,32 @@ async function openUpdateManager(event) {
   event?.stopImmediatePropagation?.()
   updateDialogOpen.value = true
   updates.dismissPrompt()
-  await updates.check()
+  if (!updates.state.app.installing && !updates.state.app.preparedVersion) await updates.check()
 }
 
 function closeUpdateDialog() {
-  if (updateBusy.value) return
+  if (updates.state.content.installing || updates.state.app.restarting) return
   updateDialogOpen.value = false
+}
+
+const readingUpdateBlockers = computed(() => updates.state.content.results.flatMap(
+  result => result.readingBlockers || []
+))
+
+function readingUpdateBlockerRoute(blocker) {
+  if (blocker.mode === 'suite') {
+    return { name: 'PracticeReadingSuite', params: { sessionId: blocker.sessionId }, query: { resolveReadingUpdate: '1' } }
+  }
+  const query = blocker.mode === 'endless'
+    ? { mode: 'endless', endlessSessionId: blocker.sessionId }
+    : { draftAttemptId: blocker.attemptId }
+  return { name: 'PracticeReading', params: { assetId: blocker.assetId }, query }
+}
+
+function readingUpdateBlockerHint(mode) {
+  if (mode === 'suite') return '继续作答并交卷，或放弃本套练习。'
+  if (mode === 'endless') return '继续作答，或退出无尽模式。'
+  return '继续作答并提交，或在练习页清空作答。'
 }
 
 const CONTENT_LABELS = { reading: '阅读题库', 'writing-topics': '写作题库' }

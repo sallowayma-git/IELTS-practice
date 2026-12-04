@@ -5,16 +5,22 @@ from __future__ import annotations
 import io
 import json
 import gzip
+import os
+import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
-import subprocess
 from pathlib import Path
+from datetime import datetime, timezone
+from contextlib import redirect_stdout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ota_channel  # noqa: E402
+import ota_channel_publish as publisher  # noqa: E402
+from publish_release_assets_test import REPOSITORY, ReleaseCommands  # noqa: E402
+from stage_release_assets import release_layout  # noqa: E402
 
 ROOT = ota_channel.ROOT
 READING = ROOT / "assets/resource-pack/reading"
@@ -31,7 +37,7 @@ def updater(version: str) -> dict:
 class PackTest(unittest.TestCase):
     def test_reading_pack_is_deterministic_and_marked(self) -> None:
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
-            a = ota_channel.build_pack("reading", READING, 2026110201, Path(first), baseline=READING)
+            a = ota_channel.build_pack("reading", READING, 2026110201, Path(first), baselines=[READING])
             b = ota_channel.build_pack("reading", READING, 2026110201, Path(second))
             self.assertEqual(a["sha256"], b["sha256"])
             data = (Path(first) / a["file"]).read_bytes()
@@ -57,7 +63,7 @@ class PackTest(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes((READING / entry["file"]).read_bytes())
             with self.assertRaisesRegex(ValueError, dropped["examId"]):
-                ota_channel.build_pack("reading", shrunk, 2, Path(tmp) / "out", baseline=READING)
+                ota_channel.build_pack("reading", shrunk, 2, Path(tmp) / "out", baselines=[shrunk, READING])
 
     def test_writing_pack_and_unknown_slots(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -138,6 +144,7 @@ class ManifestTest(unittest.TestCase):
             self.assertEqual(ota_channel.previous_pack_file(path, "writing-topics"), "")
 
     def test_semver_order(self) -> None:
+        self.assertLess(ota_channel.semver_key("1.0.0-rc.2"), ota_channel.semver_key("1.0.0-rc.10"))
         self.assertLess(ota_channel.semver_key("0.1.0-beta"), ota_channel.semver_key("0.1.0"))
         self.assertLess(ota_channel.semver_key("0.9.9"), ota_channel.semver_key("0.10.0"))
 
@@ -145,75 +152,610 @@ class ManifestTest(unittest.TestCase):
         manifest = ota_channel.compose_manifest(None, app_version="9.9.9", updater_manifest=updater("9.9.9"), policy=ota_channel.load_policy(), now="t")
         self.assertEqual(manifest["schemaVersion"], 1)
 
+    def test_busy_publication_preserves_legacy_clock_across_midnight(self) -> None:
+        now = datetime(2026, 12, 31, 23, 59, 58, tzinfo=timezone.utc)
+        earlier = int(now.timestamp()) - 120
+        for previous, bundled in (({}, int(now.timestamp())),
+                                  ({"content": [{"version": 202612312359}]}, earlier)):
+            with self.subTest(previous=previous):
+                next_minute = ota_channel.next_content_minute(previous, bundled, now)
+                self.assertEqual(next_minute.strftime("%Y%m%d%H%M"), "202701010000")
+                self.assertEqual((next_minute - now).total_seconds(), 2)
+        self.assertEqual(ota_channel.next_content_minute({}, earlier, now), now)
 
-class PreviousManifestTest(unittest.TestCase):
-    def test_empty_channel_can_bootstrap(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("ota_channel.subprocess.run") as run:
-            run.return_value = subprocess.CompletedProcess([], 0, '{"assets":[]}')
-            output = Path(tmp) / "previous.json"
-            ota_channel.download_previous_manifest("ota-stable", output)
-            self.assertEqual(json.loads(output.read_text()), {})
-            self.assertEqual(run.call_count, 1)
 
-    def test_release_lookup_error_does_not_reset_previous(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("ota_channel.subprocess.run") as run:
-            output = Path(tmp) / "previous.json"
-            output.write_text('{"existing":true}')
-            run.side_effect = subprocess.CalledProcessError(1, ["gh", "release", "view"])
-            with self.assertRaises(subprocess.CalledProcessError):
-                ota_channel.download_previous_manifest("ota-stable", output)
-            self.assertEqual(json.loads(output.read_text()), {"existing": True})
+class InterruptedPublication(Exception):
+    pass
 
-    def test_manifest_download_error_does_not_reset_previous(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("ota_channel.subprocess.run") as run:
-            output = Path(tmp) / "previous.json"
-            output.write_text('{"existing":true}')
-            run.side_effect = [
-                subprocess.CompletedProcess([], 0, '{"assets":[{"name":"ota.json"}]}'),
-                subprocess.CalledProcessError(1, ["gh", "release", "download"]),
-            ]
-            with self.assertRaises(subprocess.CalledProcessError):
-                ota_channel.download_previous_manifest("ota-stable", output)
-            self.assertEqual(json.loads(output.read_text()), {"existing": True})
 
-    def test_nonempty_channel_cannot_bootstrap_without_manifest(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("ota_channel.subprocess.run") as run:
-            run.return_value = subprocess.CompletedProcess([], 0, '{"assets":[{"name":"latest.json"}]}')
-            output = Path(tmp) / "previous.json"
-            with self.assertRaisesRegex(ValueError, "nonempty"):
-                ota_channel.download_previous_manifest("ota-stable", output)
-            self.assertFalse(output.exists())
+class FakeChannel:
+    def __init__(self, assets=None):
+        self.github = dict(assets or {})
+        self.mirrored = {}
+        self.fail = None
+        self.mirror = self
+        self.events = []
+        self.latest_version = None
 
-    def test_downloaded_manifest_is_preserved_for_merging(self):
-        manifest = ota_channel.compose_manifest(None, app_version="0.2.0", updater_manifest=updater("0.2.0"), packs=[ManifestTest.pack])
-        with tempfile.TemporaryDirectory() as tmp, patch("ota_channel.subprocess.run") as run:
-            def command(args, **kwargs):
-                if "view" in args:
-                    return subprocess.CompletedProcess(args, 0, '{"assets":[{"name":"ota.json"}]}')
-                directory = Path(args[args.index("--dir") + 1])
-                (directory / "ota.json").write_text(json.dumps(manifest), encoding="utf-8")
-                return subprocess.CompletedProcess(args, 0)
-            run.side_effect = command
-            output = Path(tmp) / "previous.json"
-            ota_channel.download_previous_manifest("ota-stable", output)
-            previous = json.loads(output.read_text())
-            result = ota_channel.compose_manifest(previous, app_version="0.3.0", updater_manifest=updater("0.3.0"))
-            self.assertEqual(result["content"], [ManifestTest.pack])
+    def assets(self):
+        return {name: data is not None for name, data in self.github.items()}
 
-    def test_invalid_download_cannot_replace_previous(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("ota_channel.subprocess.run") as run:
-            def command(args, **kwargs):
-                if "view" in args:
-                    return subprocess.CompletedProcess(args, 0, '{"assets":[{"name":"ota.json"}]}')
-                directory = Path(args[args.index("--dir") + 1])
-                (directory / "ota.json").write_text("{}")
-                return subprocess.CompletedProcess(args, 0)
-            run.side_effect = command
-            output = Path(tmp) / "previous.json"
-            output.write_text('{"existing":true}')
-            with self.assertRaisesRegex(ValueError, "invalid"):
-                ota_channel.download_previous_manifest("ota-stable", output)
-            self.assertEqual(json.loads(output.read_text()), {"existing": True})
+    def get(self, name):
+        return self.github[name]
+
+    def content_digest(self, name):
+        data = self.github.get(name)
+        return publisher.digest(data) if data is not None else None
+
+    def put(self, name, data, *, replace=False):
+        if replace:
+            self.github.pop(name)
+        elif name in self.github:
+            raise AssertionError(f"attempted to overwrite the immutable asset {name}")
+        if self.fail == ("github", name):
+            if publisher.SNAPSHOT_NAME.fullmatch(name):
+                self.github[name] = None  # GitHub reports an empty starter asset.
+            raise InterruptedPublication(name)
+        self.github[name] = data
+        self.events.append(("github", name))
+
+    def download(self, name, output):
+        self.events.append(("download", name))
+        output.write_bytes(self.get(name))
+        return output
+
+    def ensure_bytes(self, name, data, *, mutable=False):
+        if self.mirrored.get(name) == data:
+            return
+        if self.fail == ("mirror", name):
+            raise InterruptedPublication(name)
+        self.events.append(("mirror", name))
+        self.mirrored[name] = data
+
+    def ensure(self, name, expected, source):
+        cached = self.mirrored.get(name)
+        if cached and publisher.Fingerprint(len(cached), publisher.digest(cached)) == expected:
+            return
+        with tempfile.TemporaryDirectory() as temporary:
+            data = source(Path(temporary) / name).read_bytes()
+        if publisher.Fingerprint(len(data), publisher.digest(data)) != expected:
+            raise ValueError(f"source bytes differ for mirror object {name}")
+        self.ensure_bytes(name, data)
+
+    def mirror_installers(self, publication):
+        version = publication.manifest["app"]["version"]
+        self.ensure_bytes(f"installer-{version}", publication.updater)
+
+    def ensure_latest_app(self, version):
+        if version != self.latest_version:
+            self.events.append(("latest", version))
+            self.latest_version = version
+
+
+class PublicationRecoveryTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.remote = FakeChannel()
+        verifier = patch.object(publisher, "verify_signature", side_effect=self.verify_test_signature)
+        verifier.start()
+        self.addCleanup(verifier.stop)
+
+    @staticmethod
+    def signature(body):
+        return f"test-key:{publisher.digest(body)}".encode()
+
+    def verify_test_signature(self, body, signature):
+        if signature != self.signature(body):
+            raise ValueError("untrusted signature")
+
+    def build(self, run_id, *, version=None, packs=()):
+        directory = self.root / run_id
+        self.assertEqual(publisher.prepare(self.remote, directory / "previous", run_id), "new")
+        previous = json.loads((directory / "previous/ota.json").read_bytes())
+        manifest = updater(version) if version else None
+        updater_bytes = json.dumps(manifest).encode() if manifest else None
+        body = json.dumps(ota_channel.compose_manifest(
+            previous, app_version=version, updater_manifest=manifest, updater_bytes=updater_bytes,
+            previous_updater_bytes=(directory / "previous/latest.json").read_bytes()
+            if (directory / "previous/latest.json").is_file() else None,
+            publication_id=run_id, packs=list(packs),
+        )).encode()
+        (directory / "ota.json").write_bytes(body)
+        (directory / "ota.json.sig").write_bytes(self.signature(body))
+        if updater_bytes:
+            (directory / "latest.json").write_bytes(updater_bytes)
+        return directory
+
+    def stage_fixture(self, text, *, version=5):
+        data = text.encode()
+        sha256 = publisher.digest(data)
+        return {"id": "reading", "version": version, "file": f"content-reading-{version}-{sha256}.tar.gz",
+                "sha256": sha256, "size": len(data)}, data
+
+    def start_app(self):
+        initial = self.build("10", version="0.2.0")
+        publisher.publish(self.remote, initial, "10", [])
+        return initial
+
+    def assert_aliases(self, run, updater_bytes):
+        body = (run / "ota.json").read_bytes()
+        for assets in (self.remote.github, self.remote.mirrored):
+            self.assertEqual(assets["ota.json"], body)
+            self.assertEqual(assets["ota.json.sig"], self.signature(body))
+            self.assertEqual(assets["latest.json"], updater_bytes)
+
+    def test_bootstrap_recovers_app_after_each_mutable_upload_boundary(self):
+        aliases = ("latest.json", "ota.json.sig", "ota.json")
+        for destination in ("github", "mirror"):
+            for index, alias in enumerate(aliases, start=20):
+                with self.subTest(destination=destination, alias=alias):
+                    self.remote = FakeChannel()
+                    run_id = str(index + (10 if destination == "mirror" else 0))
+                    initial = self.build(run_id, version="0.2.0")
+                    self.remote.fail = (destination, alias)
+                    with self.assertRaises(InterruptedPublication):
+                        publisher.publish(self.remote, initial, run_id, [])
+                    self.remote.fail = None
+                    self.assertEqual(publisher.prepare(self.remote, initial / "resumed", run_id), "current")
+                    self.assert_aliases(initial, (initial / "latest.json").read_bytes())
+                    self.assertEqual(sum(name.startswith("ota-snapshot-") for name in self.remote.github), 1)
+
+    def test_first_publication_reuses_content_staged_before_checkpoint(self):
+        descriptor, data = self.stage_fixture("reading payload")
+        initial = self.build("20", version="0.2.0", packs=[descriptor])
+        file = initial / descriptor["file"]
+        file.write_bytes(data)
+        self.remote.fail = ("github", "ota-snapshot-000000000001-20.json")
+        with self.assertRaises(InterruptedPublication):
+            publisher.publish(self.remote, initial, "20", [file])
+        self.assertEqual(self.remote.github[file.name], data)
+        self.assertNotIn("ota.json", self.remote.github)
+        self.remote.fail = None
+        self.assertEqual(publisher.prepare(self.remote, initial / "resumed", "20"), "new")
+        publisher.publish(self.remote, initial, "20", [file])
+        self.assert_aliases(initial, (initial / "latest.json").read_bytes())
+
+    def test_existing_release_and_content_restore_deleted_aliases(self):
+        initial = self.start_app()
+        for run_id, newer, failed_alias in (("20", "0.3.0", "latest.json"), ("30", None, "ota.json.sig"), ("40", None, "ota.json")):
+            with self.subTest(failed_alias=failed_alias):
+                descriptor, data = self.stage_fixture(f"pack {run_id}", version=int(run_id))
+                run = self.build(run_id, version=newer, packs=[descriptor])
+                file = run / descriptor["file"]
+                file.write_bytes(data)
+                self.remote.fail = ("github", failed_alias)
+                with self.assertRaises(InterruptedPublication):
+                    publisher.publish(self.remote, run, run_id, [file])
+                self.assertNotIn(failed_alias, self.remote.github)
+                self.remote.fail = None
+                self.assertEqual(publisher.prepare(self.remote, run / "resumed", run_id), "current")
+                if newer:
+                    initial = run
+                self.assert_aliases(run, (initial / "latest.json").read_bytes())
+                self.assertEqual(self.remote.mirrored[file.name], data)
+
+    def test_older_retry_recovers_newer_checkpoint_without_downgrading(self):
+        first = self.start_app()
+        newer = self.build("20", version="0.3.0")
+        self.remote.fail = ("github", "ota.json")
+        with self.assertRaises(InterruptedPublication):
+            publisher.publish(self.remote, newer, "20", [])
+        self.remote.fail = None
+        self.assertEqual(publisher.prepare(self.remote, first / "resumed", "10"), "superseded")
+        publisher.publish(self.remote, first, "10", [])
+        self.assert_aliases(newer, (newer / "latest.json").read_bytes())
+
+    def test_changed_mirror_before_and_after_marker_restores_inherited_assets(self):
+        old_reading, reading_data = self.stage_fixture("reading pack")
+        initial = self.build("10", version="0.2.0", packs=[old_reading])
+        reading = initial / old_reading["file"]
+        reading.write_bytes(reading_data)
+        publisher.publish(self.remote, initial, "10", [reading])
+        old_mirror = self.remote.mirrored
+
+        self.remote.mirrored = {}
+        newer = self.build("20", version="0.3.0")
+        self.assertEqual(self.remote.mirrored[reading.name], reading_data)
+        self.remote.fail = ("mirror", "installer-0.3.0")
+        with self.assertRaises(InterruptedPublication):
+            publisher.publish(self.remote, newer, "20", [])
+        self.assertNotIn("ota-snapshot-000000000002-20.json", self.remote.github)
+        self.assert_aliases(initial, (initial / "latest.json").read_bytes())
+
+        self.remote.mirrored = {}
+        self.remote.fail = ("mirror", "latest.json")
+        with self.assertRaises(InterruptedPublication):
+            publisher.publish(self.remote, newer, "20", [])
+        self.assertIn("ota-snapshot-000000000002-20.json", self.remote.github)
+        self.assertNotIn("ota.json", self.remote.mirrored)
+
+        self.remote.mirrored = {}
+        self.remote.fail = ("mirror", reading.name)
+        with self.assertRaises(InterruptedPublication):
+            publisher.prepare(self.remote, newer / "resumed", "20")
+        self.assertEqual(self.remote.mirrored, {})
+        self.remote.fail = None
+        self.remote.events.clear()
+        self.assertEqual(publisher.prepare(self.remote, newer / "resumed", "20"), "current")
+        self.assert_aliases(newer, (newer / "latest.json").read_bytes())
+        self.assertEqual(self.remote.mirrored[reading.name], reading_data)
+        marker_events = self.remote.events
+        first_alias = marker_events.index(("mirror", "latest.json"))
+        for name in (reading.name, "installer-0.3.0"):
+            self.assertLess(marker_events.index(("mirror", name)), first_alias)
+        prior = len(marker_events)
+        self.assertEqual(publisher.prepare(self.remote, newer / "resumed", "20"), "current")
+        self.assertEqual(len(marker_events), prior)
+        self.assertEqual(old_mirror["ota.json"], (initial / "ota.json").read_bytes())
+
+    def test_corrupt_inherited_source_cannot_publish_mirror_aliases(self):
+        descriptor, data = self.stage_fixture("reading pack")
+        initial = self.build("10", version="0.2.0", packs=[descriptor])
+        file = initial / descriptor["file"]
+        file.write_bytes(data)
+        publisher.publish(self.remote, initial, "10", [file])
+        self.remote.mirrored = {}
+        self.remote.github[file.name] = b"corruption"
+        with self.assertRaisesRegex(ValueError, "GitHub bytes differ"):
+            publisher.prepare(self.remote, initial / "resumed", "10")
+        self.assertEqual(self.remote.mirrored, {})
+
+    def test_cannot_use_a_tampered_snapshot_or_reset_unknown_channel(self):
+        for assets in ({"latest.json": b"untrusted"}, {self.stage_fixture("pack")[0]["file"]: b"bad"}):
+            with self.subTest(assets=assets), self.assertRaisesRegex(ValueError, "nonempty"):
+                publisher.prepare(FakeChannel(assets), self.root / "untrusted", "10")
+        self.start_app()
+        original = "ota-snapshot-000000000001-10.json"
+        snapshot = json.loads(self.remote.github[original])
+        snapshot["updater"] = publisher.encoded(b"unexpected latest.json")
+        self.remote.github[original] = json.dumps(snapshot).encode()
+        with self.assertRaisesRegex(ValueError, "signed OTA digest"):
+            publisher.prepare(self.remote, self.root / "untrusted", "10")
+
+    def test_missing_newest_snapshot_cannot_roll_back_a_newer_signed_canonical_pair(self):
+        self.start_app()
+        newer = self.build("20", version="0.3.0")
+        publisher.publish(self.remote, newer, "20", [])
+        del self.remote.github["ota-snapshot-000000000002-20.json"]
+        with self.assertRaisesRegex(ValueError, "no matching latest snapshot"):
+            publisher.prepare(self.remote, self.root / "untrusted", "10")
+        self.assert_aliases(newer, (newer / "latest.json").read_bytes())
+
+
+class ChannelCommands(ReleaseCommands):
+    tag = "ota-stable"
+
+    def __init__(self):
+        super().__init__()
+        self.latest = None
+        self.add_release(self.tag, prerelease=True)
+
+    def add_release(self, tag, *, prerelease=False):
+        self.releases[tag] = {
+            "id": len(self.releases) + 1, "tag_name": tag, "draft": False,
+            "prerelease": prerelease, "assets": [],
+        }
+
+    def add_asset(self, tag, name, body, *, has_digest=True):
+        self.payloads[tag, name] = body
+        assets = self.releases[tag]["assets"]
+        assets[:] = [asset for asset in assets if asset["name"] != name]
+        assets.append({"name": name, "state": "uploaded", "size": len(body),
+                       "digest": f"sha256:{publisher.digest(body)}" if has_digest else None})
+
+    def call(self, args, **options):
+        if args[0] == "minisign":
+            payload = Path(args[args.index("-m") + 1]).read_bytes()
+            _, checksum, comment, comment_checksum = Path(args[args.index("-x") + 1]).read_bytes().splitlines()
+            if checksum.decode() != publisher.digest(payload) or comment_checksum.decode() != publisher.digest(checksum + comment):
+                raise subprocess.CalledProcessError(1, args)
+            self.record("verified", Path(args[args.index("-m") + 1]).name)
+            return
+        command = args[:3]
+        if command == ["gh", "release", "view"]:
+            if args[3:] == ["--repo", REPOSITORY, "--json", "tagName"]:
+                if self.latest is None:
+                    return subprocess.CompletedProcess(args, 1, "", "release not found\n")
+                return subprocess.CompletedProcess(args, 0, json.dumps({"tagName": self.latest}), "")
+            if args[3:] == [self.tag, "--repo", REPOSITORY, "--json", "assets"]:
+                return subprocess.CompletedProcess(args, 0, json.dumps({"assets": self.releases[self.tag]["assets"]}), "")
+        if command == ["gh", "release", "upload"] and args[3] == self.tag:
+            file = Path(args[4])
+            self.record("channel", file.name)
+            self.add_asset(self.tag, file.name, file.read_bytes())
+            return
+        if command == ["gh", "release", "edit"] and "--latest" in args:
+            tag = args[3]
+            release = self.releases[tag]
+            assert options.get("stdout") is sys.stderr, args
+            assert not release["draft"] and not release["prerelease"], args
+            self.record("latest", tag)
+            self.latest = tag
+            return
+        return super().call(args, **options)
+
+
+class ChannelIntegrationTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.commands = ChannelCommands()
+        for method in ("run", "check_output"):
+            patcher = patch.object(subprocess, method, side_effect=self.commands.call)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        environment = patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": REPOSITORY, "OTA_TAG": self.commands.tag,
+            "TAURI_UPDATER_PUBKEY": "dGVzdC1rZXk=", "OTA_MIRROR_BUCKET": "",
+            "OTA_MIRROR_PREFIX": "", "OTA_MIRROR_ENDPOINT": "", "OTA_MIRROR_TEMPLATE": "",
+        })
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    @staticmethod
+    def signature(body, name="ota.json"):
+        checksum = publisher.digest(body).encode()
+        comment = f"trusted comment: timestamp:12345\tfile:{name}".encode()
+        signature = b"\n".join((b"untrusted comment: fixture", checksum, comment, publisher.digest(checksum + comment).encode()))
+        return publisher.encoded(signature)
+
+    def historical_updater(self, version):
+        tag = f"v{version}"
+        self.commands.add_release(tag)
+        platforms = {}
+        for target, file, signed_name in (
+            ("windows-x86_64", f"IELTS.Practice_{version}_x64-setup.exe", f"IELTS Practice_{version}_x64-setup.exe"),
+            ("darwin-aarch64", "IELTS.Practice_aarch64.app.tar.gz", "IELTS Practice.app.tar.gz"),
+            ("linux-x86_64", f"IELTS-Practice_{version}_amd64.AppImage", f"IELTS-Practice_{version}_amd64.AppImage"),
+        ):
+            data = f"test installer for {tag}/{file}".encode()
+            self.commands.add_asset(tag, file, data, has_digest=False)
+            platforms[target] = {
+                "url": f"https://github.com/{REPOSITORY}/releases/download/{tag}/{file}",
+                "signature": self.signature(data, signed_name),
+            }
+        self.commands.add_asset(tag, "unreferenced.msi", b"extra installer", has_digest=False)
+        return {"version": version, "platforms": platforms}
+
+    def staged_updater(self, version):
+        layout = release_layout(REPOSITORY, f"v{version}")
+        self.commands.add_release(layout.tag)
+        self.commands.add_release(layout.machine_tag, prerelease=True)
+        platforms = {}
+        for target, url in layout.updater_urls.items():
+            _, tag, name = url.rsplit("/", 2)
+            body = f"test installer for {tag}/{name}".encode()
+            self.commands.add_asset(tag, name, body)
+            platforms[target] = {"url": url, "signature": self.signature(body)}
+        return {"version": version, "platforms": platforms}
+
+    def prepare_as(self, run_id, destination):
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["ota_channel_publish.py", "prepare", "--out", str(destination)]), \
+                patch.dict(os.environ, {"GITHUB_RUN_ID": run_id}), redirect_stdout(output):
+            self.assertEqual(publisher.main(), 0)
+        return output.getvalue().strip()
+
+    def seed_legacy_channel(self, updater, *, signed_digest=None):
+        manifest = ota_channel.compose_manifest(None, app_version=updater["version"], updater_manifest=updater)
+        if signed_digest is not None:
+            manifest["publication"] = {"updaterSha256": signed_digest}
+        body = json.dumps(manifest).encode()
+        self.commands.add_asset(self.commands.tag, "ota.json", body)
+        self.commands.add_asset(self.commands.tag, "ota.json.sig", self.signature(body).encode())
+        return body
+
+    def test_versioned_updater_repairs_missing_or_stale_legacy_alias_without_mirror(self):
+        version = "0.2.0"
+        updater = self.historical_updater(version)
+        updater_body = json.dumps(updater, indent=2).encode() + b"\n"
+        manifest_body = self.seed_legacy_channel(updater)
+        tag = f"v{version}"
+        self.commands.add_asset(tag, "latest.json", updater_body, has_digest=False)
+        for stable_app in (None, self.historical_updater("0.3.0")):
+            with self.subTest(stable_app=stable_app):
+                if stable_app is not None:
+                    self.commands.add_asset(self.commands.tag, "latest.json", json.dumps(stable_app).encode())
+                self.commands.events.clear()
+                destination = self.root / ("missing" if stable_app is None else "stale")
+                self.assertEqual(self.prepare_as("10", destination), "new")
+                self.assertEqual((destination / "ota.json").read_bytes(), manifest_body)
+                self.assertEqual((destination / "latest.json").read_bytes(), updater_body)
+                self.assertEqual(self.commands.payloads[self.commands.tag, "latest.json"], updater_body)
+                installer_names = {entry["url"].rsplit("/", 1)[-1] for entry in updater["platforms"].values()}
+                self.assertTrue({("verified", name) for name in installer_names}.issubset(self.commands.events))
+                self.assertEqual([event for event in self.commands.events if event[0] == "channel"],
+                                 [("channel", "latest.json")])
+
+        directory = self.root / "stale"
+        body = json.dumps(ota_channel.compose_manifest(
+            json.loads(manifest_body), publication_id="10",
+            previous_updater_bytes=(directory / "latest.json").read_bytes(),
+        )).encode()
+        (directory / "ota.json").write_bytes(body)
+        (directory / "ota.json.sig").write_text(self.signature(body), encoding="ascii")
+        with patch.object(sys, "argv", ["ota_channel_publish.py", "publish", "--run-id", "10", "--out", str(directory)]):
+            self.assertEqual(publisher.main(), 0)
+        snapshot = json.loads(self.commands.payloads[self.commands.tag, "ota-snapshot-000000000001-10.json"])
+        self.assertEqual(publisher.decoded(snapshot["updater"]), updater_body)
+        self.assertEqual(json.loads(body)["publication"]["updaterSha256"], publisher.digest(updater_body))
+
+    def test_untrusted_legacy_updater_cannot_write_aliases_or_snapshot(self):
+        version = "0.2.0"
+        tag = f"v{version}"
+        for invalid, message in (
+            ("missing", "missing a recoverable latest.json"),
+            ("wrong-asset", "missing or incomplete"),
+            ("wrong-repository", "does not identify an asset"),
+            ("wrong-tag", "does not identify an asset"),
+            ("wrong-same-version-release", "must reference assets"),
+            ("wrong-platform", "does not match its installer"),
+            ("wrong-format", "does not match its installer"),
+            ("renamed-installers", "does not match the filename in its trusted signature"),
+            ("wrong-signature", "differ from the signed OTA policy"),
+            ("changed-installer", "minisign"),
+            ("draft", "no public desktop release"),
+            ("marker-digest", "downloaded bytes do not match the release asset"),
+            ("signed-digest", "does not match its signed OTA digest"),
+            ("ota-signature", "minisign"),
+        ):
+            with self.subTest(invalid=invalid):
+                self.commands.__init__()
+                updater = self.historical_updater(version)
+                self.seed_legacy_channel(updater, signed_digest="0" * 64 if invalid == "signed-digest" else None)
+                platforms = updater["platforms"]
+                windows = platforms["windows-x86_64"]
+                windows_name = windows["url"].rsplit("/", 1)[-1]
+                if invalid == "wrong-asset":
+                    self.commands.releases[tag]["assets"] = [
+                        asset for asset in self.commands.releases[tag]["assets"] if asset["name"] != windows_name
+                    ]
+                elif invalid == "wrong-repository":
+                    windows["url"] = windows["url"].replace(REPOSITORY, "wrong/app")
+                elif invalid == "wrong-tag":
+                    windows["url"] = windows["url"].replace(tag, "v0.3.0")
+                elif invalid == "wrong-same-version-release":
+                    windows["url"] = windows["url"].replace(tag, f"ota-{tag}")
+                elif invalid == "wrong-platform":
+                    platforms["windows-x86_64"], platforms["linux-x86_64"] = platforms["linux-x86_64"], windows
+                elif invalid == "wrong-format":
+                    platforms["windows-x86_64-msi"] = platforms.pop("windows-x86_64")
+                elif invalid == "renamed-installers":
+                    linux = platforms["linux-x86_64"]
+                    linux_name = linux["url"].rsplit("/", 1)[-1]
+                    windows_data = self.commands.payloads[tag, windows_name]
+                    linux_data = self.commands.payloads[tag, linux_name]
+                    self.commands.add_asset(tag, windows_name, linux_data)
+                    self.commands.add_asset(tag, linux_name, windows_data)
+                    windows["signature"], linux["signature"] = linux["signature"], windows["signature"]
+                elif invalid == "wrong-signature":
+                    windows["signature"] = self.signature(b"unrelated")
+                elif invalid == "changed-installer":
+                    self.commands.add_asset(tag, windows_name, b"changed installer")
+                elif invalid == "draft":
+                    self.commands.releases[tag]["draft"] = True
+                elif invalid == "ota-signature":
+                    self.commands.add_asset(self.commands.tag, "ota.json.sig", self.signature(b"unrelated").encode())
+                if invalid != "missing":
+                    updater_body = json.dumps(updater).encode()
+                    self.commands.add_asset(tag, "latest.json", updater_body)
+                    if invalid == "marker-digest":
+                        self.commands.payloads[tag, "latest.json"] = updater_body.replace(b"0.2.0", b"0.3.0")
+                old_alias = json.dumps({"version": "0.3.0"}).encode()
+                self.commands.add_asset(self.commands.tag, "latest.json", old_alias)
+                for command in ("prepare", "publish"):
+                    destination = self.root / f"{command}-{invalid}"
+                    with patch.object(sys, "argv", [
+                        "ota_channel_publish.py", command, "--out", str(destination), "--run-id", "10",
+                    ]), patch.object(sys, "stderr", io.StringIO()) as error, self.assertRaises(SystemExit) as failed:
+                        publisher.main()
+                    self.assertEqual(failed.exception.code, 2)
+                    self.assertIn(message, error.getvalue())
+                    self.assertFalse(destination.exists())
+                self.assertEqual(self.commands.payloads[self.commands.tag, "latest.json"], old_alias)
+                self.assertFalse(any(event[0] in {"channel", "mirror", "latest"} for event in self.commands.events))
+
+    def test_historical_signed_manifest_mirrors_only_its_existing_payloads_after_destination_change(self):
+        updater = self.historical_updater("0.2.0")
+        ota_body = json.dumps(ota_channel.compose_manifest(None, app_version="0.2.0", updater_manifest=updater)).encode()
+        updater_body = json.dumps(updater).encode()
+        assets = {"ota.json": ota_body, "ota.json.sig": self.signature(ota_body).encode(), "latest.json": updater_body}
+        for name, body in assets.items():
+            self.commands.add_asset(self.commands.tag, name, body)
+        names = {entry["url"].rsplit("/", 1)[-1] for entry in updater["platforms"].values()}
+        for bucket, prefix in (("previous-bucket", "stable"), ("next-bucket", "new/prefix")):
+            with self.subTest(bucket=bucket, prefix=prefix), patch.dict(os.environ, {
+                "OTA_MIRROR_BUCKET": bucket, "OTA_MIRROR_PREFIX": prefix,
+            }):
+                self.commands.events.clear()
+                self.assertEqual(self.prepare_as("20", self.root / bucket), "new")
+                self.assertEqual((self.root / bucket / "latest.json").read_bytes(), updater_body)
+                copied = {path.rsplit("/", 1)[-1] for path in self.commands.mirrors if path.startswith(f"s3://{bucket}/{prefix}/")}
+                self.assertEqual(copied, names | assets.keys())
+                for name in names:
+                    self.assertIn(("verified", name), self.commands.events)
+                    self.assertEqual(self.commands.mirrors[f"s3://{bucket}/{prefix}/{name}"][0], self.commands.payloads["v0.2.0", name])
+                self.assertNotIn(("latest", "v0.2.0"), self.commands.events)
+        with self.assertRaisesRegex(ValueError, "missing updater platform"):
+            publisher.updater_payloads(updater_body, REPOSITORY, "0.2.0")
+        self.commands.add_asset("v0.2.0", sorted(names)[0], b"corrupt installer", has_digest=False)
+        with patch.dict(os.environ, {"OTA_MIRROR_BUCKET": "third-bucket", "OTA_MIRROR_PREFIX": "stable"}), \
+                redirect_stdout(io.StringIO()), patch.object(sys, "stderr", io.StringIO()) as error:
+            with self.assertRaises(SystemExit) as failed:
+                self.prepare_as("20", self.root / "third-bucket")
+            self.assertEqual(failed.exception.code, 2)
+            self.assertIn("minisign", error.getvalue())
+        self.assertNotIn("s3://third-bucket/stable/latest.json", self.commands.mirrors)
+
+    def test_content_workflow_prepare_repairs_latest_after_interrupted_app_publish(self):
+        old = self.historical_updater("0.2.0")
+        app = self.staged_updater("0.3.0")
+        self.commands.latest = "v0.2.0"
+        for run_id, updater in (("10", old), ("20", app)):
+            run = self.root / run_id
+            self.assertEqual(self.prepare_as(run_id, run / "previous"), "new")
+            updater_body = json.dumps(updater).encode()
+            previous = json.loads((run / "previous/ota.json").read_bytes())
+            body = json.dumps(ota_channel.compose_manifest(
+                previous, app_version=updater["version"], updater_manifest=updater, updater_bytes=updater_body,
+                publication_id=run_id,
+            )).encode()
+            (run / "ota.json").write_bytes(body)
+            (run / "ota.json.sig").write_text(self.signature(body), encoding="ascii")
+            (run / "latest.json").write_bytes(updater_body)
+            if run_id == "10":
+                publisher.publish(publisher.ReleaseAssets(self.commands.tag), run, run_id, [])
+            else:
+                self.commands.fail_once = ("latest", "v0.3.0")
+                with self.assertRaises(subprocess.CalledProcessError):
+                    publisher.publish(publisher.ReleaseAssets(self.commands.tag), run, run_id, [])
+        checkpoint = "ota-snapshot-000000000002-20.json"
+        self.assertIn((self.commands.tag, checkpoint), self.commands.payloads)
+        checkpoint_position = self.commands.events.index(("channel", checkpoint))
+        latest_position = self.commands.events.index(("latest", "v0.3.0"))
+        self.assertEqual(self.commands.events[checkpoint_position + 1:latest_position],
+                         [("channel", name) for name in ("latest.json", "ota.json.sig", "ota.json")])
+        self.assertEqual(self.commands.latest, "v0.2.0")
+        destination = self.root / "content-prepare"
+        self.assertEqual(self.prepare_as("30", destination), "new")
+        self.assertEqual((destination / "ota.json").read_bytes(), body)
+        self.assertEqual((destination / "latest.json").read_bytes(), updater_body)
+        self.assertEqual(self.commands.latest, "v0.3.0")
+        self.commands.events.clear()
+        self.assertEqual(self.prepare_as("10", self.root / "older-retry"), "superseded")
+        self.assertEqual(self.commands.latest, "v0.3.0")
+        self.assertFalse(any(event[0] == "latest" for event in self.commands.events))
+
+
+class WinningReadingPackTest(unittest.TestCase):
+    def test_new_channel_pack_can_outrank_later_app_with_an_older_commit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "published"
+            source.mkdir()
+            bundled = root / "bundled.json"
+            bundled.write_text(json.dumps({"entries": [{"examId": "older"}, {"examId": "new-app-exam"}]}))
+            (source / "manifest.json").write_text(json.dumps({"entries": [{"examId": "older"}]}))
+            commit_time = int(datetime(2026, 11, 2, 15, 30, tzinfo=timezone.utc).timestamp())
+            entry = {"id": "reading", "version": 202611021531, "minAppVersion": "0.2.0"}
+            data = ota_channel.deterministic_tar_gz(source, entry)
+            entry.update(size=len(data), sha256=publisher.digest(data))
+            manifest = {"content": [entry]}
+            self.assertIsNone(ota_channel.winning_reading_entry(manifest, "0.1.0", commit_time))
+            self.assertIsNone(ota_channel.winning_reading_entry(manifest, "0.2.0", commit_time + 60))
+            self.assertIs(ota_channel.winning_reading_entry(manifest, "0.2.0", commit_time), entry)
+            with self.assertRaisesRegex(ValueError, "new-app-exam"):
+                ota_channel.verify_winning_reading_pack(entry, data, bundled)
+            with self.assertRaisesRegex(ValueError, "signed size and SHA-256"):
+                ota_channel.verify_winning_reading_pack(entry, data + b"tampered", bundled)
+            (source / "manifest.json").write_bytes(bundled.read_bytes())
+            marker = {key: entry[key] for key in ("id", "version", "minAppVersion")}
+            data = ota_channel.deterministic_tar_gz(source, marker)
+            entry.update(size=len(data), sha256=publisher.digest(data))
+            ota_channel.verify_winning_reading_pack(entry, data, bundled)
 
 
 class SourcesTest(unittest.TestCase):

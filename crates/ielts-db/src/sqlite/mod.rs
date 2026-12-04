@@ -13,6 +13,8 @@ pub enum DbError {
     Migration(String),
     #[error("import error: {0}")]
     Import(String),
+    #[error("新版包含正在作答的阅读题。请先处理下方练习，再安装阅读题库更新。")]
+    ReadingPackBlocked(Vec<crate::reading::ReadingPackBlocker>),
     #[error("validation error: {0}")]
     Validation(String),
     #[error("{0}")]

@@ -2,14 +2,13 @@
 # OTA channel release helper (GitHub prerelease `ota-stable` + optional mirror).
 #
 #   ensure                 create the channel release if missing
-#   publish FILE...        upload FILEs, then dist/ota/ota.json(.sig) last, to
-#                          GitHub and, when OTA_MIRROR_BUCKET is set, to an
-#                          S3-compatible mirror (Tencent COS, Aliyun OSS, R2...)
+#   publish FILE...        publish packs, checkpoint the signed OTA state,
+#                          then update the GitHub/mirror aliases
 #   mirror FILE...         upload FILEs to the mirror only (release installers;
 #                          GitHub already hosts them in the versioned release)
 #
-# The channel is a prerelease so it never becomes "latest" and never shadows
-# releases/latest/download/latest.json.
+# The prerelease serves updater clients at a fixed tag. GitHub's latest release
+# stays available for desktop downloads.
 set -euo pipefail
 
 TAG="${OTA_TAG:-ota-stable}"
@@ -33,17 +32,7 @@ mirror_upload() {
 }
 
 publish() {
-  ensure
-  # Payloads first, manifest last: a manifest never names a missing file.
-  for file in "$@"; do
-    gh release upload "$TAG" "$file" --clobber
-    mirror_upload "$file"
-  done
-  for file in "$OUT/ota.json.sig" "$OUT/ota.json"; do
-    [ -f "$file" ] || { echo "missing $file" >&2; exit 1; }
-    mirror_upload "$file"
-  done
-  gh release upload "$TAG" "$OUT/ota.json.sig" "$OUT/ota.json" --clobber
+  python "$(dirname "$0")/ota_channel_publish.py" --tag "$TAG" publish --out "$OUT" "$@"
 }
 
 case "${1:-}" in

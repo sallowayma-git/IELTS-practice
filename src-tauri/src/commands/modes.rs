@@ -133,6 +133,14 @@ pub fn endless_get(db: State<'_, AppDb>, session_id: String) -> CommandResponse<
 }
 
 #[tauri::command]
+pub fn endless_list_active(db: State<'_, AppDb>) -> CommandResponse<Vec<ielts_db::ActiveEndlessSession>> {
+    match db.with_conn(ielts_db::list_active_endless_sessions) {
+        Ok(sessions) => CommandResponse::success(sessions),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
 pub fn endless_save_passage_draft(
     db: State<'_, AppDb>,
     cmd: SaveEndlessPassageDraftCommand,

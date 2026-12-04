@@ -67,6 +67,7 @@
     "allow-endless-cancel",
     "allow-endless-create",
     "allow-endless-get",
+    "allow-endless-list-active",
     "allow-endless-save-passage-draft",
     "allow-endless-submit",
     "allow-export-history",

@@ -21,13 +21,15 @@ antivirus heuristics on freshly written DLLs.
 
 ## Channel layout
 
-The channel is the GitHub prerelease `ota-stable` (a prerelease never becomes
-"latest", so `releases/latest/download/latest.json` keeps working):
+The channel is the GitHub prerelease `ota-stable`. The default update endpoint
+uses `/releases/download/ota-stable/latest.json`. GitHub's latest release link
+leads to the verified desktop downloads.
 
 ```
 ota.json, ota.json.sig       signed with `tauri signer sign`
 latest.json                  Tauri updater manifest of the newest release
-content-<id>-<version>.tar.gz
+content-<id>-<version>-<sha256>.tar.gz
+ota-snapshot-<sequence>-<run-id>.json
 ```
 
 `ota.json` fields: `app.version`, `app.minOtaVersion` (older installs must
@@ -36,13 +38,33 @@ required), `app.installerSignatures[]`, `app.notes`, `app.downloadPages[]`,
 `content[]` (`id`, `version`, `minAppVersion`, `file`, `sha256`, `size`).
 Unknown fields are ignored. Application releases copy installer signatures
 from the verified `latest.json` into the signed policy. Before installation
-the client refreshes that policy and requires both the selected version and
-installer signature to match; absent policy/signatures fail closed.
+the client refreshes that policy and checks the updater JSON against
+`publication.updaterSha256` and the selected installer against the signed
+version and signature. When a legacy manifest has no `publication.updaterSha256`,
+the client still checks content updates and directs any app upgrade to manual
+installation from the public release for the signed version.
+The signed download link opens the public release for `app.version`, and
+the app receives only the change notes from that tag's checkout.
 
 Pack versions are UTC `YYYYMMDDHHMM`. Release builds stamp the bundled packs'
-`ota-pack.json` with the release commit time, so content bundled in a newer
-app always beats an older download. Versions only move forward: replaying an
-old signed manifest cannot roll content back.
+`ota-pack.json` with the release commit time. A compatible downloaded pack
+wins when its pack timestamp is newer than the bundled timestamp. Under the
+shared publication lock, the app release checks that any winning channel
+reading pack contains all exam IDs in the new bundle.
+
+App and content publishers share a queue. A content job that would reuse the
+current release's bundled minute or a published pack's minute waits for the
+next UTC minute before stamping. The reading pack must preserve exams from
+both the released app tag and the previous published pack.
+
+Publishers stage and verify immutable payloads before creating a checkpoint.
+The checkpoint stores the exact signed OTA bytes, their signature and the
+updater JSON bound by a signed digest. The fixed GitHub and mirror file names
+are updated after the checkpoint is durable. A rerun verifies the newest
+checkpoint with the production updater public key and repairs these files
+before composing another release. Rerunning a recorded publication resumes it
+or leaves the newer checkpoint in effect. A legacy channel without a
+checkpoint starts from its verified `ota.json` and `ota.json.sig` pair.
 
 ## Sources and mainland China
 
@@ -64,7 +86,17 @@ behind a CDN domain. Configure once:
 | variable | `OTA_MIRROR_PREFIX` | `stable` |
 | variable | `OTA_MIRROR_ENDPOINT` | `https://cos.ap-shanghai.myqcloud.com` |
 | variable | `OTA_MIRROR_REGION` | `ap-shanghai` |
-| secret | `OTA_MIRROR_ACCESS_KEY_ID` / `OTA_MIRROR_SECRET_ACCESS_KEY` | bucket write key |
+| secret | `OTA_MIRROR_ACCESS_KEY_ID` / `OTA_MIRROR_SECRET_ACCESS_KEY` | credentials for object uploads and metadata reads, including bucket listing to distinguish missing objects from denied access |
+
+Changing the bucket or prefix rehydrates the current channel from the GitHub
+release assets. The publisher verifies the signed policy and restores every
+referenced content pack and installer before writing the mirror aliases.
+Recovery checks the installer files and signatures referenced by the historical
+updater manifest. New app releases require all six signed updater packages.
+Configure the CDN to revalidate `latest.json`, `ota.json` and `ota.json.sig`
+and forward the origin's object length and SHA-256 metadata on HEAD requests.
+When the CDN strips the metadata, verification reads and hashes the object at
+the public URL.
 
 Without the mirror variables the channel still works through GitHub and the
 public GitHub proxies in the bundled list.
@@ -75,9 +107,14 @@ public GitHub proxies in the bundled list.
   the *OTA content* workflow with the slots to publish. Reading packs must keep
   every existing exam (history rows point at them); the tool and the client
   both refuse a pack that drops one.
-- **Ship an app release:** tag `vX.Y.Z` as before. `publish-release` now also
-  signs and uploads `ota.json` + `latest.json` to the channel and mirrors the
-  installers.
+- **Ship an app release.** Tag `vX.Y.Z`. The desktop release contains Windows
+  x64 NSIS, macOS Apple Silicon DMG, and Linux x64 AppImage. The `ota-vX.Y.Z`
+  prerelease holds the MSI, macOS updater archive, DEB, RPM, and all updater
+  signatures. `latest.json` points to the tagged payloads and is attached to
+  `ota-vX.Y.Z` after both draft inventories and any configured mirror are ready.
+  Reruns recover from that manifest. The publication job publishes both sets of
+  files, updates the signed `ota-stable` channel, and then sets the desktop
+  release as latest.
 - **Force a reinstall:** before tagging, raise `minOtaVersion` in
   `src-tauri/ota/release-policy.json` to the new version (installs below it see
   the reinstall dialog). Raise `minSupportedVersion` to mark the update as

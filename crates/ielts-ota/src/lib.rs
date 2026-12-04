@@ -15,6 +15,7 @@ pub mod fetch;
 pub mod manifest;
 pub mod pack;
 pub mod policy;
+pub mod publication_store;
 pub mod signature;
 pub mod sources;
 

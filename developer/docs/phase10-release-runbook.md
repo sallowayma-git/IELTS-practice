@@ -16,10 +16,10 @@ The shipping product is the Tauri 2 application. Electron, Fastify, and the root
 - `APPLE_SIGNING_IDENTITY`: Developer ID Application identity.
 - `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`: notarization credentials.
 
-Optional repository variable:
+Repository variables
 
 - `TAURI_UPDATE_ENDPOINT`: HTTPS URL for `latest.json`. When unset, releases use
-  `https://github.com/sallowayma-git/IELTS-practice/releases/latest/download/latest.json`.
+  `https://github.com/sallowayma-git/IELTS-practice/releases/download/ota-stable/latest.json`.
 - `WINDOWS_TIMESTAMP_URL`: HTTPS Authenticode timestamp service. This variable is
   required for Windows releases.
 
@@ -122,8 +122,25 @@ shipping and workspace gates; production signatures, notarization, signed bundle
 and updater verification, and installed update/restart acceptance still require
 their actual release evidence.
 
-1. Set the same semantic version in `src-tauri/tauri.conf.json`,
-   `src-tauri/Cargo.toml`, and `apps/writing-vue/package.json`.
+1. Set the same semantic version in `src-tauri/tauri.conf.json` and
+   `src-tauri/Cargo.toml`. From the repository root, replace `X.Y.Z` with that
+   version and run:
+
+   ```powershell
+   npm --prefix apps/writing-vue version X.Y.Z --no-git-tag-version
+   cargo update --workspace
+   ```
+
+   The npm command updates `apps/writing-vue/package.json` and
+   `apps/writing-vue/package-lock.json`. The Cargo command synchronizes the
+   `ielts-practice-tauri` package version in `Cargo.lock` for the locked gates.
+   Review and commit the matching version files and lockfiles together.
+
+   Write the user-facing changes for that tag in
+   `developer/docs/release-notes/vX.Y.Z.md`, using a short list within 4,000
+   characters. CI reads this file from the tagged checkout on both the first
+   publication and a rerun. When it is absent or blank, the app omits the
+   update notes and the GitHub release displays its installation instructions.
 2. Complete the local sidecar, release host build, and Windows driver preparation
    above, then run the required gates in order:
 
@@ -143,16 +160,40 @@ their actual release evidence.
    defines these artifacts.
 5. Windows additionally passes `signtool verify`; macOS passes strict `codesign`
    verification and Gatekeeper `spctl` assessment after notarization.
-6. The release remains draft until `latest.json` contains signed HTTPS entries for
-   Windows, Linux, and macOS. Only then does the workflow publish it.
+6. After verifying the updater signatures, CI stages the `vX.Y.Z` desktop
+   release with three files and links each one directly from the release body.
+
+   | Platform | Download |
+   | --- | --- |
+   | Windows x64 | `IELTS-Practice-X.Y.Z-Windows-x64-Setup.exe` |
+   | macOS Apple Silicon | `IELTS-Practice-X.Y.Z-macOS-Apple-Silicon.dmg` |
+   | Linux x64 | `IELTS-Practice-X.Y.Z-Linux-x64.AppImage` |
+
+   The release body explains how to identify the three supported architectures,
+   lists common unsupported combinations, and shows how to run the AppImage.
+   When the tag has update notes, the body includes them under 本版更新.
+   GitHub also generates source archives for the tag.
+7. The `ota-vX.Y.Z` prerelease holds the Windows MSI, macOS updater archive,
+   Linux DEB and RPM, updater signatures, and a versioned copy of `latest.json`.
+   The manifest points to the desktop release for the NSIS and AppImage files,
+   and to the prerelease for the other four update payloads. An optional mirror
+   stores all six payloads under their versioned names.
+8. CI verifies both draft inventories and finishes mirroring before attaching
+   `latest.json` to the prerelease. If publication stops after that upload,
+   rerunning the workflow verifies and reuses the staged assets. Once the two
+   releases are downloadable, CI updates `ota-stable` and marks `vX.Y.Z` the
+   latest desktop release. The signed reinstall link points to `vX.Y.Z` as
+   soon as the channel is published, even if the latest marker still needs
+   to be promoted. Existing historical releases keep their downloads.
 
 ## Install and restart
 
 The Settings update dialog calls Rust commands only. Rust checks the configured
-endpoint, downloads the archive, verifies its signature, installs it, and marks the
-current process as restart-ready. The restart command rejects calls unless install
-completed successfully in that process. A failed download, signature check, or
-install leaves the current installation running.
+endpoint, downloads the package, verifies its signature, and stages it for
+installation. The restart command rechecks the signed policy before installing.
+On Windows a successful installer launch triggers application cleanup and exit.
+If the installer fails to launch, the current app stays open and can retry with
+the staged package.
 
 ## Rollback
 
@@ -162,8 +203,8 @@ replay attack.
 Rollback is a forward release of stable code:
 
 1. Branch from the last known-good source commit or revert the faulty changes.
-2. Increment to a version higher than the faulty release in all three shipping
-   version files.
+2. Use the version and lockfile procedure above with a version higher than the
+   faulty release.
 3. Run both shipping gates and publish the new signed tag normally.
 4. Keep the faulty GitHub release available for audit, but remove it from the active
    update channel only after the forward rollback release is published.

@@ -1,0 +1,13 @@
+{
+  "version": "1.2.0",
+  "platforms": {
+    "linux-x86_64-appimage": {
+      "url": "https://updates.example.invalid/Atlas_1.2.0_amd64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWmZQMldKRGZnUFJqa044YVBqRmpIYzd3dU5IMThVUnpDSkptL2FSNGV0WldRYVg4REpEd1ltVTVWRmlpQ2ltZDU0UHY2SWg0eHhRdnZxY2RZYUlNenIydW5VR3A2a3drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzMwNzExCWZpbGU6YXBwaW1hZ2UuZml4dHVyZQprWHBxUjNkckdncVV6LzFmbFMvcGVERVdiZmJqMXVLZXhwbVV3RFFoVWl4cTdXS3NyWk5xZmZsV2pXMTN6aU0vU1g0ajJOeXpYK0FNNFQ1YWs3dUZEQT09Cg=="
+    },
+    "linux-x86_64-deb": {
+      "url": "https://updates.example.invalid/Atlas_1.2.0_amd64.deb",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWmZQMldKRGZnUFlqbFFkZXZmZUV6SzRGVk9CbnY5VS84Qzg5cTN0ZHo3WkhrWlY0dXVWMDJCclFKV25MZUJ4RWczaktrRHhEMWQ1czk1azcxQ3hOeEtySFptOWorYmcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzMwNzEyCWZpbGU6ZGViLmZpeHR1cmUKb0NjWjJ4TWJVNExqZ3ZmVDE1c0NmOHRhblhmeHdKQWVBWEZwMUh4blN5QVQ4M3pCa3ZiZFhlVEdXNEVmemc4ZWxwcTA2TzRPZWxQZ0xHSHAwdU8xQVE9PQo="
+    }
+  }
+}
