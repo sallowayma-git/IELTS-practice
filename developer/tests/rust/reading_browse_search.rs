@@ -42,7 +42,7 @@ fn release_and_live_indexes_return_verified_text() {
         .into_iter()
         .find(|hit| hit["assetId"] == "p1-high-171")
         .unwrap();
-    assert_eq!(fishbourne["kind"], "passage");
+    assert_eq!(fishbourne["kind"], "question");
     assert_eq!(fishbourne["matchText"], "Fishbourne Palace");
     assert!(search("notscientificqazxz").is_empty());
 
