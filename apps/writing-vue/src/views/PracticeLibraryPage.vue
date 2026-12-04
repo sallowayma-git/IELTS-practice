@@ -52,7 +52,7 @@
     <JiufenDrafts channel="reading" />
     <section v-if="activeSuites.length" class="surface" style="padding:16px" aria-label="未完成套题">
       <strong>继续套题</strong>
-      <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="{ name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
+      <router-link v-for="session in activeSuites" :key="session.sessionId" class="btn btn-secondary" :to="resumeSuiteRoute(session)">{{ session.sequence.map(p => p.category).join(' / ') }} · {{ session.aggregate.submittedPassages }}/3 已提交</router-link>
     </section>
     <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" aria-label="未完成无尽练习">
       <strong>未完成的无尽练习</strong>
@@ -877,6 +877,17 @@ function openSuiteModeSelector(event) {
 function closeSuiteModeSelector() {
   if (creatingSuite.value) return
   suiteModeSelectorOpen.value = false
+}
+
+function resumeSuiteRoute(session) {
+  const current = session.sequence.find(entry => entry.index === session.currentIndex)
+  if (!current?.assetId || current.status === 'submitted' || session.sequence.some(entry => entry.assetVersionUnavailable)) {
+    return { name: 'PracticeReadingSuite', params: { sessionId: session.sessionId } }
+  }
+  return {
+    name: 'PracticeReading', params: { assetId: current.assetId },
+    query: { suiteSessionId: session.sessionId, suiteContinue: '1' }
+  }
 }
 
 function selectSuiteFlowMode(flowMode) {
