@@ -197,3 +197,49 @@ test('a theme selected before DOM readiness is not replaced by startup initializ
     assert.equal(h.attributes.get('data-bg-theme'), 'teal-ocean');
     assert.equal(h.frames.size, 1);
 });
+
+test('seasonal override stops pending WebGL downloads and restores latest selection without extra writes', async () => {
+    let resolveDownload;
+    const download = new Promise(resolve => { resolveDownload = resolve; });
+    const h = harness({ loadThree: () => download }); await ready();
+    const loading = h.window.switchBgTheme('teal-ocean');
+    h.window.SHUIBackgroundPresentation.suspend();
+    h.window.switchBgTheme('newjeans');
+    resolveDownload(); await loading;
+    assert.equal(h.created, 0);
+    assert.equal(h.attributes.get('data-bg-theme'), 'seasonal');
+    h.window.SHUIBackgroundPresentation.resume();
+    assert.equal(h.attributes.get('data-bg-theme'), 'newjeans');
+    assert.deepEqual(h.preferencesSaved, ['teal-ocean', 'newjeans']);
+});
+
+test('seasonal suspension cancels queued startup renderer and releases an already running renderer', async () => {
+    for (const initialized of [false, true]) {
+        const h = harness({ theme: 'teal-ocean' });
+        if (initialized) await initialize(h); else await ready();
+        h.window.SHUIBackgroundPresentation.suspend();
+        h.window.SHUIBackgroundPresentation.suspend();
+        h.runTasks();
+        assert.equal(h.frames.size, 0);
+        assert.equal(h.disposed, initialized ? 1 : 0);
+        assert.deepEqual(h.preferencesSaved, []);
+        h.window.SHUIBackgroundPresentation.resume();
+        assert.equal(h.attributes.get('data-bg-theme'), 'teal-ocean');
+        assert.equal(h.frames.size, 1);
+    }
+});
+
+test('preference read completing during seasonal override is restored unless the user chose a newer theme', async () => {
+    for (const manual of [false, true]) {
+        let resolveRead;
+        const preference = new Promise(resolve => { resolveRead = resolve; });
+        const h = harness({ getPreference: () => preference }); await ready();
+        h.window.SHUIBackgroundPresentation.suspend();
+        if (manual) h.window.switchBgTheme('newjeans');
+        resolveRead('teal-ocean'); await ready();
+        assert.equal(h.attributes.get('data-bg-theme'), 'seasonal');
+        h.window.SHUIBackgroundPresentation.resume();
+        assert.equal(h.attributes.get('data-bg-theme'), manual ? 'newjeans' : 'teal-ocean');
+        assert.deepEqual(h.preferencesSaved, manual ? ['newjeans'] : []);
+    }
+});

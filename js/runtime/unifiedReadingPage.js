@@ -13,6 +13,7 @@
     const MEMORIZE_STYLE_ID = 'reading-memorize-style';
     const READING_NOTE_STYLE_ID = 'reading-note-style';
     const READING_DISPLAY_CONTROL_STYLE_ID = 'reading-display-control-style';
+    const PASSAGE_NAV_WINDOW_KEY = 'reading-passage-nav-hidden-suite';
     const OPTION_CONSUMED_STYLE_ID = 'reading-option-consumed-style';
     // 候选池容器/选项 class 不统一，统一选择器覆盖所有变体。
     // .headings-pool 当前都包裹 .pool-items 但作为防御一并纳入。
@@ -161,6 +162,8 @@
             highlights: true
         },
         questionNavCollapsed: false,
+        passageNavHidden: false,
+        passageNavHiddenForSuite: null,
         lastInitSignature: '',
         lastReplaySignature: '',
         sessionReadySent: false,
@@ -804,6 +807,24 @@
             event.stopPropagation();
         });
         settingsPanel?.addEventListener('keydown', trapSettingsFocus);
+        settingsPanel?.querySelectorAll('[data-passage-nav-display]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const mode = button.dataset.passageNavDisplay;
+                const wasHidden = state.passageNavHidden;
+                state.passageNavHidden = mode === 'hidden';
+                state.passageNavHiddenForSuite = mode === 'suite' ? state.suiteSessionId : null;
+                try {
+                    const windowSession = global.AppData.recovery.windowSession;
+                    if (state.passageNavHiddenForSuite) {
+                        windowSession.save(PASSAGE_NAV_WINDOW_KEY, state.passageNavHiddenForSuite);
+                    } else {
+                        windowSession.discard(PASSAGE_NAV_WINDOW_KEY);
+                    }
+                } catch (_) { /* The in-page setting still applies when storage is unavailable. */ }
+                syncPassageNavDisplay();
+                if (state.passageNavHidden !== wasHidden) saveReadingDisplayPreferences();
+            });
+        });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && isSettingsPanelOpen()) {
                 closeFloatingPanels();
@@ -2156,7 +2177,8 @@
     function saveReadingDisplayPreferences() {
         global.AppData.preferences.setReadingDisplay({
             highlightVisibility: state.highlightVisibility,
-            questionNavCollapsed: state.questionNavCollapsed
+            questionNavCollapsed: state.questionNavCollapsed,
+            passageNavHidden: state.passageNavHidden
         }).catch((error) => console.warn('[ReadingDisplay] 保存失败:', error));
     }
 
@@ -2171,8 +2193,28 @@
                 };
             }
             state.questionNavCollapsed = Boolean(saved?.questionNavCollapsed);
+            state.passageNavHidden = saved?.passageNavHidden === true;
         } catch (_) { /* Ignore invalid preference payloads. */ }
+        try {
+            state.passageNavHiddenForSuite = global.AppData.recovery.windowSession.get(PASSAGE_NAV_WINDOW_KEY);
+        } catch (_) { /* Window storage is optional. */ }
         applyReadingDisplayState();
+    }
+
+    function syncPassageNavDisplay() {
+        const nav = document.getElementById('floating-passage-nav');
+        const options = document.getElementById('options-passage-nav');
+        if (!nav || !options) return;
+        const inSuite = Boolean(state.suiteSessionId);
+        const hiddenForSuite = inSuite && state.passageNavHiddenForSuite === state.suiteSessionId;
+        const mode = state.passageNavHidden ? 'hidden' : hiddenForSuite ? 'suite' : 'visible';
+        nav.hidden = !inSuite || mode !== 'visible';
+        options.hidden = !inSuite;
+        options.querySelectorAll('[data-passage-nav-display]').forEach((button) => {
+            const selected = button.dataset.passageNavDisplay === mode;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', String(selected));
+        });
     }
 
     function applyReadingDisplayState() {
@@ -4195,7 +4237,7 @@
         });
     }
 
-    function attachFloatingNavListeners() {
+    function attachPassageNavListeners() {
         const prevBtn = document.getElementById('float-prev-btn');
         const nextBtn = document.getElementById('float-next-btn');
         
@@ -8391,6 +8433,7 @@
         if (document.body && document.body.dataset) {
             document.body.dataset.suiteMode = isSuiteMode ? 'true' : 'false';
         }
+        syncPassageNavDisplay();
         const candidateId = document.getElementById('candidate-id');
         if (candidateId) {
             const candidateCode = resolveReadingCandidateCode();
@@ -8947,7 +8990,7 @@
         updateRedesignedSubHeader();
         buildQuestionNav();
         attachNavListeners();
-        attachFloatingNavListeners();
+        attachPassageNavListeners();
         attachMemorizeLocatorListeners();
         attachDragDrop();
         attachPaneResizer();
