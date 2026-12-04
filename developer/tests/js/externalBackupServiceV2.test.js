@@ -1202,6 +1202,32 @@ async function testFullResetWriteFailurePreservesBindingState() {
     assert.equal(harness.directory.files.get('ielts-atlas-backup-latest.json'), originalLatest);
 }
 
+async function testFullResetRetryKeepsArchiveSequenceWhenLatestWriteFails() {
+    const harness = createHarness();
+    await harness.ready();
+    await harness.service.bindDirectory({ writeNow: true });
+    const latestName = harness.service.LATEST_FILENAME;
+    const originalLatest = harness.directory.files.get(latestName);
+    assert.equal(harness.service.getStatus().dirty, false);
+    harness.directory.state.failWritesFor.add(latestName);
+
+    const failed = await harness.service.prepareForFullReset();
+    assert.equal(failed.reason, 'external_backup_write_failed');
+    assert.equal(harness.directory.files.get(latestName), originalLatest);
+    const archiveName = failed.writeResult.generationFilename;
+    const archive = harness.directory.files.get(archiveName);
+    assert.equal(JSON.parse(archive).writeSequence, 2);
+    assert.equal(harness.service.getStatus().dirty, false);
+    const sequenceAfterRollback = harness.indexedDB.values.get('metadata').writeSequence;
+
+    harness.directory.state.failWritesFor.delete(latestName);
+    const retry = await harness.service.prepareForFullReset();
+    assert.equal(retry.success, true, 'retry should reserve a new sequence after the partial write');
+    assert.equal(sequenceAfterRollback, 2);
+    assert.equal(JSON.parse(harness.directory.files.get(latestName)).writeSequence, 3);
+    assert.equal(harness.directory.files.get(archiveName), archive);
+}
+
 async function testFullResetBindingDbFailureCanBeRetriedWithoutPermanentSuspension() {
     const harness = createHarness();
     await harness.ready();
@@ -1750,6 +1776,7 @@ async function main() {
     await testFullResetWorksWhenAppDataReadyRejects();
     await testFullResetAllowsDirtyStateWhenNoDirectoryIsBound();
     await testFullResetWriteFailurePreservesBindingState();
+    await testFullResetRetryKeepsArchiveSequenceWhenLatestWriteFails();
     await testFullResetBindingDbFailureCanBeRetriedWithoutPermanentSuspension();
     await testFullResetFailsClosedWhenCommitArrivesDuringBindingCleanup();
     await testFullResetDetectsMissedCrossTabCommitBeforeDeletion();

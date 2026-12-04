@@ -799,14 +799,15 @@
             };
         }
 
+        var restoredMeta = cloneMeta(preparation.recoveryMeta || preparation.previousMeta);
+        // A reserved sequence may already identify a verified archive on disk.
+        restoredMeta.writeSequence = Math.max(restoredMeta.writeSequence, state.meta.writeSequence);
         var recoveryError = null;
         try {
             if (preparation.previousHandle) {
                 var restoreValues = {};
                 restoreValues[HANDLE_KEY] = preparation.previousHandle;
-                restoreValues[META_KEY] = cloneMeta(
-                    preparation.recoveryMeta || preparation.previousMeta
-                );
+                restoreValues[META_KEY] = restoredMeta;
                 restoreValues[RESET_EPOCH_KEY] = normalizeResetEpoch(
                     preparation.resetEpoch === null
                         ? state.resetEpoch
@@ -828,11 +829,12 @@
         if (!recoveryError) {
             state.directoryHandle = preparation.previousHandle || null;
             state.permission = preparation.previousPermission || 'prompt';
-            state.meta = cloneMeta(preparation.recoveryMeta || preparation.previousMeta);
+            state.meta = restoredMeta;
         } else {
             state.directoryHandle = null;
             state.permission = 'prompt';
             state.meta = cloneMeta({
+                writeSequence: restoredMeta.writeSequence,
                 lastWriteError: recoveryError && recoveryError.message
                     ? recoveryError.message
                     : String(recoveryError)
