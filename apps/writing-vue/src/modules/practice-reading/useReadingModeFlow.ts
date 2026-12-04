@@ -267,26 +267,33 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     }
   }
 
-  function maybeAdvanceSuitePassage() {
+  function replaceWithSuiteReview(sessionId: string) {
+    return options.router.replace({
+      name: 'PracticeReadingSuiteReview',
+      params: { sessionId },
+      query: { suiteSessionId: sessionId }
+    })
+  }
+
+  async function maybeAdvanceSuitePassage() {
+    const sessionId = activeSuiteSessionId()
+    if (!sessionId) return
     const session = resolveSource(options.suiteSession)
-    const automatic = session?.flowMode === 'classic' || (!session?.workflow && session?.flowMode === 'simulation')
-    if (!activeSuiteSessionId() || !automatic) {
-      return
-    }
     if (session?.status === 'completed') {
-      options.submitting.value = false
-      void options.router.push({ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId() } })
+      await replaceWithSuiteReview(sessionId)
       return
     }
+    const automatic = session?.flowMode === 'classic' || (!session?.workflow && session?.flowMode === 'simulation')
+    if (!automatic) return
     const nextPassage = findNextSuitePassage()
     if (!nextPassage?.assetId) {
       return
     }
     options.submitting.value = false
-    options.router.replace({
+    await options.router.replace({
       name: 'PracticeReading',
       params: { assetId: nextPassage.assetId },
-      query: { suiteSessionId: activeSuiteSessionId(), suiteContinue: '1' }
+      query: { suiteSessionId: sessionId, suiteContinue: '1' }
     })
   }
 
@@ -307,7 +314,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     options.submitting.value = false
     options.submitError.value = ''
     if (session.status === 'completed') {
-      await options.router.push({ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId() } })
+      await replaceWithSuiteReview(activeSuiteSessionId())
     } else {
       // The page's leave guard uses the authoritative submitted entry. Load a
       // real review DTO on the destination instead of fabricating one here.
@@ -333,10 +340,11 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       }
       const suite = resolveSource(options.suiteSession)
       if (suite?.workflow && suite.flowMode === 'simulation') {
-        options.suiteSession.value = await suiteWorkflow.submit(activeSuiteSessionId())
-        options.submitting.value = false
-        options.leaving.value = true
-        await options.router.push({ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId() } })
+        const sessionId = activeSuiteSessionId()
+        const completed = await suiteWorkflow.submit(sessionId)
+        if (completed?.status !== 'completed') throw new Error('整套提交尚未完成')
+        options.suiteSession.value = completed
+        await replaceWithSuiteReview(sessionId)
         return
       }
       const currentAsset = asset()
@@ -458,7 +466,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       const completedDuration = Number(options.submission.value?.duration ?? durationSec)
       options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
       snapshotSubmission()
-      maybeAdvanceSuitePassage()
+      await maybeAdvanceSuitePassage()
       await scheduleEndlessNext(result?.nextEndlessAssetId || null)
     } catch (submitFailure: any) {
       try { if (await recoverSuiteSubmission()) return } catch { /* Keep the saved draft available for an explicit retry. */ }
