@@ -13,6 +13,7 @@ use crate::sqlite::{DbError, DbResult};
 pub const NS_UI: &str = "ui";
 pub const NS_PRACTICE: &str = "practice";
 pub const NS_AI: &str = "ai";
+pub const NS_AI_SUB: &str = "ai_sub";
 pub const NS_SYSTEM: &str = "system";
 pub const NS_SECRET_REFS: &str = "secret_refs";
 const AI_CONFIG_PREFIX: &str = "config:";
@@ -390,7 +391,10 @@ fn key_looks_like_secret(key: &str) -> bool {
         || k.contains("password")
 }
 
-fn looks_like_secret_payload(namespace: &str, key: &str, value: &Value) -> bool {
+pub(crate) fn looks_like_secret_payload(namespace: &str, key: &str, value: &Value) -> bool {
+    if namespace == NS_AI_SUB {
+        return key_looks_like_secret(key) || subscription_secret(value);
+    }
     if key_looks_like_secret(key) {
         return contains_secret_material(value);
     }
@@ -413,6 +417,21 @@ fn looks_like_secret_payload(namespace: &str, key: &str, value: &Value) -> bool 
         });
     }
     false
+}
+
+fn subscription_secret(value: &Value) -> bool {
+    match value {
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            key_looks_like_secret(key) || key.eq_ignore_ascii_case("authorization") || subscription_secret(value)
+        }),
+        Value::Array(items) => items.iter().any(subscription_secret),
+        Value::String(text) => {
+            let text = text.trim();
+            (text.starts_with("eyJ") && text.split('.').count() == 3 && !text.contains(char::is_whitespace))
+                || text.get(..7).is_some_and(|prefix| prefix.eq_ignore_ascii_case("bearer "))
+        }
+        _ => false,
+    }
 }
 
 fn looks_like_nested_secret_payload(value: &Value) -> bool {

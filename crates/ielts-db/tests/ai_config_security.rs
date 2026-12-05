@@ -308,3 +308,21 @@ fn existing_ai_config_defaults_to_chat_with_an_api_key() {
     assert_eq!(config.credential, CredentialSource::ApiKey);
     assert_eq!(config.base_url, "https://api.openai.com/v1");
 }
+
+#[test]
+fn subscription_settings_reject_credential_fields_at_every_depth() {
+    let conn = open_and_migrate(&tempdir().unwrap().path().join("subscription.db")).unwrap();
+    let namespace = ielts_db::NS_AI_SUB;
+    for payload in [
+        json!({"access_token": null}),
+        json!({"nested": {"refreshToken": "fixture"}}),
+        json!([{"id_token": "fixture"}]),
+        json!({"authorization": "Bearer fixture"}),
+        json!({"email": "eyJfixture.eyJfixture.signature"}),
+    ] {
+        assert!(upsert_setting(&conn, namespace, "account:fixture", &payload).is_err());
+    }
+    assert!(upsert_setting(&conn, namespace, "account:fixture", &json!({
+        "email": "fixture@example.test", "plan": "plus", "status": "active"
+    })).is_ok());
+}

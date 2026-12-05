@@ -66,6 +66,7 @@ impl AppPaths {
 /// Process-local SQLite handle. Commands take short-lived locks.
 pub struct AppDb {
     conn: Arc<Mutex<rusqlite::Connection>>,
+    pub(crate) subscriptions: crate::ai::subscription::SubscriptionRegistry,
     pub path: PathBuf,
 }
 
@@ -77,10 +78,7 @@ impl AppDb {
         // A pending migration rewrites the user's file, so it is preceded by a
         // snapshot; if the snapshot cannot be written the migration never runs.
         migrate_with_snapshot(&mut conn, &paths.backups)?;
-        Ok(Self {
-            conn: Arc::new(Mutex::new(conn)),
-            path,
-        })
+        Ok(Self::with_connection(conn, path))
     }
 
     /// Pre-destructive snapshot (`VACUUM INTO backups/pre-<op>-<ms>.db`). The
@@ -134,8 +132,14 @@ impl AppDb {
 
     #[cfg(test)]
     pub(crate) fn from_test_connection(conn: rusqlite::Connection, path: PathBuf) -> Self {
+        Self::with_connection(conn, path)
+    }
+
+    fn with_connection(conn: rusqlite::Connection, path: PathBuf) -> Self {
+        let conn = Arc::new(Mutex::new(conn));
         Self {
-            conn: Arc::new(Mutex::new(conn)),
+            subscriptions: crate::ai::subscription::SubscriptionRegistry::new(Arc::clone(&conn)),
+            conn,
             path,
         }
     }

@@ -14,6 +14,8 @@ VUE_ROOT = ROOT / "apps/writing-vue/src"
 AI_COMMANDS_RUST = ROOT / "src-tauri/src/commands/ai.rs"
 AI_CONFIG_RUST = ROOT / "src-tauri/src/ai/config.rs"
 AI_SETTINGS_RUST = ROOT / "crates/ielts-db/src/settings/mod.rs"
+SUBSCRIPTION_STORE = ROOT / "src-tauri/src/ai/subscription/store.rs"
+AI_SECURITY_TESTS = ROOT / "crates/ielts-db/tests/ai_config_security.rs"
 WRITING_RUST = ROOT / "src-tauri/src/commands/writing.rs"
 TAURI_LIB = ROOT / "src-tauri/src/lib.rs"
 CLIENT = ROOT / "apps/writing-vue/src/api/client.js"
@@ -132,12 +134,25 @@ def check_legacy_fixture(failures: list[str]) -> None:
         fail(f"legacy migration expectation persists forbidden keys: {sorted(leaked)}", failures)
 
 
+def check_subscription_storage(failures: list[str]) -> None:
+    settings = AI_SETTINGS_RUST.read_text(encoding="utf-8")
+    store = SUBSCRIPTION_STORE.read_text(encoding="utf-8")
+    tests = AI_SECURITY_TESTS.read_text(encoding="utf-8")
+    if '\"ai_sub\"' not in settings or "return key_looks_like_secret(key) || subscription_secret(value);" not in settings:
+        fail("subscription settings lack the recursive credential-field guard", failures)
+    if "subscription_settings_reject_credential_fields_at_every_depth" not in tests:
+        fail("subscription settings lack a database credential regression test", failures)
+    if "keyring::Entry::new" not in store or 'ai.sub.{normalized}.{kind}' not in store:
+        fail("subscription tokens are not owned by named OS keyring entries", failures)
+
+
 def main() -> int:
     failures: list[str] = []
     check_no_web_storage_secret(failures)
     check_rust_owned_crud(failures)
     check_runtime_contract(failures)
     check_legacy_fixture(failures)
+    check_subscription_storage(failures)
     if failures:
         print("AI configuration security gate failed:")
         for item in failures:

@@ -2049,6 +2049,9 @@ fn validate_secret_policy(package: &BackupPackage) -> DbResult<()> {
 }
 
 fn reject_secret_setting(namespace: &str, key: &str, value: &serde_json::Value) -> DbResult<()> {
+    if namespace == crate::NS_AI_SUB && crate::settings::looks_like_secret_payload(namespace, key, value) {
+        return Err(DbError::Validation("backup subscription settings contain credential material".into()));
+    }
     let key_lower = key.to_ascii_lowercase();
     let known_reference_metadata = key_lower == "secretname" || key_lower == "hassecret";
     let sensitive_key = sensitive_field_name(&key_lower);
