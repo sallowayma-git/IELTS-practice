@@ -91,6 +91,7 @@ fn linked_chart_facts_freeze_at_submit_and_survive_topic_edits_and_retries() {
     let conn = &db.conn;
     let mut topic = command("chart-bank");
     topic.task_type = WritingTaskType::Task1;
+    topic.image_path = Some("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=".into());
 
     for (attempt_id, original_facts) in [
         ("bank-with-facts", Some("Cars: 20%.")),
@@ -135,6 +136,9 @@ fn linked_chart_facts_freeze_at_submit_and_survive_topic_edits_and_retries() {
         start.idempotency_key = format!("retry-{attempt_id}");
         let retry = prepare_evaluation(conn, &start, "fake", "fake").unwrap();
         assert_eq!(retry.chart_facts.as_deref(), original_facts);
+        let detail = ielts_db::get_history_detail(conn, attempt_id).unwrap();
+        assert_eq!(detail.chart_facts.as_deref(), original_facts);
+        assert_eq!(detail.chart_image.as_deref(), topic.image_path.as_deref());
         assert_eq!(
             get_writing_draft(conn, attempt_id)
                 .unwrap()

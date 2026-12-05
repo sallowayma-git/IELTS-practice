@@ -177,15 +177,12 @@ fn completed_writing_attempt_resolves_host_evidence() {
     assert_eq!(score["lexical"], 6.5);
     assert_eq!(score["grammar"], 6.0);
     assert_eq!(
-        evidence["result"]["feedback"]["overall"],
+        evidence["result"]["feedback"]["strengths"],
         "A clear position throughout."
     );
     assert_eq!(
-        evidence["result"]["feedback"]["sentences"]
-            .as_array()
-            .unwrap()
-            .len(),
-        12
+        evidence["result"]["feedback"]["annotations"],
+        json!([])
     );
     assert_eq!(evidence["evidenceLimitations"], json!([]));
 

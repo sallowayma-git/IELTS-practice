@@ -56,7 +56,7 @@ const projected = buildEvaluationView({
     { quote: 'Good span', start: 20, end: 29, polarity: 'good', kind: 'collocation' },
     { quote: 'Wrong bounds', start: 30, end: 90, polarity: 'issue', kind: 'word_choice' }
   ] }
-}).sentences
+}, { essay: '    😀bus' }).sentences
 assert.equal(projected.length, 1)
 assert.equal(projected[0].original, '😀bus')
 assert.equal(projected[0].errors[0].reason, '用词')

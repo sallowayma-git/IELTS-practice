@@ -3,7 +3,7 @@
 //! happened to finish last.
 
 use chrono::{Duration, FixedOffset, Utc};
-use ielts_db::weekly_report::week_facts;
+use ielts_db::weekly_report::{build_weekly_report, week_facts};
 use ielts_db::{
     finish_evaluation, load_evaluation_for_attempt, migrate, open_connection, prepare_evaluation,
     save_writing_draft, start_evaluation, weekly_observation_count, weekly_pack, DbOpenOptions,
@@ -47,6 +47,16 @@ fn a_retry_beats_the_original_call_that_finishes_after_it() {
     let late = WritingScoreV4 { overall: 3.0, task_response: 3.0, coherence: 3.0, lexical: 3.0, grammar: 3.0 };
     finish_evaluation(&conn, &original, Ok(late), None, None, None, None).unwrap();
 
+    update_weekly_test_annotations(&conn, &original.evaluation_id, serde_json::json!([
+        weekly_test_annotation("spelling", "issue", "error")
+    ]));
+    update_weekly_test_annotations(&conn, &retry.session.evaluation_id, serde_json::json!([
+        weekly_test_annotation("article", "issue", "error"),
+        weekly_test_annotation("article", "issue", "better"),
+        weekly_test_annotation("linking", "issue", "better"),
+        weekly_test_annotation("collocation", "good", "better")
+    ]));
+
     let canonical = load_evaluation_for_attempt(&conn, "essay").unwrap().unwrap();
     assert_eq!(canonical.id, retry.session.evaluation_id);
     let score = canonical.score.unwrap();
@@ -79,6 +89,22 @@ fn a_retry_beats_the_original_call_that_finishes_after_it() {
     assert!(writing[0].text.contains(&format!("band {}", score.overall)), "{}", writing[0].text);
     assert_eq!(writing[0].ids, vec![essay.obs_id.clone()]);
     assert!(stale.iter().all(|id| !pack.evidence_ids().contains(id)));
+    let expected = serde_json::json!({"article": 2, "linking": 1});
+    assert_eq!(pack.header["writing"]["byIssueKind"], expected);
+    assert!(writing[0].text.contains(r#""article":2"#));
+    let report = build_weekly_report(
+        &conn,
+        "local",
+        &ielts_db::dream::WeeklyWindow::new("2026-W01", start, end),
+        FixedOffset::east_opt(0).unwrap(),
+        ielts_domain::WeeklyReportState::Live,
+        now,
+    )
+    .unwrap();
+    let block = report.blocks.iter()
+        .find(|block| block.kind == ielts_domain::BlockKind::WritingBands)
+        .unwrap();
+    assert_eq!(block.data["byIssueKind"], expected);
     assert_eq!(pack.observation_count, 1);
     assert_eq!(weekly_observation_count(&conn, "local", start, end).unwrap(), 1);
 }
@@ -141,3 +167,5 @@ fn a_late_original_in_the_next_week_is_not_that_week_s_essay() {
     assert_eq!(pack.observation_count, 0);
     assert_eq!(weekly_observation_count(&conn, "local", next.0, next.1).unwrap(), 0);
 }
+
+include!("../../../developer/tests/rust/weekly_writing_issue_facts.rs");

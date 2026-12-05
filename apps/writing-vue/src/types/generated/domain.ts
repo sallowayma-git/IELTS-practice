@@ -314,6 +314,8 @@ export interface HistoryDetailResponse {
   summary: HistoryListItemVm
   attempt: AttemptRecord
   evaluation?: WritingEvaluationV4 | null
+  chartFacts?: string
+  chartImage?: string
   analysisSignals?: ReadingAnalysisSignals | null
   singleAttemptAnalysis?: SingleAttemptAnalysis | null
 }
