@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the frozen Vue visual/state regressions against one preview server."""
+"""Run Vue visual regressions using the production preview and Writing dev mock."""
 from __future__ import annotations
 
 import json
@@ -38,7 +38,6 @@ BASE_URL_ENV_NAMES = (
     "SETTINGS_VISUAL_BASE_URL",
     "TOPIC_VISUAL_BASE_URL",
     "HISTORY_VISUAL_BASE_URL",
-    "WRITING_RESULT_VISUAL_BASE_URL",
     "READING_LIBRARY_VISUAL_BASE_URL",
     "READING_LIBRARY_TABS_VISUAL_BASE_URL",
     "READING_SUITE_SELECTOR_VISUAL_BASE_URL",
@@ -158,6 +157,7 @@ def current_artifacts(started_ns: int) -> list[Path]:
     # Explicit source roots exclude EVIDENCE itself and unrelated old run archives.
     candidates = (
         *REPORTS.glob("*-current.png"),
+        *REPORTS.glob("writing-result-v5-*.png"),
         *REPORTS.glob("*-report.json"),
         *(REPORTS / "exam-freeze").rglob("*"),
     )

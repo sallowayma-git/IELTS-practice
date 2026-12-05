@@ -193,6 +193,18 @@ def main() -> int:
         ),
         run_command("Vue typecheck", [NPM, "--prefix", "apps/writing-vue", "run", "typecheck"]),
         run_command(
+            "Writing feedback asset and issue taxonomy contracts",
+            [sys.executable, "developer/tests/ci/check_writing_feedback_assets.py"],
+        ),
+        run_command(
+            "Writing feedback annotations",
+            ["node", "developer/tests/js/writingAnnotations.test.mjs"],
+        ),
+        run_command(
+            "Writing feedback dev mock",
+            ["node", "developer/tests/dev-mock/mock-writing-review.test.mjs"],
+        ),
+        run_command(
             "Reading payload contract",
             ["node", "developer/tests/js/readingAssetPayloadShape.test.mjs"],
         ),
