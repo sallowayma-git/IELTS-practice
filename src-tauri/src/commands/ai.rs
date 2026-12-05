@@ -1,14 +1,14 @@
 //! AI configuration IPC commands.
 
-use ielts_application::{ChatMessage, CompletionRequest, LanguageModel};
-use ielts_domain::dto::{AiConfigDto, AiUpsertConfigCommand, CommandResponse, CredentialSource};
+use ielts_application::{strip_fence, ChatMessage, CompletionRequest, LanguageModel};
+use ielts_domain::dto::{AiConfigDto, AiUpsertConfigCommand, CommandResponse, CredentialSource, WireProtocol};
 use ielts_domain::ErrorEnvelope;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
 use uuid::Uuid;
 
-use crate::ai::{list_ai_configs_with_vault, load_runtime_for_config, normalize_provider};
+use crate::ai::{list_ai_configs_with_vault, load_runtime_for_config, normalize_provider, AiRuntime};
 use crate::app::state::{AppDb, AppVault};
 use ielts_db::{ai_secret_name, legacy_ai_secret_name, DbError};
 
@@ -234,6 +234,10 @@ pub async fn ai_test_provider(
         Ok(runtime) => runtime,
         Err(error) => return Ok(CommandResponse::failure(config_error(error))),
     };
+    Ok(test_runtime(runtime).await)
+}
+
+pub(super) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProviderTestResult> {
     let response = runtime
         .complete(CompletionRequest {
             messages: vec![
@@ -247,29 +251,33 @@ pub async fn ai_test_provider(
         .await;
     match response {
         Ok(response) => {
-            let valid = serde_json::from_str::<Value>(&response.content)
+            let content = match runtime.config.protocol {
+                WireProtocol::OpenAiChat => &response.content,
+                _ => strip_fence(&response.content),
+            };
+            let valid = serde_json::from_str::<Value>(content)
                 .ok()
                 .and_then(|value| value.get("ok").and_then(Value::as_bool))
                 == Some(true);
             if !valid {
-                return Ok(CommandResponse::failure(ErrorEnvelope::new(
+                return CommandResponse::failure(ErrorEnvelope::new(
                     "ai.invalid_test_response",
                     "AI provider returned an invalid connectivity response",
                     false,
-                )));
+                ));
             }
-            Ok(CommandResponse::success(AiProviderTestResult {
+            CommandResponse::success(AiProviderTestResult {
                 provider: runtime.config.provider,
                 model: runtime.config.model,
                 reachable: true,
                 authenticated: true,
                 latency_ms: response.latency_ms,
-            }))
+            })
         }
-        Err(error) => Ok(CommandResponse::failure(ErrorEnvelope::new(
+        Err(error) => CommandResponse::failure(ErrorEnvelope::new(
             "ai.provider_test_failed",
             error.message,
             error.retryable,
-        ))),
+        )),
     }
 }

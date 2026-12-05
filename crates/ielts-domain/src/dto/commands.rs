@@ -389,6 +389,16 @@ pub enum WireProtocol {
     AnthropicMessages,
 }
 
+impl WireProtocol {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenAiChat => "chat",
+            Self::OpenAiResponses => "responses",
+            Self::AnthropicMessages => "anthropic",
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
 pub enum CredentialSource {

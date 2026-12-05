@@ -37,4 +37,4 @@ pub use learner::{
 };
 pub use memory::*;
 pub use ports::*;
-pub use writing_evaluation::{EvaluationBackend, StartEvaluationOutcome, WritingEvaluationService};
+pub use writing_evaluation::{strip_fence, EvaluationBackend, StartEvaluationOutcome, WritingEvaluationService};

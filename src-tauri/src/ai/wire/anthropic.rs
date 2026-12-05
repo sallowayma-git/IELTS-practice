@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use ielts_application::{AgentToolCall, TokenUsage};
-use reqwest::RequestBuilder;
+use reqwest::{redirect::Policy, ClientBuilder, RequestBuilder};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -19,10 +19,27 @@ impl WireAdapter for AnthropicAdapter {
         format!("{}/v1/messages", base_url.trim_end_matches('/'))
     }
 
+    fn client_builder(&self, builder: ClientBuilder) -> ClientBuilder {
+        // reqwest only strips standard authentication headers on redirects.
+        builder.redirect(Policy::custom(|attempt| {
+            if attempt
+                .previous()
+                .last()
+                .is_some_and(|url| url.origin() != attempt.url().origin())
+            {
+                return attempt.stop();
+            }
+            Policy::limited(10).redirect(attempt)
+        }))
+    }
+
     fn authenticate(&self, request: RequestBuilder, api_key: &str) -> RequestBuilder {
-        request
-            .header("x-api-key", api_key)
-            .header("anthropic-version", "2023-06-01")
+        let request = request.header("anthropic-version", "2023-06-01");
+        let Ok(mut key) = reqwest::header::HeaderValue::from_str(api_key) else {
+            return request.header("x-api-key", api_key);
+        };
+        key.set_sensitive(true);
+        request.header("x-api-key", key)
     }
 
     fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
@@ -477,4 +494,44 @@ mod tests {
             .unwrap()
             .contains("overloaded"));
     }
+}
+#[tokio::test]
+async fn anthropic_never_redirects_its_key_to_a_different_origin() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    let initial = TcpListener::bind("127.0.0.1:0").unwrap();
+    let initial_url = format!("http://{}", initial.local_addr().unwrap());
+    let other = TcpListener::bind("127.0.0.1:0").unwrap();
+    other.set_nonblocking(true).unwrap();
+    let other_url = format!("http://{}", other.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = initial.accept().unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let mut request = [0u8; 4096];
+        let bytes = socket.read(&mut request).unwrap();
+        assert!(String::from_utf8_lossy(&request[..bytes]).contains("x-api-key: fixture-key"));
+        write!(socket,
+                "HTTP/1.1 307 Temporary Redirect\r\nLocation: {other_url}/sink\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+            ).unwrap();
+    });
+    let client = AnthropicAdapter
+        .client_builder(reqwest::Client::builder())
+        .timeout(Duration::from_secs(3))
+        .build()
+        .unwrap();
+    let result = AnthropicAdapter
+        .authenticate(client.post(initial_url), "fixture-key")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(result.status(), 307);
+    assert_eq!(
+        other.accept().err().unwrap().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    server.join().unwrap();
 }

@@ -103,7 +103,7 @@ impl AiRuntime {
         config: AiProviderConfig,
         api_key: String,
     ) -> Result<Self, ielts_db::DbError> {
-        let client = reqwest::Client::builder()
+        let client = adapter(config.protocol).client_builder(reqwest::Client::builder())
             .timeout(config.timeout)
             .build()
             .map_err(|error| {
@@ -160,7 +160,7 @@ impl AiRuntime {
             }
             Err(failure) => LedgerCall { admission, ..LedgerCall::failed(failure, &self.config.model) },
         };
-        sink(ledger_record(&self.config.provider, body, call));
+        sink(ledger_record(self.config.protocol.as_str(), body, call));
     }
 
     fn record_agent(
@@ -188,7 +188,7 @@ impl AiRuntime {
             },
             Err(failure) => LedgerCall { admission, ..LedgerCall::failed(failure, &self.config.model) },
         };
-        sink(ledger_record(&self.config.provider, body, call));
+        sink(ledger_record(self.config.protocol.as_str(), body, call));
     }
 }
 
@@ -403,7 +403,7 @@ impl LanguageModel for AiRuntime {
             .map_err(|failure| failure.error)
     }
 
-    fn identity(&self) -> (&str, &str) { (&self.config.provider, &self.config.model) }
+    fn identity(&self) -> (&str, &str) { (self.config.protocol.as_str(), &self.config.model) }
 
     fn evidence_agent(&self) -> Option<&dyn AgentModel> { Some(self) }
 
@@ -477,7 +477,7 @@ impl AiRuntime {
     async fn send_ledgered<T>(&self, send: impl Future<Output = T>) -> T {
         let guard = CallGuard {
             sink: self.ledger.clone(),
-            provider: self.config.provider.clone(),
+            provider: self.config.protocol.as_str().to_owned(),
             model: self.config.model.clone(),
             started: Instant::now(),
         };
@@ -1282,7 +1282,11 @@ impl AiRuntime {
         let adapter = adapter(self.config.protocol);
         let header_id = provider_request_id_from_headers(response.headers());
         let fold = if is_event_stream(&response) {
-            let fold = StreamFold { decoder: Some(adapter.decoder()), ..StreamFold::new() };
+            let fold = StreamFold {
+                decoder: Some(adapter.decoder()),
+                requires_terminal_event: true,
+                ..StreamFold::new()
+            };
             read_sse(response, fold, on_delta, started, retry_count, &header_id).await?
         } else {
             let value: Value = response.json().await.map_err(|_| {
@@ -1327,7 +1331,7 @@ impl WireReply {
     fn into_agent(self, fallback_model: &str) -> Result<AgentReply, AgentModelFailure> {
         let latency_ms = elapsed_ms(self.started);
         let fold = self.fold;
-        if !fold.done && fold.finish_reason.is_none() {
+        if !fold.is_complete() {
             return Err(fold.failure(stream_error("AI stream ended before the reply completed", true),
                 latency_ms, self.retry_count, self.header_id));
         }
@@ -1422,6 +1426,7 @@ const MAX_REASONING_TAG_LEN: usize = 10;
 #[derive(Default)]
 struct StreamFold {
     decoder: Option<Box<dyn StreamDecoder>>,
+    requires_terminal_event: bool,
     tool_calls: Vec<AgentToolCall>,
     /// Bytes of the line being read (UTF-8 is decoded once the line is whole).
     line: Vec<u8>,
@@ -1451,6 +1456,10 @@ struct StreamFold {
 }
 
 impl StreamFold {
+    fn is_complete(&self) -> bool {
+        self.done || (!self.requires_terminal_event && self.finish_reason.is_some())
+    }
+
     fn for_endpoint(base_url: &str, response_url: &reqwest::Url, model: &str) -> Self {
         let known_protocol = reqwest::Url::parse(base_url)
             .is_ok_and(|url| separates_reasoning(&url))
@@ -1480,7 +1489,7 @@ impl StreamFold {
         retry_count: u32,
         header_request_id: Option<String>,
     ) -> Result<CompletionReply, AgentModelFailure> {
-        if !self.done && self.finish_reason.is_none() {
+        if !self.is_complete() {
             return Err(self.failure(
                 stream_error("AI stream ended before the reply completed", true),
                 latency_ms,
@@ -1581,7 +1590,7 @@ impl StreamFold {
             // answer: the same text `into_reply` returns. If late model metadata
             // stopped an incremental stream, the final receipt replaces it;
             // replaying the full answer here would duplicate an emitted prefix.
-            let completed = self.done || self.finish_reason.is_some();
+            let completed = self.is_complete();
             if completed && self.forwarded == 0 && !is_truncated(self.finish_reason.as_deref()) {
                 let answer = self.content.as_deref().map(strip_inline_reasoning).unwrap_or_default();
                 if !answer.is_empty() {
@@ -1781,6 +1790,13 @@ mod tests {
     fn http_fixture(
         responses: Vec<(u16, &'static str, bool)>,
     ) -> (AiRuntime, thread::JoinHandle<()>) {
+        http_fixture_for_protocol(WireProtocol::OpenAiChat, responses)
+    }
+
+    fn http_fixture_for_protocol(
+        protocol: WireProtocol,
+        responses: Vec<(u16, &'static str, bool)>,
+    ) -> (AiRuntime, thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -1809,7 +1825,13 @@ mod tests {
                         continue;
                     };
                     let headers = std::str::from_utf8(&request[..end]).unwrap();
-                    assert!(headers.starts_with("POST /chat/completions HTTP/1.1"));
+                    let (path, authentication) = match protocol {
+                        WireProtocol::OpenAiChat => ("/chat/completions", "authorization: bearer fixture-key"),
+                        WireProtocol::OpenAiResponses => ("/responses", "authorization: bearer fixture-key"),
+                        WireProtocol::AnthropicMessages => ("/v1/messages", "x-api-key: fixture-key"),
+                    };
+                    assert!(headers.starts_with(&format!("POST {path} HTTP/1.1")));
+                    assert!(headers.to_ascii_lowercase().lines().any(|line| line == authentication));
                     let length: usize = headers.lines().find_map(|line| {
                         let (name, value) = line.split_once(':')?;
                         name.eq_ignore_ascii_case("content-length")
@@ -1829,13 +1851,33 @@ mod tests {
         });
         let runtime = AiRuntime::new(AiProviderConfig {
             provider: "loopback".into(),
-            protocol: WireProtocol::OpenAiChat,
+            protocol,
             base_url: format!("http://{address}"),
             model: "configured-model".into(),
             secret_name: "fixture".into(),
             timeout: Duration::from_secs(5),
         }, "fixture-key".into()).unwrap();
         (runtime, server)
+    }
+
+    #[tokio::test]
+    async fn three_wire_protocols_record_usage_from_the_provider() {
+        for (protocol, reply) in [
+            (WireProtocol::OpenAiChat, r#"{"choices":[{"message":{"content":"hello"}}],"usage":{"prompt_tokens":7,"completion_tokens":4}}"#),
+            (WireProtocol::OpenAiResponses, r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":7,"output_tokens":4}}"#),
+            (WireProtocol::AnthropicMessages, r#"{"content":[{"type":"text","text":"hello"}],"usage":{"input_tokens":7,"output_tokens":4}}"#),
+        ] {
+            let (runtime, server) = http_fixture_for_protocol(protocol, vec![(200, reply, false)]);
+            let (sink, rows) = ledger_rows();
+            let response = runtime.with_ledger(sink).complete(fixture_completion_request()).await.unwrap();
+            assert_eq!(response.content, "hello");
+            let rows = rows.lock().unwrap();
+            assert_eq!(rows[0].provider, protocol.as_str());
+            let usage: Value = serde_json::from_str(rows[0].usage_json.as_deref().unwrap()).unwrap();
+            assert_eq!(usage["promptTokens"], 7);
+            assert_eq!(usage["completionTokens"], 4);
+            server.join().unwrap();
+        }
     }
 
     fn fixture_completion_request() -> CompletionRequest {
@@ -1864,7 +1906,7 @@ mod tests {
         let mut client = std::net::TcpStream::connect(address).unwrap();
         client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let body = br#"{"model":"configured-model"}"#;
-        client.write_all(b"POST /chat/completions HTTP/1.1\r\nHost: localhost\r\n").unwrap();
+        client.write_all(b"POST /chat/completions HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer fixture-key\r\n").unwrap();
         thread::sleep(Duration::from_millis(30));
         write!(client, "Content-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
         client.write_all(&body[..10]).unwrap();

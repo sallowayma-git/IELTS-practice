@@ -588,7 +588,7 @@ fn evaluation_cache_key(system_prompt: &str) -> String {
     format!("writing-eval-{hex}")
 }
 
-fn strip_fence(content: &str) -> &str {
+pub fn strip_fence(content: &str) -> &str {
     let trimmed = content.trim();
     trimmed
         .strip_prefix("```json")

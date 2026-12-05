@@ -22,6 +22,10 @@ pub(super) trait WireAdapter: Sync {
     fn endpoint(&self, base_url: &str) -> String;
     fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value;
 
+    fn client_builder(&self, builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+        builder
+    }
+
     fn authenticate(
         &self,
         request: reqwest::RequestBuilder,

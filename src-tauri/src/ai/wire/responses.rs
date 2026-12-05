@@ -32,6 +32,7 @@ impl WireAdapter for ResponsesAdapter {
                     "name": tool.name,
                     "description": tool.description,
                     "parameters": tool.parameters,
+                    "strict": false,
                 }))
                 .collect::<Vec<_>>());
         }
@@ -107,7 +108,11 @@ impl StreamDecoder for ResponsesAdapter {
                 events.push(CanonicalEvent::Done);
                 Ok(events)
             }
-            Some("error" | "response.failed") => Err(stream_failure(data)),
+            Some("response.failed") => match value.pointer("/response/error") {
+                Some(error) => Err(stream_failure(&json!({"error": error}).to_string())),
+                None => Err("AI provider stream failed".into()),
+            },
+            Some("error") => Err(stream_failure(data)),
             _ => Ok(Vec::new()),
         }
     }
@@ -313,7 +318,7 @@ mod tests {
         ));
         let error = decoder.decode_sse(
             None,
-            r#"{"type":"response.failed","error":{"message":"fixture error"}}"#,
+            r#"{"type":"response.failed","response":{"error":{"message":"fixture error"}}}"#,
         );
         assert!(error.err().unwrap().contains("fixture error"));
     }
