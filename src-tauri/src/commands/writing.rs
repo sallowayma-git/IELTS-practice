@@ -166,7 +166,7 @@ pub async fn writing_start_evaluation(
             }
         };
         let bundled = app.state::<BundledDictionaryState>();
-        let dictionary = if deterministic { None } else { bundled.get() };
+        let dictionary = bundled.get();
         if let Err(error) =
             WritingEvaluationService::execute(&store, prepared, backend, dictionary, &events).await
         {

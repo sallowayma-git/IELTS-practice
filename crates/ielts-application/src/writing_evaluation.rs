@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 
 use crate::writing_lexical::{self, LexicalContext};
 use crate::writing_review::ReviewDraft;
+use crate::writing_topic_bank;
 use crate::{
     ApplicationError, ChatMessage, CompletionRequest, EventSink, LanguageModel, ModelError,
     WritingEvaluationStore,
@@ -324,7 +325,7 @@ impl WritingEvaluationService {
     ) -> Result<EvaluationRunResult, ApplicationError> {
         let sequence = prepared.handle.sequence;
         let provider_result = match backend {
-            EvaluationBackend::Deterministic => run_deterministic(&prepared),
+            EvaluationBackend::Deterministic => run_deterministic(&prepared, dictionary),
             EvaluationBackend::Language(model) => {
                 // A failed lookup must not keep a cancelled run spending.
                 let cancelled = || {
@@ -370,7 +371,10 @@ impl WritingEvaluationService {
     }
 }
 
-fn run_deterministic(prepared: &PreparedEvaluation) -> Result<ProviderOutput, ProviderFailure> {
+fn run_deterministic(
+    prepared: &PreparedEvaluation,
+    dictionary: Option<&BundledDictionary>,
+) -> Result<ProviderOutput, ProviderFailure> {
     let provider = DeterministicProvider;
     let score = provider.score(
         &prepared.essay,
@@ -382,7 +386,13 @@ fn run_deterministic(prepared: &PreparedEvaluation) -> Result<ProviderOutput, Pr
         score,
         diagnosis: None,
         feedback,
-        lexical: None,
+        lexical: (prepared.task_type != Some(WritingTaskType::Task1)).then(|| {
+            Ok(writing_topic_bank::run_bank_only(
+                &prepared.essay,
+                prepared.topic_category.as_deref(),
+                dictionary,
+            ))
+        }),
     })
 }
 
@@ -2130,6 +2140,7 @@ mod tests {
             essay: "A sufficiently detailed IELTS essay.".into(),
             prompt: Some("Discuss both views.".into()),
             chart_facts: None,
+            topic_category: None,
             task_type: None,
             system_prompt: "Return the required JSON schema.".into(),
             temperature: 0.2,

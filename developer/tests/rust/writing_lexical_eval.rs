@@ -5,6 +5,7 @@ fn fake_dictionary() -> BundledDictionary {
         r#"const dictionary = { entries: [
           {"w":"broaden","t":"扩大；拓宽","x":"3:broadens/d:broadened"},
           {"w":"good","t":"良好的；优秀的"},
+          {"w":"ease","t":"减轻","x":"3:eases"},
           {"w":"effective","t":"有效的"},
           {"w":"unsound","t":"不妥的"}
         ] };"#,
@@ -491,4 +492,125 @@ async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() 
     assert_eq!(lexical.upgrades.len(), 2);
     assert_eq!(lexical.synonyms.len(), 1);
     assert_eq!(lexical.synonyms[0].term, "splendorous");
+}
+
+#[tokio::test]
+async fn task2_topic_bank_uses_linked_category_in_ai_and_deterministic_runs() {
+    use ielts_domain::dto::{ChunkOrigin, LexicalSource, SaveDraftCommand, UpsertWritingTopicCommand};
+    use ielts_domain::{Activity, AttemptMode};
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(
+        dir.path().join("topic-bank.db"),
+    ))
+    .unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let freeform = prepare_lexical_attempt(&conn, "An independent essay.");
+    assert_eq!(freeform.topic_category, None);
+    let task_prompt = "Should schools provide their students with more individual tuition?";
+    let topic = ielts_db::upsert_writing_topic(
+        &conn,
+        &UpsertWritingTopicCommand {
+            id: Some("bank-test-school".into()),
+            task_type: WritingTaskType::Task2,
+            category: "education".into(),
+            difficulty: 2,
+            title_json: task_prompt.into(),
+            image_path: None,
+            chart_facts: None,
+            is_official: Some(false),
+        },
+    )
+    .unwrap();
+    let essay = "📚 Early feedback eases exam pressure when pupils first encounter difficult material.";
+    ielts_db::save_writing_draft(
+        &conn,
+        &SaveDraftCommand {
+            attempt_id: "linked-bank-attempt".into(),
+            activity: Activity::Writing,
+            mode: AttemptMode::Freeform,
+            asset_id: Some(topic.id),
+            content_text: Some(essay.into()),
+            prompt_snapshot: Some(task_prompt.into()),
+            chart_facts: None,
+            task_type: Some(WritingTaskType::Task2),
+            idempotency_key: "draft-linked-bank".into(),
+        },
+    )
+    .unwrap();
+    let prepared = ielts_db::prepare_evaluation(
+        &conn,
+        &StartEvaluationCommand {
+            attempt_id: "linked-bank-attempt".into(),
+            idempotency_key: "evaluate-linked-bank".into(),
+            task_type: Some("task2".into()),
+            retry_of: None,
+        },
+        "test",
+        "fake",
+    )
+    .unwrap();
+    assert_eq!(prepared.topic_category.as_deref(), Some("education"));
+    let dictionary = fake_dictionary();
+    let output = super::run_deterministic(&prepared, Some(&dictionary)).unwrap();
+    let bank = output.lexical.as_ref().unwrap().as_ref().unwrap();
+    assert_eq!(bank.source, LexicalSource::BankOnly);
+    assert!(bank.synonyms.is_empty());
+    assert!(bank.upgrades.is_empty());
+    assert_eq!(bank.topics[0].key, "education_school");
+    assert_eq!(bank.topics[1].key, "higher_education");
+    assert_eq!(bank.topics[0].chunks[0].used, Some((18, 37)));
+    let result = ielts_db::finish_evaluation(
+        &conn,
+        &prepared,
+        Ok(output.score),
+        output.diagnosis,
+        Some(output.feedback.unwrap()),
+        None,
+        output.lexical,
+    )
+    .unwrap();
+    assert_eq!(result.evaluation.lexical.unwrap().source, LexicalSource::BankOnly);
+    let prompt_version: String = conn
+        .query_row(
+            "SELECT prompt_version FROM writing_evaluations WHERE id = ?1",
+            [&prepared.evaluation_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(prompt_version, prepared.prompt_version);
+
+    let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(lexical_json!({
+        "synonyms": [],
+        "upgrades": [],
+        "topics": [{
+            "key": "unrecognised",
+            "chunks": [{
+                "text": "organise lunchtime tutorials",
+                "gloss": "组织午间辅导",
+                "example": "The school can organise lunchtime tutorials for pupils who miss lessons.",
+                "example_zh": "学校可以为缺课的学生组织午间辅导。"
+            }]
+        }]
+    }).to_string()));
+    let lexical = writing_lexical::analyze(
+        &model,
+        &prepared,
+        Some(&dictionary),
+        &LexicalContext::default(),
+        &|| false,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let requests = model.lexical_requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    let message = &requests[0].messages[1].content;
+    assert!(message.contains("education_school (School Education)"));
+    assert!(message.contains("arts_funding (Arts Funding)"));
+    assert!(!message.contains("narrow attainment gaps"));
+    assert_eq!(lexical.source, LexicalSource::Ai);
+    assert_eq!(lexical.topics[0].chunks[0].origin, ChunkOrigin::Bank);
+    assert_eq!(lexical.topics[0].chunks[1].origin, ChunkOrigin::Ai);
+    assert_eq!(lexical.topics[0].chunks[1].text, "organise lunchtime tutorials");
 }

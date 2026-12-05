@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::writing_anchor;
+use crate::writing_topic_bank::{self, AiTopic, Chunk};
 use crate::{ChatMessage, CompletionRequest, LanguageModel};
 
 const LEXICAL_SYSTEM_PROMPT: &str = r#"You build vocabulary study cards from an IELTS essay. Do not score or correct grammar.
@@ -92,15 +93,8 @@ pub(super) fn system_prompt(task_type: Option<WritingTaskType>) -> &'static str 
     }
 }
 
-pub(super) struct ThemeKey<'a> {
-    pub key: &'a str,
-    pub label_en: &'a str,
-    pub label_zh: &'a str,
-}
-
 #[derive(Default)]
 pub(super) struct LexicalContext<'a> {
-    pub themes: &'a [ThemeKey<'a>],
     pub covered_by_host: &'a [&'a str],
 }
 
@@ -134,7 +128,7 @@ pub(super) async fn analyze<M: LanguageModel>(
     Some(
         response
             .map_err(ProviderError::from)
-            .and_then(|reply| parse(&reply.content, prepared, dictionary, context, &candidates)),
+            .and_then(|reply| parse(&reply.content, prepared, dictionary, &candidates)),
     )
 }
 
@@ -163,10 +157,10 @@ fn lexical_user_message(
         message.push_str("\nAlready covered by host: ");
         message.push_str(&context.covered_by_host.join(", "));
     } else {
-        let keys = context
-            .themes
-            .iter()
-            .map(|theme| format!("{} ({})", theme.key, theme.label_en))
+        let keys = writing_topic_bank::bundled_bank()
+            .into_iter()
+            .flat_map(|bank| bank.available_themes())
+            .map(|(key, label)| format!("{key} ({label})"))
             .collect::<Vec<_>>()
             .join(", ");
         message.push_str("\nTheme keys: ");
@@ -283,22 +277,13 @@ struct TopicDraft {
     key: String,
     #[serde(default)]
     label: String,
-    chunks: Vec<TopicChunkDraft>,
-}
-
-#[derive(Deserialize)]
-struct TopicChunkDraft {
-    text: String,
-    gloss: String,
-    example: String,
-    example_zh: String,
+    chunks: Vec<Chunk>,
 }
 
 fn parse(
     content: &str,
     prepared: &PreparedEvaluation,
     dictionary: Option<&BundledDictionary>,
-    context: &LexicalContext<'_>,
     candidates: &[Candidate],
 ) -> Result<WritingLexicalV1, ProviderError> {
     let draft: LexicalDraft = serde_json::from_str(crate::writing_evaluation::strip_fence(content))
@@ -332,7 +317,7 @@ fn parse(
     Ok(WritingLexicalV1 {
         synonyms,
         upgrades,
-        topics: topics(draft.topics, prepared, context),
+        topics: topics(draft.topics, prepared, dictionary),
         source: LexicalSource::Ai,
     })
 }
@@ -518,35 +503,41 @@ fn normalize_term(text: &str) -> String {
 fn topics(
     drafts: Vec<Value>,
     prepared: &PreparedEvaluation,
-    context: &LexicalContext<'_>,
+    dictionary: Option<&BundledDictionary>,
 ) -> Vec<TopicGroup> {
-    let task1 = prepared.task_type == Some(WritingTaskType::Task1);
-    let mut seen = HashSet::new();
-    drafts
+    let drafts = drafts
         .into_iter()
-        .flat_map(serde_json::from_value::<TopicDraft>)
-        .filter_map(|draft| topic(draft, &prepared.essay, task1, context))
-        .filter(|group| seen.insert(group.key.clone()))
-        .take(if task1 { 1 } else { 2 })
-        .collect()
+        .flat_map(serde_json::from_value::<TopicDraft>);
+    if prepared.task_type == Some(WritingTaskType::Task1) {
+        return drafts
+            .filter_map(|draft| chart_topic(draft, &prepared.essay))
+            .take(1)
+            .collect();
+    }
+    writing_topic_bank::bundled_bank()
+        .map(|bank| {
+            let ai_topics = drafts
+                .take(writing_topic_bank::MAX_AI_GROUPS)
+                .map(|draft| AiTopic {
+                    key: draft.key,
+                    chunks: draft.chunks,
+                })
+                .collect();
+            bank.groups(
+                &prepared.essay,
+                prepared.topic_category.as_deref(),
+                dictionary,
+                ai_topics,
+            )
+        })
+        .unwrap_or_default()
 }
 
-fn topic(
-    draft: TopicDraft,
-    essay: &str,
-    task1: bool,
-    context: &LexicalContext<'_>,
-) -> Option<TopicGroup> {
-    let (label_zh, label_en, limit) = if task1 {
-        let label = draft.label.trim();
-        if draft.key != "chart_subject" || !(2..=4).contains(&label.split_whitespace().count()) {
-            return None;
-        }
-        ("图表主题词", label, 5)
-    } else {
-        let theme = context.themes.iter().find(|theme| theme.key == draft.key)?;
-        (theme.label_zh, theme.label_en, 3)
-    };
+fn chart_topic(draft: TopicDraft, essay: &str) -> Option<TopicGroup> {
+    let label = draft.label.trim();
+    if draft.key != "chart_subject" || !(2..=4).contains(&label.split_whitespace().count()) {
+        return None;
+    }
     let mut seen = HashSet::new();
     let chunks: Vec<_> = draft
         .chunks
@@ -572,12 +563,12 @@ fn topic(
                 origin: ChunkOrigin::Ai,
             })
         })
-        .take(limit)
+        .take(5)
         .collect();
     (!chunks.is_empty()).then(|| TopicGroup {
         key: draft.key,
-        label_zh: label_zh.to_owned(),
-        label_en: label_en.to_owned(),
+        label_zh: "图表主题词".to_owned(),
+        label_en: label.to_owned(),
         chunks,
     })
 }
