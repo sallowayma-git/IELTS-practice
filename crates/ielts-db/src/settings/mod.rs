@@ -6,7 +6,7 @@
 use rusqlite::{params, Connection};
 use serde_json::Value;
 
-use ielts_domain::dto::{AiConfigDto, SecretRef, SettingEntry};
+use ielts_domain::dto::{AiConfigDto, CredentialSource, SecretRef, SettingEntry};
 
 use crate::sqlite::{DbError, DbResult};
 
@@ -148,12 +148,33 @@ where
         let mut config: AiConfigDto = serde_json::from_value(entry.value)
             .map_err(|e| DbError::Validation(format!("AI config json: {e}")))?;
         config.is_default = default_id.as_deref() == Some(config.id.as_str());
-        config.has_secret =
-            ai_secret_ref_from_refs(&refs, &config.id).is_some_and(&mut secret_is_available);
+        config.has_secret = match &config.credential {
+            CredentialSource::ApiKey => {
+                ai_secret_ref_from_refs(&refs, &config.id).is_some_and(&mut secret_is_available)
+            }
+            CredentialSource::Subscription { plugin_id, account_id } => {
+                subscription_account_exists(conn, plugin_id, account_id)?
+            }
+        };
         configs.push(config);
     }
     configs.sort_by(|a, b| a.config_name.cmp(&b.config_name).then(a.id.cmp(&b.id)));
     Ok(configs)
+}
+
+pub fn get_ai_config(conn: &Connection, id: &str) -> DbResult<Option<AiConfigDto>> {
+    get_setting(conn, NS_AI, &format!("{AI_CONFIG_PREFIX}{id}"))?
+        .map(|entry| serde_json::from_value(entry.value)
+            .map_err(|_| DbError::Validation("invalid AI configuration".into())))
+        .transpose()
+}
+
+fn subscription_account_exists(conn: &Connection, plugin_id: &str, account_id: &str) -> DbResult<bool> {
+    let entry = get_setting(conn, NS_AI_SUB, &format!("account:{account_id}"))?;
+    Ok(entry.is_some_and(|entry| {
+        entry.value["id"].as_str() == Some(account_id)
+            && entry.value["plugin_id"].as_str() == Some(plugin_id)
+    }))
 }
 
 /// Resolve the persisted secret reference for an AI configuration. Canonical
@@ -245,9 +266,17 @@ pub fn set_default_ai_config(conn: &Connection, config: Option<&AiConfigDto>) ->
                     "AI config without an API key cannot be the default".into(),
                 ));
             }
-            let secret_name = ai_secret_ref_for_config(conn, &config.id)?
-                .map(|reference| reference.name)
-                .ok_or_else(|| DbError::Validation("AI config has no API key reference".into()))?;
+            let secret_name = match &config.credential {
+                CredentialSource::ApiKey => Some(ai_secret_ref_for_config(conn, &config.id)?
+                    .map(|reference| reference.name)
+                    .ok_or_else(|| DbError::Validation("AI config has no API key reference".into()))?),
+                CredentialSource::Subscription { plugin_id, account_id } => {
+                    if !subscription_account_exists(conn, plugin_id, account_id)? {
+                        return Err(DbError::Validation("AI config has no subscription account".into()));
+                    }
+                    None
+                }
+            };
             // This id goes through `write_ai_runtime_value`, NOT the public
             // `upsert_setting`, and that distinction is load-bearing.
             //
@@ -271,13 +300,18 @@ pub fn set_default_ai_config(conn: &Connection, config: Option<&AiConfigDto>) ->
             // a persisted, enabled config whose secret reference resolves — a
             // semantic proof that it is an id and not credential material.
             write_ai_runtime_value(conn, AI_DEFAULT_ID, &Value::String(config.id.clone()))?;
-            write_ai_runtime_value(conn, "provider", &Value::String("openai-compatible".into()))?;
+            let provider = if secret_name.is_some() { "openai-compatible" } else { "subscription" };
+            write_ai_runtime_value(conn, "provider", &Value::String(provider.into()))?;
             write_ai_runtime_value(conn, "baseUrl", &Value::String(config.base_url.clone()))?;
             write_ai_runtime_value(conn, "model", &Value::String(config.default_model.clone()))?;
             if get_setting(conn, NS_AI, "timeoutSeconds")?.is_none() {
                 write_ai_runtime_value(conn, "timeoutSeconds", &Value::from(45))?;
             }
-            write_ai_runtime_value(conn, "secretName", &Value::String(secret_name))?;
+            if let Some(secret_name) = secret_name {
+                write_ai_runtime_value(conn, "secretName", &Value::String(secret_name))?;
+            } else {
+                delete_setting(conn, NS_AI, "secretName")?;
+            }
         }
         None => {
             delete_setting(conn, NS_AI, AI_DEFAULT_ID)?;

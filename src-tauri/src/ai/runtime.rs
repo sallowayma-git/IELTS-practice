@@ -12,14 +12,15 @@ use ielts_application::{
 use serde::de::DeserializeOwned;
 use ielts_db::{MAX_USAGE_COUNT, UNLINKED_REQUEST_HASH};
 use ielts_domain::estimate_tokens;
-use ielts_domain::dto::WireProtocol;
+use ielts_domain::dto::{CredentialSource, WireProtocol};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::wire::chat::{finish_reason_of, read_usage, token_usage, ChatAdapter, ChatUsage};
 use super::wire::ir::{CanonicalEvent, CanonicalRequest};
 use super::wire::{adapter, StreamDecoder, WireAdapter};
-use super::context_window::{agent_input_tokens, budget_for, context_budget, Admission};
+use super::context_window::{agent_input_tokens, budget_for_window, context_budget_for_window, Admission};
+use super::subscription::{failure as subscription_failure, AccountRef, PreparedRequest, SubscriptionPlugin, UpstreamAuth, UpstreamError};
 
 /// Transport-layer retries (5xx / 429 / timeout / connect) inside ONE gateway
 /// call. The bound is per call; a caller that owns its own semantic retry loop
@@ -69,6 +70,7 @@ impl ChatCompletionFailure {
 pub(crate) struct AiProviderConfig {
     pub provider: String,
     pub protocol: WireProtocol,
+    pub credential: CredentialSource,
     pub base_url: String,
     pub model: String,
     pub secret_name: String,
@@ -82,7 +84,8 @@ pub(crate) type LedgerSink = Arc<dyn Fn(ielts_db::LlmInvocationRecord) + Send + 
 // copying this value would make accidental credential exposure easy.
 pub(crate) struct AiRuntime {
     pub config: AiProviderConfig,
-    api_key: String,
+    credential: RuntimeCredential,
+    context_window: Option<u32>,
     client: reqwest::Client,
     transport_retries: u32,
     ledger: Option<LedgerSink>,
@@ -103,19 +106,39 @@ impl AiRuntime {
         config: AiProviderConfig,
         api_key: String,
     ) -> Result<Self, ielts_db::DbError> {
-        let client = adapter(config.protocol).client_builder(reqwest::Client::builder())
-            .timeout(config.timeout)
-            .build()
-            .map_err(|error| {
-                ielts_db::DbError::Message(format!("failed to build AI HTTP client: {error}"))
-            })?;
-        Ok(Self {
-            config,
-            api_key,
-            client,
-            transport_retries: MAX_RETRIES,
-            ledger: None,
-        })
+        Self::with_credential(config, RuntimeCredential::ApiKey(api_key), None)
+    }
+
+    pub(super) fn new_subscription(
+        mut config: AiProviderConfig,
+        plugin: Arc<dyn SubscriptionPlugin>,
+        account: AccountRef,
+    ) -> Result<Self, ielts_db::DbError> {
+        let context_window = plugin.model_context(&account, &config.model);
+        config.protocol = plugin.manifest().protocol;
+        config.base_url = plugin.manifest().base_url.into();
+        Self::with_credential(config, RuntimeCredential::Subscription(SubscriptionBinding { plugin, account }), context_window)
+    }
+
+    fn with_credential(
+        config: AiProviderConfig,
+        credential: RuntimeCredential,
+        context_window: Option<u32>,
+    ) -> Result<Self, ielts_db::DbError> {
+        let builder = adapter(config.protocol).client_builder(reqwest::Client::builder()).timeout(config.timeout);
+        let builder = if matches!(credential, RuntimeCredential::Subscription(_)) {
+            builder.redirect(reqwest::redirect::Policy::none())
+        } else {
+            builder
+        };
+        let client = builder.build().map_err(|error| {
+            ielts_db::DbError::Message(format!("failed to build AI HTTP client: {error}"))
+        })?;
+        Ok(Self { config, credential, context_window, client, transport_retries: MAX_RETRIES, ledger: None })
+    }
+
+    fn uses_subscription(&self) -> bool {
+        matches!(self.credential, RuntimeCredential::Subscription(_))
     }
 
     /// Override the per-call transport retry budget (default [`MAX_RETRIES`]).
@@ -430,7 +453,7 @@ impl LanguageModel for AiRuntime {
 impl AgentModel for AiRuntime {
     async fn respond_traced(&self, request: AgentModelRequest) -> Result<AgentModelResponse, AgentModelFailure> {
         // Refuse instead of silently changing the traced output budget.
-        let admission = budget_for(&self.config.model, agent_input_tokens(&request.messages, &request.tools), request.max_tokens)
+        let admission = budget_for_window(&self.config.model, agent_input_tokens(&request.messages, &request.tools), request.max_tokens, self.context_window)
             .admit().map_err(AgentModelFailure::new)?;
         if admission.clamped.is_some_and(|limit| limit != request.max_tokens) {
             return Err(AgentModelFailure::new(ModelError::provider_context_exceeded("evidence request exceeds model window", 400)));
@@ -489,7 +512,7 @@ impl AiRuntime {
     /// The pre-send guard for a plain completion. Runs before any HTTP call.
     /// `request.max_tokens` is updated to the clamped ceiling, if any.
     fn admit_completion(&self, request: &mut CompletionRequest) -> Result<Admission, ModelError> {
-        let admission = context_budget(&self.config.model, &request.messages, request.max_tokens).admit()?;
+        let admission = context_budget_for_window(&self.config.model, &request.messages, request.max_tokens, self.context_window).admit()?;
         if let Some(max_tokens) = admission.clamped {
             request.max_tokens = max_tokens;
         }
@@ -499,7 +522,7 @@ impl AiRuntime {
     /// The pre-send guard for an agent round, counting tool definitions as input.
     fn admit_agent(&self, request: &mut AgentModelRequest) -> Result<Admission, ModelError> {
         let estimated = agent_input_tokens(&request.messages, &request.tools);
-        let admission = budget_for(&self.config.model, estimated, request.max_tokens).admit()?;
+        let admission = budget_for_window(&self.config.model, estimated, request.max_tokens, self.context_window).admit()?;
         if let Some(max_tokens) = admission.clamped {
             request.max_tokens = max_tokens;
         }
@@ -700,47 +723,54 @@ impl AiRuntime {
         started: Instant,
     ) -> Result<(reqwest::Response, u32), Rejected> {
         let adapter = adapter(self.config.protocol);
-        let endpoint = adapter.endpoint(&self.config.base_url);
-        for attempt in 0..=self.transport_retries {
-            let may_retry = attempt < self.transport_retries && started.elapsed() < self.config.timeout;
-            let response = adapter
-                .authenticate(self.client.post(&endpoint), &self.api_key)
-                .json(body)
-                .send()
-                .await;
-            let (failure, rejected, wait) = match response {
-                Ok(response) if response.status().is_success() => return Ok((response, attempt)),
+        let mut credentials = ActiveAuth::start(&self.credential).await
+            .map_err(|error| Rejected::subscription(error, None, started, 0, None))?;
+        let mut attempt = 0;
+        let mut retry_count = 0;
+        loop {
+            let (request, prepared) = credentials.request(&self.client, adapter, &self.config.base_url, body);
+            let (failure, rejected, wait) = match request.send().await {
+                Ok(response) if response.status().is_success() => return Ok((response, retry_count)),
                 Ok(response) => {
                     let status = response.status();
-                    let provider_request_id = provider_request_id_from_headers(response.headers());
                     let wait = retry_after(response.headers());
-                    // Carry the provider's own explanation. Without it a wrong
-                    // key (401), a wrong model name (404), a rejected parameter
-                    // (400) and an exhausted quota (429) all reached the user as
-                    // the same bare status number under a "连接失败" prefix,
-                    // which is undiagnosable. The body is the provider's error
-                    // text, not our request, so the bearer token is not in it —
-                    // but it is still bounded and never logged.
-                    let text = response.text().await.unwrap_or_default();
-                    let retryable = (status.is_server_error() || status.as_u16() == 429)
-                        && !is_quota_exhausted_body(&text);
-                    let error = provider_http_error(status, &text, retryable);
-                    let failure = ChatCompletionFailure::new(error, elapsed_ms(started), attempt, provider_request_id);
-                    (failure, Some((status, text)), wait)
+                    if let (ActiveAuth::Subscription(state), Some(prepared)) = (&mut credentials, prepared) {
+                        let error_body = bounded_error_body(response).await;
+                        match state.recover(status.as_u16(), &error_body, &prepared).await {
+                            Ok(SubscriptionRecovery::Resend) => {
+                                retry_count += 1;
+                                continue;
+                            }
+                            Ok(SubscriptionRecovery::TransportRetry) => {
+                                let error = ModelError::http_status("订阅服务暂不可用", true, status.as_u16());
+                                (ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, None), None, wait)
+                            }
+                            Err(error) => return Err(Rejected::subscription(error, Some(status.as_u16()), started, retry_count, None)),
+                        }
+                    } else {
+                        let id = provider_request_id_from_headers(response.headers());
+                        let text = response.text().await.unwrap_or_default();
+                        let retryable = (status.is_server_error() || status.as_u16() == 429)
+                            && !is_quota_exhausted_body(&text);
+                        let error = provider_http_error(status, &text, retryable);
+                        let failure = ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, id);
+                        (failure, Some((status, text)), wait)
+                    }
                 }
                 Err(error) => {
                     let retryable = error.is_timeout() || error.is_connect();
                     let error = transport_error(&error, retryable);
-                    (ChatCompletionFailure::new(error, elapsed_ms(started), attempt, None), None, None)
+                    (ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, None), None, None)
                 }
             };
-            if failure.error.retryable && may_retry {
+            if failure.error.retryable && attempt < self.transport_retries && started.elapsed() < self.config.timeout {
                 retry_delay(attempt, wait).await;
+                attempt += 1;
+                retry_count += 1;
                 continue;
             }
             return Err(Rejected { failure, status_and_body: rejected });
         }
-        unreachable!("the last attempt always returns")
     }
 }
 
@@ -749,6 +779,127 @@ struct Rejected {
     failure: ChatCompletionFailure,
     /// The HTTP status and body, when the provider answered at all.
     status_and_body: Option<(reqwest::StatusCode, String)>,
+}
+
+
+struct SubscriptionBinding {
+    plugin: Arc<dyn SubscriptionPlugin>,
+    account: AccountRef,
+}
+
+enum RuntimeCredential {
+    ApiKey(String),
+    Subscription(SubscriptionBinding),
+}
+
+struct SubscriptionTransport<'a> {
+    binding: &'a SubscriptionBinding,
+    auth: UpstreamAuth,
+    refreshed: bool,
+    use_json_instruction: bool,
+}
+
+enum ActiveAuth<'a> {
+    ApiKey(&'a str),
+    Subscription(SubscriptionTransport<'a>),
+}
+
+enum SubscriptionRecovery {
+    Resend,
+    TransportRetry,
+}
+
+impl<'a> ActiveAuth<'a> {
+    async fn start(credential: &'a RuntimeCredential) -> super::subscription::Result<Self> {
+        match credential {
+            RuntimeCredential::ApiKey(key) => Ok(Self::ApiKey(key)),
+            RuntimeCredential::Subscription(binding) => Ok(Self::Subscription(SubscriptionTransport {
+                auth: binding.plugin.auth(&binding.account, None).await?,
+                binding,
+                refreshed: false,
+                use_json_instruction: false,
+            })),
+        }
+    }
+
+    fn request(
+        &self,
+        client: &reqwest::Client,
+        adapter: &dyn WireAdapter,
+        base_url: &str,
+        body: &Value,
+    ) -> (reqwest::RequestBuilder, Option<PreparedRequest>) {
+        match self {
+            Self::ApiKey(key) => (
+                adapter.authenticate(client.post(adapter.endpoint(base_url)), key).json(body),
+                None,
+            ),
+            Self::Subscription(state) => {
+                let wire = state.binding.plugin.prepare(PreparedRequest {
+                    account: state.binding.account.clone(),
+                    body: body.clone(),
+                    use_json_instruction: state.use_json_instruction,
+                    headers: Vec::new(),
+                });
+                let request = client.post(adapter.endpoint(&state.auth.base_url)).headers(state.auth.headers.clone());
+                let request = wire.headers.iter().fold(request, |builder, (name, value)| builder.header(name, value));
+                (request.json(&wire.body), Some(wire))
+            }
+        }
+    }
+}
+
+impl SubscriptionTransport<'_> {
+    async fn recover(&mut self, status: u16, body: &[u8], request: &PreparedRequest) -> super::subscription::Result<SubscriptionRecovery> {
+        let binding = self.binding;
+        match binding.plugin.classify_error(status, body, request) {
+            UpstreamError::Authenticate(_) if !self.refreshed => {
+                self.auth = binding.plugin.auth(&binding.account, Some(self.auth.generation)).await?;
+                self.refreshed = true;
+                Ok(SubscriptionRecovery::Resend)
+            }
+            UpstreamError::Authenticate(error) => {
+                binding.plugin.invalidate(&binding.account, self.auth.generation).await?;
+                Err(error)
+            }
+            UpstreamError::UseJsonInstruction if !self.use_json_instruction => {
+                self.use_json_instruction = true;
+                Ok(SubscriptionRecovery::Resend)
+            }
+            UpstreamError::Retry => Ok(SubscriptionRecovery::TransportRetry),
+            UpstreamError::Rejected(error) | UpstreamError::QuotaExhausted { error, .. } => Err(error),
+            UpstreamError::UseJsonInstruction => Err(subscription_failure("ai.subscription.backend_rejected", "订阅后端拒绝了请求")),
+        }
+    }
+}
+
+async fn bounded_error_body(mut response: reqwest::Response) -> Vec<u8> {
+    const LIMIT: usize = 64 << 10;
+    let mut bytes = Vec::new();
+    while let Ok(Some(chunk)) = response.chunk().await {
+        let to_copy = LIMIT.saturating_sub(bytes.len()).min(chunk.len());
+        bytes.extend_from_slice(&chunk[..to_copy]);
+        if bytes.len() >= LIMIT {
+            break;
+        }
+    }
+    bytes
+}
+
+impl Rejected {
+    fn subscription(
+        error: ielts_domain::ErrorEnvelope,
+        status: Option<u16>,
+        started: Instant,
+        retry_count: u32,
+        id: Option<String>,
+    ) -> Self {
+        let error = ModelError::recoverable_with_api_key(error, status);
+        Self {
+            failure: ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, id),
+            status_and_body: None,
+        }
+    }
 }
 
 /// A 429 that is a spent quota or billing limit, not a rate limit: retrying
@@ -1178,7 +1329,7 @@ impl AiRuntime {
         body: &Value,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<CompletionReply, AgentModelFailure> {
-        if self.stream_refused_recently() {
+        if !self.uses_subscription() && self.stream_refused_recently() {
             return self.plain_as_one_delta(body, on_delta).await;
         }
         let mut streamed = body.clone();
@@ -1280,14 +1431,16 @@ impl AiRuntime {
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<WireReply, AgentModelFailure> {
         let adapter = adapter(self.config.protocol);
-        let header_id = provider_request_id_from_headers(response.headers());
+        let header_id = (!self.uses_subscription())
+            .then(|| provider_request_id_from_headers(response.headers())).flatten();
         let fold = if is_event_stream(&response) {
             let fold = StreamFold {
                 decoder: Some(adapter.decoder()),
                 requires_terminal_event: true,
+                strip_upstream_metadata: self.uses_subscription(),
                 ..StreamFold::new()
             };
-            read_sse(response, fold, on_delta, started, retry_count, &header_id).await?
+            read_sse(response, fold, on_delta, started, retry_count, &header_id).await.map_err(|error| self.safe_wire_failure(error))?
         } else {
             let value: Value = response.json().await.map_err(|_| {
                 ChatCompletionFailure::new(
@@ -1297,9 +1450,12 @@ impl AiRuntime {
                     header_id.clone(),
                 ).into_trace()
             })?;
-            let mut fold = StreamFold::buffered();
+            let mut fold = StreamFold {
+                strip_upstream_metadata: self.uses_subscription(),
+                ..StreamFold::buffered()
+            };
             let failure = |message| {
-                fold.failure(invalid_response(message), elapsed_ms(started), retry_count, header_id.clone())
+                self.safe_wire_failure(fold.failure(invalid_response(message), elapsed_ms(started), retry_count, header_id.clone()))
             };
             let events = adapter.decode_json(&value).map_err(failure)?;
             for event in events {
@@ -1313,6 +1469,14 @@ impl AiRuntime {
             fold
         };
         Ok(WireReply { fold, started, retry_count, header_id })
+    }
+
+    fn safe_wire_failure(&self, mut failure: AgentModelFailure) -> AgentModelFailure {
+        if self.uses_subscription() && !failure.error.retryable {
+            let error = subscription_failure("ai.subscription.backend_rejected", "订阅后端返回了无效响应");
+            failure.error = ModelError::recoverable_with_api_key(error, None);
+        }
+        failure
     }
 }
 
@@ -1427,6 +1591,7 @@ const MAX_REASONING_TAG_LEN: usize = 10;
 struct StreamFold {
     decoder: Option<Box<dyn StreamDecoder>>,
     requires_terminal_event: bool,
+    strip_upstream_metadata: bool,
     tool_calls: Vec<AgentToolCall>,
     /// Bytes of the line being read (UTF-8 is decoded once the line is whole).
     line: Vec<u8>,
@@ -1660,8 +1825,10 @@ impl StreamFold {
                     self.streaming = false;
                     self.buffered = true;
                 }
-                self.model = self.model.take().or(model);
-                self.id = self.id.take().or(id);
+                if !self.strip_upstream_metadata {
+                    self.model = self.model.take().or(model);
+                    self.id = self.id.take().or(id);
+                }
             }
             CanonicalEvent::TextDelta(text) => self.append_content(&text, on_delta)?,
             CanonicalEvent::ToolCall(call) => self.tool_calls.push(call),
@@ -1855,6 +2022,7 @@ mod tests {
             base_url: format!("http://{address}"),
             model: "configured-model".into(),
             secret_name: "fixture".into(),
+            credential: CredentialSource::ApiKey,
             timeout: Duration::from_secs(5),
         }, "fixture-key".into()).unwrap();
         (runtime, server)
@@ -3474,6 +3642,7 @@ mod tests {
                 base_url: format!("http://{address}"),
                 model,
                 secret_name: "fixture".into(),
+                credential: CredentialSource::ApiKey,
                 timeout: Duration::from_secs(5),
             },
             "fixture-key".into(),
@@ -3559,6 +3728,7 @@ mod tests {
                 base_url: format!("http://{address}"),
                 model: "configured-model".into(),
                 secret_name: "fixture".into(),
+                credential: CredentialSource::ApiKey,
                 timeout: Duration::from_secs(5),
             },
             "fixture-key".into(),
@@ -3717,6 +3887,7 @@ mod tests {
             base_url: format!("http://{address}"),
             model: model.into(),
             secret_name: "fixture".into(),
+            credential: CredentialSource::ApiKey,
             timeout: Duration::from_secs(5),
         }, "fixture-key".into()).unwrap();
         (runtime, listener)
@@ -3981,6 +4152,7 @@ mod tests {
                 base_url: format!("http://{address}"),
                 model: "configured-model".into(),
                 secret_name: "fixture".into(),
+                credential: CredentialSource::ApiKey,
                 timeout: Duration::from_secs(5),
             },
             "fixture-key".into(),

@@ -1,14 +1,18 @@
 //! AI configuration IPC commands.
 
 use ielts_application::{strip_fence, ChatMessage, CompletionRequest, LanguageModel};
-use ielts_domain::dto::{AiConfigDto, AiUpsertConfigCommand, CommandResponse, CredentialSource, WireProtocol};
+use ielts_domain::dto::{
+    AiConfigDto, AiUpsertConfigCommand, CommandResponse, CredentialSource, WireProtocol,
+};
 use ielts_domain::ErrorEnvelope;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
 use uuid::Uuid;
 
-use crate::ai::{list_ai_configs_with_vault, load_runtime_for_config, normalize_provider, AiRuntime};
+use crate::ai::{
+    list_ai_configs_with_vault, load_runtime_for_config, normalize_provider, AiRuntime,
+};
 use crate::app::state::{AppDb, AppVault};
 use ielts_db::{ai_secret_name, legacy_ai_secret_name, DbError};
 
@@ -40,6 +44,17 @@ pub fn ai_upsert_config(
     vault: State<'_, AppVault>,
     cmd: AiUpsertConfigCommand,
 ) -> CommandResponse<AiConfigDto> {
+    if let Some(id) = cmd.id.as_deref() {
+        match db.with_conn(|conn| ielts_db::get_ai_config(conn, id)) {
+            Ok(Some(config))
+                if matches!(config.credential, CredentialSource::Subscription { .. }) =>
+            {
+                return update_subscription_config(&db, &vault, config, &cmd);
+            }
+            Err(error) => return CommandResponse::failure(config_error(error)),
+            _ => {}
+        }
+    }
     if cmd.config_name.trim().is_empty() || cmd.default_model.trim().is_empty() {
         return CommandResponse::failure(config_error(DbError::Validation(
             "config name and default model are required".into(),
@@ -136,6 +151,41 @@ pub fn ai_upsert_config(
     }
 }
 
+fn update_subscription_config(
+    db: &AppDb,
+    vault: &AppVault,
+    config: AiConfigDto,
+    command: &AiUpsertConfigCommand,
+) -> CommandResponse<AiConfigDto> {
+    if command.default_model.trim().is_empty() || command.api_key.is_some() {
+        return CommandResponse::failure(config_error(DbError::Validation(
+            "a model is required and subscription credentials are managed by login".into(),
+        )));
+    }
+    let result = db
+        .with_conn(|conn| {
+            let mut stored = ielts_db::get_ai_config(conn, &config.id)?
+                .filter(|stored| stored.credential == config.credential)
+                .ok_or_else(|| {
+                    DbError::Validation("subscription configuration no longer exists".into())
+                })?;
+            stored.default_model = command.default_model.trim().into();
+            stored.is_enabled = command.is_enabled;
+            ielts_db::upsert_ai_config(conn, &stored)
+        })
+        .and_then(|_| list_ai_configs_with_vault(db, vault))
+        .and_then(|configs| {
+            configs
+                .into_iter()
+                .find(|item| item.id == config.id)
+                .ok_or_else(|| DbError::Message("AI config disappeared after save".into()))
+        });
+    match result {
+        Ok(config) => CommandResponse::success(config),
+        Err(error) => CommandResponse::failure(config_error(error)),
+    }
+}
+
 #[tauri::command]
 pub fn ai_set_default_config(
     db: State<'_, AppDb>,
@@ -168,14 +218,34 @@ pub fn ai_set_default_config(
 }
 
 #[tauri::command]
-pub fn ai_delete_config(
+pub async fn ai_delete_config(
     db: State<'_, AppDb>,
     vault: State<'_, AppVault>,
     id: String,
-) -> CommandResponse<bool> {
+) -> Result<CommandResponse<bool>, ErrorEnvelope> {
+    Ok(delete_config(db.inner(), vault.inner(), id).await)
+}
+
+async fn delete_config(db: &AppDb, vault: &AppVault, id: String) -> CommandResponse<bool> {
+    match db.with_conn(|conn| ielts_db::get_ai_config(conn, &id)) {
+        Ok(Some(AiConfigDto {
+            credential: CredentialSource::Subscription { account_id, .. },
+            ..
+        })) => {
+            let removed = match db.subscriptions.remove_account(&account_id).await {
+                Ok(removed) => removed,
+                Err(error) => return CommandResponse::failure(error),
+            };
+            return match list_ai_configs_with_vault(db, vault) {
+                Ok(_) => CommandResponse::success(removed),
+                Err(error) => CommandResponse::failure(config_error(error)),
+            };
+        }
+        Err(error) => return CommandResponse::failure(config_error(error)),
+        _ => {}
+    }
     let secret_name = ai_secret_name(&id);
     let legacy_secret_name = legacy_ai_secret_name(&id);
-    let vault = vault.inner();
     let result = db.with_conn(|conn| {
         let deleted = ielts_db::delete_ai_config(conn, &id)?;
         ielts_db::delete_secret_ref(conn, &secret_name)?;
@@ -183,7 +253,7 @@ pub fn ai_delete_config(
         Ok(deleted)
     });
     let result = match result {
-        Ok(deleted) => list_ai_configs_with_vault(db.inner(), vault)
+        Ok(deleted) => list_ai_configs_with_vault(db, vault)
             .map(|_| deleted)
             .map(|deleted| {
                 // A swallowed failure here leaves the user's API key in the OS

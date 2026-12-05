@@ -4,13 +4,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use ielts_db::{delete_setting, get_setting, list_settings, upsert_setting, NS_AI_SUB};
+use ielts_domain::dto::{AiConfigDto, CredentialSource};
 use ielts_domain::ErrorEnvelope;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use tokio::sync::Mutex as AsyncMutex;
 use uuid::Uuid;
 
-use super::{failure, AccountInfo, Result};
+use super::{failure, AccountInfo, PluginManifest, Result};
 
 const SERVICE: &str = "com.ieltsatlas.practice";
 const MAX_PERSISTENT_ACCESS_BYTES: usize = 2500;
@@ -101,6 +102,80 @@ impl AccountStore {
         self.write_setting(&format!("{ACCOUNT_PREFIX}{}", account.id), account)
     }
 
+    pub(super) fn save_login_account(
+        &self,
+        account: &AccountInfo,
+        plugin: &PluginManifest,
+    ) -> Result<()> {
+        let value = serde_json::to_value(account).map_err(|_| store_error())?;
+        let database = self.database.lock().map_err(|_| store_error())?;
+        let tx = database
+            .unchecked_transaction()
+            .map_err(|_| store_error())?;
+        upsert_setting(
+            &tx,
+            NS_AI_SUB,
+            &format!("{ACCOUNT_PREFIX}{}", account.id),
+            &value,
+        )
+        .map_err(|_| store_error())?;
+        if ielts_db::get_ai_config(&tx, &account.id)
+            .map_err(|_| store_error())?
+            .is_none()
+        {
+            let config = AiConfigDto {
+                id: account.id.clone(),
+                config_name: plugin.display_name.into(),
+                provider: plugin.id.into(),
+                credential: CredentialSource::Subscription {
+                    plugin_id: plugin.id.into(),
+                    account_id: account.id.clone(),
+                },
+                protocol: plugin.protocol,
+                base_url: plugin.base_url.into(),
+                default_model: plugin.default_model.into(),
+                is_default: false,
+                is_enabled: true,
+                has_secret: false,
+            };
+            ielts_db::upsert_ai_config(&tx, &config).map_err(|_| store_error())?;
+        }
+        tx.commit().map_err(|_| store_error())
+    }
+
+    pub(super) async fn remove_account(&self, id: &str) -> Result<bool> {
+        let slot = self.access_state(id)?;
+        let mut state = slot.lock().await;
+        let removed = self.remove_account_metadata(id)?;
+        if removed {
+            let _ = self.delete_tokens(id, &mut state);
+        }
+        Ok(removed)
+    }
+
+    fn remove_account_metadata(&self, id: &str) -> Result<bool> {
+        let database = self.database.lock().map_err(|_| store_error())?;
+        let tx = database
+            .unchecked_transaction()
+            .map_err(|_| store_error())?;
+        let account_removed = delete_setting(&tx, NS_AI_SUB, &format!("{ACCOUNT_PREFIX}{id}"))
+            .map_err(|_| store_error())?;
+        let subscription_config = ielts_db::get_ai_config(&tx, id).map_err(|_| store_error())?
+            .is_some_and(|config| matches!(config.credential, CredentialSource::Subscription { account_id, .. } if account_id == id));
+        let removed = account_removed || subscription_config;
+        if removed {
+            if subscription_config {
+                ielts_db::delete_ai_config(&tx, id).map_err(|_| store_error())?;
+            }
+            for prefix in ["models", "reasoning"] {
+                delete_setting(&tx, NS_AI_SUB, &format!("{prefix}:{id}"))
+                    .map_err(|_| store_error())?;
+            }
+        }
+        tx.commit().map_err(|_| store_error())?;
+        Ok(removed)
+    }
+
     pub(super) fn read_setting<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         let database = self.database.lock().map_err(|_| store_error())?;
         get_setting(&database, NS_AI_SUB, key)
@@ -113,12 +188,6 @@ impl AccountStore {
         let value = serde_json::to_value(info).map_err(|_| store_error())?;
         let database = self.database.lock().map_err(|_| store_error())?;
         upsert_setting(&database, NS_AI_SUB, key, &value).map_err(|_| store_error())?;
-        Ok(())
-    }
-
-    pub(super) fn delete_setting(&self, key: &str) -> Result<()> {
-        let database = self.database.lock().map_err(|_| store_error())?;
-        delete_setting(&database, NS_AI_SUB, key).map_err(|_| store_error())?;
         Ok(())
     }
 

@@ -18,6 +18,8 @@ pub(super) struct PluginManifest {
     pub id: &'static str,
     pub display_name: &'static str,
     pub protocol: WireProtocol,
+    pub base_url: &'static str,
+    pub default_model: &'static str,
     pub login_methods: &'static [LoginMethod],
     pub experimental: bool,
 }
@@ -169,6 +171,10 @@ pub(crate) struct SubscriptionRegistry {
 }
 
 impl SubscriptionRegistry {
+    pub(crate) async fn remove_account(&self, id: &str) -> Result<bool> {
+        self.store.remove_account(id).await
+    }
+
     pub(crate) fn new(connection: Arc<Mutex<rusqlite::Connection>>) -> Self {
         let store = AccountStore::new(connection);
         let plugins = PLUGINS

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use ielts_db::{get_setting, list_secret_refs, DbError, DbResult, NS_AI};
-use ielts_domain::dto::{AiConfigDto, SecretRef, WireProtocol};
+use ielts_domain::dto::{AiConfigDto, CredentialSource, SecretRef, WireProtocol};
 
 use crate::app::state::{AppDb, AppVault};
 
@@ -164,11 +164,18 @@ fn provider_config_for_config(
     if !config.has_secret {
         return Err(DbError::Validation(API_KEY_REQUIRED_ON_THIS_DEVICE.into()));
     }
-    let (provider, base_url) =
-        normalize_provider(&config.provider, Some(&config.base_url), config.protocol);
-    let secret_name = ielts_db::ai_secret_ref_for_config(conn, &config.id)?
-        .map(|reference| reference.name)
-        .ok_or_else(|| DbError::Validation(API_KEY_REQUIRED_ON_THIS_DEVICE.into()))?;
+    let (provider, base_url, secret_name) = match &config.credential {
+        CredentialSource::ApiKey => {
+            let (provider, url) = normalize_provider(&config.provider, Some(&config.base_url), config.protocol);
+            let secret = ielts_db::ai_secret_ref_for_config(conn, &config.id)?
+                .map(|reference| reference.name)
+                .ok_or_else(|| DbError::Validation(API_KEY_REQUIRED_ON_THIS_DEVICE.into()))?;
+            (provider, url, secret)
+        }
+        CredentialSource::Subscription { .. } => (
+            config.provider.clone(), config.base_url.clone(), String::new(),
+        ),
+    };
     let timeout_seconds = get_setting(conn, NS_AI, "timeoutSeconds")?
         .and_then(|entry| entry.value.as_u64())
         .unwrap_or(DEFAULT_TIMEOUT_SECONDS)
@@ -176,6 +183,7 @@ fn provider_config_for_config(
     Ok(AiProviderConfig {
         provider,
         protocol: config.protocol,
+        credential: config.credential.clone(),
         base_url,
         model: config.default_model.clone(),
         secret_name,
@@ -254,9 +262,19 @@ pub(crate) fn load_runtime_from_provider_config(
     vault: &AppVault,
     config: AiProviderConfig,
 ) -> DbResult<AiRuntime> {
-    let secret_ref = db.with_conn(|conn| resolve_secret_ref(conn, &config.secret_name))?;
-    let api_key = resolve_api_key(vault, &secret_ref)?;
-    Ok(AiRuntime::new(config, api_key)?.with_ledger(usage_ledger(db.shared_connection())))
+    let runtime = match config.credential.clone() {
+        CredentialSource::ApiKey => {
+            let secret_ref = db.with_conn(|conn| resolve_secret_ref(conn, &config.secret_name))?;
+            AiRuntime::new(config, resolve_api_key(vault, &secret_ref)?)?
+        }
+        CredentialSource::Subscription { plugin_id, account_id } => {
+            let plugin = db.subscriptions.plugin(&plugin_id)
+                .map_err(|error| DbError::Validation(error.message))?;
+            let account = super::subscription::AccountRef { id: account_id };
+            AiRuntime::new_subscription(config, plugin, account)?
+        }
+    };
+    Ok(runtime.with_ledger(usage_ledger(db.shared_connection())))
 }
 
 #[cfg(test)]

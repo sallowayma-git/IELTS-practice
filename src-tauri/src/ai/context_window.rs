@@ -261,7 +261,11 @@ impl Budget {
 
 /// Budget for an already-estimated input size.
 pub(crate) fn budget_for(model: &str, estimated_input: u32, max_tokens: u32) -> Budget {
-    let known = model_window(model);
+    budget_for_window(model, estimated_input, max_tokens, None)
+}
+
+pub(crate) fn budget_for_window(model: &str, estimated_input: u32, max_tokens: u32, cache: Option<u32>) -> Budget {
+    let known = model_window_with_cache(model, cache);
     Budget {
         window: known.window,
         max_output: known.max_output,
@@ -277,12 +281,16 @@ pub(crate) fn budget_for(model: &str, estimated_input: u32, max_tokens: u32) -> 
 /// Budget for a plain completion: `estimate_tokens` over every message's
 /// content, plus a fixed overhead per message.
 pub(crate) fn context_budget(model: &str, messages: &[ChatMessage], max_tokens: u32) -> Budget {
+    context_budget_for_window(model, messages, max_tokens, None)
+}
+
+pub(crate) fn context_budget_for_window(model: &str, messages: &[ChatMessage], max_tokens: u32, cache: Option<u32>) -> Budget {
     let estimated_input = messages.iter().fold(0u32, |total, message| {
         total
             .saturating_add(PER_MESSAGE_OVERHEAD)
             .saturating_add(estimate_tokens(&message.content))
     });
-    budget_for(model, estimated_input, max_tokens)
+    budget_for_window(model, estimated_input, max_tokens, cache)
 }
 
 /// Input estimate for an agent request: every message (text, tool-call names and

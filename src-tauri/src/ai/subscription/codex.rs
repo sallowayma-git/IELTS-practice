@@ -34,6 +34,8 @@ static MANIFEST: PluginManifest = PluginManifest {
     id: "codex",
     display_name: "ChatGPT（Codex 订阅）",
     protocol: WireProtocol::OpenAiResponses,
+    base_url: BACKEND,
+    default_model: "gpt-5.4",
     login_methods: &[LoginMethod::Browser, LoginMethod::DeviceCode],
     experimental: true,
 };
@@ -392,6 +394,7 @@ impl CodexPlugin {
             .find(|account| {
                 account.plugin_id == MANIFEST.id
                     && account.chatgpt_account_id == exchanged.account_id
+                    && account.email.eq_ignore_ascii_case(&exchanged.email)
             })
             .unwrap_or_else(|| AccountInfo {
                 id: Uuid::new_v4().to_string(),
@@ -413,7 +416,7 @@ impl CodexPlugin {
         let result = self
             .store
             .save_tokens(&account.id, &mut state, exchanged.tokens)
-            .and_then(|_| self.store.save_account(&account));
+            .and_then(|_| self.store.save_login_account(&account, &MANIFEST));
         if result.is_err() && new_account {
             let _ = self.store.delete_tokens(&account.id, &mut state);
         }
@@ -1773,5 +1776,178 @@ mod tests {
                 error.context.as_ref().unwrap()["suggest_api_key"] == true
                 && error.message.contains("刷新模型列表") && !error.message.contains("fixture-refused"))
         );
+    }
+
+    fn runtime(plugin: CodexPlugin, account: AccountRef) -> crate::ai::AiRuntime {
+        let config = crate::ai::AiProviderConfig {
+            provider: MANIFEST.id.into(),
+            protocol: WireProtocol::OpenAiResponses,
+            credential: ielts_domain::dto::CredentialSource::Subscription {
+                plugin_id: MANIFEST.id.into(),
+                account_id: account.id.clone(),
+            },
+            base_url: plugin.backend.clone(),
+            model: "fixture-model".into(),
+            secret_name: String::new(),
+            timeout: Duration::from_secs(5),
+        };
+        crate::ai::AiRuntime::new_subscription(config, Arc::new(plugin), account).unwrap()
+    }
+
+    async fn complete_fixture(
+        runtime: &crate::ai::AiRuntime,
+    ) -> std::result::Result<ielts_application::CompletionResponse, ielts_application::ModelError>
+    {
+        use ielts_application::{ChatMessage, CompletionRequest, LanguageModel};
+        runtime
+            .complete(CompletionRequest {
+                messages: vec![
+                    ChatMessage::new("system", "return JSON"),
+                    ChatMessage::new("user", "fixture"),
+                ],
+                temperature: 0.7,
+                max_tokens: 200,
+                cache_key: Some("fixture".into()),
+            })
+            .await
+    }
+
+    #[tokio::test]
+    async fn runtime_refreshes_once_after_401_then_leaves_the_account_selected_for_relogin() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let mut plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        plugin.backend = plugin.auth_origin.clone();
+        let account = seed_account(&plugin, 3600).await;
+        let db = ielts_db::migrate::open_and_migrate(&directory.path().join("v2.db")).unwrap();
+        let configs = ielts_db::list_ai_configs(&db).unwrap();
+        assert_eq!(configs.len(), 1);
+        assert!(configs[0].has_secret);
+        ielts_db::set_default_ai_config(&db, Some(&configs[0])).unwrap();
+        let runtime = runtime(plugin.clone(), account.clone());
+        let server = tokio::spawn(async move {
+            for (path, status, body) in [
+                ("/responses", 401, json!({"error":"Bearer fixture-echo"})),
+                (
+                    "/oauth/token",
+                    200,
+                    json!({"access_token":access_token(3600,"rotated"),"refresh_token":"fixture-rotated"}),
+                ),
+                ("/responses", 401, json!({"error":"Bearer fixture-echo"})),
+            ] {
+                let (mut stream, _) = http.accept().await.unwrap();
+                let request = http_request(&mut stream).await;
+                assert!(request.starts_with(&format!("POST {path} HTTP/1.1")));
+                send_json(&mut stream, status, body).await;
+            }
+            assert!(
+                tokio::time::timeout(Duration::from_millis(100), http.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        let error = complete_fixture(&runtime).await.err().unwrap();
+        assert!(error
+            .recovery
+            .as_ref()
+            .unwrap()
+            .code
+            .ends_with("needs_relogin"));
+        assert!(!error.message.contains("fixture-echo"));
+        assert!(
+            plugin.store.account(&account.id).unwrap().unwrap().status
+                == AccountStatus::NeedsRelogin
+        );
+        assert_eq!(
+            ielts_db::reconcile_default_ai_config(&db)
+                .unwrap()
+                .unwrap()
+                .id,
+            account.id
+        );
+        server.await.unwrap();
+        assert!(plugin.store.remove_account(&account.id).await.unwrap());
+        assert!(ielts_db::list_ai_configs(&db).unwrap().is_empty());
+        assert!(plugin.store.load_refresh(&account.id).unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn runtime_uses_json_instruction_retry_and_folds_the_forced_stream() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let mut plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        plugin.backend = plugin.auth_origin.clone();
+        let account = seed_account(&plugin, 3600).await;
+        let server = tokio::spawn(async move {
+            let (mut first, _) = http.accept().await.unwrap();
+            let request = http_request(&mut first).await;
+            let body: Value =
+                serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+            assert_eq!(body["text"]["format"]["type"], "json_object");
+            assert_eq!(body["stream"], true);
+            send_json(&mut first, 400, json!({"error":"format rejected"})).await;
+            let (mut second, _) = http.accept().await.unwrap();
+            let request = http_request(&mut second).await;
+            let body: Value =
+                serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+            assert!(body["text"].get("format").is_none());
+            assert!(body["input"][0]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("valid JSON object"));
+            let sse = concat!(
+                "data: {\"type\":\"response.output_text.delta\",\"delta\":\"{\\\"ok\\\":true}\"}\n\n",
+                "data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":7,\"output_tokens\":4}}}\n\n",
+            );
+            second.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{sse}", sse.len()).as_bytes()).await.unwrap();
+        });
+        let reply = complete_fixture(&runtime(plugin, account)).await.unwrap();
+        assert_eq!(reply.content, r#"{"ok":true}"#);
+        assert_eq!(reply.usage.unwrap().input_tokens, 7);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn runtime_does_not_retry_subscription_quota_exhaustion() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let mut plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        plugin.backend = plugin.auth_origin.clone();
+        let account = seed_account(&plugin, 3600).await;
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = http.accept().await.unwrap();
+            http_request(&mut stream).await;
+            send_json(
+                &mut stream,
+                429,
+                json!({"error":{"type":"usage_limit_reached","resets_in_seconds":60}}),
+            )
+            .await;
+            assert!(
+                tokio::time::timeout(Duration::from_millis(150), http.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        let error = complete_fixture(&runtime(plugin, account))
+            .await
+            .err()
+            .unwrap();
+        assert!(!error.retryable);
+        assert_eq!(error.status, Some(429));
+        assert_eq!(
+            error.recovery.unwrap().code,
+            "ai.subscription.quota_exhausted"
+        );
+        server.await.unwrap();
     }
 }
