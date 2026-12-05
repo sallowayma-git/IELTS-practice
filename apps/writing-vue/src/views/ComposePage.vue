@@ -681,6 +681,7 @@ async function submitEssay() {
       // Bank and free both need the prompt text for AI + history/result topic display.
       topic_text: payload.topic_text,
       chart_facts: taskType.value === 'task1' && topicMode.value === 'free' ? customChartFacts.value : null,
+      useCurrentCatalogChart: taskType.value === 'task1' && bankTopicId !== null,
       content: payload.content,
       word_count: payload.word_count
     })

@@ -19,6 +19,7 @@ use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{WritingFeedbackV4, WritingScoreV4};
 
 include!("../../../developer/tests/rust/writing_lexical_replace_db.rs");
+include!("../../../developer/tests/rust/writing_chart_snapshot_db.rs");
 
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();
@@ -547,7 +548,7 @@ fn review_failure_degrades_but_keeps_score() {
     .unwrap();
     assert_eq!(result.evaluation.status, EvaluationStatus::Degraded);
     assert!(result.evaluation.score.is_some());
-    assert!(result.evaluation.degradation.is_some());
+    assert_eq!(result.evaluation.degradation.unwrap().missing, ["feedback", "annotations"]);
     let learning = list_learning_events(&conn, None, Some("a3"), 20).unwrap();
     assert_eq!(learning.len(), 1);
     assert_eq!(learning[0].payload["status"], "degraded");

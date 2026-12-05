@@ -358,7 +358,7 @@ pub fn prepare_evaluation(
             |row| row.get(0),
         )?;
         if is_open {
-            super::draft::snapshot_chart_facts(&tx, &draft, task_type)?
+            super::draft::snapshot_chart_source(&tx, &draft, task_type)?
         } else {
             draft.chart_facts.clone()
         }
@@ -731,7 +731,7 @@ fn run_state_machine(
         Err(err) => {
             // Degrade: keep score, mark degraded
             evaluation.status = EvaluationStatus::Degraded;
-            let mut missing = vec!["feedback".into(), "sentences".into()];
+            let mut missing = vec!["feedback".into(), "annotations".into()];
             if lexical_error.is_some() {
                 missing.push("lexical".into());
             }

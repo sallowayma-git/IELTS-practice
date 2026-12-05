@@ -193,8 +193,8 @@ async fn lexical_is_grounded_once_and_persists_with_review() {
 async fn lexical_and_review_failures_do_not_discard_each_others_success() {
     for (lexical_failed, review_failed, expected_missing) in [
         (true, false, vec!["lexical"]),
-        (false, true, vec!["feedback", "sentences"]),
-        (true, true, vec!["feedback", "sentences", "lexical"]),
+        (false, true, vec!["feedback", "annotations"]),
+        (true, true, vec!["feedback", "annotations", "lexical"]),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(

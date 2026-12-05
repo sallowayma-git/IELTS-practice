@@ -293,6 +293,7 @@ export const evaluate = {
       promptSnapshot,
       chartFacts: payload.chart_facts ?? payload.chartFacts ?? null,
       taskType,
+      useCurrentCatalogChart: payload.useCurrentCatalogChart,
       idempotencyKey: newIdempotencyKey('draft')
     })
     await submitAttempt(attemptId, newIdempotencyKey('submit'))

@@ -725,6 +725,11 @@ fn normalize_topic_image_path(value: Option<&str>) -> DbResult<Option<String>> {
         // file:// capability through this field.
         return Ok(Some(value));
     }
+    validate_inline_chart_image(&value)?;
+    Ok(Some(value))
+}
+
+pub(crate) fn validate_inline_chart_image(value: &str) -> DbResult<()> {
     let (header, payload) = value
         .split_once(',')
         .ok_or_else(|| DbError::Validation("topic image data URL is missing its payload".into()))?;
@@ -739,6 +744,11 @@ fn normalize_topic_image_path(value: Option<&str>) -> DbResult<Option<String>> {
             "topic image must be a PNG, JPEG, or WebP data URL".into(),
         ));
     }
+    if payload.len() > MAX_TOPIC_IMAGE_BYTES.div_ceil(3) * 4 {
+        return Err(DbError::Validation(format!(
+            "topic image must contain 1..={MAX_TOPIC_IMAGE_BYTES} bytes"
+        )));
+    }
     let bytes = STANDARD
         .decode(payload)
         .map_err(|_| DbError::Validation("topic image data URL contains invalid base64".into()))?;
@@ -747,7 +757,7 @@ fn normalize_topic_image_path(value: Option<&str>) -> DbResult<Option<String>> {
             "topic image must contain 1..={MAX_TOPIC_IMAGE_BYTES} bytes"
         )));
     }
-    Ok(Some(value))
+    Ok(())
 }
 
 fn load_writing_topic(conn: &Connection, id: &str) -> DbResult<Option<WritingTopicDto>> {

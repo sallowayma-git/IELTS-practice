@@ -30,7 +30,7 @@ use ielts_db::{
     activate_writing_prompt, clone_writing_draft, delete_writing_prompt, delete_writing_topic,
     get_writing_draft, get_writing_prompt, get_writing_topic, import_writing_prompts,
     import_writing_topics, list_writing_prompts, list_writing_topics, load_evaluation_for_attempt,
-    prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft,
+    prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
     submit_writing_attempt, upsert_writing_prompt, upsert_writing_topic,
     writing_topic_statistics as load_writing_topic_statistics, EvaluationEvent, EvaluationHandle,
     LexicalPreparation, StartEvaluationCommand, WritingDraft,
@@ -97,8 +97,15 @@ fn load_writing_runtime(
 pub fn writing_save_draft(
     db: State<'_, AppDb>,
     cmd: SaveDraftCommand,
+    use_current_catalog_chart: Option<bool>,
 ) -> CommandResponse<WritingDraft> {
-    match db.with_conn(|conn| save_writing_draft(conn, &cmd)) {
+    match db.with_conn(|conn| {
+        save_writing_draft_with_chart_selection(
+            conn,
+            &cmd,
+            use_current_catalog_chart.unwrap_or(false),
+        )
+    }) {
         Ok(d) => CommandResponse::success(d),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
