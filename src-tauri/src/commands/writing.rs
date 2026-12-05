@@ -435,3 +435,7 @@ pub fn writing_prompt_delete(db: State<'_, AppDb>, id: String) -> CommandRespons
 #[cfg(test)]
 #[path = "../../../developer/tests/rust/writing_provider_route.rs"]
 mod provider_tests;
+
+#[cfg(test)]
+#[path = "../../../developer/tests/e2e/writing_live_smoke.rs"]
+mod live_smoke;
