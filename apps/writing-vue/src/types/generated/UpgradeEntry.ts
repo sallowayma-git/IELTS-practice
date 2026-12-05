@@ -2,5 +2,6 @@
 
 /**
  * An upgrade suggestion at the half-open UTF-16 range `start..end`.
+ * When present, `sentence_start` is the sentence's UTF-16 offset in the essay.
  */
-export type UpgradeEntry = { source: string, start: number, end: number, target: string, sentence: string, example: string, reason: string, collocations: Array<string>, };
+export type UpgradeEntry = { source: string, start: number, end: number, target: string, sentence: string, sentenceStart?: number, example: string, reason: string, collocations: Array<string>, };

@@ -790,7 +790,7 @@ fn retry_keeps_latest_result_when_an_older_provider_call_finishes_late() {
         overall: Some("stale response".into()),
         ..WritingFeedbackV4::default()
     };
-    finish_evaluation(&conn, &first, Ok(late_score), None, Some(late_feedback), None).unwrap();
+    finish_evaluation(&conn, &first, Ok(late_score), None, Some(late_feedback), None, None).unwrap();
 
     let latest = load_evaluation_for_attempt(&conn, "a-latest-retry")
         .unwrap()
@@ -967,6 +967,7 @@ fn cancel_is_immediately_persisted_and_idempotent_start_cannot_overwrite_it() {
         &conn,
         &prepared,
         DeterministicProvider.score(&essay, None, None),
+        None,
         None,
         None,
         None,

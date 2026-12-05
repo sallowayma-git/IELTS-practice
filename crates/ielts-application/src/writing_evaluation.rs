@@ -1,14 +1,15 @@
 use ielts_db::{
-    DeterministicProvider, EvaluationHandle, EvaluationRunResult, PreparedEvaluation,
+    BundledDictionary, DeterministicProvider, EvaluationHandle, EvaluationRunResult, PreparedEvaluation,
     ProviderError, StartEvaluationCommand, WritingProvider,
 };
 use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{
-    WritingDiagnosisV4, WritingFeedbackV4, WritingScoreConfidenceV4, WritingScoreV4,
+    WritingDiagnosisV4, WritingFeedbackV4, WritingLexicalV1, WritingScoreConfidenceV4, WritingScoreV4,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::writing_lexical::{self, LexicalContext};
 use crate::writing_review::ReviewDraft;
 use crate::{
     ApplicationError, ChatMessage, CompletionRequest, EventSink, LanguageModel, ModelError,
@@ -114,6 +115,19 @@ struct ProviderOutput {
     score: WritingScoreV4,
     diagnosis: Option<WritingDiagnosisV4>,
     feedback: Result<WritingFeedbackV4, ProviderError>,
+    lexical: Option<Result<WritingLexicalV1, ProviderError>>,
+}
+
+#[derive(Debug)]
+struct ProviderFailure {
+    score: ProviderError,
+    lexical: Option<Result<WritingLexicalV1, ProviderError>>,
+}
+
+impl From<ProviderError> for ProviderFailure {
+    fn from(score: ProviderError) -> Self {
+        Self { score, lexical: None }
+    }
 }
 
 /// One independent scoring pass. `score` has the ceilings applied; `raw` is
@@ -305,6 +319,7 @@ impl WritingEvaluationService {
         store: &S,
         prepared: PreparedEvaluation,
         backend: EvaluationBackend<M>,
+        dictionary: Option<&BundledDictionary>,
         events: &E,
     ) -> Result<EvaluationRunResult, ApplicationError> {
         let sequence = prepared.handle.sequence;
@@ -317,20 +332,32 @@ impl WritingEvaluationService {
                         .cancel_requested(&prepared.evaluation_id)
                         .unwrap_or(true)
                 };
-                evaluate_language_model(&model, &prepared, &cancelled).await
+                evaluate_language_model(&model, &prepared, dictionary, &cancelled).await
             }
-            EvaluationBackend::Unavailable(error) => Err(error.into()),
+            EvaluationBackend::Unavailable(error) => Err(ProviderError::from(error).into()),
         };
 
-        let (score, diagnosis, feedback, review_error) = match provider_result {
+        let (score, diagnosis, feedback, review_error, lexical) = match provider_result {
             Ok(output) => match output.feedback {
-                Ok(feedback) => (Ok(output.score), output.diagnosis, Some(feedback), None),
-                Err(error) => (Ok(output.score), output.diagnosis, None, Some(error)),
+                Ok(feedback) => (
+                    Ok(output.score),
+                    output.diagnosis,
+                    Some(feedback),
+                    None,
+                    output.lexical,
+                ),
+                Err(error) => (
+                    Ok(output.score),
+                    output.diagnosis,
+                    None,
+                    Some(error),
+                    output.lexical,
+                ),
             },
-            Err(error) => (Err(error), None, None, None),
+            Err(error) => (Err(error.score), None, None, None, error.lexical),
         };
 
-        let result = store.finish(&prepared, score, diagnosis, feedback, review_error)?;
+        let result = store.finish(&prepared, score, diagnosis, feedback, review_error, lexical)?;
         emit_all(
             events,
             result
@@ -343,7 +370,7 @@ impl WritingEvaluationService {
     }
 }
 
-fn run_deterministic(prepared: &PreparedEvaluation) -> Result<ProviderOutput, ProviderError> {
+fn run_deterministic(prepared: &PreparedEvaluation) -> Result<ProviderOutput, ProviderFailure> {
     let provider = DeterministicProvider;
     let score = provider.score(
         &prepared.essay,
@@ -355,6 +382,7 @@ fn run_deterministic(prepared: &PreparedEvaluation) -> Result<ProviderOutput, Pr
         score,
         diagnosis: None,
         feedback,
+        lexical: None,
     })
 }
 
@@ -365,22 +393,34 @@ type CancelCheck<'a> = dyn Fn() -> bool + Sync + 'a;
 async fn evaluate_language_model<M: LanguageModel>(
     model: &M,
     prepared: &PreparedEvaluation,
+    dictionary: Option<&BundledDictionary>,
     cancelled: &CancelCheck<'_>,
-) -> Result<ProviderOutput, ProviderError> {
+) -> Result<ProviderOutput, ProviderFailure> {
     if cancelled() {
-        return Err(provider_error("evaluation cancelled before scoring", false));
+        return Err(provider_error("evaluation cancelled before scoring", false).into());
     }
-    let samples = collect_samples(model, prepared, cancelled).await?;
-    let (score, diagnosis) = aggregate_samples(&samples)?;
+    let lexical_context = LexicalContext::default();
+    let (samples, mut lexical) = tokio::join!(
+        collect_samples(model, prepared, cancelled),
+        writing_lexical::analyze(model, prepared, dictionary, &lexical_context, cancelled),
+    );
+    let (score, diagnosis) = match samples.and_then(|samples| aggregate_samples(&samples)) {
+        Ok(result) => result,
+        Err(score) => return Err(ProviderFailure { score, lexical }),
+    };
     let feedback = if cancelled() {
         Err(provider_error("evaluation cancelled before review", false))
     } else {
         review(model, prepared, &score, diagnosis.as_ref()).await
     };
+    if let (Some(Ok(lexical)), Ok(feedback)) = (&mut lexical, &feedback) {
+        writing_lexical::remove_error_overlaps(lexical, feedback);
+    }
     Ok(ProviderOutput {
         score,
         diagnosis,
         feedback,
+        lexical,
     })
 }
 
@@ -721,7 +761,7 @@ fn essay_paragraphs(essay: &str) -> Vec<&str> {
 }
 
 /// Same system prompt, same key: the rubric prefix is what the cache can reuse.
-fn evaluation_cache_key(system_prompt: &str) -> String {
+pub(super) fn evaluation_cache_key(system_prompt: &str) -> String {
     let digest = Sha256::digest(system_prompt.as_bytes());
     let hex: String = digest
         .iter()
@@ -731,7 +771,7 @@ fn evaluation_cache_key(system_prompt: &str) -> String {
     format!("writing-eval-{hex}")
 }
 
-fn strip_fence(content: &str) -> &str {
+pub(super) fn strip_fence(content: &str) -> &str {
     let trimmed = content.trim();
     trimmed
         .strip_prefix("```json")
@@ -1045,6 +1085,7 @@ mod tests {
             _diagnosis: Option<WritingDiagnosisV4>,
             feedback: Option<WritingFeedbackV4>,
             review_error: Option<ProviderError>,
+            lexical: Option<Result<WritingLexicalV1, ProviderError>>,
         ) -> Result<EvaluationRunResult, ApplicationError> {
             let score_capture = score
                 .as_ref()
@@ -1064,12 +1105,14 @@ mod tests {
                 result_score,
                 feedback.clone(),
             );
+            result.evaluation.lexical = lexical.and_then(Result::ok);
             if self.state.lock().unwrap().cancel_requested {
                 result.session.cancel_requested = true;
                 result.session.status = EvaluationStatus::Interrupted;
                 result.evaluation.status = EvaluationStatus::Interrupted;
                 result.evaluation.score = None;
                 result.evaluation.feedback = None;
+                result.evaluation.lexical = None;
             }
             assert_eq!(prepared.evaluation_id, "evaluation-1");
             self.state.lock().unwrap().finish = Some(FinishCapture {
@@ -1190,6 +1233,7 @@ mod tests {
             &store,
             prepared_evaluation(None),
             EvaluationBackend::Language(model),
+            None,
             &sink,
         )
         .await
@@ -1226,6 +1270,7 @@ mod tests {
             &store,
             prepared_evaluation(None),
             EvaluationBackend::Language(model),
+            None,
             &RecordingSink::default(),
         )
         .await
@@ -1254,6 +1299,7 @@ mod tests {
                 &store,
                 prepared_evaluation(None),
                 EvaluationBackend::Language(model),
+                None,
                 &RecordingSink::default(),
             )
             .await
@@ -1280,6 +1326,7 @@ mod tests {
                 "AI is not configured",
                 false,
             )),
+            None,
             &RecordingSink::default(),
         )
         .await
@@ -1679,6 +1726,8 @@ mod tests {
     struct ScriptedModel {
         replies: Arc<Mutex<Vec<Result<String, ModelError>>>>,
         requests: Arc<Mutex<Vec<CompletionRequest>>>,
+        lexical_reply: Arc<Mutex<Option<Result<String, ModelError>>>>,
+        lexical_requests: Arc<Mutex<Vec<CompletionRequest>>>,
     }
 
     impl ScriptedModel {
@@ -1686,7 +1735,14 @@ mod tests {
             Self {
                 replies: Arc::new(Mutex::new(replies)),
                 requests: Arc::default(),
+                lexical_reply: Arc::new(Mutex::new(Some(Ok(empty_lexical_reply())))),
+                lexical_requests: Arc::default(),
             }
+        }
+
+        fn with_lexical_reply(self, reply: Result<String, ModelError>) -> Self {
+            *self.lexical_reply.lock().unwrap() = Some(reply);
+            self
         }
     }
 
@@ -1696,12 +1752,14 @@ mod tests {
             &self,
             request: CompletionRequest,
         ) -> Result<crate::CompletionResponse, ModelError> {
-            self.requests.lock().unwrap().push(request);
-            self.replies
-                .lock()
-                .unwrap()
-                .remove(0)
-                .map(|content| crate::CompletionResponse {
+            let reply = if is_lexical_request(&request) {
+                self.lexical_requests.lock().unwrap().push(request);
+                self.lexical_reply.lock().unwrap().take().expect("one lexical request")
+            } else {
+                self.requests.lock().unwrap().push(request);
+                self.replies.lock().unwrap().remove(0)
+            };
+            reply.map(|content| crate::CompletionResponse {
                     content,
                     model: "fake-model".into(),
                     latency_ms: 1,
@@ -1709,6 +1767,22 @@ mod tests {
                     provider_request_id: None,
                 })
         }
+    }
+
+    fn is_lexical_request(request: &CompletionRequest) -> bool {
+        request.messages[0].content.starts_with("You build vocabulary study cards")
+    }
+
+    fn empty_lexical_reply() -> String {
+        r#"{"synonyms":[],"upgrades":[],"topics":[]}"#.into()
+    }
+
+    async fn evaluate_language_model<M: LanguageModel>(
+        model: &M,
+        prepared: &PreparedEvaluation,
+        cancelled: &CancelCheck<'_>,
+    ) -> Result<ProviderOutput, ProviderFailure> {
+        super::evaluate_language_model(model, prepared, None, cancelled).await
     }
 
     /// Long enough to stay clear of the 20-word ceiling.
@@ -1750,6 +1824,7 @@ mod tests {
 
     include!("../../../developer/tests/rust/writing_task1_chart_evaluation.rs");
     include!("../../../developer/tests/rust/writing_review_v2.rs");
+    include!("../../../developer/tests/rust/writing_lexical_eval.rs");
 
     #[tokio::test]
     async fn disagreement_buys_a_third_sample() {
@@ -1860,6 +1935,7 @@ mod tests {
                 output.diagnosis,
                 Some(output.feedback.unwrap()),
                 None,
+                output.lexical,
             )
             .unwrap();
             drop(conn);
@@ -1901,6 +1977,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(model.requests.lock().unwrap().len(), 2);
+        assert!(model.lexical_requests.lock().unwrap().is_empty());
         assert!(output.feedback.is_err());
     }
 
@@ -1934,6 +2011,9 @@ mod tests {
             &self,
             request: CompletionRequest,
         ) -> Result<crate::CompletionResponse, ModelError> {
+            if is_lexical_request(&request) {
+                return self.inner.complete(request).await;
+            }
             let response = self.inner.complete(request).await;
             self.started.add_permits(1);
             self.release.acquire().await.unwrap().forget();
@@ -1964,6 +2044,7 @@ mod tests {
                 &store,
                 long_essay(),
                 EvaluationBackend::Language(model.clone()),
+                None,
                 &sink,
             );
             let cancellation = async {
@@ -1998,6 +2079,7 @@ mod tests {
             &store,
             long_essay(),
             EvaluationBackend::Language(model.clone()),
+            None,
             &sink,
         );
         let cancellation = async {
@@ -2022,12 +2104,14 @@ mod tests {
             &store,
             long_essay(),
             EvaluationBackend::Language(model.clone()),
+            None,
             &RecordingSink::default(),
         )
         .await
         .unwrap();
         assert_eq!(result.evaluation.status, EvaluationStatus::Interrupted);
         assert!(model.requests.lock().unwrap().is_empty());
+        assert!(model.lexical_requests.lock().unwrap().is_empty());
     }
 
     fn start_command() -> StartEvaluationCommand {

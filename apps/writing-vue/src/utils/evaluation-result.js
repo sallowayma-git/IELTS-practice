@@ -340,25 +340,27 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
     || review.review_blocks
     || review.paragraph_reviews
   )
-  const hasDegradation = hasOwnKeys(degradation)
-    || String(parsed.status || '').toLowerCase() === 'degraded'
+  const lexicalOnly = Array.isArray(degradation.missing) && degradation.missing.length > 0
+    && degradation.missing.every((part) => part === 'lexical')
+  const hasReviewDegradation = !lexicalOnly && (hasOwnKeys(degradation)
+    || String(parsed.status || '').toLowerCase() === 'degraded')
   const reviewDegraded = pickBoolean(
     overrides.review_degraded,
     parsed.review_degraded,
     review.review_degraded,
     reviewStatusEnvelope.degraded,
-    hasDegradation ? true : null
+    hasReviewDegradation ? true : null
   )
   const reviewStatus = {
     ...reviewStatusEnvelope,
     status: pickText(
       reviewStatusEnvelope.status,
       review.status,
-      degradation.stage,
+      lexicalOnly ? null : degradation.stage,
       reviewDegraded ? 'degraded' : 'completed'
     ) || 'completed',
     degraded: reviewDegraded,
-    reason: pickText(reviewStatusEnvelope.reason, degradation.reason)
+    reason: pickText(reviewStatusEnvelope.reason, lexicalOnly ? null : degradation.reason)
   }
   const score = {
     total_score: pickScore(

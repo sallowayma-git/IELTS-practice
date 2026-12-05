@@ -12,7 +12,7 @@ use uuid::Uuid;
 use ielts_domain::domain::{AttemptStatus, EvaluationStage, EvaluationStatus, WritingTaskType};
 use ielts_domain::dto::{
     EvaluationDegradation, WritingDiagnosisV4, WritingEvaluationV4, WritingFeedbackV4,
-    WritingScoreV4,
+    WritingLexicalV1, WritingScoreV4,
 };
 use ielts_domain::ErrorEnvelope;
 
@@ -112,6 +112,7 @@ pub struct PreparedEvaluation {
 
 /// Rubric generation recorded on each evaluation row.
 const RUBRIC_VERSION: &str = "rubric-v2";
+const LANGUAGE_FEEDBACK_VERSION: &str = "review-v2+lexical-v1";
 
 /// Provider abstraction: production plugs real HTTP/AI; tests use Fake/Deterministic.
 pub trait WritingProvider: Send + Sync {
@@ -255,6 +256,7 @@ pub fn start_evaluation(
         provider.diagnosis(),
         feedback,
         review_error,
+        None,
     )
 }
 
@@ -467,6 +469,7 @@ pub fn finish_evaluation(
     diagnosis: Option<WritingDiagnosisV4>,
     feedback: Option<WritingFeedbackV4>,
     review_error: Option<ProviderError>,
+    lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
     if let Some(session) = load_session(conn, &prepared.session_id)? {
         if session.cancel_requested && session.completed_at.is_some() {
@@ -486,6 +489,13 @@ pub fn finish_evaluation(
             });
         }
     }
+    if lexical.is_some() {
+        let prompt_version = format!("{}+{LANGUAGE_FEEDBACK_VERSION}", prepared.prompt_version);
+        conn.execute(
+            "UPDATE writing_evaluations SET prompt_version = ?1 WHERE id = ?2",
+            params![prompt_version, prepared.evaluation_id],
+        )?;
+    }
     let provider = PreparedProvider {
         score,
         diagnosis,
@@ -500,6 +510,7 @@ pub fn finish_evaluation(
         &prepared.essay,
         prepared.prompt.as_deref(),
         prepared.task_type,
+        lexical,
     )
 }
 
@@ -551,6 +562,7 @@ fn run_state_machine(
     essay: &str,
     prompt: Option<&str>,
     task_type: Option<WritingTaskType>,
+    lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
     let mut events = Vec::new();
     let mut revision = 1u32;
@@ -616,6 +628,13 @@ fn run_state_machine(
     let score = match provider.score(essay, prompt, task_type) {
         Ok(s) => s,
         Err(err) => {
+            match lexical {
+                Some(Ok(lexical)) => evaluation.lexical = Some(lexical),
+                Some(Err(error)) => {
+                    evaluation.degradation = Some(lexical_degradation(evaluation.stage, error));
+                }
+                None => {}
+            }
             return finalize_failed(conn, evaluation_id, session_id, evaluation, events, err);
         }
     };
@@ -677,6 +696,14 @@ fn run_state_machine(
         json!({ "message": "reviewing" }),
     )?);
 
+    let lexical_error = match lexical {
+        Some(Ok(lexical)) => {
+            evaluation.lexical = Some(lexical);
+            None
+        }
+        Some(Err(error)) => Some(error),
+        None => None,
+    };
     match provider.review(essay, &score) {
         Ok(feedback) => {
             evaluation.feedback = Some(feedback);
@@ -684,10 +711,14 @@ fn run_state_machine(
         Err(err) => {
             // Degrade: keep score, mark degraded
             evaluation.status = EvaluationStatus::Degraded;
+            let mut missing = vec!["feedback".into(), "sentences".into()];
+            if lexical_error.is_some() {
+                missing.push("lexical".into());
+            }
             evaluation.degradation = Some(EvaluationDegradation {
                 stage: EvaluationStage::Reviewing,
                 reason: err.message.clone(),
-                missing: vec!["feedback".into(), "sentences".into()],
+                missing,
             });
             revision += 1;
             save_checkpoint(
@@ -728,6 +759,9 @@ fn run_state_machine(
     // Finalizing
     evaluation.stage = EvaluationStage::Finalizing;
     evaluation.status = EvaluationStatus::Completed;
+    if let Some(error) = lexical_error {
+        evaluation.degradation = Some(lexical_degradation(evaluation.stage, error));
+    }
     revision += 1;
     save_checkpoint(
         conn,
@@ -746,6 +780,14 @@ fn run_state_machine(
     )?);
 
     finalize_completed(conn, evaluation_id, session_id, evaluation, events, false)
+}
+
+fn lexical_degradation(stage: EvaluationStage, error: ProviderError) -> EvaluationDegradation {
+    EvaluationDegradation {
+        stage,
+        reason: error.message,
+        missing: vec!["lexical".into()],
+    }
 }
 
 fn finalize_completed(
@@ -896,9 +938,16 @@ fn finalize_failed_in_transaction(
     ));
     let result_json = serde_json::to_string(&evaluation).unwrap_or_else(|_| "{}".into());
     let error_json = serde_json::to_string(evaluation.error.as_ref().unwrap()).unwrap();
+    let degradation = evaluation
+        .degradation
+        .as_ref()
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|error| DbError::Message(error.to_string()))?;
     conn.execute(
         "UPDATE writing_evaluations
          SET status = ?1, stage = ?2, result_json = ?3, error_json = ?4,
+             degradation_json = ?7,
              completed_at = ?5, updated_at = ?5
          WHERE id = ?6",
         params![
@@ -908,6 +957,7 @@ fn finalize_failed_in_transaction(
             error_json,
             now,
             evaluation_id,
+            degradation.as_ref().map(Value::to_string),
         ],
     )?;
     conn.execute(
@@ -931,7 +981,7 @@ fn finalize_failed_in_transaction(
             stage_str(evaluation.stage),
             evaluation.task_type.map(writing_task_type_str),
             None,
-            None,
+            degradation.as_ref(),
             error.as_ref(),
             session.provider_id.as_deref(),
             session.model.as_deref(),
