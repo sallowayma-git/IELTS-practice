@@ -527,6 +527,32 @@ async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() 
 }
 
 #[tokio::test]
+async fn a_phrase_overlapping_a_candidate_does_not_spend_a_model_addition() {
+    let mut prepared = long_essay();
+    prepared.essay = "Frundle quarn davryn splendorous. I prefer to stick to routines, stick to habits, and stick to plans.".into();
+    let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(lexical_json!({
+        "synonyms": [
+            lexical_synonym("Frundle", 1), lexical_synonym("quarn", 1),
+            lexical_synonym("davryn", 1), lexical_synonym("prefer to stick to", 1),
+            lexical_synonym("splendorous", 1)
+        ],
+        "upgrades": [],
+        "topics": []
+    }).to_string()));
+    let lexical = writing_lexical::analyze(&model, &prepared, None, &|| false)
+        .await
+        .unwrap()
+        .unwrap();
+    let requests = model.lexical_requests.lock().unwrap();
+    let candidate_line = requests[0].messages[1].content.lines()
+        .find(|line| line.starts_with("Candidates: "))
+        .unwrap();
+    assert!(candidate_line.contains("stick@1"), "{candidate_line}");
+    let terms: Vec<_> = lexical.synonyms.iter().map(|card| card.term.as_str()).collect();
+    assert_eq!(terms, ["Frundle", "quarn", "davryn", "prefer to stick to"]);
+}
+
+#[tokio::test]
 async fn task2_topic_bank_uses_linked_category_in_ai_and_deterministic_runs() {
     use ielts_domain::dto::{ChunkOrigin, LexicalSource, SaveDraftCommand, UpsertWritingTopicCommand};
     use ielts_domain::{Activity, AttemptMode};

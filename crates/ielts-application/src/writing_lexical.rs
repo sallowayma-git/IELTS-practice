@@ -436,7 +436,7 @@ pub(super) fn require_model_contribution(lexical: &WritingLexicalV1) -> Result<(
 }
 
 struct AnnotationBudget {
-    candidates: HashSet<(u32, u32)>,
+    candidates: Vec<(u32, u32)>,
     used: Vec<(u32, u32)>,
     additions: usize,
 }
@@ -451,7 +451,7 @@ impl AnnotationBudget {
     }
 
     fn claim(&mut self, range: (u32, u32)) -> bool {
-        let new_location = !self.candidates.contains(&range);
+        let new_location = !self.candidates.iter().any(|&candidate| overlaps(range, candidate));
         if (new_location && self.additions >= MODEL_ADDITIONS)
             || self.used.iter().any(|&used| overlaps(range, used))
         {
