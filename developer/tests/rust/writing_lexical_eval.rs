@@ -478,6 +478,30 @@ async fn upgrade_sentence_preserves_soft_wraps_abbreviations_and_repeated_source
 }
 
 #[tokio::test]
+async fn single_word_upgrades_survive_when_the_dictionary_is_unavailable() {
+    let mut prepared = long_essay();
+    prepared.essay = "A good policy fits our needs. A bad plan creates delays.".into();
+    let reply = lexical_json!({
+        "synonyms": [],
+        "upgrades": [lexical_upgrade("good", 1, "effective"), lexical_upgrade("bad", 1, "invented_target_xyz")],
+        "topics": []
+    }).to_string();
+    let dictionary = fake_dictionary();
+    for (dictionary, expected) in [
+        (None, &["effective", "invented_target_xyz"][..]),
+        (Some(&dictionary), &["effective"][..]),
+    ] {
+        let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(reply.clone()));
+        let lexical = writing_lexical::analyze(&model, &prepared, dictionary, &|| false)
+            .await
+            .unwrap()
+            .unwrap();
+        let targets: Vec<_> = lexical.upgrades.iter().map(|card| card.target.as_str()).collect();
+        assert_eq!(targets, expected);
+    }
+}
+
+#[tokio::test]
 async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() {
     let dictionary = fake_dictionary();
     for (task, synonyms, upgrades) in [

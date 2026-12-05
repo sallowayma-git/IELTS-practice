@@ -512,7 +512,11 @@ fn upgrade(
         return None;
     }
     if target.split_whitespace().count() == 1 {
-        dictionary?.get(target)?;
+        if let Some(dictionary) = dictionary {
+            dictionary.get(target)?;
+        } else {
+            tracing::debug!("bundled dictionary unavailable for single-word upgrade validation");
+        }
     }
     let (sentence, sentence_start) = containing_sentence(essay, start, end)?;
     Some(UpgradeEntry {
