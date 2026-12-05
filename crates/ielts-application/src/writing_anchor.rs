@@ -1,0 +1,109 @@
+//! Locate quoted writing feedback and vocabulary in the original essay.
+
+use std::{ops::Range, sync::LazyLock};
+
+use regex::{Regex, RegexBuilder};
+
+static EDGE_PUNCTUATION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\A[\p{P} ]+|[\p{P} ]+\z").expect("valid edge punctuation pattern")
+});
+
+/// Find a one-based occurrence and return a half-open UTF-16 range in the essay.
+///
+/// The exact normalized matches take priority. If there are too few, count
+/// the nonoverlapping Unicode case-insensitive matches from the beginning.
+pub fn locate(essay: &str, quote: &str, occurrence: usize) -> Option<(u32, u32)> {
+    let Some(index) = occurrence.checked_sub(1) else {
+        tracing::debug!("Writing anchor requires a positive occurrence");
+        return None;
+    };
+    let quote = NormalizedText::new(quote);
+    let needle = &quote.text[trimmed_range(&quote.text)];
+    if needle.is_empty() {
+        tracing::debug!("Writing anchor has no usable quote");
+        return None;
+    }
+
+    let essay = NormalizedText::new(essay);
+    let range = trimmed_range(&essay.text);
+    let haystack = &essay.text[range.clone()];
+    let found = haystack
+        .match_indices(needle)
+        .nth(index)
+        .map(|(start, matched)| start..start + matched.len())
+        .or_else(|| find_case_insensitive(haystack, needle, index))
+        .and_then(|matched| {
+            essay.original_range(range.start + matched.start..range.start + matched.end)
+        });
+    if found.is_none() {
+        tracing::debug!("Writing anchor could not be located");
+    }
+    found
+}
+
+fn find_case_insensitive(haystack: &str, needle: &str, index: usize) -> Option<Range<usize>> {
+    let pattern = RegexBuilder::new(&regex::escape(needle))
+        .case_insensitive(true)
+        .build()
+        .ok()?;
+    let matched = pattern.find_iter(haystack).nth(index)?;
+    Some(matched.range())
+}
+
+fn trimmed_range(text: &str) -> Range<usize> {
+    let mut range = 0..text.len();
+    for edge in EDGE_PUNCTUATION.find_iter(text) {
+        if edge.start() == 0 {
+            range.start = edge.end();
+        } else {
+            range.end = edge.start();
+        }
+    }
+    range
+}
+
+struct NormalizedText {
+    text: String,
+    // At each normalized UTF-8 byte boundary, the original UTF-16 offset.
+    // Searches only return character boundaries, never offsets within a scalar.
+    utf16_offsets: Vec<usize>,
+}
+
+impl NormalizedText {
+    fn new(original: &str) -> Self {
+        let mut text = String::with_capacity(original.len());
+        let mut utf16_offsets = vec![0];
+        let mut utf16_offset = 0;
+
+        for character in original.chars() {
+            utf16_offset += character.len_utf16();
+            let character = match character {
+                '\u{2018}'..='\u{201b}' => '\'',
+                '\u{201c}'..='\u{201f}' => '"',
+                character if character.is_whitespace() => ' ',
+                character => character,
+            };
+            if character == ' ' && text.ends_with(' ') {
+                // The normalized space still covers all the original whitespace.
+                utf16_offsets[text.len()] = utf16_offset;
+            } else {
+                text.push(character);
+                utf16_offsets.resize(text.len() + 1, utf16_offset);
+            }
+        }
+        Self {
+            text,
+            utf16_offsets,
+        }
+    }
+
+    fn original_range(&self, range: Range<usize>) -> Option<(u32, u32)> {
+        let start = u32::try_from(self.utf16_offsets[range.start]).ok()?;
+        let end = u32::try_from(self.utf16_offsets[range.end]).ok()?;
+        Some((start, end))
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../developer/tests/rust/writing_anchor.rs"]
+mod tests;
