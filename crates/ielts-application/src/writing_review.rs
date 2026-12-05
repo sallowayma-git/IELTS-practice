@@ -81,9 +81,9 @@ fn finalize_annotations(
     good.retain(|point| !retained.iter().any(|issue| overlaps(point, issue)));
     good.sort_by_key(|point| (point.start, point.end));
 
-    // The first bound protects the absolute cap, the second protects the
-    // ratio even when fewer issue annotations survived than requested.
-    let good_count = good.len().min(limit * 3 / 10).min(retained.len() * 3 / 7);
+    // Reserve up to two grounded strengths even when few issues survived.
+    let ratio_cap = (limit * 3 / 10).min(retained.len() * 3 / 7);
+    let good_count = good.len().min(ratio_cap.max(2)).min(limit);
     retained.truncate(limit - good_count);
     retained.extend(good.into_iter().take(good_count));
     retained.sort_by_key(|annotation| (annotation.start, annotation.end));

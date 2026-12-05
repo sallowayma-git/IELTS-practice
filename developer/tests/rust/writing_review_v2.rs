@@ -85,6 +85,36 @@ fn review_keeps_punctuation_and_spacing_edits_and_rejects_exact_noops() {
     }
 }
 
+#[test]
+fn review_keeps_grounded_strengths_with_few_issues_and_caps_dense_feedback() {
+    for (issues, goods, limit, expected_issues, expected_goods) in
+        [(0, 3, 8, 0, 2), (2, 3, 8, 2, 2), (30, 10, 25, 18, 7)]
+    {
+        let mut prepared = prepared_evaluation(None);
+        let mut annotations = Vec::new();
+        for index in 0..issues {
+            let quote = format!("Issue {index}.");
+            prepared.essay.push_str(&format!(" {quote}"));
+            annotations.push(review_issue(&quote, "tense", "error"));
+        }
+        for index in 0..goods {
+            let quote = format!("Strength {index}.");
+            prepared.essay.push_str(&format!(" {quote}"));
+            annotations.push(review_good(&quote));
+        }
+        let feedback = parse_review(&json!({"feedback": {"annotations": annotations}}).to_string())
+            .unwrap()
+            .into_feedback(&prepared, limit);
+        let good_count = feedback
+            .annotations
+            .iter()
+            .filter(|annotation| annotation.polarity == AnnotationPolarity::Good)
+            .count();
+        assert_eq!(good_count, expected_goods, "issues={issues}, goods={goods}");
+        assert_eq!(feedback.annotations.len() - good_count, expected_issues);
+    }
+}
+
 #[tokio::test]
 async fn review_v2_finalizes_task2_annotations_and_writes_only_modern_fields() {
     let mut prepared = prepared_evaluation(None);
@@ -210,9 +240,10 @@ async fn task1_review_requires_chart_facts_for_accuracy_and_honors_occurrence() 
                 AnnotationPolarity::Good
             );
         } else {
-            assert_eq!(feedback.annotations.len(), 2);
+            assert_eq!(feedback.annotations.len(), 3);
             assert_eq!(feedback.annotations[0].kind, WritingIssueKind::Other);
             assert_eq!(feedback.annotations[1].kind, WritingIssueKind::Overview);
+            assert_eq!(feedback.annotations[2].polarity, AnnotationPolarity::Good);
         }
     }
 }
