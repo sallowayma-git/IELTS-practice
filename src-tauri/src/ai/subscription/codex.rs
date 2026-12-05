@@ -75,7 +75,7 @@ impl SubscriptionPlugin for CodexPlugin {
     async fn begin_login(&self, method: LoginMethod) -> Result<LoginTicket> {
         match method {
             LoginMethod::Browser => self.begin_browser().await,
-            LoginMethod::DeviceCode => Err(login_failed("设备码登录暂不可用")),
+            LoginMethod::DeviceCode => self.begin_device().await,
         }
     }
 
@@ -515,6 +515,153 @@ pub(super) fn open_login_url(app: &tauri::AppHandle, raw: &str) -> Result<()> {
         .map_err(|_| login_failed("无法打开浏览器"))
 }
 
+const DEVICE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+const DEVICE_URL: &str = "https://auth.openai.com/codex/device";
+const DEVICE_REDIRECT: &str = "https://auth.openai.com/deviceauth/callback";
+
+struct DeviceFlow {
+    id: String,
+    user_code: String,
+    interval: Duration,
+}
+
+#[derive(Deserialize)]
+struct DeviceAuthorization {
+    authorization_code: String,
+    code_verifier: String,
+}
+
+enum DevicePollError {
+    Network,
+    Rejected,
+}
+
+impl CodexPlugin {
+    async fn begin_device(&self) -> Result<LoginTicket> {
+        let client = auth_client()?;
+        let flow = self.request_device_code(&client).await?;
+        let ticket = LoginTicket {
+            id: Uuid::new_v4().to_string(),
+            url: DEVICE_URL.into(),
+            user_code: Some(flow.user_code.clone()),
+            callback_blocked: None,
+            expires_at: chrono::Utc::now().timestamp() + DEVICE_TIMEOUT.as_secs() as i64,
+        };
+        let session = Arc::new(LoginSession::new(ticket.clone(), None));
+        self.remember(Arc::clone(&session))?;
+        let plugin = self.clone();
+        tokio::spawn(async move { plugin.run_device(session, client, flow).await });
+        Ok(ticket)
+    }
+
+    async fn request_device_code(&self, client: &Client) -> Result<DeviceFlow> {
+        let endpoint = format!("{}/api/accounts/deviceauth/usercode", self.auth_origin);
+        let response = client_headers(client.post(endpoint))
+            .json(&serde_json::json!({"client_id": CLIENT_ID}))
+            .send()
+            .await
+            .map_err(|_| login_failed("无法连接授权服务器"))?;
+        if response.status().as_u16() == 404 {
+            return Err(login_failed("当前不支持设备码，请改用浏览器登录"));
+        }
+        if !response.status().is_success() {
+            return Err(login_failed("授权服务器拒绝生成设备码"));
+        }
+        let payload: Value = response
+            .json()
+            .await
+            .map_err(|_| login_failed("设备码响应无效"))?;
+        let user_code = device_field(&payload, "user_code")
+            .or_else(|| device_field(&payload, "usercode"))
+            .ok_or_else(|| login_failed("授权服务器没有返回设备码"))?;
+        let id = device_field(&payload, "device_auth_id")
+            .ok_or_else(|| login_failed("设备码请求缺少标识"))?;
+        let raw_interval = &payload["interval"];
+        let interval = raw_interval
+            .as_u64()
+            .or_else(|| raw_interval.as_str()?.parse().ok())
+            .unwrap_or(5)
+            .clamp(1, DEVICE_TIMEOUT.as_secs());
+        Ok(DeviceFlow {
+            id,
+            user_code,
+            interval: Duration::from_secs(interval),
+        })
+    }
+
+    async fn run_device(&self, session: Arc<LoginSession>, client: Client, flow: DeviceFlow) {
+        let operation = async {
+            let authorization = self.wait_for_device(&client, &flow).await?;
+            session.claim().await?;
+            self.exchange(
+                authorization.authorization_code,
+                &authorization.code_verifier,
+                DEVICE_REDIRECT,
+            )
+            .await
+        };
+        let result = tokio::select! {
+            _ = session.canceled.notified() => return,
+            result = tokio::time::timeout(DEVICE_TIMEOUT, operation) => {
+                result.unwrap_or_else(|_| Err(login_failed("设备码登录已超时")))
+            }
+        };
+        let _ = self.complete_login(&session, result).await;
+    }
+
+    async fn wait_for_device(
+        &self,
+        client: &Client,
+        flow: &DeviceFlow,
+    ) -> Result<DeviceAuthorization> {
+        let mut consecutive_misses = 0;
+        loop {
+            tokio::time::sleep(flow.interval).await;
+            match self.poll_device(client, flow).await {
+                Ok(Some(reply)) => return Ok(reply),
+                Ok(None) => consecutive_misses = 0,
+                Err(DevicePollError::Rejected) => {
+                    return Err(login_failed("授权服务器拒绝了设备码登录"))
+                }
+                Err(DevicePollError::Network) => consecutive_misses += 1,
+            }
+            if consecutive_misses >= 5 {
+                return Err(login_failed("无法连接授权服务器"));
+            }
+        }
+    }
+
+    async fn poll_device(
+        &self,
+        client: &Client,
+        flow: &DeviceFlow,
+    ) -> std::result::Result<Option<DeviceAuthorization>, DevicePollError> {
+        let endpoint = format!("{}/api/accounts/deviceauth/token", self.auth_origin);
+        let response = client_headers(client.post(endpoint))
+            .json(&serde_json::json!({"device_auth_id": flow.id, "user_code": flow.user_code}))
+            .send()
+            .await
+            .map_err(|_| DevicePollError::Network)?;
+        match response.status().as_u16() {
+            403 | 404 => Ok(None),
+            200 => response
+                .json()
+                .await
+                .map(Some)
+                .map_err(|_| DevicePollError::Rejected),
+            502..=504 => Err(DevicePollError::Network),
+            _ => Err(DevicePollError::Rejected),
+        }
+    }
+}
+
+fn device_field(payload: &Value, field: &str) -> Option<String> {
+    payload[field]
+        .as_str()
+        .filter(|value| !value.is_empty() && value.len() <= 1024)
+        .map(str::to_owned)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -654,6 +801,88 @@ mod tests {
             plugin.poll_login(&ticket.id).await.unwrap(),
             LoginState::Done { .. }
         ));
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn device_code_waits_for_authorization_and_exchanges_the_result() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        let server = tokio::spawn(async move {
+            for (path, status, reply) in [
+                (
+                    "/api/accounts/deviceauth/usercode",
+                    200,
+                    json!({"usercode":"FIXTURE","device_auth_id":"device","interval":"1"}),
+                ),
+                (
+                    "/api/accounts/deviceauth/token",
+                    403,
+                    json!({"error":"pending"}),
+                ),
+                (
+                    "/api/accounts/deviceauth/token",
+                    200,
+                    json!({"authorization_code":"device-code","code_verifier":"device-verifier"}),
+                ),
+                ("/oauth/token", 200, fixture_tokens()),
+            ] {
+                let (mut stream, _) = http.accept().await.unwrap();
+                let request = http_request(&mut stream).await;
+                assert!(request.starts_with(&format!("POST {path} HTTP/1.1")));
+                if path == "/oauth/token" {
+                    assert!(request.contains(
+                        "redirect_uri=https%3A%2F%2Fauth.openai.com%2Fdeviceauth%2Fcallback"
+                    ));
+                    assert!(request.contains("code_verifier=device-verifier"));
+                }
+                send_json(&mut stream, status, reply).await;
+            }
+        });
+        let ticket = plugin.begin_login(LoginMethod::DeviceCode).await.unwrap();
+        assert_eq!(ticket.user_code.as_deref(), Some("FIXTURE"));
+        assert!(matches!(
+            plugin.poll_login(&ticket.id).await.unwrap(),
+            LoginState::Waiting
+        ));
+        tokio::time::timeout(Duration::from_secs(8), server)
+            .await
+            .unwrap()
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                if matches!(
+                    plugin.poll_login(&ticket.id).await.unwrap(),
+                    LoginState::Done { .. }
+                ) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn unavailable_device_code_points_to_browser_login() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = http.accept().await.unwrap();
+            http_request(&mut stream).await;
+            send_json(&mut stream, 404, json!({})).await;
+        });
+        let result = plugin.begin_login(LoginMethod::DeviceCode).await;
+        assert!(result.err().unwrap().message.contains("浏览器登录"));
         server.await.unwrap();
     }
 }
