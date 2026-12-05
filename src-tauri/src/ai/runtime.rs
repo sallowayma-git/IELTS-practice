@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 use super::wire::chat::{finish_reason_of, read_usage, token_usage, ChatAdapter, ChatUsage};
 use super::wire::ir::{CanonicalEvent, CanonicalRequest};
-use super::wire::WireAdapter;
+use super::wire::{adapter, StreamDecoder, WireAdapter};
 use super::context_window::{agent_input_tokens, budget_for, context_budget, Admission};
 
 /// Transport-layer retries (5xx / 429 / timeout / connect) inside ONE gateway
@@ -104,8 +104,8 @@ impl AiRuntime {
         api_key: String,
     ) -> Result<Self, ielts_db::DbError> {
         match config.protocol {
-            WireProtocol::OpenAiChat => {}
-            WireProtocol::OpenAiResponses | WireProtocol::AnthropicMessages => {
+            WireProtocol::OpenAiChat | WireProtocol::OpenAiResponses => {}
+            WireProtocol::AnthropicMessages => {
                 return Err(ielts_db::DbError::Validation("AI wire protocol is not available".into()));
             }
         }
@@ -397,7 +397,7 @@ impl LanguageModel for AiRuntime {
         // A refused request is still ledgered (with its error), as every plain
         // failure is; it is never sent.
         let admission = self.admit_completion(&mut request);
-        let body = completion_body(&self.config.model, &self.config.base_url, &request);
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
         let (admission, reply) = match admission {
             Ok(admission) => (admission, self.send_ledgered(self.send_completion(&body)).await),
             Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
@@ -417,7 +417,7 @@ impl LanguageModel for AiRuntime {
     // the failure for that trace and is not ledgered.
     async fn complete_with_trace(&self, mut request: CompletionRequest) -> Result<(CompletionResponse, u32), AgentModelFailure> {
         self.admit_completion(&mut request).map_err(AgentModelFailure::new)?;
-        let body = completion_body(&self.config.model, &self.config.base_url, &request);
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
         self.send_completion(&body).await.and_then(CompletionReply::into_result)
     }
 
@@ -427,7 +427,7 @@ impl LanguageModel for AiRuntime {
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<(CompletionResponse, u32), AgentModelFailure> {
         self.admit_completion(&mut request).map_err(AgentModelFailure::new)?;
-        let body = completion_body(&self.config.model, &self.config.base_url, &request);
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
         self.send_completion_streaming(&body, on_delta).await.and_then(CompletionReply::into_result)
     }
 }
@@ -441,7 +441,7 @@ impl AgentModel for AiRuntime {
         if admission.clamped.is_some_and(|limit| limit != request.max_tokens) {
             return Err(AgentModelFailure::new(ModelError::provider_context_exceeded("evidence request exceeds model window", 400)));
         }
-        let body = agent_request_body(&self.config.model, &self.config.base_url, &request);
+        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request));
         self.send_agent(&body).await.and_then(AgentReply::into_result).map(|reply| reply.response)
     }
     async fn respond(
@@ -449,7 +449,7 @@ impl AgentModel for AiRuntime {
         mut request: AgentModelRequest,
     ) -> Result<AgentModelResponse, AgentModelFailure> {
         let admission = self.admit_agent(&mut request);
-        let body = agent_request_body(&self.config.model, &self.config.base_url, &request);
+        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request));
         let (admission, result) = match admission {
             Ok(admission) => (admission, self.send_ledgered(self.send_agent(&body)).await),
             Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
@@ -466,7 +466,7 @@ impl AiRuntime {
     /// exactly like `complete`.
     pub(crate) async fn complete_partial(&self, mut request: CompletionRequest) -> Result<PartialCompletion, ModelError> {
         let admission = self.admit_completion(&mut request);
-        let body = completion_body(&self.config.model, &self.config.base_url, &request);
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
         let (admission, reply) = match admission {
             Ok(admission) => (admission, self.send_ledgered(self.send_completion(&body)).await),
             Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
@@ -586,7 +586,14 @@ fn is_truncated(finish_reason: Option<&str>) -> bool {
 }
 
 impl AiRuntime {
+    fn build_body(&self, request: CanonicalRequest) -> Value {
+        adapter(self.config.protocol).build(&request, &self.config.base_url)
+    }
+
     async fn send_completion(&self, body: &Value) -> Result<CompletionReply, AgentModelFailure> {
+        if self.config.protocol != WireProtocol::OpenAiChat {
+            return self.post_wire(body).await?.into_completion(&self.config.model);
+        }
         let (envelope, latency_ms, retry_count, header_request_id): (ChatResponse, _, _, _) = self
             .post_chat_completion(body, "AI response envelope invalid")
             .await
@@ -629,6 +636,9 @@ impl AiRuntime {
     }
 
     async fn send_agent(&self, body: &Value) -> Result<AgentReply, AgentModelFailure> {
+        if self.config.protocol != WireProtocol::OpenAiChat {
+            return self.post_wire(body).await?.into_agent(&self.config.model);
+        }
         let (envelope, latency_ms, retry_count, header_request_id): (AgentChatResponse, _, _, _) =
             self.post_chat_completion(body, "AI agent response envelope invalid")
                 .await
@@ -695,7 +705,7 @@ impl AiRuntime {
         body: &Value,
         started: Instant,
     ) -> Result<(reqwest::Response, u32), Rejected> {
-        let endpoint = ChatAdapter.endpoint(&self.config.base_url);
+        let endpoint = adapter(self.config.protocol).endpoint(&self.config.base_url);
         for attempt in 0..=self.transport_retries {
             let may_retry = attempt < self.transport_retries && started.elapsed() < self.config.timeout;
             let response = self
@@ -1104,10 +1114,12 @@ struct WireFunctionCall {
     arguments: String,
 }
 
+#[cfg(test)]
 fn completion_body(model: &str, base_url: &str, request: &CompletionRequest) -> Value {
     ChatAdapter.build(&CanonicalRequest::completion(model, request), base_url)
 }
 
+#[cfg(test)]
 fn agent_request_body(model: &str, base_url: &str, request: &AgentModelRequest) -> Value {
     ChatAdapter.build(&CanonicalRequest::agent(model, request), base_url)
 }
@@ -1177,9 +1189,9 @@ impl AiRuntime {
             return self.plain_as_one_delta(body, on_delta).await;
         }
         let mut streamed = body.clone();
-        ChatAdapter.enable_stream(&mut streamed);
+        adapter(self.config.protocol).enable_stream(&mut streamed);
         let started = Instant::now();
-        let (mut response, retry_count) = match self.post_streaming(&streamed).await {
+        let (response, retry_count) = match self.post_streaming(&streamed).await {
             Ok(Some(open)) => open,
             Ok(None) => {
                 STREAM_REFUSALS
@@ -1190,6 +1202,10 @@ impl AiRuntime {
             }
             Err(failure) => return Err(failure.into_trace()),
         };
+        if self.config.protocol != WireProtocol::OpenAiChat {
+            return self.read_wire(response, started, retry_count, on_delta).await?
+                .into_completion(&self.config.model);
+        }
         let header_request_id = provider_request_id_from_headers(response.headers());
         let fail = |error: ModelError| {
             ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, header_request_id.clone())
@@ -1208,39 +1224,13 @@ impl AiRuntime {
             }
             return Ok(reply);
         }
-        let mut fold = StreamFold::for_endpoint(
-            &self.config.base_url,
-            response.url(),
-            &self.config.model,
-        );
-        loop {
-            match response.chunk().await {
-                Ok(Some(bytes)) => {
-                    if let Err(message) = fold.push(&bytes, on_delta) {
-                        let error = stream_error(message, false);
-                        return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
-                    }
-                }
-                Ok(None) => break,
-                Err(error) => {
-                    let retryable = error.is_timeout();
-                    let error = stream_error(format!("AI stream failed: {error}"), retryable);
-                    return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
-                }
-            }
-            if fold.done {
-                break;
-            }
-        }
-        if let Err(message) = fold.finish(on_delta) {
-            let error = stream_error(message, false);
-            return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
-        }
+        let fold = StreamFold::for_endpoint(&self.config.base_url, response.url(), &self.config.model);
+        let fold = read_sse(response, fold, on_delta, started, retry_count, &header_request_id).await?;
         fold.into_reply(&self.config.model, elapsed_ms(started), retry_count, header_request_id)
     }
 
     fn stream_refusal_key(&self) -> String {
-        format!("{}|{}", self.config.base_url.trim_end_matches('/'), self.config.model)
+        format!("{:?}|{}|{}", self.config.protocol, self.config.base_url.trim_end_matches('/'), self.config.model)
     }
 
     /// Whether this endpoint refused streaming within [`STREAM_REFUSAL_TTL`].
@@ -1279,6 +1269,121 @@ impl AiRuntime {
             Err(rejected) => Err(rejected.failure),
         }
     }
+}
+
+impl AiRuntime {
+    async fn post_wire(&self, body: &Value) -> Result<WireReply, AgentModelFailure> {
+        let started = Instant::now();
+        let (response, retry_count) = self.send_with_retries(body, started).await
+            .map_err(|rejected| rejected.failure.into_trace())?;
+        self.read_wire(response, started, retry_count, &mut |_: &str| {}).await
+    }
+
+    async fn read_wire(
+        &self,
+        response: reqwest::Response,
+        started: Instant,
+        retry_count: u32,
+        on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<WireReply, AgentModelFailure> {
+        let adapter = adapter(self.config.protocol);
+        let header_id = provider_request_id_from_headers(response.headers());
+        let fold = if is_event_stream(&response) {
+            let fold = StreamFold { decoder: Some(adapter.decoder()), ..StreamFold::new() };
+            read_sse(response, fold, on_delta, started, retry_count, &header_id).await?
+        } else {
+            let value: Value = response.json().await.map_err(|_| {
+                ChatCompletionFailure::new(
+                    invalid_response("AI response envelope invalid"),
+                    elapsed_ms(started),
+                    retry_count,
+                    header_id.clone(),
+                ).into_trace()
+            })?;
+            let mut fold = StreamFold::buffered();
+            let failure = |message| {
+                fold.failure(invalid_response(message), elapsed_ms(started), retry_count, header_id.clone())
+            };
+            let events = adapter.decode_json(&value).map_err(failure)?;
+            for event in events {
+                fold.apply_event(event, on_delta).map_err(|message| {
+                    fold.failure(invalid_response(message), elapsed_ms(started), retry_count, header_id.clone())
+                })?;
+            }
+            fold.finish(on_delta).map_err(|message| {
+                fold.failure(invalid_response(message), elapsed_ms(started), retry_count, header_id.clone())
+            })?;
+            fold
+        };
+        Ok(WireReply { fold, started, retry_count, header_id })
+    }
+}
+
+struct WireReply {
+    fold: StreamFold,
+    started: Instant,
+    retry_count: u32,
+    header_id: Option<String>,
+}
+
+impl WireReply {
+    fn into_completion(self, model: &str) -> Result<CompletionReply, AgentModelFailure> {
+        self.fold.into_reply(model, elapsed_ms(self.started), self.retry_count, self.header_id)
+    }
+
+    fn into_agent(self, fallback_model: &str) -> Result<AgentReply, AgentModelFailure> {
+        let latency_ms = elapsed_ms(self.started);
+        let fold = self.fold;
+        if !fold.done && fold.finish_reason.is_none() {
+            return Err(fold.failure(stream_error("AI stream ended before the reply completed", true),
+                latency_ms, self.retry_count, self.header_id));
+        }
+        let response = AgentModelResponse {
+            content: fold.content.as_deref().map(strip_inline_reasoning).filter(|text| !text.is_empty()),
+            tool_calls: fold.tool_calls,
+            model: fold.model.unwrap_or_else(|| fallback_model.into()),
+            latency_ms,
+            usage: fold.usage,
+            provider_request_id: prefer_provider_request_id(self.header_id, fold.id),
+            retry_count: self.retry_count,
+            reasoning: None,
+        };
+        Ok(AgentReply { response, finish_reason: fold.finish_reason })
+    }
+}
+
+async fn read_sse(
+    mut response: reqwest::Response,
+    mut fold: StreamFold,
+    on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    started: Instant,
+    retry_count: u32,
+    header_request_id: &Option<String>,
+) -> Result<StreamFold, AgentModelFailure> {
+    loop {
+        match response.chunk().await {
+            Ok(Some(bytes)) => {
+                if let Err(message) = fold.push(&bytes, on_delta) {
+                    let error = stream_error(message, false);
+                    return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
+                }
+            }
+            Ok(None) => break,
+            Err(error) => {
+                let retryable = error.is_timeout();
+                let error = stream_error(format!("AI stream failed: {error}"), retryable);
+                return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
+            }
+        }
+        if fold.done {
+            break;
+        }
+    }
+    if let Err(message) = fold.finish(on_delta) {
+        let error = stream_error(message, false);
+        return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
+    }
+    Ok(fold)
 }
 
 /// Whether a failed streamed request means "this endpoint does not stream":
@@ -1323,6 +1428,8 @@ const MAX_REASONING_TAG_LEN: usize = 10;
 /// are never read. Lines end in LF, CRLF or a bare CR.
 #[derive(Default)]
 struct StreamFold {
+    decoder: Option<Box<dyn StreamDecoder>>,
+    tool_calls: Vec<AgentToolCall>,
     /// Bytes of the line being read (UTF-8 is decoded once the line is whole).
     line: Vec<u8>,
     /// The last line ended on a CR, so an LF right after it is the same break.
@@ -1532,7 +1639,9 @@ impl StreamFold {
         }
         let data = std::mem::take(&mut self.data).join("\n");
         self.data_bytes = 0;
-        for event in ChatAdapter.decode_sse(event.as_deref(), &data)? {
+        let decoded = self.decoder.get_or_insert_with(|| ChatAdapter.decoder())
+            .decode_sse(event.as_deref(), &data)?;
+        for event in decoded {
             self.apply_event(event, on_delta)?;
         }
         Ok(())
@@ -1553,6 +1662,7 @@ impl StreamFold {
                 self.id = self.id.take().or(id);
             }
             CanonicalEvent::TextDelta(text) => self.append_content(&text, on_delta)?,
+            CanonicalEvent::ToolCall(call) => self.tool_calls.push(call),
             CanonicalEvent::Usage(usage) => self.usage = Some(usage),
             CanonicalEvent::Finish(reason) => self.finish_reason = Some(reason),
             CanonicalEvent::Done => self.done = true,

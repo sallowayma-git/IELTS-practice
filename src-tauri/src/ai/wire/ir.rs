@@ -39,12 +39,25 @@ pub(in crate::ai) enum CanonicalEvent {
         id: Option<String>,
     },
     TextDelta(String),
+    ToolCall(AgentToolCall),
     Usage(TokenUsage),
     Finish(String),
     Done,
 }
 
 impl CanonicalRequest {
+    pub fn system(&self) -> Option<String> {
+        let system = self
+            .messages
+            .iter()
+            .filter_map(|message| match message {
+                Message::Text { role, content } if role == "system" => Some(content.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        (!system.is_empty()).then(|| system.join("\n\n"))
+    }
+
     pub fn completion(model: &str, request: &CompletionRequest) -> Self {
         Self {
             model: model.into(),

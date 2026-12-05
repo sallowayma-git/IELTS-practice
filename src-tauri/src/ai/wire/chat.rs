@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
-use super::WireAdapter;
+use super::{StreamDecoder, WireAdapter};
 use crate::ai::runtime::extract_provider_error_detail;
 
 pub(in crate::ai) struct ChatAdapter;
@@ -60,7 +60,17 @@ impl WireAdapter for ChatAdapter {
         body["stream_options"] = json!({"include_usage": true});
     }
 
-    fn decode_sse(&self, event: Option<&str>, data: &str) -> Result<Vec<CanonicalEvent>, String> {
+    fn decoder(&self) -> Box<dyn StreamDecoder> {
+        Box::new(Self)
+    }
+}
+
+impl StreamDecoder for ChatAdapter {
+    fn decode_sse(
+        &mut self,
+        event: Option<&str>,
+        data: &str,
+    ) -> Result<Vec<CanonicalEvent>, String> {
         if event == Some("error") {
             return Err(stream_failure(data));
         }
@@ -101,11 +111,15 @@ impl WireAdapter for ChatAdapter {
     }
 }
 
-fn stream_failure(data: &str) -> String {
+pub(super) fn stream_failure(data: &str) -> String {
     match extract_provider_error_detail(data) {
         Some(detail) => format!("AI provider stream failed: {detail}"),
         None => "AI provider stream failed".to_owned(),
     }
+}
+
+pub(super) fn read_string(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
 pub(in crate::ai) fn read_usage(value: &Value) -> Option<TokenUsage> {

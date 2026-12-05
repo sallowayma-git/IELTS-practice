@@ -1,0 +1,338 @@
+// Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
+
+use ielts_application::{AgentToolCall, TokenUsage};
+use serde_json::{json, Value};
+
+use super::chat::{output_floor, read_string, stream_failure};
+use super::ir::{CanonicalEvent, CanonicalRequest, Message};
+use super::{StreamDecoder, WireAdapter};
+
+pub(in crate::ai) struct ResponsesAdapter;
+
+impl WireAdapter for ResponsesAdapter {
+    fn endpoint(&self, base_url: &str) -> String {
+        format!("{}/responses", base_url.trim_end_matches('/'))
+    }
+
+    fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
+        let mut body = json!({
+            "model": request.model,
+            "input": input_messages(&request.messages),
+            "store": false,
+        });
+        if let Some(system) = request.system() {
+            body["instructions"] = json!(system);
+        }
+        if !request.tools.is_empty() {
+            body["tools"] = json!(request
+                .tools
+                .iter()
+                .map(|tool| json!({
+                    "type": "function",
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": tool.parameters,
+                }))
+                .collect::<Vec<_>>());
+        }
+        if request.json_output {
+            body["text"] = json!({"format": {"type": "json_object"}});
+        }
+        let floor = output_floor(&request.model);
+        body["max_output_tokens"] = json!(request.max_output_tokens.max(16).max(floor));
+        if floor == 0 {
+            body["temperature"] = json!(request.temperature);
+        }
+        if let Some(key) = &request.cache_key {
+            body["prompt_cache_key"] = json!(key);
+        }
+        if request.stream {
+            self.enable_stream(&mut body);
+        }
+        body
+    }
+
+    fn decode_json(&self, body: &Value) -> Result<Vec<CanonicalEvent>, String> {
+        if body.get("error").is_some_and(|error| !error.is_null()) || body["status"] == "failed" {
+            return Err(stream_failure(&body.to_string()));
+        }
+        let Some(items) = body.get("output").and_then(Value::as_array) else {
+            return Err("AI Responses envelope has no output array".into());
+        };
+        let mut events = vec![metadata(body)];
+        for item in items {
+            match item["type"].as_str() {
+                Some("message") => events.extend(message_events(item)),
+                Some("function_call") => events.push(tool_call(item)?),
+                _ => {}
+            }
+        }
+        events.extend(finish_events(body));
+        events.push(CanonicalEvent::Done);
+        Ok(events)
+    }
+
+    fn decoder(&self) -> Box<dyn StreamDecoder> {
+        Box::new(Self)
+    }
+}
+
+impl StreamDecoder for ResponsesAdapter {
+    fn decode_sse(
+        &mut self,
+        event: Option<&str>,
+        data: &str,
+    ) -> Result<Vec<CanonicalEvent>, String> {
+        if data.trim() == "[DONE]" {
+            return Ok(vec![CanonicalEvent::Done]);
+        }
+        let value: Value =
+            serde_json::from_str(data).map_err(|_| "AI stream chunk invalid".to_owned())?;
+        let kind = value["type"].as_str().or(event);
+        match kind {
+            Some("response.created" | "response.in_progress") => {
+                Ok(vec![metadata(&value["response"])])
+            }
+            Some("response.output_text.delta") => Ok(read_string(&value, "delta")
+                .map(CanonicalEvent::TextDelta)
+                .into_iter()
+                .collect()),
+            Some("response.output_item.done") if value["item"]["type"] == "function_call" => {
+                Ok(vec![tool_call(&value["item"])?])
+            }
+            Some("response.completed" | "response.incomplete") => {
+                let response = &value["response"];
+                let mut events = vec![metadata(response)];
+                events.extend(finish_events(response));
+                events.push(CanonicalEvent::Done);
+                Ok(events)
+            }
+            Some("error" | "response.failed") => Err(stream_failure(data)),
+            _ => Ok(Vec::new()),
+        }
+    }
+}
+
+fn input_messages(messages: &[Message]) -> Vec<Value> {
+    let mut items = Vec::new();
+    for message in messages {
+        match message {
+            Message::Text { role, content } if role != "system" => {
+                items.push(text_message(role, content));
+            }
+            Message::Assistant {
+                content,
+                tool_calls,
+                ..
+            } => {
+                items.extend(content.as_ref().map(|text| text_message("assistant", text)));
+                items.extend(tool_calls.iter().map(|call| {
+                    json!({
+                        "type": "function_call",
+                        "call_id": call.id,
+                        "name": call.name,
+                        "arguments": call.arguments_json,
+                    })
+                }));
+            }
+            Message::ToolResult { id, content, .. } => items.push(json!({
+                "type": "function_call_output",
+                "call_id": id,
+                "output": content,
+            })),
+            Message::Text { .. } => {}
+        }
+    }
+    items
+}
+
+fn text_message(role: &str, text: &str) -> Value {
+    let kind = if role == "assistant" {
+        "output_text"
+    } else {
+        "input_text"
+    };
+    json!({"type": "message", "role": role, "content": [{"type": kind, "text": text}]})
+}
+
+fn tool_call(item: &Value) -> Result<CanonicalEvent, String> {
+    let call = (|| {
+        Some(AgentToolCall {
+            id: read_string(item, "call_id")?,
+            name: read_string(item, "name")?,
+            arguments_json: read_string(item, "arguments")?,
+        })
+    })();
+    call.map(CanonicalEvent::ToolCall)
+        .ok_or_else(|| "AI Responses tool call is incomplete".into())
+}
+
+fn message_events(item: &Value) -> impl Iterator<Item = CanonicalEvent> + '_ {
+    item["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|part| part["type"] == "output_text")
+        .filter_map(|part| read_string(part, "text").map(CanonicalEvent::TextDelta))
+}
+
+fn metadata(response: &Value) -> CanonicalEvent {
+    CanonicalEvent::Metadata {
+        id: read_string(response, "id"),
+        model: read_string(response, "model"),
+    }
+}
+
+fn finish_events(response: &Value) -> impl Iterator<Item = CanonicalEvent> {
+    let reason = match response
+        .pointer("/incomplete_details/reason")
+        .and_then(Value::as_str)
+    {
+        Some("max_output_tokens") => "length",
+        Some(reason) => reason,
+        None => "stop",
+    };
+    let usage = response
+        .get("usage")
+        .filter(|usage| usage.is_object())
+        .map(|usage| TokenUsage {
+            input_tokens: usage["input_tokens"].as_u64().unwrap_or_default(),
+            output_tokens: usage["output_tokens"].as_u64().unwrap_or_default(),
+            cached_input_tokens: usage
+                .pointer("/input_tokens_details/cached_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            reasoning_tokens: usage
+                .pointer("/output_tokens_details/reasoning_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+        });
+    usage
+        .map(CanonicalEvent::Usage)
+        .into_iter()
+        .chain([CanonicalEvent::Finish(reason.into())])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ielts_application::{
+        AgentMessage, AgentModelRequest, AgentToolDefinition, ChatMessage, CompletionRequest,
+    };
+
+    #[test]
+    fn responses_builds_text_tool_pairs_and_json_mode() {
+        let messages = vec![
+            AgentMessage::System {
+                content: "instructions".into(),
+            },
+            AgentMessage::User {
+                content: "user text".into(),
+            },
+            AgentMessage::Assistant {
+                content: Some("assistant text".into()),
+                tool_calls: vec![AgentToolCall {
+                    id: "call_1".into(),
+                    name: "find".into(),
+                    arguments_json: "{}".into(),
+                }],
+                reasoning: None,
+            },
+            AgentMessage::ToolResult {
+                tool_call_id: "call_1".into(),
+                content: "result".into(),
+                is_error: false,
+            },
+        ];
+        let request = AgentModelRequest {
+            messages,
+            tools: vec![AgentToolDefinition {
+                name: "find".into(),
+                description: "Find".into(),
+                parameters: json!({"type": "object"}),
+            }],
+            temperature: 0.0,
+            max_tokens: 500,
+            cache_key: Some("session".into()),
+        };
+        let body = ResponsesAdapter.build(&CanonicalRequest::agent("gpt-4o", &request), "");
+        assert_eq!(body["instructions"], "instructions");
+        assert_eq!(body["input"][0]["content"][0]["type"], "input_text");
+        assert_eq!(body["input"][1]["content"][0]["type"], "output_text");
+        assert_eq!(
+            body["input"][2],
+            json!({"type":"function_call","call_id":"call_1","name":"find","arguments":"{}"})
+        );
+        assert_eq!(
+            body["input"][3],
+            json!({"type":"function_call_output","call_id":"call_1","output":"result"})
+        );
+        assert_eq!(body["tools"][0]["name"], "find");
+        assert_eq!(body["prompt_cache_key"], "session");
+        assert_eq!(body["max_output_tokens"], 500);
+        assert_eq!(body["store"], false);
+
+        let request = CompletionRequest {
+            messages: vec![ChatMessage::new("user", "Write JSON")],
+            temperature: 0.2,
+            max_tokens: 16,
+            cache_key: None,
+        };
+        let body = ResponsesAdapter.build(&CanonicalRequest::completion("o3", &request), "");
+        assert_eq!(body["text"]["format"]["type"], "json_object");
+        assert_eq!(body["max_output_tokens"], 1_024);
+        assert!(body.get("temperature").is_none());
+    }
+
+    #[test]
+    fn responses_sse_decodes_text_tool_usage_and_error() {
+        let mut decoder = ResponsesAdapter;
+        let text = decoder
+            .decode_sse(
+                None,
+                r#"{"type":"response.output_text.delta","delta":"hello"}"#,
+            )
+            .unwrap();
+        assert!(matches!(&text[..], [CanonicalEvent::TextDelta(value)] if value == "hello"));
+        let tool = decoder.decode_sse(None, r#"{"type":"response.output_item.done","item":{"type":"function_call","id":"item","call_id":"call","name":"find","arguments":"{}"}}"#).unwrap();
+        assert!(matches!(&tool[..], [CanonicalEvent::ToolCall(call)] if call.id == "call"));
+        let end = decoder.decode_sse(None, r#"{"type":"response.completed","response":{"model":"model","usage":{"input_tokens":10,"output_tokens":4,"input_tokens_details":{"cached_tokens":9},"output_tokens_details":{"reasoning_tokens":2}}}}"#).unwrap();
+        assert!(matches!(
+            &end[..],
+            [
+                CanonicalEvent::Metadata { .. },
+                CanonicalEvent::Usage(TokenUsage {
+                    input_tokens: 10,
+                    output_tokens: 4,
+                    cached_input_tokens: 9,
+                    reasoning_tokens: 2
+                }),
+                CanonicalEvent::Finish(_),
+                CanonicalEvent::Done,
+            ]
+        ));
+        let error = decoder.decode_sse(
+            None,
+            r#"{"type":"response.failed","error":{"message":"fixture error"}}"#,
+        );
+        assert!(error.err().unwrap().contains("fixture error"));
+    }
+
+    #[test]
+    fn responses_json_reads_only_answer_blocks_and_marks_truncation() {
+        let output = json!({
+            "output": [{
+                "type": "message",
+                "content": [{"type": "reasoning", "text": "hidden"}, {"type": "output_text", "text": "answer"}],
+            }],
+            "incomplete_details": {"reason": "max_output_tokens"}
+        });
+        let events = ResponsesAdapter.decode_json(&output).unwrap();
+        assert!(matches!(&events[..], [
+            CanonicalEvent::Metadata { .. },
+            CanonicalEvent::TextDelta(text),
+            CanonicalEvent::Finish(reason),
+            CanonicalEvent::Done,
+        ] if text == "answer" && reason == "length"));
+    }
+}
