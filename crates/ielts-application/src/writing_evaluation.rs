@@ -1973,6 +1973,7 @@ mod tests {
                 score,
                 diagnosis: None,
                 feedback,
+                lexical: None,
                 degradation: None,
                 error: None,
             },

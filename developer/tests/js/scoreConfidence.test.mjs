@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict'
 import {
   buildEvaluationView,
-  describeScoreConfidence
+  describeScoreConfidence,
+  resolveEvaluationConsumption
 } from '../../../apps/writing-vue/src/utils/evaluation-result.js'
 
 const bands = (overall) => ({ overall, taskResponse: overall, coherence: overall, lexical: overall, grammar: overall })
@@ -30,5 +31,22 @@ assert.doesNotMatch(singleNote, /分歧/)
 
 assert.equal(confidenceOf(undefined), null)
 assert.equal(describeScoreConfidence(null), '')
+
+const v5Empty = resolveEvaluationConsumption({ schemaVersion: 5, status: 'queued' })
+assert.equal(v5Empty.contract_version, 'v5')
+const v5Feedback = {
+  schemaVersion: 5,
+  feedback: { strengths: 'Clear comparison.', overall: 'Older summary.' }
+}
+assert.equal(resolveEvaluationConsumption(v5Feedback).feedback, 'Clear comparison.')
+assert.equal(
+  resolveEvaluationConsumption(v5Feedback, { overall_feedback: 'Explicit summary.' }).feedback,
+  'Explicit summary.'
+)
+const legacyFeedback = resolveEvaluationConsumption({
+  schemaVersion: 4,
+  feedback: { overall: 'Clear main trend.', sentences: [{ sentence: 'The rate rise.', kind: 'grammar' }] }
+})
+assert.equal(legacyFeedback.feedback, 'Clear main trend.')
 
 console.log('scoreConfidence: ok')

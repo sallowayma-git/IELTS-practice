@@ -200,7 +200,7 @@ impl WritingProvider for DeterministicProvider {
                     kind: Some("observation".into()),
                 }]
             },
-            rewrites: vec![],
+            ..WritingFeedbackV4::default()
         })
     }
 }
@@ -1554,6 +1554,7 @@ fn empty_eval(id: String, status: EvaluationStatus, stage: EvaluationStage) -> W
         score: None,
         diagnosis: None,
         feedback: None,
+        lexical: None,
         degradation: None,
         error: None,
     }

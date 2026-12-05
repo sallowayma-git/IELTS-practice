@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 
+use super::writing_feedback::{CriterionAdvice, WritingAnnotation, WritingLexicalV1};
 use crate::domain::{EvaluationStage, EvaluationStatus, WritingTaskType};
 
 #[cfg(feature = "ts-export")]
 use ts_rs::TS;
 
-/// Canonical writing evaluation result (v4). No legacy aliases allowed on write.
+/// Canonical writing evaluation result, named for the original v4 contract.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -30,13 +31,15 @@ pub struct WritingEvaluationV4 {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub feedback: Option<WritingFeedbackV4>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lexical: Option<WritingLexicalV1>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub degradation: Option<EvaluationDegradation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<crate::error::ErrorEnvelope>,
 }
 
 impl WritingEvaluationV4 {
-    pub const SCHEMA_VERSION: u32 = 4;
+    pub const SCHEMA_VERSION: u32 = 5;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -90,7 +93,7 @@ pub struct WritingScoreConfidenceV4 {
     pub high: WritingScoreV4,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "ts-export",
@@ -99,14 +102,25 @@ pub struct WritingScoreConfidenceV4 {
 )]
 pub struct WritingFeedbackV4 {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub overall: Option<String>,
+    pub strengths: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
     #[serde(default)]
     pub plan: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub practice: Option<String>,
+    #[serde(default, skip_serializing_if = "CriterionAdvice::is_empty")]
+    pub criteria: CriterionAdvice,
     #[serde(default)]
     pub paragraphs: Vec<ParagraphFeedback>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub annotations: Vec<WritingAnnotation>,
+    // Keep populated legacy fields on the wire so the UI can read stored rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overall: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sentences: Vec<SentenceFeedback>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rewrites: Vec<String>,
 }
 
@@ -185,3 +199,7 @@ pub struct WritingEvaluationRecord {
     pub completed_at: Option<String>,
     pub updated_at: String,
 }
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/writing_feedback_dto.rs"]
+mod tests;
