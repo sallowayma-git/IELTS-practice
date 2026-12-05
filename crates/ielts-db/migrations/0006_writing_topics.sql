@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS writing_topics (
   task_type TEXT NOT NULL CHECK (task_type IN ('task1', 'task2')),
   title_json TEXT NOT NULL,
   image_path TEXT,
+  chart_facts TEXT,
   is_official INTEGER NOT NULL DEFAULT 0 CHECK (is_official IN (0, 1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,

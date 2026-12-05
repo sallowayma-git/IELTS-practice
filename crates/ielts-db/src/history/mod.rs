@@ -263,7 +263,11 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
 }
 
 const HISTORY_RECORDS_SOURCE: &str = "(
- SELECT a.* FROM attempts a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
+ SELECT a.id, a.activity, a.asset_id, a.mode, a.suite_id, a.status, a.started_at,
+   a.submitted_at, a.completed_at, a.duration_ms, a.score_value, a.score_scale,
+   a.correct_count, a.question_count, a.title_snapshot, a.prompt_snapshot,
+   a.content_text, a.schema_version, a.task_type
+ FROM attempts a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
  UNION ALL
  SELECT s.id, 'reading', NULL, 'suite', s.id, s.status, s.created_at,
    COALESCE(s.completed_at,s.updated_at), s.completed_at,
@@ -272,7 +276,7 @@ const HISTORY_RECORDS_SOURCE: &str = "(
    'ratio', CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.correct_count) END,
    CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.question_count) END,
    '阅读套题 · ' || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT title FROM reading_suite_items WHERE suite_id=s.id ORDER BY item_index)),s.id),
-   NULL, NULL, 1, s.created_at, s.updated_at, NULL, NULL
+   NULL, NULL, 1, NULL
  FROM reading_suites s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
  GROUP BY s.id
 )";
@@ -280,10 +284,24 @@ const HISTORY_RECORDS_SOURCE: &str = "(
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
     let attempt = load_attempt(conn, attempt_id)?;
     let summary = history_item_from_attempt(&attempt);
-    let evaluation = if attempt.activity == Activity::Writing {
-        load_evaluation(conn, attempt_id)?
+    let (evaluation, evaluation_provider) = if attempt.activity == Activity::Writing {
+        crate::writing::load_evaluation_with_provider(conn, attempt_id)?
     } else {
-        None
+        (None, None)
+    };
+    let task_type = attempt
+        .task_type
+        .or_else(|| evaluation.as_ref().and_then(|result| result.task_type));
+    let (chart_facts, chart_image) = if attempt.activity == Activity::Writing
+        && task_type == Some(WritingTaskType::Task1)
+    {
+        conn.query_row(
+            "SELECT chart_facts_snapshot, chart_image_snapshot FROM attempts WHERE id = ?1",
+            [attempt_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?
+    } else {
+        (None, None)
     };
     let (analysis_signals, single_attempt_analysis) =
         crate::reading::analysis::analyze_reading_attempt(&attempt).unzip();
@@ -291,6 +309,9 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
         summary,
         attempt,
         evaluation,
+        evaluation_provider,
+        chart_facts,
+        chart_image,
         analysis_signals,
         single_attempt_analysis,
     })
@@ -1078,13 +1099,6 @@ pub(crate) fn load_attempt(conn: &Connection, id: &str) -> DbResult<AttemptRecor
     }
 
     Ok(attempt)
-}
-
-fn load_evaluation(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingEvaluationV4>> {
-    // History and Result must use the same retry ordering as the live writing
-    // command. A bare SELECT here was nondeterministic once an attempt had
-    // more than one evaluation row.
-    crate::writing::load_evaluation_for_attempt(conn, attempt_id)
 }
 
 fn activity_str(activity: Activity) -> &'static str {

@@ -45,6 +45,7 @@ fn command(id: &str) -> UpsertWritingTopicCommand {
         difficulty: 3,
         title_json: "Discuss whether schools should teach practical skills.".into(),
         image_path: None,
+        chart_facts: None,
         is_official: Some(false),
     }
 }
@@ -250,3 +251,5 @@ fn shipped_official_catalog_seeds_a_fresh_database() {
     assert_eq!(topics.total as usize, report.declared);
     assert!(topics.items.iter().all(|topic| topic.is_official));
 }
+
+include!("../../../developer/tests/rust/writing_task1_chart_topics.rs");

@@ -75,6 +75,17 @@
               :placeholder="customTopicPlaceholder"
               rows="4"
             ></textarea>
+            <div v-if="taskType === 'task1'" class="field">
+              <label for="custom-chart-facts">图表数据</label>
+              <textarea
+                id="custom-chart-facts"
+                v-model="customChartFacts"
+                class="textarea topic-input"
+                rows="4"
+                maxlength="2000"
+                placeholder="用英文逐行填写图表中的数字和趋势"
+              ></textarea>
+            </div>
           </div>
           <div v-else class="prompt-content">
             <button
@@ -178,8 +189,9 @@
 
     <div v-if="showConfirmDialog" class="dialog-overlay">
       <div class="dialog">
-        <h3>字数不足提醒</h3>
-        <p>
+        <h3>{{ isWordCountLow ? '字数不足提醒' : '图表数据提醒' }}</h3>
+        <p v-if="showChartFactsNotice">没有图表数据时，数据准确性无法核对</p>
+        <p v-if="isWordCountLow">
           作文字数不足，建议至少达到 <strong>{{ minWordCount }}</strong> 词后再提交评分。
           <br>当前字数：<strong>{{ wordCount }}</strong> 词
         </p>
@@ -223,11 +235,14 @@ const topicsList = ref([])
 const topicLoading = ref(false)
 const topicError = ref('')
 const customTopicText = ref('')
+const customChartFacts = ref('')
 const content = ref('')
 const isSubmitting = ref(false)
 const error = ref('')
 const restoreNotice = ref('')
 const showConfirmDialog = ref(false)
+const showChartFactsNotice = ref(false)
+const acknowledgedChartTopics = new Set()
 const showTopicPicker = ref(false)
 const showDraftNotification = ref(false)
 const isRestoringDraft = ref(false)
@@ -261,6 +276,7 @@ const {
   topic_mode: topicMode.value,
   topic_id: topicMode.value === 'bank' ? selectedTopicId.value : null,
   topic_text: topicMode.value === 'free' ? customTopicText.value : selectedTopicText.value,
+  chart_facts: taskType.value === 'task1' && topicMode.value === 'free' ? customChartFacts.value : '',
   category: selectedCategory.value,
   content: content.value,
   word_count: wordCount.value
@@ -366,6 +382,8 @@ function resetComposeWorkspace() {
   topicLoading.value = false
   topicError.value = ''
   customTopicText.value = ''
+  customChartFacts.value = ''
+  acknowledgedChartTopics.clear()
   content.value = ''
   error.value = ''
   restoreNotice.value = ''
@@ -471,7 +489,7 @@ watch([content, selectedTopicId], () => {
   scheduleSave()
 })
 
-watch(customTopicText, () => {
+watch([customTopicText, customChartFacts], () => {
   if (isRestoringDraft.value) return
   restoreNotice.value = ''
   scheduleSave()
@@ -570,6 +588,7 @@ async function handleRecoverDraft() {
   topicMode.value = draft.topic_mode || 'free'
   selectedCategory.value = normalizeWritingCategory(draft.task_type || 'task2', draft.category || '')
   customTopicText.value = draft.topic_text || ''
+  customChartFacts.value = draft.chart_facts || ''
   content.value = draft.content || ''
   selectedTopicId.value = draft.topic_id || null
 
@@ -613,7 +632,13 @@ async function handleSubmit() {
     return
   }
 
-  if (isWordCountLow.value) {
+  const topic = topicMode.value === 'bank' ? selectedTopic.value : null
+  showChartFactsNotice.value = Boolean(
+    taskType.value === 'task1' && topic && (topic.image_path || topic.image_url)
+    && !topic.chart_facts?.trim() && !acknowledgedChartTopics.has(topic.id)
+  )
+  if (showChartFactsNotice.value) acknowledgedChartTopics.add(topic.id)
+  if (isWordCountLow.value || showChartFactsNotice.value) {
     showConfirmDialog.value = true
     return
   }
@@ -629,7 +654,8 @@ async function confirmSubmit() {
 async function submitEssay() {
   if (isSubmitting.value) return
 
-  const bankTopicId = topicMode.value === 'bank' ? (selectedTopic.value?.id ?? null) : null
+  const bankTopic = topicMode.value === 'bank' ? selectedTopic.value : null
+  const bankTopicId = bankTopic?.id ?? null
   if (topicMode.value === 'bank' && bankTopicId === null) {
     error.value = '当前题目无效，请重新选择题目'
     return
@@ -655,6 +681,11 @@ async function submitEssay() {
       topic_id: payload.topic_id,
       // Bank and free both need the prompt text for AI + history/result topic display.
       topic_text: payload.topic_text,
+      chart_facts: taskType.value === 'task1' && topicMode.value === 'free' ? customChartFacts.value : null,
+      useCurrentCatalogChart: taskType.value === 'task1' && bankTopicId !== null,
+      expectedCatalogChart: taskType.value === 'task1' && bankTopic?.updated_at
+        ? { topicId: bankTopic.id, updatedAt: bankTopic.updated_at }
+        : undefined,
       content: payload.content,
       word_count: payload.word_count
     })
@@ -676,6 +707,10 @@ async function submitEssay() {
       stopAutoSave()
       await router.push({ name: 'Evaluating', params: { sessionId: err.attemptId }, query: { startError: err.code || 'start_failed' } })
       return
+    }
+    if (err?.code === 'writing.topic_changed') {
+      selectedTopicId.value = null
+      await loadTopics()
     }
     // Prefer startEvaluation Chinese message over bare code mapping
     error.value = resolveApiErrorMessage(err, 'start_failed')

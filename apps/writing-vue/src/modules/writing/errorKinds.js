@@ -8,12 +8,21 @@ const ERROR_KIND_LABELS = new Map([
   ['plural', '单复数'],
   ['comma_splice', '逗号粘连'],
   ['word_form', '词形'],
+  ['punctuation', '标点'],
+  ['sentence_structure', '句子结构'],
   ['collocation', '搭配'],
   ['spelling', '拼写'],
   ['register', '语域'],
+  ['word_choice', '用词'],
   ['referencing', '指代'],
+  ['linking', '衔接'],
   ['topic_sentence', '主题句'],
-  ['position_clarity', '立场不清'],
+  ['paragraphing', '分段'],
+  ['position_clarity', '立场表达'],
+  ['development', '论证展开'],
+  ['relevance', '切题性'],
+  ['overview', '概述'],
+  ['data_accuracy', '数据准确性'],
   ['other', '其他']
 ])
 

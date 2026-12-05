@@ -332,6 +332,8 @@ fn migration_does_not_invent_a_revision_for_existing_completed_history() {
     let (result, _) = submit(&conn, "single");
     conn.execute_batch(
         "ALTER TABLE attempts DROP COLUMN submitted_asset_fingerprint;
+        ALTER TABLE attempts DROP COLUMN chart_facts_snapshot;
+        ALTER TABLE attempts DROP COLUMN chart_image_snapshot;
         ALTER TABLE coach_threads DROP COLUMN learner_profile_json;
         DROP TABLE remote_reading_suite_parts;
         DROP TABLE remote_reading_suite_snapshots;
@@ -369,6 +371,9 @@ fn pre_revision_full_backup_restores_as_unversioned_history() {
     source
         .execute_batch(
             "ALTER TABLE attempts DROP COLUMN submitted_asset_fingerprint;
+        ALTER TABLE attempts DROP COLUMN chart_facts_snapshot;
+        ALTER TABLE attempts DROP COLUMN chart_image_snapshot;
+        ALTER TABLE writing_topics DROP COLUMN chart_facts;
         ALTER TABLE coach_threads DROP COLUMN learner_profile_json;
         DROP TABLE remote_reading_suite_parts;
         DROP TABLE remote_reading_suite_snapshots;

@@ -978,6 +978,7 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
         &snapshot_tables_for_package(package),
     )?;
     validate_json_cells(&tables)?;
+    validate_chart_image_snapshots(tables["attempts"])?;
     validate_logical_references(&tables)?;
     validate_redundant_views(package, &tables)?;
     Ok(Vec::new())
@@ -1208,13 +1209,16 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
     }
 }
 
-/// (table, column, database schema version that added it) for migrations that
-/// only add a nullable column: 26 (submission revision), 31 (the coach
-/// thread's frozen learner profile).
+/// (table, nullable column, first database schema version requiring it in backups).
 const NULLABLE_COLUMN_ADDITIONS: &[(&str, &str, i64)] = &[
     ("attempts", "submitted_asset_fingerprint", 26),
     ("coach_threads", "learner_profile_json", 31),
     ("practice_assets", "question_kinds_json", 34),
+    ("attempts", "chart_facts_snapshot", 40),
+    ("attempts", "chart_image_snapshot", 40),
+    // Fresh databases create the topic column in version 6. Historical backups
+    // from before the attempt snapshot schema may lack it.
+    ("writing_topics", "chart_facts", 40),
     ("reading_suites", "workflow_json", 43),
 ];
 
@@ -1265,6 +1269,10 @@ fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResul
                         true
                     } else if *added_column == "question_kinds_json" && snapshot {
                         false
+                    } else if *added_column == "chart_image_snapshot" {
+                        // Pre-release backups with this same schema number can
+                        // predate image snapshots. Restore their missing image as NULL.
+                        !table.columns.iter().any(|column| column.as_str() == *added_column)
                     } else {
                         schema < *version
                     };
@@ -1670,6 +1678,23 @@ fn validate_json_cells(tables: &HashMap<&str, &BackupTable>) -> DbResult<()> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+fn validate_chart_image_snapshots(attempts: &BackupTable) -> DbResult<()> {
+    let Some(column) = attempts.columns.iter().position(|name| name == "chart_image_snapshot") else {
+        return Ok(());
+    };
+    for (index, row) in attempts.rows.iter().enumerate() {
+        let validation = match &row[column] {
+            BackupSqlValue::Null => Ok(()),
+            BackupSqlValue::Text(value) => crate::writing::topics::validate_inline_chart_image(value),
+            _ => Err(DbError::Validation("expected inline chart image text or NULL".into())),
+        };
+        validation.map_err(|error| DbError::Validation(format!(
+            "invalid attempts.chart_image_snapshot row {index}: {error}"
+        )))?;
     }
     Ok(())
 }

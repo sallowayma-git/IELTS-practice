@@ -30,6 +30,7 @@ SKILL_KEY_ALLOWLIST = {
     ("test_packaged_weekly.py", "reading.attempt.score"): "negative observation_type fixture: attempt totals are not scored question outcomes",
     ("notebookPhrasing.test.mjs", "writing.new_criterion"): "deliberate ASCII-label fallback: a real label would not exercise bracketing",
     ("notebookPhrasing.test.mjs", "writing.task1"): "deliberate all-ASCII list fixture for bracketing",
+    ("integrationContracts.test.mjs", "writing.topic_changed"): "native error code for a stale catalog revision",
     ("notebookPhrasing.test.mjs", "writing.band_single"): "notebook phrasing variant id, not a skill key",
     ("notebookCompose.test.mjs", "writing.new_criterion"): "deliberate ASCII-label fallback: a real label would not exercise bracketing",
     ("notebookCompose.test.mjs", "writing.task1"): "deliberate all-ASCII list fixture for bracketing",

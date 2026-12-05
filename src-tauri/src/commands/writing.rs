@@ -1,5 +1,8 @@
 //! Writing draft + evaluation Tauri commands (Phase 5).
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, Weak};
+
 use ielts_application::{
     ApplicationError, EvaluationBackend, ModelError, WritingEvaluationService,
     WritingEvaluationStore,
@@ -10,23 +13,45 @@ use ielts_domain::dto::{
     ImportWritingTopicsCommand, ListWritingTopicsQuery, SaveDraftCommand, SubmitAttemptCommand,
     UpsertWritingPromptCommand, UpsertWritingTopicCommand, WritingPromptDto,
     WritingPromptImportReport, WritingTopicDto, WritingTopicImportReport, WritingTopicPage,
-    WritingTopicStatistics,
+    WritingTopicStatistics, WritingLexicalV1,
 };
 use ielts_domain::ErrorEnvelope;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
-use crate::ai::{load_provider_config, load_runtime_from_provider_config};
+use crate::ai::{
+    is_provider_missing, load_provider_config, load_runtime_from_provider_config, AiProviderConfig,
+    AiRuntime,
+};
 use crate::app::application_store::{ApplicationStore, ChannelEventSink};
 use crate::app::state::{AppDb, AppVault};
+use crate::commands::enrichment::BundledDictionaryState;
 use ielts_db::{
     activate_writing_prompt, clone_writing_draft, delete_writing_prompt, delete_writing_topic,
     get_writing_draft, get_writing_prompt, get_writing_topic, import_writing_prompts,
     import_writing_topics, list_writing_prompts, list_writing_topics, load_evaluation_for_attempt,
-    save_writing_draft, submit_writing_attempt, upsert_writing_prompt, upsert_writing_topic,
+    prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
+    submit_writing_attempt_with_catalog_chart, upsert_writing_prompt, upsert_writing_topic,
     writing_topic_statistics as load_writing_topic_statistics, EvaluationEvent, EvaluationHandle,
-    StartEvaluationCommand, WritingDraft,
+    ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand, WritingDraft,
 };
+use tokio::sync::Mutex as AsyncMutex;
+
+#[derive(Default)]
+pub(crate) struct WritingLexicalWork(Mutex<HashMap<String, Weak<AsyncMutex<()>>>>);
+
+impl WritingLexicalWork {
+    fn attempt_lock(&self, attempt_id: &str) -> Arc<AsyncMutex<()>> {
+        let mut locks = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        locks.retain(|_, lock| lock.strong_count() != 0);
+        if let Some(lock) = locks.get(attempt_id).and_then(Weak::upgrade) {
+            return lock;
+        }
+        let lock = Arc::new(AsyncMutex::new(()));
+        locks.insert(attempt_id.to_owned(), Arc::downgrade(&lock));
+        lock
+    }
+}
 
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
     ErrorEnvelope {
@@ -42,22 +67,45 @@ fn map_application_error(error: ApplicationError) -> ErrorEnvelope {
     ErrorEnvelope::new(error.code, error.message, error.retryable)
 }
 
-fn map_ai_not_configured(_: ielts_db::DbError) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "ai.not_configured".into(),
-        message: "未配置可用 AI：请在设置中添加并启用默认模型，并在此设备填写 API Key。".into(),
-        retryable: false,
-        context: None,
-        cause_id: None,
+fn writing_provider(
+    configured: ielts_db::DbResult<AiProviderConfig>,
+) -> ielts_db::DbResult<Option<AiProviderConfig>> {
+    match configured {
+        Ok(config) if matches!(config.provider.as_str(), "unconfigured" | "deterministic") => {
+            Ok(None)
+        }
+        Ok(config) if config.provider.trim().is_empty() => Err(ielts_db::DbError::Validation(
+            "writing AI configuration has an empty provider".into(),
+        )),
+        Ok(config) => Ok(Some(config)),
+        Err(error) if is_provider_missing(&error) => Ok(None),
+        Err(error) => Err(error),
     }
+}
+
+fn load_writing_runtime(
+    db: &AppDb,
+    vault: &AppVault,
+    config: AiProviderConfig,
+) -> ielts_db::DbResult<AiRuntime> {
+    // The evaluator owns its call budget, including scoring's optional third sample.
+    load_runtime_from_provider_config(db, vault, config)
+        .map(|runtime| runtime.with_transport_retries(0))
 }
 
 #[tauri::command]
 pub fn writing_save_draft(
     db: State<'_, AppDb>,
     cmd: SaveDraftCommand,
+    use_current_catalog_chart: Option<bool>,
 ) -> CommandResponse<WritingDraft> {
-    match db.with_conn(|conn| save_writing_draft(conn, &cmd)) {
+    match db.with_conn(|conn| {
+        save_writing_draft_with_chart_selection(
+            conn,
+            &cmd,
+            use_current_catalog_chart.unwrap_or(false),
+        )
+    }) {
         Ok(d) => CommandResponse::success(d),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
@@ -89,13 +137,19 @@ pub fn writing_clone_draft(
 pub fn writing_submit_attempt(
     db: State<'_, AppDb>,
     cmd: SubmitAttemptCommand,
+    expected_catalog_chart: Option<ExpectedCatalogChart>,
 ) -> CommandResponse<ielts_domain::dto::AttemptRecord> {
     // Durable submission is independent from provider availability. Provider
     // configuration is resolved only when the evaluation command starts;
     // otherwise users could lose a completed essay merely because AI is
     // temporarily unconfigured.
-    match db.with_conn(|conn| submit_writing_attempt(conn, &cmd)) {
+    match db.with_conn(|conn| {
+        submit_writing_attempt_with_catalog_chart(conn, &cmd, expected_catalog_chart.as_ref())
+    }) {
         Ok(a) => CommandResponse::success(a),
+        Err(error @ ielts_db::DbError::WritingTopicChanged) => CommandResponse::failure(
+            ErrorEnvelope::new("writing.topic_changed", error.to_string(), false),
+        ),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
 }
@@ -108,35 +162,23 @@ pub async fn writing_start_evaluation(
     on_event: Channel<EvaluationEvent>,
 ) -> Result<CommandResponse<EvaluationHandle>, ErrorEnvelope> {
     let vault = app.state::<AppVault>();
-    let config = match load_provider_config(&db, &vault) {
+    let provider_config = match writing_provider(load_provider_config(&db, &vault)) {
         Ok(config) => config,
-        Err(error) => return Ok(CommandResponse::failure(map_ai_not_configured(error))),
+        Err(error) => return Ok(CommandResponse::failure(map_err(error))),
     };
 
-    // Fail closed when no AI is configured. Deterministic is only for explicit offline mode.
-    if config.provider == "unconfigured" || config.provider.trim().is_empty() {
-        return Ok(CommandResponse::failure(ErrorEnvelope {
-            code: "ai.not_configured".into(),
-            message: "未配置 AI：请先在设置中添加并启用默认模型与 API Key。".into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }));
-    }
-
-    let deterministic = config.provider == "deterministic";
-    // The evaluation record and the provider request must use the same
-    // configuration snapshot. Re-reading the default in the background task
-    // would allow a settings change between prepare and execution to mix two
-    // providers in one evaluation.
-    let provider_config = config.clone();
+    // The stored provider metadata and the runtime use the same configuration snapshot.
+    let (provider, model) = provider_config.as_ref().map_or(
+        ("deterministic", "local-v1"),
+        |config| (config.provider.as_str(), config.model.as_str()),
+    );
     let store = ApplicationStore::new(&db);
     let events = ChannelEventSink::new(on_event);
     let outcome = match WritingEvaluationService::start(
         &store,
         &cmd,
-        &config.provider,
-        &config.model,
+        provider,
+        model,
         &events,
     ) {
         Ok(outcome) => outcome,
@@ -153,19 +195,22 @@ pub async fn writing_start_evaluation(
     tauri::async_runtime::spawn(async move {
         let db = app.state::<AppDb>();
         let store = ApplicationStore::new(&db);
-        let backend = if deterministic {
-            EvaluationBackend::Deterministic
-        } else {
-            let vault = app.state::<AppVault>();
-            match load_runtime_from_provider_config(&db, &vault, provider_config) {
-                Ok(runtime) => EvaluationBackend::Language(runtime),
-                Err(error) => {
-                    EvaluationBackend::Unavailable(ModelError::new(error.to_string(), false))
+        let backend = match provider_config {
+            None => EvaluationBackend::Deterministic,
+            Some(config) => {
+                let vault = app.state::<AppVault>();
+                match load_writing_runtime(&db, &vault, config) {
+                    Ok(runtime) => EvaluationBackend::Language(runtime),
+                    Err(error) => {
+                        EvaluationBackend::Unavailable(ModelError::new(error.to_string(), false))
+                    }
                 }
             }
         };
+        let bundled = app.state::<BundledDictionaryState>();
+        let dictionary = bundled.get();
         if let Err(error) =
-            WritingEvaluationService::execute(&store, prepared, backend, &events).await
+            WritingEvaluationService::execute(&store, prepared, backend, dictionary, &events).await
         {
             tracing::error!(
                 evaluation_id = %evaluation_id,
@@ -212,6 +257,69 @@ pub fn writing_get_evaluation(
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
+}
+
+#[tauri::command]
+pub(crate) async fn writing_generate_lexical<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    db: State<'_, AppDb>,
+    work: State<'_, WritingLexicalWork>,
+    attempt_id: String,
+    force: Option<bool>,
+) -> Result<CommandResponse<WritingLexicalV1>, ErrorEnvelope> {
+    Ok(match generate_lexical(&app, &db, &work, &attempt_id, force.unwrap_or_default()).await {
+        Ok(lexical) => CommandResponse::success(lexical),
+        Err(error) => CommandResponse::failure(error),
+    })
+}
+
+async fn generate_lexical<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    db: &AppDb,
+    work: &WritingLexicalWork,
+    attempt_id: &str,
+    force: bool,
+) -> Result<WritingLexicalV1, ErrorEnvelope> {
+    let prepare = || {
+        db.with_conn(|conn| prepare_lexical_replacement(conn, attempt_id, force))
+            .map_err(map_err)
+    };
+    if !force {
+        if let LexicalPreparation::Cached(lexical) = prepare()? {
+            return Ok(lexical);
+        }
+    }
+
+    let attempt = work.attempt_lock(attempt_id);
+    let _guard = attempt.lock().await;
+    let prepared = match prepare()? {
+        LexicalPreparation::Cached(lexical) => return Ok(lexical),
+        LexicalPreparation::Pending(prepared) => prepared,
+    };
+    let vault = app.state::<AppVault>();
+    let backend = match writing_provider(load_provider_config(db, &vault)).map_err(map_err)? {
+        None => EvaluationBackend::Deterministic,
+        Some(config) => match load_writing_runtime(db, &vault, config) {
+            Ok(runtime) => EvaluationBackend::Language(runtime),
+            Err(error) => {
+                return Err(ErrorEnvelope::new("writing.lexical_failed", error.to_string(), false));
+            }
+        },
+    };
+    let bundled = app.state::<BundledDictionaryState>();
+    let lexical = WritingEvaluationService::generate_lexical(&prepared, backend, bundled.get())
+        .await
+        .map_err(map_application_error)?;
+    let written = db.with_conn(|conn| replace_lexical_for_attempt(conn, &prepared, &lexical))
+        .map_err(map_err)?;
+    if !written {
+        return Err(ErrorEnvelope::new(
+            "writing.lexical_stale",
+            "评测结果已更新，请重新打开结果后再试。",
+            true,
+        ));
+    }
+    Ok(lexical)
 }
 
 #[tauri::command]
@@ -336,3 +444,11 @@ pub fn writing_prompt_delete(db: State<'_, AppDb>, id: String) -> CommandRespons
         Err(error) => CommandResponse::failure(map_err(error)),
     }
 }
+
+#[cfg(test)]
+#[path = "../../../developer/tests/rust/writing_provider_route.rs"]
+mod provider_tests;
+
+#[cfg(test)]
+#[path = "../../../developer/tests/e2e/writing_live_smoke.rs"]
+mod live_smoke;

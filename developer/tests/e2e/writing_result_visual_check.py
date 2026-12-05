@@ -1,660 +1,685 @@
+#!/usr/bin/env python3
+"""Check and capture nine Writing V5 result states on the real Vite dev mock."""
+
+import argparse
+from contextlib import contextmanager, nullcontext
 import json
 import os
-import re
-from copy import deepcopy
 from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
-BASE_URL = os.environ.get("WRITING_RESULT_VISUAL_BASE_URL", "http://127.0.0.1:4175")
-REPORT_DIR = Path(__file__).parent / "reports"
-CASES = (
-    ("desktop", 1440, 900),
-    ("tablet", 1024, 720),
-    ("mobile", 390, 844),
-    ("small", 360, 800),
+ROOT = Path(__file__).resolve().parents[3]
+REPORTS = ROOT / "developer/tests/e2e/reports"
+VUE = ROOT / "apps/writing-vue"
+VIEWPORTS = ((1440, 960), (1024, 850), (390, 844))
+SCENARIOS = (
+    ("task2", "writing-review-task2", False, False),
+    ("task1-facts", "writing-review-task1-facts", True, True),
+    ("task1-no-facts", "writing-review-task1-no-facts", True, False),
 )
-
-
-ESSAY_PARAGRAPHS = (
-    "Universities must equips students for work while preserving the deeper habits of inquiry that "
-    "allow graduates to adapt. Practical projects make abstract knowledge visible, especially when "
-    "students must explain decisions to people outside their discipline.",
-    "A narrow focus on current workplace tools, however, can age quickly. Employers change systems, "
-    "industries reorganise, and graduates face problems that no syllabus could predict. Strong theory "
-    "and careful reasoning therefore remain essential rather than decorative.",
-    "The most useful degree programmes combine these priorities. Placements and collaborative briefs "
-    "can test whether students apply ideas responsibly, while seminars and independent research give "
-    "them time to question assumptions and build durable judgement.",
-    "In conclusion, practical preparation deserves a visible place in higher education, but it should "
-    "complement intellectual foundations. This balance prepares students for their first role without "
-    "limiting their ability to learn throughout a much longer career.",
+TABS = (
+    ("annotations", "批改", ".feedback-card"),
+    ("synonyms", "近义词", ".synonym-card"),
+    ("upgrades", "高分词", ".upgrade-card"),
+    ("topics", "话题词伙", ".topic-card"),
 )
-EXPECTED_ESSAY_TEXT = " ".join("\n\n".join(ESSAY_PARAGRAPHS).split())
-EXPECTED_SUPPORT_HEADINGS = [
-    "评分表",
-    "整体改进建议",
-    "核心提分计划",
-    "写作教练",
-    "段落详评",
-    "任务诊断",
-]
+SCORE = "[data-writing-score], .result-score-panel, .right-panel"
+FACTS_PANEL = "[data-writing-chart-facts], .chart-facts, details:has(> summary:text('图表数据'))"
+FIGURE = "[data-writing-chart] img, .topic-block img, .writing-chart-image"
+NO_FACTS = re.compile(r"本题没有图表数据[，。,\s]*数据准确性未核对")
 
-HISTORY_DETAIL = {
-    "summary": {
-        "id": "writing-result-visual",
-        "activity": "writing",
-        "title": (
-            "Universities should prioritise practical employment skills while preserving academic study"
-        ),
-        "status": "completed",
-        "mode": "freeform",
-        "submittedAt": "2026-08-10T08:29:00Z",
-        "durationMs": 2_340_000,
-        "scoreValue": 7.5,
-        "scoreScale": "band9",
-        "scoreLabel": "Overall Band",
-        "scoreDisplay": "7.5",
-        "sessionId": "writing-result-visual",
-        "taskType": "task2",
-    },
-    "attempt": {
-        "schemaVersion": 1,
-        "id": "writing-result-visual",
-        "activity": "writing",
-        "mode": "freeform",
-        "status": "completed",
-        "startedAt": "2026-08-10T07:50:00Z",
-        "submittedAt": "2026-08-10T08:29:00Z",
-        "completedAt": "2026-08-10T08:30:00Z",
-        "durationMs": 2_340_000,
-        "scoreValue": 7.5,
-        "scoreScale": "band9",
-        "taskType": "task2",
-        "titleSnapshot": (
-            "Universities should prioritise practical employment skills while preserving academic study"
-        ),
-        "promptSnapshot": (
-            "Some people believe university education should focus on practical employment skills, "
-            "while others think academic study is more important. Discuss both views and give your opinion."
-        ),
-        "contentText": "\n\n".join(ESSAY_PARAGRAPHS),
-        "answers": [],
-        "annotations": [],
-    },
-    "evaluation": {
-        "schemaVersion": 4,
-        "id": "evaluation-writing-result-visual",
-        "status": "completed",
-        "stage": "finalizing",
-        "taskType": "task2",
-        "score": {
-            "overall": 7.5,
-            "taskResponse": 7.5,
-            "coherence": 7.0,
-            "lexical": 8.0,
-            "grammar": 7.5,
-        },
-        "diagnosis": {
-            "task": {
-                "prompt_response_quality": "Both views are addressed and the writer's position remains explicit.",
-                "position_clarity": "The central claim is established early and sustained through the conclusion.",
-                "argument_development": "Relevant reasoning is present, but one example could be more specific.",
-                "conclusion_effectiveness": "The conclusion compares the priorities rather than merely repeating them.",
-            },
-            "rationale": {
-                "task_achievement": "A developed response addresses every part of the question.",
-                "coherence_cohesion": "Paragraphing is logical with occasional mechanical linking.",
-                "lexical_resource": "Vocabulary is precise and flexible with only rare awkward choices.",
-                "grammatical_range": "Complex structures are frequent and mostly accurate.",
-            },
-        },
-        "feedback": {
-            "overall": (
-                "The response maintains a clear position and develops both perspectives in a controlled way. "
-                "The next improvement is to make the practical example more concrete and vary the transition "
-                "language between the final two body paragraphs."
-            ),
-            "plan": [
-                "Add one concrete workplace example to the first body paragraph.",
-                "Replace repeated contrast markers with transitions that describe the logical relationship.",
-                "Check subject-verb agreement during the final proofreading pass.",
-            ],
-            "paragraphs": [
-                {
-                    "paragraphIndex": 1,
-                    "summary": "The opening establishes the practical-skills case efficiently.",
-                    "issues": ["A named project or placement would make the claim less abstract."],
-                },
-                {
-                    "paragraphIndex": 2,
-                    "summary": "The counterargument is clearly separated and logically developed.",
-                    "issues": ["The final sentence provides a useful bridge back to the thesis."],
-                },
-            ],
-            "sentences": [
-                {
-                    "sentence": "Universities must equips students for work while preserving deeper inquiry.",
-                    "correction": "Universities must equip students for work while preserving deeper inquiry.",
-                    "kind": "grammar",
-                },
-                {
-                    "sentence": "Practical projects make abstract knowledge visible to students.",
-                },
-            ],
-            "rewrites": [],
-        },
-    },
-}
-
-
-def install_tauri_mock(page, detail=None):
-    detail_json = json.dumps(HISTORY_DETAIL if detail is None else detail, ensure_ascii=False)
-    script = r"""
-    (() => {
-      const detail = __DETAIL__;
-      window.__writingResultCalls = [];
-      window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
-      const invoke = async (command, args = {}) => {
-        window.__writingResultCalls.push({ command, args });
-        if (command === 'jiufen_restore') return false;
-        if (command === 'get_history_detail') {
-          return { ok: true, data: detail };
+TRACE_MOCK = """
+(() => {
+  const traced = new Set([
+    'get_history_detail', 'writing_get_evaluation', 'writing_start_evaluation',
+    'writing_generate_lexical', 'vocab_upsert', 'vocab_list'
+  ]);
+  const damage = new URLSearchParams(location.search).get('invalidWritingMark') === '1';
+  let installed;
+  window.__writingVisualTrace = [];
+  Object.defineProperty(window, '__TAURI_INTERNALS__', {
+    configurable: true,
+    get: () => installed,
+    set(internals) {
+      installed = internals;
+      const invoke = internals.invoke.bind(internals);
+      internals.invoke = async (command, args) => {
+        const response = await invoke(command, args);
+        if (traced.has(command)) {
+          window.__writingVisualTrace.push({ command, args, response: structuredClone(response) });
         }
-        return { ok: true, data: null };
+        const scoreCase = window.__writingVisualScore;
+        if ((!damage && !scoreCase) || !response?.ok || command !== 'get_history_detail') return response;
+        const copy = structuredClone(response);
+        const evaluation = copy.data?.evaluation;
+        if (!evaluation) return response;
+        if (scoreCase) Object.assign(evaluation, scoreCase);
+        if (damage) evaluation.feedback.annotations.push({
+          id: 999, quote: 'invalid visual fixture mark', start: 100000, end: 100020,
+          kind: 'word_choice', polarity: 'issue', severity: 'error',
+          note: 'Deliberately outside the essay', fix: 'unused'
+        });
+        return copy;
       };
-      window.__TAURI_INTERNALS__.invoke = invoke;
-    })();
-    """.replace("__DETAIL__", detail_json)
-    page.add_init_script(script)
-
-
-def read_geometry(page):
-    return page.evaluate(
-        """
-        () => {
-          const node = (selector) => document.querySelector(selector);
-          const nodes = (selector) => [...document.querySelectorAll(selector)];
-          const box = (element) => {
-            if (!element) return null;
-            const rect = element.getBoundingClientRect();
-            return {
-              top: rect.top,
-              right: rect.right,
-              bottom: rect.bottom,
-              left: rect.left,
-              width: rect.width,
-              height: rect.height
-            };
-          };
-          const style = (element) => element ? getComputedStyle(element) : null;
-          const layout = node('.result-layout');
-          const essay = node('.result-layout > .essay-panel');
-          const essayBody = node('.essay-panel > .essay-body');
-          const sidebar = node('.result-layout > .right-panel');
-          const supportCards = nodes('.result-layout > .right-panel, .result-feedback > .result-section');
-          const scoreRow = node('.score-total-row');
-          const criteriaTable = node('.criteria-table');
-          const criteriaBands = nodes('.criteria-table tbody td.num');
-          const viewControls = node('.view-controls');
-          const viewButtons = nodes('.view-controls > button');
-          const heading = node('.display-heading');
-          const scoreLabel = node('.score-label');
-          const criteriaRowCount = nodes('.criteria-table tbody tr').length;
-          const activeViewButton = node('.view-controls > .btn-brand');
-          const inactiveViewButton = node('.view-controls > .btn-warm-sand');
-          return {
-            viewport: [innerWidth, innerHeight],
-            documentWidth: document.documentElement.scrollWidth,
-            bodyWidth: document.body.scrollWidth,
-            rootBox: box(node('.result-page')),
-            layoutBox: box(layout),
-            layoutDisplay: style(layout)?.display || '',
-            layoutColumns: style(layout)?.gridTemplateColumns || '',
-            essayBox: box(essay),
-            essayBodyBox: box(essayBody),
-            essayText: essayBody?.textContent.trim() || '',
-            essayBodyOverflow: style(essayBody)?.overflowY || '',
-            essayBodyClientHeight: essayBody?.clientHeight || 0,
-            essayBodyScrollHeight: essayBody?.scrollHeight || 0,
-            sidebarBox: box(sidebar),
-            feedbackBox: box(node('.result-feedback')),
-            sidebarOverflow: style(sidebar)?.overflowY || '',
-            sidebarClientHeight: sidebar?.clientHeight || 0,
-            sidebarScrollHeight: sidebar?.scrollHeight || 0,
-            scoreRowBox: box(scoreRow),
-            criteriaTableBox: box(criteriaTable),
-            criteriaRowCount,
-            scoreText: node('.score-total')?.textContent.trim() || '',
-            criteriaBands: criteriaBands.map((item) => item.textContent.trim()),
-            viewControlsBox: box(viewControls),
-            viewButtons: viewButtons.map((item) => ({ box: box(item), text: item.textContent.trim() })),
-            supportHeadings: supportCards.map((item) => item.querySelector('h2, h3')?.textContent.trim() || ''),
-            resultErrorVisible: Boolean(node('.result-load-error')),
-            headingLetterSpacing: style(heading)?.letterSpacing || '',
-            scoreLabelLetterSpacing: style(scoreLabel)?.letterSpacing || '',
-            activeViewButton: activeViewButton ? {
-              text: activeViewButton.textContent.trim(),
-              color: style(activeViewButton)?.color || '',
-              backgroundColor: style(activeViewButton)?.backgroundColor || '',
-              backgroundImage: style(activeViewButton)?.backgroundImage || '',
-              borderColor: style(activeViewButton)?.borderColor || ''
-            } : null,
-            inactiveViewButton: inactiveViewButton ? {
-              text: inactiveViewButton.textContent.trim(),
-              color: style(inactiveViewButton)?.color || '',
-              backgroundColor: style(inactiveViewButton)?.backgroundColor || '',
-              backgroundImage: style(inactiveViewButton)?.backgroundImage || '',
-              borderColor: style(inactiveViewButton)?.borderColor || ''
-            } : null,
-            calls: window.__writingResultCalls
-          };
-        }
-        """
-    )
-
-
-def column_count(value):
-    return len([item for item in value.split(" ") if item and item != "none"])
-
-
-def parse_css_color(value):
-    match = re.fullmatch(r"rgba?\(([^)]+)\)", value.strip())
-    if not match:
-        raise AssertionError(f"unsupported computed color: {value}")
-    parts = [item.strip() for item in match.group(1).split(",")]
-    if len(parts) not in (3, 4):
-        raise AssertionError(f"unsupported computed color: {value}")
-    red, green, blue = (float(item) for item in parts[:3])
-    alpha = float(parts[3]) if len(parts) == 4 else 1.0
-    return red, green, blue, alpha
-
-
-def composite(foreground, background):
-    alpha = foreground[3]
-    return tuple(
-        foreground[index] * alpha + background[index] * (1 - alpha)
-        for index in range(3)
-    )
-
-
-def relative_luminance(color):
-    channels = []
-    for value in color:
-        normalized = value / 255
-        channels.append(
-            normalized / 12.92
-            if normalized <= 0.04045
-            else ((normalized + 0.055) / 1.055) ** 2.4
-        )
-    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-
-
-def contrast_ratio(foreground, background):
-    background_rgb = composite(parse_css_color(background), (255, 255, 255))
-    foreground_rgb = composite(parse_css_color(foreground), background_rgb)
-    light, dark = sorted(
-        (relative_luminance(foreground_rgb), relative_luminance(background_rgb)),
-        reverse=True,
-    )
-    return (light + 0.05) / (dark + 0.05)
-
-
-def assert_active_view_style(name, phase, style):
-    if not style:
-        raise AssertionError(f"{name}: {phase} selected Result view is missing")
-    if style["backgroundImage"] not in ("", "none"):
-        raise AssertionError(f"{name}: {phase} selected view uses an unverified background image")
-    ratio = contrast_ratio(style["color"], style["backgroundColor"])
-    if ratio < 4.5:
-        raise AssertionError(
-            f"{name}: {phase} selected Result view contrast is {ratio:.2f}:1 ({style})"
-        )
-    return round(ratio, 2)
-
-
-def read_active_view_style(page):
-    return page.locator(".view-controls > .btn-brand").evaluate(
-        """
-        (button) => {
-          const style = getComputedStyle(button);
-          return {
-            text: button.textContent.trim(),
-            color: style.color,
-            backgroundColor: style.backgroundColor,
-            backgroundImage: style.backgroundImage,
-            borderColor: style.borderColor
-          };
-        }
-        """
-    )
-
-
-def verify_active_view_style(page, name, expected_text):
-    resting = read_active_view_style(page)
-    if resting["text"] != expected_text:
-        raise AssertionError(f"{name}: expected {expected_text} to own the selected view state")
-    resting_ratio = assert_active_view_style(name, f"{expected_text} resting", resting)
-    page.locator(".view-controls > .btn-brand").hover()
-    hovered = read_active_view_style(page)
-    hover_ratio = assert_active_view_style(name, f"{expected_text} hover", hovered)
-    page.mouse.move(0, 0)
-    return {"resting": resting, "restingContrast": resting_ratio, "hovered": hovered, "hoverContrast": hover_ratio}
-
-
-def assert_geometry(name, width, data):
-    if data["resultErrorVisible"]:
-        raise AssertionError(f"{name}: Result rendered its load-error shell")
-    if data["documentWidth"] > width + 1 or data["bodyWidth"] > width + 1:
-        raise AssertionError(f"{name}: Result page overflows the viewport: {json.dumps(data, ensure_ascii=False)}")
-    if not data["rootBox"] or data["rootBox"]["right"] > width + 1:
-        raise AssertionError(f"{name}: Result root escapes the viewport")
-    if data["layoutDisplay"] != "grid":
-        raise AssertionError(f"{name}: canonical Result skin no longer owns the layout")
-
-    expected_layout_columns = 2 if width > 1040 else 1
-    if column_count(data["layoutColumns"]) != expected_layout_columns:
-        raise AssertionError(
-            f"{name}: expected {expected_layout_columns} Result columns, got {data['layoutColumns']}"
-        )
-    if expected_layout_columns == 2:
-        if data["sidebarBox"]["left"] < data["essayBox"]["right"] - 1:
-            raise AssertionError(f"{name}: desktop Result columns overlap")
-    elif data["sidebarBox"]["top"] < data["essayBox"]["bottom"] - 1:
-        raise AssertionError(f"{name}: single-column Result surfaces overlap")
-
-    feedback = data["feedbackBox"]
-    if (abs(feedback["width"] - data["layoutBox"]["width"]) > 1
-            or feedback["top"] < max(data["essayBox"]["bottom"], data["sidebarBox"]["bottom"]) - 1):
-        raise AssertionError(f"{name}: feedback must span the full row beneath essay and score")
-
-    if data["scoreText"] != "7.5" or not data["scoreRowBox"]:
-        raise AssertionError(f"{name}: score summary did not render the persisted Band result")
-    if data["criteriaRowCount"] != 4 or data["criteriaBands"] != ["7.5", "7", "8", "7.5"]:
-        raise AssertionError(f"{name}: expected four persisted criteria bands: {data['criteriaBands']}")
-    if len(data["viewButtons"]) != 2:
-        raise AssertionError(f"{name}: full/annotated view controls are incomplete")
-    for button in data["viewButtons"]:
-        button_box = button["box"]
-        controls_box = data["viewControlsBox"]
-        if button_box["height"] < 38 or button_box["right"] > controls_box["right"] + 1:
-            raise AssertionError(f"{name}: Result view action is clipped: {button}")
-    if data["supportHeadings"] != EXPECTED_SUPPORT_HEADINGS:
-        raise AssertionError(f"{name}: Result support surfaces are incomplete: {data['supportHeadings']}")
-    if not data["activeViewButton"]:
-        raise AssertionError(f"{name}: selected Result view is missing")
-    active_style = {key: value for key, value in data["activeViewButton"].items() if key != "text"}
-    inactive_style = {key: value for key, value in data["inactiveViewButton"].items() if key != "text"}
-    if active_style == inactive_style:
-        raise AssertionError(f"{name}: selected Result view is visually indistinguishable")
-
-    if width <= 1040:
-        if data["sidebarOverflow"] not in ("visible", "clip"):
-            raise AssertionError(f"{name}: stacked Result sidebar keeps an inner scroll trap")
-        if data["sidebarScrollHeight"] > data["sidebarClientHeight"] + 1:
-            raise AssertionError(f"{name}: stacked Result sidebar clips its content")
-
-    if data["calls"] != [
-        {"command": "jiufen_restore", "args": {}},
-        {"command": "get_history_detail", "args": {"attemptId": "writing-result-visual"}}
-    ]:
-        raise AssertionError(f"{name}: Result changed its Tauri read contract: {data['calls']}")
-
-
-def verify_original_view(page, name, data):
-    if " ".join(data["essayText"].split()) != EXPECTED_ESSAY_TEXT:
-        raise AssertionError(f"{name}: Original View does not render the complete persisted essay")
-    body_box = data["essayBodyBox"]
-    essay_box = data["essayBox"]
-    if not body_box or body_box["left"] < essay_box["left"] - 1 or body_box["right"] > essay_box["right"] + 1:
-        raise AssertionError(f"{name}: Original View escapes the essay surface")
-
-    scrollable = data["essayBodyScrollHeight"] > data["essayBodyClientHeight"] + 1
-    scroll_position = 0
-    if scrollable:
-        if data["essayBodyOverflow"] not in ("auto", "scroll"):
-            raise AssertionError(f"{name}: long Original View is clipped without a scroll owner")
-        scroll_position = page.locator(".essay-panel > .essay-body").evaluate(
-            """
-            (body) => {
-              body.scrollTop = body.scrollHeight;
-              return body.scrollTop;
-            }
-            """
-        )
-        if scroll_position <= 0:
-            raise AssertionError(f"{name}: long Original View cannot reach its trailing content")
-        page.locator(".essay-panel > .essay-body").evaluate("(body) => { body.scrollTop = 0; }")
-    return {
-        "textLength": len(data["essayText"]),
-        "clientHeight": data["essayBodyClientHeight"],
-        "scrollHeight": data["essayBodyScrollHeight"],
-        "overflowY": data["essayBodyOverflow"],
-        "maxScrollTop": scroll_position,
     }
+  });
+})();
+"""
 
 
-def verify_annotated_view(page, name, width):
-    annotated_button = page.locator(".view-controls > button", has_text="逐句批注")
-    annotated_button.click()
-    page.wait_for_function(
-        "() => document.querySelector('.view-controls > .btn-brand')?.textContent.includes('逐句批注')"
-    )
-    active_style = verify_active_view_style(page, name, "逐句批注")
+@contextmanager
+def mock_vite():
+    node = shutil.which("node")
+    vite = VUE / "node_modules/vite/bin/vite.js"
+    if not node or not vite.is_file():
+        raise RuntimeError("Install the Writing Vue dependencies before running this visual check.")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
 
-    error_button = page.locator(".essay-body .sentence-container.has-error").first
-    error_button.wait_for()
-    detail_id = error_button.get_attribute("aria-controls")
-    if not detail_id or error_button.get_attribute("aria-expanded") != "true":
-        raise AssertionError(f"{name}: persisted annotation is not expanded on first render")
-    detail = page.locator(f"#{detail_id}")
-    detail.wait_for()
-    error_button.click()
-    page.wait_for_function(
-        "(selector) => document.querySelector(selector)?.getAttribute('aria-expanded') === 'false'",
-        arg=f"[aria-controls='{detail_id}']",
-    )
-    if detail.count() != 0:
-        raise AssertionError(f"{name}: annotation detail did not collapse")
-    error_button.click()
-    page.wait_for_function(
-        "(selector) => document.querySelector(selector)?.getAttribute('aria-expanded') === 'true'",
-        arg=f"[aria-controls='{detail_id}']",
-    )
-    detail.wait_for()
-    annotated = page.evaluate(
-        """
-        () => {
-          const body = document.querySelector('.essay-body');
-          const detail = document.querySelector('.essay-body .error-details');
-          const essayPanel = document.querySelector('.essay-panel');
-          const sidebar = document.querySelector('.right-panel');
-          const sentenceNodes = [...document.querySelectorAll('.essay-body .sentence-container')];
-          const lastSentence = sentenceNodes.at(-1);
-          const bodyRect = body?.getBoundingClientRect();
-          const detailRect = detail?.getBoundingClientRect();
-          const essayPanelRect = essayPanel?.getBoundingClientRect();
-          const sidebarRect = sidebar?.getBoundingClientRect();
-          const lastSentenceRect = lastSentence?.getBoundingClientRect();
-          return {
-            bodyText: body?.textContent.trim() || '',
-            bodyWidth: bodyRect?.width || 0,
-            detailWidth: detailRect?.width || 0,
-            detailLeft: detailRect?.left || 0,
-            detailRight: detailRect?.right || 0,
-            bodyLeft: bodyRect?.left || 0,
-            bodyRight: bodyRect?.right || 0,
-            essayPanelHeight: essayPanelRect?.height || 0,
-            sidebarHeight: sidebarRect?.height || 0,
-            trailingEssaySpace: essayPanelRect && lastSentenceRect
-              ? essayPanelRect.bottom - lastSentenceRect.bottom
-              : 0,
-            documentWidth: document.documentElement.scrollWidth
-          };
-        }
-        """
-    )
-    if "语法错误" not in annotated["bodyText"]:
-        raise AssertionError(f"{name}: persisted annotation detail is not visible")
-    if annotated["detailLeft"] < annotated["bodyLeft"] - 1 or annotated["detailRight"] > annotated["bodyRight"] + 1:
-        raise AssertionError(f"{name}: annotation detail escapes the essay surface")
-    if annotated["documentWidth"] > width + 1:
-        raise AssertionError(f"{name}: annotated view causes page-level overflow")
-    if width > 1040 and annotated["trailingEssaySpace"] > 240:
-        raise AssertionError(
-            f"{name}: essay panel is stretched by the longer sidebar: {annotated}"
+    url = f"http://127.0.0.1:{port}"
+    env = {**os.environ, "VITE_TAURI_MOCK": "1", "VITE_DEV_BACKEND": "0"}
+    with tempfile.TemporaryFile(mode="w+b") as startup:
+        process = subprocess.Popen(
+            [node, str(vite), "--host", "127.0.0.1", "--port", str(port), "--strictPort"],
+            cwd=VUE,
+            env=env,
+            stdout=startup,
+            stderr=subprocess.STDOUT,
         )
-    annotated["activeStyle"] = active_style
-    annotated["toggleVerified"] = True
-    return annotated
+        try:
+            deadline = time.monotonic() + 20
+            while process.poll() is None and time.monotonic() < deadline:
+                try:
+                    with urllib.request.urlopen(url, timeout=1) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.2)
+            else:
+                startup.seek(0)
+                error = startup.read().decode("utf-8", errors="replace")
+                raise RuntimeError(f"Vite mock did not start\n{error}")
+            yield url
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
 
-def verify_confidence_messages(browser):
-    cases = (
-        ("legacy", None, None, ()),
-        ("single-survivor", (1, False, 6.0, 6.0), "只有 1 次评分成功", ("分歧", "中位数")),
-        ("agreed", (2, True, 6.0, 6.5), "2 次独立评分基本一致", ("采样不足", "分歧")),
-        ("disagreed", (3, False, 5.0, 7.0), "独立评分出现分歧", ("采样不足",)),
+def route(page, url, attempt, invalid_mark=False, schema=5):
+    query = "?invalidWritingMark=1" if invalid_mark else ""
+    page.goto(f"{url.rstrip('/')}/{query}#/result/{attempt}", wait_until="domcontentloaded")
+    expect(page.get_by_role("heading", name="评测结果")).to_be_visible()
+    expect(page.locator(".annotated-essay")).to_be_visible()
+    page.wait_for_function(
+        """schema => window.__writingVisualTrace.some(item =>
+            item.command === 'get_history_detail' && item.response.data?.evaluation?.schemaVersion === schema)""",
+        arg=schema,
     )
-    report = []
-    for name, confidence, expected, excluded in cases:
-        detail = deepcopy(HISTORY_DETAIL)
-        if confidence is not None:
-            samples, agreed, low, high = confidence
-            def bands(band):
-                return dict(overall=band, taskResponse=band, coherence=band, lexical=band, grammar=band)
-            detail["evaluation"]["score"] = bands(6.0)
-            detail["summary"]["scoreValue"] = 6.0
-            detail["summary"]["scoreDisplay"] = "6.0"
-            detail["attempt"]["scoreValue"] = 6.0
-            detail["evaluation"]["diagnosis"]["confidence"] = {
-                "samples": samples, "agreed": agreed, "low": bands(low), "high": bands(high),
+    detail = page.evaluate(
+        """schema => window.__writingVisualTrace.find(item =>
+            item.command === 'get_history_detail' && item.response.data?.evaluation?.schemaVersion === schema).response.data""",
+        schema,
+    )
+    assert detail["attempt"]["id"] == attempt
+    return detail
+
+
+def check_layout(page, viewport_width):
+    essay = page.locator(".annotated-essay")
+    feedback = page.get_by_role("tablist", name="写作反馈")
+    score = page.locator(SCORE).first
+    expect(score).to_be_visible()
+    essay_box, tab_box, score_box = [item.bounding_box() for item in (essay, feedback, score)]
+    if viewport_width >= 1280:
+        assert essay_box["x"] < tab_box["x"] < score_box["x"], (essay_box, tab_box, score_box)
+    elif viewport_width >= 768:
+        assert score_box["y"] < min(essay_box["y"], tab_box["y"]), (essay_box, tab_box, score_box)
+        assert essay_box["x"] < tab_box["x"], (essay_box, tab_box)
+    else:
+        assert score_box["y"] < essay_box["y"] < tab_box["y"], (score_box, essay_box, tab_box)
+    assert page.evaluate(
+        "() => document.documentElement.scrollWidth <= window.innerWidth + 1"
+    ), "whole-document horizontal overflow"
+    expect(page.get_by_role("button", name="逐句批注", exact=True)).to_have_count(0)
+    return score
+
+
+def check_score_breakdown(panel, detail):
+    evaluation = detail["evaluation"]
+    feedback = evaluation["feedback"]
+    rationale = (evaluation.get("diagnosis") or {}).get("rationale", {})
+    rows = panel.locator(".criteria-grid details")
+    specs = (
+        ("task", "taskResponse", "task_achievement"),
+        ("coherence", "coherence", "coherence_cohesion"),
+        ("lexical", "lexical", "lexical_resource"),
+        ("grammar", "grammar", "grammatical_range"),
+    )
+    expect(rows).to_have_count(len(specs))
+    for index, (criterion, score_key, rationale_key) in enumerate(specs):
+        row = rows.nth(index)
+        assert float(row.locator("summary strong").inner_text()) == evaluation["score"][score_key]
+        summary = row.locator("summary")
+        summary.click()
+        expect(row.get_by_role("heading", name="怎么提升", exact=True)).to_be_visible()
+        expect(row.locator(".criterion-body li")).to_have_text(feedback["criteria"][criterion])
+        rationale_text = rationale.get(rationale_key)
+        if rationale_text:
+            expect(row.get_by_role("heading", name="评分依据", exact=True)).to_be_visible()
+            expect(row.get_by_text(rationale_text, exact=True)).to_be_visible()
+        else:
+            expect(row.get_by_role("heading", name="评分依据", exact=True)).to_have_count(0)
+        summary.click()
+
+    summaries = panel.locator(".summary-grid section")
+    expect(summaries).to_have_count(4)
+    for index, (label, field) in enumerate((
+        ("优点", "strengths"), ("改进重点", "priority"),
+        ("提分计划", "plan"), ("10 分钟练习", "practice"),
+    )):
+        summary = summaries.nth(index)
+        expect(summary.get_by_role("heading", name=label, exact=True)).to_be_visible()
+        if field == "plan":
+            expect(summary.locator("li")).to_have_text(feedback[field])
+        else:
+            expect(summary.locator("p")).to_have_text(feedback[field])
+
+
+def check_source(page, score, task1, facts, detail):
+    criterion = "任务完成" if task1 else "任务回应"
+    code = "TA" if task1 else "TR"
+    expect(score.get_by_text(re.compile(criterion)).first).to_be_visible()
+    expect(score.get_by_text(code, exact=True)).to_be_visible()
+    panel = page.locator(FACTS_PANEL).first
+    image = page.locator(FIGURE).first
+    warning = score.get_by_text(NO_FACTS)
+    if task1:
+        expect(image).to_be_visible()
+        image.evaluate("(img) => img.decode()")
+        assert image.evaluate("(img) => img.naturalWidth > 0")
+    else:
+        expect(image).to_have_count(0)
+    if facts:
+        expect(warning).to_have_count(0)
+        expect(panel).to_be_visible()
+        # Leave the authored default intact after proving the source panel expands.
+        if panel.evaluate("(el) => el.tagName === 'DETAILS'"):
+            summary = panel.locator("summary").first
+            was_closed = panel.get_attribute("open") is None
+            if was_closed:
+                summary.click()
+            expect(panel.get_by_text(re.compile(r"Car.+52.+44"))).to_be_visible()
+            if was_closed:
+                summary.click()
+        else:
+            expander = panel.get_by_role("button", name=re.compile("图表数据"))
+            if expander.count():
+                was_closed = expander.get_attribute("aria-expanded") == "false"
+                if was_closed:
+                    expander.click()
+                expect(panel).to_contain_text(re.compile(r"Car.+52.+44"))
+                if was_closed:
+                    expander.click()
+            else:
+                expect(panel).to_contain_text(re.compile(r"Car.+52.+44"))
+    else:
+        expect(panel).to_have_count(0)
+        if task1:
+            expect(warning).to_be_visible()
+        else:
+            expect(warning).to_have_count(0)
+    accuracy = [row for row in detail["evaluation"]["feedback"]["annotations"] if row["kind"] == "data_accuracy"]
+    if facts:
+        assert any(row["polarity"] == "good" for row in accuracy)
+        assert sum(row["polarity"] == "issue" for row in accuracy) == 3
+    else:
+        assert not accuracy
+
+
+def check_mark_text(page, key, detail):
+    mark_selector = ".annotated-essay button.essay-mark"
+    page.wait_for_selector(mark_selector)
+    result = page.evaluate(
+        """({ key, detail, markSelector }) => {
+          const text = detail.attempt.contentText;
+          const evaluation = detail.evaluation;
+          const lexical = evaluation.lexical;
+          const rows = key === 'topics'
+            ? lexical.topics.flatMap(group => group.chunks.filter(chunk => chunk.used)
+                .map(chunk => ({ start: chunk.used[0], end: chunk.used[1] })))
+            : key === 'annotations' ? evaluation.feedback.annotations : lexical[key];
+          const expected = [];
+          let end = 0;
+          for (const row of [...rows].sort((a, b) => a.start - b.start)) {
+            if (row.start < end) continue;
+            if (!Number.isInteger(row.start) || row.start >= row.end || row.end > text.length) {
+              throw new Error('Invalid fixture range: ' + JSON.stringify(row));
             }
-        page = browser.new_page(viewport={"width": 1024, "height": 720})
-        try:
-            install_tauri_mock(page, detail)
-            page.goto(f"{BASE_URL}/#/result/writing-result-visual", wait_until="domcontentloaded")
-            page.wait_for_selector(".result-page .score-total")
-            page.wait_for_function(
-                "score => Number(document.querySelector('.score-total')?.textContent.trim()) === score",
-                arg=7.5 if confidence is None else 6.0,
-            )
-            note = page.locator(".score-confidence")
-            if expected is None:
-                assert note.count() == 0, "legacy results must not show a confidence warning"
-                text = ""
-            else:
-                note.wait_for()
-                text = note.inner_text()
-                assert expected in text, f"{name}: unexpected confidence message: {text}"
-                assert all(word not in text for word in excluded), f"{name}: misleading confidence message: {text}"
-            report.append({"name": name, "message": text})
-        finally:
-            page.close()
-    return report
-
-
-def verify_ceiling_evidence(browser):
-    ceiling = "没有 overview，任务项封顶 5 分（6 分档要求有相关的 overview 尝试）"
-    cases = (
-        ("outlier-ceiling-rejected", 4.0, [], {"overview_quality": "overview present: true"}, "Task band 4"),
-        ("supported-ceiling-retained", 5.0, [ceiling], None,
-         f"本项原始评分为 7.0 分，{ceiling}，最终评分为 5.0 分。"),
+            const quote = text.slice(row.start, row.end);
+            const source = row.quote ?? row.term ?? row.source;
+            if (source != null && source !== quote) throw new Error('Fixture source mismatch');
+            expected.push(quote);
+            end = row.end;
+          }
+          const marks = [...document.querySelectorAll(markSelector)];
+          return {
+            expected, actual: marks.map(item => item.textContent),
+            sourceComplete: document.querySelector('.annotated-essay').textContent === text,
+            targetIds: marks.map(item => item.getAttribute('aria-controls')),
+            targetsExist: marks.every(item => document.getElementById(item.getAttribute('aria-controls'))),
+            tones: marks.map(item => item.getAttribute('data-tone'))
+          };
+        }""",
+        {"key": key, "detail": detail, "markSelector": mark_selector},
     )
-    report = []
-    for name, task_band, ceilings, task, task_rationale in cases:
-        detail = deepcopy(HISTORY_DETAIL)
-        for section in ("summary", "attempt", "evaluation"):
-            detail[section]["taskType"] = "task1"
-        detail["summary"]["scoreValue"] = 6.5
-        detail["summary"]["scoreDisplay"] = "6.5"
-        detail["attempt"]["scoreValue"] = 6.5
-        detail["evaluation"]["score"] = {
-            "overall": 6.5, "taskResponse": task_band, "coherence": 7.0, "lexical": 7.0, "grammar": 7.0,
-        }
-        detail["evaluation"]["diagnosis"] = {
-            "rationale": {
-                "task_achievement": task_rationale,
-                "coherence_cohesion": "Coherence band 7",
-                "lexical_resource": "Lexical band 7",
-                "grammatical_range": "Grammar band 7",
-            },
-        }
-        # Match V4 serialization: empty ceilings and absent task analysis are omitted.
-        if ceilings:
-            detail["evaluation"]["diagnosis"]["ceilings"] = ceilings
-        if task is not None:
-            detail["evaluation"]["diagnosis"]["task"] = task
-        page = browser.new_page(viewport={"width": 1024, "height": 720})
+    assert result["expected"] == result["actual"], (key, result)
+    assert result["sourceComplete"] and result["targetsExist"], (key, result)
+    assert all(result["targetIds"]), (key, result)
+    if key == "annotations":
+        assert "good" in result["tones"]
+    else:
+        assert set(result["tones"]) == {{"synonyms": "synonym", "upgrades": "upgrade", "topics": "topic"}[key]}
+
+
+def check_tabs(page, detail):
+    tablist = page.get_by_role("tablist", name="写作反馈")
+    expect(tablist.get_by_role("tab")).to_have_count(4)
+    row_count = detail["evaluation"]["feedback"]
+    lexical = detail["evaluation"]["lexical"]
+    tabs = [
+        (key, tablist.get_by_role("tab", name=re.compile(label + r"\s+\d+")), card)
+        for key, label, card in TABS
+    ]
+    tabs[0][1].focus()
+    for index, (key, tab, card_selector) in enumerate(tabs):
+        if index:
+            page.keyboard.press("ArrowRight")
+        count = len(row_count[key] if key == "annotations" else lexical[key])
+        expect(tab.locator(".t-num")).to_have_text(str(count))
+        expect(tab).to_be_focused()
+        expect(tab).to_have_attribute("aria-selected", "true")
+        expect(tab).to_have_attribute("tabindex", "0")
+        expect(tablist.get_by_role("tab", selected=True)).to_have_count(1)
+        panel = page.get_by_role("tabpanel")
+        expect(panel).to_have_count(1)
+        expect(panel).to_have_attribute("id", tab.get_attribute("aria-controls"))
+        expect(panel).to_have_attribute("aria-labelledby", tab.get_attribute("id"))
+        expect(panel.locator(card_selector)).to_have_count(count)
+        check_mark_text(page, key, detail)
+        if key == "topics":
+            expect(panel.get_by_text("原文已用", exact=True).first).to_be_visible()
+    page.keyboard.press("ArrowRight")
+    expect(tabs[0][1]).to_be_focused()
+    page.keyboard.press("ArrowLeft")
+    expect(tabs[-1][1]).to_be_focused()
+    page.keyboard.press("Home")
+    expect(tabs[0][1]).to_be_focused()
+    page.keyboard.press("End")
+    expect(tabs[-1][1]).to_be_focused()
+    page.keyboard.press("Home")
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("tabpanel")).to_be_focused()
+
+
+def check_annotation_link(page):
+    mark = page.locator(".annotated-essay button.essay-mark").first
+    controlled = mark.get_attribute("aria-controls")
+    card = page.locator(f"[id={json.dumps(controlled)}]")
+    mark.focus()
+    page.keyboard.press("Enter")
+    expect(card).to_be_focused()
+    expect(card).to_have_class(re.compile(r"\bis-active\b"))
+    expect(mark).to_have_class(re.compile(r"\bis-active\b"))
+    link = card.get_by_role("button", name=mark.inner_text(), exact=True)
+    expect(link).to_be_visible()
+    link.click()
+    expect(mark).to_be_focused()
+    expect(card).to_have_class(re.compile(r"\bis-active\b"))
+    mark.click()
+    expect(card).to_be_focused()
+
+
+def vocabulary_commands(page):
+    return page.evaluate(
+        "() => window.__writingVisualTrace.filter(item => item.command === 'vocab_upsert')"
+    )
+
+
+def check_vocabulary(page, attempt, detail):
+    lexical = detail["evaluation"]["lexical"]
+    for key, label, selector in TABS[1:]:
+        tab = page.get_by_role("tab", name=re.compile(label))
+        tab.click()
+        card = page.get_by_role("tabpanel").locator(selector).first
+        before = len(vocabulary_commands(page))
+        record = lexical[key][0]
+        if key == "topics":
+            tag = f"topic:{record['key']}"
+            terms = {chunk["text"]: chunk["example"] for chunk in record["chunks"]}
+            button_label = "整组加入生词本"
+        elif key == "upgrades":
+            tag = "upgrade"
+            terms = {record["target"]: record["example"]}
+            button_label = "加入生词本"
+        else:
+            tag = "synonym"
+            terms = None
+            button_label = "加入生词本"
+        card.get_by_role("button", name=button_label, exact=True).click()
+        saved = card.get_by_role("button", name="已加入", exact=True)
+        expect(saved).to_be_disabled()
+        calls = vocabulary_commands(page)[before:]
+        assert calls and all(item["response"]["ok"] for item in calls), (key, calls)
+        if terms is not None:
+            assert {item["args"]["cmd"]["term"] for item in calls} == set(terms), (key, calls)
+        for call in calls:
+            cmd = call["args"]["cmd"]
+            assert {"writing", tag} <= set(cmd["tags"]), (key, cmd)
+            assert cmd["sourceAttemptId"] == attempt, (key, cmd)
+            if terms is not None:
+                assert cmd["example"] == terms[cmd["term"]], (key, cmd)
+        page.get_by_role("tab", name=re.compile("批改")).click()
+        tab.click()
+        expect(page.get_by_role("tabpanel").locator(selector).first.get_by_role(
+            "button", name="已加入", exact=True,
+        )).to_be_disabled()
+        assert len(vocabulary_commands(page)) == before + len(calls), "view switch repeated a save"
+
+
+def check_invalid_mark(browser, url):
+    page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    try:
+        page.add_init_script(TRACE_MOCK)
+        detail = route(page, url, "writing-review-task2", invalid_mark=True)
+        check_mark_text(page, "annotations", detail)
+        expect(page.locator(".annotated-essay button.essay-mark").filter(
+            has_text="invalid visual fixture mark",
+        )).to_have_count(0)
+    finally:
+        page.close()
+
+
+def reset_screenshot_scroll(page):
+    page.evaluate(
+        """async () => {
+            await document.fonts.ready;
+            const active = document.activeElement;
+            if (active instanceof HTMLElement) active.blur();
+            const roots = document.querySelectorAll('.app-shell, .app-main, .result-page, .result-grid');
+            for (const element of roots) element.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }"""
+    )
+    nav = page.get_by_role("navigation", name="主导航")
+    expect(nav).to_be_visible()
+    assert abs(nav.bounding_box()["y"]) <= 2, "main navigation was captured below the viewport origin"
+    assert page.evaluate("() => window.scrollY === 0 && document.querySelector('.app-main').scrollTop === 0")
+
+
+def check_nested_mark(browser, url):
+    page = browser.new_page(viewport={"width": 1440, "height": 960}, reduced_motion="reduce")
+    try:
+        page.add_init_script(TRACE_MOCK)
+        detail = route(page, url, "writing-review-overlap")
+        essay = page.locator(".annotated-essay")
+        quote = detail["evaluation"]["feedback"]["annotations"][-1]["quote"]
+        card = page.locator(".feedback-card").last
+        link = card.get_by_role("button", name=quote, exact=True)
+        assert essay.text_content() == detail["attempt"]["contentText"]
+        link.focus()
+        page.keyboard.press("Enter")
+        mark = essay.get_by_role("button", name=quote, exact=True)
+        expect(mark).to_be_focused()
+        expect(mark).to_have_attribute("aria-controls", card.get_attribute("id"))
+        page.keyboard.press("Enter")
+        expect(card).to_be_focused()
+        assert essay.text_content() == detail["attempt"]["contentText"]
+        print("PASS nested annotation remains keyboard reachable")
+    finally:
+        page.close()
+
+
+def check_saved_vocabulary_after_reopen(page, attempt):
+    saved_calls = len(vocabulary_commands(page))
+    page.evaluate("() => { location.hash = '/result/writing-review-task1-no-facts'; }")
+    expect(page.locator(SCORE).first.get_by_text("TA", exact=True)).to_be_visible()
+    page.evaluate("attempt => { location.hash = '/result/' + attempt; }", attempt)
+    expect(page.locator(SCORE).first.get_by_text("TR", exact=True)).to_be_visible()
+    for _, label, selector in TABS[1:]:
+        page.get_by_role("tab", name=re.compile(label)).click()
+        expect(page.get_by_role("tabpanel").locator(selector).first.get_by_role(
+            "button", name="已加入", exact=True,
+        )).to_be_disabled()
+    assert len(vocabulary_commands(page)) == saved_calls, "reopening the result rewrote saved vocabulary"
+    print("PASS saved vocabulary persists after reopening")
+
+
+
+def check_vocabulary_library(page, attempt):
+    saved = {
+        call["args"]["cmd"]["term"]: call["args"]["cmd"]["tags"]
+        for call in vocabulary_commands(page)
+    }
+    assert saved
+    trace_count = page.evaluate("() => window.__writingVisualTrace.length")
+    page.evaluate("() => { location.hash = '/vocabulary'; }")
+    expect(page.get_by_role("heading", name="生词本", exact=True)).to_be_visible()
+    page.wait_for_function(
+        """({ offset, terms }) => window.__writingVisualTrace.slice(offset).some(({ command, response }) =>
+            command === 'vocab_list' && response.ok && terms.every(term => response.data.some(item => item.term === term)))""",
+        arg={"offset": trace_count, "terms": list(saved)},
+    )
+    rows = page.evaluate(
+        """offset => window.__writingVisualTrace.slice(offset)
+            .filter(({ command, response }) => command === 'vocab_list' && response.ok)
+            .flatMap(({ response }) => response.data)""",
+        trace_count,
+    )
+    for term, tags in saved.items():
+        record = next(item for item in rows if item["term"] == term)
+        assert set(tags) <= set(record["tags"]) and "writing" in record["tags"], record
+        assert record["sourceAttemptId"] == attempt, record
+
+    page.get_by_role("button", name="设置", exact=True).click()
+    page.get_by_role("button", name="查看词表", exact=True).click()
+    page.get_by_role("combobox", name="选择词书").select_option("all")
+    search = page.get_by_role("searchbox", name="搜索单词或释义")
+    for term in saved:
+        search.fill(term)
+        word = page.locator("[data-vocab-row]").get_by_text(term, exact=True)
+        expect(word).to_be_visible()
+    page.evaluate("attempt => { location.hash = '/result/' + attempt; }", attempt)
+    expect(page.locator(SCORE).first.get_by_text("TR", exact=True)).to_be_visible()
+    print(f"PASS vocabulary library displays {len(saved)} saved Writing entries")
+
+def run_matrix(browser, url, reports, report):
+    for scenario, attempt, task1, facts in SCENARIOS:
+        for width, height in VIEWPORTS:
+            page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            try:
+                page.add_init_script(TRACE_MOCK)
+                detail = route(page, url, attempt)
+                score = check_layout(page, width)
+                check_source(page, score, task1, facts, detail)
+                check_score_breakdown(score, detail)
+                check_tabs(page, detail)
+                if width == 1440 and not task1:
+                    check_vocabulary(page, attempt, detail)
+                    check_saved_vocabulary_after_reopen(page, attempt)
+                    check_vocabulary_library(page, attempt)
+                    page.get_by_role("tab", name=re.compile("批改")).click()
+                check_annotation_link(page)
+                reset_screenshot_scroll(page)
+                path = reports / f"writing-result-v5-{scenario}-{width}.png"
+                page.screenshot(path=str(path), full_page=True, animations="disabled")
+                report["cases"].append({"scenario": scenario, "width": width, "height": height, "screenshot": path.name})
+                assert not errors, errors
+                print(f"PASS {scenario} {width}px {path}")
+            except Exception as exc:
+                raise AssertionError(f"{scenario} at {width}px: {exc}") from exc
+            finally:
+                page.close()
+    check_invalid_mark(browser, url)
+    check_nested_mark(browser, url)
+    print("PASS out-of-bounds highlight suppressed")
+    report["lexicalStates"] = check_lexical_fallbacks(browser, url)
+    report["scoringEvidence"] = check_scoring_evidence(browser, url)
+
+
+def check_lexical_fallbacks(browser, url):
+    states = []
+    for state, expected_button, schema in (
+        ("lexical-failed", "重新生成", 5),
+        ("legacy", "生成词汇分析", 4),
+        ("bank-only", None, 5),
+    ):
+        page = browser.new_page(viewport={"width": 1440, "height": 960})
         try:
-            install_tauri_mock(page, detail)
-            page.goto(f"{BASE_URL}/#/result/writing-result-visual", wait_until="domcontentloaded")
-            page.wait_for_function(
-                "Number(document.querySelector('.score-total')?.textContent.trim()) === 6.5"
-            )
-            bands = [float(value) for value in page.locator(".criteria-table tbody td.num").all_text_contents()]
-            assert bands == [task_band, 7.0, 7.0, 7.0], f"{name}: incorrect persisted bands: {bands}"
-            shown_ceilings = page.locator(".ceiling-note li").all_text_contents()
-            assert shown_ceilings == ceilings, f"{name}: inconsistent ceiling notices: {shown_ceilings}"
-            score_panel = page.locator('section[aria-labelledby="score-heading"]')
-            assert task_rationale in score_panel.inner_text(), f"{name}: final-band rationale was lost"
-            task_panel = page.locator(".result-section").filter(
-                has=page.get_by_role("heading", name="任务诊断", exact=True)
-            )
-            if task is None:
-                assert task_panel.count() == 0, f"{name}: uncapped task diagnosis must not reappear"
+            page.add_init_script(TRACE_MOCK)
+            attempt = f"writing-review-{state}"
+            detail = route(page, url, attempt, schema=schema)
+            score = page.locator(SCORE).first
+            expect(score.locator(".t-display")).to_have_text(str(detail["evaluation"]["score"]["overall"]))
+            if state == "lexical-failed":
+                expect(page.locator(".feedback-card").first).to_be_visible()
+            page.get_by_role("tab", name=re.compile("近义词")).click()
+            if state == "bank-only":
+                expect(score.get_by_text("离线估分，仅供参考。")).to_be_visible()
+                expect(page.locator(".synonym-card").first).to_be_visible()
+                page.get_by_role("tab", name=re.compile("高分词")).click()
+                expect(page.get_by_text("需要连接 AI 才能生成高分词。")).to_be_visible()
+                page.get_by_role("tab", name=re.compile("话题词伙")).click()
+                expect(page.locator(".topic-card").first).to_be_visible()
+                assert not any(item["kind"] == "data_accuracy" for item in detail["evaluation"]["feedback"]["annotations"])
             else:
-                assert "overview present: true" in task_panel.inner_text()
-                assert "没有 overview" not in page.locator(".result-feedback").inner_text()
-            report.append({"name": name, "bands": bands, "ceilings": shown_ceilings})
+                if state == "lexical-failed":
+                    expect(page.get_by_text("词汇分析没有生成")).to_be_visible()
+                else:
+                    expect(page.get_by_text("词汇分析没有生成")).to_have_count(0)
+                generated = "() => window.__writingVisualTrace.filter(item => item.command === 'writing_generate_lexical')"
+                assert not page.evaluate(generated), "lexical analysis ran without a click"
+                page.get_by_role("button", name=expected_button, exact=True).click()
+                expect(page.locator(".synonym-card").first).to_be_visible()
+                calls = page.evaluate(generated)
+                assert len(calls) == 1 and calls[0]["args"]["attemptId"] == attempt, calls
+                assert not page.evaluate("() => window.__writingVisualTrace.some(item => item.command === 'writing_start_evaluation')"), "lexical action restarted scoring"
+                expect(score.locator(".t-display")).to_have_text(str(detail["evaluation"]["score"]["overall"]))
+                page.get_by_role("tab", name=re.compile("批改")).click()
+                expect(page.locator(".feedback-card").first).to_be_visible()
+            states.append(state)
+            print(f"PASS lexical state {state}")
         finally:
             page.close()
-    return report
+    return states
+
+
+def check_scoring_evidence(browser, url):
+    def bands(value):
+        return {key: value for key in ("overall", "taskResponse", "coherence", "lexical", "grammar")}
+
+    def score_page(attempt, overrides):
+        page = browser.new_page(viewport={"width": 1024, "height": 850})
+        try:
+            page.add_init_script(f"window.__writingVisualScore = {json.dumps(overrides)};\n" + TRACE_MOCK)
+            detail = route(page, url, attempt)
+            detail['evaluation'].update(overrides)
+            return page, detail
+        except Exception:
+            page.close()
+            raise
+
+    verdicts = []
+    confidence_cases = (
+        ("no-confidence", None, None, ()),
+        ("single-survivor", (1, False, 6, 6), "只有 1 次评分成功", ("分歧", "中位数")),
+        ("agreed", (2, True, 6, 6.5), "2 次独立评分基本一致", ("采样不足", "分歧")),
+        ("disagreed", (3, False, 5, 7), "独立评分出现分歧", ("采样不足",)),
+    )
+    for name, confidence, expected, excluded in confidence_cases:
+        diagnosis = {}
+        if confidence:
+            samples, agreed, low, high = confidence
+            diagnosis["confidence"] = {"samples": samples, "agreed": agreed, "low": bands(low), "high": bands(high)}
+        page, _ = score_page("writing-review-task2", {"score": bands(6), "diagnosis": diagnosis})
+        try:
+            note = page.locator("[data-confidence-agreed]")
+            if expected is None:
+                expect(note).to_have_count(0)
+            else:
+                expect(note).to_contain_text(expected)
+                assert all(word not in note.inner_text() for word in excluded), note.inner_text()
+            verdicts.append(name)
+        finally:
+            page.close()
+
+    ceiling = "没有 overview，任务项封顶 5 分（6 分档要求有相关的 overview 尝试）"
+    for name, task_band, ceilings, task_rationale in (
+        ("outlier-ceiling-rejected", 4, [], "Task band 4"),
+        ("supported-ceiling-retained", 5, [ceiling], f"本项原始评分为 7.0 分，{ceiling}，最终评分为 5.0 分。"),
+    ):
+        score = {**bands(7), "overall": 6.5, "taskResponse": task_band}
+        diagnosis = {"rationale": {
+            "task_achievement": task_rationale,
+            "coherence_cohesion": "Coherence band 7",
+            "lexical_resource": "Lexical band 7",
+            "grammatical_range": "Grammar band 7",
+        }, "ceilings": ceilings}
+        page, detail = score_page("writing-review-task1-facts", {"score": score, "diagnosis": diagnosis})
+        try:
+            panel = page.locator(SCORE).first
+            assert [float(value) for value in panel.locator(".criteria-grid summary strong").all_text_contents()] == [task_band, 7, 7, 7]
+            assert panel.locator(".ceiling-note li").all_text_contents() == ceilings
+            check_score_breakdown(panel, detail)
+            verdicts.append(name)
+        finally:
+            page.close()
+    print(f"PASS {len(verdicts)} scoring confidence and ceiling cases")
+    return verdicts
 
 
 def main():
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    report = {"status": "passed", "cases": []}
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        try:
-            for name, width, height in CASES:
-                page = browser.new_page(viewport={"width": width, "height": height})
-                page.emulate_media(color_scheme="light", reduced_motion="reduce")
-                install_tauri_mock(page)
-                page_errors = []
-                page.on("pageerror", lambda error: page_errors.append(getattr(error, "stack", str(error))))
-                page.goto(f"{BASE_URL}/#/result/writing-result-visual", wait_until="domcontentloaded")
-                page.wait_for_selector(".result-page .score-total")
-                # Persisted score content establishes readiness; layout is asserted below.
-                geometry = read_geometry(page)
-                assert_geometry(name, width, geometry)
-                original = verify_original_view(page, name, geometry)
-                original["activeStyle"] = verify_active_view_style(page, name, "原文")
-                page.screenshot(
-                    path=str(REPORT_DIR / f"writing-result-{name}-original-current.png"),
-                    full_page=True,
-                )
-                annotated = verify_annotated_view(page, name, width)
-                if page_errors:
-                    raise AssertionError(f"{name}: page errors: {page_errors}")
-                page.screenshot(
-                    path=str(REPORT_DIR / f"writing-result-{name}-annotated-current.png"),
-                    full_page=True,
-                )
-                report["cases"].append(
-                    {"name": name, "geometry": geometry, "original": original, "annotated": annotated}
-                )
-                page.close()
-            report["confidence"] = verify_confidence_messages(browser)
-            report["ceilingEvidence"] = verify_ceiling_evidence(browser)
-        finally:
-            browser.close()
-    (REPORT_DIR / "writing-result-visual-report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-url", help="Reuse an already running Vite server with dev mock enabled.")
+    parser.add_argument("--reports-dir", type=Path, default=REPORTS)
+    args = parser.parse_args()
+    args.reports_dir.mkdir(parents=True, exist_ok=True)
+    report_path = args.reports_dir / "writing-result-visual-report.json"
+    report_path.unlink(missing_ok=True)
+    report = {"status": "failed", "baseUrl": args.base_url, "cases": [],
+              "lexicalStates": [], "scoringEvidence": []}
+    try:
+        with (nullcontext(args.base_url) if args.base_url else mock_vite()) as url:
+            report["baseUrl"] = url
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(headless=True)
+                try:
+                    run_matrix(browser, url, args.reports_dir, report)
+                finally:
+                    browser.close()
+        report["status"] = "passed"
+    except BaseException as error:
+        report["error"] = str(error)
+        raise
+    finally:
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
