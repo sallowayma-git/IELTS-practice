@@ -17,25 +17,37 @@
         <component v-else :is="Component" :key="routeViewKey" />
       </router-view>
     </main>
+    <div v-if="apiKeyRecovery && route.name !== 'Evaluating'" class="inline-message inline-message-error api-key-recovery" role="alert">
+      <span>{{ apiKeyRecovery }}</span>
+      <router-link class="btn btn-link btn-sm" :to="apiKeySettingsRoute" @click="apiKeyRecovery = ''">改用 API Key 配置 →</router-link>
+      <button class="btn btn-ghost btn-sm" type="button" @click="apiKeyRecovery = ''">关闭</button>
+    </div>
     <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { syncLibrary } from '../../../plug/jiufen/library.js'
 import { useRoute } from 'vue-router'
 import NavBar from './components/NavBar.vue'
 import ShuiBackground from './components/ShuiBackground.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
 import CrayonDefs from './modules/notebook/components/CrayonDefs.vue'
+import { apiKeyRecoveryEvent, apiKeySettingsRoute } from './utils/api-key-recovery.js'
 
 let renewTimer
+const apiKeyRecovery = ref('')
+const showApiKeyRecovery = (event) => { apiKeyRecovery.value = event.detail }
 onMounted(() => {
   void syncLibrary()
   renewTimer = window.setInterval(syncLibrary, 30 * 60 * 1000)
+  window.addEventListener(apiKeyRecoveryEvent, showApiKeyRecovery)
 })
-onUnmounted(() => window.clearInterval(renewTimer))
+onUnmounted(() => {
+  window.clearInterval(renewTimer)
+  window.removeEventListener(apiKeyRecoveryEvent, showApiKeyRecovery)
+})
 const route = useRoute()
 const framelessRouteNames = new Set([
   'PracticeReading',
@@ -63,6 +75,15 @@ const routeViewKey = computed(() => route.path || String(route.name || route.ful
 </script>
 
 <style scoped>
+.api-key-recovery {
+  position: fixed;
+  z-index: 100;
+  inset: auto var(--anth-space-4) var(--anth-space-4) auto;
+  max-width: min(30rem, calc(100vw - 2 * var(--anth-space-4)));
+  background-color: var(--anth-surface-raised);
+  color: var(--anth-ink);
+}
+
 .app-shell {
   min-height: 100vh;
   display: flex;

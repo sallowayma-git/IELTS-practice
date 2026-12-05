@@ -49,6 +49,10 @@ const ERROR_MESSAGES = {
   invalid_response_format: '评分数据解析失败，请点击"重试"按钮',
   start_failed: '启动评测失败，请重试',
   'ai.not_configured': '未配置 AI：请先在设置中添加并启用默认模型与 API Key。',
+  'ai.subscription.needs_relogin': '订阅需要重新登录。可以在设置中改用 API Key。',
+  'ai.subscription.quota_exhausted': '订阅额度已用完。可以在设置中改用 API Key。',
+  'ai.subscription.login_failed': '订阅登录失败。可以在设置中改用 API Key。',
+  'ai.subscription.backend_rejected': '订阅后端拒绝了请求。可以在设置中改用 API Key。',
   tauri_required: '需要 Tauri 运行时（Electron/Fastify 已移除）',
   unknown_error: '未知错误，请重试'
 }

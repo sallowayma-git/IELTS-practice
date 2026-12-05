@@ -64,6 +64,24 @@ export async function testAiProvider(configId) {
   return unwrapCommandResponse(response, 'ai_test_provider')
 }
 
+async function subscriptionCommand(command, args) {
+  return unwrapCommandResponse(await invokeCommand(command, args), command)
+}
+
+export const subscriptions = {
+  listPlugins: () => subscriptionCommand('ai_sub_list_plugins'),
+  beginLogin: (pluginId, method, riskConfirmed) =>
+    subscriptionCommand('ai_sub_begin_login', { pluginId, method, riskConfirmed }),
+  loginStatus: (ticket, openVerification = false) =>
+    subscriptionCommand('ai_sub_login_status', { ticket, openVerification }),
+  submitCallback: (ticket, url) => subscriptionCommand('ai_sub_submit_callback', { ticket, url }),
+  cancelLogin: (ticket) => subscriptionCommand('ai_sub_cancel_login', { ticket }),
+  listAccounts: () => subscriptionCommand('ai_sub_list_accounts'),
+  removeAccount: (accountId) => subscriptionCommand('ai_sub_remove_account', { accountId }),
+  listModels: (accountId, refresh) => subscriptionCommand('ai_sub_list_models', { accountId, refresh }),
+  test: (accountId) => subscriptionCommand('ai_sub_test', { accountId })
+}
+
 export async function createBackup(appVersion) {
   const response = await invokeCommand('create_backup', { appVersion: appVersion || null })
   const data = unwrapCommandResponse(response, 'create_backup')

@@ -30,6 +30,7 @@
           <h2>{{ error ? '评分未完成' : '正在评分' }}</h2>
           <div v-if="error" class="evaluation-error" role="alert">
             <p>{{ error.message }}</p>
+            <router-link v-if="suggestsApiKey(error)" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">改用 API Key 配置 →</router-link>
             <p class="status-meta">作文已保存在本机；可直接重试，或取消后返回写作页继续修改。</p>
           </div>
           <p v-else class="subtitle">依据 IELTS 写作评分标准逐项分析。</p>
@@ -74,6 +75,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { evaluate, getErrorMessage, resolveApiErrorMessage } from '@/api/client.js'
 import { getDraft } from '@/api/writing-repository.js'
 import { normalizeMap } from '@/utils/evaluation-result.js'
+import { apiKeySettingsRoute, suggestsApiKey } from '@/utils/api-key-recovery.js'
 
 const props = defineProps({
   sessionId: {
@@ -248,7 +250,8 @@ function handleEvent(event) {
       appendLog('error', event.data?.message || getErrorMessage(event.data?.code), event)
       error.value = {
         code: event.data.code,
-        message: event.data.message || getErrorMessage(event.data.code)
+        message: event.data.message || getErrorMessage(event.data.code),
+        context: event.data.context
       }
       currentStage.value = 'failed'
       stageMessage.value = error.value.message
@@ -372,7 +375,7 @@ async function handleRetry() {
     console.error('重试失败:', retryError)
     const code = String(retryError?.code || 'unknown_error')
     const message = resolveApiErrorMessage(retryError, code)
-    error.value = { code, message }
+    error.value = { code, message, context: retryError?.context }
     appendLog('error', `重试失败：${message}`)
   } finally {
     isRetrying.value = false

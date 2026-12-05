@@ -3,6 +3,15 @@
  * Electron / Fastify / file:// fallbacks are not supported.
  */
 
+import { apiKeyRecoveryEvent, suggestsApiKey } from '../utils/api-key-recovery.js'
+
+function publishRecovery(error, label) {
+  if (typeof window !== 'undefined' && !label.startsWith('ai_sub_') && suggestsApiKey(error)) {
+    window.dispatchEvent(new CustomEvent(apiKeyRecoveryEvent, { detail: error.message }))
+  }
+  return error
+}
+
 export function isTauriRuntime() {
   return typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__)
 }
@@ -45,10 +54,10 @@ export async function invokeCommand(cmd, args = {}) {
       try {
         return await window.__TAURI__.core.invoke(cmd, args)
       } catch (retryErr) {
-        throw normalizeError(retryErr, cmd)
+        throw publishRecovery(normalizeError(retryErr, cmd), cmd)
       }
     }
-    throw normalizeError(err, cmd)
+    throw publishRecovery(normalizeError(err, cmd), cmd)
   }
 }
 
@@ -73,7 +82,7 @@ export function unwrapCommandResponse(response, label = 'command') {
     error.retryable = !!envelope.retryable
     error.context = envelope.context
     error.causeId = envelope.causeId
-    throw error
+    throw publishRecovery(error, label)
   }
   return response
 }

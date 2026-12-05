@@ -35,6 +35,7 @@
             </div>
             <div class="setting-row__control">
               <button class="btn btn-secondary" type="button" data-settings-open="api" @click="openSettingsDetail('api')">API 配置</button>
+              <button class="btn btn-secondary" type="button" data-settings-open="subscription" @click="openSubscriptions">供应商登录</button>
             </div>
           </div>
           <div class="setting-row">
@@ -264,7 +265,7 @@
                   <span :class="['tag', item.is_enabled ? 'tag-success' : 'tag-neutral']">
                     {{ item.is_enabled ? '启用' : '禁用' }}
                   </span>
-                  <span v-if="!item.has_secret" class="tag tag-neutral">需重新填写 Key</span>
+                  <span v-if="!item.has_secret" class="tag tag-neutral">{{ item.credential?.kind === 'subscription' ? '需要重新登录' : '需重新填写 Key' }}</span>
                 </div>
                 <div class="list-row-meta">
                   <span>{{ item.provider }}</span>
@@ -272,7 +273,8 @@
                 </div>
               </div>
               <div class="list-row-trail">
-                <button class="btn btn-ghost btn-sm" type="button" @click="editConfig(item)">编辑</button>
+                <button v-if="item.credential?.kind === 'subscription'" class="btn btn-ghost btn-sm" type="button" @click="openSubscriptions">管理订阅</button>
+                <button v-else class="btn btn-ghost btn-sm" type="button" @click="editConfig(item)">编辑</button>
                 <button
                   class="btn btn-ghost btn-sm"
                   type="button"
@@ -314,7 +316,7 @@
           </div>
         </section>
 
-        <section v-if="activeTab === 'api'" class="settings-panel">
+        <section v-if="activeTab === 'api'" ref="apiKeyForm" class="settings-panel">
           <div class="panel-header settings-panel__head">
             <div>
               <h3>{{ apiForm.id ? '编辑配置' : '新建配置' }}</h3>
@@ -429,13 +431,14 @@
               <h3>温度模式</h3>
               <p>温度值影响 AI 评分的严格程度和反馈详细度。</p>
             </div>
-            <span class="tag tag-accent">{{ currentTemperatureSummary }}</span>
+            <span v-if="!usesSubscription" class="tag tag-accent">{{ currentTemperatureSummary }}</span>
           </div>
           <div v-if="sectionMessages.model.message" :class="['inline-message', `inline-message-${sectionMessages.model.type}`]">
             {{ sectionMessages.model.message }}
           </div>
 
-          <div class="list temperature-modes">
+          <p v-if="usesSubscription" class="inline-message inline-message-info">该订阅不支持温度，已忽略。</p>
+          <div v-else class="list temperature-modes">
             <button
               v-for="mode in temperatureModes"
               :key="mode.value"
@@ -451,7 +454,7 @@
             </button>
           </div>
 
-          <div v-if="modelSettings.temperature_mode === 'custom'" class="custom-temperature-panel">
+          <div v-if="!usesSubscription && modelSettings.temperature_mode === 'custom'" class="custom-temperature-panel">
             <div class="panel-header settings-panel__head">
               <div>
                 <h4>自定义任务温度</h4>
@@ -874,14 +877,22 @@
         </div>
       </div>
     </div>
+    <SubscriptionDialog
+      v-if="subscriptionsOpen"
+      :configs="apiConfigs"
+      @close="subscriptionsOpen = false"
+      @api-key="openApiKeySetup"
+      @changed="loadApiConfigs"
+    />
   </div>
 </template>
 
 <script setup>
 import SoulSettings from '@/modules/notebook/components/SoulSettings.vue'
 import { notebookPreferenceQueue } from '@/api/memory-repository.js'
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import SubscriptionDialog from '@/components/SubscriptionDialog.vue'
 import { useAppUpdates, AUTO_CHECK_KEY } from '@/composables/useAppUpdates.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { settings, essays, configs, prompts, topics } from '@/api/client.js'
@@ -1068,6 +1079,11 @@ const modelSettings = ref({
 })
 
 const apiConfigs = ref([])
+const subscriptionsOpen = ref(false)
+const apiKeyForm = ref(null)
+const usesSubscription = computed(() => apiConfigs.value.some(
+  (config) => config.is_default && config.credential?.kind === 'subscription'
+))
 const testingConfigId = ref(null)
 const isApiFormUrlLinked = ref(true)
 const apiForm = ref({
@@ -1749,6 +1765,19 @@ function openSettingsDetail(tabKey = activeTab.value) {
   settingsDetailOpen.value = true
 }
 
+function openSubscriptions() {
+  hideSettingsDetail()
+  subscriptionsOpen.value = true
+}
+
+async function openApiKeySetup() {
+  subscriptionsOpen.value = false
+  resetApiForm()
+  openSettingsDetail('api')
+  await nextTick()
+  apiKeyForm.value?.scrollIntoView({ block: 'nearest' })
+}
+
 function hideSettingsDetail() {
   settingsDetailOpen.value = false
 }
@@ -1930,10 +1959,15 @@ onMounted(async () => {
   if (route.hash) jumpToSection(route.hash.slice(1))
   // The startup update prompt links here with ?updates=1.
   if (route.query.updates) openUpdateManager()
+  if (route.query.setup === 'api-key') void openApiKeySetup()
 })
 
 watch(() => route.query.updates, (value) => {
   if (value && !updateDialogOpen.value) openUpdateManager()
+})
+
+watch(() => route.query.setup, (value) => {
+  if (value === 'api-key') void openApiKeySetup()
 })
 
 onBeforeUnmount(() => {
