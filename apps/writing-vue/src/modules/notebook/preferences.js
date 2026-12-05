@@ -12,7 +12,7 @@
 
 export const USER_NOTE_PREFIX = 'user_note.'
 export const COACH_PREFERENCE_PREFIX = 'coach.teaching.'
-export const MAX_PREFERENCE_CHARS = 60
+export const MAX_PREFERENCE_CHARS = 120
 export const MAX_PREFERENCE_NOTES = 20
 
 /** Characters, not UTF-16 units, so the count matches the host's `chars()`. */
