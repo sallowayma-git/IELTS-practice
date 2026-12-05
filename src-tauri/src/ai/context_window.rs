@@ -173,6 +173,19 @@ pub(crate) fn model_window(model_id: &str) -> ModelWindow {
         )
 }
 
+pub(crate) fn model_window_with_cache(model: &str, context_window: Option<u32>) -> ModelWindow {
+    let known = model_window(model);
+    let Some(window) = context_window.filter(|window| *window > 0) else {
+        return known;
+    };
+    ModelWindow {
+        window,
+        max_output: known.max_output.min(window),
+        matched: true,
+        confident: true,
+    }
+}
+
 /// What the pre-send guard decided for one call.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Admission {

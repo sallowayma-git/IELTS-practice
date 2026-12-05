@@ -115,6 +115,9 @@ pub(super) trait SubscriptionPlugin: Send + Sync {
     fn prepare(&self, req: CanonicalRequest) -> CanonicalRequest {
         req
     }
+    fn model_context(&self, _account: &AccountRef, _model: &str) -> Option<u32> {
+        None
+    }
     async fn list_models(&self, _account: &AccountRef, _refresh: bool) -> Result<Vec<ModelInfo>> {
         Err(unavailable())
     }

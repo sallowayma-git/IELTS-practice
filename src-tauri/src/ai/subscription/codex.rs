@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use ielts_db::secrets::{decode_base64url, encode_base64url};
 use ielts_domain::dto::WireProtocol;
 use reqwest::{Client, RequestBuilder, Url};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -17,6 +17,7 @@ use tokio::sync::{Mutex as AsyncMutex, Notify};
 use uuid::Uuid;
 
 use super::store::{AccessState, AccountStore, TokenPair};
+use super::ModelInfo;
 use super::{
     failure, AccountInfo, AccountRef, AccountStatus, LoginMethod, LoginState, LoginTicket,
     PluginManifest, Result, SubscriptionPlugin, UpstreamAuth,
@@ -43,6 +44,7 @@ struct CodexPlugin {
     sessions: Arc<Mutex<HashMap<String, Arc<LoginSession>>>>,
     account_install: Arc<AsyncMutex<()>>,
     auth_origin: String,
+    backend: String,
 }
 
 pub(super) fn create(store: AccountStore) -> Arc<dyn SubscriptionPlugin> {
@@ -79,6 +81,14 @@ impl SubscriptionPlugin for CodexPlugin {
     ) -> Result<UpstreamAuth> {
         self.authenticate_account(account, rejected_generation)
             .await
+    }
+
+    async fn list_models(&self, account: &AccountRef, refresh: bool) -> Result<Vec<ModelInfo>> {
+        self.retrieve_models(account, refresh).await
+    }
+
+    fn model_context(&self, account: &AccountRef, model: &str) -> Option<u32> {
+        self.cached_model(account, model)?.info.context_window
     }
 
     async fn begin_login(&self, method: LoginMethod) -> Result<LoginTicket> {
@@ -122,6 +132,7 @@ impl CodexPlugin {
             sessions: Arc::default(),
             account_install: Arc::default(),
             auth_origin: auth_origin.into(),
+            backend: BACKEND.into(),
         }
     }
 
@@ -693,7 +704,7 @@ impl CodexPlugin {
             .as_deref()
             .filter(|access| !force && access_is_fresh(access))
         {
-            return upstream_auth(&info, access, state.generation);
+            return upstream_auth(&self.backend, &info, access, state.generation);
         }
         let Some(refresh) = self.store.load_refresh(&info.id)? else {
             return self.mark_relogin(info, &mut state);
@@ -740,6 +751,7 @@ impl CodexPlugin {
         info.last_refresh = chrono::Utc::now().to_rfc3339();
         self.store.save_account(&info)?;
         upstream_auth(
+            &self.backend,
             &info,
             state.access.as_deref().ok_or_else(refresh_failed)?,
             state.generation,
@@ -801,7 +813,12 @@ fn access_is_fresh(access: &str) -> bool {
         .is_some_and(|expires| expires > chrono::Utc::now().timestamp() + 300)
 }
 
-fn upstream_auth(info: &AccountInfo, access: &str, generation: u64) -> Result<UpstreamAuth> {
+fn upstream_auth(
+    backend: &str,
+    info: &AccountInfo,
+    access: &str,
+    generation: u64,
+) -> Result<UpstreamAuth> {
     use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, USER_AGENT};
 
     let mut authorization =
@@ -825,7 +842,7 @@ fn upstream_auth(info: &AccountInfo, access: &str, generation: u64) -> Result<Up
         HeaderValue::from_str(codex_user_agent()).map_err(|_| refresh_failed())?,
     );
     Ok(UpstreamAuth {
-        base_url: BACKEND.into(),
+        base_url: backend.into(),
         headers,
         generation,
     })
@@ -884,6 +901,174 @@ fn os_version() -> String {
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| std::env::consts::OS.into())
+}
+
+const MODEL_CACHE_SECONDS: i64 = 6 * 60 * 60;
+const BUNDLED_INSTRUCTIONS: &str = include_str!("codex_prompt.md");
+const MAX_MODEL_PAYLOAD: usize = 4 << 20;
+
+#[derive(Serialize, Deserialize)]
+struct CachedModels {
+    fetched_at: i64,
+    models: Vec<CachedModel>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CachedModel {
+    info: ModelInfo,
+    instructions: Option<String>,
+}
+
+impl CodexPlugin {
+    fn read_models(&self, account: &AccountRef) -> Result<Option<CachedModels>> {
+        let stored: Option<CachedModels> =
+            self.store.read_setting(&format!("models:{}", account.id))?;
+        let now = chrono::Utc::now().timestamp();
+        Ok(stored.filter(|cache| {
+            (0..MODEL_CACHE_SECONDS).contains(&now.saturating_sub(cache.fetched_at))
+        }))
+    }
+
+    fn cached_model(&self, account: &AccountRef, name: &str) -> Option<CachedModel> {
+        self.read_models(account)
+            .ok()
+            .flatten()?
+            .models
+            .into_iter()
+            .find(|model| model.info.id == name)
+    }
+
+    fn instructions(&self, account: &AccountRef, model: &str) -> String {
+        self.cached_model(account, model)
+            .and_then(|entry| entry.instructions)
+            .unwrap_or_else(|| BUNDLED_INSTRUCTIONS.replace("\r\n", "\n"))
+    }
+
+    async fn retrieve_models(&self, account: &AccountRef, refresh: bool) -> Result<Vec<ModelInfo>> {
+        if !refresh {
+            if let Some(cache) = self.read_models(account)? {
+                return Ok(cache.models.into_iter().map(|row| row.info).collect());
+            }
+        }
+        let models = self.query_models(account).await?;
+        let info = models.iter().map(|model| model.info.clone()).collect();
+        self.store.write_setting(
+            &format!("models:{}", account.id),
+            &CachedModels {
+                fetched_at: chrono::Utc::now().timestamp(),
+                models,
+            },
+        )?;
+        Ok(info)
+    }
+
+    async fn query_models(&self, account: &AccountRef) -> Result<Vec<CachedModel>> {
+        let auth = self.auth(account, None).await?;
+        let mut result = self.models_response(auth).await?;
+        if result.0.status().as_u16() == 401 {
+            let auth = self.auth(account, Some(result.1)).await?;
+            result = self.models_response(auth).await?;
+            if result.0.status().as_u16() == 401 {
+                self.reject_credential(account, result.1).await?;
+                return Err(relogin());
+            }
+        }
+        if !result.0.status().is_success() {
+            return Err(model_list_failed());
+        }
+        parse_models(&bounded_body(result.0).await?)
+    }
+
+    async fn reject_credential(&self, account: &AccountRef, generation: u64) -> Result<()> {
+        let shared = self.store.access_state(&account.id)?;
+        let mut state = shared.lock().await;
+        if state.generation == generation {
+            if let Some(mut info) = self.store.account(&account.id)? {
+                info.status = AccountStatus::NeedsRelogin;
+                self.store.save_account(&info)?;
+                state.access = None;
+            }
+        }
+        Ok(())
+    }
+
+    async fn models_response(&self, auth: UpstreamAuth) -> Result<(reqwest::Response, u64)> {
+        let endpoint = format!("{}/models?client_version={CLIENT_VERSION}", auth.base_url);
+        let mut headers = auth.headers;
+        headers.insert(
+            reqwest::header::ACCEPT,
+            reqwest::header::HeaderValue::from_static("application/json"),
+        );
+        let client = auth_client()?;
+        let response = client
+            .get(endpoint)
+            .headers(headers)
+            .send()
+            .await
+            .map_err(|_| model_list_failed())?;
+        Ok((response, auth.generation))
+    }
+}
+
+async fn bounded_body(mut response: reqwest::Response) -> Result<Vec<u8>> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| model_list_failed())? {
+        if body.len().saturating_add(chunk.len()) > MAX_MODEL_PAYLOAD {
+            return Err(model_list_failed());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+fn parse_models(body: &[u8]) -> Result<Vec<CachedModel>> {
+    let value: Value = serde_json::from_slice(body).map_err(|_| model_list_failed())?;
+    let models = value["models"].as_array().ok_or_else(model_list_failed)?;
+    let parsed: Vec<_> = models.iter().filter_map(parse_model).collect();
+    if parsed.is_empty() {
+        return Err(model_list_failed());
+    }
+    Ok(parsed)
+}
+
+fn parse_model(model: &Value) -> Option<CachedModel> {
+    if model["visibility"] == "hide" {
+        return None;
+    }
+    let id = model["slug"].as_str().filter(|id| !id.trim().is_empty())?;
+    let instructions = model
+        .pointer("/model_messages/instructions_template")
+        .or_else(|| model.get("instructions_template"))
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            model["base_instructions"]
+                .as_str()
+                .filter(|value| !value.trim().is_empty())
+        });
+    let context_window = model["context_window"]
+        .as_u64()
+        .and_then(|value| u32::try_from(value).ok())
+        .filter(|value| *value > 0);
+    Some(CachedModel {
+        info: ModelInfo {
+            id: id.into(),
+            display_name: model["display_name"]
+                .as_str()
+                .filter(|name| !name.is_empty())
+                .unwrap_or(id)
+                .into(),
+            context_window,
+        },
+        instructions: instructions.map(str::to_owned),
+    })
+}
+
+fn model_list_failed() -> ielts_domain::ErrorEnvelope {
+    failure(
+        "ai.subscription.backend_rejected",
+        "无法读取订阅模型列表，请刷新模型列表后重试",
+    )
 }
 
 #[cfg(test)]
@@ -1245,5 +1430,57 @@ mod tests {
                 == AccountStatus::NeedsRelogin
         );
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn model_list_is_account_scoped_and_uses_cached_instructions() {
+        let directory = tempfile::tempdir().unwrap();
+        let server = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let origin = format!("http://{}", server.local_addr().unwrap());
+        let mut plugin = fixture(&origin, directory.path());
+        plugin.backend = origin;
+        let account = seed_account(&plugin, 3600).await;
+        let listener = tokio::spawn(async move {
+            let (mut stream, _) = server.accept().await.unwrap();
+            let request = http_request(&mut stream).await;
+            assert!(request.starts_with("GET /models?client_version=0.169.1 HTTP/1.1"));
+            assert!(request.contains("chatgpt-account-id: fixture-account"));
+            assert!(request.contains("authorization: Bearer "));
+            send_json(&mut stream, 200, json!({"models":[
+                {"slug":"fixture","display_name":"Fixture","context_window":100_000,"base_instructions":"base",
+                    "model_messages":{"instructions_template":"template"}},
+                {"slug":"hidden","visibility":"hide"}
+            ]})).await;
+        });
+        let models = plugin.list_models(&account, false).await.unwrap();
+        listener.await.unwrap();
+        assert_eq!(models.len(), 1);
+        assert_eq!(
+            plugin.list_models(&account, false).await.unwrap()[0].display_name,
+            "Fixture"
+        );
+        assert_eq!(plugin.instructions(&account, "fixture"), "template");
+        let window = crate::ai::context_window::model_window_with_cache(
+            "fixture",
+            plugin.model_context(&account, "fixture"),
+        );
+        assert_eq!(window.window, 100_000);
+        assert!(window.confident);
+        let other = AccountRef {
+            id: Uuid::new_v4().to_string(),
+        };
+        assert!(plugin.model_context(&other, "fixture").is_none());
+        assert_eq!(
+            plugin.instructions(&other, "fixture"),
+            BUNDLED_INSTRUCTIONS.replace("\r\n", "\n")
+        );
+
+        let mut response = plugin.read_models(&account).unwrap().unwrap();
+        response.fetched_at -= MODEL_CACHE_SECONDS;
+        plugin
+            .store
+            .write_setting(&format!("models:{}", account.id), &response)
+            .unwrap();
+        assert!(plugin.model_context(&account, "fixture").is_none());
     }
 }
