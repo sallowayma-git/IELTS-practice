@@ -296,7 +296,7 @@ export const evaluate = {
       useCurrentCatalogChart: payload.useCurrentCatalogChart,
       idempotencyKey: newIdempotencyKey('draft')
     })
-    await submitAttempt(attemptId, newIdempotencyKey('submit'))
+    await submitAttempt(attemptId, newIdempotencyKey('submit'), payload.expectedCatalogChart)
     try {
       return await startSubmittedEvaluation({
         attemptId,
