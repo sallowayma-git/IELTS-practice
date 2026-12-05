@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use ielts_domain::domain::{AttemptStatus, EvaluationStage, EvaluationStatus, WritingTaskType};
 use ielts_domain::dto::{
-    EvaluationDegradation, WritingDiagnosisV4, WritingEvaluationV4, WritingFeedbackV4,
+    EvaluationDegradation, LexicalSource, WritingDiagnosisV4, WritingEvaluationV4, WritingFeedbackV4,
     WritingLexicalV1, WritingScoreV4,
 };
 use ielts_domain::ErrorEnvelope;
@@ -99,6 +99,7 @@ pub struct PreparedEvaluation {
     pub essay: String,
     pub prompt: Option<String>,
     pub chart_facts: Option<String>,
+    pub topic_category: Option<String>,
     pub task_type: Option<WritingTaskType>,
     /// Active system prompt body (Settings prompt bank or default schema instruction).
     pub system_prompt: String,
@@ -297,6 +298,7 @@ pub fn prepare_evaluation(
                 essay: String::new(),
                 prompt: None,
                 chart_facts: None,
+                topic_category: None,
                 task_type: None,
                 system_prompt: default_system_prompt(None),
                 temperature: 0.2,
@@ -318,6 +320,15 @@ pub fn prepare_evaluation(
         return Err(DbError::Validation("empty essay".into()));
     }
 
+    let topic_category = tx
+        .query_row(
+            "SELECT NULLIF(TRIM(pa.category), '') FROM writing_topics wt
+             JOIN practice_assets pa ON pa.id = wt.asset_id WHERE wt.asset_id = ?1",
+            [draft.asset_id.as_deref()],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten();
     let requested_task_type = parse_task(cmd.task_type.as_deref())?;
     let task_type = reconcile_attempt_task_type(draft.task_type, requested_task_type)?;
     if task_type.is_some() {
@@ -444,6 +455,7 @@ pub fn prepare_evaluation(
         essay: draft.content_text,
         prompt: draft.prompt_snapshot,
         chart_facts,
+        topic_category,
         task_type,
         system_prompt: policy.system_prompt,
         temperature: policy.temperature,
@@ -489,7 +501,15 @@ pub fn finish_evaluation(
             });
         }
     }
-    if lexical.is_some() {
+    if lexical.as_ref().is_some_and(|result| {
+        !matches!(
+            result,
+            Ok(WritingLexicalV1 {
+                source: LexicalSource::BankOnly,
+                ..
+            })
+        )
+    }) {
         let prompt_version = format!("{}+{LANGUAGE_FEEDBACK_VERSION}", prepared.prompt_version);
         conn.execute(
             "UPDATE writing_evaluations SET prompt_version = ?1 WHERE id = ?2",

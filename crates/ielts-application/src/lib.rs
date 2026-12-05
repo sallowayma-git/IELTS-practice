@@ -24,6 +24,7 @@ pub mod writing_anchor;
 pub mod writing_evaluation;
 mod writing_lexical;
 mod writing_review;
+mod writing_topic_bank;
 
 pub use agent::*;
 pub use agent_thread::{AgentThreadService, AgentThreadStore};
