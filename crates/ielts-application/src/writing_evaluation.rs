@@ -513,19 +513,19 @@ async fn score_sample<M: LanguageModel>(
 ) -> Result<ScoringSample, ProviderError> {
     let rubric = default_system_prompt(prepared.task_type);
     let system = format!("{rubric}\n\n{SCORING_CONTRACT}");
+    let cache_key = Some(evaluation_cache_key(&system));
+    let mut messages = vec![
+        ChatMessage::new("system", system),
+        ChatMessage::new("user", user_message(prepared)),
+    ];
+    if prepared.prompt_id.is_some() {
+        let guidance = serde_json::json!({"examinerGuidance": prepared.system_prompt.trim()});
+        messages.push(ChatMessage::new("user", guidance.to_string()));
+    }
     let response = model
         .complete(CompletionRequest {
-            cache_key: Some(evaluation_cache_key(&system)),
-            messages: vec![
-                ChatMessage::new("system", system),
-                ChatMessage::new("user", user_message(prepared)),
-                ChatMessage::new(
-                    "user",
-                    serde_json::json!({
-                        "examinerGuidance": prepared.prompt_id.as_ref().map(|_| prepared.system_prompt.trim())
-                    }).to_string(),
-                ),
-            ],
+            cache_key,
+            messages,
             temperature: SCORING_TEMPERATURE,
             max_tokens: SCORING_MAX_TOKENS,
         })
