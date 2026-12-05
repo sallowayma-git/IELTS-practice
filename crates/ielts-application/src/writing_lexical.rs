@@ -683,13 +683,15 @@ fn chart_topic(draft: TopicDraft, essay: &str, covered: &HashSet<&str>) -> Optio
 }
 
 pub(super) fn remove_error_overlaps(lexical: &mut WritingLexicalV1, feedback: &WritingFeedbackV4) {
-    lexical.upgrades.retain(|item| {
+    let avoids_errors = |range| {
         !feedback.annotations.iter().any(|annotation| {
             annotation.polarity == AnnotationPolarity::Issue
                 && annotation.severity == Some(IssueSeverity::Error)
-                && overlaps((item.start, item.end), (annotation.start, annotation.end))
+                && overlaps(range, (annotation.start, annotation.end))
         })
-    });
+    };
+    lexical.synonyms.retain(|item| avoids_errors((item.start, item.end)));
+    lexical.upgrades.retain(|item| avoids_errors((item.start, item.end)));
 }
 
 fn overlaps(left: (u32, u32), right: (u32, u32)) -> bool {

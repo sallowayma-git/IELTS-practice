@@ -723,6 +723,42 @@ async fn configured_empty_reply_fails_for_both_tasks_even_with_host_bank_cards()
 }
 
 #[tokio::test]
+async fn review_errors_remove_model_and_bank_synonyms_but_suggestions_keep_them() {
+    let mut prepared = long_essay();
+    prepared.task_type = Some(WritingTaskType::Task1);
+    prepared.chart_facts = Some("Line graph: Sales rose as traffic fell.".into());
+    prepared.essay.push_str(" Sales rose. The enviroment changed. Traffic fell.");
+    assert!(writing_lexical::run_bank_only(&prepared, None)
+        .synonyms
+        .iter()
+        .any(|card| card.term == "rose"));
+    let reply = lexical_json!({
+        "synonyms": [lexical_synonym("enviroment", 1), lexical_synonym("traffic", 1)],
+        "upgrades": [],
+        "topics": []
+    }).to_string();
+
+    for severity in ["better", "error"] {
+        let model = scripted_review(vec![
+            review_issue("Sales rose", "word_choice", "error"),
+            review_issue("The enviroment", "spelling", "error"),
+            review_issue("Traffic fell", "word_choice", severity),
+        ]).with_lexical_reply(Ok(reply.clone()));
+        let output = evaluate_language_model(&model, &prepared, &|| false).await.unwrap();
+        assert_eq!(output.feedback.unwrap().annotations.len(), 3);
+        assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
+        let lexical = output.lexical.unwrap();
+        if severity == "better" {
+            let cards = lexical.unwrap().synonyms;
+            assert!(cards.iter().any(|card| card.term == "Traffic"));
+            assert!(cards.iter().all(|card| !matches!(card.term.as_str(), "rose" | "enviroment")));
+        } else {
+            assert!(lexical.unwrap_err().retryable);
+        }
+    }
+}
+
+#[tokio::test]
 async fn loss_of_the_only_model_upgrade_after_review_leaves_lexical_retryable() {
     let mut prepared = long_essay();
     prepared.task_type = Some(WritingTaskType::Task2);
