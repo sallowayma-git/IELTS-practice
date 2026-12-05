@@ -9,6 +9,8 @@ use crate::weekly_report::facts::WritingFact;
 use crate::weekly_report::{criterion_label, SkillContext};
 
 /// How many of an essay's lowest criteria the block shows and counts.
+use crate::weekly_pack::{add_writing_issue_counts, WritingIssueCounts};
+
 const LOWEST: usize = 2;
 const MAX_EXAMPLES: usize = 3;
 
@@ -18,6 +20,10 @@ pub fn build(context: &SkillContext<'_>) -> Option<ReportBlock> {
         return None;
     }
     let weakest = weakest(&essays);
+    let mut issue_counts = WritingIssueCounts::new();
+    for essay in &essays {
+        add_writing_issue_counts(&mut issue_counts, &essay.issue_counts);
+    }
     let data = json!({
         "essays": essays.iter().map(|essay| essay_value(essay)).collect::<Vec<_>>(),
         "average": average(&essays),
@@ -28,6 +34,7 @@ pub fn build(context: &SkillContext<'_>) -> Option<ReportBlock> {
             "timesLowest": times,
         })),
         "previous": previous(&context.previous.writing),
+        "byIssueKind": issue_counts,
     });
     let mut block = ReportBlock::new(BlockKind::WritingBands, data).with_examples(examples(&essays));
     block.memory_ids = memory_ids(context.memories, weakest.as_ref().map(|(criterion, _)| criterion.as_str()));
@@ -141,6 +148,7 @@ mod tests {
 
     fn essay(id: &str, d: u32, band: f64, session: Option<&str>, criteria: &[(&str, f64)]) -> WritingFact {
         WritingFact {
+            issue_counts: Default::default(),
             obs_id: format!("obs-{id}"),
             attempt_id: format!("att-{id}"),
             session_id: session.map(str::to_owned),

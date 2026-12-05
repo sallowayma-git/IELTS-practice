@@ -300,11 +300,15 @@ function recordReadingSubmission(state, cmd, suiteId = null) {
 
 function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType) {
   const events = state.writing.events[evaluationId] || []
+  const attempt = ownOf(state.writing.attempts, attemptId)
+  const draft = ownOf(state.writing.drafts, attemptId)
+  const contentText = attempt?.contentText ?? draft?.contentText ?? ''
+  const chartFacts = attempt ? attempt.chartFactsSnapshot : draft?.chartFacts
+  const topic = state.topics.find(row => row.id === (attempt?.assetId ?? draft?.assetId))
   const finish = () => {
     const band = taskType === 'task1' ? 6.0 : 6.5
-    const evaluation = buildWritingEvaluation({ id: evaluationId, band, taskType })
+    const evaluation = buildWritingEvaluation({ id: evaluationId, band, taskType, contentText, chartFacts })
     state.writing.evaluations[attemptId] = { ...evaluation, attemptId }
-    const attempt = ownOf(state.writing.attempts, attemptId)
     const submittedAt = attempt?.submittedAt || new Date().toISOString()
     const item = {
       id: attemptId,
@@ -322,8 +326,12 @@ function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType)
       sessionId: attemptId,
     }
     state.history.items = [item, ...state.history.items.filter((row) => row.id !== attemptId)]
-    const draft = ownOf(state.writing.drafts, attemptId) || {}
-    state.history.details[attemptId] = writingDetail(item, band, { contentText: draft.contentText, promptSnapshot: draft.promptSnapshot })
+    state.history.details[attemptId] = writingDetail(item, band, {
+      contentText,
+      promptSnapshot: attempt?.promptSnapshot ?? draft?.promptSnapshot,
+      chartFacts,
+      chartImage: taskType === 'task1' ? topic?.imagePath : null
+    }, evaluation)
   }
   EVAL_EVENT_TEMPLATE.forEach((step, index) => {
     const delay = 700 * (index + 1)
@@ -909,7 +917,7 @@ export function createHandlers(state, host) {
       const attempt = {
         id: cmd.attemptId, attemptId: cmd.attemptId, status: 'submitted', submittedAt: new Date().toISOString(),
         mode: draft.mode, promptSnapshot: draft.promptSnapshot, contentText: draft.contentText,
-        taskType: draft.taskType, chartFactsSnapshot,
+        taskType: draft.taskType, chartFactsSnapshot, assetId: draft.assetId,
       }
       state.writing.attempts[cmd.attemptId] = attempt
       return clone(attempt)

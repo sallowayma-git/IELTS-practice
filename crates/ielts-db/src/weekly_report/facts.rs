@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::cognitive_read::ensure_observations_fresh;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
-use crate::weekly_pack::{evaluation_of, field, instant, window_observations, AssetBook, Obs};
+use crate::weekly_pack::{evaluation_of, field, instant, window_observations, writing_issue_counts, AssetBook, Obs, WritingIssueCounts};
 
 pub use super::coach_facts::{AskedQuestion, CoachFact, NoteFact, NoteVerdict, RedoQuestion, StrategyFeedback, Tally};
 use super::coach_facts::coach_week;
@@ -86,6 +86,7 @@ pub struct WritingFact {
     pub band: f64,
     /// Criterion scores, lowest first.
     pub criteria: Vec<(String, f64)>,
+    pub(crate) issue_counts: WritingIssueCounts,
     pub day: NaiveDate,
 }
 
@@ -314,15 +315,17 @@ fn writing_facts(conn: &Connection, window: &[Obs], offset: FixedOffset) -> Vec<
         .filter(|o| o.kind == "writing.evaluation.overall_band")
         .map(|o| {
             let event = field(&o.payload, "eventId");
+            let evaluation_id = evaluation_of(conn, event);
             let mut scores = criteria.get(event).cloned().unwrap_or_default();
             scores.sort_by(|left, right| left.1.total_cmp(&right.1).then(left.0.cmp(&right.0)));
             WritingFact {
                 obs_id: o.id.clone(),
                 attempt_id: field(&o.payload, "attemptId").to_owned(),
-                session_id: writing_session(conn, &evaluation_of(conn, event)),
+                session_id: writing_session(conn, &evaluation_id),
                 task_type: o.payload.get("taskType").and_then(Value::as_str).unwrap_or("writing").to_owned(),
                 band: o.value_num.unwrap_or_default(),
                 criteria: scores,
+                issue_counts: writing_issue_counts(conn, &evaluation_id),
                 day: local_day(&o.at, offset),
             }
         })

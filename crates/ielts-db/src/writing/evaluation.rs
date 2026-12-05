@@ -1739,7 +1739,7 @@ fn patch_stored_degradation(raw: String) -> Option<String> {
     }
 }
 
-fn load_evaluation_result(
+pub(crate) fn load_evaluation_result(
     conn: &Connection,
     evaluation_id: &str,
 ) -> DbResult<Option<WritingEvaluationV4>> {

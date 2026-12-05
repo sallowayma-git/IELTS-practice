@@ -289,12 +289,31 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
     } else {
         None
     };
+    let task_type = attempt
+        .task_type
+        .or_else(|| evaluation.as_ref().and_then(|result| result.task_type));
+    let (chart_facts, chart_image) = if attempt.activity == Activity::Writing
+        && task_type == Some(WritingTaskType::Task1)
+    {
+        conn.query_row(
+            "SELECT a.chart_facts_snapshot, wt.image_path
+             FROM attempts a
+             LEFT JOIN writing_topics wt ON wt.asset_id = a.asset_id AND wt.task_type = 'task1'
+             WHERE a.id = ?1",
+            [attempt_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?
+    } else {
+        (None, None)
+    };
     let (analysis_signals, single_attempt_analysis) =
         crate::reading::analysis::analyze_reading_attempt(&attempt).unzip();
     Ok(HistoryDetailResponse {
         summary,
         attempt,
         evaluation,
+        chart_facts,
+        chart_image,
         analysis_signals,
         single_attempt_analysis,
     })

@@ -17,7 +17,7 @@ pub enum Criterion {
     Grammar,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(
     feature = "ts-export",
@@ -65,16 +65,6 @@ impl WritingIssueKind {
         }
     }
 
-    /// Interpret a legacy sentence kind when explicitly requested by a reader.
-    pub fn from_legacy_kind(kind: &str) -> Option<Self> {
-        match kind {
-            "grammar" | "sentence_structure" => Some(Self::SentenceStructure),
-            "word_choice" => Some(Self::WordChoice),
-            "coherence" => Some(Self::Linking),
-            "spelling" => Some(Self::Spelling),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

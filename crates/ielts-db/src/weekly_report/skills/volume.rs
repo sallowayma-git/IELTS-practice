@@ -75,6 +75,7 @@ mod tests {
 
     fn essay(id: &str, d: u32) -> WritingFact {
         WritingFact {
+            issue_counts: Default::default(),
             obs_id: format!("obs-{id}"),
             attempt_id: id.into(),
             session_id: None,

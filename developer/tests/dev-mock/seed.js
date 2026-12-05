@@ -5,6 +5,7 @@
  * and the e2e preview mocks under developer/tests/e2e. Only reachable through
  * VITE_TAURI_MOCK=1 in the dev server; never part of a build.
  */
+import { mockWritingReviewFields } from './mock-writing-review.mjs'
 import payloadP1 from './fixtures/reading/p1-high-01.json' with { type: 'json' }
 import payloadP2 from './fixtures/reading/p2-high-235.json' with { type: 'json' }
 import payloadP3 from './fixtures/reading/p3-high-229.json' with { type: 'json' }
@@ -359,42 +360,26 @@ function buildWritingPrompts(now) {
 
 // ------------------------------------------------------- essay + evaluation ---
 
-// [sentence, [[error kind, marked word, reason, correction]]]
-const ESSAY_SENTENCES = [
-  ['Universities must equips students for work while preserving deeper inquiry.', [['grammar', 'equips', 'Modal verbs take the base form, so equips should be equip.', 'equip']]],
-  ['Practical projects make abstract knowledge visible, especially when students must explain their decisions to people outside their discipline.', []],
-  ['Such tasks teach them to communicate, negotiate and revise plans under real constraints.', []],
-  ['However, a narrow focus on current workplace tools can age quickly.', []],
-  ['Employers change systems, industries reorganise, and graduates face problems that no syllabus could predict.', []],
-  ['Their capacity to recieve and evaluate new ideas depends on the theory they learnt at university.', [['spelling', 'recieve', 'Spelling: the correct form is receive.', 'receive']]],
-  ['Conversely, a programme that emphasises employability alone may leave students without the critical habits that sustain lifelong learning.', []],
-  ['Placements and collaborative briefs test whether students apply ideas responsibly, while seminars give them time to question assumptions.', [['sentence_structure', 'while seminars give them time to question assumptions', 'The clause is overloaded; splitting it keeps the contrast clear.', 'Seminars, meanwhile, give them time to question assumptions.']]],
-  ['Very big changes in technology make this balance even more important.', [['word_choice', 'Very big', 'Intensified informal collocation; use a precise adjective.', 'Profound']]],
-  ['Furthermore, this balance prepares students for their first role.', [['coherence', 'Furthermore', 'A mechanical link that does not match the concluding contrast.', 'Above all']]],
-  ['Universities should measure success by the adaptability of their graduates rather than by immediate employment figures alone.', []],
-]
+export const ESSAY_TEXT = [
+  'Universities must equips students for work while preserving deeper inquiry.',
+  'Practical projects make abstract knowledge visible, especially when students must explain their decisions to people outside their discipline.',
+  'Such tasks teach them to communicate, negotiate and revise plans under real constraints.',
+  'However, a narrow focus on current workplace tools can age quickly.',
+  'Employers change systems, industries reorganise, and graduates face problems that no syllabus could predict.',
+  'Their capacity to recieve and evaluate new ideas depends on the theory they learnt at university.',
+  'Conversely, a programme that emphasises employability alone may leave students without the critical habits that sustain lifelong learning.',
+  'Placements and collaborative briefs test whether students apply ideas responsibly, while seminars give them time to question assumptions.',
+  'Very big changes in technology make this balance even more important.',
+  'Furthermore, this balance prepares students for their first role.',
+  'Universities should measure success by the adaptability of their graduates rather than by immediate employment figures alone.',
+].join(' ')
 
-export const ESSAY_TEXT = ESSAY_SENTENCES.map(([sentence]) => sentence).join(' ')
-
-function buildSentenceRecords() {
-  return ESSAY_SENTENCES.map(([sentence, errors]) => {
-    let corrected = sentence
-    const items = errors.map(([type, word, reason, correction]) => {
-      const start = sentence.indexOf(word)
-      corrected = corrected.replace(word, correction)
-      return { type, word, reason, correction, range: { start, end: start + word.length } }
-    })
-    const record = { sentence, errors: items }
-    if (items.length) record.corrected = corrected
-    return record
-  })
-}
-
-/** Evaluation in the Rust schemaVersion 4 shape; `band` drives the criteria. */
-export function buildWritingEvaluation({ id, band, taskType, status = 'completed' }) {
+/** Evaluation in the Rust schemaVersion 5 shape; `band` drives the criteria. */
+export function buildWritingEvaluation({ id, band, taskType, status = 'completed', contentText = ESSAY_TEXT, chartFacts }) {
+  const { annotations, lexical } = mockWritingReviewFields(contentText, { dataChecked: taskType === 'task1' && Boolean(chartFacts) })
   const shift = (n) => Math.min(9, Math.max(4, Math.round((band + n) * 2) / 2))
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     id,
     status,
     stage: 'finalizing',
@@ -421,7 +406,10 @@ export function buildWritingEvaluation({ id, band, taskType, status = 'completed
       },
     },
     feedback: {
-      overall: 'The essay keeps a clear position and develops both views in a controlled way. The next gain is concrete support: name one workplace example and vary the transitions between the final two body paragraphs.',
+      strengths: 'The essay keeps a clear position and develops both views in a controlled way. The next gain is concrete support: name one workplace example and vary the transitions between the final two body paragraphs.',
+      priority: 'Support one key point with a concrete example.',
+      practice: 'Spend ten minutes revising one paragraph for precise language.',
+      criteria: { task: ['Support the main point with an example.'], coherence: [], lexical: [], grammar: [] },
       plan: [
         'Add one concrete workplace example to the first body paragraph.',
         'Replace repeated contrast markers with transitions that name the logical relation.',
@@ -432,9 +420,9 @@ export function buildWritingEvaluation({ id, band, taskType, status = 'completed
         { paragraphIndex: 1, summary: 'The opening establishes the practical-skills case efficiently.', issues: ['A named project or placement would make the claim less abstract.'] },
         { paragraphIndex: 2, summary: 'The counterargument is separated and developed logically.', issues: ['The final sentence bridges back to the thesis without a clear link word.'] },
       ],
-      sentences: buildSentenceRecords(),
-      rewrites: [],
+      annotations,
     },
+    lexical,
   }
 }
 
@@ -502,8 +490,11 @@ function readingDetail(item, asset, ratio) {
 }
 
 /** Result detail for a writing attempt; `essay` overrides the canned text for live submissions. */
-export function writingDetail(item, band, essay = {}) {
+export function writingDetail(item, band, essay = {}, evaluation) {
+  const contentText = essay.contentText ?? ESSAY_TEXT
   return {
+    ...(essay.chartFacts ? { chartFacts: essay.chartFacts } : {}),
+    ...(essay.chartImage ? { chartImage: essay.chartImage } : {}),
     summary: item,
     attempt: {
       schemaVersion: 1,
@@ -520,11 +511,11 @@ export function writingDetail(item, band, essay = {}) {
       taskType: item.taskType,
       titleSnapshot: item.title,
       promptSnapshot: essay.promptSnapshot || item.title,
-      contentText: essay.contentText || ESSAY_TEXT,
+      contentText,
       answers: [],
       annotations: [],
     },
-    evaluation: buildWritingEvaluation({ id: `evaluation-${item.id}`, band, taskType: item.taskType }),
+    evaluation: evaluation ?? buildWritingEvaluation({ id: `evaluation-${item.id}`, band, taskType: item.taskType, contentText, chartFacts: essay.chartFacts }),
   }
 }
 

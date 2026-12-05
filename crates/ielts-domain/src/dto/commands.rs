@@ -120,6 +120,12 @@ pub struct HistoryDetailResponse {
     pub attempt: AttemptRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evaluation: Option<WritingEvaluationV4>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub chart_facts: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub chart_image: Option<String>,
     /// Deterministic reading review analysis, derived from the attempt on read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analysis_signals: Option<crate::dto::ReadingAnalysisSignals>,

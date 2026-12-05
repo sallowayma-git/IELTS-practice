@@ -49,16 +49,6 @@ fn issue_kinds_are_snake_case_and_have_one_criterion() {
         assert_eq!(kind.criterion(), criterion);
     }
 
-    for (legacy, kind) in [
-        ("grammar", SentenceStructure),
-        ("word_choice", WordChoice),
-        ("coherence", Linking),
-        ("spelling", Spelling),
-        ("sentence_structure", SentenceStructure),
-    ] {
-        assert_eq!(WritingIssueKind::from_legacy_kind(legacy), Some(kind));
-    }
-    assert_eq!(WritingIssueKind::from_legacy_kind("observation"), None);
     assert!(serde_json::from_value::<WritingIssueKind>(json!("grammar")).is_err());
 }
 
@@ -91,7 +81,7 @@ fn v5_round_trip_preserves_annotation_and_lexical_utf16_ranges() {
     let evaluation: WritingEvaluationV4 = serde_json::from_value(value.clone()).unwrap();
     let summary = crate::view::writing_result_from_evaluation("attempt", "Prompt", &evaluation);
     assert_eq!(summary.overall_feedback.as_deref(), Some("概述清楚"));
-    assert_eq!(summary.sentence_count, 2);
+    assert_eq!(summary.sentence_count, 1);
     let annotations = &evaluation.feedback.as_ref().unwrap().annotations;
     assert_eq!(annotations[0].polarity, AnnotationPolarity::Good);
     assert_eq!(annotations[0].severity, None);
@@ -136,7 +126,7 @@ fn legacy_feedback_round_trips_without_adapting_old_fields() {
     assert_eq!(evaluation.schema_version, 4);
     let summary = crate::view::writing_result_from_evaluation("attempt", "Prompt", &evaluation);
     assert_eq!(summary.overall_feedback.as_deref(), Some("Clear overview"));
-    assert_eq!(summary.sentence_count, 1);
+    assert_eq!(summary.sentence_count, 0);
     assert!(evaluation.lexical.is_none());
     let feedback = evaluation.feedback.as_ref().unwrap();
     assert_eq!(feedback.strengths, None);
@@ -144,3 +134,6 @@ fn legacy_feedback_round_trips_without_adapting_old_fields() {
     assert_eq!(feedback.sentences[0].kind.as_deref(), Some("grammar"));
     assert_eq!(serde_json::to_value(evaluation).unwrap(), value);
 }
+
+#[path = "writing_criterion_contract.rs"]
+mod criterion_contract;
