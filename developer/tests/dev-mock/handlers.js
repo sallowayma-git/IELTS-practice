@@ -16,6 +16,8 @@ import {
   writingDetail,
 } from './seed.js'
 import { coachScenarioMessages } from './coach-scenarios.js'
+import { buildWritingReviewFixture } from './writing-review-fixtures.mjs'
+import { mockWritingReviewFields } from './mock-writing-review.mjs'
 import { weeklyReports } from './weekly-reports.js'
 import { mockLocalReadingSuites, mockTimerElapsedMs } from './local-reading-suites.js'
 
@@ -943,6 +945,32 @@ export function createHandlers(state, host) {
       if (live) return clone(live)
       const detail = ownOf(state.history.details, attemptId)
       return detail?.evaluation ? clone({ ...detail.evaluation, attemptId }) : null
+    },
+    writing_generate_lexical: ({ attemptId, force }) => {
+      const detail = ownOf(state.history.details, attemptId)
+      const evaluation = detail?.evaluation
+      if (!evaluation?.score) throw fail('writing.error', '词汇分析需要已完成的写作评测。')
+      if (!force && evaluation.lexical) return clone(evaluation.lexical)
+      const generated = attemptId.startsWith('writing-review-')
+        ? buildWritingReviewFixture(detail.attempt.taskType === 'task1'
+            ? 'writing-review-task1-facts' : 'writing-review-task2').evaluation.lexical
+        : mockWritingReviewFields(detail.attempt.contentText).lexical
+      const lexical = detail.evaluationProvider === 'deterministic'
+        ? {
+            ...generated,
+            source: 'bank_only',
+            synonyms: generated.synonyms.filter(entry => entry.origin === 'bank'),
+            upgrades: [],
+            topics: generated.topics.filter(group => group.key === 'data_description')
+          }
+        : generated
+      evaluation.lexical = lexical
+      const missing = evaluation.degradation?.missing
+      if (Array.isArray(missing) && missing.includes('lexical')) {
+        evaluation.degradation.missing = missing.filter(key => key !== 'lexical')
+        if (!evaluation.degradation.missing.length) delete evaluation.degradation
+      }
+      return clone(lexical)
     },
     list_settings: ({ namespace }) => clone(state.settings.filter((row) => !namespace || row.namespace === namespace)),
     upsert_setting: ({ cmd }) => {

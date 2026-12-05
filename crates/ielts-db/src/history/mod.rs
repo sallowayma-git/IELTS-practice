@@ -284,10 +284,10 @@ const HISTORY_RECORDS_SOURCE: &str = "(
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
     let attempt = load_attempt(conn, attempt_id)?;
     let summary = history_item_from_attempt(&attempt);
-    let evaluation = if attempt.activity == Activity::Writing {
-        load_evaluation(conn, attempt_id)?
+    let (evaluation, evaluation_provider) = if attempt.activity == Activity::Writing {
+        crate::writing::load_evaluation_with_provider(conn, attempt_id)?
     } else {
-        None
+        (None, None)
     };
     let task_type = attempt
         .task_type
@@ -312,6 +312,7 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
         summary,
         attempt,
         evaluation,
+        evaluation_provider,
         chart_facts,
         chart_image,
         analysis_signals,
@@ -1101,13 +1102,6 @@ pub(crate) fn load_attempt(conn: &Connection, id: &str) -> DbResult<AttemptRecor
     }
 
     Ok(attempt)
-}
-
-fn load_evaluation(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingEvaluationV4>> {
-    // History and Result must use the same retry ordering as the live writing
-    // command. A bare SELECT here was nondeterministic once an attempt had
-    // more than one evaluation row.
-    crate::writing::load_evaluation_for_attempt(conn, attempt_id)
 }
 
 fn activity_str(activity: Activity) -> &'static str {

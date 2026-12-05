@@ -1,689 +1,478 @@
-<template>
-  <div class="result-page atlas-result">
-    <header class="page-header result-header has-rule">
-      <div class="page-header-top">
-        <div class="result-header__copy">
-          <p class="page-header-kicker">IELTS 写作 · {{ essayWordCount }} 词</p>
-          <h1 class="display-heading">评测结果</h1>
-        </div>
-        <div class="result-header__meta">
-          <div class="score-total-row">
-            <span class="score-label stat-label">总分 Band</span>
-            <span class="score-total t-display t-num">{{ scoreData?.total_score ?? '-' }}</span>
-          </div>
-          <div class="page-header-actions">
-            <HistoryExitLink v-if="historyBack" class="btn btn-secondary" data-history-back>
-              <template #history><DoodleIcon name="left" tone="sky" /> 返回历史</template>
-            </HistoryExitLink>
-            <button class="btn btn-primary" type="button" @click="writeNew">再写一篇</button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <section v-if="loadError" class="result-load-error card" role="alert">
-      <h2>无法加载评测结果</h2>
-      <p>{{ loadError }}</p>
-      <div class="result-load-error__actions">
-        <button class="btn btn-secondary" type="button" @click="loadResult">重试加载</button>
-        <button class="btn btn-link" type="button" @click="writeNew">返回写作页</button>
-      </div>
-    </section>
-    <div v-else class="result-layout">
-      <section class="essay-panel card">
-        <div v-if="topicText" class="topic-block">
-          <p class="topic-block__label">{{ topicSourceLabel }}</p>
-          <p class="topic-block__text quote t-body-lg">{{ topicText }}</p>
-        </div>
-
-        <div class="view-controls">
-          <button :class="['btn', viewMode === 'full' ? 'btn-brand' : 'btn-warm-sand']" @click="viewMode = 'full'">原文</button>
-          <button v-if="sentences.length > 0" :class="['btn', viewMode === 'annotated' ? 'btn-brand' : 'btn-warm-sand']" @click="viewMode = 'annotated'">逐句批注</button>
-        </div>
-
-        <div class="essay-body scroll-region t-body-lg" v-if="viewMode === 'full'">{{ essayText || '没有找到作文正文。' }}</div>
-
-        <div class="essay-body scroll-region t-body-lg" v-else>
-          <div v-if="sentences.length > 0">
-            <template v-for="(sentence, index) in sentences" :key="index">
-              <component
-                :is="sentence.errors?.length > 0 ? 'button' : 'span'"
-                class="sentence-container"
-                :class="{ 'has-error': sentence.errors?.length > 0 }"
-                :type="sentence.errors?.length > 0 ? 'button' : undefined"
-                :aria-expanded="sentence.errors?.length > 0 ? String(expandedSentences.has(index)) : undefined"
-                :aria-controls="sentence.errors?.length > 0 ? `sentence-errors-${index}` : undefined"
-                @click="sentence.errors?.length > 0 ? toggleExpand(index) : null"
-              >
-                <span v-html="highlightErrors(sentence)"></span>
-              </component>{{ ' ' }}
-
-              <div :id="`sentence-errors-${index}`" v-if="sentence.errors?.length > 0 && expandedSentences.has(index)" class="error-details">
-                <div v-for="(err, errIdx) in sentence.errors" :key="errIdx" class="error-item">
-                  <div class="error-type" :class="'text-' + err.type.replace('_', '-')">
-                    <strong>{{ getErrorTypeLabel(err.type) }}</strong>
-                  </div>
-                  <div class="error-word">
-                    <span class="label">原文</span><span class="line-through">{{ err.word }}</span>
-                  </div>
-                  <div v-if="err.reason && err.reason !== err.type" class="error-reason">{{ err.reason }}</div>
-                  <div class="error-correction">
-                    <span class="label">建议</span><strong>{{ err.correction }}</strong>
-                  </div>
-                </div>
-                <div class="corrected-sentence">
-                  <span class="label">改写</span>
-                  {{ sentence.corrected }}
-                </div>
-              </div>
-            </template>
-          </div>
-          <div v-else class="essay-empty t-small">{{ sentenceEmptyHint }}</div>
-        </div>
-      </section>
-
-      <section class="result-section card right-panel" aria-labelledby="score-heading">
-        <div class="panel-header">
-          <h2 id="score-heading">评分表</h2>
-          <span class="section-meta">四项标准</span>
-        </div>
-        <table class="table criteria-table">
-          <thead>
-            <tr>
-              <th scope="col">评分标准</th>
-              <th scope="col" class="num">Band</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in criteriaRows" :key="row.key">
-              <th scope="row">{{ row.label }} <span class="tag tag-neutral criterion-code">{{ row.code }}</span></th>
-              <td class="num">{{ row.band }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="confidenceNote" class="section-meta score-confidence" :data-confidence-agreed="scoreConfidence.agreed">{{ confidenceNote }}</p>
-        <div v-if="ceilings.length > 0" class="inline-message inline-message-warning ceiling-note">
-          <h4>已按官方规则封顶</h4>
-          <ul>
-            <li v-for="(item, idx) in ceilings" :key="idx">{{ item }}</li>
-          </ul>
-        </div>
-        <dl v-if="rationaleRows.length > 0" class="rationale-list">
-          <div v-for="row in rationaleRows" :key="row.key" class="rationale-item">
-            <dt>{{ row.label }}</dt>
-            <dd>{{ row.reason }}</dd>
-          </div>
-        </dl>
-        </section>
-
-      <div class="result-feedback">
-        <div v-if="reviewDegraded" class="inline-message inline-message-warning degraded-note">
-          <h4>详解已降级</h4>
-          <p>{{ sentenceEmptyHint }}</p>
-        </div>
-
-        <section v-if="feedback" class="result-section card">
-          <div class="panel-header"><h2>整体改进建议</h2></div>
-          <p class="result-prose">{{ feedback }}</p>
-        </section>
-
-        <section v-if="improvementPlan && improvementPlan.length > 0" class="result-section card">
-          <div class="panel-header"><h2>核心提分计划</h2></div>
-          <ol class="plan-list">
-            <li v-for="(item, idx) in improvementPlan" :key="idx"><span>{{ item }}</span></li>
-          </ol>
-        </section>
-
-        <WritingCoachPanel :attempt-id="sessionId" :asset-id="essayAssetId" />
-
-        <section v-if="reviewBlocks && reviewBlocks.length > 0" class="result-section card">
-          <div class="panel-header"><h2>段落详评</h2></div>
-          <dl class="rationale-list">
-            <div v-for="(item, idx) in reviewBlocks" :key="idx" class="rationale-item">
-              <dt>第 {{ item.paragraph_index || (idx + 1) }} 段</dt>
-              <dd>{{ typeof item === 'object' ? (item.comment || item.analysis || item.feedback || '') : item }}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section v-if="taskAnalysisEntries && taskAnalysisEntries.length > 0" class="result-section card">
-          <div class="panel-header"><h2>任务诊断</h2></div>
-          <dl class="rationale-list">
-            <div v-for="item in taskAnalysisEntries" :key="item.label" class="rationale-item">
-              <dt>{{ item.label }}</dt>
-              <dd>{{ item.value }}</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import DoodleIcon from '@/components/DoodleIcon.vue'
-import { ref, onMounted, computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { essays as essaysApi } from '@/api/client.js'
+import { essays } from '@/api/client.js'
+import { listVocab, upsertVocab } from '@/api/enrichment-repository.js'
+import { generateLexical } from '@/api/writing-repository.js'
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { historyReturnPath } from '@/modules/history/return.js'
-import { errorKindLabel, isErrorKind } from '@/modules/writing/errorKinds.js'
+import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
+import { vocabularyKey } from '@/modules/vocabulary/vocabFileIO.js'
+import { criterionForWritingIssue } from '@/modules/writing/criterion-map.js'
+import { errorKindLabel } from '@/modules/writing/errorKinds.js'
+import AnnotatedEssay from '@/modules/writing/components/AnnotatedEssay.vue'
+import AnnotationCard from '@/modules/writing/components/AnnotationCard.vue'
+import SynonymCard from '@/modules/writing/components/SynonymCard.vue'
+import UpgradeCard from '@/modules/writing/components/UpgradeCard.vue'
+import TopicGroupCard from '@/modules/writing/components/TopicGroupCard.vue'
 import WritingCoachPanel from '@/modules/writing/components/WritingCoachPanel.vue'
+import WritingInsightTabs from '@/modules/writing/components/WritingInsightTabs.vue'
 import {
   BAND_RATIONALE_LABELS,
   TASK_ANALYSIS_LABELS,
   buildEvaluationView,
   describeScoreConfidence,
-  formatLabeledEntries,
-  normalizeMap
+  formatLabeledEntries
 } from '@/utils/evaluation-result.js'
 
-const props = defineProps({
-  sessionId: {
-    type: String,
-    required: true
+const props = defineProps({ sessionId: { type: String, required: true } })
+const route = useRoute()
+const router = useRouter()
+const historyBack = computed(() => historyReturnPath(route))
+const detail = ref(null)
+const loading = ref(false)
+const loadError = ref('')
+const page = ref(null)
+const annotatedEssay = ref(null)
+const activeTab = ref('annotations')
+const activeMark = ref(null)
+const lexical = ref(null)
+const generating = ref(false)
+const lexicalError = ref('')
+const actionMessage = ref('')
+const savedTerms = ref(new Set())
+const termWrites = ref(new Map())
+let requestSequence = 0
+let vocabularyRequest
+
+const rawEssay = computed(() => detail.value?.contentText ?? detail.value?.content ?? '')
+const view = computed(() => buildEvaluationView(detail.value?.evaluation, {
+  essay: rawEssay.value,
+  total_score: detail.value?.total_score,
+  topic_text: detail.value?.topic_text,
+  topic_source: detail.value?.topic_source
+}))
+const task1 = computed(() => detail.value?.task_type === 'task1')
+const chartFacts = computed(() => detail.value?.chartFacts ?? '')
+const chartImage = computed(() => {
+  const value = detail.value?.chartImage
+  return typeof value === 'string' && /^data:image\/(?:png|jpe?g|webp);base64,[a-z\d+/]+={0,2}$/i.test(value)
+    ? value
+    : ''
+})
+const bankOnly = computed(() => lexical.value?.source === 'bank_only')
+const offlineScore = computed(() => detail.value?.evaluationProvider === 'deterministic')
+const lexicalMissing = computed(() => view.value.raw.degradation?.missing?.includes('lexical') === true)
+const confidence = computed(() => describeScoreConfidence(view.value.scoreConfidence))
+const taskAnalysis = computed(() => formatLabeledEntries(view.value.taskAnalysis, TASK_ANALYSIS_LABELS))
+const topicText = computed(() => view.value.topicText || detail.value?.display_topic_title || '')
+const strengths = computed(() => view.value.raw.feedback?.strengths ?? view.value.overallFeedback)
+const priority = computed(() => view.value.raw.feedback?.priority)
+const practice = computed(() => view.value.raw.feedback?.practice)
+const plan = computed(() => view.value.improvementPlan)
+const criteriaRows = computed(() => [
+  ['task', 'task_achievement', task1.value ? '任务完成' : '任务回应', task1.value ? 'TA' : 'TR'],
+  ['coherence', 'coherence_cohesion', '连贯与衔接', 'CC'],
+  ['lexical', 'lexical_resource', '词汇丰富度', 'LR'],
+  ['grammar', 'grammatical_range', '语法范围与准确性', 'GRA']
+].map(([key, scoreKey, label, code]) => ({
+  key, scoreKey, label, code,
+  band: view.value.score[scoreKey],
+  rationale: view.value.bandRationale[scoreKey],
+  advice: view.value.raw.feedback?.criteria?.[key] || []
+})))
+const supplementalRationale = computed(() => {
+  const standardKeys = new Set(criteriaRows.value.map(row => row.scoreKey))
+  const entries = Object.entries(view.value.bandRationale).filter(([key]) => !standardKeys.has(key))
+  return formatLabeledEntries(Object.fromEntries(entries), BAND_RATIONALE_LABELS)
+})
+function annotationTone(item) {
+  if (item.polarity === 'good') return 'good'
+  return criterionForWritingIssue(item.kind) ?? 'other'
+}
+function annotationLabel(item) {
+  if (item.kind === 'data_accuracy') return item.polarity === 'good' ? '数据准确' : '数据错误'
+  return errorKindLabel(item.kind)
+}
+const annotations = computed(() => view.value.annotations.filter(item =>
+  item.kind !== 'data_accuracy' || (task1.value && chartFacts.value && !offlineScore.value)
+))
+const synonyms = computed(() => lexical.value?.synonyms ?? [])
+const upgrades = computed(() => lexical.value?.upgrades ?? [])
+const topics = computed(() => lexical.value?.topics ?? [])
+const counts = computed(() => ({
+  annotations: annotations.value.length, synonyms: synonyms.value.length,
+  upgrades: upgrades.value.length, topics: topics.value.length
+}))
+const cardId = (tab, index) => `writing-${tab}-${index}`
+function markFor(tab, index, start, end, tone, chunkIndex = -1) {
+  const id = cardId(tab, index)
+  return { id: chunkIndex === -1 ? id : `${id}-${chunkIndex}`, cardId: id, start, end, tone, chunkIndex }
+}
+const marks = computed(() => {
+  switch (activeTab.value) {
+    case 'annotations':
+      return annotations.value.map((item, i) => markFor('annotations', i, item.start, item.end, annotationTone(item)))
+    case 'synonyms':
+      return synonyms.value.map((item, i) => markFor('synonyms', i, item.start, item.end, 'synonym'))
+    case 'upgrades':
+      return upgrades.value.map((item, i) => markFor('upgrades', i, item.start, item.end, 'upgrade'))
+    case 'topics':
+      return topics.value.flatMap((group, i) => group.chunks.flatMap((chunk, j) =>
+        chunk.used ? [markFor('topics', i, ...chunk.used, 'topic', j)] : []
+      ))
+    default: return []
   }
 })
+const active = (tab, index) => activeMark.value?.cardId === cardId(tab, index)
 
-const router = useRouter()
-const route = useRoute()
-const historyBack = computed(() => historyReturnPath(route))
-
-const viewMode = ref('full')
-const expandedSentences = ref(new Set([0, 1, 2]))
-
-const scoreData = ref(null)
-const sentences = ref([])
-const feedback = ref('')
-const essayText = ref('')
-const essayWordCount = ref(0)
-const essayAssetId = ref(null)
-const topicText = ref('')
-const topicSource = ref('')
-const taskAnalysis = ref({})
-const bandRationale = ref({})
-const improvementPlan = ref([])
-const reviewBlocks = ref([])
-const scoreConfidence = ref(null)
-const ceilings = ref([])
-const reviewDegraded = ref(false)
-const loadError = ref('')
-
-const ERROR_TYPE_LABELS = {
-  grammar: '语法错误',
-  spelling: '拼写错误',
-  word_choice: '用词不当',
-  sentence_structure: '句式问题',
-  coherence: '逻辑连贯'
-}
-
-const confidenceNote = computed(() => describeScoreConfidence(scoreConfidence.value))
-
-const taskAnalysisEntries = computed(() => (
-  formatLabeledEntries(taskAnalysis.value, TASK_ANALYSIS_LABELS)
-))
-
-const CRITERIA = [
-  { key: 'task_achievement', label: '任务回应', code: 'TR' },
-  { key: 'coherence_cohesion', label: '连贯与衔接', code: 'CC' },
-  { key: 'lexical_resource', label: '词汇资源', code: 'LR' },
-  { key: 'grammatical_range', label: '语法范围与准确性', code: 'GRA' }
-]
-
-const criteriaRows = computed(() => (
-  CRITERIA.map((item) => ({
-    ...item,
-    band: scoreData.value?.[item.key] ?? '-'
-  }))
-))
-
-// Standard criteria first, then any extra rationale keys the engine returned (never dropped).
-const rationaleRows = computed(() => {
-  const rationale = normalizeMap(bandRationale.value)
-  const standardKeys = new Set(CRITERIA.map((item) => item.key))
-  const standard = CRITERIA
-    .filter((item) => typeof rationale[item.key] === 'string' && rationale[item.key].trim())
-    .map((item) => ({ key: item.key, label: item.label, reason: rationale[item.key].trim() }))
-  const extra = Object.entries(rationale)
-    .filter(([key, value]) => !standardKeys.has(key) && typeof value === 'string' && value.trim())
-    .map(([key, value]) => ({ key, label: BAND_RATIONALE_LABELS[key] || key, reason: value.trim() }))
-  return [...standard, ...extra]
-})
-
-const topicSourceLabel = computed(() => {
-  if (topicSource.value === 'topic_bank') return '题库题目'
-  if (topicSource.value === 'custom_input') return '自定义题目'
-  return '评测题目'
-})
-
-const sentenceEmptyHint = computed(() => (
-  reviewDegraded.value
-    ? '本次详解阶段已降级，本页仅展示评分与提分建议；句级纠错没有成功生成。'
-    : '本次评测未返回句级纠错，说明模型没有识别出足够高价值的逐句修改点。'
-))
-
-onMounted(() => {
-  loadResult()
-})
+watch(activeTab, () => { activeMark.value = null })
+watch(() => props.sessionId, loadResult, { immediate: true })
+onBeforeUnmount(() => { requestSequence++ })
 
 async function loadResult() {
+  const sequence = ++requestSequence
+  const attemptId = props.sessionId
+  loading.value = true
   loadError.value = ''
+  detail.value = null
+  lexical.value = null
+  generating.value = false
+  activeTab.value = 'annotations'
+  activeMark.value = null
+  lexicalError.value = ''
+  actionMessage.value = ''
+  savedTerms.value = new Set()
+  termWrites.value = new Map()
+  vocabularyRequest = null
+  readSavedTerms().catch(() => {})
   try {
-      const detail = await essaysApi.getById(props.sessionId)
-      if (!detail) throw new Error('writing attempt not found')
-      // essays.getById already runs adaptWritingHistoryDetail (V4 → UI)
-      const evaluation = detail.evaluation || detail.evaluation_json || null
-      const evaluationView = buildEvaluationView(evaluation?.result || evaluation?.result_json || evaluation, {
-        score: {
-          total_score: detail.total_score,
-          task_achievement: detail.task_achievement,
-          coherence_cohesion: detail.coherence_cohesion,
-          lexical_resource: detail.lexical_resource,
-          grammatical_range: detail.grammatical_range
-        },
-        overall_feedback: detail.overall_feedback || detail.feedback,
-        task_analysis: detail.task_analysis,
-        band_rationale: detail.band_rationale,
-        improvement_plan: detail.improvement_plan,
-        topic_text: detail.topic_text || detail.display_topic_title || '',
-        topic_source: detail.topic_source || ''
-      })
-
-      essayText.value = detail.content || detail.contentText || detail.content_text || ''
-      essayWordCount.value = detail.word_count || detail.wordCount || 0
-      essayAssetId.value = detail.assetId || detail.asset_id || null
-      applyEvaluationView(evaluationView)
-      return
+    const result = await essays.getById(attemptId)
+    if (sequence !== requestSequence) return
+    if (!result) throw new Error('找不到这篇作文的评测记录。')
+    detail.value = result
+    lexical.value = view.value.raw.lexical ?? null
   } catch (error) {
-    console.warn('从 SQLite 加载结果失败', error)
-    loadError.value = error?.message
-      ? `结果读取失败：${error.message}`
-      : '结果读取失败，请检查本地数据后重试。'
+    if (sequence === requestSequence) loadError.value = error?.message || '本地评测记录读取失败。'
+  } finally {
+    if (sequence === requestSequence) loading.value = false
   }
 }
 
-function applyEvaluationView(view) {
-  scoreData.value = view.score
-  sentences.value = Array.isArray(view.sentences) ? view.sentences : []
-  feedback.value = view.overallFeedback
-  taskAnalysis.value = view.taskAnalysis
-  bandRationale.value = view.bandRationale
-  improvementPlan.value = view.improvementPlan
-  reviewBlocks.value = view.reviewBlocks
-  scoreConfidence.value = view.scoreConfidence || null
-  ceilings.value = Array.isArray(view.ceilings) ? view.ceilings : []
-  reviewDegraded.value = view.reviewDegraded === true
-
-  if (!topicText.value && view.topicText) {
-    topicText.value = view.topicText
-  }
-  if (!topicSource.value && view.topicSource) {
-    topicSource.value = view.topicSource
-  }
+async function selectMark(mark) {
+  const sequence = requestSequence
+  activeMark.value = mark
+  await nextTick()
+  if (sequence !== requestSequence) return
+  const card = page.value?.querySelector(`#${mark.cardId}`)
+  card?.focus({ preventScroll: true })
+  card?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-function getErrorTypeLabel(type) {
-  if (isErrorKind(type)) return errorKindLabel(type)
-  return ERROR_TYPE_LABELS[type] || type
+async function selectCard(tab, index, chunkIndex = -1) {
+  const id = cardId(tab, index)
+  const mark = marks.value.find(item => item.cardId === id && item.chunkIndex === chunkIndex)
+  if (!mark) return
+  const sequence = requestSequence
+  activeMark.value = mark
+  await nextTick()
+  if (sequence === requestSequence) annotatedEssay.value?.focusMark(mark.id)
 }
 
-function highlightErrors(sentence) {
-  if (!sentence.errors || sentence.errors.length === 0) {
-    return escapeHtml(sentence.original)
-  }
-
-  const text = sentence.original
-  let result = ''
-  let lastIndex = 0
-
-  const sortedErrors = [...sentence.errors].sort((a, b) => a.range.start - b.range.start)
-
-  for (const err of sortedErrors) {
-    const startPos = Math.max(0, Math.min(err.range.start, text.length))
-    const endPos = Math.max(startPos, Math.min(err.range.end, text.length))
-
-    if (startPos > lastIndex) {
-      result += escapeHtml(text.substring(lastIndex, startPos))
+async function runLexical() {
+  if (generating.value) return
+  const sequence = requestSequence
+  generating.value = true
+  lexicalError.value = ''
+  try {
+    const result = await generateLexical(props.sessionId, { force: Boolean(lexical.value) })
+    if (sequence === requestSequence) {
+      lexical.value = result
+      activeMark.value = null
     }
-
-    const errorWord = text.substring(startPos, endPos)
-    const colorClass = `highlight-${err.type}`
-    const title = err.reason && err.reason !== err.type ? err.reason : getErrorTypeLabel(err.type)
-    result += `<span class="${colorClass}" title="${escapeHtml(title)}">${escapeHtml(errorWord)}</span>`
-
-    lastIndex = endPos
+  } catch (error) {
+    if (sequence === requestSequence) lexicalError.value = error?.message || '暂时无法生成词汇分析。'
+  } finally {
+    if (sequence === requestSequence) generating.value = false
   }
+}
 
-  if (lastIndex < text.length) {
-    result += escapeHtml(text.substring(lastIndex))
+const termKey = vocabularyKey
+const isSaved = term => savedTerms.value.has(termKey(term))
+const isSaving = term => termWrites.value.has(termKey(term))
+
+function readSavedTerms() {
+  if (vocabularyRequest) return vocabularyRequest
+  const saved = savedTerms.value
+  const request = loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items)
+    .then(items => {
+      for (const item of items) saved.add(item.normalizedTerm || termKey(item.term))
+    })
+    .catch(error => {
+      if (vocabularyRequest === request) vocabularyRequest = null
+      throw error
+    })
+  vocabularyRequest = request
+  return request
+}
+
+function writeTerm(entry, attemptId) {
+  const key = termKey(entry.term)
+  if (!key || isSaved(entry.term)) return Promise.resolve()
+  if (termWrites.value.has(key)) return termWrites.value.get(key)
+  const saved = savedTerms.value
+  const pending = termWrites.value
+  const promise = readSavedTerms().then(async () => {
+    if (saved.has(key)) return
+    await upsertVocab({
+      term: entry.term,
+      definition: entry.definition || null,
+      partOfSpeech: entry.partOfSpeech || null,
+      example: entry.example || null,
+      tags: ['writing', entry.tag],
+      sourceAttemptId: attemptId
+    })
+    saved.add(key)
+  }).finally(() => { pending.delete(key) })
+  pending.set(key, promise)
+  return promise
+}
+
+async function saveEntries(entries) {
+  const sequence = requestSequence
+  const attemptId = props.sessionId
+  actionMessage.value = ''
+  const outcomes = await Promise.allSettled(entries.map(entry => writeTerm(entry, attemptId)))
+  if (sequence !== requestSequence) return
+  const failures = outcomes.filter(outcome => outcome.status === 'rejected').length
+  actionMessage.value = failures
+    ? `已加入 ${outcomes.length - failures} 项，${failures} 项未能加入。可以重试未加入的词条。`
+    : '已加入生词本。'
+}
+const saveSynonym = item => saveEntries([{ term: item.term, definition: item.gloss, partOfSpeech: item.pos, example: item.example, tag: 'synonym' }])
+const saveUpgrade = item => saveEntries([{ term: item.target, example: item.example, tag: 'upgrade' }])
+const saveGroup = group => saveEntries(group.chunks.filter(chunk => !isSaved(chunk.text)).map(chunk => ({
+  term: chunk.text, definition: chunk.gloss, example: chunk.example, tag: `topic:${group.key}`
+})))
+
+async function copyFix(text) {
+  const sequence = requestSequence
+  try {
+    await navigator.clipboard.writeText(text)
+    if (sequence === requestSequence) actionMessage.value = '已复制改法。'
+  } catch {
+    if (sequence === requestSequence) actionMessage.value = '无法访问剪贴板。可以选中改法手动复制。'
   }
-
-  return result
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div')
-  div.textContent = text
-  return div.innerHTML
-}
-
-function toggleExpand(index) {
-  if (expandedSentences.value.has(index)) {
-    expandedSentences.value.delete(index)
-  } else {
-    expandedSentences.value.add(index)
-  }
-  expandedSentences.value = new Set(expandedSentences.value)
-}
-
-function expandAll() {
-  expandedSentences.value = new Set(sentences.value.map((_, i) => i))
-}
-
-function collapseAll() {
-  expandedSentences.value = new Set()
-}
-
-function writeNew() {
-  router.push({ name: 'Compose' })
-}
+const writeNew = () => router.push({ name: 'Compose' })
 </script>
+
+<template>
+  <div ref="page" class="result-page atlas-result">
+    <header class="page-header has-rule">
+      <div class="page-header-top">
+        <div>
+          <h1 class="display-heading">评测结果</h1>
+          <p v-if="detail" class="section-meta">IELTS 写作 · {{ detail.wordCount }} 词</p>
+        </div>
+        <div class="page-header-actions">
+          <HistoryExitLink v-if="historyBack" class="btn btn-secondary" data-history-back>
+            <template #history><DoodleIcon name="left" tone="sky" /> 返回历史</template>
+          </HistoryExitLink>
+          <button class="btn btn-primary" type="button" @click="writeNew">再写一篇</button>
+        </div>
+      </div>
+    </header>
+    <p v-if="loading" role="status">正在读取评测结果…</p>
+    <section v-else-if="loadError" class="card result-error" role="alert">
+      <h2>无法加载评测结果</h2>
+      <p>{{ loadError }}</p>
+      <button class="btn btn-secondary" type="button" @click="loadResult">重试加载</button>
+    </section>
+    <div v-else-if="detail" class="result-grid">
+      <section class="card score-panel" aria-labelledby="writing-score-heading" data-writing-score>
+        <div class="score-heading">
+          <h2 id="writing-score-heading">总分 Band</h2>
+          <strong class="t-display t-num">{{ view.score.total_score ?? '—' }}</strong>
+        </div>
+        <p v-if="offlineScore" class="inline-message inline-message-info">离线估分，仅供参考。</p>
+        <p v-if="task1 && !chartFacts" class="inline-message inline-message-warning">本题没有图表数据，数据准确性未核对</p>
+        <p v-else-if="task1 && offlineScore" class="inline-message inline-message-info">离线评测未核对数据准确性。</p>
+        <p v-if="confidence" class="section-meta" :data-confidence-agreed="view.scoreConfidence.agreed">{{ confidence }}</p>
+
+        <div class="criteria-grid">
+          <details v-for="row in criteriaRows" :key="row.key" class="criterion">
+            <summary>
+              <span>{{ row.label }} <span class="tag tag-neutral">{{ row.code }}</span></span>
+              <strong class="t-num">{{ row.band ?? '—' }}</strong>
+            </summary>
+            <div v-if="row.rationale || row.advice.length" class="criterion-body">
+              <h3 v-if="row.rationale">评分依据</h3>
+              <p v-if="row.rationale">{{ row.rationale }}</p>
+              <h3 v-if="row.advice.length">怎么提升</h3>
+              <ul v-if="row.advice.length"><li v-for="(text, i) in row.advice" :key="i">{{ text }}</li></ul>
+            </div>
+            <p v-else class="section-meta">本次评测未提供该项详解。</p>
+          </details>
+        </div>
+
+        <details v-if="supplementalRationale.length" class="criterion">
+          <summary>补充评分依据</summary>
+          <dl class="criterion-body">
+            <template v-for="entry in supplementalRationale" :key="entry.label">
+              <dt>{{ entry.label }}</dt><dd>{{ entry.value }}</dd>
+            </template>
+          </dl>
+        </details>
+        <p v-if="view.reviewDegraded" class="inline-message inline-message-warning">本次详解未完整生成，评分仍可查看。</p>
+        <div v-if="strengths || priority || plan.length || practice" class="summary-grid">
+          <section v-if="strengths"><h3>优点</h3><p>{{ strengths }}</p></section>
+          <section v-if="priority"><h3>改进重点</h3><p>{{ priority }}</p></section>
+          <section v-if="plan.length"><h3>提分计划</h3><ol><li v-for="(item, i) in plan" :key="i">{{ item }}</li></ol></section>
+          <section v-if="practice"><h3>10 分钟练习</h3><p>{{ practice }}</p></section>
+        </div>
+        <section v-if="view.ceilings.length" class="inline-message inline-message-warning ceiling-note">
+          <h3>评分封顶说明</h3>
+          <ul><li v-for="item in view.ceilings" :key="item">{{ item }}</li></ul>
+        </section>
+      </section>
+
+      <section class="card essay-panel" aria-labelledby="writing-essay-heading">
+        <div v-if="topicText || (task1 && (chartImage || chartFacts))" class="topic-block">
+          <h2>题目</h2>
+          <p v-if="topicText" class="topic-text t-body-lg" lang="en">{{ topicText }}</p>
+          <figure v-if="task1 && chartImage" data-writing-chart>
+            <img :src="chartImage" alt="Task 1 题目图表">
+          </figure>
+          <details v-if="task1 && chartFacts" data-writing-chart-facts>
+            <summary>图表数据</summary>
+            <div class="chart-facts" lang="en">{{ chartFacts }}</div>
+          </details>
+        </div>
+        <h2 id="writing-essay-heading">作文原文</h2>
+        <AnnotatedEssay v-if="rawEssay" ref="annotatedEssay" :essay="rawEssay" :marks="marks"
+          :active-mark-id="activeMark?.id ?? null" @select="selectMark" />
+        <p v-else class="section-meta">没有找到作文正文。</p>
+      </section>
+
+      <section class="insights-panel" aria-label="写作反馈">
+        <WritingInsightTabs v-model="activeTab" :counts="counts">
+          <template #annotations>
+            <div class="card-list">
+              <AnnotationCard v-for="(item, i) in annotations" :key="cardId('annotations', i)"
+                :item="item" :card-id="cardId('annotations', i)" :kind-label="annotationLabel(item)"
+                :active="active('annotations', i)" @select="selectCard('annotations', i)" @copy="copyFix" />
+              <p v-if="!annotations.length" class="card empty-note">{{ view.reviewDegraded ? '本次详解未生成批注。' : '本篇没有定位到可展示的批注。' }}</p>
+            </div>
+          </template>
+          <template #synonyms>
+            <div class="card-list">
+              <SynonymCard v-for="(item, i) in synonyms" :key="cardId('synonyms', i)"
+                :item="item" :card-id="cardId('synonyms', i)" :active="active('synonyms', i)"
+                :saved="isSaved(item.term)" :saving="isSaving(item.term)"
+                @select="selectCard('synonyms', i)" @save="saveSynonym" />
+              <p v-if="lexical && !synonyms.length" class="card empty-note">{{ bankOnly ? '需要连接 AI 才能生成近义词。' : '本次没有可展示的近义词。' }}</p>
+            </div>
+          </template>
+          <template #upgrades>
+            <div class="card-list">
+              <UpgradeCard v-for="(item, i) in upgrades" :key="cardId('upgrades', i)"
+                :item="item" :card-id="cardId('upgrades', i)" :active="active('upgrades', i)"
+                :saved="isSaved(item.target)" :saving="isSaving(item.target)"
+                @select="selectCard('upgrades', i)" @save="saveUpgrade" />
+              <p v-if="lexical && !upgrades.length" class="card empty-note">{{ bankOnly ? '需要连接 AI 才能生成高分词。' : '本次没有可展示的高分词。' }}</p>
+            </div>
+          </template>
+          <template #topics>
+            <div class="card-list">
+              <TopicGroupCard v-for="(item, i) in topics" :key="item.key"
+                :item="item" :card-id="cardId('topics', i)" :active="active('topics', i)"
+                :active-chunk-index="active('topics', i) ? activeMark.chunkIndex : -1"
+                :saved="item.chunks.length > 0 && item.chunks.every(chunk => isSaved(chunk.text))"
+                :saving="item.chunks.some(chunk => isSaving(chunk.text))"
+                @select="(_chunk, j) => selectCard('topics', i, j)" @save="saveGroup" />
+              <p v-if="lexical && !topics.length" class="card empty-note">本次没有可展示的话题词伙。</p>
+            </div>
+          </template>
+        </WritingInsightTabs>
+        <div v-if="activeTab !== 'annotations'" class="lexical-tools">
+          <p v-if="!lexical && lexicalMissing" class="section-meta">词汇分析没有生成</p>
+          <button class="btn btn-secondary" type="button" :disabled="generating" @click="runLexical">
+            {{ generating ? '正在生成…' : lexical || lexicalMissing ? '重新生成' : '生成词汇分析' }}
+          </button>
+          <p v-if="lexicalError" class="inline-message inline-message-error" role="alert">{{ lexicalError }}</p>
+        </div>
+        <p v-if="actionMessage" class="section-meta" role="status">{{ actionMessage }}</p>
+      </section>
+
+      <aside class="result-extras" aria-label="写作辅导和详评">
+        <WritingCoachPanel :key="sessionId" :attempt-id="sessionId" :asset-id="detail.assetId ?? detail.asset_id ?? null" />
+        <section v-if="view.reviewBlocks.length" class="card">
+          <h2>段落详评</h2>
+          <dl>
+            <div v-for="(item, i) in view.reviewBlocks" :key="i">
+              <dt>第 {{ (item.paragraph_index ?? i) + 1 }} 段</dt>
+              <dd v-if="item.comment">{{ item.comment }}</dd>
+              <dd v-if="item.analysis">{{ item.analysis }}</dd>
+              <dd v-if="item.feedback">{{ item.feedback }}</dd>
+            </div>
+          </dl>
+        </section>
+        <section v-if="taskAnalysis.length" class="card">
+          <h2>任务诊断</h2>
+          <dl><div v-for="item in taskAnalysis" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div></dl>
+        </section>
+      </aside>
+    </div>
+  </div>
+</template>
+
 <style scoped>
-/* Essay and score are paired above the full-width feedback. */
-.result-layout {
+.result-page { width: 100%; max-width: 1680px; margin-inline: auto; }
+.result-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+  grid-template: "score" "essay" "insights" "extras";
+  gap: var(--anth-space-5);
   align-items: start;
-  gap: var(--anth-space-4) var(--anth-space-9);
 }
-
-
-.score-total-row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--anth-space-3);
-}
-
-/* Score and actions share the header's trailing column. */
-.result-header__meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--anth-space-3);
-}
-
-.result-header__meta .page-header-actions {
-  margin: 0;
-}
-
-/* Quote: prose set off by a left rule. */
-.quote {
-  margin: 0;
-  padding-left: var(--anth-space-4);
-  border-left: 2px solid var(--anth-rule-strong);
-}
-
-.topic-block__label {
-  margin: 0 0 var(--anth-space-1);
-  color: var(--anth-ink-muted);
-  font-size: var(--anth-text-small-size);
-}
-
-.topic-block__text {
-  max-width: var(--anth-measure);
-  color: var(--anth-ink-soft);
-  font-style: italic;
-}
-
-/* Original / annotated: text tabs reuse the button box, drawn as an underline. */
-.view-controls {
-  display: flex;
-  gap: var(--anth-space-5);
-  margin: var(--anth-space-5) 0 var(--anth-space-4);
-  border-bottom: 1px solid var(--anth-rule);
-}
-
-.view-controls > .btn {
-  --btn-bg: transparent;
-  --btn-bg-hover: transparent;
-  --btn-bg-active: transparent;
-  --btn-fg: var(--anth-ink-muted);
-  --btn-fg-hover: var(--anth-ink);
-  --btn-border: transparent;
-  --btn-border-hover: transparent;
-  --btn-shadow: none;
-  height: 40px;
-  margin: 0 0 -1px;
-  padding: 0 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  font-weight: var(--anth-weight-regular);
-}
-
-.view-controls > .btn-brand {
-  --btn-fg: var(--anth-ink);
-  --btn-border-hover: var(--anth-ink);
-  border-bottom-color: var(--anth-ink);
-  font-weight: var(--anth-weight-medium);
-}
-
-/* Essay body fills the card: the 66ch reading-measure token belongs to the
-   narrow single-column pages; clamping here strands ~190px of dead space on
-   the right of both the full-text and annotated views. */
-.essay-body {
-  max-height: min(70vh, 900px);
-  color: var(--anth-ink);
-  white-space: pre-wrap;
-}
-
-
-.sentence-container {
-  display: inline;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.sentence-container.has-error {
-  cursor: pointer;
-  text-decoration: underline dotted var(--anth-border-strong);
-  text-underline-offset: 4px;
-}
-
-.sentence-container.has-error[aria-expanded="true"] {
-  text-decoration-color: var(--anth-ink);
-}
-
-/* An annotation is a marginal note set into the text. */
-.error-details {
-  display: grid;
-  gap: var(--anth-space-3);
-  margin: var(--anth-space-3) 0 var(--anth-space-4);
-  padding: 2px 0 2px var(--anth-space-4);
-  border-left: 2px solid var(--anth-ink);
-  font-family: var(--anth-font-sans);
-  font-size: var(--anth-text-small-size);
-  line-height: var(--anth-text-small-line);
-  white-space: normal;
-}
-
-.text-grammar { color: var(--anth-danger); }
-.text-spelling { color: var(--anth-warning); }
-.text-word-choice { color: var(--anth-info); }
-.text-sentence-structure { color: var(--anth-ink-soft); }
-.text-coherence { color: var(--anth-success); }
-
-.label {
-  display: inline-block;
-  min-width: 2.5em;
-  margin-right: var(--anth-space-2);
-  color: var(--anth-ink-muted);
-}
-
-.line-through {
-  text-decoration: line-through;
-}
-
-.corrected-sentence {
-  padding-top: var(--anth-space-2);
-  border-top: 1px solid var(--anth-rule);
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-body-lg-size);
-}
-
-.right-panel { min-width: 0; }
-
-.result-feedback {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--anth-space-4);
-  min-width: 0;
-}
-
-.criteria-table td.num {
-  color: var(--anth-ink);
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-h2-size);
-}
-
-.score-confidence {
-  margin-top: var(--anth-space-3);
-}
-
-.ceiling-note {
-  margin-top: var(--anth-space-3);
-}
-
-.ceiling-note ul {
-  margin: 0;
-  padding-left: 1.2em;
-}
-
-.criteria-table + .rationale-list {
-  margin-top: var(--anth-space-3);
-}
-
-.criterion-code {
-  margin-left: var(--anth-space-2);
-}
-
-.rationale-list {
-  display: grid;
-  margin: 0;
-}
-
-.rationale-item {
-  display: grid;
-  gap: 2px;
-  padding: var(--anth-space-2) 0;
-  border-top: 1px solid var(--anth-rule);
-  font-size: var(--anth-text-small-size);
-}
-
-.rationale-item:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.rationale-item dt {
-  color: var(--anth-ink-strong);
-  font-weight: var(--anth-weight-semibold);
-}
-
-.rationale-item dd {
-  margin: 0;
-  color: var(--anth-ink-soft);
-  line-height: var(--anth-text-small-line);
-}
-
-.degraded-note h4 {
-  margin: 0 0 var(--anth-space-1);
-  font-size: var(--anth-text-small-size);
-  font-weight: var(--anth-weight-semibold);
-}
-
-/* Feedback reads as a commentary column, not a second essay. */
-.result-prose {
-  max-width: var(--anth-measure);
-  margin: 0;
-  color: var(--anth-ink-soft);
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-body-lg-size);
-  line-height: var(--anth-text-body-lg-line);
-}
-
-.plan-list {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: plan;
-}
-
-.plan-list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--anth-space-3);
-  padding: var(--anth-space-3) 0;
-  border-top: 1px solid var(--anth-rule);
-  color: var(--anth-ink-soft);
-  font-size: var(--anth-text-body-size);
-  line-height: var(--anth-text-body-line);
-  counter-increment: plan;
-}
-
-.plan-list li:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.plan-list li::before {
-  content: counter(plan, decimal-leading-zero);
-  color: var(--anth-ink-muted);
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-small-size);
-  font-variant-numeric: tabular-nums;
-}
-
-.result-load-error {
-  display: grid;
-  gap: var(--anth-space-3);
-  max-width: var(--anth-content-width-narrow);
-}
-
-.result-load-error h2,
-.result-load-error p {
-  margin: 0;
-  color: var(--anth-danger);
-}
-
-.result-load-error__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--anth-space-5);
-}
-
-@media (max-width: 1040px) {
-  .result-layout {
-    grid-template-columns: 1fr;
-    gap: var(--anth-space-8);
+.score-panel { grid-area: score; }
+.essay-panel { grid-area: essay; }
+.insights-panel { grid-area: insights; min-width: 0; }
+.result-extras { grid-area: extras; min-width: 0; }
+.score-panel, .essay-panel, .result-error, .result-extras > .card { padding: var(--anth-space-5); min-width: 0; }
+.score-heading, .criterion summary { display: flex; align-items: center; justify-content: space-between; gap: var(--anth-space-3); }
+.criteria-grid, .summary-grid, .card-list, .result-extras, .lexical-tools { display: grid; gap: var(--anth-space-3); }
+.criteria-grid, .summary-grid, .ceiling-note, .lexical-tools { margin-block-start: var(--anth-space-4); }
+.criterion { padding-block: var(--anth-space-2); border-block-end: 1px solid var(--anth-rule); }
+.criterion summary, [data-writing-chart-facts] summary { cursor: pointer; font-weight: var(--anth-weight-semibold); }
+.criterion summary::before { content: '+'; color: var(--anth-accent-ink); }
+.criterion[open] summary::before { content: '−'; }
+.criterion summary > span { flex: 1; }
+.criterion-body { margin-block-start: var(--anth-space-3); }
+.topic-block { padding-block-end: var(--anth-space-4); margin-block-end: var(--anth-space-5); border-block-end: 1px solid var(--anth-rule); }
+.topic-text, .chart-facts { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-writing-chart] { margin: var(--anth-space-3) 0; }
+[data-writing-chart] img { display: block; width: auto; max-width: 100%; max-height: 240px; object-fit: contain; }
+.chart-facts { padding: var(--anth-space-3); margin-block-start: var(--anth-space-2); background: var(--anth-surface-sunken); }
+.empty-note { padding: var(--anth-space-4); }
+.lexical-tools { align-items: center; justify-items: start; }
+.result-extras dl { display: grid; gap: var(--anth-space-3); margin-block-end: 0; }
+.result-extras dt { font-weight: var(--anth-weight-semibold); }
+.result-extras dd { margin: 0; }
+.score-panel :is(p, li), .criterion, .result-extras { overflow-wrap: anywhere; }
+.score-panel > .inline-message { margin-block-start: var(--anth-space-2); }
+@media (min-width: 768px) {
+  .result-grid {
+    grid-template: "score score" auto "essay insights" auto "extras extras" auto / minmax(0, 1.1fr) minmax(0, 1fr);
   }
-
-  .essay-body {
-    max-height: none;
-    overflow: visible;
-  }
+  .criteria-grid, .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--anth-space-6); }
 }
-
-@media (max-width: 640px) {
-  .result-header__meta {
-    align-items: flex-start;
+@media (min-width: 1280px) {
+  .result-grid {
+    grid-template: "essay insights score" min-content "essay insights extras" 1fr / minmax(0, 1.15fr) minmax(0, 1fr) minmax(258px, 0.72fr);
   }
+  .criteria-grid, .summary-grid { grid-template-columns: 1fr; }
 }
 </style>

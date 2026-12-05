@@ -1205,17 +1205,24 @@ pub fn load_evaluation_for_attempt(
     conn: &Connection,
     attempt_id: &str,
 ) -> DbResult<Option<WritingEvaluationV4>> {
+    load_evaluation_with_provider(conn, attempt_id).map(|(evaluation, _)| evaluation)
+}
+
+pub(crate) fn load_evaluation_with_provider(
+    conn: &Connection,
+    attempt_id: &str,
+) -> DbResult<(Option<WritingEvaluationV4>, Option<String>)> {
     match load_latest_evaluation_row(conn, attempt_id)? {
         Some(latest) => {
             let Some(json) = latest.result_json.filter(|value| !value.is_empty()) else {
-                return Ok(None);
+                return Ok((None, None));
             };
             let mut v: WritingEvaluationV4 = serde_json::from_str(&json)
                 .map_err(|e| DbError::Message(format!("eval parse: {e}")))?;
             v.id = latest.id;
-            Ok(Some(v))
+            Ok((Some(v), latest.provider_id))
         }
-        None => Ok(None),
+        None => Ok((None, None)),
     }
 }
 
@@ -1448,24 +1455,25 @@ struct LatestEvaluationRow {
     status: EvaluationStatus,
     result_json: Option<String>,
     completed_at: Option<String>,
+    provider_id: Option<String>,
 }
 
 fn load_latest_evaluation_row(
     conn: &Connection,
     attempt_id: &str,
 ) -> DbResult<Option<LatestEvaluationRow>> {
-    let result: Result<(String, String, Option<String>, Option<String>), rusqlite::Error> = conn
+    let result: Result<(String, String, Option<String>, Option<String>, Option<String>), rusqlite::Error> = conn
         .query_row(
-            "SELECT id, status, result_json, completed_at
+            "SELECT id, status, result_json, completed_at, provider_id
              FROM writing_evaluations
              WHERE attempt_id = ?1
              ORDER BY COALESCE(started_at, updated_at) DESC, rowid DESC, id DESC
              LIMIT 1",
             params![attempt_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
         );
     match result {
-        Ok((id, status, result_json, completed_at)) => {
+        Ok((id, status, result_json, completed_at, provider_id)) => {
             let status = parse_status(&status).ok_or_else(|| {
                 DbError::Validation(format!("unknown writing evaluation status for {id}"))
             })?;
@@ -1474,6 +1482,7 @@ fn load_latest_evaluation_row(
                 status,
                 result_json,
                 completed_at,
+                provider_id,
             }))
         }
         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),

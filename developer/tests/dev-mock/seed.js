@@ -6,6 +6,8 @@
  * VITE_TAURI_MOCK=1 in the dev server; never part of a build.
  */
 import { mockWritingReviewFields } from './mock-writing-review.mjs'
+import { writingReviewDetails } from './writing-review-fixtures.mjs'
+import { writingReviewChart } from './writing-review-chart.mjs'
 import payloadP1 from './fixtures/reading/p1-high-01.json' with { type: 'json' }
 import payloadP2 from './fixtures/reading/p2-high-235.json' with { type: 'json' }
 import payloadP3 from './fixtures/reading/p3-high-229.json' with { type: 'json' }
@@ -795,7 +797,11 @@ export function createSeedState(now = Date.now(), { jiufenCatalogDemo = false } 
       payloads: buildListeningPayloads(),
       drafts: {},
     },
-    history: { items: history.items, details: history.details, clearTokens: {} },
+    history: {
+      items: history.items,
+      details: { ...history.details, ...writingReviewDetails(writingReviewChart) },
+      clearTokens: {}
+    },
     topics: buildTopics(now),
     prompts: buildWritingPrompts(now),
     writing: { drafts: {}, attempts: {}, evaluations: {}, events: {}, timers: {} },

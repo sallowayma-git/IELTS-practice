@@ -211,3 +211,35 @@ fn lexical_replacement_clears_only_lexical_degradation() {
         .unwrap();
     assert!(degradation_json.is_none());
 }
+
+#[test]
+fn writing_history_reports_scoring_provider_after_offline_lexical_backfill() {
+    let (_dir, conn) = open_db();
+    let command = complete_for_lexical_replace(&conn, "history-score-provider");
+    let detail = ielts_db::get_history_detail(&conn, &command.attempt_id).unwrap();
+    assert_eq!(detail.evaluation_provider.as_deref(), Some("deterministic"));
+
+    conn.execute(
+        "UPDATE writing_evaluations SET provider_id = 'openai-compatible' WHERE attempt_id = ?1",
+        [&command.attempt_id],
+    )
+    .unwrap();
+    let LexicalPreparation::Pending(prepared) =
+        prepare_lexical_replacement(&conn, &command.attempt_id, false).unwrap()
+    else {
+        panic!("initially uncached")
+    };
+    assert!(replace_lexical_for_attempt(&conn, &prepared, &empty_bank_lexical()).unwrap());
+
+    let detail = ielts_db::get_history_detail(&conn, &command.attempt_id).unwrap();
+    assert_eq!(
+        detail.evaluation_provider.as_deref(),
+        Some("openai-compatible")
+    );
+    assert_eq!(
+        detail.evaluation.as_ref().unwrap().lexical.as_ref().unwrap().source,
+        LexicalSource::BankOnly
+    );
+    let json = serde_json::to_value(detail).unwrap();
+    assert_eq!(json["evaluationProvider"], "openai-compatible");
+}

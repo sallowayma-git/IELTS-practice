@@ -612,6 +612,7 @@ export function adaptWritingHistoryDetail(detail) {
     review_blocks: resolved.review_blocks,
     sentences: resolved.sentences,
     annotations: resolved.annotations,
+    evaluationProvider: pickText(detail.evaluationProvider, detail.evaluation_provider),
     chartFacts: pickText(detail.chartFacts, detail.chart_facts, attempt.chartFacts),
     chartImage: pickText(detail.chartImage, detail.chart_image),
     topic_text: topicText,
