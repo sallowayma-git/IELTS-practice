@@ -99,6 +99,11 @@ export async function getEvaluationForAttempt(attemptId) {
   }
 }
 
+export async function generateLexical(attemptId, { force = false } = {}) {
+  const response = await invokeCommand('writing_generate_lexical', { attemptId, force })
+  return unwrapCommandResponse(response, 'writing_generate_lexical')
+}
+
 export const writingRepository = {
   saveDraft,
   getDraft,
@@ -108,6 +113,7 @@ export const writingRepository = {
   listEvaluationEvents,
   cancelEvaluation,
   getEvaluationForAttempt,
+  generateLexical,
   newIdempotencyKey,
   isTauriRuntime
 }

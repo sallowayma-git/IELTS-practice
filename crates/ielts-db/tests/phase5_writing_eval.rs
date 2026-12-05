@@ -18,6 +18,8 @@ use ielts_db::{
 use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{WritingFeedbackV4, WritingScoreV4};
 
+include!("../../../developer/tests/rust/writing_lexical_replace_db.rs");
+
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();

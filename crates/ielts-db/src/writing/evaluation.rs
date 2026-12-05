@@ -1570,6 +1570,175 @@ fn sync_attempt_from_latest_evaluation(
     Ok(())
 }
 
+#[derive(Debug)]
+pub enum LexicalPreparation {
+    Cached(WritingLexicalV1),
+    Pending(PreparedLexicalReplacement),
+}
+
+#[derive(Debug)]
+pub struct PreparedLexicalReplacement {
+    attempt_id: String,
+    evaluation_id: String,
+    expected_result_json: String,
+    pub essay: String,
+    pub prompt: Option<String>,
+    pub chart_facts: Option<String>,
+    pub topic_category: Option<String>,
+    pub task_type: Option<WritingTaskType>,
+    pub feedback: Option<WritingFeedbackV4>,
+}
+
+pub fn prepare_lexical_replacement(
+    conn: &Connection,
+    attempt_id: &str,
+    force: bool,
+) -> DbResult<LexicalPreparation> {
+    if attempt_id.trim().is_empty() {
+        return Err(DbError::Validation("attempt_id required".into()));
+    }
+    let tx = conn.unchecked_transaction()?;
+    let latest = load_latest_evaluation_row(&tx, attempt_id)?
+        .ok_or_else(|| DbError::Validation("writing evaluation not found".into()))?;
+    if !matches!(latest.status, EvaluationStatus::Completed | EvaluationStatus::Degraded) {
+        return Err(DbError::Validation(
+            "lexical analysis requires a completed writing evaluation".into(),
+        ));
+    }
+    let result_json = latest
+        .result_json
+        .ok_or_else(|| DbError::Validation("writing evaluation result not retained".into()))?;
+    let evaluation: WritingEvaluationV4 = serde_json::from_str(&result_json)
+        .map_err(|error| DbError::Message(format!("eval parse: {error}")))?;
+    if evaluation.score.is_none() {
+        return Err(DbError::Validation("writing evaluation score not retained".into()));
+    }
+    if !force {
+        if let Some(lexical) = evaluation.lexical {
+            tx.commit()?;
+            return Ok(LexicalPreparation::Cached(lexical));
+        }
+    }
+
+    // A retained draft only fills absent legacy fields. Read chart facts
+    // from the attempt snapshot even if the original topic still exists.
+    let (essay, prompt, chart_facts, task_type, topic_category) = tx.query_row(
+        "SELECT COALESCE(a.content_text, d.content_text),
+                COALESCE(a.prompt_snapshot, d.prompt_snapshot),
+                a.chart_facts_snapshot,
+                COALESCE(a.task_type, d.task_type),
+                NULLIF(TRIM(pa.category), '')
+         FROM attempts a
+         LEFT JOIN writing_drafts d ON d.attempt_id = a.id
+         LEFT JOIN writing_topics wt ON wt.asset_id = a.asset_id
+         LEFT JOIN practice_assets pa ON pa.id = wt.asset_id
+         WHERE a.id = ?1 AND a.activity = 'writing'",
+        [attempt_id],
+        |row| {
+            Ok((
+                row.get::<_, Option<String>>(0)?,
+                row.get::<_, Option<String>>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<String>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+            ))
+        },
+    )?;
+    let essay = essay
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| DbError::Validation("writing attempt has no retained essay".into()))?;
+    tx.commit()?;
+
+    Ok(LexicalPreparation::Pending(PreparedLexicalReplacement {
+        attempt_id: attempt_id.into(),
+        evaluation_id: latest.id,
+        expected_result_json: result_json,
+        essay,
+        prompt,
+        chart_facts,
+        topic_category,
+        task_type: evaluation
+            .task_type
+            .or_else(|| crate::attempts::parse_writing_task_type(task_type)),
+        feedback: evaluation.feedback,
+    }))
+}
+
+/// Commit only successful lexical output. False means the snapshot became stale
+/// during analysis. A provider error never calls this function.
+pub fn replace_lexical_for_attempt(
+    conn: &Connection,
+    prepared: &PreparedLexicalReplacement,
+    lexical: &WritingLexicalV1,
+) -> DbResult<bool> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let Some(latest) = load_latest_evaluation_row(&tx, &prepared.attempt_id)? else {
+        return Ok(false);
+    };
+    if latest.id != prepared.evaluation_id
+        || !matches!(latest.status, EvaluationStatus::Completed | EvaluationStatus::Degraded)
+        || latest.result_json.as_deref() != Some(prepared.expected_result_json.as_str())
+    {
+        return Ok(false);
+    }
+
+    // Patching raw JSON preserves future fields and historical producer data.
+    let mut result: serde_json::Map<String, Value> =
+        serde_json::from_str(&prepared.expected_result_json)
+            .map_err(|error| DbError::Message(format!("eval parse: {error}")))?;
+    result.insert(
+        "lexical".into(),
+        serde_json::to_value(lexical).map_err(|error| DbError::Message(error.to_string()))?,
+    );
+    if result.get_mut("degradation").is_some_and(remove_lexical_gap) {
+        result.remove("degradation");
+    }
+    let old_degradation: Option<String> = tx.query_row(
+        "SELECT degradation_json FROM writing_evaluations WHERE id = ?1",
+        [&prepared.evaluation_id],
+        |row| row.get(0),
+    )?;
+    let degradation = old_degradation.and_then(patch_stored_degradation);
+    let updated_json =
+        serde_json::to_string(&result).map_err(|error| DbError::Message(error.to_string()))?;
+    let count = tx.execute(
+        "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2
+         WHERE id = ?3 AND result_json = ?4",
+        params![
+            updated_json,
+            degradation,
+            prepared.evaluation_id,
+            prepared.expected_result_json,
+        ],
+    )?;
+    tx.commit()?;
+    Ok(count == 1)
+}
+
+/// Return true when removing the lexical marker leaves no missing component.
+fn remove_lexical_gap(degradation: &mut Value) -> bool {
+    let Some(missing) = degradation.get_mut("missing").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let before = missing.len();
+    missing.retain(|part| part.as_str() != Some("lexical"));
+    before != 0 && missing.is_empty()
+}
+
+fn patch_stored_degradation(raw: String) -> Option<String> {
+    let Ok(degradation) = serde_json::from_str::<Value>(&raw) else {
+        return Some(raw);
+    };
+    let mut updated = degradation.clone();
+    if remove_lexical_gap(&mut updated) {
+        None
+    } else if updated != degradation {
+        Some(updated.to_string())
+    } else {
+        Some(raw)
+    }
+}
+
 fn load_evaluation_result(
     conn: &Connection,
     evaluation_id: &str,

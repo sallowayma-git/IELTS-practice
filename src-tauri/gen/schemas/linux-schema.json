@@ -1257,6 +1257,12 @@
           "markdownDescription": "Enables the writing_clone_draft command without any pre-configured scope."
         },
         {
+          "description": "Enables the writing_generate_lexical command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-generate-lexical",
+          "markdownDescription": "Enables the writing_generate_lexical command without any pre-configured scope."
+        },
+        {
           "description": "Enables the writing_get_draft command without any pre-configured scope.",
           "type": "string",
           "const": "allow-writing-get-draft",
@@ -2233,6 +2239,12 @@
           "type": "string",
           "const": "deny-writing-clone-draft",
           "markdownDescription": "Denies the writing_clone_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_generate_lexical command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-generate-lexical",
+          "markdownDescription": "Denies the writing_generate_lexical command without any pre-configured scope."
         },
         {
           "description": "Denies the writing_get_draft command without any pre-configured scope.",

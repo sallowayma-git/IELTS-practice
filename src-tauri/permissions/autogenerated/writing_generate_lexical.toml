@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-writing-generate-lexical"
+description = "Enables the writing_generate_lexical command without any pre-configured scope."
+commands.allow = ["writing_generate_lexical"]
+
+[[permission]]
+identifier = "deny-writing-generate-lexical"
+description = "Denies the writing_generate_lexical command without any pre-configured scope."
+commands.deny = ["writing_generate_lexical"]
