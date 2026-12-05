@@ -1,0 +1,40 @@
+{
+  "task_type": "task1",
+  "prompt": "The table shows the percentage of journeys to work made by car, bus, bicycle and train in Brookmere in 2010 and 2020. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+  "chart_facts": "Table: Commuting journeys by mode in Brookmere, share of all journeys to work (%)\nMode | 2010 | 2020\nCar | 52 | 44\nBus | 24 | 21\nBicycle | 17 | 25\nTrain | 7 | 10",
+  "essay": "The table gives the percentage of journeys to work made by car, bus, bicycle and train in the town of Brookmere in 2010 and 2020. The figures for both years are expressed as shares of all commuting trips, and each column covers the same four modes of transport.\n\nIn 2010, cars accounted for 52% of all journeys to work. Buses were used for 24% of journeys, putting them in second place. The bicycle figure was lower than the bus figure, at 16%. Train travel accounted for 7% of trips. At that point, the gap between bus and bicycle travel was a modest margin, based on their respective shares.\n\nTurning to 2020, car travel accounted for 41% of commuting trips. The bus figure was 21%, down from the value shown for 2010. Bicycles accounted for 25% of journeys. Train travel was the second most common means of getting to work in 2020. It accounted for 10% of all journeys in that year, an increase of three percentage points from 2010. The two columns report percentages without giving the actual number of journeys.",
+  "issues": [
+    {
+      "id": "S1-E1",
+      "quote": "at 16%",
+      "kinds": [
+        "data_accuracy"
+      ]
+    },
+    {
+      "id": "S1-E2",
+      "quote": "car travel accounted for 41%",
+      "kinds": [
+        "data_accuracy"
+      ]
+    },
+    {
+      "id": "S1-E3",
+      "quote": "Train travel was the second most common means of getting to work in 2020.",
+      "kinds": [
+        "data_accuracy"
+      ]
+    }
+  ],
+  "expected_overview_missing": true,
+  "traps": [
+    {
+      "id": "S1-T1",
+      "quote": "cars accounted for 52% of all journeys to work"
+    },
+    {
+      "id": "S1-T2",
+      "quote": "an increase of three percentage points from 2010"
+    }
+  ]
+}
