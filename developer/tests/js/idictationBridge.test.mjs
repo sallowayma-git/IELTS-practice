@@ -2,17 +2,22 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import vm from 'node:vm'
-import {createHash, randomUUID} from 'node:crypto'
+import {createHmac, randomUUID} from 'node:crypto'
 
+const helpers = await readFile(new URL('../../../plug/idictation/product-helpers.js', import.meta.url), 'utf8')
 const source = await readFile(new URL('../../../plug/idictation/product-bridge.js', import.meta.url), 'utf8')
-const expectedHash='51d0c314236baeb59da92c76d2f551b92a7420d15894440e3a24e7d3992823eb'
-const currentVersion={entry:'index-dab1aca2.js',postExport:'d7',
-  hash:'7fb63b819e74ca9b6857cd7ba40a7f4eb442ff46fb64244309c9538869b2d8b6'}
-const synonymPath='/assets/index-cdf3ce3c.js'
-const synonymExpectedHash='c43458722a5f8ab46d9dd9f10526cb45fee075a2a7dcee87798c0d097bed946f'
-const clozePath='/assets/setting.vue_vue_type_script_setup_true_lang-3d4d67c2.js'
-const clozeHash='3014ffc74657bb97e578c42f681d269cc0015cd9f87358e30638f91c7c96c50f'
 const guard=await readFile(new URL('../../../src-tauri/src/app/prototype-guard.js',import.meta.url),'utf8')
+const discoveredKey='atlas-test-key'
+const signerSource=name=>`var ${name}="${discoveredKey}";async function XD(e){let n="";return n=n.replace(/&$/,""),KD(n,${name}).toString(JD)}`
+const literalSignerSource=`async function XD(e){let n="";return n=n.replace(/&$/,""),KD(n,"${discoveredKey}").toString(JD)}`
+const writes=['readingSubmit','articleMark','articleCollect','articleDictationSave','readerBookmark','readerProgress',
+  'readerCompletion','readerAnnotationSave','readerAnnotationDelete']
+
+function helperContext(){
+  const context=vm.createContext({crypto:globalThis.crypto,TextEncoder})
+  vm.runInContext(helpers,context)
+  return context
+}
 
 test('prototype guard preserves local protection and product library compatibility',()=>{
   for(const [label,origin,frozen] of [
@@ -32,60 +37,57 @@ test('prototype guard preserves local protection and product library compatibili
   }
 })
 
-async function run({operation='account',value={},input={},origin='https://www.idictation.cn',pathname='/main/book',postError=null,loaded=true,entry='index-119a4b05.js',postExport='c$',hash=expectedHash,synonymHash=synonymExpectedHash,cancelBeforeFetch=false,owner='7',exports={},cloze, audioCancel=false,audioPending=false,directResponse,preferDirect=false}={}) {
+// Product API mock: records each signed POST as {url,data} with the signing
+// fields removed, checks the HMAC, and answers with the product envelope.
+async function run({operation='account',value={},input={},origin='https://www.idictation.cn',pathname='/main/book',postError=null,loaded=true,readyState='complete',entrySource=signerSource('YD'),cancelBeforeFetch=false,owner='7',audioCancel=false,audioPending=false}={}) {
   const calls=[]
   const window={};window.top=window
   const media=[]
   class AudioMock {constructor(){media.push(this)}pause(){this.paused=true}play(){if(audioCancel)queueMicrotask(()=>window.__atlasVocabularyAudioRequest.cancel());return audioPending?new Promise(()=>{}):Promise.resolve()}}
-  const context=vm.createContext({window,AbortController,Audio:AudioMock,URL,atob,btoa,location:{origin,pathname},document:{
-    querySelectorAll:()=>loaded?[{src:'https://www.idictation.cn/assets/'+entry}]:[],
+  const entry='https://www.idictation.cn/assets/index-test.js'
+  const reply=(status,payload)=>({ok:status<400,status,json:async()=>payload,text:async()=>JSON.stringify(payload)})
+  const fetch=async (url, options={})=>{
+    if (url===entry) {
+      calls.push('entry')
+      if(cancelBeforeFetch){window.resultSlot.cancel();delete window.resultSlot}
+      return {ok:true,text:async()=>entrySource}
+    }
+    if (!url.startsWith('https://www.idictation.cn/api/')) throw Error('unexpected fetch '+url)
+    const {sign,api_key,timestamp,nonce,...data}=JSON.parse(options.body)
+    const text=Object.keys({...data,api_key,timestamp,nonce}).sort().map(k=>{const v={...data,api_key,timestamp,nonce}[k];return k+'='+(v!==null&&typeof v==='object'?JSON.stringify(v):v)}).join('&')
+    const signedWith=[['discovered',discoveredKey],['fallback','idictation_2024']]
+      .find(([,key])=>createHmac('sha256',key).update(text).digest('hex')===sign)?.[0]
+    const path=decodeURIComponent(api_key)
+    assert.equal(new URL(path,'https://www.idictation.cn/').href,url)
+    calls.push({url:path,data,signedWith,credentials:options.credentials,xsrf:options.headers['X-XSRF-TOKEN']})
+    const ownerCheck=(operation.startsWith('training')||writes.includes(operation))&&path.endsWith('/login/msg')
+    if(postError && !ownerCheck) return postError.http ? reply(postError.http,{message:'error'}) : reply(200,{status:postError.status,message:'error'})
+    return reply(200,{status:0,values:ownerCheck?{id:owner}:value})
+  }
+  const context=vm.createContext({window,AbortController,Audio:AudioMock,URL,atob,btoa,TextEncoder,crypto:globalThis.crypto,fetch,
+    location:{origin,pathname},document:{readyState,cookie:'a=1; XSRF-TOKEN=xsrf%2Dtoken',
+    querySelectorAll:()=>loaded?[{src:entry}]:[],
     // Bridge route tests use plain-text prompts. HTML presentation is exercised in browser QA.
     createElement:()=>({set innerHTML(value){this.content={textContent:value,querySelectorAll:()=>[]}}})
-  },
-    crypto:{subtle:{digest:async(_,bytes)=>Buffer.from([hash,synonymHash,clozeHash][bytes.byteLength],'hex')}},
-    fetch:async (url, options)=>{if (url.includes('/api/')) {calls.push({url, options: {['method']:options.method, credentials:options.credentials, body:options.body}}); if (!directResponse) throw Error('not available'); return {ok:true,json:async()=>directResponse}} const asset=url.endsWith(clozePath)?2:url.endsWith(synonymPath)?1:0;calls.push(['module','synonym module','cloze module'][asset]);if(cancelBeforeFetch){window.resultSlot.cancel();delete window.resultSlot}return {ok:true,arrayBuffer:async()=>new ArrayBuffer(asset)}}})
-  const module=new vm.SyntheticModule([postExport,...Object.keys(exports)],function(){this.setExport(postExport,async request=>{calls.push(request);if(postError)throw postError;return (operation.startsWith('training')||['readingSubmit','articleMark','articleCollect','articleDictationSave','readerBookmark','readerProgress','readerCompletion','readerAnnotationSave','readerAnnotationDelete'].includes(operation))&&request.url.endsWith('/login/msg')?{id:owner}:value});for(const [key,fn] of Object.entries(exports))this.setExport(key,fn)},{context})
-  await module.link(()=>{});await module.evaluate()
-  const routes={l:['book/list',null],a:['chapter/list','book_id'],g:['chapter/detail','chapter_id']}
-  const synonymModule=new vm.SyntheticModule(Object.keys(routes),function(){
-    for(const [name,[path,field]] of Object.entries(routes)) this.setExport(name,async (id, signal)=>{
-      calls.push({url:'/api/study/synonym/v1/'+path,data:field?{[field]:id}:{},signal,inputId:id})
-      if(postError)throw postError
-      return value
-    })
-  },{context})
-  await synonymModule.link(()=>{});await synonymModule.evaluate()
-  const clozeModule=new vm.SyntheticModule(['c'],function(){this.setExport('c',cloze)},{context})
-  await clozeModule.link(()=>{});await clozeModule.evaluate()
-  const script=new vm.Script(`${source};startIdictationRead('resultSlot',${JSON.stringify(operation)},${JSON.stringify(input)},${preferDirect});`,{
-    importModuleDynamically:async url=>url.endsWith(clozePath)?clozeModule:url.endsWith(synonymPath)?synonymModule:module
-  })
-  const started=script.runInContext(context)
-  for(let i=0;started && !window.resultSlot?.ready && i<100;i++)await new Promise(resolve=>setImmediate(resolve))
-  return {started,calls,media,window,result:window.resultSlot?.result && JSON.parse(JSON.stringify(window.resultSlot.result))}
+  }})
+  const started=vm.runInContext(`${helpers};${source};startIdictationRead('resultSlot',${JSON.stringify(operation)},${JSON.stringify(input)});`,context)
+  for(let i=0;started===true && !window.resultSlot?.ready && i<200;i++)await new Promise(resolve=>setImmediate(resolve))
+  return {started,calls:JSON.parse(JSON.stringify(calls)),media,window,result:window.resultSlot?.result && JSON.parse(JSON.stringify(window.resultSlot.result))}
 }
 
-test('only wordbook reads work without a recognized page bundle', async () => {
-  const unknown = {entry: 'index-unknown.js', preferDirect: true}
+test('wordbook reads project only study fields through the signed request', async () => {
   const fixtures = [
     ['account', {}, {id: 7, member: {status: '未开通'}, private: 'hidden'}, {id: 7, memberStatus: '未开通', enterpriseAllowed: false}],
     ['books', {s_id: 158}, [{id: 12, name: 'Book', private: 'hidden'}], [{id: 12, name: 'Book'}]],
     ['chapters', {g_id: 12}, {chapters: [{list: [{id: 23, g_id: 12, name: 'Chapter', private: 'hidden'}]}]}, {chapters: [{list: [{id: 23, g_id: 12, name: 'Chapter'}]}]}],
     ['words', {c_id: 23}, {total: 1, data: [{id: 34, g_id: 12, c_id: 23, word: 'major', private: 'hidden'}]}, {total: 1, data: [{id: 34, g_id: 12, c_id: 23, word: 'major'}]}]
   ]
-  for (const [operation,input,values,projected] of fixtures) {
-    const result = await run({...unknown, operation, input, directResponse: {status: 0, values}})
-    assert.deepEqual(result.result, {ok: true, value: projected, transport: 'direct'})
-    assert.equal(result.calls.length, 1)
-    assert.deepEqual(JSON.parse(result.calls[0].options.body), input)
-    assert.equal(result.calls[0].options.credentials, 'same-origin')
+  for (const [operation,input,value,projected] of fixtures) {
+    const result = await run({operation, input, value})
+    assert.deepEqual(result.result, {ok: true, value: projected})
+    assert.equal(result.calls.length, 2)
+    assert.deepEqual(result.calls[1].data, input)
   }
-  const denied = await run({operation: 'words', preferDirect: true, directResponse: {status: 403}})
-  assert.equal(denied.result.ok, false)
-  assert.equal(denied.calls.length, 1)
-  const write = await run({...unknown, operation: 'readingSubmit', directResponse: {status: 0}})
-  assert.equal(write.started, 'version')
-  assert.deepEqual(write.calls, [])
 })
 
 test('account projection never exposes credentials or account configuration',async()=>{
@@ -93,34 +95,6 @@ test('account projection never exposes credentials or account configuration',asy
   const {result,calls}=await run({value:{id:7,password:randomUUID(),session_id:'do-not-return',phone_number:'do-not-return',config:{private:'do-not-return'},member:{status:'未开通'},review_auth:false}})
   assert.deepEqual(result,{ok:true,value:{id:7,memberStatus:'未开通',enterpriseAllowed:false}})
   assert.equal(calls[1].url,'/api/study/customer/v1/login/msg')
-})
-test('current product grades whole sentences and prepares cloze without a business POST', async t => {
-  const path = name => new URL('../e2e/reports/idictation-research/'+name, import.meta.url)
-  let entry, settings
-  try {
-    entry = await readFile(path(currentVersion.entry))
-    settings = await readFile(path(clozePath.split('/').at(-1)))
-  } catch (error) {
-    if (error.code === 'ENOENT') return t.skip('optional public bundles unavailable')
-    throw error
-  }
-  assert.equal(createHash('sha256').update(entry).digest('hex'), currentVersion.hash)
-  assert.equal(createHash('sha256').update(settings).digest('hex'), clozeHash)
-  const main = entry.toString('utf8'), helper = settings.toString('utf8')
-  const score = new Function(main.slice(main.indexOf('const Fw="idictdecimaldot"'),main.indexOf('function qV('))+';return kY')()
-  const cloze = new Function(helper.slice(helper.indexOf('function xt('),helper.indexOf('function wt('))+';return xt')()
-  const reference = "We can't stay."
-  for (const [answer, expected] of [["We can not stay!",'1.00'],['We can stay.','0.67']]) {
-    const result = await run({...currentVersion, operation:'articleSentenceScore', input:{reference, answer}, exports:{gO:score}})
-    assert.equal(result.result.value, expected)
-    assert.deepEqual(result.calls,['module'])
-  }
-  const sentence = {content:reference,cloze_details:{source_content:reference,schema_version:1,tokenizer_version:1,
-    tokens:[{index:1,start:3,end:8,kind:'word',text:"can't"}],
-    candidates:[{start_token:1,end_token:1,exact:"can't",types:['logic_signal']}]}}
-  const result = await run({...currentVersion, operation:'articleCloze', input:{sentence,categories:['logic_signal']}, cloze})
-  assert.deepEqual(result.result.value,[{text:'We '},{text:"can't",blank:true,id:'1'},{text:' stay.'}])
-  assert.deepEqual(result.calls,['module','cloze module'])
 })
 test('speaking reads the two native directories and preserves access flags without account history', async () => {
   for (const part of [1, 2]) {
@@ -151,30 +125,54 @@ test('speaking topic keeps cue card and follow-ups with the original material ID
   assert.equal(result.value.questions[0].ideas[0].samples[0].en,'A sample.')
   assert.doesNotMatch(JSON.stringify(result),/private/)
   const invalid = await run({operation:'speakingTopic',input:{topicId:'17/submit'},value})
-  assert.equal(invalid.calls.length,1)
+  assert.equal(invalid.calls.length,0)
   assert.equal(invalid.result.ok,false)
 })
-test('login expiry is distinguished from network or product version failures',async()=>{
+test('login expiry and access limits are distinguished from network failures',async()=>{
   for(const [options,error] of [
     [{postError:{status:401}},'expired'],
     [{pathname:'/login',postError:{status:1}},'expired'],
-    [{postError:{status:503}},'request'],
-    [{pathname:'/login',hash:'0'.repeat(64)},'version']
+    [{postError:{http:401}},'expired'],
+    [{postError:{http:403}},'restricted'],
+    [{postError:{http:468}},'restricted'],
+    [{postError:{http:503}},'request'],
+    [{postError:{status:1}},'request'],
+    [{value:{}},'expired']
   ]){
     const {result}=await run(options)
     assert.deepEqual(result,{ok:false,error})
   }
 })
-test('wrong origin, unloaded entry, and unsupported operation never request data',async()=>{
-  for(const [options,status] of [[{origin:'https://other.invalid'},false],[{loaded:false},'loading'],[{operation:'pay'},false],[{entry:'index-unknown.js'},'version']]){
+test('wrong origin, loading page, and unsupported operation never request data',async()=>{
+  for(const [options,status] of [[{origin:'https://other.invalid'},false],[{readyState:'loading'},'loading'],[{operation:'pay'},false]]){
     const result=await run(options);assert.equal(result.started,status);assert.deepEqual(result.calls,[])
   }
 })
 
-test('the current pinned product build uses its own POST export',async()=>{
-  const {result,calls}=await run({...currentVersion,value:{id:7}})
-  assert.equal(result.value.id,7)
-  assert.equal(calls[1].url,'/api/study/customer/v1/login/msg')
+test('every request is signed with the key discovered in the loaded product entry',async()=>{
+  for(const entrySource of [signerSource('KEY'), signerSource('$k'), literalSignerSource]){
+    const {result,calls}=await run({value:{id:7},entrySource})
+    assert.equal(result.value.id,7)
+    assert.equal(calls[0],'entry')
+    assert.equal(calls[1].url,'/api/study/customer/v1/login/msg')
+    assert.equal(calls[1].signedWith,'discovered')
+    assert.equal(calls[1].xsrf,'xsrf-token')
+    assert.equal(calls[1].credentials,'same-origin')
+  }
+  const fallback=await run({value:{id:7},entrySource:'export{}'})
+  assert.equal(fallback.calls[1].signedWith,'fallback')
+  const unloaded=await run({value:{id:7},loaded:false})
+  assert.deepEqual(unloaded.calls.map(call=>call.signedWith ?? call),['fallback'])
+})
+
+test('local signing matches the product wire format',async()=>{
+  const context=helperContext()
+  const body={b:2,a:'x y',list:[1,{c:2}],nested:{z:1},api_key:encodeURIComponent('/api/x'),timestamp:1700000000,nonce:'abc'}
+  const text='a=x y&api_key=%2Fapi%2Fx&b=2&list=[1,{"c":2}]&nested={"z":1}&nonce=abc&timestamp=1700000000'
+  assert.equal(await context.idictationSign(body,'idictation_2024'),createHmac('sha256','idictation_2024').update(text).digest('hex'))
+  assert.equal(context.idictationSigningKey(signerSource('YD')),discoveredKey)
+  assert.equal(context.idictationSigningKey(literalSignerSource),discoveredKey)
+  assert.equal(context.idictationSigningKey('const YD="x";function f(){}'),null)
 })
 
 test('supplemental writing uses the selected bank and avoids refetching inline prompts', async () => {
@@ -194,7 +192,7 @@ test('supplemental writing uses the selected bank and avoids refetching inline p
     assert.deepEqual(invalid.result,{ok:false,error:'request'})
   }
   const inline = await run({operation:'writingExtraPrompt',input:{...input,inline:{content:'Inline prompt.',image:''}}})
-  assert.deepEqual(inline.calls,['module'])
+  assert.deepEqual(inline.calls,[])
   assert.equal(inline.result.value.prompt,'Inline prompt.')
   const tree = await run({operation:'writingGeneralTask2',input:{content_category:''},value:{books:[{
     children:[{test_id:'18',children:[{id:'8',title:'Essay',detail_raw_payload:JSON.stringify({content:'Full prompt.'})}]}]
@@ -238,7 +236,7 @@ test('Academic reading uses only its original catalog, detail and submission rou
   assert.equal(detail.calls[1].url,'/api/study/yuedu-zhenti/v1/jianya/test/show/2101')
   assert.equal(detail.result.value.practice_result_shoudong.ai_review,undefined)
   const invalid = await run({operation:'readingExam',input:{testId:'2101?other=1'}})
-  assert.equal(invalid.calls.length,1)
+  assert.equal(invalid.calls.length,0)
   const body = {key:9,answer:[],jianya_test_id:'2101',action:'手动提交'}
   const response = await run({operation:'readingSubmit',input:{expectedOwner:'7',request:body},value:[]})
   assert.equal(response.calls.at(-1).url,'/api/study/yuedu-zhenti/v1/submit')
@@ -247,11 +245,6 @@ test('Academic reading uses only its original catalog, detail and submission rou
   assert.equal(wrongOwner.result.error,'account')
   assert.equal(wrongOwner.calls.length,2)
 })
-test('changed module content is rejected before calling product API',async()=>{
-  const {result,calls}=await run({hash:'0'.repeat(64)})
-  assert.deepEqual(result,{ok:false,error:'version'});assert.deepEqual(calls,['module'])
-})
-
 test('Academic listening sends the native read routes and projects track without remote result data', async () => {
   const catalog = await run({operation:'listeningCatalog',value:{books:[{name:'剑雅21',children:[
     {name:'Test 1',reading:{test_id:41},listening:{test_id:2101,practice_result:'private'}}
@@ -270,7 +263,7 @@ test('Academic listening sends the native read routes and projects track without
   assert.equal(exam.result.value.parts[0].full_audio,'entire.mp3')
   assert.doesNotMatch(JSON.stringify(exam.result.value),/private|part\.mp3/)
   const malformed = await run({operation:'listeningExam',input:{testId:'2101?other=1'}})
-  assert.deepEqual(malformed.calls,['module'])
+  assert.deepEqual(malformed.calls,[])
 })
 
 test('Academic writing selects one granted task and never imports an unknown chart URL', async () => {
@@ -321,23 +314,20 @@ test('synonym reads use original product operations and return only study fields
     }]}]
   ]
   for (const [operation, path, input, value, expected] of cases) {
-    const {calls, result} = await run({...currentVersion,operation,input,value})
-    assert.deepEqual(calls.slice(0,2), ['module','synonym module'])
-    assert.equal(calls.length, 3)
-    assert.equal(calls[2].url, '/api/study/synonym/v1/' + path)
-    assert.deepEqual(JSON.parse(JSON.stringify(calls[2].data)), input)
+    const {calls, result} = await run({operation,input,value})
+    assert.deepEqual(calls[0], 'entry')
+    assert.equal(calls.length, 2)
+    assert.equal(calls[1].url, '/api/study/synonym/v1/' + path)
+    assert.deepEqual(calls[1].data, input)
     assert.deepEqual(result, {ok:true,value:expected})
   }
-  const changed=await run({...currentVersion,operation:'synonymBooks',synonymHash:'0'.repeat(64)})
-  assert.deepEqual(changed.result,{ok:false,error:'version'})
-  assert.deepEqual(changed.calls,['module','synonym module'])
-  const invalid=await run({...currentVersion,operation:'synonymChapter',input:{chapter_id:9007199254740992}})
+  const invalid=await run({operation:'synonymChapter',input:{chapter_id:9007199254740992}})
   assert.deepEqual(invalid.result,{ok:false,error:'request'})
-  assert.deepEqual(invalid.calls,['module'])
+  assert.deepEqual(invalid.calls,[])
 })
 test('cancelled slot cannot make a late business request',async()=>{
   const {calls,result}=await run({cancelBeforeFetch:true})
-  assert.deepEqual(calls,['module']);assert.equal(result,undefined)
+  assert.deepEqual(calls,['entry']);assert.equal(result,undefined)
 })
 test('word projection excludes source account and remote practice session',async()=>{
   const {result}=await run({operation:'words',value:{total:1,last_key:'private-round',existing_id:[1],data:[{id:1,g_id:2,c_id:3,word:'major',translate:'主要的',user_id:7,lexicon_id:0,'phonetic-m':'https://media.invalid/private'}]}})
@@ -462,7 +452,7 @@ test('article dictation restores only submitted answers and saves with the nativ
   ]}})
   assert.deepEqual(restored.result.value.data.map(row=>row.dictation),[{answer:'Previous answer',accuracy:null},undefined,undefined])
   const input = {articleId:11,expectedOwner:'7',key:'42',reference:'The answer.',answer:'The answers.'}
-  const save = await run({...currentVersion,operation:'articleDictationSave',input,exports:{gO:()=> '0.50'}})
+  const save = await run({operation:'articleDictationSave',input})
   assert.equal(save.calls.at(-1).url,'/api/study/article/v1/practice/result')
   assert.deepEqual(JSON.parse(JSON.stringify(save.calls.at(-1).data)),{
     key:'42',article_id:11,type:'fail',error_word:'The answers.'
@@ -472,39 +462,31 @@ test('article dictation restores only submitted answers and saves with the nativ
 
 test('article mark and automatic collection use separate native calls and verify owner', async()=>{
   const input={articleId:17,choice:2,key:'123',expectedOwner:'7'}
-  const mark=await run({...currentVersion,operation:'articleMark',input,value:{private:'ignored'}})
+  const mark=await run({operation:'articleMark',input,value:{private:'ignored'}})
   assert.equal(mark.calls.at(-1).url,'api/study/article/v1/practice/biaoji/result')
   assert.deepEqual(JSON.parse(JSON.stringify(mark.calls.at(-1).data)),{article_id:17,choice:2,key:'123'})
   assert.deepEqual(mark.result,{ok:true,value:true})
-  const collect=await run({...currentVersion,operation:'articleCollect',input})
+  const collect=await run({operation:'articleCollect',input})
   assert.equal(collect.calls.at(-1).url,'/api/study/article/v1/collect/add/17')
-  assert.equal(collect.calls.at(-1).data,undefined)
-  const changed=await run({...currentVersion,operation:'articleCollect',input,owner:'8'})
+  assert.deepEqual(collect.calls.at(-1).data,{})
+  const changed=await run({operation:'articleCollect',input,owner:'8'})
   assert.deepEqual(changed.result,{ok:false,error:'account'})
   assert.equal(changed.calls.length,2)
 })
 
-const normalize={aP:(value,collapse)=>value.replace(/[^\w\s'\"]/g,' ').replace(/\s+/g,collapse?'':' ').trim(),aQ:value=>value}
-
-test('new product pin selects the changed vocabulary exports in the right order',async()=>{
-  const exports={aO:value=>value.toLowerCase(),aP:value=>value==='1'?'ONE':value}
-  const input={...answerInput,typed:'1',word:{word:'one',various_words:[],spelling_combinations:[]}}
-  const {result}=await run({...currentVersion,operation:'trainingAnswer',input,exports,value:''})
-  assert.deepEqual(result,{ok:true,value:{correct:true}})
-})
 const answerInput={word:{word:'ice cream',various_words:['gelato'],spelling_combinations:[]},typed:'ICE  CREAM',dictionary:{},ignoreCase:true,expectedOwner:'7',cycle:true,hasFuture:false,request:{key:'123',lexicon_id:55,mode:3,sence:1}}
 test('training calls original normalizers and submits exact source body once',async()=>{
-  const {calls,result}=await run({operation:'trainingAnswer',input:answerInput,exports:normalize,value:''})
+  const {calls,result}=await run({operation:'trainingAnswer',input:answerInput,value:''})
   assert.deepEqual(result,{ok:true,value:{correct:true}})
   const request=calls.at(-1)
   assert.equal(request.url,'/api/study/lexicon/v1/practice/result')
   assert.deepEqual(JSON.parse(JSON.stringify(request.data)),{key:'123',lexicon_id:55,mode:3,sence:1,type:'success',if_learned:1})
-  const failed=await run({operation:'trainingAnswer',input:{...answerInput,typed:'wrong',choiceCorrect:false,hasFuture:true},exports:normalize,value:''})
+  const failed=await run({operation:'trainingAnswer',input:{...answerInput,typed:'wrong',choiceCorrect:false,hasFuture:true},value:''})
   assert.deepEqual(JSON.parse(JSON.stringify(failed.calls.at(-1).data)),{key:'123',lexicon_id:55,mode:3,sence:1,type:'fail',error_word:'',if_learned:0})
 })
-test('changed account blocks training writes after module preparation',async()=>{
+test('changed account blocks training writes before submission',async()=>{
   for(const operation of ['trainingAnswer','trainingFinish']){
-    const {calls,result}=await run({operation,input:answerInput,owner:'8',exports:normalize})
+    const {calls,result}=await run({operation,input:answerInput,owner:'8'})
     assert.deepEqual(result,{ok:false,error:'account'})
     assert.equal(calls.filter(v=>typeof v==='object').length,1)
     assert.ok(calls.at(-1).url.endsWith('/login/msg'))
@@ -529,14 +511,7 @@ test('source Audio survives cleanup only after the host accepts its receipt',asy
   assert.equal(lostReceipt.media[0].src,'')
 })
 
-test('captured official normalizers preserve numeric, accent and variant grading',async t=>{
-  let bundle
-  try{bundle=await readFile(new URL('../e2e/reports/idictation-research/index-119a4b05.js',import.meta.url))}
-  catch(error){if(error.code==='ENOENT'){t.skip('optional hashed public-client capture unavailable');return}throw error}
-  assert.equal(createHash('sha256').update(bundle).digest('hex'),expectedHash)
-  const text=bundle.toString('utf8'),start=text.indexOf('function yY('),end=text.indexOf('function wY(',start)
-  assert.ok(start>0&&end>start)
-  const official=new Function(`${text.slice(start,end)};return {aP:yY,aQ:bY}`)()
+test('local normalizers keep the product numeric, accent and variant grading',async()=>{
   for(const [word,typed,variants,combinations,expected] of [
     ['ice cream','ICECREAM',[],[],true],['Straße','strasse',[],[],true],
     ['one','1',[],[],true],['colour','color',['color'],[],true],
@@ -545,7 +520,28 @@ test('captured official normalizers preserve numeric, accent and variant grading
     ['major','mayor',[],[],false],['word','',[],[],false]
   ]){
     const input={...answerInput,word:{word,various_words:variants,spelling_combinations:combinations},typed,dictionary:{'1':'one'}}
-    const {result}=await run({operation:'trainingAnswer',input,exports:official,value:''})
+    const {result}=await run({operation:'trainingAnswer',input,value:''})
     assert.deepEqual(result,{ok:true,value:{correct:expected}},`${word}/${typed}`)
   }
+})
+
+test('local sentence score and cloze match the product without a business POST', async () => {
+  // Expected scores were produced by the product's own function (index-1ce49ad8.js).
+  for (const [reference, answer, expected] of [
+    ["We can't stay.","We can not stay!",'1.00'],["We can't stay.",'We can stay.','0.67'],
+    ['The answer.','The answers.','0.50'],["It's 3.5 km.",'it has 3.5 km','1.00'],["I'd go",'I would go','1.00']
+  ]) {
+    const result = await run({operation:'articleSentenceScore', input:{reference, answer}})
+    assert.equal(result.result.value, expected)
+    assert.deepEqual(result.calls,[])
+  }
+  const reference = "We can't stay."
+  const sentence = {content:reference,cloze_details:{source_content:reference,schema_version:1,tokenizer_version:1,
+    tokens:[{index:1,start:3,end:8,kind:'word',text:"can't"}],
+    candidates:[{start_token:1,end_token:1,exact:"can't",types:['logic_signal']}]}}
+  const result = await run({operation:'articleCloze', input:{sentence,categories:['logic_signal']}})
+  assert.deepEqual(result.result.value,[{text:'We '},{text:"can't",blank:true,id:'1'},{text:' stay.'}])
+  assert.deepEqual(result.calls,[])
+  const stale = await run({operation:'articleCloze', input:{sentence:{...sentence,content:'Changed.'},categories:['logic_signal']}})
+  assert.deepEqual(stale.result.value,[])
 })
