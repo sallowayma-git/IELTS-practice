@@ -30,6 +30,61 @@ fn scripted_review(annotations: Vec<Value>) -> ScriptedModel {
     ScriptedModel::new(vec![Ok(score.clone()), Ok(score), Ok(feedback.to_string())])
 }
 
+#[test]
+fn review_keeps_punctuation_and_spacing_edits_and_rejects_exact_noops() {
+    for (essay, model_quote, fix, expected_quote) in [
+        (
+            "😀 In conclusion the plan works.",
+            "In conclusion",
+            "In conclusion,",
+            Some("In conclusion"),
+        ),
+        (
+            "😀 In conclusion, the plan works.",
+            "In conclusion,",
+            "In conclusion",
+            Some("In conclusion,"),
+        ),
+        (
+            "😀 (A clear result followed.",
+            "(A clear result",
+            "A clear result",
+            Some("(A clear result"),
+        ),
+        (
+            "😀 A  clear result followed.",
+            "A clear result",
+            "A clear result",
+            Some("A  clear result"),
+        ),
+        ("😀 The plan works.Next comes the review.", "works.", "works. ", Some("works.")),
+        ("😀 In conclusion, the plan works.", "In conclusion,", "In conclusion,", None),
+        ("😀 A clear result followed.", "A clear result", "A clear result", None),
+    ] {
+        let mut prepared = prepared_evaluation(None);
+        prepared.essay = essay.into();
+        let mut annotation = review_issue(model_quote, "punctuation", "error");
+        annotation["fix"] = fix.into();
+        let feedback = parse_review(&json!({"feedback": {"annotations": [annotation]}}).to_string())
+            .unwrap()
+            .into_feedback(&prepared, 8);
+        if let Some(expected_quote) = expected_quote {
+            let [item] = feedback.annotations.as_slice() else {
+                panic!("expected an annotation for {model_quote:?} → {fix:?}");
+            };
+            let utf16: Vec<_> = essay.encode_utf16().collect();
+            assert_eq!(item.quote, expected_quote);
+            assert_eq!(item.fix.as_deref(), Some(fix));
+            assert_eq!(
+                String::from_utf16(&utf16[item.start as usize..item.end as usize]).unwrap(),
+                expected_quote
+            );
+        } else {
+            assert!(feedback.annotations.is_empty(), "exact no-op: {fix:?}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn review_v2_finalizes_task2_annotations_and_writes_only_modern_fields() {
     let mut prepared = prepared_evaluation(None);
@@ -41,7 +96,7 @@ async fn review_v2_finalizes_task2_annotations_and_writes_only_modern_fields() {
     )
     .into();
     let mut noop = review_issue("Plain phrase", "word_choice", "error");
-    noop["fix"] = " “Plain phrase!” ".into();
+    noop["fix"] = "Plain  phrase".into();
     let model = scripted_review(vec![
         review_good("Good delta"),
         review_issue("Eight routes", "linking", "better"),

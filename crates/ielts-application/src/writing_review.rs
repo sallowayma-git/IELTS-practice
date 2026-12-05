@@ -98,8 +98,11 @@ fn anchor_annotation(
     prepared: &PreparedEvaluation,
     essay_utf16: &[u16],
 ) -> Option<WritingAnnotation> {
-    let (start, end) =
-        writing_anchor::locate(&prepared.essay, &draft.quote, draft.occurrence.unwrap_or(1))?;
+    let (start, end) = writing_anchor::locate_review_quote(
+        &prepared.essay,
+        &draft.quote,
+        draft.occurrence.unwrap_or(1),
+    )?;
     let quote = String::from_utf16(&essay_utf16[start as usize..end as usize]).ok()?;
     let kind = serde_json::from_value::<WritingIssueKind>(Value::String(draft.kind))
         .unwrap_or(WritingIssueKind::Other);
@@ -109,10 +112,7 @@ fn anchor_annotation(
     let kind = task_kind(kind, prepared.task_type);
     let is_issue = draft.polarity == AnnotationPolarity::Issue;
     let fix = draft.fix.filter(|fix| is_issue && !fix.trim().is_empty());
-    if fix
-        .as_deref()
-        .is_some_and(|fix| writing_anchor::equivalent(&quote, fix))
-    {
+    if fix.as_deref() == Some(quote.as_str()) {
         return None;
     }
     Some(WritingAnnotation {

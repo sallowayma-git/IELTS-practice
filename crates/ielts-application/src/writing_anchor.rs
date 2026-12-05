@@ -13,12 +13,27 @@ static EDGE_PUNCTUATION: LazyLock<Regex> = LazyLock::new(|| {
 /// The exact normalized matches take priority. If there are too few, count
 /// the nonoverlapping Unicode case-insensitive matches from the beginning.
 pub fn locate(essay: &str, quote: &str, occurrence: usize) -> Option<(u32, u32)> {
+    locate_impl(essay, quote, occurrence, false)
+}
+
+/// Keep quoted edge punctuation and whitespace present at the located span.
+pub(super) fn locate_review_quote(essay: &str, quote: &str, occurrence: usize) -> Option<(u32, u32)> {
+    locate_impl(essay, quote, occurrence, true)
+}
+
+fn locate_impl(
+    essay: &str,
+    quote: &str,
+    occurrence: usize,
+    keep_quoted_edges: bool,
+) -> Option<(u32, u32)> {
     let Some(index) = occurrence.checked_sub(1) else {
         tracing::debug!("Writing anchor requires a positive occurrence");
         return None;
     };
     let quote = NormalizedText::new(quote);
-    let needle = &quote.text[trimmed_range(&quote.text)];
+    let needle_range = trimmed_range(&quote.text);
+    let needle = &quote.text[needle_range.clone()];
     if needle.is_empty() {
         tracing::debug!("Writing anchor has no usable quote");
         return None;
@@ -33,18 +48,23 @@ pub fn locate(essay: &str, quote: &str, occurrence: usize) -> Option<(u32, u32)>
         .map(|(start, matched)| start..start + matched.len())
         .or_else(|| find_case_insensitive(haystack, needle, index))
         .and_then(|matched| {
-            essay.original_range(range.start + matched.start..range.start + matched.end)
+            let mut original = range.start + matched.start..range.start + matched.end;
+            if keep_quoted_edges {
+                let leading = &quote.text[..needle_range.start];
+                let trailing = &quote.text[needle_range.end..];
+                if essay.text[..original.start].ends_with(leading) {
+                    original.start -= leading.len();
+                }
+                if essay.text[original.end..].starts_with(trailing) {
+                    original.end += trailing.len();
+                }
+            }
+            essay.original_range(original)
         });
     if found.is_none() {
         tracing::debug!("Writing anchor could not be located");
     }
     found
-}
-
-pub(super) fn equivalent(left: &str, right: &str) -> bool {
-    let left = NormalizedText::new(left).text;
-    let right = NormalizedText::new(right).text;
-    left[trimmed_range(&left)] == right[trimmed_range(&right)]
 }
 
 pub(super) fn occurrence_for(essay: &str, quote: &str, utf16_start: u32) -> Option<usize> {
