@@ -52,13 +52,15 @@ export async function cloneWritingDraft(sourceAttemptId, idempotencyKey) {
   }
 }
 
-export async function submitAttempt(attemptId, idempotencyKey) {
-  const response = await invokeCommand('writing_submit_attempt', {
+export async function submitAttempt(attemptId, idempotencyKey, expectedCatalogChart) {
+  const args = {
     cmd: {
       attemptId,
       idempotencyKey: idempotencyKey || newIdempotencyKey('submit')
     }
-  })
+  }
+  if (expectedCatalogChart) args.expectedCatalogChart = expectedCatalogChart
+  const response = await invokeCommand('writing_submit_attempt', args)
   return { source: 'tauri', attempt: unwrapCommandResponse(response, 'writing_submit_attempt') }
 }
 

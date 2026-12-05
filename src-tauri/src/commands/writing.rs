@@ -31,9 +31,9 @@ use ielts_db::{
     get_writing_draft, get_writing_prompt, get_writing_topic, import_writing_prompts,
     import_writing_topics, list_writing_prompts, list_writing_topics, load_evaluation_for_attempt,
     prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
-    submit_writing_attempt, upsert_writing_prompt, upsert_writing_topic,
+    submit_writing_attempt_with_catalog_chart, upsert_writing_prompt, upsert_writing_topic,
     writing_topic_statistics as load_writing_topic_statistics, EvaluationEvent, EvaluationHandle,
-    LexicalPreparation, StartEvaluationCommand, WritingDraft,
+    ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand, WritingDraft,
 };
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -137,13 +137,19 @@ pub fn writing_clone_draft(
 pub fn writing_submit_attempt(
     db: State<'_, AppDb>,
     cmd: SubmitAttemptCommand,
+    expected_catalog_chart: Option<ExpectedCatalogChart>,
 ) -> CommandResponse<ielts_domain::dto::AttemptRecord> {
     // Durable submission is independent from provider availability. Provider
     // configuration is resolved only when the evaluation command starts;
     // otherwise users could lose a completed essay merely because AI is
     // temporarily unconfigured.
-    match db.with_conn(|conn| submit_writing_attempt(conn, &cmd)) {
+    match db.with_conn(|conn| {
+        submit_writing_attempt_with_catalog_chart(conn, &cmd, expected_catalog_chart.as_ref())
+    }) {
         Ok(a) => CommandResponse::success(a),
+        Err(error @ ielts_db::DbError::WritingTopicChanged) => CommandResponse::failure(
+            ErrorEnvelope::new("writing.topic_changed", error.to_string(), false),
+        ),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
 }

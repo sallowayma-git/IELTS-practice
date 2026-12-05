@@ -816,8 +816,9 @@ export function createHandlers(state, host) {
     },
     writing_topic_get: ({ id }) => clone(state.topics.find((topic) => topic.id === id) || null),
     writing_topic_upsert: ({ cmd }) => {
-      const now = new Date().toISOString()
       const existing = cmd.id ? state.topics.find((topic) => topic.id === cmd.id) : null
+      const prior = Date.parse(existing?.updatedAt)
+      const now = new Date(Number.isFinite(prior) ? Math.max(Date.now(), prior + 1) : Date.now()).toISOString()
       const image = cmd.imagePath || null
       const chartFacts = writingChartFacts(cmd.chartFacts)
       if (existing) {
@@ -907,11 +908,16 @@ export function createHandlers(state, host) {
       state.writing.drafts[attemptId] = copy
       return clone(copy)
     },
-    writing_submit_attempt: ({ cmd }) => {
+    writing_submit_attempt: ({ cmd, expectedCatalogChart }) => {
       const draft = ownOf(state.writing.drafts, cmd.attemptId) || { contentText: '', promptSnapshot: null, mode: 'freeform' }
       const existing = ownOf(state.writing.attempts, cmd.attemptId)
       if (existing) return clone(existing)
       const topic = state.topics.find((row) => row.id === draft.assetId)
+      if (expectedCatalogChart && (draft.taskType !== 'task1' || draft.mode !== 'bank'
+        || topic?.taskType !== 'task1' || topic.id !== expectedCatalogChart.topicId
+        || topic.updatedAt !== expectedCatalogChart.updatedAt)) {
+        throw fail('writing.topic_changed', '题库题目或图表已更新，请重新选择题目后提交。')
+      }
       const chartFactsSnapshot = draft.taskType === 'task1'
         ? (draft.assetId ? topic?.chartFacts : draft.chartFacts) ?? null
         : null

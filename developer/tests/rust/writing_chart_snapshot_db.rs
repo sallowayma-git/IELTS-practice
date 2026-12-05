@@ -447,3 +447,98 @@ fn detached_clone_uses_edited_freeform_prompt_and_facts_without_old_image() {
     assert_eq!(history.chart_facts, save.chart_facts);
     assert_eq!(history.chart_image, None);
 }
+
+#[test]
+fn catalog_submission_rejects_stale_chart_revisions_and_can_reselect() {
+    use ielts_db::{submit_writing_attempt_with_catalog_chart, DbError, ExpectedCatalogChart};
+    let (_dir, conn) = open_db();
+    let topic = "revision-check-topic";
+    let attempt = "revision-check-attempt";
+    let original = chart_topic(topic, CHART_A, Some("Rail | 30"));
+    let shown = ielts_db::upsert_writing_topic(&conn, &original).unwrap();
+    open_chart_draft(&conn, attempt, topic);
+
+    let mut edited = original.clone();
+    edited.image_path = Some(CHART_B.into());
+    let chart_only = ielts_db::upsert_writing_topic(&conn, &edited).unwrap();
+    assert_ne!(
+        chart_only.updated_at, shown.updated_at,
+        "an image-only edit must change the visible revision"
+    );
+
+    let submit = SubmitAttemptCommand {
+        attempt_id: attempt.into(),
+        idempotency_key: "revision-check-submit".into(),
+    };
+    let old = ExpectedCatalogChart {
+        topic_id: topic.into(),
+        updated_at: shown.updated_at,
+    };
+    assert!(matches!(
+        submit_writing_attempt_with_catalog_chart(&conn, &submit, Some(&old)),
+        Err(DbError::WritingTopicChanged)
+    ));
+    let draft = get_history_detail(&conn, attempt).unwrap();
+    assert_eq!(draft.attempt.status, AttemptStatus::Draft);
+    assert_eq!(draft.chart_image, None);
+    assert_eq!(draft.chart_facts, None);
+
+    edited.chart_facts = Some("Rail | 45".into());
+    let facts_only = ielts_db::upsert_writing_topic(&conn, &edited).unwrap();
+    assert_ne!(
+        facts_only.updated_at, chart_only.updated_at,
+        "a facts-only edit must change the visible revision"
+    );
+    let old = ExpectedCatalogChart {
+        topic_id: topic.into(),
+        updated_at: chart_only.updated_at,
+    };
+    assert!(matches!(
+        submit_writing_attempt_with_catalog_chart(&conn, &submit, Some(&old)),
+        Err(DbError::WritingTopicChanged)
+    ));
+    let latest = ExpectedCatalogChart {
+        topic_id: topic.into(),
+        updated_at: facts_only.updated_at,
+    };
+    submit_writing_attempt_with_catalog_chart(&conn, &submit, Some(&latest)).unwrap();
+    let submitted = get_history_detail(&conn, attempt).unwrap();
+    assert_eq!(submitted.attempt.status, AttemptStatus::Submitted);
+    assert_eq!(submitted.chart_image.as_deref(), Some(CHART_B));
+    assert_eq!(submitted.chart_facts.as_deref(), Some("Rail | 45"));
+}
+
+#[test]
+fn expected_catalog_chart_rejects_deleted_or_mismatched_topic() {
+    use ielts_db::{submit_writing_attempt_with_catalog_chart, DbError, ExpectedCatalogChart};
+    let (_dir, conn) = open_db();
+    let topic = "guarded-deleted-topic";
+    let attempt = "guarded-deleted-attempt";
+    let shown = ielts_db::upsert_writing_topic(&conn, &chart_topic(topic, CHART_A, None)).unwrap();
+    open_chart_draft(&conn, attempt, topic);
+    let submit = SubmitAttemptCommand {
+        attempt_id: attempt.into(),
+        idempotency_key: "guarded-delete-submit".into(),
+    };
+    let mismatched = ExpectedCatalogChart {
+        topic_id: "different-topic".into(),
+        updated_at: shown.updated_at.clone(),
+    };
+    assert!(matches!(
+        submit_writing_attempt_with_catalog_chart(&conn, &submit, Some(&mismatched)),
+        Err(DbError::WritingTopicChanged)
+    ));
+    ielts_db::delete_writing_topic(&conn, topic).unwrap();
+    let deleted = ExpectedCatalogChart {
+        topic_id: topic.into(),
+        updated_at: shown.updated_at,
+    };
+    assert!(matches!(
+        submit_writing_attempt_with_catalog_chart(&conn, &submit, Some(&deleted)),
+        Err(DbError::WritingTopicChanged)
+    ));
+    assert_eq!(
+        get_history_detail(&conn, attempt).unwrap().attempt.status,
+        AttemptStatus::Draft
+    );
+}

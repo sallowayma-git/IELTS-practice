@@ -227,4 +227,34 @@ assert.deepEqual(historyWriting.evaluation.lexical, liveWriting.lexical)
 assert.ok(liveWriting.feedback.annotations.every(item => mockEssay.slice(item.start, item.end) === item.quote))
 assert.ok(liveWriting.feedback.annotations.some(item => item.quote === 'equips'))
 
+const chartFixture = {
+  id: 'mock-guarded-chart',
+  taskType: 'task1',
+  category: 'Economy',
+  difficulty: 2,
+  titleJson: 'The chart shows travel by train.',
+  chartFacts: 'Rail | 30'
+}
+const shownChart = handlers.writing_topic_upsert({ cmd: chartFixture })
+const chartAttempt = 'writing-chart-revision-contract'
+handlers.writing_save_draft({ cmd: {
+  attemptId: chartAttempt, activity: 'writing', mode: 'bank', assetId: shownChart.id,
+  taskType: 'task1', contentText: 'Rail reached 30%.', promptSnapshot: shownChart.titleJson
+} })
+const currentChart = handlers.writing_topic_upsert({ cmd: { ...chartFixture, chartFacts: 'Rail | 45' } })
+assert.notEqual(currentChart.updatedAt, shownChart.updatedAt)
+const chartSubmit = { attemptId: chartAttempt, idempotencyKey: 'chart-revision-contract' }
+assert.throws(
+  () => handlers.writing_submit_attempt({
+    cmd: chartSubmit, expectedCatalogChart: { topicId: shownChart.id, updatedAt: shownChart.updatedAt }
+  }),
+  error => error.envelope?.code === 'writing.topic_changed'
+)
+assert.equal(state.writing.attempts[chartAttempt], undefined)
+const acceptedChart = handlers.writing_submit_attempt({
+  cmd: chartSubmit, expectedCatalogChart: { topicId: currentChart.id, updatedAt: currentChart.updatedAt }
+})
+assert.equal(acceptedChart.status, 'submitted')
+assert.equal(acceptedChart.chartFactsSnapshot, 'Rail | 45')
+
 console.log('Integration contracts passed: current mock commands, typed reports, legacy plain text, preferences and the reading/listening data tools')

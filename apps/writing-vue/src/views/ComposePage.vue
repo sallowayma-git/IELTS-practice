@@ -654,7 +654,8 @@ async function confirmSubmit() {
 async function submitEssay() {
   if (isSubmitting.value) return
 
-  const bankTopicId = topicMode.value === 'bank' ? (selectedTopic.value?.id ?? null) : null
+  const bankTopic = topicMode.value === 'bank' ? selectedTopic.value : null
+  const bankTopicId = bankTopic?.id ?? null
   if (topicMode.value === 'bank' && bankTopicId === null) {
     error.value = '当前题目无效，请重新选择题目'
     return
@@ -682,6 +683,9 @@ async function submitEssay() {
       topic_text: payload.topic_text,
       chart_facts: taskType.value === 'task1' && topicMode.value === 'free' ? customChartFacts.value : null,
       useCurrentCatalogChart: taskType.value === 'task1' && bankTopicId !== null,
+      expectedCatalogChart: taskType.value === 'task1' && bankTopic?.updated_at
+        ? { topicId: bankTopic.id, updatedAt: bankTopic.updated_at }
+        : undefined,
       content: payload.content,
       word_count: payload.word_count
     })
@@ -703,6 +707,10 @@ async function submitEssay() {
       stopAutoSave()
       await router.push({ name: 'Evaluating', params: { sessionId: err.attemptId }, query: { startError: err.code || 'start_failed' } })
       return
+    }
+    if (err?.code === 'writing.topic_changed') {
+      selectedTopicId.value = null
+      await loadTopics()
     }
     // Prefer startEvaluation Chinese message over bare code mapping
     error.value = resolveApiErrorMessage(err, 'start_failed')

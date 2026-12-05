@@ -485,10 +485,25 @@ fn writing_attempt_mode_name(mode: AttemptMode) -> &'static str {
     }
 }
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpectedCatalogChart {
+    pub topic_id: String,
+    pub updated_at: String,
+}
+
 /// Mark attempt submitted. Idempotent: same key returns prior attempt_id without re-mutating.
 pub fn submit_writing_attempt(
     conn: &Connection,
     cmd: &SubmitAttemptCommand,
+) -> DbResult<AttemptRecord> {
+    submit_writing_attempt_with_catalog_chart(conn, cmd, None)
+}
+
+pub fn submit_writing_attempt_with_catalog_chart(
+    conn: &Connection,
+    cmd: &SubmitAttemptCommand,
+    expected_catalog_chart: Option<&ExpectedCatalogChart>,
 ) -> DbResult<AttemptRecord> {
     if cmd.idempotency_key.trim().is_empty() {
         return Err(DbError::Validation("idempotency_key required".into()));
@@ -510,7 +525,7 @@ pub fn submit_writing_attempt(
         return Err(DbError::Validation("cannot submit empty essay".into()));
     }
 
-    snapshot_chart_source(&tx, &draft, draft.task_type)?;
+    snapshot_chart_source_at_revision(&tx, &draft, draft.task_type, expected_catalog_chart)?;
     let mut attempt = load_attempt_minimal(&tx, &cmd.attempt_id)?;
     attempt.status = AttemptStatus::Submitted;
     attempt.submitted_at = Some(now.clone());
@@ -541,24 +556,57 @@ pub(super) fn snapshot_chart_source(
     draft: &WritingDraft,
     task_type: Option<WritingTaskType>,
 ) -> DbResult<Option<String>> {
+    snapshot_chart_source_at_revision(conn, draft, task_type, None)
+}
+
+fn snapshot_chart_source_at_revision(
+    conn: &Connection,
+    draft: &WritingDraft,
+    task_type: Option<WritingTaskType>,
+    expected: Option<&ExpectedCatalogChart>,
+) -> DbResult<Option<String>> {
+    if let Some(expected) = expected {
+        if task_type != Some(WritingTaskType::Task1)
+            || draft.mode != Some(AttemptMode::Bank)
+            || draft.asset_id.as_deref() != Some(expected.topic_id.as_str())
+        {
+            return Err(DbError::WritingTopicChanged);
+        }
+    }
     if task_type != Some(WritingTaskType::Task1) {
         return Ok(None);
     }
     if has_cloned_chart_source(conn, &draft.attempt_id)? {
-        return Ok(draft.chart_facts.clone());
+        return if expected.is_some() {
+            Err(DbError::WritingTopicChanged)
+        } else {
+            Ok(draft.chart_facts.clone())
+        };
     }
     let Some(asset_id) = draft.asset_id.as_deref() else {
         return Ok(draft.chart_facts.clone());
     };
-    let (facts, image): (Option<String>, Option<String>) = conn
+    let topic = conn
         .query_row(
-            "SELECT chart_facts, image_path FROM writing_topics
-             WHERE asset_id = ?1 AND task_type = 'task1'",
+            "SELECT wt.chart_facts, wt.image_path, pa.updated_at
+             FROM writing_topics wt JOIN practice_assets pa ON pa.id = wt.asset_id
+             WHERE wt.asset_id = ?1 AND wt.task_type = 'task1'",
             [asset_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
         )
-        .optional()?
-        .unwrap_or_default();
+        .optional()?;
+    if let Some(expected) = expected {
+        if !topic.as_ref().is_some_and(|(_, _, updated_at)| updated_at == &expected.updated_at) {
+            return Err(DbError::WritingTopicChanged);
+        }
+    }
+    let (facts, image, _) = topic.unwrap_or_default();
     // Current uploads are self-contained data URLs. Opaque legacy paths
     // cannot identify immutable content and are not displayed by the client.
     let image = image.filter(|value| validate_inline_chart_image(value).is_ok());
