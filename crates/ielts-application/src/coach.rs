@@ -753,6 +753,9 @@ fn validate_follow_ups(payload: &mut Value) {
 }
 
 fn provider_failure(error: ModelError) -> ApplicationError {
+    if error.recovery.is_some() {
+        return ApplicationError::from_model("coach.provider_failed", error);
+    }
     // A cut-off answer and an over-long prompt are not provider outages: the
     // learner can act on them (ask a narrower question, select less text).
     if error.truncated {

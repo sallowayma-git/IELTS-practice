@@ -458,5 +458,5 @@ fn path_error(message: impl Into<String>) -> ErrorEnvelope {
 }
 
 fn application_error(error: ApplicationError) -> ErrorEnvelope {
-    ErrorEnvelope::new(error.code, error.message, error.retryable)
+    error.into_envelope()
 }

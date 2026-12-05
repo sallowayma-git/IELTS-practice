@@ -138,6 +138,7 @@ pub trait WritingProvider: Send + Sync {
 pub struct ProviderError {
     pub message: String,
     pub retryable: bool,
+    pub recovery: Option<ErrorEnvelope>,
 }
 
 impl std::fmt::Display for ProviderError {
@@ -527,6 +528,7 @@ impl WritingProvider for PreparedProvider {
         self.feedback.clone().ok_or_else(|| ProviderError {
             message: "provider returned no feedback".into(),
             retryable: false,
+            recovery: None,
         })
     }
     fn diagnosis(&self) -> Option<WritingDiagnosisV4> {
@@ -688,13 +690,17 @@ fn run_state_machine(
                 revision,
                 &evaluation,
             )?;
+            let mut payload = json!({ "reason": err.message });
+            if let Some(recovery) = err.recovery {
+                payload["context"] = json!(recovery.context);
+            }
             events.push(append_event(
                 conn,
                 evaluation_id,
                 revision,
                 "degraded",
                 Some(EvaluationStage::Reviewing),
-                json!({ "reason": err.message }),
+                payload,
             )?);
             return finalize_completed(conn, evaluation_id, session_id, evaluation, events, true);
         }
@@ -880,11 +886,10 @@ fn finalize_failed_in_transaction(
 ) -> DbResult<EvaluationRunResult> {
     let now = chrono::Utc::now().to_rfc3339();
     evaluation.status = EvaluationStatus::Failed;
-    evaluation.error = Some(ErrorEnvelope::new(
-        "provider.failed",
-        err.message.clone(),
-        err.retryable,
+    let envelope = err.recovery.unwrap_or_else(|| ErrorEnvelope::new(
+        "provider.failed", err.message, err.retryable,
     ));
+    evaluation.error = Some(envelope.clone());
     let result_json = serde_json::to_string(&evaluation).unwrap_or_else(|_| "{}".into());
     let error_json = serde_json::to_string(evaluation.error.as_ref().unwrap()).unwrap();
     conn.execute(
@@ -935,11 +940,7 @@ fn finalize_failed_in_transaction(
         0,
         "failed",
         Some(evaluation.stage),
-        json!({
-            "code": "provider.failed",
-            "message": err.message,
-            "retryable": err.retryable,
-        }),
+        json!(envelope),
     )?);
     Ok(EvaluationRunResult {
         session,

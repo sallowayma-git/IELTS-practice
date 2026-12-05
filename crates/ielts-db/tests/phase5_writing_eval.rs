@@ -520,6 +520,7 @@ impl WritingProvider for FailReviewProvider {
         _score: &WritingScoreV4,
     ) -> Result<WritingFeedbackV4, ProviderError> {
         Err(ProviderError {
+            recovery: None,
             message: "review json invalid".into(),
             retryable: true,
         })

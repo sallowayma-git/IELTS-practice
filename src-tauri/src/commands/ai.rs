@@ -274,10 +274,8 @@ pub(super) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProvid
                 latency_ms: response.latency_ms,
             })
         }
-        Err(error) => CommandResponse::failure(ErrorEnvelope::new(
-            "ai.provider_test_failed",
-            error.message,
-            error.retryable,
-        )),
+        Err(error) => CommandResponse::failure(error.recovery.unwrap_or_else(|| {
+            ErrorEnvelope::new("ai.provider_test_failed", error.message, error.retryable)
+        })),
     }
 }

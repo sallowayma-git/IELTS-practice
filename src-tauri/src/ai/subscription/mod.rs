@@ -94,9 +94,13 @@ pub(super) struct PreparedRequest {
 }
 
 pub(super) enum UpstreamError {
-    Authenticate,
+    Authenticate(ErrorEnvelope),
     Retry,
     UseJsonInstruction,
+    QuotaExhausted {
+        resets_at: Option<i64>,
+        error: ErrorEnvelope,
+    },
     Rejected(ErrorEnvelope),
 }
 
@@ -129,7 +133,15 @@ pub(super) trait SubscriptionPlugin: Send + Sync {
     async fn list_models(&self, _account: &AccountRef, _refresh: bool) -> Result<Vec<ModelInfo>> {
         Err(unavailable())
     }
-    fn classify_error(&self, _status: u16, _body: &[u8]) -> UpstreamError {
+    async fn invalidate(&self, _account: &AccountRef, _generation: u64) -> Result<()> {
+        Ok(())
+    }
+    fn classify_error(
+        &self,
+        _status: u16,
+        _body: &[u8],
+        _request: &PreparedRequest,
+    ) -> UpstreamError {
         UpstreamError::Rejected(unavailable())
     }
 }

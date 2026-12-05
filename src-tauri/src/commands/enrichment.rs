@@ -63,7 +63,7 @@ fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
 }
 
 fn map_application_error(error: ApplicationError) -> ErrorEnvelope {
-    ErrorEnvelope::new(error.code, error.message, error.retryable)
+    error.into_envelope()
 }
 
 #[tauri::command]

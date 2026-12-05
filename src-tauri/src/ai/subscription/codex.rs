@@ -19,7 +19,7 @@ use uuid::Uuid;
 use super::store::{AccessState, AccountStore, TokenPair};
 use super::{
     failure, AccountInfo, AccountRef, AccountStatus, LoginMethod, LoginState, LoginTicket,
-    PluginManifest, Result, SubscriptionPlugin, UpstreamAuth,
+    PluginManifest, Result, SubscriptionPlugin, UpstreamAuth, UpstreamError,
 };
 use super::{ModelInfo, PreparedRequest};
 
@@ -183,6 +183,31 @@ impl SubscriptionPlugin for CodexPlugin {
             .headers
             .push(("x-codex-routing-hint".into(), format!("model={model}")));
         request
+    }
+
+    async fn invalidate(&self, account: &AccountRef, generation: u64) -> Result<()> {
+        self.reject_credential(account, generation).await
+    }
+
+    fn classify_error(&self, status: u16, body: &[u8], request: &PreparedRequest) -> UpstreamError {
+        match status {
+            401 => UpstreamError::Authenticate(relogin()),
+            400 if request.body.pointer("/text/format/type")
+                == Some(&Value::String("json_object".into())) =>
+            {
+                UpstreamError::UseJsonInstruction
+            }
+            429 => quota_error(body).unwrap_or(UpstreamError::Retry),
+            500..=599 => UpstreamError::Retry,
+            404 => UpstreamError::Rejected(failure(
+                "ai.subscription.backend_rejected",
+                "模型不可用，请刷新模型列表",
+            )),
+            _ => UpstreamError::Rejected(failure(
+                "ai.subscription.backend_rejected",
+                "订阅后端拒绝了请求",
+            )),
+        }
     }
 
     async fn list_models(&self, account: &AccountRef, refresh: bool) -> Result<Vec<ModelInfo>> {
@@ -1173,6 +1198,54 @@ fn model_list_failed() -> ielts_domain::ErrorEnvelope {
     )
 }
 
+fn quota_error(body: &[u8]) -> Option<UpstreamError> {
+    let payload: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+    let error = payload
+        .get("error")
+        .filter(|value| value.is_object())
+        .unwrap_or(&payload);
+    let marker = b"usage_limit_reached";
+    let is_usage_limit = body.windows(marker.len()).any(|window| window == marker);
+    let absolute = error.get("resets_at").or_else(|| payload.get("resets_at"));
+    let relative = error
+        .get("resets_in_seconds")
+        .or_else(|| payload.get("resets_in_seconds"));
+    if !is_usage_limit && absolute.is_none() && relative.is_none() {
+        return None;
+    }
+    let now = chrono::Utc::now().timestamp();
+    let resets_at = absolute.and_then(reset_timestamp).or_else(|| {
+        relative
+            .and_then(Value::as_i64)
+            .map(|seconds| now.saturating_add(seconds))
+    });
+    let message = resets_at.map_or_else(
+        || "ChatGPT 额度已用完，请稍后重试".into(),
+        |reset| {
+            format!(
+                "ChatGPT 额度已用完，约 {} 分钟后重置",
+                (reset.saturating_sub(now).max(0) as u64).div_ceil(60)
+            )
+        },
+    );
+    let mut error = failure("ai.subscription.quota_exhausted", &message);
+    if let Some(reset) = resets_at {
+        error.context.as_mut().unwrap()["resets_at"] = serde_json::json!(reset);
+    }
+    Some(UpstreamError::QuotaExhausted { resets_at, error })
+}
+
+fn reset_timestamp(value: &Value) -> Option<i64> {
+    value.as_i64().or_else(|| {
+        let text = value.as_str()?;
+        text.parse().ok().or_else(|| {
+            chrono::DateTime::parse_from_rfc3339(text)
+                .ok()
+                .map(|date| date.timestamp())
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1660,5 +1733,45 @@ mod tests {
             .contains("app prompt\n\nReturn only one valid JSON object"));
         assert_eq!(retry.body["reasoning"]["effort"], "none");
         assert!(retry.body.get("include").is_none());
+    }
+
+    #[test]
+    fn subscription_errors_classify_without_including_provider_detail() {
+        let directory = tempfile::tempdir().unwrap();
+        let plugin = fixture("http://127.0.0.1:1", directory.path());
+        let request = PreparedRequest {
+            account: AccountRef {
+                id: Uuid::new_v4().to_string(),
+            },
+            body: json!({"text":{"format":{"type":"json_object"}}}),
+            use_json_instruction: false,
+            headers: vec![],
+        };
+        assert!(
+            matches!(plugin.classify_error(401, b"", &request), UpstreamError::Authenticate(error) if error.context.as_ref().unwrap()["suggest_api_key"] == true)
+        );
+        assert!(matches!(
+            plugin.classify_error(400, b"", &request),
+            UpstreamError::UseJsonInstruction
+        ));
+        assert!(matches!(
+            plugin.classify_error(529, b"", &request),
+            UpstreamError::Retry
+        ));
+        assert!(matches!(
+            plugin.classify_error(429, b"ordinary rate limit", &request),
+            UpstreamError::Retry
+        ));
+        let payload = br#"{"error":{"type":"usage_limit_reached","resets_in_seconds":120,"message":"Bearer fixture-refused"}}"#;
+        assert!(matches!(plugin.classify_error(429, payload, &request),
+            UpstreamError::QuotaExhausted { resets_at:Some(_), error } if
+                error.context.as_ref().unwrap()["suggest_api_key"] == true
+                && error.message.contains("2 分钟") && !error.message.contains("fixture-refused")));
+        assert!(
+            matches!(plugin.classify_error(404, b"Bearer fixture-refused", &request),
+            UpstreamError::Rejected(error) if
+                error.context.as_ref().unwrap()["suggest_api_key"] == true
+                && error.message.contains("刷新模型列表") && !error.message.contains("fixture-refused"))
+        );
     }
 }

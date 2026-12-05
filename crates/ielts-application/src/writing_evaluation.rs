@@ -768,6 +768,7 @@ fn provider_error(message: impl Into<String>, retryable: bool) -> ProviderError 
     ProviderError {
         message: message.into(),
         retryable,
+        recovery: None,
     }
 }
 
