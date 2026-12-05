@@ -296,10 +296,7 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
         && task_type == Some(WritingTaskType::Task1)
     {
         conn.query_row(
-            "SELECT a.chart_facts_snapshot, wt.image_path
-             FROM attempts a
-             LEFT JOIN writing_topics wt ON wt.asset_id = a.asset_id AND wt.task_type = 'task1'
-             WHERE a.id = ?1",
+            "SELECT chart_facts_snapshot, chart_image_snapshot FROM attempts WHERE id = ?1",
             [attempt_id],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?

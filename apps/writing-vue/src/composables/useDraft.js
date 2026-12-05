@@ -77,6 +77,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             promptSnapshot: JSON.stringify(metadata),
             chartFacts: payload.chart_facts,
             taskType: payload.task_type,
+            useCurrentCatalogChart: payload.task_type === 'task1' && payload.topic_mode === 'bank' && payload.topic_id !== null,
             idempotencyKey: newIdempotencyKey('compose-draft')
         })
         lastSnapshot = { ...payload, last_saved: draft?.updatedAt || draft?.updated_at || null }

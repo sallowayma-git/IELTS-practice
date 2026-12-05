@@ -26,7 +26,11 @@ export async function saveDraft(payload) {
     taskType,
     idempotencyKey: payload.idempotencyKey || newIdempotencyKey('draft')
   }
-  const response = await invokeCommand('writing_save_draft', { cmd })
+  const args = { cmd }
+  if (taskType === 'task1' && cmd.mode === 'bank' && cmd.assetId && payload.useCurrentCatalogChart === true) {
+    args.useCurrentCatalogChart = true
+  }
+  const response = await invokeCommand('writing_save_draft', args)
   return { source: 'tauri', draft: unwrapCommandResponse(response, 'writing_save_draft') }
 }
 
