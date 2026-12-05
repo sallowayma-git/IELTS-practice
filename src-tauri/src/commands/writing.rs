@@ -32,8 +32,9 @@ use ielts_db::{
     import_writing_topics, list_writing_prompts, list_writing_topics, load_evaluation_for_attempt,
     prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
     submit_writing_attempt_with_catalog_chart, upsert_writing_prompt, upsert_writing_topic,
-    writing_topic_statistics as load_writing_topic_statistics, EvaluationEvent, EvaluationHandle,
-    ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand, WritingDraft,
+    writing_topic_statistics as load_writing_topic_statistics, BundledDictionary, EvaluationEvent,
+    EvaluationHandle, ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand,
+    WritingDraft,
 };
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -91,6 +92,20 @@ fn load_writing_runtime(
     // The evaluator owns its call budget, including scoring's optional third sample.
     load_runtime_from_provider_config(db, vault, config)
         .map(|runtime| runtime.with_transport_retries(0))
+}
+
+async fn load_writing_dictionary<R: tauri::Runtime>(app: &AppHandle<R>) -> Option<&BundledDictionary> {
+    let loader = app.clone();
+    if let Err(error) = tokio::task::spawn_blocking(move || {
+        loader.state::<BundledDictionaryState>().get();
+    })
+    .await
+    {
+        tracing::warn!(%error, "writing dictionary load task failed");
+        return None;
+    }
+    // The blocking task has initialized the cache, including the missing-file case.
+    app.state::<BundledDictionaryState>().inner().get()
 }
 
 #[tauri::command]
@@ -207,8 +222,7 @@ pub async fn writing_start_evaluation(
                 }
             }
         };
-        let bundled = app.state::<BundledDictionaryState>();
-        let dictionary = bundled.get();
+        let dictionary = load_writing_dictionary(&app).await;
         if let Err(error) =
             WritingEvaluationService::execute(&store, prepared, backend, dictionary, &events).await
         {
@@ -306,8 +320,8 @@ async fn generate_lexical<R: tauri::Runtime>(
             }
         },
     };
-    let bundled = app.state::<BundledDictionaryState>();
-    let lexical = WritingEvaluationService::generate_lexical(&prepared, backend, bundled.get())
+    let dictionary = load_writing_dictionary(app).await;
+    let lexical = WritingEvaluationService::generate_lexical(&prepared, backend, dictionary)
         .await
         .map_err(map_application_error)?;
     let written = db.with_conn(|conn| replace_lexical_for_attempt(conn, &prepared, &lexical))
