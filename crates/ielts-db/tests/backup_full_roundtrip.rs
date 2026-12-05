@@ -980,6 +980,8 @@ fn cross_device_restore_keeps_ai_reference_unavailable_until_key_is_reentered() 
         id: "portable-openai".into(),
         config_name: "Portable OpenAI".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,

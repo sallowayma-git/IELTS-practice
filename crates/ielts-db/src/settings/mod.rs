@@ -462,6 +462,8 @@ mod ai_config_tests {
             id: id.into(),
             config_name: "OpenRouter".into(),
             provider: "openrouter".into(),
+            protocol: Default::default(),
+            credential: Default::default(),
             base_url: "https://openrouter.ai/api/v1".into(),
             default_model: "openai/gpt-4.1-mini".into(),
             is_default: false,

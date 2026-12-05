@@ -42,6 +42,8 @@ fn active_runtime_config_is_complete_and_contains_only_a_secret_name() {
         id: "legacy-openai".into(),
         config_name: "Legacy OpenAI".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,
@@ -97,6 +99,8 @@ fn default_config_cannot_trust_a_forged_has_secret_flag_without_a_reference() {
         id: "forged".into(),
         config_name: "Forged metadata".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,
@@ -119,6 +123,8 @@ fn default_config_is_always_enabled_and_backed_by_a_secret_reference() {
         id: "primary".into(),
         config_name: "Primary".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,
@@ -149,6 +155,8 @@ fn default_config_is_always_enabled_and_backed_by_a_secret_reference() {
         id: "secondary".into(),
         config_name: "Secondary".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,
@@ -176,6 +184,8 @@ fn reference_without_a_local_vault_secret_is_not_available_or_default() {
         id: "restored".into(),
         config_name: "Restored OpenAI".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,
@@ -243,6 +253,8 @@ fn a_production_shaped_uuid_config_id_can_become_the_default() {
         id: id.into(),
         config_name: "Primary".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,
@@ -280,4 +292,19 @@ fn the_public_settings_command_still_refuses_a_long_opaque_ai_value() {
             .is_err(),
         "the ai-namespace guard must still reject long opaque values from the public path"
     );
+}
+
+#[test]
+fn existing_ai_config_defaults_to_chat_with_an_api_key() {
+    use ielts_domain::dto::{CredentialSource, WireProtocol};
+
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../developer/tests/fixtures/legacy-provider-configs.json"
+    ))
+    .unwrap();
+    let config: AiConfigDto =
+        serde_json::from_value(fixture["persistedBeforeProtocols"].clone()).unwrap();
+    assert_eq!(config.protocol, WireProtocol::OpenAiChat);
+    assert_eq!(config.credential, CredentialSource::ApiKey);
+    assert_eq!(config.base_url, "https://api.openai.com/v1");
 }

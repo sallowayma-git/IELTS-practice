@@ -378,12 +378,35 @@ pub struct SetSecretCommand {
     pub secret: String,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireProtocol {
+    #[default]
+    #[serde(rename = "chat")]
+    OpenAiChat,
+    #[serde(rename = "responses")]
+    OpenAiResponses,
+    #[serde(rename = "anthropic")]
+    AnthropicMessages,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+pub enum CredentialSource {
+    #[default]
+    ApiKey,
+    Subscription { plugin_id: String, account_id: String },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiConfigDto {
     pub id: String,
     pub config_name: String,
     pub provider: String,
+    #[serde(default)]
+    pub protocol: WireProtocol,
+    #[serde(default)]
+    pub credential: CredentialSource,
     pub base_url: String,
     pub default_model: String,
     pub is_default: bool,
@@ -398,6 +421,10 @@ pub struct AiUpsertConfigCommand {
     pub id: Option<String>,
     pub config_name: String,
     pub provider: String,
+    #[serde(default)]
+    pub protocol: WireProtocol,
+    #[serde(default)]
+    pub credential: CredentialSource,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
     pub default_model: String,

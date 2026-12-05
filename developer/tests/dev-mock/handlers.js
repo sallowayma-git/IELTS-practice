@@ -967,6 +967,7 @@ export function createHandlers(state, host) {
       const row = now || { id: idFrom('ai-cfg'), isDefault: state.aiConfigs.length === 0, hasSecret: false }
       Object.assign(row, {
         configName: cmd.configName, provider: cmd.provider, baseUrl: cmd.baseUrl || '', defaultModel: cmd.defaultModel,
+        protocol: cmd.protocol ?? 'chat', credential: cmd.credential ?? { kind: 'api_key' },
         isEnabled: cmd.isEnabled !== false, hasSecret: row.hasSecret || Boolean(cmd.apiKey),
       })
       if (!now) state.aiConfigs.push(row)

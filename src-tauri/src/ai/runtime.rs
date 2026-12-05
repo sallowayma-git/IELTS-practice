@@ -12,6 +12,7 @@ use ielts_application::{
 use serde::de::DeserializeOwned;
 use ielts_db::{MAX_USAGE_COUNT, UNLINKED_REQUEST_HASH};
 use ielts_domain::estimate_tokens;
+use ielts_domain::dto::WireProtocol;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -64,6 +65,7 @@ impl ChatCompletionFailure {
 #[derive(Debug, Clone)]
 pub(crate) struct AiProviderConfig {
     pub provider: String,
+    pub protocol: WireProtocol,
     pub base_url: String,
     pub model: String,
     pub secret_name: String,
@@ -98,6 +100,12 @@ impl AiRuntime {
         config: AiProviderConfig,
         api_key: String,
     ) -> Result<Self, ielts_db::DbError> {
+        match config.protocol {
+            WireProtocol::OpenAiChat => {}
+            WireProtocol::OpenAiResponses | WireProtocol::AnthropicMessages => {
+                return Err(ielts_db::DbError::Validation("AI wire protocol is not available".into()));
+            }
+        }
         let client = reqwest::Client::builder()
             .timeout(config.timeout)
             .build()
@@ -1952,6 +1960,7 @@ mod tests {
         });
         let runtime = AiRuntime::new(AiProviderConfig {
             provider: "loopback".into(),
+            protocol: WireProtocol::OpenAiChat,
             base_url: format!("http://{address}"),
             model: "configured-model".into(),
             secret_name: "fixture".into(),
@@ -3491,6 +3500,7 @@ mod tests {
         let runtime = AiRuntime::new(
             AiProviderConfig {
                 provider: "loopback".into(),
+                protocol: WireProtocol::OpenAiChat,
                 base_url: format!("http://{address}"),
                 model,
                 secret_name: "fixture".into(),
@@ -3575,6 +3585,7 @@ mod tests {
         let runtime = AiRuntime::new(
             AiProviderConfig {
                 provider: "loopback".into(),
+                protocol: WireProtocol::OpenAiChat,
                 base_url: format!("http://{address}"),
                 model: "configured-model".into(),
                 secret_name: "fixture".into(),
@@ -3732,6 +3743,7 @@ mod tests {
         let address = listener.local_addr().unwrap();
         let runtime = AiRuntime::new(AiProviderConfig {
             provider: "loopback".into(),
+            protocol: WireProtocol::OpenAiChat,
             base_url: format!("http://{address}"),
             model: model.into(),
             secret_name: "fixture".into(),
@@ -3995,6 +4007,7 @@ mod tests {
         let runtime = AiRuntime::new(
             AiProviderConfig {
                 provider: "loopback".into(),
+                protocol: WireProtocol::OpenAiChat,
                 base_url: format!("http://{address}"),
                 model: "configured-model".into(),
                 secret_name: "fixture".into(),

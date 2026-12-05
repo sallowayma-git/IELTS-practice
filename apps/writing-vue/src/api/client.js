@@ -126,6 +126,8 @@ function normalizeAiConfig(item) {
     id: item.id,
     config_name: item.configName,
     provider: item.provider,
+    protocol: item.protocol ?? 'chat',
+    credential: item.credential ?? { kind: 'api_key' },
     base_url: item.baseUrl,
     default_model: item.defaultModel,
     is_default: !!item.isDefault,
@@ -138,6 +140,8 @@ function toAiConfigCommand(data, id = null) {
   const cmd = {
     configName: data.config_name,
     provider: data.provider,
+    protocol: data.protocol ?? 'chat',
+    credential: data.credential ?? { kind: 'api_key' },
     baseUrl: data.base_url,
     defaultModel: data.default_model,
     isEnabled: data.is_enabled ?? data.enabled ?? true

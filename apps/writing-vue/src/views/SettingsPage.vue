@@ -328,10 +328,20 @@
             </label>
             <label class="field">
               <span class="field-label">供应商</span>
-              <select class="select" v-model="apiForm.provider">
+              <select class="select" v-model="apiForm.provider" @change="onApiProviderChange($event.target.value)">
                 <option value="openai">OpenAI</option>
                 <option value="openrouter">OpenRouter</option>
                 <option value="deepseek">DeepSeek</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="custom">自定义</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">协议</span>
+              <select class="select" v-model="apiForm.protocol">
+                <option value="chat">Chat Completions</option>
+                <option value="responses">Responses</option>
+                <option value="anthropic">Anthropic Messages</option>
               </select>
             </label>
             <label class="field field--wide">
@@ -887,6 +897,7 @@ import JiufenAccountPanel from '../../../../plug/jiufen/JiufenAccountPanel.vue'
 import IdictationAccountPanel from '../../../../plug/idictation/IdictationAccountPanel.vue'
 import { createRequestGate } from '@/utils/request-gate.js'
 import {
+  PROVIDER_DEFAULTS,
   isProviderDefaultUrl,
   resolveProviderBaseUrlOnChange
 } from '@/utils/provider-form.js'
@@ -1059,11 +1070,11 @@ const modelSettings = ref({
 const apiConfigs = ref([])
 const testingConfigId = ref(null)
 const isApiFormUrlLinked = ref(true)
-const isApplyingProviderDefault = ref(false)
 const apiForm = ref({
   id: null,
   config_name: '',
   provider: 'openai',
+  protocol: 'chat',
   base_url: 'https://api.openai.com/v1',
   api_key: '',
   default_model: 'gpt-4o-mini'
@@ -1323,6 +1334,7 @@ function resetApiForm() {
     id: null,
     config_name: '',
     provider: 'openai',
+    protocol: 'chat',
     base_url: 'https://api.openai.com/v1',
     api_key: '',
     default_model: 'gpt-4o-mini'
@@ -1335,6 +1347,7 @@ function editConfig(item) {
     id: item.id,
     config_name: item.config_name,
     provider: item.provider,
+    protocol: item.protocol,
     base_url: item.base_url,
     api_key: '',
     default_model: item.default_model
@@ -1352,6 +1365,7 @@ async function saveApiConfig() {
     const payload = {
       config_name: apiForm.value.config_name,
       provider: apiForm.value.provider,
+      protocol: apiForm.value.protocol,
       base_url: apiForm.value.base_url,
       default_model: apiForm.value.default_model
     }
@@ -1385,16 +1399,13 @@ async function saveApiConfig() {
   }
 }
 
-function applyProviderBaseUrl(provider) {
-  const defaultUrl = resolveProviderBaseUrlOnChange({
+function onApiProviderChange(provider) {
+  apiForm.value.protocol = PROVIDER_DEFAULTS[provider].protocol
+  apiForm.value.base_url = resolveProviderBaseUrlOnChange({
     provider,
     currentBaseUrl: apiForm.value.base_url,
-    isLinked: true
+    isLinked: isApiFormUrlLinked.value
   })
-  if (!defaultUrl) return
-  isApplyingProviderDefault.value = true
-  apiForm.value.base_url = defaultUrl
-  isApplyingProviderDefault.value = false
 }
 
 function requestRemoveConfig(id) {
@@ -1608,14 +1619,7 @@ async function saveModelSettings() {
   }
 }
 
-watch(() => apiForm.value.provider, (nextProvider, prevProvider) => {
-  if (!nextProvider || nextProvider === prevProvider) return
-  if (!isApiFormUrlLinked.value) return
-  applyProviderBaseUrl(nextProvider)
-})
-
 watch(() => apiForm.value.base_url, (nextBaseUrl) => {
-  if (isApplyingProviderDefault.value) return
   isApiFormUrlLinked.value = isProviderDefaultUrl(apiForm.value.provider, nextBaseUrl)
 })
 

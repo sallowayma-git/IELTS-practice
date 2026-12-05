@@ -1,7 +1,14 @@
+export type AiWireProtocol = 'chat' | 'responses' | 'anthropic'
+export type AiCredentialSource =
+  | { kind: 'api_key' }
+  | { kind: 'subscription'; pluginId: string; accountId: string }
+
 export interface AiProviderConfig {
   id: string
   configName: string
   provider: string
+  protocol: AiWireProtocol
+  credential: AiCredentialSource
   baseUrl: string
   defaultModel: string
   isDefault: boolean
@@ -13,6 +20,8 @@ export interface UpsertAiProviderConfigCommand {
   id?: string
   configName: string
   provider: string
+  protocol?: AiWireProtocol
+  credential?: AiCredentialSource
   baseUrl?: string
   defaultModel: string
   isEnabled?: boolean

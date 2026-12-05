@@ -1,7 +1,7 @@
 //! AI configuration IPC commands.
 
 use ielts_application::{ChatMessage, CompletionRequest, LanguageModel};
-use ielts_domain::dto::{AiConfigDto, AiUpsertConfigCommand, CommandResponse};
+use ielts_domain::dto::{AiConfigDto, AiUpsertConfigCommand, CommandResponse, CredentialSource};
 use ielts_domain::ErrorEnvelope;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -15,7 +15,7 @@ use ielts_db::{ai_secret_name, legacy_ai_secret_name, DbError};
 fn supported_provider(provider: &str) -> bool {
     matches!(
         provider.trim().to_ascii_lowercase().as_str(),
-        "openai" | "openrouter" | "deepseek"
+        "openai" | "openrouter" | "deepseek" | "anthropic" | "custom"
     )
 }
 
@@ -51,8 +51,18 @@ pub fn ai_upsert_config(
         )));
     }
 
+    if cmd.credential != CredentialSource::ApiKey {
+        return CommandResponse::failure(config_error(DbError::Validation(
+            "subscription credentials are managed by the login flow".into(),
+        )));
+    }
+    let (_, base_url) = normalize_provider(&cmd.provider, cmd.base_url.as_deref(), cmd.protocol);
+    if base_url.is_empty() {
+        return CommandResponse::failure(config_error(DbError::Validation(
+            "a custom provider requires a base URL".into(),
+        )));
+    }
     let id = cmd.id.unwrap_or_else(|| Uuid::new_v4().to_string());
-    let (_, base_url) = normalize_provider(&cmd.provider, cmd.base_url.as_deref());
     let secret_name = ai_secret_name(&id);
     let vault = vault.inner();
     if let Some(secret) = cmd
@@ -104,6 +114,8 @@ pub fn ai_upsert_config(
         id: id.clone(),
         config_name: cmd.config_name.trim().to_string(),
         provider: cmd.provider.trim().to_ascii_lowercase(),
+        protocol: cmd.protocol,
+        credential: cmd.credential,
         base_url,
         default_model: cmd.default_model.trim().to_string(),
         is_default: false,
