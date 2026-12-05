@@ -224,6 +224,16 @@ fn base64_decode(input: &str) -> DbResult<Vec<u8>> {
         .map_err(|e| DbError::Validation(format!("invalid legacy base64: {e}")))
 }
 
+pub fn encode_base64url(input: &[u8]) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(input)
+}
+
+pub fn decode_base64url(input: &str) -> Option<Vec<u8>> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(input).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

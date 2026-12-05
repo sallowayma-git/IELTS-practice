@@ -182,12 +182,12 @@ fn store_error() -> ErrorEnvelope {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::ai::subscription::AccountStatus;
 
     #[derive(Default)]
-    struct MemoryVault {
+    pub(in crate::ai::subscription) struct MemoryVault {
         entries: Mutex<HashMap<String, String>>,
         writes: Mutex<Vec<String>>,
     }
