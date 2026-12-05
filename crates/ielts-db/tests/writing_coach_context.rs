@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 const ESSAY: &str = "Some people argue that remote work improves productivity because it removes commuting. Others believe offices remain essential for collaboration. In my view the balance depends on the task, and employers should let teams choose.";
 
+include!("../../../developer/tests/rust/writing_review_compat.rs");
+
 fn open_db() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let mut conn =

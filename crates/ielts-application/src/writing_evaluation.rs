@@ -9,6 +9,7 @@ use ielts_domain::dto::{
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::writing_review::ReviewDraft;
 use crate::{
     ApplicationError, ChatMessage, CompletionRequest, EventSink, LanguageModel, ModelError,
     WritingEvaluationStore,
@@ -38,11 +39,12 @@ const DISAGREEMENT_BANDS: f64 = 1.0;
 const SCORING_CONTRACT: &str = r#"Output contract (overrides any format instructions above):
 Return one JSON object only, no markdown fence, with keys in this order so evidence comes before bands:
 {"diagnosis":{"task":{"task_fulfillment":""},"rationale":{"task_achievement":"","coherence_cohesion":"","lexical_resource":"","grammatical_range":""}},
- "checks":{"relevance":"on_topic","memorised":false,"overviewPresent":true,"unaddressedParts":"none","dataAccuracy":"unknown"},
+ "checks":{"relevance":"on_topic","memorised":false,"overviewPresent":true,"unaddressedParts":"none","dataAccuracy":"unknown","positionShift":"none"},
  "score":{"taskResponse":0,"coherence":0,"lexical":0,"grammar":0}}
 Rules:
 - checks records observations only; the application turns them into official band ceilings, so report them honestly and do not lower bands for them yourself. relevance is on_topic, barely_related or unrelated. memorised is true only when large stretches are memorised or lifted from the prompt. overviewPresent applies to Task 1 (false when there is no attempt at an overview). unaddressedParts applies to Task 2: none, some (a main part of the prompt is not addressed) or all.
 - dataAccuracy applies to Task 1: accurate, minor_errors, major_errors, or unknown. Use major_errors for multiple key figures or trends that conflict with the chart facts. Explain any minor errors in the task rationale.
+- positionShift applies to Task 2: none (the position remains clear), unclear (the conclusion makes the position unclear), or reversed (the conclusion takes the opposite position).
 - diagnosis.task keys for Task 1: task_fulfillment, overview_quality, key_features_coverage, data_support_quality. For Task 2: task_fulfillment, prompt_response_quality, position_clarity, argument_development, conclusion_effectiveness.
 - Each rationale quotes the essay (in double quotes) for both what earns the band and what holds it back, then names the band it supports.
 - State precisely what is wrong and avoid over-diagnosis; an unclear point is not a contradiction.
@@ -51,17 +53,61 @@ Rules:
 - Trust the measured facts in the user message (word count, paragraph count) instead of counting yourself.
 - Write the diagnosis in Simplified Chinese."#;
 
-/// System prompt for the review call, which explains bands already fixed.
-const REVIEW_SYSTEM_PROMPT: &str = r#"You are an IELTS writing tutor. The examiner's bands and rationale in the user message are final: do not re-score, and make every point consistent with them.
+/// Shared review v2 instructions and the task-specific additions.
+const REVIEW_SYSTEM_PROMPT: &str = r#"You are an IELTS writing tutor. The examiner's bands and rationale in the user message are final: do not re-score, and keep every point consistent with them. Your job is to show the student what works and exactly how to improve.
+
 Return one JSON object only, no markdown fence:
-{"feedback":{"overall":"","plan":[],"paragraphs":[{"paragraphIndex":0,"summary":"","issues":[]}],"sentences":[{"sentence":"","correction":"","kind":"grammar"}],"rewrites":[]}}
-Rules:
-- plan lists the 2-4 changes most likely to raise the lowest criterion, most valuable first.
-- paragraphIndex counts from 0 in the essay's order.
-- sentences quote the original sentence exactly; kind is one of grammar, spelling, word_choice, sentence_structure, coherence. Prefer errors that cost bands over cosmetic ones.
-- rewrites are improved versions of weak sentences or a model paragraph, in English.
-- For Task 1, judge figures only against the chart facts in the user message. If no chart facts are provided, omit comments on data accuracy.
-- Write overall, plan, summaries and issues in Simplified Chinese; keep quoted sentences, corrections and rewrites in English."#;
+{"feedback":{"strengths":"","priority":"","plan":[],"practice":"",
+ "criteria":{"task":[],"coherence":[],"lexical":[],"grammar":[]},
+ "paragraphs":[{"paragraphIndex":0,"summary":"","issues":[]}],
+ "annotations":[{"quote":"","occurrence":1,"polarity":"issue","kind":"","severity":"error","fix":"","note":""}]}}
+
+Mandatory checks (the commonest misses; scan for each explicitly before writing annotations):
+- a missing space after a full stop or comma ("price.Secondly") is a punctuation issue, not a run-on sentence;
+- every linking word is checked for meaning, not just presence ("On the contrary" contradicts the previous statement; it cannot introduce the other side of a discussion);
+- every pronoun ("it", "this", "they") has a clear referent;
+- sentence fragments beginning with "Because", "Which" or "Although".
+Good points are required: mark at least two spans the student should keep, chosen from natural collocations, effective concession or contrast, or a specific relevant example.
+
+Evidence and calibration (apply to every field):
+- Ground every judgement in the essay: quote the exact words in double quotes.
+- When correcting, name precisely what is wrong and, where a learner could misread the fix, what is not wrong (for example: the inversion is valid; the problem is the tense).
+- Do not overstate: an unclear position is not a contradiction; a missing space is not a run-on sentence; a valid structure in the wrong tense is a tense issue.
+- Accuracy and natural collocation matter more than apparent sophistication. Never recommend a longer or rarer word when the simple one is accurate.
+- Never invent facts about the student. Label any example you supply as hypothetical.
+- Paragraph breaks may have been lost when the essay was pasted: rely on the measured paragraph count, and if it is 1, say the text "is shown as one paragraph" rather than accusing the student.
+
+Annotations:
+- quote is an exact, contiguous span copied from the essay, 2-8 words, the smallest span that shows the point. Never paraphrase, never join text across sentences. occurrence counts from 1 and is needed only when the same span appears more than once.
+- Give the number of annotations requested in the user message. List them in essay order. About one in four is polarity "good": say why it works.
+- severity: "error" when the span is wrong in standard written English; "better" when it is acceptable but a clearer, more precise or more natural choice exists. If the original is grammatical, say so in the note before suggesting an alternative.
+- fix is the corrected or improved English wording for the quoted span (or a short rewrite of its clause). Empty for good points.
+- Every problem you mention in criteria must also appear as an annotation, and the important annotations must be reflected in criteria. They are one list seen two ways.
+- Cover all four criteria where the essay gives evidence, weighting the lowest-scoring criterion. Prefer points that cost bands over cosmetic ones.
+
+Summary fields:
+- strengths: 1-2 sentences naming what already works, with quoted evidence.
+- priority: the single biggest problem holding the score down, in 1-2 sentences.
+- plan: 2-4 concrete changes most likely to raise the lowest criterion, most valuable first.
+- practice: one exercise the student can do in 10 minutes on this essay.
+- criteria: for each criterion, 2-4 improvement steps. Do not repeat the examiner's rationale; each step says what to change and gives a short English rewrite or model phrase where useful.
+- paragraphIndex counts from 0.
+
+Language: strengths, priority, plan, practice, criteria, summaries, issues and note in Simplified Chinese; quoted essay text, fix and rewrites in English exactly as they should appear."#;
+
+const REVIEW_TASK2_BLOCK: &str = r#"Task 2 focus:
+- kind is one of: article, subject_verb_agreement, tense, plural, comma_splice, word_form, punctuation, sentence_structure, collocation, spelling, register, word_choice, referencing, linking, topic_sentence, paragraphing, position_clarity, development, relevance, other.
+- task: does the essay answer every part of the question, keep one clear position from introduction to conclusion, and develop each main idea with explanation and a relevant example? Flag over-generalisation ("everyone", "always") and undefined abstractions.
+- coherence: one central idea per paragraph, linking words chosen for meaning, clear referents.
+- good points: natural collocations, effective concession or contrast, a well-supported idea."#;
+
+const REVIEW_TASK1_BLOCK: &str = r#"Task 1 focus (report the visual; no opinions):
+- kind is one of: article, subject_verb_agreement, tense, plural, comma_splice, word_form, punctuation, sentence_structure, collocation, spelling, register, word_choice, referencing, linking, topic_sentence, paragraphing, overview, data_accuracy, other.
+- task: is there a clear overview of the main trends or contrasts? Are all key features and every group or period covered? Are comparisons made, not just figures listed? Is the tone objective with no personal opinion or speculation about causes?
+- When chart facts are provided, check each figure and trend against them. Mark correct key figures as good with kind data_accuracy; mark wrong figures, wrong directions or wrong rankings as issue, kind data_accuracy, severity error, and put the correct figure in fix. When chart facts are not provided, never use data_accuracy and never state what the chart shows.
+- coherence: overview in its own paragraph, details grouped logically (by category, country or period) in a consistent order.
+- lexical: precise data language (proportion, trend, approximation), varied without inflating; prefer "rose steadily" to showy verbs.
+- grammar: tense matching the time frame, comparative and superlative forms, prepositions of range (from X to Y, between X and Y), passive where natural."#;
 
 #[derive(Debug)]
 struct ProviderOutput {
@@ -78,6 +124,7 @@ struct ScoringSample {
     raw: WritingScoreV4,
     diagnosis: Option<WritingDiagnosisV4>,
     ceilings: Vec<Ceiling>,
+    position_shift: PositionShift,
 }
 
 /// A band limit from the public IELTS Writing band descriptors (May 2023).
@@ -118,6 +165,11 @@ const NO_OVERVIEW: Ceiling = Ceiling {
     limit: 5.0,
     reason: "没有 overview，任务项封顶 5 分（6 分档要求有相关的 overview 尝试）",
 };
+const POSITION_UNCLEAR: Ceiling = Ceiling {
+    criteria: &[TASK],
+    limit: 6.0,
+    reason: "立场没有贯穿全文（结论偏离或模糊），任务项封顶 6 分（7 分档要求立场始终清楚）",
+};
 const DATA_INACCURATE: Ceiling = Ceiling {
     criteria: &[TASK],
     limit: 5.0,
@@ -150,6 +202,7 @@ struct ScoringChecks {
     overview_present: Option<bool>,
     data_accuracy: DataAccuracy,
     unaddressed_parts: UnaddressedParts,
+    position_shift: PositionShift,
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -168,6 +221,25 @@ enum UnaddressedParts {
     None,
     Some,
     All,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum PositionShift {
+    #[default]
+    None,
+    Unclear,
+    Reversed,
+}
+
+impl PositionShift {
+    fn conclusion(self) -> &'static str {
+        match self {
+            Self::None => "",
+            Self::Unclear => "结论使原有立场变得模糊。",
+            Self::Reversed => "结论改为支持相反的立场。",
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -377,28 +449,49 @@ async fn review<M: LanguageModel>(
         .and_then(|diagnosis| diagnosis.rationale.as_ref())
         .map(|value| value.to_string())
         .unwrap_or_else(|| "not provided".into());
+    let facts = measure_essay(&prepared.essay, prepared.task_type);
+    let task1 = prepared.task_type == Some(WritingTaskType::Task1);
+    let target = if task1 {
+        (facts.words / 12).clamp(6, 18)
+    } else {
+        (facts.words / 10).clamp(8, 25)
+    };
+    let paragraphs = essay_paragraphs(&prepared.essay)
+        .into_iter()
+        .enumerate()
+        .map(|(index, paragraph)| format!("[P{index}] {paragraph}"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let message = format!(
-        "{}\n\nFinal bands: Task {:.1}, Coherence and Cohesion {:.1}, Lexical Resource {:.1}, Grammatical Range and Accuracy {:.1}, overall {:.1}.\nExaminer rationale: {rationale}",
-        user_message(prepared),
+        "{}\n\nFinal bands: Task {:.1}, Coherence and Cohesion {:.1}, Lexical Resource {:.1}, Grammatical Range and Accuracy {:.1}, overall {:.1}.\nExaminer rationale: {rationale}\nAnnotation target: {target}",
+        format_user_message(prepared, &paragraphs, &facts),
         score.task_response,
         score.coherence,
         score.lexical,
         score.grammar,
         score.overall,
     );
+    let task_block = if task1 {
+        REVIEW_TASK1_BLOCK
+    } else {
+        REVIEW_TASK2_BLOCK
+    };
+    let system = format!("{REVIEW_SYSTEM_PROMPT}\n\n{task_block}");
+    let cache_key = Some(evaluation_cache_key(&system));
     let response = model
         .complete(CompletionRequest {
             messages: vec![
-                ChatMessage::new("system", REVIEW_SYSTEM_PROMPT),
+                ChatMessage::new("system", system),
                 ChatMessage::new("user", message),
             ],
             temperature: prepared.temperature,
             max_tokens: crate::WRITING_EVALUATION_MAX_TOKENS,
-            cache_key: Some(evaluation_cache_key(REVIEW_SYSTEM_PROMPT)),
+            cache_key,
         })
         .await
         .map_err(ProviderError::from)?;
-    parse_review(&response.content)
+    let draft = parse_review(&response.content)?;
+    Ok(draft.into_feedback(prepared, target))
 }
 
 /// Median per criterion, snapped and re-derived like any single score. Each
@@ -494,10 +587,15 @@ fn diagnosis_for_bands(samples: &[ScoringSample], score: &WritingScoreV4) -> Wri
                 .map(|ceiling| ceiling.reason)
                 .collect::<Vec<_>>()
                 .join("；");
+            let conclusion = if supporting.contains(&&POSITION_UNCLEAR) {
+                source.position_shift.conclusion()
+            } else {
+                ""
+            };
             rationale.insert(
                 key.into(),
                 format!(
-                    "本项原始评分为 {uncapped_band:.1} 分，{reasons}，最终评分为 {band:.1} 分。"
+                    "本项原始评分为 {uncapped_band:.1} 分，{reasons}，最终评分为 {band:.1} 分。{conclusion}"
                 )
                 .into(),
             );
@@ -561,6 +659,10 @@ fn max_spread(samples: &[ScoringSample]) -> f64 {
 
 fn user_message(prepared: &PreparedEvaluation) -> String {
     let facts = measure_essay(&prepared.essay, prepared.task_type);
+    format_user_message(prepared, &prepared.essay, &facts)
+}
+
+fn format_user_message(prepared: &PreparedEvaluation, essay: &str, facts: &EssayFacts) -> String {
     let length = if facts.words < facts.minimum_words {
         "below the minimum, so the task criterion is limited"
     } else {
@@ -573,7 +675,7 @@ fn user_message(prepared: &PreparedEvaluation) -> String {
         facts.words,
         facts.minimum_words,
         facts.paragraphs,
-        prepared.essay
+        essay
     );
     if prepared.task_type == Some(WritingTaskType::Task1) {
         match prepared.chart_facts.as_deref() {
@@ -596,20 +698,26 @@ fn task_label(task_type: Option<WritingTaskType>) -> &'static str {
 }
 
 fn measure_essay(essay: &str, task_type: Option<WritingTaskType>) -> EssayFacts {
-    let blocks = essay
-        .split("\n\n")
-        .filter(|block| !block.trim().is_empty())
-        .count();
-    let lines = essay.lines().filter(|line| !line.trim().is_empty()).count();
     EssayFacts {
         words: essay.split_whitespace().count(),
-        // Many learners separate paragraphs with a single newline.
-        paragraphs: if blocks > 1 { blocks } else { lines },
+        paragraphs: essay_paragraphs(essay).len(),
         minimum_words: match task_type {
             Some(WritingTaskType::Task1) => 150,
             _ => 250,
         },
     }
+}
+
+fn essay_paragraphs(essay: &str) -> Vec<&str> {
+    let blocks = essay
+        .split("\n\n")
+        .filter(|block| !block.trim().is_empty())
+        .collect::<Vec<_>>();
+    if blocks.len() > 1 {
+        return blocks;
+    }
+    // Many learners separate paragraphs with a single newline.
+    essay.lines().filter(|line| !line.trim().is_empty()).collect()
 }
 
 /// Same system prompt, same key: the rubric prefix is what the cache can reuse.
@@ -662,6 +770,7 @@ fn parse_scoring(
         raw,
         diagnosis,
         ceilings,
+        position_shift: checks.position_shift,
     })
 }
 
@@ -708,6 +817,11 @@ fn parse_checks(
             DataAccuracy::Unknown
         },
         unaddressed_parts: field(object, "unaddressedParts", !is_task1)?,
+        position_shift: if is_task1 {
+            PositionShift::None
+        } else {
+            field(object, "positionShift", true)?
+        },
     })
 }
 
@@ -727,6 +841,12 @@ fn triggered_ceilings(
     }
     if checks.memorised {
         ceilings.push(MEMORISED);
+    }
+    if matches!(
+        checks.position_shift,
+        PositionShift::Unclear | PositionShift::Reversed
+    ) {
+        ceilings.push(POSITION_UNCLEAR);
     }
     match task_type {
         Some(WritingTaskType::Task1) => {
@@ -763,7 +883,7 @@ fn apply_ceilings(score: &WritingScoreV4, ceilings: &[Ceiling]) -> WritingScoreV
     .unwrap_or_else(|_| score.clone())
 }
 
-fn parse_review(content: &str) -> Result<WritingFeedbackV4, ProviderError> {
+fn parse_review(content: &str) -> Result<ReviewDraft, ProviderError> {
     let value: serde_json::Value = serde_json::from_str(strip_fence(content)).map_err(|error| {
         provider_error(
             format!("AI evaluation feedback JSON invalid: {error}"),
@@ -1192,9 +1312,10 @@ mod tests {
         // mean 6.75 rounds up to 7.0
         assert_eq!(sample.score.overall, 7.0);
         let feedback =
-            parse_review("```json\n{\"feedback\":{\"overall\":\"Clear\",\"plan\":[]}}\n```")
+            parse_review("```json\n{\"feedback\":{\"strengths\":\"Clear\",\"plan\":[]}}\n```")
                 .unwrap();
-        assert_eq!(feedback.overall.as_deref(), Some("Clear"));
+        let feedback = feedback.into_feedback(&prepared_evaluation(None), 8);
+        assert_eq!(feedback.strengths.as_deref(), Some("Clear"));
     }
 
     #[test]
@@ -1598,7 +1719,7 @@ mod tests {
     }
 
     fn review_json() -> String {
-        r#"{"feedback":{"overall":"Clear","plan":[]}}"#.into()
+        r#"{"feedback":{"strengths":"Clear","plan":[]}}"#.into()
     }
 
     #[tokio::test]
@@ -1628,6 +1749,7 @@ mod tests {
     }
 
     include!("../../../developer/tests/rust/writing_task1_chart_evaluation.rs");
+    include!("../../../developer/tests/rust/writing_review_v2.rs");
 
     #[tokio::test]
     async fn disagreement_buys_a_third_sample() {
@@ -1994,7 +2116,7 @@ mod tests {
     }
 
     fn valid_evaluation_json() -> String {
-        r#"{"score":{"overall":7.0,"taskResponse":7.0,"coherence":6.5,"lexical":7.0,"grammar":6.5},"feedback":{"overall":"Clear","plan":[],"paragraphs":[],"sentences":[],"rewrites":[]}}"#.into()
+        r#"{"score":{"overall":7.0,"taskResponse":7.0,"coherence":6.5,"lexical":7.0,"grammar":6.5},"feedback":{"strengths":"Clear","plan":[],"paragraphs":[],"annotations":[]}}"#.into()
     }
 
     fn valid_score_with_invalid_feedback() -> String {

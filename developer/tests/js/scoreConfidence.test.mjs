@@ -49,4 +49,17 @@ const legacyFeedback = resolveEvaluationConsumption({
 })
 assert.equal(legacyFeedback.feedback, 'Clear main trend.')
 
+const projected = buildEvaluationView({
+  schemaVersion: 5,
+  feedback: { annotations: [
+    { quote: '😀bus', start: 4, end: 9, polarity: 'issue', kind: 'word_choice', fix: 'bus', note: '用词' },
+    { quote: 'Good span', start: 20, end: 29, polarity: 'good', kind: 'collocation' },
+    { quote: 'Wrong bounds', start: 30, end: 90, polarity: 'issue', kind: 'word_choice' }
+  ] }
+}).sentences
+assert.equal(projected.length, 1)
+assert.equal(projected[0].original, '😀bus')
+assert.equal(projected[0].errors[0].reason, '用词')
+assert.deepEqual(projected[0].errors[0].range, { start: 0, end: 5, unit: 'utf16' })
+
 console.log('scoreConfidence: ok')

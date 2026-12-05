@@ -22,6 +22,7 @@ pub mod ports;
 pub mod teaching_notes;
 pub mod writing_anchor;
 pub mod writing_evaluation;
+mod writing_review;
 
 pub use agent::*;
 pub use agent_thread::{AgentThreadService, AgentThreadStore};

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use ielts_domain::dto::AnnotationPolarity;
 use ielts_domain::{
     Activity, AttemptMode, AttemptRecord, AttemptStatus, EvaluationStatus, WritingFeedbackV4,
     WritingTaskType,
@@ -421,7 +422,7 @@ fn resolve_writing_selector(
             "score": {"overall": score.overall, "taskResponse": score.task_response,
                 "coherence": score.coherence, "lexical": score.lexical,
                 "grammar": score.grammar},
-            "feedback": {"overall": feedback.and_then(|value| value.overall.clone()),
+            "feedback": {"overall": feedback.and_then(|value| value.strengths.as_ref().or(value.overall.as_ref())),
                 "sentences": capped_sentences(feedback)}},
         "evidenceLimitations": limitations,
     });
@@ -495,16 +496,29 @@ fn writing_task_type_str(task_type: WritingTaskType) -> &'static str {
     }
 }
 
-/// At most 12 sentence notes keep the stable evidence prefix bounded; feedback
-/// serialization failure degrades to no sentences, never to raw JSON.
+/// Keep the existing coach evidence shape and its 12-note limit.
 fn capped_sentences(feedback: Option<&WritingFeedbackV4>) -> Value {
     let Some(feedback) = feedback else {
         return json!([]);
     };
-    match serde_json::to_value(&feedback.sentences) {
-        Ok(Value::Array(items)) => Value::Array(items.into_iter().take(12).collect()),
-        _ => json!([]),
+    if feedback.annotations.is_empty() {
+        return json!(&feedback.sentences[..feedback.sentences.len().min(12)]);
     }
+    let projected = feedback
+        .annotations
+        .iter()
+        .filter(|annotation| annotation.polarity == AnnotationPolarity::Issue)
+        .take(12)
+        .map(|annotation| {
+            json!({
+                "sentence": annotation.quote,
+                "correction": annotation.fix,
+                "kind": annotation.kind,
+                "note": annotation.note,
+            })
+        })
+        .collect();
+    Value::Array(projected)
 }
 
 /// One rule for both scenes: explicit quote first, then the selection payload.
