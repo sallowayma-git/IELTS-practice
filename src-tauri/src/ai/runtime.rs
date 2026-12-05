@@ -103,12 +103,6 @@ impl AiRuntime {
         config: AiProviderConfig,
         api_key: String,
     ) -> Result<Self, ielts_db::DbError> {
-        match config.protocol {
-            WireProtocol::OpenAiChat | WireProtocol::OpenAiResponses => {}
-            WireProtocol::AnthropicMessages => {
-                return Err(ielts_db::DbError::Validation("AI wire protocol is not available".into()));
-            }
-        }
         let client = reqwest::Client::builder()
             .timeout(config.timeout)
             .build()
@@ -705,13 +699,12 @@ impl AiRuntime {
         body: &Value,
         started: Instant,
     ) -> Result<(reqwest::Response, u32), Rejected> {
-        let endpoint = adapter(self.config.protocol).endpoint(&self.config.base_url);
+        let adapter = adapter(self.config.protocol);
+        let endpoint = adapter.endpoint(&self.config.base_url);
         for attempt in 0..=self.transport_retries {
             let may_retry = attempt < self.transport_retries && started.elapsed() < self.config.timeout;
-            let response = self
-                .client
-                .post(&endpoint)
-                .bearer_auth(&self.api_key)
+            let response = adapter
+                .authenticate(self.client.post(&endpoint), &self.api_key)
                 .json(body)
                 .send()
                 .await;

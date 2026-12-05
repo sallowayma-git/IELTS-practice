@@ -1,0 +1,480 @@
+// Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
+
+use std::collections::{BTreeMap, HashSet};
+
+use ielts_application::{AgentToolCall, TokenUsage};
+use reqwest::RequestBuilder;
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use super::chat::{read_string, stream_failure};
+use super::ir::{CanonicalEvent, CanonicalRequest, Message};
+use super::{StreamDecoder, WireAdapter};
+use crate::ai::context_window::model_window;
+
+pub(in crate::ai) struct AnthropicAdapter;
+
+impl WireAdapter for AnthropicAdapter {
+    fn endpoint(&self, base_url: &str) -> String {
+        format!("{}/v1/messages", base_url.trim_end_matches('/'))
+    }
+
+    fn authenticate(&self, request: RequestBuilder, api_key: &str) -> RequestBuilder {
+        request
+            .header("x-api-key", api_key)
+            .header("anthropic-version", "2023-06-01")
+    }
+
+    fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
+        let max_tokens = match request.max_output_tokens {
+            0 => model_window(&request.model).max_output,
+            value => value,
+        };
+        let mut body = json!({
+            "model": request.model,
+            "messages": turns(&request.messages),
+            "max_tokens": max_tokens,
+            "temperature": request.temperature.clamp(0.0, 1.0),
+        });
+        let mut system = request.system().unwrap_or_default();
+        if request.json_output {
+            if !system.is_empty() {
+                system.push_str("\n\n");
+            }
+            system.push_str("Return only one valid JSON object, with no markdown or commentary.");
+        }
+        if !system.is_empty() {
+            body["system"] = json!(system);
+        }
+        if !request.tools.is_empty() {
+            body["tools"] = json!(request
+                .tools
+                .iter()
+                .map(|tool| json!({
+                    "name": tool.name,
+                    "description": tool.description,
+                    "input_schema": tool.parameters,
+                }))
+                .collect::<Vec<_>>());
+        }
+        if request.stream {
+            self.enable_stream(&mut body);
+        }
+        body
+    }
+
+    fn decode_json(&self, body: &Value) -> Result<Vec<CanonicalEvent>, String> {
+        if body["type"] == "error" {
+            return Err(stream_failure(&body.to_string()));
+        }
+        let blocks = body["content"]
+            .as_array()
+            .ok_or("AI Messages envelope has no content array")?;
+        let mut events = message_events(body);
+        for block in blocks {
+            events.extend(decode_block(block)?);
+        }
+        if let Some(reason) = read_string(body, "stop_reason") {
+            events.push(CanonicalEvent::Finish(reason));
+        }
+        events.push(CanonicalEvent::Done);
+        Ok(events)
+    }
+
+    fn decoder(&self) -> Box<dyn StreamDecoder> {
+        Box::new(AnthropicDecoder::default())
+    }
+}
+
+#[derive(Serialize)]
+struct Turn {
+    role: &'static str,
+    content: Vec<Value>,
+}
+
+fn turns(messages: &[Message]) -> Vec<Turn> {
+    let mut turns: Vec<Turn> = Vec::new();
+    for message in messages {
+        let (role, blocks) = turn_block(message);
+        if blocks.is_empty() {
+            continue;
+        }
+        match turns.last_mut() {
+            Some(last) if last.role == role => last.content.extend(blocks),
+            _ => turns.push(Turn {
+                role,
+                content: blocks,
+            }),
+        }
+    }
+    pair_tools(&mut turns);
+    turns.retain(|turn| !turn.content.is_empty());
+    turns
+}
+
+fn turn_block(message: &Message) -> (&'static str, Vec<Value>) {
+    match message {
+        Message::Text { role, content } if role == "assistant" => {
+            ("assistant", vec![text_block(content)])
+        }
+        Message::Text { role, content } if role != "system" => ("user", vec![text_block(content)]),
+        Message::Assistant {
+            content,
+            tool_calls,
+            ..
+        } => {
+            let mut blocks: Vec<_> = content.iter().map(|text| text_block(text)).collect();
+            blocks.extend(tool_calls.iter().filter_map(|call| {
+                let input: serde_json::Map<String, Value> =
+                    serde_json::from_str(&call.arguments_json).ok()?;
+                Some(json!({"type":"tool_use","id":call.id,"name":call.name,"input":input}))
+            }));
+            ("assistant", blocks)
+        }
+        Message::ToolResult {
+            id,
+            content,
+            is_error,
+        } => (
+            "user",
+            vec![
+                json!({"type":"tool_result","tool_use_id":id,"content":content,"is_error":is_error}),
+            ],
+        ),
+        Message::Text { .. } => ("user", Vec::new()),
+    }
+}
+
+fn text_block(content: &str) -> Value {
+    json!({"type": "text", "text": content})
+}
+
+fn pair_tools(turns: &mut [Turn]) {
+    let mut pending: Option<&mut Turn> = None;
+    for turn in turns {
+        if turn.role == "assistant" {
+            pending = Some(turn);
+            continue;
+        }
+        let ids: HashSet<String> = turn
+            .content
+            .iter()
+            .filter_map(|block| read_string(block, "tool_use_id"))
+            .collect();
+        let calls = pending
+            .take()
+            .map(|previous| matching_calls(previous, &ids))
+            .unwrap_or_default();
+        let mut used = HashSet::new();
+        turn.content
+            .retain(|block| match read_string(block, "tool_use_id") {
+                Some(id) => calls.contains(&id) && used.insert(id),
+                None => true,
+            });
+        turn.content
+            .sort_by_key(|block| block["type"] != "tool_result");
+    }
+    if let Some(turn) = pending {
+        matching_calls(turn, &HashSet::new());
+    }
+}
+
+fn matching_calls(turn: &mut Turn, result_ids: &HashSet<String>) -> HashSet<String> {
+    let mut matched = HashSet::new();
+    turn.content.retain(|block| match read_string(block, "id") {
+        Some(id) => result_ids.contains(&id) && matched.insert(id),
+        None => true,
+    });
+    matched
+}
+
+#[derive(Default)]
+struct AnthropicDecoder {
+    tools: BTreeMap<u64, (AgentToolCall, bool)>,
+    usage: AnthropicUsage,
+}
+
+impl StreamDecoder for AnthropicDecoder {
+    fn decode_sse(
+        &mut self,
+        event: Option<&str>,
+        data: &str,
+    ) -> Result<Vec<CanonicalEvent>, String> {
+        let value: Value =
+            serde_json::from_str(data).map_err(|_| "AI stream chunk invalid".to_owned())?;
+        match value["type"].as_str().or(event) {
+            Some("message_start") => {
+                self.usage.update(&value["message"]["usage"]);
+                Ok(message_events(&value["message"]))
+            }
+            Some("content_block_start") => self.start_block(&value),
+            Some("content_block_delta") => self.delta(&value),
+            Some("content_block_stop") => self.finish_block(&value),
+            Some("message_delta") => Ok(self.message_delta(&value)),
+            Some("message_stop") => Ok(vec![CanonicalEvent::Done]),
+            Some("error") => Err(stream_failure(data)),
+            _ => Ok(Vec::new()),
+        }
+    }
+}
+
+impl AnthropicDecoder {
+    fn start_block(&mut self, value: &Value) -> Result<Vec<CanonicalEvent>, String> {
+        let block = &value["content_block"];
+        if block["type"] != "tool_use" {
+            return decode_block(block);
+        }
+        let mut call = parse_tool(block)?;
+        let complete_input = block["input"]
+            .as_object()
+            .is_some_and(|object| !object.is_empty());
+        if !complete_input {
+            call.arguments_json.clear();
+        }
+        self.tools
+            .insert(block_index(value)?, (call, complete_input));
+        Ok(Vec::new())
+    }
+
+    fn delta(&mut self, value: &Value) -> Result<Vec<CanonicalEvent>, String> {
+        let delta = &value["delta"];
+        if delta["type"] == "text_delta" {
+            return Ok(read_string(delta, "text")
+                .map(CanonicalEvent::TextDelta)
+                .into_iter()
+                .collect());
+        }
+        if delta["type"] != "input_json_delta" {
+            return Ok(Vec::new());
+        }
+        if let Some((call, false)) = self.tools.get_mut(&block_index(value)?) {
+            let part = delta["partial_json"].as_str().unwrap_or_default();
+            if call.arguments_json.len() + part.len() > 1 << 20 {
+                return Err("AI tool input too large".into());
+            }
+            call.arguments_json.push_str(part);
+        }
+        Ok(Vec::new())
+    }
+
+    fn finish_block(&mut self, value: &Value) -> Result<Vec<CanonicalEvent>, String> {
+        let Some((mut call, _)) = self.tools.remove(&block_index(value)?) else {
+            return Ok(Vec::new());
+        };
+        if call.arguments_json.is_empty() {
+            call.arguments_json = "{}".into();
+        }
+        Ok(vec![CanonicalEvent::ToolCall(call)])
+    }
+
+    fn message_delta(&mut self, value: &Value) -> Vec<CanonicalEvent> {
+        let mut events = Vec::new();
+        if value["usage"].is_object() {
+            self.usage.update(&value["usage"]);
+            events.push(CanonicalEvent::Usage(self.usage.counts()));
+        }
+        if let Some(reason) = read_string(&value["delta"], "stop_reason") {
+            events.push(CanonicalEvent::Finish(reason));
+        }
+        events
+    }
+}
+
+fn block_index(value: &Value) -> Result<u64, String> {
+    value["index"]
+        .as_u64()
+        .ok_or_else(|| "AI Messages block index is missing".into())
+}
+
+fn decode_block(block: &Value) -> Result<Vec<CanonicalEvent>, String> {
+    match block["type"].as_str() {
+        Some("text") => Ok(read_string(block, "text")
+            .filter(|text| !text.is_empty())
+            .map(CanonicalEvent::TextDelta)
+            .into_iter()
+            .collect()),
+        Some("tool_use") => Ok(vec![CanonicalEvent::ToolCall(parse_tool(block)?)]),
+        _ => Ok(Vec::new()),
+    }
+}
+
+fn parse_tool(block: &Value) -> Result<AgentToolCall, String> {
+    let id = read_string(block, "id").ok_or("AI Messages tool call ID is missing")?;
+    let name = read_string(block, "name").ok_or("AI Messages tool name is missing")?;
+    let input = block["input"]
+        .as_object()
+        .ok_or("AI Messages tool input is invalid")?;
+    Ok(AgentToolCall {
+        id,
+        name,
+        arguments_json: json!(input).to_string(),
+    })
+}
+
+fn message_events(message: &Value) -> Vec<CanonicalEvent> {
+    let mut events = vec![CanonicalEvent::Metadata {
+        id: read_string(message, "id"),
+        model: read_string(message, "model"),
+    }];
+    if message["usage"].is_object() {
+        let mut usage = AnthropicUsage::default();
+        usage.update(&message["usage"]);
+        events.push(CanonicalEvent::Usage(usage.counts()));
+    }
+    events
+}
+
+#[derive(Default)]
+struct AnthropicUsage {
+    input: u64,
+    output: u64,
+    cache_reads: u64,
+    cache_writes: u64,
+}
+
+impl AnthropicUsage {
+    fn update(&mut self, value: &Value) {
+        self.input = value["input_tokens"].as_u64().unwrap_or(self.input);
+        self.output = value["output_tokens"].as_u64().unwrap_or(self.output);
+        self.cache_reads = value["cache_read_input_tokens"]
+            .as_u64()
+            .unwrap_or(self.cache_reads);
+        self.cache_writes = value["cache_creation_input_tokens"]
+            .as_u64()
+            .unwrap_or(self.cache_writes);
+    }
+
+    fn counts(&self) -> TokenUsage {
+        TokenUsage {
+            input_tokens: self
+                .input
+                .saturating_add(self.cache_reads)
+                .saturating_add(self.cache_writes),
+            output_tokens: self.output,
+            cached_input_tokens: self.cache_reads,
+            reasoning_tokens: 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ielts_application::{AgentMessage, AgentModelRequest, ChatMessage, CompletionRequest};
+
+    #[test]
+    fn anthropic_keeps_parallel_tool_results_together_before_user_text() {
+        let call = |id: &str| AgentToolCall {
+            id: id.into(),
+            name: "find".into(),
+            arguments_json: "{}".into(),
+        };
+        let result = |id: &str| AgentMessage::ToolResult {
+            tool_call_id: id.into(),
+            content: id.into(),
+            is_error: false,
+        };
+        let request = CanonicalRequest::agent(
+            "claude-sonnet-4",
+            &AgentModelRequest {
+                messages: vec![
+                    AgentMessage::System {
+                        content: "systems".into(),
+                    },
+                    AgentMessage::User {
+                        content: "one".into(),
+                    },
+                    AgentMessage::User {
+                        content: "two".into(),
+                    },
+                    AgentMessage::Assistant {
+                        content: None,
+                        tool_calls: vec![call("a"), call("b"), call("unanswered")],
+                        reasoning: None,
+                    },
+                    result("a"),
+                    result("other"),
+                    result("b"),
+                    result("b"),
+                    AgentMessage::User {
+                        content: "finish".into(),
+                    },
+                ],
+                tools: vec![],
+                temperature: 0.1,
+                max_tokens: 300,
+                cache_key: None,
+            },
+        );
+        let body = AnthropicAdapter.build(&request, "");
+        assert_eq!(body["system"], "systems");
+        assert_eq!(body["messages"][0]["content"].as_array().unwrap().len(), 2);
+        assert_eq!(body["messages"][1]["content"].as_array().unwrap().len(), 2);
+        assert_eq!(body["messages"][2]["content"][0]["tool_use_id"], "a");
+        assert_eq!(body["messages"][2]["content"][1]["tool_use_id"], "b");
+        assert_eq!(body["messages"][2]["content"][2]["text"], "finish");
+        assert_eq!(body["max_tokens"], 300);
+    }
+
+    #[test]
+    fn anthropic_applies_the_json_instruction_ceiling_and_api_headers() {
+        let request = CanonicalRequest::completion(
+            "claude-sonnet-4",
+            &CompletionRequest {
+                messages: vec![ChatMessage::new("user", "Return JSON.")],
+                temperature: 0.2,
+                max_tokens: 0,
+                cache_key: None,
+            },
+        );
+        let body = AnthropicAdapter.build(&request, "");
+        assert_eq!(
+            body["max_tokens"],
+            model_window("claude-sonnet-4").max_output
+        );
+        assert!(body["system"]
+            .as_str()
+            .unwrap()
+            .contains("one valid JSON object"));
+        let endpoint = AnthropicAdapter.endpoint("http://127.0.0.1:4242/proxy");
+        let request = AnthropicAdapter
+            .authenticate(reqwest::Client::new().post(endpoint), "fixture-key")
+            .build()
+            .unwrap();
+        assert_eq!(request.url().path(), "/proxy/v1/messages");
+        assert_eq!(request.headers()["x-api-key"], "fixture-key");
+        assert_eq!(request.headers()["anthropic-version"], "2023-06-01");
+        assert!(!request.headers().contains_key("authorization"));
+    }
+
+    #[test]
+    fn anthropic_sse_folds_text_parallel_arguments_usage_and_error() {
+        let mut decoder = AnthropicDecoder::default();
+        let mut send = |data| decoder.decode_sse(None, data);
+        send(r#"{"type":"message_start","message":{"id":"id","usage":{"input_tokens":7,"cache_creation_input_tokens":3,"cache_read_input_tokens":10}}}"#).unwrap();
+        let text =
+            send(r#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"answer"}}"#)
+                .unwrap();
+        assert!(matches!(&text[..], [CanonicalEvent::TextDelta(text)] if text == "answer"));
+        send(r#"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"a","name":"find","input":{}}}"#).unwrap();
+        send(r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"x\":"}}"#).unwrap();
+        send(r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"1}"}}"#).unwrap();
+        let tool = send(r#"{"type":"content_block_stop","index":1}"#).unwrap();
+        assert!(
+            matches!(&tool[..], [CanonicalEvent::ToolCall(call)] if call.arguments_json == r#"{"x":1}"#)
+        );
+        let usage = send(r#"{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":5}}"#).unwrap();
+        assert!(matches!(&usage[..], [
+            CanonicalEvent::Usage(TokenUsage { input_tokens: 20, output_tokens: 5, cached_input_tokens: 10, .. }),
+            CanonicalEvent::Finish(reason),
+        ] if reason == "tool_use"));
+        assert!(matches!(
+            &send(r#"{"type":"message_stop"}"#).unwrap()[..],
+            [CanonicalEvent::Done]
+        ));
+        assert!(send(r#"{"type":"error","error":{"message":"overloaded"}}"#)
+            .err()
+            .unwrap()
+            .contains("overloaded"));
+    }
+}
