@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::writing_anchor;
+use crate::writing_task1_bank::{self, Task1Language};
 use crate::writing_topic_bank::{self, AiTopic, Chunk};
 use crate::{ChatMessage, CompletionRequest, LanguageModel};
 
@@ -30,7 +31,7 @@ Rules:
 - upgrades ({UPG_RANGE} items): a more precise or higher-band word that fits the original sentence without changing its meaning. Never suggest a rare or showy word that a careful examiner would find unnatural. example is a new sentence on the essay topic using target. reason (Simplified Chinese, max 40 characters) says why it fits better here; if the original is already correct, say so. collocations lists 2-3 common collocations of target.
 - topics: from the theme keys provided, pick up to 2 that fit the essay. For each, give up to 3 topic-specific collocations an IELTS 7 writer would use on this question and that are not already in the essay. example is an original sentence of at most 20 words; gloss and example_zh in Simplified Chinese.
 - Task 1 only: the host already covers data-description language. Return exactly one topics group with key "chart_subject" and label naming the chart's subject in 2-4 English words (for example "Household Spending"), with up to 5 subject-specific collocations useful for describing this visual. Task 2 leaves label empty.
-- Do not repeat the same word across synonyms and upgrades."#;
+- Do not repeat the same word across synonyms and upgrades. Skip terms and data-description language already covered by the host."#;
 
 const BASIC_WORDS_V1: &str = include_str!("../../../assets/writing/basic-words.v1.json");
 const MAX_CANDIDATES: usize = 30;
@@ -93,16 +94,10 @@ pub(super) fn system_prompt(task_type: Option<WritingTaskType>) -> &'static str 
     }
 }
 
-#[derive(Default)]
-pub(super) struct LexicalContext<'a> {
-    pub covered_by_host: &'a [&'a str],
-}
-
 pub(super) async fn analyze<M: LanguageModel>(
     model: &M,
     prepared: &PreparedEvaluation,
     dictionary: Option<&BundledDictionary>,
-    context: &LexicalContext<'_>,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<Result<WritingLexicalV1, ProviderError>> {
     if cancelled() {
@@ -110,7 +105,8 @@ pub(super) async fn analyze<M: LanguageModel>(
     }
     let candidates = select_candidates(&prepared.essay, dictionary);
     let system = system_prompt(prepared.task_type);
-    let message = lexical_user_message(prepared, &candidates, context);
+    let task1 = task1_bank(prepared, dictionary);
+    let message = lexical_user_message(prepared, &candidates, task1.as_ref());
     if cancelled() {
         return None;
     }
@@ -128,14 +124,47 @@ pub(super) async fn analyze<M: LanguageModel>(
     Some(
         response
             .map_err(ProviderError::from)
-            .and_then(|reply| parse(&reply.content, prepared, dictionary, &candidates)),
+            .and_then(|reply| parse(&reply.content, prepared, dictionary, &candidates, task1)),
     )
+}
+
+fn task1_bank(
+    prepared: &PreparedEvaluation,
+    dictionary: Option<&BundledDictionary>,
+) -> Option<Task1Language> {
+    (prepared.task_type == Some(WritingTaskType::Task1)).then(|| {
+        writing_task1_bank::select(
+            &prepared.essay,
+            prepared.prompt.as_deref(),
+            prepared.chart_facts.as_deref(),
+            dictionary,
+        )
+    })
+}
+
+pub(super) fn run_bank_only(
+    prepared: &PreparedEvaluation,
+    dictionary: Option<&BundledDictionary>,
+) -> WritingLexicalV1 {
+    match task1_bank(prepared, dictionary) {
+        Some(bank) => WritingLexicalV1 {
+            synonyms: bank.synonyms,
+            upgrades: Vec::new(),
+            topics: vec![bank.group],
+            source: LexicalSource::BankOnly,
+        },
+        None => writing_topic_bank::run_bank_only(
+            &prepared.essay,
+            prepared.topic_category.as_deref(),
+            dictionary,
+        ),
+    }
 }
 
 fn lexical_user_message(
     prepared: &PreparedEvaluation,
     candidates: &[Candidate],
-    context: &LexicalContext<'_>,
+    task1: Option<&Task1Language>,
 ) -> String {
     let is_task1 = prepared.task_type == Some(WritingTaskType::Task1);
     let task_label = if is_task1 { "Task 1" } else { "Task 2" };
@@ -155,7 +184,14 @@ fn lexical_user_message(
             message.push_str(facts);
         }
         message.push_str("\nAlready covered by host: ");
-        message.push_str(&context.covered_by_host.join(", "));
+        if let Some(bank) = task1 {
+            let terms = bank
+                .synonyms
+                .iter()
+                .map(|item| item.term.as_str())
+                .collect::<Vec<_>>();
+            message.push_str(&terms.join(", "));
+        }
     } else {
         let keys = writing_topic_bank::bundled_bank()
             .into_iter()
@@ -285,6 +321,7 @@ fn parse(
     prepared: &PreparedEvaluation,
     dictionary: Option<&BundledDictionary>,
     candidates: &[Candidate],
+    task1: Option<Task1Language>,
 ) -> Result<WritingLexicalV1, ProviderError> {
     let draft: LexicalDraft = serde_json::from_str(crate::writing_evaluation::strip_fence(content))
         .map_err(|error| ProviderError {
@@ -298,26 +335,49 @@ fn parse(
         Some(WritingTaskType::Task1) => (8, 6),
         _ => (10, 8),
     };
+    let mut blocked_terms = HashSet::new();
+    if let Some(bank) = &task1 {
+        for item in &bank.synonyms {
+            blocked_terms.insert(normalize_term(&item.term));
+            available.used.push((item.start, item.end));
+        }
+    }
     let upgrades = draft
         .upgrades
         .into_iter()
         .flat_map(serde_json::from_value::<UpgradeDraft>)
         .filter_map(|draft| upgrade(draft, essay, &utf16, dictionary))
+        .filter(|item| !blocked_terms.contains(&normalize_term(&item.source)))
         .filter(|item| available.claim((item.start, item.end)))
         .take(upgrade_limit)
         .collect();
-    let synonyms = draft
-        .synonyms
-        .into_iter()
-        .flat_map(serde_json::from_value::<SynonymDraft>)
-        .filter_map(|draft| synonym(draft, essay, &utf16, dictionary))
-        .filter(|item| available.claim((item.start, item.end)))
-        .take(synonym_limit)
-        .collect();
+    let mut synonyms = Vec::new();
+    let topics = if let Some(bank) = task1 {
+        synonyms = bank.synonyms;
+        let chart_subject = draft
+            .topics
+            .into_iter()
+            .flat_map(serde_json::from_value::<TopicDraft>)
+            .find_map(|draft| chart_topic(draft, essay, &bank.covered_phrases));
+        std::iter::once(bank.group).chain(chart_subject).collect()
+    } else {
+        topics(draft.topics, prepared, dictionary)
+    };
+    let remaining = synonym_limit - synonyms.len();
+    synonyms.extend(
+        draft
+            .synonyms
+            .into_iter()
+            .flat_map(serde_json::from_value::<SynonymDraft>)
+            .filter_map(|draft| synonym(draft, essay, &utf16, dictionary))
+            .filter(|item| !blocked_terms.contains(&normalize_term(&item.term)))
+            .filter(|item| available.claim((item.start, item.end)))
+            .take(remaining),
+    );
     Ok(WritingLexicalV1 {
         synonyms,
         upgrades,
-        topics: topics(draft.topics, prepared, dictionary),
+        topics,
         source: LexicalSource::Ai,
     })
 }
@@ -382,6 +442,7 @@ fn synonym(
         pos: draft.pos.trim().to_owned(),
         gloss: gloss.chars().take(12).collect(),
         alternatives,
+        origin: Some(ChunkOrigin::Ai),
     })
 }
 
@@ -508,12 +569,6 @@ fn topics(
     let drafts = drafts
         .into_iter()
         .flat_map(serde_json::from_value::<TopicDraft>);
-    if prepared.task_type == Some(WritingTaskType::Task1) {
-        return drafts
-            .filter_map(|draft| chart_topic(draft, &prepared.essay))
-            .take(1)
-            .collect();
-    }
     writing_topic_bank::bundled_bank()
         .map(|bank| {
             let ai_topics = drafts
@@ -533,7 +588,7 @@ fn topics(
         .unwrap_or_default()
 }
 
-fn chart_topic(draft: TopicDraft, essay: &str) -> Option<TopicGroup> {
+fn chart_topic(draft: TopicDraft, essay: &str, covered: &HashSet<&str>) -> Option<TopicGroup> {
     let label = draft.label.trim();
     if draft.key != "chart_subject" || !(2..=4).contains(&label.split_whitespace().count()) {
         return None;
@@ -547,6 +602,7 @@ fn chart_topic(draft: TopicDraft, essay: &str) -> Option<TopicGroup> {
             let key = normalize_term(text);
             let example = chunk.example.trim();
             if key.is_empty()
+                || covered.contains(key.as_str())
                 || !seen.insert(key)
                 || example.is_empty()
                 || example.split_whitespace().count() > 20

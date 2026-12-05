@@ -285,14 +285,17 @@ async fn lexical_starts_while_scoring_is_in_flight_then_review_follows() {
 async fn task1_lexical_uses_fixed_task_ranges_chart_facts_and_chart_subject() {
     let mut prepared = long_essay();
     prepared.task_type = Some(WritingTaskType::Task1);
-    prepared.chart_facts = Some("Car use rose to 50%.".into());
+    prepared.chart_facts = Some("Line graph: Car use rose to 50%.".into());
+    prepared.essay.push_str(" Sales rose steadily. Sales rose again. Cars account for most journeys.");
     let score = score_json(7.0, 7.0, 7.0, 7.0);
     let topics = lexical_json!({
-        "synonyms": [], "upgrades": [],
+        "synonyms": [lexical_synonym("rose", 2), lexical_synonym("account for", 1), lexical_synonym("journeys", 1)],
+        "upgrades": [],
         "topics": [
             {"key":"off_topic", "label":"Invented Theme", "chunks":[]},
             {"key":"chart_subject", "label":"Transport Use", "chunks":[
-                {"text":"commuter journeys","gloss":"通勤行程","example":"Commuter journeys increased.","example_zh":"通勤行程增加。"}
+                {"text":"commuter journeys","gloss":"通勤行程","example":"Commuter journeys increased.","example_zh":"通勤行程增加。"},
+                {"text":"edged up","gloss":"小幅上升","example":"The figure edged up.","example_zh":"数值略有增加。"}
             ]}
         ]
     });
@@ -302,9 +305,26 @@ async fn task1_lexical_uses_fixed_task_ranges_chart_facts_and_chart_subject() {
         .await
         .unwrap();
     let lexical = output.lexical.unwrap().unwrap();
-    assert_eq!(lexical.topics.len(), 1);
-    assert_eq!(lexical.topics[0].key, "chart_subject");
-    assert_eq!(lexical.topics[0].label_zh, "图表主题词");
+    use ielts_domain::dto::{ChunkOrigin, LexicalSource};
+    assert_eq!(lexical.topics.len(), 2);
+    assert_eq!(lexical.topics[0].key, "data_description");
+    assert_eq!(lexical.topics[0].chunks[0].text, "rose steadily");
+    assert!(lexical.topics[0].chunks[0].used.is_some());
+    assert_eq!(lexical.topics[1].key, "chart_subject");
+    assert_eq!(lexical.topics[1].label_zh, "图表主题词");
+    assert_eq!(lexical.topics[1].chunks.len(), 1);
+    assert_eq!(lexical.topics[1].chunks[0].text, "commuter journeys");
+    assert_eq!(lexical.synonyms.len(), 3);
+    assert_eq!(lexical.synonyms[0].term, "rose");
+    assert_eq!(lexical.synonyms[0].origin, Some(ChunkOrigin::Bank));
+    assert_eq!(lexical.synonyms[1].term, "account for");
+    assert_eq!(lexical.synonyms[1].origin, Some(ChunkOrigin::Bank));
+    assert_eq!(lexical.synonyms[2].term, "journeys");
+    assert_eq!(lexical.synonyms[2].origin, Some(ChunkOrigin::Ai));
+    let offline = super::run_deterministic(&prepared, None).unwrap().lexical.unwrap().unwrap();
+    assert_eq!(offline.source, LexicalSource::BankOnly);
+    assert_eq!(offline.topics, lexical.topics[..1]);
+    assert_eq!(offline.synonyms, lexical.synonyms[..2]);
     let requests = model.lexical_requests.lock().unwrap();
     assert_eq!(requests.len(), 1);
     assert!(requests[0].messages[0]
@@ -314,8 +334,8 @@ async fn task1_lexical_uses_fixed_task_ranges_chart_facts_and_chart_subject() {
         .content
         .contains("upgrades (3–6 items)"));
     let user = &requests[0].messages[1].content;
-    assert!(user.contains("Chart facts:\nCar use rose to 50%."));
-    assert!(user.contains("Already covered by host: "));
+    assert!(user.contains("Chart facts:\nLine graph: Car use rose to 50%."));
+    assert_eq!(user.lines().last(), Some("Already covered by host: rose, account for"));
     assert!(!user.contains("Theme keys:"));
     let candidates = user
         .lines()
@@ -425,7 +445,6 @@ async fn upgrade_sentence_preserves_soft_wraps_abbreviations_and_repeated_source
         &model,
         &prepared,
         Some(&dictionary),
-        &LexicalContext::default(),
         &|| false,
     )
     .await
@@ -462,7 +481,6 @@ async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() 
             &model,
             &prepared,
             Some(&dictionary),
-            &LexicalContext::default(),
             &|| false,
         )
         .await
@@ -483,7 +501,6 @@ async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() 
         &model,
         &prepared,
         Some(&dictionary),
-        &LexicalContext::default(),
         &|| false,
     )
     .await
@@ -597,7 +614,6 @@ async fn task2_topic_bank_uses_linked_category_in_ai_and_deterministic_runs() {
         &model,
         &prepared,
         Some(&dictionary),
-        &LexicalContext::default(),
         &|| false,
     )
     .await
