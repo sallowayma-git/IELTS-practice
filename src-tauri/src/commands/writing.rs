@@ -19,6 +19,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::ai::{load_provider_config, load_runtime_from_provider_config};
 use crate::app::application_store::{ApplicationStore, ChannelEventSink};
 use crate::app::state::{AppDb, AppVault};
+use crate::commands::enrichment::BundledDictionaryState;
 use ielts_db::{
     activate_writing_prompt, clone_writing_draft, delete_writing_prompt, delete_writing_topic,
     get_writing_draft, get_writing_prompt, get_writing_topic, import_writing_prompts,
@@ -164,8 +165,10 @@ pub async fn writing_start_evaluation(
                 }
             }
         };
+        let bundled = app.state::<BundledDictionaryState>();
+        let dictionary = if deterministic { None } else { bundled.get() };
         if let Err(error) =
-            WritingEvaluationService::execute(&store, prepared, backend, &events).await
+            WritingEvaluationService::execute(&store, prepared, backend, dictionary, &events).await
         {
             tracing::error!(
                 evaluation_id = %evaluation_id,

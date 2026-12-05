@@ -62,4 +62,19 @@ assert.equal(projected[0].original, '😀bus')
 assert.equal(projected[0].errors[0].reason, '用词')
 assert.deepEqual(projected[0].errors[0].range, { start: 0, end: 5, unit: 'utf16' })
 
+const lexicalOnly = buildEvaluationView({
+  schemaVersion: 5,
+  status: 'completed',
+  feedback: { strengths: 'The comparison is clear.' },
+  degradation: { stage: 'finalizing', reason: 'Lexical timeout.', missing: ['lexical'] }
+})
+assert.equal(lexicalOnly.reviewDegraded, false)
+assert.equal(lexicalOnly.reviewStatus.status, 'completed')
+assert.equal(lexicalOnly.overallFeedback, 'The comparison is clear.')
+assert.equal(buildEvaluationView({
+  schemaVersion: 5,
+  status: 'degraded',
+  degradation: { stage: 'reviewing', reason: 'Both failed.', missing: ['feedback', 'lexical'] }
+}).reviewDegraded, true)
+
 console.log('scoreConfidence: ok')

@@ -1,0 +1,494 @@
+use serde_json::json as lexical_json;
+
+fn fake_dictionary() -> BundledDictionary {
+    BundledDictionary::from_bundle_js(
+        r#"const dictionary = { entries: [
+          {"w":"broaden","t":"扩大；拓宽","x":"3:broadens/d:broadened"},
+          {"w":"good","t":"良好的；优秀的"},
+          {"w":"effective","t":"有效的"},
+          {"w":"unsound","t":"不妥的"}
+        ] };"#,
+    )
+    .unwrap()
+}
+
+fn lexical_upgrade(source: &str, occurrence: usize, target: &str) -> serde_json::Value {
+    lexical_json!({
+        "source": source, "occurrence": occurrence, "target": target,
+        "example": "The improved policy matters.", "reason": "语境表达更明确",
+        "collocations": ["public policy", "PUBLIC POLICY", "local measure"]
+    })
+}
+
+fn lexical_synonym(term: &str, occurrence: usize) -> serde_json::Value {
+    lexical_json!({
+        "term": term, "occurrence": occurrence, "pos": "adj.", "gloss": "",
+        "alternatives": [term.to_uppercase(), "sound", "Sound", "effective"]
+    })
+}
+
+fn prepare_lexical_attempt(conn: &rusqlite::Connection, essay: &str) -> PreparedEvaluation {
+    use ielts_domain::dto::SaveDraftCommand;
+    use ielts_domain::{Activity, AttemptMode};
+
+    ielts_db::save_writing_draft(
+        conn,
+        &SaveDraftCommand {
+            attempt_id: "lexical-attempt".into(),
+            activity: Activity::Writing,
+            mode: AttemptMode::Freeform,
+            asset_id: None,
+            content_text: Some(essay.into()),
+            prompt_snapshot: Some("Discuss the advantages.".into()),
+            chart_facts: None,
+            task_type: Some(WritingTaskType::Task2),
+            idempotency_key: "draft-lexical".into(),
+        },
+    )
+    .unwrap();
+    ielts_db::prepare_evaluation(
+        conn,
+        &StartEvaluationCommand {
+            attempt_id: "lexical-attempt".into(),
+            idempotency_key: "evaluate-lexical".into(),
+            task_type: Some("task2".into()),
+            retry_of: None,
+        },
+        "openai-compatible",
+        "fake",
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn lexical_is_grounded_once_and_persists_with_review() {
+    let dictionary = fake_dictionary();
+    let dir = tempfile::tempdir().unwrap();
+    let options = ielts_db::DbOpenOptions::create(dir.path().join("lexical.db"));
+    let mut conn = ielts_db::open_connection(&options).unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let prepared = prepare_lexical_attempt(
+        &conn,
+        "😀 First sentence.  A good train and good bus help growth. A bad plan cuts costs. An idea broadens access, broaden skills, and broadened opportunities matter. A lot of effort and long policy discussion remain.",
+    );
+    let lexical_reply = lexical_json!({
+        "synonyms": [
+            lexical_synonym("good",1), lexical_synonym("good",2),
+            lexical_synonym("good bus",1), lexical_synonym("Not in essay",1)
+        ],
+        "upgrades": [
+            lexical_upgrade("good",2,"effective"),
+            lexical_upgrade("bad",1,"unsound"),
+            lexical_upgrade("long",1,"invented_target_xyz")
+        ],
+        "topics": []
+    });
+    let review = lexical_json!({"feedback": {"strengths": "概述清楚", "annotations": [
+        {"quote": "good bus", "kind": "word_choice", "polarity": "issue", "severity": "better", "note": "可更具体", "fix": "reliable bus"},
+        {"quote": "bad plan", "kind": "word_choice", "polarity": "issue", "severity": "error", "note": "须纠正", "fix": "costly plan"}
+    ]}});
+    let score = score_json(7.0, 7.0, 7.0, 7.0);
+    let model = ScriptedModel::new(vec![Ok(score.clone()), Ok(score), Ok(review.to_string())])
+        .with_lexical_reply(Ok(lexical_reply.to_string()));
+    let output = super::evaluate_language_model(&model, &prepared, Some(&dictionary), &|| false)
+        .await
+        .unwrap();
+    {
+        let requests = model.lexical_requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        let request = &requests[0];
+        assert_eq!(request.temperature, 0.3);
+        assert_eq!(request.max_tokens, 3072);
+        assert_eq!(
+            request.cache_key,
+            Some(evaluation_cache_key(&request.messages[0].content))
+        );
+        assert!(request.messages[0]
+            .content
+            .contains("synonyms (6–10 items)"));
+        let message = &request.messages[1].content;
+        for candidate in [
+            "good@1",
+            "good@2",
+            "broadens@1",
+            "broaden@2",
+            "broadened@1",
+            "A lot of@1",
+        ] {
+            assert!(message.contains(candidate), "{candidate}");
+        }
+    }
+    let lexical = output.lexical.as_ref().unwrap().as_ref().unwrap().clone();
+    assert_eq!(lexical.synonyms.len(), 1);
+    assert_eq!(lexical.synonyms[0].term, "good");
+    assert_eq!(lexical.synonyms[0].gloss, "良好的");
+    assert_eq!(lexical.synonyms[0].alternatives, ["sound", "effective"]);
+    assert_eq!(lexical.upgrades.len(), 1);
+    let upgrade = &lexical.upgrades[0];
+    assert_eq!(upgrade.source, "good");
+    assert_eq!(upgrade.target, "effective");
+    assert_eq!(upgrade.collocations, ["public policy", "local measure"]);
+    assert_eq!(upgrade.sentence, "A good train and good bus help growth.");
+    let sentence_start = upgrade.sentence_start.unwrap();
+    let relative_start = (upgrade.start - sentence_start) as usize;
+    let relative_end = (upgrade.end - sentence_start) as usize;
+    let utf16: Vec<_> = upgrade.sentence.encode_utf16().collect();
+    assert_eq!(relative_start, 17);
+    assert_eq!(
+        String::from_utf16(&utf16[relative_start..relative_end]).unwrap(),
+        "good"
+    );
+
+    let result = ielts_db::finish_evaluation(
+        &conn,
+        &prepared,
+        Ok(output.score),
+        output.diagnosis,
+        Some(output.feedback.unwrap()),
+        None,
+        output.lexical,
+    )
+    .unwrap();
+    assert_eq!(result.evaluation.status, EvaluationStatus::Completed);
+    assert_eq!(result.evaluation.stage, EvaluationStage::Finalizing);
+    assert_eq!(
+        result
+            .events
+            .iter()
+            .filter(|e| e.event_type == "stage")
+            .map(|e| e.stage.unwrap())
+            .collect::<Vec<_>>(),
+        [
+            EvaluationStage::Preparing,
+            EvaluationStage::Scoring,
+            EvaluationStage::Reviewing,
+            EvaluationStage::Finalizing
+        ]
+    );
+    let (rubric, prompts): (String, String) = conn
+        .query_row(
+            "SELECT rubric_version, prompt_version FROM writing_evaluations WHERE id=?1",
+            [&prepared.evaluation_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(rubric, "rubric-v2");
+    assert_eq!(
+        prompts,
+        format!("{}+review-v2+lexical-v1", prepared.prompt_version)
+    );
+    drop(conn);
+    let conn = ielts_db::open_connection(&options).unwrap();
+    assert_eq!(
+        ielts_db::load_evaluation_for_attempt(&conn, "lexical-attempt")
+            .unwrap()
+            .unwrap()
+            .lexical,
+        Some(lexical)
+    );
+}
+
+#[tokio::test]
+async fn lexical_and_review_failures_do_not_discard_each_others_success() {
+    for (lexical_failed, review_failed, expected_missing) in [
+        (true, false, vec!["lexical"]),
+        (false, true, vec!["feedback", "sentences"]),
+        (true, true, vec!["feedback", "sentences", "lexical"]),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(
+            dir.path().join("failure.db"),
+        ))
+        .unwrap();
+        ielts_db::migrate(&mut conn).unwrap();
+        let prepared = prepare_lexical_attempt(&conn, &long_essay().essay);
+        let score = score_json(7.0, 7.0, 7.0, 7.0);
+        let review_reply = if review_failed {
+            Err(ModelError::new("review timeout", true))
+        } else {
+            Ok(review_json())
+        };
+        let response = if lexical_failed {
+            "not JSON".into()
+        } else {
+            empty_lexical_reply()
+        };
+        let model = ScriptedModel::new(vec![Ok(score.clone()), Ok(score), review_reply])
+            .with_lexical_reply(Ok(response));
+        let output = evaluate_language_model(&model, &prepared, &|| false)
+            .await
+            .unwrap();
+        let (feedback, review_error) = match output.feedback {
+            Ok(feedback) => (Some(feedback), None),
+            Err(error) => (None, Some(error)),
+        };
+        let result = ielts_db::finish_evaluation(
+            &conn,
+            &prepared,
+            Ok(output.score),
+            output.diagnosis,
+            feedback,
+            review_error,
+            output.lexical,
+        )
+        .unwrap()
+        .evaluation;
+        assert_eq!(result.score.unwrap().overall, 7.0);
+        assert_eq!(result.feedback.is_some(), !review_failed);
+        assert_eq!(result.lexical.is_some(), !lexical_failed);
+        assert_eq!(
+            result.status,
+            if review_failed {
+                EvaluationStatus::Degraded
+            } else {
+                EvaluationStatus::Completed
+            }
+        );
+        let degradation = result.degradation.unwrap();
+        assert_eq!(degradation.missing, expected_missing);
+        assert_eq!(
+            degradation.stage,
+            if review_failed {
+                EvaluationStage::Reviewing
+            } else {
+                EvaluationStage::Finalizing
+            }
+        );
+        assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
+        assert_eq!(model.requests.lock().unwrap().len(), 3);
+    }
+}
+
+#[tokio::test]
+async fn lexical_starts_while_scoring_is_in_flight_then_review_follows() {
+    let score = score_json(7.0, 7.0, 7.0, 7.0);
+    let model = BlockingModel {
+        inner: ScriptedModel::new(vec![Ok(score.clone()), Ok(score), Ok(review_json())]),
+        started: Arc::new(tokio::sync::Semaphore::new(0)),
+        release: Arc::new(tokio::sync::Semaphore::new(0)),
+    };
+    let prepared = long_essay();
+    let evaluation = evaluate_language_model(&model, &prepared, &|| false);
+    let controls = async {
+        model.started.acquire_many(2).await.unwrap().forget();
+        assert_eq!(model.inner.lexical_requests.lock().unwrap().len(), 1);
+        assert_eq!(model.inner.requests.lock().unwrap().len(), 2);
+        model.release.add_permits(3);
+    };
+    let (output, ()) = tokio::join!(evaluation, controls);
+    assert!(output.unwrap().feedback.is_ok());
+    assert_eq!(model.inner.requests.lock().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn task1_lexical_uses_fixed_task_ranges_chart_facts_and_chart_subject() {
+    let mut prepared = long_essay();
+    prepared.task_type = Some(WritingTaskType::Task1);
+    prepared.chart_facts = Some("Car use rose to 50%.".into());
+    let score = score_json(7.0, 7.0, 7.0, 7.0);
+    let topics = lexical_json!({
+        "synonyms": [], "upgrades": [],
+        "topics": [
+            {"key":"off_topic", "label":"Invented Theme", "chunks":[]},
+            {"key":"chart_subject", "label":"Transport Use", "chunks":[
+                {"text":"commuter journeys","gloss":"通勤行程","example":"Commuter journeys increased.","example_zh":"通勤行程增加。"}
+            ]}
+        ]
+    });
+    let model = ScriptedModel::new(vec![Ok(score.clone()), Ok(score), Ok(review_json())])
+        .with_lexical_reply(Ok(topics.to_string()));
+    let output = evaluate_language_model(&model, &prepared, &|| false)
+        .await
+        .unwrap();
+    let lexical = output.lexical.unwrap().unwrap();
+    assert_eq!(lexical.topics.len(), 1);
+    assert_eq!(lexical.topics[0].key, "chart_subject");
+    assert_eq!(lexical.topics[0].label_zh, "图表主题词");
+    let requests = model.lexical_requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].messages[0]
+        .content
+        .contains("synonyms (4–8 items)"));
+    assert!(requests[0].messages[0]
+        .content
+        .contains("upgrades (3–6 items)"));
+    let user = &requests[0].messages[1].content;
+    assert!(user.contains("Chart facts:\nCar use rose to 50%."));
+    assert!(user.contains("Already covered by host: "));
+    assert!(!user.contains("Theme keys:"));
+    let candidates = user
+        .lines()
+        .find(|line| line.starts_with("Candidates: "))
+        .unwrap();
+    assert!(candidates.split(',').count() <= 30);
+}
+
+#[tokio::test]
+async fn successful_lexical_analysis_survives_a_total_scoring_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(
+        dir.path().join("scores.db"),
+    ))
+    .unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let prepared = prepare_lexical_attempt(&conn, &long_essay().essay);
+    let model = ScriptedModel::new(vec![Ok("bad score".into()), Ok("bad score".into())]);
+    let result = evaluate_language_model(&model, &prepared, &|| false).await;
+    let failure = match result {
+        Err(failure) => failure,
+        Ok(_) => panic!("both scores failed"),
+    };
+    assert!(failure.lexical.as_ref().unwrap().is_ok());
+    let result = ielts_db::finish_evaluation(
+        &conn,
+        &prepared,
+        Err(failure.score),
+        None,
+        None,
+        None,
+        failure.lexical,
+    )
+    .unwrap();
+    assert_eq!(result.evaluation.status, EvaluationStatus::Failed);
+    assert!(result.evaluation.score.is_none());
+    assert!(result.evaluation.lexical.is_some());
+    assert_eq!(model.requests.lock().unwrap().len(), 2);
+    assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn failed_scoring_keeps_its_primary_error_and_lexical_degradation() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(
+        dir.path().join("both-failed.db"),
+    ))
+    .unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let prepared = prepare_lexical_attempt(&conn, &long_essay().essay);
+    let model = ScriptedModel::new(vec![
+        Err(ModelError::new("score unavailable", true)),
+        Err(ModelError::new("score unavailable", true)),
+    ])
+    .with_lexical_reply(Err(ModelError::new("lexical unavailable", true)));
+    let provider = evaluate_language_model(&model, &prepared, &|| false).await;
+    let failure = provider.unwrap_err();
+    ielts_db::finish_evaluation(
+        &conn,
+        &prepared,
+        Err(failure.score),
+        None,
+        None,
+        None,
+        failure.lexical,
+    )
+    .unwrap();
+
+    let evaluation = ielts_db::load_evaluation_for_attempt(&conn, "lexical-attempt")
+        .unwrap()
+        .unwrap();
+    assert_eq!(evaluation.status, EvaluationStatus::Failed);
+    assert_eq!(evaluation.error.unwrap().message, "score unavailable");
+    assert!(evaluation.lexical.is_none());
+    let degradation = evaluation.degradation.unwrap();
+    assert_eq!(degradation.missing, ["lexical"]);
+    assert_eq!(degradation.reason, "lexical unavailable");
+    let stored: String = conn
+        .query_row(
+            "SELECT degradation_json FROM writing_evaluations WHERE id = ?1",
+            [&prepared.evaluation_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<ielts_domain::dto::EvaluationDegradation>(&stored).unwrap(),
+        degradation
+    );
+    assert_eq!(model.requests.lock().unwrap().len(), 2);
+    assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn upgrade_sentence_preserves_soft_wraps_abbreviations_and_repeated_source_offsets() {
+    let dictionary = fake_dictionary();
+    let mut prepared = long_essay();
+    let previous = "😀 前段 without punctuation\r\n \t\r\n  ";
+    let sentence = "Mr. J. Chen studies U.S. public\ntransport and good, good buses.";
+    prepared.essay = format!("{previous}{sentence} A separate sentence follows.");
+    let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(lexical_json!({
+        "synonyms": [],
+        "upgrades": [lexical_upgrade("good", 2, "effective")],
+        "topics": [],
+    })
+    .to_string()));
+    let lexical = writing_lexical::analyze(
+        &model,
+        &prepared,
+        Some(&dictionary),
+        &LexicalContext::default(),
+        &|| false,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let card = &lexical.upgrades[0];
+    assert_eq!(card.sentence, sentence);
+    let origin = previous.encode_utf16().count() as u32;
+    assert_eq!(card.sentence_start, Some(origin));
+    let repeated = sentence.rfind("good").unwrap();
+    assert_eq!(
+        card.start,
+        origin + sentence[..repeated].encode_utf16().count() as u32
+    );
+    assert_eq!(card.end, card.start + 4);
+}
+
+#[tokio::test]
+async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() {
+    let dictionary = fake_dictionary();
+    for (task, synonyms, upgrades) in [
+        (WritingTaskType::Task1, 8, 6),
+        (WritingTaskType::Task2, 10, 8),
+    ] {
+        let mut prepared = long_essay();
+        prepared.task_type = Some(task);
+        prepared.essay = "good ".repeat(32);
+        let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(lexical_json!({
+            "synonyms": (1..=12).map(|occurrence| lexical_synonym("good", occurrence)).collect::<Vec<_>>(),
+            "upgrades": (13..=24).map(|occurrence| lexical_upgrade("good", occurrence, "effective")).collect::<Vec<_>>(),
+            "topics": [],
+        }).to_string()));
+        let lexical = writing_lexical::analyze(
+            &model,
+            &prepared,
+            Some(&dictionary),
+            &LexicalContext::default(),
+            &|| false,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(lexical.synonyms.len(), synonyms);
+        assert_eq!(lexical.upgrades.len(), upgrades);
+    }
+
+    let mut prepared = long_essay();
+    prepared.essay = "A frundle and quarn make splendorous davryn.".into();
+    let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(lexical_json!({
+        "upgrades": [lexical_upgrade("frundle", 1, "effective"), lexical_upgrade("quarn", 1, "effective")],
+        "synonyms": [lexical_synonym("splendorous", 1), lexical_synonym("davryn", 1)],
+        "topics": [],
+    }).to_string()));
+    let lexical = writing_lexical::analyze(
+        &model,
+        &prepared,
+        Some(&dictionary),
+        &LexicalContext::default(),
+        &|| false,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(lexical.upgrades.len(), 2);
+    assert_eq!(lexical.synonyms.len(), 1);
+    assert_eq!(lexical.synonyms[0].term, "splendorous");
+}

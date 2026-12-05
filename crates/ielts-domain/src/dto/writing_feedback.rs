@@ -180,6 +180,7 @@ pub struct SynonymEntry {
 }
 
 /// An upgrade suggestion at the half-open UTF-16 range `start..end`.
+/// When present, `sentence_start` is the sentence's UTF-16 offset in the essay.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -193,6 +194,9 @@ pub struct UpgradeEntry {
     pub end: u32,
     pub target: String,
     pub sentence: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub sentence_start: Option<u32>,
     pub example: String,
     pub reason: String,
     pub collocations: Vec<String>,

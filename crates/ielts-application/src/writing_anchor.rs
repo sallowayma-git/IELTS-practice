@@ -47,6 +47,20 @@ pub(super) fn equivalent(left: &str, right: &str) -> bool {
     left[trimmed_range(&left)] == right[trimmed_range(&right)]
 }
 
+pub(super) fn occurrence_for(essay: &str, quote: &str, utf16_start: u32) -> Option<usize> {
+    let quote = NormalizedText::new(quote);
+    let needle = &quote.text[trimmed_range(&quote.text)];
+    if needle.is_empty() {
+        return None;
+    }
+    let essay = NormalizedText::new(essay);
+    let range = trimmed_range(&essay.text);
+    essay.text[range.clone()]
+        .match_indices(needle)
+        .position(|(start, _)| essay.utf16_offsets[range.start + start] == utf16_start as usize)
+        .map(|index| index + 1)
+}
+
 fn find_case_insensitive(haystack: &str, needle: &str, index: usize) -> Option<Range<usize>> {
     let pattern = RegexBuilder::new(&regex::escape(needle))
         .case_insensitive(true)
