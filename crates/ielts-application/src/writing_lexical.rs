@@ -408,12 +408,29 @@ fn parse(
             .filter(|item| available.claim((item.start, item.end)))
             .take(remaining),
     );
-    Ok(WritingLexicalV1 {
+    let lexical = WritingLexicalV1 {
         synonyms,
         upgrades,
         topics,
         source: LexicalSource::Ai,
-    })
+    };
+    require_model_contribution(&lexical)?;
+    Ok(lexical)
+}
+
+pub(super) fn require_model_contribution(lexical: &WritingLexicalV1) -> Result<(), ProviderError> {
+    if lexical.source == LexicalSource::BankOnly
+        || !lexical.upgrades.is_empty()
+        || lexical.synonyms.iter().any(|card| card.origin == Some(ChunkOrigin::Ai))
+        || lexical.topics.iter().flat_map(|group| &group.chunks).any(|chunk| chunk.origin == ChunkOrigin::Ai)
+    {
+        Ok(())
+    } else {
+        Err(ProviderError {
+            message: "词汇分析未生成可用的学习条目。".into(),
+            retryable: true,
+        })
+    }
 }
 
 struct AnnotationBudget {
@@ -453,7 +470,7 @@ fn synonym(
     let (start, end) = writing_anchor::locate(essay, &draft.term, draft.occurrence.unwrap_or(1))?;
     let term = String::from_utf16(&utf16[start as usize..end as usize]).ok()?;
     let alternatives = distinct_terms(draft.alternatives, &term, 4);
-    if alternatives.is_empty() {
+    if alternatives.len() < 3 {
         return None;
     }
     let lookup = if draft.gloss.trim().is_empty() {

@@ -58,15 +58,25 @@ def summarize_timing(timing):
         else None
     )
     counts = {phase: len(rows) for phase, rows in phases.items()}
+    successes = {phase: sum(row.get("success") is True for row in rows) for phase, rows in phases.items()}
+    phase_responses_succeeded = all(successes.values())
+    auth_rejected = timing.get("accessRejected")
     checks = {
         "callBudget": 2 <= counts["score"] <= 3 and counts["review"] == counts["lexical"] == 1
         and len(calls) == sum(counts.values()),
         "scoreLexicalOverlap": any(overlap(sample, lexical) for sample in windows("score") for lexical in windows("lexical")),
         "chartPromptMatches": timing.get("chartPromptMatches") is True,
-        "providerAccess": timing.get("accessRejected") is False,
+        "providerAccess": phase_responses_succeeded and auth_rejected is False,
+        "phaseResponsesSucceeded": phase_responses_succeeded,
         "annotationLocalizationAtLeast90Percent": rate is not None and rate >= 0.9,
     }
-    return {"checks": checks, "counts": counts, "reviewAnchors": {"located": located, "suggested": suggested, "rate": rate}}
+    return {
+        "checks": checks,
+        "counts": counts,
+        "successfulResponsesByPhase": successes,
+        "providerAuthRejected": auth_rejected,
+        "reviewAnchors": {"located": located, "suggested": suggested, "rate": rate},
+    }
 
 
 def summarize_result(fixture, raw):

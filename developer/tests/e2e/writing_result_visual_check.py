@@ -41,7 +41,7 @@ TRACE_MOCK = """
 (() => {
   const traced = new Set([
     'get_history_detail', 'writing_get_evaluation', 'writing_start_evaluation',
-    'writing_generate_lexical', 'vocab_upsert'
+    'writing_generate_lexical', 'vocab_upsert', 'vocab_list'
   ]);
   const damage = new URLSearchParams(location.search).get('invalidWritingMark') === '1';
   let installed;
@@ -470,6 +470,44 @@ def check_saved_vocabulary_after_reopen(page, attempt):
     print("PASS saved vocabulary persists after reopening")
 
 
+
+def check_vocabulary_library(page, attempt):
+    saved = {
+        call["args"]["cmd"]["term"]: call["args"]["cmd"]["tags"]
+        for call in vocabulary_commands(page)
+    }
+    assert saved
+    trace_count = page.evaluate("() => window.__writingVisualTrace.length")
+    page.evaluate("() => { location.hash = '/vocabulary'; }")
+    expect(page.get_by_role("heading", name="生词本", exact=True)).to_be_visible()
+    page.wait_for_function(
+        """({ offset, terms }) => window.__writingVisualTrace.slice(offset).some(({ command, response }) =>
+            command === 'vocab_list' && response.ok && terms.every(term => response.data.some(item => item.term === term)))""",
+        arg={"offset": trace_count, "terms": list(saved)},
+    )
+    rows = page.evaluate(
+        """offset => window.__writingVisualTrace.slice(offset)
+            .filter(({ command, response }) => command === 'vocab_list' && response.ok)
+            .flatMap(({ response }) => response.data)""",
+        trace_count,
+    )
+    for term, tags in saved.items():
+        record = next(item for item in rows if item["term"] == term)
+        assert set(tags) <= set(record["tags"]) and "writing" in record["tags"], record
+        assert record["sourceAttemptId"] == attempt, record
+
+    page.get_by_role("button", name="设置", exact=True).click()
+    page.get_by_role("button", name="查看词表", exact=True).click()
+    page.get_by_role("combobox", name="选择词书").select_option("all")
+    search = page.get_by_role("searchbox", name="搜索单词或释义")
+    for term in saved:
+        search.fill(term)
+        word = page.locator("[data-vocab-row]").get_by_text(term, exact=True)
+        expect(word).to_be_visible()
+    page.evaluate("attempt => { location.hash = '/result/' + attempt; }", attempt)
+    expect(page.locator(SCORE).first.get_by_text("TR", exact=True)).to_be_visible()
+    print(f"PASS vocabulary library displays {len(saved)} saved Writing entries")
+
 def run_matrix(browser, url, reports, report):
     for scenario, attempt, task1, facts in SCENARIOS:
         for width, height in VIEWPORTS:
@@ -486,6 +524,7 @@ def run_matrix(browser, url, reports, report):
                 if width == 1440 and not task1:
                     check_vocabulary(page, attempt, detail)
                     check_saved_vocabulary_after_reopen(page, attempt)
+                    check_vocabulary_library(page, attempt)
                     page.get_by_role("tab", name=re.compile("批改")).click()
                 check_annotation_link(page)
                 reset_screenshot_scroll(page)

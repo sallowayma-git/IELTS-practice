@@ -38,7 +38,11 @@ async fn lexical_regeneration_calls_only_vocabulary_and_keeps_cached_content_aft
     .await
     .unwrap();
     assert_eq!(bank.source, ielts_domain::dto::LexicalSource::BankOnly);
-    let model = ScriptedModel::new(vec![]);
+    let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(lexical_json!({
+        "synonyms": [lexical_synonym("good", 1)],
+        "upgrades": [],
+        "topics": []
+    }).to_string()));
     let lexical = WritingEvaluationService::generate_lexical(
         &replacement,
         EvaluationBackend::Language(model.clone()),
@@ -65,8 +69,8 @@ async fn lexical_regeneration_calls_only_vocabulary_and_keeps_cached_content_aft
     else {
         panic!("force must bypass the cache")
     };
-    let failure = ScriptedModel::new(vec![])
-        .with_lexical_reply(Err(ModelError::new("provider unavailable", true)));
+    assert_eq!(lexical.synonyms[0].term, "good");
+    let failure = ScriptedModel::new(vec![]).with_lexical_reply(Ok(empty_lexical_reply()));
     let error = WritingEvaluationService::generate_lexical(
         &forced,
         EvaluationBackend::Language(failure.clone()),
@@ -75,6 +79,7 @@ async fn lexical_regeneration_calls_only_vocabulary_and_keeps_cached_content_aft
     .await
     .unwrap_err();
     assert_eq!(error.code, "writing.lexical_failed");
+    assert!(error.retryable);
     assert_eq!(failure.lexical_requests.lock().unwrap().len(), 1);
     assert!(failure.requests.lock().unwrap().is_empty());
 
