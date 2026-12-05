@@ -1,6 +1,6 @@
 use ielts_db::{
     BundledDictionary, DeterministicProvider, EvaluationHandle, EvaluationRunResult, PreparedEvaluation,
-    ProviderError, StartEvaluationCommand, WritingProvider,
+    PreparedLexicalReplacement, ProviderError, StartEvaluationCommand, WritingProvider,
 };
 use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{
@@ -287,6 +287,42 @@ struct EssayFacts {
 pub struct WritingEvaluationService;
 
 impl WritingEvaluationService {
+    /// Run just the vocabulary pipeline using the inputs of a retained result.
+    pub async fn generate_lexical<M: LanguageModel>(
+        prepared: &PreparedLexicalReplacement,
+        backend: EvaluationBackend<M>,
+        dictionary: Option<&BundledDictionary>,
+    ) -> Result<WritingLexicalV1, ApplicationError> {
+        let mut lexical = match backend {
+            EvaluationBackend::Deterministic => {
+                writing_lexical::run_bank_only(prepared, dictionary)
+            }
+            EvaluationBackend::Language(model) => {
+                writing_lexical::analyze(&model, prepared, dictionary, &|| false)
+                    .await
+                    .ok_or_else(|| {
+                        ApplicationError::new(
+                            "writing.lexical_failed",
+                            "Vocabulary analysis did not run.",
+                            true,
+                        )
+                    })?
+                    .map_err(|error| {
+                        ApplicationError::new("writing.lexical_failed", error.message, error.retryable)
+                    })?
+            }
+            EvaluationBackend::Unavailable(error) => {
+                return Err(ApplicationError::new(
+                    "writing.lexical_failed", error.message, error.retryable,
+                ));
+            }
+        };
+        if let Some(feedback) = &prepared.feedback {
+            writing_lexical::remove_error_overlaps(&mut lexical, feedback);
+        }
+        Ok(lexical)
+    }
+
     pub fn start<S: WritingEvaluationStore, E: EventSink + ?Sized>(
         store: &S,
         command: &StartEvaluationCommand,
@@ -1827,6 +1863,7 @@ mod tests {
     include!("../../../developer/tests/rust/writing_task1_chart_evaluation.rs");
     include!("../../../developer/tests/rust/writing_review_v2.rs");
     include!("../../../developer/tests/rust/writing_lexical_eval.rs");
+    include!("../../../developer/tests/rust/writing_lexical_replace_app.rs");
 
     #[tokio::test]
     async fn disagreement_buys_a_third_sample() {

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-use ielts_db::{BundledDictionary, PreparedEvaluation, ProviderError};
+use ielts_db::{BundledDictionary, PreparedEvaluation, PreparedLexicalReplacement, ProviderError};
 use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{
     AnnotationPolarity, ChunkOrigin, IssueSeverity, LexicalSource, SynonymEntry, TopicChunk,
@@ -94,19 +94,52 @@ pub(super) fn system_prompt(task_type: Option<WritingTaskType>) -> &'static str 
     }
 }
 
-pub(super) async fn analyze<M: LanguageModel>(
+pub(super) struct LexicalInput<'a> {
+    essay: &'a str,
+    prompt: Option<&'a str>,
+    chart_facts: Option<&'a str>,
+    topic_category: Option<&'a str>,
+    task_type: Option<WritingTaskType>,
+}
+
+impl<'a> From<&'a PreparedEvaluation> for LexicalInput<'a> {
+    fn from(input: &'a PreparedEvaluation) -> Self {
+        Self {
+            essay: &input.essay,
+            prompt: input.prompt.as_deref(),
+            chart_facts: input.chart_facts.as_deref(),
+            topic_category: input.topic_category.as_deref(),
+            task_type: input.task_type,
+        }
+    }
+}
+
+impl<'a> From<&'a PreparedLexicalReplacement> for LexicalInput<'a> {
+    fn from(input: &'a PreparedLexicalReplacement) -> Self {
+        Self {
+            essay: &input.essay,
+            prompt: input.prompt.as_deref(),
+            chart_facts: input.chart_facts.as_deref(),
+            topic_category: input.topic_category.as_deref(),
+            task_type: input.task_type,
+        }
+    }
+}
+
+pub(super) async fn analyze<'a, M: LanguageModel>(
     model: &M,
-    prepared: &PreparedEvaluation,
+    prepared: impl Into<LexicalInput<'a>>,
     dictionary: Option<&BundledDictionary>,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<Result<WritingLexicalV1, ProviderError>> {
     if cancelled() {
         return None;
     }
-    let candidates = select_candidates(&prepared.essay, dictionary);
+    let prepared = prepared.into();
+    let candidates = select_candidates(prepared.essay, dictionary);
     let system = system_prompt(prepared.task_type);
-    let task1 = task1_bank(prepared, dictionary);
-    let message = lexical_user_message(prepared, &candidates, task1.as_ref());
+    let task1 = task1_bank(&prepared, dictionary);
+    let message = lexical_user_message(&prepared, &candidates, task1.as_ref());
     if cancelled() {
         return None;
     }
@@ -124,29 +157,30 @@ pub(super) async fn analyze<M: LanguageModel>(
     Some(
         response
             .map_err(ProviderError::from)
-            .and_then(|reply| parse(&reply.content, prepared, dictionary, &candidates, task1)),
+            .and_then(|reply| parse(&reply.content, &prepared, dictionary, &candidates, task1)),
     )
 }
 
 fn task1_bank(
-    prepared: &PreparedEvaluation,
+    prepared: &LexicalInput<'_>,
     dictionary: Option<&BundledDictionary>,
 ) -> Option<Task1Language> {
     (prepared.task_type == Some(WritingTaskType::Task1)).then(|| {
         writing_task1_bank::select(
-            &prepared.essay,
-            prepared.prompt.as_deref(),
-            prepared.chart_facts.as_deref(),
+            prepared.essay,
+            prepared.prompt,
+            prepared.chart_facts,
             dictionary,
         )
     })
 }
 
-pub(super) fn run_bank_only(
-    prepared: &PreparedEvaluation,
+pub(super) fn run_bank_only<'a>(
+    prepared: impl Into<LexicalInput<'a>>,
     dictionary: Option<&BundledDictionary>,
 ) -> WritingLexicalV1 {
-    match task1_bank(prepared, dictionary) {
+    let prepared = prepared.into();
+    match task1_bank(&prepared, dictionary) {
         Some(bank) => WritingLexicalV1 {
             synonyms: bank.synonyms,
             upgrades: Vec::new(),
@@ -154,15 +188,15 @@ pub(super) fn run_bank_only(
             source: LexicalSource::BankOnly,
         },
         None => writing_topic_bank::run_bank_only(
-            &prepared.essay,
-            prepared.topic_category.as_deref(),
+            prepared.essay,
+            prepared.topic_category,
             dictionary,
         ),
     }
 }
 
 fn lexical_user_message(
-    prepared: &PreparedEvaluation,
+    prepared: &LexicalInput<'_>,
     candidates: &[Candidate],
     task1: Option<&Task1Language>,
 ) -> String {
@@ -175,11 +209,11 @@ fn lexical_user_message(
         .join(", ");
     let mut message = format!(
         "Task type: {task_label}\nTask prompt: {}\nEssay:\n{}\nCandidates: {candidate_text}",
-        prepared.prompt.as_deref().unwrap_or("not provided"),
+        prepared.prompt.unwrap_or("not provided"),
         prepared.essay
     );
     if is_task1 {
-        if let Some(facts) = prepared.chart_facts.as_deref() {
+        if let Some(facts) = prepared.chart_facts {
             message.push_str("\nChart facts:\n");
             message.push_str(facts);
         }
@@ -318,7 +352,7 @@ struct TopicDraft {
 
 fn parse(
     content: &str,
-    prepared: &PreparedEvaluation,
+    prepared: &LexicalInput<'_>,
     dictionary: Option<&BundledDictionary>,
     candidates: &[Candidate],
     task1: Option<Task1Language>,
@@ -328,7 +362,7 @@ fn parse(
             message: format!("AI vocabulary analysis JSON invalid: {error}"),
             retryable: true,
         })?;
-    let essay = &prepared.essay;
+    let essay = prepared.essay;
     let utf16: Vec<_> = essay.encode_utf16().collect();
     let mut available = AnnotationBudget::new(candidates);
     let (synonym_limit, upgrade_limit) = match prepared.task_type {
@@ -563,7 +597,7 @@ fn normalize_term(text: &str) -> String {
 
 fn topics(
     drafts: Vec<Value>,
-    prepared: &PreparedEvaluation,
+    prepared: &LexicalInput<'_>,
     dictionary: Option<&BundledDictionary>,
 ) -> Vec<TopicGroup> {
     let drafts = drafts
@@ -579,8 +613,8 @@ fn topics(
                 })
                 .collect();
             bank.groups(
-                &prepared.essay,
-                prepared.topic_category.as_deref(),
+                prepared.essay,
+                prepared.topic_category,
                 dictionary,
                 ai_topics,
             )
