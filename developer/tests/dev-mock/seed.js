@@ -811,6 +811,13 @@ export function createSeedState(now = Date.now(), { jiufenCatalogDemo = false } 
     settings: buildSettings(now),
     soul: buildSoulSeed(now),
     aiConfigs: buildAiConfigs(),
+    subscriptions: {
+      accounts: [],
+      tickets: {},
+      riskConfirmed: false,
+      seeded: false,
+      scenario: new URLSearchParams(globalThis.location?.search).get('mockSubscription')
+    },
     secretRefs: [{ name: 'ai.deepseek.api_key', refId: 'secret-ref-1', updatedAt: new Date(now - 3 * DAY_MS).toISOString() }],
     backups: buildBackups(now),
     notebook: buildNotebookSeed(now),

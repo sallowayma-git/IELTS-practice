@@ -307,7 +307,7 @@ pub async fn ai_test_provider(
     Ok(test_runtime(runtime).await)
 }
 
-pub(super) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProviderTestResult> {
+pub(crate) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProviderTestResult> {
     let response = runtime
         .complete(CompletionRequest {
             messages: vec![

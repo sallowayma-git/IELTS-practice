@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Capture subscription UX states against the in-page mock on a loopback Vite server."""
+
+import argparse
+from pathlib import Path
+import subprocess
+import time
+from urllib.parse import urlencode, urlparse
+
+from packaged_tauri_flow import Driver, pick_ports
+from webdriver_select import select_native_driver
+
+REPORT_DIR = Path(__file__).resolve().parent / "reports" / "subscription"
+
+
+def wait(driver, script, args=(), timeout=18):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = driver.script(script, list(args))
+        if result:
+            return result
+        time.sleep(0.1)
+    raise RuntimeError(f"Subscription UI did not reach expected state: {args or script}")
+
+
+def click(driver, label, inside_dialog=True):
+    return wait(driver, """
+        const root = arguments[1] ? document.querySelector('dialog[open]') : document;
+        const control = [...(root?.querySelectorAll('button, a') ?? [])].find(element =>
+          element.textContent.trim() === arguments[0] && !element.disabled && element.getClientRects().length);
+        if (!control) return false;
+        control.click();
+        return true;
+    """, (label, inside_dialog))
+
+
+def dialog_has(driver, label):
+    return wait(driver, "return document.querySelector('dialog[open]')?.innerText.includes(arguments[0]);", (label,))
+
+
+def open_settings(driver, origin, scenario=None):
+    search = "?" + urlencode({"mockSubscription": scenario}) if scenario else ""
+    driver.url(f"{origin}/{search}#/settings")
+    click(driver, "供应商登录", inside_dialog=False)
+    dialog_has(driver, "ChatGPT（Codex 订阅）")
+
+
+def consent(driver):
+    click(driver, "登录")
+    dialog_has(driver, "账号可能被限制")
+    click(driver, "接受风险并继续")
+
+
+def capture(driver, name):
+    path = REPORT_DIR / f"{name}.png"
+    driver.screenshot(path)
+    print(path)
+
+
+def verify_api_key_recovery(driver):
+    click(driver, "改用 API Key 配置 →")
+    wait(driver, """
+        return !document.querySelector('dialog[open]') &&
+          [...document.querySelectorAll('h3')].some(h => h.textContent.trim() === '新建配置' && h.getClientRects().length);
+    """)
+
+
+def verify(driver, origin):
+    open_settings(driver, origin, "slow")
+    capture(driver, "provider-list")
+    click(driver, "登录")
+    dialog_has(driver, "账号可能被限制")
+    capture(driver, "risk-confirmation")
+    click(driver, "接受风险并继续")
+    click(driver, "浏览器登录")
+    dialog_has(driver, "已在浏览器打开登录页")
+    capture(driver, "browser-login")
+    click(driver, "取消登录")
+
+    open_settings(driver, origin, "paste")
+    consent(driver)
+    click(driver, "浏览器登录")
+    dialog_has(driver, "粘贴回调地址")
+    capture(driver, "pasted-callback")
+    wait(driver, """
+        const input = document.querySelector('dialog[open] input');
+        if (!input) return false;
+        input.value = 'http://localhost:1455/auth/callback?code=mock&state=mock';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+    """)
+    click(driver, "提交回调")
+    dialog_has(driver, "learner@example.test")
+    capture(driver, "signed-in-account")
+    click(driver, "选择模型")
+    dialog_has(driver, "刷新模型列表")
+    click(driver, "保存模型")
+    click(driver, "设为默认")
+    click(driver, "测试")
+    dialog_has(driver, "连接测试通过")
+
+    open_settings(driver, origin, "slow")
+    consent(driver)
+    click(driver, "设备码登录")
+    dialog_has(driver, "DEMO-7419")
+    capture(driver, "device-code")
+    click(driver, "取消登录")
+
+    errors = (
+        ("needs_relogin", "订阅需要重新登录"),
+        ("quota_exhausted", "ChatGPT 额度已用完"),
+        ("backend_rejected", "订阅后端拒绝了请求"),
+    )
+    for mode, message in errors:
+        open_settings(driver, origin, mode)
+        click(driver, "测试")
+        dialog_has(driver, message)
+        capture(driver, mode)
+        verify_api_key_recovery(driver)
+
+    open_settings(driver, origin, "login_failed")
+    consent(driver)
+    click(driver, "浏览器登录")
+    dialog_has(driver, "授权服务器拒绝了登录请求")
+    capture(driver, "login_failed")
+    verify_api_key_recovery(driver)
+    driver.script("location.hash = '#/history'; return location.hash;")
+    wait(driver, "return !!document.querySelector('.history-page')?.getClientRects().length;")
+    print("Subscription mock UI checks passed")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", default="http://127.0.0.1:4318")
+    args = parser.parse_args()
+    target = urlparse(args.url)
+    if target.scheme != "http" or target.hostname not in {"127.0.0.1", "localhost"}:
+        parser.error("the mock UI must be served on a loopback HTTP address")
+    driver_path = select_native_driver().path
+    port, _ = pick_ports(None)
+    driver = Driver(f"http://127.0.0.1:{port}")
+    process = subprocess.Popen([driver_path, f"--port={port}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                driver.call("GET", "/status", timeout_seconds=1)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.1)
+        result = driver.call("POST", "/session", {"capabilities": {"alwaysMatch": {
+            "browserName": "MicrosoftEdge",
+            "ms:edgeOptions": {"args": ["--headless=new", "--window-size=1440,1024", "--no-first-run", "--disable-background-networking"]},
+        }}})
+        driver.sid = result["value"]["sessionId"]
+        verify(driver, args.url.rstrip("/"))
+    finally:
+        driver.close()
+        process.terminate()
+        process.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    main()

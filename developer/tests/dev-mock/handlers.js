@@ -34,6 +34,42 @@ function bare(payload) {
 
 const clone = (value) => JSON.parse(JSON.stringify(value ?? null))
 const idFrom = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+const SUBSCRIPTION_PLUGIN = {
+  id: 'codex', display_name: 'ChatGPT（Codex 订阅）', protocol: 'responses',
+  login_methods: ['browser', 'device_code'], experimental: true
+}
+
+function subscriptionFailure(code, message) {
+  const error = fail("ai.subscription." + code, message + "。可以在 设置 → API 配置 中改用 API Key")
+  error.envelope.context = { suggest_api_key: true }
+  return error
+}
+
+function mockSubscriptionAccount(state, status = 'active') {
+  const previous = state.subscriptions.accounts[0]
+  if (previous) return previous
+  const id = idFrom('sub')
+  const account = {
+    id, plugin_id: SUBSCRIPTION_PLUGIN.id, email: 'learner@example.test', plan: 'plus',
+    status, quota_exhausted: state.subscriptions.scenario === 'quota_exhausted'
+  }
+  state.subscriptions.accounts.push(account)
+  state.aiConfigs.push({
+    id, configName: SUBSCRIPTION_PLUGIN.display_name, provider: SUBSCRIPTION_PLUGIN.id,
+    protocol: 'responses', credential: { kind: 'subscription', pluginId: SUBSCRIPTION_PLUGIN.id, accountId: id },
+    baseUrl: 'https://chatgpt.com/backend-api/codex', defaultModel: 'gpt-5.4',
+    isDefault: false, isEnabled: true, hasSecret: true
+  })
+  return account
+}
+
+function mockLogin(store, ticket) {
+  const login = ownOf(store.tickets, ticket)
+  if (!login) throw subscriptionFailure('login_failed', '登录已失效，请重试')
+  return login
+}
+
 const dateOf = (iso) => String(iso || '').slice(0, 10)
 
 /** Lowercase trimmed comparison for reading answers; both sides are strings. */
@@ -982,6 +1018,83 @@ export function createHandlers(state, host) {
       return clone(state.aiConfigs.find((row) => row.id === id) || null)
     },
     ai_test_provider: ({ configId }) => ({ ok: true, configId, latencyMs: 420, message: 'dev-mock: provider reachable' }),
+
+    ai_sub_list_plugins: () => [{ ...SUBSCRIPTION_PLUGIN, risk_confirmed: state.subscriptions.riskConfirmed }],
+    ai_sub_begin_login: ({ pluginId, method, riskConfirmed }) => {
+      const store = state.subscriptions
+      if (pluginId !== SUBSCRIPTION_PLUGIN.id || (!store.riskConfirmed && !riskConfirmed)) {
+        throw subscriptionFailure('login_failed', '请先确认实验性登录的风险')
+      }
+      store.riskConfirmed = true
+      const device = method === 'device_code'
+      const ticket = {
+        id: idFrom('mock-login'),
+        url: device ? 'https://auth.openai.com/codex/device' : 'https://auth.openai.com/oauth/authorize?mock=1',
+        user_code: device ? 'DEMO-7419' : null,
+        callback_blocked: !device && store.scenario === 'paste' ? 'busy' : null,
+        expires_at: Math.floor(Date.now() / 1000) + (device ? 900 : 600),
+      }
+      store.tickets[ticket.id] = { ticket, status: 'waiting', polls: 0 }
+      return clone(ticket)
+    },
+    ai_sub_login_status: ({ ticket, openVerification }) => {
+      const store = state.subscriptions
+      const login = mockLogin(store, ticket)
+      if (login.status === 'waiting' && !openVerification && !login.ticket.callback_blocked) {
+        login.polls += 1
+        if (login.polls >= (store.scenario === 'slow' ? 40 : 3)) {
+          login.status = store.scenario === 'login_failed' ? 'failed' : 'done'
+        }
+      }
+      const result = { status: login.status }
+      if (login.status === 'done') result.account = mockSubscriptionAccount(state)
+      if (login.status === 'failed') result.error = subscriptionFailure('login_failed', '授权服务器拒绝了登录请求').envelope
+      return clone(result)
+    },
+    ai_sub_submit_callback: ({ ticket, url }) => {
+      const login = mockLogin(state.subscriptions, ticket)
+      if (!String(url).startsWith('http://localhost:1455/auth/callback?')) {
+        throw subscriptionFailure('login_failed', '回调地址无效')
+      }
+      login.status = 'done'
+      return null
+    },
+    ai_sub_cancel_login: ({ ticket }) => {
+      const login = ownOf(state.subscriptions.tickets, ticket)
+      if (login?.status === 'waiting') login.status = 'canceled'
+      return null
+    },
+    ai_sub_list_accounts: () => {
+      const store = state.subscriptions
+      if (!store.seeded && ['needs_relogin', 'quota_exhausted', 'backend_rejected'].includes(store.scenario)) {
+        mockSubscriptionAccount(state, store.scenario === 'needs_relogin' ? 'needs_relogin' : 'active')
+      }
+      store.seeded = true
+      return clone(store.accounts)
+    },
+    ai_sub_remove_account: ({ accountId }) => {
+      state.subscriptions.accounts = state.subscriptions.accounts.filter((account) => account.id !== accountId)
+      state.aiConfigs = state.aiConfigs.filter((config) => config.id !== accountId)
+      return true
+    },
+    ai_sub_list_models: ({ accountId }) => {
+      if (!state.subscriptions.accounts.some((account) => account.id === accountId)) {
+        throw subscriptionFailure('needs_relogin', '订阅账号不可用，请重新登录')
+      }
+      return [
+        { id: 'gpt-5.4', display_name: 'GPT-5.4', context_window: 272000 },
+        { id: 'gpt-5.3-codex', display_name: 'GPT-5.3-Codex', context_window: 272000 },
+      ]
+    },
+    ai_sub_test: ({ accountId }) => {
+      const store = state.subscriptions
+      if (!store.accounts.some((account) => account.id === accountId) || store.scenario === 'needs_relogin') {
+        throw subscriptionFailure('needs_relogin', '订阅需要重新登录')
+      }
+      if (store.scenario === 'quota_exhausted') throw subscriptionFailure('quota_exhausted', 'ChatGPT 额度已用完，约 2 分钟后重置')
+      if (store.scenario === 'backend_rejected') throw subscriptionFailure('backend_rejected', '订阅后端拒绝了请求')
+      return { provider: SUBSCRIPTION_PLUGIN.id, model: 'gpt-5.4', reachable: true, authenticated: true, latencyMs: 42 }
+    },
     create_backup: ({ appVersion }) => {
       const createdAt = new Date().toISOString()
       const name = `ielts-backup-${createdAt.slice(0, 10)}.zip`

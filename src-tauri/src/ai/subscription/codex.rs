@@ -199,7 +199,13 @@ impl SubscriptionPlugin for CodexPlugin {
             {
                 UpstreamError::UseJsonInstruction
             }
-            429 => quota_error(body).unwrap_or(UpstreamError::Retry),
+            429 => {
+                let classification = quota_error(body).unwrap_or(UpstreamError::Retry);
+                if let UpstreamError::QuotaExhausted { resets_at, .. } = &classification {
+                    self.store.mark_quota(&request.account.id, *resets_at);
+                }
+                classification
+            }
             500..=599 => UpstreamError::Retry,
             404 => UpstreamError::Rejected(failure(
                 "ai.subscription.backend_rejected",

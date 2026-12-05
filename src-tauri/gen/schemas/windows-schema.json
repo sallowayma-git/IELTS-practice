@@ -663,6 +663,60 @@
           "markdownDescription": "Enables the ai_set_default_config command without any pre-configured scope."
         },
         {
+          "description": "Enables the ai_sub_begin_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-begin-login",
+          "markdownDescription": "Enables the ai_sub_begin_login command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_cancel_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-cancel-login",
+          "markdownDescription": "Enables the ai_sub_cancel_login command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_list_accounts command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-list-accounts",
+          "markdownDescription": "Enables the ai_sub_list_accounts command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_list_models command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-list-models",
+          "markdownDescription": "Enables the ai_sub_list_models command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_list_plugins command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-list-plugins",
+          "markdownDescription": "Enables the ai_sub_list_plugins command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_login_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-login-status",
+          "markdownDescription": "Enables the ai_sub_login_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_remove_account command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-remove-account",
+          "markdownDescription": "Enables the ai_sub_remove_account command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_submit_callback command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-submit-callback",
+          "markdownDescription": "Enables the ai_sub_submit_callback command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_sub_test command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-sub-test",
+          "markdownDescription": "Enables the ai_sub_test command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ai_test_provider command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ai-test-provider",
@@ -2197,6 +2251,60 @@
           "type": "string",
           "const": "deny-ai-set-default-config",
           "markdownDescription": "Denies the ai_set_default_config command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_begin_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-begin-login",
+          "markdownDescription": "Denies the ai_sub_begin_login command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_cancel_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-cancel-login",
+          "markdownDescription": "Denies the ai_sub_cancel_login command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_list_accounts command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-list-accounts",
+          "markdownDescription": "Denies the ai_sub_list_accounts command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_list_models command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-list-models",
+          "markdownDescription": "Denies the ai_sub_list_models command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_list_plugins command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-list-plugins",
+          "markdownDescription": "Denies the ai_sub_list_plugins command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_login_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-login-status",
+          "markdownDescription": "Denies the ai_sub_login_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_remove_account command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-remove-account",
+          "markdownDescription": "Denies the ai_sub_remove_account command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_submit_callback command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-submit-callback",
+          "markdownDescription": "Denies the ai_sub_submit_callback command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_sub_test command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-sub-test",
+          "markdownDescription": "Denies the ai_sub_test command without any pre-configured scope."
         },
         {
           "description": "Denies the ai_test_provider command without any pre-configured scope.",

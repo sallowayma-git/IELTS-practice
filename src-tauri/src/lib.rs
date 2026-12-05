@@ -124,6 +124,15 @@ pub fn run() {
         .manage(cognitive_runtime::RuntimeManager::default())
         .invoke_handler(tauri::generate_handler![
             commands::ai::ai_test_provider,
+            ai::subscription::commands::ai_sub_list_plugins,
+            ai::subscription::commands::ai_sub_begin_login,
+            ai::subscription::commands::ai_sub_login_status,
+            ai::subscription::commands::ai_sub_submit_callback,
+            ai::subscription::commands::ai_sub_cancel_login,
+            ai::subscription::commands::ai_sub_list_accounts,
+            ai::subscription::commands::ai_sub_remove_account,
+            ai::subscription::commands::ai_sub_list_models,
+            ai::subscription::commands::ai_sub_test,
             commands::ai::ai_list_configs,
             commands::ai::ai_upsert_config,
             commands::ai::ai_delete_config,

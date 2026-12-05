@@ -1,8 +1,10 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
 
 mod codex;
+pub(crate) mod commands;
 pub(super) mod store;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -26,13 +28,13 @@ pub(super) struct PluginManifest {
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum LoginMethod {
+pub(crate) enum LoginMethod {
     Browser,
     DeviceCode,
 }
 
 #[derive(Clone, Serialize)]
-pub(super) struct LoginTicket {
+pub(crate) struct LoginTicket {
     pub id: String,
     pub url: String,
     pub user_code: Option<String>,
@@ -42,7 +44,7 @@ pub(super) struct LoginTicket {
 
 #[derive(Clone, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
-pub(super) enum LoginState {
+pub(crate) enum LoginState {
     Waiting,
     Done { account: AccountInfo },
     Failed { error: ErrorEnvelope },
@@ -50,7 +52,7 @@ pub(super) enum LoginState {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
-pub(super) struct AccountInfo {
+pub(crate) struct AccountInfo {
     pub id: String,
     pub plugin_id: String,
     pub email: String,
@@ -63,7 +65,7 @@ pub(super) struct AccountInfo {
 
 #[derive(Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum AccountStatus {
+pub(crate) enum AccountStatus {
     Active,
     NeedsRelogin,
 }
@@ -74,7 +76,7 @@ pub(super) struct AccountRef {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
-pub(super) struct ModelInfo {
+pub(crate) struct ModelInfo {
     pub id: String,
     pub display_name: String,
     pub context_window: Option<u32>,
@@ -168,6 +170,13 @@ static PLUGINS: &[PluginFactory] = &[codex::create];
 pub(crate) struct SubscriptionRegistry {
     pub(super) store: AccountStore,
     plugins: Vec<Arc<dyn SubscriptionPlugin>>,
+    tickets: Mutex<HashMap<String, RegisteredTicket>>,
+}
+
+#[derive(Clone)]
+struct RegisteredTicket {
+    ticket: LoginTicket,
+    plugin: Arc<dyn SubscriptionPlugin>,
 }
 
 impl SubscriptionRegistry {
@@ -181,7 +190,32 @@ impl SubscriptionRegistry {
             .iter()
             .map(|factory| factory(store.clone()))
             .collect();
-        Self { store, plugins }
+        Self {
+            store,
+            plugins,
+            tickets: Mutex::default(),
+        }
+    }
+
+    fn register_ticket(
+        &self,
+        ticket: LoginTicket,
+        plugin: Arc<dyn SubscriptionPlugin>,
+    ) -> Result<()> {
+        let mut active = self.tickets.lock().map_err(|_| unavailable())?;
+        let now = chrono::Utc::now().timestamp();
+        active.retain(|_, login| login.ticket.expires_at > now);
+        active.insert(ticket.id.clone(), RegisteredTicket { ticket, plugin });
+        Ok(())
+    }
+
+    fn ticket(&self, id: &str) -> Result<RegisteredTicket> {
+        self.tickets
+            .lock()
+            .map_err(|_| unavailable())?
+            .get(id)
+            .cloned()
+            .ok_or_else(|| failure("ai.subscription.login_failed", "登录已失效，请重试"))
     }
 
     pub(super) fn plugin(&self, id: &str) -> Result<Arc<dyn SubscriptionPlugin>> {

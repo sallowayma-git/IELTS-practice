@@ -22,6 +22,12 @@ pub(crate) struct AccountStore {
     database: Arc<Mutex<rusqlite::Connection>>,
     vault: Arc<dyn TokenVault>,
     tokens: Arc<Mutex<HashMap<String, Arc<AsyncMutex<AccessState>>>>>,
+    quotas: Arc<Mutex<HashMap<String, QuotaStatus>>>,
+}
+
+struct QuotaStatus {
+    until: i64,
+    resets_at: Option<i64>,
 }
 
 pub(super) trait TokenVault: Send + Sync {
@@ -81,6 +87,7 @@ impl AccountStore {
             database,
             vault,
             tokens: Arc::default(),
+            quotas: Arc::default(),
         }
     }
 
@@ -140,7 +147,9 @@ impl AccountStore {
             };
             ielts_db::upsert_ai_config(&tx, &config).map_err(|_| store_error())?;
         }
-        tx.commit().map_err(|_| store_error())
+        tx.commit().map_err(|_| store_error())?;
+        self.clear_quota(&account.id);
+        Ok(())
     }
 
     pub(super) async fn remove_account(&self, id: &str) -> Result<bool> {
@@ -149,8 +158,34 @@ impl AccountStore {
         let removed = self.remove_account_metadata(id)?;
         if removed {
             let _ = self.delete_tokens(id, &mut state);
+            self.clear_quota(id);
         }
         Ok(removed)
+    }
+
+    pub(super) fn mark_quota(&self, id: &str, resets_at: Option<i64>) {
+        let now = chrono::Utc::now().timestamp();
+        if let Ok(mut quotas) = self.quotas.lock() {
+            quotas.insert(
+                id.into(),
+                QuotaStatus {
+                    until: resets_at.unwrap_or(now + 300),
+                    resets_at,
+                },
+            );
+        }
+    }
+
+    pub(super) fn quota_status(&self, id: &str) -> Option<Option<i64>> {
+        let quotas = self.quotas.lock().ok()?;
+        let status = quotas.get(id)?;
+        (status.until > chrono::Utc::now().timestamp()).then_some(status.resets_at)
+    }
+
+    fn clear_quota(&self, id: &str) {
+        if let Ok(mut quotas) = self.quotas.lock() {
+            quotas.remove(id);
+        }
     }
 
     fn remove_account_metadata(&self, id: &str) -> Result<bool> {

@@ -16,6 +16,12 @@ AI_CONFIG_RUST = ROOT / "src-tauri/src/ai/config.rs"
 AI_SETTINGS_RUST = ROOT / "crates/ielts-db/src/settings/mod.rs"
 SUBSCRIPTION_STORE = ROOT / "src-tauri/src/ai/subscription/store.rs"
 AI_SECURITY_TESTS = ROOT / "crates/ielts-db/tests/ai_config_security.rs"
+MAIN_CAPABILITY = ROOT / "src-tauri/capabilities/main.json"
+SUBSCRIPTION_COMMANDS = (
+    "ai_sub_list_plugins", "ai_sub_begin_login", "ai_sub_login_status",
+    "ai_sub_submit_callback", "ai_sub_cancel_login", "ai_sub_list_accounts",
+    "ai_sub_remove_account", "ai_sub_list_models", "ai_sub_test",
+)
 WRITING_RUST = ROOT / "src-tauri/src/commands/writing.rs"
 TAURI_LIB = ROOT / "src-tauri/src/lib.rs"
 CLIENT = ROOT / "apps/writing-vue/src/api/client.js"
@@ -144,6 +150,14 @@ def check_subscription_storage(failures: list[str]) -> None:
         fail("subscription settings lack a database credential regression test", failures)
     if "keyring::Entry::new" not in store or 'ai.sub.{normalized}.{kind}' not in store:
         fail("subscription tokens are not owned by named OS keyring entries", failures)
+    permissions = json.loads(MAIN_CAPABILITY.read_text(encoding="utf-8"))["permissions"]
+    registered = TAURI_LIB.read_text(encoding="utf-8")
+    for command in SUBSCRIPTION_COMMANDS:
+        permission = "allow-" + command.replace("_", "-")
+        if permission not in permissions or f"subscription::commands::{command}" not in registered:
+            fail(f"subscription command is not registered with its own permission: {command}", failures)
+    if any(isinstance(entry, str) and entry.startswith("opener:") for entry in permissions):
+        fail("webview must not have direct opener permissions", failures)
 
 
 def main() -> int:
