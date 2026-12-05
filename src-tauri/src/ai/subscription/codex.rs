@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use ielts_db::secrets::{decode_base64url, encode_base64url};
@@ -16,10 +16,10 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 use uuid::Uuid;
 
-use super::store::{AccountStore, TokenPair};
+use super::store::{AccessState, AccountStore, TokenPair};
 use super::{
-    failure, AccountInfo, AccountStatus, LoginMethod, LoginState, LoginTicket, PluginManifest,
-    Result, SubscriptionPlugin,
+    failure, AccountInfo, AccountRef, AccountStatus, LoginMethod, LoginState, LoginTicket,
+    PluginManifest, Result, SubscriptionPlugin, UpstreamAuth,
 };
 
 const AUTH: &str = "https://auth.openai.com";
@@ -70,6 +70,15 @@ struct BrowserFlow {
 impl SubscriptionPlugin for CodexPlugin {
     fn manifest(&self) -> &PluginManifest {
         &MANIFEST
+    }
+
+    async fn auth(
+        &self,
+        account: &AccountRef,
+        rejected_generation: Option<u64>,
+    ) -> Result<UpstreamAuth> {
+        self.authenticate_account(account, rejected_generation)
+            .await
     }
 
     async fn begin_login(&self, method: LoginMethod) -> Result<LoginTicket> {
@@ -439,14 +448,7 @@ fn client_headers(request: RequestBuilder) -> RequestBuilder {
     request
         .header("originator", ORIGINATOR)
         .header("version", CLIENT_VERSION)
-        .header(
-            "user-agent",
-            format!(
-                "{ORIGINATOR}/{CLIENT_VERSION} ({}; {}) WindowsTerminal",
-                std::env::consts::OS,
-                std::env::consts::ARCH
-            ),
-        )
+        .header("user-agent", codex_user_agent())
 }
 
 #[derive(Deserialize)]
@@ -660,6 +662,228 @@ fn device_field(payload: &Value, field: &str) -> Option<String> {
         .as_str()
         .filter(|value| !value.is_empty() && value.len() <= 1024)
         .map(str::to_owned)
+}
+
+const BACKEND: &str = "https://chatgpt.com/backend-api/codex";
+
+impl CodexPlugin {
+    async fn authenticate_account(
+        &self,
+        account: &AccountRef,
+        rejected: Option<u64>,
+    ) -> Result<UpstreamAuth> {
+        let requested = Instant::now();
+        let slot = self.store.access_state(&account.id)?;
+        let mut state = slot.lock_owned().await;
+        let info = self.store.account(&account.id)?.ok_or_else(relogin)?;
+        if info.status == AccountStatus::NeedsRelogin {
+            return Err(relogin());
+        }
+        if let Some((finished, error)) = &state.refresh_failure {
+            if requested <= *finished {
+                return Err(error.clone());
+            }
+        }
+        if state.access.is_none() {
+            state.access = self.store.load_access(&info.id)?;
+        }
+        let force = rejected == Some(state.generation);
+        if let Some(access) = state
+            .access
+            .as_deref()
+            .filter(|access| !force && access_is_fresh(access))
+        {
+            return upstream_auth(&info, access, state.generation);
+        }
+        let Some(refresh) = self.store.load_refresh(&info.id)? else {
+            return self.mark_relogin(info, &mut state);
+        };
+
+        // A caller can time out after the server rotates its refresh token. The
+        // owned task must still persist the response while it owns the account lock.
+        let plugin = self.clone();
+        tokio::spawn(async move {
+            let result = plugin.refresh_account(info, &mut state, refresh).await;
+            state.refresh_failure = result
+                .as_ref()
+                .err()
+                .map(|error| (Instant::now(), error.clone()));
+            result
+        })
+        .await
+        .map_err(|_| refresh_failed())?
+    }
+
+    async fn refresh_account(
+        &self,
+        mut info: AccountInfo,
+        state: &mut AccessState,
+        old_refresh: String,
+    ) -> Result<UpstreamAuth> {
+        let result = self.request_refresh(&old_refresh).await;
+        let reply = match result {
+            Ok(reply) => reply,
+            Err(RefreshError::Rejected) => return self.mark_relogin(info, state),
+            Err(RefreshError::Unavailable) => return Err(refresh_failed()),
+        };
+        self.store.save_tokens(
+            &info.id,
+            state,
+            TokenPair {
+                refresh: reply
+                    .refresh_token
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or(old_refresh),
+                access: reply.access_token,
+            },
+        )?;
+        info.last_refresh = chrono::Utc::now().to_rfc3339();
+        self.store.save_account(&info)?;
+        upstream_auth(
+            &info,
+            state.access.as_deref().ok_or_else(refresh_failed)?,
+            state.generation,
+        )
+    }
+
+    async fn request_refresh(
+        &self,
+        refresh: &str,
+    ) -> std::result::Result<RefreshResponse, RefreshError> {
+        let client = auth_client().map_err(|_| RefreshError::Unavailable)?;
+        let request = client
+            .post(format!("{}/oauth/token", self.auth_origin))
+            .json(&serde_json::json!({
+                "client_id": CLIENT_ID, "grant_type": "refresh_token", "refresh_token": refresh
+            }));
+        let response = client_headers(request)
+            .send()
+            .await
+            .map_err(|_| RefreshError::Unavailable)?;
+        match response.status().as_u16() {
+            400 | 401 => Err(RefreshError::Rejected),
+            200 => {
+                let reply: RefreshResponse = response
+                    .json()
+                    .await
+                    .map_err(|_| RefreshError::Unavailable)?;
+                if reply.access_token.is_empty() {
+                    return Err(RefreshError::Unavailable);
+                }
+                Ok(reply)
+            }
+            _ => Err(RefreshError::Unavailable),
+        }
+    }
+
+    fn mark_relogin<T>(&self, mut info: AccountInfo, state: &mut AccessState) -> Result<T> {
+        info.status = AccountStatus::NeedsRelogin;
+        state.access = None;
+        self.store.save_account(&info)?;
+        Err(relogin())
+    }
+}
+
+#[derive(Deserialize)]
+struct RefreshResponse {
+    access_token: String,
+    refresh_token: Option<String>,
+}
+
+enum RefreshError {
+    Rejected,
+    Unavailable,
+}
+
+fn access_is_fresh(access: &str) -> bool {
+    jwt_payload(access)
+        .and_then(|payload| payload["exp"].as_i64())
+        .is_some_and(|expires| expires > chrono::Utc::now().timestamp() + 300)
+}
+
+fn upstream_auth(info: &AccountInfo, access: &str, generation: u64) -> Result<UpstreamAuth> {
+    use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, USER_AGENT};
+
+    let mut authorization =
+        HeaderValue::from_str(&format!("Bearer {access}")).map_err(|_| relogin())?;
+    authorization.set_sensitive(true);
+    let mut headers = HeaderMap::new();
+    headers.insert(AUTHORIZATION, authorization);
+    headers.insert(ACCEPT, HeaderValue::from_static("text/event-stream"));
+    headers.insert(
+        "openai-beta",
+        HeaderValue::from_static("responses=experimental"),
+    );
+    headers.insert(
+        "chatgpt-account-id",
+        HeaderValue::from_str(&info.chatgpt_account_id).map_err(|_| relogin())?,
+    );
+    headers.insert("originator", HeaderValue::from_static(ORIGINATOR));
+    headers.insert("version", HeaderValue::from_static(CLIENT_VERSION));
+    headers.insert(
+        USER_AGENT,
+        HeaderValue::from_str(codex_user_agent()).map_err(|_| refresh_failed())?,
+    );
+    Ok(UpstreamAuth {
+        base_url: BACKEND.into(),
+        headers,
+        generation,
+    })
+}
+
+fn relogin() -> ielts_domain::ErrorEnvelope {
+    failure("ai.subscription.needs_relogin", "订阅需要重新登录")
+}
+
+fn refresh_failed() -> ielts_domain::ErrorEnvelope {
+    failure("ai.subscription.backend_rejected", "暂时无法刷新订阅登录")
+}
+
+fn codex_user_agent() -> &'static str {
+    static USER_AGENT: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let arch = match std::env::consts::ARCH {
+            "aarch64" => "arm64",
+            other => other,
+        };
+        format!(
+            "{ORIGINATOR}/{CLIENT_VERSION} ({}; {arch}) WindowsTerminal",
+            os_version()
+        )
+    });
+    USER_AGENT.as_str()
+}
+
+#[cfg(windows)]
+fn os_version() -> String {
+    use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
+    use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+
+    let mut info = OSVERSIONINFOW {
+        dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
+        ..Default::default()
+    };
+    // RtlGetVersion receives a writable, correctly sized OSVERSIONINFOW.
+    if unsafe { RtlGetVersion(&mut info) } != 0 {
+        return "Windows".into();
+    }
+    format!(
+        "Windows {}.{}.{}",
+        info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
+    )
+}
+
+#[cfg(not(windows))]
+fn os_version() -> String {
+    let output = std::process::Command::new("uname")
+        .args(["-s", "-r"])
+        .output()
+        .ok();
+    output
+        .filter(|output| output.status.success())
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| std::env::consts::OS.into())
 }
 
 #[cfg(test)]
@@ -883,6 +1107,143 @@ mod tests {
         });
         let result = plugin.begin_login(LoginMethod::DeviceCode).await;
         assert!(result.err().unwrap().message.contains("浏览器登录"));
+        server.await.unwrap();
+    }
+
+    fn access_token(expires_in: i64, version: &str) -> String {
+        let payload = json!({"exp":chrono::Utc::now().timestamp()+expires_in,"version":version});
+        format!(
+            "header.{}.signature",
+            encode_base64url(payload.to_string().as_bytes())
+        )
+    }
+
+    async fn seed_account(plugin: &CodexPlugin, expires_in: i64) -> AccountRef {
+        let info = plugin
+            .install(Exchanged {
+                tokens: TokenPair {
+                    refresh: "fixture-refresh".into(),
+                    access: access_token(expires_in, "original"),
+                },
+                account_id: "fixture-account".into(),
+                email: "fixture@example.test".into(),
+                plan: "plus".into(),
+            })
+            .await
+            .unwrap();
+        AccountRef { id: info.id }
+    }
+
+    #[tokio::test]
+    async fn concurrent_refreshes_share_one_rotation_and_reject_old_generations() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        let account = seed_account(&plugin, 3600).await;
+        let original = plugin.auth(&account, None).await.unwrap();
+        let rotated = access_token(3600, "rotated");
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = http.accept().await.unwrap();
+            let request = http_request(&mut stream).await;
+            assert!(request.contains(r#""grant_type":"refresh_token""#));
+            assert!(request.contains(r#""refresh_token":"fixture-refresh""#));
+            assert!(request.contains("version: 0.169.1"));
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            send_json(
+                &mut stream,
+                200,
+                json!({"access_token":rotated,"refresh_token":"fixture-rotated"}),
+            )
+            .await;
+            assert!(
+                tokio::time::timeout(Duration::from_millis(150), http.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        let mut callers = tokio::task::JoinSet::new();
+        for _ in 0..10 {
+            let p = plugin.clone();
+            let a = account.clone();
+            let generation = original.generation;
+            callers.spawn(async move { p.auth(&a, Some(generation)).await.unwrap() });
+        }
+        while let Some(ready) = callers.join_next().await {
+            let auth = ready.unwrap();
+            assert_ne!(auth.generation, original.generation);
+            assert!(auth.headers["authorization"].is_sensitive());
+            let saved = plugin.store.load_refresh(&account.id).unwrap();
+            assert!(saved.as_deref() == Some("fixture-rotated"));
+        }
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_inflight_rotation_is_saved_even_if_the_first_caller_cancels() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        let account = seed_account(&plugin, 5).await;
+        let p = plugin.clone();
+        let a = account.clone();
+        let canceled = tokio::spawn(async move { p.auth(&a, None).await });
+        let (mut stream, _) = http.accept().await.unwrap();
+        http_request(&mut stream).await;
+        canceled.abort();
+        let _ = canceled.await;
+        send_json(
+            &mut stream,
+            200,
+            json!({
+                "access_token":access_token(3600,"next"),"refresh_token":"fixture-next"
+            }),
+        )
+        .await;
+        let auth = plugin.auth(&account, None).await.unwrap();
+        assert!(auth.generation > 1);
+        assert!(plugin.store.load_refresh(&account.id).unwrap().as_deref() == Some("fixture-next"));
+    }
+
+    #[tokio::test]
+    async fn a_reused_refresh_token_marks_account_once_and_redacts_the_response() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        let account = seed_account(&plugin, 5).await;
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = http.accept().await.unwrap();
+            http_request(&mut stream).await;
+            send_json(
+                &mut stream,
+                400,
+                json!({"error":{"code":"refresh_token_reused","message":"Bearer fixture-refused"}}),
+            )
+            .await;
+            assert!(
+                tokio::time::timeout(Duration::from_millis(150), http.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        for _ in 0..2 {
+            let error = plugin.auth(&account, None).await.err().unwrap();
+            assert_eq!(error.code, "ai.subscription.needs_relogin");
+            assert!(!error.message.contains("fixture-refused"));
+            assert_eq!(error.context.unwrap()["suggest_api_key"], true);
+        }
+        assert!(
+            plugin.store.account(&account.id).unwrap().unwrap().status
+                == AccountStatus::NeedsRelogin
+        );
         server.await.unwrap();
     }
 }

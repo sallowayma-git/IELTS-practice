@@ -38,6 +38,7 @@ pub(super) struct TokenPair {
 pub(super) struct AccessState {
     pub access: Option<String>,
     pub generation: u64,
+    pub refresh_failure: Option<(std::time::Instant, ErrorEnvelope)>,
 }
 
 struct PlatformVault;
@@ -151,6 +152,7 @@ impl AccountStore {
         }
         state.access = Some(tokens.access);
         state.generation = state.generation.wrapping_add(1);
+        state.refresh_failure = None;
         Ok(())
     }
 
