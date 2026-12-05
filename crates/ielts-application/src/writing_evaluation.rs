@@ -9,9 +9,8 @@ use ielts_domain::dto::{
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::writing_lexical::{self, LexicalContext};
+use crate::writing_lexical;
 use crate::writing_review::ReviewDraft;
-use crate::writing_topic_bank;
 use crate::{
     ApplicationError, ChatMessage, CompletionRequest, EventSink, LanguageModel, ModelError,
     WritingEvaluationStore,
@@ -386,13 +385,7 @@ fn run_deterministic(
         score,
         diagnosis: None,
         feedback,
-        lexical: (prepared.task_type != Some(WritingTaskType::Task1)).then(|| {
-            Ok(writing_topic_bank::run_bank_only(
-                &prepared.essay,
-                prepared.topic_category.as_deref(),
-                dictionary,
-            ))
-        }),
+        lexical: Some(Ok(writing_lexical::run_bank_only(prepared, dictionary))),
     })
 }
 
@@ -409,10 +402,9 @@ async fn evaluate_language_model<M: LanguageModel>(
     if cancelled() {
         return Err(provider_error("evaluation cancelled before scoring", false).into());
     }
-    let lexical_context = LexicalContext::default();
     let (samples, mut lexical) = tokio::join!(
         collect_samples(model, prepared, cancelled),
-        writing_lexical::analyze(model, prepared, dictionary, &lexical_context, cancelled),
+        writing_lexical::analyze(model, prepared, dictionary, cancelled),
     );
     let (score, diagnosis) = match samples.and_then(|samples| aggregate_samples(&samples)) {
         Ok(result) => result,

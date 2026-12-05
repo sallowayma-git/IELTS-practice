@@ -81,42 +81,6 @@ export function isAPIAvailable() {
   return isTauriRuntime()
 }
 
-function createAiNotConfiguredError() {
-  const error = new Error(ERROR_MESSAGES['ai.not_configured'])
-  error.code = 'ai.not_configured'
-  error.retryable = false
-  return error
-}
-
-/**
- * Fail closed only at the evaluation-provider boundary. Durable writing input
- * must survive a missing provider so users can configure AI and retry later.
- */
-async function assertAiConfiguredForWritingEvaluation() {
-  const list = await configs.list()
-  const defaultConfig = list.find((item) => item.is_default) || null
-  if (defaultConfig?.is_enabled && defaultConfig?.has_secret) {
-    const provider = String(defaultConfig.provider || '').trim().toLowerCase()
-    if (provider && provider !== 'unconfigured') return
-  }
-
-  // Explicit offline scorer path (runtime provider only; not the product default).
-  const { items } = await listSettings('ai')
-  const providerEntry = (items || []).find((item) => item.key === 'provider')
-  let provider = providerEntry?.value
-  if (typeof provider === 'string') {
-    try {
-      const parsed = JSON.parse(provider)
-      if (typeof parsed === 'string') provider = parsed
-    } catch {
-      // keep raw string
-    }
-  }
-  if (String(provider || '').trim().toLowerCase() === 'deterministic') return
-
-  throw createAiNotConfiguredError()
-}
-
 function newId(prefix = 'id') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
@@ -297,7 +261,6 @@ async function pollEvaluationEvents(attemptId, evaluationId) {
 async function startSubmittedEvaluation(payload) {
   const attemptId = payload.sessionId || payload.attemptId
   if (!attemptId) throw new Error('missing writing attempt id')
-  await assertAiConfiguredForWritingEvaluation()
   const { handle } = await startEvaluation({
     attemptId,
     taskType: payload.taskType || payload.task_type || null,

@@ -177,6 +177,9 @@ pub struct SynonymEntry {
     pub pos: String,
     pub gloss: String,
     pub alternatives: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub origin: Option<ChunkOrigin>,
 }
 
 /// An upgrade suggestion at the half-open UTF-16 range `start..end`.

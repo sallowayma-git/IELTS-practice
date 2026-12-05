@@ -16,7 +16,9 @@ use ielts_domain::ErrorEnvelope;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
-use crate::ai::{load_provider_config, load_runtime_from_provider_config};
+use crate::ai::{
+    is_provider_missing, load_provider_config, load_runtime_from_provider_config, AiProviderConfig,
+};
 use crate::app::application_store::{ApplicationStore, ChannelEventSink};
 use crate::app::state::{AppDb, AppVault};
 use crate::commands::enrichment::BundledDictionaryState;
@@ -43,13 +45,19 @@ fn map_application_error(error: ApplicationError) -> ErrorEnvelope {
     ErrorEnvelope::new(error.code, error.message, error.retryable)
 }
 
-fn map_ai_not_configured(_: ielts_db::DbError) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "ai.not_configured".into(),
-        message: "未配置可用 AI：请在设置中添加并启用默认模型，并在此设备填写 API Key。".into(),
-        retryable: false,
-        context: None,
-        cause_id: None,
+fn writing_provider(
+    configured: ielts_db::DbResult<AiProviderConfig>,
+) -> ielts_db::DbResult<Option<AiProviderConfig>> {
+    match configured {
+        Ok(config) if matches!(config.provider.as_str(), "unconfigured" | "deterministic") => {
+            Ok(None)
+        }
+        Ok(config) if config.provider.trim().is_empty() => Err(ielts_db::DbError::Validation(
+            "writing AI configuration has an empty provider".into(),
+        )),
+        Ok(config) => Ok(Some(config)),
+        Err(error) if is_provider_missing(&error) => Ok(None),
+        Err(error) => Err(error),
     }
 }
 
@@ -109,35 +117,23 @@ pub async fn writing_start_evaluation(
     on_event: Channel<EvaluationEvent>,
 ) -> Result<CommandResponse<EvaluationHandle>, ErrorEnvelope> {
     let vault = app.state::<AppVault>();
-    let config = match load_provider_config(&db, &vault) {
+    let provider_config = match writing_provider(load_provider_config(&db, &vault)) {
         Ok(config) => config,
-        Err(error) => return Ok(CommandResponse::failure(map_ai_not_configured(error))),
+        Err(error) => return Ok(CommandResponse::failure(map_err(error))),
     };
 
-    // Fail closed when no AI is configured. Deterministic is only for explicit offline mode.
-    if config.provider == "unconfigured" || config.provider.trim().is_empty() {
-        return Ok(CommandResponse::failure(ErrorEnvelope {
-            code: "ai.not_configured".into(),
-            message: "未配置 AI：请先在设置中添加并启用默认模型与 API Key。".into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }));
-    }
-
-    let deterministic = config.provider == "deterministic";
-    // The evaluation record and the provider request must use the same
-    // configuration snapshot. Re-reading the default in the background task
-    // would allow a settings change between prepare and execution to mix two
-    // providers in one evaluation.
-    let provider_config = config.clone();
+    // The stored provider metadata and the runtime use the same configuration snapshot.
+    let (provider, model) = provider_config.as_ref().map_or(
+        ("deterministic", "local-v1"),
+        |config| (config.provider.as_str(), config.model.as_str()),
+    );
     let store = ApplicationStore::new(&db);
     let events = ChannelEventSink::new(on_event);
     let outcome = match WritingEvaluationService::start(
         &store,
         &cmd,
-        &config.provider,
-        &config.model,
+        provider,
+        model,
         &events,
     ) {
         Ok(outcome) => outcome,
@@ -154,14 +150,15 @@ pub async fn writing_start_evaluation(
     tauri::async_runtime::spawn(async move {
         let db = app.state::<AppDb>();
         let store = ApplicationStore::new(&db);
-        let backend = if deterministic {
-            EvaluationBackend::Deterministic
-        } else {
-            let vault = app.state::<AppVault>();
-            match load_runtime_from_provider_config(&db, &vault, provider_config) {
-                Ok(runtime) => EvaluationBackend::Language(runtime),
-                Err(error) => {
-                    EvaluationBackend::Unavailable(ModelError::new(error.to_string(), false))
+        let backend = match provider_config {
+            None => EvaluationBackend::Deterministic,
+            Some(config) => {
+                let vault = app.state::<AppVault>();
+                match load_runtime_from_provider_config(&db, &vault, config) {
+                    Ok(runtime) => EvaluationBackend::Language(runtime),
+                    Err(error) => {
+                        EvaluationBackend::Unavailable(ModelError::new(error.to_string(), false))
+                    }
                 }
             }
         };
@@ -339,3 +336,7 @@ pub fn writing_prompt_delete(db: State<'_, AppDb>, id: String) -> CommandRespons
         Err(error) => CommandResponse::failure(map_err(error)),
     }
 }
+
+#[cfg(test)]
+#[path = "../../../developer/tests/rust/writing_provider_route.rs"]
+mod provider_tests;
