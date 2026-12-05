@@ -788,10 +788,7 @@ fn retry_keeps_latest_result_when_an_older_provider_call_finishes_late() {
     };
     let late_feedback = WritingFeedbackV4 {
         overall: Some("stale response".into()),
-        plan: vec![],
-        paragraphs: vec![],
-        sentences: vec![],
-        rewrites: vec![],
+        ..WritingFeedbackV4::default()
     };
     finish_evaluation(&conn, &first, Ok(late_score), None, Some(late_feedback), None).unwrap();
 

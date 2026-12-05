@@ -251,18 +251,20 @@ function extractEvaluationPayload(payload) {
   return parsed
 }
 
-function isV4Evaluation(parsed) {
+function evaluationContractVersion(parsed) {
   const schema = parsed.schemaVersion ?? parsed.schema_version ?? parsed.contract_version
-  if (schema === 4 || schema === '4' || schema === 'v4') return true
+  if ([5, '5', 'v5'].includes(schema)) return 'v5'
+  if ([4, '4', 'v4'].includes(schema)) return 'v4'
   const score = normalizeMap(parsed.score)
-  if (score.taskResponse != null || score.task_response != null) return true
+  if (score.taskResponse != null || score.task_response != null) return 'v4'
   if (score.overall != null && (score.coherence != null || score.lexical != null || score.grammar != null)) {
-    return true
+    return 'v4'
   }
   const feedback = parsed.feedback
-  return !!(feedback && typeof feedback === 'object' && !Array.isArray(feedback) && (
+  const hasCanonicalFeedback = feedback && typeof feedback === 'object' && !Array.isArray(feedback) && (
     feedback.overall != null || Array.isArray(feedback.sentences) || Array.isArray(feedback.plan)
-  ))
+  )
+  return hasCanonicalFeedback ? 'v4' : 'legacy'
 }
 
 function countWords(text) {
@@ -378,19 +380,12 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
     overrides.feedback,
     parsed.overall_feedback,
     typeof parsed.feedback === 'string' ? parsed.feedback : '',
+    feedbackObject.strengths,
     feedbackObject.overall,
     review.overall_feedback
   )
 
-  const contractVersion = pickText(parsed.contract_version)
-    || (
-      isV4Evaluation(parsed)
-        || parsed.schemaVersion === 4
-        || parsed.schema_version === 4
-        ? 'v4'
-        : ''
-    )
-    || 'legacy'
+  const contractVersion = pickText(parsed.contract_version) || evaluationContractVersion(parsed)
 
   return {
     raw: parsed,
