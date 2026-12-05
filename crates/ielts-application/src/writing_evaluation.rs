@@ -329,6 +329,9 @@ impl WritingEvaluationService {
         if let Some(feedback) = &prepared.feedback {
             writing_lexical::remove_error_overlaps(&mut lexical, feedback);
         }
+        writing_lexical::require_model_contribution(&lexical).map_err(|error| {
+            ApplicationError::new("writing.lexical_failed", error.message, error.retryable)
+        })?;
         Ok(lexical)
     }
 
@@ -460,8 +463,11 @@ async fn evaluate_language_model<M: LanguageModel>(
     } else {
         review(model, prepared, &score, diagnosis.as_ref()).await
     };
-    if let (Some(Ok(lexical)), Ok(feedback)) = (&mut lexical, &feedback) {
-        writing_lexical::remove_error_overlaps(lexical, feedback);
+    if let (Some(Ok(result)), Ok(feedback)) = (&mut lexical, &feedback) {
+        writing_lexical::remove_error_overlaps(result, feedback);
+        if let Err(error) = writing_lexical::require_model_contribution(result) {
+            lexical = Some(Err(error));
+        }
     }
     Ok(ProviderOutput {
         score,
