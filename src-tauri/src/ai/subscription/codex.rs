@@ -17,11 +17,11 @@ use tokio::sync::{Mutex as AsyncMutex, Notify};
 use uuid::Uuid;
 
 use super::store::{AccessState, AccountStore, TokenPair};
-use super::ModelInfo;
 use super::{
     failure, AccountInfo, AccountRef, AccountStatus, LoginMethod, LoginState, LoginTicket,
     PluginManifest, Result, SubscriptionPlugin, UpstreamAuth,
 };
+use super::{ModelInfo, PreparedRequest};
 
 const AUTH: &str = "https://auth.openai.com";
 const CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
@@ -81,6 +81,108 @@ impl SubscriptionPlugin for CodexPlugin {
     ) -> Result<UpstreamAuth> {
         self.authenticate_account(account, rejected_generation)
             .await
+    }
+
+    fn prepare(&self, mut request: PreparedRequest) -> PreparedRequest {
+        let own_system = request
+            .body
+            .get("instructions")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let mut developer = own_system.to_owned();
+        if request.use_json_instruction {
+            if !developer.is_empty() {
+                developer.push_str("\n\n");
+            }
+            developer
+                .push_str("Return only one valid JSON object, with no markdown or commentary.");
+        }
+        let model = request.body["model"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        let inputs = request.body["input"].as_array_mut();
+        if let Some(inputs) = inputs.filter(|_| !developer.is_empty()) {
+            inputs.insert(
+                0,
+                serde_json::json!({
+                    "type": "message", "role": "developer",
+                    "content": [{"type": "input_text", "text": developer}]
+                }),
+            );
+        }
+        request.body["instructions"] = Value::String(self.instructions(&request.account, &model));
+
+        let Some(body) = request.body.as_object_mut() else {
+            return request;
+        };
+        for key in [
+            "temperature",
+            "top_p",
+            "max_output_tokens",
+            "max_completion_tokens",
+            "previous_response_id",
+            "user",
+            "safety_identifier",
+            "prompt_cache_options",
+        ] {
+            body.remove(key);
+        }
+        body.insert("store".into(), Value::Bool(false));
+        body.insert("stream".into(), Value::Bool(true));
+        body.insert("tool_choice".into(), Value::String("auto".into()));
+        body.entry("parallel_tool_calls")
+            .or_insert(Value::Bool(true));
+        let text = body.entry("text").or_insert_with(|| serde_json::json!({}));
+        if let Some(fields) = text.as_object_mut() {
+            fields
+                .entry("verbosity")
+                .or_insert(Value::String("medium".into()));
+            if request.use_json_instruction {
+                fields.remove("format");
+            }
+        }
+        let configured: Option<String> = self
+            .store
+            .read_setting(&format!("reasoning:{}", request.account.id))
+            .ok()
+            .flatten();
+        let effort = configured
+            .as_deref()
+            .filter(|value| {
+                matches!(
+                    *value,
+                    "none" | "minimal" | "low" | "medium" | "high" | "xhigh"
+                )
+            })
+            .or_else(|| {
+                body.get("reasoning")
+                    .and_then(|field| field["effort"].as_str())
+            })
+            .unwrap_or("medium")
+            .to_owned();
+        if effort == "none" {
+            body.remove("include");
+        } else {
+            body.insert(
+                "include".into(),
+                serde_json::json!(["reasoning.encrypted_content"]),
+            );
+        }
+        body.insert(
+            "reasoning".into(),
+            serde_json::json!({"effort":effort,"summary":"auto"}),
+        );
+        if let Some(key) = body.get("prompt_cache_key").and_then(Value::as_str) {
+            request.headers.extend([
+                ("session-id".into(), key.into()),
+                ("thread-id".into(), key.into()),
+            ]);
+        }
+        request
+            .headers
+            .push(("x-codex-routing-hint".into(), format!("model={model}")));
+        request
     }
 
     async fn list_models(&self, account: &AccountRef, refresh: bool) -> Result<Vec<ModelInfo>> {
@@ -1482,5 +1584,81 @@ mod tests {
             .write_setting(&format!("models:{}", account.id), &response)
             .unwrap();
         assert!(plugin.model_context(&account, "fixture").is_none());
+    }
+
+    #[test]
+    fn prepared_request_matches_snapshot_and_can_retry_with_json_instruction() {
+        let directory = tempfile::tempdir().unwrap();
+        let plugin = fixture("http://127.0.0.1:1", directory.path());
+        let account = AccountRef {
+            id: Uuid::new_v4().to_string(),
+        };
+        plugin
+            .store
+            .write_setting(
+                &format!("models:{}", account.id),
+                &CachedModels {
+                    fetched_at: chrono::Utc::now().timestamp(),
+                    models: vec![CachedModel {
+                        info: ModelInfo {
+                            id: "model".into(),
+                            display_name: "Model".into(),
+                            context_window: None,
+                        },
+                        instructions: Some("service prompt".into()),
+                    }],
+                },
+            )
+            .unwrap();
+        let request = PreparedRequest {
+            account,
+            body: json!({
+                "model": "model", "instructions": "app prompt",
+                "input": [{"role":"user","content":[{"type":"input_text","text":"essay"}]}],
+                "temperature": 0.3, "top_p": 0.9, "max_output_tokens": 100,
+                "max_completion_tokens": 20, "previous_response_id": "example", "user": "fixture",
+                "safety_identifier": "fixture", "prompt_cache_options": {},
+                "text": {"format": {"type": "json_object"}}, "prompt_cache_key": "session",
+            }),
+            use_json_instruction: false,
+            headers: Vec::new(),
+        };
+        let first = plugin.prepare(request.clone());
+        assert_eq!(
+            first.body,
+            json!({
+                "model": "model", "instructions": "service prompt", "input": [
+                    {"type":"message","role":"developer","content":[{"type":"input_text","text":"app prompt"}]},
+                    {"role":"user","content":[{"type":"input_text","text":"essay"}]}
+                ],
+                "prompt_cache_key": "session", "store": false, "stream": true,
+                "tool_choice": "auto", "parallel_tool_calls": true,
+                "text": {"format":{"type":"json_object"},"verbosity":"medium"},
+                "reasoning": {"effort":"medium","summary":"auto"}, "include":["reasoning.encrypted_content"]
+            })
+        );
+        assert_eq!(
+            first.headers,
+            [
+                ("session-id".into(), "session".into()),
+                ("thread-id".into(), "session".into()),
+                ("x-codex-routing-hint".into(), "model=model".into()),
+            ]
+        );
+        plugin
+            .store
+            .write_setting(&format!("reasoning:{}", request.account.id), &"none")
+            .unwrap();
+        let retry = plugin.prepare(PreparedRequest {
+            use_json_instruction: true,
+            ..request
+        });
+        assert!(retry.body["text"].get("format").is_none());
+        assert!(retry.body["input"][0]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("app prompt\n\nReturn only one valid JSON object"));
+        assert_eq!(retry.body["reasoning"]["effort"], "none");
+        assert!(retry.body.get("include").is_none());
     }
 }

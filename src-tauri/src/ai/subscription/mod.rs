@@ -9,7 +9,6 @@ use async_trait::async_trait;
 use ielts_domain::{dto::WireProtocol, ErrorEnvelope};
 use serde::{Deserialize, Serialize};
 
-use super::wire::ir::CanonicalRequest;
 use store::AccountStore;
 
 pub(super) type Result<T> = std::result::Result<T, ErrorEnvelope>;
@@ -85,6 +84,15 @@ pub(super) struct UpstreamAuth {
     pub generation: u64,
 }
 
+/// A wire request can cross a future plugin process boundary as JSON.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct PreparedRequest {
+    pub account: AccountRef,
+    pub body: serde_json::Value,
+    pub use_json_instruction: bool,
+    pub headers: Vec<(String, String)>,
+}
+
 pub(super) enum UpstreamError {
     Authenticate,
     Retry,
@@ -112,7 +120,7 @@ pub(super) trait SubscriptionPlugin: Send + Sync {
     ) -> Result<UpstreamAuth> {
         Err(unavailable())
     }
-    fn prepare(&self, req: CanonicalRequest) -> CanonicalRequest {
+    fn prepare(&self, req: PreparedRequest) -> PreparedRequest {
         req
     }
     fn model_context(&self, _account: &AccountRef, _model: &str) -> Option<u32> {
