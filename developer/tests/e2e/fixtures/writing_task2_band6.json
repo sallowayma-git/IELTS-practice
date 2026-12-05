@@ -1,0 +1,231 @@
+{
+  "essay": "In the modern society, people have different attitudes toward new experiences. Some people enjoy to try new places and foods, while others prefer to stick to what they already know. This essay will discuss about both views, and I believe that trying new things is more beneficial for most people.\n\nOn the one hand, there are some reasons why people choose familiar things. Firstly, it is more safety and comfortable. When people stay in a hotel they have used before or eat at a restaurant they know, they do not need to worry about the accomodation or the price.Secondly, familiar routines save time. Because they do not need to search for useful informations or compare different options. For example, my father has eaten at the same noodle shop for ten years, he says it gives him a sense of security.\n\nOn the contrary, I think trying new things bring more advantages. To begin with, travelling to unfamiliar places can broaden people's eyes and help them learn knowledge about other cultures. Last year, I visit Yunnan with my classmates and we tried many local dishes that I had never heard before. This experience made me more open-minded, and I also learned how to adapt to a new enviroment. In addition, trying new stuff helps people to step out of their comfort zone, which is important for personal growth. Everyone who travels become more independent and creative.\n\nIn conclusion, although keeping familiar habits can make people feel relaxed and secure, I believe that both attitudes have their own benefits and it depends on the person. People should try new things when they have chance.",
+  "prompt": "Some people like to try new things, for example, places to visit and types of food. Other people prefer to keep doing things they are familiar with. Discuss both these attitudes and give your own opinion. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+  "design_bands": {
+    "task_response": 6,
+    "coherence": 6,
+    "lexical": 6,
+    "grammar": 6,
+    "overall": 6
+  },
+  "issues": [
+    {
+      "id": "E1",
+      "quote": "In the modern society",
+      "kinds": [
+        "article"
+      ]
+    },
+    {
+      "id": "E2",
+      "quote": "enjoy to try",
+      "kinds": [
+        "sentence_structure",
+        "collocation"
+      ]
+    },
+    {
+      "id": "E3",
+      "quote": "discuss about",
+      "kinds": [
+        "sentence_structure",
+        "collocation"
+      ]
+    },
+    {
+      "id": "E4",
+      "quote": "more safety and comfortable",
+      "kinds": [
+        "word_form"
+      ]
+    },
+    {
+      "id": "E5",
+      "quote": "accomodation",
+      "kinds": [
+        "spelling"
+      ]
+    },
+    {
+      "id": "E6",
+      "quote": "price.Secondly",
+      "kinds": [
+        "punctuation"
+      ]
+    },
+    {
+      "id": "E7",
+      "quote": "Because they do not need to search for useful informations or compare different options.",
+      "kinds": [
+        "sentence_structure"
+      ]
+    },
+    {
+      "id": "E8",
+      "quote": "useful informations",
+      "kinds": [
+        "plural"
+      ]
+    },
+    {
+      "id": "E9",
+      "quote": "for ten years, he says",
+      "kinds": [
+        "comma_splice"
+      ]
+    },
+    {
+      "id": "E10",
+      "quote": "On the contrary,",
+      "kinds": [
+        "linking"
+      ]
+    },
+    {
+      "id": "E11",
+      "quote": "trying new things bring",
+      "kinds": [
+        "subject_verb_agreement"
+      ]
+    },
+    {
+      "id": "E12",
+      "quote": "broaden people's eyes",
+      "kinds": [
+        "collocation",
+        "word_choice"
+      ]
+    },
+    {
+      "id": "E13",
+      "quote": "learn knowledge about",
+      "kinds": [
+        "collocation"
+      ]
+    },
+    {
+      "id": "E14",
+      "quote": "I visit Yunnan",
+      "kinds": [
+        "tense"
+      ]
+    },
+    {
+      "id": "E15",
+      "quote": "never heard before",
+      "kinds": [
+        "sentence_structure",
+        "collocation"
+      ]
+    },
+    {
+      "id": "E16",
+      "quote": "enviroment",
+      "kinds": [
+        "spelling"
+      ]
+    },
+    {
+      "id": "E17",
+      "quote": "new stuff",
+      "kinds": [
+        "register",
+        "word_choice"
+      ]
+    },
+    {
+      "id": "E18",
+      "quote": "Everyone who travels become",
+      "kinds": [
+        "subject_verb_agreement",
+        "development"
+      ]
+    },
+    {
+      "id": "E19",
+      "quote": "when they have chance",
+      "kinds": [
+        "article"
+      ]
+    },
+    {
+      "id": "E20",
+      "quote": "I believe that both attitudes have their own benefits and it depends on the person.",
+      "kinds": [
+        "position_clarity"
+      ]
+    },
+    {
+      "id": "E21",
+      "quote": "Firstly, it is more safety",
+      "kinds": [
+        "referencing"
+      ]
+    },
+    {
+      "id": "E22",
+      "quote": "trying new things",
+      "kinds": [
+        "word_choice"
+      ],
+      "occurrence": 1
+    },
+    {
+      "id": "E23",
+      "quote": "familiar routines save time.",
+      "kinds": [
+        "development"
+      ]
+    }
+  ],
+  "traps": [
+    {
+      "id": "T1",
+      "quote": "has eaten at the same noodle shop for ten years"
+    },
+    {
+      "id": "T2",
+      "quote": "helps people to step out of"
+    },
+    {
+      "id": "T3",
+      "quote": "that I had never heard before",
+      "nested_issue_exemptions": [
+        {
+          "issue": "E15",
+          "fix_contains_any": [
+            "heard of",
+            "heard about"
+          ],
+          "source": "heard before"
+        }
+      ]
+    },
+    {
+      "id": "T4",
+      "quote": "keeping familiar habits can make people feel relaxed"
+    }
+  ],
+  "goods": [
+    {
+      "id": "G1",
+      "quote": "stick to what they already know"
+    },
+    {
+      "id": "G2",
+      "quote": "a sense of security"
+    },
+    {
+      "id": "G3",
+      "quote": "step out of their comfort zone, which is important for personal growth"
+    },
+    {
+      "id": "G4",
+      "quote": "although keeping familiar habits can make people feel relaxed and secure"
+    },
+    {
+      "id": "G5",
+      "quote": "my father has eaten at the same noodle shop for ten years"
+    }
+  ]
+}
