@@ -10,7 +10,7 @@
 use ielts_application::{AgentMessage, AgentToolDefinition, ChatMessage, ModelError};
 use ielts_domain::estimate_tokens;
 
-use super::runtime::output_floor;
+use super::wire::chat::output_floor;
 
 /// Framing cost per message (role and separators). Small on purpose: the
 /// estimator is a chars/4 approximation and already covers the text itself.

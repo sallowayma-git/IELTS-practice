@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use ielts_application::{
-    AgentMessage, AgentModel, AgentModelFailure, AgentModelRequest, AgentModelResponse,
+    AgentModel, AgentModelFailure, AgentModelRequest, AgentModelResponse,
     AgentToolCall, CompletionRequest, CompletionResponse, LanguageModel, ModelError,
     ReasoningEcho, TokenUsage,
 };
@@ -16,6 +16,9 @@ use ielts_domain::dto::WireProtocol;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use super::wire::chat::{finish_reason_of, read_usage, token_usage, ChatAdapter, ChatUsage};
+use super::wire::ir::{CanonicalEvent, CanonicalRequest};
+use super::wire::WireAdapter;
 use super::context_window::{agent_input_tokens, budget_for, context_budget, Admission};
 
 /// Transport-layer retries (5xx / 429 / timeout / connect) inside ONE gateway
@@ -661,9 +664,7 @@ impl AiRuntime {
             )
         })?;
         let model = value.get("model").and_then(Value::as_str).map(str::to_string);
-        let usage = value.get("usage")
-            .and_then(|usage| serde_json::from_value::<ChatUsage>(usage.clone()).ok())
-            .map(token_usage);
+        let usage = value.get("usage").and_then(read_usage);
         let body_request_id = value.get("id").and_then(Value::as_str).map(str::to_string);
         let envelope = serde_json::from_value::<T>(value).map_err(|_| {
             // Serde errors can quote invalid string values. Keep only metadata,
@@ -694,7 +695,7 @@ impl AiRuntime {
         body: &Value,
         started: Instant,
     ) -> Result<(reqwest::Response, u32), Rejected> {
-        let endpoint = format!("{}/chat/completions", self.config.base_url.trim_end_matches('/'));
+        let endpoint = ChatAdapter.endpoint(&self.config.base_url);
         for attempt in 0..=self.transport_retries {
             let may_retry = attempt < self.transport_retries && started.elapsed() < self.config.timeout;
             let response = self
@@ -802,7 +803,7 @@ const MAX_PROVIDER_ERROR_DETAIL: usize = 300;
 
 /// A short readable reason from a provider error body, split out so it is
 /// testable without standing up an HTTP server.
-fn extract_provider_error_detail(body: &str) -> Option<String> {
+pub(super) fn extract_provider_error_detail(body: &str) -> Option<String> {
     let body = body.trim();
     if body.is_empty() {
         return None;
@@ -847,15 +848,6 @@ impl ChatResponse {
     fn finish_reason(&self) -> Option<String> {
         finish_reason_of(self.choices.first().and_then(|c| c.finish_reason.as_ref()), self.stop_reason.as_ref())
     }
-}
-
-/// OpenAI-style `choices[0].finish_reason`, else Anthropic-style `stop_reason`.
-/// A non-string value counts as absent.
-fn finish_reason_of(choice_reason: Option<&Value>, stop_reason: Option<&Value>) -> Option<String> {
-    choice_reason
-        .and_then(Value::as_str)
-        .or_else(|| stop_reason.and_then(Value::as_str))
-        .map(str::to_string)
 }
 
 // Reasoning separation (one gateway, every caller).
@@ -1112,194 +1104,12 @@ struct WireFunctionCall {
     arguments: String,
 }
 
-#[derive(Clone, Deserialize)]
-struct ChatUsage {
-    #[serde(default)]
-    prompt_tokens: u64,
-    #[serde(default)]
-    completion_tokens: u64,
-    // `{"reasoning_tokens": n}` (OpenAI, DeepSeek, OpenRouter). Kept as a Value
-    // so an odd shape here can never discard the main counts.
-    #[serde(default)]
-    completion_tokens_details: Option<Value>,
-    // OpenAI / OpenRouter: `{"cached_tokens": n}`. Same `Value` rationale.
-    #[serde(default)]
-    prompt_tokens_details: Option<Value>,
-    // DeepSeek reports the cached share at the top level.
-    #[serde(default)]
-    prompt_cache_hit_tokens: Option<Value>,
-    // Anthropic-style gateways: cache reads at the top level.
-    #[serde(default)]
-    cache_read_input_tokens: Option<Value>,
-}
-
-/// Output-limit rules by model-name prefix: (prefix, request field, floor).
-/// OpenAI reasoning models (o-series, gpt-5) reject `max_tokens`, expect
-/// `max_completion_tokens`, and spend part of it on hidden reasoning, so a short
-/// ceiling (the 16-token probe) would come back empty: they get a floor.
-/// Every other OpenAI-compatible endpoint (DeepSeek, OpenRouter, gateways) keeps
-/// the universally supported `max_tokens` with the ceiling as asked.
-const OUTPUT_LIMIT_RULES: &[(&str, &str, u32)] = &[
-    ("o1", "max_completion_tokens", 1024),
-    ("o3", "max_completion_tokens", 1024),
-    ("o4", "max_completion_tokens", 1024),
-    ("gpt-5", "max_completion_tokens", 1024),
-];
-
-/// The request field and floor of the first rule matching `model`, matched on the
-/// name after any `vendor/` routing prefix (e.g. `openai/o3-mini`).
-fn output_limit_rule(model: &str) -> Option<(&'static str, u32)> {
-    let name = model.rsplit('/').next().unwrap_or(model).to_ascii_lowercase();
-    OUTPUT_LIMIT_RULES
-        .iter()
-        .find(|(prefix, _, _)| name.starts_with(prefix))
-        .map(|(_, field, floor)| (*field, *floor))
-}
-
-/// `(field, value)` for the output ceiling of `model`.
-fn output_limit(model: &str, requested: u32) -> (&'static str, u32) {
-    match output_limit_rule(model) {
-        Some((field, floor)) => (field, requested.max(floor)),
-        None => ("max_tokens", requested),
-    }
-}
-
-/// The smallest output ceiling `model` is ever sent with: the floor from
-/// `OUTPUT_LIMIT_RULES`, or zero when no rule applies. The pre-send guard keeps at
-/// least this much room, so a clamp is never raised back past the room left.
-pub(crate) fn output_floor(model: &str) -> u32 {
-    output_limit_rule(model).map_or(0, |(_, floor)| floor)
-}
-
-/// Sampling + output ceiling. The models that need `max_completion_tokens`
-/// (o-series, gpt-5) also reject any non-default `temperature` with HTTP 400,
-/// so they get none; every other model keeps the requested temperature.
-fn apply_output_controls(body: &mut Value, model: &str, temperature: f32, max_tokens: u32) {
-    let (field, value) = output_limit(model, max_tokens);
-    body[field] = json!(value);
-    if field == "max_tokens" {
-        body["temperature"] = json!(temperature);
-    }
-}
-
-/// Prompt-cache routing by endpoint host: (host suffix, request body field that
-/// takes the caller's stable cache key). One lookup, no scattered provider ifs;
-/// an endpoint that is not listed gets nothing extra. Checked 2026-10-05:
-/// - OpenAI https://developers.openai.com/api/docs/guides/prompt-caching
-///   documents `prompt_cache_key` ("use a stable prompt_cache_key for requests
-///   that share a reusable prefix to help route related requests to the same
-///   cache"; optional on GPT-5.6+, where routing is automatic).
-/// - OpenRouter https://openrouter.ai/docs/features/prompt-caching documents
-///   provider sticky routing keyed by `session_id` (body field or `x-session-id`
-///   header, at most 256 characters); without it the key is derived from message
-///   hashing. It passes the upstream provider's automatic caching through.
-/// - DeepSeek https://api-docs.deepseek.com/guides/kv_cache caches automatically
-///   by prefix matching and documents no routing parameter, so it has no row.
-const CACHE_ROUTING_RULES: &[(&str, &str)] = &[
-    ("api.openai.com", "prompt_cache_key"),
-    ("openrouter.ai", "session_id"),
-];
-
-/// The body field the endpoint documents for a cache routing key, if any.
-fn cache_routing_field(base_url: &str) -> Option<&'static str> {
-    let host = base_url.split("://").nth(1).unwrap_or(base_url).split(['/', ':']).next().unwrap_or("");
-    let host = host.to_ascii_lowercase();
-    CACHE_ROUTING_RULES
-        .iter()
-        .find(|(suffix, _)| host == *suffix || host.ends_with(&format!(".{suffix}")))
-        .map(|(_, field)| *field)
-}
-
-/// Writes the caller's stable routing key into the field this endpoint documents.
-fn apply_cache_key(body: &mut Value, base_url: &str, cache_key: Option<&str>) {
-    if let (Some(key), Some(field)) = (cache_key, cache_routing_field(base_url)) {
-        body[field] = json!(key);
-    }
-}
-
-/// Build the chat-completion body. The output ceiling is mandatory, so every
-/// provider request is bounded.
 fn completion_body(model: &str, base_url: &str, request: &CompletionRequest) -> Value {
-    let mut body = json!({
-        "model": model,
-        "response_format": { "type": "json_object" },
-        "messages": request.messages
-    });
-    apply_output_controls(&mut body, model, request.temperature, request.max_tokens);
-    apply_cache_key(&mut body, base_url, request.cache_key.as_deref());
-    body
+    ChatAdapter.build(&CanonicalRequest::completion(model, request), base_url)
 }
 
 fn agent_request_body(model: &str, base_url: &str, request: &AgentModelRequest) -> Value {
-    let messages = request
-        .messages
-        .iter()
-        .map(agent_message_json)
-        .collect::<Vec<_>>();
-    let tools = request
-        .tools
-        .iter()
-        .map(|tool| {
-            json!({
-                "type": "function",
-                "function": {
-                    "name": tool.name,
-                    "description": tool.description,
-                    "parameters": tool.parameters,
-                }
-            })
-        })
-        .collect::<Vec<_>>();
-    let mut body = json!({
-        "model": model,
-        "messages": messages,
-    });
-    if !tools.is_empty() {
-        body["tools"] = json!(tools);
-        body["tool_choice"] = json!("auto");
-    }
-    apply_output_controls(&mut body, model, request.temperature, request.max_tokens);
-    apply_cache_key(&mut body, base_url, request.cache_key.as_deref());
-    body
-}
-
-fn agent_message_json(message: &AgentMessage) -> Value {
-    match message {
-        AgentMessage::System { content } => json!({"role":"system","content":content}),
-        AgentMessage::User { content } => json!({"role":"user","content":content}),
-        AgentMessage::Assistant {
-            content,
-            tool_calls,
-            reasoning,
-        } => {
-            let mut message = json!({
-                "role": "assistant",
-                "content": content,
-                "tool_calls": tool_calls.iter().map(|call| json!({
-                    "id": call.id,
-                    "type": "function",
-                    "function": {
-                        "name": call.name,
-                        "arguments": call.arguments_json,
-                    }
-                })).collect::<Vec<_>>(),
-            });
-            // Provider-required echo, within this tool loop only.
-            for (name, value) in reasoning.iter().flat_map(|echo| echo.0.iter()) {
-                message[name] = value.clone();
-            }
-            message
-        }
-        AgentMessage::ToolResult {
-            tool_call_id,
-            content,
-            ..
-        } => json!({
-            "role": "tool",
-            "tool_call_id": tool_call_id,
-            "content": content,
-        }),
-    }
+    ChatAdapter.build(&CanonicalRequest::agent(model, request), base_url)
 }
 
 fn parse_agent_response(
@@ -1351,29 +1161,6 @@ fn parse_agent_response(
     })
 }
 
-/// `output_tokens` stays the provider's completion total (it already includes
-/// reasoning); `reasoning_tokens` is the reasoning share when reported.
-fn token_usage(usage: ChatUsage) -> TokenUsage {
-    TokenUsage {
-        input_tokens: usage.prompt_tokens,
-        output_tokens: usage.completion_tokens,
-        reasoning_tokens: usage
-            .completion_tokens_details
-            .as_ref()
-            .and_then(|details| details.get("reasoning_tokens"))
-            .and_then(Value::as_u64)
-            .unwrap_or(0),
-        cached_input_tokens: usage
-            .prompt_tokens_details
-            .as_ref()
-            .and_then(|details| details.get("cached_tokens"))
-            .or(usage.prompt_cache_hit_tokens.as_ref())
-            .or(usage.cache_read_input_tokens.as_ref())
-            .and_then(Value::as_u64)
-            .unwrap_or(0),
-    }
-}
-
 impl AiRuntime {
     /// One completion requested as a stream. Content deltas reach `on_delta`
     /// incrementally only under a known reasoning-separation contract; otherwise
@@ -1390,8 +1177,7 @@ impl AiRuntime {
             return self.plain_as_one_delta(body, on_delta).await;
         }
         let mut streamed = body.clone();
-        streamed["stream"] = json!(true);
-        streamed["stream_options"] = json!({"include_usage": true});
+        ChatAdapter.enable_stream(&mut streamed);
         let started = Instant::now();
         let (mut response, retry_count) = match self.post_streaming(&streamed).await {
             Ok(Some(open)) => open,
@@ -1558,7 +1344,7 @@ struct StreamFold {
     /// completes, then the sanitized answer goes out as one delta.
     buffered: bool,
     finish_reason: Option<String>,
-    usage: Option<ChatUsage>,
+    usage: Option<TokenUsage>,
     model: Option<String>,
     id: Option<String>,
     done: bool,
@@ -1602,7 +1388,7 @@ impl StreamFold {
                 header_request_id,
             ));
         }
-        let usage = self.usage.take().map(token_usage);
+        let usage = self.usage.take();
         let finish_reason = self.finish_reason.clone();
         let truncated = is_truncated(finish_reason.as_deref());
         let model = self.model.clone().unwrap_or_else(|| fallback_model.to_string());
@@ -1650,7 +1436,7 @@ impl StreamFold {
             error,
             self.model.clone(),
             latency_ms,
-            self.usage.clone().map(token_usage),
+            self.usage.clone(),
             prefer_provider_request_id(header_request_id, self.id.clone()),
             retry_count,
         )
@@ -1746,52 +1532,30 @@ impl StreamFold {
         }
         let data = std::mem::take(&mut self.data).join("\n");
         self.data_bytes = 0;
-        if event.as_deref() == Some("error") {
-            return Err(match extract_provider_error_detail(&data) {
-                Some(detail) => format!("AI provider stream failed: {detail}"),
-                None => "AI provider stream failed".to_string(),
-            });
+        for event in ChatAdapter.decode_sse(event.as_deref(), &data)? {
+            self.apply_event(event, on_delta)?;
         }
-        if data.trim() == "[DONE]" {
-            self.done = true;
-            return Ok(());
-        }
-        let value: Value = serde_json::from_str(&data)
-            .map_err(|_| "AI stream chunk invalid".to_string())?;
-        if value.get("error").is_some_and(|error| !error.is_null()) {
-            return Err(match extract_provider_error_detail(&data) {
-                Some(detail) => format!("AI provider stream failed: {detail}"),
-                None => "AI provider stream failed".to_string(),
-            });
-        }
-        if self.id.is_none() {
-            self.id = value.get("id").and_then(Value::as_str).map(str::to_string);
-        }
-        if self.model.is_none() {
-            self.model = value.get("model").and_then(Value::as_str).map(str::to_string);
-        }
-        // Apply every reported model before reading this event's content. The
-        // decision is one-way: metadata can require buffering, never establish
-        // trust in a custom endpoint or reopen a stream after a reasoning tag.
-        if value.get("model").and_then(Value::as_str).is_some_and(may_carry_inline_reasoning) {
-            self.streaming = false;
-            self.buffered = true;
-        }
-        // With include_usage the counts arrive in a final chunk with no choices.
-        // A later chunk whose usage does not parse keeps the earlier valid counts.
-        if let Some(usage) = value.get("usage").filter(|usage| !usage.is_null()) {
-            if let Ok(parsed) = serde_json::from_value::<ChatUsage>(usage.clone()) {
-                self.usage = Some(parsed);
+        Ok(())
+    }
+
+    fn apply_event(
+        &mut self,
+        event: CanonicalEvent,
+        on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<(), String> {
+        match event {
+            CanonicalEvent::Metadata { model, id } => {
+                if model.as_deref().is_some_and(may_carry_inline_reasoning) {
+                    self.streaming = false;
+                    self.buffered = true;
+                }
+                self.model = self.model.take().or(model);
+                self.id = self.id.take().or(id);
             }
-        }
-        let Some(choice) = value.get("choices").and_then(Value::as_array).and_then(|choices| choices.first()) else {
-            return Ok(());
-        };
-        if let Some(text) = choice.pointer("/delta/content").and_then(Value::as_str).filter(|text| !text.is_empty()) {
-            self.append_content(text, on_delta)?;
-        }
-        if let Some(reason) = finish_reason_of(choice.get("finish_reason"), value.get("stop_reason")) {
-            self.finish_reason = Some(reason);
+            CanonicalEvent::TextDelta(text) => self.append_content(&text, on_delta)?,
+            CanonicalEvent::Usage(usage) => self.usage = Some(usage),
+            CanonicalEvent::Finish(reason) => self.finish_reason = Some(reason),
+            CanonicalEvent::Done => self.done = true,
         }
         Ok(())
     }
@@ -1904,6 +1668,8 @@ fn transport_error(error: &reqwest::Error, retryable: bool) -> ModelError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::wire::chat::output_limit;
+    use ielts_application::AgentMessage;
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::thread;
@@ -2080,6 +1846,65 @@ mod tests {
     fn model_error_does_not_expose_credentials() {
         let error = model_error("AI provider returned HTTP 401", false);
         assert_eq!(error.message, "AI provider returned HTTP 401");
+    }
+
+    #[test]
+    fn chat_request_bytes_match_pre_extraction() {
+        let writing = CompletionRequest {
+            messages: vec![
+                ielts_application::ChatMessage::new("system", "Return JSON."),
+                ielts_application::ChatMessage::new("user", "Grade this essay."),
+            ],
+            temperature: 0.2,
+            max_tokens: 6_144,
+            cache_key: None,
+        };
+        let coach = CompletionRequest { cache_key: Some("coach-fixture".into()), ..writing.clone() };
+        let mut streamed = completion_body("gpt-4o", "https://api.openai.com/v1", &coach);
+        ChatAdapter.enable_stream(&mut streamed);
+        let agent = AgentModelRequest {
+            messages: vec![
+                AgentMessage::System { content: "Use tools.".into() },
+                AgentMessage::User { content: "Read it.".into() },
+                AgentMessage::Assistant {
+                    content: None,
+                    tool_calls: vec![AgentToolCall {
+                        id: "call-1".into(),
+                        name: "read_file".into(),
+                        arguments_json: r#"{"path":"example.txt"}"#.into(),
+                    }],
+                    reasoning: None,
+                },
+                AgentMessage::ToolResult {
+                    tool_call_id: "call-1".into(),
+                    content: "Done.".into(),
+                    is_error: false,
+                },
+            ],
+            tools: vec![ielts_application::AgentToolDefinition {
+                name: "read_file".into(),
+                description: "Read a file".into(),
+                parameters: json!({"type": "object"}),
+            }],
+            temperature: 0.0,
+            max_tokens: 1_500,
+            cache_key: None,
+        };
+        let reasoning = CompletionRequest { max_tokens: 16, ..writing.clone() };
+        let requests = [
+            completion_body("gpt-4o", "https://api.openai.com/v1", &writing),
+            streamed,
+            agent_request_body("deepseek-chat", "https://api.deepseek.com/v1", &agent),
+            completion_body("o3-mini", "https://api.openai.com/v1", &reasoning),
+            completion_body("openai/gpt-4o", "https://openrouter.ai/api/v1", &coach),
+        ];
+        let snapshots = include_str!("../../../developer/tests/fixtures/chat-request-bodies.jsonl");
+        for (body, expected) in requests.iter().zip(snapshots.lines()) {
+            let actual = serde_json::to_string(body).unwrap();
+            println!("{actual}");
+            assert_eq!(actual.as_bytes(), expected.as_bytes());
+        }
+        assert_eq!(requests.len(), snapshots.lines().count());
     }
 
     #[test]
