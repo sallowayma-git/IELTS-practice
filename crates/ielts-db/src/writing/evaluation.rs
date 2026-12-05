@@ -177,12 +177,11 @@ impl WritingProvider for DeterministicProvider {
     }
     fn review(
         &self,
-        essay: &str,
+        _essay: &str,
         score: &WritingScoreV4,
     ) -> Result<WritingFeedbackV4, ProviderError> {
-        let first = essay.lines().next().unwrap_or("").trim();
         Ok(WritingFeedbackV4 {
-            overall: Some(format!(
+            strengths: Some(format!(
                 "Deterministic review: overall band {:.1}. Focus on development and precision.",
                 score.overall
             )),
@@ -190,16 +189,6 @@ impl WritingProvider for DeterministicProvider {
                 "Strengthen topic sentences".into(),
                 "Add one concrete example per body paragraph".into(),
             ],
-            paragraphs: vec![],
-            sentences: if first.is_empty() {
-                vec![]
-            } else {
-                vec![ielts_domain::dto::SentenceFeedback {
-                    sentence: first.to_string(),
-                    correction: None,
-                    kind: Some("observation".into()),
-                }]
-            },
             ..WritingFeedbackV4::default()
         })
     }

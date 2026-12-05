@@ -164,6 +164,34 @@ export function normalizeSentences(value) {
     .filter(Boolean)
 }
 
+// Until the annotation view lands, show canonical issues in the existing
+// correction list. Each entry displays the already verified original quote.
+function annotationSentences(annotations) {
+  if (!Array.isArray(annotations)) return []
+
+  return annotations.flatMap((annotation, index) => {
+    const quote = annotation?.quote
+    const { start, end } = normalizeMap(annotation)
+    if (annotation?.polarity !== 'issue' || typeof quote !== 'string' || !quote
+        || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end - start !== quote.length) {
+      return []
+    }
+    const correction = pickText(annotation.fix)
+    return [{
+      index,
+      original: quote,
+      corrected: correction,
+      errors: [{
+        type: pickText(annotation.kind) || 'other',
+        word: quote,
+        reason: pickText(annotation.note),
+        correction,
+        range: { start: 0, end: end - start, unit: 'utf16' }
+      }]
+    }]
+  })
+}
+
 function coerceScore(value) {
   if (value === null || value === undefined || value === '') {
     return null
@@ -386,6 +414,13 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
   )
 
   const contractVersion = pickText(parsed.contract_version) || evaluationContractVersion(parsed)
+  const legacySentences = normalizeSentences(pickSentences(
+    overrides.sentences,
+    parsed.sentences,
+    feedbackObject.sentences,
+    parsed.sentence_errors,
+    review.sentences
+  ))
 
   return {
     raw: parsed,
@@ -416,13 +451,7 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
       review.improvement_plan
     ),
     review_blocks: reviewBlocks,
-    sentences: normalizeSentences(pickSentences(
-      overrides.sentences,
-      parsed.sentences,
-      feedbackObject.sentences,
-      parsed.sentence_errors,
-      review.sentences
-    )),
+    sentences: legacySentences.length ? legacySentences : annotationSentences(feedbackObject.annotations),
     rewrite_suggestions: pickList(
       parsed.rewrite_suggestions,
       feedbackObject.rewrites,

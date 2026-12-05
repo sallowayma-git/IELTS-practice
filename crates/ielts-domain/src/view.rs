@@ -129,7 +129,10 @@ pub fn writing_result_from_evaluation(
             .map(|t| format!("{t:?}").to_ascii_lowercase()),
         status: evaluation.status,
         score: evaluation.score.clone(),
-        overall_feedback: evaluation.feedback.as_ref().and_then(|f| f.overall.clone()),
+        overall_feedback: evaluation
+            .feedback
+            .as_ref()
+            .and_then(|f| f.strengths.clone().or_else(|| f.overall.clone())),
         plan: evaluation
             .feedback
             .as_ref()
@@ -143,7 +146,13 @@ pub fn writing_result_from_evaluation(
         sentence_count: evaluation
             .feedback
             .as_ref()
-            .map(|f| f.sentences.len())
+            .map(|f| {
+                if f.annotations.is_empty() {
+                    f.sentences.len()
+                } else {
+                    f.annotations.len()
+                }
+            })
             .unwrap_or(0),
         degraded: evaluation.degradation.is_some()
             || matches!(evaluation.status, EvaluationStatus::Degraded),

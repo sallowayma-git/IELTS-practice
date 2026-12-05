@@ -41,6 +41,12 @@ pub fn locate(essay: &str, quote: &str, occurrence: usize) -> Option<(u32, u32)>
     found
 }
 
+pub(super) fn equivalent(left: &str, right: &str) -> bool {
+    let left = NormalizedText::new(left).text;
+    let right = NormalizedText::new(right).text;
+    left[trimmed_range(&left)] == right[trimmed_range(&right)]
+}
+
 fn find_case_insensitive(haystack: &str, needle: &str, index: usize) -> Option<Range<usize>> {
     let pattern = RegexBuilder::new(&regex::escape(needle))
         .case_insensitive(true)

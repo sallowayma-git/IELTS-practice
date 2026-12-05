@@ -89,6 +89,9 @@ fn v5_round_trip_preserves_annotation_and_lexical_utf16_ranges() {
     });
     assert_eq!(WritingEvaluationV4::SCHEMA_VERSION, 5);
     let evaluation: WritingEvaluationV4 = serde_json::from_value(value.clone()).unwrap();
+    let summary = crate::view::writing_result_from_evaluation("attempt", "Prompt", &evaluation);
+    assert_eq!(summary.overall_feedback.as_deref(), Some("概述清楚"));
+    assert_eq!(summary.sentence_count, 2);
     let annotations = &evaluation.feedback.as_ref().unwrap().annotations;
     assert_eq!(annotations[0].polarity, AnnotationPolarity::Good);
     assert_eq!(annotations[0].severity, None);
@@ -131,6 +134,9 @@ fn legacy_feedback_round_trips_without_adapting_old_fields() {
     });
     let evaluation: WritingEvaluationV4 = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(evaluation.schema_version, 4);
+    let summary = crate::view::writing_result_from_evaluation("attempt", "Prompt", &evaluation);
+    assert_eq!(summary.overall_feedback.as_deref(), Some("Clear overview"));
+    assert_eq!(summary.sentence_count, 1);
     assert!(evaluation.lexical.is_none());
     let feedback = evaluation.feedback.as_ref().unwrap();
     assert_eq!(feedback.strengths, None);
