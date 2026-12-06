@@ -13,7 +13,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Mutex as AsyncMutex, Notify};
+use tokio::sync::{watch, Mutex as AsyncMutex};
 use uuid::Uuid;
 
 use super::store::{AccessState, AccountStore, TokenPair};
@@ -56,7 +56,8 @@ pub(super) fn create(store: AccountStore) -> Arc<dyn SubscriptionPlugin> {
 struct LoginSession {
     ticket: LoginTicket,
     control: AsyncMutex<LoginControl>,
-    canceled: Notify,
+    canceled: watch::Sender<bool>,
+    listener_closed: watch::Sender<bool>,
     browser: Option<BrowserFlow>,
 }
 
@@ -251,11 +252,20 @@ impl SubscriptionPlugin for CodexPlugin {
 
     async fn cancel_login(&self, ticket: &str) {
         if let Ok(session) = self.session(ticket) {
-            let mut control = session.control.lock().await;
-            if matches!(control.state, LoginState::Waiting) {
-                control.state = LoginState::Canceled;
-                session.canceled.notify_one();
+            {
+                let mut control = session.control.lock().await;
+                if matches!(control.state, LoginState::Waiting) {
+                    control.state = LoginState::Canceled;
+                }
+                if !matches!(control.state, LoginState::Done { .. }) {
+                    session.canceled.send_replace(true);
+                }
             }
+            let _ = session
+                .listener_closed
+                .subscribe()
+                .wait_for(|closed| *closed)
+                .await;
         }
     }
 }
@@ -318,9 +328,10 @@ impl CodexPlugin {
 
     async fn listen(&self, listener: TcpListener, session: Arc<LoginSession>) {
         tokio::select! {
-            _ = session.canceled.notified() => {},
+            _ = session.wait_canceled() => {},
             _ = tokio::time::timeout(BROWSER_TIMEOUT, self.serve_callbacks(listener, &session)) => {},
         }
+        session.listener_closed.send_replace(true);
     }
 
     async fn serve_callbacks(&self, listener: TcpListener, session: &LoginSession) {
@@ -369,29 +380,27 @@ impl CodexPlugin {
         session: &LoginSession,
         result: Result<Exchanged>,
     ) -> Result<()> {
-        let mut control = session.control.lock().await;
-        if !matches!(control.state, LoginState::Waiting) || session.expired() {
-            return Err(login_failed("登录已结束，请重试"));
-        }
         let result = match result {
-            Ok(exchanged) => self.install(exchanged).await,
+            Ok(exchanged) => tokio::select! {
+                _ = session.wait_canceled() => Err(login_failed("登录已结束，请重试")),
+                result = tokio::time::timeout(session.remaining(), self.install(session, exchanged)) => {
+                    result.unwrap_or_else(|_| Err(login_failed("登录已超时，请重试")))
+                },
+            },
             Err(error) => Err(error),
         };
-        match result {
-            Ok(account) => {
-                control.state = LoginState::Done { account };
-                Ok(())
-            }
-            Err(error) => {
+        if let Err(error) = &result {
+            let mut control = session.control.lock().await;
+            if matches!(control.state, LoginState::Waiting) && !session.expired() {
                 control.state = LoginState::Failed {
                     error: error.clone(),
                 };
-                Err(error)
             }
         }
+        result.map(|_| ())
     }
 
-    async fn install(&self, exchanged: Exchanged) -> Result<AccountInfo> {
+    async fn install(&self, session: &LoginSession, exchanged: Exchanged) -> Result<AccountInfo> {
         let _install = self.account_install.lock().await;
         let mut account = self
             .store
@@ -419,14 +428,22 @@ impl CodexPlugin {
         account.last_refresh = chrono::Utc::now().to_rfc3339();
         let shared_state = self.store.access_state(&account.id)?;
         let mut state = shared_state.lock().await;
+        let mut control = session.control.lock().await;
+        if !matches!(control.state, LoginState::Waiting) || session.expired() {
+            return Err(login_failed("登录已结束，请重试"));
+        }
         let result = self
             .store
-            .save_tokens(&account.id, &mut state, exchanged.tokens)
+            .save_tokens(&account.id, &mut state, &exchanged.tokens)
             .and_then(|_| self.store.save_login_account(&account, &MANIFEST));
         if result.is_err() && new_account {
             let _ = self.store.delete_tokens(&account.id, &mut state);
         }
-        result.map(|_| account)
+        result?;
+        control.state = LoginState::Done {
+            account: account.clone(),
+        };
+        Ok(account)
     }
 
     async fn exchange(&self, code: String, verifier: &str, redirect: &str) -> Result<Exchanged> {
@@ -457,19 +474,33 @@ impl CodexPlugin {
 
 impl LoginSession {
     fn new(ticket: LoginTicket, browser: Option<BrowserFlow>) -> Self {
+        let has_listener = browser.is_some() && ticket.callback_blocked.is_none();
         Self {
             ticket,
             control: AsyncMutex::new(LoginControl {
                 state: LoginState::Waiting,
                 claimed: false,
             }),
-            canceled: Notify::new(),
+            canceled: watch::Sender::new(false),
+            listener_closed: watch::Sender::new(!has_listener),
             browser,
         }
     }
 
     fn expired(&self) -> bool {
         chrono::Utc::now().timestamp() >= self.ticket.expires_at
+    }
+
+    fn remaining(&self) -> Duration {
+        let seconds = self
+            .ticket
+            .expires_at
+            .saturating_sub(chrono::Utc::now().timestamp());
+        Duration::from_secs(seconds.max(0) as u64)
+    }
+
+    async fn wait_canceled(&self) {
+        let _ = self.canceled.subscribe().wait_for(|canceled| *canceled).await;
     }
 
     async fn claim(&self) -> Result<()> {
@@ -750,7 +781,7 @@ impl CodexPlugin {
             .await
         };
         let result = tokio::select! {
-            _ = session.canceled.notified() => return,
+            _ = session.wait_canceled() => return,
             result = tokio::time::timeout(DEVICE_TIMEOUT, operation) => {
                 result.unwrap_or_else(|_| Err(login_failed("设备码登录已超时")))
             }
@@ -831,26 +862,25 @@ impl CodexPlugin {
                 return Err(error.clone());
             }
         }
-        if state.access.is_none() {
-            state.access = self.store.load_access(&info.id)?;
+        if state.pending_rotation.is_none() {
+            if state.access.is_none() {
+                state.access = self.store.load_access(&info.id)?;
+            }
+            let force = rejected == Some(state.generation);
+            if let Some(access) = state
+                .access
+                .as_deref()
+                .filter(|access| !force && access_is_fresh(access))
+            {
+                return upstream_auth(&self.backend, &info, access, state.generation);
+            }
         }
-        let force = rejected == Some(state.generation);
-        if let Some(access) = state
-            .access
-            .as_deref()
-            .filter(|access| !force && access_is_fresh(access))
-        {
-            return upstream_auth(&self.backend, &info, access, state.generation);
-        }
-        let Some(refresh) = self.store.load_refresh(&info.id)? else {
-            return self.mark_relogin(info, &mut state);
-        };
 
         // A caller can time out after the server rotates its refresh token. The
         // owned task must still persist the response while it owns the account lock.
         let plugin = self.clone();
         tokio::spawn(async move {
-            let result = plugin.refresh_account(info, &mut state, refresh).await;
+            let result = plugin.refresh_account(info, &mut state).await;
             state.refresh_failure = result
                 .as_ref()
                 .err()
@@ -865,25 +895,31 @@ impl CodexPlugin {
         &self,
         mut info: AccountInfo,
         state: &mut AccessState,
-        old_refresh: String,
     ) -> Result<UpstreamAuth> {
-        let result = self.request_refresh(&old_refresh).await;
-        let reply = match result {
-            Ok(reply) => reply,
-            Err(RefreshError::Rejected) => return self.mark_relogin(info, state),
-            Err(RefreshError::Unavailable) => return Err(refresh_failed()),
+        let tokens = match state.pending_rotation.take() {
+            Some(tokens) => tokens,
+            None => {
+                let Some(old_refresh) = self.store.load_refresh(&info.id)? else {
+                    return self.mark_relogin(info, state);
+                };
+                let reply = match self.request_refresh(&old_refresh).await {
+                    Ok(reply) => reply,
+                    Err(RefreshError::Rejected) => return self.mark_relogin(info, state),
+                    Err(RefreshError::Unavailable) => return Err(refresh_failed()),
+                };
+                TokenPair {
+                    refresh: reply
+                        .refresh_token
+                        .filter(|value| !value.is_empty())
+                        .unwrap_or(old_refresh),
+                    access: reply.access_token,
+                }
+            }
         };
-        self.store.save_tokens(
-            &info.id,
-            state,
-            TokenPair {
-                refresh: reply
-                    .refresh_token
-                    .filter(|value| !value.is_empty())
-                    .unwrap_or(old_refresh),
-                access: reply.access_token,
-            },
-        )?;
+        if let Err(error) = self.store.save_tokens(&info.id, state, &tokens) {
+            state.pending_rotation = Some(tokens);
+            return Err(error);
+        }
         info.last_refresh = chrono::Utc::now().to_rfc3339();
         self.store.save_account(&info)?;
         upstream_auth(
@@ -1088,14 +1124,18 @@ impl CodexPlugin {
         }
         let models = self.query_models(account).await?;
         let info = models.iter().map(|model| model.info.clone()).collect();
-        self.store.write_setting(
-            &format!("models:{}", account.id),
+        let saved = self.store.save_models(
+            &account.id,
             &CachedModels {
                 fetched_at: chrono::Utc::now().timestamp(),
                 models,
             },
         )?;
-        Ok(info)
+        if saved {
+            Ok(info)
+        } else {
+            Err(relogin())
+        }
     }
 
     async fn query_models(&self, account: &AccountRef) -> Result<Vec<CachedModel>> {
@@ -1118,7 +1158,7 @@ impl CodexPlugin {
     async fn reject_credential(&self, account: &AccountRef, generation: u64) -> Result<()> {
         let shared = self.store.access_state(&account.id)?;
         let mut state = shared.lock().await;
-        if state.generation == generation {
+        if state.generation == generation && state.pending_rotation.is_none() {
             if let Some(mut info) = self.store.account(&account.id)? {
                 info.status = AccountStatus::NeedsRelogin;
                 self.store.save_account(&info)?;
@@ -1488,8 +1528,9 @@ mod tests {
     }
 
     async fn seed_account(plugin: &CodexPlugin, expires_in: i64) -> AccountRef {
+        let session = fixture_session();
         let info = plugin
-            .install(Exchanged {
+            .install(&session, Exchanged {
                 tokens: TokenPair {
                     refresh: "fixture-refresh".into(),
                     access: access_token(expires_in, "original"),
@@ -1501,6 +1542,98 @@ mod tests {
             .await
             .unwrap();
         AccountRef { id: info.id }
+    }
+
+    fn fixture_session() -> Arc<LoginSession> {
+        Arc::new(LoginSession::new(LoginTicket {
+            id: Uuid::new_v4().to_string(),
+            url: String::new(),
+            user_code: None,
+            callback_blocked: None,
+            expires_at: chrono::Utc::now().timestamp() + 60,
+        }, None))
+    }
+
+    #[tokio::test]
+    async fn cancel_releases_the_listener_and_prevents_a_blocked_install() {
+        let directory = tempfile::tempdir().unwrap();
+        let plugin = fixture("http://127.0.0.1:1", directory.path());
+        let account = seed_account(&plugin, 3600).await;
+        let slot = plugin.store.access_state(&account.id).unwrap();
+        let guard = slot.lock().await;
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let ticket = plugin.browser_ticket(Ok(listener)).unwrap();
+        let session = plugin.session(&ticket.id).unwrap();
+        session.claim().await.unwrap();
+        let worker = plugin.clone();
+        let installing = tokio::spawn(async move {
+            let mut exchanged = serde_json::from_value::<TokenResponse>(fixture_tokens())
+                .unwrap().into_exchange().unwrap();
+            exchanged.plan = "pro".into();
+            worker.complete_login(&session, Ok(exchanged)).await
+        });
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while plugin.account_install.try_lock().is_ok() {
+                tokio::task::yield_now().await;
+            }
+            plugin.cancel_login(&ticket.id).await;
+        }).await.unwrap();
+        let reopened = TcpListener::bind(address).await.unwrap();
+        drop(reopened);
+        drop(guard);
+        assert!(installing.await.unwrap().is_err());
+        assert!(matches!(plugin.poll_login(&ticket.id).await.unwrap(), LoginState::Canceled));
+        assert_eq!(plugin.store.account(&account.id).unwrap().unwrap().plan, "plus");
+        assert!(plugin.store.load_refresh(&account.id).unwrap().as_deref() == Some("fixture-refresh"));
+    }
+
+    #[tokio::test]
+    async fn a_failed_vault_write_retries_the_same_rotation_without_another_request() {
+        let directory = tempfile::tempdir().unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let db = crate::app::state::test_support::test_db(directory.path());
+        let vault = Arc::new(MemoryVault::default());
+        let plugin = CodexPlugin::new(AccountStore::with_vault(db.shared_connection(), vault.clone()), &origin);
+        let account = seed_account(&plugin, 3600).await;
+        let generation = plugin.auth(&account, None).await.unwrap().generation;
+        vault.fail_next_refresh_write();
+        let worker = plugin.clone();
+        let worker_account = account.clone();
+        let first = tokio::spawn(async move { worker.auth(&worker_account, Some(generation)).await });
+        let (mut stream, _) = listener.accept().await.unwrap();
+        http_request(&mut stream).await;
+        send_json(&mut stream, 200, json!({
+            "access_token": access_token(3600, "rotated"),
+            "refresh_token": "fixture-rotated",
+        })).await;
+        assert!(matches!(first.await.unwrap(), Err(error) if error.code == "ai.subscription.vault_unavailable"));
+        assert!(plugin.store.load_refresh(&account.id).unwrap().as_deref() == Some("fixture-refresh"));
+
+        let retry = tokio::time::timeout(Duration::from_secs(2), plugin.auth(&account, None))
+            .await.unwrap().unwrap();
+        assert_ne!(retry.generation, generation);
+        assert!(plugin.store.load_refresh(&account.id).unwrap().as_deref() == Some("fixture-rotated"));
+    }
+
+    #[tokio::test]
+    async fn models_finishing_after_logout_do_not_restore_the_cache() {
+        let directory = tempfile::tempdir().unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let mut plugin = fixture(&origin, directory.path());
+        plugin.backend = origin;
+        let account = seed_account(&plugin, 3600).await;
+        let worker = plugin.clone();
+        let worker_account = account.clone();
+        let query = tokio::spawn(async move { worker.retrieve_models(&worker_account, true).await });
+        let (mut stream, _) = listener.accept().await.unwrap();
+        http_request(&mut stream).await;
+        assert!(plugin.store.remove_account(&account.id).await.unwrap());
+        send_json(&mut stream, 200, json!({"models": [{"slug": "fixture"}]})).await;
+        assert!(matches!(query.await.unwrap(), Err(error) if error.code == "ai.subscription.needs_relogin"));
+        assert!(plugin.store.read_setting::<CachedModels>(&format!("models:{}", account.id)).unwrap().is_none());
     }
 
     #[tokio::test]
@@ -1876,6 +2009,12 @@ mod tests {
         );
         server.await.unwrap();
         assert!(plugin.store.remove_account(&account.id).await.unwrap());
+        assert!(ielts_db::get_setting(&db, ielts_db::NS_AI, "defaultConfigId")
+            .unwrap()
+            .is_none());
+        assert!(ielts_db::get_setting(&db, ielts_db::NS_AI, "model")
+            .unwrap()
+            .is_none());
         assert!(ielts_db::list_ai_configs(&db).unwrap().is_empty());
         assert!(plugin.store.load_refresh(&account.id).unwrap().is_none());
     }

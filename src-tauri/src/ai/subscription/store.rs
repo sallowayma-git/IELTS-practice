@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use ielts_db::{delete_setting, get_setting, list_settings, upsert_setting, NS_AI_SUB};
+use ielts_db::{delete_setting, get_setting, list_settings, upsert_setting, NS_AI, NS_AI_SUB};
 use ielts_domain::dto::{AiConfigDto, CredentialSource};
 use ielts_domain::ErrorEnvelope;
 use serde::de::DeserializeOwned;
@@ -46,15 +46,37 @@ pub(super) struct AccessState {
     pub access: Option<String>,
     pub generation: u64,
     pub refresh_failure: Option<(std::time::Instant, ErrorEnvelope)>,
+    pub pending_rotation: Option<TokenPair>,
 }
 
 struct PlatformVault;
 
+// A lone low surrogate cannot start the legacy UTF-16LE credential.
+#[cfg(windows)]
+const UTF8_TAG: &[u8] = &[0, 0xdc];
+
+#[cfg(windows)]
+fn decode_windows_secret(bytes: Vec<u8>) -> Result<String> {
+    if let Some(utf8) = bytes.strip_prefix(UTF8_TAG) {
+        return String::from_utf8(utf8.to_vec()).map_err(|_| vault_error());
+    }
+    let (pairs, rest) = bytes.as_chunks::<2>();
+    if !rest.is_empty() {
+        return Err(vault_error());
+    }
+    let utf16: Vec<_> = pairs.iter().copied().map(u16::from_le_bytes).collect();
+    String::from_utf16(&utf16).map_err(|_| vault_error())
+}
+
 impl TokenVault for PlatformVault {
     fn read(&self, name: &str) -> Result<Option<String>> {
         let entry = keyring::Entry::new(SERVICE, name).map_err(|_| vault_error())?;
-        match entry.get_password() {
-            Ok(secret) => Ok(Some(secret)),
+        #[cfg(windows)]
+        let (secret, decode) = (entry.get_secret(), decode_windows_secret);
+        #[cfg(not(windows))]
+        let (secret, decode) = (entry.get_password(), Ok);
+        match secret {
+            Ok(secret) => decode(secret).map(Some),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(_) => Err(vault_error()),
         }
@@ -62,7 +84,11 @@ impl TokenVault for PlatformVault {
 
     fn write(&self, name: &str, value: &str) -> Result<()> {
         let entry = keyring::Entry::new(SERVICE, name).map_err(|_| vault_error())?;
-        entry.set_password(value).map_err(|_| vault_error())
+        #[cfg(windows)]
+        let result = entry.set_secret(&[UTF8_TAG, value.as_bytes()].concat());
+        #[cfg(not(windows))]
+        let result = entry.set_password(value);
+        result.map_err(|_| vault_error())
     }
 
     fn delete(&self, name: &str) -> Result<()> {
@@ -201,6 +227,10 @@ impl AccountStore {
         if removed {
             if subscription_config {
                 ielts_db::delete_ai_config(&tx, id).map_err(|_| store_error())?;
+                let default = get_setting(&tx, NS_AI, "defaultConfigId").map_err(|_| store_error())?;
+                if default.as_ref().and_then(|entry| entry.value.as_str()) == Some(id) {
+                    ielts_db::set_default_ai_config(&tx, None).map_err(|_| store_error())?;
+                }
             }
             for prefix in ["models", "reasoning"] {
                 delete_setting(&tx, NS_AI_SUB, &format!("{prefix}:{id}"))
@@ -226,6 +256,22 @@ impl AccountStore {
         Ok(())
     }
 
+    pub(super) fn save_models(&self, id: &str, models: &impl Serialize) -> Result<bool> {
+        let value = serde_json::to_value(models).map_err(|_| store_error())?;
+        let database = self.database.lock().map_err(|_| store_error())?;
+        let tx = database.unchecked_transaction().map_err(|_| store_error())?;
+        if get_setting(&tx, NS_AI_SUB, &format!("{ACCOUNT_PREFIX}{id}"))
+            .map_err(|_| store_error())?
+            .is_none()
+        {
+            return Ok(false);
+        }
+        upsert_setting(&tx, NS_AI_SUB, &format!("models:{id}"), &value)
+            .map_err(|_| store_error())?;
+        tx.commit().map_err(|_| store_error())?;
+        Ok(true)
+    }
+
     pub(super) fn access_state(&self, id: &str) -> Result<Arc<AsyncMutex<AccessState>>> {
         let mut tokens = self.tokens.lock().map_err(|_| store_error())?;
         Ok(tokens.entry(id.to_owned()).or_default().clone())
@@ -243,7 +289,7 @@ impl AccountStore {
         &self,
         id: &str,
         state: &mut AccessState,
-        tokens: TokenPair,
+        tokens: &TokenPair,
     ) -> Result<()> {
         let refresh = token_name(id, "refresh_token")?;
         let access = token_name(id, "access_token")?;
@@ -254,14 +300,17 @@ impl AccountStore {
         } else {
             self.vault.delete(&access)?;
         }
-        state.access = Some(tokens.access);
+        state.access = Some(tokens.access.clone());
         state.generation = state.generation.wrapping_add(1);
         state.refresh_failure = None;
+        state.pending_rotation = None;
         Ok(())
     }
 
     pub(super) fn delete_tokens(&self, id: &str, state: &mut AccessState) -> Result<()> {
         state.access = None;
+        state.pending_rotation = None;
+        state.refresh_failure = None;
         let refresh = self.vault.delete(&token_name(id, "refresh_token")?);
         let access = self.vault.delete(&token_name(id, "access_token")?);
         refresh.and(access)
@@ -291,11 +340,19 @@ fn store_error() -> ErrorEnvelope {
 pub(super) mod tests {
     use super::*;
     use crate::ai::subscription::AccountStatus;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     #[derive(Default)]
     pub(in crate::ai::subscription) struct MemoryVault {
         entries: Mutex<HashMap<String, String>>,
         writes: Mutex<Vec<String>>,
+        fail_refresh_write: AtomicBool,
+    }
+
+    impl MemoryVault {
+        pub(in crate::ai::subscription) fn fail_next_refresh_write(&self) {
+            self.fail_refresh_write.store(true, Ordering::Relaxed);
+        }
     }
 
     impl TokenVault for MemoryVault {
@@ -304,6 +361,11 @@ pub(super) mod tests {
         }
 
         fn write(&self, name: &str, value: &str) -> Result<()> {
+            if name.ends_with(".refresh_token")
+                && self.fail_refresh_write.swap(false, Ordering::Relaxed)
+            {
+                return Err(vault_error());
+            }
             self.writes.lock().unwrap().push(name.to_owned());
             self.entries
                 .lock()
@@ -316,6 +378,26 @@ pub(super) mod tests {
             self.entries.lock().unwrap().remove(name);
             Ok(())
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_vault_reads_legacy_and_stores_large_utf8_credentials() {
+        let name = token_name(&Uuid::new_v4().to_string(), "access_token").unwrap();
+        let entry = keyring::Entry::new(SERVICE, &name).unwrap();
+        let result = (|| -> Result<()> {
+            let legacy = "fixture-旧🔑";
+            entry.set_password(legacy).map_err(|_| vault_error())?;
+            assert_eq!(PlatformVault.read(&name)?.as_deref(), Some(legacy));
+            for len in [1281, 2500] {
+                let value = "a".repeat(len);
+                PlatformVault.write(&name, &value)?;
+                assert_eq!(PlatformVault.read(&name)?.as_deref(), Some(value.as_str()));
+            }
+            Ok(())
+        })();
+        PlatformVault.delete(&name).unwrap();
+        result.unwrap();
     }
 
     #[tokio::test]
@@ -343,7 +425,7 @@ pub(super) mod tests {
             .save_tokens(
                 &id,
                 &mut state,
-                TokenPair {
+                &TokenPair {
                     refresh: "fixture-refresh".into(),
                     access: "a".repeat(2500),
                 },
@@ -356,7 +438,7 @@ pub(super) mod tests {
             .save_tokens(
                 &id,
                 &mut state,
-                TokenPair {
+                &TokenPair {
                     refresh: "rotated-fixture-refresh".into(),
                     access: "a".repeat(2501),
                 },

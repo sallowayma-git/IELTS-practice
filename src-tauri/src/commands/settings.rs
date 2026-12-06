@@ -164,12 +164,31 @@ pub fn upsert_setting(
     }
 }
 
+fn check_webview_secret_name(name: &str) -> Result<(), ErrorEnvelope> {
+    const SUBSCRIPTION_PREFIX: &[u8] = b"ai.sub.";
+    if name
+        .as_bytes()
+        .get(..SUBSCRIPTION_PREFIX.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(SUBSCRIPTION_PREFIX))
+    {
+        return Err(ErrorEnvelope::new(
+            "settings.forbidden",
+            "订阅登录凭据由供应商登录管理",
+            false,
+        ));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn set_secret(
     db: State<'_, AppDb>,
     vault: State<'_, AppVault>,
     cmd: SetSecretCommand,
 ) -> CommandResponse<SecretRef> {
+    if let Err(error) = check_webview_secret_name(&cmd.name) {
+        return CommandResponse::failure(error);
+    }
     let ref_id = match vault.0.set_secret(&cmd.name, &cmd.secret) {
         Ok(r) => r,
         Err(e) => return CommandResponse::failure(map_db_err(e)),
@@ -194,6 +213,9 @@ pub fn delete_secret(
     vault: State<'_, AppVault>,
     name: String,
 ) -> CommandResponse<bool> {
+    if let Err(error) = check_webview_secret_name(&name) {
+        return CommandResponse::failure(error);
+    }
     let _ = vault.0.delete_secret(&name);
     match db.with_conn(|conn| ielts_db::delete_secret_ref(conn, &name)) {
         Ok(v) => CommandResponse::success(v),
@@ -204,6 +226,20 @@ pub fn delete_secret(
 #[cfg(test)]
 mod tests {
     use super::check_webview_setting;
+
+    #[test]
+    fn subscription_credentials_are_reserved_from_generic_secret_commands() {
+        for name in [
+            "ai.sub.",
+            "AI.Sub.fixture.access_token",
+            "ai.sUB.fixture.refresh_token",
+        ] {
+            assert!(super::check_webview_secret_name(name).is_err());
+        }
+        for name in ["ai.api_key.fixture", "ai.submarine", "ai.密钥"] {
+            assert!(super::check_webview_secret_name(name).is_ok());
+        }
+    }
 
     #[test]
     fn history_widget_layout_validates_shape_and_unique_ids() {
