@@ -435,6 +435,7 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
     ),
     input_context: inputContext,
     review_degraded: reviewDegraded,
+    review_suggest_api_key: reviewDegraded && degradation.suggestApiKey === true,
     review_status: reviewStatus,
     topic_text: pickText(overrides.topic_text, parsed.topic_text, inputContext.topic_text),
     topic_source: pickText(overrides.topic_source, parsed.topic_source, inputContext.topic_source)
@@ -587,6 +588,7 @@ export function buildEvaluationView(payload, overrides = {}) {
     rewriteSuggestions: resolved.rewrite_suggestions,
     inputContext: resolved.input_context,
     reviewDegraded: resolved.review_degraded,
+    reviewSuggestApiKey: resolved.review_suggest_api_key,
     reviewStatus: resolved.review_status,
     topicText: resolved.topic_text,
     topicSource: resolved.topic_source

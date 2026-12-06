@@ -10,6 +10,10 @@
         <button v-if="suggestsApiKey(error)" type="button" class="btn btn-link btn-sm" @click="$emit('api-key')">改用 API Key 配置 →</button>
       </p>
       <p v-if="pending && !plugins.length" role="status">正在读取供应商…</p>
+      <p v-if="accountListError" class="inline-message inline-message-error" role="alert">
+        {{ accountListError }}
+        <button type="button" class="btn btn-link btn-sm" :disabled="pending" @click="action(refreshAccounts)">重新读取账号</button>
+      </p>
 
       <section v-for="plugin in plugins" :key="plugin.id" class="card subscription-card">
         <div class="subscription-card-title">
@@ -64,9 +68,9 @@
         <p v-if="accountError[account.id]" class="inline-message inline-message-error" role="alert">{{ accountError[account.id].message }}</p>
         <p v-if="testedAccount === account.id" class="t-small" role="status">连接测试通过</p>
         <div class="subscription-actions">
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || configFor(account)?.is_default || !configFor(account)?.is_enabled" @click="setDefault(account)">设为默认</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending" @click="showModels(account)">选择模型</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending" @click="test(account)">测试</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket || configFor(account)?.is_default || !configFor(account)?.is_enabled" @click="setDefault(account)">设为默认</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="showModels(account)">选择模型</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="test(account)">测试</button>
           <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="relogin(account)">重新登录</button>
           <button type="button" class="btn btn-danger-ghost btn-sm" :disabled="pending || !!ticket" @click="remove(account)">退出</button>
           <button v-if="accountWarning(account) || suggestsApiKey(accountError[account.id])" type="button" class="btn btn-link btn-sm" @click="$emit('api-key')">改用 API Key 配置 →</button>
@@ -78,8 +82,8 @@
               <option v-for="model in models" :key="model.id" :value="model.id">{{ model.display_name }}</option>
             </select>
           </label>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="pending || !selectedModel" @click="saveModel(account)">保存模型</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending" @click="showModels(account, true)">刷新模型列表</button>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="pending || !!ticket || !selectedModel" @click="saveModel(account)">保存模型</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="showModels(account, true)">刷新模型列表</button>
         </div>
       </section>
       <p v-if="notice" class="t-small" role="status">{{ notice }}</p>
@@ -89,6 +93,17 @@
     </footer>
   </dialog>
 </template>
+
+<script>
+// Login tickets outlive the dialog while IPC is in flight.
+let loginTransition = Promise.resolve()
+
+function runLoginTransition(operation) {
+  const transition = loginTransition.then(operation)
+  loginTransition = transition.catch(() => {})
+  return transition
+}
+</script>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -105,6 +120,7 @@ const activePlugin = ref(null)
 const risk = ref(null)
 const confirmed = new Set()
 const error = ref(null)
+const accountListError = ref('')
 const accountError = ref({})
 const notice = ref('')
 const pending = ref(false)
@@ -156,8 +172,15 @@ async function action(operation, account = null) {
 }
 
 async function refreshAccounts() {
-  accounts.value = await subscriptions.listAccounts()
-  emit('changed')
+  accountListError.value = ''
+  try {
+    const saved = await subscriptions.listAccounts()
+    if (alive) accounts.value = saved
+  } catch (failure) {
+    if (alive) accountListError.value = failure?.message || '无法读取订阅账号。'
+  } finally {
+    if (alive) emit('changed')
+  }
 }
 
 function choose(plugin) {
@@ -181,8 +204,9 @@ function relogin(account) {
 }
 
 async function begin(method) {
-  await action(async () => {
-    const plugin = activePlugin.value
+  const plugin = activePlugin.value
+  await action(() => runLoginTransition(async () => {
+    if (!alive) return
     const started = await subscriptions.beginLogin(plugin.id, method, confirmed.has(plugin.id))
     if (!alive) {
       await subscriptions.cancelLogin(started.id)
@@ -192,7 +216,7 @@ async function begin(method) {
     ticket.value = started
     now.value = Math.floor(Date.now() / 1000)
     schedulePoll()
-  })
+  }))
 }
 
 function schedulePoll() {
@@ -203,23 +227,31 @@ function schedulePoll() {
 async function poll() {
   const id = ticket.value?.id
   if (!id) return
+  let status
   try {
-    const status = await subscriptions.loginStatus(id)
-    if (!alive || ticket.value?.id !== id) return
-    if (status.status === 'waiting') {
-      schedulePoll()
-      return
-    }
-    ticket.value = null
-    if (status.status === 'done') {
-      activePlugin.value = null
-      await refreshAccounts()
-    }
-    if (status.status === 'failed') error.value = status.error
+    status = await subscriptions.loginStatus(id)
   } catch (failure) {
     if (!alive || ticket.value?.id !== id) return
     error.value = failure
     void cancel()
+    return
+  }
+  if (!alive || ticket.value?.id !== id) return
+  if (status.status === 'waiting') {
+    schedulePoll()
+    return
+  }
+  ticket.value = null
+  if (status.status === 'failed') error.value = status.error
+  if (status.status === 'done') {
+    activePlugin.value = null
+    const account = status.account
+    delete accountError.value[account.id]
+    if (testedAccount.value === account.id) testedAccount.value = null
+    const index = accounts.value.findIndex(({ id }) => id === account.id)
+    if (index >= 0) accounts.value[index] = account
+    else accounts.value.push(account)
+    await action(refreshAccounts)
   }
 }
 
@@ -227,7 +259,7 @@ async function cancel() {
   clearTimeout(timer)
   const id = ticket.value?.id
   ticket.value = null
-  if (id) await subscriptions.cancelLogin(id).catch(() => {})
+  if (id) await runLoginTransition(() => subscriptions.cancelLogin(id)).catch(() => {})
 }
 
 function submitCallback() {
@@ -266,6 +298,9 @@ function test(account) {
 function remove(account) {
   return action(async () => {
     await subscriptions.removeAccount(account.id)
+    accounts.value = accounts.value.filter(({ id }) => id !== account.id)
+    if (testedAccount.value === account.id) testedAccount.value = null
+    if (modelAccount.value === account.id) modelAccount.value = null
     await refreshAccounts()
   }, account)
 }
@@ -291,10 +326,10 @@ onMounted(() => {
   dialog.value.showModal()
   clock = setInterval(() => { now.value = Math.floor(Date.now() / 1000) }, 1000)
   void action(async () => {
-    const [manifest, saved] = await Promise.all([subscriptions.listPlugins(), subscriptions.listAccounts()])
-    plugins.value = manifest
-    accounts.value = saved
-    emit('changed')
+    await Promise.all([
+      subscriptions.listPlugins().then((manifest) => { if (alive) plugins.value = manifest }),
+      refreshAccounts()
+    ])
   })
 })
 

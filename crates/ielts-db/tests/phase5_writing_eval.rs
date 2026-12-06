@@ -498,7 +498,7 @@ fn evaluation_runs_stages_and_persists_checkpoints() {
     assert!(learning[0].payload.get("promptSnapshot").is_none());
 }
 
-struct FailReviewProvider;
+struct FailReviewProvider(Option<ielts_domain::ErrorEnvelope>);
 impl WritingProvider for FailReviewProvider {
     fn id(&self) -> &str {
         "fail-review"
@@ -520,7 +520,7 @@ impl WritingProvider for FailReviewProvider {
         _score: &WritingScoreV4,
     ) -> Result<WritingFeedbackV4, ProviderError> {
         Err(ProviderError {
-            recovery: None,
+            recovery: self.0.clone(),
             message: "review json invalid".into(),
             retryable: true,
         })
@@ -540,15 +540,54 @@ fn review_failure_degrades_but_keeps_score() {
             task_type: Some("task2".into()),
             retry_of: None,
         },
-        &FailReviewProvider,
+        &FailReviewProvider(None),
     )
     .unwrap();
     assert_eq!(result.evaluation.status, EvaluationStatus::Degraded);
     assert!(result.evaluation.score.is_some());
-    assert!(result.evaluation.degradation.is_some());
+    let degradation = result.evaluation.degradation.unwrap();
+    assert!(!degradation.suggest_api_key);
+    let encoded = serde_json::to_value(&degradation).unwrap();
+    assert!(encoded.get("suggestApiKey").is_none());
+    let reopened: ielts_domain::dto::EvaluationDegradation = serde_json::from_value(encoded).unwrap();
+    assert_eq!(reopened, degradation);
     let learning = list_learning_events(&conn, None, Some("a3"), 20).unwrap();
     assert_eq!(learning.len(), 1);
     assert_eq!(learning[0].payload["status"], "degraded");
+}
+
+#[test]
+fn subscription_review_failure_preserves_score_and_recovery_in_history() {
+    let (_dir, conn) = open_db();
+    let essay = "Balanced education is important. ".repeat(40);
+    save_writing_draft(&conn, &draft_cmd("subscription-review", &essay, "sub-draft")).unwrap();
+    let recovery = ielts_domain::ErrorEnvelope::new(
+        "ai.subscription.quota_exhausted",
+        "订阅额度已用完",
+        false,
+    )
+    .with_context(serde_json::json!({"suggest_api_key": true}));
+    let result = start_evaluation(
+        &conn,
+        &StartEvaluationCommand {
+            attempt_id: "subscription-review".into(),
+            idempotency_key: "sub-evaluation".into(),
+            task_type: Some("task2".into()),
+            retry_of: None,
+        },
+        &FailReviewProvider(Some(recovery)),
+    )
+    .unwrap();
+
+    assert_eq!(result.evaluation.status, EvaluationStatus::Degraded);
+    assert!(result.evaluation.score.is_some());
+    let history = get_history_detail(&conn, "subscription-review")
+        .unwrap()
+        .evaluation
+        .unwrap();
+    assert_eq!(history.score, result.evaluation.score);
+    let degradation = serde_json::to_value(history.degradation.unwrap()).unwrap();
+    assert_eq!(degradation["suggestApiKey"], true);
 }
 
 #[test]

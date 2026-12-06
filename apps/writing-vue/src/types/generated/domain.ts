@@ -101,6 +101,7 @@ export interface EvaluationDegradation {
   stage: EvaluationStage;
   reason: string;
   missing: string[];
+  suggestApiKey?: boolean;
 }
 
 /** Canonical evaluation result. Never write legacy aliases into this shape. */

@@ -1778,6 +1778,14 @@ async function openApiKeySetup() {
   apiKeyForm.value?.scrollIntoView({ block: 'nearest' })
 }
 
+function consumeApiKeySetup() {
+  if (route.query.setup !== 'api-key') return
+  const query = { ...route.query }
+  delete query.setup
+  void router.replace({ path: route.path, query, hash: route.hash })
+  void openApiKeySetup()
+}
+
 function hideSettingsDetail() {
   settingsDetailOpen.value = false
 }
@@ -1959,16 +1967,14 @@ onMounted(async () => {
   if (route.hash) jumpToSection(route.hash.slice(1))
   // The startup update prompt links here with ?updates=1.
   if (route.query.updates) openUpdateManager()
-  if (route.query.setup === 'api-key') void openApiKeySetup()
+  consumeApiKeySetup()
 })
 
 watch(() => route.query.updates, (value) => {
   if (value && !updateDialogOpen.value) openUpdateManager()
 })
 
-watch(() => route.query.setup, (value) => {
-  if (value === 'api-key') void openApiKeySetup()
-})
+watch(() => route.query.setup, consumeApiKeySetup)
 
 onBeforeUnmount(() => {
   apiRequestGate.invalidate()

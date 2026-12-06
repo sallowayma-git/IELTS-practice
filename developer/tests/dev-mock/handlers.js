@@ -781,7 +781,14 @@ export function createHandlers(state, host) {
     get_history_detail: ({ attemptId }) => {
       const detail = ownOf(state.history.details, attemptId)
       if (!detail) throw fail('history.not_found', `attempt not found: ${attemptId}`)
-      return clone(detail)
+      const result = clone(detail)
+      if (state.subscriptions.scenario === 'degraded_writing' && result.evaluation) {
+        result.evaluation.status = 'degraded'
+        delete result.evaluation.feedback
+        result.evaluation.degradation = { stage: 'reviewing', reason: '详解未生成', missing: ['feedback'] }
+        if (attemptId === 'writing-attempt-02') result.evaluation.degradation.suggestApiKey = true
+      }
+      return result
     },
     history_writing_statistics: () => writingStatistics(state),
     history_question_statistics: () => questionStatistics(state),
@@ -1019,7 +1026,10 @@ export function createHandlers(state, host) {
     },
     ai_test_provider: ({ configId }) => ({ ok: true, configId, latencyMs: 420, message: 'dev-mock: provider reachable' }),
 
-    ai_sub_list_plugins: () => [{ ...SUBSCRIPTION_PLUGIN, risk_confirmed: state.subscriptions.riskConfirmed }],
+    ai_sub_list_plugins: () => [{
+      ...SUBSCRIPTION_PLUGIN,
+      risk_confirmed: state.subscriptions.riskConfirmed || state.subscriptions.scenario === 'relogin_refresh_failure'
+    }],
     ai_sub_begin_login: ({ pluginId, method, riskConfirmed }) => {
       const store = state.subscriptions
       if (pluginId !== SUBSCRIPTION_PLUGIN.id || (!store.riskConfirmed && !riskConfirmed)) {
@@ -1031,7 +1041,9 @@ export function createHandlers(state, host) {
         id: idFrom('mock-login'),
         url: device ? 'https://auth.openai.com/codex/device' : 'https://auth.openai.com/oauth/authorize?mock=1',
         user_code: device ? 'DEMO-7419' : null,
-        callback_blocked: !device && store.scenario === 'paste' ? 'busy' : null,
+        callback_blocked: !device && (store.scenario === 'paste' || (
+          store.scenario === 'quick_cancel' && Object.values(store.tickets).some((login) => login.status === 'waiting')
+        )) ? 'busy' : null,
         expires_at: Math.floor(Date.now() / 1000) + (device ? 900 : 600),
       }
       store.tickets[ticket.id] = { ticket, status: 'waiting', polls: 0 }
@@ -1047,7 +1059,13 @@ export function createHandlers(state, host) {
         }
       }
       const result = { status: login.status }
-      if (login.status === 'done') result.account = mockSubscriptionAccount(state)
+      if (login.status === 'done') {
+        result.account = mockSubscriptionAccount(state)
+        if (store.scenario === 'relogin_refresh_failure') {
+          result.account.status = 'active'
+          store.failNextAccountList = true
+        }
+      }
       if (login.status === 'failed') result.error = subscriptionFailure('login_failed', '授权服务器拒绝了登录请求').envelope
       return clone(result)
     },
@@ -1059,13 +1077,23 @@ export function createHandlers(state, host) {
       login.status = 'done'
       return null
     },
-    ai_sub_cancel_login: ({ ticket }) => {
-      const login = ownOf(state.subscriptions.tickets, ticket)
+    ai_sub_cancel_login: async ({ ticket }) => {
+      const store = state.subscriptions
+      if (store.scenario === 'quick_cancel') await new Promise((resolve) => setTimeout(resolve, 750))
+      const login = ownOf(store.tickets, ticket)
       if (login?.status === 'waiting') login.status = 'canceled'
       return null
     },
     ai_sub_list_accounts: () => {
       const store = state.subscriptions
+      if (store.failNextAccountList) {
+        store.failNextAccountList = false
+        throw subscriptionFailure('account_unavailable', '无法读取订阅账号')
+      }
+      if (!store.seeded && store.scenario === 'relogin_refresh_failure') {
+        store.riskConfirmed = true
+        mockSubscriptionAccount(state, 'needs_relogin')
+      }
       if (!store.seeded && ['needs_relogin', 'quota_exhausted', 'backend_rejected'].includes(store.scenario)) {
         mockSubscriptionAccount(state, store.scenario === 'needs_relogin' ? 'needs_relogin' : 'active')
       }
@@ -1088,7 +1116,7 @@ export function createHandlers(state, host) {
     },
     ai_sub_test: ({ accountId }) => {
       const store = state.subscriptions
-      if (!store.accounts.some((account) => account.id === accountId) || store.scenario === 'needs_relogin') {
+      if (!store.accounts.some((account) => account.id === accountId && account.status !== 'needs_relogin')) {
         throw subscriptionFailure('needs_relogin', '订阅需要重新登录')
       }
       if (store.scenario === 'quota_exhausted') throw subscriptionFailure('quota_exhausted', 'ChatGPT 额度已用完，约 2 分钟后重置')

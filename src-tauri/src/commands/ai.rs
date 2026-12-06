@@ -232,13 +232,9 @@ async fn delete_config(db: &AppDb, vault: &AppVault, id: String) -> CommandRespo
             credential: CredentialSource::Subscription { account_id, .. },
             ..
         })) => {
-            let removed = match db.subscriptions.remove_account(&account_id).await {
-                Ok(removed) => removed,
-                Err(error) => return CommandResponse::failure(error),
-            };
-            return match list_ai_configs_with_vault(db, vault) {
-                Ok(_) => CommandResponse::success(removed),
-                Err(error) => CommandResponse::failure(config_error(error)),
+            return match db.subscriptions.remove_account(&account_id).await {
+                Ok(removed) => CommandResponse::success(removed),
+                Err(error) => CommandResponse::failure(error),
             };
         }
         Err(error) => return CommandResponse::failure(config_error(error)),

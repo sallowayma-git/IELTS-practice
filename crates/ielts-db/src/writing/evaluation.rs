@@ -681,6 +681,12 @@ fn run_state_machine(
                 stage: EvaluationStage::Reviewing,
                 reason: err.message.clone(),
                 missing: vec!["feedback".into(), "sentences".into()],
+                suggest_api_key: err.recovery.as_ref().is_some_and(|recovery| {
+                    recovery.code.starts_with("ai.subscription.")
+                        && recovery.context.as_ref().is_some_and(|context| {
+                            context["suggest_api_key"].as_bool() == Some(true)
+                        })
+                }),
             });
             revision += 1;
             save_checkpoint(

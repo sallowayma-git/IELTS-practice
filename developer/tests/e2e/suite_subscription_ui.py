@@ -65,6 +65,34 @@ def verify_api_key_recovery(driver):
     """)
 
 
+def verify_repeated_api_key_setup(driver, origin):
+    driver.url(f"{origin}/#/settings?setup=api-key&kept=1#api")
+    for attempt in range(2):
+        wait(driver, """
+            const panel = document.querySelector('.settings-detail-panel');
+            return panel?.innerText.includes('新建配置') && !location.hash.includes('setup=');
+        """)
+        if attempt == 0:
+            wait(driver, "return location.hash.includes('kept=1') && location.hash.endsWith('#api');")
+            driver.script("document.querySelector('.settings-detail-close').click();")
+            driver.script("""
+                window.dispatchEvent(new CustomEvent('atlas:api-key-recovery', { detail: '订阅需要重新登录' }));
+            """)
+            click(driver, '改用 API Key 配置 →', inside_dialog=False)
+
+
+def verify_writing_recovery_in_history(driver, origin):
+    for attempt_id, shows_recovery in [('writing-attempt-05', False), ('writing-attempt-02', True)]:
+        driver.url(f'{origin}/?mockSubscription=degraded_writing#/result/{attempt_id}')
+        wait(driver, """
+            const warning = document.querySelector('.degraded-note');
+            const score = Number(document.querySelector('.score-total')?.textContent);
+            return !!warning && score >= 5 && !!warning.querySelector('a') === arguments[0];
+        """, (shows_recovery,))
+    click(driver, '改用 API Key 配置 →', inside_dialog=False)
+    wait(driver, "return document.querySelector('.settings-detail-panel')?.innerText.includes('新建配置');")
+
+
 def verify(driver, origin):
     open_settings(driver, origin, "slow")
     capture(driver, "provider-list")
@@ -126,6 +154,31 @@ def verify(driver, origin):
     verify_api_key_recovery(driver)
     driver.script("location.hash = '#/history'; return location.hash;")
     wait(driver, "return !!document.querySelector('.history-page')?.getClientRects().length;")
+
+    verify_repeated_api_key_setup(driver, origin)
+    verify_writing_recovery_in_history(driver, origin)
+
+    open_settings(driver, origin, 'relogin_refresh_failure')
+    click(driver, '测试')
+    dialog_has(driver, '订阅需要重新登录')
+    click(driver, '重新登录')
+    click(driver, '浏览器登录')
+    dialog_has(driver, '无法读取订阅账号')
+    dialog_has(driver, '已连接')
+    wait(driver, "return !document.querySelector('dialog[open]').innerText.includes('订阅需要重新登录');")
+    click(driver, '重新读取账号')
+    wait(driver, "return !document.querySelector('dialog[open]').innerText.includes('无法读取订阅账号');")
+
+    open_settings(driver, origin, 'quick_cancel')
+    consent(driver)
+    click(driver, '浏览器登录')
+    dialog_has(driver, '已在浏览器打开登录页')
+    click(driver, '关闭')
+    click(driver, '供应商登录', inside_dialog=False)
+    click(driver, '登录')
+    click(driver, '浏览器登录')
+    dialog_has(driver, '已在浏览器打开登录页')
+    wait(driver, "return !document.querySelector('dialog[open]').innerText.includes('粘贴回调地址');")
     print("Subscription mock UI checks passed")
 
 

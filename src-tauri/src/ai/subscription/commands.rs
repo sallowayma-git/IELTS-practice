@@ -128,16 +128,9 @@ pub(crate) fn ai_sub_list_accounts(db: State<'_, AppDb>) -> Response<Vec<Account
 #[tauri::command]
 pub(crate) async fn ai_sub_remove_account(
     db: State<'_, AppDb>,
-    vault: State<'_, AppVault>,
     account_id: String,
 ) -> Response<bool> {
     let removed = db.subscriptions.remove_account(&account_id).await?;
-    crate::ai::list_ai_configs_with_vault(&db, &vault).map_err(|_| {
-        failure(
-            "ai.subscription.account_unavailable",
-            "无法重新读取 AI 配置",
-        )
-    })?;
     Ok(CommandResponse::success(removed))
 }
 

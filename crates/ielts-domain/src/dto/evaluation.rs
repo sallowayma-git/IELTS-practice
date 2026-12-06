@@ -152,6 +152,8 @@ pub struct EvaluationDegradation {
     pub reason: String,
     #[serde(default)]
     pub missing: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub suggest_api_key: bool,
 }
 
 /// Persistence row for writing_evaluations (not the full AI raw dump).

@@ -120,6 +120,7 @@
         <div v-if="reviewDegraded" class="inline-message inline-message-warning degraded-note">
           <h4>详解已降级</h4>
           <p>{{ sentenceEmptyHint }}</p>
+          <router-link v-if="reviewSuggestApiKey" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">改用 API Key 配置 →</router-link>
         </div>
 
         <section v-if="feedback" class="result-section card">
@@ -169,6 +170,7 @@ import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { historyReturnPath } from '@/modules/history/return.js'
 import { errorKindLabel, isErrorKind } from '@/modules/writing/errorKinds.js'
 import WritingCoachPanel from '@/modules/writing/components/WritingCoachPanel.vue'
+import { apiKeySettingsRoute } from '@/utils/api-key-recovery.js'
 import {
   BAND_RATIONALE_LABELS,
   TASK_ANALYSIS_LABELS,
@@ -207,6 +209,7 @@ const reviewBlocks = ref([])
 const scoreConfidence = ref(null)
 const ceilings = ref([])
 const reviewDegraded = ref(false)
+const reviewSuggestApiKey = ref(false)
 const loadError = ref('')
 
 const ERROR_TYPE_LABELS = {
@@ -313,6 +316,7 @@ function applyEvaluationView(view) {
   scoreConfidence.value = view.scoreConfidence || null
   ceilings.value = Array.isArray(view.ceilings) ? view.ceilings : []
   reviewDegraded.value = view.reviewDegraded === true
+  reviewSuggestApiKey.value = view.reviewSuggestApiKey === true
 
   if (!topicText.value && view.topicText) {
     topicText.value = view.topicText
