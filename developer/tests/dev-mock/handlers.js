@@ -1030,12 +1030,17 @@ export function createHandlers(state, host) {
       ...SUBSCRIPTION_PLUGIN,
       risk_confirmed: state.subscriptions.riskConfirmed || state.subscriptions.scenario === 'relogin_refresh_failure'
     }],
-    ai_sub_begin_login: async ({ pluginId, method, riskConfirmed }) => {
+    ai_sub_begin_login: async ({ pluginId, method, riskConfirmed, accountId }) => {
       const store = state.subscriptions
       if (pluginId !== SUBSCRIPTION_PLUGIN.id || (!store.riskConfirmed && !riskConfirmed)) {
         throw subscriptionFailure('login_failed', '请先确认实验性登录的风险')
       }
-      if (store.scenario === 'relogin_refresh_failure') await new Promise((resolve) => setTimeout(resolve, 750))
+      if (store.scenario === 'relogin_refresh_failure') {
+        if (accountId !== store.accounts[0]?.id) {
+          throw subscriptionFailure('login_failed', '请使用所选 ChatGPT 账号重新登录')
+        }
+        await new Promise((resolve) => setTimeout(resolve, 750))
+      }
       store.riskConfirmed = true
       const device = method === 'device_code'
       const ticket = {
@@ -1047,7 +1052,7 @@ export function createHandlers(state, host) {
         )) ? 'busy' : null,
         expires_at: Math.floor(Date.now() / 1000) + (device ? 900 : 600),
       }
-      store.tickets[ticket.id] = { ticket, status: 'waiting', polls: 0 }
+      store.tickets[ticket.id] = { ticket, status: 'waiting', polls: 0, accountId }
       return clone(ticket)
     },
     ai_sub_login_status: ({ ticket, openVerification }) => {
@@ -1061,13 +1066,20 @@ export function createHandlers(state, host) {
       }
       const result = { status: login.status }
       if (login.status === 'done') {
-        result.account = mockSubscriptionAccount(state)
+        result.account = login.accountId == null
+          ? mockSubscriptionAccount(state)
+          : store.accounts.find((account) => account.id === login.accountId)
+        if (!result.account) {
+          login.status = 'failed'
+          login.error = subscriptionFailure('login_failed', '账号已退出，请重新发起登录').envelope
+          return { status: login.status, error: login.error }
+        }
+        result.account.status = 'active'
         if (store.scenario === 'relogin_refresh_failure') {
-          result.account.status = 'active'
           store.failNextAccountList = true
         }
       }
-      if (login.status === 'failed') result.error = subscriptionFailure('login_failed', '授权服务器拒绝了登录请求').envelope
+      if (login.status === 'failed') result.error = login.error ?? subscriptionFailure('login_failed', '授权服务器拒绝了登录请求').envelope
       return clone(result)
     },
     ai_sub_submit_callback: ({ ticket, url }) => {

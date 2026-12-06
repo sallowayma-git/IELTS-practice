@@ -30,6 +30,7 @@
         <div v-else-if="activePlugin?.id === plugin.id && !ticket" class="subscription-actions">
           <button v-if="plugin.login_methods.includes('browser')" type="button" class="btn btn-primary" :disabled="pending" @click="begin('browser')">浏览器登录</button>
           <button v-if="plugin.login_methods.includes('device_code')" type="button" class="btn btn-secondary" :disabled="pending" @click="begin('device_code')">设备码登录</button>
+          <button v-if="loginAccountId" type="button" class="btn btn-link" :disabled="pending" @click="resetLoginChoice">返回</button>
         </div>
         <div v-else-if="ticket && activePlugin?.id === plugin.id" class="subscription-flow" aria-live="polite">
           <template v-if="ticket.user_code">
@@ -118,6 +119,7 @@ const dialog = ref(null)
 const plugins = ref([])
 const accounts = ref([])
 const activePlugin = ref(null)
+const loginAccountId = ref()
 const risk = ref(null)
 const confirmed = new Set()
 const error = ref(null)
@@ -194,31 +196,40 @@ function retryAccounts() {
   return action(refreshAccounts)
 }
 
-function choose(plugin) {
+function choose(plugin, accountId) {
   error.value = null
   if (plugin.experimental && !plugin.risk_confirmed && !confirmed.has(plugin.id)) {
-    risk.value = plugin
+    risk.value = { id: plugin.id, accountId }
     return
   }
+  loginAccountId.value = accountId
   activePlugin.value = plugin
 }
 
 function acceptRisk(plugin) {
   confirmed.add(plugin.id)
+  loginAccountId.value = risk.value.accountId
   activePlugin.value = plugin
   risk.value = null
 }
 
 function relogin(account) {
   const plugin = plugins.value.find((item) => item.id === account.plugin_id)
-  if (plugin) choose(plugin)
+  if (plugin) choose(plugin, account.id)
+}
+
+function resetLoginChoice() {
+  activePlugin.value = null
+  loginAccountId.value = undefined
+  error.value = null
 }
 
 async function begin(method) {
   const plugin = activePlugin.value
+  const accountId = loginAccountId.value
   await action(() => runLoginTransition(async () => {
     if (!alive) return
-    const started = await subscriptions.beginLogin(plugin.id, method, confirmed.has(plugin.id))
+    const started = await subscriptions.beginLogin(plugin.id, method, confirmed.has(plugin.id), accountId)
     if (!alive) {
       await subscriptions.cancelLogin(started.id)
       return
@@ -255,7 +266,7 @@ async function poll() {
   ticket.value = null
   if (status.status === 'failed') error.value = status.error
   if (status.status === 'done') {
-    activePlugin.value = null
+    resetLoginChoice()
     const account = status.account
     delete accountError.value[account.id]
     if (testedAccount.value === account.id) testedAccount.value = null
@@ -316,6 +327,8 @@ function remove(account) {
   return action(async () => {
     await subscriptions.removeAccount(account.id)
     accounts.value = accounts.value.filter(({ id }) => id !== account.id)
+    if (loginAccountId.value === account.id) resetLoginChoice()
+    if (risk.value?.accountId === account.id) risk.value = null
     if (testedAccount.value === account.id) testedAccount.value = null
     if (modelAccount.value === account.id) modelAccount.value = null
     await refreshAccounts()

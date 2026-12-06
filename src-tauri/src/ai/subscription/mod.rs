@@ -111,7 +111,11 @@ pub(super) enum UpstreamError {
 #[async_trait]
 pub(super) trait SubscriptionPlugin: Send + Sync {
     fn manifest(&self) -> &PluginManifest;
-    async fn begin_login(&self, _method: LoginMethod) -> Result<LoginTicket> {
+    async fn begin_login(
+        &self,
+        _method: LoginMethod,
+        _account_id: Option<String>,
+    ) -> Result<LoginTicket> {
         Err(unavailable())
     }
     async fn poll_login(&self, _ticket: &str) -> Result<LoginState> {

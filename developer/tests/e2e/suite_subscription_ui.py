@@ -94,39 +94,63 @@ def verify_writing_recovery_in_history(driver, origin):
 
 
 def verify_late_evaluation_stays_in_settings(driver, origin):
-    driver.url(f'{origin}/#/settings')
-    wait(driver, "return !!document.querySelector('.settings-page') && !!window.__TAURI_INTERNALS__?.invoke;")
-    driver.script("""
-        const bridge = window.__TAURI_INTERNALS__;
-        const invoke = bridge.invoke;
-        bridge.invoke = (command, args) => {
-          if (command === 'writing_get_evaluation') {
-            return Promise.resolve({ ok: true, data: { id: 'mock-delayed-evaluation', status: 'completed' } });
-          }
-          if (command === 'writing_list_evaluation_events') {
-            return new Promise(resolve => {
-              window.finishMockEvaluation = () => {
-                bridge.invoke = invoke;
-                resolve({ ok: true, data: [{ eventType: 'completed', sequence: 1 }] });
-              };
+    for settings_result in ('pending', 'committed', 'aborted'):
+        driver.url(f'{origin}/#/settings')
+        wait(driver, "return !!document.querySelector('.settings-page') && !!window.__TAURI_INTERNALS__?.invoke;")
+        driver.script("""
+            const bridge = window.__TAURI_INTERNALS__;
+            const invoke = bridge.invoke;
+            const router = document.querySelector('#app').__vue_app__.config.globalProperties.$router;
+            const removeGuard = router.beforeEach(to => {
+              if (to.name !== 'Settings' || to.query.setup !== 'api-key') return;
+              return new Promise(resolve => {
+                window.finishMockSettingsNavigation = allow => {
+                  removeGuard();
+                  resolve(allow);
+                };
+              });
             });
-          }
-          return invoke(command, args);
-        };
-        location.hash = '#/evaluating/writing-attempt-02?startError=ai.subscription.needs_relogin';
-    """)
-    wait(driver, "return typeof window.finishMockEvaluation === 'function';")
-    click(driver, '改用 API Key 配置 →', inside_dialog=False)
-    wait(driver, "return document.querySelector('.settings-detail-panel')?.innerText.includes('新建配置');")
-    result = driver.call("POST", f"/session/{driver.sid}/execute/async", {
-        "script": """
-            const done = arguments[0];
-            window.finishMockEvaluation();
-            setTimeout(() => done(location.hash), 500);
-        """,
-        "args": [],
-    })
-    assert result["value"].startswith("#/settings"), result
+            bridge.invoke = (command, args) => {
+              if (command === 'writing_get_evaluation') {
+                return Promise.resolve({ ok: true, data: { id: 'mock-delayed-evaluation', status: 'completed' } });
+              }
+              if (command === 'writing_list_evaluation_events') {
+                return new Promise(resolve => {
+                  window.finishMockEvaluation = () => {
+                    bridge.invoke = invoke;
+                    resolve({ ok: true, data: [{ eventType: 'completed', sequence: 1 }] });
+                  };
+                });
+              }
+              return invoke(command, args);
+            };
+            location.hash = '#/evaluating/writing-attempt-02?startError=ai.subscription.needs_relogin';
+        """)
+        wait(driver, "return typeof window.finishMockEvaluation === 'function';")
+        click(driver, '改用 API Key 配置 →', inside_dialog=False)
+        wait(driver, "return location.hash.startsWith('#/evaluating') && typeof window.finishMockSettingsNavigation === 'function';")
+        if settings_result == 'committed':
+            driver.script("window.finishMockSettingsNavigation(true);")
+            wait(driver, "return document.querySelector('.settings-detail-panel')?.innerText.includes('新建配置');")
+            result = driver.call("POST", f"/session/{driver.sid}/execute/async", {
+                "script": """
+                    const done = arguments[0];
+                    window.finishMockEvaluation();
+                    setTimeout(() => done(location.hash), 500);
+                """,
+                "args": [],
+            })
+            assert result["value"].startswith("#/settings"), result
+            continue
+
+        driver.script("window.finishMockEvaluation();")
+        wait(driver, "return document.querySelector('.evaluating-page [role=progressbar]')?.getAttribute('aria-valuenow') === '100';")
+        driver.script("window.finishMockSettingsNavigation(arguments[0]);", [settings_result == 'pending'])
+        if settings_result == 'aborted':
+            wait(driver, "return location.hash.startsWith('#/result/');")
+            continue
+        wait(driver, "return document.querySelector('.settings-detail-panel')?.innerText.includes('新建配置');")
+        wait(driver, "return location.hash.startsWith('#/settings') && !location.hash.includes('setup=');")
 
 
 def verify(driver, origin):
@@ -223,6 +247,19 @@ def verify(driver, origin):
     """)
     click(driver, '重新读取账号')
     wait(driver, "return !document.querySelector('dialog[open]').innerText.includes('无法读取订阅账号');")
+    click(driver, '返回')
+    wait(driver, """
+        const root = document.querySelector('dialog[open]');
+        return [...root.querySelectorAll('button')].some(button => button.textContent.trim() === '登录' && !button.disabled);
+    """)
+    click(driver, '重新登录')
+    dialog_has(driver, '浏览器登录')
+    click(driver, '退出')
+    wait(driver, """
+        const root = document.querySelector('dialog[open]');
+        return !root.querySelector('[data-subscription-account]')
+          && [...root.querySelectorAll('button')].some(button => button.textContent.trim() === '登录' && !button.disabled);
+    """)
 
     open_settings(driver, origin, 'quick_cancel')
     consent(driver)

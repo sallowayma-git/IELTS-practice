@@ -56,6 +56,7 @@ pub(super) fn create(store: AccountStore) -> Arc<dyn SubscriptionPlugin> {
 
 struct LoginSession {
     ticket: LoginTicket,
+    account_id: Option<String>,
     deadline: tokio::time::Instant,
     control: AsyncMutex<LoginControl>,
     canceled: watch::Sender<bool>,
@@ -229,10 +230,14 @@ impl SubscriptionPlugin for CodexPlugin {
         self.cached_model(account, model)?.info.context_window
     }
 
-    async fn begin_login(&self, method: LoginMethod) -> Result<LoginTicket> {
+    async fn begin_login(
+        &self,
+        method: LoginMethod,
+        account_id: Option<String>,
+    ) -> Result<LoginTicket> {
         match method {
-            LoginMethod::Browser => self.begin_browser().await,
-            LoginMethod::DeviceCode => self.begin_device().await,
+            LoginMethod::Browser => self.begin_browser(account_id).await,
+            LoginMethod::DeviceCode => self.begin_device(account_id).await,
         }
     }
 
@@ -305,11 +310,15 @@ impl CodexPlugin {
         Ok(())
     }
 
-    async fn begin_browser(&self) -> Result<LoginTicket> {
-        self.browser_ticket(TcpListener::bind(("127.0.0.1", 1455)).await)
+    async fn begin_browser(&self, account_id: Option<String>) -> Result<LoginTicket> {
+        self.browser_ticket(TcpListener::bind(("127.0.0.1", 1455)).await, account_id)
     }
 
-    fn browser_ticket(&self, listener: std::io::Result<TcpListener>) -> Result<LoginTicket> {
+    fn browser_ticket(
+        &self,
+        listener: std::io::Result<TcpListener>,
+        account_id: Option<String>,
+    ) -> Result<LoginTicket> {
         let flow = BrowserFlow {
             verifier: format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple()),
             state: Uuid::new_v4().simple().to_string(),
@@ -322,7 +331,7 @@ impl CodexPlugin {
             callback_blocked: listener.as_ref().err().map(callback_port_error),
             expires_at: chrono::Utc::now().timestamp() + BROWSER_TIMEOUT.as_secs() as i64,
         };
-        let session = Arc::new(LoginSession::new(ticket.clone(), Some(flow)));
+        let session = Arc::new(LoginSession::new(ticket.clone(), Some(flow), account_id));
         self.remember(Arc::clone(&session))?;
         if let Ok(listener) = listener {
             let plugin = self.clone();
@@ -420,39 +429,50 @@ impl CodexPlugin {
 
     async fn install(&self, session: &LoginSession, exchanged: Exchanged) -> Result<AccountInfo> {
         let _install = self.account_install.lock().await;
-        let existing = self
-            .store
-            .accounts()?
-            .into_iter()
-            .find(|account| {
-                account.plugin_id == MANIFEST.id
-                    && account.chatgpt_account_id == exchanged.account_id
-                    && account.email.eq_ignore_ascii_case(&exchanged.email)
-            });
-        let new_account = existing.is_none();
-        let mut account = existing.unwrap_or_else(|| AccountInfo {
-            id: Uuid::new_v4().to_string(),
-            plugin_id: MANIFEST.id.into(),
-            email: String::new(),
-            plan: String::new(),
-            chatgpt_account_id: exchanged.account_id,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            last_refresh: String::new(),
-            status: AccountStatus::Active,
-        });
-        account.email = exchanged.email;
-        account.plan = exchanged.plan;
-        account.status = AccountStatus::Active;
-        account.last_refresh = chrono::Utc::now().to_rfc3339();
-        let shared_state = self.store.access_state(&account.id)?;
+        let matches_identity = |account: &AccountInfo| {
+            account.plugin_id == MANIFEST.id
+                && account.chatgpt_account_id == exchanged.account_id
+                && account.email.eq_ignore_ascii_case(&exchanged.email)
+        };
+        let existing_id = match &session.account_id {
+            Some(id) => Some(id.clone()),
+            None => self
+                .store
+                .accounts()?
+                .into_iter()
+                .find(&matches_identity)
+                .map(|account| account.id),
+        };
+        let new_account = existing_id.is_none();
+        let id = existing_id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        let shared_state = self.store.access_state(&id)?;
         let mut state = shared_state.lock().await;
         let mut control = session.control.lock().await;
         if !matches!(control.state, LoginState::Waiting) || session.expired() {
             return Err(login_failed("登录已结束，请重试"));
         }
-        if !new_account && self.store.account(&account.id)?.is_none() {
-            return Err(login_failed("账号已退出，请重新发起登录"));
-        }
+        let created_at = if new_account {
+            chrono::Utc::now().to_rfc3339()
+        } else {
+            let existing = self
+                .store
+                .account(&id)?
+                .ok_or_else(|| login_failed("账号已退出，请重新发起登录"))?;
+            if !matches_identity(&existing) {
+                return Err(login_failed("请使用所选 ChatGPT 账号重新登录"));
+            }
+            existing.created_at
+        };
+        let account = AccountInfo {
+            id,
+            plugin_id: MANIFEST.id.into(),
+            email: exchanged.email,
+            plan: exchanged.plan,
+            chatgpt_account_id: exchanged.account_id,
+            created_at,
+            last_refresh: chrono::Utc::now().to_rfc3339(),
+            status: AccountStatus::Active,
+        };
         let result = self
             .store
             .save_tokens(&account.id, &mut state, &exchanged.tokens)
@@ -494,13 +514,14 @@ impl CodexPlugin {
 }
 
 impl LoginSession {
-    fn new(ticket: LoginTicket, browser: Option<BrowserFlow>) -> Self {
+    fn new(ticket: LoginTicket, browser: Option<BrowserFlow>, account_id: Option<String>) -> Self {
         let has_listener = browser.is_some() && ticket.callback_blocked.is_none();
         let remaining = chrono::DateTime::from_timestamp(ticket.expires_at, 0)
             .and_then(|expires_at| (expires_at - chrono::Utc::now()).to_std().ok())
             .unwrap_or_default();
         Self {
             ticket,
+            account_id,
             deadline: tokio::time::Instant::now() + remaining,
             control: AsyncMutex::new(LoginControl {
                 state: LoginState::Waiting,
@@ -738,7 +759,7 @@ enum DevicePollError {
 }
 
 impl CodexPlugin {
-    async fn begin_device(&self) -> Result<LoginTicket> {
+    async fn begin_device(&self, account_id: Option<String>) -> Result<LoginTicket> {
         let client = auth_client()?;
         let flow = self.request_device_code(&client).await?;
         let ticket = LoginTicket {
@@ -748,7 +769,7 @@ impl CodexPlugin {
             callback_blocked: None,
             expires_at: chrono::Utc::now().timestamp() + DEVICE_TIMEOUT.as_secs() as i64,
         };
-        let session = Arc::new(LoginSession::new(ticket.clone(), None));
+        let session = Arc::new(LoginSession::new(ticket.clone(), None, account_id));
         self.remember(Arc::clone(&session))?;
         let plugin = self.clone();
         tokio::spawn(async move { plugin.run_device(session, client, flow).await });
@@ -1412,7 +1433,7 @@ mod tests {
         });
         let occupied = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let collision = TcpListener::bind(occupied.local_addr().unwrap()).await;
-        let ticket = plugin.browser_ticket(collision).unwrap();
+        let ticket = plugin.browser_ticket(collision, None).unwrap();
         assert_eq!(ticket.callback_blocked, Some("busy"));
         let state = callback_parameter(&Url::parse(&ticket.url).unwrap(), "state").unwrap();
         let url = format!("{REDIRECT}?code=fixture%2Bcode&state={state}");
@@ -1440,6 +1461,7 @@ mod tests {
                 state: "fixture-state".into(),
                 verifier: "fixture-verifier".into(),
             }),
+            None,
         );
         session.deadline = tokio::time::Instant::now() + lifetime;
         let session = Arc::new(session);
@@ -1525,7 +1547,7 @@ mod tests {
         });
         let callback = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let address = callback.local_addr().unwrap();
-        let ticket = plugin.browser_ticket(Ok(callback)).unwrap();
+        let ticket = plugin.browser_ticket(Ok(callback), None).unwrap();
         let state = callback_parameter(&Url::parse(&ticket.url).unwrap(), "state").unwrap();
         let url = format!("{REDIRECT}?code=fixture&state={state}");
         let error = plugin.submit_callback(&ticket.id, &url).await.unwrap_err();
@@ -1581,7 +1603,7 @@ mod tests {
                 send_json(&mut stream, status, reply).await;
             }
         });
-        let ticket = plugin.begin_login(LoginMethod::DeviceCode).await.unwrap();
+        let ticket = plugin.begin_login(LoginMethod::DeviceCode, None).await.unwrap();
         assert_eq!(ticket.user_code.as_deref(), Some("FIXTURE"));
         assert!(matches!(
             plugin.poll_login(&ticket.id).await.unwrap(),
@@ -1619,7 +1641,7 @@ mod tests {
             http_request(&mut stream).await;
             send_json(&mut stream, 404, json!({})).await;
         });
-        let result = plugin.begin_login(LoginMethod::DeviceCode).await;
+        let result = plugin.begin_login(LoginMethod::DeviceCode, None).await;
         assert!(result.err().unwrap().message.contains("浏览器登录"));
         server.await.unwrap();
     }
@@ -1656,7 +1678,7 @@ mod tests {
             user_code: None,
             callback_blocked: None,
             expires_at: chrono::Utc::now().timestamp() + 60,
-        }, None))
+        }, None, None))
     }
 
     #[tokio::test]
@@ -1668,7 +1690,7 @@ mod tests {
         let guard = slot.lock().await;
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let address = listener.local_addr().unwrap();
-        let ticket = plugin.browser_ticket(Ok(listener)).unwrap();
+        let ticket = plugin.browser_ticket(Ok(listener), None).unwrap();
         let session = plugin.session(&ticket.id).unwrap();
         session.claim().await.unwrap();
         let worker = plugin.clone();
@@ -1703,7 +1725,8 @@ mod tests {
         let plugin = fixture("http://127.0.0.1:1", directory.path());
         let account = seed_account(&plugin, 3600).await;
         let db = ielts_db::migrate::open_and_migrate(&directory.path().join("v2.db")).unwrap();
-        let config = ielts_db::get_ai_config(&db, &account.id).unwrap().unwrap();
+        let mut config = ielts_db::get_ai_config(&db, &account.id).unwrap().unwrap();
+        config.has_secret = plugin.store.load_refresh(&account.id).unwrap().is_some();
         ielts_db::set_default_ai_config(&db, Some(&config)).unwrap();
         let slot = plugin.store.access_state(&account.id).unwrap();
         let guard = slot.lock().await;
@@ -1725,7 +1748,7 @@ mod tests {
         drop(guard);
         assert!(logout.await.unwrap());
         let error = relogin.await.err().unwrap();
-        assert_eq!(error.message, "账号已退出，请重新发起登录");
+        assert!(error.message.starts_with("账号已退出，请重新发起登录"));
         assert!(plugin.store.accounts().unwrap().is_empty());
         assert!(ielts_db::list_ai_configs(&db).unwrap().is_empty());
         assert!(
@@ -1736,6 +1759,98 @@ mod tests {
         assert!(plugin.store.load_access(&account.id).unwrap().is_none());
         assert!(plugin.store.load_refresh(&account.id).unwrap().is_none());
         assert!(slot.lock().await.access.is_none());
+    }
+
+    #[tokio::test]
+    async fn logout_during_targeted_relogin_exchange_keeps_the_account_removed() {
+        let directory = tempfile::tempdir().unwrap();
+        let plugin = fixture("http://127.0.0.1:1", directory.path());
+        let account = seed_account(&plugin, 3600).await;
+        let ticket = plugin
+            .browser_ticket(
+                Err(std::io::ErrorKind::AddrInUse.into()),
+                Some(account.id.clone()),
+            )
+            .unwrap();
+        let session = plugin.session(&ticket.id).unwrap();
+        session.claim().await.unwrap();
+        let (started, wait_started) = tokio::sync::oneshot::channel();
+        let (resume, wait_resume) = tokio::sync::oneshot::channel();
+        let exchange = async {
+            started.send(()).unwrap();
+            wait_resume.await.unwrap();
+            serde_json::from_value::<TokenResponse>(fixture_tokens())
+                .unwrap()
+                .into_exchange()
+        };
+        let logout = async {
+            wait_started.await.unwrap();
+            assert!(plugin.store.remove_account(&account.id).await.unwrap());
+            resume.send(()).unwrap();
+        };
+        let (_, result) = tokio::join!(logout, plugin.complete_login(&session, exchange));
+        assert!(result.unwrap_err().message.starts_with("账号已退出，请重新发起登录"));
+        assert!(matches!(
+            plugin.poll_login(&ticket.id).await.unwrap(),
+            LoginState::Failed { .. }
+        ));
+        assert!(plugin.store.accounts().unwrap().is_empty());
+        let db = ielts_db::migrate::open_and_migrate(&directory.path().join("v2.db")).unwrap();
+        assert!(ielts_db::list_ai_configs(&db).unwrap().is_empty());
+        assert!(plugin.store.load_access(&account.id).unwrap().is_none());
+        assert!(plugin.store.load_refresh(&account.id).unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn targeted_relogin_accepts_only_the_selected_identity() {
+        let directory = tempfile::tempdir().unwrap();
+        let plugin = fixture("http://127.0.0.1:1", directory.path());
+        let account = seed_account(&plugin, 3600).await;
+        for (upstream_id, email, matches_target) in [
+            ("other-account", "fixture@example.test", false),
+            ("fixture-account", "different@example.test", false),
+            ("fixture-account", "FIXTURE@example.test", true),
+        ] {
+            let ticket = plugin
+                .browser_ticket(
+                    Err(std::io::ErrorKind::AddrInUse.into()),
+                    Some(account.id.clone()),
+                )
+                .unwrap();
+            let session = plugin.session(&ticket.id).unwrap();
+            session.claim().await.unwrap();
+            let mut exchanged = serde_json::from_value::<TokenResponse>(fixture_tokens())
+                .unwrap()
+                .into_exchange()
+                .unwrap();
+            exchanged.account_id = upstream_id.into();
+            exchanged.email = email.into();
+            exchanged.plan = "pro".into();
+            exchanged.tokens.refresh = "replacement-refresh".into();
+            let result = plugin.complete_login(&session, async { Ok(exchanged) }).await;
+            if matches_target {
+                result.unwrap();
+                let LoginState::Done { account: updated } =
+                    plugin.poll_login(&ticket.id).await.unwrap()
+                else {
+                    panic!("targeted login did not complete");
+                };
+                assert_eq!(updated.id, account.id);
+                assert_eq!(updated.plan, "pro");
+                assert_eq!(
+                    plugin.store.load_refresh(&account.id).unwrap().as_deref(),
+                    Some("replacement-refresh")
+                );
+            } else {
+                assert!(result.unwrap_err().message.starts_with("请使用所选 ChatGPT 账号重新登录"));
+                assert_eq!(
+                    plugin.store.load_refresh(&account.id).unwrap().as_deref(),
+                    Some("fixture-refresh")
+                );
+                assert_eq!(plugin.store.account(&account.id).unwrap().unwrap().plan, "plus");
+            }
+            assert_eq!(plugin.store.accounts().unwrap().len(), 1);
+        }
     }
 
     #[tokio::test]

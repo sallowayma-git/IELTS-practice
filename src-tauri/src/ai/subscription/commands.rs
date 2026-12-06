@@ -55,11 +55,12 @@ pub(crate) async fn ai_sub_begin_login(
     plugin_id: String,
     method: LoginMethod,
     risk_confirmed: Option<bool>,
+    account_id: Option<String>,
 ) -> Response<LoginTicket> {
     let registry = &db.subscriptions;
     let plugin = registry.plugin(&plugin_id)?;
     check_consent(registry, plugin.manifest(), risk_confirmed.unwrap_or(false))?;
-    let ticket = plugin.begin_login(method).await?;
+    let ticket = plugin.begin_login(method, account_id).await?;
     if matches!(method, LoginMethod::Browser) {
         if let Err(error) = open_login_url(&app, &ticket.url) {
             plugin.cancel_login(&ticket.id).await;

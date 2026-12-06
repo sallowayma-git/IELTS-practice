@@ -70,8 +70,8 @@ async function subscriptionCommand(command, args) {
 
 export const subscriptions = {
   listPlugins: () => subscriptionCommand('ai_sub_list_plugins'),
-  beginLogin: (pluginId, method, riskConfirmed) =>
-    subscriptionCommand('ai_sub_begin_login', { pluginId, method, riskConfirmed }),
+  beginLogin: (pluginId, method, riskConfirmed, accountId) =>
+    subscriptionCommand('ai_sub_begin_login', { pluginId, method, riskConfirmed, accountId }),
   loginStatus: (ticket, openVerification = false) =>
     subscriptionCommand('ai_sub_login_status', { ticket, openVerification }),
   submitCallback: (ticket, url) => subscriptionCommand('ai_sub_submit_callback', { ticket, url }),

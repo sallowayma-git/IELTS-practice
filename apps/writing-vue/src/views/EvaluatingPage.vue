@@ -30,7 +30,9 @@
           <h2>{{ error ? '评分未完成' : '正在评分' }}</h2>
           <div v-if="error" class="evaluation-error" role="alert">
             <p>{{ error.message }}</p>
-            <router-link v-if="suggestsApiKey(error)" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">改用 API Key 配置 →</router-link>
+            <router-link v-if="suggestsApiKey(error)" v-slot="{ href }" :to="apiKeySettingsRoute" custom>
+              <a class="btn btn-link btn-sm" :href="href" @click.exact.left.prevent="openApiKeySettings">改用 API Key 配置 →</a>
+            </router-link>
             <p class="status-meta">作文已保存在本机；可直接重试，或取消后返回写作页继续修改。</p>
           </div>
           <p v-else class="subtitle">依据 IELTS 写作评分标准逐项分析。</p>
@@ -71,7 +73,7 @@
 
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, useRouter, useRoute } from 'vue-router'
 import { evaluate, getErrorMessage, resolveApiErrorMessage } from '@/api/client.js'
 import { getDraft } from '@/api/writing-repository.js'
 import { normalizeMap } from '@/utils/evaluation-result.js'
@@ -87,6 +89,7 @@ const props = defineProps({
 const router = useRouter()
 const route = useRoute()
 let isMounted = false
+let apiKeyNavigationPending = false
 
 const progress = ref(0)
 const statusMessage = ref('正在准备评测...')
@@ -397,8 +400,24 @@ async function handleBack() {
   if (!isComplete.value) await handleCancel()
 }
 
+async function openApiKeySettings() {
+  if (apiKeyNavigationPending) return
+  apiKeyNavigationPending = true
+
+  try {
+    const failure = await router.push(apiKeySettingsRoute)
+    if (!isNavigationFailure(failure, NavigationFailureType.aborted)) return
+  } catch (err) {
+    console.error('跳转 API Key 配置失败:', err)
+  } finally {
+    apiKeyNavigationPending = false
+  }
+
+  if (isComplete.value) void navigateToResult()
+}
+
 async function navigateToResult() {
-  if (hasNavigatedToResult.value || !isCurrentSession(props.sessionId)) return
+  if (apiKeyNavigationPending || hasNavigatedToResult.value || !isCurrentSession(props.sessionId)) return
   hasNavigatedToResult.value = true
 
   try {
