@@ -109,6 +109,52 @@
               <button class="btn btn-secondary" type="button" @click="showNativeBackupList">管理</button>
             </div>
           </div>
+          <div id="settings-data-safety" class="data-safety" data-backup-status>
+            <div v-if="isDamaged(backupStatus)" class="inline-message inline-message-error" role="alert">
+              <strong>{{ CORRUPT_WARNING }}</strong>
+              <span class="settings-path" :title="backupStatus.backupsDir">备份目录：{{ backupStatus.backupsDir }}</span>
+              <span v-if="backupStatus.integrityDetail">{{ backupStatus.integrityDetail }}</span>
+              <span>数据库损坏期间无法在应用内恢复。请按以下步骤手动恢复：</span>
+              <ol class="restore-steps">
+                <li>关闭应用</li>
+                <li>打开上面的备份目录</li>
+                <li>选最新的 pre-daily-*.db</li>
+                <li>复制并覆盖 db 目录下的 ielts-practice-v2.db</li>
+                <li>删除同目录的 -wal 和 -shm 文件</li>
+                <li>重新打开应用</li>
+              </ol>
+            </div>
+            <div v-if="backupStatusError" class="inline-message inline-message-error" role="alert">{{ backupStatusError }}</div>
+            <div class="setting-row">
+              <div class="setting-row__copy">
+                <strong>数据安全</strong>
+                <span>数据库完整性：{{ backupStatus ? (backupStatus.integrity === 'ok' ? '正常' : '已损坏') : '检测中…' }}</span>
+                <span>最近每日快照：{{ formatSnapshotTime(backupStatus?.latestDaily) }}</span>
+                <span>最近每周快照：{{ formatSnapshotTime(backupStatus?.latestWeekly) }}</span>
+              </div>
+            </div>
+            <div v-if="backupStatus" class="setting-row">
+              <div class="setting-row__copy">
+                <strong>快照目录</strong>
+                <span class="settings-path" :title="backupStatus.backupsDir">{{ backupStatus.backupsDir }}</span>
+              </div>
+            </div>
+            <div v-if="backupStatus" class="setting-row">
+              <div class="setting-row__copy">
+                <strong>镜像目录</strong>
+                <span>每日与每周快照会额外复制到此目录（可选，建议放在另一块磁盘或云盘同步目录）</span>
+                <span v-if="backupStatus.mirrorDir" class="settings-path" :title="backupStatus.mirrorDir">{{ backupStatus.mirrorDir }}</span>
+                <span v-else>未设置</span>
+                <span v-if="backupStatus.mirrorDir">镜像最近快照：{{ formatSnapshotTime(backupStatus.mirrorLatest) }}</span>
+                <span v-if="backupStatus.mirrorReachable === false" class="inline-message inline-message-error" role="alert">镜像目录当前不可用（可能是移动硬盘未连接），本地快照不受影响</span>
+                <span v-if="mirrorError" class="inline-message inline-message-error" role="alert">{{ mirrorError }}</span>
+              </div>
+              <div class="setting-row__control">
+                <button class="btn btn-secondary" type="button" :disabled="mirrorBusy || backupStatus.readOnly" @click="pickMirror">选择文件夹…</button>
+                <button class="btn btn-ghost" type="button" :disabled="mirrorBusy || backupStatus.readOnly || !backupStatus.mirrorDir" @click="disableMirror">停用</button>
+              </div>
+            </div>
+          </div>
           <div id="settings-reading" class="setting-row" data-reading-settings>
             <div class="setting-row__copy">
               <strong>阅读数据</strong>
@@ -903,6 +949,7 @@ import {
   importBackupPath
 } from '@/api/settings-repository.js'
 import { invokeCommand } from '@/api/tauri-bridge.js'
+import { useBackupStatus, isDamaged, formatSnapshotTime, CORRUPT_WARNING } from '@/composables/useBackupStatus.js'
 import { useReadingDataTools } from '@/modules/practice-reading/useReadingDataTools.js'
 import JiufenAccountPanel from '../../../../plug/jiufen/JiufenAccountPanel.vue'
 import IdictationAccountPanel from '../../../../plug/idictation/IdictationAccountPanel.vue'
@@ -1122,6 +1169,15 @@ const userDataPath = ref('')
 const backupsPath = ref('')
 const pathsResolved = ref(false)
 const backupBusy = ref(false)
+const {
+  status: backupStatus,
+  loadError: backupStatusError,
+  mirrorError,
+  mirrorBusy,
+  reload: reloadBackupStatus,
+  pickMirror,
+  disableMirror
+} = useBackupStatus()
 const nativeBackups = ref([])
 const backupListError = ref('')
 const pathsLoadingLabel = computed(() => (pathsResolved.value ? '未获取' : '加载中...'))
@@ -1959,6 +2015,7 @@ onMounted(async () => {
   getUserDataPath()
   loadTopicLibraryStats()
   refreshNativeBackupList()
+  reloadBackupStatus()
   loadApiConfigs()
   loadPromptList()
   readingData.reload()
@@ -2065,6 +2122,11 @@ function jumpToSection(id) {
 }
 
 /* Long paths: mono, one line, ellipsis; the full value sits in the title tooltip. */
+.restore-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 .settings-path {
   display: block;
   min-width: 0;

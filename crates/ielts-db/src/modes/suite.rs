@@ -1,5 +1,8 @@
 //! Reading suite state machine (Phase 7).
 
+use std::collections::HashMap;
+use std::path::Path;
+
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -10,7 +13,7 @@ use ielts_domain::dto::AttemptRecord;
 
 use crate::modes::timer::{TimerMode, TimerState};
 use crate::reading::assets::{
-    list_assets, load_answer_key, load_practice_asset_payload, AssetIndexEntry,
+    list_assets, load_practice_asset_payload, reading_answerable, AssetIndexEntry,
 };
 use crate::reading::attempt::{
     save_reading_draft_in_scope, submit_reading_attempt_in_scope, ReadingDraftCommand,
@@ -425,21 +428,38 @@ pub fn create_suite_session(
     Ok(session)
 }
 
+/// Answerability is decided once, at index time (`metadata_json.answerable`).
+/// Rows without the flag (retained or pre-flag rows) fall back to their payload.
 pub(crate) fn list_answerable_reading_assets(conn: &Connection) -> DbResult<Vec<AssetIndexEntry>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, CASE WHEN json_valid(metadata_json)
+                    THEN json_extract(metadata_json, '$.answerable') END
+         FROM practice_assets WHERE activity = 'reading'",
+    )?;
+    let flags = stmt
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<bool>>(1)?))
+        })?
+        .collect::<Result<HashMap<_, _>, _>>()?;
     let mut answerable = Vec::new();
     for asset in list_assets(conn, Some(Activity::Reading))? {
-        if asset.id.starts_with("idictation-reading-") {
+        // A stat, not a read: a row whose file is gone (dropped from a bundle,
+        // pruned) must never be picked just because its flag says answerable.
+        if !asset.content_ref.as_deref().is_some_and(|path| Path::new(path).is_file()) {
             continue;
         }
-        let Ok(loaded) = load_practice_asset_payload(conn, &asset.id) else {
-            continue;
-        };
-        if loaded.asset.pdf_only || load_answer_key(&loaded.payload).is_empty() {
-            continue;
+        let indexed = flags.get(&asset.id).copied().flatten();
+        if indexed.unwrap_or_else(|| payload_answerable(conn, &asset)) {
+            answerable.push(asset);
         }
-        answerable.push(asset);
     }
     Ok(answerable)
+}
+
+fn payload_answerable(conn: &Connection, asset: &AssetIndexEntry) -> bool {
+    !asset.id.starts_with("idictation-reading-")
+        && load_practice_asset_payload(conn, &asset.id)
+        .is_ok_and(|loaded| reading_answerable(&asset.id, loaded.asset.pdf_only, &loaded.payload))
 }
 
 /// Pick from the indexed, answerable resource set. A caller may provide a seed
@@ -714,7 +734,11 @@ pub fn get_suite_session(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
     if session.status == SuiteStatus::Active {
         if let Some(workflow) = &session.workflow {
             session.timer.running = false;
-            session.timer.paused_at_ms = Some(session.timer.anchor_ms + session.timer.paused_offset_ms as i64 + workflow.elapsed_ms as i64);
+            session.timer.paused_at_ms = Some(
+                session.timer.anchor_ms
+                    + session.timer.paused_offset_ms as i64
+                    + workflow.elapsed_ms as i64,
+            );
         }
     }
     Ok(session)
@@ -740,14 +764,20 @@ pub fn save_suite_passage_draft(
     if session.sequence[passage_index].status == PassageStatus::Submitted {
         return Err(DbError::Validation("passage already submitted".into()));
     }
-    if session.workflow.is_none() && session.flow_mode != SuiteFlowMode::Classic && passage_index as u32 != session.current_index
+    if session.workflow.is_none()
+        && session.flow_mode != SuiteFlowMode::Classic
+        && passage_index as u32 != session.current_index
     {
         return Err(DbError::Validation(
             "save the active suite passage before moving on".into(),
         ));
     }
     let attempt_id = format!("reading-{}-p{}", session.session_id, passage_index + 1);
-    let frozen_fingerprint = session.workflow.as_ref().map(|w| w.passages[passage_index].fingerprint.clone()).or_else(|| cmd.asset_fingerprint.clone());
+    let frozen_fingerprint = session
+        .workflow
+        .as_ref()
+        .map(|w| w.passages[passage_index].fingerprint.clone())
+        .or_else(|| cmd.asset_fingerprint.clone());
     let attempt = save_reading_draft_in_scope(
         &tx,
         &ReadingDraftCommand {
@@ -768,12 +798,26 @@ pub fn save_suite_passage_draft(
     super::suite_workflow::checkpoint(&mut session, cmd.timer_snapshot.as_ref(), passage_index)?;
     if let Some(workflow) = session.workflow.as_mut() {
         let progress = &mut workflow.passages[passage_index];
-        progress.answered_count = attempt.answers.iter().filter(|answer| answer.is_answered()).map(|answer| {
-            let label = progress.display_map.get(&answer.question_id).map(String::as_str).unwrap_or("");
-            let mut range = label.split(['–', '-']).filter_map(|n| n.parse::<u32>().ok());
-            let first = range.next().unwrap_or(0);
-            range.next().map(|last| last.saturating_sub(first) + 1).unwrap_or(1)
-        }).sum();
+        progress.answered_count = attempt
+            .answers
+            .iter()
+            .filter(|answer| answer.is_answered())
+            .map(|answer| {
+                let label = progress
+                    .display_map
+                    .get(&answer.question_id)
+                    .map(String::as_str)
+                    .unwrap_or("");
+                let mut range = label
+                    .split(['–', '-'])
+                    .filter_map(|n| n.parse::<u32>().ok());
+                let first = range.next().unwrap_or(0);
+                range
+                    .next()
+                    .map(|last| last.saturating_sub(first) + 1)
+                    .unwrap_or(1)
+            })
+            .sum();
     }
     {
         let passage = &mut session.sequence[passage_index];
@@ -831,10 +875,13 @@ pub(crate) fn submit_suite_passage_in_transaction(
         .position(|e| e.asset_id == cmd.asset_id || e.exam_id == cmd.asset_id)
         .ok_or_else(|| DbError::Validation(format!("asset not in suite: {}", cmd.asset_id)))?;
 
-    if session.workflow.is_some() && session.flow_mode == SuiteFlowMode::Simulation && !whole_suite {
+    if session.workflow.is_some() && session.flow_mode == SuiteFlowMode::Simulation && !whole_suite
+    {
         return Err(DbError::Validation("模拟模式需要整套交卷".into()));
     }
-    if !whole_suite && (session.workflow.is_some() || session.flow_mode != SuiteFlowMode::Classic) && passage_index as u32 != session.current_index
+    if !whole_suite
+        && (session.workflow.is_some() || session.flow_mode != SuiteFlowMode::Classic)
+        && passage_index as u32 != session.current_index
     {
         return Err(DbError::Validation(
             "submit the active suite passage before moving on".into(),
@@ -850,9 +897,15 @@ pub(crate) fn submit_suite_passage_in_transaction(
     }
 
     let attempt_id = format!("reading-{}-p{}", session.session_id, passage_index + 1);
-    let frozen_fingerprint = session.workflow.as_ref().map(|w| w.passages[passage_index].fingerprint.clone()).or_else(|| cmd.asset_fingerprint.clone());
+    let frozen_fingerprint = session
+        .workflow
+        .as_ref()
+        .map(|w| w.passages[passage_index].fingerprint.clone())
+        .or_else(|| cmd.asset_fingerprint.clone());
     super::suite_workflow::checkpoint(&mut session, cmd.timer_snapshot.as_ref(), passage_index)?;
-    let duration_ms = session.workflow.as_ref()
+    let duration_ms = session
+        .workflow
+        .as_ref()
         .map(|workflow| workflow.passages[passage_index].duration_ms)
         .or(cmd.duration_ms);
     let submit = submit_reading_attempt_in_scope(
@@ -891,7 +944,11 @@ pub(crate) fn submit_suite_passage_in_transaction(
         passage.score_info = Some(score_info);
     }
 
-    if let Some(next) = session.sequence.iter().position(|entry| entry.status != PassageStatus::Submitted) {
+    if let Some(next) = session
+        .sequence
+        .iter()
+        .position(|entry| entry.status != PassageStatus::Submitted)
+    {
         session.sequence[next].status = PassageStatus::Active;
         session.current_index = next as u32;
     } else {
@@ -957,7 +1014,12 @@ pub(crate) fn persist_suite(conn: &Connection, session: &ReadingSuiteSession) ->
             freq_str(session.frequency_scope),
             agg_json,
             session.completed_at,
-            session.workflow.as_ref().map(serde_json::to_string).transpose().map_err(|e| DbError::Message(e.to_string()))?,
+            session
+                .workflow
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(|e| DbError::Message(e.to_string()))?,
         ],
     )?;
 
@@ -1067,7 +1129,17 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
 
     let mut sequence = Vec::new();
     for row in rows {
-        let (idx, asset_id, attempt_id, st, title, category, submitted_at, score_json, asset_version_unavailable) = row?;
+        let (
+            idx,
+            asset_id,
+            attempt_id,
+            st,
+            title,
+            category,
+            submitted_at,
+            score_json,
+            asset_version_unavailable,
+        ) = row?;
         sequence.push(SuitePassageEntry {
             index: idx as u32,
             exam_id: asset_id.clone(),
@@ -1089,7 +1161,10 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
         .unwrap_or_else(|| recompute_aggregate(&sequence));
 
     Ok(ReadingSuiteSession {
-        workflow: workflow_json.map(|raw| serde_json::from_str(&raw)).transpose().map_err(|e| DbError::Message(format!("invalid suite workflow: {e}")))?,
+        workflow: workflow_json
+            .map(|raw| serde_json::from_str(&raw))
+            .transpose()
+            .map_err(|e| DbError::Message(format!("invalid suite workflow: {e}")))?,
         session_id: id,
         activity: "reading".into(),
         practice_mode: "suite".into(),

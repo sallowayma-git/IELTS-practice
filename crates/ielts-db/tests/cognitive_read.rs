@@ -393,6 +393,84 @@ fn gateway_checks_unprojected_events_and_preserves_processed_and_ignored_evidenc
         .all(|event| event.trust == "canonical_learning_truth"));
 }
 
+fn read_snapshot(conn: &Connection) -> ielts_domain::ObservationSnapshot {
+    observation_snapshot(conn, &ObservationSnapshotQuery::default()).unwrap()
+}
+
+fn run_count(conn: &Connection) -> i64 {
+    conn.query_row("SELECT COUNT(*) FROM learning_projection_runs", [], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn unchanged_ledger_is_fresh_without_rebuild() {
+    let (_dir, conn) = open_db();
+    insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
+    read_snapshot(&conn);
+    let runs = run_count(&conn);
+    read_snapshot(&conn);
+    assert_eq!(run_count(&conn), runs);
+}
+
+#[test]
+fn new_event_makes_projection_stale_and_next_read_rebuilds() {
+    let (_dir, conn) = open_db();
+    insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
+    read_snapshot(&conn);
+    let runs = run_count(&conn);
+    insert_reading_question(&conn, "q-b", "2026-08-12T01:01:00Z", "normal");
+    read_snapshot(&conn);
+    assert_eq!(run_count(&conn), runs + 1);
+}
+
+#[test]
+fn direct_observation_update_makes_projection_stale() {
+    let (_dir, conn) = open_db();
+    insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
+    read_snapshot(&conn);
+    let runs = run_count(&conn);
+    conn.execute("UPDATE learner_observations SET created_at = created_at", []).unwrap();
+    read_snapshot(&conn);
+    assert_eq!(run_count(&conn), runs + 1);
+    read_snapshot(&conn);
+    assert_eq!(run_count(&conn), runs + 1);
+}
+
+#[test]
+fn ledger_epoch_triggers_exist_and_every_ledger_write_bumps_the_epoch() {
+    let (_dir, conn) = open_db();
+    let triggers: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_ledger_epoch_%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(triggers, 6, "a table rebuild dropped the ledger epoch triggers");
+    let epoch = |conn: &Connection| -> i64 {
+        conn.query_row("SELECT epoch FROM learning_ledger_epoch WHERE singleton = 1", [], |r| r.get(0))
+            .unwrap()
+    };
+    let start = epoch(&conn);
+    insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
+    let inserted = epoch(&conn);
+    assert!(inserted > start);
+    conn.execute("UPDATE learning_events SET occurred_at = occurred_at", []).unwrap();
+    assert!(epoch(&conn) > inserted);
+}
+
+#[test]
+fn run_without_ledger_epoch_is_stale_once() {
+    let (_dir, conn) = open_db();
+    insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
+    read_snapshot(&conn);
+    conn.execute("UPDATE learning_projection_runs SET ledger_epoch = NULL", []).unwrap();
+    let runs = run_count(&conn);
+    read_snapshot(&conn);
+    assert_eq!(run_count(&conn), runs + 1);
+    read_snapshot(&conn);
+    assert_eq!(run_count(&conn), runs + 1);
+}
+
 fn insert_reading_question(conn: &Connection, id: &str, occurred_at: &str, sensitivity: &str) {
     let payload = json!({
         "attemptId": format!("attempt-{id}"),

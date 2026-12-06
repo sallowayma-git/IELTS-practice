@@ -456,7 +456,14 @@ fn thread_rebinding_and_canonical_resource_drift_are_rejected() {
         [&thread.id],
     )
     .unwrap();
+    // A replaced resource reaches the index through reseeding, which rewrites the
+    // indexed fingerprint; review must then refuse the attempt's old revision.
     std::fs::write(dir.path().join("asset.json"), br#"{"examId":"asset-p2"}"#).unwrap();
+    conn.execute(
+        "UPDATE practice_assets SET fingerprint='replaced-revision' WHERE id='asset-p2'",
+        [],
+    )
+    .unwrap();
     assert!(resolve_reading_coach_context(&conn, &thread.id, None)
         .unwrap_err()
         .to_string()

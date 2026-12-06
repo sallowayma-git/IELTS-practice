@@ -20,7 +20,7 @@ use tauri::Manager;
 
 use super::{
     application_store::ApplicationStore,
-    state::{AppDb, AppVault},
+    state::{AppDb, AppPaths, AppVault},
 };
 use crate::cognitive_runtime::{is_weekend, local_day_start_utc, plan_weekly_window, RuntimeManager};
 
@@ -369,6 +369,40 @@ fn prune_operational(db: &AppDb) {
     }
 }
 
+/// Retry pace after a failed snapshot attempt.
+const SNAPSHOT_RETRY: Duration = Duration::from_secs(30 * 60);
+
+/// When the daily snapshot last succeeded (local day) and was last attempted.
+#[derive(Default)]
+struct SnapshotSchedule {
+    done_day: Option<chrono::NaiveDate>,
+    last_attempt: Option<Instant>,
+}
+
+impl SnapshotSchedule {
+    fn due(&self, today: chrono::NaiveDate) -> bool {
+        self.done_day != Some(today)
+            && self.last_attempt.is_none_or(|last| last.elapsed() >= SNAPSHOT_RETRY)
+    }
+}
+
+/// Once per local day: the daily snapshot, its weekly copy and the mirror. The
+/// day counts as done only on success; a failure is a warning and is retried
+/// no sooner than [`SNAPSHOT_RETRY`] later. The worker never depends on it.
+fn snapshot_once_per_day(app: &tauri::AppHandle, schedule: &mut SnapshotSchedule) {
+    let now = chrono::Local::now();
+    if !schedule.due(now.date_naive()) {
+        return;
+    }
+    schedule.last_attempt = Some(Instant::now());
+    let db = app.state::<AppDb>();
+    let paths = app.state::<AppPaths>();
+    match super::backup_safety::run_daily_snapshot(&db, &paths, now) {
+        Ok(()) => schedule.done_day = Some(now.date_naive()),
+        Err(error) => tracing::warn!(%error, "daily snapshot failed; will retry"),
+    }
+}
+
 /// Spawn only after startup business recovery. The host aborts the handle on
 /// Exit; durable leases retain the receipt.
 pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<()> {
@@ -381,6 +415,7 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
         let mut last_weekly_check: Option<Instant> = None;
         let mut last_operational_prune: Option<Instant> = None;
         let mut last_stale_archive_day: Option<String> = None;
+        let mut snapshot_schedule = SnapshotSchedule::default();
         loop {
             let db = app.state::<AppDb>();
             let now = chrono::Utc::now().to_rfc3339();
@@ -415,6 +450,7 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
                 }
                 Ok(None) => {
                     crate::commands::memory_card::save_due_notebook_preferences(db.inner(), chrono::Utc::now());
+                    snapshot_once_per_day(&app, &mut snapshot_schedule);
                     if last_operational_prune.is_none_or(|last| last.elapsed() >= OPERATIONAL_PRUNE_INTERVAL) {
                         last_operational_prune = Some(Instant::now());
                         prune_operational(&db);

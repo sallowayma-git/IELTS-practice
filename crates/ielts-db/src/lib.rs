@@ -71,8 +71,8 @@ pub use learning_tools::*;
 pub use library_search::search_practice_library;
 pub use reading_similarity::{build_reading_similarity_index, reading_similar_practice, ReadingSimilarityIndex};
 pub use listening::assets::{
-    list_listening_assets, load_listening_audio_data_url, load_listening_payload,
-    load_listening_payload_for_view, load_listening_sections, load_sections,
+    list_listening_assets, load_listening_payload, load_verified_listening_payload,
+    load_listening_payload_for_view, load_listening_sections, load_sections, resolve_listening_audio,
     seed_builtin_listening_pack, validate_exam_source, ListeningExamMeta, ListeningExamSourceV1,
     ListeningQuestionGroup, ListeningResourceAsset, ListeningResourceManifestV1,
 };

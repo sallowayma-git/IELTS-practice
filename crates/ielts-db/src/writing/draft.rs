@@ -109,16 +109,6 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
         ],
     )?;
 
-    // Record draft idempotency (latest wins for same key scope).
-    tx.execute(
-        "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
-         VALUES ('writing.draft', ?1, ?2, NULL, NULL, ?3)
-         ON CONFLICT(scope, idempotency_key) DO UPDATE SET
-            attempt_id = excluded.attempt_id,
-            created_at = excluded.created_at",
-        params![cmd.idempotency_key, cmd.attempt_id, now],
-    )?;
-
     tx.commit()?;
 
     Ok(WritingDraft {

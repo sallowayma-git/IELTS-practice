@@ -250,3 +250,45 @@ fn shipped_official_catalog_seeds_a_fresh_database() {
     assert_eq!(topics.total as usize, report.declared);
     assert!(topics.items.iter().all(|topic| topic.is_official));
 }
+
+#[test]
+fn user_topics_are_gated_and_official_topics_are_not() {
+    let db = open_db();
+    let conn = &db.conn;
+    conn.execute_batch("PRAGMA foreign_keys = ON").unwrap();
+    upsert_writing_topic(conn, &command("user-topic")).unwrap();
+    let mut official = command("official-topic");
+    official.is_official = Some(true);
+    upsert_writing_topic(conn, &official).unwrap();
+
+    // Direct delete of a user topic is refused.
+    let err = conn
+        .execute("DELETE FROM writing_topics WHERE asset_id = 'user-topic'", [])
+        .unwrap_err();
+    assert!(err.to_string().contains("delete_gate"), "{err}");
+
+    // So is a practice_assets delete that would cascade it (FK cascades fire
+    // the child's trigger), and nothing is partially removed.
+    let err = conn
+        .execute("DELETE FROM practice_assets WHERE id = 'user-topic'", [])
+        .unwrap_err();
+    assert!(err.to_string().contains("delete_gate"), "{err}");
+    let count = |id: &str| -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM writing_topics WHERE asset_id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(count("user-topic"), 1);
+
+    // Official rows (reseed/prune) stay deletable without the gate.
+    conn.execute("DELETE FROM practice_assets WHERE id = 'official-topic'", [])
+        .unwrap();
+    assert_eq!(count("official-topic"), 0);
+
+    // The real user delete path goes through the gate.
+    assert!(ielts_db::delete_writing_topic(conn, "user-topic").unwrap());
+    assert_eq!(count("user-topic"), 0);
+}

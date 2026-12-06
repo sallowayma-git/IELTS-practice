@@ -42,36 +42,8 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    // M7-02/R3: on startup, recover abandoned leases and enqueue missing daily
-    // journal windows discovered from canonical activity dates. This does
-    // not execute business logic here; the in-app consumer starts after setup
-    // has recovered business runs. No OS
-    // scheduler is implied, so the app makes no promise about work while closed.
-    #[cfg(feature = "daily-dream-v1")]
-    {
-        let now = chrono::Utc::now().to_rfc3339();
-        if let Err(err) = db.with_conn(|conn| {
-            let report = ielts_db::background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
-            if report.journal_jobs_enqueued > 0 {
-                tracing::info!(
-                    requeued = report.requeued_jobs,
-                    journal_jobs = report.journal_jobs_enqueued,
-                    "background job startup recovery enqueued canonical catch-up windows"
-                );
-            }
-            Ok::<(), ielts_db::DbError>(())
-        }) {
-            tracing::warn!(error = %err, "background job startup recovery failed");
-        }
-    }
-    // M12-02: on startup, mark threads whose latest checkpoint is non-terminal
-    // as interrupted. Write tools are never auto-replayed; the user must retry
-    // explicitly. This only records the interrupted state for the UI.
-    #[cfg(feature = "agent-threads-v1")]
-    {
-        if let Err(err) = db.with_conn(ielts_db::restart_recovery) {
-            tracing::warn!(error = %err, "agent thread startup recovery failed");
-        }
+    if db.writable() {
+        app::startup::pre_setup_writes(&db);
     }
     let vault = match app::state::AppVault::open(&paths) {
         Ok(v) => v,
@@ -109,6 +81,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol(app::audio_protocol::SCHEME, app::audio_protocol::handle)
         .manage(paths)
         .manage(db)
         .manage(vault)
@@ -281,6 +254,9 @@ pub fn run() {
             commands::settings::list_secret_refs,
             commands::settings::delete_secret,
             commands::backup::create_backup,
+            commands::backup_status::backup_status_get,
+            commands::backup_status::backup_mirror_dir_set,
+            commands::backup_status::backup_mirror_dir_pick,
             commands::backup::list_backups,
             commands::backup::pick_backup_import_path,
             commands::backup::import_backup_path,
@@ -376,7 +352,6 @@ pub fn run() {
             commands::reading::reading_submit_attempt,
             commands::listening::listening_list_assets,
             commands::listening::listening_get_asset_payload,
-            commands::listening::listening_get_audio_data_url,
             commands::listening::listening_save_draft,
             commands::listening::listening_get_open_draft,
             commands::listening::listening_submit_attempt,
@@ -465,54 +440,8 @@ pub fn run() {
             });
             let paths = app.state::<app::state::AppPaths>();
             let db = app.state::<app::state::AppDb>();
-            if let Err(error) = jiufen::practice::migrate_local_records(&db) {
-                tracing::error!(%error, "jiufen local record migration failed");
-            }
-            // Bundled packs, or a newer signed content pack installed by OTA.
-            commands::ota::seed_content_at_startup(app.handle(), &paths, &db)?;
-            // The listening pack is optional: a build without it stays usable,
-            // and a bad pack is logged instead of aborting startup.
-            let listening_pack = app.path().resource_dir()?.join("listening");
-            if listening_pack.join("manifest.json").is_file() {
-                match db
-                    .with_conn(|conn| ielts_db::seed_builtin_listening_pack(conn, &listening_pack))
-                {
-                    Ok(assets) => tracing::info!(
-                        assets,
-                        "validated and indexed bundled listening resources"
-                    ),
-                    Err(err) => {
-                        tracing::error!(error = %err, "failed to seed bundled listening resources")
-                    }
-                }
-            } else {
-                tracing::info!(
-                    path = %listening_pack.display(),
-                    "listening resource pack absent; skipping seed"
-                );
-            }
-            match db.with_conn(|conn| ielts_db::recover_interrupted_sessions(conn)) {
-                Ok(n) if n > 0 => {
-                    tracing::warn!(count = n, "marked interrupted evaluation sessions")
-                }
-                Ok(_) => {}
-                Err(err) => tracing::error!(error = %err, "failed to recover evaluation sessions"),
-            }
-            match db.with_conn(ielts_db::recover_interrupted_dream_runs) {
-                Ok(n) if n > 0 => {
-                    tracing::warn!(count = n, "marked interrupted dream runs")
-                }
-                Ok(_) => {}
-                Err(err) => tracing::error!(error = %err, "failed to recover dream runs"),
-            }
-            match db.with_conn(ielts_db::recover_interrupted_agent_runs) {
-                Ok(report) if report.runs > 0 || report.tool_calls > 0 => tracing::warn!(
-                    runs = report.runs,
-                    tool_calls = report.tool_calls,
-                    "marked interrupted Agent work"
-                ),
-                Ok(_) => {}
-                Err(err) => tracing::error!(error = %err, "failed to recover Agent work"),
+            if db.writable() {
+                app::startup::setup_writes(app.handle(), &paths, &db)?;
             }
             tracing::info!(
                 app_data = %paths.app_data.display(),
@@ -531,7 +460,10 @@ pub fn run() {
         // Tauri runs setup at Ready, not at build. Starting earlier races
         // startup recovery, which can interrupt this process's own Dream.
         #[cfg(feature = "daily-dream-v1")]
-        if matches!(event, tauri::RunEvent::Ready) && daily_worker.is_none() {
+        if matches!(event, tauri::RunEvent::Ready)
+            && daily_worker.is_none()
+            && app.state::<app::state::AppDb>().writable()
+        {
             daily_worker = Some(app::daily_worker::start(app.clone()));
         }
         if matches!(event, tauri::RunEvent::Exit) {

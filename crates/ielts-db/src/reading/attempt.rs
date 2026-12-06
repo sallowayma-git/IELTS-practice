@@ -1,6 +1,6 @@
 //! Reading attempt drafts + idempotent submit with scoring (Phase 6).
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -206,12 +206,6 @@ pub(crate) fn save_reading_draft_in_scope(
             save_reading_timer_state(conn, TimerOwnerScope::Attempt, &cmd.attempt_id, timer)?;
         }
     }
-    conn.execute(
-        "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
-         VALUES ('reading.draft', ?1, ?2, NULL, NULL, ?3)
-         ON CONFLICT(scope, idempotency_key) DO UPDATE SET attempt_id = excluded.attempt_id, created_at = excluded.created_at",
-        params![cmd.idempotency_key, cmd.attempt_id, now],
-    )?;
     // Remove the obsolete settings mirror. Marks and timeline now live only in
     // attempt_answers, including marked-but-unanswered questions.
     conn.execute(
@@ -811,10 +805,12 @@ pub fn patch_reading_answer(
     answer: &Value,
     marked: bool,
 ) -> DbResult<()> {
-    require_open_standalone_reading_attempt(conn, attempt_id)?;
+    // One transaction: check + both writes cost a single fsync.
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    require_open_standalone_reading_attempt(&tx, attempt_id)?;
     let qid = crate::reading::scoring::normalize_question_id(question_id);
     let now = chrono::Utc::now().to_rfc3339();
-    conn.execute(
+    tx.execute(
         "INSERT INTO attempt_answers (
             attempt_id, question_id, answer_json, is_correct, weight, question_kind,
             change_count, visit_count, elapsed_ms, marked, answered_at
@@ -836,7 +832,7 @@ pub fn patch_reading_answer(
     // - terminal statuses stay terminal
     // - `draft` stays `draft` so get_open_reading_draft still finds it
     // - other non-terminal statuses become/remain `active`
-    conn.execute(
+    tx.execute(
         "UPDATE attempts SET updated_at = ?1,
             status = CASE
                 WHEN lower(status) IN ('completed', 'submitted', 'cancelled', 'failed', 'reviewing') THEN status
@@ -846,6 +842,7 @@ pub fn patch_reading_answer(
          WHERE id = ?2",
         params![now, attempt_id],
     )?;
+    tx.commit()?;
     Ok(())
 }
 

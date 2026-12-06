@@ -90,7 +90,9 @@ pub fn open_connection(opts: &DbOpenOptions) -> DbResult<Connection> {
         conn.execute_batch("PRAGMA secure_delete = FAST;")?;
     }
     if opts.enable_wal && !opts.read_only {
-        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
+        // Writes are rare and small; a committed attempt must survive power
+        // loss, which WAL + NORMAL does not guarantee.
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;")?;
     }
     Ok(conn)
 }

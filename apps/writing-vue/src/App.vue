@@ -22,6 +22,10 @@
       <router-link class="btn btn-link btn-sm" :to="apiKeySettingsRoute" @click="apiKeyRecovery = ''">改用 API Key 配置 →</router-link>
       <button class="btn btn-ghost btn-sm" type="button" @click="apiKeyRecovery = ''">关闭</button>
     </div>
+    <div v-if="dbDamage" class="inline-message inline-message-error db-damage" role="alert">
+      <span>{{ CORRUPT_WARNING }}</span>
+      <router-link class="btn btn-link btn-sm" to="/settings">前往 设置 → 数据安全 →</router-link>
+    </div>
     <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>
 </template>
@@ -35,12 +39,16 @@ import ShuiBackground from './components/ShuiBackground.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
 import CrayonDefs from './modules/notebook/components/CrayonDefs.vue'
 import { apiKeyRecoveryEvent, apiKeySettingsRoute } from './utils/api-key-recovery.js'
+import { getBackupStatus } from './api/settings-repository.js'
+import { CORRUPT_WARNING, isDamaged } from './composables/useBackupStatus.js'
 
 let renewTimer
 const apiKeyRecovery = ref('')
+const dbDamage = ref(false)
 const showApiKeyRecovery = (event) => { apiKeyRecovery.value = event.detail }
 onMounted(() => {
   void syncLibrary()
+  getBackupStatus().then((status) => { dbDamage.value = isDamaged(status) }).catch(() => {})
   renewTimer = window.setInterval(syncLibrary, 30 * 60 * 1000)
   window.addEventListener(apiKeyRecoveryEvent, showApiKeyRecovery)
 })
@@ -75,6 +83,15 @@ const routeViewKey = computed(() => route.path || String(route.name || route.ful
 </script>
 
 <style scoped>
+.db-damage {
+  position: fixed;
+  z-index: 101;
+  inset: var(--anth-space-4) var(--anth-space-4) auto auto;
+  max-width: min(34rem, calc(100vw - 2 * var(--anth-space-4)));
+  background-color: var(--anth-surface-raised);
+  color: var(--anth-ink);
+}
+
 .api-key-recovery {
   position: fixed;
   z-index: 100;

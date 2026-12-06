@@ -65,5 +65,27 @@ export interface BackupImportGrant {
 export function pickBackupImportPath(): Promise<BackupImportGrant | null>
 export function importBackupPath(grantId: string, dryRun?: boolean): Promise<{ source: 'tauri'; report: unknown }>
 
+export interface BackupSnapshotRef {
+  path: string
+  createdAt: string
+}
+
+export interface BackupStatus {
+  integrity: 'ok' | 'corrupt'
+  integrityDetail: string | null
+  readOnly: boolean
+  backupsDir: string
+  mirrorDir: string | null
+  /** null when no mirror is configured; false when its folder is unreadable now. */
+  mirrorReachable: boolean | null
+  mirrorLatest: BackupSnapshotRef | null
+  latestDaily: BackupSnapshotRef | null
+  latestWeekly: BackupSnapshotRef | null
+}
+
+export function getBackupStatus(): Promise<BackupStatus>
+export function pickBackupMirrorDir(): Promise<BackupStatus>
+export function setBackupMirrorDir(path: string | null): Promise<BackupStatus>
+
 declare const settingsRepository: Record<string, unknown>
 export default settingsRepository

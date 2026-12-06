@@ -149,12 +149,6 @@ fn save_listening_draft_in_transaction(
         }
         crate::settings::upsert_setting(conn, DRAFT_POSITION_NS, &attempt.id, &serde_json::json!(position))?;
     }
-    conn.execute(
-        "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
-         VALUES ('listening.draft', ?1, ?2, NULL, NULL, ?3)
-         ON CONFLICT(scope, idempotency_key) DO UPDATE SET attempt_id = excluded.attempt_id, created_at = excluded.created_at",
-        params![cmd.idempotency_key, cmd.attempt_id, now],
-    )?;
     Ok(attempt)
 }
 

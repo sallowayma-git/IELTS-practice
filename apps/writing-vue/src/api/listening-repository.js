@@ -7,6 +7,7 @@
  * that may name the listening commands.
  */
 
+import { convertFileSrc } from '@tauri-apps/api/core'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
 import { idictation, isIdictationListeningPreview } from '@/api/idictation.js'
 import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
@@ -38,18 +39,19 @@ export async function getListeningAssetPayload(assetId) {
   return unwrapCommandResponse(response, 'listening_get_asset_payload')
 }
 
-/** Audio never crosses IPC as a path; Rust resolves it inside the pack root. */
-export async function getListeningAudioDataUrl(assetId) {
+/**
+ * Audio never crosses IPC: the host's `ielts-audio` protocol resolves the
+ * asset inside the pack root and streams it with range support, so the URL is
+ * a plain string and failures surface on the <audio> element.
+ */
+export function getListeningAudioUrl(assetId) {
   const normalizedAssetId = String(assetId || '').trim()
   if (!normalizedAssetId) {
-    const error = new Error('listening_get_audio_data_url: assetId is required')
+    const error = new Error('listening audio: assetId is required')
     error.code = 'listening.asset_id_required'
     throw error
   }
-  const response = await invokeCommand('listening_get_audio_data_url', {
-    assetId: normalizedAssetId
-  })
-  return unwrapCommandResponse(response, 'listening_get_audio_data_url')
+  return convertFileSrc(normalizedAssetId, 'ielts-audio')
 }
 
 export async function saveListeningDraft(payload) {
@@ -111,7 +113,7 @@ export async function submitListeningAttempt(payload) {
 export const listeningRepository = {
   listListeningAssets,
   getListeningAssetPayload,
-  getListeningAudioDataUrl,
+  getListeningAudioUrl,
   saveListeningDraft,
   getOpenListeningDraft,
   submitListeningAttempt,

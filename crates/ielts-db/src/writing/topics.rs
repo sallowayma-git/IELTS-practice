@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
 
 const LEGACY_MIGRATION_KEY: &str = "writing_topics.settings_v1_imported";
@@ -492,10 +493,12 @@ pub fn delete_writing_topic(conn: &Connection, id: &str) -> DbResult<bool> {
 
     // Keep the generic asset row so existing attempts retain their stable
     // asset_id and historical links. Only the topic-bank projection disappears.
-    let deleted = tx.execute(
-        "DELETE FROM writing_topics WHERE asset_id = ?1",
-        params![id],
-    )?;
+    let deleted = with_delete_gate(&tx, || {
+        Ok(tx.execute(
+            "DELETE FROM writing_topics WHERE asset_id = ?1",
+            params![id],
+        )?)
+    })?;
     tx.commit()?;
     Ok(deleted > 0)
 }

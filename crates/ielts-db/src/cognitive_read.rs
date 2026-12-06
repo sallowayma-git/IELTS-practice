@@ -9,7 +9,7 @@ use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection, O
 use serde_json::Value;
 
 use crate::learning_observations::{
-    learning_observations_rebuild, learning_observations_verify, stored_projection_hashes,
+    current_ledger_epoch, learning_observations_rebuild, learning_observations_verify,
     validated_learning_event_payload, LearningObservationsVerifyReport, RawLedgerEvent,
     LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION,
 };
@@ -117,13 +117,12 @@ fn ensure_fresh(conn: &Connection) -> DbResult<ProjectionHeader> {
     if let Some(header) = fresh_without_rebuild(conn)? {
         return Ok(header);
     }
-    let mut verify = learning_observations_verify(conn)?;
-    if !verify.consistent || !projection_run_matches(conn, &verify)? {
-        // This is deliberately outside any caller-owned business transaction:
-        // a cognitive read may repair derived state, but never blocks a submit.
-        learning_observations_rebuild(conn)?;
-        verify = learning_observations_verify(conn)?;
-    }
+    // Not provably current by epoch: rebuild (incremental, idempotent) so the
+    // completed run records the current epoch. This is deliberately outside any
+    // caller-owned business transaction: a cognitive read may repair derived
+    // state, but never blocks a submit.
+    learning_observations_rebuild(conn)?;
+    let verify = learning_observations_verify(conn)?;
     if !verify.consistent || !projection_run_matches(conn, &verify)? {
         return Err(DbError::Validation(
             "learning observation projection is not fresh after rebuild".into(),
@@ -159,7 +158,7 @@ pub(crate) fn require_observations_fresh(conn: &Connection) -> DbResult<()> {
 /// and the ledger has not changed since, so every learner read after the first
 /// skips building the whole projection again.
 fn fresh_without_rebuild(conn: &Connection) -> DbResult<Option<ProjectionHeader>> {
-    let Some((input_hash, Some(output_hash), status, version, Some(finished_at))) =
+    let Some((input_hash, Some(output_hash), status, version, Some(finished_at), run_epoch)) =
         latest_projection_run(conn)?
     else {
         return Ok(None);
@@ -167,8 +166,7 @@ fn fresh_without_rebuild(conn: &Connection) -> DbResult<Option<ProjectionHeader>
     if status != "completed" || version != LEARNING_OBSERVATION_PROJECTOR_VERSION {
         return Ok(None);
     }
-    let (current_input, stored_output) = stored_projection_hashes(conn)?;
-    if current_input != input_hash || stored_output != output_hash {
+    if run_epoch != Some(current_ledger_epoch(conn)?) {
         return Ok(None);
     }
     require_text(&finished_at, "projection.finishedAt")?;
@@ -181,9 +179,18 @@ fn fresh_without_rebuild(conn: &Connection) -> DbResult<Option<ProjectionHeader>
 
 fn latest_projection_run(
     conn: &Connection,
-) -> DbResult<Option<(String, Option<String>, String, i64, Option<String>)>> {
+) -> DbResult<
+    Option<(
+        String,
+        Option<String>,
+        String,
+        i64,
+        Option<String>,
+        Option<i64>,
+    )>,
+> {
     conn.query_row(
-        "SELECT input_hash, output_hash, status, projector_version, finished_at
+        "SELECT input_hash, output_hash, status, projector_version, finished_at, ledger_epoch
          FROM learning_projection_runs
          WHERE projector_key = ?1
          ORDER BY COALESCE(finished_at, started_at) DESC, rowid DESC
@@ -196,6 +203,7 @@ fn latest_projection_run(
                 row.get(2)?,
                 row.get(3)?,
                 row.get(4)?,
+                row.get(5)?,
             ))
         },
     )
@@ -204,7 +212,7 @@ fn latest_projection_run(
 }
 
 fn projection_generated_at(conn: &Connection) -> DbResult<String> {
-    let Some((_, _, status, version, Some(finished_at))) = latest_projection_run(conn)? else {
+    let Some((_, _, status, version, Some(finished_at), _)) = latest_projection_run(conn)? else {
         return Err(DbError::Validation(
             "completed learning observation projection has no finishedAt".into(),
         ));
@@ -222,7 +230,7 @@ fn projection_run_matches(
     conn: &Connection,
     verify: &LearningObservationsVerifyReport,
 ) -> DbResult<bool> {
-    let Some((input_hash, output_hash, status, projector_version, _finished_at)) =
+    let Some((input_hash, output_hash, status, projector_version, _finished_at, _epoch)) =
         latest_projection_run(conn)?
     else {
         return Ok(false);

@@ -4,7 +4,10 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 
-use ielts_db::{migrate_with_snapshot, open_connection, DbOpenOptions, DbResult, SecretVault};
+use ielts_db::{
+    is_corruption, migrate_with_snapshot, open_connection, quick_check, DbError, DbOpenOptions,
+    DbResult, SecretVault,
+};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,9 +66,19 @@ impl AppPaths {
     }
 }
 
+/// Result of the structural check made before the database is first written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IntegrityStatus {
+    Ok,
+    /// The file is damaged. It was opened read-only: never migrated, never
+    /// snapshotted (rotation would evict the good copies).
+    Corrupt { detail: String },
+}
+
 /// Process-local SQLite handle. Commands take short-lived locks.
 pub struct AppDb {
     conn: Arc<Mutex<rusqlite::Connection>>,
+    integrity: IntegrityStatus,
     pub(crate) subscriptions: crate::ai::subscription::SubscriptionRegistry,
     pub path: PathBuf,
 }
@@ -74,16 +87,45 @@ impl AppDb {
     pub fn open(paths: &AppPaths) -> DbResult<Self> {
         paths.ensure_layout().map_err(ielts_db::DbError::Io)?;
         let path = paths.v2_db_path();
-        let mut conn = open_connection(&DbOpenOptions::create(&path))?;
-        // A pending migration rewrites the user's file, so it is preceded by a
-        // snapshot; if the snapshot cannot be written the migration never runs.
-        migrate_with_snapshot(&mut conn, &paths.backups)?;
-        Ok(Self::with_connection(conn, path))
+        let (mut conn, integrity) = open_checked(&path)?;
+        if integrity == IntegrityStatus::Ok {
+            // A pending migration rewrites the user's file, so it is preceded by a
+            // snapshot; if the snapshot cannot be written the migration never runs.
+            migrate_with_snapshot(&mut conn, &paths.backups)?;
+        }
+        let mut db = Self::with_connection(conn, path);
+        db.integrity = integrity;
+        Ok(db)
+    }
+
+    pub fn integrity(&self) -> &IntegrityStatus {
+        &self.integrity
+    }
+
+    /// False for a damaged database: it is open read-only and every writer
+    /// (startup recovery, seeding, the daily worker, snapshots) must stay away.
+    pub fn writable(&self) -> bool {
+        self.integrity == IntegrityStatus::Ok
+    }
+
+    /// `Err(db.corrupt_read_only)` for a damaged database; nothing may write.
+    pub(crate) fn require_writable(&self) -> Result<(), ielts_domain::ErrorEnvelope> {
+        let IntegrityStatus::Corrupt { detail } = &self.integrity else {
+            return Ok(());
+        };
+        Err(ielts_domain::ErrorEnvelope {
+            code: "db.corrupt_read_only".into(),
+            message: format!("nothing was changed: the database is damaged and read-only ({detail})"),
+            retryable: false,
+            context: None,
+            cause_id: None,
+        })
     }
 
     /// Pre-destructive snapshot (`VACUUM INTO backups/pre-<op>-<ms>.db`). The
     /// caller must not run the destructive work when this fails.
     pub(crate) fn snapshot_before(&self, paths: &AppPaths, op: &str) -> Result<(), ielts_domain::ErrorEnvelope> {
+        self.require_writable()?;
         self.with_conn(|conn| ielts_db::snapshot_before(conn, &paths.backups, op))
             .map(|_| ())
             .map_err(|error| ielts_domain::ErrorEnvelope {
@@ -140,9 +182,50 @@ impl AppDb {
         Self {
             subscriptions: crate::ai::subscription::SubscriptionRegistry::new(Arc::clone(&conn)),
             conn,
+            integrity: IntegrityStatus::Ok,
             path,
         }
     }
+}
+
+/// Open the database and check it before anything writes to it. A damaged
+/// file (including one SQLite refuses to open for writing) is reopened
+/// read-only so the app can still start and the user can recover the data.
+fn open_checked(path: &std::path::Path) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
+    match open_connection(&DbOpenOptions::create(path)) {
+        Ok(conn) => match quick_check(&conn)? {
+            None => Ok((conn, IntegrityStatus::Ok)),
+            Some(detail) => open_corrupt(path, conn, detail),
+        },
+        Err(error) if is_corruption(&error) => open_corrupt_without_writer(path, error),
+        Err(error) => Err(error),
+    }
+}
+
+fn open_corrupt_without_writer(
+    path: &std::path::Path,
+    error: DbError,
+) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
+    let reader = open_connection(&DbOpenOptions::read_only(path))?;
+    report_corrupt(reader, error.to_string())
+}
+
+fn open_corrupt(
+    path: &std::path::Path,
+    writer: rusqlite::Connection,
+    detail: String,
+) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
+    drop(writer);
+    let reader = open_connection(&DbOpenOptions::read_only(path))?;
+    report_corrupt(reader, detail)
+}
+
+fn report_corrupt(
+    reader: rusqlite::Connection,
+    detail: String,
+) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
+    tracing::error!(%detail, "database failed its integrity check; running read-only");
+    Ok((reader, IntegrityStatus::Corrupt { detail }))
 }
 
 #[cfg(test)]
@@ -169,6 +252,33 @@ pub(crate) mod test_support {
         let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(&path)).unwrap();
         ielts_db::migrate(&mut conn).unwrap();
         AppDb::from_test_connection(conn, path)
+    }
+}
+
+#[cfg(test)]
+mod integrity_tests {
+    use super::*;
+
+    #[test]
+    fn a_new_database_passes_and_a_damaged_one_opens_read_only() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = super::test_support::test_paths(root.path());
+        let db = AppDb::open(&paths).unwrap();
+        assert_eq!(db.integrity(), &IntegrityStatus::Ok);
+        assert!(db.writable());
+        db.snapshot_before(&paths, "unit").unwrap();
+        drop(db);
+
+        let damaged = tempfile::tempdir().unwrap();
+        let paths = super::test_support::test_paths(damaged.path());
+        paths.ensure_layout().unwrap();
+        std::fs::write(paths.v2_db_path(), vec![0x42u8; 8192]).unwrap();
+        let db = AppDb::open(&paths).unwrap();
+        assert!(matches!(db.integrity(), IntegrityStatus::Corrupt { .. }));
+        assert!(!db.writable());
+        let error = db.snapshot_before(&paths, "unit").unwrap_err();
+        assert_eq!(error.code, "db.corrupt_read_only");
+        assert_eq!(std::fs::read_dir(&paths.backups).unwrap().count(), 0);
     }
 }
 

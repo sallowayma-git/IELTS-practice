@@ -123,8 +123,10 @@ def check_tauri_contract() -> dict[str, Any]:
 
     cargo_toml = (ROOT / "src-tauri/Cargo.toml").read_text(encoding="utf-8")
     rust_shell = (ROOT / "src-tauri/src/lib.rs").read_text(encoding="utf-8")
-    content_seed = rust_shell + (ROOT / "src-tauri/src/commands/ota.rs").read_text(encoding="utf-8")
-    if "seed_content_at_startup" not in rust_shell:
+    # Startup DB writers live in app/startup.rs (skipped when the DB is damaged).
+    startup_writes = (ROOT / "src-tauri/src/app/startup.rs").read_text(encoding="utf-8")
+    content_seed = rust_shell + startup_writes + (ROOT / "src-tauri/src/commands/ota.rs").read_text(encoding="utf-8")
+    if "seed_content_at_startup" not in startup_writes or "startup::setup_writes" not in rust_shell:
         failures.append("native startup does not seed bundled/OTA content packs")
     for needle in ("seed_builtin_writing_catalog", "seed_builtin_reading_pack", "bc-task2-2024-12_2025-01.catalog.json"):
         if needle not in content_seed:

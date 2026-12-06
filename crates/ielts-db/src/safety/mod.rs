@@ -19,11 +19,15 @@
 //! caller takes a [`snapshot`], and aborts if it cannot.
 
 pub mod gate;
+pub mod integrity;
 pub mod operational;
 pub mod snapshot;
 
+pub use integrity::{is_corruption, quick_check};
 pub use gate::{close_delete_gate, with_delete_gate, DeleteGate, RAW_TRUTH_TABLES};
 pub use operational::{
     prune_operational_records, OperationalPruneReport, OPERATIONAL_RETENTION_DAYS,
 };
-pub use snapshot::{snapshot_before, SNAPSHOT_KEEP};
+pub use snapshot::{
+    latest_snapshot, mirror_subdir, snapshot_before, snapshot_daily, sync_backups, SNAPSHOT_KEEP,
+};

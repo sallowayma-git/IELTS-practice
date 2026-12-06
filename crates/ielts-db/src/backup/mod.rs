@@ -29,6 +29,29 @@ use crate::sqlite::{DbError, DbResult};
 // Format 22 is the schema-35 weekly report v3 build; its payload shape is
 // format 21's, so both are read by the same table set.
 pub const BACKUP_SCHEMA_VERSION: u32 = 24;
+/// Settings namespace that describes this machine (e.g. the snapshot mirror
+/// folder). It is neither exported nor restored: a backup from another PC must
+/// not point this one at a folder it cannot reach, and a restore must not
+/// erase this machine's own choice.
+const LOCAL_ONLY_NAMESPACE: &str = "backup";
+/// Tables of a latest-schema database that the logical backup deliberately does
+/// not carry, with the reason. Every table must be in `CANONICAL_TABLES` or here;
+/// `every_table_is_classified_for_backup` enforces it.
+#[cfg(test)]
+const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
+    ("delete_gate", "schema-owned singleton; always created closed"),
+    ("schema_migrations", "migration-owned bookkeeping"),
+    ("skill_catalog", "versioned configuration seeded by migrations"),
+    ("question_skill_map", "builtin mapping cache re-derived from learning events"),
+    ("learner_observations", "class C projection of learning_events"),
+    ("learner_observation_evidence", "class C projection of learning_events"),
+    ("learning_projection_runs", "class C projection run log"),
+    ("learning_ledger_epoch", "class C change counter, trigger-maintained; a restore bumps it so projections go stale"),
+    ("learner_skill_observations", "class C, learner_model_rebuild"),
+    ("learner_skill_state", "class C, learner_model_rebuild"),
+    ("skill_review_schedule", "class C, learner_model_rebuild"),
+    ("llm_invocations", "class D operational log, pruned by age"),
+];
 const REMOTE_READING_SUITE_TABLES: &[&str] = &[
     "remote_reading_suites",
     "remote_reading_suite_snapshots",
@@ -863,7 +886,8 @@ fn snapshot_tables_before_digests(schema_version: u32) -> &'static [&'static str
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
-    let settings = list_settings(conn, None)?;
+    let mut settings = list_settings(conn, None)?;
+    settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
     let database_schema_version = current_version(conn)? as u32;
     let schema_version = match database_schema_version {
@@ -1109,7 +1133,7 @@ fn import_legacy_backup(
             upsert_attempt(&tx, attempt)?;
             report.attempt_imported += 1;
         }
-        for setting in &package.settings {
+        for setting in package.settings.iter().filter(|s| s.namespace != LOCAL_ONLY_NAMESPACE) {
             upsert_setting(&tx, &setting.namespace, &setting.key, &setting.value)?;
             report.settings_imported += 1;
         }
@@ -1140,7 +1164,7 @@ fn snapshot_database(conn: &Connection, schema_version: u32) -> DbResult<Vec<Bac
             .collect::<Vec<_>>()
             .join(", ");
         let predicate = if table == "settings" {
-            " WHERE namespace != 'secret_refs'"
+            " WHERE namespace NOT IN ('secret_refs', 'backup')"
         } else {
             ""
         };
@@ -1304,7 +1328,12 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             if *table == "history_retention_policy" && !source_tables.contains(table) {
                 continue;
             }
-            tx.execute(&format!("DELETE FROM {}", quote_identifier(table)), [])?;
+            let keep_local = if *table == "settings" {
+                " WHERE namespace != 'backup'"
+            } else {
+                ""
+            };
+            tx.execute(&format!("DELETE FROM {}{keep_local}", quote_identifier(table)), [])?;
         }
         Ok(())
     })?;
@@ -1332,7 +1361,16 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             quote_identifier(table_name)
         );
         let mut stmt = tx.prepare(&sql)?;
+        let namespace_index = (table_name == &"settings")
+            .then(|| table.columns.iter().position(|column| column == "namespace"))
+            .flatten();
         for row in &table.rows {
+            let is_local = namespace_index.is_some_and(|index| {
+                matches!(&row[index], BackupSqlValue::Text(ns) if ns == LOCAL_ONLY_NAMESPACE)
+            });
+            if is_local {
+                continue;
+            }
             let values = row.iter().map(sql_value).collect::<Vec<_>>();
             stmt.execute(params_from_iter(values))?;
         }
@@ -2277,3 +2315,97 @@ fn load_all_attempt_summaries(conn: &Connection) -> DbResult<Vec<AttemptRecord>>
 fn _touch_secret_ref(_: &SecretRef) {}
 #[allow(dead_code)]
 fn _touch_setting(_: &SettingEntry) {}
+
+#[cfg(test)]
+mod classification_tests {
+    use super::*;
+
+    fn latest_schema_tables() -> Vec<String> {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let mut stmt = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+            .unwrap();
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0)).unwrap();
+        rows.map(|row| row.unwrap()).collect()
+    }
+
+    #[test]
+    fn every_table_is_classified_for_backup() {
+        let backed_up = snapshot_tables_for_schema(BACKUP_SCHEMA_VERSION);
+        let excluded: Vec<&str> = BACKUP_EXCLUDED_TABLES.iter().map(|(t, _)| *t).collect();
+        let tables = latest_schema_tables();
+        let hint = "add the new table to CANONICAL_TABLES (user data) or BACKUP_EXCLUDED_TABLES with a reason";
+        for table in &tables {
+            let (a, b) = (backed_up.contains(&table.as_str()), excluded.contains(&table.as_str()));
+            assert!(a || b, "table `{table}` is unclassified for backup: {hint}");
+            assert!(!(a && b), "table `{table}` is both backed up and excluded: remove it from one");
+        }
+        for table in backed_up.iter().chain(excluded.iter()) {
+            assert!(tables.iter().any(|t| t == table), "stale backup entry `{table}` is not in the latest schema: remove it");
+        }
+    }
+
+    fn db_with_mirror_setting() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        upsert_setting(&conn, "backup", "mirror_dir", &serde_json::json!("D:/mirror")).unwrap();
+        conn
+    }
+
+    fn has_mirror_setting(conn: &Connection) -> bool {
+        list_settings(conn, Some("backup")).unwrap().iter().any(|s| s.key == "mirror_dir")
+    }
+
+    #[test]
+    fn export_never_carries_the_backup_namespace() {
+        let conn = db_with_mirror_setting();
+        let package = create_backup_package(&conn, "test").unwrap();
+        assert!(package.settings.iter().all(|s| s.namespace != "backup"));
+        let table = package.database.iter().find(|t| t.name == "settings").unwrap();
+        let index = table.columns.iter().position(|c| c == "namespace").unwrap();
+        assert!(table.rows.iter().all(|row| !matches!(&row[index], BackupSqlValue::Text(ns) if ns == "backup")));
+    }
+
+    #[test]
+    fn restore_ignores_a_backup_namespace_setting_and_keeps_the_local_one() {
+        let source = db_with_mirror_setting();
+        let mut package = create_backup_package(&source, "test").unwrap();
+        // Craft a package that does carry the foreign setting, consistently.
+        let foreign = SettingEntry {
+            namespace: "backup".into(),
+            key: "mirror_dir".into(),
+            value: serde_json::json!("E:/elsewhere"),
+            updated_at: "2026-01-01T00:00:00Z".into(),
+        };
+        let table = package.database.iter_mut().find(|t| t.name == "settings").unwrap();
+        let row = table
+            .columns
+            .iter()
+            .map(|column| match column.as_str() {
+                "namespace" => BackupSqlValue::Text("backup".into()),
+                "key" => BackupSqlValue::Text("mirror_dir".into()),
+                "value_json" => BackupSqlValue::Text("\"E:/elsewhere\"".into()),
+                "updated_at" => BackupSqlValue::Text(foreign.updated_at.clone()),
+                _ => BackupSqlValue::Null,
+            })
+            .collect();
+        table.rows.push(row);
+        package.settings.push(foreign);
+        package.manifest.settings_count += 1;
+        package.manifest.row_count += 1;
+        package.manifest.checksum_sha256 = checksum_package(&package).unwrap();
+
+        let mut target = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut target).unwrap();
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(report.ok, "{:?}", report.errors);
+        assert!(!has_mirror_setting(&target));
+
+        let local = db_with_mirror_setting();
+        let report = import_backup(&local, &package, false).unwrap();
+        assert!(report.ok, "{:?}", report.errors);
+        let kept = list_settings(&local, Some("backup")).unwrap();
+        assert_eq!(kept[0].value, serde_json::json!("D:/mirror"));
+    }
+}

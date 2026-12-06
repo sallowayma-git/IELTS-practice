@@ -184,7 +184,11 @@ pub fn seed_builtin_reading_pack_for_ota(
             content_ref: Some(payload_path.display().to_string()),
             fingerprint: fingerprint_payload(&payload),
             pdf_only: false,
-            metadata: Some(json!({ "resourcePack": &manifest.pack_id, "sha256": &entry.sha256 })),
+            metadata: Some(json!({
+                "resourcePack": &manifest.pack_id,
+                "sha256": &entry.sha256,
+                "answerable": reading_answerable(&entry.exam_id, false, &payload),
+            })),
         };
         if let Some(previous) = protected
             .get(&asset.id)
@@ -197,7 +201,9 @@ pub fn seed_builtin_reading_pack_for_ota(
                 }
                 // A newer app can bundle a replacement pack. Keep the exact
                 // question and answer key for resumable work when still readable.
-                ReadingPackImport::Startup if load_practice_asset_payload(&tx, &asset.id).is_ok() => {
+                ReadingPackImport::Startup
+                    if load_verified_reading_payload(&tx, &asset.id).is_ok() =>
+                {
                     retained += 1;
                     continue;
                 }
@@ -233,10 +239,14 @@ pub fn preserve_bundled_reading_sessions(
     let tx = conn.unchecked_transaction()?;
     for id in protected_reading_assets(&tx)?.keys() {
         let asset = get_practice_asset(&tx, id)?;
-        if !asset.content_ref.as_deref().is_some_and(|path| Path::new(path).starts_with(bundle)) {
+        if !asset
+            .content_ref
+            .as_deref()
+            .is_some_and(|path| Path::new(path).starts_with(bundle))
+        {
             continue;
         }
-        let payload = load_practice_asset_payload(&tx, id)?.payload;
+        let payload = load_verified_reading_payload(&tx, id)?.payload;
         fs::create_dir_all(retained)?;
         // One stable filename per question bounds storage across app releases.
         // Publish the complete verified payload before switching its SQLite ref.
@@ -247,16 +257,16 @@ pub fn preserve_bundled_reading_sessions(
             .map_err(|err| DbError::Message(err.to_string()))?;
         file.as_file().sync_all()?;
         file.persist(&path).map_err(|err| err.error)?;
-        tx.execute("UPDATE practice_assets SET content_ref = ?1 WHERE id = ?2",
-            params![path.to_string_lossy(), id])?;
+        tx.execute(
+            "UPDATE practice_assets SET content_ref = ?1 WHERE id = ?2",
+            params![path.to_string_lossy(), id],
+        )?;
     }
     tx.commit()?;
     Ok(())
 }
 
-fn protected_reading_assets(
-    conn: &Connection,
-) -> DbResult<HashMap<String, ProtectedReadingAsset>> {
+fn protected_reading_assets(conn: &Connection) -> DbResult<HashMap<String, ProtectedReadingAsset>> {
     let mut stmt = conn.prepare(
         "SELECT pa.id, pa.fingerprint, pa.title, 'single', NULL, a.id, answer.answer_json, answer.marked
          FROM practice_assets pa
@@ -288,23 +298,31 @@ fn protected_reading_assets(
                 continue;
             }
         }
-        add_reading_pack_blocker(&mut protected, row.get(1)?, ReadingPackBlocker {
-            asset_id: row.get(0)?,
-            title: row.get(2)?,
-            mode,
-            session_id: row.get(4)?,
-            attempt_id: row.get(5)?,
-        });
+        add_reading_pack_blocker(
+            &mut protected,
+            row.get(1)?,
+            ReadingPackBlocker {
+                asset_id: row.get(0)?,
+                title: row.get(2)?,
+                mode,
+                session_id: row.get(4)?,
+                attempt_id: row.get(5)?,
+            },
+        );
     }
     for session in crate::modes::endless::list_endless_with_saved_answers(conn, true)? {
         let asset = get_practice_asset(conn, &session.current_asset_id)?;
-        add_reading_pack_blocker(&mut protected, asset.fingerprint, ReadingPackBlocker {
-            asset_id: asset.id,
-            title: asset.title,
-            mode: "endless".into(),
-            session_id: Some(session.id),
-            attempt_id: None,
-        });
+        add_reading_pack_blocker(
+            &mut protected,
+            asset.fingerprint,
+            ReadingPackBlocker {
+                asset_id: asset.id,
+                title: asset.title,
+                mode: "endless".into(),
+                session_id: Some(session.id),
+                attempt_id: None,
+            },
+        );
     }
     Ok(protected)
 }
@@ -316,7 +334,10 @@ fn add_reading_pack_blocker(
 ) {
     let asset = protected
         .entry(blocker.asset_id.clone())
-        .or_insert_with(|| ProtectedReadingAsset { fingerprint, blockers: Vec::new() });
+        .or_insert_with(|| ProtectedReadingAsset {
+            fingerprint,
+            blockers: Vec::new(),
+        });
     if !asset.blockers.contains(&blocker) {
         asset.blockers.push(blocker);
     }
@@ -417,7 +438,10 @@ pub fn list_assets(
             content_ref: content_ref.clone(),
             payload_ref: content_ref,
             activity: row.get(10)?,
-            parts: row.get::<_,Option<String>>(11)?.and_then(|raw|serde_json::from_str(&raw).ok()).unwrap_or_default(),
+            parts: row
+                .get::<_, Option<String>>(11)?
+                .and_then(|raw| serde_json::from_str(&raw).ok())
+                .unwrap_or_default(),
             pdf_only: row.get::<_, i64>(8)? != 0,
             question_kinds: parse_question_kinds(question_kinds_json.as_deref()),
         })
@@ -470,28 +494,27 @@ pub fn load_pdf_data_url(conn: &Connection, asset_id: &str) -> DbResult<String> 
 }
 
 pub fn get_practice_asset(conn: &Connection, asset_id: &str) -> DbResult<PracticeAssetV2> {
-    conn
-        .query_row(
-            "SELECT id, activity, source_kind, source_key, title, category, difficulty,
+    conn.query_row(
+        "SELECT id, activity, source_kind, source_key, title, category, difficulty,
                     frequency, content_ref, schema_version, fingerprint, pdf_only, metadata_json
              FROM practice_assets WHERE id = ?1",
-            params![asset_id],
-            practice_asset_from_row,
-        )
-        .map_err(|err| match err {
-            rusqlite::Error::QueryReturnedNoRows => {
-                DbError::Validation(format!("asset not found: {asset_id}"))
-            }
-            other => DbError::Sqlite(other),
-        })
-
+        params![asset_id],
+        practice_asset_from_row,
+    )
+    .map_err(|err| match err {
+        rusqlite::Error::QueryReturnedNoRows => {
+            DbError::Validation(format!("asset not found: {asset_id}"))
+        }
+        other => DbError::Sqlite(other),
+    })
 }
 
 /// Load the complete JSON payload for one asset whose activity is `expected`.
 ///
 /// `practice_assets` remains the queryable index. The payload stays in the
-/// referenced resource file and is verified against the indexed fingerprint on
-/// every load, so a stale or damaged resource cannot silently enter a session.
+/// referenced resource file. Its integrity is verified once, at seed/install
+/// time, when `practice_assets.fingerprint` is written; loads trust the index
+/// and never re-hash (this runs on every autosave and submit).
 pub fn load_practice_asset_payload_for_activity(
     conn: &Connection,
     asset_id: &str,
@@ -505,7 +528,11 @@ pub fn load_practice_asset_payload_for_activity(
             "asset is not a {activity} asset: {asset_id}"
         )));
     }
-    if asset.metadata.as_ref().is_some_and(|m| m["remoteProvider"] == "jiufen") {
+    if asset
+        .metadata
+        .as_ref()
+        .is_some_and(|m| m["remoteProvider"] == "jiufen")
+    {
         let payload = crate::transient_assets::get(conn, asset_id)?;
         if payload["examId"] != asset_id {
             return Err(DbError::Validation("remote asset identity mismatch".into()));
@@ -518,12 +545,6 @@ pub fn load_practice_asset_payload_for_activity(
     let raw = fs::read_to_string(content_ref)?;
     let payload: Value = serde_json::from_str(&raw)
         .map_err(|err| DbError::Validation(format!("asset json: {err}")))?;
-    let actual_fingerprint = fingerprint_payload(&payload);
-    if actual_fingerprint != asset.fingerprint {
-        return Err(DbError::Validation(format!(
-            "{activity} asset fingerprint mismatch: {asset_id}"
-        )));
-    }
 
     Ok(PracticeAssetV2Payload { asset, payload })
 }
@@ -536,10 +557,27 @@ pub fn load_practice_asset_payload(
     load_practice_asset_payload_for_activity(conn, asset_id, Activity::Reading)
 }
 
+/// Load a reading payload and prove the file still matches the indexed
+/// fingerprint. Only install-time paths (startup seeding, bundle preservation,
+/// one-off migrations) call this: they must know whether the file behind an old
+/// index row changed before trusting it. Runtime loads skip the hash.
+pub fn load_verified_reading_payload(
+    conn: &Connection,
+    asset_id: &str,
+) -> DbResult<PracticeAssetV2Payload> {
+    let loaded = load_practice_asset_payload(conn, asset_id)?;
+    if fingerprint_payload(&loaded.payload) != loaded.asset.fingerprint {
+        return Err(DbError::Validation(format!(
+            "reading asset fingerprint mismatch: {asset_id}"
+        )));
+    }
+    Ok(loaded)
+}
+
 /// Load a reading payload for display in the practice webview.
 ///
-/// Identical to [`load_practice_asset_payload`] (same fingerprint check, same
-/// `asset.fingerprint`), except that inline `data-answer` attributes some
+/// Identical to [`load_practice_asset_payload`] (same indexed
+/// `asset.fingerprint`, no runtime re-hash), except that inline `data-answer` attributes some
 /// generated question HTML carries are removed so answers never sit in the
 /// practice DOM. Scoring keeps using the unmodified payload's `answerKey`.
 pub fn load_practice_asset_payload_for_view(
@@ -654,7 +692,9 @@ fn attribute_end(bytes: &[u8], after: usize) -> usize {
 
 /// Map one `practice_assets` row. Every known activity round-trips; an unknown
 /// string is an error, never a silent fallback to Reading.
-pub(crate) fn practice_asset_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PracticeAssetV2> {
+pub(crate) fn practice_asset_from_row(
+    row: &rusqlite::Row<'_>,
+) -> rusqlite::Result<PracticeAssetV2> {
     let activity = match row.get::<_, String>(1)?.as_str() {
         "reading" => Activity::Reading,
         "writing" => Activity::Writing,
@@ -751,7 +791,7 @@ pub fn import_asset_payload(
         content_ref,
         fingerprint: fp,
         pdf_only: false,
-        metadata: Some(json_meta(payload)),
+        metadata: Some(json_meta(&exam_id, payload)),
     };
     upsert_practice_asset(conn, &asset)?;
     set_question_kinds(
@@ -827,11 +867,19 @@ pub(crate) fn backfill_question_kinds_in_transaction(conn: &Connection) -> DbRes
     Ok(())
 }
 
-fn json_meta(payload: &Value) -> Value {
+fn json_meta(exam_id: &str, payload: &Value) -> Value {
     json!({
         "questionCount": payload.get("questionCount").cloned().unwrap_or(Value::Null),
         "hasAnswerKey": payload.get("answerKey").is_some(),
+        "answerable": reading_answerable(exam_id, false, payload),
     })
+}
+
+/// The one rule for "can be picked for suite/endless practice": a scorable,
+/// non-PDF reading payload. Written into `metadata_json.answerable` at index
+/// time so picking never has to open payload files.
+pub(crate) fn reading_answerable(id: &str, pdf_only: bool, payload: &Value) -> bool {
+    !id.starts_with("idictation-reading-") && !pdf_only && !load_answer_key(payload).is_empty()
 }
 
 use serde_json::json;
@@ -1003,10 +1051,13 @@ pub fn load_controls(payload: &Value) -> serde_json::Map<String, Value> {
     // other kinds remain alternative answers, not multi-select mark ranges.
     if let Some(groups) = payload.get("questionGroups").and_then(Value::as_array) {
         for group in groups {
-            if group.get("kind").and_then(Value::as_str) != Some("multi_choice") { continue; }
+            if group.get("kind").and_then(Value::as_str) != Some("multi_choice") {
+                continue;
+            }
             if let Some(ids) = group.get("questionIds").and_then(Value::as_array) {
                 for id in ids.iter().filter_map(Value::as_str) {
-                    map.entry(normalize_qid(id)).or_insert_with(|| Value::String("checkbox".into()));
+                    map.entry(normalize_qid(id))
+                        .or_insert_with(|| Value::String("checkbox".into()));
                 }
             }
         }
@@ -1051,9 +1102,18 @@ pub(super) fn group_kind(group: &Value) -> String {
 
 fn matching_subtype(text: &str) -> &'static str {
     const RULES: [(&[&str], &str); 6] = [
-        (&["list of headings", "correct heading"], "matching_headings"),
-        (&["paragraph contains", "section contains"], "matching_information"),
-        (&["correct ending", "sentence ending"], "matching_sentence_endings"),
+        (
+            &["list of headings", "correct heading"],
+            "matching_headings",
+        ),
+        (
+            &["paragraph contains", "section contains"],
+            "matching_information",
+        ),
+        (
+            &["correct ending", "sentence ending"],
+            "matching_sentence_endings",
+        ),
         // A word bank for a summary is summary completion, not matching.
         (&["complete the summary"], "summary_completion"),
         (&["classify the following"], "classification"),
@@ -1097,7 +1157,8 @@ mod kind_tests {
     use super::*;
 
     fn kind_of(kind: &str, html: &str) -> String {
-        let payload = json!({"questionGroups": [{"kind": kind, "questionIds": ["q1"], "bodyHtml": html}]});
+        let payload =
+            json!({"questionGroups": [{"kind": kind, "questionIds": ["q1"], "bodyHtml": html}]});
         load_kinds(&payload)["q1"].as_str().unwrap().to_string()
     }
 
@@ -1117,6 +1178,9 @@ mod kind_tests {
             assert_eq!(kind_of("matching", html), expected, "{html}");
         }
         // Only the generic kind is reinterpreted; explicit kinds pass through.
-        assert_eq!(kind_of("true_false_not_given", "<p>list of headings</p>"), "true_false_not_given");
+        assert_eq!(
+            kind_of("true_false_not_given", "<p>list of headings</p>"),
+            "true_false_not_given"
+        );
     }
 }

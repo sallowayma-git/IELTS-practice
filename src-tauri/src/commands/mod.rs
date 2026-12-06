@@ -3,6 +3,7 @@ pub mod agent;
 pub mod agent_thread;
 pub mod ai;
 pub mod backup;
+pub mod backup_status;
 #[cfg(feature = "learning-observation-v1")]
 pub mod coach_feedback;
 pub mod diagnostics;

@@ -14,7 +14,7 @@
  *
  * State is seeded once per page load (seed.js) and lives only in memory.
  */
-import { createSeedState } from './seed.js'
+import { createSeedState, LISTENING_AUDIO_DATA_URL } from './seed.js'
 import { createHandlers } from './handlers.js'
 
 function install() {
@@ -78,7 +78,7 @@ function install() {
     invoke,
     transformCallback,
     unregisterCallback,
-    convertFileSrc: (path) => path,
+    convertFileSrc: (path, protocol) => (protocol === 'ielts-audio' ? LISTENING_AUDIO_DATA_URL : path),
     metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
   }
 

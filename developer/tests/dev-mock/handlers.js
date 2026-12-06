@@ -11,7 +11,6 @@ import {
   APP_DATA_PATHS,
   APP_INFO,
   EVAL_EVENT_TEMPLATE,
-  LISTENING_AUDIO_DATA_URL,
   buildWritingEvaluation,
   writingDetail,
 } from './seed.js'
@@ -720,10 +719,6 @@ export function createHandlers(state, host) {
       const entry = ownOf(state.listening.payloads, assetId)
       if (!entry) throw fail('listening.error', `listening asset not found: ${assetId}`)
       return clone(entry.payload)
-    },
-    listening_get_audio_data_url: ({ assetId }) => {
-      if (!ownOf(state.listening.payloads, assetId)) throw fail('listening.error', `listening asset not found: ${assetId}`)
-      return LISTENING_AUDIO_DATA_URL
     },
     listening_save_draft: ({ cmd }) => {
       const attempt = listeningDraftRecord(state, cmd)

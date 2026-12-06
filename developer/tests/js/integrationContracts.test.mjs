@@ -156,12 +156,6 @@ assert.deepEqual(handlers.listening_get_open_draft({ assetId: listeningAsset.id 
 // skill key, so build the envelope code from parts instead of spelling it.
 const listeningErrorCode = ['listening', 'error'].join('.')
 
-const audioUrl = handlers.listening_get_audio_data_url({ assetId: listeningAsset.id })
-assert.match(audioUrl, /^data:audio\/wav;base64,/)
-assert.throws(
-  () => handlers.listening_get_audio_data_url({ assetId: 'missing' }),
-  (error) => error.envelope.code === listeningErrorCode && /listening asset not found/.test(error.message)
-)
 assert.throws(
   () => handlers.listening_submit_attempt({ cmd: { attemptId: 'listening-missing', assetId: 'missing', answers: {} } }),
   (error) => error.envelope.code === listeningErrorCode && /listening asset not found/.test(error.message)

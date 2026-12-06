@@ -759,6 +759,24 @@
           "markdownDescription": "Enables the background_job_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the backup_mirror_dir_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-backup-mirror-dir-pick",
+          "markdownDescription": "Enables the backup_mirror_dir_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the backup_mirror_dir_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-backup-mirror-dir-set",
+          "markdownDescription": "Enables the backup_mirror_dir_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the backup_status_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-backup-status-get",
+          "markdownDescription": "Enables the backup_status_get command without any pre-configured scope."
+        },
+        {
           "description": "Enables the check_for_updates command without any pre-configured scope.",
           "type": "string",
           "const": "allow-check-for-updates",
@@ -1519,12 +1537,6 @@
           "type": "string",
           "const": "allow-listening-get-asset-payload",
           "markdownDescription": "Enables the listening_get_asset_payload command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the listening_get_audio_data_url command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-listening-get-audio-data-url",
-          "markdownDescription": "Enables the listening_get_audio_data_url command without any pre-configured scope."
         },
         {
           "description": "Enables the listening_get_open_draft command without any pre-configured scope.",
@@ -2349,6 +2361,24 @@
           "markdownDescription": "Denies the background_job_status command without any pre-configured scope."
         },
         {
+          "description": "Denies the backup_mirror_dir_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-backup-mirror-dir-pick",
+          "markdownDescription": "Denies the backup_mirror_dir_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the backup_mirror_dir_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-backup-mirror-dir-set",
+          "markdownDescription": "Denies the backup_mirror_dir_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the backup_status_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-backup-status-get",
+          "markdownDescription": "Denies the backup_status_get command without any pre-configured scope."
+        },
+        {
           "description": "Denies the check_for_updates command without any pre-configured scope.",
           "type": "string",
           "const": "deny-check-for-updates",
@@ -3109,12 +3139,6 @@
           "type": "string",
           "const": "deny-listening-get-asset-payload",
           "markdownDescription": "Denies the listening_get_asset_payload command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the listening_get_audio_data_url command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-listening-get-audio-data-url",
-          "markdownDescription": "Denies the listening_get_audio_data_url command without any pre-configured scope."
         },
         {
           "description": "Denies the listening_get_open_draft command without any pre-configured scope.",

@@ -23,6 +23,11 @@ pub(super) fn source_fingerprint(payload: &Value) -> String {
 }
 
 pub(crate) fn migrate_local_records(db: &AppDb) -> Result<(), String> {
+    // The snapshot below is taken on the raw connection; a damaged database
+    // must never be snapshotted (rotation would evict the good copies).
+    if !db.writable() {
+        return Err("the database is damaged and read-only".into());
+    }
     db.with_conn(|conn| {
         let ids = {
             let mut stmt = conn.prepare(
@@ -63,9 +68,9 @@ pub(crate) fn migrate_local_records(db: &AppDb) -> Result<(), String> {
 fn migrate_asset(conn: &rusqlite::Connection, db: &AppDb, id: &str) -> ielts_db::DbResult<()> {
     let mut asset = ielts_db::get_practice_asset(conn, id)?;
     let loaded = if asset.activity == Activity::Listening {
-        ielts_db::load_listening_payload(conn, id)?
+        ielts_db::load_verified_listening_payload(conn, id)?
     } else {
-        ielts_db::load_practice_asset_payload(conn, id)?
+        ielts_db::load_verified_reading_payload(conn, id)?
     };
     let owner = asset
         .metadata

@@ -432,8 +432,9 @@ pub(crate) fn learning_observations_rebuild_in_transaction(
     conn.execute(
         "INSERT INTO learning_projection_runs
          (id, projector_key, projector_version, status, input_count, output_count,
-          input_hash, output_hash, started_at, finished_at, error_json)
-         VALUES (?1, ?2, ?3, 'completed', ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+          input_hash, output_hash, started_at, finished_at, error_json, ledger_epoch)
+         VALUES (?1, ?2, ?3, 'completed', ?4, ?5, ?6, ?7, ?8, ?9, ?10,
+                 (SELECT epoch FROM learning_ledger_epoch WHERE singleton = 1))",
         params![
             run_id,
             LEARNING_OBSERVATION_PROJECTOR_KEY,
@@ -463,15 +464,15 @@ pub(crate) fn learning_observations_rebuild_in_transaction(
     })
 }
 
-/// Hashes for the cheap freshness check: the ledger's input hash and the
-/// output hash of the rows currently stored, without building the projection.
-/// The projection is a pure function of the ledger, so when both equal the
-/// latest completed run's hashes the stored rows are exactly what a rebuild
-/// would write.
-pub(crate) fn stored_projection_hashes(conn: &Connection) -> DbResult<(String, String)> {
-    let events = load_ledger_events(conn)?;
-    let stored = load_stored_records(conn)?;
-    Ok((input_hash(&events), output_hash(&stored)))
+/// The ledger change counter: bumped by triggers on every write to
+/// `learning_events` or `learner_observations`.
+pub(crate) fn current_ledger_epoch(conn: &Connection) -> DbResult<i64> {
+    conn.query_row(
+        "SELECT epoch FROM learning_ledger_epoch WHERE singleton = 1",
+        [],
+        |row| row.get(0),
+    )
+    .map_err(Into::into)
 }
 
 /// Verify the current derived rows against a fresh deterministic projection.

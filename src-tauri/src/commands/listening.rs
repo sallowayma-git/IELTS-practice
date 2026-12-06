@@ -17,7 +17,7 @@ use ielts_db::listening::attempt::{
     ListeningDraftPosition, OpenListeningDraft,
 };
 use ielts_db::{
-    list_listening_assets, load_listening_audio_data_url,
+    list_listening_assets,
     load_listening_payload_for_view, submit_listening_attempt,
     ListeningDraftCommand, ListeningSubmitCommand, ListeningSubmitResult,
 };
@@ -40,7 +40,7 @@ fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
 
 /// The bundled pack root. A missing resource directory is a command error,
 /// never a panic: a rebuild without the pack keeps the app usable.
-fn pack_root(app: &tauri::AppHandle) -> Result<PathBuf, ErrorEnvelope> {
+pub(crate) fn pack_root(app: &tauri::AppHandle) -> Result<PathBuf, ErrorEnvelope> {
     app.path()
         .resource_dir()
         .map(|dir| dir.join(PACK_DIR))
@@ -64,22 +64,6 @@ pub fn listening_get_asset_payload(
 ) -> CommandResponse<serde_json::Value> {
     match db.with_conn(|conn| load_listening_payload_for_view(conn, &asset_id)) {
         Ok(payload) => CommandResponse::success(payload),
-        Err(err) => CommandResponse::failure(map_err(err)),
-    }
-}
-
-#[tauri::command]
-pub fn listening_get_audio_data_url(
-    app: tauri::AppHandle,
-    db: State<'_, AppDb>,
-    asset_id: String,
-) -> CommandResponse<String> {
-    let root = match pack_root(&app) {
-        Ok(root) => root,
-        Err(err) => return CommandResponse::failure(err),
-    };
-    match db.with_conn(|conn| load_listening_audio_data_url(conn, &asset_id, &root)) {
-        Ok(data_url) => CommandResponse::success(data_url),
         Err(err) => CommandResponse::failure(map_err(err)),
     }
 }

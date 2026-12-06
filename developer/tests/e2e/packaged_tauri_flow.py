@@ -1788,16 +1788,25 @@ def check_listening_ipc(driver: Driver) -> dict:
                       list(group.get("questionIds") or [])) for group in groups]
     require(actual_groups == expected_groups,
             f"listening payload questionGroups differ from the fixture: {actual_groups}")
-    audio = driver.script(
-        "return window.__TAURI_INTERNALS__.invoke('listening_get_audio_data_url', {assetId: arguments[0]})",
+    # The ielts-audio protocol streams the recording; a real <audio> element
+    # proves the URL, CSP and range handling work end to end.
+    audio_url = driver.script(
+        "const url = window.__TAURI_INTERNALS__.convertFileSrc(arguments[0], 'ielts-audio');"
+        "const el = new Audio(); window.__ieltsAudioProbe = {url, el};"
+        "el.preload = 'metadata'; el.src = url; return url;",
         [exam_id])
-    require(isinstance(audio, dict) and audio.get("ok") is True, f"listening_get_audio_data_url failed: {audio}")
-    data_url = audio.get("data")
-    require(isinstance(data_url, str) and data_url.startswith("data:audio/"),
-            f"listening audio is not a data URL: {str(data_url)[:64]!r}")
+    require(isinstance(audio_url, str) and "ielts-audio" in audio_url, f"unexpected listening audio URL: {audio_url!r}")
+    deadline = time.time() + 15
+    duration = 0
+    while time.time() < deadline and not duration:
+        duration = driver.script(
+            "const el = window.__ieltsAudioProbe.el; return el.error ? -1 : (el.duration || 0);") or 0
+        require(duration >= 0, "listening audio element reported a load error")
+        if not duration: time.sleep(0.25)
+    require(duration > 0, f"listening audio never reported a duration for {audio_url}")
     return {"assetId": exam_id, "assetCount": len(assets),
             "questionGroups": len(groups), "questions": len(view["questionOrder"]),
-            "audioPrefix": data_url[:22]}
+            "audioUrl": audio_url, "audioDuration": duration}
 
 
 def wait_for_listening_control(driver: Driver, question_id: str, control_type: str,

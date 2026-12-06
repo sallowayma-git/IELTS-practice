@@ -89,6 +89,57 @@ fn native_single_practice_picker_is_seeded_and_category_scoped() {
     assert!(missing.to_string().contains("no answerable reading assets"));
 }
 
+#[test]
+fn answerable_listing_uses_the_index_flag_and_falls_back_without_it() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1-a", "p1-legacy", "p1-gone"]);
+    let mut unanswerable = payload_with_frequency("p1-none", "high");
+    unanswerable["answerKey"] = json!({});
+    let path = dir.path().join("p1-none.json");
+    std::fs::write(&path, serde_json::to_vec(&unanswerable).unwrap()).unwrap();
+    import_asset_payload_file(&conn, &path).unwrap();
+
+    let flag = |id: &str| -> Option<bool> {
+        conn.query_row(
+            "SELECT json_extract(metadata_json, '$.answerable') FROM practice_assets WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(flag("p1-a"), Some(true));
+    assert_eq!(flag("p1-none"), Some(false));
+
+    // Indexed assets are never read or parsed at pick time (only stat'ed).
+    std::fs::write(dir.path().join("p1-gone.json"), b"not json").unwrap();
+    // A row without the flag is judged by its payload, as before the index flag.
+    conn.execute(
+        "UPDATE practice_assets SET metadata_json = '{}' WHERE id = 'p1-legacy'",
+        [],
+    )
+    .unwrap();
+    // Public view of the answerable set: every pick over many seeds.
+    let ids = |conn: &rusqlite::Connection| {
+        let mut ids: Vec<String> = (0..60)
+            .map(|n| PickReadingPracticeAssetCommand {
+                category: None,
+                seed: Some(format!("seed-{n}")),
+            })
+            .map(|cmd| pick_reading_practice_asset(conn, &cmd).unwrap().asset_id)
+            .collect();
+        ids.sort();
+        ids.dedup();
+        ids
+    };
+    assert_eq!(ids(&conn), ["p1-a", "p1-gone", "p1-legacy"]);
+
+    std::fs::remove_file(dir.path().join("p1-legacy.json")).unwrap();
+    assert_eq!(ids(&conn), ["p1-a", "p1-gone"]);
+    // A flagged row whose file is gone is never picked.
+    std::fs::remove_file(dir.path().join("p1-gone.json")).unwrap();
+    assert_eq!(ids(&conn), ["p1-a"]);
+}
+
 fn suite_sequence() -> Vec<SuiteAssetSeed> {
     vec![
         SuiteAssetSeed {

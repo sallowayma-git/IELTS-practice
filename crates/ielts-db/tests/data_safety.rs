@@ -415,6 +415,7 @@ fn a_pending_migration_is_preceded_by_a_snapshot_and_a_current_database_is_not()
         DROP TABLE vocabulary_review_state;").unwrap();
     conn.execute_batch(include_str!("../../../developer/tests/fixtures/vocabulary_review_state_v35.sql")).unwrap();
     conn.execute("ALTER TABLE reading_suites DROP COLUMN workflow_json", []).unwrap();
+    conn.execute("ALTER TABLE learning_projection_runs DROP COLUMN ledger_epoch", []).unwrap();
     conn.execute("DELETE FROM schema_migrations WHERE version >= 36", []).unwrap();
     assert!(ielts_db::has_pending_migrations(&conn).unwrap());
     ielts_db::migrate_with_snapshot(&mut conn, &backups).unwrap();

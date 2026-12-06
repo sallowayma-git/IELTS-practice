@@ -127,3 +127,21 @@ export const settingsRepository = {
 }
 
 export default settingsRepository
+
+/** Data-safety status: integrity, read-only flag, snapshot dirs and latest snapshots. */
+export async function getBackupStatus() {
+  const response = await invokeCommand('backup_status_get')
+  return unwrapCommandResponse(response, 'backup_status_get')
+}
+
+/** Native folder picker (Rust side); cancel resolves with the unchanged status. */
+export async function pickBackupMirrorDir() {
+  const response = await invokeCommand('backup_mirror_dir_pick')
+  return unwrapCommandResponse(response, 'backup_mirror_dir_pick')
+}
+
+/** The UI only uses `null`, which disables the mirror directory. */
+export async function setBackupMirrorDir(path) {
+  const response = await invokeCommand('backup_mirror_dir_set', { path })
+  return unwrapCommandResponse(response, 'backup_mirror_dir_set')
+}
