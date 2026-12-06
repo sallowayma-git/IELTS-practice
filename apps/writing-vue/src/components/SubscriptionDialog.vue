@@ -12,7 +12,7 @@
       <p v-if="pending && !plugins.length" role="status">正在读取供应商…</p>
       <p v-if="accountListError" class="inline-message inline-message-error" role="alert">
         {{ accountListError }}
-        <button type="button" class="btn btn-link btn-sm" :disabled="pending" @click="action(refreshAccounts)">重新读取账号</button>
+        <button type="button" class="btn btn-link btn-sm" :disabled="pending || !!ticket" @click="retryAccounts">重新读取账号</button>
       </p>
 
       <section v-for="plugin in plugins" :key="plugin.id" class="card subscription-card">
@@ -37,7 +37,7 @@
             <output class="subscription-device-code">{{ ticket.user_code }}</output>
             <p class="t-small">剩余 {{ countdown }}</p>
             <div class="subscription-actions">
-              <button type="button" class="btn btn-primary" @click="openVerification">打开验证页</button>
+              <button type="button" class="btn btn-primary" :disabled="pending" @click="openVerification">打开验证页</button>
               <button type="button" class="btn btn-secondary" @click="copy(ticket.user_code)">复制设备码</button>
             </div>
           </template>
@@ -110,6 +110,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { configs } from '@/api/client.js'
 import { subscriptions } from '@/api/settings-repository.js'
 import { suggestsApiKey } from '@/utils/api-key-recovery.js'
+import { createRequestGate } from '@/utils/request-gate.js'
 
 const props = defineProps({ configs: { type: Array, default: () => [] } })
 const emit = defineEmits(['close', 'api-key', 'changed'])
@@ -123,7 +124,9 @@ const error = ref(null)
 const accountListError = ref('')
 const accountError = ref({})
 const notice = ref('')
-const pending = ref(false)
+const pendingActions = ref(0)
+const pending = computed(() => pendingActions.value > 0)
+const accountRequestGate = createRequestGate()
 const ticket = ref(null)
 const callback = ref('')
 const modelAccount = ref(null)
@@ -158,29 +161,37 @@ function accountStatus(account) {
 }
 
 async function action(operation, account = null) {
-  pending.value = true
+  pendingActions.value++
   error.value = null
   if (account) accountError.value[account.id] = null
   try {
     return await operation()
   } catch (failure) {
+    if (!alive) return
     if (account) accountError.value[account.id] = failure
     else error.value = failure
   } finally {
-    pending.value = false
+    pendingActions.value--
   }
 }
 
 async function refreshAccounts() {
+  if (!alive) return
+  const requestId = accountRequestGate.begin()
   accountListError.value = ''
   try {
     const saved = await subscriptions.listAccounts()
-    if (alive) accounts.value = saved
+    if (accountRequestGate.isCurrent(requestId)) accounts.value = saved
   } catch (failure) {
-    if (alive) accountListError.value = failure?.message || '无法读取订阅账号。'
+    if (accountRequestGate.isCurrent(requestId)) accountListError.value = failure?.message || '无法读取订阅账号。'
   } finally {
-    if (alive) emit('changed')
+    if (accountRequestGate.isCurrent(requestId)) emit('changed')
   }
+}
+
+function retryAccounts() {
+  if (pending.value || ticket.value) return
+  return action(refreshAccounts)
 }
 
 function choose(plugin) {
@@ -258,8 +269,14 @@ async function poll() {
 async function cancel() {
   clearTimeout(timer)
   const id = ticket.value?.id
+  if (!id) return
   ticket.value = null
-  if (id) await runLoginTransition(() => subscriptions.cancelLogin(id)).catch(() => {})
+  pendingActions.value++
+  try {
+    await runLoginTransition(() => subscriptions.cancelLogin(id)).catch(() => {})
+  } finally {
+    pendingActions.value--
+  }
 }
 
 function submitCallback() {
@@ -282,7 +299,7 @@ async function copy(text) {
 function setDefault(account) {
   return action(async () => {
     await configs.update(account.id, { is_default: true })
-    emit('changed')
+    if (alive) emit('changed')
   }, account)
 }
 
@@ -318,7 +335,7 @@ function saveModel(account) {
   return action(async () => {
     await configs.update(account.id, { default_model: selectedModel.value })
     modelAccount.value = null
-    emit('changed')
+    if (alive) emit('changed')
   }, account)
 }
 
@@ -326,15 +343,17 @@ onMounted(() => {
   dialog.value.showModal()
   clock = setInterval(() => { now.value = Math.floor(Date.now() / 1000) }, 1000)
   void action(async () => {
-    await Promise.all([
+    const [pluginLoad] = await Promise.allSettled([
       subscriptions.listPlugins().then((manifest) => { if (alive) plugins.value = manifest }),
       refreshAccounts()
     ])
+    if (pluginLoad.status === 'rejected') throw pluginLoad.reason
   })
 })
 
 onBeforeUnmount(() => {
   alive = false
+  accountRequestGate.invalidate()
   clearInterval(clock)
   dialog.value?.close()
   void cancel()

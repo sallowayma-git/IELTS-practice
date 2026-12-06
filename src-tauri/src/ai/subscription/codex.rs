@@ -1,6 +1,7 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -55,6 +56,7 @@ pub(super) fn create(store: AccountStore) -> Arc<dyn SubscriptionPlugin> {
 
 struct LoginSession {
     ticket: LoginTicket,
+    deadline: tokio::time::Instant,
     control: AsyncMutex<LoginControl>,
     canceled: watch::Sender<bool>,
     listener_closed: watch::Sender<bool>,
@@ -239,7 +241,7 @@ impl SubscriptionPlugin for CodexPlugin {
         let mut control = session.control.lock().await;
         if session.expired() && matches!(control.state, LoginState::Waiting) {
             control.state = LoginState::Failed {
-                error: login_failed("登录已超时，请重试"),
+                error: login_timeout(),
             };
         }
         Ok(control.state.clone())
@@ -247,6 +249,9 @@ impl SubscriptionPlugin for CodexPlugin {
 
     async fn submit_callback(&self, ticket: &str, url: &str) -> Result<()> {
         let session = self.session(ticket)?;
+        if session.ticket.callback_blocked.is_none() {
+            return Err(login_failed("该登录不接受手动回调"));
+        }
         self.complete_callback(&session, url).await
     }
 
@@ -329,7 +334,7 @@ impl CodexPlugin {
     async fn listen(&self, listener: TcpListener, session: Arc<LoginSession>) {
         tokio::select! {
             _ = session.wait_canceled() => {},
-            _ = tokio::time::timeout(BROWSER_TIMEOUT, self.serve_callbacks(listener, &session)) => {},
+            _ = tokio::time::timeout_at(session.deadline, self.serve_callbacks(listener, &session)) => {},
         }
         session.listener_closed.send_replace(true);
     }
@@ -368,41 +373,54 @@ impl CodexPlugin {
             .ok_or_else(|| login_failed("该登录不接受浏览器回调"))?;
         let reply = validate_callback(url, &flow.state)?;
         session.claim().await?;
-        let result = match reply {
-            Callback::Code(code) => self.exchange(code, &flow.verifier, REDIRECT).await,
-            Callback::Rejected => Err(login_failed("浏览器授权未完成")),
-        };
-        self.complete_login(session, result).await
+        self.complete_login(session, async {
+            match reply {
+                Callback::Code(code) => self.exchange(code, &flow.verifier, REDIRECT).await,
+                Callback::Rejected => Err(login_failed("浏览器授权未完成")),
+            }
+        })
+        .await
     }
 
     async fn complete_login(
         &self,
         session: &LoginSession,
-        result: Result<Exchanged>,
+        exchange: impl Future<Output = Result<Exchanged>>,
     ) -> Result<()> {
-        let result = match result {
-            Ok(exchanged) => tokio::select! {
-                _ = session.wait_canceled() => Err(login_failed("登录已结束，请重试")),
-                result = tokio::time::timeout(session.remaining(), self.install(session, exchanged)) => {
-                    result.unwrap_or_else(|_| Err(login_failed("登录已超时，请重试")))
-                },
-            },
-            Err(error) => Err(error),
+        let operation = async {
+            let exchanged = exchange.await?;
+            self.install(session, exchanged).await
         };
-        if let Err(error) = &result {
-            let mut control = session.control.lock().await;
-            if matches!(control.state, LoginState::Waiting) && !session.expired() {
+        let error = tokio::select! {
+            biased;
+            _ = session.wait_canceled() => login_failed("登录已结束，请重试"),
+            _ = tokio::time::sleep_until(session.deadline) => login_timeout(),
+            result = operation => match result {
+                Ok(_) => return Ok(()),
+                Err(error) => error,
+            },
+        };
+        let mut control = session.control.lock().await;
+        match &control.state {
+            LoginState::Waiting => {
+                let error = if session.expired() {
+                    login_timeout()
+                } else {
+                    error
+                };
                 control.state = LoginState::Failed {
                     error: error.clone(),
                 };
+                Err(error)
             }
+            LoginState::Failed { error } => Err(error.clone()),
+            _ => Err(login_failed("登录已结束，请重试")),
         }
-        result.map(|_| ())
     }
 
     async fn install(&self, session: &LoginSession, exchanged: Exchanged) -> Result<AccountInfo> {
         let _install = self.account_install.lock().await;
-        let mut account = self
+        let existing = self
             .store
             .accounts()?
             .into_iter()
@@ -410,18 +428,18 @@ impl CodexPlugin {
                 account.plugin_id == MANIFEST.id
                     && account.chatgpt_account_id == exchanged.account_id
                     && account.email.eq_ignore_ascii_case(&exchanged.email)
-            })
-            .unwrap_or_else(|| AccountInfo {
-                id: Uuid::new_v4().to_string(),
-                plugin_id: MANIFEST.id.into(),
-                email: String::new(),
-                plan: String::new(),
-                chatgpt_account_id: exchanged.account_id,
-                created_at: chrono::Utc::now().to_rfc3339(),
-                last_refresh: String::new(),
-                status: AccountStatus::Active,
             });
-        let new_account = account.last_refresh.is_empty();
+        let new_account = existing.is_none();
+        let mut account = existing.unwrap_or_else(|| AccountInfo {
+            id: Uuid::new_v4().to_string(),
+            plugin_id: MANIFEST.id.into(),
+            email: String::new(),
+            plan: String::new(),
+            chatgpt_account_id: exchanged.account_id,
+            created_at: chrono::Utc::now().to_rfc3339(),
+            last_refresh: String::new(),
+            status: AccountStatus::Active,
+        });
         account.email = exchanged.email;
         account.plan = exchanged.plan;
         account.status = AccountStatus::Active;
@@ -431,6 +449,9 @@ impl CodexPlugin {
         let mut control = session.control.lock().await;
         if !matches!(control.state, LoginState::Waiting) || session.expired() {
             return Err(login_failed("登录已结束，请重试"));
+        }
+        if !new_account && self.store.account(&account.id)?.is_none() {
+            return Err(login_failed("账号已退出，请重新发起登录"));
         }
         let result = self
             .store
@@ -475,8 +496,12 @@ impl CodexPlugin {
 impl LoginSession {
     fn new(ticket: LoginTicket, browser: Option<BrowserFlow>) -> Self {
         let has_listener = browser.is_some() && ticket.callback_blocked.is_none();
+        let remaining = chrono::DateTime::from_timestamp(ticket.expires_at, 0)
+            .and_then(|expires_at| (expires_at - chrono::Utc::now()).to_std().ok())
+            .unwrap_or_default();
         Self {
             ticket,
+            deadline: tokio::time::Instant::now() + remaining,
             control: AsyncMutex::new(LoginControl {
                 state: LoginState::Waiting,
                 claimed: false,
@@ -488,15 +513,7 @@ impl LoginSession {
     }
 
     fn expired(&self) -> bool {
-        chrono::Utc::now().timestamp() >= self.ticket.expires_at
-    }
-
-    fn remaining(&self) -> Duration {
-        let seconds = self
-            .ticket
-            .expires_at
-            .saturating_sub(chrono::Utc::now().timestamp());
-        Duration::from_secs(seconds.max(0) as u64)
+        tokio::time::Instant::now() >= self.deadline
     }
 
     async fn wait_canceled(&self) {
@@ -674,6 +691,10 @@ fn jwt_payload(token: &str) -> Option<Value> {
     serde_json::from_slice(&decode_base64url(payload)?).ok()
 }
 
+fn login_timeout() -> ielts_domain::ErrorEnvelope {
+    login_failed("登录已超时，请重试")
+}
+
 fn login_failed(message: &str) -> ielts_domain::ErrorEnvelope {
     failure("ai.subscription.login_failed", message)
 }
@@ -780,13 +801,7 @@ impl CodexPlugin {
             )
             .await
         };
-        let result = tokio::select! {
-            _ = session.wait_canceled() => return,
-            result = tokio::time::timeout(DEVICE_TIMEOUT, operation) => {
-                result.unwrap_or_else(|_| Err(login_failed("设备码登录已超时")))
-            }
-        };
-        let _ = self.complete_login(&session, result).await;
+        let _ = self.complete_login(&session, operation).await;
     }
 
     async fn wait_for_device(
@@ -1408,6 +1423,93 @@ mod tests {
         server.await.unwrap();
     }
 
+    async fn start_pasted_callback(
+        plugin: &CodexPlugin,
+        http: &TcpListener,
+        lifetime: Duration,
+    ) -> (Arc<LoginSession>, tokio::task::JoinHandle<Result<()>>, TcpStream) {
+        let mut session = LoginSession::new(
+            LoginTicket {
+                id: Uuid::new_v4().to_string(),
+                url: String::new(),
+                user_code: None,
+                callback_blocked: Some("busy"),
+                expires_at: chrono::Utc::now().timestamp() + lifetime.as_secs() as i64,
+            },
+            Some(BrowserFlow {
+                state: "fixture-state".into(),
+                verifier: "fixture-verifier".into(),
+            }),
+        );
+        session.deadline = tokio::time::Instant::now() + lifetime;
+        let session = Arc::new(session);
+        plugin.remember(Arc::clone(&session)).unwrap();
+        let worker = plugin.clone();
+        let ticket = session.ticket.id.clone();
+        let submitted = tokio::spawn(async move {
+            worker
+                .submit_callback(&ticket, &format!("{REDIRECT}?code=fixture&state=fixture-state"))
+                .await
+        });
+        let stream = tokio::time::timeout(Duration::from_secs(2), async {
+            let (mut stream, _) = http.accept().await.unwrap();
+            assert!(http_request(&mut stream)
+                .await
+                .starts_with("POST /oauth/token "));
+            stream
+        })
+        .await
+        .unwrap();
+        (session, submitted, stream)
+    }
+
+    #[tokio::test]
+    async fn cancel_interrupts_an_inflight_pasted_callback() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        let (session, submitted, _delayed_response) =
+            start_pasted_callback(&plugin, &http, Duration::from_secs(60)).await;
+
+        plugin.cancel_login(&session.ticket.id).await;
+        let result = tokio::time::timeout(Duration::from_secs(2), submitted)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(result.unwrap_err().message.contains("登录已结束"));
+        assert!(matches!(
+            session.control.lock().await.state,
+            LoginState::Canceled
+        ));
+        assert!(plugin.store.accounts().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn expiry_interrupts_an_inflight_pasted_callback_and_publishes_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        let (session, submitted, _delayed_response) =
+            start_pasted_callback(&plugin, &http, Duration::from_secs(2)).await;
+
+        let result = tokio::time::timeout(Duration::from_secs(3), submitted)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(result.unwrap_err().message, login_timeout().message);
+        assert!(matches!(
+            &session.control.lock().await.state,
+            LoginState::Failed { error } if error.message == login_timeout().message
+        ));
+        assert!(plugin.store.accounts().unwrap().is_empty());
+    }
+
     #[tokio::test]
     async fn listener_returns_success_for_a_matching_local_callback() {
         let directory = tempfile::tempdir().unwrap();
@@ -1425,6 +1527,9 @@ mod tests {
         let address = callback.local_addr().unwrap();
         let ticket = plugin.browser_ticket(Ok(callback)).unwrap();
         let state = callback_parameter(&Url::parse(&ticket.url).unwrap(), "state").unwrap();
+        let url = format!("{REDIRECT}?code=fixture&state={state}");
+        let error = plugin.submit_callback(&ticket.id, &url).await.unwrap_err();
+        assert!(error.message.contains("不接受手动回调"));
         let mut stream = TcpStream::connect(address).await.unwrap();
         stream.write_all(format!("GET /auth/callback?code=fixture&state={state} HTTP/1.1\r\nHost: localhost\r\n\r\n").as_bytes()).await.unwrap();
         let mut reply = String::new();
@@ -1571,7 +1676,7 @@ mod tests {
             let mut exchanged = serde_json::from_value::<TokenResponse>(fixture_tokens())
                 .unwrap().into_exchange().unwrap();
             exchanged.plan = "pro".into();
-            worker.complete_login(&session, Ok(exchanged)).await
+            worker.complete_login(&session, async { Ok(exchanged) }).await
         });
         tokio::time::timeout(Duration::from_secs(2), async {
             while plugin.account_install.try_lock().is_ok() {
@@ -1586,6 +1691,51 @@ mod tests {
         assert!(matches!(plugin.poll_login(&ticket.id).await.unwrap(), LoginState::Canceled));
         assert_eq!(plugin.store.account(&account.id).unwrap().unwrap().plan, "plus");
         assert!(plugin.store.load_refresh(&account.id).unwrap().as_deref() == Some("fixture-refresh"));
+    }
+
+    #[tokio::test]
+    async fn logout_ahead_of_relogin_keeps_the_account_removed() {
+        use std::future::poll_fn;
+        use std::pin::pin;
+        use std::task::Poll;
+
+        let directory = tempfile::tempdir().unwrap();
+        let plugin = fixture("http://127.0.0.1:1", directory.path());
+        let account = seed_account(&plugin, 3600).await;
+        let db = ielts_db::migrate::open_and_migrate(&directory.path().join("v2.db")).unwrap();
+        let config = ielts_db::get_ai_config(&db, &account.id).unwrap().unwrap();
+        ielts_db::set_default_ai_config(&db, Some(&config)).unwrap();
+        let slot = plugin.store.access_state(&account.id).unwrap();
+        let guard = slot.lock().await;
+        let session = fixture_session();
+        let exchanged = serde_json::from_value::<TokenResponse>(fixture_tokens())
+            .unwrap()
+            .into_exchange()
+            .unwrap();
+        let mut logout = pin!(plugin.store.remove_account(&account.id));
+        let mut relogin = pin!(plugin.complete_login(&session, async { Ok(exchanged) }));
+
+        // Queue logout first, then let relogin read the metadata before it queues.
+        poll_fn(|cx| {
+            assert!(logout.as_mut().poll(cx).is_pending());
+            assert!(relogin.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        drop(guard);
+        assert!(logout.await.unwrap());
+        let error = relogin.await.err().unwrap();
+        assert_eq!(error.message, "账号已退出，请重新发起登录");
+        assert!(plugin.store.accounts().unwrap().is_empty());
+        assert!(ielts_db::list_ai_configs(&db).unwrap().is_empty());
+        assert!(
+            ielts_db::get_setting(&db, ielts_db::NS_AI, "defaultConfigId")
+                .unwrap()
+                .is_none()
+        );
+        assert!(plugin.store.load_access(&account.id).unwrap().is_none());
+        assert!(plugin.store.load_refresh(&account.id).unwrap().is_none());
+        assert!(slot.lock().await.access.is_none());
     }
 
     #[tokio::test]

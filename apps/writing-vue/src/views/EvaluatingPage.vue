@@ -86,6 +86,7 @@ const props = defineProps({
 
 const router = useRouter()
 const route = useRoute()
+let isMounted = false
 
 const progress = ref(0)
 const statusMessage = ref('正在准备评测...')
@@ -113,6 +114,7 @@ const fullResult = ref({
 })
 
 onMounted(() => {
+  isMounted = true
   eventListenerId = evaluate.onEvent(handleEvent)
   if (route.query.startError) {
     error.value = { code: String(route.query.startError), message: getErrorMessage(String(route.query.startError)) }
@@ -124,6 +126,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  isMounted = false
   evaluate.removeEventListener(eventListenerId)
   eventListenerId = null
 })
@@ -201,7 +204,7 @@ const displayWordCount = computed(() => {
 
 function handleEvent(event) {
   if (!event || typeof event !== 'object') return
-  if (event.sessionId !== props.sessionId) return
+  if (!isCurrentSession(event.sessionId)) return
   if (
     currentEvaluationId.value
     && event.evaluationId
@@ -269,9 +272,16 @@ function handleEvent(event) {
   }
 }
 
+function isCurrentSession(sessionId) {
+  return isMounted && route.name === 'Evaluating' && !!sessionId
+    && sessionId === props.sessionId && sessionId === route.params.sessionId
+}
+
 async function hydrateSessionState() {
+  const sessionId = props.sessionId
   try {
-    const { draft } = await getDraft(props.sessionId)
+    const { draft } = await getDraft(sessionId)
+    if (!isCurrentSession(sessionId)) return
     if (draft) {
       tempDraft.value = {
         task_type: draft.taskType || draft.task_type || '',
@@ -282,7 +292,8 @@ async function hydrateSessionState() {
         word_count: draft.wordCount ?? draft.word_count ?? 0
       }
     }
-    const state = await evaluate.getSessionState(props.sessionId)
+    const state = await evaluate.getSessionState(sessionId)
+    if (!isCurrentSession(sessionId)) return
     currentEvaluationId.value = state.evaluationId
     if (tempDraft.value && !tempDraft.value.task_type) {
       tempDraft.value.task_type = state.evaluation?.taskType || ''
@@ -387,7 +398,7 @@ async function handleBack() {
 }
 
 async function navigateToResult() {
-  if (hasNavigatedToResult.value) return
+  if (hasNavigatedToResult.value || !isCurrentSession(props.sessionId)) return
   hasNavigatedToResult.value = true
 
   try {

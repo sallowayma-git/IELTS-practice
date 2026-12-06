@@ -93,6 +93,42 @@ def verify_writing_recovery_in_history(driver, origin):
     wait(driver, "return document.querySelector('.settings-detail-panel')?.innerText.includes('新建配置');")
 
 
+def verify_late_evaluation_stays_in_settings(driver, origin):
+    driver.url(f'{origin}/#/settings')
+    wait(driver, "return !!document.querySelector('.settings-page') && !!window.__TAURI_INTERNALS__?.invoke;")
+    driver.script("""
+        const bridge = window.__TAURI_INTERNALS__;
+        const invoke = bridge.invoke;
+        bridge.invoke = (command, args) => {
+          if (command === 'writing_get_evaluation') {
+            return Promise.resolve({ ok: true, data: { id: 'mock-delayed-evaluation', status: 'completed' } });
+          }
+          if (command === 'writing_list_evaluation_events') {
+            return new Promise(resolve => {
+              window.finishMockEvaluation = () => {
+                bridge.invoke = invoke;
+                resolve({ ok: true, data: [{ eventType: 'completed', sequence: 1 }] });
+              };
+            });
+          }
+          return invoke(command, args);
+        };
+        location.hash = '#/evaluating/writing-attempt-02?startError=ai.subscription.needs_relogin';
+    """)
+    wait(driver, "return typeof window.finishMockEvaluation === 'function';")
+    click(driver, '改用 API Key 配置 →', inside_dialog=False)
+    wait(driver, "return document.querySelector('.settings-detail-panel')?.innerText.includes('新建配置');")
+    result = driver.call("POST", f"/session/{driver.sid}/execute/async", {
+        "script": """
+            const done = arguments[0];
+            window.finishMockEvaluation();
+            setTimeout(() => done(location.hash), 500);
+        """,
+        "args": [],
+    })
+    assert result["value"].startswith("#/settings"), result
+
+
 def verify(driver, origin):
     open_settings(driver, origin, "slow")
     capture(driver, "provider-list")
@@ -157,6 +193,7 @@ def verify(driver, origin):
 
     verify_repeated_api_key_setup(driver, origin)
     verify_writing_recovery_in_history(driver, origin)
+    verify_late_evaluation_stays_in_settings(driver, origin)
 
     open_settings(driver, origin, 'relogin_refresh_failure')
     click(driver, '测试')
@@ -166,6 +203,24 @@ def verify(driver, origin):
     dialog_has(driver, '无法读取订阅账号')
     dialog_has(driver, '已连接')
     wait(driver, "return !document.querySelector('dialog[open]').innerText.includes('订阅需要重新登录');")
+    click(driver, '重新登录')
+    click(driver, '浏览器登录')
+    wait(driver, """
+        const root = document.querySelector('dialog[open]');
+        const retry = [...root.querySelectorAll('button')].find(button => button.textContent.trim() === '重新读取账号');
+        return retry?.disabled && root.innerText.includes('浏览器登录');
+    """)
+    dialog_has(driver, '已在浏览器打开登录页')
+    wait(driver, """
+        const root = document.querySelector('dialog[open]');
+        return [...root.querySelectorAll('button')].some(button => button.textContent.trim() === '重新读取账号' && button.disabled);
+    """)
+    click(driver, '取消登录')
+    wait(driver, """
+        const root = document.querySelector('dialog[open]');
+        const retry = [...root.querySelectorAll('button')].find(button => button.textContent.trim() === '重新读取账号');
+        return retry?.disabled && root.innerText.includes('浏览器登录');
+    """)
     click(driver, '重新读取账号')
     wait(driver, "return !document.querySelector('dialog[open]').innerText.includes('无法读取订阅账号');")
 

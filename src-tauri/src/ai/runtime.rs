@@ -3840,18 +3840,22 @@ mod tests {
     #[tokio::test]
     async fn canonical_wire_custom_streams_emit_only_the_sanitized_final_answer() {
         for (protocol, events) in [
-            (WireProtocol::OpenAiResponses, [
+            (WireProtocol::OpenAiResponses, &[
                 r#"{"type":"response.output_text.delta","delta":"{\"answer\":\"draft\"}"}"#,
                 r#"{"type":"response.output_text.delta","delta":"</think>{\"answer\":\"final\"}"}"#,
                 r#"{"type":"response.completed","response":{}}"#,
-            ]),
-            (WireProtocol::AnthropicMessages, [
-                r#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"{\"answer\":\"draft\"}"}}"#,
-                r#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"</think>{\"answer\":\"final\"}"}}"#,
+            ][..]),
+            (WireProtocol::AnthropicMessages, &[
+                r#"{"type":"message_start","message":{"content":[]}}"#,
+                r#"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+                r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"{\"answer\":\"draft\"}"}}"#,
+                r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"</think>{\"answer\":\"final\"}"}}"#,
+                r#"{"type":"content_block_stop","index":0}"#,
+                r#"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
                 r#"{"type":"message_stop"}"#,
-            ]),
+            ][..]),
         ] {
-            let body: &'static str = Box::leak(sse(&events).into_boxed_str());
+            let body: &'static str = Box::leak(sse(events).into_boxed_str());
             let (runtime, server) = scripted_wire_fixture(protocol, "configured-model", vec![(200, "text/event-stream", body)]);
             let mut deltas = Vec::new();
             let (reply, _) = runtime.complete_with_trace_streaming(fixture_completion_request(),
@@ -3864,10 +3868,63 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn anthropic_stream_rejects_partial_and_aborted_replies() {
+        const PREFIX: &[&str] = &[
+            r#"{"type":"message_start","message":{"content":[],"usage":{"input_tokens":4}}}"#,
+            r#"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+            r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"{\"answer\":\"prefix\"}"}}"#,
+        ];
+        const CLOSE: &str = r#"{"type":"content_block_stop","index":0}"#;
+        const STOP: &str = r#"{"type":"message_stop"}"#;
+        for (suffix, class, message, output_tokens) in [
+            (&[][..], "stream_error", "blocks closed", 0),
+            (&[CLOSE][..], "stream_error", "final stop reason", 0),
+            (&[CLOSE, r#"{"type":"message_delta","delta":{"stop_reason":"refusal"},"usage":{"output_tokens":2}}"#][..], "stream_error", "refused", 2),
+            (&[CLOSE, r#"{"type":"message_delta","delta":{"stop_reason":"pause_turn"},"usage":{"output_tokens":2}}"#][..], "stream_error", "paused", 2),
+            (&[CLOSE, r#"{"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":2}}"#][..], "truncated", "", 2),
+        ] {
+            let mut events = PREFIX.to_vec();
+            events.extend_from_slice(suffix);
+            events.push(STOP);
+            let body: &'static str = Box::leak(sse(&events).into_boxed_str());
+            let (runtime, server) = scripted_wire_fixture(WireProtocol::AnthropicMessages, "configured-model", vec![(200, "text/event-stream", body)]);
+            let mut deltas = Vec::new();
+            let failure = runtime.complete_with_trace_streaming(fixture_completion_request(), &mut |delta: &str| deltas.push(delta.to_owned())).await.unwrap_err();
+            assert_eq!(failure.error.class, class);
+            assert!(failure.error.message.contains(message));
+            assert_eq!(failure.usage.unwrap().output_tokens, output_tokens);
+            assert!(deltas.is_empty());
+            assert_eq!(server.join().unwrap().len(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn anthropic_json_rejects_aborted_text_and_tools() {
+        for (reason, message) in [("refusal", "refused"), ("pause_turn", "paused")] {
+            let body: &'static str = Box::leak(json!({
+                "content":[{"type":"text","text":"prefix"},{"type":"tool_use","id":"fixture-call","name":"fixture","input":{}}],
+                "stop_reason":reason,
+                "usage":{"input_tokens":4,"output_tokens":2},
+            }).to_string().into_boxed_str());
+            let (runtime, server) = scripted_wire_fixture(WireProtocol::AnthropicMessages, "configured-model", vec![(200, "application/json", body)]);
+            let failure = runtime.respond(fixture_agent_request()).await.unwrap_err();
+            assert!(failure.error.message.contains(message));
+            assert!(!failure.error.retryable);
+            assert_eq!(failure.usage.unwrap().output_tokens, 2);
+            assert_eq!(server.join().unwrap().len(), 1);
+        }
+    }
+
+    #[tokio::test]
     async fn responses_stream_requires_a_protocol_terminal_and_rejects_incomplete_tools() {
         const TOOL: &str = r#"{"type":"response.output_item.done","item":{"type":"function_call","call_id":"fixture-call","name":"fixture","arguments":"{}"}}"#;
         for (terminal, class, retryable) in [
             ("[DONE]", "stream_error", true),
+            (r#"{"type":"response.completed"}"#, "stream_error", false),
+            (r#"{"type":"response.completed","response":null}"#, "stream_error", false),
+            (r#"{"type":"response.completed","response":{"status":123}}"#, "stream_error", false),
+            (r#"{"type":"response.completed","response":{"status":"incomplete"}}"#, "stream_error", false),
+            (r#"{"type":"response.incomplete","response":{"status":null,"incomplete_details":{"reason":"max_output_tokens"}}}"#, "stream_error", false),
             (r#"{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"content_filter"},"usage":{"input_tokens":4,"output_tokens":2}}}"#, "stream_error", false),
             (r#"{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"future_reason"}}}"#, "stream_error", false),
             (r#"{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}"#, "truncated", false),

@@ -1030,11 +1030,12 @@ export function createHandlers(state, host) {
       ...SUBSCRIPTION_PLUGIN,
       risk_confirmed: state.subscriptions.riskConfirmed || state.subscriptions.scenario === 'relogin_refresh_failure'
     }],
-    ai_sub_begin_login: ({ pluginId, method, riskConfirmed }) => {
+    ai_sub_begin_login: async ({ pluginId, method, riskConfirmed }) => {
       const store = state.subscriptions
       if (pluginId !== SUBSCRIPTION_PLUGIN.id || (!store.riskConfirmed && !riskConfirmed)) {
         throw subscriptionFailure('login_failed', '请先确认实验性登录的风险')
       }
+      if (store.scenario === 'relogin_refresh_failure') await new Promise((resolve) => setTimeout(resolve, 750))
       store.riskConfirmed = true
       const device = method === 'device_code'
       const ticket = {
@@ -1079,7 +1080,9 @@ export function createHandlers(state, host) {
     },
     ai_sub_cancel_login: async ({ ticket }) => {
       const store = state.subscriptions
-      if (store.scenario === 'quick_cancel') await new Promise((resolve) => setTimeout(resolve, 750))
+      if (['quick_cancel', 'relogin_refresh_failure'].includes(store.scenario)) {
+        await new Promise((resolve) => setTimeout(resolve, 750))
+      }
       const login = ownOf(store.tickets, ticket)
       if (login?.status === 'waiting') login.status = 'canceled'
       return null

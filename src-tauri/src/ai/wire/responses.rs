@@ -124,6 +124,9 @@ impl StreamDecoder for ResponsesAdapter {
             }
             Some("response.completed" | "response.incomplete" | "response.failed" | "response.cancelled") => {
                 let response = &value["response"];
+                if !response.is_object() {
+                    return Err("AI Responses terminal event has no response object".into());
+                }
                 let mut events = vec![metadata(response)];
                 events.extend(read_usage(response).map(CanonicalEvent::Usage));
                 match finish_reason(response, kind.and_then(|kind| kind.strip_prefix("response."))) {
@@ -215,7 +218,10 @@ fn finish_reason(response: &Value, event_status: Option<&str>) -> Result<&'stati
     if response.get("error").is_some_and(|error| !error.is_null()) {
         return Err(stream_failure(&response.to_string()));
     }
-    let reported = response["status"].as_str();
+    let reported = response
+        .get("status")
+        .map(|status| status.as_str().ok_or("AI Responses terminal status is invalid"))
+        .transpose()?;
     if event_status.zip(reported).is_some_and(|(event, reported)| event != reported) {
         return Err("AI Responses terminal status did not match the event".into());
     }
