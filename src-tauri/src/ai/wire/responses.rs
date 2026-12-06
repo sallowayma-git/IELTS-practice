@@ -5,13 +5,22 @@ use serde_json::{json, Value};
 
 use super::chat::{output_floor, read_string, stream_failure};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
-use super::{StreamDecoder, WireAdapter};
+use super::{is_direct_https, StreamDecoder, WireAdapter};
 
 pub(in crate::ai) struct ResponsesAdapter;
 
 impl WireAdapter for ResponsesAdapter {
     fn endpoint(&self, base_url: &str) -> String {
         format!("{}/responses", base_url.trim_end_matches('/'))
+    }
+
+    fn separates_stream_reasoning(&self, url: &reqwest::Url) -> bool {
+        is_direct_https(url)
+            && matches!(
+                (url.host_str(), url.path()),
+                (Some("api.openai.com"), "/v1/responses")
+                    | (Some("chatgpt.com"), "/backend-api/codex/responses")
+            )
     }
 
     fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
@@ -54,21 +63,33 @@ impl WireAdapter for ResponsesAdapter {
     }
 
     fn decode_json(&self, body: &Value) -> Result<Vec<CanonicalEvent>, String> {
-        if body.get("error").is_some_and(|error| !error.is_null()) || body["status"] == "failed" {
-            return Err(stream_failure(&body.to_string()));
-        }
-        let Some(items) = body.get("output").and_then(Value::as_array) else {
-            return Err("AI Responses envelope has no output array".into());
-        };
         let mut events = vec![metadata(body)];
+        events.extend(read_usage(body).map(CanonicalEvent::Usage));
+        let reason = match finish_reason(body, None) {
+            Ok(reason) => reason,
+            Err(message) => {
+                events.push(CanonicalEvent::Rejected(message));
+                return Ok(events);
+            }
+        };
+        let items = match body["output"].as_array() {
+            Some(items) => items.as_slice(),
+            None if reason != "stop" && body["output"].is_null() => &[],
+            None => {
+                events.push(CanonicalEvent::Rejected("AI Responses envelope has no output array".into()));
+                return Ok(events);
+            }
+        };
         for item in items {
             match item["type"].as_str() {
                 Some("message") => events.extend(message_events(item)),
-                Some("function_call") => events.push(tool_call(item)?),
+                Some("function_call") if reason == "stop" => {
+                    events.push(tool_call(item).unwrap_or_else(CanonicalEvent::Rejected));
+                }
                 _ => {}
             }
         }
-        events.extend(finish_events(body));
+        events.push(CanonicalEvent::Finish(reason.into()));
         events.push(CanonicalEvent::Done);
         Ok(events)
     }
@@ -85,7 +106,7 @@ impl StreamDecoder for ResponsesAdapter {
         data: &str,
     ) -> Result<Vec<CanonicalEvent>, String> {
         if data.trim() == "[DONE]" {
-            return Ok(vec![CanonicalEvent::Done]);
+            return Ok(Vec::new());
         }
         let value: Value =
             serde_json::from_str(data).map_err(|_| "AI stream chunk invalid".to_owned())?;
@@ -101,17 +122,19 @@ impl StreamDecoder for ResponsesAdapter {
             Some("response.output_item.done") if value["item"]["type"] == "function_call" => {
                 Ok(vec![tool_call(&value["item"])?])
             }
-            Some("response.completed" | "response.incomplete") => {
+            Some("response.completed" | "response.incomplete" | "response.failed" | "response.cancelled") => {
                 let response = &value["response"];
                 let mut events = vec![metadata(response)];
-                events.extend(finish_events(response));
-                events.push(CanonicalEvent::Done);
+                events.extend(read_usage(response).map(CanonicalEvent::Usage));
+                match finish_reason(response, kind.and_then(|kind| kind.strip_prefix("response."))) {
+                    Ok(reason) => {
+                        events.push(CanonicalEvent::Finish(reason.into()));
+                        events.push(CanonicalEvent::Done);
+                    }
+                    Err(message) => events.push(CanonicalEvent::Rejected(message)),
+                }
                 Ok(events)
             }
-            Some("response.failed") => match value.pointer("/response/error") {
-                Some(error) => Err(stream_failure(&json!({"error": error}).to_string())),
-                None => Err("AI provider stream failed".into()),
-            },
             Some("error") => Err(stream_failure(data)),
             _ => Ok(Vec::new()),
         }
@@ -188,21 +211,33 @@ fn metadata(response: &Value) -> CanonicalEvent {
     }
 }
 
-fn finish_events(response: &Value) -> impl Iterator<Item = CanonicalEvent> {
-    let reason = match response
+fn finish_reason(response: &Value, event_status: Option<&str>) -> Result<&'static str, String> {
+    if response.get("error").is_some_and(|error| !error.is_null()) {
+        return Err(stream_failure(&response.to_string()));
+    }
+    let reported = response["status"].as_str();
+    if event_status.zip(reported).is_some_and(|(event, reported)| event != reported) {
+        return Err("AI Responses terminal status did not match the event".into());
+    }
+    let reason = response
         .pointer("/incomplete_details/reason")
-        .and_then(Value::as_str)
-    {
-        Some("max_output_tokens") => "length",
-        Some(reason) => reason,
-        None => "stop",
-    };
-    let usage = response
-        .get("usage")
-        .filter(|usage| usage.is_object())
-        .map(|usage| TokenUsage {
-            input_tokens: usage["input_tokens"].as_u64().unwrap_or_default(),
-            output_tokens: usage["output_tokens"].as_u64().unwrap_or_default(),
+        .and_then(Value::as_str);
+    match (event_status.or(reported), reason) {
+        (None | Some("completed"), None) => Ok("stop"),
+        (None | Some("incomplete"), Some("max_output_tokens")) => Ok("length"),
+        (None | Some("incomplete"), Some("model_context_window_exceeded")) => {
+            Ok("model_context_window_exceeded")
+        }
+        (_, Some("content_filter")) => Err("AI Responses output was filtered".into()),
+        _ => Err("AI Responses did not complete successfully".into()),
+    }
+}
+
+fn read_usage(response: &Value) -> Option<TokenUsage> {
+    let usage = &response["usage"];
+    Some(TokenUsage {
+            input_tokens: usage["input_tokens"].as_u64()?,
+            output_tokens: usage["output_tokens"].as_u64()?,
             cached_input_tokens: usage
                 .pointer("/input_tokens_details/cached_tokens")
                 .and_then(Value::as_u64)
@@ -211,11 +246,7 @@ fn finish_events(response: &Value) -> impl Iterator<Item = CanonicalEvent> {
                 .pointer("/output_tokens_details/reasoning_tokens")
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
-        });
-    usage
-        .map(CanonicalEvent::Usage)
-        .into_iter()
-        .chain([CanonicalEvent::Finish(reason.into())])
+    })
 }
 
 #[cfg(test)]
@@ -319,8 +350,9 @@ mod tests {
         let error = decoder.decode_sse(
             None,
             r#"{"type":"response.failed","response":{"error":{"message":"fixture error"}}}"#,
-        );
-        assert!(error.err().unwrap().contains("fixture error"));
+        ).unwrap();
+        assert!(matches!(&error[..], [CanonicalEvent::Metadata { .. }, CanonicalEvent::Rejected(message)]
+            if message.contains("fixture error")));
     }
 
     #[test]

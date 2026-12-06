@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use super::chat::{read_string, stream_failure};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
-use super::{StreamDecoder, WireAdapter};
+use super::{is_direct_https, StreamDecoder, WireAdapter};
 use crate::ai::context_window::model_window;
 
 pub(in crate::ai) struct AnthropicAdapter;
@@ -17,6 +17,12 @@ pub(in crate::ai) struct AnthropicAdapter;
 impl WireAdapter for AnthropicAdapter {
     fn endpoint(&self, base_url: &str) -> String {
         format!("{}/v1/messages", base_url.trim_end_matches('/'))
+    }
+
+    fn separates_stream_reasoning(&self, url: &reqwest::Url) -> bool {
+        is_direct_https(url)
+            && url.host_str() == Some("api.anthropic.com")
+            && url.path() == "/v1/messages"
     }
 
     fn client_builder(&self, builder: ClientBuilder) -> ClientBuilder {
@@ -84,12 +90,19 @@ impl WireAdapter for AnthropicAdapter {
         if body["type"] == "error" {
             return Err(stream_failure(&body.to_string()));
         }
-        let blocks = body["content"]
-            .as_array()
-            .ok_or("AI Messages envelope has no content array")?;
         let mut events = message_events(body);
+        let Some(blocks) = body["content"].as_array() else {
+            events.push(CanonicalEvent::Rejected("AI Messages envelope has no content array".into()));
+            return Ok(events);
+        };
         for block in blocks {
-            events.extend(decode_block(block)?);
+            match decode_block(block) {
+                Ok(decoded) => events.extend(decoded),
+                Err(message) => {
+                    events.push(CanonicalEvent::Rejected(message));
+                    return Ok(events);
+                }
+            }
         }
         if let Some(reason) = read_string(body, "stop_reason") {
             events.push(CanonicalEvent::Finish(reason));
@@ -286,10 +299,8 @@ impl AnthropicDecoder {
 
     fn message_delta(&mut self, value: &Value) -> Vec<CanonicalEvent> {
         let mut events = Vec::new();
-        if value["usage"].is_object() {
-            self.usage.update(&value["usage"]);
-            events.push(CanonicalEvent::Usage(self.usage.counts()));
-        }
+        self.usage.update(&value["usage"]);
+        events.extend(self.usage.counts().map(CanonicalEvent::Usage));
         if let Some(reason) = read_string(&value["delta"], "stop_reason") {
             events.push(CanonicalEvent::Finish(reason));
         }
@@ -333,44 +344,48 @@ fn message_events(message: &Value) -> Vec<CanonicalEvent> {
         id: read_string(message, "id"),
         model: read_string(message, "model"),
     }];
-    if message["usage"].is_object() {
-        let mut usage = AnthropicUsage::default();
-        usage.update(&message["usage"]);
-        events.push(CanonicalEvent::Usage(usage.counts()));
-    }
+    let mut usage = AnthropicUsage::default();
+    usage.update(&message["usage"]);
+    events.extend(usage.counts().map(CanonicalEvent::Usage));
     events
 }
 
 #[derive(Default)]
 struct AnthropicUsage {
-    input: u64,
-    output: u64,
-    cache_reads: u64,
-    cache_writes: u64,
+    input: Option<u64>,
+    output: Option<u64>,
+    cache_reads: Option<u64>,
+    cache_writes: Option<u64>,
 }
 
 impl AnthropicUsage {
     fn update(&mut self, value: &Value) {
-        self.input = value["input_tokens"].as_u64().unwrap_or(self.input);
-        self.output = value["output_tokens"].as_u64().unwrap_or(self.output);
+        self.input = value["input_tokens"].as_u64().or(self.input);
+        self.output = value["output_tokens"].as_u64().or(self.output);
         self.cache_reads = value["cache_read_input_tokens"]
             .as_u64()
-            .unwrap_or(self.cache_reads);
+            .or(self.cache_reads);
         self.cache_writes = value["cache_creation_input_tokens"]
             .as_u64()
-            .unwrap_or(self.cache_writes);
+            .or(self.cache_writes);
     }
 
-    fn counts(&self) -> TokenUsage {
-        TokenUsage {
+    fn counts(&self) -> Option<TokenUsage> {
+        if [self.input, self.output, self.cache_reads, self.cache_writes]
+            .iter().all(Option::is_none)
+        {
+            return None;
+        }
+        Some(TokenUsage {
             input_tokens: self
                 .input
-                .saturating_add(self.cache_reads)
-                .saturating_add(self.cache_writes),
-            output_tokens: self.output,
-            cached_input_tokens: self.cache_reads,
+                .unwrap_or_default()
+                .saturating_add(self.cache_reads.unwrap_or_default())
+                .saturating_add(self.cache_writes.unwrap_or_default()),
+            output_tokens: self.output.unwrap_or_default(),
+            cached_input_tokens: self.cache_reads.unwrap_or_default(),
             reasoning_tokens: 0,
-        }
+        })
     }
 }
 

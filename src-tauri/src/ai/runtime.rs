@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 use super::wire::chat::{finish_reason_of, read_usage, token_usage, ChatAdapter, ChatUsage};
 use super::wire::ir::{CanonicalEvent, CanonicalRequest};
-use super::wire::{adapter, StreamDecoder, WireAdapter};
+use super::wire::{adapter, is_direct_https, StreamDecoder, WireAdapter};
 use super::context_window::{agent_input_tokens, budget_for_window, context_budget_for_window, Admission};
 use super::subscription::{failure as subscription_failure, AccountRef, PreparedRequest, SubscriptionPlugin, UpstreamAuth, UpstreamError};
 
@@ -609,7 +609,8 @@ impl AiRuntime {
 
     async fn send_completion(&self, body: &Value) -> Result<CompletionReply, AgentModelFailure> {
         if self.config.protocol != WireProtocol::OpenAiChat {
-            return self.post_wire(body).await?.into_completion(&self.config.model);
+            return self.post_wire(body).await?.into_completion(&self.config.model)
+                .map_err(|failure| self.safe_wire_failure(failure));
         }
         let (envelope, latency_ms, retry_count, header_request_id): (ChatResponse, _, _, _) = self
             .post_chat_completion(body, "AI response envelope invalid")
@@ -654,7 +655,8 @@ impl AiRuntime {
 
     async fn send_agent(&self, body: &Value) -> Result<AgentReply, AgentModelFailure> {
         if self.config.protocol != WireProtocol::OpenAiChat {
-            return self.post_wire(body).await?.into_agent(&self.config.model);
+            return self.post_wire(body).await?.into_agent(&self.config.model)
+                .map_err(|failure| self.safe_wire_failure(failure));
         }
         let (envelope, latency_ms, retry_count, header_request_id): (AgentChatResponse, _, _, _) =
             self.post_chat_completion(body, "AI agent response envelope invalid")
@@ -677,7 +679,7 @@ impl AiRuntime {
         invalid_envelope: &str,
     ) -> Result<(T, u64, u32, Option<String>), ChatCompletionFailure> {
         let started = Instant::now();
-        let (response, attempt) = self
+        let OpenedResponse { response, retry_count: attempt, .. } = self
             .send_with_retries(body, started)
             .await
             .map_err(|rejected| rejected.failure)?;
@@ -721,16 +723,19 @@ impl AiRuntime {
         &self,
         body: &Value,
         started: Instant,
-    ) -> Result<(reqwest::Response, u32), Rejected> {
+    ) -> Result<OpenedResponse, Rejected> {
         let adapter = adapter(self.config.protocol);
         let mut credentials = ActiveAuth::start(&self.credential).await
             .map_err(|error| Rejected::subscription(error, None, started, 0, None))?;
         let mut attempt = 0;
         let mut retry_count = 0;
         loop {
-            let (request, prepared) = credentials.request(&self.client, adapter, &self.config.base_url, body);
+            let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url));
+            let (request, prepared) = credentials.request(&self.client, &endpoint, adapter, body);
             let (failure, rejected, wait) = match request.send().await {
-                Ok(response) if response.status().is_success() => return Ok((response, retry_count)),
+                Ok(response) if response.status().is_success() => {
+                    return Ok(OpenedResponse { response, retry_count, endpoint });
+                }
                 Ok(response) => {
                     let status = response.status();
                     let wait = retry_after(response.headers());
@@ -781,6 +786,11 @@ struct Rejected {
     status_and_body: Option<(reqwest::StatusCode, String)>,
 }
 
+struct OpenedResponse {
+    response: reqwest::Response,
+    retry_count: u32,
+    endpoint: String,
+}
 
 struct SubscriptionBinding {
     plugin: Arc<dyn SubscriptionPlugin>,
@@ -822,16 +832,23 @@ impl<'a> ActiveAuth<'a> {
         }
     }
 
+    fn base_url<'b>(&'b self, configured: &'b str) -> &'b str {
+        match self {
+            Self::ApiKey(_) => configured,
+            Self::Subscription(state) => &state.auth.base_url,
+        }
+    }
+
     fn request(
         &self,
         client: &reqwest::Client,
+        endpoint: &str,
         adapter: &dyn WireAdapter,
-        base_url: &str,
         body: &Value,
     ) -> (reqwest::RequestBuilder, Option<PreparedRequest>) {
         match self {
             Self::ApiKey(key) => (
-                adapter.authenticate(client.post(adapter.endpoint(base_url)), key).json(body),
+                adapter.authenticate(client.post(endpoint), key).json(body),
                 None,
             ),
             Self::Subscription(state) => {
@@ -841,7 +858,7 @@ impl<'a> ActiveAuth<'a> {
                     use_json_instruction: state.use_json_instruction,
                     headers: Vec::new(),
                 });
-                let request = client.post(adapter.endpoint(&state.auth.base_url)).headers(state.auth.headers.clone());
+                let request = client.post(endpoint).headers(state.auth.headers.clone());
                 let request = wire.headers.iter().fold(request, |builder, (name, value)| builder.header(name, value));
                 (request.json(&wire.body), Some(wire))
             }
@@ -1154,13 +1171,7 @@ fn may_carry_inline_reasoning(model: &str) -> bool {
 /// URL too, so redirects cannot silently change the protocol we rely on.
 /// Reasoning-field contracts: see the provider documentation above.
 fn separates_reasoning(url: &reqwest::Url) -> bool {
-    if url.scheme() != "https"
-        || url.port_or_known_default() != Some(443)
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
+    if !is_direct_https(url) {
         return false;
     }
     matches!(
@@ -1335,7 +1346,7 @@ impl AiRuntime {
         let mut streamed = body.clone();
         adapter(self.config.protocol).enable_stream(&mut streamed);
         let started = Instant::now();
-        let (response, retry_count) = match self.post_streaming(&streamed).await {
+        let opened = match self.post_streaming(&streamed).await {
             Ok(Some(open)) => open,
             Ok(None) => {
                 STREAM_REFUSALS
@@ -1347,9 +1358,11 @@ impl AiRuntime {
             Err(failure) => return Err(failure.into_trace()),
         };
         if self.config.protocol != WireProtocol::OpenAiChat {
-            return self.read_wire(response, started, retry_count, on_delta).await?
-                .into_completion(&self.config.model);
+            return self.read_wire(opened, started, on_delta).await?
+                .into_completion(&self.config.model)
+                .map_err(|failure| self.safe_wire_failure(failure));
         }
+        let OpenedResponse { response, retry_count, .. } = opened;
         let header_request_id = provider_request_id_from_headers(response.headers());
         let fail = |error: ModelError| {
             ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, header_request_id.clone())
@@ -1406,7 +1419,7 @@ impl AiRuntime {
     async fn post_streaming(
         &self,
         body: &Value,
-    ) -> Result<Option<(reqwest::Response, u32)>, ChatCompletionFailure> {
+    ) -> Result<Option<OpenedResponse>, ChatCompletionFailure> {
         match self.send_with_retries(body, Instant::now()).await {
             Ok(open) => Ok(Some(open)),
             Err(Rejected { status_and_body: Some((status, text)), .. }) if stream_refused(status, &text) => Ok(None),
@@ -1418,18 +1431,28 @@ impl AiRuntime {
 impl AiRuntime {
     async fn post_wire(&self, body: &Value) -> Result<WireReply, AgentModelFailure> {
         let started = Instant::now();
-        let (response, retry_count) = self.send_with_retries(body, started).await
+        let opened = self.send_with_retries(body, started).await
             .map_err(|rejected| rejected.failure.into_trace())?;
-        self.read_wire(response, started, retry_count, &mut |_: &str| {}).await
+        self.read_wire(opened, started, &mut |_: &str| {}).await
     }
 
     async fn read_wire(
         &self,
-        response: reqwest::Response,
+        opened: OpenedResponse,
         started: Instant,
-        retry_count: u32,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<WireReply, AgentModelFailure> {
+        self.fold_wire(opened, started, on_delta).await
+            .map_err(|failure| self.safe_wire_failure(failure))
+    }
+
+    async fn fold_wire(
+        &self,
+        opened: OpenedResponse,
+        started: Instant,
+        on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<WireReply, AgentModelFailure> {
+        let OpenedResponse { response, retry_count, endpoint } = opened;
         let adapter = adapter(self.config.protocol);
         let header_id = (!self.uses_subscription())
             .then(|| provider_request_id_from_headers(response.headers())).flatten();
@@ -1438,9 +1461,9 @@ impl AiRuntime {
                 decoder: Some(adapter.decoder()),
                 requires_terminal_event: true,
                 strip_upstream_metadata: self.uses_subscription(),
-                ..StreamFold::new()
+                ..StreamFold::for_wire_endpoint(adapter, &endpoint, response.url(), &self.config.model)
             };
-            read_sse(response, fold, on_delta, started, retry_count, &header_id).await.map_err(|error| self.safe_wire_failure(error))?
+            read_sse(response, fold, on_delta, started, retry_count, &header_id).await?
         } else {
             let value: Value = response.json().await.map_err(|_| {
                 ChatCompletionFailure::new(
@@ -1451,11 +1474,12 @@ impl AiRuntime {
                 ).into_trace()
             })?;
             let mut fold = StreamFold {
+                requires_terminal_event: true,
                 strip_upstream_metadata: self.uses_subscription(),
                 ..StreamFold::buffered()
             };
             let failure = |message| {
-                self.safe_wire_failure(fold.failure(invalid_response(message), elapsed_ms(started), retry_count, header_id.clone()))
+                fold.failure(invalid_response(message), elapsed_ms(started), retry_count, header_id.clone())
             };
             let events = adapter.decode_json(&value).map_err(failure)?;
             for event in events {
@@ -1472,7 +1496,7 @@ impl AiRuntime {
     }
 
     fn safe_wire_failure(&self, mut failure: AgentModelFailure) -> AgentModelFailure {
-        if self.uses_subscription() && !failure.error.retryable {
+        if self.uses_subscription() && !failure.error.retryable && !failure.error.truncated {
             let error = subscription_failure("ai.subscription.backend_rejected", "订阅后端返回了无效响应");
             failure.error = ModelError::recoverable_with_api_key(error, None);
         }
@@ -1499,8 +1523,13 @@ impl WireReply {
             return Err(fold.failure(stream_error("AI stream ended before the reply completed", true),
                 latency_ms, self.retry_count, self.header_id));
         }
+        let content = fold.answer();
+        if content.is_none() && fold.tool_calls.is_empty() && !is_truncated(fold.finish_reason.as_deref()) {
+            return Err(fold.failure(invalid_response("AI agent response has no answer or tools"),
+                latency_ms, self.retry_count, self.header_id));
+        }
         let response = AgentModelResponse {
-            content: fold.content.as_deref().map(strip_inline_reasoning).filter(|text| !text.is_empty()),
+            content,
             tool_calls: fold.tool_calls,
             model: fold.model.unwrap_or_else(|| fallback_model.into()),
             latency_ms,
@@ -1629,6 +1658,21 @@ impl StreamFold {
         let known_protocol = reqwest::Url::parse(base_url)
             .is_ok_and(|url| separates_reasoning(&url))
             && separates_reasoning(response_url);
+        Self::for_trust(known_protocol, model)
+    }
+
+    fn for_wire_endpoint(
+        adapter: &dyn WireAdapter,
+        initial: &str,
+        final_url: &reqwest::Url,
+        model: &str,
+    ) -> Self {
+        let trusted = reqwest::Url::parse(initial)
+            .is_ok_and(|initial| &initial == final_url && adapter.separates_stream_reasoning(&initial));
+        Self::for_trust(trusted, model)
+    }
+
+    fn for_trust(known_protocol: bool, model: &str) -> Self {
         if known_protocol && !may_carry_inline_reasoning(model) {
             Self::new()
         } else {
@@ -1644,6 +1688,10 @@ impl StreamFold {
     /// Forwards nothing until the reply completes, then one sanitized delta.
     fn buffered() -> Self {
         Self { streaming: false, buffered: true, ..Self::default() }
+    }
+
+    fn answer(&self) -> Option<String> {
+        self.content.as_deref().map(strip_inline_reasoning).filter(|text| !text.trim().is_empty())
     }
 
     /// The reply a plain request would have returned for the same stream.
@@ -1667,8 +1715,9 @@ impl StreamFold {
         let truncated = is_truncated(finish_reason.as_deref());
         let model = self.model.clone().unwrap_or_else(|| fallback_model.to_string());
         let provider_request_id = prefer_provider_request_id(header_request_id, self.id.clone());
-        let content = match self.content.take() {
-            Some(text) => strip_inline_reasoning(&text),
+        let content = self.content.take().map(|text| strip_inline_reasoning(&text));
+        let content = match content.filter(|text| !self.requires_terminal_event || !text.trim().is_empty()) {
+            Some(content) => content,
             // Same rule as the plain path: no text at all is a truncation when
             // the ceiling was hit, and otherwise an envelope without choices.
             None if truncated => String::new(),
@@ -1758,7 +1807,7 @@ impl StreamFold {
             let completed = self.is_complete();
             if completed && self.forwarded == 0 && !is_truncated(self.finish_reason.as_deref()) {
                 let answer = self.content.as_deref().map(strip_inline_reasoning).unwrap_or_default();
-                if !answer.is_empty() {
+                if !answer.is_empty() && (!self.requires_terminal_event || !answer.trim().is_empty()) {
                     on_delta(&answer);
                 }
             }
@@ -1834,6 +1883,7 @@ impl StreamFold {
             CanonicalEvent::ToolCall(call) => self.tool_calls.push(call),
             CanonicalEvent::Usage(usage) => self.usage = Some(usage),
             CanonicalEvent::Finish(reason) => self.finish_reason = Some(reason),
+            CanonicalEvent::Rejected(message) => return Err(message),
             CanonicalEvent::Done => self.done = true,
         }
         Ok(())
@@ -2046,6 +2096,110 @@ mod tests {
             assert_eq!(usage["completionTokens"], 4);
             server.join().unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn canonical_wire_distinguishes_unreported_usage_from_explicit_zero() {
+        for (protocol, absent, zero) in [
+            (WireProtocol::OpenAiResponses,
+                r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"answer"}]}],"usage":{}}"#,
+                r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"answer"}]}],"usage":{"input_tokens":0,"output_tokens":0}}"#),
+            (WireProtocol::AnthropicMessages,
+                r#"{"content":[{"type":"text","text":"answer"}],"usage":{}}"#,
+                r#"{"content":[{"type":"text","text":"answer"}],"usage":{"input_tokens":0,"output_tokens":0}}"#),
+        ] {
+            let (runtime, server) = http_fixture_for_protocol(protocol, vec![(200, absent, false), (200, zero, false)]);
+            let (reply, _) = runtime.complete_with_trace(fixture_completion_request()).await.unwrap();
+            assert_eq!(reply.content, "answer");
+            assert!(reply.usage.is_none());
+            let (reply, _) = runtime.complete_with_trace(fixture_completion_request()).await.unwrap();
+            let usage = reply.usage.unwrap();
+            assert_eq!((usage.input_tokens, usage.output_tokens), (0, 0));
+            server.join().unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn canonical_wire_rejects_empty_agent_results_before_ledgering() {
+        for (protocol, body) in [
+            (WireProtocol::OpenAiResponses, r#"{"id":"empty-1","model":"served","status":"completed","output":[],"usage":{"input_tokens":6,"output_tokens":0}}"#),
+            (WireProtocol::AnthropicMessages, r#"{"id":"empty-1","model":"served","stop_reason":"end_turn","content":[],"usage":{"input_tokens":6,"output_tokens":0}}"#),
+        ] {
+            let (runtime, server) = http_fixture_for_protocol(protocol, vec![(200, body, false)]);
+            let (sink, rows) = ledger_rows();
+            let failure = runtime.with_ledger(sink).respond(fixture_agent_request()).await.unwrap_err();
+            assert_eq!(failure.error.class, "invalid_response");
+            assert_eq!(failure.model.as_deref(), Some("served"));
+            assert_eq!(failure.provider_request_id.as_deref(), Some("empty-1"));
+            assert_eq!(failure.usage.unwrap().input_tokens, 6);
+            server.join().unwrap();
+            let rows = rows.lock().unwrap();
+            assert_eq!(rows.len(), 1);
+            let error: Value = serde_json::from_str(rows[0].error_json.as_deref().unwrap()).unwrap();
+            assert_eq!(error["class"], "invalid_response");
+        }
+    }
+
+    #[tokio::test]
+    async fn responses_json_rejects_nonfinal_and_aborted_statuses() {
+        const PARTIAL: &str = r#""id":"partial","output":[{"type":"message","content":[{"type":"output_text","text":"answer"}]}],"usage":{"input_tokens":8,"output_tokens":2}"#;
+        for status in ["in_progress", "queued", "cancelled"] {
+            let body: &'static str = Box::leak(format!(r#"{{"status":"{status}",{PARTIAL}}}"#).into_boxed_str());
+            let (runtime, server) = http_fixture_for_protocol(WireProtocol::OpenAiResponses, vec![(200, body, true)]);
+            let failure = runtime.complete_with_trace(fixture_completion_request()).await.unwrap_err();
+            assert_eq!(failure.provider_request_id.as_deref(), Some("header-request"));
+            assert_eq!(failure.usage.unwrap().output_tokens, 2);
+            assert_eq!(failure.error.class, "invalid_response");
+            server.join().unwrap();
+        }
+    }
+
+    struct LoopbackSubscription(String);
+
+    #[async_trait]
+    impl SubscriptionPlugin for LoopbackSubscription {
+        fn manifest(&self) -> &super::super::subscription::PluginManifest {
+            static MANIFEST: super::super::subscription::PluginManifest = super::super::subscription::PluginManifest {
+                id: "fixture",
+                display_name: "Fixture",
+                protocol: WireProtocol::OpenAiResponses,
+                base_url: "http://127.0.0.1:1",
+                default_model: "configured-model",
+                login_methods: &[],
+                experimental: false,
+            };
+            &MANIFEST
+        }
+
+        async fn auth(&self, _: &AccountRef, _: Option<u64>) -> super::super::subscription::Result<UpstreamAuth> {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert(reqwest::header::AUTHORIZATION, reqwest::header::HeaderValue::from_static("Bearer fixture-key"));
+            Ok(UpstreamAuth { base_url: self.0.clone(), headers, generation: 0 })
+        }
+    }
+
+    #[tokio::test]
+    async fn subscription_wire_invalid_and_empty_success_bodies_offer_api_key_recovery() {
+        let empty = r#"{"id":"omit-this-id","model":"omit-this-model","status":"completed","output":[],"usage":{"input_tokens":5,"output_tokens":0}}"#;
+        let (fixture, server) = http_fixture_for_protocol(WireProtocol::OpenAiResponses,
+            vec![(200, "private non-JSON fixture", true), (200, empty, true), (200, empty, true)]);
+        let plugin = Arc::new(LoopbackSubscription(fixture.config.base_url.clone()));
+        let runtime = AiRuntime::new_subscription(fixture.config, plugin, AccountRef { id: "fixture".into() }).unwrap();
+        let malformed = runtime.complete_with_trace(fixture_completion_request()).await.unwrap_err();
+        let empty_completion = runtime.complete_with_trace(fixture_completion_request()).await.unwrap_err();
+        let empty_agent = runtime.respond(fixture_agent_request()).await.unwrap_err();
+        assert!(malformed.usage.is_none());
+        assert_eq!(empty_completion.usage.as_ref().unwrap().input_tokens, 5);
+        assert_eq!(empty_agent.usage.as_ref().unwrap().output_tokens, 0);
+        for failure in [malformed, empty_completion, empty_agent] {
+            assert!(failure.provider_request_id.is_none());
+            assert_ne!(failure.model.as_deref(), Some("omit-this-model"));
+            assert!(!failure.error.message.contains("private"));
+            let recovery = failure.error.recovery.unwrap();
+            assert_eq!(recovery.code, "ai.subscription.backend_rejected");
+            assert_eq!(recovery.context.unwrap()["suggest_api_key"], true);
+        }
+        server.join().unwrap();
     }
 
     fn fixture_completion_request() -> CompletionRequest {
@@ -3171,6 +3325,25 @@ mod tests {
     }
 
     #[test]
+    fn canonical_wire_stream_trust_requires_exact_official_initial_and_final_endpoint() {
+        for (protocol, official, custom) in [
+            (WireProtocol::OpenAiResponses, "https://api.openai.com/v1/responses", "https://api.openai.com/custom/responses"),
+            (WireProtocol::OpenAiResponses, "https://chatgpt.com/backend-api/codex/responses", "https://api.openai.com/v1/responses"),
+            (WireProtocol::AnthropicMessages, "https://api.anthropic.com/v1/messages", "https://api.anthropic.com/custom/v1/messages"),
+        ] {
+            let adapter = adapter(protocol);
+            let official_url = reqwest::Url::parse(official).unwrap();
+            let custom_url = reqwest::Url::parse(custom).unwrap();
+            let insecure = official.replacen("https:", "http:", 1);
+            assert!(!StreamFold::for_wire_endpoint(adapter, official, &official_url, "known-model").buffered);
+            assert!(StreamFold::for_wire_endpoint(adapter, official, &official_url, "deepseek-r1").buffered);
+            assert!(StreamFold::for_wire_endpoint(adapter, custom, &official_url, "known-model").buffered);
+            assert!(StreamFold::for_wire_endpoint(adapter, official, &custom_url, "known-model").buffered);
+            assert!(StreamFold::for_wire_endpoint(adapter, &insecure, &reqwest::Url::parse(&insecure).unwrap(), "known-model").buffered);
+        }
+    }
+
+    #[test]
     fn served_model_policy_precedes_content_and_never_reopens_streaming() {
         let body = sse(&[
             r#"{"model":"coach-alias","choices":[]}"#,
@@ -3580,7 +3753,16 @@ mod tests {
         model: &str,
         responses: Vec<(u16, &'static str, &'static str)>,
     ) -> (AiRuntime, thread::JoinHandle<Vec<Value>>) {
+        scripted_wire_fixture(WireProtocol::OpenAiChat, model, responses)
+    }
+
+    fn scripted_wire_fixture(
+        protocol: WireProtocol,
+        model: &str,
+        responses: Vec<(u16, &'static str, &'static str)>,
+    ) -> (AiRuntime, thread::JoinHandle<Vec<Value>>) {
         let model = model.to_owned();
+        let path = adapter(protocol).endpoint("");
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -3611,7 +3793,7 @@ mod tests {
                     }
                 };
                 let headers = std::str::from_utf8(&request[..headers_end]).unwrap().to_owned();
-                assert!(headers.starts_with("POST /chat/completions HTTP/1.1"));
+                assert!(headers.starts_with(&format!("POST {path} HTTP/1.1")));
                 let length: usize = headers
                     .lines()
                     .find_map(|line| {
@@ -3638,7 +3820,7 @@ mod tests {
         let runtime = AiRuntime::new(
             AiProviderConfig {
                 provider: "loopback".into(),
-                protocol: WireProtocol::OpenAiChat,
+                protocol,
                 base_url: format!("http://{address}"),
                 model,
                 secret_name: "fixture".into(),
@@ -3653,6 +3835,54 @@ mod tests {
 
     fn sse_body() -> String {
         sse(&CONTENT_EVENTS)
+    }
+
+    #[tokio::test]
+    async fn canonical_wire_custom_streams_emit_only_the_sanitized_final_answer() {
+        for (protocol, events) in [
+            (WireProtocol::OpenAiResponses, [
+                r#"{"type":"response.output_text.delta","delta":"{\"answer\":\"draft\"}"}"#,
+                r#"{"type":"response.output_text.delta","delta":"</think>{\"answer\":\"final\"}"}"#,
+                r#"{"type":"response.completed","response":{}}"#,
+            ]),
+            (WireProtocol::AnthropicMessages, [
+                r#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"{\"answer\":\"draft\"}"}}"#,
+                r#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"</think>{\"answer\":\"final\"}"}}"#,
+                r#"{"type":"message_stop"}"#,
+            ]),
+        ] {
+            let body: &'static str = Box::leak(sse(&events).into_boxed_str());
+            let (runtime, server) = scripted_wire_fixture(protocol, "configured-model", vec![(200, "text/event-stream", body)]);
+            let mut deltas = Vec::new();
+            let (reply, _) = runtime.complete_with_trace_streaming(fixture_completion_request(),
+                &mut |delta: &str| deltas.push(delta.to_owned())).await.unwrap();
+            assert_eq!(reply.content, r#"{"answer":"final"}"#);
+            assert_eq!(deltas, [reply.content]);
+            assert!(reply.usage.is_none());
+            assert_eq!(server.join().unwrap().len(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn responses_stream_requires_a_protocol_terminal_and_rejects_incomplete_tools() {
+        const TOOL: &str = r#"{"type":"response.output_item.done","item":{"type":"function_call","call_id":"fixture-call","name":"fixture","arguments":"{}"}}"#;
+        for (terminal, class, retryable) in [
+            ("[DONE]", "stream_error", true),
+            (r#"{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"content_filter"},"usage":{"input_tokens":4,"output_tokens":2}}}"#, "stream_error", false),
+            (r#"{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"future_reason"}}}"#, "stream_error", false),
+            (r#"{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}"#, "truncated", false),
+        ] {
+            let body: &'static str = Box::leak(sse(&[TOOL, terminal]).into_boxed_str());
+            let (runtime, server) = scripted_wire_fixture(WireProtocol::OpenAiResponses, "configured-model", vec![(200, "text/event-stream", body)]);
+            let failure = runtime.respond(fixture_agent_request()).await.unwrap_err();
+            assert_eq!(failure.error.class, class);
+            assert_eq!(failure.error.retryable, retryable);
+            assert_eq!(failure.error.truncated, class == "truncated");
+            if terminal.contains("content_filter") {
+                assert_eq!(failure.usage.unwrap().output_tokens, 2);
+            }
+            assert_eq!(server.join().unwrap().len(), 1);
+        }
     }
 
     #[tokio::test]

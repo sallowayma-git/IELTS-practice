@@ -42,6 +42,7 @@ pub(in crate::ai) enum CanonicalEvent {
     ToolCall(AgentToolCall),
     Usage(TokenUsage),
     Finish(String),
+    Rejected(String),
     Done,
 }
 

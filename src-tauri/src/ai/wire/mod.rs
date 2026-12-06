@@ -22,6 +22,10 @@ pub(super) trait WireAdapter: Sync {
     fn endpoint(&self, base_url: &str) -> String;
     fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value;
 
+    fn separates_stream_reasoning(&self, _url: &reqwest::Url) -> bool {
+        false
+    }
+
     fn client_builder(&self, builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
         builder
     }
@@ -43,6 +47,15 @@ pub(super) trait WireAdapter: Sync {
     }
 
     fn decoder(&self) -> Box<dyn StreamDecoder>;
+}
+
+pub(super) fn is_direct_https(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && url.port_or_known_default() == Some(443)
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
 }
 
 pub(super) trait StreamDecoder: Send {
