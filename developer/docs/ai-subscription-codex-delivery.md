@@ -126,3 +126,23 @@ python developer/tests/e2e/suite_subscription_ui.py
 | 额度用完 | [quota_exhausted.png](../tests/e2e/reports/subscription/quota_exhausted.png) |
 | 登录失败 | [login_failed.png](../tests/e2e/reports/subscription/login_failed.png) |
 | 后端拒绝 | [backend_rejected.png](../tests/e2e/reports/subscription/backend_rejected.png) |
+
+## 9. 独立审计与修复复核
+
+独立子代理分别审计凭据与登录、运行时协议、设置与写作恢复。由其他子代理修复后，再独立复核。最后一轮复核确认定向重登、退出后返回普通登录入口，以及待提交的 API Key 设置导航均无未解决的阻断问题。
+
+| 提交 | 修复 |
+| --- | --- |
+| `c8231e27` | Windows 凭据按 UTF-8 字节保存并兼容旧 UTF-16LE 条目。刷新写失败时保留同一次轮换的待写状态。退出原子清除默认配置镜像，迟到的模型响应无法恢复缓存。 |
+| `d76b3802` | 自定义端点的增量输出先缓冲。空回复、未完成的协议响应及无效正文按错误处理并保留订阅恢复提示。明确的零用量与缺失用量分别处理。 |
+| `6f7aa42b` | 写作详解降级时保留评分与历史结果，订阅失败显示 API Key 恢复。修复重复打开设置、重登后的陈旧错误、账号退出成功后误报失败。 |
+| `324e9066` | 手动回调、浏览器回环与设备码共用登录截止时间。完成前校验账号仍存在。Responses 校验流式终态对象，Anthropic 校验消息是否完整结束。 |
+| `617280fd` | 重登绑定所选账号，换票期间退出或错选身份均不会写回。修复定向重登返回入口和设置导航未提交时被评分结果抢占的时序。 |
+
+Anthropic 流终态检查依据消息事件顺序和停止原因，Responses 检查依据完成事件的 `response` 字段。 [Anthropic 流式消息](https://platform.claude.com/docs/en/build-with-claude/streaming) · [Anthropic 停止原因](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons) · [OpenAI Responses 流式事件](https://developers.openai.com/api/reference/resources/responses/streaming-events)
+
+首轮集成提交 `6f7aa42b` 通过 81 项静态检查、31 项打包端到端检查和 22 项写作数据库测试。最终定向账号提交中的 25 项订阅 Rust 测试通过，包括独立 Windows 测试凭据、退出与重登竞态和本机延迟令牌服务。 [首轮静态报告](../tests/e2e/reports/ai-subscription/audit-round1-static-ci-report.json) · [首轮打包报告](../tests/e2e/reports/ai-subscription/audit-round1-e2e-report.json) · [首轮写作数据库测试](../tests/e2e/reports/ai-subscription/audit-round1-writing-rust.log)
+
+最终代码提交 `617280fd4d4107146af3e747fb2ccab4b4c0f79f` 依次通过 81 项静态检查和 31 项打包端到端检查。静态检查中的 Tauri 库测试通过 403 项，失败 0 项，6 项沿用既有忽略配置。22 项写作数据库测试、历史结果的 JavaScript 测试、Vue 类型检查和订阅 mock 也通过。mock 验证了定向重登、退出后恢复普通登录、设置导航挂起或被中止时收到评测完成事件，以及四类 API Key 跳转。 [最终静态报告](../tests/e2e/reports/ai-subscription/audit-final-static-ci-report.json) · [最终打包报告](../tests/e2e/reports/ai-subscription/audit-final-e2e-report.json) · [最终写作数据库测试](../tests/e2e/reports/ai-subscription/audit-final-writing-rust.log) · [历史结果测试](../tests/e2e/reports/ai-subscription/audit-final-writing-js.log) · [Vue 类型检查](../tests/e2e/reports/ai-subscription/audit-final-vue-typecheck.log) · [最终订阅 mock](../tests/e2e/reports/ai-subscription/audit-final-subscription-ui.log)
+
+真实账号确认仍按第 3、4、6 节执行。
