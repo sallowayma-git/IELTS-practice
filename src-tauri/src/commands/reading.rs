@@ -140,7 +140,10 @@ pub fn reading_import_archive(
     value: serde_json::Value,
 ) -> CommandResponse<ReadingArchiveImportResult> {
     match db.with_conn(|conn| import_reading_archive_value(conn, &value)) {
-        Ok(result) => CommandResponse::success(result),
+        Ok(result) => {
+            crate::app::request_daily_rescan();
+            CommandResponse::success(result)
+        }
         Err(error) => CommandResponse::failure(map_err(error)),
     }
 }

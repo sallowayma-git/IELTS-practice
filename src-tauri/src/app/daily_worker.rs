@@ -422,8 +422,11 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
             let now = chrono::Utc::now().to_rfc3339();
             let next = db.with_conn(|conn| {
                 let today = chrono::Local::now().date_naive();
-                if scanned_day != today {
-                    background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
+                if scanned_day != today || super::take_daily_rescan() {
+                    if let Err(error) = background_jobs::startup_recovery_with_catch_up(conn, &now, 300) {
+                        super::request_daily_rescan();
+                        return Err(error);
+                    }
                     scanned_day = today;
                     last_lease_recovery = Some(Instant::now());
                 } else if last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {

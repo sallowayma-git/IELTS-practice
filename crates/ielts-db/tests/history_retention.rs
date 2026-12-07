@@ -501,3 +501,65 @@ fn activity_days_count_completed_practices_per_local_day() {
     assert_eq!(march_10.len(), 1);
     assert_eq!(march_10[0].count, 2);
 }
+
+fn insert_finished_suite(conn: &rusqlite::Connection, id: &str, status: &str, aggregate: &str) {
+    conn.execute(
+        "INSERT INTO reading_suites (id, mode, flow_mode, status, aggregate_json, created_at, updated_at)
+         VALUES (?1, 'suite', 'classic', ?2, ?3, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        rusqlite::params![id, status, aggregate],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
+         VALUES ('suite.create', ?1, ?1, '{}', '2026-01-01T00:00:00Z')",
+        [id],
+    )
+    .unwrap();
+}
+
+fn suite_ids(conn: &rusqlite::Connection) -> Vec<String> {
+    conn.prepare("SELECT id FROM reading_suites ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn zero_attempt_finished_suite_can_be_deleted_by_id() {
+    let (_dir, conn) = open_db();
+    insert_finished_suite(&conn, "cancelled-suite", "cancelled", "{}");
+    insert_finished_suite(&conn, "other-suite", "cancelled", "{}");
+    let ids = vec!["cancelled-suite".to_string()];
+
+    assert_eq!(ielts_db::count_deletable_history_attempts(&conn, &ids).unwrap(), 1);
+    assert_eq!(delete_history_attempts(&conn, &ids).unwrap(), 1);
+
+    assert_eq!(suite_ids(&conn), vec!["other-suite".to_string()]);
+    assert!(!mode_idempotency_exists(&conn, "suite.create", "cancelled-suite"));
+}
+
+#[test]
+fn clear_history_removes_zero_attempt_suites_but_not_active_ones() {
+    let (_dir, conn) = open_db();
+    insert_finished_suite(&conn, "failed-suite", "failed", "{}");
+    insert_finished_suite(&conn, "live-suite", "active", "{}");
+
+    assert_eq!(ielts_db::count_clearable_history(&conn, Some(Activity::Writing)).unwrap(), 0);
+    assert_eq!(ielts_db::count_clearable_history(&conn, None).unwrap(), 1);
+    assert_eq!(clear_history(&conn, None).unwrap(), 1);
+
+    assert_eq!(suite_ids(&conn), vec!["live-suite".to_string()]);
+}
+
+#[test]
+fn malformed_suite_json_does_not_abort_the_grouped_history_list() {
+    let (_dir, conn) = open_db();
+    insert_finished_suite(&conn, "broken-suite", "completed", "{not json");
+    conn.execute("UPDATE reading_suites SET workflow_json = 'nope' WHERE id = 'broken-suite'", []).unwrap();
+
+    let query = serde_json::from_value(json!({})).unwrap();
+    let page = ielts_db::list_history_records(&conn, &query).unwrap();
+    assert!(page.items.iter().any(|item| item.id == "broken-suite"));
+}

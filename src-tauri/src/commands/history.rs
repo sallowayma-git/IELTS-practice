@@ -206,7 +206,10 @@ pub fn delete_history_attempts(
         return CommandResponse::failure(error);
     }
     match db.with_conn(|conn| ielts_db::delete_history_attempts(conn, &cmd.attempt_ids)) {
-        Ok(deleted) => CommandResponse::success(deleted),
+        Ok(deleted) => {
+            crate::app::request_daily_rescan();
+            CommandResponse::success(deleted)
+        }
         Err(error) => CommandResponse::failure(map_db_err(error)),
     }
 }
@@ -233,7 +236,10 @@ pub fn clear_history(
         return CommandResponse::failure(error);
     }
     match db.with_conn(|conn| ielts_db::clear_history(conn, cmd.activity)) {
-        Ok(deleted) => CommandResponse::success(deleted),
+        Ok(deleted) => {
+            crate::app::request_daily_rescan();
+            CommandResponse::success(deleted)
+        }
         Err(error) => CommandResponse::failure(map_db_err(error)),
     }
 }
@@ -270,7 +276,10 @@ pub fn export_history(
 #[tauri::command]
 pub fn delete_history_attempt(db: State<'_, AppDb>, attempt_id: String) -> CommandResponse<bool> {
     match db.with_conn(|conn| ielts_db::delete_attempt(conn, &attempt_id)) {
-        Ok(ok) => CommandResponse::success(ok),
+        Ok(ok) => {
+            crate::app::request_daily_rescan();
+            CommandResponse::success(ok)
+        }
         Err(e) => CommandResponse::failure(map_db_err(e)),
     }
 }
