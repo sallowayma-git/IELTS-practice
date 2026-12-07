@@ -724,10 +724,9 @@ fn archive_thread_cascades_to_messages_and_checkpoints() {
     // We cannot easily drop the thread row while FK is on; archive is a soft
     // delete (status flip), not a row delete. Verify the cascade FK is wired
     // by confirming a raw delete clears children.
-    conn.execute(
-        "DELETE FROM agent_threads WHERE id = ?1",
-        params![thread_id],
-    )
+    ielts_db::with_delete_gate(&conn, || {
+        Ok(conn.execute("DELETE FROM agent_threads WHERE id = ?1", params![thread_id])?)
+    })
     .unwrap();
     let msg_count: i64 = conn
         .query_row(
