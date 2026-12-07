@@ -1976,6 +1976,7 @@ fn prefer_provider_request_id(
     header_request_id.or(body_request_id)
 }
 
+#[cfg(test)]
 fn model_error(message: impl Into<String>, retryable: bool) -> ModelError {
     ModelError::new(message, retryable)
 }

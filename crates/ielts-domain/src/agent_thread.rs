@@ -391,32 +391,6 @@ pub struct StudyPlanSnapshot {
     pub items: Vec<StudyPlanItem>,
 }
 
-/// Host → Python planner request. Rust fills this; Python orchestrates.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct GenerateStudyPlanCommand {
-    #[serde(default = "default_local_user_id")]
-    pub user_id: String,
-    #[serde(default = "default_study_goal")]
-    pub user_goal: String,
-    #[serde(default = "default_available_minutes")]
-    pub available_minutes: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_date: Option<String>,
-}
-
-fn default_local_user_id() -> String {
-    "local".into()
-}
-
-fn default_study_goal() -> String {
-    "IELTS practice".into()
-}
-
-fn default_available_minutes() -> u32 {
-    60
-}
-
 /// M12-04: a study plan item (a skill probe proposal).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

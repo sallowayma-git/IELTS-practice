@@ -156,33 +156,3 @@ impl WritingTaskType {
         }
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../apps/writing-vue/src/types/generated/")
-)]
-pub enum AnnotationKind {
-    Highlight,
-    Note,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../apps/writing-vue/src/types/generated/")
-)]
-pub enum AnnotationScope {
-    Passage,
-    Question,
-}
-
-/// Read-only is never persisted; derive it from mode/status.
-pub fn is_read_only(mode: AttemptMode, status: AttemptStatus) -> bool {
-    matches!(mode, AttemptMode::Memorize)
-        || matches!(status, AttemptStatus::Completed | AttemptStatus::Reviewing)
-}

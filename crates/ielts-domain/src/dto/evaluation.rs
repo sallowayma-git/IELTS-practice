@@ -156,34 +156,3 @@ pub struct EvaluationDegradation {
     pub suggest_api_key: bool,
 }
 
-/// Persistence row for writing_evaluations (not the full AI raw dump).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct WritingEvaluationRecord {
-    pub id: String,
-    pub attempt_id: String,
-    pub status: EvaluationStatus,
-    pub stage: EvaluationStage,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub provider_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
-    pub rubric_version: String,
-    pub prompt_version: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub result: Option<WritingEvaluationV4>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub degradation: Option<EvaluationDegradation>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<crate::error::ErrorEnvelope>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub started_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub completed_at: Option<String>,
-    pub updated_at: String,
-}
