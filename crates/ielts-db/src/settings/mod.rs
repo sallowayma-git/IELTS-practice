@@ -74,11 +74,10 @@ mod corrupt_json_tests {
     fn a_corrupt_stored_value_fails_the_list_instead_of_reading_as_null() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
-        conn.execute(
-            "INSERT INTO settings (namespace, key, value_json, updated_at) VALUES ('ui','bad','{oops','now')",
-            [],
-        )
-        .unwrap();
+        let insert = "INSERT INTO settings (namespace, key, value_json, updated_at) VALUES ('ui','bad','{oops','now')";
+        assert!(conn.execute(insert, []).is_err(), "the schema must refuse non-JSON values");
+        conn.pragma_update(None, "ignore_check_constraints", true).unwrap();
+        conn.execute(insert, []).unwrap();
         assert!(list_settings(&conn, Some("ui")).is_err());
         assert!(get_setting(&conn, "ui", "bad").is_err());
     }

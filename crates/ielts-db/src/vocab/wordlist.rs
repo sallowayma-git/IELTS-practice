@@ -292,7 +292,7 @@ mod tests {
         let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
         let notes = json!({"custom": { (item.id.clone()): "mine" }});
         let review = crate::vocab::ReviewState {
-            ease: 2.5, initialized: false, intra_cycles: 0, correct_count: 4, legacy_box: Some(3),
+            ease: 2.5, initialized: false, intra_cycles: 0, correct_count: 4,
             interval_days: 1.0, repetitions: 0, due_at: None, last_reviewed_at: None, lapses: 0,
         };
         upsert_setting(&conn, PREFERENCES, "vocabulary-notes", &notes).unwrap();

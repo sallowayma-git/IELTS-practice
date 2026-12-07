@@ -107,7 +107,6 @@ fn vocabulary_progress_is_restored_through_the_local_ipc() {
         let state = ielts_db::vocab::list_review::load(&conn, "custom", id).unwrap().unwrap();
         let content = ielts_db::get_setting(&conn, "vocabulary-list-content", "custom").unwrap().unwrap().value;
         assert_eq!(state.correct_count, 5);
-        assert_eq!(state.legacy_box, Some(4));
         assert_eq!(content[id]["definition"], "Custom fixture definition");
         assert_eq!(notes["custom"][id], "Custom fixture note");
     }

@@ -24,8 +24,8 @@ test('wordlist import stages additions separately from changes to the selected l
 test('progress export keeps schedule metadata', () => {
   const word = { reviewHistory: [{ grade: 3 }] }
   const exported = buildVocabularyProgress({ listId: 'default', items: [{ id: 'w', term: 'apple', definition: '苹果',
-    review: { initialized: true, ease: 2.3, box: 4 } }], metadata: { w: { reviewHistory: word.reviewHistory } } })
-  assert.equal(exported.words[0].box, 4)
+    review: { initialized: true, ease: 2.3 } }], metadata: { w: { reviewHistory: word.reviewHistory } } })
+  assert.equal(exported.words[0].box, undefined)
   assert.equal(exported.words[0].easeFactor, 2.3)
   assert.deepEqual(exported.words[0].reviewHistory, [{ grade: 3 }])
 })

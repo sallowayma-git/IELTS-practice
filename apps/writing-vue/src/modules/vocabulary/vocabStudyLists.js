@@ -121,17 +121,9 @@ export function withStudyReviews(items, listId, states, contentRows = [], notes 
   })
 }
 
-export function scopedVocabularySettings(states, listId) {
-  const entries = new Map()
-  for (const entry of states) {
-    try {
-      const key = JSON.parse(entry.key)
-      if (Array.isArray(key) && key[0] === listId) entries.set(key[1], entry.value)
-    } catch {
-      // Ignore settings keys from older vocabulary clients.
-    }
-  }
-  return entries
+/** `vocab_list_metadata` rows of one list, as a Map of word id to its metadata. */
+export function scopedVocabularyMetadata(rows, listId) {
+  return new Map(rows.filter(row => row.listId === listId).map(row => [row.itemId, row.metadata]))
 }
 
 export function orderRestoredVocabulary(items, rows, listId) {

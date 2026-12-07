@@ -31,7 +31,7 @@ fn removing_spelling_membership_keeps_the_word_other_lists_and_their_counters() 
     .unwrap();
     for (list, correct_count) in [("spelling-errors-p1", 1), ("spelling-errors-master", 5)] {
         let review = crate::vocab::ReviewState {
-            ease: 2.5, initialized: false, intra_cycles: 0, correct_count, legacy_box: None,
+            ease: 2.5, initialized: false, intra_cycles: 0, correct_count,
             interval_days: 1.0, repetitions: 0, due_at: None, last_reviewed_at: None, lapses: 0,
         };
         crate::vocab::list_review::save(&conn, list, "shared", &review).unwrap();

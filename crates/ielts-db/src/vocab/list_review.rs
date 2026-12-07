@@ -14,7 +14,7 @@ use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
 
 const COLUMNS: &str = "ease_factor, interval_days, repetitions, intra_cycles, correct_count, \
-                       lapses, legacy_box, due_at, last_reviewed_at";
+                       lapses, due_at, last_reviewed_at";
 
 /// One list's review state of one word, as the vocabulary UI reads it.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -35,9 +35,8 @@ fn map_review(row: &Row<'_>, at: usize) -> rusqlite::Result<ReviewState> {
         intra_cycles: row.get(at + 3)?,
         correct_count: row.get(at + 4)?,
         lapses: row.get(at + 5)?,
-        legacy_box: row.get(at + 6)?,
-        due_at: row.get(at + 7)?,
-        last_reviewed_at: row.get(at + 8)?,
+        due_at: row.get(at + 6)?,
+        last_reviewed_at: row.get(at + 7)?,
     })
 }
 
@@ -54,8 +53,13 @@ pub fn load(conn: &Connection, list_id: &str, item_id: &str) -> DbResult<Option<
 pub fn save(conn: &Connection, list_id: &str, item_id: &str, review: &ReviewState) -> DbResult<()> {
     conn.execute(
         &format!(
-            "INSERT OR REPLACE INTO vocabulary_list_review (list_id, item_id, {COLUMNS})
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
+            "INSERT INTO vocabulary_list_review (list_id, item_id, {COLUMNS})
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT(list_id, item_id) DO UPDATE SET
+               ease_factor=excluded.ease_factor, interval_days=excluded.interval_days,
+               repetitions=excluded.repetitions, intra_cycles=excluded.intra_cycles,
+               correct_count=excluded.correct_count, lapses=excluded.lapses,
+               due_at=excluded.due_at, last_reviewed_at=excluded.last_reviewed_at"
         ),
         params![
             list_id,
@@ -66,7 +70,6 @@ pub fn save(conn: &Connection, list_id: &str, item_id: &str, review: &ReviewStat
             review.intra_cycles,
             review.correct_count,
             review.lapses,
-            review.legacy_box,
             review.due_at,
             review.last_reviewed_at,
         ],
