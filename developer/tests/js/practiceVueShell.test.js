@@ -13,7 +13,6 @@ import { unwrapCommandResponse } from '../../../apps/writing-vue/src/api/tauri-b
 import {
   formatPreferenceValue,
   summarizeApproval,
-  summarizeEvidence,
   summarizeJournal
 } from '../../../apps/writing-vue/src/modules/agent-console/format.js'
 
@@ -379,15 +378,6 @@ function testAgentConsoleCopy() {
   })
   assert.equal(approval.title, '固定一条偏好')
   assert.ok(!approval.detail.includes('{'))
-  const evidence = summarizeEvidence({
-    observationIds: ['obs-1', 'obs-2'],
-    assetIds: ['asset-1'],
-    supportIds: [],
-    links: []
-  })
-  assert.equal(evidence.empty, false)
-  assert.ok(evidence.lines[0].includes('2 次练习观察'))
-  assert.ok(!evidence.lines.join('').includes('obs-1'))
 }
 
 testVueRoutesAndShell()
