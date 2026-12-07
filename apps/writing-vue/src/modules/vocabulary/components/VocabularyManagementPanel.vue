@@ -219,7 +219,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
-import { listBooks, listVocabularyReviews, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
+import { listBooks, listVocabularyMetadata, listVocabularyReviews, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
@@ -227,7 +227,7 @@ import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { vocabStudyPlanForList } from '../vocabStudyPlan.js'
-import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
+import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
 import WordPronunciation from './WordPronunciation.vue'
@@ -327,7 +327,7 @@ const scopedItems = computed(() => {
   const items = listId === 'default' ? orderCoreVocabulary(listItems.value, coreOrder.value) : listItems.value
   return orderRestoredVocabulary(withStudyReviews(items, listId, reviewStates.value, listContent.value, notes.value), restoredOrder.value, listId)
 })
-const scopedMetadata = computed(() => scopedVocabularySettings(progressMetadata.value, studyListId.value))
+const scopedMetadata = computed(() => scopedVocabularyMetadata(progressMetadata.value, studyListId.value))
 const rows = computed(() => {
   const ordered = scope.value === 'all' || bookId.value
     ? sortVocabRows(scopedItems.value, now.value)
@@ -398,7 +398,7 @@ async function load() {
       listSettings('vocabulary-list-content'),
       listSettings('vocabulary-list-order'),
       listSettings('vocabulary-spelling'),
-      listSettings('vocabulary-progress-metadata'),
+      listVocabularyMetadata(),
       readPreferenceStrict('vocabulary-study-plan', {}),
       loadCoreVocabularyIndex()
     ])
@@ -412,7 +412,7 @@ async function load() {
     listContent.value = contentSettings.items
     restoredOrder.value = orderSettings.items
     spellingEvidence.value = new Map(spellingSettings.items.map(entry => [entry.key, entry.value]))
-    progressMetadata.value = savedMetadata.items
+    progressMetadata.value = savedMetadata
     plan.value = savedPlan || {}
     books.value = catalogue || []
     units.value = sections || []

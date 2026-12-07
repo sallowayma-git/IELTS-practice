@@ -32,6 +32,7 @@ pub const RAW_TRUTH_TABLES: &[&str] = &[
     "vocabulary_items",
     "vocabulary_review_state",
     "vocabulary_list_review",
+    "vocabulary_list_metadata",
     // Conditional: the trigger only guards user-authored rows (is_official = 0).
     "writing_topics",
     "remote_reading_suites",

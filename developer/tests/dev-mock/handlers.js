@@ -1416,8 +1416,10 @@ export function createHandlers(state, host) {
         else state.settings[idx] = entry
       }
       const preference = key => setting('frontend-preferences', key)
-      if (!preserveMembership) state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) ||
-        !row.key.startsWith(JSON.stringify([listId]).slice(0, -1) + ','))
+      if (!preserveMembership) {
+        dropListEntries(state.vocabLists.reviews, listId)
+        dropListEntries(state.vocabLists.metadata, listId)
+      }
       const known = new Map()
       for (const item of vocabulary.values()) {
         known.set(item.normalizedTerm, item)
@@ -1445,33 +1447,32 @@ export function createHandlers(state, host) {
         const term = word.word.trim()
         const normalizedTerm = term.toLowerCase()
         const prior = known.get(normalizedTerm)
-        const priorKey = JSON.stringify([listId, prior?.id])
+        const priorKey = listKey(listId, prior?.id)
         const priorReview = prior?.review
         const globalProgress = priorReview && (priorReview.initialized || priorReview.lastReviewedAt
           || priorReview.dueAt || priorReview.correctCount || priorReview.lapses)
         if (merge && !updateExisting && prior && memberSet.has(prior.id) && (listId !== 'default' || globalProgress
-          || content[prior.id] || notes[prior.id] || setting('vocabulary-review', priorKey))) continue
+          || content[prior.id] || notes[prior.id] || state.vocabLists.reviews[priorKey])) continue
         const item = { ...prior, id: prior?.id || idFrom('vocab'), term: prior?.term || term, normalizedTerm, definition: prior?.definition || word.meaning,
           phonetic: prior?.phonetic || word.phonetic, example: prior?.example || word.example,
           tags: [...new Set([...(prior?.tags || []), ...(tag ? [tag] : [])])] }
         vocabulary.set(item.id, item)
-        const key = JSON.stringify([listId, item.id])
+        const key = listKey(listId, item.id)
         const existingMember = memberSet.has(item.id)
         const phonetic = word.phonetic ?? previousContent[item.id]?.phonetic
         content[item.id] = { definition: word.meaning, ...(word.example && { example: word.example }),
           ...(phonetic != null && { phonetic }), ...(Number.isFinite(word.freq) && { freq: word.freq }) }
-        put('vocabulary-review', key, {
+        state.vocabLists.reviews[key] = { listId, itemId: item.id, review: {
           ease: word.easeFactor ?? 2.5, initialized: word.easeFactor != null,
           intervalDays: word.interval ?? 0, repetitions: word.repetitions ?? 0,
-          box: word.box ?? 1,
           intraCycles: word.intraCycles ?? 0, correctCount: word.correctCount ?? 0, lapses: word.lapses ?? 0,
           dueAt: word.nextReview ? new Date(word.nextReview).toISOString() : null,
           lastReviewedAt: word.lastReviewed ? new Date(word.lastReviewed).toISOString() : null
-        })
+        } }
         const metadata = Object.fromEntries(['freq', 'source', 'createdAt', 'examId', 'questionId', 'userInput', 'errorCount', 'spellingNote', 'reviewHistory']
           .filter(key => Object.hasOwn(word, key)).map(key => [key, word[key]]))
-        if (Object.keys(metadata).length) put('vocabulary-progress-metadata', key, metadata)
-        else if (updateExisting) state.settings = state.settings.filter(row => row.namespace !== 'vocabulary-progress-metadata' || row.key !== key)
+        if (Object.keys(metadata).length) state.vocabLists.metadata[key] = { listId, itemId: item.id, metadata }
+        else if (updateExisting) delete state.vocabLists.metadata[key]
         if (updateExisting) delete notes[item.id]
         if (typeof word.note === 'string' && word.note.trim()) notes[item.id] = word.note.trim()
         if (!existingMember) members.push(item.id)
@@ -1546,8 +1547,8 @@ export function createHandlers(state, host) {
           ids.add(item.id)
         }
       }
-      const reviewKeys = new Set([...ids].map(id => JSON.stringify([listId, id])))
-      state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) || !reviewKeys.has(row.key))
+      dropListEntries(state.vocabLists.reviews, listId, ids)
+      dropListEntries(state.vocabLists.metadata, listId, ids)
       for (const row of state.settings) {
         if (spellingField && row.namespace === 'vocabulary-spelling' && ids.has(row.key)) delete row.value[spellingField]
         if (row.key === listId && row.namespace === 'vocabulary-list-content' && row.value) {
@@ -1643,23 +1644,20 @@ export function createHandlers(state, host) {
     vocab_list: ({ limit = 100, offset = 0 }) => [...vocabulary.values()]
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
       .slice(offset, offset + limit),
-    vocab_list_reviews: () => state.settings.filter(row => row.namespace === 'vocabulary-review').map(row => {
-      const [listId, itemId] = JSON.parse(row.key)
-      return { listId, itemId, review: row.value }
-    }),
+    vocab_list_reviews: () => clone(Object.values(state.vocabLists.reviews)),
+    vocab_list_metadata: () => clone(Object.values(state.vocabLists.metadata)),
     vocab_review: ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
       const item = vocabulary.get(cmd.itemId)
       if (!item) return null
       const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
-      const receipt = requestId && state.settings.find(row =>
-        row.namespace === 'vocabulary-review-receipts' && row.key === requestId)
+      const receipt = requestId && state.vocabLists.receipts[requestId]
       if (receipt) {
-        if (receipt.value.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
-        return { ...item, review: receipt.value.review }
+        if (receipt.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
+        return { ...item, review: receipt.review }
       }
-      const key = listId == null ? null : JSON.stringify([listId, item.id])
-      const stored = key && state.settings.find(row => row.namespace === 'vocabulary-review' && row.key === key)
-      const previous = (key ? stored?.value ?? (listId === 'default' ? item.review : null) : item.review) || {}
+      const key = listId == null ? null : listKey(listId, item.id)
+      const stored = key && state.vocabLists.reviews[key]
+      const previous = (key ? stored?.review ?? (listId === 'default' ? item.review : null) : item.review) || {}
       const review = {
         ...previous,
         initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
@@ -1735,18 +1733,24 @@ export function createHandlers(state, host) {
         if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
       }
       review.lastReviewedAt = now.toISOString()
-      if (requestId) state.settings.push({ namespace: 'vocabulary-review-receipts', key: requestId,
-        updatedAt: review.lastReviewedAt, value: { signature, review } })
+      if (requestId) state.vocabLists.receipts[requestId] = { signature, review }
       if (key) {
-        const next = { namespace: 'vocabulary-review', key, value: review, updatedAt: review.lastReviewedAt }
-        if (stored) Object.assign(stored, next)
-        else state.settings.push(next)
+        state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
         return { ...item, review }
       }
       item.review = review
       return item
     },
     vocab_delete: ({ id }) => vocabulary.delete(id)
+  }
+}
+
+const listKey = (listId, itemId) => `${listId}\u0000${itemId}`
+
+// Drop a list's per-word rows (all of them, or only the given word ids).
+function dropListEntries(store, listId, itemIds = null) {
+  for (const [key, entry] of Object.entries(store)) {
+    if (entry.listId === listId && (!itemIds || itemIds.has(entry.itemId))) delete store[key]
   }
 }
 

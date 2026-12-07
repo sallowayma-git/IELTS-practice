@@ -73,6 +73,15 @@ pub fn vocab_list_reviews(
         .map_err(|error| error.to_string())
 }
 
+/// Imported source details of every word in every list.
+#[tauri::command]
+pub fn vocab_list_metadata(
+    db: State<'_, AppDb>,
+) -> Result<Vec<ielts_db::vocab::list_metadata::ListMetadata>, String> {
+    db.with_conn(ielts_db::vocab::list_metadata::list_all)
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub fn vocab_record_listening_spelling(
     db: State<'_, AppDb>,

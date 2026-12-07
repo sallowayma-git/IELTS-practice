@@ -86,7 +86,7 @@ CREATE TABLE coach_messages (
 CREATE TABLE settings (
   namespace TEXT NOT NULL,
   key TEXT NOT NULL,
-  value_json TEXT NOT NULL,
+  value_json TEXT NOT NULL CHECK (json_valid(value_json)),
   updated_at TEXT NOT NULL,
   PRIMARY KEY (namespace, key)
 );
@@ -948,7 +948,7 @@ CREATE TABLE "vocabulary_review_state" (
 
 -- Review progress of one word inside one study list. `vocabulary_review_state`
 -- above is the global (all-words) schedule; a list keeps its own schedule.
--- NULL ease_factor = not initialized; legacy_box is the imported Leitner box.
+-- NULL ease_factor = not initialized.
 CREATE TABLE vocabulary_list_review (
   list_id TEXT NOT NULL CHECK (length(list_id) BETWEEN 1 AND 512),
   item_id TEXT NOT NULL,
@@ -958,7 +958,6 @@ CREATE TABLE vocabulary_list_review (
   intra_cycles INTEGER NOT NULL DEFAULT 0,
   correct_count INTEGER NOT NULL DEFAULT 0,
   lapses INTEGER NOT NULL DEFAULT 0,
-  legacy_box INTEGER,
   due_at TEXT,
   last_reviewed_at TEXT,
   PRIMARY KEY (list_id, item_id),
@@ -970,6 +969,24 @@ BEFORE DELETE ON vocabulary_list_review
 WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
 BEGIN
   SELECT RAISE(ABORT, 'delete_gate: vocabulary_list_review may only be deleted through an explicit user path');
+END;
+
+-- Imported source details of one word inside one study list (frequency, source
+-- exam, spelling input...). Written by progress restore, read by the vocabulary UI.
+CREATE TABLE vocabulary_list_metadata (
+  list_id TEXT NOT NULL CHECK (length(list_id) BETWEEN 1 AND 512),
+  item_id TEXT NOT NULL,
+  metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (list_id, item_id),
+  FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
+CREATE TRIGGER trg_delete_gate_vocabulary_list_metadata
+BEFORE DELETE ON vocabulary_list_metadata
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_list_metadata may only be deleted through an explicit user path');
 END;
 
 -- Idempotency receipts of list review requests: a replayed request id returns

@@ -3,6 +3,7 @@
 pub mod books;
 pub mod list_membership;
 pub mod core_lexicon;
+pub mod list_metadata;
 pub mod list_review;
 pub mod listening_spelling;
 pub mod progress;
@@ -60,8 +61,6 @@ pub struct ReviewState {
     pub intra_cycles: u32,
     #[serde(default)]
     pub correct_count: u32,
-    #[serde(rename = "box", default, skip_serializing_if = "Option::is_none")]
-    pub legacy_box: Option<u32>,
     pub interval_days: f64,
     pub repetitions: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -531,7 +530,6 @@ fn apply_vocab_review(
             initialized: state.ease_factor.is_some(),
             intra_cycles: state.intra_cycles,
             correct_count: review.correct_count,
-            legacy_box: item.review.as_ref().and_then(|review| review.legacy_box),
             interval_days: state.interval,
             repetitions: state.repetitions,
             due_at,
@@ -627,7 +625,6 @@ fn map_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<VocabularyItem> {
             initialized: row.get::<_, Option<f64>>(12)?.is_some(),
             intra_cycles: row.get(18)?,
             correct_count: row.get(19)?,
-            legacy_box: None,
             interval_days,
             repetitions: row.get(14)?,
             due_at: row.get(15)?,
@@ -784,18 +781,17 @@ mod tests {
     }
 
     #[test]
-    fn scoped_reviews_preserve_imported_legacy_box() {
+    fn saving_a_list_review_twice_updates_in_place() {
         let conn = db();
         add_word(&conn, "abandon");
-        let legacy = ReviewState {
-            ease: 2.5, initialized: false, intra_cycles: 0, correct_count: 0, legacy_box: Some(4),
+        let mut review = ReviewState {
+            ease: 2.5, initialized: true, intra_cycles: 0, correct_count: 1,
             interval_days: 1.0, repetitions: 0, due_at: None, last_reviewed_at: None, lapses: 0,
         };
-        list_review::save(&conn, "custom", "abandon", &legacy).unwrap();
-        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
-        let item = review_vocab_session(&conn, &cmd, &[], Some("custom")).unwrap();
-        assert_eq!(item.review.unwrap().legacy_box, Some(4));
-        assert_eq!(list_review::load(&conn, "custom", "abandon").unwrap().unwrap().legacy_box, Some(4));
+        list_review::save(&conn, "custom", "abandon", &review).unwrap();
+        review.correct_count = 2;
+        list_review::save(&conn, "custom", "abandon", &review).unwrap();
+        assert_eq!(list_review::load(&conn, "custom", "abandon").unwrap(), Some(review));
     }
 
     #[test]

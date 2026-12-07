@@ -1,6 +1,6 @@
 //! Detach words from one captured vocabulary list, leaving shared words intact.
 
-use crate::{delete_setting, get_setting, upsert_setting, DbError, DbResult};
+use crate::{get_setting, upsert_setting, DbError, DbResult};
 use rusqlite::Connection;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -43,9 +43,8 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
             "UPDATE vocabulary_items SET tags_json=?1 WHERE id=?2",
             (&tags, id),
         )?;
-        let key = serde_json::json!([list_id, id]).to_string();
         super::list_review::clear_item(&tx, list_id, id)?;
-        delete_setting(&tx, "vocabulary-progress-metadata", &key)?;
+        super::list_metadata::clear_item(&tx, list_id, id)?;
         if let Some(field) = spelling_field {
             if let Some(entry) = get_setting(&tx, "vocabulary-spelling", id)? {
                 let mut evidence = entry.value;

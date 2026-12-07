@@ -215,7 +215,6 @@ function normalizeVocabularyProgress(payload) {
       intraCycles: count(word.intraCycles),
       correctCount: count(Number(word.correctCount)),
       lapses: count(word.lapses),
-      box: count(word.box, 1),
       lastReviewed: date(word.lastReviewed),
       nextReview: date(word.nextReview)
     }
@@ -252,7 +251,6 @@ export function buildVocabularyProgress({ items, listId, title, plan = {}, notes
         ...(Number.isFinite(item.freq) && { freq: item.freq }),
         note: notes[item.id] || '',
         easeFactor: (item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)) ? item.review.ease : null,
-        box: item.review?.box ?? 1,
         interval: item.review?.intervalDays ?? 1,
         repetitions: item.review?.repetitions ?? 0,
         intraCycles: item.review?.intraCycles ?? 0,
