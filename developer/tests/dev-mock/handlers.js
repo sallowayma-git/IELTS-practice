@@ -1322,7 +1322,7 @@ export function createHandlers(state, host) {
       events: ids.map((id) => ({
         id: `ev-${id}`, userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9', questionId: 'q9',
         skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-        occurredAt: '2026-10-02', payload: {}, contentHash: `hash-${id}`, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
+        occurredAt: '2026-10-02', payload: {}, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
       })),
     }),
     learning_events_rebuild: () => null,
