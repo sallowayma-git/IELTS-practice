@@ -376,7 +376,12 @@ pub fn import_backup_path(
         Ok(report)
     });
     match result {
-        Ok(report) => CommandResponse::success(report),
+        Ok(report) => {
+            if report.ok && !dry_run {
+                crate::app::request_daily_rescan();
+            }
+            CommandResponse::success(report)
+        }
         Err(e) => CommandResponse::failure(map_db_err(e)),
     }
 }

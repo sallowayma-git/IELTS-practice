@@ -270,11 +270,11 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
 
 /// Suite-row columns of the list query: submitted passages and workflow time.
 const SUITE_PROGRESS_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
-    SELECT COALESCE(json_extract(s.aggregate_json, '$.submittedPassages'),
+    SELECT COALESCE(CASE WHEN json_valid(s.aggregate_json) THEN json_extract(s.aggregate_json, '$.submittedPassages') END,
                     (SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id = s.id AND i.status = 'submitted'))
     FROM reading_suites s WHERE s.id = h.id) END";
 const SUITE_ELAPSED_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
-    SELECT json_extract(s.workflow_json, '$.elapsedMs') FROM reading_suites s WHERE s.id = h.id) END";
+    SELECT CASE WHEN json_valid(s.workflow_json) THEN json_extract(s.workflow_json, '$.elapsedMs') END FROM reading_suites s WHERE s.id = h.id) END";
 
 const HISTORY_RECORDS_SOURCE: &str = "(
  SELECT a.* FROM attempts a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
@@ -579,8 +579,11 @@ pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
 /// many of its ids are erasable now. Hosts take a snapshot only when this is
 /// non-zero, so a rejected or empty request never evicts a restore point.
 pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let ids = expand_history_targets(conn, attempt_ids)?;
+    let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
     let mut count = 0;
+    for suite_id in &suites {
+        count += u32::from(suite_is_orphaned(conn, suite_id)?);
+    }
     for id in &ids {
         ensure_history_attempt(conn, id)?;
         let exists: bool = conn.query_row(
@@ -599,8 +602,8 @@ pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String
 /// bulk operation into a half-deleted list, and it must not be able to erase a
 /// draft/reviewing workflow that history intentionally hides.
 pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let ids = expand_history_targets(conn, attempt_ids)?;
-    if ids.is_empty() {
+    let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
+    if ids.is_empty() && suites.is_empty() {
         return Ok(0);
     }
     let tx = conn.unchecked_transaction()?;
@@ -616,16 +619,24 @@ pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbR
     if deleted > 0 {
         crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
     }
+    // A requested suite that never had attempts (cancelled/failed/interrupted)
+    // is not reached by the attempt loop above.
+    for suite_id in &suites {
+        deleted += u32::from(delete_suite_if_orphaned(&tx, suite_id)?);
+    }
     tx.commit()?;
     Ok(deleted)
 }
 
-fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<Vec<String>> {
+/// Expand a delete request into attempt ids plus the suite ids named directly.
+fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<(Vec<String>, Vec<String>)> {
     let mut expanded = std::collections::BTreeSet::new();
+    let mut suites = Vec::new();
     for id in normalized_history_ids(ids)? {
         let status: Option<String> = conn.query_row("SELECT status FROM reading_suites WHERE id=?1", [&id], |row| row.get(0)).optional()?;
         if let Some(status) = status {
             if status == "active" { return Err(DbError::Validation("进行中的套题不能从历史删除".into())); }
+            suites.push(id.clone());
             let mut stmt = conn.prepare("SELECT id FROM attempts WHERE suite_id=?1")?;
             expanded.extend(stmt.query_map([&id], |row| row.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?);
         } else {
@@ -637,7 +648,7 @@ fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<Vec<Str
             } else { expanded.insert(id); }
         }
     }
-    Ok(expanded.into_iter().collect())
+    Ok((expanded.into_iter().collect(), suites))
 }
 
 /// The attempts `clear_history` would erase: terminal history of `activity`
@@ -663,7 +674,21 @@ fn clearable_attempt_ids(conn: &Connection, activity: Option<Activity>) -> DbRes
 /// How many attempts `clear_history(activity)` would erase right now. Hosts use
 /// it to decide whether a pre-destructive snapshot is worth taking.
 pub fn count_clearable_history(conn: &Connection, activity: Option<Activity>) -> DbResult<u32> {
-    Ok(clearable_attempt_ids(conn, activity)?.len() as u32)
+    Ok((clearable_attempt_ids(conn, activity)?.len() + orphaned_suite_ids(conn, activity)?.len()) as u32)
+}
+
+/// Finished suites with no attempts left (reading only). They show in History
+/// but have no attempt to select, so `clear_history` removes them directly.
+fn orphaned_suite_ids(conn: &Connection, activity: Option<Activity>) -> DbResult<Vec<String>> {
+    if !matches!(activity, None | Some(Activity::Reading)) {
+        return Ok(Vec::new());
+    }
+    let mut stmt = conn.prepare(
+        "SELECT s.id FROM reading_suites s WHERE s.status != 'active'
+           AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id)",
+    )?;
+    let ids = stmt.query_map([], |row| row.get(0))?.collect::<Result<Vec<String>, _>>()?;
+    Ok(ids)
 }
 
 /// Clear terminal history in one transaction. `None` means every activity,
@@ -678,6 +703,9 @@ pub fn clear_history(conn: &Connection, activity: Option<Activity>) -> DbResult<
     }
     if deleted > 0 {
         crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
+    }
+    for suite_id in orphaned_suite_ids(&tx, activity)? {
+        deleted += u32::from(delete_suite_if_orphaned(&tx, &suite_id)?);
     }
     tx.commit()?;
     Ok(deleted)
@@ -811,22 +839,26 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
     Ok(deleted > 0)
 }
 
-/// A finished suite whose last attempt is gone has nothing left to show. Only
-/// the suite of the attempt just deleted is considered; other suites are untouched.
-fn delete_suite_if_orphaned(conn: &Connection, suite_id: &str) -> DbResult<()> {
-    let orphaned: bool = conn.query_row(
+fn suite_is_orphaned(conn: &Connection, suite_id: &str) -> DbResult<bool> {
+    Ok(conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM reading_suites s WHERE s.id = ?1 AND s.status != 'active'
                        AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id))",
         params![suite_id],
         |row| row.get(0),
-    )?;
-    if !orphaned {
-        return Ok(());
+    )?)
+}
+
+/// A finished suite whose last attempt is gone has nothing left to show. Only
+/// the given suite is considered; other suites are untouched. Returns whether
+/// the suite was removed.
+fn delete_suite_if_orphaned(conn: &Connection, suite_id: &str) -> DbResult<bool> {
+    if !suite_is_orphaned(conn, suite_id)? {
+        return Ok(false);
     }
     conn.execute("DELETE FROM mode_idempotency WHERE entity_id = ?1", params![suite_id])?;
     conn.execute("DELETE FROM reading_suite_items WHERE suite_id = ?1", params![suite_id])?;
     conn.execute("DELETE FROM reading_suites WHERE id = ?1", params![suite_id])?;
-    Ok(())
+    Ok(true)
 }
 
 /// A Coach request snapshot contains the exact submitted answers. Keep the

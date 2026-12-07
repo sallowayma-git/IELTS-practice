@@ -37,7 +37,8 @@ fn recover_background_jobs(db: &AppDb) {
         Ok::<(), ielts_db::DbError>(())
     });
     if let Err(err) = recovered {
-        tracing::warn!(error = %err, "background job startup recovery failed");
+        tracing::warn!(error = %err, "background job startup recovery failed; the daily worker will rescan");
+        super::request_daily_rescan();
     }
 }
 
