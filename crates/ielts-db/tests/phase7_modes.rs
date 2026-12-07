@@ -1015,3 +1015,38 @@ fn endless_draft_resumes_under_its_session_owner_after_reload() {
         .collect();
     assert_eq!(ids, vec!["q1", "q2"]);
 }
+
+fn draft_cmd(attempt_id: &str, asset_id: &str) -> ReadingDraftCommand {
+    ReadingDraftCommand {
+        attempt_id: attempt_id.into(),
+        asset_id: asset_id.into(),
+        asset_revision: None,
+        asset_fingerprint: None,
+        answers: json!({ "q1": "TRUE" }),
+        marked_questions: vec![],
+        question_timeline: vec![],
+        title_snapshot: None,
+        timer_snapshot: None,
+        idempotency_key: format!("draft-{attempt_id}"),
+    }
+}
+
+#[test]
+fn idictation_reading_is_draftable_but_never_picked_from_the_pool() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1-a", "idictation-reading-x"]);
+
+    save_reading_draft(&conn, &draft_cmd("r-idict", "idictation-reading-x")).unwrap();
+    for n in 0..40 {
+        let cmd = PickReadingPracticeAssetCommand { category: None, seed: Some(format!("s{n}")) };
+        assert_eq!(pick_reading_practice_asset(&conn, &cmd).unwrap().asset_id, "p1-a");
+    }
+}
+
+#[test]
+fn draft_is_rejected_for_a_stub_row_without_content() {
+    let (_dir, conn) = open_db();
+    ielts_db::ensure_asset_stub(&conn, "stub-1", Activity::Reading, "Stub", None).unwrap();
+    let err = save_reading_draft(&conn, &draft_cmd("r-stub", "stub-1")).unwrap_err();
+    assert!(err.to_string().contains("not answerable"), "{err}");
+}

@@ -762,7 +762,7 @@ fn check_indexed_asset(
             "asset is not a {label} asset: {asset_id}"
         )));
     }
-    if asset.pdf_only {
+    if asset.pdf_only || asset.content_ref.as_deref().is_none_or(|r| r.trim().is_empty()) {
         return Err(DbError::Validation(format!(
             "{label} asset is not answerable: {asset_id}"
         )));
@@ -783,7 +783,7 @@ fn check_indexed_asset(
 /// Autosave validates from the index only: opening and parsing the payload on
 /// every draft is wasted work. `metadata_json.answerable` was decided when the
 /// row was written; only an explicit `false` rejects (plugin-written rows carry
-/// no flag, and idictation papers are answerable through their own submit).
+/// no flag).
 /// Submit still loads the payload and checks the answer key.
 fn load_draftable_asset(
     conn: &Connection,
@@ -793,9 +793,7 @@ fn load_draftable_asset(
 ) -> DbResult<ielts_domain::dto::PracticeAssetV2> {
     let asset = crate::reading::assets::get_practice_asset(conn, asset_id)?;
     check_indexed_asset(&asset, Activity::Reading, expected_revision, expected_fingerprint)?;
-    let flagged_off = asset.metadata.as_ref().is_some_and(|m| m["answerable"] == false)
-        && !asset_id.starts_with("idictation-reading-");
-    if flagged_off {
+    if asset.metadata.as_ref().is_some_and(|m| m["answerable"] == false) {
         return Err(DbError::Validation(format!(
             "reading asset is not answerable: {asset_id}"
         )));

@@ -45,7 +45,7 @@ pub struct AssetIndexEntry {
 /// (question kinds, `answerable`, metadata shape). Seeding skips a row whose
 /// stored sha256 and derivation version match the manifest, so a bump is what
 /// forces the next launch to re-derive every built-in row.
-pub(crate) const INDEX_DERIVATION_VERSION: u32 = 1;
+pub(crate) const INDEX_DERIVATION_VERSION: u32 = 2;
 
 const MAX_PDF_BYTES: usize = 20 * 1024 * 1024;
 
@@ -197,7 +197,7 @@ pub fn seed_builtin_reading_pack_for_ota(
                 "resourcePack": &manifest.pack_id,
                 "sha256": &entry.sha256,
                 "derivation": INDEX_DERIVATION_VERSION,
-                "answerable": reading_answerable(&entry.exam_id, false, &payload),
+                "answerable": reading_answerable(false, &payload),
             })),
         };
         if let Some(previous) = protected
@@ -872,15 +872,15 @@ fn json_meta(exam_id: &str, payload: &Value) -> Value {
     json!({
         "questionCount": payload.get("questionCount").cloned().unwrap_or(Value::Null),
         "hasAnswerKey": payload.get("answerKey").is_some(),
-        "answerable": reading_answerable(exam_id, false, payload),
+        "answerable": reading_answerable(false, payload),
     })
 }
 
-/// The one rule for "can be picked for suite/endless practice": a scorable,
-/// non-PDF reading payload. Written into `metadata_json.answerable` at index
-/// time so picking never has to open payload files.
-pub(crate) fn reading_answerable(id: &str, pdf_only: bool, payload: &Value) -> bool {
-    !id.starts_with("idictation-reading-") && !pdf_only && !load_answer_key(payload).is_empty()
+/// "Payload is scorable": non-PDF with an answer key. Written into
+/// `metadata_json.answerable` at index time. Pool eligibility (idictation
+/// papers are excluded) is the pool consumer's policy, not part of this flag.
+pub(crate) fn reading_answerable(pdf_only: bool, payload: &Value) -> bool {
+    !pdf_only && !load_answer_key(payload).is_empty()
 }
 
 use serde_json::json;

@@ -394,7 +394,7 @@ fn check_indexed_listening_asset(
     expected_fingerprint: Option<&str>,
 ) -> DbResult<()> {
     let asset_id = &asset.id;
-    if asset.pdf_only {
+    if asset.pdf_only || asset.content_ref.as_deref().is_none_or(|r| r.trim().is_empty()) {
         return Err(DbError::Validation(format!(
             "listening asset is not answerable: {asset_id}"
         )));

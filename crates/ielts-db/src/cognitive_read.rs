@@ -129,7 +129,7 @@ fn ensure_fresh(conn: &Connection) -> DbResult<ProjectionHeader> {
     Ok(ProjectionHeader {
         input_hash: report.input_hash,
         output_hash: report.output_hash,
-        generated_at: projection_generated_at(conn)?,
+        generated_at: projection_run_finished_at(conn, &report.run_id)?,
     })
 }
 
@@ -209,17 +209,21 @@ fn latest_projection_run(
     .map_err(Into::into)
 }
 
-fn projection_generated_at(conn: &Connection) -> DbResult<String> {
-    let Some((_, _, status, version, Some(finished_at), _)) = latest_projection_run(conn)? else {
-        return Err(DbError::Validation(
-            "completed learning observation projection has no finishedAt".into(),
-        ));
-    };
-    if status != "completed" || version != LEARNING_OBSERVATION_PROJECTOR_VERSION {
-        return Err(DbError::Validation(
-            "latest learning observation projection run is not current".into(),
-        ));
-    }
+/// `finished_at` of the run the rebuild just recorded, not of "the latest run":
+/// a concurrent rebuild must not change which run this read reports.
+fn projection_run_finished_at(conn: &Connection, run_id: &str) -> DbResult<String> {
+    let finished_at: Option<String> = conn
+        .query_row(
+            "SELECT finished_at FROM learning_projection_runs
+             WHERE id = ?1 AND status = 'completed'",
+            params![run_id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    let finished_at = finished_at.ok_or_else(|| {
+        DbError::Validation("completed learning observation projection has no finishedAt".into())
+    })?;
     require_text(&finished_at, "projection.finishedAt")?;
     Ok(finished_at)
 }
