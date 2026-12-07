@@ -1227,6 +1227,9 @@ CREATE INDEX idx_attempts_activity_submitted
   ON attempts(activity, submitted_at DESC);
 CREATE INDEX idx_attempts_status ON attempts(status);
 CREATE INDEX idx_attempts_suite ON attempts(suite_id);
+CREATE INDEX idx_attempts_asset ON attempts(asset_id);
+CREATE INDEX idx_attempt_idempotency_attempt
+  ON attempt_idempotency(attempt_id, scope, created_at);
 CREATE INDEX idx_attempts_writing_task_type_submitted
   ON attempts(task_type, submitted_at DESC)
   WHERE activity = 'writing';

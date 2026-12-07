@@ -98,10 +98,10 @@ pub struct ListeningQuestionGroup {
 /// Register every asset of a built-in listening pack.
 ///
 /// Returns the number of assets the manifest declares and that were validated.
-/// Every run rewrites the indexed row from the pack, exactly like the reading
-/// seeder: `content_ref` is an absolute path, so a restored database or a moved
-/// install directory must re-point it even when the bytes are unchanged, and the
-/// derived `question_kinds_json`/`metadata_json` must follow the current code.
+/// A row already derived from this manifest sha256 at this `content_ref` and
+/// derivation version is skipped without reading the file. `content_ref` is an
+/// absolute path, so a restored database or moved install directory fails the
+/// match and is re-pointed; a derivation bump re-derives every row.
 pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbResult<usize> {
     let manifest_path = pack_root.join("manifest.json");
     let manifest_raw = fs::read_to_string(&manifest_path)?;
@@ -118,6 +118,9 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
     for entry in &manifest.assets {
         validate_relative_path(&entry.file, "listening exam")?;
         let exam_path = pack_root.join(&entry.file);
+        if listening_row_is_current(&tx, entry, &exam_path)? {
+            continue;
+        }
         let raw = fs::read_to_string(&exam_path)?;
         let sha256 = hex::encode(Sha256::digest(raw.as_bytes()));
         if sha256 != entry.sha256 {
@@ -178,6 +181,7 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
                     .and_then(|name| name.to_str())
                     .unwrap_or(LISTENING_ACTIVITY),
                 "sha256": sha256,
+                "derivation": crate::reading::assets::INDEX_DERIVATION_VERSION,
                 "audio": payload.meta.audio,
                 "durationSeconds": payload.meta.duration_seconds,
                 "parts": payload.question_groups.iter().map(|g|format!("P{}",g.section)).collect::<std::collections::BTreeSet<_>>(),
@@ -193,6 +197,31 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
     tx.commit()?;
 
     Ok(manifest.assets.len())
+}
+
+/// True when the indexed row was already derived from this manifest entry at
+/// this location (see `reading_row_is_current`): skip reading and hashing it.
+fn listening_row_is_current(
+    conn: &Connection,
+    entry: &ListeningResourceAsset,
+    exam_path: &Path,
+) -> DbResult<bool> {
+    let current = conn.query_row(
+        "SELECT EXISTS (
+             SELECT 1 FROM practice_assets
+             WHERE id = ?1 AND activity = 'listening' AND content_ref = ?2
+               AND fingerprint = ?3
+               AND json_extract(metadata_json, '$.derivation') = ?4
+         )",
+        params![
+            entry.id,
+            exam_path.display().to_string(),
+            entry.sha256,
+            crate::reading::assets::INDEX_DERIVATION_VERSION,
+        ],
+        |row| row.get(0),
+    )?;
+    Ok(current)
 }
 
 /// Validate the payload's paper structure before it can become an asset.
@@ -523,7 +552,7 @@ pub fn resolve_listening_audio(
     Ok((resolved, mime))
 }
 
-fn load_listening_asset(conn: &Connection, asset_id: &str) -> DbResult<PracticeAssetV2> {
+pub(crate) fn load_listening_asset(conn: &Connection, asset_id: &str) -> DbResult<PracticeAssetV2> {
     let asset = conn
         .query_row(
             "SELECT id, activity, source_kind, source_key, title, category, difficulty,

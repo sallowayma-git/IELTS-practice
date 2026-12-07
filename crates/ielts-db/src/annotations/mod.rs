@@ -154,7 +154,7 @@ pub fn upsert_annotation(
     let anchor_json =
         serde_json::to_string(&anchor).map_err(|e| DbError::Message(e.to_string()))?;
 
-    conn.execute(
+    let changed = conn.execute(
         "INSERT INTO attempt_annotations (
             id, attempt_id, asset_id, scope, question_id, kind, anchor_json, note_text, created_at, updated_at
          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
@@ -166,7 +166,9 @@ pub fn upsert_annotation(
             kind = excluded.kind,
             anchor_json = excluded.anchor_json,
             note_text = excluded.note_text,
-            updated_at = excluded.updated_at",
+            updated_at = excluded.updated_at
+         WHERE attempt_annotations.attempt_id IS excluded.attempt_id
+           AND attempt_annotations.asset_id = excluded.asset_id",
         params![
             id,
             cmd.attempt_id,
@@ -179,6 +181,11 @@ pub fn upsert_annotation(
             now,
         ],
     )?;
+    if changed == 0 {
+        return Err(DbError::Validation(format!(
+            "annotation id belongs to another attempt or asset: {id}"
+        )));
+    }
 
     Ok(AnnotationRecord {
         id,
