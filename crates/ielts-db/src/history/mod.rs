@@ -775,17 +775,20 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
         "UPDATE vocabulary_items SET source_attempt_id = NULL WHERE source_attempt_id = ?1",
         params![attempt_id],
     )?;
-    conn.execute(
-        "DELETE FROM settings WHERE namespace = 'reading_draft' AND key = ?1",
-        params![attempt_id],
-    )?;
     crate::listening::attempt::finish_listening_draft(conn, attempt_id, None)?;
     conn.execute(
         "DELETE FROM reading_timer_states WHERE scope = 'attempt' AND owner_id = ?1",
         params![attempt_id],
     )?;
-    conn.execute("DELETE FROM settings WHERE namespace='jiufen.online' AND key IN (?1,?2,?3)",
-        params![format!("receipt-v2-{attempt_id}"),format!("review-v1-{attempt_id}"),format!("submit-v1-{attempt_id}")])?;
+    // Jiufen provider records (plug/jiufen `scoped_key`: "{prefix}-{attempt}").
+    conn.execute(
+        "DELETE FROM settings WHERE namespace='jiufen.online' AND key IN (?1,?2,?3)",
+        params![
+            format!("receipt-v2-{attempt_id}"),
+            format!("submit-v1-{attempt_id}"),
+            format!("suite-submit-v1-{attempt_id}")
+        ],
+    )?;
     delete_mode_idempotency_replays_for_attempt(conn, attempt_id)?;
     // The ledger rows of this attempt go with it, deliberately: 0028 made the
     // foreign key RESTRICT, so nothing else can erase them as a side effect.

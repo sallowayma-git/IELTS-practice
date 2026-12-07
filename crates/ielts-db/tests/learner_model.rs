@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use ielts_db::{
-    current_version, import_asset_payload_file, learner_model_rebuild, learner_model_verify,
+    import_asset_payload_file, learner_model_rebuild, learner_model_verify,
     learning_observations_rebuild, migrate, open_connection, submit_reading_attempt,
-    verify_idempotent, DbOpenOptions, ReadingSubmitCommand,
+    DbOpenOptions, ReadingSubmitCommand,
 };
 use ielts_domain::{LearnerStateQuery, SkillReviewNeedsQuery};
 use rusqlite::{params, Connection};
@@ -16,111 +16,6 @@ fn open_db() -> (tempfile::TempDir, Connection) {
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
     migrate(&mut conn).unwrap();
     (dir, conn)
-}
-
-#[test]
-fn v11_database_upgrade_applies_m4_after_m3_without_skipping_versions() {
-    let mut conn = Connection::open_in_memory().unwrap();
-    conn.execute_batch(
-        "CREATE TABLE schema_migrations (
-           version INTEGER PRIMARY KEY NOT NULL,
-           name TEXT NOT NULL,
-           applied_at TEXT NOT NULL
-         );",
-    )
-    .unwrap();
-    for (version, name, sql) in legacy_migrations_through_v11() {
-        conn.execute_batch(sql).unwrap();
-        conn.execute(
-            "INSERT INTO schema_migrations(version, name, applied_at)
-             VALUES (?1, ?2, '2026-08-12T00:00:00Z')",
-            params![version, name],
-        )
-        .unwrap();
-    }
-
-    let applied = migrate(&mut conn).unwrap();
-    assert_eq!(
-        applied,
-        vec![12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]
-    );
-    assert!(
-        current_version(&conn).unwrap() == ielts_db::migrate::latest_version(),
-        "the latest migration was not applied"
-    );
-    verify_idempotent(&mut conn).unwrap();
-    for table in [
-        "skill_catalog",
-        "question_skill_map",
-        "learner_skill_observations",
-        "learner_skill_state",
-        "skill_review_schedule",
-    ] {
-        let exists: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                params![table],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(exists, 1, "missing upgraded table {table}");
-    }
-}
-
-fn legacy_migrations_through_v11() -> [(i64, &'static str, &'static str); 11] {
-    [
-        (1, "v2_core", include_str!("../migrations/0001_v2_core.sql")),
-        (
-            2,
-            "writing_eval_sessions",
-            include_str!("../migrations/0002_writing_eval_sessions.sql"),
-        ),
-        (
-            3,
-            "eval_lineage_multi",
-            include_str!("../migrations/0003_eval_lineage_multi.sql"),
-        ),
-        (
-            4,
-            "modes_timer",
-            include_str!("../migrations/0004_modes_timer.sql"),
-        ),
-        (
-            5,
-            "annotations_vocab_coach",
-            include_str!("../migrations/0005_annotations_vocab_coach.sql"),
-        ),
-        (
-            6,
-            "writing_topics",
-            include_str!("../migrations/0006_writing_topics.sql"),
-        ),
-        (
-            7,
-            "attempt_writing_task_type",
-            include_str!("../migrations/0007_attempt_writing_task_type.sql"),
-        ),
-        (
-            8,
-            "history_retention_policy",
-            include_str!("../migrations/0008_history_retention_policy.sql"),
-        ),
-        (
-            9,
-            "writing_prompt_policy",
-            include_str!("../migrations/0009_writing_prompt_policy.sql"),
-        ),
-        (
-            10,
-            "reading_timer_states",
-            include_str!("../migrations/0010_reading_timer_states.sql"),
-        ),
-        (
-            11,
-            "agent_runs_tool_calls",
-            include_str!("../migrations/0011_agent_runs_tool_calls.sql"),
-        ),
-    ]
 }
 
 #[test]

@@ -206,12 +206,6 @@ pub(crate) fn save_reading_draft_in_scope(
             save_reading_timer_state(conn, TimerOwnerScope::Attempt, &cmd.attempt_id, timer)?;
         }
     }
-    // Remove the obsolete settings mirror. Marks and timeline now live only in
-    // attempt_answers, including marked-but-unanswered questions.
-    conn.execute(
-        "DELETE FROM settings WHERE namespace = 'reading_draft' AND key = ?1",
-        params![cmd.attempt_id],
-    )?;
     Ok(attempt)
 }
 
@@ -343,10 +337,6 @@ pub(crate) fn submit_reading_attempt_in_scope(
         "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
          VALUES ('reading.submit', ?1, ?2, NULL, ?3, ?4)",
         params![cmd.idempotency_key, cmd.attempt_id, response_json, now],
-    )?;
-    conn.execute(
-        "DELETE FROM settings WHERE namespace = 'reading_draft' AND key = ?1",
-        params![cmd.attempt_id],
     )?;
     Ok(result)
 }

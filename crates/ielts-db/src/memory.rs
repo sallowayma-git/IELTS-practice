@@ -260,11 +260,15 @@ fn load_refuted_memory(conn: &Connection, user_id: &str) -> DbResult<Vec<Refuted
     let mut refuted = Vec::new();
     for row in rows {
         let (namespace, canonical_key, scope, statement) = row?;
-        // A legacy row outside the closed namespace/scope vocabulary can never
-        // equal a valid proposal's identity; it must not fail the whole snapshot.
-        if let (Some(namespace), Some(scope)) = (MemoryNamespace::parse(&namespace), MemoryScope::parse_storage_key(&scope)) {
-            refuted.push(RefutedMemorySummary { namespace, canonical_key, scope, statement });
-        }
+        let (Some(namespace), Some(scope)) = (
+            MemoryNamespace::parse(&namespace),
+            MemoryScope::parse_storage_key(&scope),
+        ) else {
+            return Err(DbError::Validation(format!(
+                "memory item has an unknown namespace/scope: {namespace}/{scope}"
+            )));
+        };
+        refuted.push(RefutedMemorySummary { namespace, canonical_key, scope, statement });
     }
     Ok(refuted)
 }

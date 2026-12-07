@@ -455,28 +455,6 @@ pub fn load_listening_payload(
     Ok(PracticeAssetV2Payload { asset, payload })
 }
 
-/// Install-time counterpart of [`load_listening_payload`] for a file-backed
-/// asset: proves the bytes still match the indexed fingerprint (sha256 of the
-/// raw file) before a one-off migration trusts them.
-pub fn load_verified_listening_payload(
-    conn: &Connection,
-    asset_id: &str,
-) -> DbResult<PracticeAssetV2Payload> {
-    let asset = load_listening_asset(conn, asset_id)?;
-    let content_ref = asset.content_ref.as_deref().ok_or_else(|| {
-        DbError::Validation(format!("listening asset has no content_ref: {asset_id}"))
-    })?;
-    let raw = fs::read_to_string(content_ref)?;
-    if hex::encode(Sha256::digest(raw.as_bytes())) != asset.fingerprint {
-        return Err(DbError::Validation(format!(
-            "listening asset fingerprint mismatch: {asset_id}"
-        )));
-    }
-    let payload: Value = serde_json::from_str(&raw)
-        .map_err(|err| DbError::Validation(format!("listening asset json: {err}")))?;
-    Ok(PracticeAssetV2Payload { asset, payload })
-}
-
 /// The payload the practice webview may see.
 ///
 /// Same contract as [`crate::reading::assets::load_practice_asset_payload_for_view`]:

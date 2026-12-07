@@ -81,28 +81,3 @@ fn membership_and_progress_survive_backup_restore() {
     assert_eq!(list_words(&other, &imported.book_id, Some(&imported.unit_id), 500, 0).unwrap().len(), 1);
     assert_eq!(get_vocab(&other, &word.id).unwrap().review, reviewed.review);
 }
-
-#[test]
-fn format22_restore_into_book_schema_keeps_words_and_review_state() {
-    let mut source = database();
-    let imported = import_unit(&mut source, &input("1", "1", &["apple"])).unwrap();
-    let word = list_words(&source, &imported.book_id, None, 500, 0).unwrap().remove(0);
-    let reviewed = review_vocab(&source, &ReviewVocabCommand { item_id: word.id.clone(), grade: 2 }).unwrap();
-    let mut package = backup::create_backup_package(&source, "format22-fixture").unwrap();
-    package.manifest.schema_version = 22;
-    package.manifest.database_schema_version = 41;
-    package.database.retain(|t| !t.name.starts_with("remote_reading_suite")
-        && !matches!(t.name.as_str(),
-            "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries"));
-    package.manifest.table_count = package.database.len() as u32;
-    package.manifest.row_count = package.database.iter().map(|t| t.rows.len() as u64).sum::<u64>()
-        + package.secret_refs.len() as u64;
-    package.manifest.checksum_sha256.clear();
-    package.manifest.checksum_sha256 = hex::encode(Sha256::digest(serde_json::to_vec(&package).unwrap()));
-    let mut target = database();
-    import_unit(&mut target, &input("other", "1", &["pear"])).unwrap();
-    let report = backup::import_backup(&target, &package, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert!(list_books(&target).unwrap().is_empty());
-    assert_eq!(get_vocab(&target, &word.id).unwrap().review, reviewed.review);
-}

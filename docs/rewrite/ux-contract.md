@@ -93,7 +93,6 @@ This document freezes **user-visible behavior** for the rewrite. Any change that
 | UX-H-02 | Distinct scales | Reading Accuracy vs Writing Band | history UI tests |
 | UX-H-03 | Delete protections | Single/batch/clear confirm; stats consistent | history delete tests |
 | UX-H-04 | Export/backup restore | Schema validate; failed import no pollution; report | backup tests |
-| UX-H-05 | Legacy data readable | Old SQLite, reading archive v1, browser export via adapters | `tests/fixtures/legacy-data/**` |
 | UX-S-01 | Settings layered | Learning prefs vs advanced AI/provider | settings page |
 | UX-S-02 | Secrets not in normal export | OS keychain/Stronghold; no key in logs | security checklist |
 | UX-S-03 | Update rollback | Signed packages; failed boot recovers | updater tests (Phase 2/10) |

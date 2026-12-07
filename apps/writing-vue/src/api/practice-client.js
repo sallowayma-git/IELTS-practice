@@ -8,7 +8,6 @@ import {
   listReadingAssets,
   getReadingAssetPayload,
   saveReadingDraft,
-  submitReadingAttempt,
   newKey as readingKey
 } from '@/api/reading-repository.js'
 import {
@@ -83,24 +82,6 @@ export const practiceAssets = {
 }
 
 export const practiceSessions = {
-  async create(payload) {
-    // Map legacy "create session + submit" to reading submit.
-    const attemptId = payload.sessionId || payload.attemptId || newKey('reading')
-    const result = await submitReadingAttempt({
-      attemptId,
-      assetId: payload.assetId || payload.examId || payload.asset?.id,
-      assetRevision: payload.assetRevision ?? payload.asset?.schemaVersion ?? null,
-      assetFingerprint: payload.assetFingerprint || payload.asset?.fingerprint || null,
-      answers: payload.answers || payload.attempt?.answers || {},
-      markedQuestions: payload.markedQuestions || payload.attempt?.markedQuestions || [],
-      questionTimeline: payload.questionTimeline || payload.attempt?.questionTimelineLite || [],
-      durationMs: payload.durationMs ?? payload.attempt?.durationMs ?? null,
-      titleSnapshot: payload.titleSnapshot || payload.title || null,
-      idempotencyKey: payload.idempotencyKey || newKey('submit')
-    })
-    return result.result
-  },
-
   async getState(activity, sessionId) {
     const { detail } = await getHistoryDetail(sessionId)
     if (!detail) {
@@ -328,21 +309,10 @@ export const practiceCoach = {
   }
 }
 
-export const practiceMigration = {
-  async getStatus() {
-    return {
-      engine: 'tauri-sqlite-v2',
-      fastify: false,
-      electron: false
-    }
-  }
-}
-
 export default {
   assets: practiceAssets,
   sessions: practiceSessions,
   readingSuite: practiceReadingSuite,
   history: practiceHistory,
-  coach: practiceCoach,
-  migration: practiceMigration
+  coach: practiceCoach
 }

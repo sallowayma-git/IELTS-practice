@@ -33,7 +33,7 @@ function coachFor(messages, review = null, listMessages = async () => ({ threadI
 
 function practiceCoachFor(pages) {
   const source = readFileSync(new URL('../../../apps/writing-vue/src/api/practice-client.js', import.meta.url), 'utf8')
-  const section = source.slice(source.indexOf('async function readCoachMessages('), source.indexOf('export const practiceMigration'))
+  const section = source.slice(source.indexOf('async function readCoachMessages('), source.indexOf('export default'))
     .replace('export const practiceCoach =', 'const practiceCoach =')
   const calls = []
   const listCoachMessages = async (_threadId, cursor, limit) => {

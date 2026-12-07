@@ -574,20 +574,11 @@ export function buildWeeklyReport(report) {
 
 /**
  * The weekly entries in page order: this week's live report first, then the
- * finished weeks newest first. A v3 report is the final word for its week, so a
- * legacy v1/v2 digest of the same week is dropped; legacy weeks fill the older
- * history the report list no longer covers.
+ * finished weeks newest first.
  */
-export function weeklyEntries(current, persisted, legacy = []) {
+export function weeklyEntries(current, persisted) {
   const finished = list(persisted).map(buildWeeklyReport).filter(Boolean)
-  const weeks = new Set(finished.map((entry) => entry.window))
-  const older = []
-  for (const entry of list(legacy)) {
-    if (!entry?.window || weeks.has(entry.window)) continue
-    weeks.add(entry.window)
-    older.push(entry)
-  }
-  const ordered = [...finished, ...older]
+  const ordered = [...finished]
     .sort((left, right) => right.endDay.localeCompare(left.endDay) || right.window.localeCompare(left.window))
   const live = current ? buildWeeklyReport(current) : null
   const fresh = live && !ordered.some((entry) => entry.window === live.window)

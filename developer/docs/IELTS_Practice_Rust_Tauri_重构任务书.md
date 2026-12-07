@@ -989,7 +989,7 @@ Electron release 继续可用；此阶段不迁移用户数据库。
 ### 交付物
 
 - `crates/ielts-db/` ✅
-- `crates/ielts-db/migrations/0001_v2_core.sql` ✅
+- `crates/ielts-db/migrations/0001_baseline.sql` ✅
 - `docs/rewrite/phase3-sqlite-v2.md` ✅
 - `cargo test -p ielts-db`：5 passed ✅
 
@@ -1112,7 +1112,7 @@ checkpoint + boot recovery 覆盖中断；草稿与评分不因 cancel/crash 丢
 
 ### 交付物
 
-- `crates/ielts-db/src/modes/` + migration `0004_modes_timer.sql` ✅
+- `crates/ielts-db/src/modes/` + migration `0004_modes_timer`（已并入 `0001_baseline.sql`） ✅
 - `src-tauri/src/commands/modes.rs` + `modes-repository.js` ✅
 - `docs/rewrite/phase7-modes-timer.md`；phase7 tests 4 passed ✅
 

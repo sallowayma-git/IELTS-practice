@@ -263,7 +263,6 @@ import {
   getCurrentWeeklyReport,
   getDailyJournal,
   getMemoryCatalog,
-  getAllWeeklyHistory,
   getAllWeeklyReports,
   recordMemoryFeedback,
   triggerDailyDream
@@ -285,7 +284,6 @@ import {
 import { localDay } from '@/modules/agent-console/format.js'
 import LearnerPreferences from '@/modules/notebook/LearnerPreferences.vue'
 import { weeklyEntries, weeklyMonth, weeklyMonthSlots, weeklySequence } from '@/modules/notebook/weekly.js'
-import { legacyWeeklyEntry } from '@/modules/notebook/legacy.js'
 import { pickIcon, pickObject } from '@/modules/notebook/doodles.js'
 import Doodle from '@/modules/notebook/components/Doodle.vue'
 import NotebookSheet from '@/modules/notebook/components/NotebookSheet.vue'
@@ -390,23 +388,16 @@ async function readEntries(memoriesById, plan) {
 }
 
 // Weekly reports are an addition: a host without them (or a failed read)
-// simply shows the daily pages. The live week, the finished v3 weeks and the
-// read-only legacy digests are read apart, so one failing does not hide the
-// others; a legacy week only fills a window no v3 report already covers.
+// simply shows the daily pages. The live week and the finished weeks are read
+// apart, so one failing does not hide the other.
 // Finish every archive page before numbering: the month shelf and its global
 // sequence both need the oldest generated week, not a recent-page cutoff.
 async function readWeeks() {
-  const [current, persisted, legacy] = await Promise.allSettled([
+  const [current, persisted] = await Promise.allSettled([
     getCurrentWeeklyReport(),
-    getAllWeeklyReports(),
-    getAllWeeklyHistory()
+    getAllWeeklyReports()
   ])
-  const older = listRows(settledValue(legacy)).map(legacyWeeklyEntry).filter(Boolean)
-  return weeklySequence(weeklyEntries(settledValue(current), settledValue(persisted), older))
-}
-
-function listRows(value) {
-  return Array.isArray(value) ? value : []
+  return weeklySequence(weeklyEntries(settledValue(current), settledValue(persisted)))
 }
 
 async function load() {

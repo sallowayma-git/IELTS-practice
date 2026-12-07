@@ -198,12 +198,6 @@ export async function getBackgroundJobStatus() {
   return unwrapCommandResponse(response, 'background_job_status')
 }
 
-/** Finished weekly reports (read-only), newest first. */
-export async function getWeeklyHistory(limit = 52, offset = 0) {
-  const response = await invokeCommand('weekly_history_list', { limit, offset })
-  return unwrapCommandResponse(response, 'weekly_history_list')
-}
-
 export async function getWeeklyReports(limit = 8, offset = 0) {
   const response = await invokeCommand('weekly_report_list', { limit, offset })
   return unwrapCommandResponse(response, 'weekly_report_list')
@@ -219,10 +213,6 @@ async function readWeeklyArchive(readPage) {
     rows.push(...page)
     if (page.length < limit) return rows
   }
-}
-
-export async function getAllWeeklyHistory() {
-  return readWeeklyArchive(getWeeklyHistory)
 }
 
 export async function getAllWeeklyReports() {
@@ -260,9 +250,7 @@ export const memoryRepository = {
   getDailyJournal,
   getBackgroundJobStatus,
   getWeeklyReports,
-  getWeeklyHistory,
   getAllWeeklyReports,
-  getAllWeeklyHistory,
   getCurrentWeeklyReport,
   archiveStaleMemories
 }

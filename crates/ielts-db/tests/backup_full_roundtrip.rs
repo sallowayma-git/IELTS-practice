@@ -1,9 +1,10 @@
 use ielts_db::{
     create_backup_package, import_backup, list_ai_configs,
-    list_ai_configs_with_secret_availability, migrate, open_connection, put_secret_ref,
+    list_ai_configs_with_secret_availability, latest_version, migrate, open_connection, put_secret_ref,
     reconcile_default_ai_config_with_secret_availability, set_default_ai_config, upsert_ai_config,
-    upsert_setting, validate_backup, DbOpenOptions,
+    validate_backup, DbOpenOptions,
 };
+use ielts_db::backup::BACKUP_SCHEMA_VERSION;
 use ielts_domain::dto::{AiConfigDto, BackupPackage, BackupSqlValue};
 use rusqlite::Connection;
 use serde_json::json;
@@ -14,76 +15,6 @@ fn open_v2(path: impl Into<std::path::PathBuf>) -> Connection {
     let mut conn = open_connection(&DbOpenOptions::create(path.into())).unwrap();
     migrate(&mut conn).unwrap();
     conn
-}
-
-const MEMORY_TABLES: &[&str] = &[
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-];
-
-const COACH_FEEDBACK_TABLES: &[&str] = &[
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-];
-
-const M7_TABLES: &[&str] = &[
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-];
-
-const M8_TABLES: &[&str] = &[
-    "memory_relations",
-    "memory_feedback",
-    "memory_capacity_state",
-];
-
-const M12_TABLES: &[&str] = &[
-    "agent_threads",
-    "agent_messages",
-    "agent_checkpoints",
-    "study_plans",
-    "study_plan_items",
-    "agent_action_approvals",
-];
-
-fn is_memory_table(name: &str) -> bool {
-    MEMORY_TABLES.contains(&name)
-}
-
-fn is_coach_feedback_table(name: &str) -> bool {
-    COACH_FEEDBACK_TABLES.contains(&name)
-}
-
-fn is_m7_table(name: &str) -> bool {
-    M7_TABLES.contains(&name)
-}
-
-fn is_m8_table(name: &str) -> bool {
-    M8_TABLES.contains(&name)
-}
-
-fn is_m12_table(name: &str) -> bool {
-    M12_TABLES.contains(&name)
-}
-
-fn is_newer_than_legacy(name: &str) -> bool {
-    name == "soul_revisions" || name == "weekly_digests"
-        || name.starts_with("remote_reading_suite")
-        || matches!(name, "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries")
-        || name == "agent_context_snapshots"
-        || name == "agent_context_items"
-        || is_memory_table(name)
-        || is_coach_feedback_table(name)
-        || is_m7_table(name)
-        || is_m8_table(name)
-        || is_m12_table(name)
 }
 
 fn seed_complete_user_state(conn: &Connection) {
@@ -383,8 +314,6 @@ fn seed_complete_user_state(conn: &Connection) {
           ('ai', 'secretName', '"ai.config.primary"', '2026-01-07T00:00:01Z'),
           ('ai', 'config:primary', '{"id":"primary","hasSecret":false}', '2026-01-07T00:00:02Z');
 
-        INSERT INTO migration_meta (key, value) VALUES ('legacy_import_complete', 'true');
-
         INSERT INTO agent_threads (
           id, user_id, thread_kind, title, summary, sequence, last_message_at,
           status, created_at, updated_at
@@ -427,42 +356,6 @@ fn rechecksum(package: &mut BackupPackage) {
 }
 
 #[test]
-fn schema35_backup_restores_reviewed_and_new_words_with_the_sm2_conversion() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("source-v35.db"));
-    seed_complete_user_state(&source);
-    source.execute_batch("INSERT INTO vocabulary_items(id,term,normalized_term,created_at,updated_at)
-        VALUES ('fresh','Fresh','fresh','created','updated');
-        INSERT INTO vocabulary_review_state(item_id,interval_days,due_at)
-        VALUES ('fresh',0,'2026-01-06T00:00:00Z');").unwrap();
-    let modern = create_backup_package(&source,"v35-fixture").unwrap();
-    let mut legacy = modern.clone();
-    legacy.manifest.database_schema_version = 35;
-    let state = legacy.database.iter_mut().find(|t| t.name == "vocabulary_review_state").unwrap();
-    state.columns = ["item_id","ease","interval_days","repetitions","due_at","last_reviewed_at","lapses"]
-        .map(String::from).to_vec();
-    state.rows = state.rows.iter().map(|row| vec![row[0].clone(),
-        if matches!(row[1], BackupSqlValue::Null) {BackupSqlValue::Real(2.5)} else {row[1].clone()},
-        row[2].clone(),row[3].clone(),row[7].clone(),row[8].clone(),row[6].clone()]).collect();
-    rechecksum(&mut legacy);
-    let target = open_v2(dir.path().join("restore-v35.db"));
-    assert!(import_backup(&target,&legacy,true).unwrap().ok);
-    let report = import_backup(&target,&legacy,false).unwrap();
-    assert!(report.ok,"{:?}",report.errors);
-    assert_eq!(create_backup_package(&target,"restored").unwrap().database,modern.database);
-    assert!(target.execute("DELETE FROM vocabulary_review_state WHERE item_id='fresh'",[]).is_err());
-
-    // A modern snapshot carrying old columns is malformed, rather than a legacy exception.
-    legacy.manifest.database_schema_version = 36;
-    rechecksum(&mut legacy);
-    assert!(import_backup(&target, &legacy, false).unwrap().ok);
-    legacy.manifest.database_schema_version = 37;
-    rechecksum(&mut legacy);
-    assert!(!import_backup(&target,&legacy,false).unwrap().ok);
-    assert_eq!(create_backup_package(&target,"unchanged").unwrap().database,modern.database);
-}
-
-#[test]
 fn full_backup_roundtrip_preserves_every_user_truth_table() {
     let dir = tempdir().unwrap();
     let source = open_v2(dir.path().join("source.db"));
@@ -486,17 +379,12 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
 
     let package = create_backup_package(&source, "roundtrip-test").unwrap();
     assert_eq!(package.manifest.schema_version, ielts_db::backup::BACKUP_SCHEMA_VERSION);
-    assert!(package.attempts.is_empty(), "format 18 carries attempts once");
+    assert!(package.attempts.is_empty(), "attempts are carried once, in the database payload");
     assert_eq!(
         package.manifest.table_count as usize,
         package.database.len()
     );
     assert_eq!(package.manifest.secret_ref_count, 1);
-    assert!(ielts_db::format17_attempt_summaries(&source)
-        .unwrap()
-        .iter()
-        .find(|attempt| attempt.id == "r1")
-        .is_some_and(|attempt| attempt.answers.len() == 1 && attempt.annotations.len() == 1));
     let serialized = serde_json::to_string(&package).unwrap();
     assert!(!serialized.contains("sk-plaintext-must-never-appear"));
 
@@ -665,272 +553,6 @@ fn failed_full_restore_rolls_back_without_polluting_target() {
 }
 
 #[test]
-fn legacy_v1_package_is_read_explicitly_as_partial_compatibility_import() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("source.db"));
-    seed_complete_user_state(&source);
-    let current = create_backup_package(&source, "legacy-source").unwrap();
-    let mut legacy_attempt = ielts_db::format17_attempt_summaries(&source)
-        .unwrap()
-        .into_iter()
-        .find(|attempt| attempt.id == "w1")
-        .unwrap()
-        .clone();
-    legacy_attempt.asset_id = None;
-    legacy_attempt.annotations.clear();
-
-    let legacy_json = json!({
-        "manifest": {
-            "schemaVersion": 1,
-            "createdAt": "2025-01-01T00:00:00Z",
-            "appVersion": "legacy",
-            "includesSecrets": false,
-            "attemptCount": 1,
-            "settingsCount": 1,
-            "secretRefCount": 0,
-            "checksumSha256": ""
-        },
-        "attempts": [legacy_attempt],
-        "settings": [current.settings[0].clone()],
-        "secretRefs": []
-    });
-    let legacy: BackupPackage = serde_json::from_value(legacy_json).unwrap();
-    assert!(legacy.database.is_empty());
-
-    let target = open_v2(dir.path().join("target.db"));
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert!(report
-        .warnings
-        .iter()
-        .any(|warning| warning.contains("incomplete")));
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM attempts WHERE id='w1'", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap(),
-        1
-    );
-}
-
-#[test]
-fn legacy_v2_snapshot_without_writing_topics_remains_restorable() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "v2-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-
-    legacy.manifest.schema_version = 2;
-    legacy.manifest.database_schema_version = 5;
-    legacy.database.retain(|table| {
-        table.name != "writing_topics"
-            && table.name != "writing_prompts"
-            && table.name != "history_retention_policy"
-            && table.name != "reading_timer_states"
-            && table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("target.db"));
-    seed_complete_user_state(&target);
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(report.tables_imported, legacy.manifest.table_count);
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM writing_topics", [], |row| row
-                .get::<_, i64>(0))
-            .unwrap(),
-        0,
-        "a v2 backup has no topic projection and must not retain target-only rows"
-    );
-    assert_eq!(
-        target
-            .query_row(
-                "SELECT COUNT(*) FROM practice_assets WHERE id = 'asset-writing'",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-            .unwrap(),
-        1
-    );
-}
-
-#[test]
-fn legacy_v4_snapshot_projects_prompt_settings_inside_restore_transaction() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("prompt-v4-source.db"));
-    upsert_setting(
-        &source,
-        "prompts",
-        "legacy-task2",
-        &json!({
-            "id": "legacy-task2",
-            "taskType": "task2",
-            "version": "legacy-v4",
-            "body": "RESTORED PROMPT POLICY",
-            "isActive": true,
-        }),
-    )
-    .unwrap();
-    let mut legacy = create_backup_package(&source, "v4-prompt-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 4;
-    legacy.database.retain(|table| {
-        table.name != "writing_prompts"
-            && table.name != "reading_timer_states"
-            && table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("prompt-v4-target.db"));
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(
-        target
-            .query_row(
-                "SELECT body FROM writing_prompts WHERE id = 'legacy-task2' AND is_active = 1",
-                [],
-                |row| row.get::<_, String>(0),
-            )
-            .unwrap(),
-        "RESTORED PROMPT POLICY"
-    );
-}
-
-#[test]
-fn legacy_v5_snapshot_without_reading_timers_remains_restorable() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("timer-v5-source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "timer-v5-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 5;
-    legacy.manifest.database_schema_version = 9;
-    legacy.database.retain(|table| {
-        table.name != "reading_timer_states"
-            && table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("timer-v5-target.db"));
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM reading_timer_states", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap(),
-        0
-    );
-}
-
-#[test]
-fn legacy_v6_snapshot_without_agent_tables_remains_restorable() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("agent-v6-source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "agent-v6-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 6;
-    legacy.manifest.database_schema_version = 10;
-    legacy.database.retain(|table| {
-        table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("agent-v6-target.db"));
-    seed_complete_user_state(&target);
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM agent_runs", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap(),
-        0,
-        "a v6 backup has no Agent audit rows and must not retain target-only rows"
-    );
-}
-
-#[test]
-fn legacy_v8_snapshot_remains_restorable_and_clears_target_memory() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("memory-v8-source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "memory-v8-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 8;
-    legacy.manifest.database_schema_version = 13;
-    legacy.database.retain(|table| !is_newer_than_legacy(&table.name));
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("memory-v8-target.db"));
-    seed_complete_user_state(&target);
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    for table in MEMORY_TABLES.iter().chain(M7_TABLES.iter()) {
-        let count = target
-            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap();
-        assert_eq!(count, 0, "legacy v8 restore must clear target-only {table}");
-    }
-}
-
-#[test]
 fn backup_rejects_dangling_agent_tool_call_reference() {
     let dir = tempdir().unwrap();
     let source = open_v2(dir.path().join("agent-reference-source.db"));
@@ -1021,4 +643,54 @@ fn cross_device_restore_keeps_ai_reference_unavailable_until_key_is_reentered() 
     assert_eq!(configs.len(), 1);
     assert!(!configs[0].has_secret);
     assert!(!configs[0].is_default);
+}
+
+#[test]
+fn old_format_package_is_rejected_without_touching_the_database() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let target = open_v2(dir.path().join("target.db"));
+    let before = create_backup_package(&target, "before").unwrap().database;
+    for format in [0, 1, 22, BACKUP_SCHEMA_VERSION - 1, BACKUP_SCHEMA_VERSION + 1] {
+        let mut package = create_backup_package(&source, "old-format").unwrap();
+        package.manifest.schema_version = format;
+        rechecksum(&mut package);
+        assert!(validate_backup(&package).is_err());
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(!report.ok, "format {format} must be rejected");
+        assert!(report.errors[0].contains(&format!("unsupported backup format {format}")));
+        assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
+    }
+}
+
+#[test]
+fn mismatched_database_schema_is_rejected_without_touching_the_database() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let target = open_v2(dir.path().join("target.db"));
+    let before = create_backup_package(&target, "before").unwrap().database;
+    for version in [0, latest_version() as u32 - 1, latest_version() as u32 + 1] {
+        let mut package = create_backup_package(&source, "schema").unwrap();
+        package.manifest.database_schema_version = version;
+        rechecksum(&mut package);
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(!report.ok, "database schema {version} must be rejected");
+        assert!(report.errors[0].contains("unsupported backup database schema"));
+        assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
+    }
+}
+
+#[test]
+fn every_canonical_table_is_exported_and_restored() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let package = create_backup_package(&source, "tables").unwrap();
+    let names: Vec<&str> = package.database.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ielts_db::backup::CANONICAL_TABLES);
+    let target = open_v2(dir.path().join("target.db"));
+    assert!(import_backup(&target, &package, false).unwrap().ok);
+    assert_eq!(create_backup_package(&target, "again").unwrap().database, package.database);
 }

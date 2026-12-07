@@ -22,61 +22,6 @@ use crate::weekly_report::project_weekly_facts;
 
 const MAX_PAGE_SIZE: u32 = 52;
 
-/// Original prose retained for read-only history. New runs never write it.
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LegacyWeeklyDigest {
-    pub run_id: String,
-    pub window: String,
-    pub start: String,
-    pub end: String,
-    pub digest: serde_json::Value,
-}
-
-pub fn list_legacy_weekly_digests(conn: &Connection, user_id: &str, limit: u32) -> DbResult<Vec<LegacyWeeklyDigest>> {
-    list_legacy_weekly_digests_page(conn, user_id, limit, 0)
-}
-
-/// A page of readable legacy digests. The offset counts legacy rows only;
-/// modern reports sharing the table must not consume the page's positions.
-pub fn list_legacy_weekly_digests_page(
-    conn: &Connection,
-    user_id: &str,
-    limit: u32,
-    offset: u32,
-) -> DbResult<Vec<LegacyWeeklyDigest>> {
-    let mut statement = conn.prepare(
-        "SELECT r.id, r.input_hash, d.digest_json FROM dream_runs r
-           JOIN weekly_digests d ON d.run_id = r.id
-          WHERE r.user_id = ?1 AND r.status IN ('completed', 'failed')
-            AND r.input_hash LIKE 'weekly:%'
-          ORDER BY d.updated_at DESC, r.id DESC",
-    )?;
-    let rows = statement.query_map(params![normalize_user_id(user_id)], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
-    })?;
-    let mut out = Vec::new();
-    let mut skipped = 0;
-    for row in rows {
-        let (run_id, marker, raw) = row?;
-        let digest: serde_json::Value = serde_json::from_str(&raw).map_err(|error| DbError::Validation(error.to_string()))?;
-        let prose = digest.get("body").is_some_and(|v| v.is_array())
-            || digest.get("observations").is_some_and(|v| v.is_array());
-        if !prose || digest.get("blocks").is_some() { continue; }
-        let Some(window) = crate::dream::window_of_marker(&marker) else { continue };
-        if skipped < offset {
-            skipped += 1;
-            continue;
-        }
-        out.push(LegacyWeeklyDigest {
-            run_id, window: window.key, start: window.start.to_rfc3339(),
-            end: window.end.to_rfc3339(), digest,
-        });
-        if out.len() >= limit.clamp(1, MAX_PAGE_SIZE) as usize { break; }
-    }
-    Ok(out)
-}
-
 const MUTATION_BATCH_PREFIX: &str = "weekly-mutations-";
 
 /// The memory batch a weekly run submits its mutations under.

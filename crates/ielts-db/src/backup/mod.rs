@@ -9,25 +9,18 @@ use rusqlite::{params, params_from_iter, Connection, Transaction};
 use sha2::{Digest, Sha256};
 
 use ielts_domain::dto::{
-    AttemptRecord, BackupManifest, BackupPackage, BackupSqlValue, BackupTable, DataClassCounts,
-    ImportBackupReport, RestoreDelta, SecretRef, SettingEntry,
+    BackupManifest, BackupPackage, BackupSqlValue, BackupTable, DataClassCounts,
+    ImportBackupReport, RestoreDelta,
 };
 
-use crate::attempts::{parse_writing_task_type, upsert_attempt};
-use crate::migrate::current_version;
+use crate::migrate::{current_version, latest_version};
 use crate::safety::with_delete_gate;
-use crate::settings::{list_secret_refs, list_settings, put_secret_ref, upsert_setting};
+use crate::settings::{list_secret_refs, list_settings};
 use crate::sqlite::{DbError, DbResult};
 
-/// Format 18: the attempts are carried once, in `database`. Format 17 also
-/// carried a duplicate `attempts` summary array; it still restores.
-/// Format 19 also carries the agent context snapshots that coach and teaching
-/// strategy assignments reference.
-// Format 21 unifies the published weekly snapshot's Soul audit with the
-// remote context snapshots. Its two different format-19 families are read
-// by structural signature, never by pretending they had the same schema.
-// Format 22 is the schema-35 weekly report v3 build; its payload shape is
-// format 21's, so both are read by the same table set.
+/// The only backup format this build reads and writes. Attempts are carried
+/// once, in `database`; the top-level `attempts` array is always empty. A
+/// package of any other format, or of another database schema, is rejected.
 pub const BACKUP_SCHEMA_VERSION: u32 = 24;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
@@ -52,53 +45,11 @@ const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("skill_review_schedule", "class C, learner_model_rebuild"),
     ("llm_invocations", "class D operational log, pruned by age"),
 ];
-const REMOTE_READING_SUITE_TABLES: &[&str] = &[
-    "remote_reading_suites",
-    "remote_reading_suite_snapshots",
-    "remote_reading_suite_parts",
-];
-const VOCABULARY_BOOK_TABLES: &[&str] = &[
-    "vocabulary_books", "vocabulary_book_units", "vocabulary_book_entries",
-];
-/// First format whose database payload carries `weekly_digests`.
-const WEEKLY_DIGESTS_SCHEMA_VERSION: u32 = 18;
-/// First format whose database payload carries the context snapshot tables.
-const CONTEXT_SNAPSHOTS_SCHEMA_VERSION: u32 = 19;
-const CONTEXT_SNAPSHOT_TABLES: &[&str] = &["agent_context_snapshots", "agent_context_items"];
-const LEGACY_BACKUP_SCHEMA_VERSION: u32 = 1;
-/// Tables migrations 0033 and 0036 dropped. Older packages carry them; a
-/// restore accepts and ignores them, and no package requires them.
-/// `coach_outcome_links_v0` (dropped by 0036) is carried by every package up to
-/// and including format 22.
-const DROPPED_TABLES: &[&str] = &[
-    "prompt_skill_release_heads",
-    "prompt_skill_releases",
-    "shadow_runs",
-    "eval_results",
-    "eval_runs",
-    "eval_cases",
-    "candidate_promotions",
-    "prompt_versions",
-    "prompt_templates",
-    "skill_versions",
-    "skill_definitions",
-    "strategy_candidate_evaluations",
-    "strategy_candidate_batches",
-    "teaching_strategy_outcomes",
-    "teaching_strategy_feedback",
-    "teaching_strategy_assignments",
-    "user_strategy_state",
-    "teaching_strategy_catalog",
-    "retrieval_runs",
-    "retrieval_index_registry",
-    "dream_candidates",
-    "coach_outcome_links_v0",
-];
 
 // Parent tables precede their children. Restore inserts in this order and
 // clears in reverse order, so foreign keys remain enabled for the whole
 // transaction.
-const CANONICAL_TABLES: &[&str] = &[
+pub const CANONICAL_TABLES: &[&str] = &[
     "practice_assets",
     "writing_topics",
     "writing_prompts",
@@ -161,728 +112,7 @@ const CANONICAL_TABLES: &[&str] = &[
     "vocabulary_book_entries",
     "dictionary_entries",
     "settings",
-    "migration_meta",
 ];
-
-// Schema v16 predates the publication predecessor chain. Never require the
-// new tables from old packages or reconstruct history from version numbers.
-const V16_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-    "dream_candidates",
-    "memory_relations",
-    "memory_feedback",
-    "memory_capacity_state",
-    "teaching_strategy_catalog",
-    "teaching_strategy_assignments",
-    "teaching_strategy_feedback",
-    "teaching_strategy_outcomes",
-    "user_strategy_state",
-    "strategy_candidate_batches",
-    "strategy_candidate_evaluations",
-    "prompt_templates",
-    "prompt_versions",
-    "skill_definitions",
-    "skill_versions",
-    "eval_cases",
-    "candidate_promotions",
-    "eval_runs",
-    "eval_results",
-    "shadow_runs",
-    "agent_threads",
-    "agent_messages",
-    "agent_checkpoints",
-    "study_plans",
-    "study_plan_items",
-    "agent_action_approvals",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v15 predates the M10 strategy-candidate evaluation evidence table.
-// Keep this exact list frozen so existing v15 backups remain restorable after
-// the gate table is added.
-const V15_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-    "dream_candidates",
-    "memory_relations",
-    "memory_feedback",
-    "memory_capacity_state",
-    "teaching_strategy_catalog",
-    "teaching_strategy_assignments",
-    "teaching_strategy_feedback",
-    "teaching_strategy_outcomes",
-    "user_strategy_state",
-    "strategy_candidate_batches",
-    "prompt_templates",
-    "prompt_versions",
-    "skill_definitions",
-    "skill_versions",
-    "eval_cases",
-    "candidate_promotions",
-    "eval_runs",
-    "eval_results",
-    "shadow_runs",
-    "agent_threads",
-    "agent_messages",
-    "agent_checkpoints",
-    "study_plans",
-    "study_plan_items",
-    "agent_action_approvals",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v13 predates the M11 Prompt/Skill Evolution tables. Keep this exact
-// list frozen: historical v13 packages do not contain the nine M11 tables.
-const V13_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-    "dream_candidates",
-    "memory_relations",
-    "memory_feedback",
-    "memory_capacity_state",
-    "teaching_strategy_catalog",
-    "teaching_strategy_assignments",
-    "teaching_strategy_feedback",
-    "teaching_strategy_outcomes",
-    "user_strategy_state",
-    "strategy_candidate_batches",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v12 predates the M10 Teaching Strategy Evolution tables. Keep this
-// exact list frozen: historical v12 packages do not contain the six M10
-// tables.
-const V12_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-    "dream_candidates",
-    "memory_relations",
-    "memory_feedback",
-    "memory_capacity_state",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v11 predates the M8 Memory Consolidation tables. Keep this exact list
-// frozen: historical v11 packages do not contain the three M8 tables.
-const V11_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-    "dream_candidates",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v10 predates the M7 Daily Journal / Dream tables. Keep this exact
-// list frozen: historical v10 packages do not contain the five M7 tables.
-const V10_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v8 predates the Memory/Profile core. Keep this exact 29-table list
-// frozen: historical v8 packages do not contain the six M3 tables.
-const V8_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v7 predates the Learning Event Ledger. Keep this exact list frozen so
-// checksummed v7 packages remain structurally valid after the current schema
-// grows.
-const V7_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "agent_runs",
-    "agent_tool_calls",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v6 has durable Reading timers but predates Agent audit records.
-// Freeze this list: adding current tables here would invalidate every existing
-// checksummed v6 package as structurally incomplete.
-const V6_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v5 has first-class Writing prompts but predates durable standalone
-// and Endless Reading timer state. Existing table columns remain unchanged, so
-// the old checksummed package can restore without fabricating a timer table.
-const V5_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v4 predates the first-class prompt-policy table. Keep this exact
-// payload shape valid so old checksummed backups restore and migrate prompts
-// inside the target transaction.
-const V4_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v3 has first-class writing topics but predates the independent
-// retention-policy table. Keep the exact package shape so its checksum stays
-// meaningful and old backups remain importable.
-const V3_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "reading_suites",
-    "attempts",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v2 predates the first-class writing topic projection. Keep its
-// immutable package shape explicit: adding an empty table after checksum
-// verification would forge the backup instead of importing it compatibly.
-const V2_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "reading_suites",
-    "attempts",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-// Schema v14 predates the M12 Agent Threads / Planner tables. Keep this
-// exact list frozen: historical v14 packages do not contain the six M12
-// tables.
-const V14_CANONICAL_TABLES: &[&str] = &[
-    "practice_assets",
-    "writing_topics",
-    "writing_prompts",
-    "reading_suites",
-    "attempts",
-    "history_retention_policy",
-    "attempt_answers",
-    "attempt_annotations",
-    "writing_evaluations",
-    "writing_drafts",
-    "attempt_idempotency",
-    "evaluation_sessions",
-    "evaluation_checkpoints",
-    "evaluation_events",
-    "evaluation_lineage",
-    "reading_suite_items",
-    "endless_sessions",
-    "reading_timer_states",
-    "mode_idempotency",
-    "coach_threads",
-    "coach_messages",
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-    "agent_runs",
-    "agent_tool_calls",
-    "learning_events",
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-    "dream_candidates",
-    "memory_relations",
-    "memory_feedback",
-    "memory_capacity_state",
-    "teaching_strategy_catalog",
-    "teaching_strategy_assignments",
-    "teaching_strategy_feedback",
-    "teaching_strategy_outcomes",
-    "user_strategy_state",
-    "strategy_candidate_batches",
-    "prompt_templates",
-    "prompt_versions",
-    "skill_definitions",
-    "skill_versions",
-    "eval_cases",
-    "candidate_promotions",
-    "eval_runs",
-    "eval_results",
-    "shadow_runs",
-    "vocabulary_items",
-    "vocabulary_review_state",
-    "dictionary_entries",
-    "settings",
-    "migration_meta",
-];
-
-/// The tables a package of `schema_version` must carry and a restore inserts.
-/// Restore clears every canonical table; dropped tables are never required.
-fn snapshot_tables_for_schema(schema_version: u32) -> Vec<&'static str> {
-    snapshot_tables_before_digests(schema_version)
-        .iter()
-        .copied()
-        .filter(|table| {
-            *table != "weekly_digests" || schema_version >= WEEKLY_DIGESTS_SCHEMA_VERSION
-        })
-        .filter(|table| {
-            !CONTEXT_SNAPSHOT_TABLES.contains(table)
-                || schema_version >= CONTEXT_SNAPSHOTS_SCHEMA_VERSION
-        })
-        .filter(|table| !DROPPED_TABLES.contains(table))
-        .filter(|table| *table != "soul_revisions" || schema_version >= 21)
-        .filter(|table| !VOCABULARY_BOOK_TABLES.contains(table) || schema_version >= 23)
-        .filter(|table| !REMOTE_READING_SUITE_TABLES.contains(table) || schema_version >= 24)
-        .collect()
-}
-
-fn is_weekly_snapshot_package(package: &BackupPackage) -> bool {
-    let has = |name: &str| package.database.iter().any(|table| table.name == name);
-    package.manifest.schema_version == 19
-        && package.manifest.database_schema_version == 33
-        && has("soul_revisions")
-        && !CONTEXT_SNAPSHOT_TABLES.iter().any(|name| has(name))
-        && package.database.iter().any(|table| {
-            table.name == "practice_assets"
-                && table
-                    .columns
-                    .iter()
-                    .any(|column| column == "question_kinds_json")
-        })
-        && package.database.iter().any(|table| {
-            table.name == "coach_threads"
-                && !table
-                    .columns
-                    .iter()
-                    .any(|column| column == "learner_profile_json")
-        })
-}
-
-fn snapshot_tables_for_package(package: &BackupPackage) -> Vec<&'static str> {
-    let mut tables = snapshot_tables_for_schema(package.manifest.schema_version);
-    if is_weekly_snapshot_package(package) {
-        tables.retain(|table| !CONTEXT_SNAPSHOT_TABLES.contains(table));
-        // Must follow dream_runs, which the audit references.
-        let position = tables.iter().position(|table| *table == "weekly_digests").unwrap() + 1;
-        tables.insert(position, "soul_revisions");
-    }
-    tables
-}
-
-fn snapshot_tables_before_digests(schema_version: u32) -> &'static [&'static str] {
-    if schema_version >= 17 {
-        CANONICAL_TABLES
-    } else if schema_version == 16 {
-        V16_CANONICAL_TABLES
-    } else if schema_version == 15 {
-        V15_CANONICAL_TABLES
-    } else if schema_version == 14 {
-        V14_CANONICAL_TABLES
-    } else if schema_version == 13 {
-        V13_CANONICAL_TABLES
-    } else if schema_version == 12 {
-        V12_CANONICAL_TABLES
-    } else if schema_version == 11 {
-        V11_CANONICAL_TABLES
-    } else if schema_version == 10 {
-        V10_CANONICAL_TABLES
-    } else if schema_version == 9 {
-        V10_CANONICAL_TABLES
-    } else if schema_version == 8 {
-        V8_CANONICAL_TABLES
-    } else if schema_version == 7 {
-        V7_CANONICAL_TABLES
-    } else if schema_version == 6 {
-        V6_CANONICAL_TABLES
-    } else if schema_version == 5 {
-        V5_CANONICAL_TABLES
-    } else if schema_version == 4 {
-        V4_CANONICAL_TABLES
-    } else if schema_version == 3 {
-        V3_CANONICAL_TABLES
-    } else {
-        V2_CANONICAL_TABLES
-    }
-}
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
@@ -890,12 +120,7 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
     let database_schema_version = current_version(conn)? as u32;
-    let schema_version = match database_schema_version {
-        44.. => BACKUP_SCHEMA_VERSION,
-        42..=43 => 23,
-        _ => 22,
-    };
-    let database = snapshot_database(conn, schema_version)?;
+    let database = snapshot_database(conn)?;
     let database_rows = database
         .iter()
         .map(|table| table.rows.len() as u64)
@@ -903,7 +128,7 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
 
     let mut package = BackupPackage {
         manifest: BackupManifest {
-            schema_version,
+            schema_version: BACKUP_SCHEMA_VERSION,
             database_schema_version,
             created_at: chrono::Utc::now().to_rfc3339(),
             app_version: app_version.to_string(),
@@ -966,12 +191,17 @@ pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
 /// Validate format, counts, checksum, JSON payloads, secret policy and logical
 /// references without touching the target database.
 pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
-    if package.manifest.schema_version == 0
-        || package.manifest.schema_version > BACKUP_SCHEMA_VERSION
-    {
+    if package.manifest.schema_version != BACKUP_SCHEMA_VERSION {
         return Err(DbError::Validation(format!(
-            "unsupported backup schema_version {}",
+            "unsupported backup format {}; this build reads format {BACKUP_SCHEMA_VERSION}",
             package.manifest.schema_version
+        )));
+    }
+    if i64::from(package.manifest.database_schema_version) != latest_version() {
+        return Err(DbError::Validation(format!(
+            "unsupported backup database schema {}; this build reads schema {}",
+            package.manifest.database_schema_version,
+            latest_version()
         )));
     }
     if package.manifest.includes_secrets {
@@ -982,25 +212,8 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
     verify_checksum(package)?;
     validate_secret_policy(package)?;
 
-    if package.manifest.schema_version == LEGACY_BACKUP_SCHEMA_VERSION {
-        if !package.database.is_empty() {
-            return Err(DbError::Validation(
-                "legacy backup schema v1 must not contain a database snapshot".into(),
-            ));
-        }
-        let mut warnings = validate_legacy_counts(package);
-        warnings.push(
-            "legacy backup schema v1 is incomplete; only attempt summaries, settings and secret references can be restored"
-                .into(),
-        );
-        return Ok(warnings);
-    }
-
     validate_snapshot_counts(package)?;
-    let tables = table_map(
-        &package.database,
-        &snapshot_tables_for_package(package),
-    )?;
+    let tables = table_map(&package.database)?;
     validate_json_cells(&tables)?;
     validate_logical_references(&tables)?;
     validate_redundant_views(package, &tables)?;
@@ -1020,10 +233,6 @@ pub fn import_backup(
             report.errors.push(error.to_string());
             return Ok(report);
         }
-    }
-
-    if package.manifest.schema_version == LEGACY_BACKUP_SCHEMA_VERSION {
-        return import_legacy_backup(conn, package, dry_run, report);
     }
 
     if let Err(error) = validate_target_schema(conn, package) {
@@ -1088,11 +297,7 @@ fn data_class_counts_of_package(package: &BackupPackage) -> DataClassCounts {
             .map_or(0, |candidate| candidate.rows.len() as u32)
     };
     DataClassCounts {
-        attempts: if package.database.is_empty() {
-            package.attempts.len() as u32
-        } else {
-            rows("attempts")
-        },
+        attempts: rows("attempts"),
         essays: rows("writing_evaluations"),
         coach_messages: rows("coach_messages"),
         memories: rows("memory_items"),
@@ -1114,49 +319,9 @@ fn empty_report(dry_run: bool) -> ImportBackupReport {
     }
 }
 
-fn import_legacy_backup(
-    conn: &Connection,
-    package: &BackupPackage,
-    dry_run: bool,
-    mut report: ImportBackupReport,
-) -> DbResult<ImportBackupReport> {
-    if dry_run {
-        report.attempt_imported = package.attempts.len() as u32;
-        report.settings_imported = package.settings.len() as u32;
-        report.secret_refs_imported = package.secret_refs.len() as u32;
-        return Ok(report);
-    }
-
-    let tx = conn.unchecked_transaction()?;
-    let result = (|| -> DbResult<()> {
-        for attempt in &package.attempts {
-            upsert_attempt(&tx, attempt)?;
-            report.attempt_imported += 1;
-        }
-        for setting in package.settings.iter().filter(|s| s.namespace != LOCAL_ONLY_NAMESPACE) {
-            upsert_setting(&tx, &setting.namespace, &setting.key, &setting.value)?;
-            report.settings_imported += 1;
-        }
-        for secret in &package.secret_refs {
-            put_secret_ref(&tx, &secret.name, &secret.ref_id)?;
-            report.secret_refs_imported += 1;
-        }
-        Ok(())
-    })();
-    match result {
-        Ok(()) => tx.commit()?,
-        Err(error) => {
-            drop(tx);
-            report.ok = false;
-            report.errors.push(error.to_string());
-        }
-    }
-    Ok(report)
-}
-
-fn snapshot_database(conn: &Connection, schema_version: u32) -> DbResult<Vec<BackupTable>> {
+fn snapshot_database(conn: &Connection) -> DbResult<Vec<BackupTable>> {
     let mut out = Vec::with_capacity(CANONICAL_TABLES.len());
-    for table in snapshot_tables_for_schema(schema_version) {
+    for &table in CANONICAL_TABLES {
         let columns = table_columns(conn, table)?;
         let projection = columns
             .iter()
@@ -1188,7 +353,7 @@ fn snapshot_database(conn: &Connection, schema_version: u32) -> DbResult<Vec<Bac
         // order and enables exact source/restored snapshot comparison.
         values.sort_by_cached_key(|row| serde_json::to_string(row).unwrap_or_default());
         out.push(BackupTable {
-            name: (*table).to_string(),
+            name: table.to_string(),
             columns,
             rows: values,
         });
@@ -1232,72 +397,17 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
     }
 }
 
-/// (table, column, database schema version that added it) for migrations that
-/// only add a nullable column: 26 (submission revision), 31 (the coach
-/// thread's frozen learner profile).
-const NULLABLE_COLUMN_ADDITIONS: &[(&str, &str, i64)] = &[
-    ("attempts", "submitted_asset_fingerprint", 26),
-    ("coach_threads", "learner_profile_json", 31),
-    ("practice_assets", "question_kinds_json", 34),
-    ("reading_suites", "workflow_json", 43),
-];
-
-// Pre-0037 canonical backups use the original review table. Apply the same conversion as 0037,
-// before schema validation and insertion, keeping modern snapshots strictly checked.
-fn review_table_for_restore(table: &BackupTable, schema: i64) -> DbResult<std::borrow::Cow<'_, BackupTable>> {
-    const OLD: &[&str] = &["item_id", "ease", "interval_days", "repetitions", "due_at", "last_reviewed_at", "lapses"];
-    if schema >= 37 || table.name != "vocabulary_review_state"
-        || !table.columns.iter().map(String::as_str).eq(OLD.iter().copied()) {
-        return Ok(std::borrow::Cow::Borrowed(table));
-    }
-    let mut upgraded = table.clone();
-    upgraded.columns = ["item_id", "ease_factor", "interval_days", "repetitions", "intra_cycles",
-        "correct_count", "lapses", "due_at", "last_reviewed_at"].map(String::from).to_vec();
-    upgraded.rows = table.rows.iter().map(|row| {
-        if row.len() != OLD.len() { return Err(DbError::Validation("invalid legacy vocabulary review row".into())); }
-        Ok(vec![row[0].clone(), if matches!(row[5], BackupSqlValue::Null) {BackupSqlValue::Null} else {row[1].clone()},
-            row[2].clone(), row[3].clone(), BackupSqlValue::Integer(0), BackupSqlValue::Integer(0),
-            row[6].clone(), row[4].clone(), row[5].clone()])
-    }).collect::<DbResult<_>>()?;
-    Ok(std::borrow::Cow::Owned(upgraded))
-}
 
 fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResult<()> {
     let target_version = current_version(conn)?;
-    if target_version < package.manifest.database_schema_version as i64 {
+    if target_version != i64::from(package.manifest.database_schema_version) {
         return Err(DbError::Validation(format!(
-            "backup requires database schema {}, target has {}",
+            "backup database schema {} does not match target schema {}",
             package.manifest.database_schema_version, target_version
         )));
     }
     for table in &package.database {
-        if DROPPED_TABLES.contains(&table.name.as_str()) {
-            continue;
-        }
-        let table = review_table_for_restore(table, package.manifest.database_schema_version as i64)?;
-        let target_columns = table_columns(conn, &table.name)?;
-        // Some migrations add only a nullable column. Historical snapshots
-        // cannot invent it; INSERT with the old columns leaves NULL. Keep every
-        // other column and all modern snapshots strictly checked.
-        let schema = package.manifest.database_schema_version as i64;
-        let historical_columns: Vec<String> = target_columns
-            .iter()
-            .filter(|column| {
-                !NULLABLE_COLUMN_ADDITIONS.iter().any(|(added_table, added_column, version)| {
-                    let snapshot = is_weekly_snapshot_package(package);
-                    let missing = if *added_column == "learner_profile_json" && snapshot {
-                        true
-                    } else if *added_column == "question_kinds_json" && snapshot {
-                        false
-                    } else {
-                        schema < *version
-                    };
-                    *added_table == table.name && column.as_str() == *added_column && missing
-                })
-            })
-            .cloned()
-            .collect();
-        if table.columns != target_columns && table.columns != historical_columns {
+        if table.columns != table_columns(conn, &table.name)? {
             return Err(DbError::Validation(format!(
                 "backup table {} columns do not match target schema",
                 table.name
@@ -1318,16 +428,11 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // this connection.
     tx.execute_batch("PRAGMA defer_foreign_keys = ON;")?;
 
-    let source_tables = snapshot_tables_for_package(package);
-    let tables = table_map(&package.database, &source_tables)?;
+    let tables = table_map(&package.database)?;
     // A restore replaces the user's raw data: the only place these deletes run,
     // and it is an explicit user action (Settings -> restore).
     with_delete_gate(tx, || {
         for table in CANONICAL_TABLES.iter().rev() {
-            // Older snapshots may omit this compatibility row.
-            if *table == "history_retention_policy" && !source_tables.contains(table) {
-                continue;
-            }
             let keep_local = if *table == "settings" {
                 " WHERE namespace != 'backup'"
             } else {
@@ -1337,15 +442,9 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         }
         Ok(())
     })?;
-    for table_name in &source_tables {
-        let Some(table) = tables.get(table_name) else {
-            // Older snapshots may predate tables added in a later schema
-            // version. snapshot_tables_for_schema returns the current list, but
-            // the package only carries the tables that existed when it was
-            // written; skip any that are absent rather than panicking.
-            continue;
-        };
-        let table = review_table_for_restore(table, package.manifest.database_schema_version as i64)?;
+    for table_name in CANONICAL_TABLES {
+        // table_map guarantees every canonical table is present.
+        let table = tables[table_name];
         let columns = table
             .columns
             .iter()
@@ -1388,124 +487,14 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             params![secret.name, value_json, secret.updated_at],
         )?;
     }
-    if !source_tables.contains(&"weekly_digests") {
-        // Packages before format 18 keep the weekly digest prose in `settings`.
-        crate::dream::move_settings_weekly_digests_in_transaction(tx)?;
-    }
-    if package.manifest.schema_version == 2 {
-        // A v2 package has no canonical writing-topic rows. Its restored
-        // settings are the only cold-import source, so discard any checkpoint
-        // marker carried by an intermediate v2 build before the next topic
-        // query seeds the new projection.
-        crate::writing::topics::reset_legacy_writing_topics_import_marker(tx)?;
-    }
     crate::history::reset_restored_history_retention(tx)?;
-    if package.manifest.schema_version < 5 {
-        // An older snapshot has no canonical prompt table. Ignore any stale
-        // checkpoint copied in its migration metadata, then project the
-        // restored settings rows while this restore transaction is still open.
-        tx.execute(
-            "DELETE FROM migration_meta WHERE key = 'writing_prompts.settings_v1_imported'",
-            [],
-        )?;
-        crate::writing::migrate_legacy_writing_prompts_in_transaction(tx)?;
-    }
     // Rebuild the derived learning-observation projection before validating.
     // It is intentionally not carried in the snapshot, so it must be
     // regenerated from the restored `learning_events` while this transaction is
     // still open -- after commit would be too late for the deferred check below.
     crate::learning_observations::learning_observations_rebuild_in_transaction(tx)?;
-    if tables.get("practice_assets").is_some_and(|table| {
-        !table
-            .columns
-            .iter()
-            .any(|column| column == "question_kinds_json")
-    }) {
-        crate::reading::assets::backfill_question_kinds_in_transaction(tx)?;
-    }
-    resolve_references_to_unrestored_tables(tx, &source_tables)?;
-
     assert_no_foreign_key_violations(tx)?;
     Ok(())
-}
-
-/// Resolve restored references whose parent table is NOT carried by this
-/// package (an older package predating it, or a derived table such as
-/// `learner_observations` whose rebuilt rows no longer include the target).
-///
-/// Such a reference can never be satisfied from the package, and aborting
-/// would make the whole backup unrestorable. Apply the foreign key's own
-/// declared ON DELETE action instead: SET NULL clears the pointer and keeps
-/// the row, CASCADE drops only the dangling link row. A violation into a table
-/// the package does carry is real corruption and is left for
-/// `assert_no_foreign_key_violations` to reject.
-fn resolve_references_to_unrestored_tables(
-    tx: &Transaction<'_>,
-    source_tables: &[&str],
-) -> DbResult<()> {
-    let violations = {
-        let mut stmt = tx.prepare("PRAGMA foreign_key_check")?;
-        let rows = stmt.query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, Option<i64>>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, i64>(3)?,
-            ))
-        })?;
-        rows.collect::<Result<Vec<_>, _>>()?
-    };
-    for (table, rowid, parent, fk_id) in violations {
-        let Some(rowid) = rowid else { continue };
-        if source_tables.contains(&parent.as_str()) {
-            continue;
-        }
-        let (columns, on_delete) = foreign_key_definition(tx, &table, fk_id)?;
-        let table = quote_identifier(&table);
-        match on_delete.as_str() {
-            "SET NULL" => {
-                let assignments = columns
-                    .iter()
-                    .map(|column| format!("{} = NULL", quote_identifier(column)))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                tx.execute(
-                    &format!("UPDATE {table} SET {assignments} WHERE rowid = ?1"),
-                    params![rowid],
-                )?;
-            }
-            "CASCADE" => {
-                tx.execute(
-                    &format!("DELETE FROM {table} WHERE rowid = ?1"),
-                    params![rowid],
-                )?;
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}
-
-fn foreign_key_definition(
-    conn: &Connection,
-    table: &str,
-    fk_id: i64,
-) -> DbResult<(Vec<String>, String)> {
-    let mut stmt = conn.prepare(&format!(
-        "PRAGMA foreign_key_list({})",
-        quote_identifier(table)
-    ))?;
-    let mut rows = stmt.query([])?;
-    let mut columns = Vec::new();
-    let mut on_delete = String::new();
-    while let Some(row) = rows.next()? {
-        if row.get::<_, i64>(0)? != fk_id {
-            continue;
-        }
-        columns.push(row.get::<_, String>(3)?);
-        on_delete = row.get::<_, String>(6)?;
-    }
-    Ok((columns, on_delete))
 }
 
 fn assert_no_foreign_key_violations(conn: &Connection) -> DbResult<()> {
@@ -1521,18 +510,10 @@ fn assert_no_foreign_key_violations(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
-fn table_map<'a>(
-    tables: &'a [BackupTable],
-    required_tables: &[&str],
-) -> DbResult<HashMap<&'a str, &'a BackupTable>> {
-    let allowed = required_tables
-        .iter()
-        .chain(DROPPED_TABLES)
-        .copied()
-        .collect::<HashSet<_>>();
+fn table_map(tables: &[BackupTable]) -> DbResult<HashMap<&str, &BackupTable>> {
     let mut out = HashMap::new();
     for table in tables {
-        if !allowed.contains(table.name.as_str()) {
+        if !CANONICAL_TABLES.contains(&table.name.as_str()) {
             return Err(DbError::Validation(format!(
                 "backup contains unsupported table: {}",
                 table.name
@@ -1568,7 +549,7 @@ fn table_map<'a>(
             )));
         }
     }
-    for required in required_tables {
+    for required in CANONICAL_TABLES {
         if !out.contains_key(required) {
             return Err(DbError::Validation(format!(
                 "backup is incomplete; missing canonical table: {required}"
@@ -1598,20 +579,16 @@ fn validate_snapshot_counts(package: &BackupPackage) -> DbResult<()> {
             package.manifest.row_count, row_count
         )));
     }
-    let attempt_count = if package.manifest.schema_version >= WEEKLY_DIGESTS_SCHEMA_VERSION {
-        if !package.attempts.is_empty() {
-            return Err(DbError::Validation(
-                "schema 18+ backups carry attempts only in the database payload".into(),
-            ));
-        }
-        package
-            .database
-            .iter()
-            .find(|table| table.name == "attempts")
-            .map_or(0, |table| table.rows.len())
-    } else {
-        package.attempts.len()
-    };
+    if !package.attempts.is_empty() {
+        return Err(DbError::Validation(
+            "backups carry attempts only in the database payload".into(),
+        ));
+    }
+    let attempt_count = package
+        .database
+        .iter()
+        .find(|table| table.name == "attempts")
+        .map_or(0, |table| table.rows.len());
     if package.manifest.attempt_count as usize != attempt_count
         || package.manifest.settings_count != package.settings.len() as u32
         || package.manifest.secret_ref_count != package.secret_refs.len() as u32
@@ -1620,57 +597,13 @@ fn validate_snapshot_counts(package: &BackupPackage) -> DbResult<()> {
             "manifest summary counts do not match payload".into(),
         ));
     }
-    if package.manifest.database_schema_version == 0 {
-        return Err(DbError::Validation(
-            "backup database_schema_version is required for snapshot backups".into(),
-        ));
-    }
     Ok(())
-}
-
-fn validate_legacy_counts(package: &BackupPackage) -> Vec<String> {
-    let mut warnings = Vec::new();
-    for (label, manifest, actual) in [
-        (
-            "attempt_count",
-            package.manifest.attempt_count,
-            package.attempts.len() as u32,
-        ),
-        (
-            "settings_count",
-            package.manifest.settings_count,
-            package.settings.len() as u32,
-        ),
-        (
-            "secret_ref_count",
-            package.manifest.secret_ref_count,
-            package.secret_refs.len() as u32,
-        ),
-    ] {
-        if manifest != actual {
-            warnings.push(format!("manifest {label} {manifest} != payload {actual}"));
-        }
-    }
-    warnings
 }
 
 fn validate_redundant_views(
     package: &BackupPackage,
     tables: &HashMap<&str, &BackupTable>,
 ) -> DbResult<()> {
-    if package.manifest.schema_version < WEEKLY_DIGESTS_SCHEMA_VERSION {
-        let attempt_ids = text_set(tables["attempts"], "id")?;
-        let summary_ids = package
-            .attempts
-            .iter()
-            .map(|attempt| attempt.id.clone())
-            .collect::<HashSet<_>>();
-        if attempt_ids != summary_ids {
-            return Err(DbError::Validation(
-                "attempt summary does not match canonical attempts table".into(),
-            ));
-        }
-    }
     let setting_keys = composite_text_set(tables["settings"], "namespace", "key")?;
     let summary_setting_keys = package
         .settings
@@ -1717,19 +650,17 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     let suites = text_set(tables["reading_suites"], "id")?;
     let attempts = text_set(tables["attempts"], "id")?;
     let evaluations = text_set(tables["writing_evaluations"], "id")?;
-    if let (Some(digests), Some(runs)) = (tables.get("weekly_digests"), tables.get("dream_runs")) {
-        require_refs(digests, "run_id", &text_set(runs, "id")?)?;
-    }
-    if let (Some(revisions), Some(runs)) = (tables.get("soul_revisions"), tables.get("dream_runs")) {
-        require_optional_refs(revisions, "run_id", &text_set(runs, "id")?)?;
-        require_optional_refs(revisions, "reverts_id", &text_set(revisions, "id")?)?;
-    }
+    let runs = text_set(tables["dream_runs"], "id")?;
+    let agent_runs = text_set(tables["agent_runs"], "id")?;
     let threads = text_set(tables["coach_threads"], "id")?;
     let vocab = text_set(tables["vocabulary_items"], "id")?;
+    let journal_ids = text_set(tables["daily_journals"], "id")?;
 
-    if let Some(topics) = tables.get("writing_topics") {
-        require_refs(topics, "asset_id", &assets)?;
-    }
+    require_refs(tables["weekly_digests"], "run_id", &runs)?;
+    let revisions = tables["soul_revisions"];
+    require_optional_refs(revisions, "run_id", &runs)?;
+    require_optional_refs(revisions, "reverts_id", &text_set(revisions, "id")?)?;
+    require_refs(tables["writing_topics"], "asset_id", &assets)?;
     require_optional_refs(tables["attempts"], "asset_id", &assets)?;
     require_optional_refs(tables["attempts"], "suite_id", &suites)?;
     require_refs(tables["attempt_answers"], "attempt_id", &attempts)?;
@@ -1762,119 +693,72 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_refs(tables["reading_suite_items"], "suite_id", &suites)?;
     require_refs(tables["reading_suite_items"], "asset_id", &assets)?;
     require_optional_refs(tables["reading_suite_items"], "attempt_id", &attempts)?;
-    if let (Some(parts), Some(remote_suites), Some(snapshots)) = (
-        tables.get("remote_reading_suite_parts"),
-        tables.get("remote_reading_suites"),
-        tables.get("remote_reading_suite_snapshots"),
-    ) {
-        require_refs(parts, "suite_id", &text_set(remote_suites, "id")?)?;
-        require_optional_refs(parts, "snapshot_id", &text_set(snapshots, "id")?)?;
-    }
+    let remote_parts = tables["remote_reading_suite_parts"];
+    let remote_suites = text_set(tables["remote_reading_suites"], "id")?;
+    let snapshots = text_set(tables["remote_reading_suite_snapshots"], "id")?;
+    require_refs(remote_parts, "suite_id", &remote_suites)?;
+    require_optional_refs(remote_parts, "snapshot_id", &snapshots)?;
+    let endless = text_set(tables["endless_sessions"], "id")?;
     require_optional_refs(tables["endless_sessions"], "current_asset_id", &assets)?;
     require_optional_refs(tables["endless_sessions"], "current_attempt_id", &attempts)?;
-    if let Some(timers) = tables.get("reading_timer_states") {
-        validate_timer_owner_refs(
-            timers,
-            &attempts,
-            &text_set(tables["endless_sessions"], "id")?,
-        )?;
-    }
+    validate_timer_owner_refs(tables["reading_timer_states"], &attempts, &endless)?;
     require_optional_refs(tables["coach_threads"], "attempt_id", &attempts)?;
     require_optional_refs(tables["coach_threads"], "asset_id", &assets)?;
     require_refs(tables["coach_messages"], "thread_id", &threads)?;
-    if let (Some(runs), Some(tool_calls)) =
-        (tables.get("agent_runs"), tables.get("agent_tool_calls"))
-    {
-        require_refs(tool_calls, "run_id", &text_set(runs, "id")?)?;
-    }
-    if let (Some(items), Some(batches), Some(candidates), Some(evidence), Some(mutations)) = (
-        tables.get("memory_items"),
-        tables.get("memory_candidate_batches"),
-        tables.get("memory_candidates"),
-        tables.get("memory_evidence"),
-        tables.get("memory_mutations"),
-    ) {
-        let memory_ids = text_set(items, "id")?;
-        let batch_ids = text_set(batches, "id")?;
-        let candidate_ids = text_set(candidates, "id")?;
-        require_optional_refs(items, "supersedes_id", &memory_ids)?;
-        require_refs(candidates, "batch_id", &batch_ids)?;
-        require_optional_refs(candidates, "resolved_memory_id", &memory_ids)?;
-        require_refs(evidence, "memory_id", &memory_ids)?;
-        require_optional_refs(mutations, "memory_id", &memory_ids)?;
-        require_optional_refs(mutations, "candidate_id", &candidate_ids)?;
-        if let Some(runs) = tables.get("agent_runs") {
-            let run_ids = text_set(runs, "id")?;
-            require_optional_refs(items, "created_run_id", &run_ids)?;
-            require_optional_refs(batches, "run_id", &run_ids)?;
-            require_optional_refs(mutations, "run_id", &run_ids)?;
-        }
-    }
+    require_refs(tables["agent_tool_calls"], "run_id", &agent_runs)?;
+    validate_memory_references(tables, &agent_runs)?;
     require_optional_refs(tables["vocabulary_items"], "source_asset_id", &assets)?;
     require_optional_refs(tables["vocabulary_items"], "source_attempt_id", &attempts)?;
     require_refs(tables["vocabulary_review_state"], "item_id", &vocab)?;
-    if let (Some(books), Some(units), Some(entries)) = (
-        tables.get("vocabulary_books"), tables.get("vocabulary_book_units"),
-        tables.get("vocabulary_book_entries"),
-    ) {
-        require_refs(units, "book_id", &text_set(books, "id")?)?;
-        require_refs(entries, "unit_id", &text_set(units, "id")?)?;
-        require_refs(entries, "item_id", &vocab)?;
-    }
-    // M12 Agent Threads / Planner tables. agent_threads is the parent for
-    // messages, checkpoints, and approvals; study_plans is the parent for
-    // plan items. run_id on checkpoints references agent_runs but is
-    // optional and may predate the run row, so it is not validated here.
-    if let (
-        Some(threads),
-        Some(messages),
-        Some(checkpoints),
-        Some(plans),
-        Some(items),
-        Some(approvals),
-    ) = (
-        tables.get("agent_threads"),
-        tables.get("agent_messages"),
-        tables.get("agent_checkpoints"),
-        tables.get("study_plans"),
-        tables.get("study_plan_items"),
-        tables.get("agent_action_approvals"),
-    ) {
-        let thread_ids = text_set(threads, "id")?;
-        require_refs(messages, "thread_id", &thread_ids)?;
-        require_refs(checkpoints, "thread_id", &thread_ids)?;
-        require_optional_refs(approvals, "thread_id", &thread_ids)?;
-        let plan_ids = text_set(plans, "id")?;
-        require_refs(items, "plan_id", &plan_ids)?;
-    }
-    if let (Some(feedback), Some(reask)) = (
-        tables.get("coach_feedback"),
-        tables.get("coach_reask_links"),
-    ) {
-        let message_ids = text_set(tables["coach_messages"], "id")?;
-        require_refs(feedback, "coach_message_id", &message_ids)?;
-        require_refs(reask, "parent_assistant_message_id", &message_ids)?;
-        require_refs(reask, "new_user_message_id", &message_ids)?;
-    }
-    if let Some(assignments) = tables.get("coach_strategy_assignments_v0") {
-        let message_ids = text_set(tables["coach_messages"], "id")?;
-        require_refs(assignments, "coach_message_id", &message_ids)?;
-        // context_snapshot_id references agent_context_snapshots, carried
-        // since format 19; older packages lack it and restore resolves those
-        // dangling pointers with the column's ON DELETE SET NULL action.
-    }
-    if let Some(journals) = tables.get("daily_journals") {
-        // superseded_by is a self-reference; validate it points to an existing
-        // journal id when present.
-        let journal_ids = text_set(journals, "id")?;
-        require_optional_refs(journals, "superseded_by", &journal_ids)?;
-        if let Some(sources) = tables.get("daily_journal_sources") {
-            require_refs(sources, "journal_id", &journal_ids)?;
-        }
-        if let Some(runs) = tables.get("dream_runs") {
-            require_refs(runs, "journal_id", &journal_ids)?;
-        }
-    }
+    let units = text_set(tables["vocabulary_book_units"], "id")?;
+    require_refs(
+        tables["vocabulary_book_units"],
+        "book_id",
+        &text_set(tables["vocabulary_books"], "id")?,
+    )?;
+    require_refs(tables["vocabulary_book_entries"], "unit_id", &units)?;
+    require_refs(tables["vocabulary_book_entries"], "item_id", &vocab)?;
+    // agent_checkpoints.run_id references agent_runs but is optional and may
+    // predate the run row, so it is not validated here.
+    let agent_thread_ids = text_set(tables["agent_threads"], "id")?;
+    require_refs(tables["agent_messages"], "thread_id", &agent_thread_ids)?;
+    require_refs(tables["agent_checkpoints"], "thread_id", &agent_thread_ids)?;
+    require_optional_refs(tables["agent_action_approvals"], "thread_id", &agent_thread_ids)?;
+    let plan_ids = text_set(tables["study_plans"], "id")?;
+    require_refs(tables["study_plan_items"], "plan_id", &plan_ids)?;
+    let message_ids = text_set(tables["coach_messages"], "id")?;
+    require_refs(tables["coach_feedback"], "coach_message_id", &message_ids)?;
+    let reask = tables["coach_reask_links"];
+    require_refs(reask, "parent_assistant_message_id", &message_ids)?;
+    require_refs(reask, "new_user_message_id", &message_ids)?;
+    require_refs(tables["coach_strategy_assignments_v0"], "coach_message_id", &message_ids)?;
+    // superseded_by is a self-reference.
+    let journals = tables["daily_journals"];
+    require_optional_refs(journals, "superseded_by", &journal_ids)?;
+    require_refs(tables["daily_journal_sources"], "journal_id", &journal_ids)?;
+    require_refs(tables["dream_runs"], "journal_id", &journal_ids)?;
+    Ok(())
+}
+
+fn validate_memory_references(
+    tables: &HashMap<&str, &BackupTable>,
+    agent_runs: &HashSet<String>,
+) -> DbResult<()> {
+    let items = tables["memory_items"];
+    let batches = tables["memory_candidate_batches"];
+    let candidates = tables["memory_candidates"];
+    let mutations = tables["memory_mutations"];
+    let memory_ids = text_set(items, "id")?;
+    let candidate_ids = text_set(candidates, "id")?;
+    require_optional_refs(items, "supersedes_id", &memory_ids)?;
+    require_refs(candidates, "batch_id", &text_set(batches, "id")?)?;
+    require_optional_refs(candidates, "resolved_memory_id", &memory_ids)?;
+    require_refs(tables["memory_evidence"], "memory_id", &memory_ids)?;
+    require_optional_refs(mutations, "memory_id", &memory_ids)?;
+    require_optional_refs(mutations, "candidate_id", &candidate_ids)?;
+    require_optional_refs(items, "created_run_id", agent_runs)?;
+    require_optional_refs(batches, "run_id", agent_runs)?;
+    require_optional_refs(mutations, "run_id", agent_runs)?;
     Ok(())
 }
 
@@ -2158,14 +1042,13 @@ fn looks_like_secret_text(value: &str) -> bool {
 }
 
 fn verify_checksum(package: &BackupPackage) -> DbResult<()> {
-    if package.manifest.schema_version >= 2 && package.manifest.checksum_sha256.is_empty() {
+    if package.manifest.checksum_sha256.is_empty() {
         return Err(DbError::Validation(
-            "checksum_sha256 is required for snapshot backup schemas".into(),
+            "checksum_sha256 is required".into(),
         ));
     }
     let expected = checksum_package(package)?;
-    if !package.manifest.checksum_sha256.is_empty() && package.manifest.checksum_sha256 != expected
-    {
+    if package.manifest.checksum_sha256 != expected {
         return Err(DbError::Validation(format!(
             "checksum mismatch: manifest {} computed {}",
             package.manifest.checksum_sha256, expected
@@ -2185,140 +1068,12 @@ fn quote_identifier(identifier: &str) -> String {
     format!("\"{}\"", identifier.replace('"', "\"\""))
 }
 
-/// The `attempts` summary array that format 17 carried next to the database
-/// payload. The writer no longer emits it (format 18 carries the attempts once,
-/// in `database`); this stays so tests can fabricate genuine format-17 packages.
-pub fn format17_attempt_summaries(conn: &Connection) -> DbResult<Vec<AttemptRecord>> {
-    let mut attempts = load_all_attempt_summaries(conn)?;
-    for attempt in &mut attempts {
-        let mut answer_stmt = conn.prepare(
-            "SELECT question_id, answer_json, is_correct, weight, question_kind, change_count,
-                    visit_count, elapsed_ms, marked, answered_at
-             FROM attempt_answers WHERE attempt_id = ?1 ORDER BY question_id",
-        )?;
-        let answers = answer_stmt.query_map(params![attempt.id], |row| {
-            let answer_json: String = row.get(1)?;
-            Ok(ielts_domain::AttemptAnswer {
-                question_id: row.get(0)?,
-                answer: serde_json::from_str(&answer_json).unwrap_or(serde_json::Value::Null),
-                is_correct: row.get::<_, Option<i64>>(2)?.map(|value| value != 0),
-                weight: row.get(3)?,
-                question_kind: row.get(4)?,
-                change_count: row.get::<_, i64>(5)? as u32,
-                visit_count: row.get::<_, i64>(6)? as u32,
-                elapsed_ms: row.get::<_, i64>(7)? as u64,
-                marked: row.get::<_, i64>(8)? != 0,
-                answered_at: row.get(9)?,
-            })
-        })?;
-        for answer in answers {
-            attempt.answers.push(answer?);
-        }
-
-        let mut annotation_stmt = conn.prepare(
-            "SELECT id, attempt_id, asset_id, scope, question_id, kind, anchor_json, note_text
-             FROM attempt_annotations WHERE attempt_id = ?1 ORDER BY id",
-        )?;
-        let annotations = annotation_stmt.query_map(params![attempt.id], |row| {
-            let anchor_json: String = row.get(6)?;
-            Ok(ielts_domain::AttemptAnnotationDto {
-                id: row.get(0)?,
-                attempt_id: row.get(1)?,
-                asset_id: row.get(2)?,
-                scope: row.get(3)?,
-                question_id: row.get(4)?,
-                kind: row.get(5)?,
-                anchor: serde_json::from_str(&anchor_json)
-                    .unwrap_or_else(|_| serde_json::json!({})),
-                note_text: row.get(7)?,
-            })
-        })?;
-        for annotation in annotations {
-            attempt.annotations.push(annotation?);
-        }
-    }
-    Ok(attempts)
-}
-
-fn load_all_attempt_summaries(conn: &Connection) -> DbResult<Vec<AttemptRecord>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, activity, asset_id, mode, suite_id, status, started_at, submitted_at, completed_at,
-                duration_ms, score_value, score_scale, correct_count, question_count, title_snapshot,
-                prompt_snapshot, content_text, schema_version, task_type
-         FROM attempts
-         ORDER BY COALESCE(submitted_at, started_at) DESC",
-    )?;
-    let rows = stmt.query_map([], |row| {
-        use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
-        Ok(AttemptRecord {
-            schema_version: row.get::<_, i64>(17)? as u32,
-            id: row.get(0)?,
-            activity: match row.get::<_, String>(1)?.as_str() {
-                "reading" => Activity::Reading,
-                "writing" => Activity::Writing,
-                "listening" => Activity::Listening,
-                "vocabulary" => Activity::Vocabulary,
-                value => return Err(crate::sqlite::invalid_column_value(1, value, "activity")),
-            },
-            asset_id: row.get(2)?,
-            mode: match row.get::<_, String>(3)?.as_str() {
-                "suite" => AttemptMode::Suite,
-                "endless" => AttemptMode::Endless,
-                "memorize" => AttemptMode::Memorize,
-                "freeform" => AttemptMode::Freeform,
-                "bank" => AttemptMode::Bank,
-                _ => AttemptMode::Single,
-            },
-            suite_id: row.get(4)?,
-            status: match row.get::<_, String>(5)?.as_str() {
-                "draft" => AttemptStatus::Draft,
-                "active" => AttemptStatus::Active,
-                "submitted" => AttemptStatus::Submitted,
-                "reviewing" => AttemptStatus::Reviewing,
-                "cancelled" => AttemptStatus::Cancelled,
-                "failed" => AttemptStatus::Failed,
-                "interrupted" => AttemptStatus::Interrupted,
-                _ => AttemptStatus::Completed,
-            },
-            started_at: row.get(6)?,
-            submitted_at: row.get(7)?,
-            completed_at: row.get(8)?,
-            duration_ms: row.get::<_, i64>(9)? as u64,
-            score_value: row.get(10)?,
-            score_scale: row
-                .get::<_, Option<String>>(11)?
-                .and_then(|scale| match scale.as_str() {
-                    "ratio" => Some(ScoreScale::Ratio),
-                    "band9" => Some(ScoreScale::Band9),
-                    _ => None,
-                }),
-            correct_count: row.get(12)?,
-            question_count: row.get::<_, Option<i64>>(13)?.map(|value| value as u32),
-            title_snapshot: row.get(14)?,
-            prompt_snapshot: row.get(15)?,
-            content_text: row.get(16)?,
-            task_type: parse_writing_task_type(row.get(18)?),
-            answers: Vec::new(),
-            annotations: Vec::new(),
-        })
-    })?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row?);
-    }
-    Ok(out)
-}
-
-// Keep these imports part of the public compatibility surface documented by
-// this module even when feature combinations trim callers.
-#[allow(dead_code)]
-fn _touch_secret_ref(_: &SecretRef) {}
-#[allow(dead_code)]
-fn _touch_setting(_: &SettingEntry) {}
 
 #[cfg(test)]
 mod classification_tests {
     use super::*;
+    use crate::settings::upsert_setting;
+    use ielts_domain::dto::SettingEntry;
 
     fn latest_schema_tables() -> Vec<String> {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -2332,7 +1087,7 @@ mod classification_tests {
 
     #[test]
     fn every_table_is_classified_for_backup() {
-        let backed_up = snapshot_tables_for_schema(BACKUP_SCHEMA_VERSION);
+        let backed_up = CANONICAL_TABLES;
         let excluded: Vec<&str> = BACKUP_EXCLUDED_TABLES.iter().map(|(t, _)| *t).collect();
         let tables = latest_schema_tables();
         let hint = "add the new table to CANONICAL_TABLES (user data) or BACKUP_EXCLUDED_TABLES with a reason";

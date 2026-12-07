@@ -21,7 +21,7 @@ mod remote;
 #[path = "listening_review.rs"]
 mod listening_review;
 pub(super) use listening_review::Entry as ListeningReviewEntry;
-pub(crate) use remote::{migrate_local_records, prepare_coach_context};
+pub(crate) use remote::prepare_coach_context;
 
 const PREFIX: &str = "jiufen-native-";
 pub(crate) const SUITE_CHANGED_SOURCE: &str =

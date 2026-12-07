@@ -8,8 +8,7 @@
 //! The worker is deliberately minimal: it owns claim/heartbeat/finish/fail and
 //! startup recovery. Business logic (the deterministic daily journal) lives in
 //! the application layer and calls into these primitives. There is one daily
-//! job kind, `daily_journal`; `daily_dream` is a legacy kind that old databases
-//! may still hold, and it is claimed and completed exactly like a journal job.
+//! job kind, `daily_journal`.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
@@ -73,9 +72,7 @@ pub fn enqueue_job(
     require_text(job_kind, "jobKind")?;
     require_text(user_id, "userId")?;
     require_text(scheduled_at, "scheduledAt")?;
-    // Only the daily journal is queued. The weekly dream bypasses the queue
-    // entirely, and `daily_dream` (still allowed by the migration 0018 CHECK)
-    // is a legacy kind that nothing enqueues any more.
+    // Only the daily journal is queued. The weekly dream bypasses the queue entirely.
     if job_kind != "daily_journal" {
         return Err(DbError::Validation(format!(
             "unsupported job_kind: {job_kind}"
@@ -169,7 +166,7 @@ fn claim_closed_daily_job_in<Tz: chrono::TimeZone>(
     }
     let id: Option<String> = tx.query_row(
         "SELECT id FROM background_jobs WHERE status='queued' AND user_id='local'
-         AND scheduled_at <= ?1 AND job_kind IN ('daily_journal','daily_dream')
+         AND scheduled_at <= ?1 AND job_kind = 'daily_journal'
          AND dedupe_key = job_kind || ':local:' || substr(dedupe_key,-10)
          AND date(substr(dedupe_key,-10)) < ?2
          ORDER BY priority DESC, scheduled_at ASC, id LIMIT 1", params![now, today], |r| r.get(0),

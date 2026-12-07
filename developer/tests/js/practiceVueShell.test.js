@@ -177,18 +177,10 @@ function testReadingActionOwnership() {
   has(read('apps/writing-vue/src/modules/reading-unified/components/UnifiedExamHeader.vue'), 'aria-controls="settings-panel"', 'Reading settings trigger relationship')
   has(preferences, 'function handleSettingsDialogKeydown', 'Reading settings keyboard controller')
   has(preferences, 'function focusFirstPanelControl', 'Reading settings initial focus')
-  has(preferenceStore, 'async function setDurable', 'awaitable SQLite preference migration write')
-  has(preferenceStore, 'async function hydrateStrict', 'fail-closed preference migration hydration')
-  has(preferences, 'await preferences.setDurable(key, legacy)', 'durable legacy preference migration')
-  lacks(preferences, 'function takeLocal', 'delete-before-persist legacy migration')
-  const migrationSource = preferences.slice(
-    preferences.indexOf('async function migrateLocalIfMissing'),
-    preferences.indexOf('async function initializeReadingPreferences')
-  )
-  assert.ok(
-    migrationSource.indexOf('await preferences.setDurable') < migrationSource.indexOf('removeLocal(key)'),
-    'legacy storage must be removed only after SQLite confirms the write'
-  )
+  has(preferenceStore, 'async function setDurable', 'awaitable SQLite preference write')
+  has(preferenceStore, 'async function hydrateStrict', 'fail-closed preference hydration')
+  has(preferences, 'await preferences.hydrateStrict()', 'reading preferences hydrate fail-closed')
+  lacks(preferences, 'localStorage', 'reading preferences live only in SQLite')
   for (const copy of ["return '提交作答'", '<h3 class="settings-title">AI 教练</h3>']) {
     has(page, copy, 'Chinese Reading product copy')
   }

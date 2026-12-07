@@ -3,7 +3,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { legacyWeeklyEntry } from '../../../apps/writing-vue/src/modules/notebook/legacy.js'
 import { weeklyEntries } from '../../../apps/writing-vue/src/modules/notebook/weekly.js'
 import { dailyPracticeCounts, practiceMonth } from '../../../apps/writing-vue/src/modules/history/practiceCalendar.js'
 
@@ -39,14 +38,6 @@ const current = handlers.weekly_report_current()
 const reports = handlers.weekly_report_list()
 assert.equal(weeklyEntries(current, reports).length, 3)
 assert.ok(reports.every((report) => report.blocks.length && !report.body))
-const legacyRows = handlers.weekly_history_list()
-assert.ok(legacyRows.map(legacyWeeklyEntry).every((entry) => entry.body.length))
-const merged = weeklyEntries(current, reports, legacyRows.map(legacyWeeklyEntry))
-assert.deepEqual(merged.map((entry) => entry.window), [
-  '2026-W42', '2026-W41', '2026-W40', '2026-W39', '2026-W38', '2026-W37', '2026-W36'
-], 'legacy weeks fill the shelf without duplicating a v3 window')
-assert.deepEqual(merged.slice(1, 3).map((entry) => entry.schemaVersion), [3, 3], 'a v3 report wins over the legacy digest for the same window')
-assert.ok(merged.slice(3).every((entry) => entry.legacy && entry.blocks.length === 0), 'legacy weeks are prose-only')
 handlers.memory_put_explicit_preference({ input: { preferenceKey: 'user_note.goal', value: '先练阅读' } })
 assert.equal(handlers.memory_list_explicit_preferences()[0].value, '先练阅读')
 assert.equal(handlers.memory_delete_explicit_preference({ input: { preferenceKey: 'user_note.goal' } }), true)
@@ -185,11 +176,4 @@ assert.equal(unanswered.answer, '', 'an absent answer is the empty string, like 
 assert.equal(unanswered.isCorrect, false)
 assert.equal(unanswered.marked, true)
 
-const history = legacyWeeklyEntry({ runId: 'old', window: '2026-W41', digest: {
-  title: '旧周记', body: ['练了 {{f:count}} 次', '<img src=x onerror=alert(1)>', '{{f:missing}}'],
-  facts: { count: { value: 3 } }, nextSteps: [{ text: '换一篇文章' }]
-} })
-assert.deepEqual(history.body, ['练了 3 次', '<img src=x onerror=alert(1)>', '〔引用不可用〕'])
-assert.equal(history.groups[0].items[0].text, '换一篇文章')
-assert.equal(history.groups[0].items[0].route, null)
-console.log('Integration contracts passed: current mock commands, typed reports, legacy plain text, preferences and the reading/listening data tools')
+console.log('Integration contracts passed: current mock commands, typed reports, preferences and the reading/listening data tools')

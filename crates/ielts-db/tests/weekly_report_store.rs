@@ -199,21 +199,6 @@ fn v1_prose_rows_runs_without_blocks_and_other_runs_are_skipped() {
 }
 
 #[test]
-fn snapshot_prose_remains_readable_without_entering_the_typed_report_list() {
-    let (_dir, conn) = open_db();
-    let journal = journal_for(&conn, "2026-10-10");
-    let run = complete_run(&conn, &journal, "2026-W41", "2026-10-10T09:30:00Z", "2026-10-10T09:31:00Z");
-    let original = json!({"schemaVersion":2, "title":"旧周记", "body":["练了 {{f:practice.count}} 次"], "facts":{"practice.count":{"value":3}}, "profileEdits":[]});
-    conn.execute("INSERT INTO weekly_digests VALUES (?1, ?2, '2026-10-10T09:31:00Z')", [&run, &original.to_string()]).unwrap();
-    assert!(list_weekly_reports(&conn, "local", 8).unwrap().is_empty());
-    let history = ielts_db::list_legacy_weekly_digests(&conn, "local", 52).unwrap();
-    assert_eq!(history.len(), 1);
-    assert_eq!(history[0].digest, original);
-    assert_eq!(history[0].window, "2026-W41");
-    assert!(ielts_db::list_legacy_weekly_digests(&conn, "other-user", 52).unwrap().is_empty());
-}
-
-#[test]
 fn reports_are_newest_window_first_and_limited() {
     let (_dir, conn) = open_db();
     let journal = journal_for(&conn, "2026-10-10");
@@ -237,44 +222,26 @@ fn reports_are_newest_window_first_and_limited() {
 }
 
 #[test]
-fn report_and_legacy_pages_reach_history_beyond_fifty_two_weeks() {
+fn report_pages_reach_history_beyond_fifty_two_weeks() {
     let (_dir, conn) = open_db();
     let journal = journal_for(&conn, "2026-01-11");
     let first = chrono::NaiveDate::from_ymd_opt(2026, 1, 11).unwrap();
     let mut reports = Vec::new();
-    let mut legacy = Vec::new();
-    // Interleave both schemas in the shared table: page offsets count visible
-    // rows of the requested schema, not all weekly_digests rows.
-    for index in 0..120 {
+    for index in 0..60 {
         let day = first + chrono::Duration::weeks(index);
         let key = day.format("%G-W%V").to_string();
         let end = format!("{day}T09:30:00Z");
         let run = complete_run(&conn, &journal, &key, &end, &end);
-        if index % 2 == 0 {
-            put_weekly_report(&conn, "local", &run, &report(&key, &end, WeeklyReportState::Final, &key), UTC, &end).unwrap();
-            reports.push(key);
-        } else {
-            conn.execute(
-                "INSERT INTO weekly_digests (run_id, digest_json, updated_at) VALUES (?1, ?2, ?3)",
-                rusqlite::params![run, json!({ "title": key, "body": ["旧周记。"] }).to_string(), end],
-            ).unwrap();
-            legacy.push(key);
-        }
+        put_weekly_report(&conn, "local", &run, &report(&key, &end, WeeklyReportState::Final, &key), UTC, &end).unwrap();
+        reports.push(key);
     }
     reports.reverse();
-    legacy.reverse();
     let first_page = ielts_db::list_weekly_reports_page(&conn, "local", 52, 0).unwrap();
     let second_page = ielts_db::list_weekly_reports_page(&conn, "local", 52, 52).unwrap();
     assert_eq!(first_page.len(), 52);
     assert_eq!(second_page.len(), 8);
     assert_eq!(first_page.into_iter().chain(second_page).map(|entry| entry.window).collect::<Vec<_>>(), reports);
     assert!(ielts_db::list_weekly_reports_page(&conn, "local", 52, 60).unwrap().is_empty());
-    let first_page = ielts_db::list_legacy_weekly_digests_page(&conn, "local", 52, 0).unwrap();
-    let second_page = ielts_db::list_legacy_weekly_digests_page(&conn, "local", 52, 52).unwrap();
-    assert_eq!(first_page.len(), 52);
-    assert_eq!(second_page.len(), 8);
-    assert_eq!(first_page.into_iter().chain(second_page).map(|entry| entry.window).collect::<Vec<_>>(), legacy);
-    assert!(ielts_db::list_legacy_weekly_digests_page(&conn, "local", 52, 60).unwrap().is_empty());
 }
 
 /// Review on #243: W41 kept failing, then the W42 run folded W41's span in and

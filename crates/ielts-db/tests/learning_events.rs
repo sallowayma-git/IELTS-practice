@@ -57,65 +57,6 @@ fn event_append_rolls_back_with_failed_business_transaction() {
 }
 
 #[test]
-fn migration_is_forward_only_from_v11_fixture() {
-    let dir = tempdir().unwrap();
-    let path = dir.path().join("v11.db");
-    let mut conn = open_connection(&DbOpenOptions::create(path)).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, applied_at TEXT NOT NULL);",
-    )
-    .unwrap();
-    for version in 1..=11 {
-        let name = match version {
-            1 => "v2_core",
-            2 => "writing_eval_sessions",
-            3 => "eval_lineage_multi",
-            4 => "modes_timer",
-            5 => "annotations_vocab_coach",
-            6 => "writing_topics",
-            7 => "attempt_writing_task_type",
-            8 => "history_retention_policy",
-            9 => "writing_prompt_policy",
-            10 => "reading_timer_states",
-            11 => "agent_runs_tool_calls",
-            _ => unreachable!(),
-        };
-        let sql = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("migrations")
-                .join(format!("{version:04}_{name}.sql")),
-        )
-        .unwrap();
-        conn.execute_batch(&sql).unwrap();
-        conn.execute(
-            "INSERT INTO schema_migrations(version,name,applied_at) VALUES (?1,?2,?3)",
-            rusqlite::params![version, name, "2026-08-12T00:00:00Z"],
-        )
-        .unwrap();
-    }
-    let applied = migrate(&mut conn).unwrap();
-    assert_eq!(
-        applied,
-        vec![12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]
-    );
-    let version: i64 = conn
-        .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
-            row.get(0)
-        })
-        .unwrap();
-    assert_eq!(version, ielts_db::migrate::latest_version(), "latest migration was not applied");
-    let exists: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'learning_events'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(exists, 1);
-    assert!(version >= 23, "migration 0023 was not applied, got {version}");
-}
-
-#[test]
 fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     let (dir, conn) = open_db();
     let asset_path = dir.path().join("asset.json");

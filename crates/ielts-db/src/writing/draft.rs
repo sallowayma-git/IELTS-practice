@@ -127,7 +127,7 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
 pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingDraft>> {
     let mut stmt = conn.prepare(
         "SELECT d.attempt_id, a.asset_id, a.mode, d.content_text, d.prompt_snapshot,
-                a.task_type, d.task_type, d.word_count, d.idempotency_key, d.updated_at
+                a.task_type, d.word_count, d.idempotency_key, d.updated_at
          FROM writing_drafts d
          LEFT JOIN attempts a ON a.id = d.attempt_id
          WHERE d.attempt_id = ?1",
@@ -135,7 +135,6 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
     let mut rows = stmt.query(params![attempt_id])?;
     if let Some(row) = rows.next()? {
         let persisted_task_type: Option<String> = row.get(5)?;
-        let legacy_task_type: Option<String> = row.get(6)?;
         Ok(Some(WritingDraft {
             attempt_id: row.get(0)?,
             asset_id: row.get(1)?,
@@ -145,11 +144,10 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
                 .map(parse_attempt_mode),
             content_text: row.get(3)?,
             prompt_snapshot: row.get(4)?,
-            task_type: parse_writing_task_type(persisted_task_type)
-                .or_else(|| parse_writing_task_type(legacy_task_type)),
-            word_count: row.get::<_, i64>(7)? as u32,
-            idempotency_key: row.get(8)?,
-            updated_at: row.get(9)?,
+            task_type: parse_writing_task_type(persisted_task_type),
+            word_count: row.get::<_, i64>(6)? as u32,
+            idempotency_key: row.get(7)?,
+            updated_at: row.get(8)?,
         }))
     } else {
         Ok(None)

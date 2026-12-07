@@ -65,10 +65,7 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
             title_snapshot=excluded.title_snapshot,
             prompt_snapshot=excluded.prompt_snapshot,
             content_text=excluded.content_text,
-            -- A compatibility import may not know the task type.  It must
-            -- never erase a classification already established by a modern
-            -- writing write; explicit Task 1/2 updates still replace it.
-            task_type=COALESCE(excluded.task_type, attempts.task_type),
+            task_type=excluded.task_type,
             updated_at=excluded.updated_at
         ",
         params![

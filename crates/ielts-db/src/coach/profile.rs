@@ -128,15 +128,7 @@ pub fn freeze_coach_learner_profile_for_activity(
         return Err(DbError::Message(format!("coach thread not found: {thread_id}")));
     };
     if let Some(raw) = stored {
-        let mut profile: LearnerProfileSnapshot = serde_json::from_str(&raw)?;
-        let legacy: serde_json::Value = serde_json::from_str(&raw)?;
-        if let Some(lines) = legacy.get("soul").and_then(serde_json::Value::as_array) {
-            for (index, line) in lines.iter().filter_map(serde_json::Value::as_str).enumerate() {
-                if ielts_domain::is_safe_for_prompt(line) {
-                    profile.preferences.push(ProfileStatement { id: format!("soul:legacy:{index}"), statement: line.to_owned() });
-                }
-            }
-        }
+        let profile: LearnerProfileSnapshot = serde_json::from_str(&raw)?;
         return Ok(profile);
     }
     let snapshot = select_learner_profile_for_scene(&tx, &CoachScene { activity })?;

@@ -194,20 +194,6 @@ fn default_local_user() -> String {
     "local".into()
 }
 
-/// Read-only: the persisted weekly reports, newest week first, one per week
-/// (a completed run's report wins over a failed run's). Nothing here can mutate
-/// memory.
-#[tauri::command]
-pub fn weekly_history_list(
-    db: State<'_, AppDb>,
-    limit: Option<u32>,
-    offset: Option<u32>,
-) -> CommandResponse<Vec<ielts_db::LegacyWeeklyDigest>> {
-    respond_weekly(db.with_conn(|conn| {
-        ielts_db::list_legacy_weekly_digests_page(conn, "local", limit.unwrap_or(52), offset.unwrap_or(0))
-    }))
-}
-
 #[tauri::command]
 pub fn weekly_report_list(
     db: State<'_, AppDb>,

@@ -19,30 +19,6 @@ fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     (dir, conn)
 }
 
-fn open_v7() -> (tempfile::TempDir, rusqlite::Connection) {
-    let dir = tempdir().unwrap();
-    let conn = open_connection(&DbOpenOptions::create(dir.path().join("v7.db"))).unwrap();
-    ielts_db::current_version(&conn).unwrap();
-    let migrations = [
-        include_str!("../migrations/0001_v2_core.sql"),
-        include_str!("../migrations/0002_writing_eval_sessions.sql"),
-        include_str!("../migrations/0003_eval_lineage_multi.sql"),
-        include_str!("../migrations/0004_modes_timer.sql"),
-        include_str!("../migrations/0005_annotations_vocab_coach.sql"),
-        include_str!("../migrations/0006_writing_topics.sql"),
-        include_str!("../migrations/0007_attempt_writing_task_type.sql"),
-    ];
-    for (index, sql) in migrations.iter().enumerate() {
-        conn.execute_batch(sql).unwrap();
-        conn.execute(
-            "INSERT INTO schema_migrations VALUES (?1, 'fixture', '2026-01-01T00:00:00Z')",
-            [(index + 1) as i64],
-        )
-        .unwrap();
-    }
-    (dir, conn)
-}
-
 fn terminal_attempt(id: &str) -> AttemptRecord {
     AttemptRecord {
         schema_version: AttemptRecord::SCHEMA_VERSION,
@@ -169,34 +145,6 @@ fn unlimited_policy_disables_automatic_cleanup_and_rejects_invalid_finite_limits
     for invalid in [Some(50), Some(51), Some(500)] {
         assert!(set_history_retention_policy(&conn, invalid).is_err());
     }
-}
-
-#[test]
-fn a_migrated_legacy_limit_cannot_enable_retention() {
-    let (_dir, mut conn) = open_v7();
-    // A real historical schema, not the latest database with its version erased.
-    conn.execute_batch(
-        "INSERT INTO settings(namespace, key, value_json, updated_at)
-         VALUES ('app', 'history_limit', '\"150\"', '2026-01-01T00:00:00Z');",
-    )
-    .unwrap();
-
-    migrate(&mut conn).unwrap();
-
-    assert_eq!(
-        get_history_retention_policy(&conn)
-            .unwrap()
-            .max_terminal_attempts,
-        None
-    );
-    let legacy_rows: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM settings WHERE namespace = 'app' AND key = 'history_limit'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(legacy_rows, 0);
 }
 
 #[test]
@@ -507,4 +455,29 @@ fn attempt_exists(conn: &rusqlite::Connection, attempt_id: &str) -> bool {
     )
     .unwrap()
         == 1
+}
+
+#[test]
+fn delete_removes_jiufen_provider_records_of_that_attempt_only() {
+    let (_dir, conn) = open_db();
+    for id in ["gone", "kept"] {
+        upsert_attempt(&conn, &terminal_attempt(id)).unwrap();
+        for prefix in ["receipt-v2", "submit-v1", "suite-submit-v1"] {
+            conn.execute(
+                "INSERT INTO settings(namespace, key, value_json, updated_at) VALUES ('jiufen.online', ?1, '{}', '0')",
+                [format!("{prefix}-{id}")],
+            )
+            .unwrap();
+        }
+    }
+    assert!(delete_attempt(&conn, "gone").unwrap());
+    let keys: Vec<String> = conn
+        .prepare("SELECT key FROM settings WHERE namespace='jiufen.online'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(keys.len(), 3);
+    assert!(keys.iter().all(|k| k.ends_with("-kept")));
 }

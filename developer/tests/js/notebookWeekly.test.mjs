@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { legacyWeeklyEntry } from '../../../apps/writing-vue/src/modules/notebook/legacy.js'
 import {
   BLOCK_HEADINGS,
   STATE_LINES,
@@ -524,7 +523,7 @@ test('weeklyMonthSlots lists every Thursday of the month, with empty slots betwe
 // Execute the real repository pagination and NotebookPage loader against the
 // command boundary, then display its month slots. This catches a
 // correct formatter fed only the first eight (or first 52) stored weeks.
-function weeklyRepository(persisted, legacy = []) {
+function weeklyRepository(persisted) {
   const source = readFileSync(new URL('../../../apps/writing-vue/src/api/memory-repository.js', import.meta.url), 'utf8')
     .replace(/^import .*$/m, '')
     .replace(/^export default .*$/m, '')
@@ -532,11 +531,11 @@ function weeklyRepository(persisted, legacy = []) {
   const calls = []
   const invoke = async (command, { limit, offset }) => {
     calls.push({ command, limit, offset })
-    const rows = command === 'weekly_report_list' ? persisted : legacy
+    const rows = command === 'weekly_report_list' ? persisted : []
     return { ok: true, data: rows.slice(offset, offset + Math.max(1, Math.min(limit, 52))) }
   }
   const repository = new Function('invokeCommand', 'unwrapCommandResponse',
-    `${source}\nreturn { getAllWeeklyReports, getAllWeeklyHistory }`)(invoke, (response) => response.data)
+    `${source}\nreturn { getAllWeeklyReports }`)(invoke, (response) => response.data)
   return { ...repository, calls }
 }
 
@@ -548,8 +547,6 @@ function loadNotebookWeeks(repository) {
     ...repository,
     getCurrentWeeklyReport: async () => null,
     settledValue: (result) => result.status === 'fulfilled' ? result.value : null,
-    listRows: (value) => Array.isArray(value) ? value : [],
-    legacyWeeklyEntry,
     weeklyEntries,
     weeklySequence
   }
@@ -591,20 +588,3 @@ for (const size of [9, 60]) {
     assert.equal(weeklyMonthSlots(next, oldMonth).find((entry) => entry.week?.window === oldest.window)?.week.sequence, 1)
   })
 }
-
-test('legacy pagination crosses 52 rows and shares one complete sequence with modern reports', async () => {
-  const stored = archiveReports(61)
-  const legacy = stored.slice(1).map((entry, index) => ({
-    runId: `legacy-${index}`, window: entry.window, start: entry.windowStart, end: entry.windowEnd,
-    digest: { title: '历史周记', body: ['这周做过阅读练习。'] }
-  }))
-  const repository = weeklyRepository(stored.slice(0, 1), legacy)
-  const weeks = await loadNotebookWeeks(repository)
-  assert.equal(weeks.length, 61)
-  assert.equal(weeks[0].schemaVersion, 3)
-  assert.equal(weeks[0].sequence, 61)
-  assert.equal(weeks.at(-1).sequence, 1)
-  assert.deepEqual(repository.calls.filter((call) => call.command === 'weekly_history_list').map((call) => call.offset), [0, 52])
-  const oldest = weeks.at(-1)
-  assert.ok(weeklyMonthSlots(weeks, weeklyMonth(oldest)).some((slot) => slot.week === oldest))
-})

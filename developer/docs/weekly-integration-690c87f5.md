@@ -19,7 +19,8 @@ local-day projection and IPC allow-list. There is one current weekly writer.
 - Before upgrading, the migrator validates the divergent 31-33 history and its
   identifying columns. Unknown names, gaps and mixed local/remote histories are
   refused. Recognized local history is copied, including original timestamps,
-  to `migration_meta.weekly_snapshot.original_migrations`.
+  to `migration_meta.weekly_snapshot.original_migrations`. (Superseded: the pre-release
+  migration history was squashed into `0001_baseline.sql`; this bridge and `migration_meta` are gone.)
 - The bridge then applies remote 31-33 and replaces their ledger entries in one
   transaction. Profile columns, complete matching skills and remote cleanup are
   therefore present even on a previously upgraded snapshot database. Failure

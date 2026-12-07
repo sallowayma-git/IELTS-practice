@@ -458,19 +458,6 @@ fn ledger_epoch_triggers_exist_and_every_ledger_write_bumps_the_epoch() {
     assert!(epoch(&conn) > inserted);
 }
 
-#[test]
-fn run_without_ledger_epoch_is_stale_once() {
-    let (_dir, conn) = open_db();
-    insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
-    read_snapshot(&conn);
-    conn.execute("UPDATE learning_projection_runs SET ledger_epoch = NULL", []).unwrap();
-    let runs = run_count(&conn);
-    read_snapshot(&conn);
-    assert_eq!(run_count(&conn), runs + 1);
-    read_snapshot(&conn);
-    assert_eq!(run_count(&conn), runs + 1);
-}
-
 fn insert_reading_question(conn: &Connection, id: &str, occurred_at: &str, sensitivity: &str) {
     let payload = json!({
         "attemptId": format!("attempt-{id}"),

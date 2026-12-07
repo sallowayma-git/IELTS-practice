@@ -7,17 +7,16 @@ use std::time::Duration;
 
 use ielts_db::{
     build_daily_facts, create_backup_package, delete_attempt, delete_history_attempts,
-    finish_dream_run, format17_attempt_summaries, get_history_retention_policy, import_backup,
+    finish_dream_run, get_history_retention_policy, import_backup,
     insert_dream_run, insert_journal, migrate, open_connection,
     prune_operational_records,
-    read_backup_file, snapshot_before, start_dream_run, upsert_attempt, upsert_setting,
+    read_backup_file, snapshot_before, start_dream_run, upsert_attempt,
     with_delete_gate, write_backup_file, DbError, DbOpenOptions,
     OPERATIONAL_RETENTION_DAYS, SNAPSHOT_KEEP,
 };
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::AttemptRecord;
 use rusqlite::{params, Connection};
-use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 
 fn open_db() -> (tempfile::TempDir, Connection) {
@@ -284,34 +283,6 @@ fn operational_prune_removes_old_trace_rows_and_keeps_raw_data() {
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM attempts WHERE id = 'o1'"), 1);
 }
 
-// ---- weekly digests (migration 0029) ------------------------------------
-
-#[test]
-fn legacy_digest_settings_rows_move_into_the_table() {
-    let (_dir, conn) = open_db();
-    let run_id = dream_run(&conn);
-    let prose = serde_json::json!({"observations": ["Missed tfng twice"]});
-    // The legacy shape: a settings row keyed by the run id.
-    conn.execute(
-        "INSERT INTO settings (namespace, key, value_json, updated_at)
-         VALUES ('weekly_digest', ?1, ?2, '2026-10-10T09:02:00Z')",
-        params![run_id, serde_json::to_string(&prose).unwrap()],
-    )
-    .unwrap();
-    let tx = conn.unchecked_transaction().unwrap();
-    let moved = ielts_db::dream::move_settings_weekly_digests_in_transaction(&tx).unwrap();
-    tx.commit().unwrap();
-    assert_eq!(moved, 1);
-    assert_eq!(
-        count(&conn, "SELECT COUNT(*) FROM settings WHERE namespace = 'weekly_digest'"),
-        0
-    );
-    assert_eq!(
-        count(&conn, &format!("SELECT COUNT(*) FROM weekly_digests WHERE run_id = '{run_id}'")),
-        1
-    );
-}
-
 // ---- backup format 18 ----------------------------------------------------
 
 #[test]
@@ -333,51 +304,6 @@ fn format_18_backup_writes_attempts_once_and_writes_atomically() {
 }
 
 #[test]
-fn format_17_backup_with_a_summary_array_still_restores_and_carries_digests() {
-    let (_dir, source) = open_db();
-    upsert_attempt(&source, &terminal_attempt("old1", 1)).unwrap();
-    let run_id = dream_run(&source);
-    upsert_setting(
-        &source,
-        "weekly_digest",
-        &run_id,
-        &serde_json::json!({"observations": ["Read the stem first"], "changes": [], "nextPractice": []}),
-    )
-    .unwrap();
-
-    // Fabricate what format 17 wrote: no weekly_digests table, the summary array
-    // present, and a checksum over that exact shape.
-    let mut legacy = create_backup_package(&source, "v17").unwrap();
-    legacy.manifest.schema_version = 17;
-    legacy.database.retain(|table| {
-        table.name != "weekly_digests" && table.name != "soul_revisions" && !table.name.starts_with("agent_context_")
-            && !matches!(table.name.as_str(), "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries")
-            && !table.name.starts_with("remote_reading_suite")
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    legacy.attempts = format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.checksum_sha256.clear();
-    legacy.manifest.checksum_sha256 =
-        hex::encode(Sha256::digest(serde_json::to_vec(&legacy).unwrap()));
-
-    let (_dir2, target) = open_db();
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(count(&target, "SELECT COUNT(*) FROM attempts"), 1);
-    assert_eq!(
-        count(&target, "SELECT COUNT(*) FROM settings WHERE namespace = 'weekly_digest'"),
-        0
-    );
-    assert_eq!(count(&target, "SELECT COUNT(*) FROM weekly_digests"), 1);
-}
-
-#[test]
 fn dry_run_reports_what_a_restore_would_replace() {
     let (_dir, source) = open_db();
     upsert_attempt(&source, &terminal_attempt("d1", 1)).unwrap();
@@ -395,37 +321,15 @@ fn dry_run_reports_what_a_restore_would_replace() {
 }
 
 #[test]
-fn a_pending_migration_is_preceded_by_a_snapshot_and_a_current_database_is_not() {
+fn a_current_database_is_not_snapshotted_by_migrate_with_snapshot() {
     let dir = tempdir().unwrap();
     let backups = dir.path().join("backups");
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
     migrate(&mut conn).unwrap();
-    // Current database: nothing pending, nothing snapshotted.
+    // Nothing pending, nothing snapshotted. The pending case is covered by the
+    // migration runner's own unit tests (it needs a second migration).
     ielts_db::migrate_with_snapshot(&mut conn, &backups).unwrap();
     assert!(!backups.exists() || std::fs::read_dir(&backups).unwrap().next().is_none());
-
-    // Recreate the empty v35 review table too: deleting only the migration record
-    // leaves a v36 table that cannot honestly represent a pending rebuild.
-    conn.execute_batch("DROP TABLE remote_reading_suite_parts;
-        DROP TABLE remote_reading_suite_snapshots;
-        DROP TABLE remote_reading_suites;
-        DROP TABLE vocabulary_book_entries;
-        DROP TABLE vocabulary_book_units;
-        DROP TABLE vocabulary_books;
-        DROP TABLE vocabulary_review_state;").unwrap();
-    conn.execute_batch(include_str!("../../../developer/tests/fixtures/vocabulary_review_state_v35.sql")).unwrap();
-    conn.execute("ALTER TABLE reading_suites DROP COLUMN workflow_json", []).unwrap();
-    conn.execute("ALTER TABLE learning_projection_runs DROP COLUMN ledger_epoch", []).unwrap();
-    conn.execute("DELETE FROM schema_migrations WHERE version >= 36", []).unwrap();
-    assert!(ielts_db::has_pending_migrations(&conn).unwrap());
-    ielts_db::migrate_with_snapshot(&mut conn, &backups).unwrap();
-    let snapshots: Vec<_> = std::fs::read_dir(&backups)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    assert_eq!(snapshots.len(), 1, "{snapshots:?}");
-    assert!(snapshots[0].starts_with("pre-migrate-"));
-    assert_eq!(ielts_db::current_version(&conn).unwrap(), ielts_db::latest_version());
 }
 
 #[test]

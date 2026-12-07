@@ -130,15 +130,7 @@ struct Attempt {
 }
 
 fn timestamp(value: &str) -> Option<DateTime<Utc>> {
-    // Legacy SQLite rows can carry a space-separated UTC timestamp.
-    DateTime::parse_from_rfc3339(value)
-        .map(|date| date.to_utc())
-        .ok()
-        .or_else(|| {
-            chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
-                .ok()
-                .map(|date| date.and_utc())
-        })
+    DateTime::parse_from_rfc3339(value).map(|date| date.to_utc()).ok()
 }
 
 fn bounded_title(title: Option<String>, fallback: &str) -> String {

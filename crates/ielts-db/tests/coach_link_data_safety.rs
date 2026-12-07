@@ -190,20 +190,6 @@ fn rechecksum(package: &mut ielts_domain::dto::BackupPackage) {
     };
 }
 
-/// A current snapshot minus every table a genuine format-18 package cannot
-/// carry: context snapshots arrived in format 19, soul_revisions in format 21,
-/// and vocabulary book membership in format 23.
-fn as_format_18(package: &mut ielts_domain::dto::BackupPackage) {
-    package.database.retain(|table| {
-        !table.name.starts_with("agent_context_") && table.name != "soul_revisions"
-            && !table.name.starts_with("remote_reading_suite")
-            && !matches!(table.name.as_str(),
-                "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries")
-    });
-    package.manifest.schema_version = 18;
-    rechecksum(package);
-}
-
 #[test]
 fn backup_with_context_snapshot_references_restores_on_a_fresh_device() {
     let dir = tempdir().unwrap();
@@ -238,69 +224,19 @@ fn backup_with_context_snapshot_references_restores_on_a_fresh_device() {
 }
 
 #[test]
-fn older_backup_without_context_snapshots_still_restores() {
-    // Format 18 packages predate the snapshot tables. Their dangling
-    // context_snapshot_id values must be resolved with the column's declared
-    // ON DELETE SET NULL action instead of aborting the whole restore.
+fn a_table_outside_the_canonical_set_is_rejected() {
     let dir = tempdir().unwrap();
     let source = open(&dir.path().join("source.db"));
-    insert_context_snapshot(&source, "ctx-1");
-    let message = coach_message(&source);
-    insert_coach_assignment(&source, "asg-1", &message, Some("ctx-1"));
-
     let mut package = ielts_db::create_backup_package(&source, "test").unwrap();
-    // Fabricate a genuine format-18 payload: context snapshots (format 19) and
-    // soul_revisions (format 21) and vocabulary books (format 23) did not exist
-    // yet, so the package cannot carry them. Newer tables must stay rejected.
-    as_format_18(&mut package);
+    package.database.push(ielts_domain::dto::BackupTable {
+        name: "future_only".to_owned(),
+        columns: vec!["id".to_owned()],
+        rows: vec![vec![ielts_domain::dto::BackupSqlValue::Text("row".to_owned())]],
+    });
+    rechecksum(&mut package);
 
-    // A non-empty target: its own later snapshots must not survive a restore
-    // that replaces the user's data.
+    let error = ielts_db::validate_backup(&package).unwrap_err();
+    assert!(error.to_string().contains("unsupported table: future_only"), "{error}");
     let target = open(&dir.path().join("target.db"));
-    insert_context_snapshot(&target, "ctx-target-only");
-    let report = ielts_db::import_backup(&target, &package, false).unwrap();
-    assert!(report.ok, "format 18 backup must restore: {:?}", report.errors);
-    let snapshots: i64 = target
-        .query_row("SELECT COUNT(*) FROM agent_context_snapshots", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(snapshots, 0);
-    assert_eq!(
-        snapshot_ref(&target, "coach_strategy_assignments_v0", "asg-1"),
-        None
-    );
-}
-
-#[test]
-fn format_18_packages_with_tables_from_a_newer_format_are_still_rejected() {
-    let dir = tempdir().unwrap();
-    let source = open(&dir.path().join("source.db"));
-    let package = ielts_db::create_backup_package(&source, "test").unwrap();
-    let target = open(&dir.path().join("target.db"));
-
-    // `soul_revisions` is canonical in the current format but not in format 18;
-    // `future_only` is unknown to every format. The unsupported-table gate must
-    // reject both rather than silently dropping rows it cannot restore.
-    for table in ["soul_revisions", "vocabulary_books", "vocabulary_book_units", "vocabulary_book_entries", "future_only"] {
-        let mut package = package.clone();
-        as_format_18(&mut package);
-        package.database.push(ielts_domain::dto::BackupTable {
-            name: table.to_owned(),
-            columns: vec!["id".to_owned()],
-            rows: vec![vec![ielts_domain::dto::BackupSqlValue::Text("row".to_owned())]],
-        });
-        rechecksum(&mut package);
-
-        let error = ielts_db::validate_backup(&package).unwrap_err();
-        assert!(
-            error.to_string().contains(&format!("unsupported table: {table}")),
-            "{table}: {error}"
-        );
-        let report = ielts_db::import_backup(&target, &package, false).unwrap();
-        assert!(!report.ok, "{table} must not import");
-        assert!(
-            report.errors.iter().any(|error| error.contains(&format!("unsupported table: {table}"))),
-            "{table}: {:?}",
-            report.errors
-        );
-    }
+    assert!(!ielts_db::import_backup(&target, &package, false).unwrap().ok);
 }

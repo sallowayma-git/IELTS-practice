@@ -7,7 +7,7 @@
 
 M4 vertical slice 阶段契约验证完成（历史 gate）：
 
-- `0015_learner_model_v1.sql` 已在 M3 `0014` 之后注册；
+- `0015_learner_model_v1`（已并入 `0001_baseline.sql`） 已在 M3 `0014` 之后注册；
 - taxonomy、mapping provenance、M2 event rebuild、weighted Beta、neutral decay、familiarity discount、uncertainty、distinct assets、trend、review scheduler 已落地；
 - application bounded read/admin port、Tauri commands、Cargo feature、默认关闭的 Vue flag 和最小 learner surface 已接通；
 - no extra filesystem/shell/process capability，Python 不接触 canonical SQLite；

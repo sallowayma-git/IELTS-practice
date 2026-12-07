@@ -241,7 +241,6 @@
     "allow-vocab-upsert",
     "allow-weekly-report-current",
     "allow-weekly-report-list",
-    "allow-weekly-history-list",
     "allow-writing-cancel-evaluation",
     "allow-writing-clone-draft",
     "allow-writing-get-draft",

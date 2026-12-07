@@ -71,7 +71,7 @@ pub use learning_tools::*;
 pub use library_search::search_practice_library;
 pub use reading_similarity::{build_reading_similarity_index, reading_similar_practice, ReadingSimilarityIndex};
 pub use listening::assets::{
-    list_listening_assets, load_listening_payload, load_verified_listening_payload,
+    list_listening_assets, load_listening_payload,
     load_listening_payload_for_view, load_listening_sections, load_sections, resolve_listening_audio,
     seed_builtin_listening_pack, validate_exam_source, ListeningExamMeta, ListeningExamSourceV1,
     ListeningQuestionGroup, ListeningResourceAsset, ListeningResourceManifestV1,
@@ -110,9 +110,8 @@ pub use system_context::{build_coach_system_context, build_coach_system_context_
 pub use vocab::*;
 pub use weekly_pack::*;
 pub use weekly_report::{
-    build_blocks, build_weekly_report, has_usable_body, list_legacy_weekly_digests, list_weekly_reports,
-    list_legacy_weekly_digests_page, list_weekly_reports_page,
-    previous_weekly_digest, project_weekly_facts, put_weekly_report, validate_narrative, LegacyWeeklyDigest,
+    build_blocks, build_weekly_report, has_usable_body, list_weekly_reports, list_weekly_reports_page,
+    previous_weekly_digest, project_weekly_facts, put_weekly_report, validate_narrative,
     NarrativeOutcome, SkillContext, WeekFacts, week_facts, weekly_memory_changes, weekly_mutation_request_id,
 };
 pub use writing::*;

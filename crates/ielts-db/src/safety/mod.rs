@@ -24,7 +24,7 @@ pub mod operational;
 pub mod snapshot;
 
 pub use integrity::{is_corruption, quick_check};
-pub use gate::{close_delete_gate, with_delete_gate, DeleteGate, RAW_TRUTH_TABLES};
+pub use gate::{with_delete_gate, DeleteGate, RAW_TRUTH_TABLES};
 pub use operational::{
     prune_operational_records, OperationalPruneReport, OPERATIONAL_RETENTION_DAYS,
 };

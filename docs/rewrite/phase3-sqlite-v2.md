@@ -18,7 +18,7 @@
 
 ## Tables (v2)
 
-`practice_assets`, `attempts`, `attempt_answers`, `attempt_annotations`, `writing_evaluations`, `reading_suites`, `reading_suite_items`, `coach_threads`, `coach_messages`, `settings`, `schema_migrations`, `migration_meta`
+`practice_assets`, `attempts`, `attempt_answers`, `attempt_annotations`, `writing_evaluations`, `reading_suites`, `reading_suite_items`, `coach_threads`, `coach_messages`, `settings`, `schema_migrations`
 
 ## Safety
 

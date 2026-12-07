@@ -1,8 +1,8 @@
 use ielts_db::{
-    ensure_asset_stub, list_writing_topics, migrate, open_connection, seed_builtin_writing_catalog,
-    upsert_setting, upsert_writing_topic, DbOpenOptions,
+    list_writing_topics, migrate, open_connection, seed_builtin_writing_catalog,
+    upsert_writing_topic, DbOpenOptions,
 };
-use ielts_domain::domain::{Activity, WritingTaskType};
+use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{ListWritingTopicsQuery, UpsertWritingTopicCommand};
 use rusqlite::Connection;
 use serde_json::json;
@@ -50,68 +50,6 @@ fn command(id: &str) -> UpsertWritingTopicCommand {
 }
 
 #[test]
-fn legacy_catalog_reimports_only_when_the_source_changes() {
-    let db = open_db();
-    let conn = &db.conn;
-    upsert_setting(
-        &conn,
-        "topics",
-        "bc-task2",
-        &json!({
-            "topics": [{
-                "source_id": "bc-task2-education-1",
-                "type": "task2",
-                "category": "Education",
-                "difficulty": 3,
-                "prompt": "Schools should teach practical skills. Discuss."
-            }]
-        }),
-    )
-    .unwrap();
-
-    let first = list_all(&conn);
-    assert_eq!(first.total, 1);
-    assert_eq!(first.items[0].id, "bc-task2-education-1");
-    assert_eq!(
-        list_all(&conn).total,
-        1,
-        "unchanged settings must not duplicate topics"
-    );
-
-    upsert_setting(
-        &conn,
-        "topics",
-        "bc-task2",
-        &json!({
-            "topics": [
-                {
-                    "source_id": "bc-task2-education-1",
-                    "type": "task2",
-                    "category": "Education",
-                    "difficulty": 3,
-                    "prompt": "Schools should teach practical skills. Discuss."
-                },
-                {
-                    "source_id": "bc-task2-environment-1",
-                    "type": "task2",
-                    "category": "Environment",
-                    "difficulty": 4,
-                    "prompt": "Governments should prioritise the environment. Discuss."
-                }
-            ]
-        }),
-    )
-    .unwrap();
-
-    let changed = list_all(&conn);
-    assert_eq!(changed.total, 2);
-    assert!(changed
-        .items
-        .iter()
-        .any(|topic| topic.id == "bc-task2-environment-1"));
-}
-
-#[test]
 fn topic_upsert_never_overwrites_an_unrelated_writing_asset() {
     let db = open_db();
     let conn = &db.conn;
@@ -132,24 +70,6 @@ fn topic_upsert_never_overwrites_an_unrelated_writing_asset() {
     assert!(error
         .to_string()
         .contains("collides with an existing writing asset"));
-}
-
-#[test]
-fn legacy_essay_stub_can_be_promoted_to_a_topic_without_losing_history_identity() {
-    let db = open_db();
-    let conn = &db.conn;
-    ensure_asset_stub(
-        &conn,
-        "topic-9",
-        Activity::Writing,
-        "Legacy topic",
-        Some("topic-9"),
-    )
-    .unwrap();
-
-    let topic = upsert_writing_topic(&conn, &command("topic-9")).unwrap();
-    assert_eq!(topic.id, "topic-9");
-    assert_eq!(list_all(&conn).total, 1);
 }
 
 #[test]

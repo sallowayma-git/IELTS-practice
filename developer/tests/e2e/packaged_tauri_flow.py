@@ -48,7 +48,7 @@ LISTENING_SCREENSHOT = ROOT / "developer/tests/e2e/reports/listening-practice-cu
 # Staged over the shipped (empty) `listening` resource so the packaged app seeds
 # a deterministic exam: resource_dir()/listening/manifest.json is read at startup.
 LISTENING_FIXTURE = ROOT / "developer/tests/fixtures/listening-pack"
-# crates/ielts-db/migrations/0040_listening_skills.sql seeds these keys.
+# crates/ielts-db/migrations/0001_baseline.sql seeds these keys.
 # They are a required subset, not an exact inventory: a later migration may add
 # a listening skill or label, but none of these may vanish or go inactive.
 LISTENING_SKILL_KEYS = (

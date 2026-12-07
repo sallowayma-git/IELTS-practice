@@ -17,7 +17,7 @@ M4 由 Rust domain + SQLite projection 持有 canonical derived learner state。
 0015 learner model v1 (M4)
 ```
 
-`0015_learner_model_v1.sql` 创建并 seed 五个 M4 边界：`skill_catalog`、`question_skill_map`、`learner_skill_observations`、`learner_skill_state`、`skill_review_schedule`。
+`0015_learner_model_v1`（已并入 `0001_baseline.sql`） 创建并 seed 五个 M4 边界：`skill_catalog`、`question_skill_map`、`learner_skill_observations`、`learner_skill_state`、`skill_review_schedule`。
 
 ## 数据与所有权
 

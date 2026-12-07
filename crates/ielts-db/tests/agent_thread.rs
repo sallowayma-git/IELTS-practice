@@ -48,7 +48,7 @@ fn seed_thread(conn: &rusqlite::Connection, user_id: &str, kind: ThreadKind, tit
 }
 
 #[test]
-fn migration_0022_creates_six_m12_tables() {
+fn baseline_creates_the_six_agent_thread_tables() {
     let (_dir, conn) = open_db();
     for table in [
         "agent_threads",
@@ -67,14 +67,6 @@ fn migration_0022_creates_six_m12_tables() {
             .unwrap();
         assert_eq!(count, 1, "M12 table {table} was not created");
     }
-    let version: i64 = conn
-        .query_row(
-            "SELECT MAX(version) FROM schema_migrations",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert!(version >= 22, "migration 0022 was not applied");
 }
 
 #[test]

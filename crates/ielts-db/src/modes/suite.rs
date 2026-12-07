@@ -12,9 +12,7 @@ use ielts_domain::domain::{AttemptMode, SuiteFlowMode, SuiteStatus};
 use ielts_domain::dto::AttemptRecord;
 
 use crate::modes::timer::{TimerMode, TimerState};
-use crate::reading::assets::{
-    list_assets, load_practice_asset_payload, reading_answerable, AssetIndexEntry,
-};
+use crate::reading::assets::{list_assets, AssetIndexEntry};
 use crate::reading::attempt::{
     save_reading_draft_in_scope, submit_reading_attempt_in_scope, ReadingDraftCommand,
     ReadingQuestionProgress, ReadingSubmitCommand, ReadingSubmitResult,
@@ -429,7 +427,7 @@ pub fn create_suite_session(
 }
 
 /// Answerability is decided once, at index time (`metadata_json.answerable`).
-/// Rows without the flag (retained or pre-flag rows) fall back to their payload.
+/// Every reading writer (bundled pack, import) sets it; a row without it is not answerable.
 pub(crate) fn list_answerable_reading_assets(conn: &Connection) -> DbResult<Vec<AssetIndexEntry>> {
     let mut stmt = conn.prepare(
         "SELECT id, CASE WHEN json_valid(metadata_json)
@@ -449,17 +447,11 @@ pub(crate) fn list_answerable_reading_assets(conn: &Connection) -> DbResult<Vec<
             continue;
         }
         let indexed = flags.get(&asset.id).copied().flatten();
-        if indexed.unwrap_or_else(|| payload_answerable(conn, &asset)) {
+        if indexed.unwrap_or(false) {
             answerable.push(asset);
         }
     }
     Ok(answerable)
-}
-
-fn payload_answerable(conn: &Connection, asset: &AssetIndexEntry) -> bool {
-    !asset.id.starts_with("idictation-reading-")
-        && load_practice_asset_payload(conn, &asset.id)
-        .is_ok_and(|loaded| reading_answerable(&asset.id, loaded.asset.pdf_only, &loaded.payload))
 }
 
 /// Pick from the indexed, answerable resource set. A caller may provide a seed

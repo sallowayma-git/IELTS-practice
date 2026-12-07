@@ -21,8 +21,6 @@ struct VaultFile {
 struct VaultEntry {
     ref_id: String,
     updated_at: String,
-    #[serde(default, skip_serializing)]
-    secret_b64: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -51,12 +49,6 @@ impl SecretVault {
                 version: 2,
                 entries: HashMap::new(),
             })?;
-        }
-        // Legacy migration needs the OS keyring and trusts file contents
-        // (base64). Neither may brick startup; the file is left untouched so
-        // the migration is retried on the next launch.
-        if let Err(err) = vault.migrate_legacy_file() {
-            tracing::warn!(error = %err, path = %vault.path.display(), "legacy secret vault migration failed; will retry on next launch");
         }
         Ok(vault)
     }
@@ -104,7 +96,6 @@ impl SecretVault {
             VaultEntry {
                 ref_id: ref_id.clone(),
                 updated_at: chrono::Utc::now().to_rfc3339(),
-                secret_b64: None,
             },
         );
         self.store(&vault)?;
@@ -145,29 +136,6 @@ impl SecretVault {
     fn store(&self, vault: &VaultFile) -> DbResult<()> {
         let json = serde_json::to_vec_pretty(vault).map_err(|e| DbError::Message(e.to_string()))?;
         write_atomic(&self.path, &json)?;
-        Ok(())
-    }
-
-    fn migrate_legacy_file(&self) -> DbResult<()> {
-        let mut vault = self.load()?;
-        let mut migrated = false;
-        for (name, metadata) in &mut vault.entries {
-            let Some(encoded) = metadata.secret_b64.take() else {
-                continue;
-            };
-            let bytes = base64_decode(&encoded)?;
-            let secret = String::from_utf8(bytes)
-                .map_err(|e| DbError::Message(format!("legacy secret utf8: {e}")))?;
-            keyring::Entry::new(SERVICE, name)
-                .map_err(keyring_error)?
-                .set_password(&secret)
-                .map_err(keyring_error)?;
-            migrated = true;
-        }
-        if migrated || vault.version < 2 {
-            vault.version = 2;
-            self.store(&vault)?;
-        }
         Ok(())
     }
 }
@@ -215,13 +183,6 @@ fn short_hash(s: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(s.as_bytes());
     hex::encode(hasher.finalize())[..8].to_string()
-}
-
-fn base64_decode(input: &str) -> DbResult<Vec<u8>> {
-    use base64::Engine;
-    base64::engine::general_purpose::STANDARD
-        .decode(input)
-        .map_err(|e| DbError::Validation(format!("invalid legacy base64: {e}")))
 }
 
 pub fn encode_base64url(input: &[u8]) -> String {
@@ -309,8 +270,7 @@ mod tests {
                 VaultEntry {
                     ref_id: format!("kv:{i}"),
                     updated_at: "t".into(),
-                    secret_b64: None,
-                },
+                    },
             );
             vault.store(&file).unwrap();
         }
@@ -336,16 +296,5 @@ mod tests {
             fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
         );
-    }
-
-    #[test]
-    fn legacy_migration_failure_does_not_fail_open() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("vault.json");
-        let json = br#"{"version":1,"entries":{"x":{"ref_id":"kv:1","updated_at":"t","secret_b64":"!!not base64!!"}}}"#;
-        fs::write(&path, json).unwrap();
-        SecretVault::open(&path).expect("bad legacy entry must not brick startup");
-        // Left untouched for a retry next launch.
-        assert_eq!(fs::read(&path).unwrap(), json);
     }
 }

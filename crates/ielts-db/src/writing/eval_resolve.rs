@@ -10,9 +10,7 @@ use crate::sqlite::DbResult;
 use crate::writing::active_writing_prompt;
 
 /// The Settings product facade writes user preferences to `app`.
-/// `model` is read-only compatibility for pre-cutover databases.
 const NS_APP: &str = "app";
-const NS_LEGACY_MODEL: &str = "model";
 
 #[derive(Debug, Clone)]
 pub struct ResolvedWritingEvalPolicy {
@@ -116,17 +114,11 @@ fn resolve_temperature(conn: &Connection, task_type: Option<WritingTaskType>) ->
 }
 
 fn read_compatible_string_setting(conn: &Connection, key: &str) -> DbResult<Option<String>> {
-    if let Some(value) = read_string_setting(conn, NS_APP, key)? {
-        return Ok(Some(value));
-    }
-    read_string_setting(conn, NS_LEGACY_MODEL, key)
+    read_string_setting(conn, NS_APP, key)
 }
 
 fn read_compatible_f32_setting(conn: &Connection, key: &str) -> DbResult<Option<f32>> {
-    if let Some(value) = read_f32_setting(conn, NS_APP, key)? {
-        return Ok(Some(value));
-    }
-    read_f32_setting(conn, NS_LEGACY_MODEL, key)
+    read_f32_setting(conn, NS_APP, key)
 }
 
 fn read_string_setting(conn: &Connection, namespace: &str, key: &str) -> DbResult<Option<String>> {
@@ -158,18 +150,9 @@ mod tests {
     use crate::settings::upsert_setting;
     use rusqlite::Connection;
 
-    const LEGACY_PROMPTS_NAMESPACE: &str = "prompts";
-
     fn connection() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate::migrate(&mut conn).unwrap();
-        // These unit fixtures model an existing v8 database where prompt
-        // settings predate the v9 projection migration.
-        conn.execute(
-            "DELETE FROM migration_meta WHERE key = 'writing_prompts.settings_v1_imported'",
-            [],
-        )
-        .unwrap();
         conn
     }
 
@@ -185,18 +168,7 @@ mod tests {
         .unwrap();
         upsert_setting(&conn, NS_APP, "temperature_task1", &Value::from(0.25)).unwrap();
         upsert_setting(&conn, NS_APP, "temperature_task2", &Value::from(0.75)).unwrap();
-        upsert_setting(
-            &conn,
-            LEGACY_PROMPTS_NAMESPACE,
-            "p1",
-            &serde_json::json!({
-                "id": "p1",
-                "active": true,
-                "taskType": "task2",
-                "body": "You are a strict IELTS examiner."
-            }),
-        )
-        .unwrap();
+        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("p1".into()), task_type: WritingTaskType::Task2, version: None, body: "You are a strict IELTS examiner.".into(), is_active: Some(true) }).unwrap();
 
         let policy = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task2)).unwrap();
         assert!((policy.temperature - 0.75).abs() < f32::EPSILON);
@@ -205,56 +177,10 @@ mod tests {
     }
 
     #[test]
-    fn app_namespace_wins_with_legacy_model_fallback() {
-        let conn = connection();
-        upsert_setting(
-            &conn,
-            NS_LEGACY_MODEL,
-            "temperature_mode",
-            &Value::String("creative".into()),
-        )
-        .unwrap();
-        let legacy = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task2)).unwrap();
-        assert!((legacy.temperature - 0.8).abs() < f32::EPSILON);
-
-        upsert_setting(
-            &conn,
-            NS_APP,
-            "temperature_mode",
-            &Value::String("precise".into()),
-        )
-        .unwrap();
-        let canonical = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task2)).unwrap();
-        assert!((canonical.temperature - 0.3).abs() < f32::EPSILON);
-    }
-
-    #[test]
     fn active_prompts_are_isolated_by_task_type() {
         let conn = connection();
-        upsert_setting(
-            &conn,
-            LEGACY_PROMPTS_NAMESPACE,
-            "task1-active",
-            &serde_json::json!({
-                "id": "task1-active",
-                "is_active": true,
-                "task_type": "task_1",
-                "body": "TASK 1 POLICY"
-            }),
-        )
-        .unwrap();
-        upsert_setting(
-            &conn,
-            LEGACY_PROMPTS_NAMESPACE,
-            "task2-active",
-            &serde_json::json!({
-                "id": "task2-active",
-                "active": true,
-                "taskType": "task2",
-                "body": "TASK 2 POLICY"
-            }),
-        )
-        .unwrap();
+        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task1-active".into()), task_type: WritingTaskType::Task1, version: None, body: "TASK 1 POLICY".into(), is_active: Some(true) }).unwrap();
+        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task2-active".into()), task_type: WritingTaskType::Task2, version: None, body: "TASK 2 POLICY".into(), is_active: Some(true) }).unwrap();
 
         let task1 = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task1)).unwrap();
         let task2 = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task2)).unwrap();
@@ -268,30 +194,8 @@ mod tests {
     #[test]
     fn resolver_never_falls_back_to_another_tasks_active_prompt() {
         let conn = connection();
-        upsert_setting(
-            &conn,
-            LEGACY_PROMPTS_NAMESPACE,
-            "task1-inactive",
-            &serde_json::json!({
-                "id": "task1-inactive",
-                "is_active": false,
-                "task_type": "task1",
-                "body": "INACTIVE TASK 1 POLICY"
-            }),
-        )
-        .unwrap();
-        upsert_setting(
-            &conn,
-            LEGACY_PROMPTS_NAMESPACE,
-            "task2-active",
-            &serde_json::json!({
-                "id": "task2-active",
-                "is_active": true,
-                "task_type": "task2",
-                "body": "TASK 2 POLICY"
-            }),
-        )
-        .unwrap();
+        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task1-inactive".into()), task_type: WritingTaskType::Task1, version: None, body: "INACTIVE TASK 1 POLICY".into(), is_active: Some(false) }).unwrap();
+        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task2-active".into()), task_type: WritingTaskType::Task2, version: None, body: "TASK 2 POLICY".into(), is_active: Some(true) }).unwrap();
 
         let task1 = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task1)).unwrap();
         assert_eq!(task1.prompt_id, None);
@@ -304,30 +208,5 @@ mod tests {
         let unknown = resolve_writing_eval_policy(&conn, None).unwrap();
         assert_eq!(unknown.prompt_id, None);
         assert_eq!(unknown.system_prompt, default_system_prompt(None));
-    }
-
-    #[test]
-    fn canonical_is_active_wins_over_a_stale_legacy_active_alias() {
-        let conn = connection();
-        upsert_setting(
-            &conn,
-            LEGACY_PROMPTS_NAMESPACE,
-            "conflicting-aliases",
-            &serde_json::json!({
-                "id": "conflicting-aliases",
-                "is_active": false,
-                "active": true,
-                "task_type": "task1",
-                "body": "MUST NOT RUN"
-            }),
-        )
-        .unwrap();
-
-        let policy = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task1)).unwrap();
-        assert_eq!(policy.prompt_id, None);
-        assert_eq!(
-            policy.system_prompt,
-            default_system_prompt(Some(WritingTaskType::Task1))
-        );
     }
 }

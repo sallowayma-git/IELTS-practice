@@ -107,14 +107,6 @@ pub fn with_delete_gate<T>(conn: &Connection, work: impl FnOnce() -> DbResult<T>
     Ok(value)
 }
 
-/// Force the gate closed. The gate is never persisted open; this is the
-/// startup belt-and-braces and the first thing a test of "closed after an
-/// error" would otherwise have to assume.
-pub fn close_delete_gate(conn: &Connection) -> DbResult<()> {
-    conn.execute("UPDATE delete_gate SET open = 0 WHERE open != 0", [])?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

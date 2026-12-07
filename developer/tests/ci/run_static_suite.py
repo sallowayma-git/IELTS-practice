@@ -379,7 +379,7 @@ def main() -> int:
         ),
         run_command(
             "Rust M7–M12 phase repairs",
-            ["cargo", "test", "-p", "ielts-db", "--test", "journal", "--test", "journal_lifecycle", "--test", "agent_thread", "--test", "backup_release_history", "--test", "reading_asset_revision", "--locked", "--offline"],
+            ["cargo", "test", "-p", "ielts-db", "--test", "journal", "--test", "journal_lifecycle", "--test", "agent_thread", "--test", "reading_asset_revision", "--locked", "--offline"],
         ),
         run_command(
             "Rust canonical Coach evidence",

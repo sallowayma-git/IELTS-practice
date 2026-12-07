@@ -14,7 +14,7 @@ use crate::ai::{
     list_ai_configs_with_vault, load_runtime_for_config, normalize_provider, AiRuntime,
 };
 use crate::app::state::{AppDb, AppVault};
-use ielts_db::{ai_secret_name, legacy_ai_secret_name, DbError};
+use ielts_db::{ai_secret_name, DbError};
 
 fn supported_provider(provider: &str) -> bool {
     matches!(
@@ -241,11 +241,9 @@ async fn delete_config(db: &AppDb, vault: &AppVault, id: String) -> CommandRespo
         _ => {}
     }
     let secret_name = ai_secret_name(&id);
-    let legacy_secret_name = legacy_ai_secret_name(&id);
     let result = db.with_conn(|conn| {
         let deleted = ielts_db::delete_ai_config(conn, &id)?;
         ielts_db::delete_secret_ref(conn, &secret_name)?;
-        ielts_db::delete_secret_ref(conn, &legacy_secret_name)?;
         Ok(deleted)
     });
     let result = match result {
@@ -261,14 +259,12 @@ async fn delete_config(db: &AppDb, vault: &AppVault, id: String) -> CommandRespo
                 // fatal — the canonical rows are already committed, and failing
                 // the command here would tell the user the delete did not
                 // happen when it did.
-                for name in [&secret_name, &legacy_secret_name] {
-                    if let Err(error) = vault.0.delete_secret(name) {
-                        tracing::warn!(
-                            secret_name = %name,
-                            error = %error,
-                            "failed to remove credential from the OS store after                              deleting its AI config; it may remain on this device"
-                        );
-                    }
+                if let Err(error) = vault.0.delete_secret(&secret_name) {
+                    tracing::warn!(
+                        secret_name = %secret_name,
+                        error = %error,
+                        "failed to remove credential from the OS store after deleting its AI config; it may remain on this device"
+                    );
                 }
                 deleted
             }),

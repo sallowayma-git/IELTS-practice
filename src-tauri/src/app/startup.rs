@@ -5,7 +5,7 @@
 use tauri::Manager;
 
 use super::state::{AppDb, AppPaths};
-use crate::{commands, jiufen};
+use crate::commands;
 
 /// Before the Tauri builder: recover abandoned leases and agent threads.
 pub(crate) fn pre_setup_writes(db: &AppDb) {
@@ -47,9 +47,6 @@ pub(crate) fn setup_writes(
     paths: &AppPaths,
     db: &AppDb,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if let Err(error) = jiufen::practice::migrate_local_records(db) {
-        tracing::error!(%error, "jiufen local record migration failed");
-    }
     // Bundled packs, or a newer signed content pack installed by OTA.
     commands::ota::seed_content_at_startup(app, paths, db)?;
     seed_listening_pack(&app.path().resource_dir()?.join("listening"), db);

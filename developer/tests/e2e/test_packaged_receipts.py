@@ -15,30 +15,12 @@ from unittest.mock import patch
 
 import packaged_tauri_flow as flow
 
-QUESTION_KINDS_FIXTURE = (
-    flow.ROOT / "developer/tests/fixtures/weekly-snapshot/0031_practice_assets_question_kinds.sql"
-)
-
-
-def migration_version(path: Path) -> int:
-    return int(path.name.split("_", 1)[0])
-
-
-def add_snapshot_question_kinds(schema: sqlite3.Connection) -> None:
-    """Mirror crates/ielts-db/src/migrate/snapshot.rs::add_question_kinds."""
-    columns = {row[1] for row in schema.execute("PRAGMA table_info(practice_assets)")}
-    if "question_kinds_json" not in columns:
-        schema.executescript(QUESTION_KINDS_FIXTURE.read_text(encoding="utf-8"))
+BASELINE = flow.ROOT / "crates/ielts-db/migrations/0001_baseline.sql"
 
 
 def replay_migrations(schema: sqlite3.Connection) -> None:
-    """Replay the SQL files in the order crates/ielts-db/src/migrate/mod.rs applies them."""
-    for migration in sorted((flow.ROOT / "crates/ielts-db/migrations").glob("*.sql")):
-        # run_in_transaction adds the snapshot column inside the version-34
-        # step, before 0034's SQL, so later migrations can read it.
-        if migration_version(migration) == 34:
-            add_snapshot_question_kinds(schema)
-        schema.executescript(migration.read_text(encoding="utf-8"))
+    """Apply the baseline schema that crates/ielts-db/src/migrate/mod.rs registers as version 1."""
+    schema.executescript(BASELINE.read_text(encoding="utf-8"))
 
 
 class PackagedReceiptTests(unittest.TestCase):
@@ -366,7 +348,6 @@ class PackagedReceiptTests(unittest.TestCase):
         for statement, message in (
             ("INSERT INTO dream_runs(id,journal_id,user_id,status,created_at,updated_at) VALUES('dream','journal','local','completed','now','now')", "dream_runs"),
             ("INSERT INTO agent_runs(id,provider_id,model,status,result_json,created_at,updated_at) VALUES('audit','deterministic','daily-dream-v1','completed','{}','now','now')", "model audit"),
-            ("INSERT INTO background_jobs(id,job_kind,scheduled_at,dedupe_key,created_at,updated_at) VALUES('legacy','daily_dream','now','daily_dream:local:2026-09-30','now','now')", "daily_dream job"),
         ):
             with self.subTest(message=message):
                 self.setUp()

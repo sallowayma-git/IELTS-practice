@@ -823,50 +823,6 @@ fn parse_question_kinds(raw: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Classify and store `question_kinds_json` for every reading asset migrated
-/// in from before this column existed. Payloads are re-read from disk (the
-/// SQL migration itself cannot do this); a missing or unparsable payload
-/// (e.g. a pdf-only asset) is left as `[]` rather than failing the migration.
-/// Idempotent and cheap once applied: a single COUNT when there is nothing
-/// left to backfill.
-pub fn backfill_question_kinds(conn: &mut Connection) -> DbResult<()> {
-    let tx = conn.transaction()?;
-    backfill_question_kinds_in_transaction(&tx)?;
-    tx.commit()?;
-    Ok(())
-}
-
-pub(crate) fn backfill_question_kinds_in_transaction(conn: &Connection) -> DbResult<()> {
-    let pending: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM practice_assets WHERE activity = 'reading' AND question_kinds_json IS NULL",
-        [],
-        |row| row.get(0),
-    )?;
-    if pending == 0 {
-        return Ok(());
-    }
-    let mut rows: Vec<(String, Option<String>)> = Vec::new();
-    {
-        let mut stmt = conn.prepare(
-            "SELECT id, content_ref FROM practice_assets WHERE activity = 'reading' AND question_kinds_json IS NULL",
-        )?;
-        let mapped = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        for r in mapped {
-            rows.push(r?);
-        }
-    }
-    for (id, content_ref) in rows {
-        let kinds = content_ref
-            .as_deref()
-            .and_then(|path| fs::read_to_string(path).ok())
-            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-            .map(|payload| crate::reading::question_kinds::classify_question_kinds(&payload))
-            .unwrap_or_default();
-        set_question_kinds(conn, &id, &kinds)?;
-    }
-    Ok(())
-}
-
 fn json_meta(exam_id: &str, payload: &Value) -> Value {
     json!({
         "questionCount": payload.get("questionCount").cloned().unwrap_or(Value::Null),

@@ -60,7 +60,6 @@
 | package version | `0.0.1-beta` |
 | productName | `IELTS Practice` |
 | In-repo release binary | not required for Phase 0; source + schema locked at baseline commit |
-| SQLite schema | `electron/db/schema.sql` inventoried under `tests/fixtures/legacy-data/sqlite-samples/schema-snapshot.json` |
 
 ## 4. Known product defects carried into rewrite (from task book P0/P1)
 
@@ -96,7 +95,6 @@ Until then, rewrite work must treat the 14 static failures as **known environmen
 | UX IDs mapped to tests | `docs/rewrite/ux-contract.md` |
 | Representative reading assets ≥10 | `tests/fixtures/reading/representative-assets.json` (12) |
 | Writing normal/degraded/failed fixtures | `tests/fixtures/writing/*` |
-| Legacy migration samples | `tests/fixtures/legacy-data/**` |
 | Visual baseline contract | `tests/visual/baseline/README.md` (PNG capture blocked by Playwright) |
 | Full build/test run recorded | this report + static-ci-report copy |
 | Known failures not counted as rewrite regressions | §2 and §4 |

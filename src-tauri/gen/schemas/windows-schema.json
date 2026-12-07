@@ -2019,12 +2019,6 @@
           "markdownDescription": "Enables the vocab_upsert command without any pre-configured scope."
         },
         {
-          "description": "Enables the weekly_history_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-weekly-history-list",
-          "markdownDescription": "Enables the weekly_history_list command without any pre-configured scope."
-        },
-        {
           "description": "Enables the weekly_report_current command without any pre-configured scope.",
           "type": "string",
           "const": "allow-weekly-report-current",
@@ -3619,12 +3613,6 @@
           "type": "string",
           "const": "deny-vocab-upsert",
           "markdownDescription": "Denies the vocab_upsert command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the weekly_history_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-weekly-history-list",
-          "markdownDescription": "Denies the weekly_history_list command without any pre-configured scope."
         },
         {
           "description": "Denies the weekly_report_current command without any pre-configured scope.",

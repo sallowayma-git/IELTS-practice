@@ -2,10 +2,7 @@ import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { upsertAnnotation, listAnnotations, deleteAnnotation } from '@/api/enrichment-repository.js'
 
-const NOTES_STORAGE_PREFIX = 'practice_reading_notes_'
 const SUITE_AUTO_ADVANCE_STORAGE_KEY = 'suite_auto_advance_after_submit'
-const LEGACY_KEYS = ['reading_font_size', 'reading_theme_mode']
-
 type AssetLike = { id?: string | null } | null | undefined
 
 type ReadingUiPreferencesOptions = {
@@ -13,26 +10,8 @@ type ReadingUiPreferencesOptions = {
   persistenceEnabled?: () => boolean
 }
 
-function peekLocal(key: string): string | null {
-  try {
-    return window.localStorage?.getItem(key) ?? null
-  } catch {
-    return null
-  }
-}
-
-function removeLocal(key: string) {
-  try {
-    window.localStorage?.removeItem(key)
-  } catch {
-    // A failed cleanup is safe: the canonical value already exists and a
-    // later migration pass can retry removing the legacy source.
-  }
-}
-
 /**
  * Reading chrome preferences — Tauri SQLite settings only.
- * One-shot migrates leftover localStorage keys into frontend-preferences.
  */
 export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
   const preferences = useTauriPreferences()
@@ -50,27 +29,9 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
   let noteAnnotationId: string | null = null
   let floatingPanelReturnFocus: HTMLElement | null = null
 
-  function notesKey(assetId: string) {
-    return `${NOTES_STORAGE_PREFIX}${assetId}`
-  }
-
-  async function migrateLocalIfMissing(key: string): Promise<string> {
-    const current = preferences.get(key, '')
-    if (current) return current
-    const legacy = peekLocal(key)
-    if (legacy != null && legacy !== '') {
-      await preferences.setDurable(key, legacy)
-      removeLocal(key)
-      return legacy
-    }
-    return current
-  }
-
   async function initializeReadingPreferences() {
     await preferences.hydrateStrict()
-    // Display preferences (font, background) moved to the unified exam skin.
-    LEGACY_KEYS.forEach(removeLocal)
-    const storedSuiteFlow = await migrateLocalIfMissing(SUITE_AUTO_ADVANCE_STORAGE_KEY)
+    const storedSuiteFlow = preferences.get(SUITE_AUTO_ADVANCE_STORAGE_KEY, '')
     if (storedSuiteFlow === 'true' || storedSuiteFlow === 'false') {
       suiteAutoAdvance.value = storedSuiteFlow === 'true'
     }
@@ -175,11 +136,7 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
       suppressNotesPersist = false
       return
     }
-    const key = notesKey(String(assetId))
-    const storedPreference = String(preferences.get(key, '') || '')
-    const storedLocal = String(peekLocal(key) || '')
-    const stored = storedPreference || storedLocal
-    notesText.value = stored
+    notesText.value = ''
     void (async () => {
       try {
         const existing = await listAnnotations(String(assetId), null)
@@ -188,31 +145,12 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
           item.kind === 'note' && !item.attemptId
         ))
         const current = notes.at(-1) || null
-        const currentText = String(current?.noteText || '').trim()
-        const legacyText = String(stored || '').trim()
-        const mergedText = currentText && legacyText && currentText !== legacyText
-          ? `${currentText}\n\n${legacyText}`
-          : (currentText || legacyText)
         noteAnnotationId = current?.id ? String(current.id) : null
-        if (mergedText && mergedText !== currentText) {
-          const result = await upsertAnnotation({
-            id: noteAnnotationId,
-            assetId: String(assetId),
-            attemptId: null,
-            scope: 'note',
-            kind: 'note',
-            noteText: mergedText,
-            anchor: { text: 'reading-note', occurrence: 0 }
-          })
-          noteAnnotationId = result.annotation?.id || noteAnnotationId
-        }
         if (loadSequence !== notesLoadSequence) return
-        notesText.value = mergedText
-        await preferences.setDurable(key, '')
-        if (storedLocal) removeLocal(key)
+        notesText.value = String(current?.noteText || '').trim()
       } catch (error) {
         if (loadSequence !== notesLoadSequence) return
-        notesError.value = '阅读笔记加载失败，旧笔记尚未删除。'
+        notesError.value = '阅读笔记加载失败。'
         console.warn('load reading notes failed', error)
       } finally {
         if (loadSequence === notesLoadSequence) suppressNotesPersist = false
