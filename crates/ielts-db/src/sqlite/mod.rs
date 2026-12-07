@@ -85,9 +85,11 @@ pub fn open_connection(opts: &DbOpenOptions) -> DbResult<Connection> {
     conn.busy_timeout(std::time::Duration::from_millis(
         opts.busy_timeout_ms as u64,
     ))?;
-    conn.execute_batch(
-        "PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000;",
-    )?;
+    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    // Performance hints only. cache_size reads the schema, so on a damaged
+    // file it fails; opening must still succeed so the integrity check can
+    // fall back to read-only.
+    let _ = conn.execute_batch("PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000;");
     if !opts.read_only {
         conn.execute_batch("PRAGMA secure_delete = FAST;")?;
     }
