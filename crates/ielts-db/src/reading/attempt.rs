@@ -3,7 +3,6 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use uuid::Uuid;
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::{
@@ -869,10 +868,6 @@ pub fn patch_reading_answer(
     )?;
     tx.commit()?;
     Ok(())
-}
-
-pub fn new_attempt_id() -> String {
-    format!("reading-{}", Uuid::new_v4())
 }
 
 #[allow(dead_code)]

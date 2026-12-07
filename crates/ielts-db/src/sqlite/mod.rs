@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use rusqlite::{Connection, OpenFlags};
 use thiserror::Error;
@@ -106,10 +106,3 @@ pub fn checkpoint_wal(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
-pub fn backup_file(src: &Path, dest: &Path) -> DbResult<()> {
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::copy(src, dest)?;
-    Ok(())
-}

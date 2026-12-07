@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use ielts_domain::dto::AttemptAnnotationDto;
 
 use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
@@ -294,19 +293,6 @@ pub fn revalidate_annotations(
         }
     }
     Ok(list)
-}
-
-pub fn annotation_to_dto(ann: &AnnotationRecord) -> AttemptAnnotationDto {
-    AttemptAnnotationDto {
-        id: ann.id.clone(),
-        attempt_id: ann.attempt_id.clone(),
-        asset_id: ann.asset_id.clone(),
-        scope: ann.scope.clone(),
-        question_id: ann.question_id.clone(),
-        kind: ann.kind.clone(),
-        anchor: serde_json::to_value(&ann.anchor).unwrap_or(json!({})),
-        note_text: ann.note_text.clone(),
-    }
 }
 
 fn normalize_scope(raw: &str) -> String {

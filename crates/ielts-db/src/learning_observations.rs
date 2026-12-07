@@ -21,28 +21,6 @@ const SHORT_REPEAT_GAP_HOURS: f64 = 24.0;
 const PROJECTION_SUCCESS_RETENTION: i64 = 20;
 const PROJECTION_ERROR_RETENTION: i64 = 5;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LearnerObservation {
-    pub id: String,
-    pub user_id: String,
-    pub observation_type: String,
-    pub namespace: String,
-    pub scope_kind: String,
-    pub scope_key: String,
-    pub polarity: Option<String>,
-    pub value_num: Option<f64>,
-    pub value_text: Option<String>,
-    pub payload: Value,
-    pub confidence: f64,
-    pub evidence_strength: f64,
-    pub observed_at: String,
-    pub projector_key: String,
-    pub projector_version: i64,
-    pub source_fingerprint: String,
-    pub evidence: Vec<ObservationEvidence>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ObservationEvidence {
