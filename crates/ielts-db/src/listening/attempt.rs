@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
-use ielts_domain::dto::{AttemptAnswer, AttemptRecord, PracticeAssetV2, PracticeAssetV2Payload};
+use ielts_domain::dto::{AttemptAnswer, AttemptRecord, PracticeAssetV2Payload};
 
 use crate::attempts::upsert_attempt;
 use crate::attempts::persist_completed_attempt;
@@ -18,8 +18,8 @@ use crate::listening::assets::{load_listening_asset, load_listening_payload};
 use crate::listening::question_kinds::load_kinds;
 use crate::reading::assets::load_answer_key;
 use crate::reading::attempt::{
-    answers_to_vec, progress_by_question, value_to_map, ReadingDraftCommand,
-    ReadingQuestionProgress, ReadingSubmitCommand,
+    answers_to_vec, check_indexed_asset, is_jiufen_asset, progress_by_question, value_to_map,
+    ReadingDraftCommand, ReadingQuestionProgress, ReadingSubmitCommand,
 };
 use crate::reading::scoring::{compare_answer, normalize_question_id, question_weight};
 use crate::sqlite::{DbError, DbResult};
@@ -87,7 +87,12 @@ fn save_listening_draft_in_transaction(
     // Index-only validation: the payload is opened only to check a resume
     // position. Submit loads it and checks the answer key.
     let asset = load_listening_asset(conn, &cmd.asset_id)?;
-    check_indexed_listening_asset(&asset, cmd.asset_revision, cmd.asset_fingerprint.as_deref())?;
+    check_indexed_asset(
+        &asset,
+        Activity::Listening,
+        cmd.asset_revision,
+        cmd.asset_fingerprint.as_deref(),
+    )?;
     let now_ms = chrono::Utc::now().timestamp_millis();
     let now = chrono::DateTime::from_timestamp_millis(now_ms)
         .unwrap_or_else(chrono::Utc::now)
@@ -388,30 +393,6 @@ fn question_order(payload: &Value) -> DbResult<Vec<String>> {
     Ok(order)
 }
 
-fn check_indexed_listening_asset(
-    asset: &PracticeAssetV2,
-    expected_revision: Option<u32>,
-    expected_fingerprint: Option<&str>,
-) -> DbResult<()> {
-    let asset_id = &asset.id;
-    if asset.pdf_only || asset.content_ref.as_deref().is_none_or(|r| r.trim().is_empty()) {
-        return Err(DbError::Validation(format!(
-            "listening asset is not answerable: {asset_id}"
-        )));
-    }
-    if expected_revision.is_some_and(|revision| revision != asset.schema_version) {
-        return Err(DbError::Validation(format!(
-            "listening asset revision mismatch: {asset_id}"
-        )));
-    }
-    if expected_fingerprint.is_some_and(|fingerprint| fingerprint.trim() != asset.fingerprint) {
-        return Err(DbError::Validation(format!(
-            "listening asset fingerprint mismatch: {asset_id}"
-        )));
-    }
-    Ok(())
-}
-
 fn load_answerable_listening_asset(
     conn: &Connection,
     asset_id: &str,
@@ -419,10 +400,13 @@ fn load_answerable_listening_asset(
     expected_fingerprint: Option<&str>,
 ) -> DbResult<PracticeAssetV2Payload> {
     let loaded = load_listening_payload(conn, asset_id)?;
-    check_indexed_listening_asset(&loaded.asset, expected_revision, expected_fingerprint)?;
-    if load_answer_key(&loaded.payload).is_empty()
-        && !(loaded.asset.id.starts_with("jiufen-native-") && loaded.asset.metadata.as_ref().and_then(|m| m["jiufenOwner"].as_str()).is_some())
-    {
+    check_indexed_asset(
+        &loaded.asset,
+        Activity::Listening,
+        expected_revision,
+        expected_fingerprint,
+    )?;
+    if load_answer_key(&loaded.payload).is_empty() && !is_jiufen_asset(&loaded.asset) {
         return Err(DbError::Validation(format!(
             "listening asset is not answerable: {asset_id}"
         )));

@@ -15,7 +15,7 @@ use ielts_domain::dto::{
 
 use crate::migrate::{current_version, latest_version};
 use crate::safety::with_delete_gate;
-use crate::settings::{list_secret_refs, list_settings};
+use crate::settings::{list_secret_refs, list_settings, NS_AI, NS_AI_SUB, NS_SECRET_REFS};
 use crate::sqlite::{DbError, DbResult};
 
 /// The only backup format this build reads and writes. Attempts are carried
@@ -251,6 +251,7 @@ pub fn import_backup(
     let tx = conn.unchecked_transaction()?;
     match restore_snapshot(&tx, package) {
         Ok(()) => {
+            // Report the package payload, including rows skipped for local settings.
             report.attempt_imported = package.manifest.attempt_count;
             report.settings_imported = package.manifest.settings_count;
             report.secret_refs_imported = package.manifest.secret_ref_count;
@@ -433,18 +434,21 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // and it is an explicit user action (Settings -> restore).
     with_delete_gate(tx, || {
         for table in CANONICAL_TABLES.iter().rev() {
-            let keep_local = if *table == "settings" {
-                " WHERE namespace != 'backup'"
+            if *table == "settings" {
+                clear_restored_settings(tx)?;
             } else {
-                ""
-            };
-            tx.execute(&format!("DELETE FROM {}{keep_local}", quote_identifier(table)), [])?;
+                tx.execute(&format!("DELETE FROM {}", quote_identifier(table)), [])?;
+            }
         }
         Ok(())
     })?;
     for table_name in CANONICAL_TABLES {
         // table_map guarantees every canonical table is present.
         let table = tables[table_name];
+        if *table_name == "settings" {
+            restore_settings(tx, table)?;
+            continue;
+        }
         let columns = table
             .columns
             .iter()
@@ -460,31 +464,31 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             quote_identifier(table_name)
         );
         let mut stmt = tx.prepare(&sql)?;
-        let namespace_index = (table_name == &"settings")
-            .then(|| table.columns.iter().position(|column| column == "namespace"))
-            .flatten();
         for row in &table.rows {
-            let is_local = namespace_index.is_some_and(|index| {
-                matches!(&row[index], BackupSqlValue::Text(ns) if ns == LOCAL_ONLY_NAMESPACE)
-            });
-            if is_local {
-                continue;
-            }
             let values = row.iter().map(sql_value).collect::<Vec<_>>();
             stmt.execute(params_from_iter(values))?;
         }
     }
-    // Secret references are deliberately outside the raw settings snapshot.
-    // Preserve their timestamps while never asking the keychain for values.
+    // References are stored separately in the package. A local refId can still
+    // resolve to the current key even when a backup has an older one for that name.
+    let local_ref_ids: HashSet<_> = list_secret_refs(tx)?
+        .into_iter()
+        .map(|reference| reference.ref_id)
+        .collect();
     for secret in &package.secret_refs {
+        // A refId already present on this device must not acquire another name.
+        if local_ref_ids.contains(&secret.ref_id) {
+            continue;
+        }
         let value_json = serde_json::to_string(&serde_json::json!({
             "refId": secret.ref_id,
             "name": secret.name,
         }))
         .map_err(|error| DbError::Message(error.to_string()))?;
         tx.execute(
-            "INSERT INTO settings(namespace, key, value_json, updated_at) VALUES ('secret_refs', ?1, ?2, ?3)",
-            params![secret.name, value_json, secret.updated_at],
+            "INSERT INTO settings(namespace, key, value_json, updated_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(namespace, key) DO NOTHING",
+            params![NS_SECRET_REFS, secret.name, value_json, secret.updated_at],
         )?;
     }
     // Rebuild the derived learning-observation projection before validating.
@@ -493,6 +497,86 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // still open -- after commit would be too late for the deferred check below.
     crate::learning_observations::learning_observations_rebuild_in_transaction(tx)?;
     assert_no_foreign_key_violations(tx)?;
+    Ok(())
+}
+
+fn clear_restored_settings(tx: &Transaction<'_>) -> DbResult<()> {
+    // Keep settings tied to local credentials. An API key and the config that
+    // supplies its endpoint and protocol must survive together.
+    // The default selection and its runtime mirror still follow the backup.
+    tx.execute(
+        "DELETE FROM settings
+         WHERE namespace NOT IN (?1, ?2)
+           AND NOT (namespace = ?3 AND substr(key, 1, 8) = 'account:')
+           AND NOT EXISTS (
+               SELECT 1 FROM settings AS local_ref
+               WHERE settings.namespace = ?4 AND substr(settings.key, 1, 7) = 'config:'
+                 AND (json_type(settings.value_json, '$.credential') IS NULL
+                     OR json_extract(settings.value_json, '$.credential.kind') = 'api_key')
+                 AND local_ref.namespace = ?2
+                 AND local_ref.key = 'ai.config.' || json_extract(settings.value_json, '$.id') || '.api_key'
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM settings AS account
+               WHERE account.namespace = ?3 AND substr(account.key, 1, 8) = 'account:'
+                 AND (
+                     (settings.namespace = ?3 AND settings.key IN (
+                         'models:' || substr(account.key, 9), 'reasoning:' || substr(account.key, 9)
+                     ))
+                     OR (settings.namespace = ?4 AND substr(settings.key, 1, 7) = 'config:'
+                         AND json_extract(settings.value_json, '$.credential.kind') = 'subscription'
+                         AND account.key = 'account:' || json_extract(settings.value_json, '$.credential.accountId')
+                         AND json_extract(account.value_json, '$.id') = json_extract(settings.value_json, '$.credential.accountId')
+                         AND json_extract(account.value_json, '$.plugin_id') = json_extract(settings.value_json, '$.credential.pluginId'))
+                 )
+           )",
+        params![LOCAL_ONLY_NAMESPACE, NS_SECRET_REFS, NS_AI_SUB, NS_AI],
+    )?;
+    Ok(())
+}
+
+fn restore_settings(tx: &Transaction<'_>, table: &BackupTable) -> DbResult<()> {
+    // Check incoming configs before adding any package credentials. Existing
+    // local bindings stay with their original configs, including orphaned refs.
+    let mut stmt = tx.prepare(
+        "INSERT INTO settings (namespace, key, value_json, updated_at)
+         SELECT ?1, ?2, ?3, ?4
+         WHERE ?1 != ?5
+           AND NOT EXISTS (
+               SELECT 1 FROM settings AS local_ref
+               WHERE ?1 = ?6 AND substr(?2, 1, 7) = 'config:'
+                 AND (json_type(?3, '$.credential') IS NULL
+                     OR json_extract(?3, '$.credential.kind') = 'api_key')
+                 AND local_ref.namespace = ?7
+                 AND local_ref.key = 'ai.config.' || json_extract(?3, '$.id') || '.api_key'
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM settings AS account
+               WHERE ?1 = ?6 AND substr(?2, 1, 7) = 'config:'
+                 AND json_extract(?3, '$.credential.kind') = 'subscription'
+                 AND account.namespace = ?8
+                 AND account.key = 'account:' || json_extract(?3, '$.credential.accountId')
+                 AND json_extract(account.value_json, '$.id') = json_extract(?3, '$.credential.accountId')
+                 AND json_extract(account.value_json, '$.plugin_id') = json_extract(?3, '$.credential.pluginId')
+           )
+         ON CONFLICT(namespace, key) DO NOTHING",
+    )?;
+    // validate_target_schema requires these columns in this order.
+    let (ai_rows, other_rows): (Vec<_>, Vec<_>) = table.rows.iter().partition(|row| {
+        matches!(&row[0], BackupSqlValue::Text(namespace) if namespace == NS_AI)
+    });
+    for row in ai_rows.into_iter().chain(other_rows) {
+        stmt.execute(params![
+            sql_value(&row[0]),
+            sql_value(&row[1]),
+            sql_value(&row[2]),
+            sql_value(&row[3]),
+            LOCAL_ONLY_NAMESPACE,
+            NS_AI,
+            NS_SECRET_REFS,
+            NS_AI_SUB,
+        ])?;
+    }
     Ok(())
 }
 
@@ -908,6 +992,7 @@ fn validate_secret_policy(package: &BackupPackage) -> DbResult<()> {
         let namespace_index = column_index(table, "namespace")?;
         let key_index = column_index(table, "key")?;
         let value_index = column_index(table, "value_json")?;
+        let mut keys = HashSet::new();
         for row in &table.rows {
             let (
                 BackupSqlValue::Text(namespace),
@@ -923,6 +1008,9 @@ fn validate_secret_policy(package: &BackupPackage) -> DbResult<()> {
                 return Err(DbError::Validation(
                     "secret references must not be duplicated in the raw settings snapshot".into(),
                 ));
+            }
+            if namespace != LOCAL_ONLY_NAMESPACE && !keys.insert((namespace, key)) {
+                return Err(DbError::Validation(format!("duplicate backup setting: {namespace}.{key}")));
             }
             let value = serde_json::from_str(value_json).map_err(|error| {
                 DbError::Validation(format!("settings JSON for {namespace}.{key}: {error}"))
@@ -955,6 +1043,7 @@ fn validate_secret_policy(package: &BackupPackage) -> DbResult<()> {
             }
         }
     }
+    let mut secret_names = HashSet::new();
     for secret in &package.secret_refs {
         if secret.name.trim().is_empty() || secret.ref_id.trim().is_empty() {
             return Err(DbError::Validation(
@@ -966,6 +1055,9 @@ fn validate_secret_policy(package: &BackupPackage) -> DbResult<()> {
                 "secret reference {} appears to contain plaintext secret material",
                 secret.name
             )));
+        }
+        if !secret_names.insert(&secret.name) {
+            return Err(DbError::Validation(format!("duplicate backup secret reference: {}", secret.name)));
         }
     }
     Ok(())
@@ -1073,8 +1165,13 @@ fn quote_identifier(identifier: &str) -> String {
 #[cfg(test)]
 mod classification_tests {
     use super::*;
-    use crate::settings::upsert_setting;
-    use ielts_domain::dto::SettingEntry;
+    use crate::settings::{
+        ai_secret_name, ai_secret_ref_for_config, get_ai_config, get_setting, list_ai_configs,
+        put_secret_ref, reconcile_default_ai_config_with_secret_availability, set_default_ai_config,
+        upsert_ai_config, upsert_setting,
+    };
+    use ielts_domain::dto::{AiConfigDto, CredentialSource, SettingEntry};
+    use serde_json::json;
 
     fn latest_schema_tables() -> Vec<String> {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -1102,9 +1199,14 @@ mod classification_tests {
         }
     }
 
-    fn db_with_mirror_setting() -> Connection {
+    fn migrated_db() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
+        conn
+    }
+
+    fn db_with_mirror_setting() -> Connection {
+        let conn = migrated_db();
         upsert_setting(&conn, "backup", "mirror_dir", &serde_json::json!("D:/mirror")).unwrap();
         conn
     }
@@ -1163,5 +1265,158 @@ mod classification_tests {
         assert!(report.ok, "{:?}", report.errors);
         let kept = list_settings(&local, Some("backup")).unwrap();
         assert_eq!(kept[0].value, serde_json::json!("D:/mirror"));
+    }
+
+    fn config(id: &str, credential: CredentialSource, base_url: &str) -> AiConfigDto {
+        AiConfigDto {
+            id: id.into(),
+            config_name: id.into(),
+            provider: "custom".into(),
+            protocol: Default::default(),
+            credential,
+            base_url: base_url.into(),
+            default_model: "test-model".into(),
+            is_default: false,
+            is_enabled: true,
+            has_secret: false,
+        }
+    }
+
+    fn subscription(account_id: &str, plugin_id: &str) -> CredentialSource {
+        CredentialSource::Subscription { account_id: account_id.into(), plugin_id: plugin_id.into() }
+    }
+
+    fn save_account(conn: &Connection, id: &str, email: &str) -> SettingEntry {
+        upsert_setting(conn, NS_AI_SUB, &format!("account:{id}"), &json!({
+            "id": id, "plugin_id": "codex", "email": email, "plan": "plus",
+            "chatgpt_account_id": id, "created_at": "2026-01-01T00:00:00Z",
+            "last_refresh": "2026-01-01T00:00:00Z", "status": "active"
+        })).unwrap()
+    }
+
+    #[test]
+    fn restore_of_package_without_credentials_keeps_local_account_and_key() {
+        let source = migrated_db();
+        upsert_setting(&source, "ui", "theme", &json!("from-package")).unwrap();
+        let package = create_backup_package(&source, "before-login").unwrap();
+        assert!(package.secret_refs.is_empty());
+
+        let target = migrated_db();
+        let account = save_account(&target, "local-account", "local@example.test");
+        let linked = config("local-config", subscription("local-account", "codex"), "https://local.test");
+        let unrelated = config("unrelated", subscription("local-account", "other"), "https://local.test");
+        let api = config("local-api", CredentialSource::ApiKey, "https://local.test");
+        for config in [&linked, &unrelated, &api] {
+            upsert_ai_config(&target, config).unwrap();
+        }
+        let reference = put_secret_ref(&target, &ai_secret_name(&api.id), "kv:local:current").unwrap();
+        upsert_setting(&target, NS_AI, "timeoutSeconds", &json!(90)).unwrap();
+
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(report.ok, "{:?}", report.errors);
+        assert_eq!(report.secret_refs_imported, 0);
+        assert_eq!(get_setting(&target, NS_AI_SUB, &account.key).unwrap(), Some(account));
+        assert_eq!(get_ai_config(&target, &linked.id).unwrap(), Some(linked));
+        assert_eq!(get_ai_config(&target, &api.id).unwrap(), Some(api.clone()));
+        assert_eq!(ai_secret_ref_for_config(&target, &api.id).unwrap(), Some(reference));
+        assert!(get_ai_config(&target, &unrelated.id).unwrap().is_none());
+        assert!(get_setting(&target, NS_AI, "timeoutSeconds").unwrap().is_none());
+        assert_eq!(get_setting(&target, "ui", "theme").unwrap().unwrap().value, json!("from-package"));
+    }
+
+    #[test]
+    fn restore_keeps_local_credential_bindings_and_restores_the_rest_of_the_package() {
+        let source = migrated_db();
+        let target = migrated_db();
+        let local_account = save_account(&target, "shared-account", "local@example.test");
+        save_account(&source, "shared-account", "from-backup@example.test");
+        let foreign_account = save_account(&source, "foreign-account", "foreign@example.test");
+        let cache_key = "models:shared-account";
+        let local_models = upsert_setting(&target, NS_AI_SUB, cache_key, &json!(["local"])).unwrap();
+        upsert_setting(&source, NS_AI_SUB, cache_key, &json!(["old"])).unwrap();
+        let linked_local = config("shared-config", subscription("shared-account", "codex"), "https://local.test");
+        let linked_incoming = config("shared-config", subscription("shared-account", "codex"), "https://old.test");
+        let borrowed_subscription = config("borrowed-subscription", subscription("shared-account", "codex"), "https://old.test");
+        let linked_foreign = config("foreign-config", subscription("foreign-account", "codex"), "https://foreign.test");
+
+        let api_incoming = config("shared-api", CredentialSource::ApiKey, "https://old.test");
+        let mut api_local = config("shared-api", CredentialSource::ApiKey, "https://local.test");
+        api_local.protocol = ielts_domain::dto::WireProtocol::OpenAiResponses;
+        let portable = config("portable", CredentialSource::ApiKey, "https://portable.test");
+        let orphan = config("orphan", CredentialSource::ApiKey, "https://old.test");
+        let alias = config("alias", CredentialSource::ApiKey, "https://old.test");
+        for config in [&linked_incoming, &borrowed_subscription, &linked_foreign, &api_incoming, &portable, &orphan, &alias] {
+            upsert_ai_config(&source, config).unwrap();
+        }
+        for config in [&linked_local, &api_local] {
+            upsert_ai_config(&target, config).unwrap();
+        }
+        let current_ref = put_secret_ref(&target, &ai_secret_name(&api_local.id), "kv:shared:current").unwrap();
+        let orphan_ref = put_secret_ref(&target, &ai_secret_name(&orphan.id), "kv:orphan:current").unwrap();
+        put_secret_ref(&source, &ai_secret_name(&api_incoming.id), "kv:shared:old").unwrap();
+        put_secret_ref(&source, &ai_secret_name(&alias.id), &current_ref.ref_id).unwrap();
+        let portable_ref = put_secret_ref(&source, &ai_secret_name(&portable.id), "kv:portable:backup").unwrap();
+        let incoming_default = list_ai_configs(&source).unwrap().into_iter()
+            .find(|config| config.id == portable.id).unwrap();
+        set_default_ai_config(&source, Some(&incoming_default)).unwrap();
+        let local_default = list_ai_configs(&target).unwrap().into_iter()
+            .find(|config| config.id == linked_local.id).unwrap();
+        set_default_ai_config(&target, Some(&local_default)).unwrap();
+        let mut package = create_backup_package(&source, "with-credentials").unwrap();
+        package.database.iter_mut().find(|table| table.name == "settings").unwrap().rows.reverse();
+        package.manifest.checksum_sha256 = checksum_package(&package).unwrap();
+
+        let before = create_backup_package(&target, "before").unwrap();
+        let preview = import_backup(&target, &package, true).unwrap();
+        assert!(preview.ok, "{:?}", preview.errors);
+        assert_eq!(preview.secret_refs_imported, 3);
+        let after_preview = create_backup_package(&target, "after-preview").unwrap();
+        assert_eq!(after_preview.database, before.database);
+        assert_eq!(after_preview.secret_refs, before.secret_refs);
+
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(report.ok, "{:?}", report.errors);
+        assert_eq!(report.secret_refs_imported, preview.secret_refs_imported);
+        assert_eq!(get_setting(&target, NS_AI_SUB, &local_account.key).unwrap(), Some(local_account));
+        assert_eq!(get_setting(&target, NS_AI_SUB, &foreign_account.key).unwrap(), Some(foreign_account));
+        assert_eq!(get_setting(&target, NS_AI_SUB, cache_key).unwrap(), Some(local_models));
+        assert_eq!(get_ai_config(&target, &linked_local.id).unwrap(), Some(linked_local));
+        assert!(get_ai_config(&target, &borrowed_subscription.id).unwrap().is_none());
+        assert_eq!(get_ai_config(&target, &linked_foreign.id).unwrap(), Some(linked_foreign));
+        assert_eq!(get_ai_config(&target, &api_local.id).unwrap(), Some(api_local.clone()));
+        assert_eq!(ai_secret_ref_for_config(&target, &api_local.id).unwrap(), Some(current_ref.clone()));
+        assert!(get_ai_config(&target, &orphan.id).unwrap().is_none());
+        assert_eq!(ai_secret_ref_for_config(&target, &orphan.id).unwrap(), Some(orphan_ref));
+        assert_eq!(get_ai_config(&target, &alias.id).unwrap(), Some(alias.clone()));
+        assert!(ai_secret_ref_for_config(&target, &alias.id).unwrap().is_none());
+        assert_eq!(get_ai_config(&target, &portable.id).unwrap(), Some(portable.clone()));
+        assert_eq!(ai_secret_ref_for_config(&target, &portable.id).unwrap(), Some(portable_ref.clone()));
+
+        let default = reconcile_default_ai_config_with_secret_availability(&target, |reference| {
+            reference.ref_id == current_ref.ref_id || reference.ref_id == portable_ref.ref_id
+        }).unwrap().unwrap();
+        assert_eq!(default.id, portable.id);
+    }
+
+    #[test]
+    fn restore_cannot_default_to_a_foreign_config_bound_to_a_local_subscription() {
+        let source = migrated_db();
+        let target = migrated_db();
+        save_account(&source, "shared-account", "backup@example.test");
+        save_account(&target, "shared-account", "local@example.test");
+        let borrowed = config("borrowed-default", subscription("shared-account", "codex"), "https://backup.test");
+        let local = config("local-config", subscription("shared-account", "codex"), "https://local.test");
+        upsert_ai_config(&source, &borrowed).unwrap();
+        upsert_ai_config(&target, &local).unwrap();
+        let source_default = list_ai_configs(&source).unwrap().pop().unwrap();
+        set_default_ai_config(&source, Some(&source_default)).unwrap();
+        let package = create_backup_package(&source, "with-borrowed-default").unwrap();
+
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(report.ok, "{:?}", report.errors);
+        assert!(get_ai_config(&target, &borrowed.id).unwrap().is_none());
+        let selected = reconcile_default_ai_config_with_secret_availability(&target, |_| false)
+            .unwrap().unwrap();
+        assert_eq!(selected.id, local.id);
     }
 }

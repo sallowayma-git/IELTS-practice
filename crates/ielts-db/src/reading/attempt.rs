@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::{
-    AttemptAnswer, AttemptRecord, ReadingAnalysisSignals, SingleAttemptAnalysis,
+    AttemptAnswer, AttemptRecord, PracticeAssetV2, ReadingAnalysisSignals, SingleAttemptAnalysis,
 };
 
 use crate::attempts::upsert_attempt;
@@ -746,10 +746,18 @@ pub(crate) fn progress_by_question(
         .collect()
 }
 
-/// Index-only checks shared by draft and submit: activity, PDF-only, schema
-/// revision and the fingerprint the client saw.
-fn check_indexed_asset(
-    asset: &ielts_domain::dto::PracticeAssetV2,
+pub(crate) fn is_jiufen_asset(asset: &PracticeAssetV2) -> bool {
+    asset.metadata.as_ref().is_some_and(|metadata| {
+        metadata["remoteProvider"] == "jiufen"
+            && metadata["jiufenOwner"]
+                .as_str()
+                .is_some_and(|owner| !owner.trim().is_empty())
+    })
+}
+
+/// Draft and submit share the checks for activity, content source and version.
+pub(crate) fn check_indexed_asset(
+    asset: &PracticeAssetV2,
     expected_activity: Activity,
     expected_revision: Option<u32>,
     expected_fingerprint: Option<&str>,
@@ -761,7 +769,12 @@ fn check_indexed_asset(
             "asset is not a {label} asset: {asset_id}"
         )));
     }
-    if asset.pdf_only || asset.content_ref.as_deref().is_none_or(|r| r.trim().is_empty()) {
+    // Jiufen payloads use the host cache, so their index has no file path.
+    let has_file = asset
+        .content_ref
+        .as_deref()
+        .is_some_and(|path| !path.trim().is_empty());
+    if asset.pdf_only || !(has_file || is_jiufen_asset(asset)) {
         return Err(DbError::Validation(format!(
             "{label} asset is not answerable: {asset_id}"
         )));
@@ -811,9 +824,7 @@ fn load_answerable_asset(
         crate::reading::assets::load_practice_asset_payload_for_activity(conn, asset_id, expected_activity)?;
     let label = crate::reading::assets::activity_name(expected_activity);
     check_indexed_asset(&loaded.asset, expected_activity, expected_revision, expected_fingerprint)?;
-    if load_answer_key(&loaded.payload).is_empty()
-        && !(loaded.asset.id.starts_with("jiufen-native-") && loaded.asset.metadata.as_ref().and_then(|m| m["jiufenOwner"].as_str()).is_some())
-    {
+    if load_answer_key(&loaded.payload).is_empty() && !is_jiufen_asset(&loaded.asset) {
         return Err(DbError::Validation(format!(
             "{label} asset is not answerable: {asset_id}"
         )));

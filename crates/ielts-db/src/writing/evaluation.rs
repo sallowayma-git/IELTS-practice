@@ -338,6 +338,14 @@ pub fn prepare_evaluation(
 
     // Create evaluation row first, then session — transactionally related.
     let tx = conn.unchecked_transaction()?;
+    let retry_lineage = cmd
+        .retry_of
+        .as_deref()
+        .map(|retry_of| {
+            resolve_root_evaluation(&tx, &cmd.attempt_id, retry_of)
+                .map(|root| (retry_of, root))
+        })
+        .transpose()?;
 
     persist_attempt_task_type(&tx, &cmd.attempt_id, task_type)?;
 
@@ -360,8 +368,7 @@ pub fn prepare_evaluation(
         ],
     )?;
 
-    if let Some(retry_of) = &cmd.retry_of {
-        let root = resolve_root_evaluation(&tx, retry_of)?.unwrap_or_else(|| retry_of.clone());
+    if let Some((retry_of, root)) = retry_lineage {
         tx.execute(
             "INSERT INTO evaluation_lineage (evaluation_id, attempt_id, retry_of, root_evaluation_id, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -1461,15 +1468,21 @@ fn load_evaluation_result(
     }
 }
 
-fn resolve_root_evaluation(conn: &Connection, retry_of: &str) -> DbResult<Option<String>> {
-    let result: Result<Option<String>, _> = conn.query_row(
-        "SELECT root_evaluation_id FROM evaluation_lineage WHERE evaluation_id = ?1",
-        params![retry_of],
+fn resolve_root_evaluation(conn: &Connection, attempt_id: &str, retry_of: &str) -> DbResult<String> {
+    let result = conn.query_row(
+        "SELECT root.id FROM writing_evaluations parent
+         LEFT JOIN evaluation_lineage lineage ON lineage.evaluation_id = parent.id
+         JOIN writing_evaluations root ON root.id = COALESCE(lineage.root_evaluation_id, parent.id)
+             AND root.attempt_id = parent.attempt_id
+         WHERE parent.id = ?1 AND parent.attempt_id = ?2",
+        params![retry_of, attempt_id],
         |r| r.get(0),
     );
     match result {
-        Ok(v) => Ok(v.or_else(|| Some(retry_of.to_string()))),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(Some(retry_of.to_string())),
+        Ok(root) => Ok(root),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Err(DbError::Validation(
+            "retry_of must reference an evaluation with a valid lineage for the same attempt".into(),
+        )),
         Err(e) => Err(e.into()),
     }
 }

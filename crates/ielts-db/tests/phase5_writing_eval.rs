@@ -646,6 +646,56 @@ fn retry_creates_lineage() {
 }
 
 #[test]
+fn invalid_retry_of_leaves_database_unchanged_and_backup_exportable() {
+    let (_dir, conn) = open_db();
+    let essay = "The export includes all persisted evaluations. ".repeat(40);
+    for attempt_id in ["retry-target", "other-attempt"] {
+        save_writing_draft(&conn, &draft_cmd(attempt_id, &essay, attempt_id)).unwrap();
+        submit_writing_attempt(
+            &conn,
+            &SubmitAttemptCommand {
+                attempt_id: attempt_id.into(),
+                idempotency_key: attempt_id.into(),
+            },
+        )
+        .unwrap();
+    }
+    let other = prepare_evaluation(
+        &conn,
+        &StartEvaluationCommand {
+            attempt_id: "other-attempt".into(),
+            idempotency_key: "other-evaluation".into(),
+            task_type: Some("task2".into()),
+            retry_of: None,
+        },
+        "openai-compatible",
+        "test-model",
+    )
+    .unwrap();
+    let before = ielts_db::create_backup_package(&conn, "retry-test").unwrap();
+
+    for (key, retry_of) in [
+        ("missing-parent", "missing-evaluation"),
+        ("foreign-parent", other.evaluation_id.as_str()),
+    ] {
+        let result = prepare_evaluation(
+            &conn,
+            &StartEvaluationCommand {
+                attempt_id: "retry-target".into(),
+                idempotency_key: key.into(),
+                task_type: Some("task2".into()),
+                retry_of: Some(retry_of.into()),
+            },
+            "openai-compatible",
+            "test-model",
+        );
+        let after = ielts_db::create_backup_package(&conn, "retry-test").unwrap();
+        assert!(matches!(result, Err(ielts_db::DbError::Validation(_))), "{key}");
+        assert_eq!(after.database, before.database, "{key}");
+    }
+}
+
+#[test]
 fn recover_marks_running_sessions_interrupted() {
     let (_dir, conn) = open_db();
     let essay = "Crash recovery test content. ".repeat(30);
