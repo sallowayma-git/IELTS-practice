@@ -32,7 +32,6 @@
     "src/modules/practice-reading/useReadingHistory.ts",
     "src/modules/practice-reading/useReadingInteractions.ts",
     "src/modules/practice-reading/useReadingLibrary.ts",
-    "src/modules/practice-reading/useReadingSuite.ts",
     "src/modules/practice-reading/useReadingTimer.ts",
     "src/modules/practice-reading/useReadingUiPreferences.ts"
   ],
