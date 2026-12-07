@@ -84,8 +84,8 @@ fn seed_complete_user_state(conn: &Connection) {
         );
 
         INSERT INTO writing_drafts (
-          attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
-        ) VALUES ('w1', 'Essay body', 'Discuss both views', 'task2', 2, 'draft-key-1', '2026-01-02T00:39:00Z');
+          attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
+        ) VALUES ('w1', 'Essay body', 'Discuss both views', 2, 'draft-key-1', '2026-01-02T00:39:00Z');
 
         INSERT INTO attempt_idempotency (
           scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at
@@ -183,11 +183,10 @@ fn seed_complete_user_state(conn: &Connection) {
 
         INSERT INTO memory_candidate_batches (
           id, request_id, user_id, schema_version, source_class,
-          observation_projector_key, observation_projector_version, payload_hash,
-          proposal_count, status, run_id, created_at, updated_at
+          payload_hash, status, run_id, created_at, updated_at
         ) VALUES (
           'mcbat-fixture-1', 'request-fixture-1', 'local', 1, 'inferred',
-          'learning-observations-v1', 2, 'batch-hash-1', 1, 'accepted',
+          'batch-hash-1', 'accepted',
           'agent-run-1', '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z'
         );
 

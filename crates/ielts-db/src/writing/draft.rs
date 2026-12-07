@@ -8,7 +8,7 @@ use ielts_domain::dto::{
 };
 use uuid::Uuid;
 
-use crate::attempts::{parse_writing_task_type, upsert_attempt, writing_task_type_str};
+use crate::attempts::{parse_writing_task_type, upsert_attempt};
 use crate::sqlite::{DbError, DbResult};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -89,12 +89,11 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
 
     tx.execute(
         "INSERT INTO writing_drafts (
-            attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT(attempt_id) DO UPDATE SET
             content_text = excluded.content_text,
             prompt_snapshot = excluded.prompt_snapshot,
-            task_type = excluded.task_type,
             word_count = excluded.word_count,
             idempotency_key = excluded.idempotency_key,
             updated_at = excluded.updated_at",
@@ -102,7 +101,6 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
             cmd.attempt_id,
             content,
             cmd.prompt_snapshot,
-            writing_task_type_str(task_type),
             word_count as i64,
             cmd.idempotency_key,
             now,
@@ -242,13 +240,12 @@ pub fn clone_writing_draft(
     upsert_attempt(&tx, &attempt)?;
     tx.execute(
         "INSERT INTO writing_drafts (
-            attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             attempt_id,
             source_draft.content_text,
             source_draft.prompt_snapshot,
-            writing_task_type_str(task_type),
             source_draft.word_count as i64,
             cmd.idempotency_key,
             now,

@@ -294,19 +294,15 @@ pub fn persist_memory_candidate_batch(
     let batch_status = batch_status(input);
     tx.execute(
         "INSERT INTO memory_candidate_batches (
-           id,request_id,user_id,schema_version,source_class,observation_projector_key,
-           observation_projector_version,payload_hash,proposal_count,status,run_id,created_at,updated_at
-         ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?12)",
+           id,request_id,user_id,schema_version,source_class,payload_hash,status,run_id,created_at,updated_at
+         ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?9)",
         params![
             batch_id,
             input.request_id,
             input.user_id,
             input.batch.schema_version,
             input.source_class.as_str(),
-            input.snapshot.projector_key,
-            input.snapshot.projector_version,
             payload_hash,
-            input.batch.proposals.len() as i64,
             batch_status,
             input.run_id,
             now,

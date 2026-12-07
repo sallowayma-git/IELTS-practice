@@ -1146,9 +1146,8 @@ fn insert_skill_schedules(conn: &Connection, schedules: &[ScheduleRecord]) -> Db
         conn.execute(
             "INSERT INTO skill_review_schedule
              (user_id, skill_key, due_at, priority, priority_band, preferred_probe,
-              avoid_asset_ids_json, reason_codes_json, supporting_observation_ids_json,
-              last_scheduled_at, source_model_version, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+              avoid_asset_ids_json, reason_codes_json, supporting_observation_ids_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 schedule.user_id,
                 need.skill_key,
@@ -1159,9 +1158,6 @@ fn insert_skill_schedules(conn: &Connection, schedules: &[ScheduleRecord]) -> Db
                 serde_json::to_string(&need.avoid_asset_ids).map_err(json_error)?,
                 serde_json::to_string(&need.reason_codes).map_err(json_error)?,
                 serde_json::to_string(&need.supporting_observation_ids).map_err(json_error)?,
-                need.due_at,
-                LEARNER_STATE_MODEL_VERSION,
-                need.due_at,
             ],
         )?;
     }

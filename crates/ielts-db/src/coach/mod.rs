@@ -177,7 +177,7 @@ fn validate_thread_scope(thread: CoachThread, cmd: &EnsureCoachThreadCommand) ->
 pub fn get_thread(conn: &Connection, id: &str) -> DbResult<CoachThread> {
     conn.query_row(
         "SELECT id, attempt_id, asset_id, status, created_at, updated_at,
-                COALESCE(kind, 'chat'), last_error_json
+                kind, last_error_json
          FROM coach_threads WHERE id = ?1",
         params![id],
         |r| {
@@ -203,7 +203,7 @@ fn find_thread_for_attempt(
     kind: &str,
 ) -> DbResult<Option<CoachThread>> {
     let mut stmt = conn.prepare(
-        "SELECT id FROM coach_threads WHERE attempt_id = ?1 AND COALESCE(kind,'chat') = ?2 AND status IN ('active', 'degraded')
+        "SELECT id FROM coach_threads WHERE attempt_id = ?1 AND kind = ?2 AND status IN ('active', 'degraded')
          ORDER BY updated_at DESC, created_at DESC, id DESC LIMIT 1",
     )?;
     let mut rows = stmt.query(params![attempt_id, kind])?;
