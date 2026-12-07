@@ -1,3 +1,5 @@
+import { isErrorKind } from '../modules/writing/errorKinds.js'
+
 function hasOwnKeys(value) {
   return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0
 }
@@ -97,19 +99,15 @@ function normalizeSentenceError(value) {
   const reason = normalizeText(value.reason)
   const correction = normalizeText(value.correction)
 
-  if (!type || !word || !reason || !correction) return null
-  if (start === null || end === null || start < 0 || end < start) return null
+  if (!type && !word && !reason && !correction) return null
+  const hasRange = start !== null && end !== null && start >= 0 && end > start
 
   return {
     type,
     word,
     reason,
     correction,
-    range: {
-      start,
-      end,
-      unit: 'utf16'
-    }
+    range: hasRange ? { start, end, unit: 'utf16' } : null
   }
 }
 
@@ -133,9 +131,9 @@ export function normalizeSentences(value) {
       if (errors.length === 0) {
         const kind = pickText(item.kind, item.type)
         const correction = pickText(item.correction, item.corrected)
-        if (kind && correction) {
+        if (kind || correction) {
           errors.push({
-            type: kind,
+            type: kind || 'other',
             word: original.trim(),
             reason: kind,
             correction,
@@ -162,6 +160,95 @@ export function normalizeSentences(value) {
       return normalized
     })
     .filter(Boolean)
+}
+
+const legacyKinds = new Map([
+  ['grammar', 'sentence_structure'],
+  ['coherence', 'linking']
+])
+// The existing ResultPage builds its view from the adapted payload without
+// passing the essay again. Keep its verified annotations on that object only.
+const historyAnnotations = new WeakMap()
+
+function isUtf16Boundary(text, index) {
+  const before = text.charCodeAt(index - 1)
+  const after = text.charCodeAt(index)
+  return !(before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff)
+}
+
+function normalizeLegacyAnnotations(sentences, essay) {
+  const occurrences = new Map()
+  const annotations = []
+  for (const record of normalizeSentences(sentences)) {
+    const original = record.original.trim()
+    const start = essay.indexOf(original, occurrences.get(original) ?? 0)
+    if (start < 0) continue
+    const end = start + original.length
+    occurrences.set(original, end)
+    if (!isUtf16Boundary(essay, start) || !isUtf16Boundary(essay, end)) continue
+    const leadingWhitespace = record.original.length - record.original.trimStart().length
+    for (const error of record.errors) {
+      if (error.type.toLowerCase() === 'observation') continue
+      const relativeStart = error.range ? error.range.start - leadingWhitespace : -1
+      const relativeEnd = error.range ? error.range.end - leadingWhitespace : -1
+      const spanMatches = relativeStart >= 0 && relativeEnd <= original.length &&
+        original.slice(relativeStart, relativeEnd) === error.word &&
+        isUtf16Boundary(original, relativeStart) && isUtf16Boundary(original, relativeEnd)
+      const kind = legacyKinds.get(error.type) ?? (isErrorKind(error.type) ? error.type : 'other')
+      annotations.push({
+        id: annotations.length + 1,
+        quote: spanMatches ? error.word : original,
+        start: spanMatches ? start + relativeStart : start,
+        end: spanMatches ? start + relativeEnd : end,
+        kind,
+        polarity: 'issue',
+        severity: 'error',
+        fix: error.correction,
+        note: error.reason
+      })
+    }
+  }
+  return annotations
+}
+
+export function normalizeAnnotations(annotations, essay, legacySentences = []) {
+  if (typeof essay !== 'string') return []
+  if (!Array.isArray(annotations)) return normalizeLegacyAnnotations(legacySentences, essay)
+  return annotations.filter((annotation) => {
+    if (!annotation || !['issue', 'good'].includes(annotation.polarity) || !isErrorKind(annotation.kind)) return false
+    const { start, end, quote } = annotation
+    return typeof quote === 'string' && Number.isInteger(start) && Number.isInteger(end) &&
+      start >= 0 && start < end && end <= essay.length && isUtf16Boundary(essay, start) &&
+      isUtf16Boundary(essay, end) && essay.slice(start, end) === quote
+  })
+}
+
+// Until the annotation view lands, show canonical issues in the existing
+// correction list. Each entry displays the already verified original quote.
+function annotationSentences(annotations) {
+  if (!Array.isArray(annotations)) return []
+
+  return annotations.flatMap((annotation, index) => {
+    const quote = annotation?.quote
+    const { start, end } = normalizeMap(annotation)
+    if (annotation?.polarity !== 'issue' || typeof quote !== 'string' || !quote
+        || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end - start !== quote.length) {
+      return []
+    }
+    const correction = pickText(annotation.fix)
+    return [{
+      index,
+      original: quote,
+      corrected: correction,
+      errors: [{
+        type: pickText(annotation.kind) || 'other',
+        word: quote,
+        reason: pickText(annotation.note),
+        correction,
+        range: { start: 0, end: end - start, unit: 'utf16' }
+      }]
+    }]
+  })
 }
 
 function coerceScore(value) {
@@ -244,25 +331,27 @@ function extractEvaluationPayload(payload) {
   if (!hasOwnKeys(parsed)) return {}
 
   // WritingEvaluationRecord wraps V4 under `result`
-  const nestedResult = parsed.result || parsed.result_json
-  if (nestedResult && typeof nestedResult === 'object' && !Array.isArray(nestedResult)) {
-    return normalizeMap(nestedResult)
+  for (const nested of [parsed.result, parsed.result_json]) {
+    const result = parseEvaluationPayload(nested)
+    if (hasOwnKeys(result)) return result
   }
   return parsed
 }
 
-function isV4Evaluation(parsed) {
+function evaluationContractVersion(parsed) {
   const schema = parsed.schemaVersion ?? parsed.schema_version ?? parsed.contract_version
-  if (schema === 4 || schema === '4' || schema === 'v4') return true
+  if ([5, '5', 'v5'].includes(schema)) return 'v5'
+  if ([4, '4', 'v4'].includes(schema)) return 'v4'
   const score = normalizeMap(parsed.score)
-  if (score.taskResponse != null || score.task_response != null) return true
+  if (score.taskResponse != null || score.task_response != null) return 'v4'
   if (score.overall != null && (score.coherence != null || score.lexical != null || score.grammar != null)) {
-    return true
+    return 'v4'
   }
   const feedback = parsed.feedback
-  return !!(feedback && typeof feedback === 'object' && !Array.isArray(feedback) && (
+  const hasCanonicalFeedback = feedback && typeof feedback === 'object' && !Array.isArray(feedback) && (
     feedback.overall != null || Array.isArray(feedback.sentences) || Array.isArray(feedback.plan)
-  ))
+  )
+  return hasCanonicalFeedback ? 'v4' : 'legacy'
 }
 
 function countWords(text) {
@@ -310,25 +399,27 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
     || review.review_blocks
     || review.paragraph_reviews
   )
-  const hasDegradation = hasOwnKeys(degradation)
-    || String(parsed.status || '').toLowerCase() === 'degraded'
+  const lexicalOnly = Array.isArray(degradation.missing) && degradation.missing.length > 0
+    && degradation.missing.every((part) => part === 'lexical')
+  const hasReviewDegradation = !lexicalOnly && (hasOwnKeys(degradation)
+    || String(parsed.status || '').toLowerCase() === 'degraded')
   const reviewDegraded = pickBoolean(
     overrides.review_degraded,
     parsed.review_degraded,
     review.review_degraded,
     reviewStatusEnvelope.degraded,
-    hasDegradation ? true : null
+    hasReviewDegradation ? true : null
   )
   const reviewStatus = {
     ...reviewStatusEnvelope,
     status: pickText(
       reviewStatusEnvelope.status,
       review.status,
-      degradation.stage,
+      lexicalOnly ? null : degradation.stage,
       reviewDegraded ? 'degraded' : 'completed'
     ) || 'completed',
     degraded: reviewDegraded,
-    reason: pickText(reviewStatusEnvelope.reason, degradation.reason)
+    reason: pickText(reviewStatusEnvelope.reason, lexicalOnly ? null : degradation.reason)
   }
   const score = {
     total_score: pickScore(
@@ -378,19 +469,22 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
     overrides.feedback,
     parsed.overall_feedback,
     typeof parsed.feedback === 'string' ? parsed.feedback : '',
+    feedbackObject.strengths,
     feedbackObject.overall,
     review.overall_feedback
   )
 
-  const contractVersion = pickText(parsed.contract_version)
-    || (
-      isV4Evaluation(parsed)
-        || parsed.schemaVersion === 4
-        || parsed.schema_version === 4
-        ? 'v4'
-        : ''
-    )
-    || 'legacy'
+  const contractVersion = pickText(parsed.contract_version) || evaluationContractVersion(parsed)
+  const legacySentences = pickSentences(
+    overrides.sentences,
+    parsed.sentences,
+    feedbackObject.sentences,
+    parsed.sentence_errors,
+    review.sentences
+  )
+  const annotations = typeof overrides.essay === 'string'
+    ? normalizeAnnotations(feedbackObject.annotations, overrides.essay, legacySentences)
+    : historyAnnotations.get(parsed) ?? []
 
   return {
     raw: parsed,
@@ -421,18 +515,8 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
       review.improvement_plan
     ),
     review_blocks: reviewBlocks,
-    sentences: normalizeSentences(pickSentences(
-      overrides.sentences,
-      parsed.sentences,
-      feedbackObject.sentences,
-      parsed.sentence_errors,
-      review.sentences
-    )),
-    rewrite_suggestions: pickList(
-      parsed.rewrite_suggestions,
-      feedbackObject.rewrites,
-      review.rewrite_suggestions
-    ),
+    annotations,
+    sentences: annotationSentences(annotations),
     input_context: inputContext,
     review_degraded: reviewDegraded,
     review_status: reviewStatus,
@@ -453,12 +537,8 @@ export function adaptWritingHistoryDetail(detail) {
   const evaluationRaw = detail.evaluation || detail.evaluation_json || attempt.evaluation || null
   const evaluationPayload = extractEvaluationPayload(evaluationRaw)
 
-  const content = pickText(
-    attempt.contentText,
-    attempt.content_text,
-    attempt.content,
-    detail.content
-  )
+  const content = [attempt.contentText, attempt.content_text, attempt.content, detail.content]
+    .find(value => typeof value === 'string') ?? ''
   const topicText = pickText(
     attempt.promptSnapshot,
     attempt.prompt_snapshot,
@@ -479,8 +559,10 @@ export function adaptWritingHistoryDetail(detail) {
 
   const resolved = resolveEvaluationConsumption(evaluationPayload, {
     total_score: attempt.scoreValue ?? attempt.score_value ?? summary.scoreValue ?? summary.score_value,
-    topic_text: topicText
+    topic_text: topicText,
+    essay: content
   })
+  historyAnnotations.set(evaluationPayload, resolved.annotations)
 
   const normalizedTaskType = normalizeTaskType(
     attempt.taskType
@@ -529,6 +611,10 @@ export function adaptWritingHistoryDetail(detail) {
     improvement_plan: resolved.improvement_plan,
     review_blocks: resolved.review_blocks,
     sentences: resolved.sentences,
+    annotations: resolved.annotations,
+    evaluationProvider: pickText(detail.evaluationProvider, detail.evaluation_provider),
+    chartFacts: pickText(detail.chartFacts, detail.chart_facts, attempt.chartFacts),
+    chartImage: pickText(detail.chartImage, detail.chart_image),
     topic_text: topicText,
     topic_title: topicTitle,
     display_topic_title: topicTitle,
@@ -584,7 +670,7 @@ export function buildEvaluationView(payload, overrides = {}) {
     ceilings: resolved.ceilings,
     reviewBlocks: resolved.review_blocks,
     sentences: resolved.sentences,
-    rewriteSuggestions: resolved.rewrite_suggestions,
+    annotations: resolved.annotations,
     inputContext: resolved.input_context,
     reviewDegraded: resolved.review_degraded,
     reviewStatus: resolved.review_status,

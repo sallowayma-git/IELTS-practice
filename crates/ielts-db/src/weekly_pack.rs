@@ -43,6 +43,9 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
+use ielts_domain::domain::EvaluationStatus;
+use ielts_domain::dto::{AnnotationPolarity, WritingIssueKind};
+
 use crate::coach_signal_digest::{digest_notes, read_coach_notes, NoteRange, SignalDigestEntry, SignalWindows};
 use crate::cognitive_read::ensure_observations_fresh;
 use crate::learning_observations::{
@@ -97,7 +100,7 @@ enum Facet {
     Attempt,
     Miss { qtype: String, asset: String, attempt: String, qid: String },
     Redo { fixed: u32, still: u32, newly: u32 },
-    Writing { lowest: Vec<String> },
+    Writing { lowest: Vec<String>, issue_counts: WritingIssueCounts },
     Coach { kinds: BTreeMap<String, u32>, reasks: u32 },
     Review,
 }
@@ -588,7 +591,40 @@ fn redo_lines(window: &[Obs], assets: &mut AssetBook<'_>) -> Vec<WeeklyLine> {
     lines
 }
 
-fn writing_lines(window: &[Obs]) -> Vec<WeeklyLine> {
+pub(crate) type WritingIssueCounts = BTreeMap<WritingIssueKind, u32>;
+
+/// Count issues on the exact evaluation that owns the already-canonical score.
+/// Imported score observations without a result row still contribute their band.
+pub(crate) fn writing_issue_counts(conn: &Connection, evaluation_id: &str) -> WritingIssueCounts {
+    if evaluation_id.is_empty() {
+        return BTreeMap::new();
+    }
+    let Some(feedback) = crate::writing::evaluation::load_evaluation_result(conn, evaluation_id)
+        .ok()
+        .flatten()
+        .filter(|evaluation| {
+            matches!(evaluation.status, EvaluationStatus::Completed | EvaluationStatus::Degraded)
+        })
+        .and_then(|evaluation| evaluation.feedback)
+    else {
+        return BTreeMap::new();
+    };
+    let mut counts = BTreeMap::new();
+    for annotation in feedback.annotations {
+        if annotation.polarity == AnnotationPolarity::Issue {
+            *counts.entry(annotation.kind).or_default() += 1;
+        }
+    }
+    counts
+}
+
+pub(crate) fn add_writing_issue_counts(target: &mut WritingIssueCounts, counts: &WritingIssueCounts) {
+    for (&kind, &count) in counts {
+        *target.entry(kind).or_default() += count;
+    }
+}
+
+fn writing_lines(conn: &Connection, window: &[Obs]) -> Vec<WeeklyLine> {
     let mut criteria: BTreeMap<&str, Vec<(&str, f64)>> = BTreeMap::new();
     for o in window.iter().filter(|o| o.kind == "writing.evaluation.criterion_score") {
         if let (Some(name), Some(value)) = (o.value_text.as_deref(), o.value_num) {
@@ -606,7 +642,13 @@ fn writing_lines(window: &[Obs]) -> Vec<WeeklyLine> {
             text += &format!(", lowest {}", lowest.join(", "));
         }
         let names = scores.iter().take(2).map(|(name, _)| (*name).to_owned()).collect();
-        lines.push(line(vec![o.id.clone()], &o.at, "writing", text, Facet::Writing { lowest: names }));
+        let evaluation_id = evaluation_of(conn, field(&o.payload, "eventId"));
+        let issue_counts = writing_issue_counts(conn, &evaluation_id);
+        if !issue_counts.is_empty() {
+            let counts = serde_json::to_string(&issue_counts).expect("writing issue counts are serializable");
+            text += &format!(", writing issues {counts}");
+        }
+        lines.push(line(vec![o.id.clone()], &o.at, "writing", text, Facet::Writing { lowest: names, issue_counts }));
     }
     lines
 }
@@ -935,6 +977,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
     let (mut attempts, mut misses, mut writing) = (0u32, 0u32, 0u32);
     let (mut fixed, mut still, mut newly, mut reasks, mut reviews) = (0u32, 0u32, 0u32, 0u32, 0u32);
     let mut lowest: BTreeMap<&str, u32> = BTreeMap::new();
+    let mut writing_issues = WritingIssueCounts::new();
     let mut feedback: BTreeMap<&str, u32> = BTreeMap::new();
     for line in lines {
         match &line.facet {
@@ -948,7 +991,8 @@ fn header(lines: &[WeeklyLine]) -> Value {
                 by_question.entry((asset.as_str(), qid.as_str())).or_default().insert(attempt);
             }
             Facet::Redo { fixed: f, still: s, newly: n } => (fixed, still, newly) = (fixed + f, still + s, newly + n),
-            Facet::Writing { lowest: names } => {
+            Facet::Writing { lowest: names, issue_counts } => {
+                add_writing_issue_counts(&mut writing_issues, issue_counts);
                 writing += 1;
                 names.iter().for_each(|name| *lowest.entry(name).or_default() += 1);
             }
@@ -982,7 +1026,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
             "missedAgainInSamePassage": same,
         },
         "redo": {"fixed": fixed, "stillWrong": still, "newlyWrong": newly},
-        "writing": {"attempts": writing, "lowestCriteria": lowest},
+        "writing": {"attempts": writing, "lowestCriteria": lowest, "byIssueKind": writing_issues},
         "coach": {"feedback": feedback, "reasks": reasks, "reviewedOlderAttempts": reviews},
     })
 }
@@ -1122,7 +1166,7 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     let mut assets = AssetBook::new(conn);
     let mut lines = reading_lines(conn, &window, &mut assets);
     lines.extend(redo_lines(&window, &mut assets));
-    lines.extend(writing_lines(&window));
+    lines.extend(writing_lines(conn, &window));
     let (signals, signals_omitted) = coach_signals(conn, user_id, start, end, WEEKLY_SIGNAL_TOKEN_BUDGET)?;
     let signal_cost: u32 = signals.iter().map(item_tokens).sum();
     let line_budget = WEEKLY_COACH_TOKEN_BUDGET.saturating_sub(signal_cost);

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::{
     Activity, AttemptMode, AttemptStatus, EvaluationStatus, ScoreScale, WritingTaskType,
 };
-use crate::dto::{AttemptRecord, WritingEvaluationV4, WritingScoreV4};
+use crate::dto::{AnnotationPolarity, AttemptRecord, WritingEvaluationV4, WritingScoreV4};
 
 #[cfg(feature = "ts-export")]
 use ts_rs::TS;
@@ -129,7 +129,10 @@ pub fn writing_result_from_evaluation(
             .map(|t| format!("{t:?}").to_ascii_lowercase()),
         status: evaluation.status,
         score: evaluation.score.clone(),
-        overall_feedback: evaluation.feedback.as_ref().and_then(|f| f.overall.clone()),
+        overall_feedback: evaluation
+            .feedback
+            .as_ref()
+            .and_then(|f| f.strengths.clone().or_else(|| f.overall.clone())),
         plan: evaluation
             .feedback
             .as_ref()
@@ -143,7 +146,13 @@ pub fn writing_result_from_evaluation(
         sentence_count: evaluation
             .feedback
             .as_ref()
-            .map(|f| f.sentences.len())
+            .map(|feedback| {
+                feedback
+                    .annotations
+                    .iter()
+                    .filter(|annotation| annotation.polarity == AnnotationPolarity::Issue)
+                    .count()
+            })
             .unwrap_or(0),
         degraded: evaluation.degradation.is_some()
             || matches!(evaluation.status, EvaluationStatus::Degraded),

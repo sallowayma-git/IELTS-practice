@@ -20,7 +20,12 @@ pub mod learner;
 pub mod memory;
 pub mod ports;
 pub mod teaching_notes;
+pub mod writing_anchor;
 pub mod writing_evaluation;
+mod writing_lexical;
+mod writing_review;
+mod writing_task1_bank;
+mod writing_topic_bank;
 
 pub use agent::*;
 pub use agent_thread::{AgentThreadService, AgentThreadStore};

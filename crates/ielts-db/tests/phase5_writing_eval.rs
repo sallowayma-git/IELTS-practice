@@ -18,6 +18,9 @@ use ielts_db::{
 use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{WritingFeedbackV4, WritingScoreV4};
 
+include!("../../../developer/tests/rust/writing_lexical_replace_db.rs");
+include!("../../../developer/tests/rust/writing_chart_snapshot_db.rs");
+
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
@@ -33,6 +36,7 @@ fn draft_cmd(id: &str, text: &str, key: &str) -> SaveDraftCommand {
         asset_id: None,
         content_text: Some(text.into()),
         prompt_snapshot: Some("Discuss both views.".into()),
+        chart_facts: None,
         task_type: Some(WritingTaskType::Task2),
         idempotency_key: key.into(),
     }
@@ -544,7 +548,7 @@ fn review_failure_degrades_but_keeps_score() {
     .unwrap();
     assert_eq!(result.evaluation.status, EvaluationStatus::Degraded);
     assert!(result.evaluation.score.is_some());
-    assert!(result.evaluation.degradation.is_some());
+    assert_eq!(result.evaluation.degradation.unwrap().missing, ["feedback", "annotations"]);
     let learning = list_learning_events(&conn, None, Some("a3"), 20).unwrap();
     assert_eq!(learning.len(), 1);
     assert_eq!(learning[0].payload["status"], "degraded");
@@ -787,12 +791,9 @@ fn retry_keeps_latest_result_when_an_older_provider_call_finishes_late() {
     };
     let late_feedback = WritingFeedbackV4 {
         overall: Some("stale response".into()),
-        plan: vec![],
-        paragraphs: vec![],
-        sentences: vec![],
-        rewrites: vec![],
+        ..WritingFeedbackV4::default()
     };
-    finish_evaluation(&conn, &first, Ok(late_score), None, Some(late_feedback), None).unwrap();
+    finish_evaluation(&conn, &first, Ok(late_score), None, Some(late_feedback), None, None).unwrap();
 
     let latest = load_evaluation_for_attempt(&conn, "a-latest-retry")
         .unwrap()
@@ -969,6 +970,7 @@ fn cancel_is_immediately_persisted_and_idempotent_start_cannot_overwrite_it() {
         &conn,
         &prepared,
         DeterministicProvider.score(&essay, None, None),
+        None,
         None,
         None,
         None,

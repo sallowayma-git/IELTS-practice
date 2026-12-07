@@ -711,8 +711,8 @@ mod tests {
     use rusqlite::types::Value;
 
     /// Tables whose rows must survive the two table rebuilds, with a stable
-    /// ordering key each. `SELECT *` is deliberate: the snapshot is compared
-    /// column-by-column, so a changed column order fails too.
+    /// ordering key each. Snapshots compare the original column layouts;
+    /// schema additions are checked separately.
     const ACTIVITY_TABLES: &[(&str, &str)] = &[
         ("practice_assets", "id"),
         ("writing_topics", "asset_id"),
@@ -740,9 +740,11 @@ mod tests {
     }
 
     fn table_rows(conn: &Connection, table: &str, order: &str) -> Vec<Vec<Value>> {
-        let columns = if table == "reading_suites" {
-            "id,mode,flow_mode,status,current_index,timer_policy_json,created_at,updated_at,frequency_scope,seed,aggregate_json,completed_at,timer_state_json"
-        } else { "*" };
+        let columns = match table {
+            "reading_suites" => "id,mode,flow_mode,status,current_index,timer_policy_json,created_at,updated_at,frequency_scope,seed,aggregate_json,completed_at,timer_state_json",
+            "attempts" => "id,activity,asset_id,mode,suite_id,status,started_at,submitted_at,completed_at,duration_ms,score_value,score_scale,correct_count,question_count,title_snapshot,prompt_snapshot,content_text,schema_version,created_at,updated_at,task_type,submitted_asset_fingerprint",
+            _ => "*",
+        };
         let mut stmt = conn
             .prepare(&format!("SELECT {columns} FROM {table} ORDER BY {order}"))
             .unwrap();
@@ -759,6 +761,8 @@ mod tests {
             .map(|(table, order)| (*table, table_rows(conn, table, order)))
             .collect()
     }
+
+    include!("../../../../developer/tests/rust/writing_task1_chart_migration.rs");
 
     fn object_count(conn: &Connection, kind: &str, name: &str) -> i64 {
         conn.query_row(
@@ -932,7 +936,7 @@ mod tests {
             assert_eq!(current_version(&conn).unwrap(), latest_version());
 
             assert_eq!(column_names(&conn, "practice_assets"), asset_columns);
-            assert_eq!(column_names(&conn, "attempts"), attempt_columns);
+            assert_chart_snapshot_added(&conn, attempt_columns);
             assert_eq!(snapshot_activity_rows(&conn), before, "from v{start}");
             assert_eq!(foreign_key_check_count(&conn), 0);
             for index in [
@@ -1087,10 +1091,10 @@ mod tests {
         migrate(&mut conn).unwrap();
         assert_eq!(current_version(&conn).unwrap(), latest_version());
         assert_eq!(column_names(&conn, "practice_assets"), asset_columns);
-        assert_eq!(column_names(&conn, "attempts"), attempt_columns);
 
         let report = import_backup(&conn, &package, false).unwrap();
         assert!(report.ok, "{:?}", report.errors);
+        assert_chart_snapshot_added(&conn, attempt_columns);
         assert_eq!(snapshot_activity_rows(&conn), before);
         assert_eq!(foreign_key_check_count(&conn), 0);
     }

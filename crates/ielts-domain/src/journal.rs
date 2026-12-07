@@ -181,6 +181,7 @@ impl Default for WritingEvalSummary {
 /// Status of a daily journal row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts-export", derive(TS))]
 pub enum DailyJournalStatus {
     Draft,
     Published,

@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 const ESSAY: &str = "Some people argue that remote work improves productivity because it removes commuting. Others believe offices remain essential for collaboration. In my view the balance depends on the task, and employers should let teams choose.";
 
+include!("../../../developer/tests/rust/writing_review_compat.rs");
+
 fn open_db() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let mut conn =
@@ -175,15 +177,12 @@ fn completed_writing_attempt_resolves_host_evidence() {
     assert_eq!(score["lexical"], 6.5);
     assert_eq!(score["grammar"], 6.0);
     assert_eq!(
-        evidence["result"]["feedback"]["overall"],
+        evidence["result"]["feedback"]["strengths"],
         "A clear position throughout."
     );
     assert_eq!(
-        evidence["result"]["feedback"]["sentences"]
-            .as_array()
-            .unwrap()
-            .len(),
-        12
+        evidence["result"]["feedback"]["annotations"],
+        json!([])
     );
     assert_eq!(evidence["evidenceLimitations"], json!([]));
 

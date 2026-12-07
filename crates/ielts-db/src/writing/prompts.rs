@@ -190,6 +190,13 @@ pub fn active_writing_prompt(
     task_type: WritingTaskType,
 ) -> DbResult<Option<WritingPromptDto>> {
     migrate_legacy_writing_prompts(conn)?;
+    load_active_writing_prompt(conn, task_type)
+}
+
+pub(super) fn load_active_writing_prompt(
+    conn: &Connection,
+    task_type: WritingTaskType,
+) -> DbResult<Option<WritingPromptDto>> {
     conn.query_row(
         "SELECT id, task_type, version, body, is_active, created_at, updated_at
          FROM writing_prompts WHERE task_type = ?1 AND is_active = 1",

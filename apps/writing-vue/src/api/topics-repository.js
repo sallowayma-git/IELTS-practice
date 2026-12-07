@@ -39,6 +39,7 @@ function normalizeTopic(raw) {
     difficulty: numberOr(raw?.difficulty),
     title_json: String(raw?.titleJson ?? raw?.title_json ?? ''),
     image_path: raw?.imagePath ?? raw?.image_path ?? null,
+    chart_facts: raw?.chartFacts ?? raw?.chart_facts ?? null,
     // Rust owns the persisted value. The UI may only render a safe data URL;
     // it never resolves an arbitrary local filesystem path.
     image_url: raw?.imageUrl ?? raw?.image_url ?? raw?.imagePath ?? raw?.image_path ?? null,
@@ -55,7 +56,8 @@ function topicCommand(data = {}, explicitId = undefined) {
     category: String(data.category ?? ''),
     difficulty: numberOr(data.difficulty),
     titleJson: String(data.titleJson ?? data.title_json ?? data.title ?? data.prompt ?? ''),
-    imagePath: data.imagePath ?? data.image_path ?? data.imageUrl ?? data.image_url ?? null
+    imagePath: data.imagePath ?? data.image_path ?? data.imageUrl ?? data.image_url ?? null,
+    chartFacts: data.chartFacts ?? data.chart_facts ?? null
   }
   const suppliedId = explicitId === undefined
     ? (data.id ?? data.sourceId ?? data.source_id)

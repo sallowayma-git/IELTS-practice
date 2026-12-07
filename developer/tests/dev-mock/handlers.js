@@ -16,6 +16,8 @@ import {
   writingDetail,
 } from './seed.js'
 import { coachScenarioMessages } from './coach-scenarios.js'
+import { buildWritingReviewFixture } from './writing-review-fixtures.mjs'
+import { mockWritingReviewFields } from './mock-writing-review.mjs'
 import { weeklyReports } from './weekly-reports.js'
 import { mockLocalReadingSuites, mockTimerElapsedMs } from './local-reading-suites.js'
 
@@ -30,6 +32,14 @@ function fail(code, message) {
 /** Mark a handler payload as a bare command result (no CommandResponse envelope). */
 function bare(payload) {
   return { __bareInvoke: true, payload }
+}
+
+function writingChartFacts(value) {
+  if (value == null) return null
+  if (typeof value !== 'string' || Array.from(value).length > 2000) {
+    throw fail('writing.validation', 'chart facts must contain at most 2000 characters')
+  }
+  return value.trim() || null
 }
 
 const clone = (value) => JSON.parse(JSON.stringify(value ?? null))
@@ -292,11 +302,15 @@ function recordReadingSubmission(state, cmd, suiteId = null) {
 
 function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType) {
   const events = state.writing.events[evaluationId] || []
+  const attempt = ownOf(state.writing.attempts, attemptId)
+  const draft = ownOf(state.writing.drafts, attemptId)
+  const contentText = attempt?.contentText ?? draft?.contentText ?? ''
+  const chartFacts = attempt ? attempt.chartFactsSnapshot : draft?.chartFacts
+  const topic = state.topics.find(row => row.id === (attempt?.assetId ?? draft?.assetId))
   const finish = () => {
     const band = taskType === 'task1' ? 6.0 : 6.5
-    const evaluation = buildWritingEvaluation({ id: evaluationId, band, taskType })
+    const evaluation = buildWritingEvaluation({ id: evaluationId, band, taskType, contentText, chartFacts })
     state.writing.evaluations[attemptId] = { ...evaluation, attemptId }
-    const attempt = ownOf(state.writing.attempts, attemptId)
     const submittedAt = attempt?.submittedAt || new Date().toISOString()
     const item = {
       id: attemptId,
@@ -314,8 +328,12 @@ function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType)
       sessionId: attemptId,
     }
     state.history.items = [item, ...state.history.items.filter((row) => row.id !== attemptId)]
-    const draft = ownOf(state.writing.drafts, attemptId) || {}
-    state.history.details[attemptId] = writingDetail(item, band, { contentText: draft.contentText, promptSnapshot: draft.promptSnapshot })
+    state.history.details[attemptId] = writingDetail(item, band, {
+      contentText,
+      promptSnapshot: attempt?.promptSnapshot ?? draft?.promptSnapshot,
+      chartFacts,
+      chartImage: taskType === 'task1' ? topic?.imagePath : null
+    }, evaluation)
   }
   EVAL_EVENT_TEMPLATE.forEach((step, index) => {
     const delay = 700 * (index + 1)
@@ -798,19 +816,21 @@ export function createHandlers(state, host) {
     },
     writing_topic_get: ({ id }) => clone(state.topics.find((topic) => topic.id === id) || null),
     writing_topic_upsert: ({ cmd }) => {
-      const now = new Date().toISOString()
       const existing = cmd.id ? state.topics.find((topic) => topic.id === cmd.id) : null
+      const prior = Date.parse(existing?.updatedAt)
+      const now = new Date(Number.isFinite(prior) ? Math.max(Date.now(), prior + 1) : Date.now()).toISOString()
       const image = cmd.imagePath || null
+      const chartFacts = writingChartFacts(cmd.chartFacts)
       if (existing) {
         Object.assign(existing, {
           taskType: cmd.taskType, category: cmd.category, difficulty: cmd.difficulty, titleJson: cmd.titleJson,
-          imagePath: image, isOfficial: cmd.isOfficial ?? existing.isOfficial, updatedAt: now,
+          imagePath: image, chartFacts, isOfficial: cmd.isOfficial ?? existing.isOfficial, updatedAt: now,
         })
         return clone(existing)
       }
       const created = {
         id: cmd.id || idFrom('topic'), taskType: cmd.taskType, category: cmd.category, difficulty: cmd.difficulty,
-        titleJson: cmd.titleJson, imagePath: image, isOfficial: Boolean(cmd.isOfficial), usageCount: 0, createdAt: now, updatedAt: now,
+        titleJson: cmd.titleJson, imagePath: image, chartFacts, isOfficial: Boolean(cmd.isOfficial), usageCount: 0, createdAt: now, updatedAt: now,
       }
       state.topics.unshift(created)
       return clone(created)
@@ -822,9 +842,12 @@ export function createHandlers(state, host) {
     },
     writing_topic_import: ({ cmd }) => {
       let created = 0
-      for (const topic of cmd?.topics || []) {
+      const topics = (cmd?.topics || []).map((topic) => ({
+        ...topic, chartFacts: writingChartFacts(topic.chartFacts),
+      }))
+      for (const topic of topics) {
         const now = new Date().toISOString()
-        state.topics.unshift({ id: topic.id || idFrom('topic'), taskType: topic.taskType, category: topic.category, difficulty: topic.difficulty, titleJson: topic.titleJson, imagePath: topic.imagePath || null, isOfficial: false, usageCount: 0, createdAt: now, updatedAt: now })
+        state.topics.unshift({ id: topic.id || idFrom('topic'), taskType: topic.taskType, category: topic.category, difficulty: topic.difficulty, titleJson: topic.titleJson, imagePath: topic.imagePath || null, chartFacts: topic.chartFacts, isOfficial: false, usageCount: 0, createdAt: now, updatedAt: now })
         created += 1
       }
       return { created, updated: 0 }
@@ -864,7 +887,15 @@ export function createHandlers(state, host) {
       return state.prompts.length < before
     },
     writing_save_draft: ({ cmd }) => {
-      const draft = { attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null, contentText: cmd.contentText || '', promptSnapshot: cmd.promptSnapshot ?? null, taskType: cmd.taskType ?? null, wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length, updatedAt: new Date().toISOString() }
+      const chartFacts = writingChartFacts(cmd.chartFacts)
+      const draft = {
+        attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null,
+        contentText: cmd.contentText || '', promptSnapshot: cmd.promptSnapshot ?? null,
+        chartFacts: cmd.taskType === 'task1' && !cmd.assetId ? chartFacts : null,
+        taskType: cmd.taskType ?? null,
+        wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length,
+        updatedAt: new Date().toISOString(),
+      }
       state.writing.drafts[cmd.attemptId] = draft
       return clone(draft)
     },
@@ -872,16 +903,32 @@ export function createHandlers(state, host) {
     writing_clone_draft: ({ cmd }) => {
       const source = ownOf(state.writing.drafts, cmd.sourceAttemptId)
       if (!source) throw fail('writing.draft_not_found', 'draft not found')
-      const attemptId = idFrom('writing')
+      const attemptId = idFrom('attempt')
       const copy = { ...source, attemptId, updatedAt: new Date().toISOString() }
       state.writing.drafts[attemptId] = copy
       return clone(copy)
     },
-    writing_submit_attempt: ({ cmd }) => {
+    writing_submit_attempt: ({ cmd, expectedCatalogChart }) => {
       const draft = ownOf(state.writing.drafts, cmd.attemptId) || { contentText: '', promptSnapshot: null, mode: 'freeform' }
-      const submittedAt = new Date().toISOString()
-      state.writing.attempts[cmd.attemptId] = { attemptId: cmd.attemptId, submittedAt, mode: draft.mode, promptSnapshot: draft.promptSnapshot, taskType: draft.taskType }
-      return { id: cmd.attemptId, attemptId: cmd.attemptId, status: 'submitted', submittedAt, contentText: draft.contentText }
+      const existing = ownOf(state.writing.attempts, cmd.attemptId)
+      if (existing) return clone(existing)
+      const topic = state.topics.find((row) => row.id === draft.assetId)
+      if (expectedCatalogChart && (draft.taskType !== 'task1' || draft.mode !== 'bank'
+        || topic?.taskType !== 'task1' || topic.id !== expectedCatalogChart.topicId
+        || topic.updatedAt !== expectedCatalogChart.updatedAt)) {
+        throw fail('writing.topic_changed', '题库题目或图表已更新，请重新选择题目后提交。')
+      }
+      const chartFactsSnapshot = draft.taskType === 'task1'
+        ? (draft.assetId ? topic?.chartFacts : draft.chartFacts) ?? null
+        : null
+      draft.chartFacts = chartFactsSnapshot
+      const attempt = {
+        id: cmd.attemptId, attemptId: cmd.attemptId, status: 'submitted', submittedAt: new Date().toISOString(),
+        mode: draft.mode, promptSnapshot: draft.promptSnapshot, contentText: draft.contentText,
+        taskType: draft.taskType, chartFactsSnapshot, assetId: draft.assetId,
+      }
+      state.writing.attempts[cmd.attemptId] = attempt
+      return clone(attempt)
     },
     writing_start_evaluation: ({ cmd, onEvent }) => {
       const evaluationId = `eval-${cmd.attemptId}-${Date.now().toString(36)}`
@@ -904,6 +951,32 @@ export function createHandlers(state, host) {
       if (live) return clone(live)
       const detail = ownOf(state.history.details, attemptId)
       return detail?.evaluation ? clone({ ...detail.evaluation, attemptId }) : null
+    },
+    writing_generate_lexical: ({ attemptId, force }) => {
+      const detail = ownOf(state.history.details, attemptId)
+      const evaluation = detail?.evaluation
+      if (!evaluation?.score) throw fail('writing.error', '词汇分析需要已完成的写作评测。')
+      if (!force && evaluation.lexical) return clone(evaluation.lexical)
+      const generated = attemptId.startsWith('writing-review-')
+        ? buildWritingReviewFixture(detail.attempt.taskType === 'task1'
+            ? 'writing-review-task1-facts' : 'writing-review-task2').evaluation.lexical
+        : mockWritingReviewFields(detail.attempt.contentText).lexical
+      const lexical = detail.evaluationProvider === 'deterministic'
+        ? {
+            ...generated,
+            source: 'bank_only',
+            synonyms: generated.synonyms.filter(entry => entry.origin === 'bank'),
+            upgrades: [],
+            topics: generated.topics.filter(group => group.key === 'data_description')
+          }
+        : generated
+      evaluation.lexical = lexical
+      const missing = evaluation.degradation?.missing
+      if (Array.isArray(missing) && missing.includes('lexical')) {
+        evaluation.degradation.missing = missing.filter(key => key !== 'lexical')
+        if (!evaluation.degradation.missing.length) delete evaluation.degradation
+      }
+      return clone(lexical)
     },
     list_settings: ({ namespace }) => clone(state.settings.filter((row) => !namespace || row.namespace === namespace)),
     upsert_setting: ({ cmd }) => {

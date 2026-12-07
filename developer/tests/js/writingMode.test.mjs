@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   requireWritingAttemptMode,
   writingTopicModeToAttemptMode
@@ -51,3 +51,60 @@ assert.match(draftSource, /function isDraftOverride\(value\)/)
 assert.match(draftSource, /if \(isDraftOverride\(override\)\) return normalizeDraft\(override\)/)
 const submitSource = composeSource.slice(composeSource.indexOf('async function submitEssay()'))
 assert.match(submitSource, /await discardDraft\(\)\.catch\(/)
+
+const draftModuleSource = draftSource
+  .replace("import { onBeforeUnmount } from 'vue'", 'const onBeforeUnmount = () => {}')
+  .replace(
+    /import \{ getDraft, newIdempotencyKey, saveDraft as persistDraft \} from '[^']+'/,
+    `let draft
+    export function setDraft(value) { draft = value }
+    const getDraft = async () => ({ draft })
+    const newIdempotencyKey = () => 'draft-test'
+    const persistDraft = async (payload) => ({ draft: payload })`
+  )
+  .replace(
+    '@/api/writing-mode.js',
+    pathToFileURL(path.join(repoRoot, 'apps/writing-vue/src/api/writing-mode.js')).href
+  )
+const { useDraft, setDraft } = await import(`data:text/javascript;base64,${Buffer.from(draftModuleSource).toString('base64')}`)
+const resumed = useDraft('compose-essay', null, { attemptId: 'attempt-clone-example' })
+const chartFacts = 'Train usage: 20% in 2000.'
+setDraft({
+  attemptId: 'attempt-clone-example',
+  taskType: 'task1',
+  mode: 'bank',
+  assetId: 'topic-chart',
+  promptSnapshot: 'Summarise the chart.',
+  contentText: 'The chart shows train usage.',
+  chartFacts,
+})
+const bankClone = await resumed.loadDraft()
+assert.equal(bankClone.task_type, 'task1')
+assert.equal(bankClone.topic_mode, 'bank')
+assert.equal(bankClone.topic_id, 'topic-chart')
+assert.equal(bankClone.topic_text, 'Summarise the chart.')
+assert.equal(bankClone.chart_facts, chartFacts)
+
+setDraft({
+  task_type: 'task1',
+  mode: 'freeform',
+  prompt_snapshot: 'Summarise the table.',
+  chart_facts: chartFacts,
+})
+const freeClone = await resumed.loadDraft()
+assert.equal(freeClone.task_type, 'task1')
+assert.equal(freeClone.topic_mode, 'free')
+assert.equal(freeClone.topic_id, null)
+assert.equal(freeClone.topic_text, 'Summarise the table.')
+assert.equal(freeClone.chart_facts, chartFacts)
+
+setDraft({
+  promptSnapshot: JSON.stringify({
+    task_type: 'task1', topic_mode: 'bank', topic_id: 'topic-autosave', topic_text: 'Summarise the graph.',
+  }),
+})
+const autosave = await resumed.loadDraft()
+assert.equal(autosave.task_type, 'task1')
+assert.equal(autosave.topic_mode, 'bank')
+assert.equal(autosave.topic_id, 'topic-autosave')
+assert.equal(autosave.topic_text, 'Summarise the graph.')

@@ -33,6 +33,8 @@ CREATE TABLE attempts_new (
   question_count INTEGER,
   title_snapshot TEXT,
   prompt_snapshot TEXT,
+  chart_facts_snapshot TEXT,
+  chart_image_snapshot TEXT,
   content_text TEXT,
   schema_version INTEGER NOT NULL,
   created_at TEXT NOT NULL,

@@ -1,0 +1,1301 @@
+{
+  "version": 1,
+  "functions": [
+    {
+      "key": "trend_up",
+      "label_zh": "上升",
+      "label_en": "Upward trends",
+      "chart_types": [
+        "line",
+        "bar",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "rose steadily",
+          "gloss": "稳步上升",
+          "example": "Rail passenger numbers rose steadily throughout the decade.",
+          "example_zh": "十年间，铁路客运人数稳步上升。"
+        },
+        {
+          "text": "increased sharply",
+          "gloss": "大幅增加",
+          "example": "Electricity demand increased sharply in July.",
+          "example_zh": "7 月的用电需求大幅增加。"
+        },
+        {
+          "text": "grew gradually",
+          "gloss": "逐步增长",
+          "example": "The city's population grew gradually between 2005 and 2020.",
+          "example_zh": "2005 至 2020 年间，该市人口逐步增长。"
+        },
+        {
+          "text": "climbed to",
+          "gloss": "攀升至",
+          "example": "The average monthly rent climbed to £940 in 2021.",
+          "example_zh": "2021 年，平均月租金攀升至 940 英镑。"
+        },
+        {
+          "text": "edged up",
+          "gloss": "小幅上升",
+          "example": "The employment rate edged up in the final quarter.",
+          "example_zh": "就业率在最后一个季度小幅上升。"
+        },
+        {
+          "text": "roughly doubled",
+          "gloss": "近乎翻了一番",
+          "example": "Solar output roughly doubled over the five years shown.",
+          "example_zh": "在图示的五年间，太阳能发电量近乎翻了一番。"
+        },
+        {
+          "text": "more than tripled",
+          "gloss": "增至原来的三倍以上",
+          "example": "The number of cycle trips more than tripled after 2010.",
+          "example_zh": "2010 年后，骑行出行次数增至原来的三倍以上。"
+        },
+        {
+          "text": "showed an upward trend",
+          "gloss": "呈上升趋势",
+          "example": "Water consumption showed an upward trend across the period.",
+          "example_zh": "整个时期内，用水量呈上升趋势。"
+        },
+        {
+          "text": "recorded a modest increase",
+          "gloss": "小幅增长",
+          "example": "The northern region recorded a modest increase in bus use.",
+          "example_zh": "北部地区的公交使用量小幅增长。"
+        },
+        {
+          "text": "rebounded to",
+          "gloss": "回升至",
+          "example": "After falling in March, ticket sales rebounded to 8,000 in April.",
+          "example_zh": "3 月下滑后，4 月的售票量回升至 8,000 张。"
+        },
+        {
+          "text": "overtook",
+          "gloss": "超过",
+          "example": "Wind power overtook coal in 2022 after rising for four consecutive years.",
+          "example_zh": "风力发电量连续四年增长后，于 2022 年超过燃煤发电量。"
+        },
+        {
+          "text": "reached a higher level",
+          "gloss": "达到更高水平",
+          "example": "Output reached a higher level in the second half of the year.",
+          "example_zh": "下半年的产量达到了更高水平。"
+        }
+      ],
+      "synonyms": {
+        "increase": [
+          "rise",
+          "climb",
+          "grow"
+        ],
+        "increased": [
+          "rose",
+          "climbed",
+          "grew"
+        ],
+        "rise": [
+          "increase",
+          "climb",
+          "grow"
+        ],
+        "rose": [
+          "increased",
+          "climbed",
+          "grew"
+        ],
+        "go up": [
+          "rise",
+          "increase",
+          "climb"
+        ],
+        "went up": [
+          "rose",
+          "increased",
+          "climbed"
+        ],
+        "rises": [
+          "increases",
+          "climbs",
+          "grows"
+        ],
+        "rising": [
+          "increasing",
+          "climbing",
+          "growing"
+        ]
+      }
+    },
+    {
+      "key": "trend_down",
+      "label_zh": "下降",
+      "label_en": "Downward trends",
+      "chart_types": [
+        "line",
+        "bar",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "fell steadily",
+          "gloss": "稳步下降",
+          "example": "Newspaper readership fell steadily from 2008 to 2018.",
+          "example_zh": "2008 至 2018 年间，报纸读者人数稳步下降。"
+        },
+        {
+          "text": "declined gradually",
+          "gloss": "逐渐下降",
+          "example": "The share of cash payments declined gradually after 2015.",
+          "example_zh": "2015 年后，现金支付的占比逐渐下降。"
+        },
+        {
+          "text": "dropped sharply",
+          "gloss": "骤降",
+          "example": "Hotel occupancy dropped sharply in November.",
+          "example_zh": "11 月的酒店入住率骤降。"
+        },
+        {
+          "text": "slipped to",
+          "gloss": "小幅降至",
+          "example": "The recycling rate slipped to 44% in the final year.",
+          "example_zh": "最后一年，回收率小幅降至 44%。"
+        },
+        {
+          "text": "nearly halved",
+          "gloss": "近乎减半",
+          "example": "The number of petrol cars sold nearly halved between 2010 and 2020.",
+          "example_zh": "2010 至 2020 年间，汽油车销量近乎减半。"
+        },
+        {
+          "text": "fell by",
+          "gloss": "下降了",
+          "example": "Average attendance fell by 1,200 in the second year.",
+          "example_zh": "第二年的平均出席人数减少了 1,200 人。"
+        },
+        {
+          "text": "dipped below",
+          "gloss": "小幅降至某值以下",
+          "example": "The response rate dipped below 50% in March.",
+          "example_zh": "3 月的回复率小幅降至 50% 以下。"
+        },
+        {
+          "text": "showed a downward trend",
+          "gloss": "呈下降趋势",
+          "example": "Domestic water use showed a downward trend over the decade.",
+          "example_zh": "十年间，家庭用水量呈下降趋势。"
+        },
+        {
+          "text": "recorded a slight decline",
+          "gloss": "小幅下降",
+          "example": "The eastern district recorded a slight decline in library visits.",
+          "example_zh": "东区图书馆的到访人次小幅下降。"
+        },
+        {
+          "text": "dropped back to",
+          "gloss": "回落至",
+          "example": "After a brief rise, sales dropped back to 12,000 units in August.",
+          "example_zh": "短暂上升后，8 月的销量回落至 12,000 件。"
+        },
+        {
+          "text": "lost ground",
+          "gloss": "相对地位下降",
+          "example": "Printed books lost ground to digital editions after 2014.",
+          "example_zh": "2014 年后，纸质书相对于电子书的份额有所下降。"
+        },
+        {
+          "text": "continued to fall",
+          "gloss": "继续下降",
+          "example": "Fuel consumption continued to fall in the final three years.",
+          "example_zh": "最后三年，燃油消耗量继续下降。"
+        }
+      ],
+      "synonyms": {
+        "decrease": [
+          "fall",
+          "decline",
+          "drop"
+        ],
+        "decreased": [
+          "fell",
+          "declined",
+          "dropped"
+        ],
+        "fall": [
+          "decrease",
+          "decline",
+          "drop"
+        ],
+        "fell": [
+          "decreased",
+          "declined",
+          "dropped"
+        ],
+        "go down": [
+          "fall",
+          "decline",
+          "drop"
+        ],
+        "went down": [
+          "fell",
+          "declined",
+          "dropped"
+        ],
+        "falls": [
+          "declines",
+          "drops",
+          "decreases"
+        ],
+        "falling": [
+          "declining",
+          "dropping",
+          "decreasing"
+        ]
+      }
+    },
+    {
+      "key": "stability",
+      "label_zh": "稳定",
+      "label_en": "Stability",
+      "chart_types": [
+        "line",
+        "bar",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "remained stable",
+          "gloss": "保持稳定",
+          "example": "The average journey time remained stable at 25 minutes.",
+          "example_zh": "平均出行时间稳定在 25 分钟。"
+        },
+        {
+          "text": "stayed constant",
+          "gloss": "保持不变",
+          "example": "The subscription fee stayed constant throughout the survey period.",
+          "example_zh": "整个调查期间，订阅费保持不变。"
+        },
+        {
+          "text": "levelled off",
+          "gloss": "趋于平稳",
+          "example": "After rising for three years, visitor numbers levelled off in 2019.",
+          "example_zh": "连续三年增长后，到访人数于 2019 年趋于平稳。"
+        },
+        {
+          "text": "held steady",
+          "gloss": "保持稳定",
+          "example": "Wheat production held steady at around 2,000 tonnes.",
+          "example_zh": "小麦产量稳定在约 2,000 吨。"
+        },
+        {
+          "text": "showed little change",
+          "gloss": "几乎没有变化",
+          "example": "The proportion of homes with gardens showed little change over the decade.",
+          "example_zh": "十年间，带花园的住宅占比几乎没有变化。"
+        },
+        {
+          "text": "remained virtually unchanged",
+          "gloss": "基本没有变化",
+          "example": "The cost of a monthly pass remained virtually unchanged across the period.",
+          "example_zh": "整个时期内，月票价格基本没有变化。"
+        },
+        {
+          "text": "stabilised at",
+          "gloss": "稳定在",
+          "example": "The unemployment rate stabilised at 6% after 2018.",
+          "example_zh": "2018 年后，失业率稳定在 6%。"
+        },
+        {
+          "text": "flattened out",
+          "gloss": "走势趋平",
+          "example": "The growth curve flattened out near the end of the period.",
+          "example_zh": "临近所示时期末尾，增长曲线趋于平缓。"
+        },
+        {
+          "text": "plateaued at",
+          "gloss": "达到某水平后趋平",
+          "example": "The enrolment figure plateaued at just under 900 in the final years.",
+          "example_zh": "最后几年，注册人数稳定在略低于 900 人的水平。"
+        },
+        {
+          "text": "saw no significant change",
+          "gloss": "没有明显变化",
+          "example": "The coastal region saw no significant change in household size.",
+          "example_zh": "沿海地区的家庭规模没有明显变化。"
+        },
+        {
+          "text": "stayed around",
+          "gloss": "维持在某值左右",
+          "example": "The monthly average stayed around 14,000 throughout the first year.",
+          "example_zh": "第一年，各月的平均值维持在 14,000 左右。"
+        },
+        {
+          "text": "remained broadly steady",
+          "gloss": "总体保持稳定",
+          "example": "Demand for the service remained broadly steady from 2012 to 2017.",
+          "example_zh": "2012 至 2017 年间，对该服务的需求总体保持稳定。"
+        }
+      ],
+      "synonyms": {
+        "stayed the same": [
+          "remained unchanged",
+          "held steady",
+          "remained constant"
+        ],
+        "levelled off": [
+          "stabilised",
+          "flattened out"
+        ],
+        "remained stable": [
+          "held steady",
+          "stayed constant"
+        ]
+      }
+    },
+    {
+      "key": "fluctuation",
+      "label_zh": "波动",
+      "label_en": "Fluctuations",
+      "chart_types": [
+        "line",
+        "bar",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "fluctuated between",
+          "gloss": "在两值之间波动",
+          "example": "The temperature fluctuated between 12 and 18 degrees in April.",
+          "example_zh": "4 月的气温在 12 至 18 度之间波动。"
+        },
+        {
+          "text": "varied considerably",
+          "gloss": "变动幅度较大",
+          "example": "Daily passenger counts varied considerably in the summer months.",
+          "example_zh": "夏季各月的每日客运人数变动幅度较大。"
+        },
+        {
+          "text": "followed an uneven pattern",
+          "gloss": "走势起伏不定",
+          "example": "Domestic sales followed an uneven pattern over the period.",
+          "example_zh": "整个时期内，国内销量起伏不定。"
+        },
+        {
+          "text": "rose and fell",
+          "gloss": "时升时降",
+          "example": "The volume of imports rose and fell throughout the 1990s.",
+          "example_zh": "整个 20 世纪 90 年代，进口量时升时降。"
+        },
+        {
+          "text": "saw repeated swings",
+          "gloss": "反复波动",
+          "example": "The housing market saw repeated swings in monthly sales.",
+          "example_zh": "住房市场的月销量反复波动。"
+        },
+        {
+          "text": "showed minor fluctuations",
+          "gloss": "出现小幅波动",
+          "example": "The occupancy rate showed minor fluctuations around 70%.",
+          "example_zh": "入住率在 70% 左右小幅波动。"
+        },
+        {
+          "text": "moved within a narrow range",
+          "gloss": "在狭小区间内波动",
+          "example": "The exchange rate moved within a narrow range in the final months.",
+          "example_zh": "最后几个月，汇率在狭小区间内波动。"
+        },
+        {
+          "text": "was interrupted by a brief dip",
+          "gloss": "中途出现短暂回落",
+          "example": "The rise in visitor numbers was interrupted by a brief dip in June.",
+          "example_zh": "访客人数的上升走势在 6 月出现短暂回落。"
+        },
+        {
+          "text": "alternated between",
+          "gloss": "在若干状态间交替",
+          "example": "Production alternated between short periods of growth and decline.",
+          "example_zh": "产量在短暂的增长和下降之间交替变化。"
+        },
+        {
+          "text": "fluctuated around",
+          "gloss": "围绕某值上下波动",
+          "example": "Monthly rainfall fluctuated around 60 millimetres for most of the year.",
+          "example_zh": "一年中的大部分时间，月降雨量在 60 毫米上下波动。"
+        },
+        {
+          "text": "varied from month to month",
+          "gloss": "逐月变动",
+          "example": "Average waiting times varied from month to month throughout 2022.",
+          "example_zh": "2022 年各月的平均等候时间有所不同。"
+        },
+        {
+          "text": "changed direction several times",
+          "gloss": "多次改变走势",
+          "example": "Fuel prices changed direction several times in the first half of the year.",
+          "example_zh": "上半年，燃油价格的走势多次转向。"
+        }
+      ],
+      "synonyms": {
+        "fluctuate": [
+          "vary",
+          "rise and fall"
+        ],
+        "fluctuated": [
+          "varied",
+          "rose and fell"
+        ],
+        "fluctuates": [
+          "varies",
+          "rises and falls"
+        ],
+        "fluctuating": [
+          "varying",
+          "rising and falling"
+        ]
+      }
+    },
+    {
+      "key": "peak_trough",
+      "label_zh": "峰值与谷值",
+      "label_en": "Peaks and troughs",
+      "chart_types": [
+        "line",
+        "bar",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "peaked at",
+          "gloss": "在某值达到峰值",
+          "example": "Attendance peaked at 7,200 in September.",
+          "example_zh": "9 月的到访人数达到峰值，为 7,200 人。"
+        },
+        {
+          "text": "reached a peak of",
+          "gloss": "达到某一峰值",
+          "example": "Gas consumption reached a peak of 42 million units in January.",
+          "example_zh": "1 月的天然气用量达到 4,200 万单位的峰值。"
+        },
+        {
+          "text": "hit a low of",
+          "gloss": "跌至某一低点",
+          "example": "The vacancy rate hit a low of 2% in 2017.",
+          "example_zh": "2017 年，空置率跌至 2% 的低点。"
+        },
+        {
+          "text": "bottomed out at",
+          "gloss": "在某值触底",
+          "example": "Factory output bottomed out at 900 units before recovering.",
+          "example_zh": "工厂产量在 900 件触底，随后回升。"
+        },
+        {
+          "text": "stood at its highest",
+          "gloss": "处于最高水平",
+          "example": "The share of rail journeys stood at its highest in 2019.",
+          "example_zh": "铁路出行占比在 2019 年达到最高水平。"
+        },
+        {
+          "text": "fell to its lowest point",
+          "gloss": "跌至最低点",
+          "example": "The index fell to its lowest point in March.",
+          "example_zh": "该指数于 3 月跌至最低点。"
+        },
+        {
+          "text": "recorded the lowest figure",
+          "gloss": "录得最低值",
+          "example": "The final quarter recorded the lowest figure for new registrations.",
+          "example_zh": "第四季度的新增注册数为最低。"
+        },
+        {
+          "text": "posted a record high",
+          "gloss": "创出新高",
+          "example": "The region posted a record high for solar generation in 2022.",
+          "example_zh": "2022 年，该地区的太阳能发电量创下新高。"
+        },
+        {
+          "text": "reached its maximum",
+          "gloss": "达到最高值",
+          "example": "The average loading time reached its maximum in the winter months.",
+          "example_zh": "平均装载时间在冬季达到了最高值。"
+        },
+        {
+          "text": "touched a low",
+          "gloss": "触及低点",
+          "example": "The approval rating touched a low in July before rising again.",
+          "example_zh": "支持率在 7 月触及低点，随后再次上升。"
+        },
+        {
+          "text": "saw a temporary peak",
+          "gloss": "达到短暂高点",
+          "example": "Total output saw a temporary peak in the middle of the period.",
+          "example_zh": "总产量在所示时期的中段达到短暂高点。"
+        },
+        {
+          "text": "returned to its previous peak",
+          "gloss": "回到此前峰值",
+          "example": "In October, ridership returned to its previous peak of 30,000 passengers per day.",
+          "example_zh": "10 月，客运量回到此前日均 30,000 人次的峰值。"
+        }
+      ],
+      "synonyms": {
+        "peaked at": [
+          "reached a high of",
+          "hit a peak of"
+        ],
+        "bottomed out at": [
+          "reached a low of",
+          "hit a low of"
+        ]
+      }
+    },
+    {
+      "key": "proportion",
+      "label_zh": "占比",
+      "label_en": "Proportions",
+      "chart_types": [
+        "line",
+        "bar",
+        "pie",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "accounted for",
+          "gloss": "占",
+          "example": "Heating accounted for 38% of household energy use.",
+          "example_zh": "供暖占家庭能源消费的 38%。"
+        },
+        {
+          "text": "made up",
+          "gloss": "占",
+          "example": "People aged 65 and over made up 18% of the sample.",
+          "example_zh": "65 岁及以上的人占样本的 18%。"
+        },
+        {
+          "text": "represented",
+          "gloss": "占",
+          "example": "Food and drink represented nearly a quarter of total spending.",
+          "example_zh": "食品和饮料占总支出的近四分之一。"
+        },
+        {
+          "text": "constituted",
+          "gloss": "构成，占",
+          "example": "Domestic flights constituted 45% of all departures.",
+          "example_zh": "国内航班占所有离港航班的 45%。"
+        },
+        {
+          "text": "a small fraction of",
+          "gloss": "……的一小部分",
+          "example": "Organic produce was a small fraction of the supermarket's total sales.",
+          "example_zh": "有机农产品只占这家超市总销量的一小部分。"
+        },
+        {
+          "text": "more than half of",
+          "gloss": "……的一半以上",
+          "example": "Cars generated more than half of transport emissions in the city.",
+          "example_zh": "该市一半以上的交通排放来自汽车。"
+        },
+        {
+          "text": "one in five",
+          "gloss": "五分之一",
+          "example": "One in five households owned two cars in 2020.",
+          "example_zh": "2020 年，五分之一的家庭拥有两辆汽车。"
+        },
+        {
+          "text": "a combined share of",
+          "gloss": "合计占比为",
+          "example": "Fish and poultry had a combined share of 30%.",
+          "example_zh": "鱼类和禽肉合计占 30%。"
+        },
+        {
+          "text": "the remaining share",
+          "gloss": "剩余份额",
+          "example": "Other forms of transport made up the remaining share.",
+          "example_zh": "其他交通方式占剩余份额。"
+        },
+        {
+          "text": "the bulk of",
+          "gloss": "……的绝大部分",
+          "example": "Full-time employees made up the bulk of the workforce.",
+          "example_zh": "全职员工占劳动力的绝大部分。"
+        },
+        {
+          "text": "as a share of",
+          "gloss": "以……中的占比计",
+          "example": "As a share of total journeys, cycling rose from 5% to 9%.",
+          "example_zh": "自行车出行占所有出行的比例从 5% 升至 9%。"
+        },
+        {
+          "text": "the share attributable to",
+          "gloss": "由……贡献的份额",
+          "example": "The share attributable to wind energy stood at 18%.",
+          "example_zh": "风能的贡献份额为 18%。"
+        }
+      ],
+      "synonyms": {
+        "account for": [
+          "make up",
+          "represent",
+          "constitute"
+        ],
+        "accounts for": [
+          "makes up",
+          "represents",
+          "constitutes"
+        ],
+        "accounted for": [
+          "made up",
+          "represented",
+          "constituted"
+        ],
+        "accounting for": [
+          "making up",
+          "representing",
+          "constituting"
+        ],
+        "made up": [
+          "accounted for",
+          "represented",
+          "constituted"
+        ],
+        "makes up": [
+          "accounts for",
+          "represents",
+          "constitutes"
+        ],
+        "make up": [
+          "account for",
+          "represent",
+          "constitute"
+        ]
+      }
+    },
+    {
+      "key": "comparison",
+      "label_zh": "比较",
+      "label_en": "Comparisons",
+      "chart_types": [
+        "line",
+        "bar",
+        "pie",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "twice as high as",
+          "gloss": "为……的两倍",
+          "example": "The average rent in Hillford was twice as high as in Lakeside.",
+          "example_zh": "希尔福德的平均租金是莱克赛德的两倍。"
+        },
+        {
+          "text": "well above",
+          "gloss": "远高于",
+          "example": "Average output in the north was well above the national figure.",
+          "example_zh": "北部的平均产量远高于全国平均值。"
+        },
+        {
+          "text": "slightly below",
+          "gloss": "略低于",
+          "example": "The result for Group B was slightly below the overall average.",
+          "example_zh": "B 组的结果略低于总体平均值。"
+        },
+        {
+          "text": "compared with",
+          "gloss": "与……相比",
+          "example": "The online service handled 6,000 requests, compared with 4,500 at the counter.",
+          "example_zh": "线上处理了 6,000 项申请，柜台处理了 4,500 项。"
+        },
+        {
+          "text": "by contrast",
+          "gloss": "相比之下",
+          "example": "The rural rate fell. By contrast, the urban rate edged up.",
+          "example_zh": "农村地区的比率下降，相比之下，城市地区的比率小幅上升。"
+        },
+        {
+          "text": "a gap of",
+          "gloss": "相差",
+          "example": "There was a gap of six percentage points between the two regions.",
+          "example_zh": "两地之间相差六个百分点。"
+        },
+        {
+          "text": "narrowed the gap",
+          "gloss": "缩小了差距",
+          "example": "Faster growth in the east narrowed the gap between the two regions.",
+          "example_zh": "东部增长加快，缩小了两地之间的差距。"
+        },
+        {
+          "text": "widened the gap",
+          "gloss": "拉大了差距",
+          "example": "Rising urban rents widened the gap between city and rural rates.",
+          "example_zh": "城市租金上涨，拉大了城乡租金差距。"
+        },
+        {
+          "text": "broadly comparable",
+          "gloss": "大体相当",
+          "example": "The figures for the two age groups were broadly comparable in 2021.",
+          "example_zh": "2021 年，两个年龄组的数据大体相当。"
+        },
+        {
+          "text": "in line with",
+          "gloss": "与……相近或一致",
+          "example": "The figure for April was roughly in line with the annual average.",
+          "example_zh": "4 月的数据和全年平均值大致相当。"
+        },
+        {
+          "text": "matched",
+          "gloss": "与……持平",
+          "example": "Bus ridership matched rail ridership in 2017.",
+          "example_zh": "2017 年，公交和铁路的客运量持平。"
+        },
+        {
+          "text": "outnumbered",
+          "gloss": "数量多于",
+          "example": "Part-time students outnumbered full-time students in every year shown.",
+          "example_zh": "图示的每一年，非全日制学生人数都多于全日制学生。"
+        }
+      ],
+      "synonyms": {}
+    },
+    {
+      "key": "ranking",
+      "label_zh": "排名",
+      "label_en": "Rankings",
+      "chart_types": [
+        "line",
+        "bar",
+        "pie",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "ranked first",
+          "gloss": "位列第一",
+          "example": "Germany ranked first in wind generation among the countries shown.",
+          "example_zh": "在图示国家中，德国的风力发电量位列第一。"
+        },
+        {
+          "text": "ranked second",
+          "gloss": "位列第二",
+          "example": "Tennis ranked second in the survey of preferred sports.",
+          "example_zh": "在运动偏好调查中，网球位列第二。"
+        },
+        {
+          "text": "came last",
+          "gloss": "排名末位",
+          "example": "The smallest district came last for access to public transport.",
+          "example_zh": "最小的行政区在公共交通可达性方面排名末位。"
+        },
+        {
+          "text": "led the ranking",
+          "gloss": "排名领先",
+          "example": "The central region led the ranking for household recycling.",
+          "example_zh": "中部地区在家庭垃圾回收方面排名领先。"
+        },
+        {
+          "text": "came a close second",
+          "gloss": "以微小差距排在第二",
+          "example": "Rice came a close second to wheat in total output.",
+          "example_zh": "按总产量计，水稻略低于小麦，排名第二。"
+        },
+        {
+          "text": "was followed by",
+          "gloss": "其后是",
+          "example": "The largest category was food, which was followed by transport.",
+          "example_zh": "占比最高的类别是食品，其后是交通。"
+        },
+        {
+          "text": "had the smallest share",
+          "gloss": "占比最低",
+          "example": "Entertainment had the smallest share of the four spending categories.",
+          "example_zh": "在四类支出中，娱乐的占比最低。"
+        },
+        {
+          "text": "was the largest contributor",
+          "gloss": "是最大的贡献来源",
+          "example": "Wind was the largest contributor to renewable electricity generation.",
+          "example_zh": "在可再生能源发电中，风力发电的贡献最大。"
+        },
+        {
+          "text": "among the top three",
+          "gloss": "位居前三",
+          "example": "The city was among the top three for bicycle ownership.",
+          "example_zh": "按自行车拥有量计，该市位居前三。"
+        },
+        {
+          "text": "slipped to third place",
+          "gloss": "跌至第三名",
+          "example": "The northern region slipped to third place in the final year.",
+          "example_zh": "北部地区在最后一年跌至第三名。"
+        },
+        {
+          "text": "rose to second place",
+          "gloss": "升至第二名",
+          "example": "In 2022, online sales rose to second place among the channels shown.",
+          "example_zh": "2022 年，线上销量在图示渠道中升至第二名。"
+        },
+        {
+          "text": "in descending order",
+          "gloss": "按降序排列",
+          "example": "The four destinations are listed in descending order of visitor numbers.",
+          "example_zh": "这四个目的地按到访人数从多到少排列。"
+        }
+      ],
+      "synonyms": {}
+    },
+    {
+      "key": "approximation",
+      "label_zh": "近似值",
+      "label_en": "Approximation",
+      "chart_types": [
+        "line",
+        "bar",
+        "pie",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "approximately",
+          "gloss": "约",
+          "example": "Approximately 40,000 people visited the museum in May.",
+          "example_zh": "约 40,000 人在 5 月参观了博物馆。"
+        },
+        {
+          "text": "just over",
+          "gloss": "略高于",
+          "example": "Just over 12% of respondents worked from home every day.",
+          "example_zh": "略高于 12% 的受访者每天居家办公。"
+        },
+        {
+          "text": "just under",
+          "gloss": "略低于",
+          "example": "The western region generated just under 2,000 tonnes of waste.",
+          "example_zh": "西部地区产生的垃圾略少于 2,000 吨。"
+        },
+        {
+          "text": "close to",
+          "gloss": "接近",
+          "example": "The final figure was close to 78,000 households.",
+          "example_zh": "最终数据接近 78,000 户。"
+        },
+        {
+          "text": "slightly more than",
+          "gloss": "略多于",
+          "example": "The two factories employed slightly more than 600 workers altogether.",
+          "example_zh": "两家工厂共雇用 600 多一点的工人。"
+        },
+        {
+          "text": "slightly less than",
+          "gloss": "略少于",
+          "example": "Each household used slightly less than 300 litres of water per day.",
+          "example_zh": "每户每天的用水量略低于 300 升。"
+        },
+        {
+          "text": "roughly a third",
+          "gloss": "约三分之一",
+          "example": "Roughly a third of commuters travelled by train.",
+          "example_zh": "约三分之一的通勤者乘火车出行。"
+        },
+        {
+          "text": "almost exactly",
+          "gloss": "几乎正好",
+          "example": "The north produced almost exactly 9,000 tonnes of steel.",
+          "example_zh": "北部的钢产量几乎正好是 9,000 吨。"
+        },
+        {
+          "text": "in the region of",
+          "gloss": "大约",
+          "example": "Annual revenue was in the region of £2 million.",
+          "example_zh": "年收入约为 200 万英镑。"
+        },
+        {
+          "text": "on the order of",
+          "gloss": "数量级约为",
+          "example": "Yearly savings were on the order of several thousand pounds.",
+          "example_zh": "每年的节省额约为数千英镑。"
+        },
+        {
+          "text": "somewhere between",
+          "gloss": "约介于……之间",
+          "example": "The final value was somewhere between 900 and 950 units.",
+          "example_zh": "最终数值约在 900 至 950 个单位之间。"
+        },
+        {
+          "text": "roughly equal to",
+          "gloss": "约等于",
+          "example": "The share of electricity from gas was roughly equal to that from wind.",
+          "example_zh": "天然气与风力发电的占比大致相等。"
+        }
+      ],
+      "synonyms": {
+        "approximately": [
+          "about",
+          "around",
+          "roughly"
+        ],
+        "roughly": [
+          "approximately",
+          "about",
+          "around"
+        ],
+        "just over": [
+          "slightly above",
+          "a little more than"
+        ],
+        "just under": [
+          "slightly below",
+          "a little less than"
+        ]
+      }
+    },
+    {
+      "key": "time_span",
+      "label_zh": "时间跨度",
+      "label_en": "Time spans",
+      "chart_types": [
+        "line",
+        "bar",
+        "table",
+        "mixed"
+      ],
+      "chunks": [
+        {
+          "text": "over the period shown",
+          "gloss": "在图示期间",
+          "example": "Over the period shown, the gap between the two cities narrowed.",
+          "example_zh": "在图示期间，两市之间的差距缩小。"
+        },
+        {
+          "text": "throughout the period",
+          "gloss": "在整个时期内",
+          "example": "Local teams led the league throughout the period.",
+          "example_zh": "在整个时期内，本地球队一直领跑联赛。"
+        },
+        {
+          "text": "over the course of",
+          "gloss": "在……期间",
+          "example": "The average age increased over the course of the decade.",
+          "example_zh": "这十年间，平均年龄有所上升。"
+        },
+        {
+          "text": "at the start of",
+          "gloss": "在……之初",
+          "example": "Demand was highest at the start of the year.",
+          "example_zh": "需求在年初达到最高。"
+        },
+        {
+          "text": "by the end of",
+          "gloss": "截至……末",
+          "example": "By the end of June, rainfall had fallen below 20 millimetres.",
+          "example_zh": "截至 6 月底，降雨量已降至 20 毫米以下。"
+        },
+        {
+          "text": "in the first half of",
+          "gloss": "在……上半段",
+          "example": "Output was largely stable in the first half of the year.",
+          "example_zh": "上半年的产量总体稳定。"
+        },
+        {
+          "text": "in the latter half of",
+          "gloss": "在……后半段",
+          "example": "Online orders accelerated in the latter half of 2020.",
+          "example_zh": "线上订单量在 2020 年下半年加速增长。"
+        },
+        {
+          "text": "in the years that followed",
+          "gloss": "在随后的几年里",
+          "example": "The centre opened in 2014, and attendance rose in the years that followed.",
+          "example_zh": "该中心于 2014 年开放，随后几年到访人数上升。"
+        },
+        {
+          "text": "from that point onwards",
+          "gloss": "从那时起",
+          "example": "The fee reached £15 in 2017 and remained unchanged from that point onwards.",
+          "example_zh": "费用于 2017 年达到 15 英镑，此后保持不变。"
+        },
+        {
+          "text": "between the two survey years",
+          "gloss": "在两次调查年份之间",
+          "example": "The rural population rose between the two survey years.",
+          "example_zh": "两次调查年份之间，农村人口有所增加。"
+        },
+        {
+          "text": "over the following decade",
+          "gloss": "在随后的十年里",
+          "example": "Train fares rose by 18% over the following decade.",
+          "example_zh": "随后的十年里，火车票价上涨了 18%。"
+        },
+        {
+          "text": "in the final quarter",
+          "gloss": "在最后一个季度",
+          "example": "The number of online bookings fell in the final quarter.",
+          "example_zh": "在线预订数量在最后一个季度下降。"
+        }
+      ],
+      "synonyms": {}
+    },
+    {
+      "key": "overview_openers",
+      "label_zh": "概述开头",
+      "label_en": "Overview openers",
+      "chart_types": [
+        "line",
+        "bar",
+        "pie",
+        "table",
+        "mixed",
+        "process",
+        "map"
+      ],
+      "chunks": [
+        {
+          "text": "overall",
+          "gloss": "总体来看",
+          "example": "Overall, public transport use rose across the period.",
+          "example_zh": "总体来看，公共交通使用量在所示期间有所上升。"
+        },
+        {
+          "text": "the main trend was",
+          "gloss": "主要趋势是",
+          "example": "The main trend was a gradual shift away from cash.",
+          "example_zh": "主要趋势是现金支付逐渐减少。"
+        },
+        {
+          "text": "the most striking difference is",
+          "gloss": "最显著的差异是",
+          "example": "The most striking difference is the far higher cost of housing in the capital.",
+          "example_zh": "最显著的差异是首都的住房成本高出许多。"
+        },
+        {
+          "text": "a notable feature is",
+          "gloss": "一个显著特点是",
+          "example": "A notable feature is the dominance of food in the household budget.",
+          "example_zh": "一个显著特点是食品支出在家庭预算中占主导地位。"
+        },
+        {
+          "text": "the clearest change was",
+          "gloss": "最明显的变化是",
+          "example": "The clearest change was the conversion of farmland into housing.",
+          "example_zh": "最明显的变化是农田被改作住宅用地。"
+        },
+        {
+          "text": "in broad terms",
+          "gloss": "大体而言",
+          "example": "In broad terms, the eastern regions grew faster than the western ones.",
+          "example_zh": "大体而言，东部地区的增长快于西部地区。"
+        },
+        {
+          "text": "the figures show a clear divide between",
+          "gloss": "数据表明两者之间存在明显差异",
+          "example": "The figures show a clear divide between urban and rural employment rates.",
+          "example_zh": "数据表明，城乡就业率存在明显差异。"
+        },
+        {
+          "text": "the overall pattern was one of",
+          "gloss": "总体呈现出……的趋势",
+          "example": "The overall pattern was one of steady growth in both industries.",
+          "example_zh": "两个行业总体呈现出稳步增长的趋势。"
+        },
+        {
+          "text": "the process can be divided into",
+          "gloss": "该流程可分为",
+          "example": "The process can be divided into three main stages.",
+          "example_zh": "该流程可分为三个主要阶段。"
+        },
+        {
+          "text": "the site underwent",
+          "gloss": "该地经历了",
+          "example": "The site underwent extensive redevelopment over the period shown.",
+          "example_zh": "在图示期间，该地经历了大规模的重新开发。"
+        },
+        {
+          "text": "the most prominent feature was",
+          "gloss": "最突出的特点是",
+          "example": "The most prominent feature was the growing share of trips made by rail.",
+          "example_zh": "最突出的特点是铁路出行的份额不断增加。"
+        },
+        {
+          "text": "what stands out is",
+          "gloss": "尤其显眼的是",
+          "example": "What stands out is the absence of public space in the original layout.",
+          "example_zh": "尤其显眼的是，原有布局中没有公共空间。"
+        }
+      ],
+      "synonyms": {}
+    },
+    {
+      "key": "process_sequence",
+      "label_zh": "流程顺序",
+      "label_en": "Process sequencing",
+      "chart_types": [
+        "process"
+      ],
+      "chunks": [
+        {
+          "text": "at the first stage",
+          "gloss": "在第一阶段",
+          "example": "At the first stage, the raw beans are sorted by size.",
+          "example_zh": "在第一阶段，生豆按大小进行筛选。"
+        },
+        {
+          "text": "is first collected",
+          "gloss": "首先被收集",
+          "example": "Rainwater is first collected from the roof and stored in a tank.",
+          "example_zh": "雨水首先从屋顶收集，再储存在水箱中。"
+        },
+        {
+          "text": "is then transferred to",
+          "gloss": "随后被转移到",
+          "example": "The mixture is then transferred to a second container for cooling.",
+          "example_zh": "混合物随后被转移到另一个容器中冷却。"
+        },
+        {
+          "text": "after being filtered",
+          "gloss": "过滤之后",
+          "example": "After being filtered, the water is pumped into a storage tank.",
+          "example_zh": "过滤之后，水被泵入储水罐。"
+        },
+        {
+          "text": "before being packaged",
+          "gloss": "包装之前",
+          "example": "The brushes are inspected before being packaged.",
+          "example_zh": "刷子在包装之前要经过检查。"
+        },
+        {
+          "text": "once the mixture has cooled",
+          "gloss": "待混合物冷却后",
+          "example": "Once the mixture has cooled, it is poured into shallow trays.",
+          "example_zh": "待混合物冷却后，将其倒入浅盘。"
+        },
+        {
+          "text": "prior to storage",
+          "gloss": "储存之前",
+          "example": "Prior to storage, the containers are labelled and sealed.",
+          "example_zh": "储存前，容器会贴上标签并密封。"
+        },
+        {
+          "text": "in the next stage",
+          "gloss": "在下一阶段",
+          "example": "In the next stage, shredded paper is mixed with water.",
+          "example_zh": "在下一阶段，碎纸与水混合。"
+        },
+        {
+          "text": "is left to dry",
+          "gloss": "放置晾干",
+          "example": "The clay is left to dry before it enters the kiln.",
+          "example_zh": "黏土在入窑前会先放置晾干。"
+        },
+        {
+          "text": "is subsequently treated with",
+          "gloss": "随后用……处理",
+          "example": "The fabric is subsequently treated with a water-resistant coating.",
+          "example_zh": "随后，织物会涂上一层防水涂层。"
+        },
+        {
+          "text": "the cycle begins again",
+          "gloss": "循环重新开始",
+          "example": "The cycle begins again when the adult moth lays eggs.",
+          "example_zh": "成年飞蛾产卵后，循环重新开始。"
+        },
+        {
+          "text": "at the final stage",
+          "gloss": "在最后阶段",
+          "example": "At the final stage, the finished tiles are loaded onto trucks.",
+          "example_zh": "在最后阶段，制成的瓷砖被装上卡车。"
+        }
+      ],
+      "synonyms": {}
+    },
+    {
+      "key": "map_change",
+      "label_zh": "地图变化",
+      "label_en": "Map changes",
+      "chart_types": [
+        "map"
+      ],
+      "chunks": [
+        {
+          "text": "was replaced by",
+          "gloss": "被……取代",
+          "example": "The old market was replaced by a bus station.",
+          "example_zh": "旧市场原址改建成了一座公交车站。"
+        },
+        {
+          "text": "was converted into",
+          "gloss": "被改造成",
+          "example": "The warehouse was converted into a community centre.",
+          "example_zh": "仓库被改造成了社区中心。"
+        },
+        {
+          "text": "was demolished",
+          "gloss": "被拆除",
+          "example": "The factory was demolished to make way for new housing.",
+          "example_zh": "工厂被拆除，为新住宅腾出了空间。"
+        },
+        {
+          "text": "was relocated to",
+          "gloss": "被迁至",
+          "example": "The entrance was relocated to the east side of the building.",
+          "example_zh": "入口被移至建筑的东侧。"
+        },
+        {
+          "text": "had been extended",
+          "gloss": "此前已扩建",
+          "example": "By 2024, the car park had been extended towards the river.",
+          "example_zh": "截至 2024 年，停车场已朝河边扩建。"
+        },
+        {
+          "text": "was built on the site of",
+          "gloss": "在……原址建成",
+          "example": "A café was built on the site of the old ticket office.",
+          "example_zh": "旧售票处的原址建成了一家咖啡馆。"
+        },
+        {
+          "text": "was laid out",
+          "gloss": "被规划建成",
+          "example": "A new garden was laid out behind the main building.",
+          "example_zh": "主楼后方新建了一处花园。"
+        },
+        {
+          "text": "was pedestrianised",
+          "gloss": "被改为步行街",
+          "example": "The main street was pedestrianised between 2000 and 2020.",
+          "example_zh": "2000 至 2020 年间，主街被改造成了步行街。"
+        },
+        {
+          "text": "was connected to",
+          "gloss": "与……相连",
+          "example": "The southern path was connected to the station by a footbridge.",
+          "example_zh": "一座人行桥将南侧小路与车站连了起来。"
+        },
+        {
+          "text": "to the north of",
+          "gloss": "在……以北",
+          "example": "A clinic was added to the north of the town hall.",
+          "example_zh": "市政厅以北新建了一家诊所。"
+        },
+        {
+          "text": "made way for",
+          "gloss": "腾出空间以建设",
+          "example": "The tennis courts made way for an indoor swimming pool.",
+          "example_zh": "网球场原址改建成了室内游泳池。"
+        },
+        {
+          "text": "was retained",
+          "gloss": "被保留",
+          "example": "The pond was retained at the centre of the new park.",
+          "example_zh": "池塘被保留在新公园的中央。"
+        }
+      ],
+      "synonyms": {}
+    }
+  ]
+}
