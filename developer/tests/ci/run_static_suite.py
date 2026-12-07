@@ -275,6 +275,7 @@ def main() -> int:
         run_command("Idictation vocabulary online lifecycle", ["node", "--test", "developer/tests/js/idictationTraining.test.mjs"]),
         run_command("Idictation article playback and lifecycle", ["node", "--test", "developer/tests/js/idictationArticleAudio.test.mjs", "developer/tests/js/idictationArticleLifecycle.test.mjs"]),
         run_command("Vocabulary session queue core", ["node", "developer/tests/js/vocabSessionCore.test.mjs"]),
+        run_command("Notebook preference contract", ["node", "--test", "developer/tests/js/notebookPreferences.test.mjs"]),
         run_command("Vocabulary file import/export and list switching", ["node", "--test", "developer/tests/js/vocabFileIO.test.mjs", "developer/tests/js/vocabListSwitch.test.mjs", "developer/tests/js/reading_vocab_shelf.test.mjs"]),
         run_command("Listening spelling and writing subscription recovery", ["node", "--test", "developer/tests/js/listeningSpelling.test.mjs", "developer/tests/js/writingSubscriptionRecovery.test.mjs"]),
         run_command("Rust vocabulary book membership and backup", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::books", "--locked", "--offline"]),
