@@ -33,8 +33,8 @@
 <script setup>
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
-import { listHistoryAll } from '@/api/history-repository.js'
-import { dailyPracticeCounts, practiceMonth } from '../practiceCalendar.js'
+import { listHistoryActivityDays } from '@/api/history-repository.js'
+import { activityDayCounts, dailyPracticeCounts, practiceDayRange, practiceMonth } from '../practiceCalendar.js'
 
 const props = defineProps({
   revision: { type: Number, default: 0 },
@@ -46,17 +46,21 @@ const range = computed(() => practiceMonth(month.value))
 const dayCount = computed(() => new Date(range.value.end.getFullYear(), range.value.end.getMonth(), 0).getDate())
 const firstColumn = computed(() => ((range.value.start.getDay() + 6) % 7) + 1)
 const monthTitle = computed(() => `${month.value.getFullYear()}年${month.value.getMonth() + 1}月`)
-const records = ref([])
-const counts = computed(() => dailyPracticeCounts([
-  ...records.value,
-  ...props.onlineSuites.map(suite => ({ status: suite.status, submittedAt: suite.completedAt }))
-], range.value))
+const activityDays = ref([])
+const counts = computed(() => {
+  const merged = activityDayCounts(activityDays.value)
+  const online = dailyPracticeCounts(
+    props.onlineSuites.map(suite => ({ status: suite.status, submittedAt: suite.completedAt })),
+    range.value
+  )
+  for (const [day, count] of online) merged.set(day, (merged.get(day) || 0) + count)
+  return merged
+})
 const total = computed(() => [...counts.value.values()].reduce((sum, count) => sum + count, 0))
 const loading = ref(false)
 const error = ref('')
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const legend = ['0 次', '1 次', '2–3 次', '4–6 次', '7+ 次']
-const activities = ['reading', 'listening', 'writing']
 
 function heat(count) {
   return [1, 2, 4, 7].filter(minimum => count >= minimum).length
@@ -76,9 +80,8 @@ watch([range, () => props.revision], async ([monthRange], _, onCleanup) => {
   loading.value = true
   error.value = ''
   try {
-    const { startDate, endDate } = monthRange
-    const pages = await Promise.all(activities.map(activity => listHistoryAll({ activity, startDate, endDate })))
-    if (current) records.value = pages.flatMap(page => page.items)
+    const rows = await listHistoryActivityDays(practiceDayRange(monthRange))
+    if (current) activityDays.value = rows
   } catch {
     if (current) error.value = '暂时无法读取练习次数。'
   } finally {

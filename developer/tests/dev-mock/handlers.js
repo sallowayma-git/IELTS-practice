@@ -773,6 +773,20 @@ export function createHandlers(state, host) {
       const offset = Number(query.offset ?? 0)
       return { items: clone(matches.slice(offset, offset + limit)), total: matches.length, limit, offset, nextCursor: null }
     },
+    history_activity_days: ({ startDay = null, endDay = null } = {}) => {
+      const pad = (value) => String(value).padStart(2, '0')
+      const counts = new Map()
+      for (const item of state.history.items) {
+        const at = new Date(item.submittedAt || '')
+        if (item.status !== 'completed' || Number.isNaN(at.getTime())) continue
+        const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+        if ((startDay && day < startDay) || (endDay && day > endDay)) continue
+        const key = `${day}|${item.activity}`
+        counts.set(key, (counts.get(key) || 0) + 1)
+      }
+      return [...counts].map(([key, count]) => ({ day: key.split('|')[0], activity: key.split('|')[1], count }))
+        .sort((a, b) => a.day.localeCompare(b.day))
+    },
     get_history_detail: ({ attemptId }) => {
       const detail = ownOf(state.history.details, attemptId)
       if (!detail) throw fail('history.not_found', `attempt not found: ${attemptId}`)

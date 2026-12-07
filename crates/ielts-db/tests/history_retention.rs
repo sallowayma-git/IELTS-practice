@@ -124,61 +124,68 @@ fn submission_never_prunes_history() {
 }
 
 #[test]
-fn deleting_an_attempt_only_invalidates_exact_mode_replays() {
+fn deleting_an_attempt_cascades_only_its_mode_replays() {
     let (_dir, conn) = open_db();
-    let attempt_id = "a1";
-    upsert_attempt(&conn, &terminal_attempt(attempt_id)).unwrap();
+    upsert_attempt(&conn, &terminal_attempt("a1")).unwrap();
+    upsert_attempt(&conn, &terminal_attempt("a100")).unwrap();
 
     conn.execute(
-        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
+        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
          VALUES
-           ('suite.submit', 'exact-attempt', 'suite-1', ?1, '2026-01-01T00:00:00Z'),
-           ('suite.submit', 'unrelated-substring', 'suite-2', ?2, '2026-01-01T00:00:00Z'),
-           ('timer.pause', 'unknown-scope-session', 'timer-1', ?3, '2026-01-01T00:00:00Z'),
-           ('memorize.create', 'memorize-exact-entity', ?4, '{\"message\":\"unrelated\"}', '2026-01-01T00:00:00Z')",
-        [
-            json!({
-                "suiteSession": {
-                    "sequence": [{ "attemptId": attempt_id, "sessionId": attempt_id }]
-                },
-                "submission": { "attempt": { "id": attempt_id } }
-            })
-            .to_string(),
-            json!({
-                "message": "a1 occurs in ordinary text",
-                "suiteSession": {
-                    "sequence": [{ "attemptId": "a100", "sessionId": "a100" }]
-                },
-                "submission": { "attempt": { "id": "a100" } }
-            })
-            .to_string(),
-            json!({ "sequence": [{ "sessionId": attempt_id }] }).to_string(),
-            attempt_id.to_string(),
-        ],
+           ('suite.submit', 'exact-attempt', 'suite-1', '{}', '2026-01-01T00:00:00Z', 'a1'),
+           ('suite.submit', 'similar-id', 'suite-2', '{}', '2026-01-01T00:00:00Z', 'a100'),
+           ('timer.pause', 'unlinked-row', 'timer-1', '{}', '2026-01-01T00:00:00Z', NULL),
+           ('memorize.create', 'memorize-exact-entity', 'a1', '{}', '2026-01-01T00:00:00Z', 'a1')",
+        [],
     )
     .unwrap();
 
-    assert!(delete_attempt(&conn, attempt_id).unwrap());
-    assert!(!mode_idempotency_exists(
-        &conn,
-        "suite.submit",
-        "exact-attempt"
-    ));
-    assert!(!mode_idempotency_exists(
-        &conn,
-        "memorize.create",
-        "memorize-exact-entity"
-    ));
-    assert!(mode_idempotency_exists(
-        &conn,
-        "suite.submit",
-        "unrelated-substring"
-    ));
-    assert!(mode_idempotency_exists(
-        &conn,
-        "timer.pause",
-        "unknown-scope-session"
-    ));
+    assert!(delete_attempt(&conn, "a1").unwrap());
+    assert!(!mode_idempotency_exists(&conn, "suite.submit", "exact-attempt"));
+    assert!(!mode_idempotency_exists(&conn, "memorize.create", "memorize-exact-entity"));
+    assert!(mode_idempotency_exists(&conn, "suite.submit", "similar-id"));
+    assert!(mode_idempotency_exists(&conn, "timer.pause", "unlinked-row"));
+}
+
+#[test]
+fn deleting_a_suite_attempt_leaves_unrelated_suites_alone() {
+    let (_dir, conn) = open_db();
+    for suite in ["s1", "s2", "s3"] {
+        conn.execute(
+            "INSERT INTO reading_suites (id, mode, flow_mode, status, created_at, updated_at)
+             VALUES (?1, 'suite', 'classic', 'completed', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [suite],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, status)
+             VALUES (?1, 0, 'asset', 'submitted')",
+            [suite],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
+             VALUES ('suite.create', ?1, ?1, '{}', '2026-01-01T00:00:00Z')",
+            [suite],
+        )
+        .unwrap();
+    }
+    for (attempt, suite) in [("s1-a", "s1"), ("s2-a", "s2")] {
+        let mut record = terminal_attempt(attempt);
+        record.mode = AttemptMode::Suite;
+        record.suite_id = Some(suite.into());
+        upsert_attempt(&conn, &record).unwrap();
+    }
+
+    assert!(delete_attempt(&conn, "s1-a").unwrap());
+
+    let count = |sql: &str| -> i64 { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!(count("SELECT COUNT(*) FROM reading_suites WHERE id = 's1'"), 0);
+    assert_eq!(count("SELECT COUNT(*) FROM mode_idempotency WHERE entity_id = 's1'"), 0);
+    // s2 still has its attempt; s3 never had one and is not this deletion's business.
+    assert_eq!(count("SELECT COUNT(*) FROM reading_suites WHERE id IN ('s2', 's3')"), 2);
+    assert_eq!(count("SELECT COUNT(*) FROM reading_suite_items WHERE suite_id IN ('s2', 's3')"), 2);
+    assert_eq!(count("SELECT COUNT(*) FROM mode_idempotency WHERE entity_id IN ('s2', 's3')"), 2);
 }
 
 fn insert_coach_request(conn: &rusqlite::Connection, attempt_id: &str, suffix: &str) {
@@ -456,4 +463,41 @@ fn delete_removes_jiufen_provider_records_of_that_attempt_only() {
         .collect();
     assert_eq!(keys.len(), 3);
     assert!(keys.iter().all(|k| k.ends_with("-kept")));
+}
+
+#[test]
+fn deleting_an_attempt_nulls_vocabulary_source_via_foreign_key() {
+    let (_dir, conn) = open_db();
+    upsert_attempt(&conn, &terminal_attempt("a1")).unwrap();
+    conn.execute(
+        "INSERT INTO vocabulary_items (id, term, normalized_term, source_attempt_id, created_at, updated_at)
+         VALUES ('v1', 'term', 'term', 'a1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    assert!(delete_attempt(&conn, "a1").unwrap());
+    let source: Option<String> = conn
+        .query_row("SELECT source_attempt_id FROM vocabulary_items WHERE id = 'v1'", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(source, None);
+}
+
+#[test]
+fn activity_days_count_completed_practices_per_local_day() {
+    let (_dir, conn) = open_db();
+    let mut noon = terminal_attempt("a1");
+    noon.submitted_at = Some("2025-03-10T12:00:00Z".into());
+    let mut same_day = terminal_attempt("a2");
+    same_day.submitted_at = Some("2025-03-10T12:30:00Z".into());
+    let mut other_day = terminal_attempt("a3");
+    other_day.submitted_at = Some("2025-03-20T12:00:00Z".into());
+    for attempt in [&noon, &same_day, &other_day, &open_attempt("a4", AttemptStatus::Active)] {
+        upsert_attempt(&conn, attempt).unwrap();
+    }
+    let all = ielts_db::history_activity_days(&conn, None, None).unwrap();
+    assert_eq!(all.iter().map(|row| row.count).sum::<u32>(), 3);
+    assert!(all.iter().all(|row| row.activity == "reading"));
+    let march_10 = ielts_db::history_activity_days(&conn, Some("2025-03-10"), Some("2025-03-10")).unwrap();
+    assert_eq!(march_10.len(), 1);
+    assert_eq!(march_10[0].count, 2);
 }

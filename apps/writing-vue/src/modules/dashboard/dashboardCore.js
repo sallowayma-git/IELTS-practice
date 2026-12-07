@@ -17,14 +17,19 @@ export function dayIndex(value) {
   return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS)
 }
 
-/** Attempts (any activity) whose local day is today or one of the six days before. */
-export function weekCount(records, now = new Date()) {
+/** Local calendar day `YYYY-MM-DD` (as `history_activity_days` returns it) as the same integer. */
+const dayKeyIndex = (day) => {
+  const [year, month, date] = String(day).split('-').map(Number)
+  return Math.round(Date.UTC(year, month - 1, date) / DAY_MS)
+}
+
+/** Practices (optionally of one activity) on today or one of the six days before. `days` = activity-day rows. */
+export function weekCount(days, now = new Date(), activity = '') {
   const today = dayIndex(now)
-  return records.filter((record) => {
-    if (record.status && record.status !== 'completed') return false
-    const day = dayIndex(record.occurredAt)
-    return day !== null && day > today - 7 && day <= today
-  }).length
+  return days
+    .filter((row) => !activity || row.activity === activity)
+    .filter((row) => { const day = dayKeyIndex(row.day); return day > today - 7 && day <= today })
+    .reduce((sum, row) => sum + row.count, 0)
 }
 
 const scoredOf = (records, activity) => sortNewestFirst(records)
@@ -54,13 +59,13 @@ export function recentAverage(records, activity, n = AVERAGE_WINDOW) {
   }
 }
 
-/** Consecutive local days with at least one attempt, ending today or yesterday. */
-export function streakDays(records, now = new Date()) {
-  const days = new Set(records.map((record) => dayIndex(record.occurredAt)).filter((day) => day !== null))
+/** Consecutive local days with at least one practice, ending today or yesterday. */
+export function streakDays(days, now = new Date()) {
+  const practiced = new Set(days.map((row) => dayKeyIndex(row.day)))
   const today = dayIndex(now)
-  let cursor = days.has(today) ? today : today - 1
+  let cursor = practiced.has(today) ? today : today - 1
   let streak = 0
-  while (days.has(cursor)) {
+  while (practiced.has(cursor)) {
     streak += 1
     cursor -= 1
   }
@@ -120,20 +125,23 @@ export function defaultTrendKey(trendSeries, records) {
   return newest ? trendKeyOf(newest) : (trendSeries[0]?.key || '')
 }
 
-/** Everything the overview renders, computed in one pass from one record list. */
-export function buildDashboard(records, now = new Date()) {
-  const count = (activity) => records.filter((record) => record.activity === activity)
+/**
+ * Everything the overview renders. `records` is the recent slice of history
+ * (scores, trends, recent list); `days` is the whole-history activity-day
+ * aggregate (streak, this week).
+ */
+export function buildDashboard(records, days, now = new Date()) {
   const latest = recentRecords(records, 1)[0] || null
   const trendSeries = buildTrendSeries(records)
   return {
     week: {
-      total: weekCount(records, now),
-      reading: weekCount(count('reading'), now),
-      writing: weekCount(count('writing'), now)
+      total: weekCount(days, now),
+      reading: weekCount(days, now, 'reading'),
+      writing: weekCount(days, now, 'writing')
     },
     reading: recentAverage(records, 'reading'),
     writing: recentAverage(records, 'writing'),
-    streak: streakDays(records, now),
+    streak: streakDays(days, now),
     lastLabel: latest ? relativeTime(latest.occurredAt, now) : '',
     recent: recentRecords(records).map((record) => ({ record, ago: relativeTime(record.occurredAt, now) })),
     trendSeries,

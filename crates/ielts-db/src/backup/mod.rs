@@ -704,6 +704,7 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     validate_memory_references(tables, &agent_runs)?;
     require_optional_refs(tables["vocabulary_items"], "source_asset_id", &assets)?;
     require_optional_refs(tables["vocabulary_items"], "source_attempt_id", &attempts)?;
+    require_optional_refs(tables["mode_idempotency"], "attempt_id", &attempts)?;
     require_refs(tables["vocabulary_review_state"], "item_id", &vocab)?;
     let units = text_set(tables["vocabulary_book_units"], "id")?;
     require_refs(

@@ -39,6 +39,15 @@ export async function listHistory(query = {}) {
 }
 
 /**
+ * Completed practices per local day and activity: `[{ day: 'YYYY-MM-DD', activity, count }]`.
+ * Bounds are inclusive local days; omit either for an open side.
+ */
+export async function listHistoryActivityDays({ startDay = null, endDay = null } = {}) {
+  const response = await invokeCommand('history_activity_days', { startDay, endDay })
+  return unwrapCommandResponse(response, 'history_activity_days') || []
+}
+
+/**
  * Page through list_history until exhausted (or maxItems).
  * list_history hard-caps each page at 200, so bulk clear/export clients must page.
  * @param {object} query

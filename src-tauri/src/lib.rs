@@ -158,6 +158,7 @@ pub fn run() {
             commands::paths::get_app_data_paths,
             commands::history::list_history,
             commands::history::list_history_attempts,
+            commands::history::history_activity_days,
             commands::history::get_history_detail,
             commands::history::history_writing_statistics,
             commands::history::history_question_statistics,
