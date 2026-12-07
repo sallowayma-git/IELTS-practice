@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::{
     Activity, AttemptMode, AttemptStatus, EvaluationStatus, ScoreScale, WritingTaskType,
 };
-use crate::dto::{AttemptRecord, WritingEvaluationV4, WritingScoreV4};
+use crate::dto::{AttemptRecord, WritingScoreV4};
 
 #[cfg(feature = "ts-export")]
 use ts_rs::TS;
@@ -116,38 +116,3 @@ pub fn history_item_from_attempt(attempt: &AttemptRecord) -> HistoryListItemVm {
     }
 }
 
-pub fn writing_result_from_evaluation(
-    attempt_id: impl Into<String>,
-    title: impl Into<String>,
-    evaluation: &WritingEvaluationV4,
-) -> WritingResultVm {
-    WritingResultVm {
-        attempt_id: attempt_id.into(),
-        title: title.into(),
-        task_type: evaluation
-            .task_type
-            .map(|t| format!("{t:?}").to_ascii_lowercase()),
-        status: evaluation.status,
-        score: evaluation.score.clone(),
-        overall_feedback: evaluation.feedback.as_ref().and_then(|f| f.overall.clone()),
-        plan: evaluation
-            .feedback
-            .as_ref()
-            .map(|f| f.plan.clone())
-            .unwrap_or_default(),
-        paragraph_count: evaluation
-            .feedback
-            .as_ref()
-            .map(|f| f.paragraphs.len())
-            .unwrap_or(0),
-        sentence_count: evaluation
-            .feedback
-            .as_ref()
-            .map(|f| f.sentences.len())
-            .unwrap_or(0),
-        degraded: evaluation.degradation.is_some()
-            || matches!(evaluation.status, EvaluationStatus::Degraded),
-        degradation_reason: evaluation.degradation.as_ref().map(|d| d.reason.clone()),
-        error_message: evaluation.error.as_ref().map(|e| e.message.clone()),
-    }
-}

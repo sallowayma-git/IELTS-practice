@@ -9,31 +9,6 @@ pub const MAX_LEARNER_LIMIT: u32 = 200;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SkillCatalogEntry {
-    pub skill_key: String,
-    pub activity: String,
-    pub parent_key: Option<String>,
-    pub label: String,
-    pub description: String,
-    pub taxonomy_version: i64,
-    pub mapping_source: String,
-    pub active: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct QuestionSkillMapping {
-    pub asset_id: String,
-    pub question_id: String,
-    pub skill_key: String,
-    pub weight: f64,
-    pub mapping_source: String,
-    pub mapping_version: i64,
-    pub active: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SkillObservation {
     pub id: String,
     pub user_id: String,

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{Activity, AttemptMode, ScoreScale, WritingTaskType};
-use crate::dto::{AttemptRecord, PracticeAssetV2, WritingEvaluationV4};
+use crate::dto::{AttemptRecord, WritingEvaluationV4};
 use crate::error::ErrorEnvelope;
 
 #[cfg(feature = "ts-export")]
@@ -596,19 +596,4 @@ pub struct SubmitAttemptCommand {
 pub struct CloneWritingDraftCommand {
     pub source_attempt_id: String,
     pub idempotency_key: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct GetAttemptResponse {
-    pub attempt: AttemptRecord,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub evaluation: Option<WritingEvaluationV4>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asset: Option<PracticeAssetV2>,
 }
