@@ -77,6 +77,8 @@ struct RawTopic {
 enum TopicSource {
     User,
     Import,
+    /// The bundled catalog seed: the only source allowed to set `is_official`.
+    Catalog,
 }
 
 impl TopicSource {
@@ -86,7 +88,7 @@ impl TopicSource {
         } else {
             match self {
                 Self::User => "freeform",
-                Self::Import => "imported",
+                Self::Import | Self::Catalog => "imported",
             }
         }
     }
@@ -147,11 +149,11 @@ pub fn seed_builtin_writing_catalog(
     for command in &commands {
         match builtin_catalog_seed_action(&tx, command)? {
             BuiltinCatalogSeedAction::Create => {
-                upsert_writing_topic_inner(&tx, command, TopicSource::Import)?;
+                upsert_writing_topic_inner(&tx, command, TopicSource::Catalog)?;
                 report.created += 1;
             }
             BuiltinCatalogSeedAction::Update => {
-                upsert_writing_topic_inner(&tx, command, TopicSource::Import)?;
+                upsert_writing_topic_inner(&tx, command, TopicSource::Catalog)?;
                 report.updated += 1;
             }
             BuiltinCatalogSeedAction::Unchanged => report.unchanged += 1,
@@ -469,9 +471,14 @@ fn upsert_writing_topic_inner(
         )));
     }
     let created = existing_official.is_none();
-    let is_official = command
-        .is_official
-        .unwrap_or_else(|| existing_official.unwrap_or(0) != 0);
+    // `is_official` is what the delete gate keys on, so only the catalog seed
+    // may change it; user and import paths keep the stored value (new rows are
+    // never official).
+    let kept_official = existing_official.unwrap_or(0) != 0;
+    let is_official = match source {
+        TopicSource::Catalog => command.is_official.unwrap_or(kept_official),
+        TopicSource::User | TopicSource::Import => kept_official,
+    };
     let now = chrono::Utc::now().to_rfc3339();
     let task_type = task_type_name(command.task_type);
     let metadata_json = json!({ "kind": "writing_topic", "taskType": task_type }).to_string();

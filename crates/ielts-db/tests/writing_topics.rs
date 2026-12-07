@@ -179,7 +179,20 @@ fn user_topics_are_gated_and_official_topics_are_not() {
     upsert_writing_topic(conn, &command("user-topic")).unwrap();
     let mut official = command("official-topic");
     official.is_official = Some(true);
+    // The user path can never mint an official topic: the flag is ignored.
     upsert_writing_topic(conn, &official).unwrap();
+    let flag = |id: &str| -> i64 {
+        conn.query_row("SELECT is_official FROM writing_topics WHERE asset_id = ?1", [id], |r| r.get(0))
+            .unwrap()
+    };
+    assert_eq!(flag("official-topic"), 0);
+    let mut flip = command("user-topic");
+    flip.is_official = Some(true);
+    upsert_writing_topic(conn, &flip).unwrap();
+    assert_eq!(flag("user-topic"), 0, "a user topic cannot be flipped official");
+    // Official rows come from the catalog seed; simulate one directly.
+    conn.execute("UPDATE writing_topics SET is_official = 1 WHERE asset_id = 'official-topic'", [])
+        .unwrap();
 
     // Direct delete of a user topic is refused.
     let err = conn

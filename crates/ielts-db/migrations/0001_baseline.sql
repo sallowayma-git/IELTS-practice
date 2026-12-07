@@ -1364,6 +1364,77 @@ BEGIN
   SELECT RAISE(ABORT, 'delete_gate: writing_topics may only be deleted through an explicit user path');
 END;
 
+CREATE TRIGGER trg_delete_gate_agent_threads
+BEFORE DELETE ON agent_threads
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: agent_threads may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_agent_messages
+BEFORE DELETE ON agent_messages
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: agent_messages may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_daily_journals
+BEFORE DELETE ON daily_journals
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: daily_journals may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_study_plans
+BEFORE DELETE ON study_plans
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: study_plans may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_study_plan_items
+BEFORE DELETE ON study_plan_items
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: study_plan_items may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_soul_revisions
+BEFORE DELETE ON soul_revisions
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: soul_revisions may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_vocabulary_books
+BEFORE DELETE ON vocabulary_books
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_books may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_vocabulary_book_units
+BEFORE DELETE ON vocabulary_book_units
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_book_units may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_vocabulary_book_entries
+BEFORE DELETE ON vocabulary_book_entries
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_book_entries may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_memory_items
+BEFORE DELETE ON memory_items
+WHEN OLD.source_class = 'user_explicit'
+ AND COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: memory_items may only be deleted through an explicit user path');
+END;
+
 -- learning ledger epoch: O(1) freshness check for the observation projection.
 --
 -- The projection (learner_observations) is a pure function of learning_events.
