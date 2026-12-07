@@ -166,8 +166,6 @@ pub fn run() {
             commands::history::delete_history_attempts,
             commands::history::history_issue_clear_token,
             commands::history::clear_history,
-            commands::history::history_get_retention_policy,
-            commands::history::history_set_retention_policy,
             commands::learning::learning_get_attempt_detail,
             commands::learning::learning_compare_attempts,
             commands::learning::learning_get_question_history,

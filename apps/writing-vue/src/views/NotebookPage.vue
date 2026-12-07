@@ -51,7 +51,7 @@
                 v-if="slot.week"
                 type="button"
                 class="notebook-week-card"
-                :class="[`notebook-fill--${weekFill(index)}`, { 'notebook-week-card--dense': slot.week.schemaVersion >= 2 }]"
+                :class="[`notebook-fill--${weekFill(index)}`, 'notebook-week-card--dense']"
                 :style="weekCardStyle(index)"
                 :data-notebook-week="slot.week.window"
                 :data-week-state="slot.week.state"
@@ -192,20 +192,9 @@
           </details>
         </div>
       </template>
-      <template v-if="showReading" #reading>
-        <ul class="notebook-notes">
-          <li v-for="line in sheet.entry.reading.lines" :key="line.kind"><span>{{ line.text }}</span></li>
-          <li v-if="sheet.entry.reading.topMiss"><span>{{ sheet.entry.reading.topMiss }}</span></li>
-        </ul>
-      </template>
       <template v-if="sheet.entry?.writing?.lines.length" #writing>
         <ul class="notebook-notes">
           <li v-for="line in sheet.entry.writing.lines" :key="line"><span>{{ line }}</span></li>
-        </ul>
-      </template>
-      <template v-if="sheet.entry?.model?.lines.length" #model>
-        <ul class="notebook-notes">
-          <li v-for="line in sheet.entry.model.lines" :key="line"><span>{{ line }}</span></li>
         </ul>
       </template>
       <template v-if="sheet.entry?.tomorrow?.line" #tomorrow>
@@ -608,8 +597,6 @@ function dayMoodLabel(entry) {
 }
 
 // ----------------------------------------------------------------- sheet ---
-
-const showReading = computed(() => sheetKind.value === 'day' && Boolean(sheet.value.entry?.reading?.lines.length || sheet.value.entry?.reading?.topMiss))
 
 const sheetOpen = ref(false)
 const sheetKind = ref('week')

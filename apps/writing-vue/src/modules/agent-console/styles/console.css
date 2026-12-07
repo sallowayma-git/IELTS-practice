@@ -170,10 +170,6 @@
   font-size: var(--anth-text-xs);
 }
 
-.agent-heartbeat-card.is-dreaming strong {
-  color: var(--anth-accent-strong);
-}
-
 .agent-journal-card,
 .agent-plan-zone,
 .agent-evolution-zone {

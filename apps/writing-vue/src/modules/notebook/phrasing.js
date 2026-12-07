@@ -40,7 +40,7 @@ const NOTE_KEYS = {
 }
 
 export const BANK = {
-  // ---- v1 headings (used when a day has no reading or writing rows to speak of)
+  // ---- headings (used when a day has no reading movement to name)
   title: {
     improved: [
       '{type}有了起色',
@@ -114,16 +114,6 @@ export const BANK = {
       '落笔的一天',
       '以写作为主的一天'
     ],
-    // Integration-only fallback: a host may report reading rows without an
-    // attempt count, and a practiced day still needs a heading (see RULES.title).
-    reading: [
-      '做了一组阅读题',
-      '读文章、做题的一天',
-      '在阅读上花了一些时间的一天',
-      '阅读练习的一天',
-      '一组阅读题的一天',
-      '读读写写的一天'
-    ],
     // Integration-only fallback: a day with coach feedback but no attempt,
     // writing or skill movement still needs a heading (see RULES.title).
     coach: [
@@ -146,14 +136,6 @@ export const BANK = {
       '{up}做得顺，{down}是下一步的重点',
       '{up}有进展，{down}还要再练'
     ],
-    writingDrop: [
-      '写作 {criterion} 掉了半分',
-      '写作里 {criterion} 退了半分',
-      '{criterion} 这次掉了半分',
-      '写作的 {criterion} 往下走了半分',
-      '写作 {criterion} 少了半分，值得看一看',
-      '{criterion} 比上次低了半分'
-    ],
     readingUp: [
       '{up}进步了',
       '{up}有了起色',
@@ -169,202 +151,23 @@ export const BANK = {
       '{down}还要多练几遍',
       '{down}这次还不稳',
       '{down}是接下来要盯的一类'
-    ],
-    writingRise: [
-      '写作 {criterion} 涨了半分',
-      '写作里 {criterion} 上去了半分',
-      '{criterion} 这次涨了半分',
-      '写作的 {criterion} 往上走了半分',
-      '写作 {criterion} 进步了半分',
-      '{criterion} 比上次高了半分'
-    ],
-    steady: [
-      '这次的题做得平稳',
-      '这一页的练习没有大的起伏',
-      '各项与之前差不多',
-      '练习的结果和平时接近',
-      '没有明显的起伏，按节奏走就好',
-      '这次的练习与往常持平'
-    ]
-  },
-
-  // ---- ② one line per question kind (TFNG 14 对 11（79%）...)
-  readingLine: {
-    repeat: [
-      '{name}在 {assets} 套不同的题里都有丢分，正确率 {pct}%，是要盯住的一类。',
-      '{name}在 {assets} 套题里反复丢分，这次正确率 {pct}%。',
-      '{name}跨 {assets} 套题都出现了失分，正确率 {pct}%，需要专门练。',
-      '{name}在 {assets} 套不同的题里都错过，正确率 {pct}%。',
-      '{name}的失分不止一套题，这次 {pct}%，值得专门看。',
-      '{name}在多套题里都有错，这次正确率 {pct}%，是要盯住的一类。'
-    ],
-    insufficient: [
-      '{name} {total} 题，对了 {correct}（{pct}%）。',
-      '{name}这次 {total} 题对 {correct}（{pct}%）。',
-      '{name}做了 {total} 题，对 {correct}（{pct}%）。',
-      '{name} 对 {correct}/{total}（{pct}%）。',
-      '{name}这一组对了 {correct}/{total}，正确率 {pct}%。',
-      '{name}这次的正确率是 {pct}%，对了 {correct}/{total}。'
-    ],
-    down: [
-      '{name} {total} 题对 {correct}（{pct}%），这周此前 {basePct}%，低了 {points} 个百分点。',
-      '{name} 对 {correct}/{total}（{pct}%），这周此前是 {basePct}%，有所回落。',
-      '{name}这次 {correct}/{total}（{pct}%），比这周此前的 {basePct}% 低了 {points} 个百分点。',
-      '{name}对了 {correct}/{total}（{pct}%），这周此前 {basePct}%，掉了一些。',
-      '{name} {total} 题对 {correct}（{pct}%），这周此前为 {basePct}%，有所退步。',
-      '{name}这次 {correct}/{total}（{pct}%），这周此前 {basePct}%，退了 {points} 个百分点。'
-    ],
-    high: [
-      '{name} {total} 题对 {correct}（{pct}%），丢分比较多。',
-      '{name}只对了 {correct}/{total}（{pct}%），失分集中在这里。',
-      '{name}对 {correct}/{total}（{pct}%），这一类还需要多练。',
-      '{name}这次错得多，{correct}/{total} 对（{pct}%）。',
-      '{name}的正确率只有 {pct}%，{correct}/{total}，要重点看。',
-      '{name}对 {correct}/{total}，{pct}%，这一类目前是弱项。'
-    ],
-    up: [
-      '{name} {total} 题对 {correct}（{pct}%），这周此前 {basePct}%，高了 {points} 个百分点。',
-      '{name} 对 {correct}/{total}（{pct}%），这周此前是 {basePct}%，往上走了。',
-      '{name}这次 {correct}/{total}（{pct}%），比这周此前的 {basePct}% 高了 {points} 个百分点。',
-      '{name}对了 {correct}/{total}（{pct}%），这周此前 {basePct}%，有进步。',
-      '{name} {total} 题对 {correct}（{pct}%），这周此前为 {basePct}%，在变好。',
-      '{name}这次 {correct}/{total}（{pct}%），这周此前 {basePct}%，提升了 {points} 个百分点。'
-    ],
-    flat: [
-      '{name} {total} 题对 {correct}（{pct}%），和这周此前（{basePct}%）差不多。',
-      '{name}对 {correct}/{total}（{pct}%），与这周此前的 {basePct}% 接近。',
-      '{name}这次 {correct}/{total}（{pct}%），这周此前 {basePct}%，没有明显变化。',
-      '{name}对了 {correct}/{total}（{pct}%），和这周此前（{basePct}%）持平。',
-      '{name} {total} 题对 {correct}（{pct}%），这周此前 {basePct}%，基本稳定。',
-      '{name}的正确率 {pct}%，这周此前 {basePct}%，变化不大。'
-    ]
-  },
-
-  // The one sentence on the top-missed question set.
-  topMiss: {
-    withKind: [
-      '《{title}》这套题错得最多，主要在{zh}。',
-      '这次练习里错得最多的是《{title}》，集中在{zh}。',
-      '《{title}》里错的题最多（错 {wrong}/{total}），主要在{zh}。',
-      '错得最多的一套是《{title}》，丢分主要在{zh}。',
-      '《{title}》这套题错了 {wrong}/{total}，主要在{zh}。',
-      '这套题丢分最多：《{title}》，集中在{zh}。'
-    ],
-    plain: [
-      '《{title}》这套题错得最多，丢分比较集中。',
-      '《{title}》这套题错了 {wrong}/{total}，是最需要回看的一套。',
-      '丢分最多的是《{title}》，错了 {wrong}/{total}。',
-      '《{title}》这套题错得最多（{wrong}/{total}）。',
-      '《{title}》是这次错得最多的一套。',
-      '这次练习里，《{title}》的错题最多。'
     ]
   },
 
   // ---- ③ writing
   writingLine: {
-    legacy: [
+    average: [
       '写作交了 {count} 篇，约 Band {band}。',
       '写作 {count} 篇，评分约为 Band {band}。',
       '提交了 {count} 篇写作，均分约 Band {band}。',
       '{count} 篇写作已经评完，约为 Band {band}。',
       '写作方面，{count} 篇的评分约为 Band {band}。',
       '写作交了 {count} 篇，平均约在 Band {band}。'
-    ],
-    first: [
-      '写作 {count} 篇，均分约 Band {band}，之后可以拿它来对照。',
-      '写作交了 {count} 篇，均分约 Band {band}，这是对照的起点。',
-      '{count} 篇写作，均分约 Band {band}，先作为之后比较的基准。',
-      '写作均分约 Band {band}（{count} 篇），以后的写作可以和它对照。',
-      '这是第一组可以比较的写作，均分约 Band {band}。',
-      '写作 {count} 篇，均分约 Band {band}，以后就拿它来比。'
-    ],
-    up: [
-      '写作均分约 Band {band}，比上次写作高了{delta}。',
-      '写作均分约 Band {band}，比上次写作提高了{delta}。',
-      '写作均分约 Band {band}，比上次高了{delta}，往上走了。',
-      '写作均分约 Band {band}，较上次写作有{delta}的进步。',
-      '这次写作均分约 Band {band}，比上次高了{delta}。',
-      '写作均分约 Band {band}，比上一篇写作的均分高了{delta}。'
-    ],
-    down: [
-      '写作均分约 Band {band}，比上次写作低了{delta}。',
-      '写作均分约 Band {band}，比上次写作退了{delta}。',
-      '写作均分约 Band {band}，较上次写作少了{delta}，需要留意。',
-      '这次写作均分约 Band {band}，比上次低了{delta}。',
-      '写作均分约 Band {band}，比上一篇写作的均分少了{delta}。',
-      '写作均分约 Band {band}，比上次掉了{delta}。'
-    ],
-    same: [
-      '写作均分约 Band {band}，和上次写作持平。',
-      '写作均分约 Band {band}，与上次写作差不多。',
-      '写作均分约 Band {band}，和上一篇写作持平。',
-      '这次写作均分约 Band {band}，与上次一样。',
-      '写作均分约 Band {band}，和之前的水平接近。',
-      '写作均分约 Band {band}，比上次没有变化。'
-    ]
-  },
-
-  // One criterion that moved by at least half a band: 「TR（任务回应）涨了半分」.
-  criterionLine: {
-    up: [
-      '{label}涨了{delta}。',
-      '{label}比上次高了{delta}。',
-      '{label}这次涨了{delta}。',
-      '{label}往上走了{delta}。',
-      '{label}有{delta}的进步。',
-      '{label}比之前涨了{delta}。'
-    ],
-    down: [
-      '{label}掉了{delta}。',
-      '{label}比上次低了{delta}。',
-      '{label}这次退了{delta}。',
-      '{label}往下掉了{delta}。',
-      '{label}少了{delta}，需要留意。',
-      '{label}退了{delta}，要再看一看。'
-    ]
-  },
-
-  // ---- ④ learner model
-  dueLine: {
-    due: [
-      '有 {due} 个复习到期，别让它们堆着。',
-      '到期的复习有 {due} 个，先过一遍。',
-      '{due} 个复习已经到期，按顺序做掉。',
-      '有 {due} 个复习到了时间，不必一次做完。',
-      '复习到期的有 {due} 个，先从最早的开始。',
-      '{due} 个到期的复习在等着，逐个过就行。'
-    ]
-  },
-
-  weakLine: {
-    weak: [
-      '最弱的一项是「{label}」，近期错误率约 {rate}%。',
-      '近期错得最多的是「{label}」，错误率约 {rate}%。',
-      '「{label}」是目前最弱的一项，近期错误率约 {rate}%。',
-      '学习模型里，「{label}」的近期错误率最高，约 {rate}%。',
-      '「{label}」还需要多练，近期错误率约 {rate}%。',
-      '目前最需要补的是「{label}」，近期错误率约 {rate}%。'
     ]
   },
 
   // ---- ⑤ the one thing for tomorrow
   tomorrow: {
-    missKind: [
-      '明天只做一件事：重做{name}，先把每道错题的原文定位写下来。',
-      '明天只做一件事：回头把{name}的错题再做一遍，逐题说明判断依据。',
-      '明天只做一件事：拿一组{name}，做完后只看错的题。',
-      '明天只做一件事：练{name}，每错一题就找出原文里的对应句。',
-      '明天只做一件事：把{name}的错题按原因分类，再做一组新的。',
-      '明天只做一件事：集中做一组{name}，错的题先不急着看答案。'
-    ],
-    writing: [
-      '明天只做一件事：写一篇作文，专门盯住{criterion}（{zh}）。',
-      '明天只做一件事：写一段短文，把注意力放在{criterion}（{zh}）上。',
-      '明天只做一件事：写一篇作文后，只检查{criterion}（{zh}）那一部分。',
-      '明天只做一件事：改写一篇旧作文，先修{criterion}（{zh}）。',
-      '明天只做一件事：重写一段，专门练{criterion}（{zh}）。',
-      '明天只做一件事：写一篇练习，写完对照{criterion}（{zh}）的要求检查。'
-    ],
     readingDown: [
       '明天只做一件事：做一组{name}，做完先对照错题的判断依据。',
       '明天只做一件事：练一组{name}，错的题逐个回到原文核对。',
@@ -372,14 +175,6 @@ export const BANK = {
       '明天只做一件事：把{name}的错题再过一遍，写下错在哪一步。',
       '明天只做一件事：集中练{name}，每一题都说明为什么选它。',
       '明天只做一件事：做一组{name}，做完只复盘错的那几题。'
-    ],
-    due: [
-      '明天只做一件事：先过完 {due} 个到期的复习。',
-      '明天只做一件事：把 {due} 个到期的复习逐个过一遍。',
-      '明天只做一件事：先处理 {due} 个到期复习，再开始新题。',
-      '明天只做一件事：复习到期的 {due} 项，其余的留到后面。',
-      '明天只做一件事：从最早到期的复习开始，做完 {due} 项。',
-      '明天只做一件事：把 {due} 个到期复习做完就够了。'
     ],
     keep: [
       '明天只做一件事：完整做完一套题，不必追求更多。',
@@ -673,7 +468,6 @@ export const BANK = {
     ]
   },
 
-  // ---- v1 fallbacks (kept for hosts without v2 fields)
   changeLead: {
     both: [
       '{improvedNames}比较顺，{recurringNames}还不稳。',
@@ -703,40 +497,15 @@ export const BANK = {
 }
 
 export const RULES = {
-  // ---- v2 daily entry
   insightTitle: firstMatch([
     [(f) => f.up && f.down, 'both'],
     [(f) => f.up, 'readingUp'],
-    [(f) => f.criterion, 'writingDrop'],
-    [(f) => f.down, 'readingMiss'],
-    [(f) => f.rise, 'writingRise'],
-    [() => true, 'steady']
+    [(f) => f.down, 'readingMiss']
   ]),
-  readingLine: firstMatch([
-    [(f) => f.repeat, 'repeat'],
-    [(f) => !f.hasBase, 'insufficient'],
-    [(f) => f.trend === 'down', 'down'],
-    [(f) => f.highError, 'high'],
-    [(f) => f.trend === 'up', 'up'],
-    [(f) => f.trend === 'flat', 'flat'],
-    [() => true, 'insufficient']
-  ]),
-  topMiss: (f) => (!f.title || !(f.wrong > 0) ? null : f.zh ? 'withKind' : 'plain'),
-  writingLine: firstMatch([
-    [(f) => f.legacy, 'legacy'],
-    [(f) => !f.band, null],
-    [(f) => !f.prevBand, 'first'],
-    [(f) => f.bandUp, 'up'],
-    [(f) => f.bandDown, 'down'],
-    [() => true, 'same']
-  ]),
-  criterionLine: (f) => (f.up ? 'up' : 'down'),
-  dueLine: (f) => (f.due > 0 ? 'due' : null),
-  weakLine: (f) => (f.label ? 'weak' : null),
+  writingLine: (f) => (f.band ? 'average' : null),
   // The tomorrow sentence is picked by the rule that chose its facts (insight.js tomorrowView).
   tomorrow: (f) => f.key || null,
   planLink: (f) => (f.label ? 'link' : null),
-  // ---- v1 / shared
   title: firstMatch([
     [(f) => f.quiet, 'quiet'],
     [(f) => f.notesOnly, 'noted'],
@@ -747,7 +516,6 @@ export const RULES = {
     [(f) => f.attempts > 1, 'several'],
     [(f) => f.attempts === 1, 'single'],
     [(f) => f.written > 0, 'writing'],
-    [(f) => f.reading, 'reading'],
     [(f) => f.feedback > 0 || f.reask > 0, 'coach'],
     [() => true, null]
   ]),

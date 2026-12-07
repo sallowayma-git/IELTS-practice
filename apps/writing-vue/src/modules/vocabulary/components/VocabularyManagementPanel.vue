@@ -192,16 +192,8 @@
 
     <dialog ref="progressDialog" class="card remove-dialog" aria-labelledby="vocab-restore-title" @cancel="cancelProgressRestore">
       <h3 id="vocab-restore-title">恢复学习进度</h3>
-      <template v-if="pendingProgress?.lists">
-        <p>从原版备份合并 {{ pendingProgress.lists.length }} 个词表、{{ progressWordCount }} 条记录。</p>
-        <p v-if="pendingProgress.updateExisting">备份中的词条会更新对应的资料和学习进度。备份列出的其他词表会按备份恢复。</p>
-        <p v-else>已有学习进度会保留。</p>
-        <p v-if="pendingProgress.readingImport">同时恢复 {{ pendingProgress.readingImport.document.reading.articles.length }} 篇阅读来源。未匹配的记录会保留，供之后重新匹配。</p>
-      </template>
-      <template v-else>
-        <p>将用备份恢复「{{ progressTitle }}」的 {{ progressWordCount }} 条词汇和学习计划。</p>
-        <p>该词表中与备份重合的单词会采用备份中的复习进度。</p>
-      </template>
+      <p>将用备份恢复「{{ progressTitle }}」的 {{ progressWordCount }} 条词汇和学习计划。</p>
+      <p>该词表中与备份重合的单词会采用备份中的复习进度。</p>
       <div class="management-controls">
         <button class="btn btn-secondary" type="button" @click="cancelProgressRestore">取消</button>
         <button class="btn btn-primary" type="button" @click="applyProgressRestore">确认恢复</button>
@@ -232,7 +224,6 @@ import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
-import { hasReadingVocabBackup, prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { vocabStudyPlanForList } from '../vocabStudyPlan.js'
@@ -302,8 +293,7 @@ const wordEdit = ref(null)
 const editError = ref('')
 const progressDialog = ref(null)
 const pendingProgress = ref(null)
-const progressWordCount = computed(() => pendingProgress.value?.lists?.reduce((count, list) => count + list.words.length, 0)
-  ?? pendingProgress.value?.words?.length ?? 0)
+const progressWordCount = computed(() => pendingProgress.value?.words?.length ?? 0)
 const progressTitle = computed(() => {
   const progress = pendingProgress.value
   if (!progress) return ''
@@ -650,10 +640,10 @@ async function stagePickedFile(file) {
   if (!canPickImport.value || !startMutation('file')) return
   try {
     if (file.size > 16_000_000) throw new Error('文件超出 16 MB。')
-    const { entries, progress, backup } = parseVocabularyImport(file.name, await file.text())
+    const { entries, progress } = parseVocabularyImport(file.name, await file.text())
     if (!mounted) return
     if (progress) {
-      showProgressRestore(progress, backup)
+      showProgressRestore(progress)
       return
     }
     if (!canEditWordDetails.value) throw new Error('请选择要导入的本地词表。')
@@ -739,7 +729,7 @@ async function prepareProgressRestore(event) {
     if (file.size > 16_000_000) throw new Error('进度备份超出 16 MB。')
     const text = await file.text()
     const progress = parseVocabularyProgress(text)
-    if (mounted) showProgressRestore(progress, progress.lists ? JSON.parse(text.replace(/^\uFEFF/, '')) : null)
+    if (mounted) showProgressRestore(progress)
   } catch (failure) {
     actionError.value = failure instanceof SyntaxError ? '进度备份 JSON 无效。' : (failure.message || '无法读取进度备份。')
   } finally {
@@ -747,10 +737,7 @@ async function prepareProgressRestore(event) {
   }
 }
 
-function showProgressRestore(progress, backup) {
-  if (backup && hasReadingVocabBackup(backup)) {
-    progress.readingImport = { id: crypto.randomUUID(), ...prepareReadingVocabImport(backup) }
-  }
+function showProgressRestore(progress) {
   pendingProgress.value = progress
   progressDialog.value?.showModal()
 }

@@ -42,11 +42,10 @@ const EVERYTHING = {
  */
 const NEUTRAL = {
   ...EVERYTHING,
-  up: '', down: '', criterion: '', rise: '', repeat: false, wrong: 0, label: '',
-  due: 0, count: 0, attempts: 0, minutes: 0, written: 0, feedback: 0, reask: 0,
+  up: '', down: '', label: '',
+  count: 0, attempts: 0, minutes: 0, written: 0, feedback: 0, reask: 0,
   quiet: false, notesOnly: false, first: false, longGap: false,
-  improved: [], recurring: [], legacy: false, bandUp: false, bandDown: false,
-  hasBase: true, trend: '', highError: false, theme: '', kind: '', key: '', reading: false
+  improved: [], recurring: [], theme: '', kind: '', key: ''
 }
 
 /**
@@ -64,37 +63,14 @@ const SCENARIOS = [
   ['title', 'several', { attempts: 2 }],
   ['title', 'single', { attempts: 1 }],
   ['title', 'writing', { written: 1 }],
-  ['title', 'reading', { reading: true }],
   // Integration-only fallback: a coach day still needs a heading.
   ['title', 'coach', { feedback: 2 }],
   ['title', 'coach', { reask: 1 }],
   ['insightTitle', 'both', { up: '摘要填空', down: '段落信息配对' }],
-  ['insightTitle', 'writingDrop', { criterion: 'GRA' }],
   ['insightTitle', 'readingUp', { up: '摘要填空' }],
   ['insightTitle', 'readingMiss', { down: '段落信息配对' }],
-  ['insightTitle', 'writingRise', { rise: 'TR' }],
-  ['insightTitle', 'steady', {}],
-  ['readingLine', 'repeat', { repeat: true, hasBase: true, trend: 'up' }],
-  ['readingLine', 'insufficient', { hasBase: false }],
-  ['readingLine', 'down', { trend: 'down', hasBase: true }],
-  ['readingLine', 'high', { trend: 'flat', hasBase: true, highError: true }],
-  ['readingLine', 'up', { trend: 'up', hasBase: true }],
-  ['readingLine', 'flat', { trend: 'flat', hasBase: true }],
-  ['topMiss', 'withKind', { zh: '段落信息配对', wrong: 3, total: 5 }],
-  ['topMiss', 'plain', { zh: '', wrong: 3, total: 5 }],
-  ['writingLine', 'legacy', { legacy: true, band: '6.5' }],
-  ['writingLine', 'first', { band: '6.5', prevBand: '' }],
-  ['writingLine', 'up', { band: '6.5', prevBand: '6', bandUp: true }],
-  ['writingLine', 'down', { band: '6', prevBand: '6.5', bandDown: true }],
-  ['writingLine', 'same', { band: '6.5', prevBand: '6.5' }],
-  ['criterionLine', 'up', { up: true }],
-  ['criterionLine', 'down', { up: false }],
-  ['dueLine', 'due', { due: 2 }],
-  ['weakLine', 'weak', { label: '判断题', rate: 31 }],
-  ['tomorrow', 'missKind', { key: 'missKind' }],
-  ['tomorrow', 'writing', { key: 'writing' }],
+  ['writingLine', 'average', { band: '6.5' }],
   ['tomorrow', 'readingDown', { key: 'readingDown' }],
-  ['tomorrow', 'due', { key: 'due' }],
   ['tomorrow', 'keep', { key: 'keep' }],
   ['planLink', 'link', { label: '判断题 · 对照练习' }],
   ['opening', 'first', { first: true }],
@@ -185,10 +161,7 @@ test('every placeholder is filled from a full fact sheet, and nothing is left da
 })
 
 test('a missing fact omits its sentence: no holes, no stray punctuation', () => {
-  assert.equal(phrase('topMiss', { title: '', zh: '段落信息配对', wrong: 2, total: 5 }, DAY), '')
-  assert.equal(phrase('readingLine', { name: 'TFNG', total: 14, correct: 11, pct: 79, hasBase: true, trend: 'down' }, DAY), '')
-  assert.equal(phrase('writingLine', { band: '', prevBand: '6', bandUp: true, count: 1, delta: '半分' }, DAY), '')
-  assert.equal(phrase('weakLine', { label: '', rate: 31 }, DAY), '')
+  assert.equal(phrase('writingLine', { band: '', count: 1 }, DAY), '')
   assert.equal(fill('{a} 天', {}), '')
   assert.equal(fill('{a} 天', { a: '' }), '')
   assert.equal(fill('{a} 天', { a: Number.NaN }), '')
@@ -219,44 +192,21 @@ test('consecutive days never repeat a variant, across months, years and bank siz
 
 test('pick indices are stable, in range, and independent per fact type', () => {
   for (const day of sweep('2026-09-01', 60)) {
-    const index = pickIndex('readingLine.up', 6, day)
+    const index = pickIndex('insightTitle.readingUp', 6, day)
     assert.ok(index >= 0 && index < 6)
   }
-  const moving = sweep('2026-09-01', 30).filter((day) => pickIndex('readingLine.up', 6, day) !== pickIndex('writingLine.up', 6, day))
+  const moving = sweep('2026-09-01', 30).filter((day) => pickIndex('insightTitle.readingUp', 6, day) !== pickIndex('writingLine.average', 6, day))
   assert.ok(moving.length > 0, 'types move in lockstep')
 })
 
 test('rule: insightTitle picks the headline the day earns, in priority order', () => {
   assert.equal(keyFor('insightTitle', { up: '判断题', down: '段落信息配对' }), 'both')
   assert.equal(keyFor('insightTitle', { up: '判断题' }), 'readingUp')
-  assert.equal(keyFor('insightTitle', { criterion: 'GRA' }), 'writingDrop')
   assert.equal(keyFor('insightTitle', { down: '段落信息配对' }), 'readingMiss')
-  assert.equal(keyFor('insightTitle', { rise: 'TR' }), 'writingRise')
-  assert.equal(keyFor('insightTitle', {}), 'steady')
+  assert.equal(keyFor('insightTitle', {}), null)
 })
 
-test('rule: readingLine speaks to the baseline, flags high error, and never over-generalises', () => {
-  const row = { name: 'TFNG', total: 14, correct: 11, pct: 79, basePct: 57, hasBase: true, points: 22, missedAssets: 1 }
-  assert.equal(keyFor('readingLine', { ...row, trend: 'up' }), 'up')
-  assert.equal(keyFor('readingLine', { ...row, trend: 'down', pct: 40 }), 'down')
-  assert.equal(keyFor('readingLine', { ...row, trend: 'flat', highError: true, pct: 40 }), 'high')
-  assert.equal(keyFor('readingLine', { ...row, trend: 'flat' }), 'flat')
-  assert.equal(keyFor('readingLine', { ...row, hasBase: false, trend: 'insufficient' }), 'insufficient')
-  // "反复" / "常常" only when the kind was missed across two or more assets.
-  assert.equal(keyFor('readingLine', { ...row, highError: true, repeat: false }), 'high')
-  assert.equal(keyFor('readingLine', { ...row, repeat: true }), 'repeat')
-  const reps = BANK.readingLine.repeat.join('')
-  assert.ok(reps.includes('套'), 'repeat wording names the number of sets')
-  for (const text of [...BANK.readingLine.insufficient, ...BANK.readingLine.up, ...BANK.readingLine.down, ...BANK.readingLine.flat, ...BANK.readingLine.high]) {
-    assert.ok(!/反复|常常/.test(text), `over-generalised: ${text}`)
-  }
-})
-
-test('numbers: whole percents, percentage points, counts; never decimals or a plus sign', () => {
-  const up = phrase('readingLine', { ...EVERYTHING, trend: 'up', hasBase: true, repeat: false }, DAY)
-  assert.match(up, /11\/14|11/)
-  assert.match(up, /79%/)
-  assert.match(up, /百分点|往上走|在变好|进步|高了|提升|有进步/)
+test('numbers: whole counts and half bands; never decimals or a plus sign', () => {
   for (const { factType, variants } of slots()) {
     for (const template of variants) {
       const text = fill(template, EVERYTHING)
@@ -267,45 +217,18 @@ test('numbers: whole percents, percentage points, counts; never decimals or a pl
   }
 })
 
-test('rule: topMiss names the set and, when known, the kind; no kind leaves the kind out', () => {
-  assert.equal(keyFor('topMiss', { title: 'A', zh: '段落信息配对', wrong: 3, total: 5 }), 'withKind')
-  assert.equal(keyFor('topMiss', { title: 'A', zh: '', wrong: 3, total: 5 }), 'plain')
-  assert.equal(keyFor('topMiss', { title: '', zh: '段落信息配对', wrong: 3, total: 5 }), null)
-  assert.equal(keyFor('topMiss', { title: 'A', zh: '段落信息配对', wrong: 0, total: 5 }), null)
-  const sentence = phrase('topMiss', { title: 'The return of the black-footed ferret', zh: '段落信息配对', wrong: 3, total: 5 }, DAY)
-  assert.match(sentence, /《The return of the black-footed ferret》/)
-  assert.match(sentence, /段落信息配对/)
-  assert.ok(BANK.topMiss.withKind.some((text) => text.includes('错得最多') && text.includes('主要在{zh}')))
-})
-
-test('rule: writing lines read the band against the previous writing day, in half bands', () => {
-  assert.equal(keyFor('writingLine', { band: '6.5', prevBand: '6', bandUp: true }), 'up')
-  assert.equal(keyFor('writingLine', { band: '6', prevBand: '6.5', bandDown: true }), 'down')
-  assert.equal(keyFor('writingLine', { band: '6.5', prevBand: '6.5' }), 'same')
-  assert.equal(keyFor('writingLine', { band: '6.5', prevBand: '' }), 'first')
-  assert.equal(keyFor('writingLine', { legacy: true, band: '6.5', count: 1 }), 'legacy')
+test('rule: the writing line states the average band, or says nothing without one', () => {
+  assert.equal(keyFor('writingLine', { band: '6.5', count: 1 }), 'average')
   assert.equal(keyFor('writingLine', { band: '' }), null)
-  assert.equal(keyFor('criterionLine', { up: true }), 'up')
-  assert.equal(keyFor('criterionLine', { up: false }), 'down')
 })
 
-test('rule: tomorrow sentence follows the worst signal', () => {
-  assert.equal(keyFor('tomorrow', { key: 'missKind' }), 'missKind')
-  assert.equal(keyFor('tomorrow', { key: 'writing' }), 'writing')
+test('rule: tomorrow sentence follows the one signal that chose its facts', () => {
+  assert.equal(keyFor('tomorrow', { key: 'readingDown' }), 'readingDown')
   assert.equal(keyFor('tomorrow', {}), null)
-  assert.ok(phrase('tomorrow', { key: 'writing', criterion: 'GRA', zh: '语法' }, DAY).includes('GRA（语法）'))
-  assert.ok(phrase('tomorrow', { key: 'due', due: 2 }, DAY).includes('2'))
   assert.ok(phrase('tomorrow', { key: 'keep' }, DAY).startsWith('明天只做一件事'))
 })
 
-test('rule: the weak-skill and due-review lines say what the learner model holds', () => {
-  assert.equal(keyFor('dueLine', { due: 0 }), null)
-  assert.equal(keyFor('dueLine', { due: 3 }), 'due')
-  assert.equal(keyFor('weakLine', { label: '判断题', rate: 31 }), 'weak')
-  assert.ok(phrase('weakLine', { label: '判断题', rate: 31 }, DAY).includes('31%'))
-})
-
-test('the legacy title and opening rules still pick their keys, coach heading included', () => {
+test('the title and opening rules pick their keys, coach heading included', () => {
   assert.equal(keyFor('title', { quiet: true }), 'quiet')
   assert.equal(keyFor('title', { notesOnly: true }), 'noted')
   assert.equal(keyFor('title', { first: true }), 'first')

@@ -225,7 +225,7 @@ FLOW_CHECKS = (
     "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
     "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-    "historyRetentionBoundary", "historyWidgets", "readingView", "readingPerformance", "notesDialog",
+    "historyWidgets", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
@@ -2549,18 +2549,6 @@ def main() -> int:
                 or rejected_data.get("imported") != 0):
             raise RuntimeError(f"reading_import_archive did not fail closed: {rejected_archive}")
         checks["readingArchiveBoundary"] = "passed"
-        retention = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('history_get_retention_policy')"
-        )
-        retention_data = (retention or {}).get("data") if isinstance(retention, dict) else None
-        if not isinstance(retention, dict) or not retention.get("ok") or retention_data != {"maxTerminalAttempts": None}:
-            raise RuntimeError(f"history_get_retention_policy failed: {retention}")
-        invalid_retention = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('history_set_retention_policy', {cmd: {maxTerminalAttempts: 50}})"
-        )
-        if not isinstance(invalid_retention, dict) or invalid_retention.get("ok"):
-            raise RuntimeError(f"finite retention policy was accepted: {invalid_retention}")
-        checks["historyRetentionBoundary"] = "passed"
         asset_id = assets[0].get("id") or assets[0].get("assetId") or assets[0].get("asset_id")
         if not asset_id:
             raise RuntimeError(f"reading_list_assets returned an entry without an id: {assets[0]}")

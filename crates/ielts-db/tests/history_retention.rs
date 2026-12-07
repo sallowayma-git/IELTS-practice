@@ -6,10 +6,9 @@ use serde_json::json;
 use tempfile::tempdir;
 
 use ielts_db::{
-    clear_history, delete_attempt, delete_history_attempts, get_history_retention_policy,
-    import_asset_payload_file, migrate, open_connection,
-    set_history_retention_policy, submit_reading_attempt, upsert_attempt, DbOpenOptions,
-    ReadingSubmitCommand,
+    clear_history, delete_attempt, delete_history_attempts,
+    import_asset_payload_file, migrate, open_connection, submit_reading_attempt, upsert_attempt,
+    DbOpenOptions, ReadingSubmitCommand,
 };
 
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
@@ -106,7 +105,7 @@ fn submit_terminal_reading(conn: &rusqlite::Connection, attempt_id: &str, key: &
 }
 
 #[test]
-fn an_existing_finite_policy_keeps_all_history_after_submission() {
+fn submission_never_prunes_history() {
     let (dir, conn) = open_db();
     insert_answerable_asset(&dir, &conn);
     for index in 0..500 {
@@ -115,9 +114,6 @@ fn an_existing_finite_policy_keeps_all_history_after_submission() {
     upsert_attempt(&conn, &open_attempt("draft-kept", AttemptStatus::Draft)).unwrap();
     upsert_attempt(&conn, &open_attempt("active-kept", AttemptStatus::Active)).unwrap();
 
-    conn.execute("UPDATE history_retention_policy SET max_terminal_attempts = 50", [])
-        .unwrap();
-
     submit_terminal_reading(&conn, "reading-501", "retention-submit-501");
 
     assert_eq!(terminal_count(&conn), 501);
@@ -125,26 +121,6 @@ fn an_existing_finite_policy_keeps_all_history_after_submission() {
     assert!(attempt_exists(&conn, "seed-000"));
     assert!(attempt_exists(&conn, "draft-kept"));
     assert!(attempt_exists(&conn, "active-kept"));
-}
-
-#[test]
-fn unlimited_policy_disables_automatic_cleanup_and_rejects_invalid_finite_limits() {
-    let (_dir, conn) = open_db();
-    let unlimited = set_history_retention_policy(&conn, None).unwrap();
-    assert_eq!(unlimited.policy.max_terminal_attempts, None);
-    assert!(serde_json::to_value(&unlimited.policy)
-        .unwrap()
-        .get("maxTerminalAttempts")
-        .is_some_and(serde_json::Value::is_null));
-    assert_eq!(
-        get_history_retention_policy(&conn)
-            .unwrap()
-            .max_terminal_attempts,
-        None
-    );
-    for invalid in [Some(50), Some(51), Some(500)] {
-        assert!(set_history_retention_policy(&conn, invalid).is_err());
-    }
 }
 
 #[test]

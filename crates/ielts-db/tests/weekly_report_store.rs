@@ -199,6 +199,26 @@ fn v1_prose_rows_runs_without_blocks_and_other_runs_are_skipped() {
 }
 
 #[test]
+fn v2_rows_are_skipped_not_rendered() {
+    let (_dir, conn) = open_db();
+    let journal = journal_for(&conn, "2026-10-10");
+    let end = "2026-10-10T09:30:00Z";
+    let run = complete_run(&conn, &journal, "2026-W41", end, "2026-10-10T09:31:00Z");
+    let v2 = serde_json::json!({
+        "schemaVersion": 2, "window": "2026-W41", "windowStart": "2026-10-04T16:00:00Z",
+        "windowEnd": end, "state": "final", "generatedAt": end, "title": "旧周记",
+        "blocks": [{"id": "volume", "kind": "volume", "data": {}, "narrative": "旧句子。"}],
+        "memoryChanges": []
+    });
+    conn.execute(
+        "INSERT INTO weekly_digests (run_id, digest_json, updated_at) VALUES (?1, ?2, ?3)",
+        rusqlite::params![run, v2.to_string(), end],
+    )
+    .unwrap();
+    assert!(list_weekly_reports(&conn, "local", 8).unwrap().is_empty());
+}
+
+#[test]
 fn reports_are_newest_window_first_and_limited() {
     let (_dir, conn) = open_db();
     let journal = journal_for(&conn, "2026-10-10");

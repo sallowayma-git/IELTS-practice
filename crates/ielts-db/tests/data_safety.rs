@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use ielts_db::{
     build_daily_facts, create_backup_package, delete_attempt, delete_history_attempts,
-    finish_dream_run, get_history_retention_policy, import_backup,
+    finish_dream_run, import_backup,
     insert_dream_run, insert_journal, migrate, open_connection,
     prune_operational_records,
     read_backup_file, snapshot_before, start_dream_run, upsert_attempt,
@@ -84,26 +84,15 @@ fn insert_ledger_event(conn: &Connection, id: &str, attempt_id: &str) {
     .unwrap();
 }
 
-// ---- migration 0027: unlimited by default -------------------------------
+// ---- history is unlimited: submitting never prunes ----------------------
 
 #[test]
 fn fresh_install_is_unlimited_and_submitting_never_prunes() {
     let (_dir, conn) = open_db();
-    assert_eq!(get_history_retention_policy(&conn).unwrap().max_terminal_attempts, None);
     for day in 0..120 {
         upsert_attempt(&conn, &terminal_attempt(&format!("a{day}"), 1 + day % 28)).unwrap();
     }
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM attempts"), 120);
-}
-
-#[test]
-fn a_finite_limit_cannot_prune_any_records() {
-    let (_dir, conn) = open_db();
-    for day in 0..60 {
-        upsert_attempt(&conn, &terminal_attempt(&format!("b{day}"), 1 + day % 28)).unwrap();
-    }
-    assert!(ielts_db::set_history_retention_policy(&conn, Some(50)).is_err());
-    assert_eq!(count(&conn, "SELECT COUNT(*) FROM attempts"), 60);
 }
 
 // ---- the delete gate -----------------------------------------------------
@@ -330,24 +319,6 @@ fn a_current_database_is_not_snapshotted_by_migrate_with_snapshot() {
     // migration runner's own unit tests (it needs a second migration).
     ielts_db::migrate_with_snapshot(&mut conn, &backups).unwrap();
     assert!(!backups.exists() || std::fs::read_dir(&backups).unwrap().next().is_none());
-}
-
-#[test]
-fn a_backup_with_an_explicit_limit_restores_without_the_limit() {
-    let (_dir, source) = open_db();
-    source
-        .execute(
-            "UPDATE history_retention_policy SET max_terminal_attempts = 50, updated_at = '2026-01-01T00:00:00+00:00'",
-            [],
-        )
-        .unwrap();
-    let (_dir2, target) = open_db();
-    let report = import_backup(&target, &create_backup_package(&source, "older").unwrap(), false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    let stored: Option<i64> = target
-        .query_row("SELECT max_terminal_attempts FROM history_retention_policy", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(stored, None);
 }
 
 #[test]

@@ -101,9 +101,6 @@ fn seed_complete_user_state(conn: &Connection) {
           'openai', 'gpt-test', '2026-01-02T00:40:00Z', '2026-01-02T00:41:00Z', '2026-01-02T00:41:00Z'
         );
 
-        INSERT INTO evaluation_checkpoints (evaluation_id, stage, revision, payload_json, created_at)
-        VALUES ('eval-1', 'scored', 1, '{"band":7}', '2026-01-02T00:40:30Z');
-
         INSERT INTO evaluation_events (
           evaluation_id, sequence, revision, event_type, stage, payload_json, created_at
         ) VALUES ('eval-1', 1, 1, 'progress', 'scored', '{"percent":80}', '2026-01-02T00:40:30Z');
@@ -246,12 +243,6 @@ fn seed_complete_user_state(conn: &Connection) {
           '{"attemptsCount":1}', 'source-hash-1', '# Daily Journal', NULL,
           '2026-01-05T00:00:30Z', '2026-01-05T00:00:30Z'
         );
-
-        INSERT INTO daily_journal_sources (
-          journal_id, source_kind, source_id, range_hash
-        ) VALUES
-          ('djnl-fixture-1', 'attempt', 'r1', 'range-hash-1'),
-          ('djnl-fixture-1', 'event', 'event-fixture-1', 'range-hash-2');
 
         INSERT INTO dream_runs (
           id, user_id, journal_id, status, input_hash, output_hash, started_at,

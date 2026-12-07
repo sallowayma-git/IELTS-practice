@@ -819,11 +819,6 @@ export function createHandlers(state, host) {
       state.history.items = state.history.items.filter((item) => item.mode === 'memorize' || (activity && item.activity !== activity))
       return before - state.history.items.length
     },
-    history_get_retention_policy: () => ({ maxTerminalAttempts: null }),
-    history_set_retention_policy: ({ cmd }) => {
-      if (cmd?.maxTerminalAttempts != null) throw fail('history.validation', 'history retention is unlimited')
-      return { policy: { maxTerminalAttempts: null }, prunedAttemptCount: 0 }
-    },
     writing_topic_list: ({ query = {} }) => {
       const search = String(query.search || '').toLowerCase()
       const rows = state.topics.filter((topic) => (!query.taskType || topic.taskType === query.taskType)
@@ -947,9 +942,6 @@ export function createHandlers(state, host) {
     upsert_setting: ({ cmd }) => {
       const entry = { namespace: cmd.namespace, key: cmd.key, value: cmd.value, updatedAt: new Date().toISOString() }
       const index = state.settings.findIndex((row) => row.namespace === cmd.namespace && row.key === cmd.key)
-      if (cmd.namespace === 'vocabulary-reading-import-inbox' && (cmd.value !== null || index < 0)) {
-        throw fail('settings.forbidden', '无效的阅读导入确认')
-      }
       if (index >= 0) state.settings[index] = entry
       else state.settings.push(entry)
       return clone(entry)
@@ -1380,50 +1372,6 @@ export function createHandlers(state, host) {
       return bare(entries.length)
     },
     vocab_restore_progress: function restoreProgress({ progress, merge = false, updateExisting = false, validateOnly = false }) {
-      if (Array.isArray(progress?.lists)) {
-        const ids = new Set(progress.lists.map(list => list.listId))
-        if (ids.size !== progress.lists.length || !ids.has(progress.activeListId)) throw fail('vocab.progress', '备份词表无效')
-        const readingImport = progress.readingImport
-        let importValue
-        if (readingImport !== undefined) {
-          const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-          const document = readingImport?.document
-          const ownerHints = readingImport?.ownerHints
-          if (!isObject(readingImport) || typeof readingImport.id !== 'string'
-            || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(readingImport.id)
-            || !isObject(document) || document.schemaVersion !== 1 || typeof document.generation !== 'string' || !document.generation.trim()
-            || !isObject(document.reading) || (Object.hasOwn(document, 'tombstones') && !isObject(document.tombstones))
-            || !isObject(ownerHints)) throw fail('vocab.progress', '阅读来源备份无效')
-          importValue = { document, ownerHints }
-          if (new TextEncoder().encode(JSON.stringify(importValue)).length > 32_000_000) throw fail('vocab.progress', '阅读来源备份太大')
-        }
-        for (const list of progress.lists) restoreProgress({ progress: list, validateOnly: true })
-        const active = state.settings.find(row => row.namespace === 'frontend-preferences' && row.key === 'vocabulary-active-list')
-        const listId = active?.value || progress.activeListId
-        const previousSettings = clone(state.settings)
-        const previousVocabulary = clone([...vocabulary.entries()])
-        const previousInitialization = state.coreVocabularyInitialized
-        try {
-          for (const list of progress.lists) restoreProgress({ progress: list, merge: true, updateExisting: progress.updateExisting === true })
-          const now = new Date().toISOString()
-          if (!active) state.settings.push({ namespace: 'frontend-preferences', key: 'vocabulary-active-list', value: listId, updatedAt: now })
-          if (importValue) {
-            const namespace = 'vocabulary-reading-import-inbox'
-            const key = readingImport.id.toLowerCase()
-            const index = state.settings.findIndex(row => row.namespace === namespace && row.key === key)
-            const entry = { namespace, key, value: clone(importValue), updatedAt: now }
-            if (index < 0) state.settings.push(entry)
-          }
-        } catch (error) {
-          state.settings = previousSettings
-          vocabulary.clear()
-          for (const [key, value] of previousVocabulary) vocabulary.set(key, value)
-          state.coreVocabularyInitialized = previousInitialization
-          throw error
-        }
-        return bare(listId)
-      }
-      if (progress && Object.hasOwn(progress, 'readingImport')) throw fail('vocab.progress', '阅读来源需要随词表备份恢复')
       const { listId, words, config, name } = progress || {}
       const tags = {
         default: 'ielts-core', 'spelling-errors-p1': 'listening-spelling-p1',

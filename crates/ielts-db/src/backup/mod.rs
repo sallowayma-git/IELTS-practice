@@ -55,14 +55,12 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "writing_prompts",
     "reading_suites",
     "attempts",
-    "history_retention_policy",
     "attempt_answers",
     "attempt_annotations",
     "writing_evaluations",
     "writing_drafts",
     "attempt_idempotency",
     "evaluation_sessions",
-    "evaluation_checkpoints",
     "evaluation_events",
     "evaluation_lineage",
     "reading_suite_items",
@@ -91,7 +89,6 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "memory_evidence",
     "memory_mutations",
     "daily_journals",
-    "daily_journal_sources",
     "background_jobs",
     "dream_runs",
     "weekly_digests",
@@ -487,7 +484,6 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             params![secret.name, value_json, secret.updated_at],
         )?;
     }
-    crate::history::reset_restored_history_retention(tx)?;
     // Rebuild the derived learning-observation projection before validating.
     // It is intentionally not carried in the snapshot, so it must be
     // regenerated from the restored `learning_events` while this transaction is
@@ -678,7 +674,6 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_optional_refs(tables["attempt_idempotency"], "evaluation_id", &evaluations)?;
     require_refs(tables["evaluation_sessions"], "evaluation_id", &evaluations)?;
     for table in [
-        "evaluation_checkpoints",
         "evaluation_events",
         "evaluation_lineage",
     ] {
@@ -735,7 +730,6 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     // superseded_by is a self-reference.
     let journals = tables["daily_journals"];
     require_optional_refs(journals, "superseded_by", &journal_ids)?;
-    require_refs(tables["daily_journal_sources"], "journal_id", &journal_ids)?;
     require_refs(tables["dream_runs"], "journal_id", &journal_ids)?;
     Ok(())
 }

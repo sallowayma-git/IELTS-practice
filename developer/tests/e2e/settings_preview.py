@@ -60,7 +60,6 @@ MOCK_SCRIPT = r"""
   const invoke = async (command) => {
     switch (command) {
       case 'list_settings': return { ok: true, data: [] };
-      case 'history_get_retention_policy': return { ok: true, data: { maxTerminalAttempts: 200 } };
       case 'ai_list_configs': return { ok: true, data: configs };
       case 'writing_prompt_list': return { ok: true, data: prompts };
       case 'writing_topic_statistics': return { ok: true, data: {

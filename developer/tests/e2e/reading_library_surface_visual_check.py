@@ -61,9 +61,6 @@ def install_tauri_mock(page, list_response=REAL_LIST_RESPONSE):
             return { ok: true, data: { count: 0 } };
           }
           if (command === 'list_settings') return { ok: true, data: [] };
-          if (command === 'history_get_retention_policy') {
-            return { ok: true, data: { maxTerminalAttempts: 100 } };
-          }
           if (command === 'ai_list_configs') return { ok: true, data: [] };
           if (command === 'writing_prompt_list') return { ok: true, data: [] };
           if (command === 'writing_topic_statistics') {

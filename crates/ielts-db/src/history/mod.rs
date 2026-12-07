@@ -4,8 +4,8 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension, ToSql};
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale, WritingTaskType};
 use ielts_domain::dto::{
-    ExportHistoryResult, HistoryDetailResponse, HistoryExportFormat, HistoryRetentionPolicyDto,
-    ListHistoryPage, ListHistoryQuery, SetHistoryRetentionPolicyResult, WritingCriterionScores,
+    ExportHistoryResult, HistoryDetailResponse, HistoryExportFormat,
+    ListHistoryPage, ListHistoryQuery, WritingCriterionScores,
     WritingEvaluationV4, WritingHistoryLatestScore, WritingHistoryStatistics,
     WritingHistoryStatisticsQuery, WritingHistoryStatisticsRange,
 };
@@ -684,42 +684,6 @@ fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
     Ok(())
 }
 
-/// Compatibility with older clients. History is always retained in full.
-pub fn get_history_retention_policy(_conn: &Connection) -> DbResult<HistoryRetentionPolicyDto> {
-    Ok(HistoryRetentionPolicyDto {
-        max_terminal_attempts: None,
-    })
-}
-
-pub fn set_history_retention_policy(
-    conn: &Connection,
-    max_terminal_attempts: Option<u32>,
-) -> DbResult<SetHistoryRetentionPolicyResult> {
-    if max_terminal_attempts.is_some() {
-        return Err(DbError::Validation("history retention is unlimited".into()));
-    }
-    Ok(SetHistoryRetentionPolicyResult {
-        policy: get_history_retention_policy(conn)?,
-        pruned_attempt_count: 0,
-    })
-}
-
-/// Keep the old backup schema readable while discarding its retention settings.
-pub(crate) fn reset_restored_history_retention(conn: &Connection) -> DbResult<()> {
-    conn.execute(
-        "INSERT INTO history_retention_policy (singleton, max_terminal_attempts, updated_at)
-         VALUES (1, NULL, ?1)
-         ON CONFLICT(singleton) DO UPDATE SET max_terminal_attempts = NULL, updated_at = excluded.updated_at
-         WHERE history_retention_policy.max_terminal_attempts IS NOT NULL",
-        [chrono::Utc::now().to_rfc3339()],
-    )?;
-    conn.execute(
-        "DELETE FROM settings WHERE namespace = 'app' AND key = 'history_limit'",
-        [],
-    )?;
-    Ok(())
-}
-
 /// Delete an attempt together with every non-FK logical edge that would
 /// otherwise make a backup or idempotent replay lie about an erased record.
 /// The caller owns the transaction. This is the one place raw attempts are
@@ -740,10 +704,6 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
         ids
     };
     for evaluation_id in evaluation_ids {
-        conn.execute(
-            "DELETE FROM evaluation_checkpoints WHERE evaluation_id = ?1",
-            params![evaluation_id],
-        )?;
         conn.execute(
             "DELETE FROM evaluation_events WHERE evaluation_id = ?1",
             params![evaluation_id],

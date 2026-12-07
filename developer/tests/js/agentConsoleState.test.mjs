@@ -22,7 +22,7 @@ function consoleState(overrides = {}) {
       refreshAfterMemoryMutation, forgetEntry, archiveEntry, submitMemoryFeedback,
       loadConsole, entries, preview, memoryCatalogStale, actionMessage, actionError, errorMessage,
       planItems, activePlanId, planDoneIds, planReadError, planReading, evidenceEntryId, evidenceState,
-      readBackgroundJobs, jobs, jobsReading, jobsReadError, jobSummaries, runningDreams,
+      readBackgroundJobs, jobs, jobsReading, jobsReadError, jobSummaries,
       loadJournal, switchJournalDate, journalDate, journals, journalReading, journalReadError, journalSummary, runDailyDream,
       get evidenceRequest() { return evidenceRequest } };
   `)(...Object.values(deps))
@@ -215,18 +215,17 @@ test('plan retry control only reads; legacy string and structured probes remain 
   assert.equal(formatStudyProbe({}), '待确认技能')
 })
 
-test('job status and attempts reflect the ledger; only running daily dreams light the card', async () => {
+test('job status and attempts reflect the ledger; status and attempts labels come from the ledger', async () => {
   const statuses = ['queued', 'waiting', 'running', 'completed', 'failed', 'interrupted', 'unknown']
   const ui = consoleState({ getBackgroundJobStatus: async () => statuses.map((status, i) => ({
-    id: String(i), jobKind: 'daily_dream', status, attempts: i, maxAttempts: 7, lastError: i === 4 ? 'provider failed' : null
+    id: String(i), jobKind: 'daily_journal', status, attempts: i, maxAttempts: 7, lastError: i === 4 ? 'provider failed' : null
   })).concat({ id: 'journal', jobKind: 'daily_journal', status: 'running' }) })
   await ui.readBackgroundJobs()
   assert.deepEqual(ui.jobSummaries.value.map(row => row.statusLabel),
     ['等待中', '等待中', '运行中', '已完成', '失败', '已中断', '未知状态（unknown）', '运行中'])
-  assert.equal(ui.runningDreams.value.length, 1)
   assert.equal(ui.jobSummaries.value[4].error, 'provider failed')
   assert.equal(ui.jobSummaries.value[4].attemptsLabel, '执行次数 4 / 7')
-  assert.equal(summarizeBackgroundJob({ job_kind: 'daily_dream', status: 'failed', attempts: 0, max_attempts: 3, last_error: 'offline' }).error, 'offline')
+  assert.equal(summarizeBackgroundJob({ job_kind: 'daily_journal', status: 'failed', attempts: 0, max_attempts: 3, last_error: 'offline' }).error, 'offline')
 })
 
 test('job read failure and invalid response remain unavailable; retry is read only', async () => {
@@ -333,14 +332,13 @@ test('failed daily trigger refreshes failed job diagnostics and preserves select
   let writes = 0
   const dates = []
   const ui = consoleState({ triggerDailyDream: async () => { writes++; throw new Error('dream failed') },
-    getBackgroundJobStatus: async () => [{ id: 'dream', jobKind: 'daily_dream', status: 'failed', attempts: 3, maxAttempts: 3, lastError: 'dream failed' }],
+    getBackgroundJobStatus: async () => [{ id: 'dream', jobKind: 'daily_journal', status: 'failed', attempts: 3, maxAttempts: 3, lastError: 'dream failed' }],
     getDailyJournal: async query => { dates.push(query.journalDate); return null } })
   ui.journalDate.value = '2026-09-29'
   await ui.runDailyDream()
   assert.equal(writes, 1)
   assert.equal(ui.actionError.value, 'dream failed')
   assert.equal(ui.jobSummaries.value[0].status, 'failed')
-  assert.equal(ui.runningDreams.value.length, 0)
   assert.deepEqual(dates, ['2026-09-29'])
 })
 

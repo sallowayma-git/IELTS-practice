@@ -93,7 +93,7 @@ export function summarizeBackgroundJob(job) {
   return {
     id: job?.id,
     kind,
-    title: ({ daily_dream: '每日整理', daily_journal: '学习日记' })[kind] || kind || '后台任务',
+    title: ({ daily_journal: '学习日记' })[kind] || kind || '后台任务',
     status,
     statusLabel: labels[status] || `未知状态（${rawStatus || '未返回'}）`,
     attemptsLabel: `执行次数 ${attempts ?? '未返回'} / ${maxAttempts ?? '未返回'}`,

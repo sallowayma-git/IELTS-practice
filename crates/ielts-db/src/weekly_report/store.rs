@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, FixedOffset, Utc};
 use ielts_domain::{
-    display_title, WeeklyMemoryChange, WeeklyReport, LEGACY_WEEKLY_REPORT_SCHEMA_VERSION,
+    display_title, WeeklyMemoryChange, WeeklyReport,
     WEEKLY_REPORT_SCHEMA_VERSION,
 };
 use rusqlite::{params, Connection};
@@ -163,15 +163,21 @@ struct Candidate {
     report: WeeklyReport,
 }
 
-fn parse_report(raw: &str) -> Option<WeeklyReport> {
-    // v1 prose rows do not parse as a report; they are skipped, not errors.
-    // v2 rows are historical display only: they parse and never get rewritten.
-    let report: WeeklyReport = serde_json::from_str(raw).ok()?;
-    let usable = matches!(
-        report.schema_version,
-        WEEKLY_REPORT_SCHEMA_VERSION | LEGACY_WEEKLY_REPORT_SCHEMA_VERSION
-    ) && !report.is_empty();
-    usable.then_some(report)
+/// Only v3 rows are reports. Anything else is logged and skipped: one bad row
+/// must not take the whole archive down with it.
+fn parse_report(run_id: &str, raw: &str) -> Option<WeeklyReport> {
+    let report = match serde_json::from_str::<WeeklyReport>(raw) {
+        Ok(report) if report.schema_version == WEEKLY_REPORT_SCHEMA_VERSION => report,
+        Ok(report) => {
+            tracing::error!(run_id, schema_version = report.schema_version, "weekly report is not schema v3; skipped");
+            return None;
+        }
+        Err(error) => {
+            tracing::error!(run_id, %error, "weekly digest does not parse as a report; skipped");
+            return None;
+        }
+    };
+    (!report.is_empty()).then_some(report)
 }
 
 type Row = (String, String, String, String, String);
@@ -191,7 +197,7 @@ fn candidates(conn: &Connection, user_id: &str) -> DbResult<Vec<Candidate>> {
     Ok(rows
         .into_iter()
         .filter_map(|(id, status, finished_at, updated_at, raw)| {
-            let report = parse_report(&raw)?;
+            let report = parse_report(&id, &raw)?;
             Some(Candidate { rank: (status == "completed", finished_at, updated_at, id), report })
         })
         .collect())
@@ -206,7 +212,7 @@ fn window_order(report: &WeeklyReport) -> (Option<DateTime<Utc>>, String) {
 }
 
 /// Newest persisted weekly reports (window end descending), one per window.
-/// Rows that are not v2 reports, reports without blocks, and failed reports
+/// Rows that are not v3 reports, reports without blocks, and failed reports
 /// that end at or before the latest completed report are skipped.
 pub fn list_weekly_reports(conn: &Connection, user_id: &str, limit: u32) -> DbResult<Vec<WeeklyReport>> {
     list_weekly_reports_page(conn, user_id, limit, 0)

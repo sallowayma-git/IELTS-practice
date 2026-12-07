@@ -38,15 +38,6 @@ export interface AiProviderTestResult {
 
 export function listSettings(namespace?: string | null): Promise<{ source: 'tauri'; items: unknown[] }>
 export function upsertSetting(namespace: string, key: string, value: unknown): Promise<unknown>
-export interface HistoryRetentionPolicy {
-  maxTerminalAttempts?: number | null
-}
-export interface SetHistoryRetentionPolicyResult {
-  policy: HistoryRetentionPolicy
-  prunedAttemptCount: number
-}
-export function getHistoryRetentionPolicy(): Promise<HistoryRetentionPolicy>
-export function setHistoryRetentionPolicy(maxTerminalAttempts: number | null): Promise<SetHistoryRetentionPolicyResult>
 export function setSecret(name: string, secret: string): Promise<unknown>
 export function listSecretRefs(): Promise<unknown[]>
 export function listAiConfigs(): Promise<AiProviderConfig[]>

@@ -21,19 +21,8 @@ test('wordlist import stages additions separately from changes to the selected l
   assert.equal(customApple.example, 'preserved example')
 })
 
-test('legacy backup keeps independent lists, original ordering and schedule metadata', () => {
-  const word = { word: 'apple', meaning: '苹果', box: 4, phonetic: '/ˈæpəl/', correctCount: 3,
-    lastReviewed: '2026-09-08T01:00:00Z', nextReview: 'invalid', reviewHistory: [{ grade: 3 }] }
-  const progress = parseVocabularyProgress(JSON.stringify({ envelopes: {
-    'vocab.words': { data: [word, { word: 'pear', meaning: '梨' }] },
-    'vocab.lists': { data: { 'spelling-errors': { name: '拼错的词', words: [{ ...word, correctCount: 6 }] } } },
-    'vocab.userConfig': { data: { activeListId: 'spelling-errors', dailyNew: 8 } }
-  } }))
-  assert.equal(progress.lists[1].listId, progress.activeListId)
-  assert.deepEqual(progress.lists[0].words.map(entry => entry.word), ['apple', 'pear'])
-  assert.equal(progress.lists[0].words[0].phonetic, 'ˈæpəl')
-  assert.equal(progress.lists[0].words[0].nextReview, null)
-  assert.equal(progress.lists[1].words[0].correctCount, 6)
+test('progress export keeps schedule metadata', () => {
+  const word = { reviewHistory: [{ grade: 3 }] }
   const exported = buildVocabularyProgress({ listId: 'default', items: [{ id: 'w', term: 'apple', definition: '苹果',
     review: { initialized: true, ease: 2.3, box: 4 } }], metadata: { w: { reviewHistory: word.reviewHistory } } })
   assert.equal(exported.words[0].box, 4)
@@ -59,22 +48,6 @@ test('the built-in list keeps original frequencies regardless of canonical IDs o
   const { entries } = buildShareableWordList(ordered, 'default', 'IELTS 核心词表')
   assert.deepEqual(entries.map(entry => [entry.word, entry.freq]), [['Emperor', 1], ['exact', 0], ['extra', undefined]])
   assert.equal(items[2].freq, undefined)
-})
-
-test('external backup wrappers work in vocabulary progress restore as well as reading restore', () => {
-  const data = { format: 'ielts-atlas-data-v2', envelopes: { 'vocab.words': { data: [{ word: 'pear', meaning: '梨' }] } } }
-  assert.deepEqual(parseVocabularyProgress(JSON.stringify({ data })), parseVocabularyProgress(JSON.stringify(data)))
-  assert.equal(parseVocabularyProgress(JSON.stringify(data)).updateExisting, true)
-  data.envelopes['vocab.readingState'] = { state: 'present', data: {} }
-  assert.equal(parseVocabularyProgress(JSON.stringify(data)).updateExisting, false)
-})
-
-test('full legacy restore preserves three old shortcut keys and assigns a free fourth one', () => {
-  const progress = parseVocabularyProgress(JSON.stringify({ envelopes: {
-    'vocab.words': { data: [{ word: 'pear', meaning: '梨' }] },
-    'preferences.values': { data: { vocabShortcuts: { easy: '4', good: '2', hard: '3' } } }
-  } }))
-  assert.deepEqual(progress.lists[0].config.shortcuts, { easy: '4', good: '2', hard: '3', wrong: '0' })
 })
 
 test('old reading notes supply IPA only when the reading word has no explicit phonetics', () => {
@@ -138,29 +111,14 @@ test('old v1 progress receives the same precise error from both import entry poi
   assert.throws(() => parseVocabularyProgress(json), /不支持 v1 进度备份/)
 })
 
-test('an acknowledged empty legacy default is restored as explicitly cleared', () => {
-  for (const envelopes of [
-    { 'vocab.words': { state: 'present', data: [] } },
-    { 'vocab.words': { state: 'cleared' } },
-    { 'vocab.lists': { data: { default: { words: [] } } } }
-  ]) {
-    const progress = parseVocabularyProgress(JSON.stringify({ envelopes }))
-    assert.equal(progress.lists[0].listId, 'default')
-    assert.equal(progress.lists[0].cleared, true)
-    assert.deepEqual(progress.lists[0].words, [])
-  }
-})
-
-test('the general import can route wordlists, progress and full backups independently of the file name', () => {
+test('the general import can route wordlists and progress independently of the file name', () => {
   const file = 'selected.json'
   const words = [{ word: 'alpha', meaning: 'A' }]
   assert.equal(parseVocabularyImport(file, JSON.stringify(words)).entries.get('alpha').definition, 'A')
   const progress = { type: 'progress', version: '2', listId: 'custom', config: {}, words }
   assert.equal(parseVocabularyImport(file, JSON.stringify(progress)).progress.listId, 'custom')
-  const backup = { envelopes: { 'vocab.words': { data: words } } }
-  const imported = parseVocabularyImport(file, JSON.stringify(backup))
-  assert.equal(imported.progress.lists[0].listId, 'default')
-  assert.deepEqual(imported.backup, backup)
+  const progressFile = JSON.stringify({ envelopes: { 'vocab.words': { data: words } } })
+  assert.throws(() => parseVocabularyImport(file, progressFile))
 })
 
 test('our progress export is readable with missing definitions and normalizes or omits IPA', () => {

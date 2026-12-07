@@ -48,18 +48,18 @@ export function trendMood({ delta = {}, streak = 0, count = 0 } = {}) {
 const ENERGIZED_STREAK_DAYS = 7
 
 /**
- * Notebook daily mood. `entry.mood` = { up, down, light, streak } as computed by
- * compose.js (up/down: reading kinds and writing criteria that moved against the
- * student's own baseline). Never stressed, hurt or tired: a bad day is focused.
- *   no comparison or a light day     -> calm
+ * Notebook daily mood. `entry.mood` = { up, down, streak } as computed by
+ * compose.js (up/down: skills that moved against the student's own baseline).
+ * Never stressed, hurt or tired: a bad day is focused.
+ *   no comparison                    -> calm
  *   any regression (mixed too)       -> focused
  *   long streak with improvements    -> energized
  *   two or more improvements         -> proud
  *   one improvement                  -> joyful
  */
 export function dayMood(entry) {
-  const { up = 0, down = 0, light = false, streak = 0 } = entry?.mood ?? {}
-  if (light || (up === 0 && down === 0)) return 'calm'
+  const { up = 0, down = 0, streak = 0 } = entry?.mood ?? {}
+  if (up === 0 && down === 0) return 'calm'
   if (down > 0) return 'focused'
   if (streak >= ENERGIZED_STREAK_DAYS) return 'energized'
   return up >= 2 ? 'proud' : 'joyful'

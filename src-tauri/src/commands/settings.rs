@@ -1,9 +1,6 @@
 //! Settings + secret-ref commands (Phase 4).
 //! Secrets go to vault; SQLite stores refs only.
 
-use ielts_db::vocab::progress::{
-    acknowledge_reading_import, is_reading_import_id, READING_IMPORT_INBOX,
-};
 use ielts_domain::dto::{
     CommandResponse, SecretRef, SetSecretCommand, SettingEntry, UpsertSettingCommand,
 };
@@ -40,8 +37,6 @@ pub fn list_settings(
 /// Everything else is host state: `secret_refs` (keychain references),
 /// `weekly_digest` (model output), `reading_draft`, `features`, and so on.
 const WEBVIEW_WRITABLE_NAMESPACES: &[&str] = &["app", "frontend-preferences"];
-/// Keys in `app` that the host itself reads or migrates.
-const HOST_OWNED_APP_KEYS: &[&str] = &["history_limit"];
 const MAX_SETTING_KEY_CHARS: usize = 200;
 
 /// The host's allow-list for interface writes. Pure, so it is unit-tested.
@@ -53,9 +48,6 @@ pub(crate) fn check_webview_setting(namespace: &str, key: &str) -> Result<(), St
     }
     if key.trim().is_empty() || key.chars().count() > MAX_SETTING_KEY_CHARS {
         return Err("setting key must be 1-200 characters".into());
-    }
-    if namespace == "app" && HOST_OWNED_APP_KEYS.contains(&key) {
-        return Err(format!("setting {key:?} is owned by the host"));
     }
     Ok(())
 }
@@ -124,15 +116,7 @@ pub fn upsert_setting(
     db: State<'_, AppDb>,
     cmd: UpsertSettingCommand,
 ) -> CommandResponse<SettingEntry> {
-    let acknowledge = cmd.namespace == READING_IMPORT_INBOX
-        && cmd.value.is_null()
-        && is_reading_import_id(&cmd.key);
-    let permission = if acknowledge {
-        Ok(())
-    } else {
-        check_webview_setting(&cmd.namespace, &cmd.key)
-    };
-    if let Err(message) = permission {
+    if let Err(message) = check_webview_setting(&cmd.namespace, &cmd.key) {
         return CommandResponse::failure(ErrorEnvelope {
             code: "settings.forbidden".into(),
             message,
@@ -152,13 +136,7 @@ pub fn upsert_setting(
             });
         }
     }
-    match db.with_conn(|conn| {
-        if acknowledge {
-            acknowledge_reading_import(conn, &cmd.key)
-        } else {
-            ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)
-        }
-    }) {
+    match db.with_conn(|conn| ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_db_err(e)),
     }
@@ -304,9 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn host_owned_keys_and_oversized_keys_are_refused() {
-        assert!(check_webview_setting("app", "history_limit").is_err());
-        assert!(check_webview_setting("frontend-preferences", "history_limit").is_ok());
+    fn blank_and_oversized_keys_are_refused() {
         assert!(check_webview_setting("app", "   ").is_err());
         assert!(check_webview_setting("app", &"k".repeat(201)).is_err());
         assert!(check_webview_setting("app", &"k".repeat(200)).is_ok());

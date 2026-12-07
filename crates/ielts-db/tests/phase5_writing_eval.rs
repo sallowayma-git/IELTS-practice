@@ -454,16 +454,6 @@ fn evaluation_runs_stages_and_persists_checkpoints() {
     assert!(!result.events.is_empty());
     assert!(result.events.iter().any(|e| e.event_type == "score"));
 
-    // checkpoints exist
-    let n: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM evaluation_checkpoints WHERE evaluation_id = ?1",
-            rusqlite::params![result.session.evaluation_id],
-            |r| r.get(0),
-        )
-        .unwrap();
-    assert!(n >= 2);
-
     // reload from DB only
     let loaded = load_evaluation_for_attempt(&conn, "a2").unwrap().unwrap();
     assert_eq!(

@@ -759,22 +759,10 @@
           "markdownDescription": "Enables the get_startup_diagnostics command without any pre-configured scope."
         },
         {
-          "description": "Enables the history_get_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-history-get-retention-policy",
-          "markdownDescription": "Enables the history_get_retention_policy command without any pre-configured scope."
-        },
-        {
           "description": "Enables the history_issue_clear_token command without any pre-configured scope.",
           "type": "string",
           "const": "allow-history-issue-clear-token",
           "markdownDescription": "Enables the history_issue_clear_token command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the history_set_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-history-set-retention-policy",
-          "markdownDescription": "Enables the history_set_retention_policy command without any pre-configured scope."
         },
         {
           "description": "Enables the history_writing_statistics command without any pre-configured scope.",
@@ -1225,12 +1213,6 @@
           "type": "string",
           "const": "allow-vocab-upsert",
           "markdownDescription": "Enables the vocab_upsert command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the weekly_history_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-weekly-history-list",
-          "markdownDescription": "Enables the weekly_history_list command without any pre-configured scope."
         },
         {
           "description": "Enables the weekly_report_current command without any pre-configured scope.",
@@ -1737,22 +1719,10 @@
           "markdownDescription": "Denies the get_startup_diagnostics command without any pre-configured scope."
         },
         {
-          "description": "Denies the history_get_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-history-get-retention-policy",
-          "markdownDescription": "Denies the history_get_retention_policy command without any pre-configured scope."
-        },
-        {
           "description": "Denies the history_issue_clear_token command without any pre-configured scope.",
           "type": "string",
           "const": "deny-history-issue-clear-token",
           "markdownDescription": "Denies the history_issue_clear_token command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the history_set_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-history-set-retention-policy",
-          "markdownDescription": "Denies the history_set_retention_policy command without any pre-configured scope."
         },
         {
           "description": "Denies the history_writing_statistics command without any pre-configured scope.",
@@ -2203,12 +2173,6 @@
           "type": "string",
           "const": "deny-vocab-upsert",
           "markdownDescription": "Denies the vocab_upsert command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the weekly_history_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-weekly-history-list",
-          "markdownDescription": "Denies the weekly_history_list command without any pre-configured scope."
         },
         {
           "description": "Denies the weekly_report_current command without any pre-configured scope.",

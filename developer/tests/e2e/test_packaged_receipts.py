@@ -45,7 +45,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-            "historyRetentionBoundary", "historyWidgets", "readingView", "readingPerformance", "notesDialog",
+            "historyWidgets", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
             "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
             "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",

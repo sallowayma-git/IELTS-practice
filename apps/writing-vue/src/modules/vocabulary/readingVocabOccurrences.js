@@ -2,7 +2,6 @@ import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { detachReadingShelfRecord, removeReadingShelfOccurrence } from './readingVocabShelf.js'
 
 export const READING_OCCURRENCES_KEY = 'reading-vocabulary-occurrences'
-const IMPORT_KEY = JSON.stringify(['legacy-backup', 'v1'])
 let tail = Promise.resolve()
 
 export function readingVocabSourceKey(activity, assetId) {
@@ -22,12 +21,9 @@ export async function listReadingVocabOccurrences(activity, assetId) {
 }
 
 export function readingVocabSourceItemIds(source) {
-  const removed = new Set(source?.legacyRemoved || [])
   const excluded = new Set(source?.excluded || [])
-  const pending = (source?.legacyPending || []).filter(row => !removed.has(row.anchor.id))
   return new Set([
-    ...(source?.manual || []), ...(source?.legacyManual || []), ...pending.map(row => row.itemId),
-    ...(source?.occurrences || []).map(row => row.itemId)
+    ...(source?.manual || []), ...(source?.occurrences || []).map(row => row.itemId)
   ].filter(id => !excluded.has(id)))
 }
 
@@ -63,67 +59,6 @@ async function mutate(activity, assetId, update) {
   return sources[key] || { occurrences: [], removed: {} }
 }
 
-export function getReadingVocabImport(sources) {
-  return sources[IMPORT_KEY] || null
-}
-
-export async function saveReadingVocabImport(backup, projection) {
-  return mutateSources(sources => {
-    const next = { ...sources, [IMPORT_KEY]: backup }
-    const byAsset = new Map(projection.articles.map(article => [article.assetId, {
-      sourceTitle: article.sourceTitle, legacyVisit: article.visit || null, legacyManual: [], legacyPending: []
-    }]))
-    for (const { article, itemId } of projection.manual) byAsset.get(article.assetId).legacyManual.push(itemId)
-    for (const { article, itemId, anchor } of projection.occurrences) byAsset.get(article.assetId).legacyPending.push({ itemId, anchor })
-    for (const [key, source] of Object.entries(sources)) {
-      if (!source.legacyManual) continue
-      const [activity, assetId] = JSON.parse(key)
-      if (activity === 'reading' && !byAsset.has(assetId)) {
-        next[key] = { ...source, legacyManual: [], legacyPending: [], legacyVisit: null,
-          occurrences: source.occurrences.filter(row => !row.legacyId) }
-      }
-    }
-    for (const [assetId, incoming] of byAsset) {
-      const key = readingVocabSourceKey('reading', assetId)
-      const source = sources[key] || { occurrences: [], removed: {} }
-      const excluded = new Set(source.excluded || [])
-      const removed = new Set(source.legacyRemoved || [])
-      const legacyPending = incoming.legacyPending.filter(row => !excluded.has(row.itemId) && !removed.has(row.anchor.id))
-      const retained = new Set(legacyPending.map(row => row.anchor.id))
-      next[key] = { ...source, ...incoming, sourceTitle: source.sourceTitle || incoming.sourceTitle,
-        legacyManual: [...new Set(incoming.legacyManual)].filter(id => !excluded.has(id)), legacyPending,
-        occurrences: source.occurrences.filter(row => !row.legacyId || retained.has(row.legacyId)) }
-    }
-    return next
-  })
-}
-
-export async function resolveReadingVocabImportAnchors(assetId, resolveAnchor) {
-  const next = await mutate('reading', assetId, current => {
-    const seen = new Set(current.occurrences.map(row => row.legacyId).filter(Boolean))
-    const excluded = new Set(current.excluded || [])
-    const removed = new Set(current.legacyRemoved || [])
-    const occurrences = current.occurrences.slice()
-    const legacyFound = { ...current.legacyFound }
-    let changed = false
-    for (const { itemId, anchor } of current.legacyPending || []) {
-      if (seen.has(anchor.id) || excluded.has(itemId) || removed.has(anchor.id)) continue
-      const selection = resolveAnchor(anchor)
-      if (!selection) continue
-      const id = occurrenceId(itemId, selection)
-      if (legacyFound[anchor.id] !== id) {
-        legacyFound[anchor.id] = id
-        changed = true
-      }
-      if (occurrences.some(row => row.id === id)) continue
-      occurrences.push({ ...selection, id, itemId, legacyId: anchor.id, createdAt: anchor.createdAt })
-      changed = true
-    }
-    return changed ? { ...current, occurrences, legacyFound } : current
-  })
-  return next.occurrences
-}
-
 function occurrenceId(itemId, selection) {
   return JSON.stringify([itemId, selection.scope, selection.startOffset, selection.endOffset, selection.quote])
 }
@@ -154,12 +89,7 @@ export async function removeReadingVocabOccurrence(activity, assetId, record) {
     if (!current.occurrences.some(row => row.id === record.id && row.createdAt === record.createdAt)) {
       throw new Error('This reading occurrence has changed')
     }
-    const legacyIds = Object.entries(current.legacyFound || {}).filter(([, id]) => id === record.id).map(([id]) => id)
-    return {
-      ...removeReadingShelfOccurrence(current, record),
-      removed: { [record.id]: token },
-      ...(legacyIds.length ? { legacyRemoved: [...new Set([...(current.legacyRemoved || []), ...legacyIds])] } : {})
-    }
+    return { ...removeReadingShelfOccurrence(current, record), removed: { [record.id]: token } }
   })
   return { rows: next.occurrences, token }
 }
@@ -169,9 +99,7 @@ export async function restoreReadingVocabOccurrence(activity, assetId, record, t
     if (current.removed?.[record.id] !== token) throw new Error('This removal can no longer be undone')
     const removed = { ...current.removed }
     delete removed[record.id]
-    const legacyRemoved = (current.legacyRemoved || []).filter(id => current.legacyFound?.[id] !== record.id)
-    return { ...current, occurrences: [...current.occurrences, record], removed,
-      ...(legacyRemoved.length !== current.legacyRemoved?.length ? { legacyRemoved } : {}) }
+    return { ...current, occurrences: [...current.occurrences, record], removed }
   })
   return next.occurrences
 }

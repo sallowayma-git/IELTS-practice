@@ -16,19 +16,6 @@ export async function upsertSetting(namespace, key, value) {
   return { source: 'tauri', entry: unwrapCommandResponse(response, 'upsert_setting') }
 }
 
-/** SQLite-owned policy; intentionally separate from generic settings KV. */
-export async function getHistoryRetentionPolicy() {
-  const response = await invokeCommand('history_get_retention_policy')
-  return unwrapCommandResponse(response, 'history_get_retention_policy')
-}
-
-export async function setHistoryRetentionPolicy(maxTerminalAttempts) {
-  const response = await invokeCommand('history_set_retention_policy', {
-    cmd: { maxTerminalAttempts }
-  })
-  return unwrapCommandResponse(response, 'history_set_retention_policy')
-}
-
 export async function setSecret(name, secret) {
   const response = await invokeCommand('set_secret', { cmd: { name, secret } })
   return unwrapCommandResponse(response, 'set_secret')
@@ -110,8 +97,6 @@ export async function importBackupPath(grantId, dryRun = true) {
 export const settingsRepository = {
   listSettings,
   upsertSetting,
-  getHistoryRetentionPolicy,
-  setHistoryRetentionPolicy,
   setSecret,
   listSecretRefs,
   listAiConfigs,

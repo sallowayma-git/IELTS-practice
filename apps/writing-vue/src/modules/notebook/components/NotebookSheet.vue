@@ -33,19 +33,9 @@
             <slot name="observations" />
           </section>
 
-          <section v-if="$slots.reading" class="notebook-sheet__section" data-notebook-reading>
-            <h3><span class="notebook-mark" aria-hidden="true">§</span>阅读</h3>
-            <slot name="reading" />
-          </section>
-
           <section v-if="$slots.writing" class="notebook-sheet__section" data-notebook-writing>
             <h3><span class="notebook-mark" aria-hidden="true">§</span>写作</h3>
             <slot name="writing" />
-          </section>
-
-          <section v-if="$slots.model" class="notebook-sheet__section" data-notebook-model>
-            <h3><span class="notebook-mark" aria-hidden="true">§</span>学习模型</h3>
-            <slot name="model" />
           </section>
 
           <section v-if="changeLead || (changes && (changes.improved.length || changes.recurring.length))" class="notebook-sheet__section">

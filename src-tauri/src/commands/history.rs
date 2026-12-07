@@ -7,9 +7,8 @@ use std::time::{Duration, Instant};
 use ielts_domain::domain::Activity;
 use ielts_domain::dto::{
     ClearHistoryCommand, CommandResponse, DeleteHistoryAttemptsCommand, ExportHistoryCommand,
-    ExportHistoryResult, HistoryDetailResponse, HistoryRetentionPolicyDto, IssuedClearHistoryToken,
-    ListHistoryPage, ListHistoryQuery, SetHistoryRetentionPolicyCommand,
-    SetHistoryRetentionPolicyResult, WritingHistoryStatistics, WritingHistoryStatisticsQuery,
+    ExportHistoryResult, HistoryDetailResponse, IssuedClearHistoryToken, ListHistoryPage, ListHistoryQuery,
+    WritingHistoryStatistics, WritingHistoryStatisticsQuery,
 };
 use ielts_domain::ErrorEnvelope;
 use tauri::State;
@@ -261,31 +260,6 @@ pub fn delete_history_attempt(db: State<'_, AppDb>, attempt_id: String) -> Comma
     match db.with_conn(|conn| ielts_db::delete_attempt(conn, &attempt_id)) {
         Ok(ok) => CommandResponse::success(ok),
         Err(e) => CommandResponse::failure(map_db_err(e)),
-    }
-}
-
-/// Compatibility command for clients that still read the former policy.
-#[tauri::command]
-pub fn history_get_retention_policy(
-    db: State<'_, AppDb>,
-) -> CommandResponse<HistoryRetentionPolicyDto> {
-    match db.with_conn(ielts_db::get_history_retention_policy) {
-        Ok(policy) => CommandResponse::success(policy),
-        Err(error) => CommandResponse::failure(map_db_err(error)),
-    }
-}
-
-/// Compatibility command. A finite limit can no longer be enabled.
-#[tauri::command]
-pub fn history_set_retention_policy(
-    db: State<'_, AppDb>,
-    cmd: SetHistoryRetentionPolicyCommand,
-) -> CommandResponse<SetHistoryRetentionPolicyResult> {
-    match db
-        .with_conn(|conn| ielts_db::set_history_retention_policy(conn, cmd.max_terminal_attempts))
-    {
-        Ok(result) => CommandResponse::success(result),
-        Err(error) => CommandResponse::failure(map_db_err(error)),
     }
 }
 

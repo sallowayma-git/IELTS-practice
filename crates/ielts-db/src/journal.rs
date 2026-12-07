@@ -203,34 +203,6 @@ pub fn load_latest_journal(
     Ok(row)
 }
 
-/// Record a source range for a journal (provenance).
-pub fn insert_journal_source(
-    conn: &Connection,
-    journal_id: &str,
-    source_kind: &str,
-    source_id: &str,
-    range_hash: &str,
-) -> DbResult<()> {
-    require_text(journal_id, "journalId")?;
-    require_text(source_kind, "sourceKind")?;
-    require_text(source_id, "sourceId")?;
-    require_text(range_hash, "rangeHash")?;
-    if !matches!(
-        source_kind,
-        "event" | "observation" | "attempt" | "coach_feedback" | "memory_mutation" | "learner_delta"
-    ) {
-        return Err(DbError::Validation(format!(
-            "invalid source_kind: {source_kind}"
-        )));
-    }
-    conn.execute(
-        "INSERT OR IGNORE INTO daily_journal_sources (journal_id, source_kind, source_id, range_hash)
-         VALUES (?1, ?2, ?3, ?4)",
-        params![journal_id, source_kind, source_id, range_hash],
-    )?;
-    Ok(())
-}
-
 /// Build the day's facts from up-to-date derived rows. Practice submits only
 /// append to the ledger; the observation/skill projections are repaired on
 /// read, so the journal refreshes them first (the same API learner reads use)

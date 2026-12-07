@@ -1011,12 +1011,6 @@
           "markdownDescription": "Enables the get_startup_diagnostics command without any pre-configured scope."
         },
         {
-          "description": "Enables the history_get_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-history-get-retention-policy",
-          "markdownDescription": "Enables the history_get_retention_policy command without any pre-configured scope."
-        },
-        {
           "description": "Enables the history_issue_clear_token command without any pre-configured scope.",
           "type": "string",
           "const": "allow-history-issue-clear-token",
@@ -1027,12 +1021,6 @@
           "type": "string",
           "const": "allow-history-question-statistics",
           "markdownDescription": "Enables the history_question_statistics command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the history_set_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-history-set-retention-policy",
-          "markdownDescription": "Enables the history_set_retention_policy command without any pre-configured scope."
         },
         {
           "description": "Enables the history_writing_statistics command without any pre-configured scope.",
@@ -2607,12 +2595,6 @@
           "markdownDescription": "Denies the get_startup_diagnostics command without any pre-configured scope."
         },
         {
-          "description": "Denies the history_get_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-history-get-retention-policy",
-          "markdownDescription": "Denies the history_get_retention_policy command without any pre-configured scope."
-        },
-        {
           "description": "Denies the history_issue_clear_token command without any pre-configured scope.",
           "type": "string",
           "const": "deny-history-issue-clear-token",
@@ -2623,12 +2605,6 @@
           "type": "string",
           "const": "deny-history-question-statistics",
           "markdownDescription": "Denies the history_question_statistics command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the history_set_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-history-set-retention-policy",
-          "markdownDescription": "Denies the history_set_retention_policy command without any pre-configured scope."
         },
         {
           "description": "Denies the history_writing_statistics command without any pre-configured scope.",

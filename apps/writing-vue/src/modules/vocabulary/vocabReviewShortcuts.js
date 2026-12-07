@@ -11,10 +11,3 @@ export function normalizeVocabShortcuts(value) {
   if (!keys.every(key => VOCAB_SHORTCUT_KEYS.includes(key)) || new Set(keys).size !== keys.length) return null
   return normalized
 }
-
-export function migrateLegacyVocabShortcuts(value) {
-  const used = ['easy', 'good', 'hard'].map(rating => value?.[rating])
-  if (used.some(key => !VOCAB_SHORTCUT_KEYS.includes(key)) || new Set(used).size !== used.length) return null
-  const wrong = [DEFAULT_VOCAB_SHORTCUTS.wrong, ...VOCAB_SHORTCUT_KEYS].find(key => !used.includes(key))
-  return normalizeVocabShortcuts({ easy: used[0], good: used[1], hard: used[2], wrong })
-}

@@ -16,9 +16,6 @@ import {
   changeRows,
   changedNames,
   headlineFacts,
-  kindOf,
-  lineRows,
-  modelView,
   moodSignals,
   readingRows,
   shortSkill,
@@ -26,7 +23,7 @@ import {
   writingView
 } from './insight.js'
 
-const DAY_KEY = /^(?:daily_journal|daily_dream):local:(\d{4}-\d{2}-\d{2})$/
+const DAY_KEY = /^daily_journal:local:(\d{4}-\d{2}-\d{2})$/
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
 
 const PROBE_PHRASES = {
@@ -95,11 +92,9 @@ export function inNotebookMoodWindow(sampleDay, entryDay) {
 export function notebookMoodSample(journal) {
   if (!isPracticed(journal)) return null
   const facts = journal.facts
-  const writing = writingView(facts)
-  const rows = changeRows(facts, writing)
+  const rows = changeRows(facts)
   const hasComparison = rows.some(({ trend }) => ['up', 'down', 'flat'].includes(trend))
-    || Boolean(writing && !writing.legacy && (writing.prevBand !== null || writing.criteria.length))
-  return hasComparison ? moodSignals(rows, writing) : null
+  return hasComparison ? moodSignals(rows) : null
 }
 
 export function recentNotebookMood(entryDay, samples, streak = 0) {
@@ -224,16 +219,13 @@ function formatNames(labels) {
 /**
  * The flat fact sheet phrasing.js reads. `context.previousDay` is the finished
  * day before this one: a date, `null` (there is none: first page) or
- * `undefined` (not known). v1 facts (writingEvalSummary, skillDeltas) and v2
- * facts (writing, readingByKind) both feed it; the host owns every number.
+ * `undefined` (not known). The host owns every number (writingEvalSummary,
+ * skillDeltas, ...).
  */
 export function factSheet(facts, day, context = {}) {
-  const legacyWriting = pick(facts, 'writingEvalSummary', 'writing_eval_summary') || {}
-  const writing = pick(facts, 'writing', 'writing') || {}
-  const rows = changeRows(facts, writingView(facts))
+  const rows = changeRows(facts)
   const attempts = asNumber(pick(facts, 'attemptsCount', 'attempts_count'))
-  // v2 hosts report the writing count in `writing`; v1 hosts in the summary.
-  const written = asNumber(legacyWriting.completed) || asNumber(writing.count)
+  const written = asNumber(pick(facts, 'writingEvalSummary', 'writing_eval_summary')?.completed)
   const feedback = asNumber(pick(facts, 'coachFeedbackCount', 'coach_feedback_count'))
   const reask = asNumber(pick(facts, 'coachReaskCount', 'coach_reask_count'))
   const gap = context.previousDay ? daysBetween(context.previousDay, day) : Number.NaN
@@ -241,8 +233,7 @@ export function factSheet(facts, day, context = {}) {
   const eventCount = Array.isArray(events) ? events.length : 0
   const improved = rows.filter((row) => row.trend === 'up').map((row) => row.zh)
   const recurring = rows.filter((row) => row.trend === 'down').map((row) => row.zh)
-  const answered = rows.some((row) => row.total > 0) || written > 0
-  const practiced = Boolean(attempts || written || feedback || reask || answered || improved.length || recurring.length)
+  const practiced = Boolean(attempts || written || feedback || reask || improved.length || recurring.length)
   return {
     day,
     attempts,
@@ -256,7 +247,6 @@ export function factSheet(facts, day, context = {}) {
     recurringNames: formatNames(recurring),
     type: typeLabel(improved[0] ?? recurring[0]),
     practiced,
-    reading: rows.some((row) => row.total > 0),
     events: eventCount,
     quiet: !practiced && eventCount === 0,
     notesOnly: !practiced && eventCount > 0,
@@ -266,99 +256,18 @@ export function factSheet(facts, day, context = {}) {
   }
 }
 
-/**
- * Plain-prose headline lines, one per part of the entry. The number of lines a
- * part shows is capped here, not in the view.
- */
-function readingSection(rows, topMiss, topMissKind, day) {
-  const lines = lineRows(rows).slice(0, 4).map((row) => {
-    const repeat = row.highError && row.missedAssets >= 2
-    return {
-      kind: row.kind,
-      text: phrase('readingLine', {
-        name: row.name,
-        total: row.total,
-        correct: row.correct,
-        pct: row.pct,
-        basePct: row.basePct ?? '',
-        hasBase: row.basePct !== null,
-        points: row.points === null ? '' : Math.abs(Math.round(row.points)),
-        assets: row.missedAssets,
-        repeat,
-        trend: row.trend,
-        highError: row.highError
-      }, day)
-    }
-  }).filter((line) => line.text)
-  const missKind = pick(topMiss, 'questionKind', 'question_kind')
-    || (typeof topMissKind === 'string' ? topMissKind : topMissKind?.kind)
-    || ''
-  const miss = topMiss && asNumber(topMiss.wrong) > 0
-    ? phrase('topMiss', {
-      title: pick(topMiss, 'assetTitle', 'asset_title') || '',
-      zh: kindOf(missKind).zh,
-      wrong: asNumber(topMiss.wrong),
-      total: asNumber(topMiss.total)
-    }, day)
-    : ''
-  return { lines, topMiss: miss }
-}
-
+/** The day's writing line; no line when there is no band to state. */
 function writingSection(writing, day) {
   if (!writing) return null
-  if (writing.legacy) {
-    return { lines: [phrase('writingLine', { legacy: true, count: writing.count, band: writing.band ?? '' }, day)].filter(Boolean) }
-  }
-  const main = phrase('writingLine', {
-    legacy: false,
-    count: writing.count,
-    band: writing.band ?? '',
-    delta: writing.deltaText,
-    bandUp: writing.bandUp,
-    bandDown: writing.bandDown,
-    prevBand: writing.prevBand ?? ''
-  }, day)
-  const criteria = writing.criteria
-    .filter((item) => item.up || item.down)
-    .map((item) => phrase('criterionLine', { up: item.up, label: `${item.code}（${item.name}）`, delta: item.deltaText }, day))
-  return { lines: [main, ...criteria].filter(Boolean) }
-}
-
-function modelSection(model, day) {
-  return {
-    lines: [
-      phrase('dueLine', { due: model.due }, day),
-      phrase('weakLine', { label: model.weakest?.label ?? '', rate: model.weakest?.rate ?? '' }, day)
-    ].filter(Boolean)
-  }
-}
-
-/** The flat fact sheet for the headline's title (v1 fallback included). */
-function legacyTitleSheet(sheet, change) {
-  return {
-    ...sheet,
-    improved: change.improved,
-    recurring: change.recurring,
-    type: typeLabel(change.improved[0] ?? change.recurring[0]),
-    attempts: sheet.attempts
-  }
+  return { lines: [phrase('writingLine', { count: writing.count, band: writing.band ?? '' }, day)].filter(Boolean) }
 }
 
 /**
- * The one-sentence headline, or '' when the day has no comparison to stand on.
- * v1 facts carry no reading baseline (skillDeltas only name a host-classified
- * trend), so a "steady" claim is never invented from them.
+ * The one-sentence headline, or '' when the day has no reading movement to
+ * name. Skill deltas carry no baseline, so a "steady" claim is never invented.
  */
-function headlineFor(rows, writing, day) {
-  const facts = headlineFacts(rows, writing)
-  // "平稳" is a comparison too: only say it when the host actually compared
-  // this day with a baseline and found it flat, never when the baseline (or the
-  // trend field) is simply missing.
-  const flat = rows.some((row) => row.trend === 'flat' && row.basePct !== null)
-    || Boolean(writing && !writing.legacy && writing.prevBand !== null && !writing.bandUp && !writing.bandDown)
-  const moved = Boolean(facts.up || facts.down || facts.criterion || facts.rise)
-  if (!moved && !flat) return ''
-  return phrase('insightTitle', facts, day)
+function headlineFor(rows, day) {
+  return phrase('insightTitle', headlineFacts(rows), day)
 }
 
 /**
@@ -381,28 +290,16 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
   }
   const readingRowsList = readingRows(facts)
   const writing = writingView(facts)
-  const rows = changeRows(facts, writing)
-  const model = modelView(facts)
+  const rows = changeRows(facts)
   const sheet = factSheet(facts, day, context)
-  const topMiss = pick(facts, 'topMiss', 'top_miss')
-  const topMissKind = pick(facts, 'topMissKind', 'top_miss_kind')
   const moved = rows.some((row) => row.trend === 'up' || row.trend === 'down')
-  const hasInsight = readingRowsList.some((row) => row.total > 0)
-    || moved
-    || Boolean(writing)
-    || model.due > 0
-    || Boolean(model.weakest)
-  const reading = readingSection(readingRowsList, topMiss, topMissKind, day)
   const writingPart = writingSection(writing, day)
-  const modelPart = modelSection(model, day)
-  const tomorrow = hasInsight || Boolean(reading.topMiss)
-    ? tomorrowView({ topMissKind, rows: readingRowsList, writing, due: model.due, plan: context.plan ?? [] })
-    : null
+  const tomorrow = moved || writing ? tomorrowView({ rows: readingRowsList, plan: context.plan ?? [] }) : null
   const tomorrowLine = tomorrow ? phrase('tomorrow', tomorrow.facts, day) : ''
   const tomorrowLink = tomorrow?.link ? phrase('planLink', tomorrow.link, day) : ''
-  const names = changedNames(rows, writing)
-  const headline = !sheet.quiet ? headlineFor(readingRowsList, writing, day) : ''
-  const title = headline || phrase('title', legacyTitleSheet(sheet, names), day)
+  const names = changedNames(rows)
+  const headline = !sheet.quiet ? headlineFor(readingRowsList, day) : ''
+  const title = headline || phrase('title', { ...sheet, ...names, type: typeLabel(names.improved[0] ?? names.recurring[0]) }, day)
   const changeLead = phrase('changeLead', {
     improved: names.improved,
     recurring: names.recurring,
@@ -410,8 +307,7 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
     recurringNames: formatNames(names.recurring)
   }, day)
   const observations = [phrase('opening', sheet, day), phrase('attempts', sheet, day)].filter(Boolean)
-  const summaryLines = [reading.lines[0]?.text, writingPart?.lines[0], tomorrowLine].filter(Boolean).slice(0, 3)
-  const assetKinds = pick(facts, 'assetQuestionKinds', 'asset_question_kinds')
+  const summaryLines = [writingPart?.lines[0], tomorrowLine].filter(Boolean)
   return {
     day,
     dateLabel: formatEntryDate(day),
@@ -419,17 +315,12 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
     title,
     observations,
     notes: memoryNotes(facts, memoriesById, day),
-    reading,
     writing: writingPart,
-    model: modelPart,
     tomorrow: { line: tomorrowLine, link: tomorrowLink },
     summaryLines: summaryLines.length ? summaryLines : observations.slice(0, 2),
     changes: names,
     changeLead,
-    mood: context.mood ?? { ...moodSignals(rows, writing), streak: context.streak ?? 0 },
-    // Reserved: the question-kind map per asset. Read here so the entry model has it;
-    // not displayed until the question-file schema upgrade (see developer/docs).
-    assetKinds: assetKinds && typeof assetKinds === 'object' && !Array.isArray(assetKinds) ? assetKinds : {}
+    mood: context.mood ?? { ...moodSignals(rows), streak: context.streak ?? 0 }
   }
 }
 

@@ -6,11 +6,10 @@ import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import {
   findReadingVocabRange,
   removeReadingVocabOccurrence,
-  resolveReadingVocabImportAnchors,
+  listReadingVocabOccurrences,
   restoreReadingVocabOccurrence,
   saveReadingVocabOccurrence
 } from '@/modules/vocabulary/readingVocabOccurrences.js'
-import { readingVocabBackupAnchorArea, translateReadingVocabBackupAnchor } from '@/modules/vocabulary/readingVocabBackup.js'
 import { normalizeQuestionId } from './readingQuestionIds'
 import {
   collectHighlightAnnotationIds,
@@ -428,14 +427,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     const generation = ++vocabularyRead
     try {
       if (!target) return
-      const roots = getHighlightRoots()
-      const text = { passage: getText(roots.passage), questions: getText(roots.questions) }
-      const rows = await resolveReadingVocabImportAnchors(target, (anchor: { scopeId: string }) => {
-        const area = readingVocabBackupAnchorArea(anchor.scopeId)
-        if (area !== 'passage' && area !== 'questions') return null
-        const selection = translateReadingVocabBackupAnchor(text[area], anchor)
-        return selection ? { ...selection, scope: area, sourceTitle: String(options.vocabularySourceTitle?.() || '') } : null
-      })
+      const rows = await listReadingVocabOccurrences('reading', target)
       if (generation !== vocabularyRead || assetId() !== target) return
       vocabularyRows = rows
       paintVocabularyOccurrences()

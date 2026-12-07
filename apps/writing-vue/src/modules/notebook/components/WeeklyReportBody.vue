@@ -8,7 +8,6 @@
       :data-notebook-next="block.kind === 'next_week_plan' ? '' : undefined"
     >
       <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ block.heading }}</h3>
-      <p v-if="block.lead" class="notebook-prose notebook-lead">{{ block.lead }}</p>
 
       <div v-if="block.stats.length" class="notebook-stats notebook-block__stats">
         <div v-for="item in block.stats" :key="item.label" class="stat">
@@ -59,10 +58,6 @@ const CHARTS = { dayBars: WeeklyDayBars, hBars: WeeklyTypeBars, bandLine: Weekly
    prose is WeeklyDetail's; a v3 block carries no sentence of its own. */
 .notebook-block + .notebook-block {
   margin-top: var(--anth-space-5);
-}
-
-.notebook-block .notebook-lead {
-  margin-bottom: var(--anth-space-2);
 }
 
 .notebook-block__stats {

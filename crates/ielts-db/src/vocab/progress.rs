@@ -22,16 +22,6 @@ const STUDY_LIMITS: [(&str, &str, u64, u64, u64); 3] = [
     ("reviewLimit", "reviewLimit", 1, 300, 100),
     ("masteryCount", "masteryCount", 1, 10, 4),
 ];
-pub const READING_IMPORT_INBOX: &str = "vocabulary-reading-import-inbox";
-const MAX_READING_IMPORT_BYTES: usize = 32_000_000;
-const READING_GRAPH_TABLES: &[&str] = &[
-    "sources",
-    "articles",
-    "terms",
-    "associations",
-    "occurrences",
-    "visits",
-];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,79 +61,8 @@ struct Word {
     source_fields: Map<String, Value>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ReadingImport {
-    id: String,
-    document: Value,
-    owner_hints: Map<String, Value>,
-}
-
 fn validation(message: &str) -> DbError {
     DbError::Validation(message.into())
-}
-
-pub fn is_reading_import_id(id: &str) -> bool {
-    uuid::Uuid::parse_str(id).is_ok_and(|value| value.hyphenated().to_string() == id)
-}
-
-impl ReadingImport {
-    fn into_inbox_entry(self) -> DbResult<(String, Value)> {
-        let document = &self.document;
-        let graph = document
-            .get("reading")
-            .and_then(Value::as_object)
-            .ok_or_else(|| validation("invalid reading vocabulary graph"))?;
-        if !is_reading_import_id(&self.id)
-            || document.get("schemaVersion").and_then(Value::as_u64) != Some(1)
-            || document
-                .get("generation")
-                .and_then(Value::as_str)
-                .is_none_or(|value| value.trim().is_empty())
-            || document
-                .get("tombstones")
-                .is_some_and(|value| !value.is_object())
-        {
-            return Err(validation("invalid reading vocabulary import"));
-        }
-        for table in READING_GRAPH_TABLES {
-            let Some(rows) = graph.get(*table) else {
-                continue;
-            };
-            let mut ids = std::collections::HashSet::new();
-            if rows.as_array().is_none_or(|rows| {
-                rows.iter().any(|row| {
-                    row.get("id")
-                        .and_then(Value::as_str)
-                        .is_none_or(|id| !id.starts_with('[') || !ids.insert(id))
-                })
-            }) {
-                return Err(validation("invalid reading vocabulary graph table"));
-            }
-        }
-        let value = json!({ "document": self.document, "ownerHints": self.owner_hints });
-        let bytes =
-            serde_json::to_vec(&value).map_err(|error| DbError::Validation(error.to_string()))?;
-        if bytes.len() > MAX_READING_IMPORT_BYTES {
-            return Err(validation("reading vocabulary import exceeds size limit"));
-        }
-        Ok((self.id, value))
-    }
-}
-
-pub fn acknowledge_reading_import(
-    conn: &Connection,
-    id: &str,
-) -> DbResult<ielts_domain::dto::SettingEntry> {
-    if !is_reading_import_id(id) {
-        return Err(validation("invalid reading vocabulary import ID"));
-    }
-    let entry = get_setting(conn, READING_IMPORT_INBOX, id)?
-        .ok_or_else(|| validation("reading vocabulary import ID was not found"))?;
-    if entry.value.is_null() {
-        return Ok(entry);
-    }
-    upsert_setting(conn, READING_IMPORT_INBOX, id, &Value::Null)
 }
 
 fn review_date(value: &Value) -> DbResult<Option<String>> {
@@ -238,6 +157,9 @@ fn replace_word(
 }
 
 pub fn restore(conn: &Connection, mut data: Progress) -> DbResult<String> {
+    if data.words.len() > 50_000 {
+        return Err(validation("vocabulary backup has more than 50000 words"));
+    }
     for (source, _, min, max, fallback) in STUDY_LIMITS {
         let value = data.config.get(source).and_then(Value::as_f64)
             .map_or(fallback, |value| value.floor().clamp(min as f64, max as f64) as u64);
@@ -250,87 +172,9 @@ pub fn restore(conn: &Connection, mut data: Progress) -> DbResult<String> {
     data.config.insert("theme".into(), theme);
     data.config.insert("notify".into(), json!(notify));
     let active_list = data.list_id.trim().to_owned();
-    apply_bundle(conn, vec![data], &active_list, RestoreMode::Replace, None)
-}
-
-pub fn restore_payload(conn: &Connection, payload: Value) -> DbResult<String> {
-    let decode_error = |error: serde_json::Error| DbError::Validation(error.to_string());
-    if let Some(lists) = payload.get("lists") {
-        let lists = serde_json::from_value(lists.clone()).map_err(decode_error)?;
-        let active = payload
-            .get("activeListId")
-            .and_then(Value::as_str)
-            .ok_or_else(|| validation("missing active vocabulary list"))?;
-        let reading = payload
-            .get("readingImport")
-            .map(|reading| {
-                serde_json::from_value::<ReadingImport>(reading.clone())
-                    .map_err(decode_error)?
-                    .into_inbox_entry()
-            })
-            .transpose()?;
-        let mode = if payload.get("updateExisting").and_then(Value::as_bool) == Some(true) {
-            RestoreMode::UpdateFromBackup
-        } else {
-            RestoreMode::KeepLocal
-        };
-        return apply_bundle(conn, lists, active, mode, reading);
-    }
-    if payload.get("readingImport").is_some() {
-        return Err(validation(
-            "reading vocabulary import requires a progress bundle",
-        ));
-    }
-    restore(conn, serde_json::from_value(payload).map_err(decode_error)?)
-}
-
-pub fn restore_bundle(
-    conn: &Connection,
-    lists: Vec<Progress>,
-    active_list: &str,
-) -> DbResult<String> {
-    apply_bundle(conn, lists, active_list, RestoreMode::KeepLocal, None)
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum RestoreMode {
-    Replace,
-    KeepLocal,
-    UpdateFromBackup,
-}
-
-fn apply_bundle(
-    conn: &Connection,
-    mut lists: Vec<Progress>,
-    active_list: &str,
-    mode: RestoreMode,
-    mut reading: Option<(String, Value)>,
-) -> DbResult<String> {
-    if lists.is_empty()
-        || lists.len() > 100
-        || lists.iter().map(|list| list.words.len()).sum::<usize>() > 50_000
-    {
-        return Err(validation("invalid vocabulary progress batch size"));
-    }
-    let mut ids = std::collections::HashSet::new();
-    if !lists.iter().all(|list| ids.insert(list.list_id.trim())) || !ids.contains(active_list) {
-        return Err(validation("invalid vocabulary progress batch list IDs"));
-    }
-    repair_imported_default(&mut lists, reading.as_mut().map(|(_, value)| value))?;
+    repair_imported_default(&mut data)?;
     let tx = conn.unchecked_transaction()?;
-    if let Some((id, document)) = reading {
-        if get_setting(&tx, READING_IMPORT_INBOX, &id)?.is_none() {
-            upsert_setting(&tx, READING_IMPORT_INBOX, &id, &document)?;
-        }
-    }
-    let saved_list = load_value(&tx, "vocabulary-active-list")?;
-    let active_list = saved_list
-        .as_str()
-        .filter(|_| mode != RestoreMode::Replace)
-        .unwrap_or(active_list);
-    for list in lists {
-        restore_list(&tx, list, mode)?;
-    }
+    restore_list(&tx, data, RestoreMode::Replace)?;
     upsert_setting(
         &tx,
         PREFERENCES,
@@ -338,7 +182,18 @@ fn apply_bundle(
         &json!(active_list),
     )?;
     tx.commit()?;
-    Ok(active_list.to_owned())
+    Ok(active_list)
+}
+
+pub fn restore_payload(conn: &Connection, payload: Value) -> DbResult<String> {
+    let data = serde_json::from_value(payload).map_err(|error| validation(&error.to_string()))?;
+    restore(conn, data)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RestoreMode {
+    Replace,
+    UpdateFromBackup,
 }
 
 fn is_spelling_placeholder(meaning: &str) -> bool {
@@ -373,77 +228,10 @@ fn bundled_progress_words() -> DbResult<Vec<Word>> {
         .collect())
 }
 
-fn repair_imported_default(lists: &mut Vec<Progress>, reading: Option<&mut Value>) -> DbResult<()> {
-    let Some(default) = lists
-        .iter_mut()
-        .find(|list| list.list_id.trim() == "default")
-    else {
-        return Ok(());
-    };
-    if default.cleared || !is_polluted_default(default.words.iter().map(|word| &word.meaning)) {
-        return Ok(());
-    }
-    let original = std::mem::replace(&mut default.words, bundled_progress_words()?);
-    let Some(terms) = reading
-        .and_then(|value| value.get_mut("document"))
-        .and_then(|value| value.pointer_mut("/reading/terms"))
-        .and_then(Value::as_array_mut)
-    else {
-        return Ok(());
-    };
-    let mut owners = std::collections::HashMap::new();
-    for word in original {
-        if let Some(id) = word.source_fields.get("id").and_then(Value::as_str) {
-            owners.insert(id.to_owned(), word);
-        }
-    }
-    let mut relocated = Vec::new();
-    for term in terms {
-        let owner = &term["wordRef"];
-        if owner.get("listId").and_then(Value::as_str) != Some("default") {
-            continue;
-        }
-        let Some(old_id) = owner.get("wordId").and_then(Value::as_str) else {
-            continue;
-        };
-        let Some(word) = owners.remove(old_id) else {
-            continue;
-        };
-        if term.get("normalizedTerm").and_then(Value::as_str)
-            != Some(normalize_term(&word.word).as_str())
-        {
-            continue;
-        }
-        term["wordRef"]["listId"] = json!("reading-highlights");
-        relocated.push(word);
-    }
-    if relocated.is_empty() {
-        return Ok(());
-    }
-    if let Some(list) = lists
-        .iter_mut()
-        .find(|list| list.list_id.trim() == "reading-highlights")
-    {
-        let mut seen: std::collections::HashSet<_> = list
-            .words
-            .iter()
-            .map(|word| normalize_term(&word.word))
-            .collect();
-        list.words.extend(
-            relocated
-                .into_iter()
-                .filter(|word| seen.insert(normalize_term(&word.word))),
-        );
-    } else {
-        lists.push(Progress {
-            kind: "progress".into(),
-            version: "0.6.2-fix".into(),
-            list_id: "reading-highlights".into(),
-            name: None,
-            config: Map::new(),
-            words: relocated,
-            cleared: false,
-        });
+fn repair_imported_default(data: &mut Progress) -> DbResult<()> {
+    let polluted = is_polluted_default(data.words.iter().map(|word| &word.meaning));
+    if data.list_id.trim() == "default" && !data.cleared && polluted {
+        data.words = bundled_progress_words()?;
     }
     Ok(())
 }
@@ -559,80 +347,33 @@ fn detach_polluted_default_extras(conn: &Connection, ids: &HashSet<&str>) -> DbR
     super::list_membership::clear_list_content(conn, "default", ids)
 }
 
-fn relocate_reading_graph(
-    document: &mut Value,
-    ids: &HashMap<String, String>,
-    owners: &mut HashSet<String>,
-) -> bool {
-    let Some(terms) = document
-        .pointer_mut("/document/reading/terms")
-        .and_then(Value::as_array_mut)
-    else {
-        return false;
-    };
-    let mut changed = false;
-    for term in terms {
-        if term.pointer("/wordRef/listId").and_then(Value::as_str) != Some("default") {
-            continue;
-        }
-        if let Some(id) = term
-            .get("normalizedTerm")
-            .and_then(Value::as_str)
-            .and_then(|key| ids.get(key))
-        {
-            term["wordRef"] = json!({ "listId": READING_LIST, "wordId": id });
-            owners.insert(id.clone());
-            changed = true;
-        }
-    }
-    changed
-}
-
 fn retain_reading_owners(
     conn: &Connection,
     ids: &HashMap<String, String>,
     owners: &mut HashSet<String>,
 ) -> DbResult<()> {
     let eligible: HashSet<_> = ids.values().map(String::as_str).collect();
-    let mut sources = load_value(conn, READING_SOURCES)?;
-    let mut graph_updated = false;
-    if let Some(entries) = sources.as_object_mut() {
-        for (key, source) in entries {
-            match serde_json::from_str::<(String, String)>(key)
-                .ok()
-                .as_ref()
-                .map(|(kind, _)| kind.as_str())
-            {
-                Some("reading") => {
-                    for field in ["manual", "legacyManual", "occurrences", "legacyPending"] {
-                        for row in source[field].as_array().into_iter().flatten() {
-                            let id = row
-                                .as_str()
-                                .or_else(|| row.get("itemId").and_then(Value::as_str));
-                            if let Some(id) = id.filter(|id| {
-                                eligible.contains(id)
-                                    && !source["excluded"].as_array().is_some_and(|rows| {
-                                        rows.iter().any(|row| row.as_str() == Some(id))
-                                    })
-                            }) {
-                                owners.insert(id.to_owned());
-                            }
-                        }
-                    }
-                }
-                Some("legacy-backup") => {
-                    graph_updated |= relocate_reading_graph(source, ids, owners)
-                }
-                _ => {}
-            }
+    let sources = load_value(conn, READING_SOURCES)?;
+    for (key, source) in sources.as_object().into_iter().flatten() {
+        let is_reading = serde_json::from_str::<(String, String)>(key)
+            .is_ok_and(|(kind, _)| kind == "reading");
+        if !is_reading {
+            continue;
         }
-    }
-    if graph_updated {
-        upsert_setting(conn, PREFERENCES, READING_SOURCES, &sources)?;
-    }
-    for mut item in crate::list_settings(conn, Some(READING_IMPORT_INBOX))? {
-        if relocate_reading_graph(&mut item.value, ids, owners) {
-            upsert_setting(conn, READING_IMPORT_INBOX, &item.key, &item.value)?;
+        for field in ["manual", "occurrences"] {
+            for row in source[field].as_array().into_iter().flatten() {
+                let id = row
+                    .as_str()
+                    .or_else(|| row.get("itemId").and_then(Value::as_str));
+                if let Some(id) = id.filter(|id| {
+                    eligible.contains(id)
+                        && !source["excluded"]
+                            .as_array()
+                            .is_some_and(|rows| rows.iter().any(|row| row.as_str() == Some(id)))
+                }) {
+                    owners.insert(id.to_owned());
+                }
+            }
         }
     }
     if owners.is_empty() {
@@ -705,8 +446,8 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         return Err(validation("expected a vocabulary progress export"));
     }
     let id = data.list_id.trim();
-    let preserve_membership = !data.cleared
-        && (mode == RestoreMode::KeepLocal || (mode == RestoreMode::UpdateFromBackup && id == "default"));
+    let preserve_membership =
+        !data.cleared && mode == RestoreMode::UpdateFromBackup && id == "default";
     let tag = list_tag(id);
     let named = id.starts_with("list:")
         && id.len() > 5
@@ -827,26 +568,6 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         let old = super::find_vocab_id_by_normalized(tx, &normalize_term(&word.word))?
             .map(|id| crate::get_vocab(tx, &id))
             .transpose()?;
-        if mode == RestoreMode::KeepLocal {
-            if let Some(item) = old.as_ref().filter(|item| known.contains(&item.id)) {
-                let key = json!([id, item.id]).to_string();
-                let reviewed_before_scoped_storage = item.review.as_ref().is_some_and(|review| {
-                    review.initialized
-                        || review.last_reviewed_at.is_some()
-                        || review.due_at.is_some()
-                        || review.correct_count > 0
-                        || review.lapses > 0
-                });
-                if id != "default"
-                    || reviewed_before_scoped_storage
-                    || content.contains_key(&item.id)
-                    || notes.contains_key(&item.id)
-                    || get_setting(tx, REVIEW, &key)?.is_some()
-                {
-                    continue;
-                }
-            }
-        }
         let item_id = replace_word(tx, word, old.as_ref(), tag)?;
         let scoped_key = json!([id, item_id]).to_string();
         let new_member = known.insert(item_id.clone());
@@ -916,15 +637,11 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
     all_notes.insert(id.into(), Value::Object(notes));
     upsert_setting(&tx, PREFERENCES, NOTES, &Value::Object(all_notes))?;
     if named {
-        let title = existing_list
-            .filter(|_| mode == RestoreMode::KeepLocal)
-            .and_then(|list| list.get("title"))
-            .and_then(Value::as_str)
-            .or(data
-                .name
-                .as_deref()
-                .map(str::trim)
-                .filter(|title| !title.is_empty()))
+        let title = data
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
             .unwrap_or("已恢复的词表");
         let replacement = json!({ "id": id, "title": title, "members": member_ids });
         match lists
@@ -945,31 +662,23 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         .unwrap_or_default();
     for (source, target, min, max, _) in STUDY_LIMITS {
         if let Some(value) = data.config.get(source).and_then(Value::as_u64) {
-            if mode != RestoreMode::KeepLocal || !plan.contains_key(target) {
-                plan.insert(target.into(), json!(value.clamp(min, max)));
-            }
+            plan.insert(target.into(), json!(value.clamp(min, max)));
         }
     }
     if let Some(notify) = data.config.get("notify").and_then(Value::as_bool) {
-        if mode != RestoreMode::KeepLocal || !plan.contains_key("notify") {
-            plan.insert("notify".into(), json!(notify));
-        }
+        plan.insert("notify".into(), json!(notify));
     }
     if let Some(theme @ ("auto" | "light" | "dark")) =
         data.config.get("theme").and_then(Value::as_str)
     {
-        if mode != RestoreMode::KeepLocal || !plan.contains_key("theme") {
-            plan.insert("theme".into(), json!(theme));
-        }
+        plan.insert("theme".into(), json!(theme));
     }
     if let Some(shortcuts) = data
         .config
         .get("shortcuts")
         .filter(|value| value.is_object())
     {
-        if mode != RestoreMode::KeepLocal || !plan.contains_key("shortcuts") {
-            plan.insert("shortcuts".into(), shortcuts.clone());
-        }
+        plan.insert("shortcuts".into(), shortcuts.clone());
     }
     if mode == RestoreMode::Replace && data.config.contains_key("dailyNew") {
         let mut keys = vec!["newLimit", "reviewLimit", "masteryCount", "theme", "notify"];
@@ -1025,12 +734,7 @@ mod tests {
             .unwrap()
             .unwrap();
         let source_key = json!(["reading", "asset-1"]).to_string();
-        let backup_key = json!(["legacy-backup", "v1"]).to_string();
-        let graph = json!({"document": {"reading": {"terms": [
-            {"normalizedTerm":"storedreader", "wordRef":{"listId":"default","wordId":"legacy"}}
-        ]}}});
-        let snapshots =
-            json!({ (source_key.clone()): {"manual":[id]}, (backup_key.clone()): graph });
+        let snapshots = json!({ (source_key.clone()): {"manual":[id]} });
         upsert_setting(&conn, PREFERENCES, READING_SOURCES, &snapshots).unwrap();
         conn.execute_batch(
             "CREATE TRIGGER repair_failure BEFORE UPDATE ON settings
@@ -1073,10 +777,6 @@ mod tests {
         );
         let sources = load_value(&conn, READING_SOURCES).unwrap();
         assert_eq!(sources[&source_key], snapshots[&source_key]);
-        assert_eq!(
-            sources[&backup_key].pointer("/document/reading/terms/0/wordRef"),
-            Some(&json!({"listId": READING_LIST, "wordId": id}))
-        );
     }
 
     #[test]
@@ -1120,42 +820,23 @@ mod tests {
     }
 
     #[test]
-    fn polluted_default_restores_core_and_retains_independent_reading_owner() {
+    fn polluted_default_is_replaced_by_the_bundled_core_list() {
         let conn = database();
-        let id = "4624a89b-fec0-40c2-aab5-6bc613bc1f02";
-        let payload = json!({
-            "lists": [{"type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": [
-                {"id": "old-reader", "word": "readeronlyword", "meaning": "你曾拼写为: readerword", "note": "keep my note",
-                 "box": 4, "correctCount": 9, "interval": 21, "repetitions": 7, "easeFactor": 2.3},
-                {"word": "pollutedentry", "meaning": "你曾拼写为: pollutentry"},
-                {"word": "emperor", "meaning": "你曾拼写为: empror"},
-                {"word": "orphanone", "meaning": "first normal row"},
-                {"word": "orphantwo", "meaning": "second normal row"}
-            ]}],
-            "activeListId": "default",
-            "readingImport": {"id": id, "document": {"schemaVersion": 1, "generation": "old", "reading": {
-                "terms": [{"id": "[\"term\",\"readeronlyword\"]", "normalizedTerm": "readeronlyword", "wordRef": {"listId": "default", "wordId": "old-reader"}}]
-            }}, "ownerHints": {}}
-        });
+        let payload = json!({"type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": [
+            {"word": "readeronlyword", "meaning": "你曾拼写为: readerword"},
+            {"word": "pollutedentry", "meaning": "你曾拼写为: pollutentry"},
+            {"word": "emperor", "meaning": "你曾拼写为: empror"},
+            {"word": "orphanone", "meaning": "first normal row"},
+            {"word": "orphantwo", "meaning": "second normal row"}
+        ]});
         restore_payload(&conn, payload.clone()).unwrap();
         restore_payload(&conn, payload).unwrap();
         let default = get_setting(&conn, ORDER, "default").unwrap().unwrap().value;
-        let reading = get_setting(&conn, ORDER, "reading-highlights").unwrap().unwrap().value;
         assert_eq!(default.as_array().unwrap().len(), super::super::core_lexicon::bundled_word_positions().unwrap().len());
-        assert_eq!(reading.as_array().unwrap().len(), 1);
-        let owner_id = reading[0].as_str().unwrap();
-        assert!(!default.as_array().unwrap().contains(&json!(owner_id)));
         let emperor = super::super::find_vocab_id_by_normalized(&conn, "emperor").unwrap().unwrap();
         let definition = get_setting(&conn, CONTENT, "default").unwrap().unwrap().value;
         assert_eq!(definition[emperor]["definition"], "n. 皇帝；君主");
-        let owner = crate::get_vocab(&conn, owner_id).unwrap();
-        assert_eq!(owner.term, "readeronlyword");
         assert!(super::super::find_vocab_id_by_normalized(&conn, "pollutedentry").unwrap().is_none());
-        let review = get_setting(&conn, REVIEW, &json!(["reading-highlights", owner_id]).to_string()).unwrap().unwrap().value;
-        assert_eq!((review["box"].as_u64(), review["correctCount"].as_u64(), review["intervalDays"].as_f64()), (Some(4), Some(9), Some(21.0)));
-        assert_eq!(load_value(&conn, NOTES).unwrap()["reading-highlights"][owner_id], "keep my note");
-        let inbox = get_setting(&conn, READING_IMPORT_INBOX, id).unwrap().unwrap().value;
-        assert_eq!(inbox.pointer("/document/reading/terms/0/wordRef/listId"), Some(&json!("reading-highlights")));
     }
 
     #[test]
@@ -1163,121 +844,13 @@ mod tests {
         let conn = database();
         super::super::core_lexicon::initialize_core_words(&conn).unwrap();
         restore_payload(&conn, json!({
-            "lists": [{"type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": [], "cleared": true}],
-            "activeListId": "default"
+            "type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {}, "words": [], "cleared": true
         })).unwrap();
         crate::delete_setting(&conn, "vocabulary", "core-lexicon-repair-v1").unwrap();
         super::super::core_lexicon::initialize_core_words(&conn).unwrap();
         assert_eq!(get_setting(&conn, ORDER, "default").unwrap().unwrap().value, json!([]));
         let count: i64 = conn.query_row("SELECT COUNT(*) FROM vocabulary_items WHERE EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='ielts-core')", [], |row| row.get(0)).unwrap();
         assert_eq!(count, 0);
-    }
-
-    #[test]
-    fn reading_import_is_atomic_and_acknowledged_receipts_are_not_requeued() {
-        let conn = database();
-        let id = "4624a89b-fec0-40c2-aab5-6bc613bc1f02";
-        let document = json!({ "schemaVersion": 1, "generation": "original", "reading": { "articles": [] }, "tombstones": {} });
-        let mut payload = json!({
-            "lists": [{ "type": "progress", "version": "0.6.2-fix", "listId": "default", "config": {},
-                "words": [{ "word": "embassy", "meaning": "大使馆" }] }],
-            "activeListId": "default",
-            "readingImport": { "id": id, "document": document, "ownerHints": {} },
-        });
-        let mut invalid = payload.clone();
-        invalid["lists"][0]["words"][0]["meaning"] = json!("");
-        assert!(restore_payload(&conn, invalid).is_err());
-        let mut invalid_id = payload.clone();
-        invalid_id["readingImport"]["id"] = json!("not a UUID");
-        assert!(restore_payload(&conn, invalid_id).is_err());
-        let mut invalid_graph = payload.clone();
-        invalid_graph["readingImport"]["document"]["reading"]["articles"] =
-            json!([{"id": "invalid"}]);
-        assert!(restore_payload(&conn, invalid_graph).is_err());
-        assert!(get_setting(&conn, READING_IMPORT_INBOX, id)
-            .unwrap()
-            .is_none());
-        assert!(crate::list_vocab(&conn, 10, 0).unwrap().is_empty());
-        assert!(acknowledge_reading_import(&conn, id).is_err());
-
-        assert_eq!(restore_payload(&conn, payload.clone()).unwrap(), "default");
-        assert_eq!(crate::list_vocab(&conn, 10, 0).unwrap()[0].term, "embassy");
-        assert_eq!(
-            get_setting(&conn, READING_IMPORT_INBOX, id)
-                .unwrap()
-                .unwrap()
-                .value,
-            json!({ "document": document, "ownerHints": {} })
-        );
-        assert!(acknowledge_reading_import(&conn, id)
-            .unwrap()
-            .value
-            .is_null());
-        assert!(acknowledge_reading_import(&conn, id)
-            .unwrap()
-            .value
-            .is_null());
-        payload["readingImport"]["document"]["generation"] = json!("duplicate");
-        restore_payload(&conn, payload).unwrap();
-        assert!(get_setting(&conn, READING_IMPORT_INBOX, id)
-            .unwrap()
-            .unwrap()
-            .value
-            .is_null());
-    }
-
-    #[test]
-    fn legacy_bundle_preserves_pre_scoped_core_progress_and_bundled_order() {
-        let conn = database();
-        let term = crate::upsert_vocab(
-            &conn,
-            &UpsertVocabCommand {
-                id: Some("older-personal-id".into()),
-                term: "emperor".into(),
-                definition: Some("本地释义".into()),
-                phonetic: None,
-                part_of_speech: None,
-                example: None,
-                source_asset_id: None,
-                source_attempt_id: None,
-                tags: vec![],
-            },
-        )
-        .unwrap();
-        super::super::core_lexicon::initialize_core_words(&conn).unwrap();
-        crate::review_vocab(
-            &conn,
-            &crate::ReviewVocabCommand {
-                item_id: term.id.clone(),
-                grade: 3,
-            },
-        )
-        .unwrap();
-        let old = crate::get_vocab(&conn, &term.id).unwrap();
-        let backup = json!({ "type":"progress", "version":"0.6.2-fix", "listId":"default", "config":{}, "words":[
-            { "word":"emperor", "meaning":"旧备份释义", "correctCount":42 },
-            { "word":"extra-study-entry", "meaning":"导入的新词", "correctCount":1 }
-        ] });
-        for _ in 0..2 {
-            restore_bundle(
-                &conn,
-                vec![serde_json::from_value(backup.clone()).unwrap()],
-                "default",
-            )
-            .unwrap();
-        }
-        assert_eq!(crate::get_vocab(&conn, &term.id).unwrap(), old);
-        assert!(
-            get_setting(&conn, REVIEW, &json!(["default", term.id]).to_string())
-                .unwrap()
-                .is_none()
-        );
-        let order = get_setting(&conn, ORDER, "default").unwrap().unwrap().value;
-        assert_eq!(order[0], "older-personal-id");
-        let extra = super::super::find_vocab_id_by_normalized(&conn, "extra-study-entry")
-            .unwrap()
-            .unwrap();
-        assert_eq!(order.as_array().unwrap().last().unwrap(), &json!(extra));
     }
 
     #[test]
@@ -1311,132 +884,6 @@ mod tests {
         .unwrap()
         .value;
         assert_eq!(metadata["errorCount"], 6);
-    }
-
-    #[test]
-    fn vocabulary_only_backup_updates_matches_and_replaces_named_membership() {
-        let conn = database();
-        let book = |id, name, words| json!({ "type":"progress", "version":"0.6.2-fix", "listId":id, "name":name, "config":{}, "words":words });
-        for row in [
-            book(
-                "default",
-                "Core",
-                json!([
-                    { "word":"apple", "meaning":"local core", "phonetic":"scoped original" },
-                    { "word":"orange", "meaning":"keep this" }
-                ]),
-            ),
-            book(
-                "list:named",
-                "Local name",
-                json!([
-                    { "word":"apple", "meaning":"local named", "phonetic":"other phonetic" },
-                    { "word":"banana", "meaning":"detach this" }
-                ]),
-            ),
-        ] {
-            restore(&conn, serde_json::from_value(row).unwrap()).unwrap();
-        }
-        let mut bundle = Vec::new();
-        for (id, name) in [("default", "Core"), ("list:named", "Incoming name")] {
-            bundle.push(book(
-                id,
-                name,
-                json!([
-                    { "word":"apple", "meaning":"from backup", "correctCount":5 }
-                ]),
-            ));
-        }
-        restore_payload(
-            &conn,
-            json!({ "lists": bundle, "activeListId": "default", "updateExisting": true }),
-        )
-        .unwrap();
-        let word = super::super::find_vocab_id_by_normalized(&conn, "apple")
-            .unwrap()
-            .unwrap();
-        for (id, phonetic) in [
-            ("default", "scoped original"),
-            ("list:named", "other phonetic"),
-        ] {
-            let content = get_setting(&conn, CONTENT, id).unwrap().unwrap().value;
-            assert_eq!(content[&word]["phonetic"], phonetic);
-            assert_eq!(content[&word]["definition"], "from backup");
-            let key = json!([id, word]).to_string();
-            assert_eq!(
-                get_setting(&conn, REVIEW, &key).unwrap().unwrap().value["correctCount"],
-                5
-            );
-        }
-        let lists = load_value(&conn, LISTS).unwrap();
-        assert_eq!(lists[0]["title"], "Incoming name");
-        assert_eq!(lists[0]["members"], json!([word]));
-        assert_eq!(
-            get_setting(&conn, ORDER, "default")
-                .unwrap()
-                .unwrap()
-                .value
-                .as_array()
-                .unwrap()
-                .len(),
-            2
-        );
-    }
-
-    #[test]
-    fn legacy_bundle_merge_keeps_local_progress_and_rolls_back_partial_imports() {
-        let conn = database();
-        let book = |id: &str, meaning: &str, correct: u32| {
-            json!({
-                "type": "progress", "version": "0.6.2-fix", "listId": id, "config": {},
-                "words": [{ "word": "apple", "meaning": meaning, "correctCount": correct }]
-            })
-        };
-        let first = book("list:first", "本地释义", 12);
-        restore(&conn, serde_json::from_value(first).unwrap()).unwrap();
-        let incoming = [
-            book("list:first", "旧释义", 2),
-            book("list:second", "另一份释义", 4),
-        ];
-        let bundle = || {
-            incoming
-                .iter()
-                .cloned()
-                .map(|value| serde_json::from_value(value).unwrap())
-                .collect()
-        };
-        assert_eq!(
-            restore_bundle(&conn, bundle(), "list:second").unwrap(),
-            "list:first"
-        );
-        restore_bundle(&conn, bundle(), "list:second").unwrap();
-        let word = &crate::list_vocab(&conn, 10, 0).unwrap()[0];
-        assert_eq!(word.definition.as_deref(), Some("本地释义"));
-        for (id, count, definition) in [
-            ("list:first", 12, "本地释义"),
-            ("list:second", 4, "另一份释义"),
-        ] {
-            let key = json!([id, word.id]).to_string();
-            assert_eq!(
-                get_setting(&conn, REVIEW, &key).unwrap().unwrap().value["correctCount"],
-                count
-            );
-            assert_eq!(
-                get_setting(&conn, CONTENT, id).unwrap().unwrap().value[&word.id]["definition"],
-                definition
-            );
-        }
-        let invalid = [
-            book("list:rollback", "临时释义", 5),
-            book("unknown", "无效", 4),
-        ]
-        .into_iter()
-        .map(|value| serde_json::from_value(value).unwrap())
-        .collect();
-        assert!(restore_bundle(&conn, invalid, "list:rollback").is_err());
-        assert!(get_setting(&conn, CONTENT, "list:rollback")
-            .unwrap()
-            .is_none());
     }
 
     #[test]

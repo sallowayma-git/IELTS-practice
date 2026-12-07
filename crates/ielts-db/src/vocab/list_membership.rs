@@ -134,30 +134,6 @@ fn clear_reading_occurrences(conn: &Connection, ids: &HashSet<&str>) -> DbResult
                     item.is_none()
                 });
             }
-            if let Some(manual) = source.get_mut("legacyManual").and_then(Value::as_array_mut) {
-                manual.retain(|row| {
-                    let item = row.as_str().filter(|id| ids.contains(id));
-                    if let Some(id) = item {
-                        detached.insert(id.to_string());
-                    }
-                    item.is_none()
-                });
-            }
-            if let Some(pending) = source
-                .get_mut("legacyPending")
-                .and_then(Value::as_array_mut)
-            {
-                pending.retain(|row| {
-                    let item = row
-                        .get("itemId")
-                        .and_then(Value::as_str)
-                        .filter(|id| ids.contains(id));
-                    if let Some(id) = item {
-                        detached.insert(id.to_string());
-                    }
-                    item.is_none()
-                });
-            }
             if !detached.is_empty() {
                 if let Some(source) = source.as_object_mut() {
                     let mut excluded: Vec<String> = source

@@ -114,7 +114,7 @@ MOCK = r"""
         job('job-' + date, 'daily_journal', 'completed', 'daily_journal:local:' + date)) };
         return { ok: true, data: [
         job('j1', 'daily_journal', 'completed', 'daily_journal:local:2026-09-30'),
-        job('j2', 'daily_dream', 'completed', 'daily_dream:local:2026-10-02'),
+        job('j2', 'daily_journal', 'completed', 'daily_journal:local:2026-10-02'),
         job('j3', 'daily_journal', 'running', 'daily_journal:local:2026-10-03')
       ] };
       case 'journal_get_daily': return { ok: true, data: journals[args.query.journalDate] || journalShell(args.query.journalDate, {}) };

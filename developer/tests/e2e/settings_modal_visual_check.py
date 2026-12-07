@@ -19,7 +19,6 @@ def install_tauri_mock(page):
       window.__TAURI__.core = {
         invoke: async (command) => {
           if (command === 'list_settings') return { ok: true, data: [] };
-          if (command === 'history_get_retention_policy') return { ok: true, data: { maxTerminalAttempts: 100 } };
           if (command === 'ai_list_configs') return { ok: true, data: [{
             id: 'cfg-visual-1', configName: 'Visual fixture', provider: 'openai',
             baseUrl: 'https://api.openai.com/v1', defaultModel: 'fixture-model',

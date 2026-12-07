@@ -575,13 +575,6 @@ fn run_state_machine(
         Some(EvaluationStage::Preparing),
         json!({ "message": "preparing" }),
     )?);
-    save_checkpoint(
-        conn,
-        evaluation_id,
-        EvaluationStage::Preparing,
-        revision,
-        &evaluation,
-    )?;
 
     // Scoring
     if is_cancel_requested(conn, session_id)? {
@@ -624,13 +617,6 @@ fn run_state_machine(
         revision,
         &evaluation,
     )?;
-    save_checkpoint(
-        conn,
-        evaluation_id,
-        EvaluationStage::Scoring,
-        revision,
-        &evaluation,
-    )?;
     events.push(append_event(
         conn,
         evaluation_id,
@@ -642,7 +628,7 @@ fn run_state_machine(
 
     // Reviewing
     if is_cancel_requested(conn, session_id)? {
-        // Keep score checkpoint; mark interrupted/cancelled without deleting inputs
+        // Keep the persisted score; mark interrupted/cancelled without deleting inputs
         return finalize_cancelled_with_partial(
             conn,
             evaluation_id,
@@ -689,13 +675,6 @@ fn run_state_machine(
                 }),
             });
             revision += 1;
-            save_checkpoint(
-                conn,
-                evaluation_id,
-                EvaluationStage::Reviewing,
-                revision,
-                &evaluation,
-            )?;
             let mut payload = json!({ "reason": err.message });
             if let Some(recovery) = err.recovery {
                 payload["context"] = json!(recovery.context);
@@ -712,13 +691,6 @@ fn run_state_machine(
         }
     }
     revision += 1;
-    save_checkpoint(
-        conn,
-        evaluation_id,
-        EvaluationStage::Reviewing,
-        revision,
-        &evaluation,
-    )?;
     events.push(append_event(
         conn,
         evaluation_id,
@@ -732,13 +704,6 @@ fn run_state_machine(
     evaluation.stage = EvaluationStage::Finalizing;
     evaluation.status = EvaluationStatus::Completed;
     revision += 1;
-    save_checkpoint(
-        conn,
-        evaluation_id,
-        EvaluationStage::Finalizing,
-        revision,
-        &evaluation,
-    )?;
     events.push(append_event(
         conn,
         evaluation_id,
@@ -1267,23 +1232,6 @@ fn append_event(
         payload,
         created_at: now,
     })
-}
-
-fn save_checkpoint(
-    conn: &Connection,
-    evaluation_id: &str,
-    stage: EvaluationStage,
-    revision: u32,
-    evaluation: &WritingEvaluationV4,
-) -> DbResult<()> {
-    let now = chrono::Utc::now().to_rfc3339();
-    let payload = serde_json::to_string(evaluation).map_err(|e| DbError::Message(e.to_string()))?;
-    conn.execute(
-        "INSERT OR REPLACE INTO evaluation_checkpoints (evaluation_id, stage, revision, payload_json, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![evaluation_id, stage_str(stage), revision as i64, payload, now],
-    )?;
-    Ok(())
 }
 
 fn persist_stage(

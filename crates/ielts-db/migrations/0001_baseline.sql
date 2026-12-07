@@ -131,15 +131,6 @@ CREATE TABLE evaluation_sessions (
   FOREIGN KEY (attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
 );
 
-CREATE TABLE evaluation_checkpoints (
-  evaluation_id TEXT NOT NULL,
-  stage TEXT NOT NULL,
-  revision INTEGER NOT NULL,
-  payload_json TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (evaluation_id, stage, revision)
-);
-
 CREATE TABLE evaluation_events (
   evaluation_id TEXT NOT NULL,
   sequence INTEGER NOT NULL,
@@ -234,19 +225,6 @@ CREATE TABLE writing_topics (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (asset_id) REFERENCES practice_assets(id) ON DELETE CASCADE
-);
-
-CREATE TABLE history_retention_policy (
-  singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1),
-  -- NULL means automatic cleanup is disabled (unlimited retained history).
-  max_terminal_attempts INTEGER CHECK (
-    max_terminal_attempts IS NULL OR (
-      max_terminal_attempts >= 50
-      AND max_terminal_attempts <= 500
-      AND max_terminal_attempts % 50 = 0
-    )
-  ),
-  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE writing_prompts (
@@ -754,17 +732,6 @@ CREATE TABLE daily_journals (
     ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
 );
 
-CREATE TABLE daily_journal_sources (
-  journal_id TEXT NOT NULL,
-  source_kind TEXT NOT NULL CHECK (source_kind IN (
-    'event','observation','attempt','coach_feedback','memory_mutation','learner_delta'
-  )),
-  source_id TEXT NOT NULL,
-  range_hash TEXT NOT NULL,
-  PRIMARY KEY (journal_id, source_kind, source_id),
-  FOREIGN KEY (journal_id) REFERENCES daily_journals(id) ON DELETE CASCADE
-);
-
 CREATE TABLE dream_runs (
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL DEFAULT 'local',
@@ -1217,8 +1184,6 @@ CREATE INDEX idx_daily_journals_user_date
   ON daily_journals(user_id, journal_date, version DESC);
 CREATE INDEX idx_daily_journals_status
   ON daily_journals(user_id, journal_date, status);
-CREATE INDEX idx_daily_journal_sources_kind
-  ON daily_journal_sources(journal_id, source_kind);
 CREATE INDEX idx_dream_runs_journal
   ON dream_runs(journal_id);
 CREATE INDEX idx_dream_runs_status
@@ -1453,10 +1418,6 @@ END;
 
 INSERT INTO delete_gate (singleton, open) VALUES
   (1, 0);
-
--- Unlimited retention by default: raw practice records are only deleted when the user asks.
-INSERT INTO history_retention_policy (singleton, max_terminal_attempts, updated_at)
-VALUES (1, NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 
 INSERT INTO learning_ledger_epoch (singleton, epoch) VALUES
   (1, 0);

@@ -40,20 +40,17 @@ test('removing a final reading highlight prevents the first-source fallback with
   assert.deepEqual(source.occurrences, [highlight])
 })
 
-test('removing an entire article also fences unresolved associations and clears its visit', () => {
+test('removing an entire article fences its associations and clears its visit', () => {
   const source = Object.freeze({ lastVisitedAt: '2026-01-01T12:00:00Z',
-    manual: ['w1'], legacyManual: ['unavailable'], removed: { undo: 'token' },
-    occurrences: [{ id: 'new-anchor', itemId: 'w1' }], legacyFound: { 'old-anchor': 'new-anchor' },
-    legacyPending: [{ anchor: { id: 'unmatched-anchor' }, itemId: 'w2' }] })
+    manual: ['w1'], removed: { undo: 'token' }, occurrences: [{ id: 'anchor', itemId: 'w2' }] })
   const withoutWord = detachReadingShelfRecord(source, ['w1'], false)
   assert.equal(withoutWord.lastVisitedAt, source.lastVisitedAt)
-  assert.deepEqual(withoutWord.legacyPending, source.legacyPending)
+  assert.deepEqual(withoutWord.occurrences, source.occurrences)
   const removed = detachReadingShelfRecord(source, ['w1'], true)
   assert.equal(removed.shelfRemoved, true)
   assert.equal(removed.lastVisitedAt, null)
-  assert.deepEqual(removed.legacyManual, [])
-  assert.deepEqual(removed.legacyPending, [])
-  assert.deepEqual(removed.legacyRemoved, ['old-anchor', 'unmatched-anchor'])
-  assert.deepEqual(removed.excluded, ['w1', 'unavailable', 'w2'])
+  assert.deepEqual(removed.manual, [])
+  assert.deepEqual(removed.occurrences, [])
+  assert.deepEqual(removed.excluded, ['w1', 'w2'])
   assert.deepEqual(removed.removed, {})
 })

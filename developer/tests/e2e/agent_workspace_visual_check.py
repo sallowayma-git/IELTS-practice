@@ -259,7 +259,7 @@ def run_checks(base_url):
                         f"{geometry['documentScrollWidth']}/{geometry['bodyScrollWidth']} > {width}"
                     )
                 if name == "mobile":
-                    if geometry["heartbeatCards"] < 4 or not geometry["planZone"] or geometry["evoTabs"] < 6:
+                    if geometry["heartbeatCards"] < 3 or not geometry["planZone"] or geometry["evoTabs"] < 6:
                         raise AssertionError(
                             f"mobile: console zones incomplete (cards={geometry['heartbeatCards']}, "
                             f"plan={geometry['planZone']}, tabs={geometry['evoTabs']})"

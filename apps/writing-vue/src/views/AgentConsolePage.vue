@@ -274,13 +274,10 @@ const deltaGroups = computed(() => ([
 ]).filter((group) => group.items.length))
 
 const jobSummaries = computed(() => jobs.value.map(summarizeBackgroundJob))
-const dreamJobs = computed(() => jobSummaries.value.filter((job) => job.kind === 'daily_dream'))
-const runningDreams = computed(() => dreamJobs.value.filter((job) => job.status === 'running'))
 
 const heartbeat = computed(() => ({
   memories: entries.value.filter((e) => memoryStatus(e) !== 'archived').length,
   jobs: jobs.value.length,
-  dreams: dreamJobs.value.length,
   planOpen: planItems.value.filter((item) => !planDoneIds.value.has(item.id)).length
 }))
 
@@ -917,10 +914,6 @@ onMounted(() => {
           <div class="agent-heartbeat-card">
             <strong>{{ jobsReading ? '读取中' : jobsReadError ? '不可用' : heartbeat.jobs }}</strong>
             <span>后台任务</span>
-          </div>
-          <div class="agent-heartbeat-card" :class="{ 'is-dreaming': runningDreams.length > 0 }">
-            <strong>{{ jobsReading ? '读取中' : jobsReadError ? '不可用' : runningDreams.length }}</strong>
-            <span>运行中的整理任务</span>
           </div>
         </div>
         <div aria-label="后台任务状态" :aria-busy="jobsReading">

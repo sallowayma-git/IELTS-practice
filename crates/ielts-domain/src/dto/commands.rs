@@ -280,50 +280,6 @@ pub struct ExportHistoryResult {
     pub record_count: u32,
 }
 
-/// Canonical SQLite-owned retention policy for durable practice history.
-/// `None` means unlimited retention: terminal attempts are never pruned
-/// automatically. Draft/active/reviewing work is never part of this policy.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct HistoryRetentionPolicyDto {
-    // Keep `null` on the wire for unlimited. Omitting it would make the UI
-    // unable to distinguish a real unlimited policy from a malformed reply.
-    #[serde(default)]
-    pub max_terminal_attempts: Option<u32>,
-}
-
-/// Update the one and only history-retention policy. `null` explicitly means
-/// unlimited retention; finite values are validated by the Rust repository.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct SetHistoryRetentionPolicyCommand {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_terminal_attempts: Option<u32>,
-}
-
-/// Returned only after the setting write and any immediate pruning commit.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct SetHistoryRetentionPolicyResult {
-    pub policy: HistoryRetentionPolicyDto,
-    pub pruned_attempt_count: u32,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
