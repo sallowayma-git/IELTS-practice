@@ -36,12 +36,12 @@ fn append_is_deterministic_and_idempotent() {
 }
 
 #[test]
-fn rebuild_is_idempotent_and_hashes_payload() {
+fn rebuild_is_idempotent_and_payloads_parse() {
     let (_dir, conn) = open_db();
     let report = learning_events_rebuild(&conn, 100).unwrap();
     assert_eq!(report.inserted_events, 0);
     let verify = learning_events_verify(&conn).unwrap();
-    assert_eq!(verify.bad_hashes, 0);
+    assert_eq!(verify.bad_payloads, 0);
 }
 
 #[test]
@@ -102,9 +102,9 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
         3
     );
 
-    let hashes = events
+    let payloads = events
         .iter()
-        .map(|event| (event.idempotency_key.clone(), event.content_hash.clone()))
+        .map(|event| (event.idempotency_key.clone(), event.payload.clone()))
         .collect::<std::collections::BTreeMap<_, _>>();
     conn.execute(
         "DELETE FROM learning_events WHERE attempt_id = 'attempt-ledger-1'",
@@ -117,9 +117,9 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
         list_learning_events(&conn, None, Some("attempt-ledger-1"), 20)
             .unwrap()
             .iter()
-            .map(|event| (event.idempotency_key.clone(), event.content_hash.clone()))
+            .map(|event| (event.idempotency_key.clone(), event.payload.clone()))
             .collect::<std::collections::BTreeMap<_, _>>(),
-        hashes
+        payloads
     );
 
     // An attempt is erased only through the explicit path, which removes its
@@ -217,8 +217,8 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     }
     let first = ielts_db::learning_observations_rebuild(&conn).unwrap();
     let second = ielts_db::learning_observations_rebuild(&conn).unwrap();
-    assert_eq!(first.input_hash, second.input_hash);
-    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(first.input_count, second.input_count);
+    assert_eq!(first.output_count, second.output_count);
     let payload: String = conn.query_row(
         "SELECT payload_json FROM learner_observations
          WHERE observation_type = 'reading.repeat.corrected' AND scope_key = 'ledger-asset:q1'",
@@ -249,8 +249,8 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     conn.execute("UPDATE attempt_answers SET change_count = 1 WHERE attempt_id = 'a3' AND question_id = 'q1'", []).unwrap();
     assert!(!learning_events_verify(&conn).unwrap().consistent);
     assert!(learning_events_rebuild(&conn, 100).is_err());
-    conn.execute("UPDATE learning_events SET content_hash = 'bad' WHERE attempt_id = 'a3'", []).unwrap();
-    assert!(learning_events_verify(&conn).unwrap().bad_hashes > 0);
+    conn.execute("UPDATE learning_events SET payload_json = json_set(payload_json,'$.forged',1) WHERE attempt_id = 'a3'", []).unwrap();
+    assert!(learning_events_verify(&conn).unwrap().mismatched > 0);
 }
 
 #[test]
@@ -304,17 +304,26 @@ fn listening_attempt_event_delete_is_reported_and_rebuilt() {
 }
 
 #[test]
-fn listening_rows_participate_in_the_hash_check() {
+fn listening_rows_participate_in_the_payload_check() {
     let (dir, conn) = open_db();
     submit_listening_ledger_attempt(dir.path(), &conn, "l-ledger-3");
     conn.execute(
-        "UPDATE learning_events SET content_hash = 'bad'
+        "UPDATE learning_events SET payload_json = json_set(payload_json, '$.isCorrect', json('null'), '$.forged', 1)
          WHERE attempt_id = 'l-ledger-3' AND event_type = 'listening_question_outcome'",
         [],
     )
     .unwrap();
     let verify = learning_events_verify(&conn).unwrap();
-    assert_eq!(verify.bad_hashes, 6);
+    assert_eq!(verify.mismatched, 6);
+    assert!(!verify.consistent);
+    conn.execute(
+        "UPDATE learning_events SET payload_json = '{bad'
+         WHERE attempt_id = 'l-ledger-3' AND event_type = 'listening_question_outcome'",
+        [],
+    )
+    .unwrap();
+    let verify = learning_events_verify(&conn).unwrap();
+    assert_eq!(verify.bad_payloads, 6);
     assert!(!verify.consistent);
 }
 

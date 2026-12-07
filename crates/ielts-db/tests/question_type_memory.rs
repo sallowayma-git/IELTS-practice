@@ -10,7 +10,6 @@ use ielts_domain::{
 };
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
 fn open() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
@@ -216,10 +215,10 @@ fn reading_evidence(conn: &Connection) -> String {
     conn.execute(
         "INSERT INTO learning_events
          (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,
-          occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at)
+          occurred_at,payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at)
          VALUES ('event-evidence','local','reading_question_outcome','test','event-evidence','event-evidence','reading','asset-1',
-                 ?2,?1,?3,1,'pending','normal',?2,?2)",
-        params![payload, Utc::now().to_rfc3339(), hex::encode(Sha256::digest(payload.as_bytes()))],
+                 ?2,?1,1,'pending','normal',?2,?2)",
+        params![payload, Utc::now().to_rfc3339()],
     )
     .unwrap();
     learning_observations_rebuild(conn).unwrap();

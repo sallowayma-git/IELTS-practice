@@ -112,8 +112,8 @@ fn submit_reading(conn: &Connection, id: &str, days: i64) {
 
 fn event(conn: &Connection, key: &str, event_type: &str, attempt: Option<&str>, at: &str, payload: serde_json::Value) {
     conn.execute(
-        "INSERT INTO learning_events (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,attempt_id,occurred_at,payload_json,content_hash,created_at,updated_at)
-         VALUES (?1,'local',?2,'test',?1,?1,NULL,?3,?4,?5,'h',?4,?4)",
+        "INSERT INTO learning_events (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,attempt_id,occurred_at,payload_json,created_at,updated_at)
+         VALUES (?1,'local',?2,'test',?1,?1,NULL,?3,?4,?5,?4,?4)",
         params![key, event_type, attempt, at, payload.to_string()],
     )
     .unwrap();

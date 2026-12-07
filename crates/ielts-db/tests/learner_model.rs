@@ -8,7 +8,6 @@ use ielts_db::{
 use ielts_domain::{LearnerStateQuery, SkillReviewNeedsQuery};
 use rusqlite::{params, Connection};
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 
 fn open_db() -> (tempfile::TempDir, Connection) {
@@ -86,7 +85,6 @@ fn rebuild_is_replayable_and_explains_transfer_need() {
     assert!(observation_has_intervention(&conn, "event-b-1", "coach-1"));
 
     let states = ielts_db::learner_state_snapshot(&conn, &LearnerStateQuery::default()).unwrap();
-    assert_eq!(states.state_hash, first.state_hash);
     let multi_choice = states
         .states
         .iter()
@@ -125,10 +123,10 @@ fn rebuild_is_replayable_and_explains_transfer_need() {
     );
 
     let observation_ids_before = observation_ids(&conn);
-    let second = learner_model_rebuild(&conn).unwrap();
-    assert_eq!(first.input_hash, second.input_hash);
-    assert_eq!(first.state_hash, second.state_hash);
+    let state_before = state(&conn);
+    learner_model_rebuild(&conn).unwrap();
     assert_eq!(observation_ids_before, observation_ids(&conn));
+    assert_rebuild_matches(&conn, &state_before);
     assert!(learner_model_verify(&conn).unwrap().consistent);
 }
 
@@ -146,7 +144,8 @@ fn mapping_version_and_skill_deactivation_are_replayed_without_orphans() {
         None,
     );
     learning_observations_rebuild(&conn).unwrap();
-    let first = learner_model_rebuild(&conn).unwrap();
+    learner_model_rebuild(&conn).unwrap();
+    let first_state = state(&conn);
     let first_observation_id: String = conn
         .query_row(
             "SELECT id FROM learner_skill_observations WHERE event_id = 'event-versioned'",
@@ -162,7 +161,8 @@ fn mapping_version_and_skill_deactivation_are_replayed_without_orphans() {
         [],
     )
     .unwrap();
-    let second = learner_model_rebuild(&conn).unwrap();
+    learner_model_rebuild(&conn).unwrap();
+    let second_state = state(&conn);
     let second_observation_id: String = conn
         .query_row(
             "SELECT id FROM learner_skill_observations WHERE event_id = 'event-versioned'",
@@ -171,7 +171,7 @@ fn mapping_version_and_skill_deactivation_are_replayed_without_orphans() {
         )
         .unwrap();
     assert_ne!(first_observation_id, second_observation_id);
-    assert_ne!(first.state_hash, second.state_hash);
+    assert_ne!(first_state.states, second_state.states);
 
     conn.execute(
         "UPDATE skill_catalog SET active = 0 WHERE skill_key = 'reading.multi_choice'",
@@ -372,7 +372,7 @@ fn equivalent_timestamp_spellings_replay_by_instant_and_never_rewind_the_clock()
                 );
             }
             learning_observations_rebuild(&conn).unwrap();
-            let rebuilt = learner_model_rebuild(&conn).unwrap();
+            learner_model_rebuild(&conn).unwrap();
             let snapshot = state(&conn);
             let skill = &snapshot.states[0];
             // 1 -> 2 on the first success, -> 3 on the mixed midnight group,
@@ -401,10 +401,7 @@ fn equivalent_timestamp_spellings_replay_by_instant_and_never_rewind_the_clock()
                     .unwrap();
             assert_eq!(needs.needs[0].due_at, "2026-08-21T10:00:00+00:00");
             assert!(learner_model_verify(&conn).unwrap().consistent);
-            assert_eq!(
-                learner_model_rebuild(&conn).unwrap().state_hash,
-                rebuilt.state_hash,
-            );
+            assert_rebuild_matches(&conn, &snapshot);
         }
     }
 }
@@ -486,10 +483,10 @@ fn insert_attempt_question(
     conn.execute(
         "INSERT INTO learning_events
          (id, user_id, event_type, source_kind, source_id, idempotency_key, activity, asset_id,
-          attempt_id, question_id, skill_key, occurred_at, payload_json, content_hash,
+          attempt_id, question_id, skill_key, occurred_at, payload_json,
           schema_version, consolidation_state, sensitivity, created_at, updated_at)
          VALUES (?1, 'local', 'reading_question_outcome', 'test', ?1, ?1, 'reading', ?2,
-                 ?3, ?4, NULL, ?5, ?6, ?7, 1, 'pending', 'normal', ?5, ?5)",
+                 ?3, ?4, NULL, ?5, ?6, 1, 'pending', 'normal', ?5, ?5)",
         params![
             event_id,
             asset_id,
@@ -497,7 +494,6 @@ fn insert_attempt_question(
             question_id,
             occurred_at,
             payload,
-            sha256_hex(&payload),
         ],
     )
     .unwrap();
@@ -591,17 +587,16 @@ fn insert_question(
     conn.execute(
         "INSERT INTO learning_events
          (id, user_id, event_type, source_kind, source_id, idempotency_key, activity, asset_id,
-          attempt_id, question_id, skill_key, occurred_at, payload_json, content_hash,
+          attempt_id, question_id, skill_key, occurred_at, payload_json,
           schema_version, consolidation_state, sensitivity, created_at, updated_at)
          VALUES (?1, 'local', 'reading_question_outcome', 'test', ?1, ?1, 'reading', ?2,
-                 NULL, ?3, NULL, ?4, ?5, ?6, 1, 'pending', 'normal', ?4, ?4)",
+                 NULL, ?3, NULL, ?4, ?5, 1, 'pending', 'normal', ?4, ?4)",
         params![
             event_id,
             asset_id,
             question_id,
             occurred_at,
             payload,
-            sha256_hex(&payload),
         ],
     )
     .unwrap();
@@ -660,10 +655,6 @@ fn observation_ids(conn: &Connection) -> BTreeSet<String> {
         .unwrap()
 }
 
-fn sha256_hex(value: &str) -> String {
-    hex::encode(Sha256::digest(value.as_bytes()))
-}
-
 fn submit_fixture(dir: &std::path::Path, conn: &Connection, ordinal: u32) {
     let path = dir.join("freshness-asset.json");
     std::fs::write(
@@ -705,6 +696,20 @@ fn state(conn: &Connection) -> ielts_domain::LearnerStateSnapshot {
     ielts_db::learner_state_snapshot(conn, &LearnerStateQuery::default()).unwrap()
 }
 
+fn assert_rebuild_matches(conn: &Connection, expected: &ielts_domain::LearnerStateSnapshot) {
+    let needs = ielts_db::skill_review_needs_snapshot(conn, &SkillReviewNeedsQuery::default())
+        .unwrap()
+        .needs;
+    let ids = observation_ids(conn);
+    learner_model_rebuild(conn).unwrap();
+    assert_eq!(&state(conn), expected);
+    let rebuilt_needs = ielts_db::skill_review_needs_snapshot(conn, &SkillReviewNeedsQuery::default())
+        .unwrap()
+        .needs;
+    assert_eq!(rebuilt_needs, needs);
+    assert_eq!(observation_ids(conn), ids);
+}
+
 #[test]
 fn real_submit_refreshes_each_read_entry_without_manual_rebuild_or_hot_writes() {
     for entry in ["state", "needs", "combined"] {
@@ -731,7 +736,7 @@ fn real_submit_refreshes_each_read_entry_without_manual_rebuild_or_hot_writes() 
         assert!(first.states.iter().all(|row| row.evidence_count == 1));
         submit_fixture(dir.path(), &conn, 2);
         let second = state(&conn);
-        assert_ne!(first.state_hash, second.state_hash);
+        assert_ne!(first.states, second.states);
         assert!(second.states.iter().all(|row| row.evidence_count == 2));
         assert!(
             ielts_db::learning_observations_verify(&conn)
@@ -741,7 +746,7 @@ fn real_submit_refreshes_each_read_entry_without_manual_rebuild_or_hot_writes() 
         assert!(learner_model_verify(&conn).unwrap().consistent);
         let changes = conn.total_changes();
         for _ in 0..3 {
-            assert_eq!(state(&conn).state_hash, second.state_hash);
+            assert_eq!(state(&conn), second);
             ielts_db::skill_review_needs_snapshot(&conn, &SkillReviewNeedsQuery::default())
                 .unwrap();
             ielts_db::learner_skill_snapshot(&conn, &LearnerStateQuery::default()).unwrap();
@@ -767,7 +772,12 @@ fn reads_repair_m2_m4_content_mapping_changes_and_deactivation() {
         "UPDATE skill_review_schedule SET priority=0.99",
     ] {
         conn.execute_batch(corruption).unwrap();
-        assert_eq!(state(&conn).state_hash, original.state_hash, "{corruption}");
+        if !corruption.contains("learner_observations") {
+            // M4 rows and mapping config are outside the ledger epoch: only a
+            // dropped marker (a version bump) makes a read rebuild them.
+            invalidate_learner_marker(&conn);
+        }
+        assert_eq!(state(&conn), original, "{corruption}");
         assert!(learner_model_verify(&conn).unwrap().consistent);
     }
     let ids = observation_ids(&conn);
@@ -775,17 +785,21 @@ fn reads_repair_m2_m4_content_mapping_changes_and_deactivation() {
         "UPDATE question_skill_map SET mapping_version=mapping_version+1, weight=0.5",
     )
     .unwrap();
-    assert_ne!(state(&conn).state_hash, original.state_hash);
+    invalidate_learner_marker(&conn);
+    assert_ne!(state(&conn).states, original.states);
     assert_ne!(observation_ids(&conn), ids);
     conn.execute_batch("UPDATE question_skill_map SET active=0 WHERE skill_key='reading.tfng'")
         .unwrap();
+    invalidate_learner_marker(&conn);
     assert_eq!(state(&conn).states.len(), 1);
     conn.execute_batch("UPDATE question_skill_map SET active=1 WHERE skill_key='reading.tfng'; UPDATE skill_catalog SET active=0 WHERE skill_key='reading.multi_choice'").unwrap();
+    invalidate_learner_marker(&conn);
     let one = state(&conn);
     assert_eq!(one.states.len(), 1);
     assert_eq!(one.states[0].skill_key, "reading.tfng");
     conn.execute_batch("UPDATE skill_catalog SET active=1 WHERE skill_key='reading.multi_choice'")
         .unwrap();
+    invalidate_learner_marker(&conn);
     assert_eq!(state(&conn).states.len(), 2);
 }
 
@@ -797,12 +811,7 @@ fn projection_late_failures_reject_stale_success_and_roll_back() {
         let original = state(&conn);
         let original_ids = observation_ids(&conn);
         submit_fixture(dir.path(), &conn, 2);
-        let condition = if table == "learning_projection_runs" {
-            "WHEN NEW.status='completed'"
-        } else {
-            ""
-        };
-        conn.execute_batch(&format!("CREATE TRIGGER reject_late BEFORE INSERT ON {table} {condition} BEGIN SELECT RAISE(ABORT,'late failure'); END;")).unwrap();
+        conn.execute_batch(&format!("CREATE TRIGGER reject_late BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT,'late failure'); END;")).unwrap();
         assert!(ielts_db::learner_state_snapshot(&conn, &LearnerStateQuery::default()).is_err());
         assert!(
             ielts_db::skill_review_needs_snapshot(&conn, &SkillReviewNeedsQuery::default())
@@ -820,7 +829,7 @@ fn projection_late_failures_reject_stale_success_and_roll_back() {
         assert_eq!(evidence, 1);
         conn.execute_batch("DROP TRIGGER reject_late").unwrap();
         let latest = state(&conn);
-        assert_ne!(latest.state_hash, original.state_hash);
+        assert_ne!(latest.states, original.states);
         assert!(latest.states.iter().all(|row| row.evidence_count == 2));
     }
 }
@@ -1044,7 +1053,7 @@ fn real_mixed_eight_question_attempt_has_no_trend_even_with_swapped_ids() {
         assert_eq!(row.evidence_count, 8);
         assert_eq!(row.mastery_mean, 0.5);
         summaries.push((row.trend.clone(), row.mastery_mean, row.uncertainty));
-        assert_eq!(learner_model_rebuild(&conn).unwrap().state_hash, snapshot.state_hash);
+        assert_rebuild_matches(&conn, &snapshot);
         assert!(learner_model_verify(&conn).unwrap().consistent);
     }
     assert_eq!(summaries[0], summaries[1]);
@@ -1065,7 +1074,7 @@ fn real_same_material_wrong_to_right_updates_posterior_without_transfer_trend() 
     assert_eq!(row.evidence_count, 24);
     assert_eq!(row.distinct_asset_count, 1);
     assert!(row.mastery_mean > first.states[0].mastery_mean);
-    assert_eq!(learner_model_rebuild(&conn).unwrap().state_hash, snapshot.state_hash);
+    assert_rebuild_matches(&conn, &snapshot);
     assert!(learner_model_verify(&conn).unwrap().consistent);
 }
 
@@ -1087,9 +1096,10 @@ fn real_independent_future_material_establishes_direction_and_repairs_old_trend(
         assert_eq!(snapshot.states[0].evidence_count, 32);
         assert_eq!(snapshot.states[0].distinct_asset_count, 4);
         conn.execute_batch("UPDATE learner_skill_state SET explanation_json=json_remove(json_set(explanation_json, '$.trend', 'stable'), '$.trendOutcomes')").unwrap();
+        invalidate_learner_marker(&conn);
         assert!(!learner_model_verify(&conn).unwrap().consistent);
         assert_eq!(state(&conn), snapshot);
-        assert_eq!(learner_model_rebuild(&conn).unwrap().state_hash, snapshot.state_hash);
+        assert_rebuild_matches(&conn, &snapshot);
         assert!(learner_model_verify(&conn).unwrap().consistent);
     }
 }
@@ -1104,7 +1114,7 @@ fn real_equal_time_material_does_not_gain_direction_from_attempt_ids() {
     let snapshot = state(&conn);
     assert_eq!(snapshot.states[0].trend, ielts_domain::TrendDirection::InsufficientEvidence);
     assert_eq!(snapshot.states[0].explanation["trendOutcomes"], json!([0.5]));
-    assert_eq!(learner_model_rebuild(&conn).unwrap().state_hash, snapshot.state_hash);
+    assert_rebuild_matches(&conn, &snapshot);
     assert!(learner_model_verify(&conn).unwrap().consistent);
 }
 
@@ -1146,10 +1156,7 @@ fn real_first_attempt_weights_all_questions_equally_and_id_swap_preserves_skills
             assert_eq!(row.explanation["repeatedEvidenceCount"], 1);
         }
         assert!(learner_model_verify(&conn).unwrap().consistent);
-        assert_eq!(
-            learner_model_rebuild(&conn).unwrap().state_hash,
-            second.state_hash
-        );
+        assert_rebuild_matches(&conn, &second);
     }
     assert_eq!(first_posteriors[0], first_posteriors[1]);
 }
@@ -1175,7 +1182,7 @@ fn tied_first_attempts_of_same_asset_are_averaged_independent_of_ids() {
         let row = &snapshot.states[0];
         assert_eq!(row.explanation["trendOutcomes"], json!([0.5, 0.5, 1.0, 1.0]));
         results.push((row.trend.clone(), row.explanation["trendOutcomes"].clone()));
-        assert_eq!(learner_model_rebuild(&conn).unwrap().state_hash, snapshot.state_hash);
+        assert_rebuild_matches(&conn, &snapshot);
         assert!(learner_model_verify(&conn).unwrap().consistent);
     }
     assert_eq!(results[0], results[1]);
@@ -1248,10 +1255,7 @@ fn real_reimport_preserves_each_submitted_kind_and_active_curated_priority() {
         ]
     );
     assert!(learner_model_verify(&conn).unwrap().consistent);
-    assert_eq!(
-        learner_model_rebuild(&conn).unwrap().state_hash,
-        new.state_hash
-    );
+    assert_rebuild_matches(&conn, &new);
     assert!(learner_model_verify(&conn).unwrap().consistent);
     // Manual and content-pack rows are curated decisions, even with cached builtins.
     for (source, skill, version) in [
@@ -1265,6 +1269,7 @@ fn real_reimport_preserves_each_submitted_kind_and_active_curated_priority() {
             params![skill, source, version],
         )
         .unwrap();
+        invalidate_learner_marker(&conn);
         let curated = state(&conn);
         assert_eq!(curated.states.len(), 1);
         assert_eq!(curated.states[0].skill_key, skill);
@@ -1345,10 +1350,7 @@ fn real_idle_review_uses_read_clock_without_mutating_evidence_or_replay_hash() {
         "time projection must not write any rows"
     );
     assert_eq!(learner_model_verify(&conn).unwrap(), baseline);
-    assert_eq!(
-        learner_model_rebuild(&conn).unwrap().state_hash,
-        initial.state_hash
-    );
+    assert_rebuild_matches(&conn, &initial);
     assert!(learner_model_verify(&conn).unwrap().consistent);
 }
 
@@ -1499,4 +1501,68 @@ fn tfng_aliases_resolve_to_one_skill_and_one_error_naming() {
     );
     assert_eq!(ielts_db::canonical_reading_skill_key("yes_no_not_given"), "reading.yng");
     assert_eq!(ielts_db::canonical_reading_skill_key("multiple_choice"), "reading.multi_choice");
+}
+
+/// Simulates a projector version bump: the next read must rebuild M4.
+fn invalidate_learner_marker(conn: &Connection) {
+    conn.execute(
+        "DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1'",
+        [],
+    )
+    .unwrap();
+}
+
+/// `(source_epoch, finished_at)` of one projection's freshness marker.
+fn marker(conn: &Connection, key: &str) -> (i64, String) {
+    conn.query_row(
+        "SELECT source_epoch, finished_at FROM learning_projection_runs WHERE projector_key = ?1",
+        [key],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_second_learner_read_does_not_rebuild_either_projection() {
+    let (dir, conn) = open_db();
+    submit_fixture(dir.path(), &conn, 1);
+    state(&conn);
+    let m2 = marker(&conn, "learning_observation_v1");
+    let m4 = marker(&conn, "learner_model_v1");
+    assert_eq!(m4.0, m2.0, "M4 is stamped with the M2 epoch it was built from");
+    state(&conn);
+    ielts_db::skill_review_needs_snapshot(&conn, &SkillReviewNeedsQuery::default()).unwrap();
+    assert_eq!(marker(&conn, "learning_observation_v1"), m2);
+    assert_eq!(marker(&conn, "learner_model_v1"), m4);
+}
+
+#[test]
+fn a_new_attempt_makes_the_next_read_rebuild_with_correct_results() {
+    let (dir, conn) = open_db();
+    submit_fixture(dir.path(), &conn, 1);
+    let first = state(&conn);
+    let m4 = marker(&conn, "learner_model_v1");
+    submit_fixture(dir.path(), &conn, 2);
+    let second = state(&conn);
+    assert_ne!(marker(&conn, "learner_model_v1"), m4);
+    assert!(first.states.iter().all(|row| row.evidence_count == 1));
+    assert!(second.states.iter().all(|row| row.evidence_count == 2));
+    assert!(learner_model_verify(&conn).unwrap().consistent);
+}
+
+#[test]
+fn m4_is_stale_when_m2_changes_after_it_was_built() {
+    let (dir, conn) = open_db();
+    submit_fixture(dir.path(), &conn, 1);
+    state(&conn);
+    let built_from = marker(&conn, "learner_model_v1").0;
+    // The ledger changes and M2 alone catches up.
+    conn.execute("UPDATE learning_events SET occurred_at = occurred_at", []).unwrap();
+    ielts_db::learning_observations_rebuild(&conn).unwrap();
+    let m2_epoch = marker(&conn, "learning_observation_v1").0;
+    assert_ne!(m2_epoch, built_from);
+    assert_eq!(marker(&conn, "learner_model_v1").0, built_from);
+    // The next read must not treat the old M4 as current.
+    state(&conn);
+    assert_eq!(marker(&conn, "learner_model_v1").0, m2_epoch);
 }

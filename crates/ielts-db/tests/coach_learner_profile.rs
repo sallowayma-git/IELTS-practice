@@ -224,14 +224,6 @@ fn the_trace_records_the_frozen_memory_ids() {
 
     let receipt = load_agent_run(&conn, &run).unwrap().unwrap().result.unwrap();
     assert_eq!(receipt["memoryIdsUsed"], json!(["mem-a", "mem-b"]));
-    let items: Vec<(String, i64)> = conn
-        .prepare("SELECT item_id,rank FROM agent_context_items WHERE snapshot_id=?1 AND item_type='ACTIVE_MEMORY' ORDER BY rank")
-        .unwrap()
-        .query_map([format!("context-{run}")], |row| Ok((row.get(0)?, row.get(1)?)))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
-    assert_eq!(items, vec![("mem-a".into(), 1), ("mem-b".into(), 2)]);
     let used: String = conn
         .query_row("SELECT memory_ids_used_json FROM coach_strategy_assignments_v0 WHERE coach_message_id=?1", [&message.id], |row| row.get(0))
         .unwrap();

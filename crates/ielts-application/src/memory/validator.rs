@@ -573,8 +573,6 @@ mod tests {
             user_id: "user-1".into(),
             projector_key: "learning-observations-v1".into(),
             projector_version: 2,
-            ledger_input_hash: "ledger-hash".into(),
-            observation_output_hash: "observation-hash".into(),
             observations: vec![
                 observation("obs-reading-1", Activity::Reading, "normal", "Observed reading fact"),
                 observation("obs-writing-1", Activity::Writing, "normal", "Observed writing fact"),

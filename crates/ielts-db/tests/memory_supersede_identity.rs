@@ -9,7 +9,6 @@ use ielts_domain::{
 };
 use rusqlite::{params, Connection};
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 // Exercise the production validator without introducing a DB -> application dependency.
 #[path = "../../ielts-application/src/memory/validator.rs"]
@@ -92,12 +91,12 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
     conn.execute(
         "INSERT INTO learning_events
          (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,
-          occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,
+          occurred_at,payload_json,schema_version,consolidation_state,sensitivity,
           created_at,updated_at)
          VALUES ('event-supersede','local','reading_question_outcome','test','event-supersede',
-                 'event-supersede','reading','asset-1','2026-08-13T00:00:00Z',?1,?2,1,
+                 'event-supersede','reading','asset-1','2026-08-13T00:00:00Z',?1,1,
                  'pending','normal','2026-08-13T00:00:00Z','2026-08-13T00:00:00Z')",
-        params![payload, hex::encode(Sha256::digest(payload.as_bytes()))],
+        params![payload],
     )
     .unwrap();
     learning_observations_rebuild(&conn).unwrap();

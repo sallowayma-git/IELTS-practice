@@ -153,6 +153,17 @@ pub fn freeze_coach_learner_profile_for_activity(
     Ok(snapshot)
 }
 
+/// Whether the thread already holds its frozen learner profile. A frozen
+/// thread never needs fresh projections again.
+pub fn coach_profile_is_frozen(conn: &Connection, thread_id: &str) -> DbResult<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM coach_threads WHERE id=?1 AND learner_profile_json IS NOT NULL)",
+        [thread_id],
+        |row| row.get(0),
+    )
+    .map_err(Into::into)
+}
+
 /// Memory ids of a thread's frozen profile (empty before the first freeze).
 pub fn frozen_profile_memory_ids(conn: &Connection, thread_id: &str) -> DbResult<Vec<String>> {
     let raw: Option<String> = conn

@@ -232,8 +232,8 @@ fn attach_practice(conn: &rusqlite::Connection, id: &str, asset: &str, activity:
         VALUES (?1,'q1','\"answer\"',0)", [&attempt]).unwrap();
     conn.execute("INSERT INTO learning_events
         (id,user_id,event_type,source_kind,idempotency_key,activity,asset_id,attempt_id,
-         question_id,skill_key,occurred_at,payload_json,content_hash,created_at,updated_at)
-        VALUES (?1,?2,'reading_question_outcome','test',?1,?3,?4,?5,'q1',?6,?7,'{}',?1,?7,?7)",
+         question_id,skill_key,occurred_at,payload_json,created_at,updated_at)
+        VALUES (?1,?2,'reading_question_outcome','test',?1,?3,?4,?5,'q1',?6,?7,'{}',?7,?7)",
         params![event,USER,activity,asset,attempt,skill,NOW]).unwrap();
     conn.execute("INSERT INTO learner_observations
         (id,user_id,observation_type,namespace,scope_kind,scope_key,payload_json,observed_at,

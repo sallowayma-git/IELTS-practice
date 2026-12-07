@@ -135,7 +135,7 @@ MOCK = r"""
   const events = (ids) => ids.map((id) => ({
     id: 'ev-' + id, userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9', questionId: 'q9',
     skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-    occurredAt: '2026-10-02', payload: {}, contentHash: 'hash-' + id, schemaVersion: 1, sensitivity: 'normal',
+    occurredAt: '2026-10-02', payload: {}, schemaVersion: 1, sensitivity: 'normal',
     trust: 'canonical_learning_truth' }));
 
   const invoke = async (command, args = {}) => {
@@ -148,7 +148,7 @@ MOCK = r"""
       case 'weekly_report_list': return { ok: true, data: window.__weeklyReports(weeklyScenario).list };
       case 'memory_list_explicit_preferences': return { ok: true, data: preferences };
       case 'learning_observations_get_by_ids': return { ok: true, data: { schemaVersion: 1, projectorKey: 'learning_observations',
-        projectorVersion: 1, ledgerInputHash: 'ledger', observationOutputHash: 'obs', generatedAt: '2026-10-02T23:00:00Z',
+        projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z',
         freshness: 'fresh', observations: observations(args.ids || []), missingIds: [] } };
       case 'learning_events_get_evidence_by_ids': return { ok: true, data: { schemaVersion: 1,
         events: events(args.ids || []), missingIds: [] } };

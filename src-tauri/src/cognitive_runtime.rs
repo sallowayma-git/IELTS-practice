@@ -2572,9 +2572,9 @@ mod tests {
         ielts_db::migrate(&mut conn).unwrap();
         conn.execute("INSERT INTO learning_events
             (id,user_id,event_type,source_kind,source_id,idempotency_key,occurred_at,payload_json,
-             content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at)
+             schema_version,consolidation_state,sensitivity,created_at,updated_at)
             VALUES ('foreign','u2','reading.question.outcome','reading_question','source','idem',
-             '2026-08-16T00:00:00Z','{}','hash',1,'pending','normal','2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')", []).unwrap();
+             '2026-08-16T00:00:00Z','{}',1,'pending','normal','2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')", []).unwrap();
         assert!(matches!(local_learning_evidence(&conn, &["foreign".into()]),
             Err(ielts_db::DbError::Validation(message)) if message.contains("host-owned local user")));
         let missing = local_learning_evidence(&conn, &["missing".into()]).unwrap();

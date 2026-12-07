@@ -853,10 +853,6 @@ def assert_coach_receipt(conn, payload: dict, message: dict, provider: FakeCoach
     rendered = snapshot["rendered_context"]
     digest = hashlib.sha256(rendered.encode()).hexdigest()
     require(snapshot["content_hash"] == digest == invocation["request_hash"], "Coach request hash mismatch")
-    items = conn.execute("SELECT * FROM agent_context_items WHERE snapshot_id=?", (snapshot_id,)).fetchall()
-    require(len(items) == 1 and items[0]["item_id"] == user["id"]
-            and json.loads(items[0]["provenance_json"])["contentHash"] == digest,
-            "Coach context item provenance mismatch")
     round_snapshot = conn.execute("SELECT * FROM agent_context_snapshots WHERE id=?", (f'context-{run_id}-round-1',)).fetchone()
     require(round_snapshot is not None and round_snapshot['scope'] == f"coach:{message['thread_id']}"
             and round_snapshot['content_hash'] == hashlib.sha256(round_snapshot['rendered_context'].encode()).hexdigest(),

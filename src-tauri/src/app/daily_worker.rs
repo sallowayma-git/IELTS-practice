@@ -876,7 +876,6 @@ mod tests {
     }
 
     fn seed_scored_outcome(db: &AppDb, index: usize) {
-        use sha2::{Digest, Sha256};
         db.with_conn(|conn| {
             let payload = serde_json::json!({
                 "attemptId": "attempt-1", "assetId": "P1", "questionId": format!("q{index}"),
@@ -885,11 +884,11 @@ mod tests {
             }).to_string();
             conn.execute(
                 "INSERT INTO learning_events (id, user_id, event_type, source_kind, source_id, idempotency_key,
-                    activity, asset_id, attempt_id, question_id, occurred_at, payload_json, content_hash,
+                    activity, asset_id, attempt_id, question_id, occurred_at, payload_json,
                     schema_version, consolidation_state, sensitivity, created_at, updated_at)
                  VALUES (?1, 'local', 'reading_question_outcome', 'test', ?1, ?1, 'reading', 'P1', NULL, ?2,
-                    '2026-10-07T10:00:00Z', ?3, ?4, 1, 'pending', 'normal', '2026-10-07T10:00:00Z', '2026-10-07T10:00:00Z')",
-                rusqlite::params![format!("ev-{index}"), format!("q{index}"), payload, hex::encode(Sha256::digest(payload.as_bytes()))],
+                    '2026-10-07T10:00:00Z', ?3, 1, 'pending', 'normal', '2026-10-07T10:00:00Z', '2026-10-07T10:00:00Z')",
+                rusqlite::params![format!("ev-{index}"), format!("q{index}"), payload],
             )?;
             Ok(())
         }).unwrap();

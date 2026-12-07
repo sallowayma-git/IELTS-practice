@@ -876,9 +876,9 @@ fn seed_daily_practice(
         if activity == "listening" {
             conn.execute(
                 "INSERT INTO learning_events (id, event_type, source_kind, idempotency_key, attempt_id,
-                    question_id, occurred_at, payload_json, content_hash, created_at, updated_at)
+                    question_id, occurred_at, payload_json, created_at, updated_at)
                  VALUES (?1, 'listening_question_outcome', 'listening_question', ?1, ?2,
-                    ?3, ?4, json_object('section', ?5), 'test', ?4, ?4)",
+                    ?3, ?4, json_object('section', ?5), ?4, ?4)",
                 params![format!("{id}:{qid}"), id, qid, at, group.parse::<u8>().unwrap_or((index % 4 + 1) as u8)],
             ).unwrap();
         }

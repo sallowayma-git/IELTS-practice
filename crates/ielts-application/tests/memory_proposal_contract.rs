@@ -47,8 +47,6 @@ fn validation_snapshot() -> MemoryValidationSnapshot {
         user_id: USER_ID.to_owned(),
         projector_key: "learning-observations-v1".to_owned(),
         projector_version: 2,
-        ledger_input_hash: "ledger-hash".to_owned(),
-        observation_output_hash: "observation-hash".to_owned(),
         observations: vec![
             observation(
                 READING_EVIDENCE_ID,

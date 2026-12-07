@@ -235,12 +235,12 @@ fn insert_event(conn: &Connection, id: &str, question_kind: &str) {
     conn.execute(
         "INSERT INTO learning_events
          (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,
-          occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,
+          occurred_at,payload_json,schema_version,consolidation_state,sensitivity,
           created_at,updated_at)
          VALUES (?1,'local','reading_question_outcome','test',?1,?1,'reading','asset-1',
-                 '2026-08-13T00:00:00Z',?2,?3,1,'pending','normal',
+                 '2026-08-13T00:00:00Z',?2,1,'pending','normal',
                  '2026-08-13T00:00:00Z','2026-08-13T00:00:00Z')",
-        params![id, payload, hex::encode(Sha256::digest(payload.as_bytes()))],
+        params![id, payload],
     )
     .unwrap();
     ielts_db::learning_observations_rebuild(conn).unwrap();

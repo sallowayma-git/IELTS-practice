@@ -21,9 +21,12 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use crate::learning_observations::{read_marker, write_marker, LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION};
 use crate::sqlite::{DbError, DbResult};
 
 pub const LEARNER_MODEL_PROJECTOR_KEY: &str = "learner_model_v1";
+/// Bump when the M4 build changes in a way stored rows cannot express.
+const LEARNER_MODEL_PROJECTOR_VERSION: i64 = 1;
 const MAX_STATE_EXPLANATION_OBSERVATIONS: usize = 12;
 const MAX_AVOID_ASSETS: usize = 5;
 const MAX_LEARNER_RESPONSE_BYTES: usize = 1_048_576;
@@ -63,7 +66,7 @@ struct MappingRow {
     mapping_version: i64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct ScheduleRecord {
     user_id: String,
     need: SkillReviewNeed,
@@ -73,7 +76,6 @@ struct ScheduleRecord {
 struct BuildResult {
     observations: Vec<SkillObservation>,
     input_count: u64,
-    input_hash: String,
     reference_at: String,
 }
 
@@ -87,7 +89,7 @@ pub fn learner_model_rebuild(conn: &Connection) -> DbResult<LearnerRebuildReport
 
 fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRebuildReport> {
     let built = build_skill_observations(conn, true)?;
-    let (states, schedules, state_hash) = build_states_and_schedules(
+    let (states, schedules) = build_states_and_schedules(
         &built.observations,
         &built.reference_at,
         LearnerModelConfig::default(),
@@ -101,6 +103,7 @@ fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRe
     insert_skill_observations(conn, &built.observations)?;
     insert_skill_states(conn, &states)?;
     insert_skill_schedules(conn, &schedules)?;
+    write_learner_marker(conn)?;
 
     Ok(LearnerRebuildReport {
         taxonomy_version: LEARNER_TAXONOMY_VERSION,
@@ -110,15 +113,46 @@ fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRe
         observation_count: built.observations.len() as u64,
         state_count: states.len() as u64,
         schedule_count: schedules.len() as u64,
-        input_hash: built.input_hash,
-        state_hash,
     })
 }
 
-/// Verify M4 derived rows against a fresh deterministic build without writes.
+/// The M4 marker follows the M2 marker it was built from. Without an M2
+/// marker nothing is recorded, so the next read rebuilds.
+fn write_learner_marker(conn: &Connection) -> DbResult<()> {
+    let m2 = read_marker(
+        conn,
+        LEARNING_OBSERVATION_PROJECTOR_KEY,
+        LEARNING_OBSERVATION_PROJECTOR_VERSION,
+    )?;
+    match m2 {
+        Some((epoch, _)) => write_marker(
+            conn,
+            LEARNER_MODEL_PROJECTOR_KEY,
+            LEARNER_MODEL_PROJECTOR_VERSION,
+            epoch,
+        ),
+        None => {
+            conn.execute(
+                "DELETE FROM learning_projection_runs WHERE projector_key = ?1",
+                [LEARNER_MODEL_PROJECTOR_KEY],
+            )?;
+            Ok(())
+        }
+    }
+}
+
+/// M4 is fresh when its marker was built from the same M2 epoch as the
+/// current, fresh M2 marker.
+fn learner_model_is_fresh(conn: &Connection, observation_epoch: i64) -> DbResult<bool> {
+    let marker = read_marker(conn, LEARNER_MODEL_PROJECTOR_KEY, LEARNER_MODEL_PROJECTOR_VERSION)?;
+    Ok(marker.is_some_and(|(epoch, _)| epoch == observation_epoch))
+}
+
+/// Diagnostic only: compare M4 derived rows with a fresh deterministic build,
+/// structurally and without writes. Never on a read path.
 pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> {
     let built = build_skill_observations(conn, false)?;
-    let (expected_states, expected_schedules, expected_hash) = build_states_and_schedules(
+    let (mut expected_states, expected_schedules) = build_states_and_schedules(
         &built.observations,
         &built.reference_at,
         LearnerModelConfig::default(),
@@ -126,9 +160,8 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
     let stored_observations = count_rows(conn, "learner_skill_observations")?;
     let mut expected_observations = built.observations.clone();
     expected_observations.sort_by(|left, right| left.id.cmp(&right.id));
-    let stored_states = load_stored_states(conn)?;
+    let mut stored_states = load_stored_states(conn)?;
     let stored_schedules = load_stored_schedules(conn)?;
-    let stored_hash = hash_derived(&stored_states, &stored_schedules)?;
     let mut mismatches = Vec::new();
     if load_stored_skill_observations(conn)? != expected_observations {
         mismatches.push("skill observation content mismatch".into());
@@ -154,8 +187,14 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
             expected_schedules.len()
         ));
     }
-    if stored_hash != expected_hash {
-        mismatches.push("derived state hash mismatch".into());
+    let state_key = |state: &SkillState| (state.user_id.clone(), state.skill_key.clone());
+    stored_states.sort_by_key(state_key);
+    expected_states.sort_by_key(state_key);
+    if stored_states != expected_states {
+        mismatches.push("skill state content mismatch".into());
+    }
+    if !same_schedules(&stored_schedules, &expected_schedules) {
+        mismatches.push("skill schedule content mismatch".into());
     }
     Ok(LearnerVerifyReport {
         consistent: mismatches.is_empty(),
@@ -166,11 +205,19 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
         expected_state_count: expected_states.len() as u64,
         stored_schedule_count: stored_schedules.len() as u64,
         expected_schedule_count: expected_schedules.len() as u64,
-        input_hash: built.input_hash,
-        stored_state_hash: stored_hash,
-        expected_state_hash: expected_hash,
         mismatches,
     })
+}
+
+fn same_schedules(left: &[ScheduleRecord], right: &[ScheduleRecord]) -> bool {
+    let sorted = |records: &[ScheduleRecord]| {
+        let mut records = records.to_vec();
+        records.sort_by(|a, b| {
+            (&a.user_id, &a.need.skill_key).cmp(&(&b.user_id, &b.need.skill_key))
+        });
+        records
+    };
+    sorted(left) == sorted(right)
 }
 
 pub fn learner_state_snapshot(
@@ -186,20 +233,21 @@ pub fn learner_state_snapshot(
 fn fresh_learner_transaction(conn: &Connection) -> DbResult<Transaction<'_>> {
     crate::cognitive_read::ensure_observations_fresh(conn)?;
     let tx = conn.unchecked_transaction()?;
-    crate::cognitive_read::require_observations_fresh(&tx)?;
-    if !learner_model_verify(&tx)?.consistent {
+    // Recheck inside the read snapshot: another connection may have committed
+    // evidence between the M2 repair and this transaction.
+    let Some((observation_epoch, _)) = crate::cognitive_read::fresh_observation_marker(&tx)? else {
+        return Err(DbError::Validation(
+            "learning observations changed before learner read; retry".into(),
+        ));
+    };
+    if !learner_model_is_fresh(&tx, observation_epoch)? {
         learner_model_rebuild_in_transaction(&tx)?;
-        if !learner_model_verify(&tx)?.consistent {
-            return Err(DbError::Validation(
-                "learner projection is not fresh after rebuild".into(),
-            ));
-        }
     }
     Ok(tx)
 }
 
 /// Bring the M2 observation and M4 skill projections up to date, the same
-/// verify-then-repair every learner read performs. Readers of the derived
+/// marker check every learner read performs. Readers of the derived
 /// tables that are not learner snapshots (the daily journal) call this first.
 pub fn learner_projections_refresh(conn: &Connection) -> DbResult<()> {
     fresh_learner_transaction(conn)?.commit()?;
@@ -271,18 +319,6 @@ fn read_learner_state_snapshot(
     let continuation = truncated
         .then(|| states.last().map(|state| state.skill_key.clone()))
         .flatten();
-    let selected_skill_keys = states
-        .iter()
-        .map(|state| state.skill_key.as_str())
-        .collect::<BTreeSet<_>>();
-    let schedules = load_stored_schedules(conn)?
-        .into_iter()
-        .filter(|schedule| {
-            schedule.user_id == DESKTOP_USER_ID
-                && selected_skill_keys.contains(schedule.need.skill_key.as_str())
-        })
-        .collect::<Vec<_>>();
-    let state_hash = hash_derived(&states, &schedules)?;
     let generated_at = latest_instant(
         states
             .iter()
@@ -296,7 +332,6 @@ fn read_learner_state_snapshot(
         taxonomy_version: LEARNER_TAXONOMY_VERSION,
         model_version: LEARNER_STATE_MODEL_VERSION.into(),
         generated_at,
-        state_hash,
         states: view_states,
         truncated,
         continuation,
@@ -371,7 +406,6 @@ fn read_skill_review_needs_snapshot(
 fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbResult<BuildResult> {
     let sources = load_source_observations(conn)?;
     let mut observations = Vec::new();
-    let mut input_parts = Vec::new();
     let practice_gaps = practice_gaps(&sources);
 
     for source in &sources {
@@ -425,18 +459,6 @@ fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbRe
                 intervention_id: source.intervention_id.clone(),
                 intervention_type: source.intervention_type.clone(),
             };
-            input_parts.push(format!(
-                "{}|{}|{}|{}|{}|{}|{}|{}|{}",
-                observation.event_id,
-                observation.skill_key,
-                mapping.mapping_version,
-                mapping.mapping_source,
-                mapping.weight,
-                observation.outcome,
-                observation.novelty_weight,
-                observation.familiarity_weight,
-                observation.observed_at
-            ));
             observations.push(observation);
         }
     }
@@ -445,7 +467,6 @@ fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbRe
             .cmp(&replay_instant(&right.observed_at))
             .then_with(|| left.id.cmp(&right.id))
     });
-    input_parts.sort();
     let reference_at = latest_instant(
         observations
             .iter()
@@ -456,7 +477,6 @@ fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbRe
     Ok(BuildResult {
         observations,
         input_count: sources.len() as u64,
-        input_hash: sha256_hex(&input_parts.join("\n")),
         reference_at,
     })
 }
@@ -878,7 +898,7 @@ fn build_states_and_schedules(
     observations: &[SkillObservation],
     reference_at: &str,
     config: LearnerModelConfig,
-) -> DbResult<(Vec<SkillState>, Vec<ScheduleRecord>, String)> {
+) -> DbResult<(Vec<SkillState>, Vec<ScheduleRecord>)> {
     let stability_by_instant = stability_groups(observations);
     let mut stability_judged: BTreeSet<SkillInstant> = BTreeSet::new();
     let mut states: BTreeMap<(String, String), SkillState> = BTreeMap::new();
@@ -1103,8 +1123,7 @@ fn build_states_and_schedules(
             .cmp(&right.user_id)
             .then_with(|| left.need.skill_key.cmp(&right.need.skill_key))
     });
-    let state_hash = hash_derived(&output_states, &schedules)?;
-    Ok((output_states, schedules, state_hash))
+    Ok((output_states, schedules))
 }
 
 fn insert_skill_states(conn: &Connection, states: &[SkillState]) -> DbResult<()> {
@@ -1498,24 +1517,6 @@ fn stable_skill_observation_id(
     format!("sobs-{}", sha256_hex(&source)[..32].to_string())
 }
 
-fn hash_derived(states: &[SkillState], schedules: &[ScheduleRecord]) -> DbResult<String> {
-    let mut values = Vec::with_capacity(states.len() + schedules.len());
-    for state in states {
-        values.push(serde_json::to_string(state).map_err(json_error)?);
-    }
-    for schedule in schedules {
-        values.push(
-            serde_json::to_string(&json!({
-                "userId": schedule.user_id,
-                "need": schedule.need,
-            }))
-            .map_err(json_error)?,
-        );
-    }
-    values.sort();
-    Ok(sha256_hex(&values.join("\n")))
-}
-
 fn sha256_hex(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))
 }
@@ -1564,6 +1565,37 @@ fn ensure_response_size<T: Serialize>(value: &T) -> DbResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn projector_version_pins_every_model_input() {
+        let message = "changing any of these requires bumping LEARNER_MODEL_PROJECTOR_VERSION and this test";
+        assert_eq!(
+            (
+                LEARNER_MODEL_PROJECTOR_VERSION,
+                LEARNER_TAXONOMY_VERSION,
+                LEARNER_STATE_MODEL_VERSION,
+                LEARNER_SCHEDULER_VERSION,
+            ),
+            (1, 1, "weighted_beta_v1", "skill_review_v1"),
+            "{message}"
+        );
+        let config = LearnerModelConfig::default();
+        assert_eq!(
+            [
+                config.half_life_days,
+                config.same_asset_under_12h_novelty,
+                config.same_asset_under_12h_familiarity,
+                config.same_asset_12_to_72h_novelty,
+                config.same_asset_12_to_72h_familiarity,
+                config.same_asset_over_72h_novelty,
+                config.same_asset_over_72h_familiarity,
+                config.new_asset_novelty,
+                config.new_asset_familiarity,
+            ],
+            [21.0, 0.10, 0.25, 0.35, 0.50, 0.65, 0.75, 1.0, 1.0],
+            "{message}"
+        );
+    }
 
     #[test]
     fn same_session_success_does_not_grow_stability() {
@@ -1624,7 +1656,7 @@ mod tests {
             let wrong = same_instant_observation(wrong_id, 0.0);
             for order in [[&correct, &wrong], [&wrong, &correct]] {
                 let observations = vec![prior.clone(), order[0].clone(), order[1].clone()];
-                let (states, _, _) = build_states_and_schedules(
+                let (states, _) = build_states_and_schedules(
                     &observations,
                     "2026-08-12T12:00:00Z",
                     LearnerModelConfig::default(),
@@ -1645,7 +1677,7 @@ mod tests {
     }
 
     fn built_state(observations: &[SkillObservation]) -> SkillState {
-        let (states, _, _) = build_states_and_schedules(
+        let (states, _) = build_states_and_schedules(
             observations,
             "2026-08-12T12:00:00Z",
             LearnerModelConfig::default(),

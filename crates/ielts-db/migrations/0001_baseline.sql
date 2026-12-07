@@ -310,19 +310,15 @@ CREATE TABLE learner_observation_evidence (
   FOREIGN KEY (event_id) REFERENCES learning_events(id) ON DELETE CASCADE
 );
 
+-- One freshness marker per projection. `source_epoch` is the ledger epoch the
+-- projection was built from (M2: the epoch after its own writes; M4: the M2
+-- marker's `source_epoch`). A projection is fresh when its marker matches.
 CREATE TABLE learning_projection_runs (
-  id TEXT PRIMARY KEY NOT NULL,
-  projector_key TEXT NOT NULL,
+  projector_key TEXT PRIMARY KEY NOT NULL,
   projector_version INTEGER NOT NULL,
-  status TEXT NOT NULL,
-  input_count INTEGER NOT NULL DEFAULT 0,
-  output_count INTEGER NOT NULL DEFAULT 0,
-  input_hash TEXT NOT NULL,
-  output_hash TEXT,
-  started_at TEXT NOT NULL,
-  finished_at TEXT,
-  error_json TEXT
-, ledger_epoch INTEGER);
+  source_epoch INTEGER NOT NULL,
+  finished_at TEXT NOT NULL
+);
 
 CREATE TABLE explicit_user_preferences (
   user_id TEXT NOT NULL DEFAULT 'local',
@@ -600,19 +596,6 @@ CREATE TABLE agent_context_snapshots (
   content_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
   FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
-);
-
-CREATE TABLE agent_context_items (
-  snapshot_id TEXT NOT NULL,
-  item_type TEXT NOT NULL,
-  item_id TEXT NOT NULL,
-  rank INTEGER NOT NULL CHECK (rank >= 0),
-  score REAL NOT NULL,
-  estimated_tokens INTEGER NOT NULL CHECK (estimated_tokens >= 0),
-  inclusion_reason TEXT NOT NULL,
-  provenance_json TEXT,
-  PRIMARY KEY (snapshot_id, item_type, item_id),
-  FOREIGN KEY (snapshot_id) REFERENCES agent_context_snapshots(id) ON DELETE CASCADE
 );
 
 CREATE TABLE llm_invocations (
@@ -903,7 +886,6 @@ CREATE TABLE "learning_events" (
   skill_key TEXT,
   occurred_at TEXT NOT NULL,
   payload_json TEXT NOT NULL,
-  content_hash TEXT NOT NULL,
   schema_version INTEGER NOT NULL DEFAULT 1,
   consolidation_state TEXT NOT NULL DEFAULT 'pending'
     CHECK (consolidation_state IN ('pending','processed','ignored','quarantined')),
@@ -1120,8 +1102,6 @@ CREATE INDEX idx_learner_observations_type_time
   ON learner_observations(observation_type, observed_at);
 CREATE INDEX idx_learner_observation_evidence_event
   ON learner_observation_evidence(event_id);
-CREATE INDEX idx_learning_projection_runs_lookup
-  ON learning_projection_runs(projector_key, projector_version, started_at);
 CREATE INDEX idx_memory_active_scope
   ON memory_items(user_id, scope, memory_type, status);
 CREATE INDEX idx_memory_subject
@@ -1157,8 +1137,6 @@ CREATE INDEX idx_skill_review_schedule_due
   ON skill_review_schedule(user_id, due_at, priority DESC, skill_key);
 CREATE INDEX idx_agent_context_snapshots_run
   ON agent_context_snapshots(run_id, created_at);
-CREATE INDEX idx_agent_context_items_snapshot
-  ON agent_context_items(snapshot_id, rank);
 CREATE INDEX idx_llm_invocations_run
   ON llm_invocations(run_id, created_at);
 CREATE UNIQUE INDEX ux_coach_feedback_message_kind
@@ -1370,7 +1348,7 @@ END;
 -- `learning_ledger_epoch` is a one-row change counter bumped by these triggers
 -- on every INSERT/UPDATE/DELETE of either table, so "nothing changed since the
 -- last completed run" is one integer comparison against
--- `learning_projection_runs.ledger_epoch`. The counter is not backed up; a
+-- `learning_projection_runs.source_epoch`. The counter is not backed up; a
 -- restore writes through these triggers and so leaves any stored run stale.
 --
 -- WARNING: DROP TABLE removes a table's triggers. Any future migration that

@@ -220,14 +220,6 @@ fn insert_coach_request(conn: &rusqlite::Connection, attempt_id: &str, suffix: &
     )
     .unwrap();
     conn.execute(
-        "INSERT INTO agent_context_items
-         (snapshot_id, item_type, item_id, rank, score, estimated_tokens, inclusion_reason, provenance_json)
-         VALUES (?1, 'CURRENT_TASK', ?2, 0, 1, 10, ?3, ?4)",
-        rusqlite::params![snapshot, message, format!("request {secret}"),
-            json!({"sourceId":message, "contentHash":"original-hash", "answer":secret}).to_string()],
-    )
-    .unwrap();
-    conn.execute(
         "INSERT INTO llm_invocations (id, run_id, kind, request_hash, created_at)
          VALUES (?1, ?2, 'completion', 'original-hash', '2026-01-01')",
         rusqlite::params![format!("invocation-{suffix}"), run],
@@ -248,19 +240,10 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
         .unwrap();
     assert_eq!(transcript, format!("transcript {suffix}"));
     assert_eq!(attempt_id.is_none(), redacted);
-    let (rendered, hash, plan, reason, provenance, request_hash): (
-        String,
-        String,
-        String,
-        String,
-        String,
-        String,
-    ) = conn
+    let (rendered, hash, plan, request_hash): (String, String, String, String) = conn
         .query_row(
-            "SELECT s.rendered_context, s.content_hash, s.query_plan_json,
-                    i.inclusion_reason, i.provenance_json, v.request_hash
+            "SELECT s.rendered_context, s.content_hash, s.query_plan_json, v.request_hash
              FROM agent_context_snapshots s
-             JOIN agent_context_items i ON i.snapshot_id = s.id
              JOIN llm_invocations v ON v.run_id = s.run_id
              WHERE s.id = ?1",
             [&snapshot],
@@ -270,8 +253,6 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
                     row.get(1)?,
                     row.get(2)?,
                     row.get(3)?,
-                    row.get(4)?,
-                    row.get(5)?,
                 ))
             },
         )
@@ -280,8 +261,6 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
         assert_eq!(rendered, "[redacted: deleted attempt]");
         assert_eq!(hash, "redacted");
         assert_eq!(request_hash, "redacted");
-        assert_eq!(reason, "redacted");
-        assert_eq!(json!({"redacted":true}).to_string(), provenance);
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&plan).unwrap()["redacted"],
             true
@@ -290,8 +269,6 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
         assert_eq!(rendered, format!("ANSWER-SECRET-{suffix}"));
         assert_eq!(hash, "original-hash");
         assert_eq!(request_hash, "original-hash");
-        assert!(reason.contains(&rendered));
-        assert!(provenance.contains(&rendered));
     }
 }
 
@@ -326,30 +303,17 @@ fn deleted_run_set_null_snapshot_is_still_redacted_by_thread_scope() {
         .unwrap();
     assert_eq!(run_id, None);
     assert!(delete_attempt(&conn, "orphan").unwrap());
-    let (rendered, hash, plan, reason, provenance): (String, String, String, String, String) = conn
+    let (rendered, hash, plan): (String, String, String) = conn
         .query_row(
-            "SELECT s.rendered_context, s.content_hash, s.query_plan_json,
-                    i.inclusion_reason, i.provenance_json
-             FROM agent_context_snapshots s
-             JOIN agent_context_items i ON i.snapshot_id = s.id
-             WHERE s.id = 'snapshot-orphan'",
+            "SELECT rendered_context, content_hash, query_plan_json
+             FROM agent_context_snapshots WHERE id = 'snapshot-orphan'",
             [],
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
-            },
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .unwrap();
     assert_eq!(rendered, "[redacted: deleted attempt]");
     assert_eq!(hash, "redacted");
     assert_eq!(plan, "{\"redacted\":true}");
-    assert_eq!(reason, "redacted");
-    assert_eq!(provenance, "{\"redacted\":true}");
 }
 
 #[test]

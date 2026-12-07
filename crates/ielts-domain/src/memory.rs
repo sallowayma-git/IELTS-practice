@@ -354,8 +354,6 @@ pub struct MemoryValidationSnapshot {
     pub user_id: String,
     pub projector_key: String,
     pub projector_version: i64,
-    pub ledger_input_hash: String,
-    pub observation_output_hash: String,
     pub observations: Vec<MemoryObservationEvidence>,
     pub active_memory: Vec<ActiveMemorySummary>,
     /// Memories the learner marked inaccurate (M8-09 feedback). Suppression is

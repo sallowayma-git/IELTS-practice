@@ -1,7 +1,7 @@
 //! Per-turn question-type memories count as recalled on the run's trace:
-//! recall bump, ACTIVE_MEMORY context rows, idempotence, and the `signal:` skip.
+//! recall bump, `memoryIdsUsed` on the run receipt, idempotence, and the `signal:` skip.
 use ielts_db::*;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::json;
 
 fn open() -> (tempfile::TempDir, Connection) {
@@ -52,12 +52,11 @@ fn memory(conn: &Connection, id: &str) {
     .unwrap();
 }
 
-/// A row the frozen learner profile would already have written for this run.
+/// The memory the frozen learner profile would already have recorded on this run.
 fn frozen_row(conn: &Connection, run: &str, memory_id: &str) {
     conn.execute(
-        "INSERT INTO agent_context_items (snapshot_id,item_type,item_id,rank,score,estimated_tokens,inclusion_reason,provenance_json)
-         VALUES (?1,'ACTIVE_MEMORY',?2,1,1,0,'frozen coach learner profile','{}')",
-        params![format!("context-{run}"), memory_id],
+        "UPDATE agent_runs SET result_json=json_set(result_json,'$.memoryIdsUsed',json(?2)) WHERE id=?1",
+        params![run, json!([memory_id]).to_string()],
     )
     .unwrap();
 }
@@ -69,14 +68,18 @@ fn recall(conn: &Connection, id: &str) -> (i64, Option<String>) {
     .unwrap()
 }
 
-fn context_rows(conn: &Connection, run: &str) -> Vec<(String, i64)> {
-    let mut stmt = conn
-        .prepare("SELECT item_id,rank FROM agent_context_items WHERE snapshot_id=?1 AND item_type='ACTIVE_MEMORY' ORDER BY rank")
-        .unwrap();
-    stmt.query_map([format!("context-{run}")], |row| Ok((row.get(0)?, row.get(1)?)))
+/// The run receipt's `memoryIdsUsed`, in order.
+fn used_ids(conn: &Connection, run: &str) -> Vec<String> {
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT json_extract(result_json,'$.memoryIdsUsed') FROM agent_runs WHERE id=?1",
+            [run],
+            |row| row.get(0),
+        )
+        .optional()
         .unwrap()
-        .map(Result::unwrap)
-        .collect()
+        .flatten();
+    raw.map(|raw| serde_json::from_str(&raw).unwrap()).unwrap_or_default()
 }
 
 fn ids(list: &[&str]) -> Vec<String> {
@@ -84,7 +87,7 @@ fn ids(list: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn recording_two_memories_bumps_recall_and_appends_context_rows_after_the_frozen_one() {
+fn recording_two_memories_bumps_recall_and_appends_to_memory_ids_used_after_the_frozen_one() {
     let (_dir, conn) = open();
     let run = begun_trace(&conn);
     memory(&conn, "mem-a");
@@ -98,18 +101,7 @@ fn recording_two_memories_bumps_recall_and_appends_context_rows_after_the_frozen
         assert_eq!(count, 1, "{id} recalled once");
         assert!(last.is_some(), "{id} has last_recalled_at");
     }
-    assert_eq!(
-        context_rows(&conn, &run),
-        vec![("mem-frozen".to_string(), 1), ("mem-a".to_string(), 2), ("mem-b".to_string(), 3)]
-    );
-    let provenance: String = conn
-        .query_row(
-            "SELECT provenance_json FROM agent_context_items WHERE snapshot_id=?1 AND item_id='mem-a'",
-            [format!("context-{run}")],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert!(provenance.contains("coach_question_type_memory"));
+    assert_eq!(used_ids(&conn, &run), ids(&["mem-frozen", "mem-a", "mem-b"]));
 }
 
 #[test]
@@ -122,7 +114,7 @@ fn recording_the_same_run_twice_does_not_double_count() {
     record_turn_memories(&conn, &run, &ids(&["mem-a"])).unwrap();
 
     assert_eq!(recall(&conn, "mem-a").0, 1);
-    assert_eq!(context_rows(&conn, &run), vec![("mem-a".to_string(), 1)]);
+    assert_eq!(used_ids(&conn, &run), ids(&["mem-a"]));
 }
 
 #[test]
@@ -134,7 +126,7 @@ fn signal_and_other_non_memory_ids_are_ignored() {
     record_turn_memories(&conn, &run, &ids(&["signal:msg-1:0", "mem-a", "pref:x"])).unwrap();
 
     assert_eq!(recall(&conn, "mem-a").0, 1);
-    assert_eq!(context_rows(&conn, &run), vec![("mem-a".to_string(), 1)]);
+    assert_eq!(used_ids(&conn, &run), ids(&["mem-a"]));
 }
 
 #[test]
@@ -146,5 +138,18 @@ fn an_unknown_run_is_ok_and_writes_nothing() {
     record_turn_memories(&conn, "coach-run-missing", &ids(&["mem-a"])).unwrap();
 
     assert_eq!(recall(&conn, "mem-a").0, 0);
-    assert!(context_rows(&conn, "coach-run-missing").is_empty());
+    assert!(used_ids(&conn, "coach-run-missing").is_empty());
+}
+
+#[test]
+fn a_non_running_run_neither_counts_recall_nor_records_memories() {
+    let (_dir, conn) = open();
+    let run = begun_trace(&conn);
+    memory(&conn, "mem-a");
+    conn.execute("UPDATE agent_runs SET status='completed' WHERE id=?1", [&run]).unwrap();
+
+    record_turn_memories(&conn, &run, &ids(&["mem-a"])).unwrap();
+
+    assert_eq!(recall(&conn, "mem-a").0, 0);
+    assert!(used_ids(&conn, &run).is_empty());
 }

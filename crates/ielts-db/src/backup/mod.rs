@@ -21,7 +21,7 @@ use crate::sqlite::{DbError, DbResult};
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
 /// package of any other format, or of another database schema, is rejected.
-pub const BACKUP_SCHEMA_VERSION: u32 = 24;
+pub const BACKUP_SCHEMA_VERSION: u32 = 25;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not
@@ -38,7 +38,7 @@ const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("question_skill_map", "builtin mapping cache re-derived from learning events"),
     ("learner_observations", "class C projection of learning_events"),
     ("learner_observation_evidence", "class C projection of learning_events"),
-    ("learning_projection_runs", "class C projection run log"),
+    ("learning_projection_runs", "class C projection freshness markers"),
     ("learning_ledger_epoch", "class C change counter, trigger-maintained; a restore bumps it so projections go stale"),
     ("learner_skill_observations", "class C, learner_model_rebuild"),
     ("learner_skill_state", "class C, learner_model_rebuild"),
@@ -80,7 +80,6 @@ pub const CANONICAL_TABLES: &[&str] = &[
     // coach_strategy_assignments_v0.context_snapshot_id points here; without them a restore on a fresh
     // device failed the final foreign-key check.
     "agent_context_snapshots",
-    "agent_context_items",
     "learning_events",
     "explicit_user_preferences",
     "memory_items",

@@ -76,9 +76,9 @@ fn gate_open(conn: &Connection) -> i64 {
 fn insert_ledger_event(conn: &Connection, id: &str, attempt_id: &str) {
     conn.execute(
         "INSERT INTO learning_events (id, event_type, source_kind, idempotency_key, activity,
-            attempt_id, occurred_at, payload_json, content_hash, created_at, updated_at)
+            attempt_id, occurred_at, payload_json, created_at, updated_at)
          VALUES (?1, 'attempt_submitted', 'attempt', ?1, 'reading', ?2,
-                 '2026-01-01T00:00:00Z', '{}', 'hash', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                 '2026-01-01T00:00:00Z', '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
         params![id, attempt_id],
     )
     .unwrap();

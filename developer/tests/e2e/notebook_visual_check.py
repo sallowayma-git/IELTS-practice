@@ -130,8 +130,7 @@ MOCK = r"""
       case 'weekly_report_current': return { ok: true, data: window.__weeklyReports(window.__weeklyScenario || 'live_final').current };
       case 'weekly_report_list': return { ok: true, data: window.__weeklyReports(window.__weeklyScenario || 'live_final').list };
       case 'learning_observations_get_by_ids': return { ok: true, data: { schemaVersion: 1, projectorKey: 'learning_observations',
-        projectorVersion: 1, ledgerInputHash: 'ledger-hash-notebook', observationOutputHash: 'observation-hash-notebook',
-        generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', observations: [{
+        projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', observations: [{
         id: 'obs-tfng', userId: 'local', observationType: 'question_outcome', namespace: 'reading', scopeKind: 'skill',
         scopeKey: 'reading.tfng', polarity: null, valueNum: null, valueText: '第 9 题改答后仍错误：原文没有提到价格变化。',
         payload: {}, confidence: 0.8, evidenceStrength: 0.7, observedAt: '2026-10-02',
@@ -141,7 +140,7 @@ MOCK = r"""
       case 'learning_events_get_evidence_by_ids': return { ok: true, data: { schemaVersion: 1, events: [{
         id: 'ev-tfng', userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9',
         questionId: 'q9', skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-        occurredAt: '2026-10-02', payload: {}, contentHash: 'content-hash-ev-tfng', schemaVersion: 1,
+        occurredAt: '2026-10-02', payload: {}, schemaVersion: 1,
         sensitivity: 'normal', trust: 'canonical_learning_truth' }], missingIds: [] } };
       case 'memory_record_feedback': {
         const memory = window.__catalog.find(row => row.id === args.memoryId);

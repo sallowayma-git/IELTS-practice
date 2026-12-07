@@ -1309,8 +1309,7 @@ export function createHandlers(state, host) {
     learning_search_events: () => [],
     learning_observations_snapshot: () => null,
     learning_observations_get_by_ids: ({ ids = [] }) => ({
-      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, ledgerInputHash: 'ledger', observationOutputHash: 'obs',
-      generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
+      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
       observations: ids.map((id) => ({
         id, userId: 'local', observationType: 'question_outcome', namespace: 'reading', scopeKind: 'skill', scopeKey: 'reading.tfng',
         polarity: null, valueNum: null, valueText: '第 9 题改答后仍错误：原文没有提到价格变化。', payload: {}, confidence: 0.8, evidenceStrength: 0.7,

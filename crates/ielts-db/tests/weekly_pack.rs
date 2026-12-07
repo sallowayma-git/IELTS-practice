@@ -580,10 +580,10 @@ fn a_writing_line_names_the_task_the_band_and_the_lowest_criteria() {
     .to_string();
     conn.execute(
         "INSERT INTO learning_events (id, user_id, event_type, source_kind, source_id, idempotency_key, activity,
-            occurred_at, payload_json, content_hash, schema_version, consolidation_state, sensitivity, created_at, updated_at)
+            occurred_at, payload_json, schema_version, consolidation_state, sensitivity, created_at, updated_at)
          VALUES ('ev-w1', 'local', 'writing_evaluation_completed', 'test', 'w1', 'w1', 'writing',
-            '2026-10-06T09:00:00Z', ?1, ?2, 1, 'pending', 'normal', '2026-10-06T09:00:00Z', '2026-10-06T09:00:00Z')",
-        params![payload, sha256(&payload)],
+            '2026-10-06T09:00:00Z', ?1, 1, 'pending', 'normal', '2026-10-06T09:00:00Z', '2026-10-06T09:00:00Z')",
+        params![payload],
     )
     .unwrap();
     let pack = pack(&conn, "2026-10-03T00:00:00Z", "2026-10-10T00:00:00Z");
@@ -591,11 +591,6 @@ fn a_writing_line_names_the_task_the_band_and_the_lowest_criteria() {
     assert_eq!(texts(&pack, "writing"), vec!["task2 band 6, lowest grammar 5.5, coherence 6".to_string()]);
     assert_eq!(pack.header["writing"]["lowestCriteria"], json!({"coherence": 1, "grammar": 1}));
     assert_eq!(pack.observation_count, 1);
-}
-
-fn sha256(text: &str) -> String {
-    use sha2::{Digest, Sha256};
-    hex::encode(Sha256::digest(text.as_bytes()))
 }
 
 #[test]
@@ -726,27 +721,25 @@ fn rebuild_then_verify_is_consistent_for_forty_same_passage_submits() {
 }
 
 #[test]
-fn projection_runs_with_equal_timestamps_resolve_to_the_last_inserted_run() {
+fn a_stale_projection_marker_is_replaced_by_the_next_pack() {
     let (_dir, conn) = fixture();
     submit(&conn, "t1", "P1", json!({"q1": "FALSE", "q2": "TRUE", "q3": "B"}), "2026-10-04T09:00:00Z");
-    let tie = "2999-01-01T00:00:00+00:00";
-    // A stale run whose id sorts after every random `lpr-<uuid>` id, written first.
     conn.execute(
-        "INSERT INTO learning_projection_runs
-         (id, projector_key, projector_version, status, input_count, output_count,
-          input_hash, output_hash, started_at, finished_at)
-         VALUES ('lpr-zzzz', ?1, ?2, 'completed', 0, 0, 'stale', 'stale', ?3, ?3)",
-        params![LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION, tie],
+        "INSERT OR REPLACE INTO learning_projection_runs
+         (projector_key, projector_version, source_epoch, finished_at)
+         VALUES (?1, ?2, -1, '2999-01-01T00:00:00+00:00')",
+        params![LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION],
     )
     .unwrap();
-    let fresh = learning_observations_rebuild(&conn).unwrap();
-    conn.execute(
-        "UPDATE learning_projection_runs SET finished_at = ?1 WHERE id = ?2",
-        params![tie, fresh.run_id],
-    )
-    .unwrap();
-    // Same timestamp: the fresh run was written last, so it must be the latest.
     pack(&conn, "2026-10-03T00:00:00Z", "2026-10-10T00:00:00Z");
+    let (epoch, ledger): (i64, i64) = conn
+        .query_row(
+            "SELECT source_epoch, (SELECT epoch FROM learning_ledger_epoch) FROM learning_projection_runs WHERE projector_key = ?1",
+            params![LEARNING_OBSERVATION_PROJECTOR_KEY],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(epoch, ledger);
 }
 
 #[test]

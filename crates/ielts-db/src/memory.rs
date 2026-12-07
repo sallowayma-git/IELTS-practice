@@ -237,8 +237,6 @@ pub fn load_memory_validation_snapshot(
         user_id: user_id.to_owned(),
         projector_key: batch.projector_key,
         projector_version: batch.projector_version,
-        ledger_input_hash: batch.ledger_input_hash,
-        observation_output_hash: batch.observation_output_hash,
         observations,
         active_memory: load_active_memory(conn, user_id)?,
         refuted_memory: load_refuted_memory(conn, user_id)?,
