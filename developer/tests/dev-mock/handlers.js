@@ -1629,6 +1629,10 @@ export function createHandlers(state, host) {
     vocab_list: ({ limit = 100, offset = 0 }) => [...vocabulary.values()]
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
       .slice(offset, offset + limit),
+    vocab_list_reviews: () => state.settings.filter(row => row.namespace === 'vocabulary-review').map(row => {
+      const [listId, itemId] = JSON.parse(row.key)
+      return { listId, itemId, review: row.value }
+    }),
     vocab_review: ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
       const item = vocabulary.get(cmd.itemId)
       if (!item) return null

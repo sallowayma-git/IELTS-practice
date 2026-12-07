@@ -29,22 +29,13 @@ fn removing_spelling_membership_keeps_the_word_other_lists_and_their_counters() 
         &json!({"count":6,"p1":2,"p4":1}),
     )
     .unwrap();
-    let p1_key = json!(["spelling-errors-p1", "shared"]).to_string();
-    let other_key = json!(["spelling-errors-master", "shared"]).to_string();
-    upsert_setting(
-        &conn,
-        "vocabulary-review",
-        &p1_key,
-        &json!({"correctCount":1}),
-    )
-    .unwrap();
-    upsert_setting(
-        &conn,
-        "vocabulary-review",
-        &other_key,
-        &json!({"correctCount":5}),
-    )
-    .unwrap();
+    for (list, correct_count) in [("spelling-errors-p1", 1), ("spelling-errors-master", 5)] {
+        let review = crate::vocab::ReviewState {
+            ease: 2.5, initialized: false, intra_cycles: 0, correct_count, legacy_box: None,
+            interval_days: 1.0, repetitions: 0, due_at: None, last_reviewed_at: None, lapses: 0,
+        };
+        crate::vocab::list_review::save(&conn, list, "shared", &review).unwrap();
+    }
     upsert_setting(
         &conn,
         "vocabulary-list-content",
@@ -71,12 +62,9 @@ fn removing_spelling_membership_keeps_the_word_other_lists_and_their_counters() 
         crate::get_vocab(&conn, "shared").unwrap().tags,
         ["reading", "listening-spelling", "custom"]
     );
-    assert!(get_setting(&conn, "vocabulary-review", &p1_key)
-        .unwrap()
-        .is_none());
-    assert!(get_setting(&conn, "vocabulary-review", &other_key)
-        .unwrap()
-        .is_some());
+    let review = |list| crate::vocab::list_review::load(&conn, list, "shared").unwrap();
+    assert!(review("spelling-errors-p1").is_none());
+    assert!(review("spelling-errors-master").is_some());
     let content = get_setting(&conn, "vocabulary-list-content", "spelling-errors-p1")
         .unwrap()
         .unwrap();

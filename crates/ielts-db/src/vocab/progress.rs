@@ -1,3 +1,4 @@
+use super::{list_review, ReviewState};
 use crate::{
     get_setting, normalize_term, upsert_setting, upsert_vocab, DbError, DbResult,
     UpsertVocabCommand,
@@ -9,7 +10,6 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 
 const PREFERENCES: &str = "frontend-preferences";
-const REVIEW: &str = "vocabulary-review";
 const METADATA: &str = "vocabulary-progress-metadata";
 const CONTENT: &str = "vocabulary-list-content";
 const ORDER: &str = "vocabulary-list-order";
@@ -81,19 +81,19 @@ fn review_date(value: &Value) -> DbResult<Option<String>> {
     }
 }
 
-fn word_review(word: &Word) -> DbResult<Value> {
-    Ok(json!({
-        "ease":word.ease_factor.unwrap_or(2.5).clamp(1.3, 3.0),
-        "initialized":word.ease_factor.is_some(),
-        "intervalDays":word.interval.filter(|interval| *interval >= 0.0).unwrap_or(1.0).floor(),
-        "repetitions":word.repetitions.unwrap_or_default(),
-        "intraCycles":word.intra_cycles.unwrap_or_default(),
-        "correctCount":word.correct_count.unwrap_or_default(),
-        "lapses":word.lapses.unwrap_or_default(),
-        "box":word.legacy_box.unwrap_or(1).clamp(1, 5),
-        "lastReviewedAt":review_date(&word.last_reviewed)?,
-        "dueAt":review_date(&word.next_review)?,
-    }))
+fn word_review(word: &Word) -> DbResult<ReviewState> {
+    Ok(ReviewState {
+        ease: word.ease_factor.unwrap_or(2.5).clamp(1.3, 3.0),
+        initialized: word.ease_factor.is_some(),
+        interval_days: word.interval.filter(|interval| *interval >= 0.0).unwrap_or(1.0).floor(),
+        repetitions: word.repetitions.unwrap_or_default(),
+        intra_cycles: word.intra_cycles.unwrap_or_default(),
+        correct_count: word.correct_count.unwrap_or_default(),
+        lapses: word.lapses.unwrap_or_default(),
+        legacy_box: Some(word.legacy_box.unwrap_or(1).clamp(1, 5)),
+        last_reviewed_at: review_date(&word.last_reviewed)?,
+        due_at: review_date(&word.next_review)?,
+    })
 }
 
 pub(super) fn list_tag(id: &str) -> Option<&'static str> {
@@ -340,7 +340,7 @@ fn detach_polluted_default_extras(conn: &Connection, ids: &HashSet<&str>) -> DbR
             "UPDATE vocabulary_items SET tags_json=(SELECT json_group_array(value) FROM json_each(tags_json) WHERE value!='ielts-core') WHERE id=?1", [id],
         )?;
         let key = json!(["default", id]).to_string();
-        crate::delete_setting(conn, REVIEW, &key)?;
+        list_review::clear_item(conn, "default", id)?;
         crate::delete_setting(conn, METADATA, &key)?;
     }
     super::list_membership::clear_list_notes(conn, "default", ids)?;
@@ -406,21 +406,12 @@ fn retain_reading_owners(
              WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='reading')",
             [id],
         )?;
+        list_review::seed_from(conn, "default", READING_LIST, id)?;
         let from = json!(["default", id]).to_string();
         let to = json!([READING_LIST, id]).to_string();
-        for namespace in [REVIEW, METADATA] {
-            if get_setting(conn, namespace, &to)?.is_some() {
-                continue;
-            }
-            if let Some(entry) = get_setting(conn, namespace, &from)? {
-                upsert_setting(conn, namespace, &to, &entry.value)?;
-            } else if namespace == REVIEW {
-                if let Some(review) = crate::get_vocab(conn, id)?
-                    .review
-                    .filter(|row| row.initialized || row.last_reviewed_at.is_some())
-                {
-                    upsert_setting(conn, REVIEW, &to, &json!(review))?;
-                }
+        if get_setting(conn, METADATA, &to)?.is_none() {
+            if let Some(entry) = get_setting(conn, METADATA, &from)? {
+                upsert_setting(conn, METADATA, &to, &entry.value)?;
             }
         }
     }
@@ -477,10 +468,11 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
     }
 
     if !preserve_membership {
+        list_review::clear_list(tx, id)?;
         tx.execute(
-            "DELETE FROM settings WHERE namespace IN (?1,?2) AND json_valid(key)
-         AND json_extract(CASE WHEN json_valid(key) THEN key ELSE NULL END, '$[0]')=?3",
-            params![REVIEW, METADATA, id],
+            "DELETE FROM settings WHERE namespace=?1 AND json_valid(key)
+         AND json_extract(CASE WHEN json_valid(key) THEN key ELSE NULL END, '$[0]')=?2",
+            params![METADATA, id],
         )?;
         if let Some(tag) = tag {
             super::listening_spelling::clear_list_evidence(tx, id, tag)?;
@@ -592,7 +584,7 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
             text.insert("freq".into(), json!(freq.clamp(0.0, 1.0)));
         }
         content.insert(item_id.clone(), Value::Object(text));
-        upsert_setting(&tx, REVIEW, &scoped_key, &word_review(word)?)?;
+        list_review::save(tx, id, &item_id, &word_review(word)?)?;
         let metadata: Map<String, Value> = [
             "freq",
             "source",
@@ -744,11 +736,7 @@ mod tests {
         .unwrap();
         assert!(super::super::core_lexicon::initialize_core_words(&conn).is_err());
         assert_eq!(load_value(&conn, READING_SOURCES).unwrap(), snapshots);
-        assert!(
-            get_setting(&conn, REVIEW, &json!([READING_LIST, id]).to_string())
-                .unwrap()
-                .is_none()
-        );
+        assert!(list_review::load(&conn, READING_LIST, &id).unwrap().is_none());
         conn.execute_batch("DROP TRIGGER repair_failure;").unwrap();
 
         super::super::core_lexicon::initialize_core_words(&conn).unwrap();
@@ -765,12 +753,9 @@ mod tests {
             .unwrap()
             .tags
             .contains(&"reading".into()));
-        let review = get_setting(&conn, REVIEW, &json!([READING_LIST, id]).to_string())
-            .unwrap()
-            .unwrap()
-            .value;
-        assert_eq!(review["correctCount"], 6);
-        assert_eq!(review["box"], 3);
+        let review = list_review::load(&conn, READING_LIST, &id).unwrap().unwrap();
+        assert_eq!(review.correct_count, 6);
+        assert_eq!(review.legacy_box, Some(3));
         assert_eq!(
             load_value(&conn, NOTES).unwrap()[READING_LIST][&id],
             "original note"
@@ -806,13 +791,7 @@ mod tests {
         assert_eq!(content[id_of("emperor")]["definition"], "n. 皇帝；君主");
         let exact = id_of("exact");
         assert_eq!(content[&exact]["definition"], "my exact definition");
-        assert_eq!(
-            get_setting(&conn, REVIEW, &json!(["default", exact]).to_string())
-                .unwrap()
-                .unwrap()
-                .value["correctCount"],
-            8
-        );
+        assert_eq!(list_review::load(&conn, "default", &exact).unwrap().unwrap().correct_count, 8);
         assert!(!crate::get_vocab(&conn, &id_of("straypollution"))
             .unwrap()
             .tags
@@ -915,18 +894,13 @@ mod tests {
         assert_eq!(items.len(), 1);
         let first_key = json!(["list:first", items[0].id]).to_string();
         let second_key = json!(["list:second", items[0].id]).to_string();
-        let first_state = get_setting(&conn, REVIEW, &first_key)
-            .unwrap()
-            .unwrap()
-            .value;
-        let second_state = get_setting(&conn, REVIEW, &second_key)
-            .unwrap()
-            .unwrap()
-            .value;
-        assert_eq!(first_state["box"], 4);
-        assert_eq!(first_state["correctCount"], 3);
-        assert_eq!(second_state["box"], 2);
-        assert_eq!(second_state["correctCount"], 1);
+        let item_id = &items[0].id;
+        let first_state = list_review::load(&conn, "list:first", item_id).unwrap().unwrap();
+        let second_state = list_review::load(&conn, "list:second", item_id).unwrap().unwrap();
+        assert_eq!(first_state.legacy_box, Some(4));
+        assert_eq!(first_state.correct_count, 3);
+        assert_eq!(second_state.legacy_box, Some(2));
+        assert_eq!(second_state.correct_count, 1);
         let metadata = get_setting(&conn, METADATA, &first_key)
             .unwrap()
             .unwrap()
@@ -951,12 +925,6 @@ mod tests {
         let mut invalid = first;
         invalid["words"][0]["nextReview"] = json!("invalid");
         assert!(restore(&conn, serde_json::from_value(invalid).unwrap()).is_err());
-        assert_eq!(
-            get_setting(&conn, REVIEW, &first_key)
-                .unwrap()
-                .unwrap()
-                .value,
-            first_state
-        );
+        assert_eq!(list_review::load(&conn, "list:first", item_id).unwrap().unwrap(), first_state);
     }
 }

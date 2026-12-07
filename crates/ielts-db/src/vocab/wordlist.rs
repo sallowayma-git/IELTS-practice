@@ -291,10 +291,12 @@ mod tests {
         .unwrap();
         let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
         let notes = json!({"custom": { (item.id.clone()): "mine" }});
-        let key = json!(["custom", item.id]).to_string();
-        let review = json!({"correctCount":4, "box":3});
+        let review = crate::vocab::ReviewState {
+            ease: 2.5, initialized: false, intra_cycles: 0, correct_count: 4, legacy_box: Some(3),
+            interval_days: 1.0, repetitions: 0, due_at: None, last_reviewed_at: None, lapses: 0,
+        };
         upsert_setting(&conn, PREFERENCES, "vocabulary-notes", &notes).unwrap();
-        upsert_setting(&conn, "vocabulary-review", &key, &review).unwrap();
+        crate::vocab::list_review::save(&conn, "custom", &item.id, &review).unwrap();
         let changed = merge(
             &conn,
             "custom",
@@ -318,13 +320,7 @@ mod tests {
                 .value,
             notes
         );
-        assert_eq!(
-            get_setting(&conn, "vocabulary-review", &key)
-                .unwrap()
-                .unwrap()
-                .value,
-            review
-        );
+        assert_eq!(crate::vocab::list_review::load(&conn, "custom", &item.id).unwrap(), Some(review));
         assert!(merge(
             &conn,
             "list:missing",

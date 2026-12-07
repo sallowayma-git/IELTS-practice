@@ -3,6 +3,7 @@
 pub mod books;
 pub mod list_membership;
 pub mod core_lexicon;
+pub mod list_review;
 pub mod listening_spelling;
 pub mod progress;
 pub mod wordlist;
@@ -21,7 +22,6 @@ use uuid::Uuid;
 
 use crate::learning_events::{append_learning_event_if_enabled, event_key, NewLearningEvent};
 use crate::safety::with_delete_gate;
-use crate::settings::{get_setting, upsert_setting};
 use crate::sqlite::{DbError, DbResult};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -158,8 +158,8 @@ pub fn upsert_vocab(conn: &Connection, cmd: &UpsertVocabCommand) -> DbResult<Voc
             term = excluded.term,
             normalized_term = excluded.normalized_term,
             definition = CASE
-                WHEN excluded.definition IS NOT NULL THEN excluded.definition
-                WHEN definition = ?12 THEN NULL
+                WHEN definition IS NULL OR trim(definition) = '' OR definition = ?12
+                    THEN excluded.definition
                 ELSE definition END,
             phonetic = COALESCE(excluded.phonetic, phonetic),
             part_of_speech = COALESCE(excluded.part_of_speech, part_of_speech),
@@ -232,15 +232,7 @@ pub fn list_vocab(conn: &Connection, limit: u32, offset: u32) -> DbResult<Vec<Vo
 pub fn delete_vocab(conn: &Connection, id: &str) -> DbResult<bool> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let n = with_delete_gate(&tx, || {
-        let deleted = tx.execute("DELETE FROM vocabulary_items WHERE id = ?1", params![id])?;
-        if deleted > 0 {
-            tx.execute(
-                "DELETE FROM settings WHERE namespace = ?1
-                 AND CASE WHEN json_valid(key) THEN json_extract(key, '$[1]') = ?2 ELSE 0 END",
-                params![REVIEW_NAMESPACE, id],
-            )?;
-        }
-        Ok(deleted)
+        Ok(tx.execute("DELETE FROM vocabulary_items WHERE id = ?1", params![id])?)
     })?;
     tx.commit()?;
     Ok(n > 0)
@@ -403,21 +395,11 @@ fn replay_session_review(
     Ok(review)
 }
 
-const REVIEW_NAMESPACE: &str = "vocabulary-review";
-const REVIEW_RECEIPTS: &str = "vocabulary-review-receipts";
-
-fn scoped_review_key(list_id: Option<&str>, item_id: &str) -> DbResult<Option<String>> {
-    let Some(list_id) = list_id else { return Ok(None) };
-    if list_id.trim().is_empty() || list_id.len() > 512 {
+fn checked_list(list_id: Option<&str>) -> DbResult<Option<&str>> {
+    if list_id.is_some_and(|id| id.trim().is_empty() || id.len() > 512) {
         return Err(DbError::Validation("invalid vocabulary list ID".into()));
     }
-    Ok(Some(json!([list_id, item_id]).to_string()))
-}
-
-fn read_scoped_review(conn: &Connection, key: &str) -> DbResult<Option<ReviewState>> {
-    get_setting(conn, REVIEW_NAMESPACE, key)?
-        .map(|entry| serde_json::from_value(entry.value).map_err(|error| DbError::Validation(error.to_string())))
-        .transpose()
+    Ok(list_id)
 }
 
 #[derive(Debug, PartialEq)]
@@ -467,21 +449,20 @@ fn apply_vocab_review(
     let mut item = get_vocab(&tx, &cmd.item_id)?;
     let signature = request_id.map(|_| json!([cmd.item_id, list_id, cmd.grade, intra_grades]));
     if let Some((request_id, signature)) = request_id.zip(signature.as_ref()) {
-        if let Some(receipt) = get_setting(&tx, REVIEW_RECEIPTS, request_id)? {
-            if receipt.value.get("signature") != Some(signature) {
+        if let Some(receipt) = list_review::receipt(&tx, request_id)? {
+            if receipt.signature != *signature {
                 return Err(DbError::Validation("vocabulary review request ID already used".into()));
             }
-            item.review = serde_json::from_value(receipt.value["review"].clone())
-                .map_err(|error| DbError::Validation(error.to_string()))?;
+            item.review = receipt.review;
             tx.commit()?;
             return Ok(item);
         }
     }
-    let scope_key = scoped_review_key(list_id, &cmd.item_id)?;
-    let old = match scope_key.as_deref() {
-        Some(key) => {
-            let scoped = read_scoped_review(&tx, key)?;
-            item.review = scoped.or_else(|| if list_id == Some("default") { item.review.take() } else { None });
+    let scope = checked_list(list_id)?;
+    let old = match scope {
+        Some(list) => {
+            let scoped = list_review::load(&tx, list, &cmd.item_id)?;
+            item.review = scoped.or_else(|| if list == "default" { item.review.take() } else { None });
             match &item.review {
                 Some(review) => StoredReview {
                     state: Sm2State {
@@ -510,7 +491,8 @@ fn apply_vocab_review(
             .timestamp_millis()
             .max(previous_ms.map_or(i64::MIN, |v| v.saturating_add(1)))
     });
-    let source_id = format!("{}:{now_ms}", scope_key.as_deref().unwrap_or(&cmd.item_id));
+    let source_scope = scope.map_or_else(|| cmd.item_id.clone(), |list| json!([list, cmd.item_id]).to_string());
+    let source_id = format!("{source_scope}:{now_ms}");
     let key = event_key(
         LearningEventType::VocabularyReviewCompleted,
         Some(&source_id),
@@ -543,7 +525,7 @@ fn apply_vocab_review(
         (Some(_), Some(_)) => Some(local_next_review(now_ms, state.interval)?),
         (_, due) => due.map(ms_to_rfc3339).transpose()?,
     };
-    if let Some(key) = scope_key {
+    if let Some(list) = scope {
         let scoped = ReviewState {
             ease: state.ease_factor.unwrap_or(DEFAULT_EASE_FACTOR),
             initialized: state.ease_factor.is_some(),
@@ -556,8 +538,7 @@ fn apply_vocab_review(
             last_reviewed_at: Some(reviewed_at.clone()),
             lapses: state.lapses,
         };
-        let value = serde_json::to_value(&scoped).map_err(|error| DbError::Validation(error.to_string()))?;
-        upsert_setting(&tx, REVIEW_NAMESPACE, &key, &value)?;
+        list_review::save(&tx, list, &cmd.item_id, &scoped)?;
         item.review = Some(scoped);
     } else {
         tx.execute(
@@ -593,7 +574,7 @@ fn apply_vocab_review(
     };
     append_learning_event_if_enabled(&tx, event)?;
     if let Some((request_id, signature)) = request_id.zip(signature) {
-        upsert_setting(&tx, REVIEW_RECEIPTS, request_id, &json!({ "signature": signature, "review": item.review }))?;
+        list_review::save_receipt(&tx, request_id, &cmd.item_id, &signature, item.review.as_ref())?;
     }
     tx.commit()?;
     Ok(item)
@@ -754,6 +735,37 @@ mod tests {
     }
 
     #[test]
+    fn upsert_keeps_a_real_definition_but_fills_blank_or_placeholder_ones() {
+        let conn = db();
+        let save = |definition: Option<&str>| {
+            upsert_vocab(&conn, &UpsertVocabCommand {
+                id: Some("w".into()), term: "w".into(), definition: definition.map(Into::into),
+                phonetic: None, part_of_speech: None, example: None,
+                source_asset_id: None, source_attempt_id: None, tags: vec![],
+            }).unwrap().definition
+        };
+        assert_eq!(save(Some("mine")).as_deref(), Some("mine"));
+        assert_eq!(save(Some("dictionary")).as_deref(), Some("mine"));
+        conn.execute("UPDATE vocabulary_items SET definition=?1", [PLACEHOLDER_DEFINITION]).unwrap();
+        assert_eq!(save(Some("dictionary")).as_deref(), Some("dictionary"));
+        conn.execute("UPDATE vocabulary_items SET definition='  '", []).unwrap();
+        assert_eq!(save(Some("again")).as_deref(), Some("again"));
+    }
+
+    #[test]
+    fn deleting_a_word_removes_its_receipts_and_list_state() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let request = Uuid::new_v4().to_string();
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
+        review_vocab_session_once(&conn, &cmd, &[], Some("custom"), &request).unwrap();
+        assert!(list_review::receipt(&conn, &request).unwrap().is_some());
+        assert!(delete_vocab(&conn, "abandon").unwrap());
+        assert!(list_review::receipt(&conn, &request).unwrap().is_none());
+        assert!(list_review::list_all(&conn).unwrap().is_empty());
+    }
+
+    #[test]
     fn each_named_list_saves_independent_review_progress() {
         let conn = db();
         add_word(&conn, "abandon");
@@ -765,26 +777,25 @@ mod tests {
         let separate = review_vocab_at(&conn, &cmd, Some(&[]), Some("custom-1"), Some(NOW)).unwrap();
         assert_eq!(separate.review.unwrap().repetitions, 1);
 
-        let records = crate::settings::list_settings(&conn, Some(REVIEW_NAMESPACE)).unwrap();
-        assert_eq!(records.len(), 2);
+        assert_eq!(list_review::list_all(&conn).unwrap().len(), 2);
         assert_eq!(get_vocab(&conn, "abandon").unwrap().review.unwrap().repetitions, 0);
         assert!(delete_vocab(&conn, "abandon").unwrap());
-        assert!(crate::settings::list_settings(&conn, Some(REVIEW_NAMESPACE)).unwrap().is_empty());
+        assert!(list_review::list_all(&conn).unwrap().is_empty());
     }
 
     #[test]
     fn scoped_reviews_preserve_imported_legacy_box() {
         let conn = db();
         add_word(&conn, "abandon");
-        let key = scoped_review_key(Some("custom"), "abandon").unwrap().unwrap();
-        upsert_setting(
-            &conn, REVIEW_NAMESPACE, &key,
-            &json!({"ease": 2.5, "intervalDays": 1, "repetitions": 0, "lapses": 0, "box": 4}),
-        ).unwrap();
+        let legacy = ReviewState {
+            ease: 2.5, initialized: false, intra_cycles: 0, correct_count: 0, legacy_box: Some(4),
+            interval_days: 1.0, repetitions: 0, due_at: None, last_reviewed_at: None, lapses: 0,
+        };
+        list_review::save(&conn, "custom", "abandon", &legacy).unwrap();
         let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
         let item = review_vocab_session(&conn, &cmd, &[], Some("custom")).unwrap();
         assert_eq!(item.review.unwrap().legacy_box, Some(4));
-        assert_eq!(read_scoped_review(&conn, &key).unwrap().unwrap().legacy_box, Some(4));
+        assert_eq!(list_review::load(&conn, "custom", "abandon").unwrap().unwrap().legacy_box, Some(4));
     }
 
     #[test]

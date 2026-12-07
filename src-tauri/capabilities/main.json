@@ -231,6 +231,7 @@
     "allow-vocab-remove-list-items",
     "allow-vocab-initialize-core",
     "allow-vocab-restore-progress",
+    "allow-vocab-list-reviews",
     "allow-vocab-merge-wordlist",
     "allow-vocab-record-listening-spelling",
     "allow-vocab-book-units",

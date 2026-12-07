@@ -7,6 +7,9 @@ export const listBookWords = (bookId, unitId, limit, offset) =>
 
 export const initializeCoreVocabulary = () => invokeCommand('vocab_initialize_core')
 
+/** Every list's review state: `[{ listId, itemId, review }]`. */
+export const listVocabularyReviews = () => invokeCommand('vocab_list_reviews')
+
 export const restoreVocabularyProgress = progress => invokeCommand('vocab_restore_progress', { progress })
 export const mergeVocabularyWordList = (listId, entries) => invokeCommand('vocab_merge_wordlist', { listId, entries })
 
