@@ -297,13 +297,12 @@ fn feedback_is_credited_to_the_strategy_that_wrote_the_answer_with_the_passages_
     assert_eq!(rows.len(), 2, "{rows:?}");
     assert_eq!(rows[0]["strategy"], "example_first_v1");
     assert_eq!(rows[0]["label"], "先给例子");
-    assert_eq!((rows[0]["total"].clone(), rows[0]["articles"].clone()), (json!(5), json!(2)));
+    assert_eq!((rows[0]["total"].clone(), rows[0]["articles"].clone()), (json!(4), json!(2)));
     assert_eq!(rows[0]["assetIds"], json!(["P1", "P2"]));
     assert_eq!(
         rows[0]["signals"],
         json!([
             {"kind": "need_example", "label": "需要例子", "count": 2, "assetIds": ["P1", "P2"]},
-            {"kind": "helped", "label": "学习者说有帮助", "count": 1, "assetIds": ["P1"]},
             {"kind": "thumbs_up", "label": "有帮助", "count": 1, "assetIds": ["P1"]},
             {"kind": "too_long", "label": "太长", "count": 1, "assetIds": ["P1"]},
         ])
@@ -318,7 +317,7 @@ fn feedback_is_credited_to_the_strategy_that_wrote_the_answer_with_the_passages_
     let wanted = &facts["coach.strategy.example_first_v1.need_example"];
     assert_eq!((wanted.value.clone(), wanted.provenance.asset_ids.len()), (json!(2), 2));
     assert!(facts.contains_key("coach.strategy.concise_direct_v1.too_long"));
-    assert!(!facts.contains_key("coach.strategy.example_first_v1.too_long"), "only the three busiest signals become facts");
+    assert!(!facts.contains_key("coach.strategy.example_first_v1.helped"));
 }
 
 #[test]

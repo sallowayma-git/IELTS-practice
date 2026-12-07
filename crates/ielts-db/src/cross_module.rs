@@ -2,9 +2,7 @@
 //!
 //! Runs only inside the weekly report transaction and never calls a model.
 //! Rule A promotes a canonical key that is active in at least two activity
-//! scopes into one `global` memory. Rule B promotes vocabulary that is both
-//! repeatedly forgotten and tied to wrong reading answers. Both rules are
-//! idempotent, a full global scope skips a promotion instead of failing the
+//! scopes into one `global` memory. A full global scope skips a promotion instead of failing the
 //! weekly report, and a memory the user archived or forgot is never refreshed
 //! or recreated.
 
@@ -13,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ielts_domain::{is_safe_for_prompt, WeeklyMemoryChange, MAX_ACTIVE_MEMORY_PER_SCOPE};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::memory::{hash_text, normalize_label};
@@ -25,10 +23,6 @@ pub const CROSS_MODULE_CREATED_BY: &str = "weekly-cross-module";
 const CONSOLIDATED_CONTENT_BYTES: usize = 320;
 const CONSOLIDATED_CONFIDENCE: f64 = 0.7;
 
-const CHRONIC_VOCAB_MIN_LAPSES: u32 = 3;
-const CHRONIC_VOCAB_MAX_TERMS: usize = 5;
-const CHRONIC_VOCAB_KEY: &str = "language.vocabulary.chronic_reading_misses";
-const CHRONIC_VOCAB_LABEL: &str = "chronic reading vocabulary misses";
 
 /// Canonical keys promoted (`new`), and existing global rows whose content was
 /// refreshed. A key is reported once per pass. `changes` is the same work in
@@ -53,7 +47,6 @@ pub fn promote_cross_module_memories(
 ) -> DbResult<CrossModuleReport> {
     let mut report = CrossModuleReport::default();
     promote_cross_scope_memories(conn, user_id, now, &mut report)?;
-    promote_chronic_reading_vocabulary(conn, user_id, now, &mut report)?;
     Ok(report)
 }
 
@@ -108,8 +101,6 @@ fn promote_cross_scope_memories(
             &canonical_key,
             &normalize_label(&canonical_key),
             &candidate.content,
-            None,
-            false,
             Some(&candidate.source_ids),
             report,
         )?
@@ -184,106 +175,6 @@ fn cross_scope_candidate(memories: &[ActivityMemory]) -> Option<CrossScopeCandid
     })
 }
 
-struct ChronicReadingTerm {
-    term: String,
-    lapses: u32,
-    asset_id: String,
-}
-
-/// Rule B: vocabulary with repeated lapses whose source material also produced
-/// a wrong reading answer. The terms actually written (at most five) must span
-/// at least two distinct source assets.
-fn promote_chronic_reading_vocabulary(
-    conn: &Connection,
-    user_id: &str,
-    now: &str,
-    report: &mut CrossModuleReport,
-) -> DbResult<()> {
-    let mut statement = conn.prepare(
-        "SELECT v.term,v.source_asset_id,r.lapses
-         FROM vocabulary_items v
-         JOIN vocabulary_review_state r ON r.item_id=v.id
-         WHERE r.lapses >= ?1
-           AND v.source_asset_id IS NOT NULL
-           AND EXISTS (
-             SELECT 1 FROM learning_events e
-             WHERE e.user_id=?2
-               AND e.event_type='reading_question_outcome'
-               AND e.asset_id=v.source_asset_id
-               AND json_extract(e.payload_json,'$.isCorrect')=0
-               AND COALESCE(json_extract(e.payload_json,'$.answered'),1)=1
-           )
-         ORDER BY r.lapses DESC,v.normalized_term ASC,v.id ASC",
-    )?;
-    let terms = statement
-        .query_map(params![CHRONIC_VOCAB_MIN_LAPSES as i64, user_id], |row| {
-            Ok(ChronicReadingTerm {
-                term: row.get(0)?,
-                asset_id: row.get(1)?,
-                lapses: row.get::<_, i64>(2)? as u32,
-            })
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    let selected: Vec<&ChronicReadingTerm> = terms.iter().take(CHRONIC_VOCAB_MAX_TERMS).collect();
-    if selected.is_empty() {
-        return Ok(());
-    }
-    // The gate judges what is actually written, not the unbounded candidate
-    // list: after `take`, the five terms may all come from one asset even when
-    // some other asset also had a chronic miss. Truncating first is the fix —
-    // checking the full list and then truncating let one asset's terms claim the
-    // whole promotion while structured_json honestly recorded one asset.
-    let asset_count = selected
-        .iter()
-        .map(|term| term.asset_id.as_str())
-        .collect::<BTreeSet<_>>()
-        .len();
-    if asset_count < 2 {
-        return Ok(());
-    }
-    let listed = selected
-        .iter()
-        .map(|term| format!("{} ({} lapses)", term.term, term.lapses))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let content = format!(
-        "These words are repeatedly forgotten and caused wrong answers in reading: {listed}"
-    );
-    // Vocabulary terms are user data; the same prompt guard as every other
-    // memory write applies, and a refused term skips the promotion.
-    if !is_safe_for_prompt(&content) {
-        return Ok(());
-    }
-    let structured = json!({
-        "terms": selected
-            .iter()
-            .map(|term| json!({
-                "term": term.term,
-                "lapses": term.lapses,
-                "assetIds": [term.asset_id],
-            }))
-            .collect::<Vec<Value>>(),
-        "assetCount": asset_count,
-    })
-    .to_string();
-    // Rule B has no memory-item sources (vocabulary is not a memory), so it
-    // deliberately creates no supports_consolidation relations.
-    let _ = upsert_global_memory(
-        conn,
-        user_id,
-        now,
-        "language",
-        CHRONIC_VOCAB_KEY,
-        CHRONIC_VOCAB_LABEL,
-        &content,
-        Some(&structured),
-        true,
-        None,
-        report,
-    )?;
-    Ok(())
-}
-
 /// Insert the global memory, or refresh an existing active one. Returns the
 /// target id, or `None` when the user already archived/forgot this key or a new
 /// insert would exceed the scope cap.
@@ -296,14 +187,12 @@ fn upsert_global_memory(
     canonical_key: &str,
     normalized_label: &str,
     content: &str,
-    structured_json: Option<&str>,
-    sync_structured: bool,
     source_ids: Option<&[String]>,
     report: &mut CrossModuleReport,
 ) -> DbResult<Option<String>> {
     let existing = conn
         .query_row(
-            "SELECT id,content,structured_json,source_class FROM memory_items
+            "SELECT id,content,source_class FROM memory_items
              WHERE user_id=?1 AND scope='global' AND canonical_key=?2 AND status='active'
              ORDER BY id LIMIT 1",
             params![user_id, canonical_key],
@@ -311,38 +200,26 @@ fn upsert_global_memory(
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(2)?,
                 ))
             },
         )
         .optional()?;
-    if let Some((id, stored_content, stored_structured, source_class)) = existing {
+    if let Some((id, stored_content, source_class)) = existing {
         if source_class == "user_explicit" {
             return Ok(None);
         }
-        let structured_changed = sync_structured && stored_structured.as_deref() != structured_json;
-        if stored_content != content || structured_changed {
+        if stored_content != content {
             // Content changed: refresh it, confirm freshness, and bump the
             // version the same way REFINE/REINFORCE/archive do, so a stale
             // `expected_version` can never archive the row the pass just wrote.
-            if sync_structured {
-                conn.execute(
-                    "UPDATE memory_items
-                     SET content=?1,content_hash=?2,structured_json=?3,version=version+1,
-                         last_observed_at=?4,updated_at=?4
-                     WHERE id=?5 AND status='active'",
-                    params![content, hash_text(content), structured_json, now, id],
-                )?;
-            } else {
-                conn.execute(
-                    "UPDATE memory_items
-                     SET content=?1,content_hash=?2,version=version+1,
-                         last_observed_at=?3,updated_at=?3
-                     WHERE id=?4 AND status='active'",
-                    params![content, hash_text(content), now, id],
-                )?;
-            }
+            conn.execute(
+                "UPDATE memory_items
+                 SET content=?1,content_hash=?2,version=version+1,
+                     last_observed_at=?3,updated_at=?3
+                 WHERE id=?4 AND status='active'",
+                params![content, hash_text(content), now, id],
+            )?;
             report.updated.push(canonical_key.to_owned());
             report.changes.push(WeeklyMemoryChange {
                 action: "REFINE".into(),
@@ -382,11 +259,11 @@ fn upsert_global_memory(
     conn.execute(
         "INSERT INTO memory_items (
            id,user_id,namespace,scope,canonical_key,normalized_label,content,
-           structured_json,status,source_class,confidence,
+           status,source_class,confidence,
            improvement_state,first_observed_at,last_observed_at,version,created_by,
            content_hash,created_at,updated_at
-         ) VALUES (?1,?2,?3,'global',?4,?5,?6,?7,'active','consolidated',?8,
-                   'baseline',?9,?9,1,?10,?11,?9,?9)",
+         ) VALUES (?1,?2,?3,'global',?4,?5,?6,'active','consolidated',?7,
+                   'baseline',?8,?8,1,?9,?10,?8,?8)",
         params![
             id,
             user_id,
@@ -394,7 +271,6 @@ fn upsert_global_memory(
             canonical_key,
             normalized_label,
             content,
-            structured_json,
             CONSOLIDATED_CONFIDENCE,
             now,
             CROSS_MODULE_CREATED_BY,

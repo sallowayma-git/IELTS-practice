@@ -12,21 +12,7 @@ use crate::sqlite::{DbError, DbResult};
 
 const PROFILE_USER_ID: &str = "local";
 
-pub const PROFILE_MAX_TEACHING_NOTES: usize = 3;
-pub const PROFILE_MAX_DIMENSIONS: usize = 4;
-
-/// Negative feedback kinds that become a standing teaching instruction, keyed
-/// by their wire spelling. Verdicts and style corrections are not instructions.
-static TEACHING_NOTE_MAP: [(&str, &str); 8] = [
-    ("too_long", "Keep every answer under 120 words."),
-    ("too_short", "Give the complete reasoning, not just the final answer."),
-    ("too_abstract", "Start with one concrete passage example, then state the rule."),
-    ("need_example", "Include one concrete example from the passage."),
-    ("need_step_by_step", "Walk through the reasoning in numbered steps."),
-    ("incorrect", "Re-check the official answer before explaining; never contradict it."),
-    ("not_relevant", "Answer the exact question asked and omit unrelated context."),
-    ("reask_same_question", "When the learner re-asks, explain differently instead of repeating."),
-];
+pub const PROFILE_MAX_DIMENSIONS: usize = 5;
 
 /// Per-list caps, then one total cap over the serialized snapshot.
 pub const PROFILE_MAX_PREFERENCES: usize = 5;
@@ -58,8 +44,6 @@ pub struct LearnerProfileSnapshot {
     /// this field existed, and from the bytes of any profile that has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recent_signals: Vec<ProfileStatement>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub teaching_notes: Vec<String>,
     /// Host-measured behaviour facts, ids `dim:<key>`. Absent from every profile
     /// frozen before this field existed, and when there is too little evidence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -93,7 +77,6 @@ impl LearnerProfileSnapshot {
             && self.memories.is_empty()
             && self.weak_skills.is_empty()
             && self.recent_signals.is_empty()
-            && self.teaching_notes.is_empty()
             && self.dimensions.is_empty()
     }
 
@@ -203,7 +186,7 @@ mod tests {
 
     #[test]
     fn profile_json_without_soul_still_deserializes() {
-        let old = r#"{"preferences":[{"id":"preference:global:tone","statement":"tone: brief"}],"memories":[],"weakSkills":[]}"#;
+        let old = r#"{"preferences":[{"id":"preference:global:tone","statement":"tone: brief"}],"memories":[],"weakSkills":[],"teachingNotes":["legacy"]}"#;
         let snapshot: LearnerProfileSnapshot = serde_json::from_str(old).unwrap();
         assert!(snapshot.recent_signals.is_empty());
         assert_eq!(snapshot.preferences.len(), 1);
@@ -215,38 +198,6 @@ mod tests {
         assert_eq!(serde_json::to_string(&LearnerProfileSnapshot::default()).unwrap(), "{}");
     }
 }
-
-pub(crate) fn teaching_note_lines(conn: &Connection) -> DbResult<Vec<String>> {
-    let cutoff = (chrono::Utc::now() - chrono::Duration::days(30)).to_rfc3339();
-    let mut statement = conn.prepare(
-        "SELECT kind, COUNT(*) FROM (
-           SELECT feedback_kind AS kind FROM coach_feedback
-            WHERE user_id=?1 AND created_at>=?2
-           UNION ALL
-           SELECT 'reask_same_question' AS kind FROM coach_reask_links
-            WHERE created_at>=?2
-         )
-         GROUP BY kind
-         ORDER BY COUNT(*) DESC, kind ASC",
-    )?;
-    let rows = statement.query_map(params![PROFILE_USER_ID, cutoff], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-    })?;
-    let mut out = Vec::new();
-    for row in rows {
-        let (kind, _count) = row?;
-        let Some((_, instruction)) = TEACHING_NOTE_MAP.iter().find(|(mapped, _)| *mapped == kind)
-        else {
-            continue;
-        };
-        out.push((*instruction).to_owned());
-        if out.len() == PROFILE_MAX_TEACHING_NOTES {
-            break;
-        }
-    }
-    Ok(out)
-}
-
 
 pub fn select_learner_profile(conn: &Connection) -> DbResult<LearnerProfileSnapshot> {
     select_learner_profile_for_scene(conn, &CoachScene { activity: Activity::Reading })

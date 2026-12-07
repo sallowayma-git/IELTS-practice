@@ -372,7 +372,8 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
             "the learner messages the coach was answering, citable",
             "namespace strategy",
             "at least two DIFFERENT assets",
-            "one remark is not a trait",
+            "signal is a coach observation and cannot support a memory",
+            "pack.learnerDimensions contains measured learning behaviour",
             "feedback-only coach lines",
         ):
             self.assertIn(needed, system)
@@ -408,7 +409,7 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
             "appeared once and was not asked to be remembered yields NO mutation at all",
             "prefer no mutation to an uncertain claim",
             "must cite at least one qualifying signal's ids, or it is dropped",
-            "strategy_outcome signal with distinctAssets at least 2",
+            "signal is a coach observation and cannot support a memory",
         ):
             self.assertIn(needed, system)
 

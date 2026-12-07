@@ -302,130 +302,19 @@ fn feedback_on_new_message(conn: &Connection, thread: &str, kind: CoachFeedbackK
 }
 
 #[test]
-fn without_negative_feedback_there_are_no_teaching_notes() {
+fn feedback_dimension_is_evidence_gated_and_frozen() {
     let (_dir, conn) = open();
     let thread = thread(&conn, "coach-t1");
-    assistant_message(&conn, &thread);
-    assert!(select_learner_profile_for_scene(&conn, &reading()).unwrap().teaching_notes.is_empty());
-}
-
-#[test]
-fn teaching_notes_are_the_most_frequent_negative_feedback_first() {
-    let (_dir, conn) = open();
-    let thread = thread(&conn, "coach-t1");
-    for kind in [CoachFeedbackKind::TooLong, CoachFeedbackKind::TooLong, CoachFeedbackKind::NeedExample] {
+    for kind in [CoachFeedbackKind::TooLong, CoachFeedbackKind::TooLong] {
         feedback_on_new_message(&conn, &thread, kind);
     }
-    assert_eq!(
-        select_learner_profile_for_scene(&conn, &reading()).unwrap().teaching_notes,
-        vec![
-            "Keep every answer under 120 words.",
-            "Include one concrete example from the passage.",
-        ]
-    );
-}
-
-#[test]
-fn feedback_older_than_thirty_days_is_ignored() {
-    let (_dir, conn) = open();
-    let thread = thread(&conn, "coach-t1");
-    let message = assistant_message(&conn, &thread);
-    let old = (chrono::Utc::now() - chrono::Duration::days(40)).to_rfc3339();
-    conn.execute(
-        "INSERT INTO coach_feedback (id,user_id,coach_message_id,feedback_kind,payload_json,created_at)
-         VALUES ('cfb-old','local',?1,'too_long',NULL,?2)",
-        params![message, old],
-    )
-    .unwrap();
-    assert!(select_learner_profile_for_scene(&conn, &reading()).unwrap().teaching_notes.is_empty());
-}
-
-#[test]
-fn unmapped_feedback_kinds_never_become_teaching_notes() {
-    let (_dir, conn) = open();
-    let thread = thread(&conn, "coach-t1");
-    for kind in [CoachFeedbackKind::ThumbsUp, CoachFeedbackKind::ThumbsDown, CoachFeedbackKind::StyleCorrection] {
-        feedback_on_new_message(&conn, &thread, kind);
-    }
-    assert!(select_learner_profile_for_scene(&conn, &reading()).unwrap().teaching_notes.is_empty());
-}
-
-#[test]
-fn reask_links_become_reask_same_question_teaching_notes() {
-    let (_dir, conn) = open();
-    let thread = thread(&conn, "coach-t1");
-    let parent = assistant_message(&conn, &thread);
-    let user = append_coach_message(
-        &conn,
-        &AppendCoachMessageCommand {
-            thread_id: thread.clone(),
-            role: "user".into(),
-            content: "没太懂，换个讲法。".into(),
-            structured_payload: None,
-            status: "completed".into(),
-        },
-    )
-    .unwrap()
-    .id;
-    // The re-ask path writes coach_reask_links, never coach_feedback.
-    conn.execute(
-        "INSERT INTO coach_reask_links (
-           parent_assistant_message_id,new_user_message_id,feedback_kind,created_at
-         ) VALUES (?1,?2,'reask_same_question',?3)",
-        params![parent, user, chrono::Utc::now().to_rfc3339()],
-    )
-    .unwrap();
-
-    assert_eq!(
-        select_learner_profile_for_scene(&conn, &reading()).unwrap().teaching_notes,
-        vec!["When the learner re-asks, explain differently instead of repeating."]
-    );
-}
-
-#[test]
-fn at_most_three_teaching_notes_in_count_then_kind_order() {
-    let (_dir, conn) = open();
-    let thread = thread(&conn, "coach-t1");
-    for kind in [
-        CoachFeedbackKind::TooLong,
-        CoachFeedbackKind::TooShort,
-        CoachFeedbackKind::NeedExample,
-        CoachFeedbackKind::NeedStepByStep,
-        CoachFeedbackKind::Incorrect,
-    ] {
-        feedback_on_new_message(&conn, &thread, kind);
-    }
-    let notes = select_learner_profile_for_scene(&conn, &reading()).unwrap().teaching_notes;
-    // Every count is one, so the wire kind breaks the tie alphabetically:
-    // incorrect < need_example < need_step_by_step.
-    assert_eq!(
-        notes,
-        vec![
-            "Re-check the official answer before explaining; never contradict it.",
-            "Include one concrete example from the passage.",
-            "Walk through the reasoning in numbered steps.",
-        ]
-    );
-    assert_eq!(notes.len(), PROFILE_MAX_TEACHING_NOTES);
-}
-
-#[test]
-fn the_frozen_thread_profile_carries_the_teaching_notes() {
-    let (_dir, conn) = open();
-    let thread = thread(&conn, "coach-t1");
-    feedback_on_new_message(&conn, &thread, CoachFeedbackKind::TooLong);
+    assert!(select_learner_profile_for_scene(&conn, &reading()).unwrap().dimensions.is_empty());
+    feedback_on_new_message(&conn, &thread, CoachFeedbackKind::ThumbsUp);
     let frozen = freeze_coach_learner_profile_for_activity(&conn, &thread, Activity::Reading).unwrap();
-    assert_eq!(frozen.teaching_notes, vec!["Keep every answer under 120 words."]);
-    let raw: String = conn
-        .query_row(
-            "SELECT learner_profile_json FROM coach_threads WHERE id=?1",
-            [&thread],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert!(raw.contains("teachingNotes"));
-    let stored: LearnerProfileSnapshot = serde_json::from_str(&raw).unwrap();
-    assert_eq!(stored, frozen);
+    assert_eq!(frozen.dimensions[0].id, "dim:coach.feedback_pattern");
+    assert_eq!(frozen.dimensions[0].statement, "Coach feedback: 67% of rated answers were marked too long.");
+    feedback_on_new_message(&conn, &thread, CoachFeedbackKind::ThumbsUp);
+    assert_eq!(freeze_coach_learner_profile_for_activity(&conn, &thread, Activity::Reading).unwrap(), frozen);
 }
 
 #[test]

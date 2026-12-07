@@ -317,7 +317,7 @@ fn a_strategy_outcome_merges_by_strategy_and_result_not_by_skill() {
     assert_eq!(
         shape,
         vec![
-            (Some("example_first_v1"), Some("helped"), 2, 2, true),
+            (Some("example_first_v1"), Some("helped"), 2, 2, false),
             (Some("step_by_step_v1"), Some("not_helped"), 1, 1, false),
         ]
     );

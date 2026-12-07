@@ -149,7 +149,7 @@ fn is_injected(conn: &Connection, activity: Activity, key: &str) -> bool {
 
 #[test]
 fn the_catalog_is_small_and_unique() {
-    assert_eq!(DIMENSION_CATALOG.len(), 6);
+    assert_eq!(DIMENSION_CATALOG.len(), 9);
     assert!(DIMENSION_CATALOG.len() <= DIMENSION_CATALOG_MAX);
     let mut keys: Vec<&str> = DIMENSION_CATALOG.iter().map(|d| d.key).collect();
     keys.sort();
@@ -333,7 +333,7 @@ fn writing_criteria_names_the_lowest_average_and_skips_degraded() {
     let weakest = find(&conn, "writing.weakest_criterion").unwrap();
     assert_eq!(weakest.n, 4);
     assert!((weakest.value - 1.0).abs() < 1e-9);
-    assert_eq!(weakest.statement, "Writing criteria: Lexical Resource averages 1.0 band below the other three.");
+    assert_eq!(weakest.statement, "Recent writing evaluations: Lexical Resource averages 1.0 band below the other three.");
     assert_eq!(weakest.salience, 1.0);
 }
 
@@ -385,17 +385,18 @@ fn word(conn: &Connection, index: usize) -> String {
 fn review_scoped(conn: &Connection, item: &str, list: &str, due_days_ago: Option<i64>) {
     review_vocab_session(conn, &ReviewVocabCommand { item_id: item.into(), grade: 3 }, &[], Some(list)).unwrap();
     let due = due_days_ago.map(days_ago);
+    let reviewed = days_ago(1);
     let sql = if due.is_some() {
-        "UPDATE settings SET value_json = json_set(value_json,'$.dueAt',?1) WHERE namespace='vocabulary-review' AND json_extract(key,'$[0]')=?2 AND json_extract(key,'$[1]')=?3"
+        "UPDATE settings SET value_json = json_set(value_json,'$.dueAt',?1,'$.lastReviewedAt',?4) WHERE namespace='vocabulary-review' AND json_extract(key,'$[0]')=?2 AND json_extract(key,'$[1]')=?3"
     } else {
-        "UPDATE settings SET value_json = json_remove(value_json,'$.dueAt') WHERE ?1 IS NULL AND namespace='vocabulary-review' AND json_extract(key,'$[0]')=?2 AND json_extract(key,'$[1]')=?3"
+        "UPDATE settings SET value_json = json_set(json_remove(value_json,'$.dueAt'),'$.lastReviewedAt',?4) WHERE ?1 IS NULL AND namespace='vocabulary-review' AND json_extract(key,'$[0]')=?2 AND json_extract(key,'$[1]')=?3"
     };
-    conn.execute(sql, params![due, list, item]).unwrap();
+    conn.execute(sql, params![due, list, item, reviewed]).unwrap();
 }
 
 fn review_unscoped(conn: &Connection, item: &str, due_days_ago: i64) {
     review_vocab(conn, &ReviewVocabCommand { item_id: item.into(), grade: 2 }).unwrap();
-    conn.execute("UPDATE vocabulary_review_state SET due_at=?1 WHERE item_id=?2", params![days_ago(due_days_ago), item]).unwrap();
+    conn.execute("UPDATE vocabulary_review_state SET due_at=?1,last_reviewed_at=?3 WHERE item_id=?2", params![days_ago(due_days_ago), item, days_ago(2)]).unwrap();
 }
 
 #[test]
@@ -546,7 +547,7 @@ fn salient_dimensions_are_ranked_by_salience_then_key() {
 fn dimensions_are_capped_at_the_maximum_most_salient_first() {
     let (_dir, conn) = open();
     seed_busy_learner(&conn);
-    assert_eq!(PROFILE_MAX_DIMENSIONS, 4);
+    assert_eq!(PROFILE_MAX_DIMENSIONS, 5);
     let few = salient_dimensions_for_activity(&conn, Activity::Reading, now(), 2).unwrap();
     let ids: Vec<&str> = few.iter().map(|d| d.id.as_str()).collect();
     assert_eq!(ids, ["dim:reading.answer_change_share", "dim:reading.pace"]);

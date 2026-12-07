@@ -488,7 +488,7 @@ def _line_ids(lines: list[Any]) -> list[str]:
 
 def _earns_promotion(signal: dict[str, Any]) -> bool:
     """The host's promotion rule for one coach signal (see ``PROMOTE_MIN_*``)."""
-    if signal.get("kind") == "preference":
+    if signal.get("kind") != "difficulty":
         return False
     remembered = signal.get("remember") is True and signal.get("horizon") == "durable"
     repeats, assets = signal.get("repeatCount"), signal.get("distinctAssets")
@@ -834,6 +834,8 @@ def _build_system_prompt(pack: _Pack) -> str:
         "learner confirmed themselves (source user_explicit): they carry no memoryId and are final. Never "
         "rewrite, supersede, archive, repeat or contradict them; you may only ADD a broader inferred memory that "
         "complements them. Prefer no mutation to an uncertain claim. "
+        "pack.learnerDimensions contains measured learning behaviour. Use it to plan next week's focus. "
+        "Never turn a dimension into a memory or repeat its numbers in the report. "
         "pack.signals is the digest of the coach's own teaching notes of the window, one entry per thing the "
         "coach noticed, already de-duplicated: kind preference (a wish about how to be taught), difficulty "
         "(a difficulty that keeps coming back, with the skill) or strategy_outcome (how one teaching strategy "
@@ -849,8 +851,8 @@ def _build_system_prompt(pack: _Pack) -> str:
         "remembered yields NO mutation at all, and neither does one repeated on a single passage: prefer no "
         "mutation to an uncertain claim. The host holds you to this: a mutation built on signals must cite at "
         "least one qualifying signal's ids, or it is dropped. A strategy memory (namespace strategy) needs the "
-        "same strategy to show the same outcome on at least two DIFFERENT assets, which means a strategy_outcome "
-        "signal with distinctAssets at least 2; one remark is not a trait. When what a signal describes may pass "
+        "learner to provide consistent direct feedback on at least two DIFFERENT assets. A strategy_outcome "
+        "signal is a coach observation and cannot support a memory. When what a signal describes may pass "
         "(a difficulty), ADD it with horizon recent. Coach lines (kind coach) carry only feedback facts and "
         "re-asks; feedback-only coach lines (too_long, need_example, re-asks) are interaction facts, never "
         "preferences by themselves. Keep the signal ids in evidenceObservationIds when you act on a signal. "

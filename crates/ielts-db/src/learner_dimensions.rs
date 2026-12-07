@@ -19,6 +19,7 @@ use ielts_domain::{answer_value_is_given, is_safe_for_prompt, Activity};
 
 use crate::coach::ProfileStatement;
 use crate::local_day::local_day_of;
+use crate::practice_facts::practice_times;
 use crate::sqlite::DbResult;
 
 const WINDOW_DAYS: i64 = 30;
@@ -66,6 +67,9 @@ pub const DIMENSION_CATALOG: &[DimensionSpec] = &[
     DimensionSpec { key: "writing.weakest_criterion", activity: Some(Activity::Writing), reference: 0.0, scale: 1.0, min_n: 3, measure: writing_weakest_criterion },
     DimensionSpec { key: "vocabulary.overdue_share", activity: Some(Activity::Vocabulary), reference: 0.0, scale: 0.4, min_n: 20, measure: vocabulary_overdue_share },
     DimensionSpec { key: "practice.active_days_14d", activity: None, reference: 14.0, scale: 14.0, min_n: 14, measure: practice_active_days },
+    DimensionSpec { key: "coach.feedback_pattern", activity: None, reference: 0.0, scale: 0.5, min_n: 3, measure: coach_feedback_pattern },
+    DimensionSpec { key: "reading.redo_fix_share", activity: Some(Activity::Reading), reference: 0.0, scale: 0.6, min_n: 5, measure: reading_redo_share },
+    DimensionSpec { key: "vocabulary.chronic_misses", activity: Some(Activity::Vocabulary), reference: 0.0, scale: 0.3, min_n: 20, measure: chronic_vocabulary_misses },
 ];
 
 /// Every catalog dimension with enough evidence, by key. No salience filter.
@@ -279,7 +283,7 @@ fn writing_weakest_criterion(conn: &Connection, now: DateTime<Utc>) -> DbResult<
     let means: Vec<f64> = (0..4).map(|i| rows.iter().map(|r| r[i]).sum::<f64>() / rows.len() as f64).collect();
     let lowest = (1..4).fold(0, |best, i| if means[i] < means[best] { i } else { best });
     let gap = (means.iter().sum::<f64>() - means[lowest]) / 3.0 - means[lowest];
-    let text = format!("Writing criteria: {} averages {gap:.1} band below the other three.", CRITERIA[lowest]);
+    let text = format!("Recent writing evaluations: {} averages {gap:.1} band below the other three.", CRITERIA[lowest]);
     Ok(measured(gap, rows.len(), text))
 }
 
@@ -320,7 +324,7 @@ fn review_dates(conn: &Connection) -> DbResult<HashMap<String, ReviewDates>> {
 
 fn vocabulary_overdue_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
     let due: Vec<DateTime<Utc>> =
-        review_dates(conn)?.into_values().filter(|(reviewed, _)| reviewed.is_some()).filter_map(|(_, due)| due).collect();
+        review_dates(conn)?.into_values().filter(|(reviewed, _)| reviewed.is_some_and(|at| at <= now)).filter_map(|(_, due)| due).collect();
     if due.is_empty() {
         return Ok(None);
     }
@@ -330,21 +334,6 @@ fn vocabulary_overdue_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<O
 }
 
 // ---- practice cadence ------------------------------------------------------
-
-/// Timestamps of practice, oldest first, within `[from, to]`; `limit` caps them.
-fn practice_times(conn: &Connection, from: &str, to: &str, limit: i64) -> DbResult<Vec<DateTime<Utc>>> {
-    let sql = format!(
-        "SELECT at FROM (
-           SELECT completed_at AS at FROM attempts WHERE {COMPLETED} AND {IN_WINDOW}
-           UNION ALL
-           SELECT occurred_at FROM learning_events
-            WHERE user_id = 'local' AND event_type = 'vocabulary_review_completed'
-              AND julianday(occurred_at) BETWEEN julianday(?1) AND julianday(?2))
-         ORDER BY julianday(at) LIMIT ?3"
-    );
-    let rows = collect(conn, &sql, params![from, to, limit], |row| text(row, 0))?;
-    Ok(rows.into_iter().flatten().filter_map(|at| parse_instant(&at)).collect())
-}
 
 /// Active local days among the last 14. `n` is the days since the first
 /// practice, so a newcomer has no cadence while a learner who stopped reports
@@ -363,4 +352,99 @@ fn practice_active_days(conn: &Connection, now: DateTime<Utc>) -> DbResult<Optio
         .count();
     let history_days = (now - first).num_days().max(0) as usize;
     Ok(measured(days as f64, history_days, format!("Practice: active on {days} of the last {CADENCE_DAYS} days.")))
+}
+
+fn coach_feedback_pattern(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let (from, to) = window(now, WINDOW_DAYS);
+    let result = conn.query_row(
+        "WITH ratings AS (
+            SELECT coach_message_id AS message, feedback_kind AS kind FROM coach_feedback
+            WHERE user_id='local' AND julianday(created_at) BETWEEN julianday(?1) AND julianday(?2)
+            UNION
+            SELECT parent_assistant_message_id, feedback_kind FROM coach_reask_links
+            WHERE julianday(created_at) BETWEEN julianday(?1) AND julianday(?2)
+         )
+         SELECT kind, COUNT(*), (SELECT COUNT(DISTINCT message) FROM ratings)
+         FROM ratings GROUP BY kind HAVING kind NOT IN ('thumbs_up','thumbs_down','style_correction')
+         ORDER BY COUNT(*) DESC, kind LIMIT 1",
+        params![from, to],
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?, row.get::<_, u32>(2)?)),
+    );
+    let Some((kind, count, rated)) = rusqlite::OptionalExtension::optional(result)? else { return Ok(None) };
+    let description = match kind.as_str() {
+        "too_long" => "were marked too long",
+        "too_short" => "were marked too short",
+        "too_abstract" => "were marked too abstract",
+        "need_example" => "received a request for an example",
+        "need_step_by_step" => "received a request for step-by-step reasoning",
+        "incorrect" => "were marked incorrect",
+        "not_relevant" => "were marked irrelevant",
+        "reask_same_question" => "were followed by a repeat question",
+        _ => return Ok(None),
+    };
+    let share = f64::from(count) / f64::from(rated);
+    Ok(measured(share, rated as usize, format!(
+        "Coach feedback: {}% of rated answers {description}.", percent(share)
+    )))
+}
+
+fn reading_redo_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let (from, to) = window(now, WINDOW_DAYS);
+    let (still_wrong, total): (u32, u32) = conn.query_row(
+        "SELECT COUNT(CASE WHEN observation_type='reading.repeat.still_wrong' THEN 1 END), COUNT(*)
+         FROM learner_observations
+         WHERE user_id='local' AND observation_type IN ('reading.repeat.still_wrong','reading.repeat.corrected')
+         AND julianday(observed_at) BETWEEN julianday(?1) AND julianday(?2)",
+        params![from, to],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if total == 0 {
+        return Ok(None);
+    }
+    let share = f64::from(still_wrong) / f64::from(total);
+    Ok(measured(share, total as usize, format!(
+        "Reading redo: {}% of previously missed questions were still wrong on redo.", percent(share)
+    )))
+}
+
+fn chronic_vocabulary_misses(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let rows = collect(
+        conn,
+        "WITH reviewed AS (
+           SELECT item_id FROM vocabulary_review_state
+            WHERE julianday(last_reviewed_at) <= julianday(?1)
+           UNION
+           SELECT json_extract(key,'$[1]') FROM settings
+            WHERE namespace='vocabulary-review' AND json_valid(key) AND json_valid(value_json)
+              AND julianday(json_extract(value_json,'$.lastReviewedAt')) <= julianday(?1)
+         )
+         SELECT v.term, v.source_asset_id, r.lapses>=3
+            AND julianday(r.last_reviewed_at) <= julianday(?1) AND EXISTS (
+              SELECT 1 FROM learning_events e
+               WHERE e.user_id='local' AND e.event_type='reading_question_outcome'
+                 AND e.asset_id=v.source_asset_id
+                 AND json_extract(e.payload_json,'$.isCorrect')=0
+                 AND COALESCE(json_extract(e.payload_json,'$.answered'),1)=1
+                 AND julianday(e.occurred_at) <= julianday(?1)
+            ) AS chronic
+           FROM reviewed JOIN vocabulary_items v ON v.id=reviewed.item_id
+           LEFT JOIN vocabulary_review_state r ON r.item_id=v.id
+          ORDER BY r.lapses DESC, v.normalized_term, v.id",
+        [now.to_rfc3339()],
+        |row| Ok((row.get::<_, String>(0)?, text(row, 1)?, row.get::<_, Option<bool>>(2)?.unwrap_or(false))),
+    )?;
+    let matches: Vec<_> = rows.iter().filter(|(_, _, chronic)| *chronic).collect();
+    let assets: HashSet<_> = matches.iter().take(5).filter_map(|(_, asset, _)| asset.as_deref()).collect();
+    if assets.len() < 2 {
+        return Ok(None);
+    }
+    let share = matches.len() as f64 / rows.len() as f64;
+    let examples = matches.iter().map(|(term, _, _)| term.as_str())
+        .filter(|term| term.chars().count() <= 40 && is_safe_for_prompt(term))
+        .take(3).collect::<Vec<_>>().join(", ");
+    let mut statement = format!("Vocabulary: {}% of reviewed words had repeated lapses and came from passages with reading errors.", percent(share));
+    if !examples.is_empty() {
+        statement.push_str(&format!(" Examples: {examples}."));
+    }
+    Ok(measured(share, rows.len(), statement))
 }

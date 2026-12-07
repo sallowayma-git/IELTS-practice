@@ -1,0 +1,20 @@
+active_days 5
+coach [CoachFact { attempt_id: "a1", asset_id: "P1", day: 2026-10-04, feedback: {"need_example": 1, "too_long": 1}, reasks: 1, asks: 2, notes: [NoteFact { verdict: Difficulty, strategy: None }] }, CoachFact { attempt_id: "a3", asset_id: "P2", day: 2026-10-05, feedback: {}, reasks: 0, asks: 1, notes: [NoteFact { verdict: Difficulty, strategy: None }] }, CoachFact { attempt_id: "old", asset_id: "P2", day: 2026-10-06, feedback: {}, reasks: 0, asks: 1, notes: [] }]
+coach_questions []
+coach_redos [RedoQuestion { asset_id: "P1", question_id: "q1", fixed: true, explained: false }, RedoQuestion { asset_id: "P1", question_id: "q3", fixed: false, explained: false }, RedoQuestion { asset_id: "P2", question_id: "q2", fixed: true, explained: false }, RedoQuestion { asset_id: "P2", question_id: "q3", fixed: false, explained: false }]
+coach_strategies []
+days [2026-10-03, 2026-10-04, 2026-10-05, 2026-10-06, 2026-10-07, 2026-10-08, 2026-10-09, 2026-10-10]
+miss <reading.question.outcome|a1|q1|incorrect|> a1 P1 Passage P1 q1 q14 tfng 2026-10-04
+miss <reading.question.outcome|a1|q3|incorrect|> a1 P1 Passage P1 q3 q16 matching 2026-10-04
+miss <reading.question.outcome|a2|q2|incorrect|> a2 P1 Passage P1 q2 q15 tfng 2026-10-07
+miss <reading.question.outcome|a2|q3|incorrect|> a2 P1 Passage P1 q3 q16 matching 2026-10-07
+miss <reading.question.outcome|a3|q3|incorrect|> a3 P2 Passage P2 q3 q16 matching 2026-10-05
+reading <reading.attempt.score|a1|||> a1 P1 Passage P1 2026-10-04 total=3 correct=1 wrong=2 dur=600000 ord=1
+reading <reading.attempt.score|a2|||> a2 P1 Passage P1 2026-10-07 total=3 correct=1 wrong=2 dur=600000 ord=2
+reading <reading.attempt.score|a3|||> a3 P2 Passage P2 2026-10-05 total=3 correct=1 wrong=1 dur=600000 ord=2
+reading <reading.attempt.score|a4|||> a4 P3 Passage P3 2026-10-07 total=3 correct=3 wrong=0 dur=600000 ord=1
+redo a2 P1 Passage P1 2026-10-07 fixed=["q14"] still=["q16"] newly=["q15"]
+redo a3 P2 Passage P2 2026-10-05 fixed=["q15"] still=["q16"] newly=[]
+type_totals {"matching": (1, 3), "tfng": (5, 2)}
+writing <writing.evaluation.overall_band|w1||overall|> w1 None task2 6 [("grammar", 5.5), ("coherence", 6.0), ("lexical", 6.0), ("taskResponse", 6.5)] 2026-10-06
+writing <writing.evaluation.overall_band|w2||overall|> w2 None task2 6.5 [("grammar", 6.0), ("lexical", 6.0), ("coherence", 6.5), ("taskResponse", 7.0)] 2026-10-08

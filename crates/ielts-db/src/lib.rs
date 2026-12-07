@@ -31,6 +31,7 @@ pub mod memory_forgetting;
 pub mod memory_provenance;
 pub mod learner;
 pub mod learner_dimensions;
+mod practice_facts;
 pub mod llm_usage;
 pub mod migrate;
 pub mod modes;

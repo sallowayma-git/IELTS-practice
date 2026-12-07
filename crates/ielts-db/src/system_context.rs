@@ -142,10 +142,9 @@ fn build_coach_system_context_for_activity_at(conn: &Connection, user_id: &str, 
     let weak_skills = weak_skill_rows(conn, user_id, scope.trim_start_matches("activity:"))?;
     let recent_signals = recent_signals_for_activity(conn, now, scope.trim_start_matches("activity:"))?;
     let recent_signals = keep_new(recent_signals, |entry| entry.statement.as_str(), &seen);
-    let teaching_notes = keep_new(crate::coach::teaching_note_lines(conn)?, |note| note.as_str(), &seen);
     let measured = salient_dimensions_for_activity(conn, activity, now, PROFILE_MAX_DIMENSIONS)?;
     let dimensions = keep_new(measured, |entry| entry.statement.as_str(), &seen);
-    let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, teaching_notes, dimensions };
+    let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, dimensions };
     Ok(fit(profile, PROFILE_TOKEN_BUDGET))
 }
 
@@ -155,14 +154,13 @@ fn tokens(profile: &LearnerProfileSnapshot) -> u32 {
 
 /// Deterministic shrink to the budget, by authority: what the system guessed
 /// goes before what the learner said. Recent signals first (the least certain
-/// entries), then teaching notes, inferred memories, host-measured dimensions
+/// entries), then inferred memories, host-measured dimensions
 /// (facts, but not the learner's words), weak skills, and the learner's own
 /// preferences last, with their Soul settings at the very head.
 /// Within each list, the lowest-priority tail goes first.
 fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapshot {
     while tokens(&profile) > budget {
         if profile.recent_signals.pop().is_none()
-            && profile.teaching_notes.pop().is_none()
             && profile.memories.pop().is_none()
             && profile.dimensions.pop().is_none()
             && profile.weak_skills.pop().is_none()
