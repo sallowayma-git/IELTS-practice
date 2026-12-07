@@ -12,6 +12,9 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     let lastSnapshot = null
     let lastPersistedSignature = ''
     let saveGeneration = 0
+    // Autosave stays off until the stored draft has been read successfully once.
+    // A pending or failed load must never let an empty editor overwrite it.
+    let hydrated = false
 
     function normalizeDraft(raw = {}) {
         const rawTopicId = raw.topic_id ?? raw.topicId
@@ -87,13 +90,14 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         const generation = saveGeneration
         saveTimeout = setTimeout(() => {
             saveTimeout = null
-            if (generation !== saveGeneration) return
+            if (generation !== saveGeneration || !hydrated) return
             void saveDraft(lastSnapshot).catch((error) => console.error('[Draft] SQLite save failed:', error))
         }, delay)
     }
 
     async function loadDraft() {
         const { draft } = await getDraft(attemptId)
+        hydrated = true
         if (!draft) return null
         let metadata = {}
         try {
@@ -140,7 +144,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     }
 
     onBeforeUnmount(() => {
-        if (lastSnapshot && signature(lastSnapshot) !== lastPersistedSignature) {
+        if (hydrated && lastSnapshot && signature(lastSnapshot) !== lastPersistedSignature) {
             void saveDraft(lastSnapshot).catch((error) => console.error('[Draft] final SQLite save failed:', error))
         }
         stopAutoSave()
