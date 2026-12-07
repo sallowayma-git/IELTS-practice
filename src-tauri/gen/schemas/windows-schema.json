@@ -1011,6 +1011,12 @@
           "markdownDescription": "Enables the get_startup_diagnostics command without any pre-configured scope."
         },
         {
+          "description": "Enables the history_activity_days command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-history-activity-days",
+          "markdownDescription": "Enables the history_activity_days command without any pre-configured scope."
+        },
+        {
           "description": "Enables the history_issue_clear_token command without any pre-configured scope.",
           "type": "string",
           "const": "allow-history-issue-clear-token",
@@ -2599,6 +2605,12 @@
           "type": "string",
           "const": "deny-get-startup-diagnostics",
           "markdownDescription": "Denies the get_startup_diagnostics command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the history_activity_days command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-history-activity-days",
+          "markdownDescription": "Denies the history_activity_days command without any pre-configured scope."
         },
         {
           "description": "Denies the history_issue_clear_token command without any pre-configured scope.",
