@@ -13,6 +13,7 @@ use crate::sqlite::{DbError, DbResult};
 const PROFILE_USER_ID: &str = "local";
 
 pub const PROFILE_MAX_TEACHING_NOTES: usize = 3;
+pub const PROFILE_MAX_DIMENSIONS: usize = 4;
 
 /// Negative feedback kinds that become a standing teaching instruction, keyed
 /// by their wire spelling. Verdicts and style corrections are not instructions.
@@ -59,6 +60,10 @@ pub struct LearnerProfileSnapshot {
     pub recent_signals: Vec<ProfileStatement>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub teaching_notes: Vec<String>,
+    /// Host-measured behaviour facts, ids `dim:<key>`. Absent from every profile
+    /// frozen before this field existed, and when there is too little evidence.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dimensions: Vec<ProfileStatement>,
 }
 
 /// One preference, learned memory or recent signal. `id` is the memory id
@@ -89,6 +94,7 @@ impl LearnerProfileSnapshot {
             && self.weak_skills.is_empty()
             && self.recent_signals.is_empty()
             && self.teaching_notes.is_empty()
+            && self.dimensions.is_empty()
     }
 
     /// Memory item ids present in the snapshot, in prompt order.

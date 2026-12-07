@@ -30,6 +30,7 @@ pub mod memory_card;
 pub mod memory_forgetting;
 pub mod memory_provenance;
 pub mod learner;
+pub mod learner_dimensions;
 pub mod llm_usage;
 pub mod migrate;
 pub mod modes;

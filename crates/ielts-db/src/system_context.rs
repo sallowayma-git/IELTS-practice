@@ -43,10 +43,11 @@ use serde_json::{Map, Value};
 use ielts_domain::{estimate_tokens, is_safe_for_prompt, Activity, MemoryScope, USER_NOTE_PREFERENCE_PREFIX};
 
 use crate::coach::{
-    LearnerProfileSnapshot, ProfileStatement, WeakSkill, PROFILE_MAX_MEMORIES,
+    LearnerProfileSnapshot, ProfileStatement, WeakSkill, PROFILE_MAX_DIMENSIONS, PROFILE_MAX_MEMORIES,
     PROFILE_MAX_PREFERENCES, PROFILE_MAX_WEAK_SKILLS, PROFILE_TOKEN_BUDGET,
     WEAK_SKILL_MASTERY_CEILING, WEAK_SKILL_MIN_DISTINCT_ASSETS,
 };
+use crate::learner_dimensions::salient_dimensions_for_activity;
 use crate::recent_signals::recent_signals_for_activity;
 use crate::soul::soul_profile;
 use crate::sqlite::DbResult;
@@ -65,7 +66,10 @@ the learner said). Other entries tailor emphasis and examples; preference and st
 show how this learner likes to be explained to: pick the strategy accordingly unless that \
 conflicts with the evidence rules. Entries with `signal:` ids are unconfirmed observations of what \
 the learner told the coach in recent days: weaker than preference and soul entries, use \
-them only to adjust emphasis, never as confirmed facts, and never repeat them to the learner:";
+them only to adjust emphasis, never as confirmed facts, and never repeat them to the learner. \
+Entries with `dim:` ids are behaviour facts measured by the app from the learner's recent \
+practice (not the learner's words): use them to adjust pacing and emphasis, and never recite \
+the numbers to the learner:";
 
 /// The profile message of a thread, or `None` when the profile is empty.
 pub fn coach_profile_message(profile: &LearnerProfileSnapshot) -> Option<String> {
@@ -140,7 +144,9 @@ fn build_coach_system_context_for_activity_at(conn: &Connection, user_id: &str, 
     let recent_signals = recent_signals_for_activity(conn, now, scope.trim_start_matches("activity:"))?;
     let recent_signals = keep_new(recent_signals, |entry| entry.statement.as_str(), &seen);
     let teaching_notes = keep_new(crate::coach::teaching_note_lines(conn)?, |note| note.as_str(), &seen);
-    let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, teaching_notes };
+    let measured = salient_dimensions_for_activity(conn, activity, now, PROFILE_MAX_DIMENSIONS)?;
+    let dimensions = keep_new(measured, |entry| entry.statement.as_str(), &seen);
+    let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, teaching_notes, dimensions };
     Ok(fit(profile, PROFILE_TOKEN_BUDGET))
 }
 
@@ -150,14 +156,16 @@ fn tokens(profile: &LearnerProfileSnapshot) -> u32 {
 
 /// Deterministic shrink to the budget, by authority: what the system guessed
 /// goes before what the learner said. Recent signals first (the least certain
-/// entries), then teaching notes, inferred memories, weak skills, and the
-/// learner's own preferences last, with their Soul settings at the very head.
+/// entries), then teaching notes, inferred memories, host-measured dimensions
+/// (facts, but not the learner's words), weak skills, and the learner's own
+/// preferences last, with their Soul settings at the very head.
 /// Within each list, the lowest-priority tail goes first.
 fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapshot {
     while tokens(&profile) > budget {
         if profile.recent_signals.pop().is_none()
             && profile.teaching_notes.pop().is_none()
             && profile.memories.pop().is_none()
+            && profile.dimensions.pop().is_none()
             && profile.weak_skills.pop().is_none()
             && profile.preferences.pop().is_none()
         {
@@ -337,18 +345,22 @@ mod tests {
     }
 
     /// Every list has entries; each lower budget must take away the next list in
-    /// order: signals, then memories, then weak skills, then preferences.
+    /// order: signals, then memories, then dimensions, then weak skills, then
+    /// preferences.
     #[test]
-    fn the_budget_takes_signals_first_then_memories_weak_skills_and_preferences() {
+    fn the_budget_takes_signals_first_then_memories_dimensions_weak_skills_and_preferences() {
         let full = LearnerProfileSnapshot {
             preferences: vec![entry("preference:global:a")],
             memories: vec![entry("mem-1")],
             weak_skills: vec![skill()],
             recent_signals: vec![entry("signal:m:0"), entry("signal:m:1")],
+            dimensions: vec![entry("dim:reading.pace")],
             ..Default::default()
         };
-        let lists = |p: &LearnerProfileSnapshot| (p.recent_signals.len(), p.memories.len(), p.weak_skills.len(), p.preferences.len());
-        assert_eq!(lists(&fit(full.clone(), u32::MAX)), (2, 1, 1, 1));
+        let lists = |p: &LearnerProfileSnapshot| {
+            (p.recent_signals.len(), p.memories.len(), p.dimensions.len(), p.weak_skills.len(), p.preferences.len())
+        };
+        assert_eq!(lists(&fit(full.clone(), u32::MAX)), (2, 1, 1, 1, 1));
 
         let mut shrinking = full;
         let mut seen = vec![lists(&shrinking)];
@@ -361,13 +373,21 @@ mod tests {
         // One entry at a time, from the least certain list to the most certain.
         assert_eq!(
             seen,
-            vec![(2, 1, 1, 1), (1, 1, 1, 1), (0, 1, 1, 1), (0, 0, 1, 1), (0, 0, 0, 1), (0, 0, 0, 0)]
+            vec![
+                (2, 1, 1, 1, 1),
+                (1, 1, 1, 1, 1),
+                (0, 1, 1, 1, 1),
+                (0, 0, 1, 1, 1),
+                (0, 0, 0, 1, 1),
+                (0, 0, 0, 0, 1),
+                (0, 0, 0, 0, 0)
+            ]
         );
     }
 
     #[test]
     fn the_label_still_describes_every_entry_family() {
-        for family in ["`soul:`", "`signal:`", "preference and strategy entries"] {
+        for family in ["`soul:`", "`signal:`", "`dim:`", "preference and strategy entries"] {
             assert!(COACH_PROFILE_LABEL.contains(family), "{family}");
         }
     }

@@ -1,0 +1,366 @@
+//! Learner dimensions: host-measured behaviour facts about the learner.
+//!
+//! Each dimension is one closed-catalog formula (a count or a ratio) over data
+//! that is already persisted. The host, not a model, decides what deviates:
+//! `salience = min(|value - reference| / scale, 1)`. References sit at the
+//! natural bound of the measure (0 for a share, 14 for active days), so only
+//! reading pace is two-sided. Too little evidence (`n < min_n`) means the
+//! dimension does not exist; it is never reported as zero. Pure reads: nothing
+//! here writes, caches or hashes.
+
+use std::collections::{HashMap, HashSet};
+
+use chrono::{DateTime, Days, Duration, Local, Utc};
+use rusqlite::types::ValueRef;
+use rusqlite::{params, Connection, Params, Row};
+use serde_json::Value;
+
+use ielts_domain::{answer_value_is_given, is_safe_for_prompt, Activity};
+
+use crate::coach::ProfileStatement;
+use crate::local_day::local_day_of;
+use crate::sqlite::DbResult;
+
+const WINDOW_DAYS: i64 = 30;
+const CADENCE_DAYS: u64 = 14;
+/// A dimension is only worth a prompt slot at or above this salience.
+const SALIENCE_FLOOR: f64 = 0.5;
+const MAX_STATEMENT_CHARS: usize = 300;
+const REVIEW_NAMESPACE: &str = "vocabulary-review";
+const CRITERIA: [&str; 4] =
+    ["Task Response", "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy"];
+
+/// Attempts that count as practice, whatever the activity.
+const COMPLETED: &str = "status = 'completed' AND mode != 'memorize'";
+/// `?1` = window start, `?2` = window end (RFC3339, compared as instants).
+const IN_WINDOW: &str = "julianday(completed_at) BETWEEN julianday(?1) AND julianday(?2)";
+
+/// `(value, n, statement)` of one measurement.
+type Reading = (f64, usize, String);
+
+pub struct DimensionSpec {
+    pub key: &'static str,
+    /// `None` is a global dimension, present in every activity's profile.
+    pub activity: Option<Activity>,
+    pub reference: f64,
+    pub scale: f64,
+    pub min_n: u32,
+    measure: fn(&Connection, DateTime<Utc>) -> DbResult<Option<Reading>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeasuredDimension {
+    pub key: &'static str,
+    pub activity: Option<Activity>,
+    pub value: f64,
+    pub n: u32,
+    pub salience: f64,
+    pub statement: String,
+}
+
+/// The closed catalog. A model cannot add to it.
+pub const DIMENSION_CATALOG: &[DimensionSpec] = &[
+    DimensionSpec { key: "reading.pace", activity: Some(Activity::Reading), reference: 90.0, scale: 30.0, min_n: 20, measure: reading_pace },
+    DimensionSpec { key: "reading.answer_change_share", activity: Some(Activity::Reading), reference: 0.0, scale: 0.4, min_n: 20, measure: reading_answer_change_share },
+    DimensionSpec { key: "reading.unanswered_share", activity: Some(Activity::Reading), reference: 0.0, scale: 0.2, min_n: 3, measure: reading_unanswered_share },
+    DimensionSpec { key: "writing.weakest_criterion", activity: Some(Activity::Writing), reference: 0.0, scale: 1.0, min_n: 3, measure: writing_weakest_criterion },
+    DimensionSpec { key: "vocabulary.overdue_share", activity: Some(Activity::Vocabulary), reference: 0.0, scale: 0.4, min_n: 20, measure: vocabulary_overdue_share },
+    DimensionSpec { key: "practice.active_days_14d", activity: None, reference: 14.0, scale: 14.0, min_n: 14, measure: practice_active_days },
+];
+
+/// Every catalog dimension with enough evidence, by key. No salience filter.
+pub fn measure_dimensions_at(conn: &Connection, now: DateTime<Utc>) -> DbResult<Vec<MeasuredDimension>> {
+    let mut out = measure_specs(conn, DIMENSION_CATALOG.iter(), now)?;
+    out.sort_by(|a, b| a.key.cmp(b.key));
+    Ok(out)
+}
+
+/// The prompt-sized subset for one activity: its own and the global dimensions,
+/// salient ones only, most deviating first (ties by key), at most `max`.
+pub fn salient_dimensions_for_activity(
+    conn: &Connection,
+    activity: Activity,
+    now: DateTime<Utc>,
+    max: usize,
+) -> DbResult<Vec<ProfileStatement>> {
+    let specs = DIMENSION_CATALOG.iter().filter(|s| s.activity.is_none_or(|own| own == activity));
+    let mut found = measure_specs(conn, specs, now)?;
+    found.retain(|dimension| dimension.salience >= SALIENCE_FLOOR - 1e-9);
+    found.sort_by(|a, b| b.salience.total_cmp(&a.salience).then_with(|| a.key.cmp(b.key)));
+    found.truncate(max);
+    Ok(found
+        .into_iter()
+        .map(|d| ProfileStatement { id: format!("dim:{}", d.key), statement: d.statement })
+        .collect())
+}
+
+fn measure_specs<'a>(
+    conn: &Connection,
+    specs: impl Iterator<Item = &'a DimensionSpec>,
+    now: DateTime<Utc>,
+) -> DbResult<Vec<MeasuredDimension>> {
+    let mut out = Vec::new();
+    for spec in specs {
+        let Some((value, n, statement)) = (spec.measure)(conn, now)? else { continue };
+        let n = u32::try_from(n).unwrap_or(u32::MAX);
+        if n < spec.min_n {
+            continue;
+        }
+        let salience = ((value - spec.reference).abs() / spec.scale).min(1.0);
+        out.push(MeasuredDimension { key: spec.key, activity: spec.activity, value, n, salience, statement });
+    }
+    Ok(out)
+}
+
+// ---- shared plumbing -------------------------------------------------------
+
+/// `[now - days, now]` as RFC3339.
+fn window(now: DateTime<Utc>, days: i64) -> (String, String) {
+    ((now - Duration::days(days)).to_rfc3339(), now.to_rfc3339())
+}
+
+fn collect<T, P: Params>(
+    conn: &Connection,
+    sql: &str,
+    params: P,
+    map: impl FnMut(&Row) -> rusqlite::Result<T>,
+) -> DbResult<Vec<T>> {
+    let mut query = conn.prepare(sql)?;
+    let rows = query.query_map(params, map)?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Column `index` as text, or `None` for NULL and every non-text type.
+fn text(row: &Row, index: usize) -> rusqlite::Result<Option<String>> {
+    Ok(row.get_ref(index)?.as_str().ok().map(str::to_owned))
+}
+
+/// Column `index` as a number, or `None` for NULL and every non-numeric type.
+fn number(row: &Row, index: usize) -> rusqlite::Result<Option<f64>> {
+    Ok(match row.get_ref(index)? {
+        ValueRef::Integer(value) => Some(value as f64),
+        ValueRef::Real(value) => Some(value),
+        _ => None,
+    })
+}
+
+fn is_given(answer_json: &str) -> bool {
+    serde_json::from_str::<Value>(answer_json).is_ok_and(|value| answer_value_is_given(&value))
+}
+
+fn percent(share: f64) -> i64 {
+    (share * 100.0).round() as i64
+}
+
+/// A measurement whose statement is safe and short enough for a prompt.
+fn measured(value: f64, n: usize, statement: String) -> Option<Reading> {
+    let statement = statement.trim().to_owned();
+    let fits = statement.chars().count() <= MAX_STATEMENT_CHARS && is_safe_for_prompt(&statement);
+    fits.then_some((value, n, statement))
+}
+
+fn median(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    let mid = values.len() / 2;
+    if values.len() % 2 == 1 { values[mid] } else { (values[mid - 1] + values[mid]) / 2.0 }
+}
+
+fn parse_instant(value: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(value.trim()).ok().map(|at| at.with_timezone(&Utc))
+}
+
+// ---- reading ---------------------------------------------------------------
+
+struct AnswerRow {
+    attempt: String,
+    answered: bool,
+    changed: bool,
+    visited: bool,
+    elapsed_ms: i64,
+}
+
+fn reading_rows(conn: &Connection, now: DateTime<Utc>) -> DbResult<Vec<AnswerRow>> {
+    let (from, to) = window(now, WINDOW_DAYS);
+    collect(
+        conn,
+        &format!(
+            "SELECT attempt_id, answer_json, change_count, visit_count, elapsed_ms
+               FROM attempt_answers JOIN attempts ON attempts.id = attempt_answers.attempt_id
+              WHERE activity = 'reading' AND {COMPLETED} AND {IN_WINDOW}"
+        ),
+        params![from, to],
+        |row| {
+            Ok(AnswerRow {
+                attempt: row.get(0)?,
+                answered: text(row, 1)?.is_some_and(|answer| is_given(&answer)),
+                changed: number(row, 2)?.unwrap_or(0.0) > 0.0,
+                visited: number(row, 3)?.unwrap_or(0.0) > 0.0,
+                elapsed_ms: number(row, 4)?.unwrap_or(0.0) as i64,
+            })
+        },
+    )
+}
+
+fn reading_pace(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let rows = reading_rows(conn, now)?;
+    let timed: Vec<&AnswerRow> = rows.iter().filter(|r| r.answered && r.elapsed_ms > 0).collect();
+    let attempts: HashSet<&str> = timed.iter().map(|r| r.attempt.as_str()).collect();
+    if attempts.len() < 2 {
+        return Ok(None);
+    }
+    let seconds = median(timed.iter().map(|r| r.elapsed_ms as f64 / 1000.0).collect()).round();
+    Ok(measured(seconds, timed.len(), format!("Reading pace: median {seconds}s per answered question.")))
+}
+
+fn reading_answer_change_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let rows = reading_rows(conn, now)?;
+    // Some pages submit an empty timeline (no visits at all): those attempts
+    // say nothing about changes, so only attempts with a timeline count.
+    let timeline: HashSet<&str> = rows.iter().filter(|r| r.visited).map(|r| r.attempt.as_str()).collect();
+    let answered: Vec<&AnswerRow> = rows.iter().filter(|r| r.answered && timeline.contains(r.attempt.as_str())).collect();
+    if answered.is_empty() {
+        return Ok(None);
+    }
+    let share = answered.iter().filter(|r| r.changed).count() as f64 / answered.len() as f64;
+    let text = format!("Reading answer changes: {}% of answered questions changed before submitting.", percent(share));
+    Ok(measured(share, answered.len(), text))
+}
+
+/// Blank rows over answer rows (a weighted multi-select is still one row);
+/// `n` is the attempts that have rows.
+fn reading_unanswered_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let rows = reading_rows(conn, now)?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let attempts: HashSet<&str> = rows.iter().map(|r| r.attempt.as_str()).collect();
+    let share = rows.iter().filter(|r| !r.answered).count() as f64 / rows.len() as f64;
+    Ok(measured(share, attempts.len(), format!("Reading unanswered: {}% of questions.", percent(share))))
+}
+
+// ---- writing ---------------------------------------------------------------
+
+const EVALUATION_COMPLETED: &str = "user_id = 'local' AND event_type = 'writing_evaluation_completed'
+    AND attempt_id IS NOT NULL AND json_valid(payload_json) AND json_extract(payload_json,'$.status') = 'completed'";
+
+/// The four criterion scores of each attempt's latest completed evaluation.
+fn latest_evaluation_scores(conn: &Connection, now: DateTime<Utc>) -> DbResult<Vec<[f64; 4]>> {
+    let (from, to) = window(now, WINDOW_DAYS);
+    let rows = collect(
+        conn,
+        &format!(
+            "SELECT json_extract(payload_json,'$.score.taskResponse'), json_extract(payload_json,'$.score.coherence'),
+                    json_extract(payload_json,'$.score.lexical'), json_extract(payload_json,'$.score.grammar')
+               FROM learning_events e
+              WHERE {EVALUATION_COMPLETED}
+                AND julianday(occurred_at) BETWEEN julianday(?1) AND julianday(?2)
+                AND NOT EXISTS (
+                      SELECT 1 FROM learning_events n
+                       WHERE n.attempt_id = e.attempt_id AND n.user_id = e.user_id AND n.event_type = e.event_type
+                         AND json_valid(n.payload_json) AND json_extract(n.payload_json,'$.status') = 'completed'
+                         AND julianday(n.occurred_at) <= julianday(?2)
+                         AND (julianday(n.occurred_at) > julianday(e.occurred_at)
+                              OR (julianday(n.occurred_at) = julianday(e.occurred_at) AND n.id > e.id)))"
+        ),
+        params![from, to],
+        |row| {
+            let scores = [number(row, 0)?, number(row, 1)?, number(row, 2)?, number(row, 3)?];
+            Ok(scores.iter().all(Option::is_some).then(|| scores.map(Option::unwrap_or_default)))
+        },
+    )?;
+    Ok(rows.into_iter().flatten().collect())
+}
+
+fn writing_weakest_criterion(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let rows = latest_evaluation_scores(conn, now)?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let means: Vec<f64> = (0..4).map(|i| rows.iter().map(|r| r[i]).sum::<f64>() / rows.len() as f64).collect();
+    let lowest = (1..4).fold(0, |best, i| if means[i] < means[best] { i } else { best });
+    let gap = (means.iter().sum::<f64>() - means[lowest]) / 3.0 - means[lowest];
+    let text = format!("Writing criteria: {} averages {gap:.1} band below the other three.", CRITERIA[lowest]);
+    Ok(measured(gap, rows.len(), text))
+}
+
+// ---- vocabulary ------------------------------------------------------------
+
+/// `(last reviewed, due)` of one word.
+type ReviewDates = (Option<DateTime<Utc>>, Option<DateTime<Utc>>);
+
+/// List-scoped review state lives in the settings store (key `[listId, itemId]`);
+/// the table only carries unscoped reviews. Both are one stream of
+/// `(word, last reviewed, due)`; per word the latest review wins, and a row that
+/// was never reviewed says nothing.
+fn review_dates(conn: &Connection) -> DbResult<HashMap<String, ReviewDates>> {
+    let mut rows = collect(
+        conn,
+        "SELECT json_extract(key,'$[1]'), json_extract(value_json,'$.lastReviewedAt'), json_extract(value_json,'$.dueAt')
+           FROM settings WHERE namespace = ?1 AND json_valid(key) AND json_valid(value_json)",
+        [REVIEW_NAMESPACE],
+        |row| Ok((text(row, 0)?, text(row, 1)?, text(row, 2)?)),
+    )?;
+    rows.extend(collect(
+        conn,
+        "SELECT item_id, last_reviewed_at, due_at FROM vocabulary_review_state",
+        [],
+        |row| Ok((text(row, 0)?, text(row, 1)?, text(row, 2)?)),
+    )?);
+    let mut words: HashMap<String, ReviewDates> = HashMap::new();
+    for (item, reviewed, due) in rows {
+        let (Some(item), Some(reviewed)) = (item, reviewed.as_deref().and_then(parse_instant)) else { continue };
+        let dates = (Some(reviewed), due.as_deref().and_then(parse_instant));
+        let slot = words.entry(item).or_insert(dates);
+        if dates.0 > slot.0 {
+            *slot = dates;
+        }
+    }
+    Ok(words)
+}
+
+fn vocabulary_overdue_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let due: Vec<DateTime<Utc>> =
+        review_dates(conn)?.into_values().filter(|(reviewed, _)| reviewed.is_some()).filter_map(|(_, due)| due).collect();
+    if due.is_empty() {
+        return Ok(None);
+    }
+    let share = due.iter().filter(|at| **at < now).count() as f64 / due.len() as f64;
+    let text = format!("Vocabulary: {}% of reviewed words are due for review.", percent(share));
+    Ok(measured(share, due.len(), text))
+}
+
+// ---- practice cadence ------------------------------------------------------
+
+/// Timestamps of practice, oldest first, within `[from, to]`; `limit` caps them.
+fn practice_times(conn: &Connection, from: &str, to: &str, limit: i64) -> DbResult<Vec<DateTime<Utc>>> {
+    let sql = format!(
+        "SELECT at FROM (
+           SELECT completed_at AS at FROM attempts WHERE {COMPLETED} AND {IN_WINDOW}
+           UNION ALL
+           SELECT occurred_at FROM learning_events
+            WHERE user_id = 'local' AND event_type = 'vocabulary_review_completed'
+              AND julianday(occurred_at) BETWEEN julianday(?1) AND julianday(?2))
+         ORDER BY julianday(at) LIMIT ?3"
+    );
+    let rows = collect(conn, &sql, params![from, to, limit], |row| text(row, 0))?;
+    Ok(rows.into_iter().flatten().filter_map(|at| parse_instant(&at)).collect())
+}
+
+/// Active local days among the last 14. `n` is the days since the first
+/// practice, so a newcomer has no cadence while a learner who stopped reports
+/// 0 days, the strongest deviation.
+fn practice_active_days(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let epoch = DateTime::<Utc>::UNIX_EPOCH.to_rfc3339();
+    let Some(first) = practice_times(conn, &epoch, &now.to_rfc3339(), 1)?.first().copied() else {
+        return Ok(None);
+    };
+    let (from, to) = window(now, CADENCE_DAYS as i64 + 1);
+    let active: HashSet<String> = practice_times(conn, &from, &to, i64::MAX)?.iter().map(local_day_of).collect();
+    let today = now.with_timezone(&Local).date_naive();
+    let days = (0..CADENCE_DAYS)
+        .filter_map(|back| today.checked_sub_days(Days::new(back)))
+        .filter(|day| active.contains(&day.format("%Y-%m-%d").to_string()))
+        .count();
+    let history_days = (now - first).num_days().max(0) as usize;
+    Ok(measured(days as f64, history_days, format!("Practice: active on {days} of the last {CADENCE_DAYS} days.")))
+}
