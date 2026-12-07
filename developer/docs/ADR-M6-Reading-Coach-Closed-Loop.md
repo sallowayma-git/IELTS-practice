@@ -32,7 +32,7 @@ M6-10 outcome link 把 satisfaction（thumbs_up 等交互反馈）和 learning�
 
 TechSpa `topic_drill.py` 做到了"评估 → weak point → spaced repetition → profile update → next question generation reads profile"。IELTS 保留闭环，但把"写 profile"拆成 observation / memory / learner state 三条不同 projection：
 - **observation**（M2）：每次 attempt 的 per-skill outcome，是 derived projection（可重建）。
-- **memory**（M3）：candidate → pending → promoted active preference，有 promotion gate。
+- **memory**（M3）：有 promotion gate 的 active preference（候选层已于 2026-12 D 轮删除，改为周报事务内直接写入，见 data-layer-round-d-memory-pipeline.md）。
 - **learner state**（M4）：weighted-beta skill mastery + uncertainty + review scheduling。
 
 三条 projection 不可混用：observation 是事实层，memory 是候选/确认层，learner state 是聚合层。strategy assignment 的 outcome 只连 future observation（事实层），不直接写 memory 或 learner state。
@@ -45,7 +45,7 @@ TechSpa `topic_drill.py` 做到了"评估 → weak point → spaced repetition �
 
 1. **shadow 未 canary**：`PythonPersonalizedCoach.evaluate_shadow` 走 shadow 路径，但尚未进入 canary / default。Rust baseline 仍是唯一用户可见 Coach。
 2. **未 live model E2E**：与 M3/M5 stage gate 一致，M6 product gate 用 FakeStore 验证闭环数据流，不验 live model 质量。真实 provider E2E 不在本会话范围。
-3. **preference candidate promotion 自动化未实现**：candidate 持久化为 pending 后，promotion 仍需 Rust-owned gate 手动触发。M6-07 只产 candidate，不自动晋升。
+3. **preference 自动晋升**：已于 2026-12 D 轮随候选流水线删除，见 data-layer-round-d-memory-pipeline.md。
 4. **outcome link 到 future observation 的时间窗未约束**：M6-10 只记录 linkage，不校验时间先后（future_observation_id 引用的是 derived projection，在 rebuild 后才存在）。
 
 ## Consequences

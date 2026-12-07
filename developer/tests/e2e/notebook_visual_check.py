@@ -34,7 +34,7 @@ MOCK = r"""
     sourceHash: 'source-hash-' + journalDate, renderedMarkdown: null, supersededBy: null,
     createdAt: journalDate + 'T23:00:00Z', updatedAt: journalDate + 'T23:00:00Z' });
   const withCatalogDefaults = (rows) => rows.map(row => ({ scope: 'activity:reading', confidenceBand: 'medium',
-    supportCount: 1, contradictionCount: 0, firstSeen: row.lastSeen, pendingVerification: false, ...row }));
+    supportCount: 1, contradictionCount: 0, firstSeen: row.lastSeen, ...row }));
   const job = (id, jobKind, status, dedupeKey) => ({ id, jobKind, userId: 'local', status, priority: 0,
     scheduledAt: '2026-10-03T00:00:00Z', lockedAt: null, heartbeatAt: null, attempts: 1, maxAttempts: 3,
     dedupeKey, lastError: null, createdAt: '2026-10-03T00:00:00Z', updatedAt: '2026-10-03T00:00:00Z' });

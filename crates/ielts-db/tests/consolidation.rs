@@ -30,8 +30,7 @@ fn support_graph(conn: &rusqlite::Connection) {
         ("mem-a", "mem-a", "supports_consolidation"),
         ("mem-b", "mem-a", "supports_consolidation"),
         ("mem-a", "mem-other", "supports_consolidation"),
-        ("mem-other", "mem-beyond-other", "supports_consolidation"),
-        ("mem-a", "mem-unrelated", "contradicts")] {
+        ("mem-other", "mem-beyond-other", "supports_consolidation")] {
         conn.execute("INSERT INTO memory_relations
             (id,source_memory_id,target_memory_id,relation_kind,created_at)
             VALUES (?1,?2,?3,?4,?5)",
@@ -63,7 +62,7 @@ fn memory_state(conn: &rusqlite::Connection, id: &str) -> (String, i64, String) 
 #[test]
 fn notebook_correction_saves_user_preference_and_archives_original_atomically() {
     let (_dir, conn) = open_db();
-    insert_memory(&conn, "mem-original", "observed", "activity:reading", "asset", "active");
+    insert_memory(&conn, "mem-original", "consolidated", "activity:reading", "asset", "active");
     let correct = |version, user, text| {
         ielts_db::consolidation::correct_memory(&conn, "mem-original", version, user, text, NOW)
     };
@@ -100,7 +99,7 @@ fn lifecycle_invalidates_transitive_supports_once_without_crossing_owners() {
             assert_eq!(memory_state(&conn, id).1, 1);
         }
         let relation_count: i64 = conn.query_row("SELECT COUNT(*) FROM memory_relations", [], |r| r.get(0)).unwrap();
-        assert_eq!(relation_count, 7, "lineage survives {action}");
+        assert_eq!(relation_count, 6, "lineage survives {action}");
         let archived_audits: i64 = conn.query_row("SELECT COUNT(*) FROM memory_mutations
             WHERE operation='archive' AND memory_id IN ('mem-b','mem-c')", [], |r| r.get(0)).unwrap();
         assert_eq!(archived_audits, 2);
@@ -171,13 +170,7 @@ fn insert_memory(
     status: &str,
 ) {
     conn.execute(
-        "INSERT INTO memory_items (
-            id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-            content, status, source_class, confidence, importance, source_trust,
-            sensitivity, improvement_state, version, created_by, content_hash,
-            created_at, updated_at, subject_key
-         ) VALUES (?1,'local','strategy',?2,'procedural',?3,?4,?5,?6,?7,0.7,0.5,0.7,
-                   'normal','baseline',1,'test',?8,?9,?9,?10)",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,version,created_by,content_hash,created_at,updated_at,subject_key) VALUES (?1,'local','strategy',?2,?3,?4,?5,?6,?7,0.7,'baseline',1,'test',?8,?9,?9,?10)",
         params![
             id,
             scope,
@@ -235,7 +228,7 @@ fn attach_practice(conn: &rusqlite::Connection, id: &str, asset: &str, activity:
 #[test]
 fn user_refute_inaccurate_does_not_delete_learning_facts() {
     let (_dir, conn) = open_db();
-    insert_memory(&conn,"mem-a","observed","reading","asset-1","active");
+    insert_memory(&conn,"mem-a","consolidated","reading","asset-1","active");
     let record = record_memory_feedback(
         &conn,
         "mem-a",

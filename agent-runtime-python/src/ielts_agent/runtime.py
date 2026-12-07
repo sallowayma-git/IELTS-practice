@@ -8,8 +8,7 @@ from typing import Any, BinaryIO
 
 from pydantic import ValidationError
 
-from .host_bridge import FramedHostBridge
-from .memory_manager import HostBridge, run_memory_candidate_generation
+from .host_bridge import FramedHostBridge, HostBridge
 from .dream import (
     WeeklyDreamInput,
     WeeklyDreamOrchestrator,
@@ -84,28 +83,11 @@ class RuntimeServer:
         if request.method == "runtime.shutdown":
             self.stopping = True
             return {"state": "stopped"}
-        if request.method == "memory.candidates.generate":
-            return self._generate_memory_candidates(request)
         if request.method == "dream.weekly":
             return self._run_weekly_dream(request)
         if request.method == "planner.study_plan":
             return self._run_study_planner(request)
         raise ProtocolError("method_not_found", f"unsupported method: {request.method}")
-
-    def _generate_memory_candidates(self, request: RequestEnvelope) -> dict[str, Any]:
-        if self.host_bridge is None:
-            raise ProtocolError("host_bridge_unavailable", "trusted Rust host bridge is unavailable")
-        if set(request.params) != {"maxCandidates"}:
-            raise ProtocolError("schema_invalid_fields", "memory.candidates.generate requires maxCandidates")
-        maximum = request.params["maxCandidates"]
-        if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 32:
-            raise ProtocolError("schema_type_error", "maxCandidates must be an integer from 1 to 32")
-        return run_memory_candidate_generation(
-            self.host_bridge,
-            trace_id=request.trace_id,
-            deadline_ms=request.deadline_ms,
-            max_candidates=maximum,
-        )
 
     def _handshake(self, params: dict[str, Any]) -> dict[str, Any]:
         host_version = params.get("hostProtocolVersion")

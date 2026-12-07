@@ -92,11 +92,11 @@ MOCK = r"""
     { id: 'mem-tfng', canonicalKey: 'reading.tfng', statement: '判断题中，你常把“未提及”误判为“错误”。',
       sourceClass: 'observed', namespace: 'skill', status: 'active', version: 2, scope: 'activity:reading',
       confidenceBand: 'medium', supportCount: 4, contradictionCount: 0, firstSeen: '2026-09-14T09:00:00Z',
-      pendingVerification: false, evidenceObservationIds: ['obs-tfng-0'], lastSeen: '2026-10-02T09:00:00Z' },
+      evidenceObservationIds: ['obs-tfng-0'], lastSeen: '2026-10-02T09:00:00Z' },
     { id: 'mem-time', canonicalKey: 'pace.reading', statement: '阅读时，后半部分的节奏往往比前半部分慢一半。',
       sourceClass: 'observed', namespace: 'skill', status: 'active', version: 1, scope: 'activity:reading',
       confidenceBand: 'medium', supportCount: 2, contradictionCount: 0, firstSeen: '2026-10-01T09:00:00Z',
-      pendingVerification: false, evidenceObservationIds: [], lastSeen: '2026-10-05T09:00:00Z' },
+      evidenceObservationIds: [], lastSeen: '2026-10-05T09:00:00Z' },
   ];
   // What the learner typed in the Notebook (memory_list_explicit_preferences).
   const preferences = scenario === 'empty' ? [] : [

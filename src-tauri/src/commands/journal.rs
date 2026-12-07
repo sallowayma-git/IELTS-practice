@@ -9,15 +9,14 @@
 #![cfg(feature = "daily-dream-v1")]
 
 use ielts_application::{
-    ApplicationError, ConsolidationService, DreamService, JournalService, MemoryService,
-    SubmitMemoryCandidatesCommand, WeeklyEvidence,
+    ApplicationError, ConsolidationService, DreamService, JournalService, MemoryService, WeeklyEvidence,
 };
 use ielts_db::background_jobs::{self, BackgroundJob};
 use ielts_db::WeeklyWindow;
 use ielts_domain::{AppliedProfileEdit, WeeklyReport, WeeklyReportState};
 use ielts_domain::{
     CommandResponse, DailyDreamQuery, DailyJournal, DailyJournalQuery, ErrorEnvelope,
-    MemoryFeedbackKind, MemoryMutationProposalBatch, MemorySourceClass, WeeklyDreamQuery,
+    MemoryFeedbackKind, MemoryMutationProposal, MemoryMutationProposalBatch, MemorySourceClass, WeeklyDreamQuery,
     MEMORY_PROPOSAL_SCHEMA_VERSION,
 };
 use serde::Serialize;
@@ -406,26 +405,85 @@ pub(crate) fn run_weekly_consolidation(
     let run = dream_service.insert_dream_run(&dream_query, Some(&marker))?;
     dream_service.start_dream_run(&run.id, &now_iso)?;
 
-    let outcome = apply_weekly_submission(db, &store, query, submission, window, &run.id, now, &now_iso);
+    let ctx = WeeklyRunContext { db, store: &store, query, window, run_id: &run.id, now, now_iso: &now_iso };
+    let outcome = apply_weekly_submission(&ctx, submission);
     if let Err(error) = &outcome {
         let _ = dream_service.fail_run(&run.id, &serde_json::json!({ "error": error.to_string() }), &now_iso);
     }
     outcome
 }
 
-fn apply_weekly_submission(
-    db: &AppDb,
-    store: &ApplicationStore<'_>,
-    query: &WeeklyDreamQuery,
-    submission: WeeklySubmission,
-    window: &WeeklyWindow,
-    run_id: &str,
+/// What one weekly run is about: who, which window, which run row, and when.
+struct WeeklyRunContext<'a> {
+    db: &'a AppDb,
+    store: &'a ApplicationStore<'a>,
+    query: &'a WeeklyDreamQuery,
+    window: &'a WeeklyWindow,
+    run_id: &'a str,
     now: chrono::DateTime<chrono::FixedOffset>,
-    now_iso: &str,
+    now_iso: &'a str,
+}
+
+fn apply_weekly_submission(
+    ctx: &WeeklyRunContext<'_>,
+    submission: WeeklySubmission,
 ) -> Result<WeeklyOutcome, ApplicationError> {
     let WeeklySubmission { digest, model_available, profile_edits, mutations, unparsed } = submission;
-    let pack = db
-        .with_conn(|conn| ielts_db::weekly_pack(conn, &query.user_id, window.start, window.end))
+    // Build the report before any memory changes: if the blocks or the narrative
+    // cannot be built, the run fails with memory untouched.
+    let report = build_weekly_report(ctx, &digest, model_available)?;
+    let (accepted, mut rejected) = validate_weekly_mutations(ctx, mutations, unparsed)?;
+    let profile_edits = if model_available { profile_edits } else { serde_json::json!([]) };
+    let applied = commit_weekly_run(ctx, report, &accepted, &profile_edits)?;
+    rejected += applied.rejected;
+    let applied = applied.applied.len();
+    // validated + rejected == every proposal the model made.
+    Ok(WeeklyOutcome { run_id: ctx.run_id.to_owned(), validated: applied, rejected, accepted: applied })
+}
+
+/// The report with its narrative. A model that answered with nothing usable
+/// makes the narrative owed a retry; the host never writes a body of its own.
+fn build_weekly_report(
+    ctx: &WeeklyRunContext<'_>,
+    digest: &serde_json::Value,
+    model_available: bool,
+) -> Result<WeeklyReport, ApplicationError> {
+    let state = if model_available { WeeklyReportState::Final } else { WeeklyReportState::FinalNoAi };
+    let mut report = finished_report(ctx.db, ctx.window, state, ctx.now)?;
+    if !model_available {
+        return Ok(report);
+    }
+    let profile = ctx
+        .db
+        .with_conn(|conn| ielts_db::soul::soul_profile(conn, &ctx.query.user_id))
+        .map_err(|error| ApplicationError::new("weekly.profile_failed", error.to_string(), true))?;
+    let outcome = ielts_db::validate_narrative(digest, &report.facts, &profile, ctx.now.date_naive());
+    if !outcome.usable {
+        let final_report = &outcome.narrative.validation.final_report;
+        return Err(ApplicationError::new(
+            "weekly.narrative_empty",
+            format!(
+                "weekly narrative has no usable body after validation ({} sentences dropped, needsRepair: {})",
+                final_report.dropped_sentences, final_report.needs_repair
+            ),
+            true,
+        ));
+    }
+    report.narrative = Some(outcome.narrative);
+    report.display_title = ielts_domain::display_title(report.narrative.as_ref(), &report.blocks);
+    Ok(report)
+}
+
+/// The mutations that cite only what the model was shown and pass the one
+/// cognitive-proposal gate, and how many proposals fell out before the write.
+fn validate_weekly_mutations(
+    ctx: &WeeklyRunContext<'_>,
+    mutations: Vec<MemoryMutationProposal>,
+    unparsed: usize,
+) -> Result<(Vec<MemoryMutationProposal>, usize), ApplicationError> {
+    let pack = ctx
+        .db
+        .with_conn(|conn| ielts_db::weekly_pack(conn, &ctx.query.user_id, ctx.window.start, ctx.window.end))
         .map_err(|error| ApplicationError::new("weekly.pack_failed", error.to_string(), true))?;
     let (signal_ids, promoted_signal_ids) = pack.signal_ids();
     let evidence = WeeklyEvidence {
@@ -434,101 +492,67 @@ fn apply_weekly_submission(
         signal_ids,
         promoted_signal_ids,
     };
-
-    // Build the report before any memory changes: if the blocks or the narrative
-    // cannot be built, the run fails with memory untouched. A model that
-    // answered with nothing usable makes the narrative owed a retry; the host
-    // never writes a body of its own.
-    let state = if model_available { WeeklyReportState::Final } else { WeeklyReportState::FinalNoAi };
-    let mut report = finished_report(db, window, state, now)?;
-    if model_available {
-        let profile = db
-            .with_conn(|conn| ielts_db::soul::soul_profile(conn, &query.user_id))
-            .map_err(|error| ApplicationError::new("weekly.profile_failed", error.to_string(), true))?;
-        let outcome = ielts_db::validate_narrative(&digest, &report.facts, &profile, now.date_naive());
-        if !outcome.usable {
-            let final_report = &outcome.narrative.validation.final_report;
-            return Err(ApplicationError::new(
-                "weekly.narrative_empty",
-                format!(
-                    "weekly narrative has no usable body after validation ({} sentences dropped, needsRepair: {})",
-                    final_report.dropped_sentences, final_report.needs_repair
-                ),
-                true,
-            ));
-        }
-        report.narrative = Some(outcome.narrative);
-        report.display_title = ielts_domain::display_title(report.narrative.as_ref(), &report.blocks);
-    }
-
     let (admitted, refused) = evidence.admitted(mutations);
-    let mut rejected = refused + unparsed;
-    let mut outcome = ielts_application::AppliedMutations::default();
-    if !admitted.is_empty() {
-        outcome = MemoryService::new(store).apply_cognitive_mutations(
-            &SubmitMemoryCandidatesCommand {
-                request_id: ielts_db::weekly_mutation_request_id(run_id),
-                user_id: query.user_id.clone(),
-                run_id: None,
-                batch: MemoryMutationProposalBatch {
-                    schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION,
-                    proposals: admitted,
-                },
-            },
-            MemorySourceClass::Consolidated,
-            "weekly dream",
-        )?;
+    let rejected = refused + unparsed;
+    if admitted.is_empty() {
+        return Ok((Vec::new(), rejected));
     }
-    rejected += outcome.rejected;
-    let profile_edits = if model_available { profile_edits } else { serde_json::json!([]) };
+    let validated = MemoryService::new(ctx.store).validate_cognitive_mutations(
+        &ctx.query.user_id,
+        &MemoryMutationProposalBatch { schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION, proposals: admitted },
+        MemorySourceClass::Consolidated,
+    )?;
+    Ok((validated.accepted, rejected + validated.rejected))
+}
+
+/// The memory changes, the report (with what changed), the Soul revisions it
+/// applied, and the run's completion commit together or not at all: a failure
+/// anywhere leaves memory exactly as it was, so a retry starts clean.
+fn commit_weekly_run(
+    ctx: &WeeklyRunContext<'_>,
+    mut report: WeeklyReport,
+    accepted: &[MemoryMutationProposal],
+    profile_edits: &serde_json::Value,
+) -> Result<ielts_db::AppliedMemoryMutations, ApplicationError> {
     let facts = serde_json::to_value(&report.facts)
         .map_err(|error| ApplicationError::new("weekly.report_failed", error.to_string(), true))?;
-    // The report (with what memory changed), the Soul revisions it applied, and
-    // the run's completion commit together. Should that fail after memory
-    // changed, a retry's validator refuses to apply the changes twice (an ADD is
-    // a duplicate key, a SUPERSEDE or ARCHIVE target is no longer active, a
-    // REINFORCE has no newer evidence), and the report lists every change made
-    // since the last completed run, read from the promotion records, so it still
-    // carries them.
-    db.with_conn(|conn| {
-        let tx = conn.unchecked_transaction()?;
-        report.memory_changes = ielts_db::weekly_memory_changes(&tx, &query.user_id)?;
-        // The promotions run in this same transaction and only write
-        // memory_items/memory_relations, so they are not in that read. Append
-        // them before the report (and its hash) is stored and committed.
-        let cross_module =
-            ielts_db::promote_cross_module_memories(&tx, &query.user_id, now_iso)?;
-        report.memory_changes.extend(cross_module.changes);
-        let applied = ielts_db::soul::soul_apply_edits_in_transaction(&tx, &query.user_id, run_id, &profile_edits, &facts)?;
-        report.profile_edits = applied
-            .into_iter()
-            .map(|edit| serde_json::from_value::<AppliedProfileEdit>(edit).map_err(|error| ielts_db::DbError::Validation(error.to_string())))
-            .collect::<Result<Vec<_>, _>>()?;
-        ielts_db::put_weekly_report(&tx, &query.user_id, run_id, &report, *now.offset(), now_iso)?;
-        ielts_db::finish_dream_run(&tx, run_id, &weekly_output_hash(&report), now_iso)?;
-        tx.commit()?;
-        Ok(())
-    })
-    .map_err(|error: ielts_db::DbError| {
-        let applied: Vec<&str> = outcome.applied.iter().filter_map(|receipt| receipt.memory_id.as_deref()).collect();
-        ApplicationError::new(
-            "weekly.report_failed",
-            format!("{error}; memory changes already applied: {applied:?}"),
-            true,
-        )
-    })?;
-    Ok(WeeklyOutcome {
-        run_id: run_id.to_owned(),
-        validated: outcome.validated,
-        rejected,
-        accepted: outcome.applied.len(),
-    })
+    let (user_id, run_id, now_iso) = (&ctx.query.user_id, ctx.run_id, ctx.now_iso);
+    ctx.db
+        .with_conn(|conn| {
+            let tx = conn.unchecked_transaction()?;
+            let memory = ielts_db::apply_memory_mutations_in_transaction(
+                &tx,
+                &ielts_db::MemoryWriteContext {
+                    user_id,
+                    source_class: MemorySourceClass::Consolidated,
+                    actor_type: "dream",
+                    actor_id: Some("weekly_dream"),
+                    run_id: Some(run_id),
+                    reason: "weekly dream",
+                },
+                accepted,
+            )?;
+            report.memory_changes = ielts_db::weekly_memory_changes(&tx, run_id)?;
+            // The promotions only write memory_items/memory_relations, so they are not in
+            // that read. Append them before the report (and its hash) is stored.
+            let cross_module = ielts_db::promote_cross_module_memories(&tx, user_id, now_iso)?;
+            report.memory_changes.extend(cross_module.changes);
+            let applied = ielts_db::soul::soul_apply_edits_in_transaction(&tx, user_id, run_id, profile_edits, &facts)?;
+            report.profile_edits = applied
+                .into_iter()
+                .map(|edit| serde_json::from_value::<AppliedProfileEdit>(edit).map_err(|error| ielts_db::DbError::Validation(error.to_string())))
+                .collect::<Result<Vec<_>, _>>()?;
+            ielts_db::put_weekly_report(&tx, user_id, run_id, &report, *ctx.now.offset(), now_iso)?;
+            ielts_db::finish_dream_run(&tx, run_id, &weekly_output_hash(&report), now_iso)?;
+            tx.commit()?;
+            Ok(memory)
+        })
+        .map_err(|error: ielts_db::DbError| ApplicationError::new("weekly.report_failed", error.to_string(), true))
 }
 
 /// The report a weekly run leaves behind: the window's blocks as they stand
-/// now, and what weekly runs changed in memory since the last completed one. A
-/// failed or no-model report carries those changes too: a failed attempt may
-/// already have made them. Only a final report has a narrative.
+/// now. Its memory changes are filled in by the run that commits it, in the
+/// same transaction as the changes themselves. Only a final report has a narrative.
 pub(crate) fn finished_report(
     db: &AppDb,
     window: &WeeklyWindow,
@@ -536,16 +560,14 @@ pub(crate) fn finished_report(
     now: chrono::DateTime<chrono::FixedOffset>,
 ) -> Result<WeeklyReport, ApplicationError> {
     db.with_conn(|conn| {
-        let mut report = ielts_db::build_weekly_report(
+        ielts_db::build_weekly_report(
             conn,
             "local",
             window,
             *now.offset(),
             state,
             now.with_timezone(&chrono::Utc),
-        )?;
-        report.memory_changes = ielts_db::weekly_memory_changes(conn, "local")?;
-        Ok(report)
+        )
     })
     .map_err(|error: ielts_db::DbError| ApplicationError::new("weekly.report_failed", error.to_string(), true))
 }
@@ -840,15 +862,7 @@ mod tests {
                 ("mem-write", "activity:writing", "Plan before writing."),
             ] {
                 conn.execute(
-                    "INSERT INTO memory_items (
-                       id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,
-                       content,status,source_class,confidence,importance,source_trust,sensitivity,
-                       improvement_state,first_observed_at,last_observed_at,version,created_by,
-                       content_hash,created_at,updated_at
-                     ) VALUES (?1,'local','strategy',?2,'procedural','strategy.skim_stem',
-                               'skim stem',?3,'active','inferred',0.7,0.5,0.7,'normal','baseline',
-                               '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?4,
-                               '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
+                    "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES (?1,'local','strategy',?2,'strategy.skim_stem','skim stem',?3,'active','consolidated',0.7,'baseline','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?4,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
                     rusqlite::params![id, scope, content, format!("hash-{id}")],
                 )?;
             }
@@ -887,11 +901,23 @@ mod tests {
         );
     }
 
-    /// Review on #243: a report that cannot be stored after memory changed must
-    /// leave the run failed and retryable, name the memories it changed, and the
-    /// retry must not apply them twice.
+    /// Changes of one run, by action and memory id.
+    fn changes(report: &WeeklyReport) -> Vec<(String, String)> {
+        report.memory_changes.iter().map(|change| (change.action.clone(), change.memory_id.clone())).collect()
+    }
+
+    fn memory_tables(db: &AppDb) -> (i64, i64, i64) {
+        db.with_conn(|conn| {
+            let count = |table: &str| conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get::<_, i64>(0));
+            Ok((count("memory_items")?, count("memory_evidence")?, count("memory_mutations")?))
+        }).unwrap()
+    }
+
+    /// The memory changes and the report commit together: a report that cannot be
+    /// stored leaves memory exactly as it was, and the retry applies the change once,
+    /// under the run that wrote the report.
     #[test]
-    fn a_report_write_failure_fails_the_run_and_the_retry_does_not_repeat_its_mutations() {
+    fn a_report_write_failure_leaves_memory_unchanged_and_the_retry_applies_it_once() {
         let (dir, db) = temp_db();
         import_passage(&db, dir.path(), "P1");
         submit(&db, "a1", "P1", serde_json::json!({"q1": "FALSE", "q2": "FALSE", "q3": "B"}), "2026-10-05T09:00:00Z");
@@ -902,95 +928,34 @@ mod tests {
         let submission = || model_submission(serde_json::json!({
             "mutations": [add_json("strategy.reading.tfng_boundary", &[&miss])],
         }));
+        let before = memory_tables(&db);
 
         db.with_conn(|conn| Ok(conn.execute_batch(
             "CREATE TEMP TRIGGER fail_report BEFORE INSERT ON weekly_digests
              BEGIN SELECT RAISE(ABORT, 'injected report write failure'); END;",
         )?)).unwrap();
         let error = run_weekly_consolidation(&db, &query, submission(), &window).unwrap_err();
-        let written = memories(&db);
-        assert_eq!(written.len(), 1);
-        assert!(error.to_string().contains(&written[0].0), "the failure names the memory it changed: {error}");
+        assert!(error.to_string().contains("injected report write failure"), "{error}");
+        assert_eq!(memory_tables(&db), before, "a failed report leaves memory items, evidence and audit rows untouched");
+        assert!(memories(&db).is_empty());
         assert!(!db.with_conn(|conn| ielts_db::weekly_run_completed(conn, "local", "2026-W41")).unwrap());
         assert!(db.with_conn(|conn| ielts_db::list_weekly_reports(conn, "local", 8)).unwrap().is_empty());
 
         db.with_conn(|conn| Ok(conn.execute_batch("DROP TRIGGER fail_report;")?)).unwrap();
         let retry = run_weekly_consolidation(&db, &query, submission(), &window).unwrap();
-        assert_eq!(retry.accepted, 0, "the same ADD is a duplicate the second time");
-        assert_eq!(memories(&db).len(), 1);
+        assert_eq!(retry.accepted, 1, "nothing was applied the first time, so the ADD lands now");
+        let written = memories(&db);
+        assert_eq!(written.len(), 1);
         assert!(db.with_conn(|conn| ielts_db::weekly_run_completed(conn, "local", "2026-W41")).unwrap());
         let reports = db.with_conn(|conn| ielts_db::list_weekly_reports(conn, "local", 8)).unwrap();
         assert_eq!(reports.len(), 1);
-        // The change the failed attempt made is still this week's change.
-        let changes: Vec<(&str, &str)> =
-            reports[0].memory_changes.iter().map(|change| (change.action.as_str(), change.memory_id.as_str())).collect();
-        assert_eq!(changes, vec![("ADD", written[0].0.as_str())]);
-    }
-
-    /// Changes of one run, by action and memory id.
-    fn changes(report: &WeeklyReport) -> Vec<(String, String)> {
-        report.memory_changes.iter().map(|change| (change.action.clone(), change.memory_id.clone())).collect()
-    }
-
-    /// Fail W41's run after its ADD was promoted (the report write aborts).
-    fn a_week_whose_report_write_failed(db: &AppDb, dir: &std::path::Path) -> (WeeklyWindow, Vec<(String, String)>) {
-        import_passage(db, dir, "P1");
-        submit(db, "a1", "P1", serde_json::json!({"q1": "FALSE", "q2": "FALSE", "q3": "B"}), "2026-10-05T09:00:00Z");
-        let window = saturday();
-        let pack = db.with_conn(|conn| ielts_db::weekly_pack(conn, "local", window.start, window.end)).unwrap();
-        let miss = pack.lines.iter().find(|line| line.kind == "miss").unwrap().ids[0].clone();
-        let query = WeeklyDreamQuery { user_id: "local".into(), journal_id: seed_journal(db, "local") };
-        db.with_conn(|conn| Ok(conn.execute_batch(
-            "CREATE TEMP TRIGGER fail_report BEFORE INSERT ON weekly_digests
-             BEGIN SELECT RAISE(ABORT, 'injected report write failure'); END;",
-        )?)).unwrap();
-        let submission = model_submission(serde_json::json!({
-            "mutations": [add_json("strategy.reading.tfng_boundary", &[&miss])],
-        }));
-        run_weekly_consolidation(db, &query, submission, &window).unwrap_err();
-        db.with_conn(|conn| Ok(conn.execute_batch("DROP TRIGGER fail_report;")?)).unwrap();
-        let written = memories(db);
-        assert_eq!(written.len(), 1);
-        (window, vec![("ADD".to_owned(), written[0].0.clone())])
-    }
-
-    /// Review on #243: the change a failed attempt made is shown on the failed
-    /// report, and the W42 run that folds W41 in reports it as its own.
-    #[test]
-    fn a_change_made_before_a_report_failure_reaches_the_failed_and_the_folded_reports() {
-        let (dir, db) = temp_db();
-        let (w41, added) = a_week_whose_report_write_failed(&db, dir.path());
-        crate::app::daily_worker::record_weekly_failure(&db, &w41, &serde_json::json!({"code": "weekly.report_failed"}), &chrono::Utc::now().to_rfc3339())
-            .unwrap();
-        let reports = db.with_conn(|conn| ielts_db::list_weekly_reports(conn, "local", 8)).unwrap();
-        assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].state, WeeklyReportState::NarrativeFailed);
-        assert_eq!(changes(&reports[0]), added);
-
-        let w42 = window("2026-W42", "2026-10-03T04:00:00Z", "2026-10-17T09:30:00Z");
-        let query = WeeklyDreamQuery { user_id: "local".into(), journal_id: seed_journal(&db, "local") };
-        let folded = run_weekly_consolidation(&db, &query, model_submission(serde_json::json!({})), &w42)
-            .unwrap();
-        assert_eq!(folded.accepted, 0);
-        let reports = db.with_conn(|conn| ielts_db::list_weekly_reports(conn, "local", 8)).unwrap();
-        assert_eq!(reports.iter().map(|report| report.window.as_str()).collect::<Vec<_>>(), vec!["2026-W42"]);
-        assert_eq!(changes(&reports[0]), added, "the folded week's change is on the report that closes it");
-
-        // Reported once: nothing is owed to the next week's report.
-        assert!(db.with_conn(|conn| ielts_db::weekly_memory_changes(conn, "local")).unwrap().is_empty());
-    }
-
-    /// Review on #243: with the model gone, the no-model report that closes the
-    /// week still lists the change the failed attempt made.
-    #[test]
-    fn a_change_made_before_a_report_failure_reaches_the_no_model_report() {
-        let (dir, db) = temp_db();
-        let (w41, added) = a_week_whose_report_write_failed(&db, dir.path());
-        crate::app::daily_worker::record_weekly_without_ai(&db, &w41).unwrap();
-        let reports = db.with_conn(|conn| ielts_db::list_weekly_reports(conn, "local", 8)).unwrap();
-        assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].state, WeeklyReportState::FinalNoAi);
-        assert_eq!(changes(&reports[0]), added);
+        assert_eq!(changes(&reports[0]), vec![("ADD".to_owned(), written[0].0.clone())]);
+        let audited_runs: Vec<Option<String>> = db.with_conn(|conn| {
+            let mut statement = conn.prepare("SELECT run_id FROM memory_mutations")?;
+            let rows = statement.query_map([], |row| row.get(0))?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        }).unwrap();
+        assert_eq!(audited_runs, vec![Some(retry.run_id.clone())], "every mutation names the run that wrote the report");
     }
 
     /// The whole weekly path with a fake model, on real submissions: the pack the

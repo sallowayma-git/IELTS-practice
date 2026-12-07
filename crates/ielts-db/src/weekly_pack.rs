@@ -1047,8 +1047,8 @@ pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<
         "SELECT id, namespace, scope, canonical_key, content, version, COALESCE(last_observed_at, updated_at),
                 improvement_state, recall_count
            FROM memory_items
-          WHERE user_id = ?1 AND status = 'active' AND sensitivity = 'normal'
-            AND source_class NOT IN ('user_explicit','system_policy','predicted')
+          WHERE user_id = ?1 AND status = 'active'
+            AND source_class != 'user_explicit'
             AND namespace IN ('knowledge','language','strategy')
             AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''
           ORDER BY julianday(COALESCE(last_observed_at, updated_at)) DESC, id
@@ -1081,7 +1081,7 @@ fn confirmed_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<PackConf
     let mut statement = conn.prepare(
         "SELECT namespace, scope, canonical_key, content
            FROM memory_items
-          WHERE user_id = ?1 AND status = 'active' AND sensitivity = 'normal' AND source_class = 'user_explicit'
+          WHERE user_id = ?1 AND status = 'active' AND source_class = 'user_explicit'
             AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''
           ORDER BY julianday(COALESCE(last_observed_at, updated_at)) DESC, id
           LIMIT ?2",

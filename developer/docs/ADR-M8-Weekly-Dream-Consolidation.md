@@ -57,12 +57,12 @@ Python Weekly Dream 只产 `PatternProposal` candidate 提交给 `dream.run_week
 - R2/R3：`memory.py:1492 apply_pattern_feedback` 思想保留，用 stable memory_id（D9）。
 
 ## 当前限制
-- `memory.candidate_pool` reverse-RPC 当前 sample reading activity slice（bounded pool）；full cross-activity pool 是 M9 diagnostic surface。
+- `memory.candidate_pool` reverse-RPC 已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md。
 - weekly dream 未做 live model E2E（与 M3/M5/M6/M7 一致：验 contract/protocol/persistence 边界 + 确定性测试）。
 - `STALE_DAYS` 是基线，未跨数据量验证。
 - `dream_runs.scope` 列未添加（改用 background_jobs.job_kind 区分 weekly/daily；ALTER TABLE ADD COLUMN 非幂等，省略以保 migration replay-safe）。
 
 ## Capabilities（供 Python 对齐）
 - `dream.run_weekly` v1 — 入参 `{query: WeeklyDreamQuery{userId, journalId}, patterns: PatternProposal[]}`，出参 `WeeklyDreamResult{runId, query, report, receipts}`。
-- `memory.candidate_pool` v1 — 入参 `{window: string}`，出参 `{candidates: [{memoryId, key, pendingVerification}], truncated}`。
+- `memory.candidate_pool` v1 — 已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md。
 - 复用既有 v1：`model.invoke`（weekly pattern discovery LLM）、`dream.run_daily`/`journal.build_daily`（M7）。

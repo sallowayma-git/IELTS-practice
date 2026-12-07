@@ -16,7 +16,6 @@
 
 use ielts_db::{memory_card_key_for_activity, MemoryCardSource, CARD_CONFIRMED, CARD_DISMISSED};
 use ielts_domain::{is_safe_for_prompt, MemoryNamespace, MemoryScope, MemorySourceClass};
-use sha2::{Digest, Sha256};
 
 use crate::ApplicationError;
 
@@ -94,7 +93,7 @@ impl<'a> MemoryCardService<'a> {
                 }
                 existing
             }
-            None => self.create(user_id, message_id, note_index, &key, &text, card, source_class)?,
+            None => self.create(user_id, &key, &text, card, source_class)?,
         };
         // The subject is a label, not the decision: a failure here never fails the confirm.
         if let Err(error) = self.cards.tag_card_subject(&memory_id, message_id, note_index) {
@@ -127,8 +126,6 @@ impl<'a> MemoryCardService<'a> {
     fn create(
         &self,
         user_id: &str,
-        message_id: &str,
-        note_index: usize,
         key: &str,
         text: &str,
         card: MemoryCardSource,
@@ -143,8 +140,6 @@ impl<'a> MemoryCardService<'a> {
         })?;
         let created = MemoryService::new(self.memory)
             .create_learner_memory(&CreateLearnerMemoryCommand {
-                // The text is part of the key: after a refusal, the learner may edit it and try again.
-                request_id: format!("coach-card:{message_id}:{note_index}:{}", text_hash(text)),
                 user_id: user_id.to_owned(),
                 namespace: MemoryNamespace::Preference,
                 canonical_key: key.to_owned(),
@@ -176,10 +171,6 @@ fn card_text(text: &str) -> Result<String, ApplicationError> {
         return refuse("这句话里有不能交给教练的内容（像指令、密钥或健康、性格类判断），不能保存。请换一种说法。");
     }
     Ok(text)
-}
-
-fn text_hash(text: &str) -> String {
-    Sha256::digest(text.as_bytes())[..6].iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// A refusal of the validator becomes the card's own code; anything else is passed through.

@@ -14,9 +14,9 @@ use ielts_domain::{is_safe_for_prompt, WeeklyMemoryChange, MAX_ACTIVE_MEMORY_PER
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::memory::{hash_text, normalize_label};
 use crate::sqlite::DbResult;
 
 /// The author recorded on every memory this weekly pass creates or refreshes.
@@ -24,8 +24,6 @@ pub const CROSS_MODULE_CREATED_BY: &str = "weekly-cross-module";
 
 const CONSOLIDATED_CONTENT_BYTES: usize = 320;
 const CONSOLIDATED_CONFIDENCE: f64 = 0.7;
-const CONSOLIDATED_IMPORTANCE: f64 = 0.6;
-const CONSOLIDATED_SOURCE_TRUST: f64 = 0.7;
 
 const CHRONIC_VOCAB_MIN_LAPSES: u32 = 3;
 const CHRONIC_VOCAB_MAX_TERMS: usize = 5;
@@ -63,7 +61,6 @@ struct ActivityMemory {
     id: String,
     scope: String,
     namespace: String,
-    memory_type: String,
     content: String,
 }
 
@@ -75,9 +72,9 @@ fn promote_cross_scope_memories(
     report: &mut CrossModuleReport,
 ) -> DbResult<()> {
     let mut statement = conn.prepare(
-        "SELECT canonical_key,id,scope,namespace,memory_type,content
+        "SELECT canonical_key,id,scope,namespace,content
          FROM memory_items
-         WHERE user_id=?1 AND status='active' AND sensitivity='normal'
+         WHERE user_id=?1 AND status='active'
            AND (valid_to IS NULL OR valid_to > ?2)
            AND scope LIKE 'activity:%' AND subject_key IS NULL
            AND namespace <> 'preference'
@@ -90,8 +87,7 @@ fn promote_cross_scope_memories(
                 id: row.get(1)?,
                 scope: row.get(2)?,
                 namespace: row.get(3)?,
-                memory_type: row.get(4)?,
-                content: row.get(5)?,
+                content: row.get(4)?,
             },
         ))
     })?;
@@ -109,9 +105,8 @@ fn promote_cross_scope_memories(
             user_id,
             now,
             &candidate.namespace,
-            &candidate.memory_type,
             &canonical_key,
-            &normalized_label(&canonical_key),
+            &normalize_label(&canonical_key),
             &candidate.content,
             None,
             false,
@@ -151,11 +146,10 @@ fn is_activity_segment(value: &str) -> bool {
 struct CrossScopeCandidate {
     content: String,
     namespace: String,
-    memory_type: String,
     source_ids: Vec<String>,
 }
 
-/// A group qualifies only when every row agrees on namespace and memory_type.
+/// A group qualifies only when every row agrees on namespace.
 /// Disagreement is ambiguous, so the group is skipped rather than guessed.
 fn cross_scope_candidate(memories: &[ActivityMemory]) -> Option<CrossScopeCandidate> {
     let scopes: BTreeSet<&str> = memories
@@ -166,10 +160,9 @@ fn cross_scope_candidate(memories: &[ActivityMemory]) -> Option<CrossScopeCandid
         return None;
     }
     let namespace = memories.first()?.namespace.clone();
-    let memory_type = memories.first()?.memory_type.clone();
     if memories
         .iter()
-        .any(|memory| memory.namespace != namespace || memory.memory_type != memory_type)
+        .any(|memory| memory.namespace != namespace)
     {
         return None;
     }
@@ -187,7 +180,6 @@ fn cross_scope_candidate(memories: &[ActivityMemory]) -> Option<CrossScopeCandid
     Some(CrossScopeCandidate {
         content,
         namespace,
-        memory_type,
         source_ids: memories.iter().map(|memory| memory.id.clone()).collect(),
     })
 }
@@ -281,7 +273,6 @@ fn promote_chronic_reading_vocabulary(
         user_id,
         now,
         "language",
-        "semantic",
         CHRONIC_VOCAB_KEY,
         CHRONIC_VOCAB_LABEL,
         &content,
@@ -302,7 +293,6 @@ fn upsert_global_memory(
     user_id: &str,
     now: &str,
     namespace: &str,
-    memory_type: &str,
     canonical_key: &str,
     normalized_label: &str,
     content: &str,
@@ -328,7 +318,7 @@ fn upsert_global_memory(
         )
         .optional()?;
     if let Some((id, stored_content, stored_structured, source_class)) = existing {
-        if matches!(source_class.as_str(), "user_explicit" | "system_policy") {
+        if source_class == "user_explicit" {
             return Ok(None);
         }
         let structured_changed = sync_structured && stored_structured.as_deref() != structured_json;
@@ -391,24 +381,21 @@ fn upsert_global_memory(
     let id = format!("mem-{}", Uuid::new_v4());
     conn.execute(
         "INSERT INTO memory_items (
-           id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,
-           structured_json,status,source_class,confidence,importance,source_trust,sensitivity,
-           improvement_state,first_observed_at,last_observed_at,version,created_by,created_run_id,
+           id,user_id,namespace,scope,canonical_key,normalized_label,content,
+           structured_json,status,source_class,confidence,
+           improvement_state,first_observed_at,last_observed_at,version,created_by,
            content_hash,created_at,updated_at
-         ) VALUES (?1,?2,?3,'global',?4,?5,?6,?7,?8,'active','consolidated',?9,?10,?11,
-                   'normal','baseline',?12,?12,1,?13,NULL,?14,?12,?12)",
+         ) VALUES (?1,?2,?3,'global',?4,?5,?6,?7,'active','consolidated',?8,
+                   'baseline',?9,?9,1,?10,?11,?9,?9)",
         params![
             id,
             user_id,
             namespace,
-            memory_type,
             canonical_key,
             normalized_label,
             content,
             structured_json,
             CONSOLIDATED_CONFIDENCE,
-            CONSOLIDATED_IMPORTANCE,
-            CONSOLIDATED_SOURCE_TRUST,
             now,
             CROSS_MODULE_CREATED_BY,
             hash_text(content),
@@ -515,15 +502,6 @@ fn link_supports_consolidation(
     Ok(())
 }
 
-fn normalized_label(canonical_key: &str) -> String {
-    canonical_key
-        .rsplit('.')
-        .next()
-        .unwrap_or(canonical_key)
-        .replace('_', " ")
-        .to_ascii_lowercase()
-}
-
 /// Joins whole statements with " / " while the result stays within `max_bytes`.
 /// A statement that would overflow is skipped (a later shorter one may still fit),
 /// so a statement is never cut; an empty result means nothing fit.
@@ -537,8 +515,4 @@ fn join_whole(statements: &[&str], max_bytes: usize) -> String {
         }
     }
     joined
-}
-
-fn hash_text(value: &str) -> String {
-    hex::encode(Sha256::digest(value.as_bytes()))
 }

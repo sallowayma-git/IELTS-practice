@@ -1,20 +1,16 @@
-use ielts_application::{ApplicationError, MemoryService, MemoryStore, SubmitMemoryCandidatesCommand};
+use ielts_application::{ApplicationError, MemoryService, MemoryStore};
 use ielts_db::{
-    forget_memory, load_memory_validation_snapshot, memory_context_preview, migrate,
-    open_connection, persist_memory_candidate_batch, prepare_memory_candidate_input,
-    promote_memory_candidate, upsert_explicit_preference, DbOpenOptions,
+    apply_memory_mutations, forget_memory, load_memory_validation_snapshot, memory_context_preview,
+    migrate, open_connection, upsert_explicit_preference, DbOpenOptions, MemoryWriteContext,
 };
 use ielts_domain::{
-    Activity, ExplicitPreference, ExplicitPreferenceUpsert, MemoryCandidateBatchReceipt,
-    MemoryCandidateInput, MemoryCandidatePersistenceInput, MemoryContextPreview, MemoryContextQuery,
-    MemoryForgetCommand, MemoryMutationProposal, MemoryMutationProposalBatch, MemoryMutationReceipt,
-    MemoryNamespace, MemoryPromotionCommand, MemoryScope, MemorySourceClass,
-    MemoryValidationSnapshot,
+    Activity, ExplicitPreference, ExplicitPreferenceUpsert, MemoryContextPreview,
+    MemoryContextQuery, MemoryForgetCommand, MemoryMutationProposal, MemoryMutationProposalBatch,
+    MemoryNamespace, MemoryScope, MemorySourceClass, MemoryValidationSnapshot,
     MEMORY_PROPOSAL_SCHEMA_VERSION,
 };
 use rusqlite::{params, Connection};
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 
 struct SqlStore {
@@ -22,41 +18,12 @@ struct SqlStore {
 }
 
 impl MemoryStore for SqlStore {
-    fn prepare_candidate_input(
-        &self,
-        user_id: &str,
-        activity: Activity,
-        since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<MemoryCandidateInput, ApplicationError> {
-        prepare_memory_candidate_input(&self.conn, user_id, activity, since, max_candidates)
-            .map_err(app_error)
-    }
-
     fn validation_snapshot(
         &self,
         user_id: &str,
         observation_ids: &[String],
     ) -> Result<MemoryValidationSnapshot, ApplicationError> {
         load_memory_validation_snapshot(&self.conn, user_id, observation_ids).map_err(app_error)
-    }
-
-    fn persist_candidate_batch(
-        &self,
-        input: &MemoryCandidatePersistenceInput,
-    ) -> Result<MemoryCandidateBatchReceipt, ApplicationError> {
-        persist_memory_candidate_batch(&self.conn, input).map_err(app_error)
-    }
-
-    fn promote_candidate(
-        &self,
-        command: &MemoryPromotionCommand,
-    ) -> Result<MemoryMutationReceipt, ApplicationError> {
-        promote_memory_candidate(&self.conn, command).map_err(app_error)
-    }
-
-    fn reject_candidate(&self, candidate_id: &str) -> Result<(), ApplicationError> {
-        ielts_db::reject_pending_candidate(&self.conn, candidate_id).map_err(app_error)
     }
 
     fn upsert_explicit_preference(
@@ -77,7 +44,7 @@ impl MemoryStore for SqlStore {
         ielts_db::delete_explicit_preference(&self.conn, command).map_err(app_error)
     }
 
-        fn load_catalog(
+    fn load_catalog(
         &self,
         _query: &ielts_domain::MemoryCatalogQuery,
     ) -> Result<ielts_domain::MemoryCatalog, ApplicationError> {
@@ -88,7 +55,7 @@ impl MemoryStore for SqlStore {
         })
     }
 
-fn context_preview(
+    fn context_preview(
         &self,
         query: &MemoryContextQuery,
     ) -> Result<MemoryContextPreview, ApplicationError> {
@@ -104,6 +71,20 @@ fn context_preview(
     }
 }
 
+fn add_batch(key: &str, statement: &str, namespace: MemoryNamespace, observation_id: String) -> MemoryMutationProposalBatch {
+    MemoryMutationProposalBatch {
+        schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION,
+        proposals: vec![MemoryMutationProposal::Add {
+            namespace,
+            canonical_key: key.into(),
+            scope: MemoryScope::Activity { key: Activity::Reading },
+            statement: statement.into(),
+            evidence_observation_ids: vec![observation_id],
+            horizon: None,
+        }],
+    }
+}
+
 #[test]
 fn service_uses_fresh_evidence_and_host_owned_source_authority() {
     let dir = tempdir().unwrap();
@@ -113,44 +94,38 @@ fn service_uses_fresh_evidence_and_host_owned_source_authority() {
     let observation_id = observation_id(&conn, "reading.question.outcome");
     let store = SqlStore { conn };
     let service = MemoryService::new(&store);
-    let command = SubmitMemoryCandidatesCommand {
-        request_id: "service-request".into(),
-        user_id: "local".into(),
-        run_id: None,
-        batch: MemoryMutationProposalBatch {
-            schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION,
-            proposals: vec![MemoryMutationProposal::Add {
-                namespace: MemoryNamespace::Strategy,
-                canonical_key: "strategy.reading.service_boundary".into(),
-                scope: MemoryScope::Activity {
-                    key: Activity::Reading,
-                },
-                statement: "Use the local paragraph before answering.".into(),
-                evidence_observation_ids: vec![observation_id],
-                horizon: None,
-            }],
-        },
-    };
-    let receipt = service
-        .submit_cognitive_candidates(&command, MemorySourceClass::Inferred)
-        .unwrap();
-    assert_eq!(receipt.candidates[0].disposition, "pending");
-    assert_eq!(count(&store.conn, "memory_items"), 0);
-
-    let unauthorized = service.submit_cognitive_candidates(
-        &SubmitMemoryCandidatesCommand {
-            request_id: "service-request-user-claim".into(),
-            ..command
-        },
-        MemorySourceClass::UserExplicit,
+    let batch = add_batch(
+        "strategy.reading.service_boundary",
+        "Use the local paragraph before answering.",
+        MemoryNamespace::Strategy,
+        observation_id,
     );
-    assert!(unauthorized.is_err());
-    assert_eq!(count(&store.conn, "memory_candidate_batches"), 1);
-    let promoted = service.promote_candidate(&MemoryPromotionCommand {
-        candidate_id: receipt.candidates[0].id.clone(), expected_candidate_version: 1,
-        actor_type: "user".into(), actor_id: Some("local".into()), reason: "approved".into(),
-    }).unwrap();
-    let memory_id = promoted.memory_id.unwrap();
+    let validated = service
+        .validate_cognitive_mutations("local", &batch, MemorySourceClass::Consolidated)
+        .unwrap();
+    assert_eq!((validated.accepted.len(), validated.rejected), (1, 0));
+    assert_eq!(count(&store.conn, "memory_items"), 0, "validating writes nothing");
+
+    // The cognitive runtime cannot claim the learner's authority.
+    let unauthorized = service
+        .validate_cognitive_mutations("local", &batch, MemorySourceClass::UserExplicit)
+        .unwrap();
+    assert_eq!((unauthorized.accepted.len(), unauthorized.rejected), (0, 1));
+
+    let outcome = apply_memory_mutations(
+        &store.conn,
+        &MemoryWriteContext {
+            user_id: "local",
+            source_class: MemorySourceClass::Consolidated,
+            actor_type: "dream",
+            actor_id: Some("weekly_dream"),
+            run_id: None,
+            reason: "approved",
+        },
+        &validated.accepted,
+    )
+    .unwrap();
+    let memory_id = outcome.applied[0].memory_id.clone().unwrap();
     service.archive_memory(&ielts_domain::MemoryArchiveCommand {
         memory_id: memory_id.clone(), expected_version: 1, actor_type: "user".into(),
         actor_id: Some("local".into()), reason: "non-destructive archive".into(),
@@ -164,7 +139,7 @@ fn service_uses_fresh_evidence_and_host_owned_source_authority() {
 }
 
 #[test]
-fn injection_evidence_is_quarantined_without_retaining_raw_proposal() {
+fn injection_evidence_is_refused_and_nothing_is_written() {
     let dir = tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("quarantine.db"))).unwrap();
     migrate(&mut conn).unwrap();
@@ -172,50 +147,16 @@ fn injection_evidence_is_quarantined_without_retaining_raw_proposal() {
     let observation_id = observation_id(&conn, "reading.question.outcome");
     let store = SqlStore { conn };
     let service = MemoryService::new(&store);
-    let receipt = service
-        .submit_cognitive_candidates(
-            &SubmitMemoryCandidatesCommand {
-                request_id: "quarantine-request".into(),
-                user_id: "local".into(),
-                run_id: None,
-                batch: MemoryMutationProposalBatch {
-                    schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION,
-                    proposals: vec![MemoryMutationProposal::Add {
-                        namespace: MemoryNamespace::Behavior,
-                        canonical_key: "behavior.reading.injected".into(),
-                        scope: MemoryScope::Activity {
-                            key: Activity::Reading,
-                        },
-                        statement: "Candidate statement.".into(),
-                        evidence_observation_ids: vec![observation_id],
-                        horizon: None,
-                    }],
-                },
-            },
-            MemorySourceClass::Inferred,
+    let validated = service
+        .validate_cognitive_mutations(
+            "local",
+            &add_batch("behavior.reading.injected", "Candidate statement.", MemoryNamespace::Behavior, observation_id),
+            MemorySourceClass::Consolidated,
         )
         .unwrap();
-    assert_eq!(receipt.candidates[0].disposition, "quarantined");
+    assert_eq!((validated.accepted.len(), validated.rejected), (0, 1));
     assert_eq!(count(&store.conn, "memory_items"), 0);
-    let (proposal_json, proposed_statement, evidence_ids, evidence_snapshot): (
-        Option<String>,
-        Option<String>,
-        String,
-        String,
-    ) = store
-        .conn
-        .query_row(
-            "SELECT proposal_json,proposed_statement,evidence_observation_ids_json,
-                    evidence_snapshot_json
-             FROM memory_candidates WHERE id=?1",
-            [&receipt.candidates[0].id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
-        .unwrap();
-    assert!(proposal_json.is_none());
-    assert!(proposed_statement.is_none());
-    assert_eq!(evidence_ids, "[]");
-    assert_eq!(evidence_snapshot, "[]");
+    assert_eq!(count(&store.conn, "memory_mutations"), 0);
 }
 
 fn insert_event(conn: &Connection, id: &str, question_kind: &str) {

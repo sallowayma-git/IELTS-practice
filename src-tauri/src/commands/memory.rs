@@ -3,56 +3,15 @@ use ielts_domain::{
     Activity, CommandResponse, ErrorEnvelope, ExplicitPreference, ExplicitPreferenceDelete,
     ExplicitPreferenceUpsert,
     MemoryCatalogQuery, MemoryContextPreview, MemoryContextQuery,
-    MemoryArchiveCommand, MemoryForgetCommand, MemoryMutationReceipt,
-    MemoryPromotionCommand,
+    MemoryArchiveCommand, MemoryForgetCommand,
 };
-// Imports used only by the developer-only `memory_generate_candidates` entry.
-#[cfg(feature = "developer-tools")]
-use ielts_db::StoredAgentRunStatus;
-#[cfg(feature = "developer-tools")]
-use ielts_domain::MemoryMutationProposalBatch;
-#[cfg(feature = "developer-tools")]
-use ielts_application::SubmitMemoryCandidatesCommand;
-#[cfg(feature = "developer-tools")]
-use ielts_domain::{AgentRunKind, MemoryCandidateBatchReceipt, MemorySourceClass, MAX_MEMORY_PROPOSALS};
-#[cfg(feature = "developer-tools")]
-use ielts_db::BeginAgentRunCommand;
-#[cfg(feature = "developer-tools")]
-use crate::ai::load_provider_config;
 use serde::Deserialize;
 use serde_json::Value;
-#[cfg(feature = "developer-tools")]
-use serde_json::json;
-#[cfg(feature = "developer-tools")]
-use sha2::{Digest, Sha256};
 use tauri::{AppHandle, State};
 
 use crate::app::application_store::ApplicationStore;
-#[cfg(feature = "developer-tools")]
-use crate::app::run_audit::RunAuditGuard;
 use crate::app::state::AppDb;
-#[cfg(feature = "developer-tools")]
-use crate::app::state::AppVault;
 use crate::cognitive_runtime::{RuntimeManager, RuntimeStatus};
-
-#[cfg(feature = "developer-tools")]
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct GenerateMemoryCandidatesInput {
-    #[serde(default)]
-    pub since: Option<String>,
-    pub activity: Activity,
-    #[serde(default = "default_max_candidates")]
-    pub max_candidates: usize,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PromoteMemoryCandidateInput {
-    pub candidate_id: String,
-    pub expected_candidate_version: u64,
-    pub reason: String,
-}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -87,184 +46,6 @@ pub struct MemoryContextPreviewInput {
     pub current_instruction: Option<String>,
     #[serde(default = "default_context_limit")]
     pub limit: u32,
-}
-
-/// Developer-only LLM entry (no UI caller): the daily worker is the only
-/// shipping path that spends tokens on memory candidates. Compiled out of release
-/// builds; the sidecar `memory.candidates.generate` method itself stays.
-#[cfg(feature = "developer-tools")]
-#[tauri::command]
-pub async fn memory_generate_candidates(
-    app: AppHandle,
-    db: State<'_, AppDb>,
-    vault: State<'_, AppVault>,
-    runtime: State<'_, RuntimeManager>,
-    input: GenerateMemoryCandidatesInput,
-) -> Result<CommandResponse<MemoryCandidateBatchReceipt>, ErrorEnvelope> {
-    Ok(memory_generate_candidates_inner(app, db, vault, runtime, input).await)
-}
-
-#[cfg(feature = "developer-tools")]
-async fn memory_generate_candidates_inner(
-    app: AppHandle,
-    db: State<'_, AppDb>,
-    vault: State<'_, AppVault>,
-    runtime: State<'_, RuntimeManager>,
-    input: GenerateMemoryCandidatesInput,
-) -> CommandResponse<MemoryCandidateBatchReceipt> {
-    if !(1..=MAX_MEMORY_PROPOSALS).contains(&input.max_candidates) {
-        return CommandResponse::failure(ErrorEnvelope::new(
-            "memory.invalid_request",
-            format!("maxCandidates must be 1..={MAX_MEMORY_PROPOSALS}"),
-            false,
-        ));
-    }
-    let enabled = db
-        .with_conn(|conn| ielts_db::get_setting(conn, "features", "memory_auto_candidates_v1"))
-        .map(|entry| {
-            entry
-                .and_then(|item| item.value.as_str().map(str::to_owned))
-                .is_none_or(|mode| mode == "proposal_only")
-        });
-    match enabled {
-        Ok(true) => {}
-        Ok(false) => {
-            return CommandResponse::failure(ErrorEnvelope::new(
-                "memory.learning_disabled",
-                "automatic memory learning is disabled",
-                false,
-            ))
-        }
-        Err(error) => return db_failure(error),
-    }
-    let mut reservation = match runtime.reserve_generation(&app).await {
-        Ok(reservation) => reservation,
-        Err(error) => {
-            return CommandResponse::failure(ErrorEnvelope::new(
-                "memory.runtime_unavailable",
-                error.to_string(),
-                true,
-            ))
-        }
-    };
-    let provider = match load_provider_config(&db, &vault) {
-        Ok(provider) => provider,
-        Err(error) => {
-            return CommandResponse::failure(ErrorEnvelope::new(
-                "memory.ai_not_configured",
-                error.to_string(),
-                false,
-            ))
-        }
-    };
-    let run_id = format!("memory-run-{}", uuid::Uuid::new_v4());
-    if let Err(error) = db.with_conn(|conn| {
-        ielts_db::begin_agent_run(
-            conn,
-            &BeginAgentRunCommand {
-                id: run_id.clone(),
-                provider_id: provider.provider.clone(),
-                model: provider.model.clone(),
-                run_kind: AgentRunKind::MemoryManager,
-            },
-        )
-    }) {
-        return db_failure(error);
-    }
-    let mut audit = RunAuditGuard::new(
-        db.inner(),
-        run_id.clone(),
-        StoredAgentRunStatus::Interrupted,
-        json!({
-            "code": "memory.run_interrupted",
-            "message": "memory generation future was cancelled",
-            "retryable": true,
-        }),
-    );
-    let store = ApplicationStore::new(db.inner());
-    let candidate_input = match MemoryService::new(&store).prepare_candidate_input(
-        "local",
-        input.activity,
-        input.since,
-        input.max_candidates,
-    ) {
-        Ok(value) => value,
-        Err(error) => return fail_run(&mut audit, application_failure(error)),
-    };
-    let candidate_input = match serde_json::to_value(candidate_input) {
-        Ok(value) => value,
-        Err(error) => {
-            return fail_run(
-                &mut audit,
-                ErrorEnvelope::new("memory.input_serialization", error.to_string(), false),
-            )
-        }
-    };
-    let trusted_input_hash = hex::encode(Sha256::digest(
-        serde_json::to_vec(&candidate_input).unwrap_or_default(),
-    ));
-    let runtime_started = std::time::Instant::now();
-    let generated = match runtime
-        .generate_memory_candidates(
-            &mut reservation,
-            &run_id,
-            candidate_input,
-            input.max_candidates as u32,
-        )
-        .await
-    {
-        Ok(value) => value,
-        Err(crate::cognitive_runtime::RuntimeHostError::Cancelled) => {
-            return interrupt_run(&mut audit)
-        }
-        Err(error) => {
-            return fail_run(
-                &mut audit,
-                ErrorEnvelope::new("memory.runtime_failed", error.to_string(), true),
-            )
-        }
-    };
-    let batch: MemoryMutationProposalBatch = match generated
-        .get("batch")
-        .cloned()
-        .ok_or_else(|| "runtime result is missing batch".to_owned())
-        .and_then(|value| serde_json::from_value(value).map_err(|error| error.to_string()))
-    {
-        Ok(batch) => batch,
-        Err(error) => {
-            return fail_run(
-                &mut audit,
-                ErrorEnvelope::new("memory.runtime_invalid", error, false),
-            )
-        }
-    };
-    let receipt = match MemoryService::new(&store).submit_cognitive_candidates(
-            &SubmitMemoryCandidatesCommand {
-                request_id: stable_candidate_request_id(&trusted_input_hash, &batch),
-                user_id: "local".into(),
-                run_id: Some(run_id.clone()),
-                batch,
-            },
-            MemorySourceClass::Inferred,
-        ) {
-        Ok(receipt) => receipt,
-        Err(error) => return fail_run(&mut audit, application_failure(error)),
-    };
-    let result = json!({
-        "runKind": "memory_manager",
-        "batchId": receipt.batch_id,
-        "candidateCount": receipt.candidates.len(),
-        "fallbackUsed": generated.get("fallbackUsed"),
-        "runtimeLatencyMs": runtime_started.elapsed().as_millis() as u64,
-    });
-    if let Err(error) = audit.finish(
-        StoredAgentRunStatus::Completed,
-        Some(result),
-        None,
-    ) {
-        return db_failure(error);
-    }
-    CommandResponse::success(receipt)
 }
 
 #[tauri::command]
@@ -311,26 +92,6 @@ pub async fn cognitive_runtime_restart(
         return Ok(runtime_failure(error));
     }
     Ok(CommandResponse::success(runtime.status().await))
-}
-
-#[tauri::command]
-pub fn memory_promote_candidate(
-    db: State<'_, AppDb>,
-    input: PromoteMemoryCandidateInput,
-) -> CommandResponse<MemoryMutationReceipt> {
-    if let Err(error) = require_local_candidate(db.inner(), &input.candidate_id) {
-        return db_failure(error);
-    }
-    let store = ApplicationStore::new(db.inner());
-    respond(MemoryService::new(&store).promote_candidate(
-        &MemoryPromotionCommand {
-            candidate_id: input.candidate_id,
-            expected_candidate_version: input.expected_candidate_version,
-            actor_type: "user".into(),
-            actor_id: Some("local".into()),
-            reason: input.reason,
-        },
-    ))
 }
 
 #[tauri::command]
@@ -466,54 +227,6 @@ fn respond<T>(result: Result<T, ielts_application::ApplicationError>) -> Command
     }
 }
 
-#[cfg(feature = "developer-tools")]
-fn fail_run<T>(audit: &mut RunAuditGuard<'_>, error: ErrorEnvelope) -> CommandResponse<T> {
-    let audit_error = json!({"code": error.code, "message": error.message, "retryable": error.retryable});
-    match audit.finish(
-        StoredAgentRunStatus::Failed,
-        None,
-        Some(audit_error),
-    ) {
-        Ok(()) => CommandResponse::failure(error),
-        Err(finish_error) => CommandResponse::failure(ErrorEnvelope::new(
-            "memory.audit_failed",
-            format!("{}; failed to close AgentRun: {finish_error}", error.message),
-            false,
-        )),
-    }
-}
-
-#[cfg(feature = "developer-tools")]
-fn interrupt_run<T>(audit: &mut RunAuditGuard<'_>) -> CommandResponse<T> {
-    let error = ErrorEnvelope::new("memory.run_cancelled", "memory generation was cancelled", true);
-    let audit_error = json!({"code": error.code, "message": error.message, "retryable": true});
-    match audit.finish(StoredAgentRunStatus::Interrupted, None, Some(audit_error)) {
-        Ok(()) => CommandResponse::failure(error),
-        Err(finish_error) => CommandResponse::failure(ErrorEnvelope::new(
-            "memory.audit_failed",
-            format!("failed to record cancelled AgentRun: {finish_error}"),
-            false,
-        )),
-    }
-}
-
-#[cfg(feature = "developer-tools")]
-fn stable_candidate_request_id(input_hash: &str, batch: &MemoryMutationProposalBatch) -> String {
-    let mut digest = Sha256::new();
-    digest.update(input_hash.as_bytes());
-    digest.update(serde_json::to_vec(batch).unwrap_or_default());
-    format!("memory-candidates-{}", hex::encode(digest.finalize()))
-}
-
-fn require_local_candidate(db: &AppDb, candidate_id: &str) -> ielts_db::DbResult<()> {
-    require_local_object(
-        db,
-        "SELECT COUNT(*) FROM memory_candidates c JOIN memory_candidate_batches b ON b.id=c.batch_id WHERE c.id=?1 AND b.user_id='local'",
-        candidate_id,
-        "candidate",
-    )
-}
-
 fn require_local_memory(db: &AppDb, memory_id: &str) -> ielts_db::DbResult<()> {
     require_local_object(
         db,
@@ -537,11 +250,6 @@ fn require_local_object(
     }
 }
 
-#[cfg(feature = "developer-tools")]
-fn application_failure(error: ielts_application::ApplicationError) -> ErrorEnvelope {
-    ErrorEnvelope::new(error.code, error.message, error.retryable)
-}
-
 fn db_failure<T>(error: ielts_db::DbError) -> CommandResponse<T> {
     CommandResponse::failure(ErrorEnvelope::new("memory.persistence_failed", error.to_string(), false))
 }
@@ -556,9 +264,4 @@ fn default_global_scope() -> String {
 
 fn default_context_limit() -> u32 {
     50
-}
-
-#[cfg(feature = "developer-tools")]
-fn default_max_candidates() -> usize {
-    16
 }

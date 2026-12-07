@@ -15,9 +15,8 @@
 //!   model-written `soul.companionNotes` is labelled as an observation, never as
 //!   something the learner said.
 //! - **Explicit preferences** are everything that is not Soul.
-//! - **Memories** are active, normal-sensitivity, unexpired reading memories.
-//!   `predicted` hypotheses never reach a prompt (they are unverified), and the
-//!   teaching-relevant namespaces (`preference`, `goal`, `strategy`) are
+//! - **Memories** are active, unexpired reading memories.
+//!   The teaching-relevant namespaces (`preference`, `goal`, `strategy`) are
 //!   offered before facts about content, because a coach acts on how the learner
 //!   wants to be taught first.
 //! - **Weak skills** come from the learner model with the same evidence gate as
@@ -271,21 +270,20 @@ fn remember(seen: &mut HashSet<String>, kept: &[ProfileStatement]) {
     seen.extend(kept.iter().map(|entry| identity(&entry.statement)));
 }
 
-/// Active, unexpired, normal-sensitivity reading memories. `explicit` selects
-/// the learner-stated ones (preferences) or the learned ones. `predicted`
-/// hypotheses are never offered: a prompt cannot present them as observed.
+/// Active, unexpired reading memories. `explicit` selects
+/// the learner-stated ones (preferences) or the learned ones.
 fn memory_rows(conn: &Connection, user_id: &str, scope: &str, explicit: bool, now: DateTime<Utc>) -> DbResult<Vec<ProfileStatement>> {
     let now = now.to_rfc3339();
     let mut query = conn.prepare(
         "SELECT id,content FROM memory_items
-         WHERE user_id=?1 AND scope=?2 AND status='active' AND sensitivity='normal'
-           AND source_class != 'predicted' AND (subject_key IS NULL OR scope = 'global')
+         WHERE user_id=?1 AND scope=?2 AND status='active'
+           AND (subject_key IS NULL OR scope = 'global')
            AND (source_class='user_explicit')=?3
            AND (valid_to IS NULL OR valid_to>?4)
          ORDER BY CASE namespace
                     WHEN 'preference' THEN 0 WHEN 'goal' THEN 0 WHEN 'strategy' THEN 1
                     WHEN 'metacognition' THEN 2 WHEN 'behavior' THEN 2 ELSE 3 END,
-                  importance DESC, confidence DESC,
+                  confidence DESC,
                   julianday(COALESCE(last_observed_at,updated_at)) DESC, id",
     )?;
     let rows = query.query_map(params![user_id, scope, explicit, now], |row| {

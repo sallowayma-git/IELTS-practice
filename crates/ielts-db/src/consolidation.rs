@@ -96,6 +96,7 @@ fn archive_orphan(conn: &Connection, pattern_id: &str, now: &str) -> DbResult<bo
         "system",
         None,
         "support memory invalidated",
+        None,
         now,
     )
 }
@@ -183,6 +184,7 @@ fn record_feedback_in_transaction(
             "user",
             Some(user_id),
             kind.as_str(),
+            None,
             now,
         )?;
         propagate_support_change_in_transaction(conn, memory_id, now)?;

@@ -1,11 +1,10 @@
 use ielts_db::{
-    learning_observations_rebuild, load_memory_validation_snapshot, migrate, open_connection,
-    persist_memory_candidate_batch, promote_memory_candidate, DbOpenOptions,
+    apply_memory_mutations, learning_observations_rebuild, load_memory_validation_snapshot, migrate,
+    open_connection, DbOpenOptions, MemoryWriteContext,
 };
 use ielts_domain::{
-    Activity, MemoryCandidatePersistenceInput, MemoryMutationProposal, MemoryMutationProposalBatch,
-    MemoryNamespace, MemoryPromotionCommand, MemoryProposalDisposition, MemoryScope,
-    MemorySourceClass, MEMORY_PROPOSAL_SCHEMA_VERSION,
+    Activity, MemoryMutationProposal, MemoryMutationProposalBatch, MemoryNamespace,
+    MemoryProposalDisposition, MemoryScope, MemorySourceClass, MEMORY_PROPOSAL_SCHEMA_VERSION,
 };
 use rusqlite::{params, Connection};
 use serde_json::json;
@@ -15,59 +14,43 @@ use serde_json::json;
 #[allow(dead_code)]
 mod candidate_validator;
 
-fn persist_pending(
-    conn: &Connection,
-    request_id: &str,
-    proposal: MemoryMutationProposal,
-) -> String {
+/// The production validator's verdict on one proposal: it must come back pending.
+fn validated(conn: &Connection, proposal: MemoryMutationProposal) -> MemoryMutationProposal {
     let snapshot =
         load_memory_validation_snapshot(conn, "local", proposal.evidence_observation_ids())
             .unwrap();
     let batch = MemoryMutationProposalBatch {
         schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION,
-        proposals: vec![proposal],
+        proposals: vec![proposal.clone()],
     };
-    let source_class = MemorySourceClass::Inferred;
     let validation = candidate_validator::MemoryProposalValidator::default().validate(
         &batch,
-        candidate_validator::MemoryProposalOrigin::CognitiveRuntime { source_class },
+        candidate_validator::MemoryProposalOrigin::CognitiveRuntime {
+            source_class: MemorySourceClass::Consolidated,
+        },
         &snapshot,
     );
     assert!(validation.batch_issues.is_empty());
     assert!(validation.decisions[0].issues.is_empty());
-    assert_eq!(
-        validation.decisions[0].disposition,
-        MemoryProposalDisposition::Pending
-    );
-    let receipt = persist_memory_candidate_batch(
-        conn,
-        &MemoryCandidatePersistenceInput {
-            request_id: request_id.to_owned(),
-            user_id: "local".to_owned(),
-            run_id: None,
-            source_class,
-            batch,
-            validation,
-            snapshot,
-        },
-    )
-    .unwrap();
-    assert_eq!(receipt.candidates[0].disposition, "pending");
-    receipt.candidates[0].id.clone()
+    assert_eq!(validation.decisions[0].disposition, MemoryProposalDisposition::Pending);
+    proposal
 }
 
-fn approve(conn: &Connection, candidate_id: String) {
-    promote_memory_candidate(
+fn apply(conn: &Connection, proposal: MemoryMutationProposal) {
+    let outcome = apply_memory_mutations(
         conn,
-        &MemoryPromotionCommand {
-            candidate_id,
-            expected_candidate_version: 1,
-            actor_type: "user".to_owned(),
-            actor_id: Some("local".to_owned()),
-            reason: "Approve changed conclusion".to_owned(),
+        &MemoryWriteContext {
+            user_id: "local",
+            source_class: MemorySourceClass::Consolidated,
+            actor_type: "dream",
+            actor_id: Some("weekly_dream"),
+            run_id: None,
+            reason: "Approve changed conclusion",
         },
+        &[proposal],
     )
     .unwrap();
+    assert_eq!(outcome.rejected, 0);
 }
 
 #[test]
@@ -114,9 +97,8 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
     };
     let original = "Check the nearest sentence before committing.";
     let replacement = "Verify the full paragraph before committing.";
-    let add_id = persist_pending(
+    let add_id = validated(
         &conn,
-        "request-original",
         MemoryMutationProposal::Add {
             namespace: MemoryNamespace::Strategy,
             canonical_key: key.to_owned(),
@@ -126,7 +108,7 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
             horizon: None,
         },
     );
-    approve(&conn, add_id);
+    apply(&conn, add_id);
     let old_id: String = conn
         .query_row(
             "SELECT id FROM memory_items WHERE status='active' AND canonical_key='strategy.reading.local_evidence'",
@@ -134,9 +116,8 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
             |row| row.get(0),
         )
         .unwrap();
-    let supersede_id = persist_pending(
+    let supersede_id = validated(
         &conn,
-        "request-replacement",
         MemoryMutationProposal::Supersede {
             target_memory_id: old_id.clone(),
             namespace: MemoryNamespace::Strategy,
@@ -158,11 +139,11 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
     for id in ["mem-sibling", "mem-pattern"] {
         conn.execute(
             "INSERT INTO memory_items (
-               id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-               source_class,confidence,importance,source_trust,sensitivity,improvement_state,version,
+               id,user_id,namespace,scope,canonical_key,normalized_label,content,status,
+               source_class,confidence,improvement_state,version,
                created_by,content_hash,created_at,updated_at)
-             SELECT ?1,user_id,namespace,scope,memory_type,'strategy.reading.'||?1,'label-'||?1,
-               'content-'||?1,status,source_class,confidence,importance,source_trust,sensitivity,
+             SELECT ?1,user_id,namespace,scope,'strategy.reading.'||?1,'label-'||?1,
+               'content-'||?1,status,source_class,confidence,
                improvement_state,1,created_by,'hash-'||?1,created_at,updated_at
              FROM memory_items WHERE id=?2",
             params![id, old_id],
@@ -177,7 +158,7 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
         )
         .unwrap();
     }
-    approve(&conn, supersede_id);
+    apply(&conn, supersede_id);
     let old: (String, String, u64) = conn
         .query_row(
             "SELECT status,content,version FROM memory_items WHERE id=?1",

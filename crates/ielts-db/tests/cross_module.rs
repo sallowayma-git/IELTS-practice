@@ -27,23 +27,17 @@ fn insert_memory(
     id: &str,
     scope: &str,
     namespace: &str,
-    memory_type: &str,
+    _memory_type: &str,
     canonical_key: &str,
     content: &str,
 ) {
     conn.execute(
-        "INSERT INTO memory_items (
-            id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-            source_class,confidence,importance,source_trust,sensitivity,improvement_state,
-            first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at
-         ) VALUES (?1,'local',?2,?3,?4,?5,?5,?6,'active','inferred',0.7,0.5,0.7,'normal',
-                   'baseline','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?7,
-                   '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES (?1,'local',?2,?3,?5,?5,?6,'active','consolidated',0.7,'baseline','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?7,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
         params![
             id,
             namespace,
             scope,
-            memory_type,
+            _memory_type,
             canonical_key,
             content,
             format!("hash-{id}")
@@ -55,13 +49,10 @@ fn insert_memory(
 struct GlobalRow {
     id: String,
     namespace: String,
-    memory_type: String,
     content: String,
     structured_json: Option<String>,
     source_class: String,
     confidence: f64,
-    importance: f64,
-    source_trust: f64,
     created_by: String,
     content_hash: String,
     updated_at: String,
@@ -71,8 +62,8 @@ struct GlobalRow {
 
 fn active_global(conn: &Connection, canonical_key: &str) -> Option<GlobalRow> {
     conn.query_row(
-        "SELECT id,namespace,memory_type,content,structured_json,source_class,confidence,
-                importance,source_trust,created_by,content_hash,updated_at,last_observed_at,version
+        "SELECT id,namespace,content,structured_json,source_class,confidence,
+                created_by,content_hash,updated_at,last_observed_at,version
          FROM memory_items
          WHERE user_id='local' AND scope='global' AND canonical_key=?1 AND status='active'",
         [canonical_key],
@@ -80,18 +71,15 @@ fn active_global(conn: &Connection, canonical_key: &str) -> Option<GlobalRow> {
             Ok(GlobalRow {
                 id: row.get(0)?,
                 namespace: row.get(1)?,
-                memory_type: row.get(2)?,
-                content: row.get(3)?,
-                structured_json: row.get(4)?,
-                source_class: row.get(5)?,
-                confidence: row.get(6)?,
-                importance: row.get(7)?,
-                source_trust: row.get(8)?,
-                created_by: row.get(9)?,
-                content_hash: row.get(10)?,
-                updated_at: row.get(11)?,
-                last_observed_at: row.get(12)?,
-                version: row.get(13)?,
+                content: row.get(2)?,
+                structured_json: row.get(3)?,
+                source_class: row.get(4)?,
+                confidence: row.get(5)?,
+                created_by: row.get(6)?,
+                content_hash: row.get(7)?,
+                updated_at: row.get(8)?,
+                last_observed_at: row.get(9)?,
+                version: row.get(10)?,
             })
         },
     )
@@ -219,13 +207,9 @@ fn a_key_in_two_activity_scopes_becomes_one_global_memory_with_support_edges() {
         "Read the stem before the passage. / Plan the paragraph before writing."
     );
     assert_eq!(row.namespace, "strategy");
-    assert_eq!(row.memory_type, "procedural");
     assert_eq!(row.source_class, "consolidated");
     assert_eq!(row.created_by, "weekly-cross-module");
-    assert_eq!(
-        (row.confidence, row.importance, row.source_trust),
-        (0.7, 0.6, 0.7)
-    );
+    assert_eq!(row.confidence, 0.7);
     assert_eq!(row.content_hash, sha256(&row.content));
     assert_eq!(active_global_count(&conn), 1);
 
@@ -324,24 +308,6 @@ fn only_keys_shared_by_two_scopes_with_one_identity_promote() {
         "procedural",
         "strategy.conflict",
         "Writing behaviour.",
-    );
-    insert_memory(
-        &conn,
-        "mem-type-read",
-        "activity:reading",
-        "strategy",
-        "procedural",
-        "strategy.type_conflict",
-        "Procedural version.",
-    );
-    insert_memory(
-        &conn,
-        "mem-type-write",
-        "activity:writing",
-        "strategy",
-        "semantic",
-        "strategy.type_conflict",
-        "Semantic version.",
     );
 
     let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
@@ -491,7 +457,6 @@ fn chronic_vocabulary_across_two_assets_becomes_one_global_language_memory() {
     assert_eq!(report.promoted, vec![CHRONIC_KEY]);
     let row = active_global(&conn, CHRONIC_KEY).expect("one chronic vocabulary memory");
     assert_eq!(row.namespace, "language");
-    assert_eq!(row.memory_type, "semantic");
     assert_eq!(row.source_class, "consolidated");
     assert_eq!(row.created_by, "weekly-cross-module");
     assert!(

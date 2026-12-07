@@ -90,7 +90,7 @@ TAURI_AGENT_MOCK = """
     scope: 'activity:reading', status: 'active', version: 1,
     confidenceBand: 'medium', supportCount: 2, contradictionCount: 0,
     evidenceObservationIds: ['obs-evidence'], firstSeen: '2026-08-11T08:00:00Z',
-    lastSeen: '2026-08-11T08:00:00Z', pendingVerification: false
+    lastSeen: '2026-08-11T08:00:00Z'
   }));
   window.__agentShouldFail = false;
   const invokeMock = async (command, args = {}) => {

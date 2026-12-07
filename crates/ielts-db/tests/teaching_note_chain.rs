@@ -5,7 +5,7 @@
 use chrono::{DateTime, Utc};
 use ielts_db::*;
 use ielts_domain::{
-    Activity, MemoryMutationProposal, MemoryMutationProposalBatch, MemoryNamespace, MemoryPromotionCommand,
+    Activity, MemoryMutationProposal, MemoryMutationProposalBatch, MemoryNamespace,
     MemoryScope, MemorySourceClass, MEMORY_PROPOSAL_SCHEMA_VERSION,
 };
 use rusqlite::{params, Connection};
@@ -104,7 +104,7 @@ fn observation_type(conn: &Connection, id: &str) -> String {
     conn.query_row("SELECT observation_type FROM learner_observations WHERE id = ?1", [id], |row| row.get(0)).unwrap()
 }
 
-/// Apply one weekly ADD the way the host does: production validator, then promotion as the dream.
+/// Apply one weekly ADD the way the host does: production validator, then the write as the dream.
 fn weekly_add(conn: &Connection, key: &str, statement: &str, evidence: Vec<String>) -> String {
     let proposal = MemoryMutationProposal::Add {
         namespace: MemoryNamespace::Strategy,
@@ -114,40 +114,29 @@ fn weekly_add(conn: &Connection, key: &str, statement: &str, evidence: Vec<Strin
         evidence_observation_ids: evidence.clone(),
         horizon: None,
     };
-    let batch = MemoryMutationProposalBatch { schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION, proposals: vec![proposal] };
+    let batch = MemoryMutationProposalBatch { schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION, proposals: vec![proposal.clone()] };
     let snapshot = load_memory_validation_snapshot(conn, "local", &evidence).unwrap();
     let validation = candidate_validator::MemoryProposalValidator::default().validate(
         &batch,
         candidate_validator::MemoryProposalOrigin::CognitiveRuntime { source_class: MemorySourceClass::Consolidated },
         &snapshot,
     );
-    let receipt = persist_memory_candidate_batch(
+    assert_eq!(validation.decisions[0].disposition, ielts_domain::MemoryProposalDisposition::Pending, "{validation:?}");
+    let outcome = apply_memory_mutations(
         conn,
-        &ielts_domain::MemoryCandidatePersistenceInput {
-            request_id: format!("weekly-{key}"),
-            user_id: "local".into(),
-            run_id: None,
+        &MemoryWriteContext {
+            user_id: "local",
             source_class: MemorySourceClass::Consolidated,
-            batch,
-            validation,
-            snapshot,
+            actor_type: "dream",
+            actor_id: Some("weekly_dream"),
+            run_id: None,
+            reason: "weekly dream",
         },
+        &[proposal],
     )
     .unwrap();
-    let candidate = &receipt.candidates[0];
-    assert_eq!(candidate.disposition, "pending", "{receipt:?}");
-    let done = promote_memory_candidate(
-        conn,
-        &MemoryPromotionCommand {
-            candidate_id: candidate.id.clone(),
-            expected_candidate_version: candidate.version,
-            actor_type: "dream".into(),
-            actor_id: Some("weekly_dream".into()),
-            reason: "weekly dream".into(),
-        },
-    )
-    .unwrap();
-    done.memory_id.expect("promotion created a memory")
+    assert_eq!(outcome.rejected, 0);
+    outcome.applied[0].memory_id.clone().expect("the write created a memory")
 }
 
 #[test]

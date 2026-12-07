@@ -1191,8 +1191,6 @@ export function createHandlers(state, host) {
     agent_approval_decide: () => true,
     memory_context_preview: () => ({ items: [], tokenBudget: 0 }),
     memory_catalog_list: ({ input = {} }) => ({ userId: 'local', entries: clone(notebook.catalog), truncated: false, includeArchived: Boolean(input.includeArchived) }),
-    memory_generate_candidates: () => [],
-    memory_promote_candidate: ({ input }) => ({ memoryId: input?.memoryId || null, status: 'promoted' }),
     memory_list_explicit_preferences: () => clone(preferences),
     memory_put_explicit_preference: ({ input }) => {
       const row = { userId: 'local', preferenceKey: input.preferenceKey, scope: input.scope || 'global', value: input.value,
@@ -1257,7 +1255,7 @@ export function createHandlers(state, host) {
         const at = new Date().toISOString()
         notebook.catalog.unshift({ id: card.memoryId, canonicalKey: `preference.reading.card_${notebook.catalog.length}`, statement: clean,
           sourceClass: 'user_explicit', namespace: 'preference', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'high',
-          supportCount: 1, contradictionCount: 0, firstSeen: at, pendingVerification: false, evidenceObservationIds: [], lastSeen: at })
+          supportCount: 1, contradictionCount: 0, firstSeen: at, evidenceObservationIds: [], lastSeen: at })
       }
       memoryCards[key] = { ...card, state: 'confirmed' }
       return { memoryId: card.memoryId }

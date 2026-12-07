@@ -25,7 +25,6 @@ pub enum ThreadKind {
     StudyPlan,
     CoachReview,
     AttemptReview,
-    MemoryManager,
 }
 
 impl ThreadKind {
@@ -35,7 +34,6 @@ impl ThreadKind {
             Self::StudyPlan => "study_plan",
             Self::CoachReview => "coach_review",
             Self::AttemptReview => "attempt_review",
-            Self::MemoryManager => "memory_manager",
         }
     }
 
@@ -45,7 +43,6 @@ impl ThreadKind {
             "study_plan" => Some(Self::StudyPlan),
             "coach_review" => Some(Self::CoachReview),
             "attempt_review" => Some(Self::AttemptReview),
-            "memory_manager" => Some(Self::MemoryManager),
             _ => None,
         }
     }
@@ -723,7 +720,7 @@ mod tests {
         assert!(is_denied_self_modifying_tool("update_system_prompt"));
         assert!(is_denied_self_modifying_tool("edit_soul"));
         assert!(is_denied_self_modifying_tool("install_unreviewed_skill"));
-        assert!(!is_denied_self_modifying_tool("memory.candidate_input"));
+        assert!(!is_denied_self_modifying_tool("create_study_plan_draft"));
     }
 
     #[test]

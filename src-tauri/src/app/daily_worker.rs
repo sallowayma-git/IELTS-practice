@@ -759,10 +759,8 @@ mod tests {
     fn expired_memory(db: &AppDb, id: &str) {
         db.with_conn(|conn| {
             conn.execute(
-                "INSERT INTO memory_items (id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-                    source_class,created_by,content_hash,valid_to,last_observed_at,created_at,updated_at)
-                 VALUES (?1,'local','strategy','activity:reading','procedural',?1,'label','该学习者需要先确认证据。','active',
-                    'consolidated','weekly_dream',?1,'2026-10-09T03:00:00Z','2026-10-01T00:00:00Z','2026-09-09T00:00:00Z','2026-09-09T00:00:00Z')",
+                "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,valid_to,last_observed_at,created_at,updated_at)
+                 VALUES (?1,'local','strategy','activity:reading',?1,'label','该学习者需要先确认证据。','active','consolidated','weekly_dream',?1,'2026-10-09T03:00:00Z','2026-10-01T00:00:00Z','2026-09-09T00:00:00Z','2026-09-09T00:00:00Z')",
                 [id],
             )?;
             Ok(())
@@ -940,15 +938,7 @@ mod tests {
                 ("mem-write", "activity:writing", "Plan before writing."),
             ] {
                 conn.execute(
-                    "INSERT INTO memory_items (
-                       id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,
-                       content,status,source_class,confidence,importance,source_trust,sensitivity,
-                       improvement_state,first_observed_at,last_observed_at,version,created_by,
-                       content_hash,created_at,updated_at
-                     ) VALUES (?1,'local','strategy',?2,'procedural','strategy.skim_stem',
-                               'skim stem',?3,'active','inferred',0.7,0.5,0.7,'normal','baseline',
-                               '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?4,
-                               '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
+                    "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES (?1,'local','strategy',?2,'strategy.skim_stem','skim stem',?3,'active','consolidated',0.7,'baseline','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?4,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
                     rusqlite::params![id, scope, content, format!("hash-{id}")],
                 )?;
             }

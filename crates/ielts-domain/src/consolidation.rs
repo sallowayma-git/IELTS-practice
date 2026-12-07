@@ -29,30 +29,24 @@ use ts_rs::TS;
 pub enum MemoryFeedbackKind {
     Accurate,
     Inaccurate,
-    PartiallyAccurate,
     Outdated,
     NotAboutMe,
-    Acknowledged,
 }
 
 impl MemoryFeedbackKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 4] = [
         Self::Accurate,
         Self::Inaccurate,
-        Self::PartiallyAccurate,
         Self::Outdated,
         Self::NotAboutMe,
-        Self::Acknowledged,
     ];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Accurate => "accurate",
             Self::Inaccurate => "inaccurate",
-            Self::PartiallyAccurate => "partially_accurate",
             Self::Outdated => "outdated",
             Self::NotAboutMe => "not_about_me",
-            Self::Acknowledged => "acknowledged",
         }
     }
 

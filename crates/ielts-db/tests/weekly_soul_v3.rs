@@ -432,11 +432,8 @@ fn pack_fixture() -> (tempfile::TempDir, Connection) {
     submit(&conn, "w47-a1", ASSET_A, json!({"q1": "FALSE", "q2": "FALSE", "q3": "A"}), "2026-11-17T09:00:00Z");
     submit(&conn, "w47-b1", ASSET_B, json!({"q1": "FALSE", "q2": "TRUE", "q3": "B"}), "2026-11-18T10:00:00Z");
     conn.execute(
-        "INSERT INTO memory_items (id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-            source_class,created_by,content_hash,last_observed_at,created_at,updated_at)
-         VALUES ('mem-w47','local','strategy','activity:reading','procedural','reading.tfng.stem_first','stem first',
-            'Reads the stem first.','active','inferred','weekly_dream','mem-w47-hash',
-            '2026-11-18T00:00:00Z','2026-11-18T00:00:00Z','2026-11-18T00:00:00Z')",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,last_observed_at,created_at,updated_at)
+         VALUES ('mem-w47','local','strategy','activity:reading','reading.tfng.stem_first','stem first','Reads the stem first.','active','consolidated','weekly_dream','mem-w47-hash','2026-11-18T00:00:00Z','2026-11-18T00:00:00Z','2026-11-18T00:00:00Z')",
         [],
     )
     .unwrap();

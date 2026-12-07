@@ -481,26 +481,6 @@ impl CognitiveReadStore for ApplicationStore<'_> {
 }
 
 impl MemoryStore for ApplicationStore<'_> {
-    fn prepare_candidate_input(
-        &self,
-        user_id: &str,
-        activity: ielts_domain::Activity,
-        since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<ielts_domain::MemoryCandidateInput, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::prepare_memory_candidate_input(
-                    conn,
-                    user_id,
-                    activity,
-                    since,
-                    max_candidates,
-                )
-            })
-            .map_err(memory_error)
-    }
-
     fn validation_snapshot(
         &self,
         user_id: &str,
@@ -510,30 +490,6 @@ impl MemoryStore for ApplicationStore<'_> {
             .with_conn(|conn| {
                 ielts_db::load_memory_validation_snapshot(conn, user_id, observation_ids)
             })
-            .map_err(memory_error)
-    }
-
-    fn persist_candidate_batch(
-        &self,
-        input: &ielts_domain::MemoryCandidatePersistenceInput,
-    ) -> Result<ielts_domain::MemoryCandidateBatchReceipt, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::persist_memory_candidate_batch(conn, input))
-            .map_err(memory_error)
-    }
-
-    fn promote_candidate(
-        &self,
-        command: &ielts_domain::MemoryPromotionCommand,
-    ) -> Result<ielts_domain::MemoryMutationReceipt, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::promote_memory_candidate(conn, command))
-            .map_err(memory_error)
-    }
-
-    fn reject_candidate(&self, candidate_id: &str) -> Result<(), ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::reject_pending_candidate(conn, candidate_id))
             .map_err(memory_error)
     }
 
@@ -602,7 +558,7 @@ impl MemoryStore for ApplicationStore<'_> {
 
     fn create_learner_memory(
         &self,
-        input: &ielts_domain::MemoryCandidatePersistenceInput,
+        input: &ielts_domain::MemoryWriteInput,
         actor_id: &str,
         reason: &str,
     ) -> Result<ielts_domain::MemoryMutationReceipt, ApplicationError> {

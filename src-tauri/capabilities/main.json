@@ -114,7 +114,6 @@
     "allow-memory-delete-explicit-preference",
     "allow-memory-forget",
     "allow-memory-list-explicit-preferences",
-    "allow-memory-promote-candidate",
     "allow-memory-put-explicit-preference",
     "allow-memory-record-feedback",
     "allow-ota-check",

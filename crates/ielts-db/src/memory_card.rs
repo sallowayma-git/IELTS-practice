@@ -106,7 +106,7 @@ pub fn adopt_card_memory(conn: &Connection, memory_id: &str, actor_id: &str, rea
     let now = chrono::Utc::now().to_rfc3339();
     let changed = tx.execute(
         "UPDATE memory_items
-            SET source_class='user_explicit', confidence=1.0, source_trust=1.0, valid_to=NULL,
+            SET source_class='user_explicit', confidence=1.0, valid_to=NULL,
                 version=version+1, updated_at=?2
           WHERE id=?1 AND status='active' AND source_class='consolidated'",
         params![memory_id, now],

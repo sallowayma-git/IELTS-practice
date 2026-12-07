@@ -176,8 +176,6 @@ pub fn run() {
             commands::learning::learning_observations_get_by_ids,
             #[cfg(feature = "learning-observation-v1")]
             commands::learning::learning_events_get_evidence_by_ids,
-            #[cfg(all(feature = "memory-core-v1", feature = "developer-tools"))]
-            commands::memory::memory_generate_candidates,
             #[cfg(feature = "memory-core-v1")]
             commands::memory::cognitive_runtime_status,
             #[cfg(feature = "memory-core-v1")]
@@ -186,8 +184,6 @@ pub fn run() {
             commands::memory::cognitive_runtime_cancel,
             #[cfg(all(feature = "memory-core-v1", feature = "developer-tools"))]
             commands::memory::cognitive_runtime_restart,
-            #[cfg(feature = "memory-core-v1")]
-            commands::memory::memory_promote_candidate,
             #[cfg(feature = "memory-core-v1")]
             commands::memory::memory_put_explicit_preference,
             #[cfg(feature = "memory-core-v1")]

@@ -28,11 +28,6 @@ export async function getMemoryCatalog(query = {}) {
   return unwrapCommandResponse(response, 'memory_catalog_list')
 }
 
-export async function promoteMemoryCandidate(command) {
-  const response = await invokeCommand('memory_promote_candidate', { input: command })
-  return unwrapCommandResponse(response, 'memory_promote_candidate')
-}
-
 export async function putExplicitPreference(command) {
   const response = await invokeCommand('memory_put_explicit_preference', { input: command })
   return unwrapCommandResponse(response, 'memory_put_explicit_preference')
@@ -227,7 +222,6 @@ export async function getCurrentWeeklyReport() {
 
 export const memoryRepository = {
   getMemoryContextPreview,
-  promoteMemoryCandidate,
   putExplicitPreference,
   listExplicitPreferences,
   deleteExplicitPreference,

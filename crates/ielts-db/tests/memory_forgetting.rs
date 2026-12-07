@@ -54,11 +54,8 @@ fn row(id: &'static str) -> Row {
 fn insert(conn: &Connection, row: Row) {
     let quiet = ago(Duration::days(200));
     conn.execute(
-        "INSERT INTO memory_items (id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-            source_class,confidence,created_by,content_hash,created_at,updated_at,valid_to,last_observed_at,
-            last_recalled_at,recall_count,improvement_state)
-         VALUES (?1,?2,?3,'activity:reading','procedural',?1,'label','该学习者在判断题上需要先确认证据。',?4,
-            ?5,0.5,'weekly_dream',?1,?6,?6,?7,?8,?9,?10,?11)",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,created_by,content_hash,created_at,updated_at,valid_to,last_observed_at,last_recalled_at,recall_count,improvement_state)
+         VALUES (?1,?2,?3,'activity:reading',?1,'label','该学习者在判断题上需要先确认证据。',?4,?5,0.5,'weekly_dream',?1,?6,?6,?7,?8,?9,?10,?11)",
         params![row.id, row.user, row.namespace, row.status, row.source, quiet, row.valid_to, row.observed, row.recalled, row.recalls, row.state],
     )
     .unwrap();
@@ -161,7 +158,7 @@ fn recall_never_keeps_a_memory_alive() {
 }
 
 #[test]
-fn the_learners_policy_goal_and_foreign_memories_are_never_forgotten() {
+fn the_learners_goal_and_foreign_memories_are_never_forgotten() {
     let (_dir, conn) = open();
     // Every rule applies to each of them: expired, improved long ago, quiet and barely recalled.
     let doomed = |id: &'static str| Row {
@@ -171,29 +168,26 @@ fn the_learners_policy_goal_and_foreign_memories_are_never_forgotten() {
         ..row(id)
     };
     insert(&conn, Row { source: "user_explicit", namespace: "preference", ..doomed("mem-learner") });
-    insert(&conn, Row { source: "system_policy", namespace: "behavior", ..doomed("mem-policy") });
     insert(&conn, Row { namespace: "goal", valid_to: None, ..doomed("mem-goal") });
     insert(&conn, Row { user: "someone-else", ..doomed("mem-foreign") });
     let report = sweep(&conn);
     // The goal is improved long ago, so only that rule may take it; expiry is not set on it and quietness never applies.
     assert_eq!(report.improved, vec!["mem-goal".to_string()]);
     assert!(report.expired.is_empty() && report.stale.is_empty(), "{report:?}");
-    for kept in ["mem-learner", "mem-policy", "mem-foreign"] {
+    for kept in ["mem-learner", "mem-foreign"] {
         assert_eq!(status(&conn, kept), "active", "{kept}");
     }
 
     // A goal that is merely quiet stays, and a namespace outside the stale table is never swept.
     let (_dir, conn) = open();
     insert(&conn, Row { namespace: "goal", observed: Some(ago(Duration::days(400))), ..row("mem-quiet-goal") });
-    // A prediction is a hypothesis nobody shows: it is neither outgrown nor stale.
-    insert(&conn, Row { source: "predicted", state: "improved", observed: Some(ago(Duration::days(400))), ..row("mem-predicted") });
     assert_eq!(sweep(&conn), ForgetReport::default());
 }
 
 #[test]
 fn only_active_memories_are_considered() {
     let (_dir, conn) = open();
-    for (id, state) in [("mem-superseded", "superseded"), ("mem-archived", "archived"), ("mem-rejected", "rejected")] {
+    for (id, state) in [("mem-superseded", "superseded"), ("mem-archived", "archived"), ("mem-deleted", "deleted")] {
         insert(&conn, Row { status: state, valid_to: Some(ago(Duration::days(5))), ..row(id) });
     }
     assert_eq!(sweep(&conn), ForgetReport::default());

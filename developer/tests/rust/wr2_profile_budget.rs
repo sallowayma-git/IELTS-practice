@@ -13,7 +13,7 @@ fn every_scene_has_six_module_slots_even_without_global_memories() {
         let scope = ielts_domain::MemoryScope::Activity { key: activity }.storage_key();
         for i in 0..8 {
             // Distinct texts: identical statements are now one entry, so the six-slot count needs distinct content.
-            memory(&conn, &format!("mem-module-{i}"), "strategy", &format!("Check the evidence, item {i}."), "inferred", 0.8, "active");
+            memory(&conn, &format!("mem-module-{i}"), "strategy", &format!("Check the evidence, item {i}."), "consolidated", 0.8, "active");
         }
         conn.execute("UPDATE memory_items SET scope=?1", [scope]).unwrap();
         let select = || system_context::build_coach_system_context_for_activity(&conn, "local", activity).unwrap();
@@ -32,7 +32,7 @@ fn every_scene_has_six_module_slots_even_without_global_memories() {
 fn real_selection_drops_long_module_memories_before_short_global_memories() {
     let (_dir, conn) = open();
     for i in 0..8 {
-        memory(&conn, &format!("mem-module-{i}"), "strategy", &"学习".repeat(125), "inferred", 0.8, "active");
+        memory(&conn, &format!("mem-module-{i}"), "strategy", &"学习".repeat(125), "consolidated", 0.8, "active");
     }
     global(&conn, "mem-global-a", "Explain with one concrete example.");
     global(&conn, "mem-global-b", "Compare similar ideas.");

@@ -47,11 +47,11 @@ pub const STALE_DAYS: [(&str, i64); 6] = [
 const ACTOR_TYPE: &str = "dream";
 const ACTOR_ID: &str = "weekly_dream";
 
-/// A memory the learner or policy owns. Expiry never touches these either, even
+/// A memory the learner owns. Expiry never touches these either, even
 /// if a row somehow carries a `valid_to`.
-const NOT_OWNED: &str = "source_class NOT IN ('user_explicit','system_policy')";
+const NOT_OWNED: &str = "source_class != 'user_explicit'";
 /// What the model inferred. Only these can be outgrown or go stale.
-const INFERRED: &str = "source_class IN ('inferred','consolidated','observed')";
+const INFERRED: &str = "source_class = 'consolidated'";
 /// A memory's last sign of life. Recall is deliberately not part of it.
 const FRESHNESS: &str = "julianday(COALESCE(last_observed_at, updated_at, created_at))";
 
@@ -162,9 +162,8 @@ mod tests {
         let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("cas.db"))).unwrap();
         migrate(&mut conn).unwrap();
         conn.execute(
-            "INSERT INTO memory_items (id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-                source_class,created_by,content_hash,created_at,updated_at,version)
-             VALUES ('mem-1','local','strategy','activity:reading','procedural','k','l','c','active','inferred','t','h','2026-01-01','2026-01-01',2)",
+            "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,created_at,updated_at,version)
+             VALUES ('mem-1','local','strategy','activity:reading','k','l','c','active','consolidated','t','h','2026-01-01','2026-01-01',2)",
             [],
         )
         .unwrap();

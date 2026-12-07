@@ -25,12 +25,11 @@ fn ids(statements: &[ProfileStatement]) -> Vec<&str> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn memory_in(conn: &Connection, scope: &str, id: &str, namespace: &str, content: &str, source: &str, importance: f64, status: &str) {
+fn memory_in(conn: &Connection, scope: &str, id: &str, namespace: &str, content: &str, source: &str, confidence: f64, status: &str) {
     conn.execute(
-        "INSERT INTO memory_items (id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-           source_class,confidence,importance,sensitivity,created_by,content_hash,created_at,updated_at)
-         VALUES (?1,?2,?3,'semantic',?1,?1,?4,?5,?6,0.8,?7,'normal','test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
-        params![id, namespace, scope, content, status, source, importance],
+        "INSERT INTO memory_items (id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,created_by,content_hash,created_at,updated_at)
+         VALUES (?1,?2,?3,?1,?1,?4,?5,?6,?7,'test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
+        params![id, namespace, scope, content, status, source, confidence],
     )
     .unwrap();
 }
@@ -140,12 +139,11 @@ fn a_cleared_non_soul_preference_is_not_offered() {
 }
 
 #[test]
-fn predicted_hypotheses_never_reach_the_coach_and_teaching_namespaces_come_first() {
+fn teaching_namespaces_come_before_content_facts() {
     let (_dir, conn) = open();
-    memory(&conn, "mem-knowledge", "knowledge", "Misses qualifiers such as 'only' in TFNG.", "inferred", 0.9, "active");
+    memory(&conn, "mem-knowledge", "knowledge", "Misses qualifiers such as 'only' in TFNG.", "consolidated", 0.9, "active");
     memory(&conn, "mem-strategy", "strategy", "Commits to an answer before locating evidence.", "consolidated", 0.5, "active");
     memory(&conn, "mem-pref", "preference", "Wants a short example before the rule.", "consolidated", 0.5, "active");
-    memory(&conn, "mem-guess", "preference", "Might prefer diagrams.", "predicted", 1.0, "active");
     memory(&conn, "mem-old", "preference", "Archived preference.", "consolidated", 1.0, "archived");
     let snapshot = profile(&conn);
     assert_eq!(ids(&snapshot.memories), vec!["mem-pref", "mem-strategy", "mem-knowledge"]);
@@ -154,8 +152,8 @@ fn predicted_hypotheses_never_reach_the_coach_and_teaching_namespaces_come_first
 #[test]
 fn an_expired_memory_is_not_offered() {
     let (_dir, conn) = open();
-    memory(&conn, "mem-live", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
-    memory(&conn, "mem-expired", "strategy", "Was rushing last month.", "inferred", 0.9, "active");
+    memory(&conn, "mem-live", "strategy", "Rereads the question stem twice.", "consolidated", 0.5, "active");
+    memory(&conn, "mem-expired", "strategy", "Was rushing last month.", "consolidated", 0.9, "active");
     conn.execute("UPDATE memory_items SET valid_to='2000-01-01T00:00:00Z' WHERE id='mem-expired'", []).unwrap();
     assert_eq!(ids(&profile(&conn).memories), vec!["mem-live"]);
 }
@@ -169,7 +167,7 @@ fn soul_survives_the_budget_squeeze_that_drops_memories_first() {
         preference(&conn, key, json!(long.trim()));
     }
     for i in 0..12 {
-        memory(&conn, &format!("mem-{i:02}"), "strategy", &format!("{long} habit {i}"), "inferred", 1.0 - f64::from(i) / 100.0, "active");
+        memory(&conn, &format!("mem-{i:02}"), "strategy", &format!("{long} habit {i}"), "consolidated", 1.0 - f64::from(i) / 100.0, "active");
     }
     let snapshot = profile(&conn);
     assert_eq!(&ids(&snapshot.preferences)[..2], ["soul:address", "soul:tone"]);
@@ -203,10 +201,10 @@ fn another_user_s_soul_is_not_visible() {
 #[test]
 fn without_soul_or_hypotheses_it_matches_the_selection_the_coach_used_before() {
     let (_dir, conn) = open();
-    memory(&conn, "mem-a", "strategy", "Misses qualifiers such as 'only' in TFNG statements.", "inferred", 0.9, "active");
-    memory(&conn, "mem-b", "strategy", "Rushes the last passage when time is short.", "inferred", 0.5, "active");
+    memory(&conn, "mem-a", "strategy", "Misses qualifiers such as 'only' in TFNG statements.", "consolidated", 0.9, "active");
+    memory(&conn, "mem-b", "strategy", "Rushes the last passage when time is short.", "consolidated", 0.5, "active");
     memory(&conn, "mem-said", "strategy", "Prefers explanations in English.", "user_explicit", 0.1, "active");
-    memory(&conn, "mem-archived", "strategy", "Archived note.", "inferred", 1.0, "archived");
+    memory(&conn, "mem-archived", "strategy", "Archived note.", "consolidated", 1.0, "archived");
     preference(&conn, "coach.tone", json!("brief"));
     conn.execute(
         "INSERT INTO learner_skill_state (user_id,skill_key,mastery_mean,distinct_asset_count,evidence_count,model_version,explanation_json,updated_at)
@@ -285,8 +283,8 @@ fn a_duplicate_preference_does_not_consume_one_of_the_five_slots() {
 fn an_inferred_memory_repeating_a_kept_preference_is_not_offered() {
     let (_dir, conn) = open();
     preference(&conn, "coach.teaching.000000000001", json!("Give Examples First"));
-    memory(&conn, "mem-guess", "strategy", "give examples, first!", "inferred", 0.9, "active");
-    memory(&conn, "mem-other", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory(&conn, "mem-guess", "strategy", "give examples, first!", "consolidated", 0.9, "active");
+    memory(&conn, "mem-other", "strategy", "Rereads the question stem twice.", "consolidated", 0.5, "active");
     let snapshot = profile(&conn);
     assert_eq!(ids(&snapshot.memories), vec!["mem-other"]);
 }
@@ -308,7 +306,7 @@ fn a_recent_signal_repeating_a_kept_preference_is_not_offered() {
 #[test]
 fn a_global_with_distinct_content_survives_a_consolidation_edge() {
     let (_dir, conn) = open();
-    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "consolidated", 0.5, "active");
     memory_in(&conn, "global", "mem-g", "strategy", "Rereads the question stem twice. / Misses qualifiers.", "consolidated", 0.9, "active");
     consolidates(&conn, "mem-r", "mem-g");
     assert_eq!(ids(&profile(&conn).memories), vec!["mem-g", "mem-r"]);
@@ -319,7 +317,7 @@ fn a_global_with_distinct_content_survives_a_consolidation_edge() {
 #[test]
 fn the_same_global_is_kept_in_a_session_where_its_source_is_not_injected() {
     let (_dir, conn) = open();
-    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "consolidated", 0.5, "active");
     memory_in(&conn, "global", "mem-g", "strategy", "Rereads the question stem twice. / Misses qualifiers.", "consolidated", 0.9, "active");
     consolidates(&conn, "mem-r", "mem-g");
     let writing = ielts_db::system_context::build_coach_system_context_for_activity(&conn, "local", ielts_domain::Activity::Writing).unwrap();
@@ -330,7 +328,7 @@ fn the_same_global_is_kept_in_a_session_where_its_source_is_not_injected() {
 #[test]
 fn a_dropped_consolidating_global_frees_its_slot_for_the_next_global() {
     let (_dir, conn) = open();
-    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "consolidated", 0.5, "active");
     memory_in(&conn, "global", "mem-g1", "strategy", "Rereads the question stem twice.", "consolidated", 1.0, "active");
     memory_in(&conn, "global", "mem-g2", "strategy", "Plans time per passage.", "consolidated", 0.5, "active");
     memory_in(&conn, "global", "mem-g3", "strategy", "Checks spelling last.", "consolidated", 0.4, "active");
@@ -343,7 +341,7 @@ fn a_dropped_consolidating_global_frees_its_slot_for_the_next_global() {
 #[test]
 fn on_a_text_collision_the_activity_memory_beats_the_global_copy() {
     let (_dir, conn) = open();
-    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "inferred", 0.5, "active");
+    memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "consolidated", 0.5, "active");
     memory_in(&conn, "global", "mem-g", "strategy", "Rereads the question stem twice.", "consolidated", 0.9, "active");
     assert_eq!(ids(&profile(&conn).memories), vec!["mem-r"]);
 }

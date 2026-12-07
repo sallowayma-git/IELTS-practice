@@ -56,10 +56,10 @@ class RuntimeTests(unittest.TestCase):
         response = RuntimeServer(build_id="fixture-build").handle(fixture)
         self.assertTrue(response["ok"])
         self.assertEqual(set(response["result"]), set(schema["properties"]))
-        self.assertEqual(response["result"]["capabilities"]["memory.candidates.generate"], "1")
+        self.assertEqual(response["result"]["capabilities"]["dream.weekly"], "1")
         self.assertEqual(
             response["result"]["requiredHostCapabilities"],
-            {"model.invoke": "1", "tool.invoke": "1"},
+            {"model.invoke": "1"},
         )
 
     def test_handshake_health_capability_mismatch_and_shutdown(self) -> None:
@@ -72,7 +72,7 @@ class RuntimeTests(unittest.TestCase):
                 {
                     "hostProtocolVersion": 1,
                     "requestedCapabilities": ["runtime.health"],
-                    "hostCapabilities": {"model.invoke": "1", "tool.invoke": "1"},
+                    "hostCapabilities": {"model.invoke": "1"},
                 },
             )
         )
@@ -82,7 +82,6 @@ class RuntimeTests(unittest.TestCase):
             handshake["result"]["capabilities"],
             {
                 "dream.weekly": "1",
-                "memory.candidates.generate": "1",
                 "planner.study_plan": "1",
                 "runtime.health": "1",
                 "runtime.shutdown": "1",
@@ -90,13 +89,13 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(
             handshake["result"]["requiredHostCapabilities"],
-            {"model.invoke": "1", "tool.invoke": "1"},
+            {"model.invoke": "1"},
         )
         mismatch = server.handle(
             request("runtime.handshake", {
                 "hostProtocolVersion": 1,
                 "requestedCapabilities": ["model.embed"],
-                "hostCapabilities": {"model.invoke": "1", "tool.invoke": "1"},
+                "hostCapabilities": {"model.invoke": "1"},
             }) )
         self.assertEqual(mismatch["error"]["code"], "capability_mismatch")
         missing_host = RuntimeServer().handle(
@@ -116,7 +115,7 @@ class RuntimeTests(unittest.TestCase):
     def test_stdout_contains_only_protocol_frames(self) -> None:
         incoming = encode_frame(request("runtime.handshake", {
             "hostProtocolVersion": 1,
-            "hostCapabilities": {"model.invoke": "1", "tool.invoke": "1"},
+            "hostCapabilities": {"model.invoke": "1"},
         }))
         incoming += encode_frame(request("runtime.health", request_id="health-1"))
         incoming += encode_frame(request("runtime.shutdown", request_id="shutdown-1"))
@@ -241,7 +240,6 @@ class DispatchTests(unittest.TestCase):
                     "requestedCapabilities": ["dream.weekly", "planner.study_plan"],
                     "hostCapabilities": {
                         "model.invoke": "1",
-                        "tool.invoke": "1",
                         "dream.run_weekly": "1",
                         "learning.weekly_pack": "1",
                         "learning.learner_skill_state": "1",
@@ -358,7 +356,7 @@ class DispatchTests(unittest.TestCase):
                 {
                     "hostProtocolVersion": 1,
                     "requestedCapabilities": ["dream.weekly"],
-                    "hostCapabilities": {"model.invoke": "1", "tool.invoke": "1"},
+                    "hostCapabilities": {"model.invoke": "1"},
                 },
             )
         )

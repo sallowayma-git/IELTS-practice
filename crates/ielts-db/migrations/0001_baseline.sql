@@ -342,106 +342,32 @@ CREATE TABLE memory_items (
       'knowledge','language','strategy','behavior','metacognition','preference','goal'
     )),
   scope TEXT NOT NULL,
-  memory_type TEXT NOT NULL
-    CHECK (memory_type IN (
-      'semantic','episodic','procedural','inferred_profile','goal','constraint'
-    )),
   canonical_key TEXT NOT NULL,
   normalized_label TEXT NOT NULL,
   subject_key TEXT,
-  title TEXT,
   content TEXT NOT NULL,
   structured_json TEXT CHECK (structured_json IS NULL OR json_valid(structured_json)),
-  status TEXT NOT NULL DEFAULT 'candidate'
-    CHECK (status IN (
-      'candidate','pending_review','active','superseded','archived',
-      'rejected','quarantined','deleted'
-    )),
+  status TEXT NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active','superseded','archived','deleted')),
   source_class TEXT NOT NULL
-    CHECK (source_class IN (
-      'user_explicit','observed','inferred','predicted','consolidated','system_policy'
-    )),
+    CHECK (source_class IN ('user_explicit','consolidated')),
   confidence REAL NOT NULL DEFAULT 0 CHECK (confidence >= 0 AND confidence <= 1),
-  importance REAL NOT NULL DEFAULT 0 CHECK (importance >= 0 AND importance <= 1),
-  source_trust REAL NOT NULL DEFAULT 0 CHECK (source_trust >= 0 AND source_trust <= 1),
-  sensitivity TEXT NOT NULL DEFAULT 'normal'
-    CHECK (sensitivity IN ('normal','private','restricted')),
   improvement_state TEXT NOT NULL DEFAULT 'baseline'
     CHECK (improvement_state IN ('baseline','improved','regressed')),
-  valid_from TEXT,
   valid_to TEXT,
   first_observed_at TEXT,
   last_observed_at TEXT,
   last_recalled_at TEXT,
   recall_count INTEGER NOT NULL DEFAULT 0 CHECK (recall_count >= 0),
-  successful_use_count INTEGER NOT NULL DEFAULT 0 CHECK (successful_use_count >= 0),
   contradicted_count INTEGER NOT NULL DEFAULT 0 CHECK (contradicted_count >= 0),
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   supersedes_id TEXT,
   created_by TEXT NOT NULL,
-  created_run_id TEXT,
   content_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (supersedes_id) REFERENCES memory_items(id)
-    ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED,
-  FOREIGN KEY (created_run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
-);
-
-CREATE TABLE memory_candidate_batches (
-  id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 6) = 'mcbat-'),
-  request_id TEXT NOT NULL UNIQUE,
-  user_id TEXT NOT NULL DEFAULT 'local',
-  schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
-  source_class TEXT NOT NULL
-    CHECK (source_class IN ('inferred','predicted','consolidated')),
-  observation_projector_key TEXT NOT NULL,
-  observation_projector_version INTEGER NOT NULL CHECK (observation_projector_version >= 1),
-  payload_hash TEXT NOT NULL,
-  proposal_count INTEGER NOT NULL CHECK (proposal_count >= 0 AND proposal_count <= 32),
-  status TEXT NOT NULL
-    CHECK (status IN ('accepted','partially_accepted','rejected','quarantined')),
-  run_id TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
-);
-
-CREATE TABLE memory_candidates (
-  id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 6) = 'mcand-'),
-  batch_id TEXT NOT NULL,
-  proposal_index INTEGER NOT NULL CHECK (proposal_index >= 0),
-  action TEXT NOT NULL
-    CHECK (action IN (
-      'ADD','REINFORCE','REFINE','IMPROVE','REGRESS','CONTRADICT','SUPERSEDE','ARCHIVE','NOOP'
-    )),
-  target_memory_id TEXT,
-  expected_target_version INTEGER CHECK (expected_target_version IS NULL OR expected_target_version >= 1),
-  namespace TEXT
-    CHECK (namespace IS NULL OR namespace IN (
-      'knowledge','language','strategy','behavior','metacognition','preference','goal'
-    )),
-  canonical_key TEXT,
-  normalized_label TEXT,
-  scope TEXT,
-  proposed_statement TEXT,
-  source_class TEXT NOT NULL
-    CHECK (source_class IN ('inferred','predicted','consolidated')),
-  disposition TEXT NOT NULL
-    CHECK (disposition IN ('pending','duplicate','rejected','quarantined','noop','promoted','stale')),
-  evidence_observation_ids_json TEXT NOT NULL
-    CHECK (json_valid(evidence_observation_ids_json)),
-  evidence_snapshot_json TEXT NOT NULL CHECK (json_valid(evidence_snapshot_json)),
-  issues_json TEXT NOT NULL CHECK (json_valid(issues_json)),
-  proposal_json TEXT CHECK (proposal_json IS NULL OR json_valid(proposal_json)),
-  payload_hash TEXT NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
-  resolved_memory_id TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE (batch_id, proposal_index),
-  FOREIGN KEY (batch_id) REFERENCES memory_candidate_batches(id) ON DELETE CASCADE,
-  FOREIGN KEY (resolved_memory_id) REFERENCES memory_items(id) ON DELETE SET NULL
+    ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE TABLE memory_evidence (
@@ -451,9 +377,7 @@ CREATE TABLE memory_evidence (
   projector_key TEXT NOT NULL,
   projector_version INTEGER NOT NULL CHECK (projector_version >= 1),
   evidence_role TEXT NOT NULL DEFAULT 'support'
-    CHECK (evidence_role IN (
-      'support','contradict','improvement','user_feedback','context','outcome'
-    )),
+    CHECK (evidence_role IN ('support','contradict','improvement')),
   event_ids_json TEXT NOT NULL CHECK (json_valid(event_ids_json)),
   evidence_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
@@ -464,11 +388,10 @@ CREATE TABLE memory_evidence (
 CREATE TABLE memory_mutations (
   id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 5) = 'mmut-'),
   memory_id TEXT,
-  candidate_id TEXT,
   operation TEXT NOT NULL
     CHECK (operation IN (
-      'propose','create','promote','reinforce','refine','improve','regress','contradict',
-      'supersede','archive','reject','quarantine','restore','delete'
+      'create','promote','reinforce','refine','improve','regress','contradict',
+      'supersede','archive','delete'
     )),
   actor_type TEXT NOT NULL
     CHECK (actor_type IN ('user','agent','dream','system','developer')),
@@ -479,8 +402,7 @@ CREATE TABLE memory_mutations (
   reason TEXT NOT NULL,
   created_at TEXT NOT NULL,
   FOREIGN KEY (memory_id) REFERENCES memory_items(id) ON DELETE SET NULL,
-  FOREIGN KEY (candidate_id) REFERENCES memory_candidates(id) ON DELETE SET NULL,
-  FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
+  FOREIGN KEY (run_id) REFERENCES dream_runs(id) ON DELETE SET NULL
 );
 
 CREATE TABLE skill_catalog (
@@ -737,12 +659,7 @@ CREATE TABLE memory_relations (
   source_memory_id TEXT NOT NULL,
   target_memory_id TEXT NOT NULL,
   relation_kind TEXT NOT NULL
-    CHECK (relation_kind IN (
-      'supports_consolidation',
-      'supersedes',
-      'contradicts',
-      'decays_into'
-    )),
+    CHECK (relation_kind IN ('supports_consolidation')),
   created_at TEXT NOT NULL,
   UNIQUE(source_memory_id, target_memory_id, relation_kind),
   FOREIGN KEY (source_memory_id) REFERENCES memory_items(id)
@@ -755,14 +672,7 @@ CREATE TABLE memory_feedback (
   id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 4) = 'mfb-'),
   memory_id TEXT NOT NULL,
   feedback_kind TEXT NOT NULL
-    CHECK (feedback_kind IN (
-      'accurate',
-      'inaccurate',
-      'partially_accurate',
-      'outdated',
-      'not_about_me',
-      'acknowledged'
-    )),
+    CHECK (feedback_kind IN ('accurate','inaccurate','outdated','not_about_me')),
   user_id TEXT NOT NULL DEFAULT 'local',
   payload_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(payload_json)),
   created_at TEXT NOT NULL,
@@ -777,8 +687,7 @@ CREATE TABLE agent_threads (
     'workspace',
     'study_plan',
     'coach_review',
-    'attempt_review',
-    'memory_manager'
+    'attempt_review'
   )),
   title TEXT NOT NULL,
   summary TEXT,
@@ -1097,7 +1006,7 @@ CREATE INDEX idx_learner_observations_type_time
 CREATE INDEX idx_learner_observation_evidence_event
   ON learner_observation_evidence(event_id);
 CREATE INDEX idx_memory_active_scope
-  ON memory_items(user_id, scope, memory_type, status);
+  ON memory_items(user_id, scope, status);
 CREATE INDEX idx_memory_subject
   ON memory_items(subject_key, status);
 CREATE INDEX idx_memory_canonical
@@ -1107,14 +1016,8 @@ CREATE INDEX idx_memory_recency
 CREATE UNIQUE INDEX uq_memory_active_canonical
   ON memory_items(user_id, scope, canonical_key)
   WHERE status = 'active';
-CREATE INDEX idx_memory_candidates_pending
-  ON memory_candidates(disposition, source_class, created_at);
-CREATE INDEX idx_memory_candidates_target
-  ON memory_candidates(target_memory_id, disposition);
 CREATE INDEX idx_memory_mutations_memory
   ON memory_mutations(memory_id, created_at);
-CREATE INDEX idx_memory_mutations_candidate
-  ON memory_mutations(candidate_id, created_at);
 CREATE INDEX idx_skill_catalog_activity
   ON skill_catalog(activity, active, taxonomy_version);
 CREATE INDEX idx_question_skill_map_lookup
