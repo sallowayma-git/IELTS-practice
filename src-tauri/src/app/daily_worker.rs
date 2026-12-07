@@ -409,8 +409,9 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
     tauri::async_runtime::spawn(async move {
         let worker = format!("daily-worker-{}", uuid::Uuid::new_v4());
         // lib::run already performed the startup catch-up scan before setup.
-        // Start the periodic clock here rather than repeating that full scan.
-        let mut last_scan = Instant::now();
+        // The full scan re-hashes every past active day, so it runs once per
+        // local day (rollover closes yesterday), not on a timer.
+        let mut scanned_day = chrono::Local::now().date_naive();
         let mut last_lease_recovery: Option<Instant> = None;
         let mut last_weekly_check: Option<Instant> = None;
         let mut last_operational_prune: Option<Instant> = None;
@@ -420,9 +421,10 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
             let db = app.state::<AppDb>();
             let now = chrono::Utc::now().to_rfc3339();
             let next = db.with_conn(|conn| {
-                if last_scan.elapsed() >= Duration::from_secs(900) {
+                let today = chrono::Local::now().date_naive();
+                if scanned_day != today {
                     background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
-                    last_scan = Instant::now();
+                    scanned_day = today;
                     last_lease_recovery = Some(Instant::now());
                 } else if last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {
                     background_jobs::recover_daily_leases(conn, &now, 300)?;

@@ -1208,8 +1208,8 @@ CREATE INDEX idx_study_plan_items_plan
   ON study_plan_items(plan_id, created_at);
 CREATE INDEX idx_agent_action_approvals_status_created
   ON agent_action_approvals(status, created_at DESC);
-CREATE INDEX idx_learning_events_pending
-  ON learning_events(consolidation_state, occurred_at);
+CREATE INDEX idx_learning_events_time
+  ON learning_events(occurred_at, id);
 CREATE INDEX idx_learning_events_attempt
   ON learning_events(attempt_id, occurred_at);
 CREATE INDEX idx_learning_events_asset

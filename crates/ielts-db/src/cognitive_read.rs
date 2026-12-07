@@ -121,16 +121,14 @@ fn ensure_fresh(conn: &Connection) -> DbResult<ProjectionHeader> {
     // completed run records the current epoch. This is deliberately outside any
     // caller-owned business transaction: a cognitive read may repair derived
     // state, but never blocks a submit.
-    learning_observations_rebuild(conn)?;
-    let verify = learning_observations_verify(conn)?;
-    if !verify.consistent || !projection_run_matches(conn, &verify)? {
-        return Err(DbError::Validation(
-            "learning observation projection is not fresh after rebuild".into(),
-        ));
-    }
+    //
+    // The rebuild applies the built projection and records its run in one
+    // transaction, so its report already carries the verified hashes; a second
+    // full ledger load + build would only re-derive them.
+    let report = learning_observations_rebuild(conn)?;
     Ok(ProjectionHeader {
-        input_hash: verify.input_hash,
-        output_hash: verify.expected_output_hash,
+        input_hash: report.input_hash,
+        output_hash: report.output_hash,
         generated_at: projection_generated_at(conn)?,
     })
 }
