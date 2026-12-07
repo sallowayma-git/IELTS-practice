@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use rusqlite::{params, Connection};
@@ -884,23 +884,6 @@ pub(crate) fn reading_answerable(pdf_only: bool, payload: &Value) -> bool {
 }
 
 use serde_json::json;
-
-/// Scan a directory of JSON reading payloads.
-pub fn scan_asset_directory(dir: &Path) -> DbResult<Vec<PathBuf>> {
-    let mut out = Vec::new();
-    if !dir.is_dir() {
-        return Ok(out);
-    }
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) == Some("json") {
-            out.push(path);
-        }
-    }
-    out.sort();
-    Ok(out)
-}
 
 #[cfg(test)]
 mod resource_pack_tests {

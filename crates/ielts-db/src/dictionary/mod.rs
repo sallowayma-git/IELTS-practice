@@ -135,11 +135,6 @@ pub fn lookup_term(conn: &Connection, term: &str) -> DbResult<DictionaryEntry> {
     }
 }
 
-pub fn dictionary_count(conn: &Connection) -> DbResult<i64> {
-    let n: i64 = conn.query_row("SELECT COUNT(*) FROM dictionary_entries", [], |r| r.get(0))?;
-    Ok(n)
-}
-
 /// Bundled ECDICT subset (`assets/wordlists/ecdict_reading.bundle.js`), read-only and
 /// held in memory. User-imported `dictionary_entries` rows always win over it.
 #[derive(Debug, Default)]

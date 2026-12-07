@@ -232,11 +232,6 @@ impl ProviderOrchestrator {
             self.cooldown_until = Some(chrono::Utc::now().timestamp() + 30);
         }
     }
-
-    pub fn record_success(&mut self) {
-        self.failure_count = 0;
-        self.cooldown_until = None;
-    }
 }
 
 pub fn start_evaluation(
