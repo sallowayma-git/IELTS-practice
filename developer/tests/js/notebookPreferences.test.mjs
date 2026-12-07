@@ -89,7 +89,7 @@ test('the write path is wired end to end', () => {
     assert.match(repository, new RegExp(`invokeCommand\\('${command}'`), command)
     assert.match(host, new RegExp(`commands::memory::${command},`), command)
   }
-  assert.match(notebook, /<LearnerPreferences \/>/)
+  assert.match(notebook, /<LearnerPreferences[^>]*\/>/)
   for (const hook of ['data-notebook-preferences', 'data-preference-input', 'data-preference-add', 'data-preference-edit',
     'data-preference-save', 'data-preference-delete', 'data-preference-key']) {
     assert.ok(component.includes(hook), hook)
