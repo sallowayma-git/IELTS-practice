@@ -44,7 +44,7 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
             (&tags, id),
         )?;
         let key = serde_json::json!([list_id, id]).to_string();
-        delete_setting(&tx, "vocabulary-review", &key)?;
+        super::list_review::clear_item(&tx, list_id, id)?;
         delete_setting(&tx, "vocabulary-progress-metadata", &key)?;
         if let Some(field) = spelling_field {
             if let Some(entry) = get_setting(&tx, "vocabulary-spelling", id)? {

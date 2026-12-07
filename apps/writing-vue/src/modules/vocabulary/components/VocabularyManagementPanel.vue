@@ -219,7 +219,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
-import { listBooks, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
+import { listBooks, listVocabularyReviews, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
@@ -387,14 +387,14 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewSettings, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
+    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewRows, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
       listBooks(),
       loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items),
       book ? listBookUnits(book) : [],
       book ? loadVocabulary((limit, offset) => listBookWords(book, unit, limit, offset)) : [],
       loadCustomVocabLists(),
       readVocabNotes(),
-      listSettings('vocabulary-review'),
+      listVocabularyReviews(),
       listSettings('vocabulary-list-content'),
       listSettings('vocabulary-list-order'),
       listSettings('vocabulary-spelling'),
@@ -408,7 +408,7 @@ async function load() {
       scope.value = 'default'
     }
     notes.value = savedNotes
-    reviewStates.value = reviewSettings.items
+    reviewStates.value = reviewRows
     listContent.value = contentSettings.items
     restoredOrder.value = orderSettings.items
     spellingEvidence.value = new Map(spellingSettings.items.map(entry => [entry.key, entry.value]))
@@ -662,7 +662,11 @@ async function stagePickedFile(file) {
 async function saveListContent(listId, patches) {
   if (!Object.keys(patches).length) return
   const { items } = await listSettings('vocabulary-list-content')
-  const saved = items.find(entry => entry.key === listId)?.value || {}
+  const stored = items.find(entry => entry.key === listId)
+  if (stored && (!stored.value || typeof stored.value !== 'object' || Array.isArray(stored.value))) {
+    throw new Error('List content is unreadable; refusing to overwrite it.')
+  }
+  const saved = stored?.value || {}
   const next = { ...saved }
   for (const [id, patch] of Object.entries(patches)) {
     Object.defineProperty(next, id, { value: { ...saved[id], ...patch }, enumerable: true, configurable: true })

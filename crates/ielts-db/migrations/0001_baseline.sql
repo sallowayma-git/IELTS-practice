@@ -955,6 +955,43 @@ CREATE TABLE "vocabulary_review_state" (
   FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
 );
 
+-- Review progress of one word inside one study list. `vocabulary_review_state`
+-- above is the global (all-words) schedule; a list keeps its own schedule.
+-- NULL ease_factor = not initialized; legacy_box is the imported Leitner box.
+CREATE TABLE vocabulary_list_review (
+  list_id TEXT NOT NULL CHECK (length(list_id) BETWEEN 1 AND 512),
+  item_id TEXT NOT NULL,
+  ease_factor REAL,
+  interval_days REAL NOT NULL DEFAULT 1,
+  repetitions INTEGER NOT NULL DEFAULT 0,
+  intra_cycles INTEGER NOT NULL DEFAULT 0,
+  correct_count INTEGER NOT NULL DEFAULT 0,
+  lapses INTEGER NOT NULL DEFAULT 0,
+  legacy_box INTEGER,
+  due_at TEXT,
+  last_reviewed_at TEXT,
+  PRIMARY KEY (list_id, item_id),
+  FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
+CREATE TRIGGER trg_delete_gate_vocabulary_list_review
+BEFORE DELETE ON vocabulary_list_review
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_list_review may only be deleted through an explicit user path');
+END;
+
+-- Idempotency receipts of list review requests: a replayed request id returns
+-- the stored result instead of scheduling the word twice.
+CREATE TABLE vocabulary_review_receipts (
+  request_id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL,
+  signature_json TEXT NOT NULL CHECK (json_valid(signature_json)),
+  review_json TEXT NOT NULL CHECK (json_valid(review_json)),
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
 CREATE TABLE "practice_assets" (
   id TEXT PRIMARY KEY NOT NULL,
   activity TEXT NOT NULL CHECK (activity IN ('reading','writing','listening','vocabulary')),
