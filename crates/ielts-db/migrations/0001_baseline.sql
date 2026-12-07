@@ -186,6 +186,8 @@ CREATE TABLE mode_idempotency (
   entity_id TEXT NOT NULL,
   response_json TEXT,
   created_at TEXT NOT NULL,
+  -- The attempt this replay returns; NULL for suite/session-level rows (keyed by entity_id).
+  attempt_id TEXT REFERENCES attempts(id) ON DELETE CASCADE,
   PRIMARY KEY (scope, idempotency_key)
 );
 
@@ -198,7 +200,7 @@ CREATE TABLE vocabulary_items (
   part_of_speech TEXT,
   example TEXT,
   source_asset_id TEXT,
-  source_attempt_id TEXT,
+  source_attempt_id TEXT REFERENCES attempts(id) ON DELETE SET NULL,
   tags_json TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -1225,6 +1227,12 @@ CREATE INDEX idx_practice_assets_source_key
   ON practice_assets(source_key);
 CREATE INDEX idx_attempts_activity_submitted
   ON attempts(activity, submitted_at DESC);
+CREATE INDEX idx_attempts_history_order
+  ON attempts(COALESCE(submitted_at, started_at) DESC, id DESC);
+CREATE INDEX idx_attempts_activity_history_order
+  ON attempts(activity, COALESCE(submitted_at, started_at) DESC, id DESC);
+CREATE INDEX idx_mode_idempotency_attempt ON mode_idempotency(attempt_id) WHERE attempt_id IS NOT NULL;
+CREATE INDEX idx_vocabulary_items_source_attempt ON vocabulary_items(source_attempt_id) WHERE source_attempt_id IS NOT NULL;
 CREATE INDEX idx_attempts_status ON attempts(status);
 CREATE INDEX idx_attempts_suite ON attempts(suite_id);
 CREATE INDEX idx_attempts_writing_task_type_submitted

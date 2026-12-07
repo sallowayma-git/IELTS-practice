@@ -1223,10 +1223,10 @@ fn store_idempotent_submit(
 ) -> DbResult<()> {
     let json = serde_json::to_string(result).map_err(|e| DbError::Message(e.to_string()))?;
     conn.execute(
-        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
-         VALUES ('suite.submit', ?1, ?2, ?3, ?4)
+        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
+         VALUES ('suite.submit', ?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(scope, idempotency_key) DO UPDATE SET response_json = excluded.response_json",
-        params![key, entity_id, json, chrono::Utc::now().to_rfc3339()],
+        params![key, entity_id, json, chrono::Utc::now().to_rfc3339(), result.submission.attempt.id],
     )?;
     Ok(())
 }

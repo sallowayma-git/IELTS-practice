@@ -22,3 +22,21 @@ export function dailyPracticeCounts(items, { start, end }) {
   }
   return counts
 }
+
+const pad = (value) => String(value).padStart(2, '0')
+const dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+
+/** Inclusive local-day bounds of a `practiceMonth` for `history_activity_days`. */
+export function practiceDayRange({ start, end }) {
+  return { startDay: dayKey(start), endDay: dayKey(new Date(end.getTime() - 1)) }
+}
+
+/** `history_activity_days` rows ({ day: 'YYYY-MM-DD', count }) as a day-of-month → count map. */
+export function activityDayCounts(rows) {
+  const counts = new Map()
+  for (const { day, count } of rows) {
+    const date = Number(String(day).slice(8, 10))
+    counts.set(date, (counts.get(date) || 0) + count)
+  }
+  return counts
+}

@@ -321,12 +321,12 @@ function testMemoryMutationContract() {
   has(host, 'commands::memory::memory_archive,', 'archive registered in real command table')
 }
 
-function testDashboardReadsEveryHistoryPage() {
+function testDashboardReadsDayAggregate() {
   const dashboard = read('apps/writing-vue/src/modules/dashboard/useDashboard.js')
-  // Streak and this-week counts span the whole history; a single 100/200-record
-  // page silently truncates them.
-  has(dashboard, 'listHistoryAll({})', 'dashboard reads every history page')
-  lacks(dashboard, 'listHistory(', 'dashboard must not cap at one history page')
+  // Streak and this-week counts span the whole history, so they come from the
+  // per-day aggregate, never from paging records.
+  has(dashboard, 'listHistoryActivityDays()', 'dashboard reads the whole-history day aggregate')
+  lacks(dashboard, 'listHistoryAll', 'dashboard must not page every record')
   lacks(dashboard, 'LOAD_LIMIT', 'dashboard has no single-page record cap')
 }
 
@@ -400,5 +400,5 @@ testNoRetiredHostBoundary()
 testAgentWorkspaceFailureContract()
 testMemoryMutationContract()
 testAgentConsoleCopy()
-testDashboardReadsEveryHistoryPage()
+testDashboardReadsDayAggregate()
 console.log('Tauri Vue shell contract: ok')

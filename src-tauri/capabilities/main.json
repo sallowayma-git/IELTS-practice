@@ -86,6 +86,7 @@
     "allow-get-app-data-paths",
     "allow-get-app-info",
     "allow-get-history-detail",
+    "allow-history-activity-days",
     "allow-history-issue-clear-token",
     "allow-history-writing-statistics",
     "allow-history-question-statistics",

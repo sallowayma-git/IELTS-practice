@@ -133,6 +133,18 @@ pub fn list_history(
 }
 
 #[tauri::command]
+pub fn history_activity_days(
+    db: State<'_, AppDb>,
+    start_day: Option<String>,
+    end_day: Option<String>,
+) -> CommandResponse<Vec<ielts_db::HistoryActivityDay>> {
+    match db.with_conn(|conn| ielts_db::history_activity_days(conn, start_day.as_deref(), end_day.as_deref())) {
+        Ok(days) => CommandResponse::success(days),
+        Err(e) => CommandResponse::failure(map_db_err(e)),
+    }
+}
+
+#[tauri::command]
 pub fn list_history_attempts(db: State<'_, AppDb>, query: ListHistoryQuery) -> CommandResponse<ListHistoryPage> {
     match db.with_conn(|conn| ielts_db::list_history(conn, &query)) {
         Ok(page) => CommandResponse::success(page), Err(e) => CommandResponse::failure(map_db_err(e)),
