@@ -446,8 +446,9 @@ pub(crate) fn list_answerable_reading_assets(conn: &Connection) -> DbResult<Vec<
         if !asset.content_ref.as_deref().is_some_and(|path| Path::new(path).is_file()) {
             continue;
         }
-        let indexed = flags.get(&asset.id).copied().flatten();
-        if indexed.unwrap_or(false) {
+        let indexed = flags.get(&asset.id).copied().flatten().unwrap_or(false);
+        // idictation papers are drafted/submitted through their own flow; never random-picked.
+        if indexed && !asset.id.starts_with("idictation-reading-") {
             answerable.push(asset);
         }
     }

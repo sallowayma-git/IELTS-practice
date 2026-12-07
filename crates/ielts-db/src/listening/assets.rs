@@ -118,7 +118,7 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
     for entry in &manifest.assets {
         validate_relative_path(&entry.file, "listening exam")?;
         let exam_path = pack_root.join(&entry.file);
-        if listening_row_is_current(&tx, entry, &exam_path)? {
+        if listening_row_is_current(&tx, entry, pack_root, &exam_path)? {
             continue;
         }
         let raw = fs::read_to_string(&exam_path)?;
@@ -201,18 +201,19 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
 
 /// True when the indexed row was already derived from this manifest entry at
 /// this location (see `reading_row_is_current`): skip reading and hashing it.
+/// The recording is only stat-ed (`is_file`, no hashing): a missing file falls
+/// through to the full path, which reports it.
 fn listening_row_is_current(
     conn: &Connection,
     entry: &ListeningResourceAsset,
+    pack_root: &Path,
     exam_path: &Path,
 ) -> DbResult<bool> {
-    let current = conn.query_row(
-        "SELECT EXISTS (
-             SELECT 1 FROM practice_assets
-             WHERE id = ?1 AND activity = 'listening' AND content_ref = ?2
-               AND fingerprint = ?3
-               AND json_extract(metadata_json, '$.derivation') = ?4
-         )",
+    let audio: Option<Option<String>> = conn.query_row(
+        "SELECT json_extract(metadata_json, '$.audio') FROM practice_assets
+         WHERE id = ?1 AND activity = 'listening' AND content_ref = ?2
+           AND fingerprint = ?3
+           AND json_extract(metadata_json, '$.derivation') = ?4",
         params![
             entry.id,
             exam_path.display().to_string(),
@@ -220,8 +221,10 @@ fn listening_row_is_current(
             crate::reading::assets::INDEX_DERIVATION_VERSION,
         ],
         |row| row.get(0),
-    )?;
-    Ok(current)
+    ).optional()?;
+    Ok(audio
+        .flatten()
+        .is_some_and(|audio| validate_relative_path(&audio, "listening audio").is_ok() && pack_root.join(audio).is_file()))
 }
 
 /// Validate the payload's paper structure before it can become an asset.
