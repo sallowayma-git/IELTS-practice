@@ -37,6 +37,19 @@ impl MemoryProposalOrigin {
             Self::RustTrusted { .. } => true,
         }
     }
+
+    /// The weekly pass writes what to learn (`knowledge`, `language`) and which way of
+    /// teaching worked (`strategy`). How the learner behaves, thinks and prefers is theirs
+    /// to say (or a deterministic projection's): the model may not write it down.
+    fn allows_namespace(self, namespace: MemoryNamespace) -> bool {
+        match self {
+            Self::CognitiveRuntime { .. } => matches!(
+                namespace,
+                MemoryNamespace::Knowledge | MemoryNamespace::Language | MemoryNamespace::Strategy
+            ),
+            Self::RustTrusted { .. } => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,7 +108,6 @@ impl MemoryProposalValidator {
             };
         }
 
-        let source_class = origin.source_class();
         let observations = snapshot
             .observations
             .iter()
@@ -115,7 +127,7 @@ impl MemoryProposalValidator {
                 self.validate_proposal(
                     proposal_index,
                     proposal,
-                    source_class,
+                    origin,
                     snapshot,
                     &observations,
                     &active_memory,
@@ -134,12 +146,13 @@ impl MemoryProposalValidator {
         &self,
         proposal_index: usize,
         proposal: &MemoryMutationProposal,
-        source_class: MemorySourceClass,
+        origin: MemoryProposalOrigin,
         snapshot: &MemoryValidationSnapshot,
         observations: &BTreeMap<&str, &MemoryObservationEvidence>,
         active_memory: &BTreeMap<&str, &ActiveMemorySummary>,
         seen_identity: &mut BTreeSet<String>,
     ) -> MemoryProposalDecision {
+        let source_class = origin.source_class();
         if matches!(proposal, MemoryMutationProposal::Noop {}) {
             return decision(proposal_index, MemoryProposalDisposition::Noop, source_class, Vec::new());
         }
@@ -163,6 +176,7 @@ impl MemoryProposalValidator {
                 horizon,
             } => {
                 issues.extend(validate_horizon(*horizon, source_class));
+                issues.extend(validate_origin_namespace(origin, *namespace));
                 issues.extend(validate_identity(*namespace, canonical_key, *proposal_scope));
                 issues.extend(validate_statement(statement));
                 quarantined |= contains_security_marker(statement);
@@ -180,6 +194,7 @@ impl MemoryProposalValidator {
                 evidence_observation_ids: ids,
             } => {
                 target = resolve_target(target_memory_id, active_memory, snapshot, &mut issues);
+                issues.extend(validate_origin_namespace(origin, *namespace));
                 issues.extend(validate_identity(*namespace, canonical_key, *proposal_scope));
                 issues.extend(validate_statement(proposed_statement));
                 quarantined |= contains_security_marker(proposed_statement);
@@ -226,6 +241,16 @@ impl MemoryProposalValidator {
         }
 
         if let Some(target) = target {
+            issues.extend(validate_origin_namespace(origin, target.namespace));
+            if let MemoryMutationProposal::Supersede { namespace, .. } = proposal {
+                if *namespace != target.namespace {
+                    issues.push(issue(
+                        "namespace_mismatch",
+                        Some("namespace"),
+                        "a superseding memory keeps the target's namespace",
+                    ));
+                }
+            }
             if scope.is_none() {
                 scope = Some(target.scope);
             }
@@ -322,6 +347,17 @@ fn resolve_target<'a>(
         return None;
     }
     Some(target)
+}
+
+fn validate_origin_namespace(origin: MemoryProposalOrigin, namespace: MemoryNamespace) -> Vec<MemoryProposalIssue> {
+    if origin.allows_namespace(namespace) {
+        return Vec::new();
+    }
+    vec![issue(
+        "namespace_not_allowed_for_origin",
+        Some("namespace"),
+        format!("the weekly pass may not write {} memory", namespace.as_str()),
+    )]
 }
 
 fn validate_identity(
@@ -670,6 +706,104 @@ mod tests {
             assert_eq!(disposition, MemoryProposalDisposition::Rejected, "{owned:?}");
             assert_eq!(issues, vec!["horizon_not_allowed".to_string()]);
         }
+    }
+
+    #[test]
+    fn the_weekly_pass_may_only_write_what_to_learn_and_what_teaching_worked() {
+        let verdict = |origin: MemoryProposalOrigin, namespace: MemoryNamespace| {
+            let key = format!("{}.reading.local_evidence", namespace.as_str());
+            let MemoryMutationProposal::Add { canonical_key, .. } = add(&key, vec!["obs-reading-1"]) else { unreachable!() };
+            let proposal = MemoryMutationProposal::Add {
+                namespace,
+                canonical_key,
+                scope: MemoryScope::Activity { key: Activity::Reading },
+                statement: "Use local evidence before committing an answer.".into(),
+                evidence_observation_ids: vec!["obs-reading-1".into()],
+                horizon: None,
+            };
+            let report = validator().validate(&batch(vec![proposal]), origin, &snapshot());
+            let decision = &report.decisions[0];
+            (decision.disposition, decision.issues.first().map(|i| i.code.clone()))
+        };
+        let weekly = MemoryProposalOrigin::CognitiveRuntime { source_class: MemorySourceClass::Consolidated };
+        for namespace in [MemoryNamespace::Knowledge, MemoryNamespace::Language, MemoryNamespace::Strategy] {
+            assert_eq!(verdict(weekly, namespace), (MemoryProposalDisposition::Pending, None), "{namespace:?}");
+        }
+        for namespace in [
+            MemoryNamespace::Behavior,
+            MemoryNamespace::Metacognition,
+            MemoryNamespace::Preference,
+            MemoryNamespace::Goal,
+        ] {
+            assert_eq!(
+                verdict(weekly, namespace),
+                (MemoryProposalDisposition::Rejected, Some("namespace_not_allowed_for_origin".to_string())),
+                "{namespace:?}"
+            );
+        }
+        // The host's own writes (the learner's card, say) are not the weekly pass.
+        let trusted = MemoryProposalOrigin::RustTrusted { source_class: MemorySourceClass::UserExplicit };
+        assert_eq!(verdict(trusted, MemoryNamespace::Preference).0, MemoryProposalDisposition::Pending);
+    }
+
+    #[test]
+    fn targeted_mutations_cannot_touch_namespaces_the_weekly_pass_may_not_write() {
+        let mut snap = snapshot();
+        snap.active_memory.push(ActiveMemorySummary {
+            id: "mem-pref".into(),
+            user_id: "user-1".into(),
+            namespace: MemoryNamespace::Preference,
+            canonical_key: "preference.reading.pref".into(),
+            scope: MemoryScope::Activity { key: Activity::Reading },
+            status: MemoryStatus::Active,
+            version: 1,
+        });
+        let ev = vec!["obs-reading-1".to_string()];
+        let weekly = MemoryProposalOrigin::CognitiveRuntime { source_class: MemorySourceClass::Consolidated };
+        let code = |proposal: MemoryMutationProposal, origin| {
+            let report = validator().validate(&batch(vec![proposal]), origin, &snap);
+            let decision = &report.decisions[0];
+            (decision.disposition, decision.issues.first().map(|i| i.code.clone()))
+        };
+        let rejected = |c: &str| (MemoryProposalDisposition::Rejected, Some(c.to_string()));
+        let target = |id: &str| id.to_string();
+        let forbidden = [
+            MemoryMutationProposal::Reinforce { target_memory_id: target("mem-pref"), evidence_observation_ids: ev.clone() },
+            MemoryMutationProposal::Improve { target_memory_id: target("mem-pref"), evidence_observation_ids: ev.clone() },
+            MemoryMutationProposal::Regress { target_memory_id: target("mem-pref"), evidence_observation_ids: ev.clone() },
+            MemoryMutationProposal::Contradict { target_memory_id: target("mem-pref"), evidence_observation_ids: ev.clone() },
+            MemoryMutationProposal::Archive { target_memory_id: target("mem-pref"), evidence_observation_ids: ev.clone() },
+            MemoryMutationProposal::Refine {
+                target_memory_id: target("mem-pref"),
+                proposed_statement: "Use local evidence before committing an answer.".into(),
+                evidence_observation_ids: ev.clone(),
+            },
+            MemoryMutationProposal::Supersede {
+                target_memory_id: target("mem-pref"),
+                namespace: MemoryNamespace::Strategy,
+                canonical_key: "strategy.reading.replaces_pref".into(),
+                scope: MemoryScope::Activity { key: Activity::Reading },
+                proposed_statement: "Use local evidence before committing an answer.".into(),
+                evidence_observation_ids: ev.clone(),
+            },
+        ];
+        for proposal in forbidden {
+            assert_eq!(code(proposal, weekly), rejected("namespace_not_allowed_for_origin"));
+        }
+        // The host itself may still act on the learner's own memory.
+        let trusted = MemoryProposalOrigin::RustTrusted { source_class: MemorySourceClass::UserExplicit };
+        let reinforce = MemoryMutationProposal::Reinforce { target_memory_id: target("mem-pref"), evidence_observation_ids: ev.clone() };
+        assert_eq!(code(reinforce, trusted).0, MemoryProposalDisposition::Pending);
+        // A supersede keeps the target's namespace.
+        let cross = MemoryMutationProposal::Supersede {
+            target_memory_id: target("mem-existing"),
+            namespace: MemoryNamespace::Knowledge,
+            canonical_key: "knowledge.reading.replaces_strategy".into(),
+            scope: MemoryScope::Activity { key: Activity::Reading },
+            proposed_statement: "Use local evidence before committing an answer.".into(),
+            evidence_observation_ids: ev,
+        };
+        assert_eq!(code(cross, weekly), rejected("namespace_mismatch"));
     }
 
     #[test]

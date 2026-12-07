@@ -1,7 +1,6 @@
 //! Capacity governance and the preference/goal namespaces. Preference and goal
-//! memories are shielded from every other namespace's eviction; the model's own
-//! must therefore be bounded, or they could fill a scope that nothing may
-//! displace and stop the weekly consolidation from ever adding again.
+//! memories are shielded from every other namespace's eviction; the learner's own
+//! are never evicted at all.
 use ielts_db::{
     learning_observations_rebuild, load_memory_validation_snapshot, migrate, open_connection,
     persist_memory_candidate_batch, promote_memory_candidate, DbOpenOptions,
@@ -10,7 +9,7 @@ use ielts_domain::{
     Activity, MemoryCandidatePersistenceInput, MemoryMutationProposal, MemoryMutationProposalBatch,
     MemoryNamespace, MemoryProposalDecision, MemoryProposalDisposition, MemoryProposalValidationReport,
     MemoryPromotionCommand, MemoryScope, MemorySourceClass, MAX_ACTIVE_MEMORY_PER_SCOPE,
-    MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE, MEMORY_PROPOSAL_SCHEMA_VERSION,
+    MEMORY_PROPOSAL_SCHEMA_VERSION,
 };
 use rusqlite::{params, Connection};
 use serde_json::json;
@@ -137,44 +136,7 @@ fn add_preference(conn: &Connection, evidence: &str, key: &str) -> String {
 }
 
 #[test]
-fn model_derived_preferences_are_capped_and_a_new_one_displaces_the_weakest_preference_only() {
-    let (_dir, conn) = open_db();
-    let evidence = observation(&conn);
-    full_scope(&conn);
-    make_preferences(&conn, MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE, "consolidated");
-    conn.execute("UPDATE memory_items SET importance=0.1 WHERE id='mem-capacity-5'", []).unwrap();
-    // A strategy that would lose to any preference on value alone: it must still not be charged.
-    conn.execute("UPDATE memory_items SET importance=0.0 WHERE id='mem-capacity-90'", []).unwrap();
-
-    let added = add_preference(&conn, &evidence, "preference.reading.new_wish");
-
-    assert_eq!(status(&conn, "mem-capacity-5"), "archived", "the weakest derived preference pays");
-    assert_eq!(status(&conn, "mem-capacity-90"), "active", "other namespaces are not charged for it");
-    assert_eq!(status(&conn, &added), "active");
-    assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
-    let reason: String = conn
-        .query_row("SELECT reason FROM memory_mutations WHERE memory_id='mem-capacity-5' AND operation='archive'", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(reason, "capacity");
-}
-
-#[test]
-fn below_the_cap_a_new_preference_displaces_nothing() {
-    let (_dir, conn) = open_db();
-    let evidence = observation(&conn);
-    full_scope(&conn);
-    conn.execute("DELETE FROM memory_items WHERE id='mem-capacity-127'", []).unwrap();
-    make_preferences(&conn, MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE - 1, "consolidated");
-
-    add_preference(&conn, &evidence, "preference.reading.new_wish");
-
-    let archived: i64 = conn.query_row("SELECT COUNT(*) FROM memory_items WHERE status='archived'", [], |row| row.get(0)).unwrap();
-    assert_eq!(archived, 0);
-    assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
-}
-
-#[test]
-fn the_learners_own_preferences_do_not_count_toward_the_cap_and_are_never_displaced() {
+fn the_learners_own_preferences_are_never_displaced() {
     let (_dir, conn) = open_db();
     let evidence = observation(&conn);
     full_scope(&conn);
@@ -187,20 +149,5 @@ fn the_learners_own_preferences_do_not_count_toward_the_cap_and_are_never_displa
         assert_eq!(status(&conn, &format!("mem-capacity-{index}")), "active");
     }
     assert_eq!(status(&conn, "mem-capacity-90"), "archived", "the ordinary full-scope rule applies");
-    assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
-}
-
-#[test]
-fn a_scope_the_model_filled_with_preferences_can_still_take_a_new_preference() {
-    let (_dir, conn) = open_db();
-    let evidence = observation(&conn);
-    full_scope(&conn);
-    make_preferences(&conn, MAX_ACTIVE_MEMORY_PER_SCOPE, "consolidated");
-    conn.execute("UPDATE memory_items SET importance=0.1 WHERE id='mem-capacity-9'", []).unwrap();
-
-    let added = add_preference(&conn, &evidence, "preference.reading.new_wish");
-
-    assert_eq!(status(&conn, "mem-capacity-9"), "archived");
-    assert_eq!(status(&conn, &added), "active");
     assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
 }

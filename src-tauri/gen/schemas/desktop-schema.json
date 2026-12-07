@@ -879,12 +879,6 @@
           "markdownDescription": "Enables the cognitive_runtime_status command without any pre-configured scope."
         },
         {
-          "description": "Enables the consolidation_archive_stale command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-consolidation-archive-stale",
-          "markdownDescription": "Enables the consolidation_archive_stale command without any pre-configured scope."
-        },
-        {
           "description": "Enables the create_backup command without any pre-configured scope.",
           "type": "string",
           "const": "allow-create-backup",
@@ -2461,12 +2455,6 @@
           "type": "string",
           "const": "deny-cognitive-runtime-status",
           "markdownDescription": "Denies the cognitive_runtime_status command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the consolidation_archive_stale command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-consolidation-archive-stale",
-          "markdownDescription": "Denies the consolidation_archive_stale command without any pre-configured scope."
         },
         {
           "description": "Denies the create_backup command without any pre-configured scope.",

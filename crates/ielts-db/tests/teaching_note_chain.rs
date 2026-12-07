@@ -107,7 +107,7 @@ fn observation_type(conn: &Connection, id: &str) -> String {
 /// Apply one weekly ADD the way the host does: production validator, then promotion as the dream.
 fn weekly_add(conn: &Connection, key: &str, statement: &str, evidence: Vec<String>) -> String {
     let proposal = MemoryMutationProposal::Add {
-        namespace: MemoryNamespace::Preference,
+        namespace: MemoryNamespace::Strategy,
         canonical_key: key.into(),
         scope: MemoryScope::Activity { key: Activity::Reading },
         statement: statement.into(),
@@ -174,7 +174,7 @@ fn a_teaching_note_reaches_a_memory_that_can_name_its_message_and_returns_to_the
     // 2. The weekly dream cites it; the production validator and promotion accept it.
     let memory = weekly_add(
         &conn,
-        "preference.reading.short_examples_first",
+        "strategy.reading.short_examples_first",
         "学习者希望讲解先给简短例子，再讲规则。",
         signal.ids.clone(),
     );
@@ -221,7 +221,7 @@ fn a_current_format_note_needs_no_quote_to_be_traced_to_the_message_it_answered(
     assert_eq!(observation_type(&conn, &ids[0]), "coach.question.asked");
 
     // A memory built on the line still leads back to the original message.
-    let memory = weekly_add(&conn, "preference.reading.tfng_examples", "该学习者在判断题上需要先给例子的讲法。", ids);
+    let memory = weekly_add(&conn, "strategy.reading.tfng_examples", "该学习者在判断题上需要先给例子的讲法。", ids);
     let sources = memory_coach_sources(&conn, "local", &memory).unwrap();
     assert_eq!(sources.len(), 1, "{sources:?}");
     assert_eq!(sources[0].learner_message_id, user.id);
@@ -234,6 +234,6 @@ fn a_memory_with_only_practice_evidence_has_no_coach_source() {
     let (_dir, conn) = fixture();
     let pack = the_pack(&conn);
     let score = pack.lines.iter().find(|line| line.kind == "reading").unwrap().ids[0].clone();
-    let memory = weekly_add(&conn, "preference.reading.some_habit", "学习者倾向先做配对题。", vec![score]);
+    let memory = weekly_add(&conn, "strategy.reading.some_habit", "学习者倾向先做配对题。", vec![score]);
     assert!(memory_coach_sources(&conn, "local", &memory).unwrap().is_empty());
 }

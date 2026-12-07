@@ -754,15 +754,6 @@ impl DreamStore for ApplicationStore<'_> {
 
 #[cfg(feature = "daily-dream-v1")]
 impl ConsolidationStore for ApplicationStore<'_> {
-    fn archive_stale(
-        &self,
-        now: &str,
-    ) -> Result<ielts_domain::StaleArchiveReport, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::archive_stale(conn, now))
-            .map_err(dream_error)
-    }
-
     fn record_memory_feedback(
         &self,
         memory_id: &str,

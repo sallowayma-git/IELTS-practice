@@ -35,6 +35,9 @@ pub struct CreateLearnerMemoryCommand {
     pub canonical_key: String,
     pub scope: MemoryScope,
     pub statement: String,
+    /// `UserExplicit` when the learner confirmed it themselves, `Consolidated` when the host
+    /// saved it for them: only the first is exempt from forgetting and eviction.
+    pub source_class: MemorySourceClass,
     /// Observations the memory rests on (the learner's own message, for a coach card).
     pub evidence_observation_ids: Vec<String>,
     pub actor_id: String,
@@ -103,7 +106,8 @@ pub trait MemoryStore {
     fn archive_memory(&self, command: &MemoryArchiveCommand) -> Result<(), ApplicationError>;
     fn forget_memory(&self, command: &MemoryForgetCommand) -> Result<(), ApplicationError>;
 
-    /// Write a validated `user_explicit` memory the learner wrote or confirmed, in one
+    /// Write a validated learner-origin memory (`user_explicit`, or the host's `consolidated`
+    /// auto-save of a card the learner has not yet confirmed) in one
     /// transaction (see `ielts_db::create_learner_memory`). Stores that only serve the
     /// model's proposals need not implement it.
     fn create_learner_memory(
@@ -216,8 +220,9 @@ impl<'a> MemoryService<'a> {
         self.store.promote_candidate(command)
     }
 
-    /// Create a `user_explicit` memory for what the learner wrote or confirmed. The
-    /// same validator as every proposal (the trusted origin may claim `user_explicit`),
+    /// Create a memory for what the learner wrote or confirmed (`user_explicit`), or that
+    /// the host saved for them (`consolidated`). The same validator as every proposal
+    /// (the trusted origin may claim either),
     /// then one transaction writes the memory with its evidence and audit row. A
     /// learner memory is never evicted by capacity governance and can only be created,
     /// never used to change another memory.
@@ -237,7 +242,7 @@ impl<'a> MemoryService<'a> {
             }],
         };
         let snapshot = self.store.validation_snapshot(&command.user_id, &command.evidence_observation_ids)?;
-        let source_class = MemorySourceClass::UserExplicit;
+        let source_class = command.source_class;
         let validation =
             self.validator.validate(&batch, MemoryProposalOrigin::RustTrusted { source_class }, &snapshot);
         let accepted = validation.batch_issues.is_empty()

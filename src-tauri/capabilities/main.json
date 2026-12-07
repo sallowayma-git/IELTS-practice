@@ -69,7 +69,6 @@
     "allow-coach-record-reask-link",
     "allow-coach-run",
     "allow-suite-run-ai-review",
-    "allow-consolidation-archive-stale",
     "allow-create-backup",
     "allow-delete-history-attempt",
     "allow-delete-history-attempts",

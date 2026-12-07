@@ -608,17 +608,6 @@ pub struct MemoryCorrection {
     text: String,
 }
 
-/// M8-08: run the stale archive sweep (per-kind policy; archive not delete).
-#[tauri::command]
-pub fn consolidation_archive_stale(
-    db: State<'_, AppDb>,
-) -> CommandResponse<ielts_domain::StaleArchiveReport> {
-    let store = ApplicationStore::new(db.inner());
-    let service = ConsolidationService::new(&store);
-    let now = now_iso();
-    respond(service.archive_stale(&now))
-}
-
 fn respond<T>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> CommandResponse<T> {

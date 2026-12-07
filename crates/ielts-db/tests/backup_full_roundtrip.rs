@@ -269,10 +269,6 @@ fn seed_complete_user_state(conn: &Connection) {
           '2026-01-05T00:03:00Z'
         );
 
-        INSERT INTO memory_capacity_state (memory_kind, state_json, updated_at) VALUES
-          ('strategy', '{"policy":"medium","archiveAfterDays":60}', '2026-01-05T00:04:00Z'),
-          ('behavior', '{"policy":"fast","archiveAfterDays":21}', '2026-01-05T00:04:00Z')
-        ON CONFLICT(memory_kind) DO UPDATE SET state_json=excluded.state_json, updated_at=excluded.updated_at;
 
 
 

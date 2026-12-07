@@ -107,6 +107,12 @@ impl MemoryCardStore for SqlStore {
         active_card_memory(&self.conn, user_id, key).map_err(app_error)
     }
 
+    fn adopt_card_memory(&self, memory_id: &str) -> Result<(), ApplicationError> {
+        ielts_db::adopt_card_memory(&self.conn, memory_id, "coach_memory_card", "learner confirmed an auto-saved card")
+            .map(|_| ())
+            .map_err(app_error)
+    }
+
     fn record_card_state(&self, message_id: &str, state: &str) -> Result<(), ApplicationError> {
         set_memory_card_state(&self.conn, message_id, state).map_err(app_error)
     }
@@ -258,6 +264,50 @@ fn confirming_a_card_writes_a_user_explicit_preference_the_next_thread_sees_at_o
 }
 
 #[test]
+fn an_automatic_save_is_an_ordinary_decaying_memory_not_the_learners_word() {
+    let fx = fixture();
+    let memory = fx.cards().auto_save("local", &fx.answer, 0, "在判断题上，先给例子再讲证据").unwrap();
+
+    let (namespace, _, source, status, _, _) = memory_row(fx.conn(), &memory);
+    assert_eq!((namespace.as_str(), source.as_str(), status.as_str()), ("preference", "consolidated", "active"));
+    assert_eq!(fx.payload(&fx.answer)["memoryCardState"], "confirmed", "the card reads as saved either way");
+
+    let next = build_coach_system_context(fx.conn(), "local").unwrap();
+    assert_eq!(next.memory_ids(), vec![memory.clone()], "it still reaches the profile");
+    assert!(next.preferences.is_empty(), "but not as something the learner stated");
+}
+
+#[test]
+fn confirming_an_auto_saved_card_by_hand_makes_the_memory_the_learners_own_once() {
+    let fx = fixture();
+    let memory = fx.cards().auto_save("local", &fx.answer, 0, "在判断题上，先给例子再讲证据").unwrap();
+    let version = |fx: &Fixture| -> i64 {
+        fx.conn().query_row("SELECT version FROM memory_items WHERE id=?1", [&memory], |row| row.get(0)).unwrap()
+    };
+    let audits = |fx: &Fixture| -> i64 {
+        fx.conn()
+            .query_row("SELECT COUNT(*) FROM memory_mutations WHERE memory_id=?1 AND operation='promote'", [&memory], |row| row.get(0))
+            .unwrap()
+    };
+    // Another automatic save of the same card changes nothing.
+    assert_eq!(fx.cards().auto_save("local", &fx.answer, 0, "别的说法").unwrap(), memory);
+    assert_eq!((memory_row(fx.conn(), &memory).2.as_str(), version(&fx), audits(&fx)), ("consolidated", 1, 0));
+
+    assert_eq!(fx.cards().confirm("local", &fx.answer, 0, "别的说法").unwrap(), memory);
+    let (_, _, source, status, content, confidence) = memory_row(fx.conn(), &memory);
+    assert_eq!((source.as_str(), status.as_str(), confidence), ("user_explicit", "active", 1.0));
+    assert_eq!(content, "在判断题上，先给例子再讲证据", "the saved text stands");
+    assert_eq!((version(&fx), audits(&fx)), (2, 1));
+
+    // Confirming again, or a later automatic save, neither bumps nor demotes it.
+    fx.cards().confirm("local", &fx.answer, 0, "x").unwrap();
+    fx.cards().auto_save("local", &fx.answer, 0, "x").unwrap();
+    assert_eq!((memory_row(fx.conn(), &memory).2.as_str(), version(&fx), audits(&fx)), ("user_explicit", 2, 1));
+    let next = build_coach_system_context(fx.conn(), "local").unwrap();
+    assert_eq!(next.preferences.len(), 1, "now stated by the learner");
+}
+
+#[test]
 fn confirming_twice_is_one_memory_and_a_confirmed_card_cannot_be_dismissed() {
     let fx = fixture();
     let first = fx.cards().confirm("local", &fx.answer, 0, "先给例子再讲证据").unwrap();
@@ -392,21 +442,21 @@ fn a_full_scope_makes_room_for_the_learners_card_and_never_evicts_it_later() {
     let archived: i64 = fx.conn().query_row("SELECT COUNT(*) FROM memory_items WHERE status = 'archived'", [], |row| row.get(0)).unwrap();
     assert_eq!(archived, 1, "one inferred preference made room");
 
-    // A later inferred preference over the same full scope displaces another inferred one, not the card.
+    // A later weekly strategy over the same full scope finds only shielded preferences to displace: it never takes the card.
     let evidence: String = fx
         .conn()
         .query_row("SELECT id FROM learner_observations WHERE observation_type = 'coach.question.asked'", [], |row| row.get(0))
         .unwrap();
     let service = MemoryService::new(&fx.store);
     let proposal = MemoryMutationProposal::Add {
-        namespace: MemoryNamespace::Preference,
-        canonical_key: "preference.reading.inferred_wish".into(),
+        namespace: MemoryNamespace::Strategy,
+        canonical_key: "strategy.reading.inferred_wish".into(),
         scope: MemoryScope::Activity { key: Activity::Reading },
-        statement: "该学习者希望讲解简短一些。".into(),
+        statement: "对该学习者，讲解简短一些更有效。".into(),
         evidence_observation_ids: vec![evidence],
         horizon: None,
     };
-    let outcome = service
+    let _ = service
         .apply_cognitive_mutations(
             &SubmitMemoryCandidatesCommand {
                 request_id: "weekly-add".into(),
@@ -418,7 +468,6 @@ fn a_full_scope_makes_room_for_the_learners_card_and_never_evicts_it_later() {
             "weekly dream",
         )
         .unwrap();
-    assert_eq!(outcome.applied.len(), 1, "{outcome:?}");
     assert_eq!(memory_row(fx.conn(), &memory).3, "active");
 }
 
@@ -435,8 +484,8 @@ fn an_inferred_proposal_cannot_rewrite_archive_or_reinforce_what_the_learner_con
     let attacks = [
         MemoryMutationProposal::Supersede {
             target_memory_id: memory.clone(),
-            namespace: MemoryNamespace::Preference,
-            canonical_key: "preference.reading.rewritten".into(),
+            namespace: MemoryNamespace::Strategy,
+            canonical_key: "strategy.reading.rewritten".into(),
             scope,
             proposed_statement: "该学习者不喜欢例子。".into(),
             evidence_observation_ids: vec![evidence.clone()],
@@ -513,7 +562,7 @@ fn the_learner_write_path_only_creates_and_the_candidate_path_stays_cognitive() 
         horizon: None,
     };
     assert!(ielts_db::create_learner_memory(fx.conn(), &input(add.clone(), MemorySourceClass::UserExplicit), "u", "r").is_err());
-    // Another source class is not a learner memory.
+    // A class that does not match the validator's decision is not trusted.
     assert!(ielts_db::create_learner_memory(fx.conn(), &input(add.clone(), MemorySourceClass::Consolidated), "u", "r").is_err());
     // And the model's candidate pipeline still refuses to carry a learner source class.
     assert!(persist_memory_candidate_batch(fx.conn(), &input(add, MemorySourceClass::UserExplicit)).is_err());
@@ -528,12 +577,12 @@ fn weekly_add(fx: &Fixture, key: &str, horizon: Option<MemoryHorizon>) -> Option
         .query_row("SELECT id FROM learner_observations WHERE observation_type = 'coach.question.asked'", [], |row| row.get(0))
         .unwrap();
     let proposal = MemoryMutationProposal::Add {
-        namespace: MemoryNamespace::Preference,
-        canonical_key: format!("preference.reading.{key}"),
+        namespace: MemoryNamespace::Strategy,
+        canonical_key: format!("strategy.reading.{key}"),
         scope: MemoryScope::Activity { key: Activity::Reading },
         // Distinct per key: the profile shows one statement once, so two memories
         // with the same text would collapse into one entry.
-        statement: format!("该学习者在判断题上希望讲解简短（{key}）。"),
+        statement: format!("对该学习者在判断题上，简短讲解更有效（{key}）。"),
         evidence_observation_ids: vec![evidence],
         horizon,
     };

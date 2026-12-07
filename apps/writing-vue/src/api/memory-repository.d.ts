@@ -199,7 +199,6 @@ export function getBackgroundJobStatus(): Promise<unknown[]>
 export function getWeeklyReports(limit?: number, offset?: number): Promise<Record<string, unknown>[]>
 export function getAllWeeklyReports(): ReturnType<typeof getWeeklyReports>
 export function getCurrentWeeklyReport(): Promise<Record<string, unknown> | null>
-export function archiveStaleMemories(): Promise<unknown>
 
 export const memoryRepository: {
   getMemoryContextPreview: typeof getMemoryContextPreview
@@ -221,7 +220,6 @@ export const memoryRepository: {
   getWeeklyReports: typeof getWeeklyReports
   getAllWeeklyReports: typeof getAllWeeklyReports
   getCurrentWeeklyReport: typeof getCurrentWeeklyReport
-  archiveStaleMemories: typeof archiveStaleMemories
 }
 
 export default memoryRepository

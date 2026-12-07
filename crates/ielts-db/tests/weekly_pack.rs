@@ -629,6 +629,17 @@ fn memories_and_preferences_ride_along_but_explicit_ones_are_not_mutable_targets
         [],
     )
     .unwrap();
+    // Namespaces the weekly pass may not write are not offered to it either.
+    for namespace in ["behavior", "metacognition", "preference", "goal"] {
+        conn.execute(
+            "INSERT INTO memory_items (id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
+                source_class,created_by,content_hash,last_observed_at,created_at,updated_at)
+             VALUES (?1,'local',?2,'activity:reading','procedural',?1,'label','Reads the stem first.','active','consolidated','weekly_dream',?1,
+                '2026-10-01T00:00:00Z','2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
+            params![format!("mem-ns-{namespace}"), namespace],
+        )
+        .unwrap();
+    }
     let pack = pack(&conn, "2026-10-03T00:00:00Z", "2026-10-10T00:00:00Z");
     assert_eq!(pack.memory_ids().into_iter().collect::<Vec<_>>(), vec!["mem-inferred".to_string()]);
     assert_eq!(pack.preferences.len(), 1);

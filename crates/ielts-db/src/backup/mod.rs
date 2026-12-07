@@ -94,7 +94,6 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "soul_revisions",
     "memory_relations",
     "memory_feedback",
-    "memory_capacity_state",
     "agent_threads",
     "agent_messages",
     "agent_checkpoints",

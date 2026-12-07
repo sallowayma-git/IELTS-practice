@@ -225,13 +225,6 @@ export async function getCurrentWeeklyReport() {
   return unwrapCommandResponse(response, 'weekly_report_current')
 }
 
-// --- M8 consolidation ---
-
-export async function archiveStaleMemories() {
-  const response = await invokeCommand('consolidation_archive_stale', {})
-  return unwrapCommandResponse(response, 'consolidation_archive_stale')
-}
-
 export const memoryRepository = {
   getMemoryContextPreview,
   promoteMemoryCandidate,
@@ -251,8 +244,7 @@ export const memoryRepository = {
   getBackgroundJobStatus,
   getWeeklyReports,
   getAllWeeklyReports,
-  getCurrentWeeklyReport,
-  archiveStaleMemories
+  getCurrentWeeklyReport
 }
 
 export default memoryRepository

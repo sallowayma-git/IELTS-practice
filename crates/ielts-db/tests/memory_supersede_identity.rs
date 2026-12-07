@@ -129,7 +129,7 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
     approve(&conn, add_id);
     let old_id: String = conn
         .query_row(
-            "SELECT id FROM memory_items WHERE status='active'",
+            "SELECT id FROM memory_items WHERE status='active' AND canonical_key='strategy.reading.local_evidence'",
             [],
             |row| row.get(0),
         )
@@ -154,6 +154,29 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
         )
         .unwrap();
     assert_eq!(before, ("active".to_owned(), original.to_owned(), 1));
+    // Pattern P is supported by A (the target) and B.
+    for id in ["mem-sibling", "mem-pattern"] {
+        conn.execute(
+            "INSERT INTO memory_items (
+               id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
+               source_class,confidence,importance,source_trust,sensitivity,improvement_state,version,
+               created_by,content_hash,created_at,updated_at)
+             SELECT ?1,user_id,namespace,scope,memory_type,'strategy.reading.'||?1,'label-'||?1,
+               'content-'||?1,status,source_class,confidence,importance,source_trust,sensitivity,
+               improvement_state,1,created_by,'hash-'||?1,created_at,updated_at
+             FROM memory_items WHERE id=?2",
+            params![id, old_id],
+        )
+        .unwrap();
+    }
+    for (source, target) in [(old_id.as_str(), "mem-pattern"), ("mem-sibling", "mem-pattern")] {
+        conn.execute(
+            "INSERT INTO memory_relations (id,source_memory_id,target_memory_id,relation_kind,created_at)
+             VALUES (?1,?2,?3,'supports_consolidation','2026-08-13T00:00:00Z')",
+            params![format!("mrel-{source}"), source, target],
+        )
+        .unwrap();
+    }
     approve(&conn, supersede_id);
     let old: (String, String, u64) = conn
         .query_row(
@@ -175,7 +198,7 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
     assert_eq!(active_count, 1);
     let active: (String, String, String) = conn
         .query_row(
-            "SELECT id,content,supersedes_id FROM memory_items WHERE status='active'",
+            "SELECT id,content,supersedes_id FROM memory_items WHERE status='active' AND supersedes_id IS NOT NULL",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
@@ -191,4 +214,32 @@ fn same_key_supersede_approval_replaces_old_conclusion_and_keeps_one_active_iden
         )
         .unwrap();
     assert_eq!(evidence_count, 1);
+
+    let status = |id: &str| -> String {
+        conn.query_row("SELECT status FROM memory_items WHERE id=?1", [id], |row| row.get(0)).unwrap()
+    };
+    let archive = |id: &str| {
+        let version: u64 = conn
+            .query_row("SELECT version FROM memory_items WHERE id=?1", [id], |row| row.get(0))
+            .unwrap();
+        ielts_db::archive_memory(
+            &conn,
+            &ielts_domain::MemoryArchiveCommand {
+                memory_id: id.to_owned(),
+                expected_version: version,
+                actor_type: "user".to_owned(),
+                actor_id: Some("local".to_owned()),
+                reason: "test".to_owned(),
+            },
+        )
+        .unwrap();
+    };
+    let successor: String = conn
+        .query_row("SELECT id FROM memory_items WHERE supersedes_id=?1", [&old_id], |row| row.get(0))
+        .unwrap();
+    // The successor inherits the support edge; archiving the sibling must not orphan P.
+    archive("mem-sibling");
+    assert_eq!(status("mem-pattern"), "active", "the successor still supports the pattern");
+    archive(&successor);
+    assert_eq!(status("mem-pattern"), "archived", "no active support remains");
 }

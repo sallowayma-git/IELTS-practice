@@ -4,13 +4,15 @@
 //! its teaching notes. Nothing new is stored for it: the card itself is the
 //! assistant message's own `memoryCard` payload, its outcome is the message's
 //! `memoryCardState` (`confirmed` | `dismissed`), and a confirmed card is an
-//! ordinary `user_explicit` memory (see `MemoryService::create_learner_memory`).
+//! ordinary memory (`user_explicit` by hand, `consolidated` when auto-saved; see
+//! `MemoryService::create_learner_memory`).
 //!
 //! This module only answers the questions that flow needs from the database: which
 //! learner message did this answer reply to (the observation the memory will cite),
 //! is there already a memory for this card, and what did the learner decide.
 
 use rusqlite::{params, Connection, OptionalExtension};
+use uuid::Uuid;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -78,18 +80,49 @@ pub fn load_memory_card(conn: &Connection, user_id: &str, message_id: &str, note
     }))
 }
 
-/// The active `user_explicit` reading memory with this key, if the learner already has it.
+/// The active memory with this card key, if the card was already saved (by hand or automatically).
 pub fn active_card_memory(conn: &Connection, user_id: &str, canonical_key: &str) -> DbResult<Option<String>> {
     conn.query_row(
         "SELECT id FROM memory_items
           WHERE user_id = ?1 AND canonical_key = ?2
-            AND source_class = 'user_explicit' AND status = 'active'
+            AND source_class IN ('user_explicit','consolidated') AND status = 'active'
           ORDER BY id LIMIT 1",
         params![user_id, canonical_key],
         |row| row.get(0),
     )
     .optional()
     .map_err(Into::into)
+}
+
+/// The learner confirms by hand a card that was already auto-saved: the memory becomes
+/// theirs (`user_explicit`, full weight, never expires or decays). One version bump and
+/// one `promote` audit row. A memory that is not `consolidated` is left alone, so a
+/// repeat is a no-op. Returns whether anything changed.
+pub fn adopt_card_memory(conn: &Connection, memory_id: &str, actor_id: &str, reason: &str) -> DbResult<bool> {
+    let tx = conn.unchecked_transaction()?;
+    let state = "SELECT json_object('status',status,'version',version,'sourceClass',source_class)
+                 FROM memory_items WHERE id=?1";
+    let before: String = tx.query_row(state, [memory_id], |row| row.get(0))?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let changed = tx.execute(
+        "UPDATE memory_items
+            SET source_class='user_explicit', confidence=1.0, source_trust=1.0, valid_to=NULL,
+                version=version+1, updated_at=?2
+          WHERE id=?1 AND status='active' AND source_class='consolidated'",
+        params![memory_id, now],
+    )?;
+    if changed == 0 {
+        return Ok(false);
+    }
+    let after: String = tx.query_row(state, [memory_id], |row| row.get(0))?;
+    tx.execute(
+        "INSERT INTO memory_mutations
+           (id,memory_id,operation,actor_type,actor_id,before_json,after_json,reason,created_at)
+         VALUES (?1,?2,'promote','user',?3,?4,?5,?6,?7)",
+        params![format!("mmut-{}", Uuid::new_v4()), memory_id, actor_id, before, after, reason, now],
+    )?;
+    tx.commit()?;
+    Ok(true)
 }
 
 /// Record the learner's decision in the message's payload: the one key

@@ -1049,6 +1049,7 @@ pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<
            FROM memory_items
           WHERE user_id = ?1 AND status = 'active' AND sensitivity = 'normal'
             AND source_class NOT IN ('user_explicit','system_policy','predicted')
+            AND namespace IN ('knowledge','language','strategy')
             AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''
           ORDER BY julianday(COALESCE(last_observed_at, updated_at)) DESC, id
           LIMIT ?2",

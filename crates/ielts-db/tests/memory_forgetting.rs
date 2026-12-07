@@ -74,7 +74,11 @@ fn sweep(conn: &Connection) -> ForgetReport {
 
 #[test]
 fn the_thresholds_are_the_documented_ones() {
-    assert_eq!((IMPROVED_FORGET_DAYS, STALE_FORGET_DAYS, STALE_RECALL_FLOOR), (21, 90, 3));
+    assert_eq!(IMPROVED_FORGET_DAYS, 21);
+    assert_eq!(
+        STALE_DAYS,
+        [("behavior", 21), ("metacognition", 60), ("strategy", 60), ("preference", 90), ("knowledge", 120), ("language", 120)]
+    );
 }
 
 #[test]
@@ -113,33 +117,47 @@ fn an_improved_memory_is_forgotten_only_after_twenty_one_quiet_days() {
 }
 
 #[test]
-fn a_quiet_memory_is_forgotten_after_ninety_days_and_fewer_than_three_recalls() {
+fn a_quiet_memory_is_forgotten_after_its_namespaces_days() {
     let (_dir, conn) = open();
-    let quiet = |id, ns, observed: Duration, recalls| Row { namespace: ns, observed: Some(ago(observed)), recalls, ..row(id) };
-    insert(&conn, quiet("mem-exactly-90", "strategy", Duration::days(90), 0));
-    insert(&conn, quiet("mem-90-and-a-second", "strategy", Duration::days(90) + Duration::seconds(1), 0));
-    insert(&conn, quiet("mem-two-recalls", "preference", Duration::days(120), 2));
-    insert(&conn, quiet("mem-three-recalls", "preference", Duration::days(120), 3));
-    insert(&conn, quiet("mem-behavior", "behavior", Duration::days(120), 0));
-    insert(&conn, quiet("mem-meta", "metacognition", Duration::days(120), 0));
+    let quiet = |id, ns, observed: Duration| Row { namespace: ns, observed: Some(ago(observed)), ..row(id) };
+    for (days, ns) in STALE_DAYS.iter().map(|(ns, days)| (*days, *ns)) {
+        let exactly: &'static str = Box::leak(format!("mem-{ns}-exactly").into_boxed_str());
+        let over: &'static str = Box::leak(format!("mem-{ns}-over").into_boxed_str());
+        insert(&conn, quiet(exactly, ns, Duration::days(days)));
+        insert(&conn, quiet(over, ns, Duration::days(days) + Duration::seconds(1)));
+    }
     let report = sweep(&conn);
-    assert_eq!(
-        report.stale,
-        ["mem-90-and-a-second", "mem-behavior", "mem-meta", "mem-two-recalls"].map(String::from).to_vec()
-    );
-    assert_eq!(status(&conn, "mem-exactly-90"), "active", "ninety days to the second is not yet longer than ninety");
-    assert_eq!(status(&conn, "mem-three-recalls"), "active", "three recalls is proof it is used");
+    let mut expected: Vec<String> = STALE_DAYS.iter().map(|(ns, _)| format!("mem-{ns}-over")).collect();
+    expected.sort();
+    assert_eq!(report.stale, expected);
+    for (ns, _) in STALE_DAYS {
+        assert_eq!(status(&conn, &format!("mem-{ns}-exactly")), "active", "{ns}: exactly the window is not yet longer than it");
+    }
 }
 
+/// What the old daily sweep covered (knowledge, language, metacognition, behavior, strategy)
+/// is now this one's, with the daily windows.
 #[test]
-fn what_counts_as_quiet_is_the_latest_of_observed_and_recalled() {
+fn the_weekly_sweep_covers_every_namespace_the_daily_sweep_used_to() {
     let (_dir, conn) = open();
-    // Recalled long ago but observed again yesterday: the weekly pass still sees it.
+    let forty = Duration::days(40);
+    for (id, ns) in [("mem-behavior", "behavior"), ("mem-knowledge", "knowledge"), ("mem-strategy", "strategy")] {
+        insert(&conn, Row { namespace: ns, observed: Some(ago(forty)), ..row(id) });
+    }
+    assert_eq!(sweep(&conn).stale, vec!["mem-behavior".to_string()], "behavior 21d, strategy 60d, knowledge 120d");
+}
+
+/// A memory the profile keeps injecting must not keep itself alive: recall is a diagnostic only.
+#[test]
+fn recall_never_keeps_a_memory_alive() {
+    let (_dir, conn) = open();
+    // Recalled yesterday and many times, observed long ago.
+    insert(&conn, Row { observed: Some(ago(Duration::days(300))), recalled: Some(ago(Duration::days(1))), recalls: 50, ..row("mem-recalled") });
+    // Never observed at all: it ages from its write time (200 days ago here), recalled or not.
+    insert(&conn, Row { observed: None, recalled: Some(ago(Duration::days(1))), recalls: 9, ..row("mem-never-observed") });
     insert(&conn, Row { observed: Some(ago(Duration::days(1))), recalled: Some(ago(Duration::days(300))), ..row("mem-seen-lately") });
-    // Observed long ago but recalled last week: the coach still uses it.
-    insert(&conn, Row { observed: Some(ago(Duration::days(300))), recalled: Some(ago(Duration::days(7))), ..row("mem-used-lately") });
-    insert(&conn, Row { observed: Some(ago(Duration::days(300))), recalled: Some(ago(Duration::days(100))), ..row("mem-both-old") });
-    assert_eq!(sweep(&conn).stale, vec!["mem-both-old".to_string()]);
+    assert_eq!(sweep(&conn).stale, vec!["mem-never-observed".to_string(), "mem-recalled".to_string()]);
+    assert_eq!(status(&conn, "mem-seen-lately"), "active");
 }
 
 #[test]
@@ -164,11 +182,9 @@ fn the_learners_policy_goal_and_foreign_memories_are_never_forgotten() {
         assert_eq!(status(&conn, kept), "active", "{kept}");
     }
 
-    // A goal that is merely quiet stays, and so do the namespaces the stale rule does not cover.
+    // A goal that is merely quiet stays, and a namespace outside the stale table is never swept.
     let (_dir, conn) = open();
     insert(&conn, Row { namespace: "goal", observed: Some(ago(Duration::days(400))), ..row("mem-quiet-goal") });
-    insert(&conn, Row { namespace: "knowledge", observed: Some(ago(Duration::days(400))), ..row("mem-knowledge") });
-    insert(&conn, Row { namespace: "language", observed: Some(ago(Duration::days(400))), ..row("mem-language") });
     // A prediction is a hypothesis nobody shows: it is neither outgrown nor stale.
     insert(&conn, Row { source: "predicted", state: "improved", observed: Some(ago(Duration::days(400))), ..row("mem-predicted") });
     assert_eq!(sweep(&conn), ForgetReport::default());

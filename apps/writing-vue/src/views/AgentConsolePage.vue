@@ -9,7 +9,6 @@ import {
   markStudyPlanItemDone
 } from '@/api/agent-thread-repository.js'
 import {
-  archiveStaleMemories,
   archiveMemory,
   forgetMemory,
   getBackgroundJobStatus,
@@ -413,20 +412,6 @@ async function runDailyDream() {
   } finally {
     await readBackgroundJobs()
     await loadJournal()
-  }
-}
-
-async function runArchiveStale() {
-  actionMessage.value = ''
-  actionError.value = ''
-  try {
-    invalidateMemoryCatalog()
-    await archiveStaleMemories()
-    if (!await refreshAfterMemoryMutation()) return
-    actionMessage.value = '已运行过期归档。过期记忆会收进「已归档」，不会删除。'
-    await loadConsole()
-  } catch (error) {
-    actionError.value = error?.message || '归档扫描失败'
   }
 }
 

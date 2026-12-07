@@ -239,7 +239,6 @@ pub fn run() {
             #[cfg(feature = "daily-dream-v1")]
             commands::journal::memory_record_feedback,
             #[cfg(feature = "daily-dream-v1")]
-            commands::journal::consolidation_archive_stale,
             // Soul preferences: reads and audited writes only, all through
             // `ielts_db::soul`; availability does not depend on the dream features.
             commands::soul::soul_get,

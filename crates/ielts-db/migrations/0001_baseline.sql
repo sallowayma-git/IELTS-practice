@@ -770,12 +770,6 @@ CREATE TABLE memory_feedback (
     ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED
 );
 
-CREATE TABLE memory_capacity_state (
-  memory_kind TEXT PRIMARY KEY NOT NULL,
-  state_json TEXT NOT NULL CHECK (json_valid(state_json)),
-  updated_at TEXT NOT NULL
-);
-
 CREATE TABLE agent_threads (
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL,
@@ -1399,15 +1393,6 @@ INSERT INTO delete_gate (singleton, open) VALUES
 
 INSERT INTO learning_ledger_epoch (singleton, epoch) VALUES
   (1, 0);
-
-INSERT INTO memory_capacity_state (memory_kind, state_json, updated_at) VALUES
-  ('behavior', '{"policy":"fast","archiveAfterDays":21}', '2026-08-16T00:00:00Z'),
-  ('goal', '{"policy":"validity_driven","archiveAfterDays":null}', '2026-08-16T00:00:00Z'),
-  ('knowledge', '{"policy":"slow","archiveAfterDays":120}', '2026-08-16T00:00:00Z'),
-  ('language', '{"policy":"slow","archiveAfterDays":120}', '2026-08-16T00:00:00Z'),
-  ('metacognition', '{"policy":"medium","archiveAfterDays":60}', '2026-08-16T00:00:00Z'),
-  ('preference', '{"policy":"never_auto","archiveAfterDays":null}', '2026-08-16T00:00:00Z'),
-  ('strategy', '{"policy":"medium","archiveAfterDays":60}', '2026-08-16T00:00:00Z');
 
 INSERT INTO skill_catalog (skill_key, activity, parent_key, label, description, taxonomy_version, mapping_source, active, created_at, updated_at) VALUES
   ('listening.diagram_completion', 'listening', NULL, 'Diagram labelling', 'Match local description and label the diagram correctly.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z'),

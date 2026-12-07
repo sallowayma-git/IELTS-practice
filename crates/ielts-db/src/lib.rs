@@ -83,11 +83,11 @@ pub use listening::attempt::{
 };
 pub use memory::*;
 pub use memory_card::{
-    active_card_memory, load_memory_card, memory_card_key, memory_card_key_for_activity, set_memory_card_state, MemoryCardSource, CARD_CONFIRMED,
+    active_card_memory, adopt_card_memory, load_memory_card, memory_card_key, memory_card_key_for_activity, set_memory_card_state, MemoryCardSource, CARD_CONFIRMED,
     CARD_DISMISSED,
 };
 pub use memory_forgetting::{
-    sweep_forgotten_memories, ForgetReport, IMPROVED_FORGET_DAYS, STALE_FORGET_DAYS, STALE_RECALL_FLOOR,
+    sweep_forgotten_memories, ForgetReport, IMPROVED_FORGET_DAYS, STALE_DAYS,
 };
 pub use memory_provenance::{memory_coach_sources, CoachMessageSource};
 pub use learner::*;

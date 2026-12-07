@@ -1100,8 +1100,8 @@ fn real_submissions_require_new_observations_for_each_lifecycle_transition() {
     ielts_db::import_asset_payload_file(&conn, &asset_path).unwrap();
     let baseline = submit_lifecycle_observation(&conn, "lifecycle-baseline", "FALSE");
     let add = validated_candidate(&conn, "real-add", MemoryMutationProposal::Add {
-        namespace: MemoryNamespace::Behavior,
-        canonical_key: "behavior.reading.premature_commitment".into(),
+        namespace: MemoryNamespace::Strategy,
+        canonical_key: "strategy.reading.premature_commitment".into(),
         scope: MemoryScope::Activity { key: Activity::Reading },
         statement: "Commits before checking passage evidence.".into(),
         evidence_observation_ids: vec![baseline.clone()],
@@ -1180,8 +1180,8 @@ fn a_memory_the_weekly_pass_improved_is_forgotten_three_weeks_after_the_improvem
     ielts_db::import_asset_payload_file(&conn, &asset_path).unwrap();
     let baseline = submit_lifecycle_observation(&conn, "forget-baseline", "FALSE");
     let add = validated_candidate(&conn, "forget-add", MemoryMutationProposal::Add {
-        namespace: MemoryNamespace::Behavior,
-        canonical_key: "behavior.reading.premature_commitment".into(),
+        namespace: MemoryNamespace::Strategy,
+        canonical_key: "strategy.reading.premature_commitment".into(),
         scope: MemoryScope::Activity { key: Activity::Reading },
         statement: "Commits before checking passage evidence.".into(),
         evidence_observation_ids: vec![baseline], horizon: None,

@@ -11,7 +11,6 @@ use ielts_domain::{
     MemoryForgetCommand, MemoryHorizon, MemoryMutationProposal, MemoryMutationReceipt, MemoryNamespace,
     MemoryObservationEvidence, MemoryPromotionCommand, MemoryProposalDisposition, MemoryScope,
     MemorySourceClass, MemoryStatus, MemoryValidationSnapshot, RefutedMemorySummary, MAX_ACTIVE_MEMORY_PER_SCOPE,
-    MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE,
     MAX_EXPLICIT_PREFERENCES, MAX_MEMORY_CANDIDATE_OBSERVATIONS, MAX_MEMORY_CONTEXT_ITEMS,
     MAX_MEMORY_PROPOSALS, MAX_MEMORY_STATEMENT_BYTES, MAX_USER_NOTE_PREFERENCES,
     RECENT_MEMORY_VALIDITY_DAYS, USER_NOTE_PREFERENCE_PREFIX,
@@ -477,14 +476,16 @@ pub fn promote_memory_candidate(
     })
 }
 
-/// Write a memory the learner wrote or confirmed themselves (`user_explicit`).
+/// Write a memory the learner wrote or confirmed themselves (`user_explicit`), or one the
+/// host saved on their behalf from a coach card (`consolidated`: it decays like any other
+/// inferred memory).
 ///
 /// The candidate pipeline is for what the model proposes (its tables hold only
 /// cognitive source classes), so this is the learner's counterpart: the caller has
-/// run the same validator over a single `ADD` (trusted origin, `user_explicit`), and
+/// run the same validator over a single `ADD` (trusted origin, one of those two classes), and
 /// this inserts the memory with its evidence and its audit row in ONE transaction,
 /// through the same insert and the same capacity rule as every promotion. It can only
-/// create; it never touches another memory. Learner memories are never evicted.
+/// create; it never touches another memory. `user_explicit` memories are never evicted.
 pub fn create_learner_memory(
     conn: &Connection,
     input: &MemoryCandidatePersistenceInput,
@@ -498,12 +499,14 @@ pub fn create_learner_memory(
     else {
         return Err(DbError::Validation("a learner memory is exactly one ADD".into()));
     };
+    let source_class = input.source_class;
     let accepted = matches!(
         input.validation.decisions.as_slice(),
         [decision] if decision.disposition == MemoryProposalDisposition::Pending
-            && decision.source_class == Some(MemorySourceClass::UserExplicit)
+            && decision.source_class == Some(source_class)
     );
-    if input.source_class != MemorySourceClass::UserExplicit || !accepted || input.snapshot.user_id != input.user_id {
+    let learner_origin = matches!(source_class, MemorySourceClass::UserExplicit | MemorySourceClass::Consolidated);
+    if !learner_origin || !accepted || input.snapshot.user_id != input.user_id {
         return Err(DbError::Validation("the validator did not accept this learner memory".into()));
     }
     let tx = conn.unchecked_transaction()?;
@@ -527,7 +530,7 @@ pub fn create_learner_memory(
     let now = chrono::Utc::now().to_rfc3339();
     let candidate = PendingCandidate {
         user_id: input.user_id.clone(),
-        source_class: MemorySourceClass::UserExplicit,
+        source_class,
         proposal_json: String::new(),
         evidence_snapshot: evidence,
         expected_target_version: None,
@@ -947,7 +950,7 @@ pub fn archive_memory(conn: &Connection, command: &MemoryArchiveCommand) -> DbRe
     archive_memory_record(&tx, &command.memory_id, &command.actor_type,
         command.actor_id.as_deref(), &command.reason, &now)?;
     crate::consolidation::propagate_support_change_in_transaction(
-        &tx, &command.memory_id, "archived", &now)?;
+        &tx, &command.memory_id, &now)?;
     tx.commit()?;
     Ok(())
 }
@@ -1018,7 +1021,7 @@ pub fn forget_memory(conn: &Connection, command: &MemoryForgetCommand) -> DbResu
         return Err(DbError::Validation("stale or missing memory".into()));
     }
     crate::consolidation::propagate_support_change_in_transaction(
-        &tx, &command.memory_id, "deleted", &now)?;
+        &tx, &command.memory_id, &now)?;
     tx.execute(
         "UPDATE memory_candidates
          SET canonical_key=CASE WHEN COALESCE(resolved_memory_id,target_memory_id)=?2 THEN NULL ELSE canonical_key END,
@@ -1562,6 +1565,7 @@ fn apply_proposal(
                 None,
                 now,
             )?;
+            crate::consolidation::carry_supports_to_successor(tx, target_memory_id, &new_id, now)?;
             Ok((new_id, status, version, before, after))
         }
         _ => update_target_memory(tx, proposal, candidate, now),
@@ -1627,7 +1631,7 @@ fn insert_active_memory(
     now: &str,
 ) -> DbResult<(String, MemoryStatus, u64, Option<String>, String)> {
     require_safe_statement(statement)?;
-    make_room_for_insert(tx, command, candidate, namespace, scope, now)?;
+    make_room_for_insert(tx, command, candidate, scope, now)?;
     let memory_id = format!("mem-{}", Uuid::new_v4());
     let content_hash = hash_text(statement);
     let subject_key = match scope.storage_key().strip_prefix("activity:") {
@@ -1671,42 +1675,21 @@ fn insert_active_memory(
 /// Pools a capacity eviction may take its victim from. `user_explicit` and
 /// `system_policy` memories are in neither: they are never evicted.
 const OTHER_NAMESPACES: &str = "m.source_class NOT IN ('user_explicit','system_policy') AND m.namespace NOT IN ('preference','goal')";
-const DERIVED_PREFERENCES: &str = "m.source_class NOT IN ('user_explicit','system_policy') AND m.namespace IN ('preference','goal')";
+const AUTO_SAVED_PREFERENCES: &str = "m.source_class NOT IN ('user_explicit','system_policy') AND m.namespace IN ('preference','goal')";
 
 /// A full scope evicts instead of refusing: archives the least valuable active
 /// memory (reason `capacity`) in the caller's transaction, so the insert lands.
 /// Never evicted: `user_explicit` memories, and any memory another candidate of
 /// the same weekly batch targets or resolved into. Fails only when nothing in
 /// the scope is evictable.
-///
-/// Preference and goal memories are shielded from every other namespace's
-/// eviction, so the model's own preference/goal memories cannot be allowed to
-/// pile up until nothing is left to displace: such an insert first pays for
-/// itself past `MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE`, from its own pool.
 fn make_room_for_insert(
     tx: &Transaction<'_>,
     command: &MemoryPromotionCommand,
     candidate: &PendingCandidate,
-    namespace: MemoryNamespace,
     scope: MemoryScope,
     now: &str,
 ) -> DbResult<()> {
     let user_id = candidate.user_id.as_str();
-    let derived_preference = matches!(namespace, MemoryNamespace::Preference | MemoryNamespace::Goal)
-        && !matches!(candidate.source_class, MemorySourceClass::UserExplicit | MemorySourceClass::SystemPolicy);
-    if derived_preference {
-        let held = tx.query_row(
-            &format!(
-                "SELECT COUNT(*) FROM memory_items m WHERE m.user_id=?1 AND m.scope=?2 AND m.status='active' AND {DERIVED_PREFERENCES}"
-            ),
-            params![user_id, scope.storage_key()],
-            |row| row.get::<_, i64>(0),
-        )?;
-        if held >= MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE as i64 {
-            evict_least_valuable(tx, command, user_id, scope, now, DERIVED_PREFERENCES)?
-                .ok_or_else(|| DbError::Validation("derived preference capacity reached".into()))?;
-        }
-    }
     let active_count = tx.query_row(
         "SELECT COUNT(*) FROM memory_items WHERE user_id=?1 AND scope=?2 AND status='active'",
         params![user_id, scope.storage_key()],
@@ -1716,10 +1699,10 @@ fn make_room_for_insert(
         return Ok(());
     }
     // The learner's own memory outranks the model's: when nothing else can make room,
-    // it displaces the least valuable inferred preference rather than being refused.
+    // it displaces the least valuable auto-saved preference rather than being refused.
     let mut victim = evict_least_valuable(tx, command, user_id, scope, now, OTHER_NAMESPACES)?;
     if victim.is_none() && candidate.source_class == MemorySourceClass::UserExplicit {
-        victim = evict_least_valuable(tx, command, user_id, scope, now, DERIVED_PREFERENCES)?;
+        victim = evict_least_valuable(tx, command, user_id, scope, now, AUTO_SAVED_PREFERENCES)?;
     }
     victim.ok_or_else(|| DbError::Validation("active memory capacity reached".into()))?;
     Ok(())
@@ -1756,7 +1739,7 @@ fn evict_least_valuable(
         .optional()?;
     let Some(victim) = victim else { return Ok(None) };
     archive_memory_record(tx, &victim, &command.actor_type, command.actor_id.as_deref(), "capacity", now)?;
-    crate::consolidation::propagate_support_change_in_transaction(tx, &victim, "archived", now)?;
+    crate::consolidation::propagate_support_change_in_transaction(tx, &victim, now)?;
     Ok(Some(victim))
 }
 
@@ -1840,7 +1823,7 @@ fn update_target_memory(
                 "UPDATE memory_items SET status='archived',version=version+1,updated_at=?1
                  WHERE id=?2 AND status='active' AND version=?3", now)?;
             crate::consolidation::propagate_support_change_in_transaction(
-                tx, target_id, "archived", now)?;
+                tx, target_id, now)?;
         }
         _ => return Err(DbError::Validation("unsupported target mutation".into())),
     }
