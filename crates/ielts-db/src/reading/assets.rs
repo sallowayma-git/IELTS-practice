@@ -41,6 +41,12 @@ pub struct AssetIndexEntry {
     pub parts: Vec<String>,
 }
 
+/// Bump when the seeder derives different index data from the same payload
+/// (question kinds, `answerable`, metadata shape). Seeding skips a row whose
+/// stored sha256 and derivation version match the manifest, so a bump is what
+/// forces the next launch to re-derive every built-in row.
+pub(crate) const INDEX_DERIVATION_VERSION: u32 = 1;
+
 const MAX_PDF_BYTES: usize = 20 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -148,6 +154,9 @@ pub fn seed_builtin_reading_pack_for_ota(
             )));
         }
         let payload_path = pack_dir.join(relative);
+        if reading_row_is_current(&tx, entry, &manifest.pack_id, &payload_path)? {
+            continue;
+        }
         let raw = fs::read_to_string(&payload_path)?;
         let raw_hash = hex::encode(Sha256::digest(raw.as_bytes()));
         if raw_hash != entry.sha256 {
@@ -187,6 +196,7 @@ pub fn seed_builtin_reading_pack_for_ota(
             metadata: Some(json!({
                 "resourcePack": &manifest.pack_id,
                 "sha256": &entry.sha256,
+                "derivation": INDEX_DERIVATION_VERSION,
                 "answerable": reading_answerable(&entry.exam_id, false, &payload),
             })),
         };
@@ -227,6 +237,41 @@ pub fn seed_builtin_reading_pack_for_ota(
         declared: manifest.asset_count,
         imported: manifest.entries.len() - retained,
     })
+}
+
+/// True when the indexed row was already derived from exactly this manifest
+/// entry at this location: the payload was hashed when the row was written, so
+/// launch needs neither to read nor to hash it again. `content_ref` is part of
+/// the match because it is an absolute path that moves with the install dir.
+fn reading_row_is_current(
+    conn: &Connection,
+    entry: &ReadingResourceEntry,
+    pack_id: &str,
+    payload_path: &Path,
+) -> DbResult<bool> {
+    let current = conn.query_row(
+        "SELECT EXISTS (
+             SELECT 1 FROM practice_assets
+             WHERE id = ?1 AND activity = 'reading' AND content_ref = ?2
+               AND source_key = ?3 AND title = ?4
+               AND category IS ?5 AND difficulty IS ?6 AND frequency IS ?7
+               AND json_extract(metadata_json, '$.sha256') = ?8
+               AND json_extract(metadata_json, '$.derivation') = ?9
+         )",
+        params![
+            entry.exam_id,
+            payload_path.display().to_string(),
+            format!("{pack_id}:{}", entry.exam_id),
+            entry.title,
+            entry.category,
+            entry.difficulty,
+            entry.frequency,
+            entry.sha256,
+            INDEX_DERIVATION_VERSION,
+        ],
+        |row| row.get(0),
+    )?;
+    Ok(current)
 }
 
 /// Keep resumable bundled questions readable after the native installer replaces
