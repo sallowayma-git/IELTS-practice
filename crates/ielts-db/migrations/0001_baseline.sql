@@ -95,7 +95,6 @@ CREATE TABLE writing_drafts (
   attempt_id TEXT PRIMARY KEY NOT NULL,
   content_text TEXT NOT NULL DEFAULT '',
   prompt_snapshot TEXT,
-  task_type TEXT,
   word_count INTEGER NOT NULL DEFAULT 0,
   idempotency_key TEXT,
   updated_at TEXT NOT NULL,
@@ -372,13 +371,11 @@ CREATE TABLE memory_items (
     CHECK (sensitivity IN ('normal','private','restricted')),
   improvement_state TEXT NOT NULL DEFAULT 'baseline'
     CHECK (improvement_state IN ('baseline','improved','regressed')),
-  valid_from TEXT,
   valid_to TEXT,
   first_observed_at TEXT,
   last_observed_at TEXT,
   last_recalled_at TEXT,
   recall_count INTEGER NOT NULL DEFAULT 0 CHECK (recall_count >= 0),
-  successful_use_count INTEGER NOT NULL DEFAULT 0 CHECK (successful_use_count >= 0),
   contradicted_count INTEGER NOT NULL DEFAULT 0 CHECK (contradicted_count >= 0),
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   supersedes_id TEXT,
@@ -399,10 +396,7 @@ CREATE TABLE memory_candidate_batches (
   schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
   source_class TEXT NOT NULL
     CHECK (source_class IN ('inferred','predicted','consolidated')),
-  observation_projector_key TEXT NOT NULL,
-  observation_projector_version INTEGER NOT NULL CHECK (observation_projector_version >= 1),
   payload_hash TEXT NOT NULL,
-  proposal_count INTEGER NOT NULL CHECK (proposal_count >= 0 AND proposal_count <= 32),
   status TEXT NOT NULL
     CHECK (status IN ('accepted','partially_accepted','rejected','quarantined')),
   run_id TEXT,
@@ -581,9 +575,6 @@ CREATE TABLE skill_review_schedule (
   avoid_asset_ids_json TEXT NOT NULL,
   reason_codes_json TEXT NOT NULL,
   supporting_observation_ids_json TEXT NOT NULL,
-  last_scheduled_at TEXT,
-  source_model_version TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
   PRIMARY KEY (user_id, skill_key),
   FOREIGN KEY (skill_key) REFERENCES skill_catalog(skill_key)
 );
