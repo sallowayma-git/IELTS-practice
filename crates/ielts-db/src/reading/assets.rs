@@ -836,7 +836,7 @@ pub fn import_asset_payload(
         content_ref,
         fingerprint: fp,
         pdf_only: false,
-        metadata: Some(json_meta(&exam_id, payload)),
+        metadata: Some(json_meta(payload)),
     };
     upsert_practice_asset(conn, &asset)?;
     set_question_kinds(
@@ -868,7 +868,7 @@ fn parse_question_kinds(raw: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn json_meta(exam_id: &str, payload: &Value) -> Value {
+fn json_meta(payload: &Value) -> Value {
     json!({
         "questionCount": payload.get("questionCount").cloned().unwrap_or(Value::Null),
         "hasAnswerKey": payload.get("answerKey").is_some(),
