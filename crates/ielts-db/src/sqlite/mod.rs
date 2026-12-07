@@ -85,7 +85,9 @@ pub fn open_connection(opts: &DbOpenOptions) -> DbResult<Connection> {
     conn.busy_timeout(std::time::Duration::from_millis(
         opts.busy_timeout_ms as u64,
     ))?;
-    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    conn.execute_batch(
+        "PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000;",
+    )?;
     if !opts.read_only {
         conn.execute_batch("PRAGMA secure_delete = FAST;")?;
     }
