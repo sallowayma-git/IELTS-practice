@@ -322,6 +322,7 @@ class PlannerInputTests(unittest.TestCase):
         )
         self.assertEqual(planner_input.schema_version, PLANNER_INPUT_SCHEMA_VERSION)
         self.assertEqual(planner_input.skill_review_needs, [])
+        self.assertEqual(planner_input.learner_dimensions, [])
         self.assertEqual(planner_input.learner_uncertainty, {})
         self.assertEqual(planner_input.recent_workload_minutes, 0)
         self.assertEqual(planner_input.user_preferences, {})
@@ -349,6 +350,9 @@ class PlannerInputTests(unittest.TestCase):
                     }
                 ],
                 "learnerUncertainty": {"reading.tfng": 0.8},
+                "learnerDimensions": [
+                    {"key": "reading.pace", "statement": "Measured pace.", "salience": 0.75}
+                ],
                 "recentWorkloadMinutes": 120,
                 "userPreferences": {"max_session_minutes": 20},
                 "targetDate": "2026-09-01",
@@ -359,6 +363,21 @@ class PlannerInputTests(unittest.TestCase):
         self.assertEqual(planner_input.skill_review_needs[0].skill_key, "reading.tfng")
         self.assertEqual(planner_input.learner_uncertainty, {"reading.tfng": 0.8})
         self.assertEqual(planner_input.target_date, "2026-09-01")
+        self.assertEqual(planner_input.learner_dimensions[0].key, "reading.pace")
+        self.assertEqual(planner_input.learner_dimensions[0].salience, 0.75)
+
+    def test_learner_dimensions_are_bounded_and_strict(self) -> None:
+        dimension = {"key": "reading.pace", "statement": "Measured pace.", "salience": 0.75}
+        for dimensions in (
+            [dimension] * 7,
+            [{**dimension, "salience": 1.1}],
+            [{**dimension, "value": 120}],
+        ):
+            with self.subTest(dimensions=dimensions), self.assertRaises(pydantic.ValidationError):
+                PlannerInput.model_validate({
+                    "traceId": "t", "userGoal": "g", "availableMinutes": 60,
+                    "learnerDimensions": dimensions,
+                })
 
     def test_duplicate_skill_keys_in_needs_rejected(self) -> None:
         with self.assertRaises(pydantic.ValidationError):

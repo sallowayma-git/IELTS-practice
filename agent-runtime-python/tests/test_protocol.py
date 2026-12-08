@@ -324,15 +324,25 @@ class DispatchTests(unittest.TestCase):
                         "traceId": "trace-1",
                         "userGoal": "Band 7 in writing",
                         "availableMinutes": 45,
+                        "targetDate": "",
+                        "planDate": "",
+                        "learnerDimensions": [{
+                            "key": "practice.active_days_14d",
+                            "statement": "Practice: active on 3 of the last 14 days.",
+                            "salience": 0.79,
+                        }],
                     }
                 },
             )
         )
         self.assertTrue(response["ok"], response)
         proposal = response["result"]["proposal"]
-        self.assertIn("items", proposal)
-        methods = [call[0] for call in bridge.calls]
-        self.assertIn("study_plan.create", methods)
+        self.assertEqual(proposal["items"][0]["estimatedMinutes"], 20)
+        self.assertNotIn("3 of the last 14 days", proposal["items"][0]["whyText"])
+        self.assertEqual(
+            [call[0] for call in bridge.calls],
+            ["learning.learner_skill_state", "learning.learner_skill_state", "study_plan.create"],
+        )
 
     def test_planner_dispatch_invalid_input_rejected(self) -> None:
         server = self._handshaken_server(DreamDispatchBridge())

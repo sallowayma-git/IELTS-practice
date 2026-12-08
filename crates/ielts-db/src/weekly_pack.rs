@@ -1070,18 +1070,29 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     pack.omitted += coach_omitted;
     enforce_cap(&mut pack);
     let spare = WEEKLY_PACK_TOKEN_CAP.saturating_sub(pack.estimated_tokens());
-    pack.learner_dimensions = take_fitting(dimension_context(conn, end)?, spare.saturating_sub(10)).0;
+    let (dimensions, _) = take_fitting(dimension_context(conn, end)?, WEEKLY_DIMENSION_TOKEN_BUDGET);
+    pack.learner_dimensions = take_fitting(dimensions, spare.saturating_sub(10)).0;
     while pack.estimated_tokens() > WEEKLY_PACK_TOKEN_CAP && pack.learner_dimensions.pop().is_some() {}
     Ok(pack)
 }
 
-fn dimension_context(conn: &Connection, end: DateTime<Utc>) -> DbResult<Vec<PackDimension>> {
-    let mut traits = crate::learner_dimensions::measure_dimensions_at(conn, end)?;
-    traits.sort_by(|a, b| b.salience.total_cmp(&a.salience).then_with(|| a.key.cmp(b.key)));
-    let dimensions = traits.into_iter().map(|d| PackDimension {
-        key: d.key, statement: d.statement, salience: d.salience,
-    }).collect();
-    Ok(take_fitting(dimensions, WEEKLY_DIMENSION_TOKEN_BUDGET).0)
+/// Evidence-backed dimensions in descending salience, with ties sorted by key.
+pub fn dimension_context(conn: &Connection, as_of: DateTime<Utc>) -> DbResult<Vec<PackDimension>> {
+    Ok(pack_dimensions(crate::learner_dimensions::measure_dimensions_at(conn, as_of)?))
+}
+
+fn pack_dimensions(
+    mut dimensions: Vec<crate::learner_dimensions::MeasuredDimension>,
+) -> Vec<PackDimension> {
+    dimensions.sort_by(|a, b| b.salience.total_cmp(&a.salience).then_with(|| a.key.cmp(b.key)));
+    dimensions
+        .into_iter()
+        .map(|dimension| PackDimension {
+            key: dimension.key,
+            statement: dimension.statement,
+            salience: dimension.salience,
+        })
+        .collect()
 }
 
 fn item_tokens<T: Serialize>(item: &T) -> u32 {
@@ -1140,6 +1151,34 @@ fn enforce_cap(pack: &mut WeeklyPack) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dimension_context_breaks_salience_ties_by_key_without_filtering() {
+        let measured = [
+            ("reading.pace", 0.5),
+            ("reading.answer_change_share", 0.5),
+            ("vocabulary.overdue_share", 1.0),
+            ("practice.active_days_14d", 0.0),
+        ]
+            .into_iter()
+            .map(|(key, salience)| crate::learner_dimensions::MeasuredDimension {
+                key,
+                activity: None,
+                value: 0.0,
+                n: 20,
+                statement: key.to_owned(),
+                salience,
+            })
+            .collect();
+        let dimensions = pack_dimensions(measured);
+        let keys: Vec<_> = dimensions.iter().map(|dimension| dimension.key).collect();
+        assert_eq!(keys, [
+            "vocabulary.overdue_share",
+            "reading.answer_change_share",
+            "reading.pace",
+            "practice.active_days_14d",
+        ]);
+    }
 
     fn miss(day: &str, qtype: &str, asset: &str, qid: &str, filler: usize) -> WeeklyLine {
         line(

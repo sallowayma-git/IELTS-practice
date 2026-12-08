@@ -24,7 +24,8 @@ Hard rules enforced here (M12 plan §9204-9384):
        ranks by overdue/recency;
     2. learner uncertainty (desc) as a tiebreaker;
     3. target_date distance (asc) — skills closer to a near target date win;
-    4. skill_key (asc) as a final stable tiebreaker (no non-determinism).
+    4. measured activity salience (desc) for existing tied candidates;
+    5. skill_key (asc) as the final stable tiebreaker.
   The total ``estimated_minutes`` is bounded by ``available_minutes`` (and a
   recent-workload cap so a heavy week is not over-scheduled).
 - **no-LLM path + fail-closed.** Host failure → ``fallback_result`` (non-fatal).
@@ -71,6 +72,18 @@ DEFAULT_COGNITIVE_DEADLINE_MS = 8_000
 # Conservative: a single skill probe (one TFNG set, one writing rewrite, one
 # micro-drill) fits well within this bound.
 DEFAULT_PROBE_MINUTES = 15
+DEFAULT_WRITING_REWRITE_MINUTES = 25
+LOW_CADENCE_REDUCTION_MINUTES = 5
+MIN_DIMENSION_SALIENCE = 0.5
+
+_DIMENSION_ACTIVITY = {
+    "reading.answer_change_share": "reading",
+    "reading.pace": "reading",
+    "reading.redo_fix_share": "reading",
+    "reading.unanswered_share": "reading",
+    "vocabulary.chronic_misses": "vocabulary",
+    "vocabulary.overdue_share": "vocabulary",
+}
 
 # Minimum probe minutes — used to decide whether remaining available_minutes can
 # still fit at least one more item.
@@ -206,7 +219,8 @@ class StudyPlannerOrchestrator:
           1. ``priority`` (desc) — the M4 scheduler's due/overdue ranking;
           2. learner ``uncertainty`` (desc) — tiebreaker;
           3. ``target_date`` distance (asc) — near target ⇒ higher priority;
-          4. ``skill_key`` (asc) — final stable tiebreaker.
+          4. measured activity salience (desc) for tied candidates;
+          5. ``skill_key`` (asc) as the final stable tiebreaker.
 
         The total ``estimated_minutes`` is bounded by ``available_minutes``
         (and a recent-workload cap so a heavy week is not over-scheduled).
@@ -223,8 +237,11 @@ class StudyPlannerOrchestrator:
                 fallback_reason=None,
             )
 
-        ordered = self._order_needs(
-            needs, uncertainty, planner_input.target_date, planner_input.plan_date
+        ordered = self._order_needs(needs, uncertainty, planner_input)
+        low_cadence = any(
+            dimension.key == "practice.active_days_14d"
+            and dimension.salience >= MIN_DIMENSION_SALIENCE
+            for dimension in planner_input.learner_dimensions
         )
 
         avoid_skills = self._avoid_skills(planner_input.user_preferences)
@@ -235,7 +252,9 @@ class StudyPlannerOrchestrator:
                 break
             if need.skill_key in avoid_skills:
                 continue
-            estimate = self._estimate_minutes(need, planner_input)
+            estimate = self._estimate_minutes(
+                need, planner_input, low_cadence=low_cadence
+            )
             if total + estimate > available:
                 # Does at least one more probe still fit at the minimum?
                 if total + MIN_PROBE_MINUTES > available:
@@ -272,8 +291,7 @@ class StudyPlannerOrchestrator:
         self,
         needs: list[SkillReviewNeed],
         uncertainty: dict[str, float],
-        target_date: str,
-        plan_date: str,
+        planner_input: PlannerInput,
     ) -> list[SkillReviewNeed]:
         """Deterministic priority ordering (M12-04 deterministic constraints).
 
@@ -284,22 +302,35 @@ class StudyPlannerOrchestrator:
              ``due_at`` is closer to it win. We approximate "distance" with the
              lexical distance between ``due_at`` and ``target_date`` (ISO dates
              sort lexically), ascending — closer first;
-          4. ``skill_key`` (asc) — final stable tiebreaker (no randomness).
+          4. measured activity salience (desc);
+          5. ``skill_key`` (asc) as the final stable tiebreaker.
 
         The result is a pure function of the inputs: identical inputs ⇒
         identical ordering.
         """
 
-        def sort_key(need: SkillReviewNeed) -> tuple[float, float, float, str]:
+        activity_salience: dict[str, float] = {}
+        for dimension in planner_input.learner_dimensions:
+            activity = _DIMENSION_ACTIVITY.get(dimension.key)
+            if activity is not None and dimension.salience >= MIN_DIMENSION_SALIENCE:
+                activity_salience[activity] = max(
+                    activity_salience.get(activity, 0.0), dimension.salience
+                )
+
+        def sort_key(need: SkillReviewNeed) -> tuple[float, float, float, float, str]:
             unc = float(uncertainty.get(need.skill_key, 0.0))
             # target_date distance: 0.0 when no target date (neutral). When set,
             # lexical closeness between due_at and target_date (smaller =
             # closer). We negate priority and uncertainty for descending order.
-            distance = self._target_distance(need.due_at, target_date, plan_date)
+            distance = self._target_distance(
+                need.due_at, planner_input.target_date, planner_input.plan_date
+            )
+            activity = need.skill_key.partition(".")[0]
             return (
                 -need.priority,
                 -unc,
                 distance,
+                -activity_salience.get(activity, 0.0),
                 need.skill_key,
             )
 
@@ -369,22 +400,20 @@ class StudyPlannerOrchestrator:
 
     @staticmethod
     def _estimate_minutes(
-        need: SkillReviewNeed, planner_input: PlannerInput
+        need: SkillReviewNeed, planner_input: PlannerInput, *, low_cadence: bool
     ) -> int:
-        """Estimate minutes for one skill probe (deterministic).
-
-        Default DEFAULT_PROBE_MINUTES. The user may cap per-session minutes via
-        ``user_preferences.max_session_minutes``; the estimate never exceeds
-        that cap and never drops below MIN_PROBE_MINUTES.
-        """
-        estimate = DEFAULT_PROBE_MINUTES
+        """Choose a default duration, then apply cadence and the user limit."""
+        estimate = (
+            DEFAULT_WRITING_REWRITE_MINUTES
+            if need.preferred_probe is SkillProbeKind.WRITING_REWRITE
+            else DEFAULT_PROBE_MINUTES
+        )
+        if low_cadence:
+            estimate = max(MIN_PROBE_MINUTES, estimate - LOW_CADENCE_REDUCTION_MINUTES)
         max_session = planner_input.user_preferences.get("max_session_minutes")
         if isinstance(max_session, int) and max_session >= MIN_PROBE_MINUTES:
             estimate = min(estimate, max_session)
-        # Writing rewrites take longer than a TFNG set; bump deterministically.
-        if need.preferred_probe is SkillProbeKind.WRITING_REWRITE:
-            estimate = max(estimate, 25)
-        return max(MIN_PROBE_MINUTES, estimate)
+        return estimate
 
     @staticmethod
     def _question_kind_for(skill_key: str) -> QuestionKind:

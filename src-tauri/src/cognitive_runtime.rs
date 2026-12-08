@@ -653,6 +653,20 @@ fn local_learning_evidence(
     ielts_db::learning_events_by_ids(conn, ids)
 }
 
+/// The shared projection arrives sorted by salience and then by key.
+#[cfg(feature = "agent-threads-v1")]
+fn study_planner_input(mut input: Value, dimensions: Vec<ielts_db::PackDimension>) -> Value {
+    let dimensions: Vec<_> = dimensions
+        .into_iter()
+        .filter(|dimension| dimension.salience >= 0.5)
+        .take(6)
+        .collect();
+    if !dimensions.is_empty() {
+        input["learnerDimensions"] = json!(dimensions);
+    }
+    input
+}
+
 struct PendingRequest {
     trace_id: String,
     sender: oneshot::Sender<Result<Value, RuntimeHostError>>,
@@ -1024,8 +1038,10 @@ impl RuntimeManager {
         reservation: &mut RuntimeReservation,
         trace_id: &str,
         planner_input: Value,
+        dimensions: Vec<ielts_db::PackDimension>,
     ) -> Result<Value, RuntimeHostError> {
         let host_method = "planner.study_plan";
+        let planner_input = study_planner_input(planner_input, dimensions);
         let active = {
             let mut process = self.inner.lock().await;
             if process.active_run.is_some() {
@@ -2019,6 +2035,58 @@ mod capability_contract_tests;
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[cfg(feature = "agent-threads-v1")]
+    fn planner_dimension(key: &'static str, salience: f64) -> ielts_db::PackDimension {
+        ielts_db::PackDimension {
+            key,
+            statement: "Measured behaviour.".into(),
+            salience,
+        }
+    }
+
+    #[cfg(feature = "agent-threads-v1")]
+    #[test]
+    fn planner_input_keeps_six_salient_dimensions_in_shared_order() {
+        let input = study_planner_input(json!({"traceId": "plan-1"}), vec![
+            planner_dimension("reading.pace", 0.9),
+            planner_dimension("vocabulary.chronic_misses", 0.8),
+            planner_dimension("vocabulary.overdue_share", 0.8),
+            planner_dimension("practice.active_days_14d", 0.7),
+            planner_dimension("reading.answer_change_share", 0.6),
+            planner_dimension("reading.redo_fix_share", 0.5),
+            planner_dimension("reading.unanswered_share", 0.5),
+            planner_dimension("coach.feedback_pattern", 0.49),
+        ]);
+        assert_eq!(input["traceId"], "plan-1");
+        let dimensions = input["learnerDimensions"].as_array().unwrap();
+        let keys: Vec<_> = dimensions
+            .iter()
+            .map(|dimension| dimension["key"].as_str().unwrap())
+            .collect();
+        assert_eq!(keys, [
+            "reading.pace",
+            "vocabulary.chronic_misses",
+            "vocabulary.overdue_share",
+            "practice.active_days_14d",
+            "reading.answer_change_share",
+            "reading.redo_fix_share",
+        ]);
+        assert_eq!(dimensions[5], json!({
+            "key": "reading.redo_fix_share", "statement": "Measured behaviour.", "salience": 0.5,
+        }));
+    }
+
+    #[cfg(feature = "agent-threads-v1")]
+    #[test]
+    fn planner_input_omits_dimensions_when_none_qualify() {
+        let input = json!({"traceId": "plan-1"});
+        assert_eq!(study_planner_input(input.clone(), vec![]), input);
+        assert_eq!(
+            study_planner_input(input.clone(), vec![planner_dimension("reading.pace", 0.49)]),
+            input,
+        );
+    }
 
     #[test]
     fn a_sidecar_supplied_cache_key_is_overwritten_and_capped() {

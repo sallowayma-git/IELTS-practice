@@ -90,6 +90,7 @@ def _planner_input(
     plan_date: str = "",
     recent_workload_minutes: int = 0,
     user_preferences: dict | None = None,
+    learner_dimensions: list[dict] | None = None,
     user_goal: str = "prepare for IELTS",
     trace_id: str = "trace-1",
 ) -> PlannerInput:
@@ -101,6 +102,7 @@ def _planner_input(
         learnerUncertainty=uncertainty if uncertainty is not None else {},
         recentWorkloadMinutes=recent_workload_minutes,
         userPreferences=user_preferences if user_preferences is not None else {},
+        learnerDimensions=learner_dimensions if learner_dimensions is not None else [],
         targetDate=target_date,
         planDate=plan_date,
     )
@@ -165,6 +167,73 @@ class FakeHostBridge:
 # --------------------------------------------------------------------------- #
 # Deterministic constraints                                                    #
 # --------------------------------------------------------------------------- #
+
+
+class LearnerDimensionBehaviorTests(unittest.TestCase):
+    def _plan(self, **inputs) -> StudyPlanProposal:
+        bridge = FakeHostBridge()
+        result = StudyPlannerOrchestrator(bridge).plan(
+            PlannerRunInput(_planner_input(**inputs), _capabilities())
+        )
+        self.assertIsNone(result.fallback_reason)
+        self.assertEqual(bridge.calls[0][0], CAPABILITY_STUDY_PLAN_CREATE)
+        self.assertEqual(len(bridge.calls), 1)
+        return result
+
+    def test_known_activity_dimensions_break_ties_among_existing_candidates(self) -> None:
+        needs = [_need(skill_key=key) for key in (
+            "listening.main_idea", "reading.tfng", "vocabulary.recall",
+        )]
+        reading = {"key": "reading.redo_fix_share", "salience": 0.5, "statement": "Untrusted 73%."}
+        vocabulary = {"key": "vocabulary.overdue_share", "salience": 0.8, "statement": "Untrusted 81%."}
+        unrelated = {**vocabulary, "key": "reading.future_dimension", "salience": 1.0}
+        for dimensions, expected in (
+            ([], ["listening.main_idea", "reading.tfng", "vocabulary.recall"]),
+            ([unrelated, {**reading, "salience": 0.49}], ["listening.main_idea", "reading.tfng", "vocabulary.recall"]),
+            ([reading], ["reading.tfng", "listening.main_idea", "vocabulary.recall"]),
+            ([vocabulary, unrelated, reading], ["vocabulary.recall", "reading.tfng", "listening.main_idea"]),
+        ):
+            with self.subTest(dimensions=dimensions):
+                result = self._plan(needs=needs, learner_dimensions=dimensions)
+                self.assertEqual([item.skill_probe.skill_key for item in result.items], expected)
+                reordered = [
+                    {**dimension, "statement": "Different wording."}
+                    for dimension in reversed(dimensions)
+                ]
+                repeated = self._plan(needs=needs, learner_dimensions=reordered)
+                self.assertEqual(result.to_wire(), repeated.to_wire())
+                self.assertNotIn("Untrusted", str(result.to_wire()))
+
+    def test_dimensions_respect_existing_priority_uncertainty_and_target_date(self) -> None:
+        dimension = {"key": "reading.pace", "salience": 1.0, "statement": "Measured pace."}
+        reading = _need(due_at="2026-08-26")
+        for needs, extra in (
+            ([reading, _need(skill_key="listening.main_idea", priority=0.9)], {}),
+            ([reading, _need(skill_key="listening.main_idea")], {"uncertainty": {"listening.main_idea": 0.5}}),
+            ([reading, _need(skill_key="listening.main_idea", due_at="2026-08-16")], {"target_date": "2026-08-16"}),
+        ):
+            with self.subTest(extra=extra):
+                result = self._plan(needs=needs, learner_dimensions=[dimension], **extra)
+                self.assertEqual(result.items[0].skill_probe.skill_key, "listening.main_idea")
+
+    def test_low_cadence_shortens_defaults_within_user_and_total_budgets(self) -> None:
+        needs = [
+            _need(priority=0.9),
+            _need(skill_key="writing.task2", preferred_probe=SkillProbeKind.WRITING_REWRITE),
+        ]
+        cadence = {"key": "practice.active_days_14d", "salience": 0.5, "statement": "Untrusted 7 of 14."}
+        for dimensions, options, expected in (
+            ([{**cadence, "salience": 0.49}], {}, [15, 25]),
+            ([cadence], {}, [10, 20]),
+            ([cadence], {"available_minutes": 30, "recent_workload_minutes": 360,
+                         "user_preferences": {"max_session_minutes": 8}}, [8, 7]),
+            ([], {"user_preferences": {"max_session_minutes": 8}}, [8, 8]),
+        ):
+            with self.subTest(dimensions=dimensions, options=options):
+                result = self._plan(needs=needs, learner_dimensions=dimensions, **options)
+                self.assertEqual([item.estimated_minutes for item in result.items], expected)
+                self.assertEqual(result.total_estimated_minutes, sum(expected))
+                self.assertNotIn("7 of 14", str(result.to_wire()))
 
 
 class DeterministicConstraintsTests(unittest.TestCase):
