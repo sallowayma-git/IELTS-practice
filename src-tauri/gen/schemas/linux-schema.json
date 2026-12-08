@@ -1185,6 +1185,12 @@
           "markdownDescription": "Enables the vocab_list command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_list_reviews command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-list-reviews",
+          "markdownDescription": "Enables the vocab_list_reviews command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_review command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-review",
@@ -2125,6 +2131,12 @@
           "type": "string",
           "const": "deny-vocab-list",
           "markdownDescription": "Denies the vocab_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_list_reviews command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-list-reviews",
+          "markdownDescription": "Denies the vocab_list_reviews command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_review command without any pre-configured scope.",
