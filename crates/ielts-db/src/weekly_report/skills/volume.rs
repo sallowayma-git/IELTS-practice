@@ -70,6 +70,7 @@ mod tests {
             wrong: 3,
             duration_ms,
             ordinal: 1,
+            recorded: Default::default(),
         }
     }
 

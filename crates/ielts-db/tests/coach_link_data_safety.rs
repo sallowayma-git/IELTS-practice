@@ -42,20 +42,16 @@ fn insert_question_event(conn: &Connection, event_id: &str, attempt_id: &str, as
     let payload = format!(
         r#"{{"attemptId":"{attempt_id}","assetId":"{asset_id}","questionId":"q-1","attemptOrdinal":1,"isCorrect":true,"questionKind":"mcq","changeCount":0,"visitCount":1,"elapsedMs":900,"firstTryCorrect":true}}"#
     );
-    let digest = {
-        use sha2::{Digest, Sha256};
-        format!("{:x}", Sha256::digest(payload.as_bytes()))
-    };
     conn.execute(
         "INSERT INTO learning_events
            (id, user_id, event_type, source_kind, source_id, idempotency_key, activity,
             asset_id, attempt_id, question_id, skill_key, occurred_at, payload_json,
-            content_hash, schema_version, consolidation_state, sensitivity, created_at,
+            schema_version, consolidation_state, sensitivity, created_at,
             updated_at)
          VALUES (?1,'local','reading_question_outcome','test',?1,?1,'reading',
-                 ?2,?3,'q-1',NULL,'2026-08-16T00:00:00Z',?4,?5,1,'pending',
+                 ?2,?3,'q-1',NULL,'2026-08-16T00:00:00Z',?4,1,'pending',
                  'normal','2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')",
-        params![event_id, asset_id, attempt_id, payload, digest],
+        params![event_id, asset_id, attempt_id, payload],
     )
     .unwrap();
 }
@@ -151,14 +147,6 @@ fn insert_context_snapshot(conn: &Connection, id: &str) {
         params![id],
     )
     .unwrap();
-    conn.execute(
-        "INSERT INTO agent_context_items
-           (snapshot_id, item_type, item_id, rank, score, estimated_tokens,
-            inclusion_reason, provenance_json)
-         VALUES (?1, 'memory', 'mem-1', 0, 1.0, 5, 'relevant', NULL)",
-        params![id],
-    )
-    .unwrap();
 }
 
 fn snapshot_ref(conn: &Connection, table: &str, id: &str) -> Option<String> {
@@ -208,19 +196,11 @@ fn backup_with_context_snapshot_references_restores_on_a_fresh_device() {
         report.errors
     );
 
-    // The coach records and their context provenance both survive.
+    // The coach records survive.
     assert_eq!(
         snapshot_ref(&target, "coach_strategy_assignments_v0", "asg-1").as_deref(),
         Some("ctx-1")
     );
-    let items: i64 = target
-        .query_row(
-            "SELECT COUNT(*) FROM agent_context_items WHERE snapshot_id = 'ctx-1'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(items, 1);
 }
 
 #[test]

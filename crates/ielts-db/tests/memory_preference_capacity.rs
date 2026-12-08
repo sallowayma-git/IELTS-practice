@@ -1,16 +1,13 @@
 //! Capacity governance and the preference/goal namespaces. Preference and goal
-//! memories are shielded from every other namespace's eviction; the model's own
-//! must therefore be bounded, or they could fill a scope that nothing may
-//! displace and stop the weekly consolidation from ever adding again.
+//! memories are shielded from every other namespace's eviction; the learner's own
+//! are never evicted at all.
 use ielts_db::{
-    learning_observations_rebuild, load_memory_validation_snapshot, migrate, open_connection,
-    persist_memory_candidate_batch, promote_memory_candidate, DbOpenOptions,
+    apply_memory_mutations, learning_observations_rebuild, migrate, open_connection, DbOpenOptions,
+    MemoryWriteContext,
 };
 use ielts_domain::{
-    Activity, MemoryCandidatePersistenceInput, MemoryMutationProposal, MemoryMutationProposalBatch,
-    MemoryNamespace, MemoryProposalDecision, MemoryProposalDisposition, MemoryProposalValidationReport,
-    MemoryPromotionCommand, MemoryScope, MemorySourceClass, MAX_ACTIVE_MEMORY_PER_SCOPE,
-    MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE, MEMORY_PROPOSAL_SCHEMA_VERSION,
+    Activity, MemoryMutationProposal, MemoryNamespace, MemoryScope, MemorySourceClass,
+    MAX_ACTIVE_MEMORY_PER_SCOPE,
 };
 use rusqlite::{params, Connection};
 use serde_json::json;
@@ -38,11 +35,11 @@ fn observation(conn: &Connection) -> String {
     conn.execute(
         "INSERT INTO learning_events
          (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,
-          occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,
+          occurred_at,payload_json,schema_version,consolidation_state,sensitivity,
           created_at,updated_at)
          VALUES ('event-1','local','reading_question_outcome','test','event-1','event-1','reading','asset-1',
-                 '2026-08-13T03:00:00Z',?1,?2,1,'pending','normal','2026-08-13T03:00:00Z','2026-08-13T03:00:00Z')",
-        params![payload, sha256(&payload)],
+                 '2026-08-13T03:00:00Z',?1,1,'pending','normal','2026-08-13T03:00:00Z','2026-08-13T03:00:00Z')",
+        params![payload],
     )
     .unwrap();
     learning_observations_rebuild(conn).unwrap();
@@ -56,13 +53,7 @@ fn full_scope(conn: &Connection) {
         let id = format!("mem-capacity-{index}");
         let key = format!("strategy.reading.capacity_{index}");
         conn.execute(
-            "INSERT INTO memory_items (
-               id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-               source_class,confidence,importance,source_trust,sensitivity,improvement_state,
-               last_observed_at,version,created_by,content_hash,created_at,updated_at
-             ) VALUES (?1,'local','strategy','activity:reading','procedural',?2,?2,?2,'active',
-                       'observed',0.8,0.5,1.0,'normal','baseline',
-                       '2026-08-13T03:00:00Z',1,'test',?3,'2026-08-13T03:00:00Z','2026-08-13T03:00:00Z')",
+            "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES (?1,'local','strategy','activity:reading',?2,?2,?2,'active','consolidated',0.8,'baseline','2026-08-13T03:00:00Z',1,'test',?3,'2026-08-13T03:00:00Z','2026-08-13T03:00:00Z')",
             params![id, key, sha256(&key)],
         )
         .unwrap();
@@ -88,7 +79,7 @@ fn active_in_scope(conn: &Connection) -> i64 {
         .unwrap()
 }
 
-/// The weekly dream's ADD of a preference memory, promoted; returns the new memory id.
+/// The weekly dream's ADD of a preference memory, applied; returns the new memory id.
 fn add_preference(conn: &Connection, evidence: &str, key: &str) -> String {
     let proposal = MemoryMutationProposal::Add {
         namespace: MemoryNamespace::Preference,
@@ -98,88 +89,30 @@ fn add_preference(conn: &Connection, evidence: &str, key: &str) -> String {
         evidence_observation_ids: vec![evidence.into()],
         horizon: None,
     };
-    let snapshot = load_memory_validation_snapshot(conn, "local", &[evidence.to_owned()]).unwrap();
-    let receipt = persist_memory_candidate_batch(
+    let outcome = apply_memory_mutations(
         conn,
-        &MemoryCandidatePersistenceInput {
-            request_id: format!("request-{key}"),
-            user_id: "local".into(),
-            run_id: None,
+        &MemoryWriteContext {
+            user_id: "local",
             source_class: MemorySourceClass::Consolidated,
-            batch: MemoryMutationProposalBatch { schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION, proposals: vec![proposal] },
-            validation: MemoryProposalValidationReport {
-                schema_version: MEMORY_PROPOSAL_SCHEMA_VERSION,
-                batch_issues: Vec::new(),
-                decisions: vec![MemoryProposalDecision {
-                    proposal_index: 0,
-                    disposition: MemoryProposalDisposition::Pending,
-                    source_class: Some(MemorySourceClass::Consolidated),
-                    issues: Vec::new(),
-                }],
-            },
-            snapshot,
+            actor_type: "dream",
+            actor_id: Some("weekly_dream"),
+            run_id: None,
+            reason: "weekly dream",
         },
+        &[proposal],
     )
     .unwrap();
-    let candidate = &receipt.candidates[0];
-    promote_memory_candidate(
-        conn,
-        &MemoryPromotionCommand {
-            candidate_id: candidate.id.clone(),
-            expected_candidate_version: 1,
-            actor_type: "dream".into(),
-            actor_id: Some("weekly_dream".into()),
-            reason: "weekly dream".into(),
-        },
-    )
-    .unwrap();
-    conn.query_row("SELECT resolved_memory_id FROM memory_candidates WHERE id=?1", [&candidate.id], |row| row.get(0)).unwrap()
+    assert_eq!(outcome.rejected, 0);
+    outcome.applied[0].memory_id.clone().unwrap()
 }
 
 #[test]
-fn model_derived_preferences_are_capped_and_a_new_one_displaces_the_weakest_preference_only() {
-    let (_dir, conn) = open_db();
-    let evidence = observation(&conn);
-    full_scope(&conn);
-    make_preferences(&conn, MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE, "consolidated");
-    conn.execute("UPDATE memory_items SET importance=0.1 WHERE id='mem-capacity-5'", []).unwrap();
-    // A strategy that would lose to any preference on value alone: it must still not be charged.
-    conn.execute("UPDATE memory_items SET importance=0.0 WHERE id='mem-capacity-90'", []).unwrap();
-
-    let added = add_preference(&conn, &evidence, "preference.reading.new_wish");
-
-    assert_eq!(status(&conn, "mem-capacity-5"), "archived", "the weakest derived preference pays");
-    assert_eq!(status(&conn, "mem-capacity-90"), "active", "other namespaces are not charged for it");
-    assert_eq!(status(&conn, &added), "active");
-    assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
-    let reason: String = conn
-        .query_row("SELECT reason FROM memory_mutations WHERE memory_id='mem-capacity-5' AND operation='archive'", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(reason, "capacity");
-}
-
-#[test]
-fn below_the_cap_a_new_preference_displaces_nothing() {
-    let (_dir, conn) = open_db();
-    let evidence = observation(&conn);
-    full_scope(&conn);
-    conn.execute("DELETE FROM memory_items WHERE id='mem-capacity-127'", []).unwrap();
-    make_preferences(&conn, MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE - 1, "consolidated");
-
-    add_preference(&conn, &evidence, "preference.reading.new_wish");
-
-    let archived: i64 = conn.query_row("SELECT COUNT(*) FROM memory_items WHERE status='archived'", [], |row| row.get(0)).unwrap();
-    assert_eq!(archived, 0);
-    assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
-}
-
-#[test]
-fn the_learners_own_preferences_do_not_count_toward_the_cap_and_are_never_displaced() {
+fn the_learners_own_preferences_are_never_displaced() {
     let (_dir, conn) = open_db();
     let evidence = observation(&conn);
     full_scope(&conn);
     make_preferences(&conn, 40, "user_explicit");
-    conn.execute("UPDATE memory_items SET importance=0.1 WHERE id='mem-capacity-90'", []).unwrap();
+    conn.execute("UPDATE memory_items SET confidence=0.1 WHERE id='mem-capacity-90'", []).unwrap();
 
     add_preference(&conn, &evidence, "preference.reading.new_wish");
 
@@ -190,17 +123,55 @@ fn the_learners_own_preferences_do_not_count_toward_the_cap_and_are_never_displa
     assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
 }
 
+fn weekly_context<'a>(run_id: Option<&'a str>) -> MemoryWriteContext<'a> {
+    MemoryWriteContext {
+        user_id: "local",
+        source_class: MemorySourceClass::Consolidated,
+        actor_type: "dream",
+        actor_id: Some("weekly_dream"),
+        run_id,
+        reason: "weekly dream",
+    }
+}
+
+fn reading_add(evidence: &str, key: &str) -> MemoryMutationProposal {
+    MemoryMutationProposal::Add {
+        namespace: MemoryNamespace::Strategy,
+        canonical_key: key.into(),
+        scope: MemoryScope::Activity { key: Activity::Reading },
+        statement: format!("{key} statement."),
+        evidence_observation_ids: vec![evidence.into()],
+        horizon: None,
+    }
+}
+
 #[test]
-fn a_scope_the_model_filled_with_preferences_can_still_take_a_new_preference() {
+fn a_weekly_add_that_evicts_records_the_archive_under_its_run() {
     let (_dir, conn) = open_db();
     let evidence = observation(&conn);
     full_scope(&conn);
-    make_preferences(&conn, MAX_ACTIVE_MEMORY_PER_SCOPE, "consolidated");
-    conn.execute("UPDATE memory_items SET importance=0.1 WHERE id='mem-capacity-9'", []).unwrap();
+    // `run-evict` is not a dream_runs row; the FK is not what this test is about.
+    conn.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
 
-    let added = add_preference(&conn, &evidence, "preference.reading.new_wish");
+    let outcome =
+        apply_memory_mutations(&conn, &weekly_context(Some("run-evict")), &[reading_add(&evidence, "strategy.reading.fresh")])
+            .unwrap();
+    assert_eq!(outcome.rejected, 0);
 
-    assert_eq!(status(&conn, "mem-capacity-9"), "archived");
-    assert_eq!(status(&conn, &added), "active");
-    assert_eq!(active_in_scope(&conn), MAX_ACTIVE_MEMORY_PER_SCOPE as i64);
+    let changes = ielts_db::weekly_memory_changes(&conn, "run-evict").unwrap();
+    let actions: Vec<&str> = changes.iter().map(|change| change.action.as_str()).collect();
+    assert_eq!(actions, ["ARCHIVE", "ADD"], "the eviction precedes the add that caused it");
+}
+
+#[test]
+fn a_failure_that_is_not_a_refusal_aborts_the_run_and_leaves_memory_alone() {
+    let (_dir, conn) = open_db();
+    let evidence = observation(&conn);
+    conn.execute_batch("ALTER TABLE memory_mutations RENAME TO memory_mutations_gone").unwrap();
+
+    let result = apply_memory_mutations(&conn, &weekly_context(None), &[reading_add(&evidence, "strategy.reading.doomed")]);
+
+    assert!(result.is_err(), "a broken write is the run's failure, not a refused proposal");
+    let items: i64 = conn.query_row("SELECT COUNT(*) FROM memory_items", [], |row| row.get(0)).unwrap();
+    assert_eq!(items, 0);
 }

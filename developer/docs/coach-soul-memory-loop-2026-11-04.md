@@ -16,7 +16,7 @@
 | 周包的教练行只能引用「该次作答的得分观察」，教学笔记生成的记忆无法回溯到原话；教练观察命名空间 `coach` 无法作为证据（校验快照直接报 `unsupported observation activity namespace coach`） | `tests/teaching_note_chain.rs`（去掉映射后该测试失败） | 教练行的 `ids` 先放学习者原消息的 `coach.question.asked` 观察（仅当笔记引文确实出现在该消息里）；`coach` 观察计为阅读证据；`memory_coach_sources` 反查 memory → 学习者消息 id / 回答 id / 线程 / attempt / 引文 |
 | 周报教练信号只数「点了反馈/重问」的练习；只聊天不点赞则整块不出现；教学笔记完全不进周报；没有任何「问过教练之后结果如何」的信号；`reask_same_question` 反馈行与重问链接双计数 | `tests/coach_signals_week.rs` | 新模块 `weekly_report/coach_facts.rs` 统一教练输入：提问数（自动复盘不算）、校验后的教学笔记（与周包同一接受规则）、同一题被问 ≥2 次、对每道重做的旧错题标记「重做前是否问过教练」。满意度与学习结果分字段，不声称因果。事实带 `assetIds` 以便叙事和 Soul 编辑引用 |
 | 周整合不知道怎么对待教练行 | 提示词无相关规则 | 提示词：明确的教学愿望可成一条 `preference` 记忆；`strategy` 记忆需要同一策略在两篇不同文章上同结果；纯反馈行不是偏好 |
-| 模型自己写出的 `preference/goal` 记忆受保护、永不被其他命名空间挤掉，可累积到占满 128 条 | `tests/memory_preference_capacity.rs` | 学习者本人与宿主策略的记忆不受影响；模型派生的 `preference/goal` 超过 32 条后，新增者先归档同池里价值最低的一条（原因 `capacity`） |
+| 模型自己写出的 `preference/goal` 记忆受保护、永不被其他命名空间挤掉，可累积到占满 128 条 | `tests/memory_preference_capacity.rs` | 学习者本人与宿主策略的记忆不受影响；模型派生的 `preference/goal` 超过 32 条后，新增者先归档同池里价值最低的一条（原因 `capacity`） |（**已被取代，Round C**：周度整合现在只能写 `knowledge`/`language`/`strategy`，模型不再产生 `preference/goal` 记忆，32 条派生上限随之删除；容量只剩每 scope 128 条的统一规则：先归档同 scope 里价值最低的非 `preference/goal` 记忆，学习者本人写入且别无可驱逐时才挤掉一条自动保存的偏好。）
 
 ## 教练接线（需要合并者在教练提示词装配处完成）
 
@@ -184,15 +184,15 @@
 |---|---|---|
 | 过期 | `status='active'`、来源不是 `user_explicit`/`system_policy`、`valid_to <= now` | `expired` |
 | 已提分 | 推断型（`inferred`/`consolidated`/`observed`）、`improvement_state='improved'`、`COALESCE(last_observed_at, updated_at) < now - 21 天` | `improved` |
-| 久未使用 | 推断型、命名空间 ∈ {`preference`,`strategy`,`behavior`,`metacognition`}、`recall_count < 3`、「最近一次观察或召回」`< now - 90 天` | `stale` |
+| 久未使用 | 推断型（`inferred`/`consolidated`/`observed`）、命名空间在 `STALE_DAYS` 内、`COALESCE(last_observed_at, updated_at, created_at)` 早于该命名空间的天数 | `stale` |
 
-- 阈值常量：`IMPROVED_FORGET_DAYS = 21`、`STALE_FORGET_DAYS = 90`、`STALE_RECALL_FLOOR = 3`。边界：过期含「刚好」（`<=`），其余两条要严格早于阈值（刚好 21/90 天不清理，多 1 秒清理）。
+- 阈值常量（现行）：`IMPROVED_FORGET_DAYS = 21`；`STALE_DAYS`：behavior 21、metacognition 60、strategy 60、preference 90、knowledge 120、language 120 天（`goal` 不在表内，不因安静而遗忘）。边界：过期含「刚好」（`<=`），其余两条要严格早于阈值。早先的 `STALE_FORGET_DAYS = 90` / `STALE_RECALL_FLOOR = 3` 已删除。
 - `improved` 的 21 天从 IMPROVE 起算：IMPROVE 会把 `last_observed_at` 置为当时；之后任何 REINFORCE/CONTRADICT 也会刷新它。
-- 偏离需求的一处：「久未使用」用 `MAX(last_observed_at 或 updated_at, last_recalled_at)` 而不是 `COALESCE(last_recalled_at, last_observed_at, updated_at)`。后者在「很久以前被召回过、昨天刚被周整合强化」时会误判为久未使用。
-- 永不被清理：`user_explicit`、`system_policy`（三条规则都排除）、`goal` 命名空间（不会因安静而归档；推断型 `goal` 仍可被「已提分」归档）、`predicted` 来源（既不进提示词也不会被提分/久未使用判定）、`knowledge`/`language` 命名空间不适用「久未使用」、非 `active` 状态、其他用户。
+- 召回不算保活（现行）：「久未使用」只看最近一次观察（`COALESCE(last_observed_at, updated_at, created_at)`）；`recall_count`/`last_recalled_at` 只是诊断，不是留存信号，否则画像反复注入的记忆会让自己永远不过期。早先的 `MAX(观察, 召回)` 与 `recall_count < 3` 规则已取消。
+- 永不被清理：`user_explicit`、`system_policy`（三条规则都排除）、`goal` 命名空间（不会因安静而归档；推断型 `goal` 仍可被「已提分」归档）、`predicted` 来源、非 `active` 状态、其他用户。`knowledge`/`language` 现在也适用「久未使用」（120 天）。
 - 机制：与 #256 `capacity` 归档同一条路径——`archive_memory_record`（写 `memory_mutations` 一行：`operation='archive'`、`actor_type='dream'`、`actor_id='weekly_dream'`、`reason`）+ `propagate_support_change_in_transaction`；外加版本比较（`archive_memory_record_at`：选出的版本与归档时不一致则不动）。整个清扫是一个 `BEGIN IMMEDIATE` 事务，全做或全不做；一个记忆同时满足多条规则时按「过期 → 已提分 → 久未使用」顺序只归档一次。
 - 幂等：归档后的记忆不再匹配任何规则，同一 `now` 再跑一次不产生任何改动；容量逻辑只数 `active`，清理释放的位置自然进入 #256 的计算，不改变其规则。
-- 与旧的 `consolidation_archive_stale`（按命名空间策略的手动命令）互不依赖。
+- 旧的 `consolidation_archive_stale` 命令及其 per-kind 策略表已删除（Round C）：遗忘只有这一次周度清扫。
 
 ### 迁移
 

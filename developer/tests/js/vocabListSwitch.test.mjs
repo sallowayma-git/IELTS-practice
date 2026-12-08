@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { register } from 'node:module'
 import { test } from 'node:test'
 import { createVocabularyListSwitch } from '../../../apps/writing-vue/src/modules/vocabulary/vocabListSwitch.js'
 
@@ -37,4 +38,28 @@ test('an unknown or failed target leaves the durable choice intact and the queue
   assert.equal(persisted, 'custom')
   assert.equal((await select('default')).listId, 'default')
   assert.equal(persisted, 'default')
+})
+
+test('a named list displays its own review state for a shared word', async () => {
+  // Resolve the production module's Vite alias when running it directly in Node.
+  const src = new URL('../../../apps/writing-vue/src/', import.meta.url)
+  register('data:text/javascript,' + encodeURIComponent(`
+    export function resolve(specifier, context, nextResolve) {
+      const resolved = specifier.startsWith('@/')
+        ? new URL(specifier.slice(2), ${JSON.stringify(src.href)}).href
+        : specifier
+      return nextResolve(resolved, context)
+    }
+  `))
+  const { withStudyReviews } = await import(new URL('modules/vocabulary/vocabStudyLists.js', src))
+
+  const listId = 'reading-highlights'
+  const scoped = { lapses: 3 }
+  const items = [{ id: 'shared', review: { lapses: 0 } }, { id: 'new', review: { lapses: 1 } }]
+  const reviews = [
+    { listId, itemId: 'shared', review: scoped },
+    { listId: 'default', itemId: 'shared', review: { lapses: 2 } }
+  ]
+
+  assert.deepEqual(withStudyReviews(items, listId, reviews).map(item => item.review), [scoped, null])
 })

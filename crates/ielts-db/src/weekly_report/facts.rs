@@ -19,6 +19,18 @@ use crate::weekly_pack::{field, instant, window_observations, AssetBook, Obs};
 pub use super::coach_facts::{AskedQuestion, CoachFact, NoteFact, NoteVerdict, RedoQuestion, StrategyFeedback, Tally};
 use super::coach_facts::coach_week;
 
+/// The score exactly as the attempt's observation recorded it. Older events
+/// carry no counts, so each part may be missing.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RecordedScore {
+    pub correct: Option<f64>,
+    pub total: Option<u64>,
+    /// Blanks, when the event separated them from wrong answers.
+    pub unanswered: Option<u64>,
+    /// The attempt's 0..1 score.
+    pub value: f64,
+}
+
 /// One finished reading attempt.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReadingAttemptFact {
@@ -35,6 +47,7 @@ pub struct ReadingAttemptFact {
     pub duration_ms: i64,
     /// 1 for a first attempt of the passage, 2+ for a redo.
     pub ordinal: u32,
+    pub recorded: RecordedScore,
 }
 
 impl ReadingAttemptFact {
@@ -72,6 +85,8 @@ pub struct RedoFact {
     pub fixed: Vec<String>,
     pub still_wrong: Vec<String>,
     pub newly_wrong: Vec<String>,
+    /// The redo's observations, still-wrong first, then corrected, then the
+    /// rest (the order a citation wants: misses are the evidence).
     pub obs_ids: Vec<String>,
 }
 
@@ -93,6 +108,7 @@ pub struct WritingFact {
 pub struct WeekFacts {
     /// Local days the window covers, oldest first.
     pub days: Vec<NaiveDate>,
+    pub practice_days: Vec<NaiveDate>,
     pub reading: Vec<ReadingAttemptFact>,
     pub misses: Vec<MissFact>,
     pub redos: Vec<RedoFact>,
@@ -110,16 +126,14 @@ pub struct WeekFacts {
 
 impl WeekFacts {
     pub fn is_empty(&self) -> bool {
-        self.reading.is_empty() && self.writing.is_empty() && self.coach.is_empty()
+        self.reading.is_empty() && self.writing.is_empty() && self.coach.is_empty() && self.practice_days.is_empty()
     }
 
-    /// Local days with any reading or writing practice.
     pub fn active_days(&self) -> usize {
-        let mut days: Vec<NaiveDate> =
-            self.reading.iter().map(|r| r.day).chain(self.writing.iter().map(|w| w.day)).collect();
-        days.sort();
-        days.dedup();
-        days.len()
+        self.practice_days.iter().copied()
+            .chain(self.reading.iter().map(|r| r.day))
+            .chain(self.writing.iter().map(|w| w.day))
+            .collect::<std::collections::BTreeSet<_>>().len()
     }
 }
 
@@ -161,9 +175,9 @@ pub fn criterion_label(criterion: &str) -> String {
     .to_owned()
 }
 
-pub(super) fn local_day(at: &str, offset: FixedOffset) -> NaiveDate {
+pub(super) fn local_day(at: &str, offset: Option<FixedOffset>) -> NaiveDate {
     DateTime::parse_from_rfc3339(at)
-        .map(|instant| instant.with_timezone(&offset).date_naive())
+        .map(|instant| offset.map_or_else(|| instant.date_naive(), |zone| instant.with_timezone(&zone).date_naive()))
         .unwrap_or_else(|_| NaiveDate::parse_from_str(at.get(..10).unwrap_or(""), "%Y-%m-%d").unwrap_or_default())
 }
 
@@ -181,7 +195,7 @@ fn attempt_duration(conn: &Connection, attempt: &str) -> i64 {
     conn.query_row("SELECT duration_ms FROM attempts WHERE id = ?1", [attempt], |row| row.get(0)).unwrap_or(0)
 }
 
-fn reading_facts(conn: &Connection, window: &[Obs], assets: &mut AssetBook<'_>, offset: FixedOffset) -> Vec<ReadingAttemptFact> {
+fn reading_facts(conn: &Connection, window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOffset>) -> Vec<ReadingAttemptFact> {
     let mut outcomes: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
     for o in window.iter().filter(|o| o.kind == "reading.question.outcome") {
         let entry = outcomes.entry(field(&o.payload, "attemptId")).or_default();
@@ -216,6 +230,12 @@ fn reading_facts(conn: &Connection, window: &[Obs], assets: &mut AssetBook<'_>, 
                 wrong,
                 duration_ms: attempt_duration(conn, attempt),
                 ordinal: count(o.payload.get("attemptOrdinal")).max(1),
+                recorded: RecordedScore {
+                    correct: o.payload.get("correctCount").and_then(Value::as_f64),
+                    total: o.payload.get("questionCount").and_then(Value::as_u64),
+                    unanswered: o.payload.get("unansweredCount").and_then(Value::as_u64),
+                    value: o.value_num.unwrap_or_default(),
+                },
             }
         })
         .collect()
@@ -234,7 +254,7 @@ fn type_totals(window: &[Obs]) -> BTreeMap<String, (u32, u32)> {
     totals
 }
 
-fn miss_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: FixedOffset) -> Vec<MissFact> {
+fn miss_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOffset>) -> Vec<MissFact> {
     window
         .iter()
         .filter(|o| o.kind == "reading.question.outcome" && o.polarity.as_deref() == Some("negative"))
@@ -254,7 +274,7 @@ fn miss_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: FixedOffset) -
         .collect()
 }
 
-fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: FixedOffset) -> Vec<RedoFact> {
+fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOffset>) -> Vec<RedoFact> {
     let mut groups: BTreeMap<&str, Vec<&Obs>> = BTreeMap::new();
     for o in window.iter().filter(|o| o.kind.starts_with("reading.repeat.")) {
         groups.entry(field(&o.payload, "currentAttemptId")).or_default().push(o);
@@ -273,6 +293,8 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: FixedOffset) -
             let fixed = labels(assets, "reading.repeat.corrected");
             let still_wrong = labels(assets, "reading.repeat.still_wrong");
             let newly_wrong = labels(assets, "reading.repeat.newly_wrong");
+            let mut cited: Vec<&&Obs> = group.iter().collect();
+            cited.sort_by_key(|o| (o.kind != "reading.repeat.still_wrong", o.kind != "reading.repeat.corrected"));
             RedoFact {
                 attempt_id: attempt.to_owned(),
                 asset_id: asset.to_owned(),
@@ -281,7 +303,7 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: FixedOffset) -
                 fixed,
                 still_wrong,
                 newly_wrong,
-                obs_ids: group.iter().map(|o| o.id.clone()).collect(),
+                obs_ids: cited.iter().map(|o| o.id.clone()).collect(),
             }
         })
         .collect()
@@ -290,7 +312,7 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: FixedOffset) -
 /// One fact per essay. The window already holds only each essay's canonical
 /// evaluation (`weekly_pack::canonical_writing`), so a band's criteria are the
 /// scores of its own ledger event.
-fn writing_facts(window: &[Obs], offset: FixedOffset) -> Vec<WritingFact> {
+fn writing_facts(window: &[Obs], offset: Option<FixedOffset>) -> Vec<WritingFact> {
     let mut criteria: BTreeMap<&str, Vec<(String, f64)>> = BTreeMap::new();
     for o in window.iter().filter(|o| o.kind == "writing.evaluation.criterion_score") {
         if let (Some(name), Some(value)) = (o.value_text.as_deref(), o.value_num) {
@@ -326,21 +348,39 @@ pub fn week_facts(
     offset: FixedOffset,
 ) -> DbResult<WeekFacts> {
     ensure_observations_fresh(conn)?;
+    let window = window_observations(conn, user_id, &instant(start), &instant(end))?;
+    facts_of_window(conn, user_id, &window, &mut AssetBook::new(conn), (start, end), Some(offset))
+}
+
+/// The facts of an already read window, so the weekly pack (which also needs
+/// the raw window and the passage cache) derives its lines from the very same
+/// facts the report reads.
+pub(crate) fn facts_of_window(
+    conn: &Connection,
+    user_id: &str,
+    window: &[Obs],
+    assets: &mut AssetBook<'_>,
+    (start, end): (DateTime<Utc>, DateTime<Utc>),
+    offset: Option<FixedOffset>,
+) -> DbResult<WeekFacts> {
     let (from, to) = (instant(start), instant(end));
-    let window = window_observations(conn, user_id, &from, &to)?;
-    let mut assets = AssetBook::new(conn);
-    let coach = coach_week(conn, user_id, &window, &from, &to, offset)?;
+    let coach = coach_week(conn, user_id, window, &from, &to, offset)?;
+    let practice_days = crate::practice_facts::practice_times(
+        conn, &start.to_rfc3339(), &end.to_rfc3339(), i64::MAX,
+    )?.into_iter().map(|at| offset.map_or_else(|| at.date_naive(), |zone| at.with_timezone(&zone).date_naive()))
+        .collect();
     Ok(WeekFacts {
-        days: window_days(start, end, offset),
-        reading: reading_facts(conn, &window, &mut assets, offset),
-        misses: miss_facts(&window, &mut assets, offset),
-        redos: redo_facts(&window, &mut assets, offset),
-        writing: writing_facts(&window, offset),
+        practice_days,
+        days: window_days(start, end, offset.unwrap_or_else(|| FixedOffset::east_opt(0).expect("zero is a valid offset"))),
+        reading: reading_facts(conn, window, assets, offset),
+        misses: miss_facts(window, assets, offset),
+        redos: redo_facts(window, assets, offset),
+        writing: writing_facts(window, offset),
         coach: coach.days,
         coach_questions: coach.asked,
         coach_redos: coach.redone,
         coach_strategies: coach.strategies,
-        type_totals: type_totals(&window),
+        type_totals: type_totals(window),
     })
 }
 
@@ -356,7 +396,7 @@ mod tests {
     fn days_are_local_days() {
         let beijing = FixedOffset::east_opt(8 * 3600).unwrap();
         // 2026-10-12 23:30 UTC is already the 13th in Beijing.
-        assert_eq!(local_day("2026-10-12T23:30:00Z", beijing), NaiveDate::from_ymd_opt(2026, 10, 13).unwrap());
+        assert_eq!(local_day("2026-10-12T23:30:00Z", Some(beijing)), NaiveDate::from_ymd_opt(2026, 10, 13).unwrap());
         let days = window_days(utc("2026-10-03T16:00:00Z"), utc("2026-10-10T15:59:59Z"), beijing);
         assert_eq!(days.first(), NaiveDate::from_ymd_opt(2026, 10, 4).as_ref());
         assert_eq!(days.last(), NaiveDate::from_ymd_opt(2026, 10, 10).as_ref());
@@ -376,6 +416,7 @@ mod tests {
             wrong: 2,
             duration_ms: 0,
             ordinal: 1,
+            recorded: RecordedScore::default(),
         };
         assert_eq!((fact.answered(), fact.blank()), (10, 3));
     }

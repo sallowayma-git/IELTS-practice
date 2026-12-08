@@ -146,14 +146,11 @@ pub fn run() {
             commands::learning::learning_compare_attempts,
             commands::learning::learning_observations_get_by_ids,
             commands::learning::learning_events_get_evidence_by_ids,
-            #[cfg(feature = "developer-tools")]
-            commands::memory::memory_generate_candidates,
             commands::memory::cognitive_runtime_status,
             commands::memory::cognitive_runtime_health,
             commands::memory::cognitive_runtime_cancel,
             #[cfg(feature = "developer-tools")]
             commands::memory::cognitive_runtime_restart,
-            commands::memory::memory_promote_candidate,
             commands::memory::memory_put_explicit_preference,
             commands::memory::memory_list_explicit_preferences,
             commands::memory::memory_delete_explicit_preference,
@@ -186,7 +183,6 @@ pub fn run() {
             // patterns. The only entry is the host-gated sidecar reverse-RPC
             // handler, which calls `commands::journal::run_weekly_consolidation`.
             commands::journal::memory_record_feedback,
-            commands::journal::consolidation_archive_stale,
             // Soul preferences: reads and audited writes only, all through
             // `ielts_db::soul`; availability does not depend on the dream features.
             commands::soul::soul_get,

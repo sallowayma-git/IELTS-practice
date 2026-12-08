@@ -872,12 +872,6 @@ fn redact_coach_thread_requests(conn: &Connection, thread_id: &str) -> DbResult<
     };
     for snapshot_id in snapshot_ids {
         conn.execute(
-            "UPDATE agent_context_items
-             SET inclusion_reason = 'redacted', provenance_json = '{\"redacted\":true}'
-             WHERE snapshot_id = ?1",
-            params![snapshot_id],
-        )?;
-        conn.execute(
             "UPDATE agent_context_snapshots
              SET rendered_context = '[redacted: deleted attempt]', content_hash = 'redacted',
                  query_plan_json = '{\"redacted\":true}'

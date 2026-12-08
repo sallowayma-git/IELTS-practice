@@ -31,6 +31,7 @@ function bare(payload) {
   return { __bareInvoke: true, payload }
 }
 
+
 const clone = (value) => JSON.parse(JSON.stringify(value ?? null))
 const idFrom = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -1187,8 +1188,6 @@ export function createHandlers(state, host) {
     agent_approval_decide: () => true,
     memory_context_preview: () => ({ items: [], tokenBudget: 0 }),
     memory_catalog_list: ({ input = {} }) => ({ userId: 'local', entries: clone(notebook.catalog), truncated: false, includeArchived: Boolean(input.includeArchived) }),
-    memory_generate_candidates: () => [],
-    memory_promote_candidate: ({ input }) => ({ memoryId: input?.memoryId || null, status: 'promoted' }),
     memory_list_explicit_preferences: () => clone(preferences),
     memory_put_explicit_preference: ({ input }) => {
       const row = { userId: 'local', preferenceKey: input.preferenceKey, scope: input.scope || 'global', value: input.value,
@@ -1253,7 +1252,7 @@ export function createHandlers(state, host) {
         const at = new Date().toISOString()
         notebook.catalog.unshift({ id: card.memoryId, canonicalKey: `preference.reading.card_${notebook.catalog.length}`, statement: clean,
           sourceClass: 'user_explicit', namespace: 'preference', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'high',
-          supportCount: 1, contradictionCount: 0, firstSeen: at, pendingVerification: false, evidenceObservationIds: [], lastSeen: at })
+          supportCount: 1, contradictionCount: 0, firstSeen: at, evidenceObservationIds: [], lastSeen: at })
       }
       memoryCards[key] = { ...card, state: 'confirmed' }
       return { memoryId: card.memoryId }
@@ -1291,15 +1290,13 @@ export function createHandlers(state, host) {
     })),
     weekly_report_current: () => clone(reports.current),
     weekly_report_list: ({ limit = 8, offset = 0 } = {}) => clone(reports.list.slice(offset, offset + Math.max(1, Math.min(limit, 52)))),
-    consolidation_archive_stale: () => ({ archived: 0 }),
     learner_model_get_state: () => ({ states: clone(notebook.states) }),
     learner_model_get_review_needs: () => ({ needs: clone(notebook.needs) }),
     learner_model_rebuild: () => ({ status: 'completed' }),
     learner_model_verify: () => ({ status: 'verified' }),
     learning_compare_attempts: ({ query }) => ({ assetId: query?.assetId || null, comparisons: [], gapHours: query?.minimumGapHours ?? 12 }),
     learning_observations_get_by_ids: ({ ids = [] }) => ({
-      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, ledgerInputHash: 'ledger', observationOutputHash: 'obs',
-      generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
+      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
       observations: ids.map((id) => ({
         id, userId: 'local', observationType: 'question_outcome', namespace: 'reading', scopeKind: 'skill', scopeKey: 'reading.tfng',
         polarity: null, valueNum: null, valueText: '第 9 题改答后仍错误：原文没有提到价格变化。', payload: {}, confidence: 0.8, evidenceStrength: 0.7,
@@ -1312,7 +1309,7 @@ export function createHandlers(state, host) {
       events: ids.map((id) => ({
         id: `ev-${id}`, userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9', questionId: 'q9',
         skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-        occurredAt: '2026-10-02', payload: {}, contentHash: `hash-${id}`, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
+        occurredAt: '2026-10-02', payload: {}, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
       })),
     }),
     learning_events_rebuild: () => null,
@@ -1439,6 +1436,7 @@ export function createHandlers(state, host) {
         state.vocabLists.reviews[key] = { listId, itemId: item.id, review: {
           ease: word.easeFactor ?? 2.5, initialized: word.easeFactor != null,
           intervalDays: word.interval ?? 0, repetitions: word.repetitions ?? 0,
+          box: Math.min(5, Math.max(1, word.box ?? 1)),
           intraCycles: word.intraCycles ?? 0, correctCount: word.correctCount ?? 0, lapses: word.lapses ?? 0,
           dueAt: word.nextReview ? new Date(word.nextReview).toISOString() : null,
           lastReviewedAt: word.lastReviewed ? new Date(word.lastReviewed).toISOString() : null
@@ -1512,17 +1510,33 @@ export function createHandlers(state, host) {
         'spelling-errors-master': ['listening-spelling', 'count'],
         'reading-highlights': ['reading']
       }
-      if (!Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
-      const [tag, spellingField] = lists[listId]
+      const preference = state.settings.find(row =>
+        row.namespace === 'frontend-preferences' && row.key === 'vocabulary-custom-lists')
+      const named = listId.startsWith('list:') && Array.isArray(preference?.value)
+        ? preference.value.find(list => list?.id === listId && Array.isArray(list.members))
+        : null
+      if (!named && !Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
+      const [tag, spellingField] = lists[listId] || []
       const ids = new Set()
-      for (const item of vocabulary.values()) {
-        if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
-          item.tags = item.tags.filter(value => value !== tag)
-          ids.add(item.id)
+      if (named) {
+        for (const id of named.members) {
+          if (itemId == null || id === itemId) ids.add(id)
+        }
+        if (ids.size) {
+          named.members = named.members.filter(id => !ids.has(id))
+          preference.updatedAt = new Date().toISOString()
+        }
+      } else {
+        for (const item of vocabulary.values()) {
+          if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
+            item.tags = item.tags.filter(value => value !== tag)
+            ids.add(item.id)
+          }
         }
       }
-      dropListEntries(state.vocabLists.reviews, listId, ids)
-      dropListEntries(state.vocabLists.metadata, listId, ids)
+      dropListEntries(state.vocabLists.reviews, listId, itemId == null ? null : ids)
+      dropListEntries(state.vocabLists.metadata, listId, itemId == null ? null : ids)
+      if (named) return bare(ids.size)
       for (const row of state.settings) {
         if (spellingField && row.namespace === 'vocabulary-spelling' && ids.has(row.key)) delete row.value[spellingField]
         if (row.key === listId && row.namespace === 'vocabulary-list-content' && row.value) {
@@ -1535,7 +1549,7 @@ export function createHandlers(state, host) {
         if (row.key === 'vocabulary-notes' && row.value?.[listId]) {
           for (const id of ids) delete row.value[listId][id]
         }
-        if (!spellingField && row.key === 'reading-vocabulary-occurrences') {
+        if (listId === 'reading-highlights' && row.key === 'reading-vocabulary-occurrences') {
           for (const [key, source] of Object.entries(row.value || {})) {
             if (!key.startsWith('["reading",')) continue
             const occurrences = source.occurrences || []
@@ -1640,7 +1654,7 @@ export function createHandlers(state, host) {
         intervalDays: previous.intervalDays || 1,
         intraCycles: previous.intraCycles || 0,
         correctCount: previous.correctCount || 0,
-        lapses: previous.lapses || 0,
+        lapses: listId === null || stored ? previous.lapses || 0 : 0,
       }
       const now = new Date()
       const initialize = rating => {
@@ -1707,7 +1721,7 @@ export function createHandlers(state, host) {
         if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
       }
       review.lastReviewedAt = now.toISOString()
-      if (requestId) state.vocabLists.receipts[requestId] = { signature, review }
+      if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
       if (key) {
         state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
         return { ...item, review }
@@ -1715,7 +1729,18 @@ export function createHandlers(state, host) {
       item.review = review
       return item
     },
-    vocab_delete: ({ id }) => vocabulary.delete(id)
+    vocab_delete: ({ id }) => {
+      if (!vocabulary.delete(id)) return false
+      for (const store of [state.vocabLists.reviews, state.vocabLists.metadata]) {
+        for (const [key, row] of Object.entries(store)) {
+          if (row.itemId === id) delete store[key]
+        }
+      }
+      for (const [key, receipt] of Object.entries(state.vocabLists.receipts)) {
+        if (receipt.itemId === id) delete state.vocabLists.receipts[key]
+      }
+      return true
+    }
   }
 }
 

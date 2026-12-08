@@ -105,4 +105,3 @@ pub fn checkpoint_wal(conn: &Connection) -> DbResult<()> {
     conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
     Ok(())
 }
-

@@ -115,4 +115,3 @@ pub fn history_item_from_attempt(attempt: &AttemptRecord) -> HistoryListItemVm {
         task_type: attempt.task_type,
     }
 }
-

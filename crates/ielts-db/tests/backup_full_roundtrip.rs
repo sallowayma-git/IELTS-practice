@@ -161,43 +161,7 @@ fn seed_complete_user_state(conn: &Connection) {
           'active', 'user', '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z'
         );
 
-        INSERT INTO memory_items (
-          id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-          content, status, source_class, confidence, importance, source_trust,
-          sensitivity, improvement_state, first_observed_at, last_observed_at,
-          version, created_by, created_run_id, content_hash, created_at, updated_at
-        ) VALUES (
-          'mem-fixture-1', 'local', 'strategy', 'activity:reading', 'procedural',
-          'strategy.reading.local_evidence', 'local evidence',
-          'Check local evidence before committing.', 'active', 'observed', 0.8, 0.7, 1.0,
-          'normal', 'baseline', '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z',
-          1, 'system', 'agent-run-1', 'memory-hash-1',
-          '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z'
-        );
-
-        INSERT INTO memory_candidate_batches (
-          id, request_id, user_id, schema_version, source_class,
-          payload_hash, status, run_id, created_at, updated_at
-        ) VALUES (
-          'mcbat-fixture-1', 'request-fixture-1', 'local', 1, 'inferred',
-          'batch-hash-1', 'accepted',
-          'agent-run-1', '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z'
-        );
-
-        INSERT INTO memory_candidates (
-          id, batch_id, proposal_index, action, target_memory_id,
-          expected_target_version, namespace, canonical_key, normalized_label, scope,
-          proposed_statement, source_class, disposition, evidence_observation_ids_json,
-          evidence_snapshot_json, issues_json, proposal_json, payload_hash, version,
-          resolved_memory_id, created_at, updated_at
-        ) VALUES (
-          'mcand-fixture-1', 'mcbat-fixture-1', 0, 'ADD', NULL, NULL, 'strategy',
-          'strategy.reading.local_evidence', 'local evidence', 'activity:reading',
-          'Check local evidence before committing.', 'inferred', 'promoted', '["obs-fixture-1"]',
-          '[{"id":"obs-fixture-1","fingerprint":"obs-fingerprint-1"}]', '[]',
-          '{"action":"ADD"}', 'candidate-hash-1', 2, 'mem-fixture-1',
-          '2026-01-05T02:00:00Z', '2026-01-05T02:01:00Z'
-        );
+        INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES ('mem-fixture-1','local','strategy','activity:reading','strategy.reading.local_evidence','local evidence','Check local evidence before committing.','active','consolidated',0.8,'baseline','2026-01-05T02:00:00Z','2026-01-05T02:00:00Z',1,'system','memory-hash-1','2026-01-05T02:00:00Z','2026-01-05T02:00:00Z');
 
         INSERT INTO memory_evidence (
           memory_id, observation_id, source_fingerprint, projector_key, projector_version,
@@ -206,15 +170,6 @@ fn seed_complete_user_state(conn: &Connection) {
           'mem-fixture-1', 'obs-fixture-1', 'obs-fingerprint-1',
           'learning-observations-v1', 2, 'support', '["event-fixture-1"]',
           'evidence-hash-1', '2026-01-05T02:01:00Z'
-        );
-
-        INSERT INTO memory_mutations (
-          id, memory_id, candidate_id, operation, actor_type, actor_id, run_id,
-          before_json, after_json, reason, created_at
-        ) VALUES (
-          'mmut-fixture-1', 'mem-fixture-1', 'mcand-fixture-1', 'promote',
-          'agent', 'memory-resolver', 'agent-run-1', NULL,
-          '{"status":"active","version":1}', 'fixture promotion', '2026-01-05T02:01:00Z'
         );
 
         INSERT INTO background_jobs (
@@ -248,6 +203,15 @@ fn seed_complete_user_state(conn: &Connection) {
         );
 
 
+        INSERT INTO memory_mutations (
+          id, memory_id, operation, actor_type, actor_id, run_id,
+          before_json, after_json, reason, created_at
+        ) VALUES (
+          'mmut-fixture-1', 'mem-fixture-1', 'promote',
+          'dream', 'weekly_dream', 'drmrun-fixture-1', NULL,
+          '{"status":"active","version":1}', 'fixture promotion', '2026-01-05T02:01:00Z'
+        );
+
         INSERT INTO memory_relations (
           id, source_memory_id, target_memory_id, relation_kind, created_at
         ) VALUES (
@@ -258,14 +222,10 @@ fn seed_complete_user_state(conn: &Connection) {
         INSERT INTO memory_feedback (
           id, memory_id, feedback_kind, user_id, payload_json, created_at
         ) VALUES (
-          'mfb-fixture-1', 'mem-fixture-1', 'acknowledged', 'local', '{"note":"seen"}',
+          'mfb-fixture-1', 'mem-fixture-1', 'accurate', 'local', '{"note":"seen"}',
           '2026-01-05T00:03:00Z'
         );
 
-        INSERT INTO memory_capacity_state (memory_kind, state_json, updated_at) VALUES
-          ('strategy', '{"policy":"medium","archiveAfterDays":60}', '2026-01-05T00:04:00Z'),
-          ('behavior', '{"policy":"fast","archiveAfterDays":21}', '2026-01-05T00:04:00Z')
-        ON CONFLICT(memory_kind) DO UPDATE SET state_json=excluded.state_json, updated_at=excluded.updated_at;
 
 
 
@@ -287,6 +247,17 @@ fn seed_complete_user_state(conn: &Connection) {
         INSERT INTO vocabulary_review_state (
           item_id, ease_factor, interval_days, repetitions, due_at, last_reviewed_at, lapses
         ) VALUES ('vocab-1', 2.6, 3, 2, '2026-01-09T00:00:00Z', '2026-01-06T00:00:00Z', 1);
+
+        INSERT INTO vocabulary_review_state (
+          item_id, list_id, ease_factor, interval_days, repetitions, due_at, last_reviewed_at, lapses, legacy_box
+        ) VALUES ('vocab-1', 'reading-highlights', 2.3, 4, 1, '2026-01-10T00:00:00Z', '2026-01-06T00:00:00Z', 2, 3);
+
+        INSERT INTO vocabulary_list_metadata (list_id, item_id, metadata_json, updated_at)
+        VALUES ('reading-highlights', 'vocab-1', '{"source":"Passage 1"}', '2026-01-06T00:00:00Z');
+
+        INSERT INTO vocabulary_review_receipts (request_id, item_id, signature_json, review_json, created_at)
+        VALUES ('3c614767-f1f6-498b-8b47-8728f9024d28', 'vocab-1', '["vocab-1","reading-highlights",3,[]]',
+                '{"ease":2.3,"intervalDays":4,"repetitions":1,"lapses":2,"box":3}', '2026-01-06T00:00:00Z');
 
         INSERT INTO dictionary_entries (
           term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license, payload_json

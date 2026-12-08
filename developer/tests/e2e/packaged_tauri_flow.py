@@ -853,10 +853,6 @@ def assert_coach_receipt(conn, payload: dict, message: dict, provider: FakeCoach
     rendered = snapshot["rendered_context"]
     digest = hashlib.sha256(rendered.encode()).hexdigest()
     require(snapshot["content_hash"] == digest == invocation["request_hash"], "Coach request hash mismatch")
-    items = conn.execute("SELECT * FROM agent_context_items WHERE snapshot_id=?", (snapshot_id,)).fetchall()
-    require(len(items) == 1 and items[0]["item_id"] == user["id"]
-            and json.loads(items[0]["provenance_json"])["contentHash"] == digest,
-            "Coach context item provenance mismatch")
     round_snapshot = conn.execute("SELECT * FROM agent_context_snapshots WHERE id=?", (f'context-{run_id}-round-1',)).fetchone()
     require(round_snapshot is not None and round_snapshot['scope'] == f"coach:{message['thread_id']}"
             and round_snapshot['content_hash'] == hashlib.sha256(round_snapshot['rendered_context'].encode()).hexdigest(),
@@ -1889,11 +1885,12 @@ def check_listening_view(driver: Driver) -> dict:
         if (!src) return null;
         const play = document.querySelector('.listening-audio__play');
         const seek = document.querySelector('.listening-audio__seek');
-        return {src: src.slice(0, 22), controls: Boolean(play && !play.disabled && seek)};
-    """, 30, label="listening audio element")
+        return {src, expected: window.__TAURI_INTERNALS__.convertFileSrc(arguments[0], 'ielts-audio'),
+                controls: Boolean(play && !play.disabled && seek)};
+    """, 30, label="listening audio element", args=[exam_id])
     require(audio.get("controls") is True, f"listening audio transport is unavailable: {audio}")
-    require(str(audio.get("src", "")).startswith("data:audio/"),
-            f"listening audio element lost its data URL: {audio}")
+    require(audio["src"] == audio.get("expected"),
+            f"listening audio element lost its protocol URL: {audio}")
     nav = driver.script(r"""
         return Array.from(document.querySelectorAll('.listening-section-nav__item')).map((button) => ({
           text: button.textContent.replace(/\s+/g, ' ').trim(),

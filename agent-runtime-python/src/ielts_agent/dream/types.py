@@ -248,9 +248,10 @@ WEEKLY_MUTATION_FIELDS: dict[str, frozenset[str]] = {
 # ``durable``. The host turns ``recent`` into an expiry 30 days after the write.
 WEEKLY_MEMORY_HORIZONS: frozenset[str] = frozenset({"recent", "durable"})
 
-MEMORY_NAMESPACES: frozenset[str] = frozenset(
-    {"knowledge", "language", "strategy", "behavior", "metacognition", "preference", "goal"}
-)
+# The weekly pass records what to learn (knowledge, language) and which way of
+# teaching worked for this learner (strategy). How the learner behaves, thinks and
+# prefers is theirs to say: the host refuses any other namespace.
+WEEKLY_MEMORY_NAMESPACES: frozenset[str] = frozenset({"knowledge", "language", "strategy"})
 MEMORY_ACTIVITIES: frozenset[str] = frozenset(
     {"reading", "writing", "listening", "vocabulary"}
 )
@@ -379,13 +380,13 @@ __all__ = [
     "CAPABILITY_VERSION_MODEL_INVOKE",
     "JOURNAL_FACTS_SCHEMA_VERSION",
     "MEMORY_ACTIVITIES",
-    "MEMORY_NAMESPACES",
     "NARRATIVE_TARGET_KINDS",
     "REQUIRED_WEEKLY_DREAM_HOST_CAPABILITIES",
     "WEEKLY_BODY_MAX_PARAGRAPHS",
     "WEEKLY_DREAM_SCHEMA_VERSION",
     "WEEKLY_GROUP_MAX_ITEMS",
     "WEEKLY_MEMORY_HORIZONS",
+    "WEEKLY_MEMORY_NAMESPACES",
     "WEEKLY_MUTATION_ACTIONS",
     "WEEKLY_MUTATION_FIELDS",
     "WEEKLY_PROFILE_EDIT_MAX",

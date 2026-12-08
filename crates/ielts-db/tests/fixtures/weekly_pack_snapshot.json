@@ -1,0 +1,200 @@
+{
+  "confirmed": [],
+  "header": {
+    "coach": {
+      "feedback": {
+        "need_example": 1,
+        "too_long": 1
+      },
+      "reasks": 1,
+      "reviewedOlderAttempts": 1
+    },
+    "reading": {
+      "attempts": 4,
+      "byErrorType": {
+        "reading.matching.evidence_selection": 3,
+        "reading.tfng.boundary": 2
+      },
+      "byQuestionType": {
+        "reading.matching": {
+          "passages": 2,
+          "wrong": 3
+        },
+        "reading.tfng": {
+          "passages": 1,
+          "wrong": 2
+        }
+      },
+      "missedAcrossPassages": [
+        "reading.matching (2 passages)"
+      ],
+      "missedAgainInSamePassage": [
+        "P1 q3 (2 attempts)"
+      ],
+      "wrongQuestions": 5
+    },
+    "redo": {
+      "fixed": 2,
+      "newlyWrong": 1,
+      "stillWrong": 2
+    },
+    "writing": {
+      "attempts": 2,
+      "lowestCriteria": {
+        "coherence": 1,
+        "grammar": 2,
+        "lexical": 1
+      }
+    }
+  },
+  "lines": [
+    {
+      "date": "2026-10-04",
+      "ids": [
+        "<reading.attempt.score|a1|||>"
+      ],
+      "kind": "reading",
+      "text": "P1 \"Passage P1\" correct 1/3, attempt #1"
+    },
+    {
+      "date": "2026-10-04",
+      "ids": [
+        "<reading.question.outcome|a1|q1|incorrect|>"
+      ],
+      "kind": "miss",
+      "text": "P1 q14 [reading.tfng] answered FALSE -> key TRUE"
+    },
+    {
+      "date": "2026-10-04",
+      "ids": [
+        "<reading.question.outcome|a1|q3|incorrect|>"
+      ],
+      "kind": "miss",
+      "text": "P1 q16 [reading.matching] answered A -> key B"
+    },
+    {
+      "date": "2026-10-04",
+      "ids": [
+        "<reading.attempt.score|a1|||>"
+      ],
+      "kind": "coach",
+      "text": "coach on P1 \"Passage P1\": feedback need_example, too_long; re-asked 1x"
+    },
+    {
+      "date": "2026-10-05",
+      "ids": [
+        "<reading.attempt.score|a3|||>"
+      ],
+      "kind": "reading",
+      "text": "P2 \"Passage P2\" correct 1/3, 1 unanswered, attempt #2"
+    },
+    {
+      "date": "2026-10-05",
+      "ids": [
+        "<reading.question.outcome|a3|q3|incorrect|>"
+      ],
+      "kind": "miss",
+      "text": "P2 q16 [reading.matching] answered A -> key B"
+    },
+    {
+      "date": "2026-10-05",
+      "ids": [
+        "<reading.repeat.still_wrong|a3|q3|still_wrong|>",
+        "<reading.repeat.corrected|a3|q2|corrected|>"
+      ],
+      "kind": "redo",
+      "text": "redo P2 \"Passage P2\": fixed 1 of 2 earlier misses; still wrong q16"
+    },
+    {
+      "date": "2026-10-06",
+      "ids": [
+        "<reading.attempt.score|a4|||>"
+      ],
+      "kind": "reading",
+      "text": "P3 \"Passage P3\" correct 3/3, attempt #1"
+    },
+    {
+      "date": "2026-10-06",
+      "ids": [
+        "<writing.evaluation.overall_band|w1||overall|>"
+      ],
+      "kind": "writing",
+      "text": "task2 band 6, lowest grammar 5.5, coherence 6"
+    },
+    {
+      "date": "2026-10-06",
+      "ids": [
+        "<reading.attempt.score|old|||>"
+      ],
+      "kind": "review",
+      "text": "reviewed P2 \"Passage P2\", attempt of 2026-09-20"
+    },
+    {
+      "date": "2026-10-07",
+      "ids": [
+        "<reading.attempt.score|a2|||>"
+      ],
+      "kind": "reading",
+      "text": "P1 \"Passage P1\" correct 1/3, attempt #2"
+    },
+    {
+      "date": "2026-10-07",
+      "ids": [
+        "<reading.question.outcome|a2|q2|incorrect|>"
+      ],
+      "kind": "miss",
+      "text": "P1 q15 [reading.tfng] answered TRUE -> key FALSE"
+    },
+    {
+      "date": "2026-10-07",
+      "ids": [
+        "<reading.question.outcome|a2|q3|incorrect|>"
+      ],
+      "kind": "miss",
+      "text": "P1 q16 [reading.matching] answered A -> key B"
+    },
+    {
+      "date": "2026-10-07",
+      "ids": [
+        "<reading.repeat.still_wrong|a2|q3|still_wrong|>",
+        "<reading.repeat.corrected|a2|q1|corrected|>",
+        "<reading.repeat.newly_wrong|a2|q2|newly_wrong|>"
+      ],
+      "kind": "redo",
+      "text": "redo P1 \"Passage P1\": fixed 1 of 2 earlier misses; still wrong q16; newly wrong q15"
+    },
+    {
+      "date": "2026-10-08",
+      "ids": [
+        "<writing.evaluation.overall_band|w2||overall|>"
+      ],
+      "kind": "writing",
+      "text": "task2 band 6.5, lowest grammar 6, lexical 6"
+    }
+  ],
+  "memories": [],
+  "observationCount": 13,
+  "preferences": [],
+  "schemaVersion": 4,
+  "signals": [
+    {
+      "distinctAssets": 2,
+      "firstSeen": "2026-10-04",
+      "horizon": "recent",
+      "ids": [
+        "<coach.question.asked|a3|||t-sig-2>",
+        "<coach.question.asked|a1|||t-sig-1>"
+      ],
+      "kind": "difficulty",
+      "lastSeen": "2026-10-05",
+      "remember": false,
+      "repeatCount": 2,
+      "skill": "reading.tfng",
+      "text": "Confuses NOT GIVEN with FALSE"
+    }
+  ],
+  "window": {
+    "end": "2026-10-10T00:00:00Z",
+    "start": "2026-10-03T00:00:00Z"
+  }
+}

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, Utc};
 use ielts_domain::{question_transition_state, LearningEventType};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -18,8 +18,6 @@ use crate::sqlite::{DbError, DbResult};
 pub const LEARNING_OBSERVATION_PROJECTOR_KEY: &str = "learning_observation_v1";
 pub const LEARNING_OBSERVATION_PROJECTOR_VERSION: i64 = 3;
 const SHORT_REPEAT_GAP_HOURS: f64 = 24.0;
-const PROJECTION_SUCCESS_RETENTION: i64 = 20;
-const PROJECTION_ERROR_RETENTION: i64 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,15 +32,12 @@ pub struct ObservationEvidence {
 pub struct LearningObservationsRebuildReport {
     pub projector_key: String,
     pub projector_version: i64,
-    pub run_id: String,
     pub status: String,
     pub input_count: u64,
     pub output_count: u64,
     pub skipped_sensitive: u64,
     pub quarantined: u64,
     pub quarantined_event_ids: Vec<String>,
-    pub input_hash: String,
-    pub output_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,9 +51,6 @@ pub struct LearningObservationsVerifyReport {
     pub expected_count: u64,
     pub skipped_sensitive: u64,
     pub quarantined: u64,
-    pub input_hash: String,
-    pub stored_output_hash: String,
-    pub expected_output_hash: String,
     pub mismatches: Vec<String>,
 }
 
@@ -67,7 +59,6 @@ struct LedgerEvent {
     id: String,
     user_id: String,
     event_type: Option<LearningEventType>,
-    event_type_raw: String,
     source_id: Option<String>,
     activity: Option<String>,
     asset_id: Option<String>,
@@ -76,7 +67,6 @@ struct LedgerEvent {
     occurred_at: String,
     payload: Value,
     payload_valid: bool,
-    content_hash: String,
     schema_version: i64,
     sensitivity: String,
     consolidation_state: String,
@@ -94,7 +84,6 @@ pub(crate) struct RawLedgerEvent {
     pub question_id: Option<String>,
     pub occurred_at: String,
     pub payload_json: String,
-    pub content_hash: String,
     pub schema_version: i64,
     pub sensitivity: String,
     pub consolidation_state: String,
@@ -106,12 +95,11 @@ impl From<RawLedgerEvent> for LedgerEvent {
             Ok(payload) => (payload, true),
             Err(_) => (Value::Null, false),
         };
-        let payload_valid = parsed && sha256_hex(&event.payload_json) == event.content_hash;
+        let payload_valid = parsed;
         Self {
             id: event.id,
             user_id: event.user_id,
             event_type: parse_event_type(&event.event_type_raw),
-            event_type_raw: event.event_type_raw,
             source_id: event.source_id,
             activity: event.activity,
             asset_id: event.asset_id,
@@ -120,7 +108,6 @@ impl From<RawLedgerEvent> for LedgerEvent {
             occurred_at: event.occurred_at,
             payload,
             payload_valid,
-            content_hash: event.content_hash,
             schema_version: event.schema_version,
             sensitivity: event.sensitivity,
             consolidation_state: event.consolidation_state,
@@ -166,7 +153,7 @@ fn validate_ledger_event(event: &LedgerEvent) -> Result<(), String> {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct ObservationRecord {
     id: String,
     user_id: String,
@@ -328,24 +315,10 @@ struct CoachPayload {
 pub fn learning_observations_rebuild(
     conn: &Connection,
 ) -> DbResult<LearningObservationsRebuildReport> {
-    let started_at = Utc::now().to_rfc3339();
     let tx = conn.unchecked_transaction()?;
-    let result = learning_observations_rebuild_in_transaction(&tx);
-    match result {
-        Ok(report) => {
-            if let Err(error) = tx.commit() {
-                let error = DbError::from(error);
-                let _ = record_failed_projection_run(conn, &started_at, &error);
-                return Err(error);
-            }
-            Ok(report)
-        }
-        Err(error) => {
-            drop(tx);
-            let _ = record_failed_projection_run(conn, &started_at, &error);
-            Err(error)
-        }
-    }
+    let report = learning_observations_rebuild_in_transaction(&tx)?;
+    tx.commit()?;
+    Ok(report)
 }
 
 /// Rebuild the derived rows inside a caller-owned transaction.
@@ -357,7 +330,6 @@ pub(crate) fn learning_observations_rebuild_in_transaction(
     conn: &Connection,
 ) -> DbResult<LearningObservationsRebuildReport> {
     let events = load_ledger_events(conn)?;
-    let input_hash = input_hash(&events);
     let build = build_projection(&events);
 
     // Apply only the difference, keyed by the deterministic observation id:
@@ -402,41 +374,17 @@ pub(crate) fn learning_observations_rebuild_in_transaction(
     )?;
     insert_records(conn, &write)?;
 
-    let output_hash = output_hash(&build.records);
-    let run_id = format!("lpr-{}", uuid::Uuid::new_v4());
-    let started_at = Utc::now().to_rfc3339();
-    let finished_at = Utc::now().to_rfc3339();
-    let error_json = issue_json(&build);
-    conn.execute(
-        "INSERT INTO learning_projection_runs
-         (id, projector_key, projector_version, status,
-          input_hash, output_hash, started_at, finished_at, error_json, ledger_epoch)
-         VALUES (?1, ?2, ?3, 'completed', ?4, ?5, ?6, ?7, ?8,
-                 (SELECT epoch FROM learning_ledger_epoch WHERE singleton = 1))",
-        params![
-            run_id,
-            LEARNING_OBSERVATION_PROJECTOR_KEY,
-            LEARNING_OBSERVATION_PROJECTOR_VERSION,
-            input_hash,
-            output_hash,
-            started_at,
-            finished_at,
-            error_json,
-        ],
-    )?;
-    prune_projection_runs(conn)?;
+    // Read the epoch only after our own writes: they bump it too.
+    write_projection_marker(conn, current_ledger_epoch(conn)?)?;
     Ok(LearningObservationsRebuildReport {
         projector_key: LEARNING_OBSERVATION_PROJECTOR_KEY.into(),
         projector_version: LEARNING_OBSERVATION_PROJECTOR_VERSION,
-        run_id,
         status: "completed".into(),
         input_count: events.len() as u64,
         output_count: build.records.len() as u64,
         skipped_sensitive: build.skipped_sensitive,
         quarantined: build.quarantined_event_ids.len() as u64,
         quarantined_event_ids: build.quarantined_event_ids,
-        input_hash,
-        output_hash,
     })
 }
 
@@ -451,18 +399,69 @@ pub(crate) fn current_ledger_epoch(conn: &Connection) -> DbResult<i64> {
     .map_err(Into::into)
 }
 
-/// Verify the current derived rows against a fresh deterministic projection.
+/// Freshness marker of M2: the ledger epoch the stored rows were built at.
+pub(crate) fn write_projection_marker(conn: &Connection, source_epoch: i64) -> DbResult<()> {
+    write_marker(
+        conn,
+        LEARNING_OBSERVATION_PROJECTOR_KEY,
+        LEARNING_OBSERVATION_PROJECTOR_VERSION,
+        source_epoch,
+    )
+}
+
+/// UPSERT one projection's freshness marker.
+pub(crate) fn write_marker(
+    conn: &Connection,
+    key: &str,
+    version: i64,
+    source_epoch: i64,
+) -> DbResult<()> {
+    conn.execute(
+        "INSERT INTO learning_projection_runs (projector_key, projector_version, source_epoch, finished_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(projector_key) DO UPDATE SET
+           projector_version = excluded.projector_version,
+           source_epoch = excluded.source_epoch,
+           finished_at = excluded.finished_at",
+        params![key, version, source_epoch, Utc::now().to_rfc3339()],
+    )?;
+    Ok(())
+}
+
+/// The stored marker `(source_epoch, finished_at)` when it is for `version`.
+pub(crate) fn read_marker(
+    conn: &Connection,
+    key: &str,
+    version: i64,
+) -> DbResult<Option<(i64, String)>> {
+    conn.query_row(
+        "SELECT source_epoch, finished_at FROM learning_projection_runs
+         WHERE projector_key = ?1 AND projector_version = ?2",
+        params![key, version],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+    .optional()
+    .map_err(Into::into)
+}
+
+/// Diagnostic only: compare the stored rows with a fresh projection, field by
+/// field. Never on a read path.
 pub fn learning_observations_verify(
     conn: &Connection,
 ) -> DbResult<LearningObservationsVerifyReport> {
     let events = load_ledger_events(conn)?;
-    let input_hash = input_hash(&events);
     let build = build_projection(&events);
     let stored = load_stored_records(conn)?;
-    let expected_output_hash = output_hash(&build.records);
-    let stored_output_hash = output_hash(&stored);
+    let expected = build
+        .records
+        .iter()
+        .map(|record| (record.id.as_str(), record))
+        .collect::<BTreeMap<_, _>>();
+    let actual = stored
+        .iter()
+        .map(|record| (record.id.as_str(), record))
+        .collect::<BTreeMap<_, _>>();
     let mut mismatches = Vec::new();
-
     if stored.len() != build.records.len() {
         mismatches.push(format!(
             "count mismatch: stored={}, expected={}",
@@ -470,26 +469,18 @@ pub fn learning_observations_verify(
             build.records.len()
         ));
     }
-    if stored_output_hash != expected_output_hash {
-        mismatches.push("output hash mismatch".into());
-    }
-
-    let expected_ids = build
-        .records
-        .iter()
-        .map(|record| record.id.as_str())
-        .collect::<BTreeSet<_>>();
-    let stored_ids = stored
-        .iter()
-        .map(|record| record.id.as_str())
-        .collect::<BTreeSet<_>>();
-    for id in expected_ids.difference(&stored_ids).take(20) {
+    for id in expected.keys().filter(|id| !actual.contains_key(*id)).take(20) {
         mismatches.push(format!("missing observation: {id}"));
     }
-    for id in stored_ids.difference(&expected_ids).take(20) {
+    for id in actual.keys().filter(|id| !expected.contains_key(*id)).take(20) {
         mismatches.push(format!("unexpected observation: {id}"));
     }
-
+    let changed = expected
+        .iter()
+        .filter(|(id, record)| actual.get(*id).is_some_and(|stored| stored != *record));
+    for (id, _) in changed.take(20) {
+        mismatches.push(format!("changed observation: {id}"));
+    }
     Ok(LearningObservationsVerifyReport {
         projector_key: LEARNING_OBSERVATION_PROJECTOR_KEY.into(),
         projector_version: LEARNING_OBSERVATION_PROJECTOR_VERSION,
@@ -499,9 +490,6 @@ pub fn learning_observations_verify(
         expected_count: build.records.len() as u64,
         skipped_sensitive: build.skipped_sensitive,
         quarantined: build.quarantined_event_ids.len() as u64,
-        input_hash,
-        stored_output_hash,
-        expected_output_hash,
         mismatches,
     })
 }
@@ -509,7 +497,7 @@ pub fn learning_observations_verify(
 fn load_ledger_events(conn: &Connection) -> DbResult<Vec<LedgerEvent>> {
     let mut statement = conn.prepare(
         "SELECT id, user_id, event_type, source_id, activity, asset_id, attempt_id, question_id,
-                occurred_at, payload_json, content_hash, schema_version, sensitivity, consolidation_state
+                occurred_at, payload_json, schema_version, sensitivity, consolidation_state
          FROM learning_events
          ORDER BY occurred_at ASC, id ASC",
     )?;
@@ -525,10 +513,9 @@ fn load_ledger_events(conn: &Connection) -> DbResult<Vec<LedgerEvent>> {
             question_id: row.get(7)?,
             occurred_at: row.get(8)?,
             payload_json: row.get(9)?,
-            content_hash: row.get(10)?,
-            schema_version: row.get(11)?,
-            sensitivity: row.get(12)?,
-            consolidation_state: row.get(13)?,
+            schema_version: row.get(10)?,
+            sensitivity: row.get(11)?,
+            consolidation_state: row.get(12)?,
         })
     })?;
     let raw = rows.collect::<Result<Vec<_>, _>>()?;
@@ -1194,37 +1181,7 @@ fn load_stored_records(conn: &Connection) -> DbResult<Vec<ObservationRecord>> {
     Ok(records)
 }
 
-fn input_hash(events: &[LedgerEvent]) -> String {
-    let mut rows = events
-        .iter()
-        .map(|event| {
-            json!({
-                "id": event.id,
-                "userId": event.user_id,
-                "eventType": event.event_type_raw,
-                "sourceId": event.source_id,
-                "activity": event.activity,
-                "assetId": event.asset_id,
-                "attemptId": event.attempt_id,
-                "questionId": event.question_id,
-                "occurredAt": event.occurred_at,
-                "contentHash": event.content_hash,
-                "schemaVersion": event.schema_version,
-                "sensitivity": event.sensitivity,
-                "quarantined": event.consolidation_state == "quarantined",
-                // A payload edited without its content hash changes nothing
-                // above; this keeps the stored-hash fast path honest.
-                "valid": validate_ledger_event(event).is_ok(),
-            })
-        })
-        .map(|value| canonical_json(&value))
-        .collect::<Vec<_>>();
-    rows.sort();
-    sha256_hex(&rows.join("\n"))
-}
-
-/// One record as the canonical row the output hash covers, so the hash and
-/// the incremental rebuild agree on what "changed" means.
+/// One record as the canonical row the incremental rebuild compares to decide what "changed" means.
 fn record_row(record: &ObservationRecord) -> String {
     canonical_json(&json!({
         "id": record.id,
@@ -1243,22 +1200,6 @@ fn record_row(record: &ObservationRecord) -> String {
         "sourceFingerprint": record.source_fingerprint,
         "evidence": record.evidence,
     }))
-}
-
-fn output_hash(records: &[ObservationRecord]) -> String {
-    let mut rows = records.iter().map(record_row).collect::<Vec<_>>();
-    rows.sort();
-    sha256_hex(&rows.join("\n"))
-}
-
-fn issue_json(build: &ProjectionBuild) -> Option<String> {
-    if build.skipped_sensitive == 0 && build.quarantined_event_ids.is_empty() {
-        return None;
-    }
-    Some(canonical_json(&json!({
-        "skippedSensitive": build.skipped_sensitive,
-        "quarantinedEventIds": build.quarantined_event_ids,
-    })))
 }
 
 fn decode_payload<T: DeserializeOwned>(event: &LedgerEvent) -> Result<T, String> {
@@ -1509,75 +1450,6 @@ fn validate_ratio(value: Option<f64>, field: &str) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-fn prune_projection_runs(conn: &Connection) -> DbResult<()> {
-    conn.execute(
-        "DELETE FROM learning_projection_runs
-         WHERE projector_key = ?1
-           AND status = 'completed'
-           AND id NOT IN (
-             SELECT id
-             FROM learning_projection_runs
-             WHERE projector_key = ?1 AND status = 'completed'
-             ORDER BY COALESCE(finished_at, started_at) DESC, rowid DESC
-             LIMIT ?2
-           )",
-        params![
-            LEARNING_OBSERVATION_PROJECTOR_KEY,
-            PROJECTION_SUCCESS_RETENTION
-        ],
-    )?;
-    conn.execute(
-        "DELETE FROM learning_projection_runs
-         WHERE projector_key = ?1
-           AND status <> 'completed'
-           AND id NOT IN (
-             SELECT id FROM learning_projection_runs
-             WHERE projector_key = ?1 AND status <> 'completed'
-             ORDER BY COALESCE(finished_at, started_at) DESC, rowid DESC
-             LIMIT ?2
-           )",
-        params![
-            LEARNING_OBSERVATION_PROJECTOR_KEY,
-            PROJECTION_ERROR_RETENTION
-        ],
-    )?;
-    Ok(())
-}
-
-fn record_failed_projection_run(
-    conn: &Connection,
-    started_at: &str,
-    error: &DbError,
-) -> DbResult<()> {
-    let finished_at = Utc::now().to_rfc3339();
-    let run_id = format!("lpr-{}", uuid::Uuid::new_v4());
-    let error_json = serde_json::to_string(&json!({
-        "code": "projection.rebuild_failed",
-        "message": error.to_string(),
-        "retryable": true,
-    }))
-    .map_err(|serialization| DbError::Message(serialization.to_string()))?;
-    let input_hash = load_ledger_events(conn)
-        .map(|events| input_hash(&events))
-        .unwrap_or_else(|_| "unavailable".into());
-    conn.execute(
-        "INSERT INTO learning_projection_runs
-         (id, projector_key, projector_version, status,
-          input_hash, output_hash, started_at, finished_at, error_json)
-         VALUES (?1, ?2, ?3, 'failed', ?4, NULL, ?5, ?6, ?7)",
-        params![
-            run_id,
-            LEARNING_OBSERVATION_PROJECTOR_KEY,
-            LEARNING_OBSERVATION_PROJECTOR_VERSION,
-            input_hash,
-            started_at,
-            finished_at,
-            error_json,
-        ],
-    )?;
-    prune_projection_runs(conn)
 }
 
 fn gap_hours(previous: &str, current: &str) -> Option<f64> {

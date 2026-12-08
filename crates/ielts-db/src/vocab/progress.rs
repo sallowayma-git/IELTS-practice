@@ -1,4 +1,4 @@
-use super::{list_metadata, list_review, ReviewState};
+use super::{list_membership::delete_list_reviews, list_metadata, read_review, store_review, ReviewState};
 use crate::{
     get_setting, normalize_term, upsert_setting, upsert_vocab, DbError, DbResult,
     UpsertVocabCommand,
@@ -48,6 +48,8 @@ struct Word {
     interval: Option<f64>,
     repetitions: Option<u32>,
     intra_cycles: Option<u32>,
+    #[serde(rename = "box")]
+    legacy_box: Option<u32>,
     correct_count: Option<u32>,
     lapses: Option<u32>,
     #[serde(default)]
@@ -87,6 +89,7 @@ fn word_review(word: &Word) -> DbResult<ReviewState> {
         intra_cycles: word.intra_cycles.unwrap_or_default(),
         correct_count: word.correct_count.unwrap_or_default(),
         lapses: word.lapses.unwrap_or_default(),
+        legacy_box: Some(word.legacy_box.unwrap_or(1).clamp(1, 5)),
         last_reviewed_at: review_date(&word.last_reviewed)?,
         due_at: review_date(&word.next_review)?,
     })
@@ -335,7 +338,7 @@ fn detach_polluted_default_extras(conn: &Connection, ids: &HashSet<&str>) -> DbR
         conn.execute(
             "UPDATE vocabulary_items SET tags_json=(SELECT json_group_array(value) FROM json_each(tags_json) WHERE value!='ielts-core') WHERE id=?1", [id],
         )?;
-        list_review::clear_item(conn, "default", id)?;
+        delete_list_reviews(conn, "default", Some(id))?;
         list_metadata::clear_item(conn, "default", id)?;
     }
     super::list_membership::clear_list_notes(conn, "default", ids)?;
@@ -401,7 +404,15 @@ fn retain_reading_owners(
              WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='reading')",
             [id],
         )?;
-        list_review::seed_from(conn, "default", READING_LIST, id)?;
+        if read_review(conn, id, READING_LIST)?.is_none() {
+            let source = read_review(conn, id, "default")?.or(
+                read_review(conn, id, "")?.filter(|row| row.initialized || row.last_reviewed_at.is_some()),
+            );
+            if let Some(mut review) = source {
+                review.lapses = 0;
+                store_review(conn, id, READING_LIST, &review)?;
+            }
+        }
         list_metadata::copy_missing(conn, "default", READING_LIST, id)?;
     }
     Ok(())
@@ -457,7 +468,7 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
     }
 
     if !preserve_membership {
-        list_review::clear_list(tx, id)?;
+        delete_list_reviews(tx, id, None)?;
         list_metadata::clear_list(tx, id)?;
         if let Some(tag) = tag {
             super::listening_spelling::clear_list_evidence(tx, id, tag)?;
@@ -568,7 +579,7 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
             text.insert("freq".into(), json!(freq.clamp(0.0, 1.0)));
         }
         content.insert(item_id.clone(), Value::Object(text));
-        list_review::save(tx, id, &item_id, &word_review(word)?)?;
+        store_review(tx, &item_id, id, &word_review(word)?)?;
         let metadata: Map<String, Value> = [
             "freq",
             "source",
@@ -720,7 +731,7 @@ mod tests {
         .unwrap();
         assert!(super::super::core_lexicon::initialize_core_words(&conn).is_err());
         assert_eq!(load_value(&conn, READING_SOURCES).unwrap(), snapshots);
-        assert!(list_review::load(&conn, READING_LIST, &id).unwrap().is_none());
+        assert!(read_review(&conn, &id, READING_LIST).unwrap().is_none());
         conn.execute_batch("DROP TRIGGER repair_failure;").unwrap();
 
         super::super::core_lexicon::initialize_core_words(&conn).unwrap();
@@ -737,8 +748,9 @@ mod tests {
             .unwrap()
             .tags
             .contains(&"reading".into()));
-        let review = list_review::load(&conn, READING_LIST, &id).unwrap().unwrap();
+        let review = read_review(&conn, &id, READING_LIST).unwrap().unwrap();
         assert_eq!(review.correct_count, 6);
+        assert_eq!(review.legacy_box, Some(3));
         assert_eq!(
             load_value(&conn, NOTES).unwrap()[READING_LIST][&id],
             "original note"
@@ -774,7 +786,7 @@ mod tests {
         assert_eq!(content[id_of("emperor")]["definition"], "n. 皇帝；君主");
         let exact = id_of("exact");
         assert_eq!(content[&exact]["definition"], "my exact definition");
-        assert_eq!(list_review::load(&conn, "default", &exact).unwrap().unwrap().correct_count, 8);
+        assert_eq!(read_review(&conn, &exact, "default").unwrap().unwrap().correct_count, 8);
         assert!(!crate::get_vocab(&conn, &id_of("straypollution"))
             .unwrap()
             .tags
@@ -871,9 +883,11 @@ mod tests {
         let items = crate::list_vocab(&conn, 10, 0).unwrap();
         assert_eq!(items.len(), 1);
         let item_id = &items[0].id;
-        let first_state = list_review::load(&conn, "list:first", item_id).unwrap().unwrap();
-        let second_state = list_review::load(&conn, "list:second", item_id).unwrap().unwrap();
+        let first_state = read_review(&conn, item_id, "list:first").unwrap().unwrap();
+        let second_state = read_review(&conn, item_id, "list:second").unwrap().unwrap();
+        assert_eq!(first_state.legacy_box, Some(4));
         assert_eq!(first_state.correct_count, 3);
+        assert_eq!(second_state.legacy_box, Some(2));
         assert_eq!(second_state.correct_count, 1);
         let metadata = list_metadata::load(&conn, "list:first", item_id).unwrap().unwrap();
         assert_eq!(metadata["freq"], 0.23);
@@ -896,6 +910,18 @@ mod tests {
         let mut invalid = first;
         invalid["words"][0]["nextReview"] = json!("invalid");
         assert!(restore(&conn, serde_json::from_value(invalid).unwrap()).is_err());
-        assert_eq!(list_review::load(&conn, "list:first", item_id).unwrap().unwrap(), first_state);
+        assert_eq!(
+            read_review(&conn, &items[0].id, "list:first").unwrap(),
+            Some(first_state)
+        );
+        restore_payload(&conn, json!({
+            "type": "progress", "version": "0.6.2-fix", "listId": "list:first",
+            "config": {}, "words": [], "cleared": true
+        })).unwrap();
+        assert!(read_review(&conn, &items[0].id, "list:first").unwrap().is_none());
+        assert_eq!(
+            read_review(&conn, &items[0].id, "list:second").unwrap(),
+            Some(second_state)
+        );
     }
 }

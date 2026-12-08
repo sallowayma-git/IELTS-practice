@@ -272,8 +272,8 @@ export function summarizeApproval(approval) {
 }
 
 export function formatFeedbackKind(kind) {
-  return ({ accurate: '准确', inaccurate: '不准确', partially_accurate: '部分准确',
-    outdated: '已过时', not_about_me: '不属于我', acknowledged: '已知悉' })[kind] || '已记录'
+  return ({ accurate: '准确', inaccurate: '不准确',
+    outdated: '已过时', not_about_me: '不属于我' })[kind] || '已记录'
 }
 
 export const MEMORY_EVIDENCE_LIMITS = Object.freeze({ observations: 20, events: 50 })

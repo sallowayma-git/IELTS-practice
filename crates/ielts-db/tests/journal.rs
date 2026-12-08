@@ -1,5 +1,5 @@
 //! M7-03 Daily Journal tests: deterministic facts, same-day rerun versioning,
-//! source_hash stability, private memory redaction.
+//! source_hash stability.
 
 use ielts_db::{
     build_daily_facts, insert_journal, load_latest_journal, migrate, open_connection, DbOpenOptions,
@@ -364,28 +364,18 @@ fn memory_changes_aggregate_by_operation() {
     let (_dir, conn) = open_db();
     // Seed a memory_item + candidate so the FK is valid.
     conn.execute(
-        "INSERT INTO memory_items (
-           id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-           content, status, source_class, confidence, importance, source_trust,
-           sensitivity, improvement_state, version, created_by, content_hash,
-           created_at, updated_at
-         ) VALUES (
-           'mem-1', 'local', 'strategy', 'activity:reading', 'procedural', 'key-1',
-           'label-1', 'content', 'active', 'observed', 0.5, 0.5, 0.5, 'normal',
-           'baseline', 1, 'system', 'hash-1', '2026-08-16T00:00:00Z',
-           '2026-08-16T00:00:00Z'
-         )",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,version,created_by,content_hash,created_at,updated_at) VALUES ('mem-1','local','strategy','activity:reading','key-1','label-1','content','active','consolidated',0.5,'baseline',1,'system','hash-1','2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')",
         [],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO memory_mutations (
-           id, memory_id, candidate_id, operation, actor_type, actor_id, run_id,
+           id, memory_id, operation, actor_type, actor_id, run_id,
            before_json, after_json, reason, created_at
          ) VALUES
-           ('mmut-1', 'mem-1', NULL, 'promote', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-16T01:00:00Z'),
-           ('mmut-2', 'mem-1', NULL, 'reinforce', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-16T02:00:00Z'),
-           ('mmut-3', NULL, NULL, 'propose', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-17T01:00:00Z')",
+           ('mmut-1', 'mem-1', 'promote', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-16T01:00:00Z'),
+           ('mmut-2', 'mem-1', 'reinforce', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-16T02:00:00Z'),
+           ('mmut-3', NULL, 'create', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-17T01:00:00Z')",
         [],
     )
     .unwrap();
@@ -393,7 +383,7 @@ fn memory_changes_aggregate_by_operation() {
     let facts = build_daily_facts(&conn, "local", DAY).unwrap();
     assert_eq!(facts.memory_changes.promoted, 1);
     assert_eq!(facts.memory_changes.reinforced, 1);
-    // mmut-3 is on the 17th, outside the day; propose is not counted.
+    // mmut-3 is on the 17th, outside the day, so its create is not counted.
     assert_eq!(facts.memory_changes.new_candidates, 0);
     // The MemoryChangeSummary default has all zeros; verify the shape.
     let _expected = MemoryChangeSummary::default();
@@ -403,25 +393,15 @@ fn memory_changes_aggregate_by_operation() {
 fn memory_events_carry_identity_and_past_tense_kinds() {
     let (_dir, conn) = open_db();
     conn.execute(
-        "INSERT INTO memory_items (
-           id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-           content, status, source_class, confidence, importance, source_trust,
-           sensitivity, improvement_state, version, created_by, content_hash,
-           created_at, updated_at
-         ) VALUES (
-           'mem-evt-1', 'local', 'strategy', 'activity:reading', 'procedural', 'evt-key-1',
-           'label-1', 'content', 'active', 'observed', 0.5, 0.5, 0.5, 'normal',
-           'baseline', 1, 'system', 'hash-evt-1', '2026-08-16T00:00:00Z',
-           '2026-08-16T00:00:00Z'
-         )",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,version,created_by,content_hash,created_at,updated_at) VALUES ('mem-evt-1','local','strategy','activity:reading','evt-key-1','label-1','content','active','consolidated',0.5,'baseline',1,'system','hash-evt-1','2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')",
         [],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO memory_mutations (
-           id, memory_id, candidate_id, operation, actor_type, actor_id, run_id,
+           id, memory_id, operation, actor_type, actor_id, run_id,
            before_json, after_json, reason, created_at
-         ) VALUES ('mmut-evt-1', 'mem-evt-1', NULL, 'reinforce', 'agent', 'a', NULL,
+         ) VALUES ('mmut-evt-1', 'mem-evt-1', 'reinforce', 'agent', 'a', NULL,
                    NULL, NULL, 'r', '2026-08-16T01:00:00Z')",
         [],
     )
@@ -445,50 +425,6 @@ fn memory_events_carry_identity_and_past_tense_kinds() {
     assert_eq!(
         reloaded.facts.today_observation_ids,
         facts.today_observation_ids
-    );
-}
-
-#[test]
-fn memory_events_exclude_private_memories() {
-    let (_dir, conn) = open_db();
-    conn.execute(
-        "INSERT INTO memory_items (
-           id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-           content, status, source_class, confidence, importance, source_trust,
-           sensitivity, improvement_state, version, created_by, content_hash,
-           created_at, updated_at
-         ) VALUES
-           ('mem-pub', 'local', 'strategy', 'activity:reading', 'procedural', 'public-key',
-            'label', 'content', 'active', 'observed', 0.5, 0.5, 0.5, 'normal',
-            'baseline', 1, 'system', 'hash-a', '2026-08-16T00:00:00Z', '2026-08-16T00:00:00Z'),
-           ('mem-priv-evt', 'local', 'preference', 'global', 'inferred_profile', 'evt-private-key',
-            'label', 'content', 'active', 'inferred', 0.9, 0.9, 0.9, 'private',
-            'baseline', 1, 'system', 'hash-b', '2026-08-16T00:00:00Z', '2026-08-16T00:00:00Z')",
-        [],
-    )
-    .unwrap();
-    conn.execute(
-        "INSERT INTO memory_mutations (
-           id, memory_id, candidate_id, operation, actor_type, actor_id, run_id,
-           before_json, after_json, reason, created_at
-         ) VALUES
-           ('mmut-pub', 'mem-pub', NULL, 'refine', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-16T01:00:00Z'),
-           ('mmut-priv-evt', 'mem-priv-evt', NULL, 'promote', 'agent', 'a', NULL, NULL, NULL, 'r', '2026-08-16T02:00:00Z')",
-        [],
-    )
-    .unwrap();
-
-    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
-    let ids: Vec<&str> = facts
-        .memory_events
-        .iter()
-        .map(|e| e.memory_id.as_str())
-        .collect();
-    assert_eq!(ids, vec!["mem-pub"]);
-    let json = serde_json::to_string(&facts).unwrap();
-    assert!(
-        !json.contains("evt-private-key"),
-        "private memory canonical_key leaked into memory_events: {json}"
     );
 }
 
@@ -524,49 +460,6 @@ fn today_observation_ids_scope_and_order() {
 }
 
 #[test]
-fn private_memory_redaction_no_content_in_facts() {
-    let (_dir, conn) = open_db();
-    // Insert a private memory item with sensitive content.
-    conn.execute(
-        "INSERT INTO memory_items (
-           id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-           content, status, source_class, confidence, importance, source_trust,
-           sensitivity, improvement_state, version, created_by, content_hash,
-           created_at, updated_at
-         ) VALUES (
-           'mem-private-1', 'local', 'preference', 'global', 'inferred_profile',
-           'private-key', 'private-label', 'SECRET PRIVATE CONTENT', 'active',
-           'inferred', 0.9, 0.9, 0.9, 'private', 'baseline', 1, 'system', 'hash-priv',
-           '2026-08-16T00:00:00Z', '2026-08-16T00:00:00Z'
-         )",
-        [],
-    )
-    .unwrap();
-    // A mutation references the private memory.
-    conn.execute(
-        "INSERT INTO memory_mutations (
-           id, memory_id, candidate_id, operation, actor_type, actor_id, run_id,
-           before_json, after_json, reason, created_at
-         ) VALUES ('mmut-priv', 'mem-private-1', NULL, 'promote', 'agent', 'a', NULL,
-                   NULL, NULL, 'r', '2026-08-16T01:00:00Z')",
-        [],
-    )
-    .unwrap();
-
-    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
-    // The facts only contain counts, never the private content. Serialize and
-    // verify the secret string never appears.
-    let json = serde_json::to_string(&facts).unwrap();
-    assert!(
-        !json.contains("SECRET PRIVATE CONTENT"),
-        "private memory content leaked into journal facts: {json}"
-    );
-    assert!(!json.contains("private-key"));
-    // The promoted count still reflects the mutation.
-    assert_eq!(facts.memory_changes.promoted, 1);
-}
-
-#[test]
 fn writing_eval_summary_default() {
     let summary = WritingEvalSummary::default();
     assert_eq!(summary.completed, 0);
@@ -576,11 +469,7 @@ fn writing_eval_summary_default() {
 
 fn seed_dream_memory(conn: &rusqlite::Connection, id: &str, user: &str) {
     conn.execute(
-        "INSERT INTO memory_items (
-         id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-         content, status, source_class, created_by, content_hash, created_at, updated_at
-         ) VALUES (?1, ?2, 'strategy', 'activity:reading', 'procedural', ?1, 'label',
-         'content', 'active', 'observed', 'system', ?1, '2026-08-16T00:00:00Z', '2026-08-16T00:00:00Z')",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,created_at,updated_at) VALUES (?1,?2,'strategy','activity:reading',?1,'label','content','active','consolidated','system',?1,'2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')",
         params![id, user],
     ).unwrap();
     conn.execute(
@@ -879,9 +768,9 @@ fn seed_daily_practice(
         if activity == "listening" {
             conn.execute(
                 "INSERT INTO learning_events (id, event_type, source_kind, idempotency_key, attempt_id,
-                    question_id, occurred_at, payload_json, content_hash, created_at, updated_at)
+                    question_id, occurred_at, payload_json, created_at, updated_at)
                  VALUES (?1, 'listening_question_outcome', 'listening_question', ?1, ?2,
-                    ?3, ?4, json_object('section', ?5), 'test', ?4, ?4)",
+                    ?3, ?4, json_object('section', ?5), ?4, ?4)",
                 params![format!("{id}:{qid}"), id, qid, at, group.parse::<u8>().unwrap_or((index % 4 + 1) as u8)],
             ).unwrap();
         }

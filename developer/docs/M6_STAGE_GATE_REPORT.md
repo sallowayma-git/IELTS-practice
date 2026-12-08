@@ -54,11 +54,11 @@ M6 Reading + Coach First Closed Loop 阶段契约验证完成（产品级 Go/No-
 | 测试 | 闭环断言 |
 |---|---|
 | `attempt_a_records_feedback_and_strategy_assignment_with_provenance` | feedback(incorrect) + strategy_assignment(evidence_first_v1) 含 contextSnapshotId |
-| `feedback_is_fact_not_preference_and_candidate_stays_pending` | need_example feedback → candidate pending，context_preview 不返回 pending candidate |
+| `feedback_is_fact_not_preference_and_candidate_stays_pending` | need_example feedback 只记事实，不产生记忆（候选层已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md） |
 | `satisfaction_and_learning_outcomes_are_on_separate_rows` | thumbs_up(satisfaction) 与 learning outcome 分行、不同 evidence、同 strategy assignment |
 | `reask_linkage_is_exact_and_not_inferred_from_transcript` | parent → new user message 精确 linkage |
 | `feedback_retry_is_idempotent_on_message_and_kind` | (coach_message_id, feedback_kind) 幂等 |
-| `closed_loop_attempt_a_to_c_links_outcome_to_future_observation` | 完整闭环：A error → B candidate pending → C outcome link(learning) 连 future observation |
+| `closed_loop_attempt_a_to_c_links_outcome_to_future_observation` | 闭环：A error → B 反馈事实 → C outcome link(learning) 连 future observation（B 的 candidate 环节已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md） |
 | `no_feedback_path_still_works` | 无 feedback 时 strategy + outcome provenance 仍可记录 |
 
 ## 仓库级门禁状态
@@ -69,21 +69,21 @@ M6 Reading + Coach First Closed Loop 阶段契约验证完成（产品级 Go/No-
 
 1. **shadow 未 canary**：`PythonPersonalizedCoach.evaluate_shadow` 走 shadow 路径，但尚未进入 canary / default。Rust baseline 仍是唯一用户可见 Coach。
 2. **未 live model E2E**：与 M3/M5 stage gate 一致，M6 product gate 用 FakeStore 验证闭环数据流（contract / protocol / persistence 边界），不验 live model 质量。真实 provider E2E 不在本会话范围。
-3. **preference candidate promotion 自动化未实现**：candidate 持久化为 pending 后，promotion 仍需 Rust-owned gate 手动触发。M6-07 只产 candidate，不自动晋升。
+3. **preference 自动晋升**：已于 2026-12 D 轮随候选流水线删除，见 data-layer-round-d-memory-pipeline.md。
 4. **outcome link 时间窗未约束**：M6-10 只记录 linkage，不校验 future_observation_id 的时间先后（它是 derived projection，在 rebuild 后才存在）。
 
 ## 遗留项
 
 - 接入真实 provider 后跑 AttemptReview live E2E，验证 7 个 tool 在真实 model 调用链中的行为。
 - `PythonPersonalizedCoach` 从 shadow 进入 canary，需要质量/安全/延迟/失败恢复 gate 指标。
-- preference candidate promotion 自动化：repeated signal + later better outcomes 的自动检测 + promotion gate。
+- preference 自动晋升：已于 2026-12 D 轮删除候选层，改走周报事务内直接写入，见 data-layer-round-d-memory-pipeline.md。
 - outcome link 时间窗校验：future_observation_id 的 occurred_at 应晚于 strategy_assignment 的 created_at。
 
 ## DoD 核对（任务书行 8159-8171）
 
 - [x] AttemptReview context 只含 relevant memory（search_active_memories bounded + context_preview 只返回 active/explicit）
 - [x] read tools remain read-only（7 tools 全部 read-only，deny_unknown_fields，无 mutation tool）
-- [x] thumbs-down creates fact, not immediate memory（feedback_is_fact_not_preference_and_candidate_stays_pending）
+- [x] thumbs-down creates fact, not immediate memory（候选层已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md）
 - [x] re-ask linkage exact（reask_linkage_is_exact_and_not_inferred_from_transcript）
 - [x] feedback retry idempotent（feedback_retry_is_idempotent_on_message_and_kind）
 - [x] response metadata persisted（attempt_a_records_feedback_and_strategy_assignment_with_provenance 断言 contextSnapshotId）

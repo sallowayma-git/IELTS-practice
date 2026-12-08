@@ -131,6 +131,7 @@ mod tests {
             wrong,
             duration_ms: 600_000,
             ordinal: 1,
+            recorded: Default::default(),
         }
     }
 

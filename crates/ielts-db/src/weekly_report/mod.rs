@@ -24,7 +24,7 @@ use rusqlite::Connection;
 pub use facts::{criterion_label, question_type_label, week_facts, WeekFacts};
 pub use narrative::{has_usable_body, validate_narrative, NarrativeOutcome};
 pub use project::project_weekly_facts;
-pub use store::{list_weekly_reports, list_weekly_reports_page, previous_weekly_digest, put_weekly_report, weekly_memory_changes, weekly_mutation_request_id};
+pub use store::{list_weekly_reports, list_weekly_reports_page, previous_weekly_digest, put_weekly_report, weekly_memory_changes};
 
 use crate::dream::WeeklyWindow;
 use crate::sqlite::DbResult;

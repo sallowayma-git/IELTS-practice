@@ -69,7 +69,6 @@ pub struct LearningEvent {
     pub skill_key: Option<String>,
     pub occurred_at: String,
     pub payload: serde_json::Value,
-    pub content_hash: String,
     pub schema_version: i64,
     pub consolidation_state: String,
     pub sensitivity: String,

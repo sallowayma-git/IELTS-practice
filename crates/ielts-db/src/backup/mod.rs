@@ -21,7 +21,7 @@ use crate::sqlite::{DbError, DbResult};
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
 /// package of any other format, or of another database schema, is rejected.
-pub const BACKUP_SCHEMA_VERSION: u32 = 25;
+pub const BACKUP_SCHEMA_VERSION: u32 = 28;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not
@@ -38,16 +38,17 @@ const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("question_skill_map", "builtin mapping cache re-derived from learning events"),
     ("learner_observations", "class C projection of learning_events"),
     ("learner_observation_evidence", "class C projection of learning_events"),
-    ("learning_projection_runs", "class C projection run log"),
+    ("learning_projection_runs", "class C projection freshness markers"),
     ("learning_ledger_epoch", "class C change counter, trigger-maintained; a restore bumps it so projections go stale"),
     ("learner_skill_observations", "class C, learner_model_rebuild"),
     ("learner_skill_state", "class C, learner_model_rebuild"),
     ("llm_invocations", "class D operational log, pruned by age"),
 ];
 
-// Parent tables precede their children. Restore inserts in this order and
-// clears in reverse order, so foreign keys remain enabled for the whole
-// transaction.
+// Parent tables precede their children, as a convention. Restore inserts in this
+// order and clears in reverse order, but foreign keys are deferred
+// (`PRAGMA defer_foreign_keys`) for the whole transaction and verified by
+// `foreign_key_check` at the end, so the order is not load-bearing.
 pub const CANONICAL_TABLES: &[&str] = &[
     "practice_assets",
     "writing_topics",
@@ -77,22 +78,18 @@ pub const CANONICAL_TABLES: &[&str] = &[
     // coach_strategy_assignments_v0.context_snapshot_id points here; without them a restore on a fresh
     // device failed the final foreign-key check.
     "agent_context_snapshots",
-    "agent_context_items",
     "learning_events",
     "explicit_user_preferences",
     "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
     "memory_evidence",
-    "memory_mutations",
     "daily_journals",
-    "background_jobs",
     "dream_runs",
+    "memory_mutations",
+    "background_jobs",
     "weekly_digests",
     "soul_revisions",
     "memory_relations",
     "memory_feedback",
-    "memory_capacity_state",
     "agent_threads",
     "agent_messages",
     "agent_checkpoints",
@@ -101,7 +98,6 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "agent_action_approvals",
     "vocabulary_items",
     "vocabulary_review_state",
-    "vocabulary_list_review",
     "vocabulary_list_metadata",
     "vocabulary_review_receipts",
     "vocabulary_books",
@@ -786,12 +782,11 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_optional_refs(tables["coach_threads"], "asset_id", &assets)?;
     require_refs(tables["coach_messages"], "thread_id", &threads)?;
     require_refs(tables["agent_tool_calls"], "run_id", &agent_runs)?;
-    validate_memory_references(tables, &agent_runs)?;
+    validate_memory_references(tables, &runs)?;
     require_optional_refs(tables["vocabulary_items"], "source_asset_id", &assets)?;
     require_optional_refs(tables["vocabulary_items"], "source_attempt_id", &attempts)?;
     validate_mode_idempotency_refs(tables["mode_idempotency"], &attempts, &suites, &endless)?;
     require_refs(tables["vocabulary_review_state"], "item_id", &vocab)?;
-    require_refs(tables["vocabulary_list_review"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_list_metadata"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_review_receipts"], "item_id", &vocab)?;
     let units = text_set(tables["vocabulary_book_units"], "id")?;
@@ -825,23 +820,15 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
 
 fn validate_memory_references(
     tables: &HashMap<&str, &BackupTable>,
-    agent_runs: &HashSet<String>,
+    dream_runs: &HashSet<String>,
 ) -> DbResult<()> {
     let items = tables["memory_items"];
-    let batches = tables["memory_candidate_batches"];
-    let candidates = tables["memory_candidates"];
     let mutations = tables["memory_mutations"];
     let memory_ids = text_set(items, "id")?;
-    let candidate_ids = text_set(candidates, "id")?;
     require_optional_refs(items, "supersedes_id", &memory_ids)?;
-    require_refs(candidates, "batch_id", &text_set(batches, "id")?)?;
-    require_optional_refs(candidates, "resolved_memory_id", &memory_ids)?;
     require_refs(tables["memory_evidence"], "memory_id", &memory_ids)?;
     require_optional_refs(mutations, "memory_id", &memory_ids)?;
-    require_optional_refs(mutations, "candidate_id", &candidate_ids)?;
-    require_optional_refs(items, "created_run_id", agent_runs)?;
-    require_optional_refs(batches, "run_id", agent_runs)?;
-    require_optional_refs(mutations, "run_id", agent_runs)?;
+    require_optional_refs(mutations, "run_id", dream_runs)?;
     Ok(())
 }
 
@@ -1055,8 +1042,7 @@ fn validate_secret_policy(package: &BackupPackage) -> DbResult<()> {
         }
     }
     for (table_name, columns) in [
-        ("memory_items", &["content", "title"][..]),
-        ("memory_candidates", &["proposed_statement"][..]),
+        ("memory_items", &["content"][..]),
         ("memory_mutations", &["reason"][..]),
     ] {
         let Some(table) = package

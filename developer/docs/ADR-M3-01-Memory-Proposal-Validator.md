@@ -16,7 +16,7 @@ Rust domain 暴露固定的七个一级 namespace：`knowledge`、`language`、`
 
 proposal 只能引用稳定的 `obs-*` observation ID 或 `mem-*` target ID；禁止使用 array index mutation。支持任务书规定的九种操作：`ADD`、`REINFORCE`、`REFINE`、`IMPROVE`、`REGRESS`、`CONTRADICT`、`SUPERSEDE`、`ARCHIVE`、`NOOP`。
 
-source class 不由模型输入控制。来自 Cognitive Runtime 的 proposal 只能标记为 `inferred`、`predicted` 或 `consolidated`；`user_explicit`、`observed` 和 `system_policy` 必须由 Rust trusted path 提供。`predicted` 不会自动 promotion：`promote_memory_candidate` 永远要求显式 actor 命令，且 `load_candidate_context` 把 predicted 标为 `PredictedHypothesis` 待验证。
+source class 不由模型输入控制。已于 2026-12 D 轮起 `memory_items.source_class` 只剩 `user_explicit` 与 `consolidated`，`inferred`/`predicted`/`observed`/`system_policy` 及 `PredictedHypothesis` 路径已删除，见 data-layer-round-d-memory-pipeline.md。
 
 validator 在落库前执行：schema/version 与数量边界、namespace/key、稳定 ID、证据存在性、同用户、scope 一致性、Active target、敏感证据、确定性投影 trust、prompt-injection/secret marker、重复 identity 检查。结果只能是 `pending`、`duplicate`、`rejected`、`quarantined` 或 `noop`；validator 不执行 mutation。
 
@@ -24,10 +24,7 @@ validator 在落库前执行：schema/version 与数量边界、namespace/key、
 
 M3-01 原稿把 persistence/promotion/migration 列为“非目标”，现已全部落地且与 validator 同一边界：
 
-- `0014_memory_profile_core`（已并入 `0001_baseline.sql`） 已创建（`memory_items`、`memory_candidate_batches`、`memory_candidates`、`memory_evidence`、`memory_mutations`、`explicit_user_preferences`），注册于 `0013_learning_observation_projection`（已并入 `0001_baseline.sql`） 之后；
-- `persist_memory_candidate_batch` 落候选并支持 `request_id` + `payload_hash` 幂等重放；`promote_memory_candidate` 用 CAS + `MAX_ACTIVE_MEMORY_PER_SCOPE` 容量上限；`memory_mutations` 全量审计；`forget_memory` 写 redacted tombstone；`memory_context_preview` 按 priority 组装 explicit/active/candidate context；
-- `features/memory_auto_candidates_v1` 设置（默认 `proposal_only`）；Tauri commands 已接通（`memory_generate_candidates` 及 cognitive_runtime 生命周期命令、`memory_promote_candidate`、`memory_put_explicit_preference`、`memory_context_preview`、`memory_forget`）；
-- Python candidate extractor 通过 reverse RPC（`tool.invoke` + `model.invoke`）接入；Python 仍无 sqlite/keyring/DB 路径。
+> 候选表（`memory_candidate_batches`/`memory_candidates`）、`persist_memory_candidate_batch`/`promote_memory_candidate`、`memory_auto_candidates_v1` 与 Python candidate extractor（`tool.invoke`）已于 2026-12 D 轮删除；每周汇总在周报同一事务内直接写 `memory_items` + `memory_mutations`，见 data-layer-round-d-memory-pipeline.md。
 
 ## 取舍与非目标（现状）
 

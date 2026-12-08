@@ -15,9 +15,6 @@ use tauri_plugin_shell::ShellExt;
 use tokio::sync::{oneshot, Mutex, Notify, OwnedMutexGuard};
 
 use ielts_application::{ChatMessage, CompletionRequest};
-use ielts_db::{
-    BeginAgentToolCallCommand, FinishAgentToolCallCommand, StoredAgentToolStatus,
-};
 
 use crate::ai::{load_runtime, PartialCompletion};
 use crate::app::state::{AppDb, AppVault};
@@ -71,7 +68,6 @@ const STDERR_TAIL_LINES: usize = 20;
 const REQUIRED_RUNTIME_CAPABILITIES: &[(&str, &str)] = &[
     ("runtime.health", "1"),
     ("runtime.shutdown", "1"),
-    ("memory.candidates.generate", "1"),
     ("dream.weekly", "1"),
     ("planner.study_plan", "1"),
 ];
@@ -85,7 +81,6 @@ const REQUIRED_RUNTIME_CAPABILITIES: &[(&str, &str)] = &[
 /// dispatch arm does NOT close a hole.
 const PROVIDED_HOST_CAPABILITIES: &[(&str, &str)] = &[
     ("model.invoke", "1"),
-    ("tool.invoke", "1"),
     ("learning.learner_skill_state", "1"),
     ("memory.search_active", "1"),
     ("learning.evidence_by_ids", "1"),
@@ -641,6 +636,19 @@ fn local_learning_evidence(
     ielts_db::learning_events_by_ids(conn, ids)
 }
 
+/// The shared projection arrives sorted by salience and then by key.
+fn study_planner_input(mut input: Value, dimensions: Vec<ielts_db::PackDimension>) -> Value {
+    let dimensions: Vec<_> = dimensions
+        .into_iter()
+        .filter(|dimension| dimension.salience >= 0.5)
+        .take(6)
+        .collect();
+    if !dimensions.is_empty() {
+        input["learnerDimensions"] = json!(dimensions);
+    }
+    input
+}
+
 struct PendingRequest {
     trace_id: String,
     sender: oneshot::Sender<Result<Value, RuntimeHostError>>,
@@ -649,7 +657,7 @@ struct PendingRequest {
 struct ActiveRun {
     kind: RunKind,
     trace_id: String,
-    candidate_input: Value,
+    host_input: Value,
     generation: u64,
     deadline: Instant,
 }
@@ -660,7 +668,6 @@ struct ActiveRun {
 /// mutations for host validation, and nothing else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RunKind {
-    MemoryCandidate,
     WeeklyDream,
     StudyPlanner,
 }
@@ -669,7 +676,6 @@ impl RunKind {
     /// Fixed label of this run's prompt-cache key (see `sidecar_cache_key`).
     fn cache_purpose(self) -> &'static str {
         match self {
-            Self::MemoryCandidate => "memory-candidate",
             Self::WeeklyDream => "dream-weekly",
             Self::StudyPlanner => "study-planner",
         }
@@ -677,7 +683,6 @@ impl RunKind {
 
     fn from_host_method(method: &str) -> Result<Self, RuntimeHostError> {
         match method {
-            "memory.candidates.generate" => Ok(Self::MemoryCandidate),
             "dream.weekly" => Ok(Self::WeeklyDream),
             "planner.study_plan" => Ok(Self::StudyPlanner),
             _ => Err(RuntimeHostError::InvalidResponse(format!(
@@ -694,9 +699,6 @@ impl RunKind {
             return false;
         }
         match self {
-            Self::MemoryCandidate => matches!(method,
-                "tool.invoke" | "model.invoke" | "learning.learner_skill_state"
-                | "memory.search_active" | "learning.evidence_by_ids"),
             Self::WeeklyDream => matches!(method,
                 "learning.weekly_pack" | "model.invoke" | "dream.run_weekly"),
             Self::StudyPlanner => matches!(method,
@@ -727,14 +729,14 @@ impl RunKind {
 }
 
 impl ActiveRun {
-    fn new(host_method: &str, trace_id: &str, candidate_input: Value, generation: u64)
+    fn new(host_method: &str, trace_id: &str, host_input: Value, generation: u64)
         -> Result<Self, RuntimeHostError>
     {
         let kind = RunKind::from_host_method(host_method)?;
         Ok(Self {
             kind,
             trace_id: trace_id.to_owned(),
-            candidate_input,
+            host_input,
             generation,
             deadline: Instant::now() + kind.budget(),
         })
@@ -826,10 +828,7 @@ impl RuntimeManager {
             self.request_internal(
                 "runtime.handshake",
                 {
-                    let mut host_capabilities = json!({
-                        "model.invoke": "1",
-                        "tool.invoke": "1"
-                    });
+                    let mut host_capabilities = json!({ "model.invoke": "1" });
                     {
                         let caps = host_capabilities.as_object_mut().expect("object");
                         for (capability, version) in PROVIDED_HOST_CAPABILITIES {
@@ -946,45 +945,6 @@ impl RuntimeManager {
         })
     }
 
-    #[cfg(feature = "developer-tools")]
-    pub(crate) async fn generate_memory_candidates(
-        &self,
-        reservation: &mut RuntimeReservation,
-        trace_id: &str,
-        candidate_input: Value,
-        max_candidates: u32,
-    ) -> Result<Value, RuntimeHostError> {
-        let host_method = "memory.candidates.generate";
-        let active = {
-            let mut process = self.inner.lock().await;
-            if process.active_run.is_some() {
-                return Err(RuntimeHostError::Busy);
-            }
-            let active = Arc::new(ActiveRun::new(
-                host_method, trace_id, candidate_input, process.generation,
-            )?);
-            process.active_run = Some(active.clone());
-            active
-        };
-        reservation.arm();
-        let result = self
-            .request_internal(
-                host_method,
-                json!({"maxCandidates": max_candidates}),
-                Some(trace_id),
-                &[RuntimeState::Ready],
-                COGNITIVE_REQUEST_TIMEOUT,
-            )
-            .await;
-        drop(active);
-        self.inner.lock().await.active_run = None;
-        reservation.complete();
-        if matches!(result, Err(RuntimeHostError::Timeout)) {
-            self.force_stop_inner().await?;
-        }
-        result
-    }
-
     /// The single weekly consolidation call: the sidecar reads the host-bounded
     /// candidate pool, makes one model call (retried by the sidecar, at most 3
     /// calls) and submits patterns that the host re-validates by stable memory
@@ -1046,8 +1006,10 @@ impl RuntimeManager {
         reservation: &mut RuntimeReservation,
         trace_id: &str,
         planner_input: Value,
+        dimensions: Vec<ielts_db::PackDimension>,
     ) -> Result<Value, RuntimeHostError> {
         let host_method = "planner.study_plan";
+        let planner_input = study_planner_input(planner_input, dimensions);
         let active = {
             let mut process = self.inner.lock().await;
             if process.active_run.is_some() {
@@ -1437,7 +1399,7 @@ impl RuntimeManager {
         if matches!(active.kind, RunKind::WeeklyDream) && method != "model.invoke" {
             let window = params.get("window").and_then(Value::as_str);
             let user = params.get("userId").and_then(Value::as_str).unwrap_or("local");
-            if window.is_none() || window != active.candidate_input.get("window").and_then(Value::as_str) || user != "local" {
+            if window.is_none() || window != active.host_input.get("window").and_then(Value::as_str) || user != "local" {
                 return Err(RuntimeHostError::InvalidResponse("weekly RPC user/window differs from host-owned run".into()));
             }
         }
@@ -1455,7 +1417,6 @@ impl RuntimeManager {
         let params = value.get("params").and_then(Value::as_object)
             .expect("params validated by pre-routing authorization");
         match value.get("method").and_then(Value::as_str) {
-            Some("tool.invoke") => self.invoke_candidate_input_tool(app, trace_id, params, &active).await,
             Some("model.invoke") => {
                 self.invoke_model(app, params, request_budget, active.kind).await
             }
@@ -1574,13 +1535,13 @@ impl RuntimeManager {
 
         let db = app.state::<AppDb>();
         let store = crate::app::application_store::ApplicationStore::new(db.inner());
-        if active.candidate_input.get("workerId").and_then(Value::as_str)
+        if active.host_input.get("workerId").and_then(Value::as_str)
             .is_some_and(|worker| worker.starts_with("daily-worker-"))
             && !db.with_conn(ielts_db::background_jobs::automatic_learning_enabled)
                 .map_err(|error| RuntimeHostError::InvalidResponse(error.to_string()))? {
             return Err(RuntimeHostError::Cancelled);
         }
-        let window = active.candidate_input.get("window").and_then(Value::as_str)
+        let window = active.host_input.get("window").and_then(Value::as_str)
             .and_then(ielts_db::WeeklyWindow::parse)
             .ok_or_else(|| RuntimeHostError::InvalidResponse("weekly run has no valid host-owned window".into()))?;
         let result: Result<Value, String> = match method {
@@ -1644,7 +1605,7 @@ impl RuntimeManager {
     /// M12-04: serve `study_plan.create`, the only agent-thread reverse-RPC a
     /// run kind is allowed to reach. Rust is the controlled-action authority:
     /// the study plan is persisted here; Python owns planner orchestration.
-    /// Forbidden action kinds are rejected by the `tool.invoke` dispatcher.
+    /// Forbidden action kinds never reach it (`is_forbidden_action_kind`).
     async fn invoke_study_plan_create(
         &self,
         app: &AppHandle,
@@ -1670,96 +1631,6 @@ impl RuntimeManager {
             "accepted": command.items.len(),
             "rejected": 0,
         }))
-    }
-
-    async fn invoke_candidate_input_tool(
-        &self,
-        app: &AppHandle,
-        trace_id: &str,
-        params: &serde_json::Map<String, Value>,
-        active: &ActiveRun,
-    ) -> Result<Value, RuntimeHostError> {
-        // M11-06: online self-modifying prompt tools are explicitly denied.
-        // The online Agent never edits its own Soul, system prompt, or
-        // installs an unreviewed skill. This is the deny-list guard; the
-        // allow-list below additionally restricts tool.invoke to the single
-        // trusted `memory.candidate_input` tool.
-        if let Some(name) = params.get("name").and_then(Value::as_str) {
-            if ielts_domain::is_denied_self_modifying_tool(name) {
-                return Err(RuntimeHostError::InvalidResponse(format!(
-                    "online self-modifying tool is denied by Rust policy (M11-06): {name}"
-                )));
-            }
-            // M12-06: forbidden controlled actions are never offered to the
-            // agent. The reverse-RPC tool.invoke dispatcher rejects them
-            // before any side effect, regardless of the allow-list below.
-            if ielts_domain::is_forbidden_action_kind(name) {
-                return Err(RuntimeHostError::InvalidResponse(format!(
-                    "forbidden controlled action is denied by Rust policy (M12-06): {name}"
-                )));
-            }
-        }
-        if params.get("name").and_then(Value::as_str) != Some("memory.candidate_input") {
-            return Err(RuntimeHostError::InvalidResponse(
-                "tool is not allowed by Rust policy".into(),
-            ));
-        }
-        if params.len() != 2 || !params.contains_key("arguments") || !params.contains_key("name") {
-            return Err(RuntimeHostError::InvalidResponse(
-                "tool request fields do not match policy schema".into(),
-            ));
-        }
-        let expected_max = active
-            .candidate_input
-            .get("maxCandidates")
-            .and_then(Value::as_u64)
-            .ok_or_else(|| RuntimeHostError::InvalidResponse("trusted candidate limit is missing".into()))?;
-        let arguments = params
-            .get("arguments")
-            .and_then(Value::as_object)
-            .filter(|arguments| {
-                arguments.len() == 1
-                    && arguments.get("maxCandidates").and_then(Value::as_u64)
-                        == Some(expected_max)
-            })
-            .ok_or_else(|| RuntimeHostError::InvalidResponse("tool arguments do not match trusted input".into()))?;
-        let audited_arguments = json!({"maxCandidates": expected_max});
-        debug_assert_eq!(arguments.len(), 1);
-        let db = app.state::<AppDb>();
-        let call_id = format!("{trace_id}:tool:1");
-        db.with_conn(|conn| {
-            let tx = conn.unchecked_transaction()?;
-            ielts_db::begin_agent_tool_call(
-                &tx,
-                &BeginAgentToolCallCommand {
-                    run_id: trace_id.to_owned(),
-                    call_id: call_id.clone(),
-                    sequence: 1,
-                    round: 1,
-                    tool_name: "memory.candidate_input".into(),
-                    arguments: audited_arguments,
-                },
-            )?;
-            let observation_count = active
-                .candidate_input
-                .get("observations")
-                .and_then(Value::as_array)
-                .map_or(0, Vec::len);
-            ielts_db::finish_agent_tool_call(
-                &tx,
-                &FinishAgentToolCallCommand {
-                    run_id: trace_id.to_owned(),
-                    call_id,
-                    sequence: 1,
-                    status: StoredAgentToolStatus::Succeeded,
-                    result: json!({"observationCount": observation_count}),
-                    error: None,
-                },
-            )?;
-            Ok(tx.commit()?)
-        })
-        .map_err(|error| RuntimeHostError::Process(error.to_string()))?;
-        Ok(json!({"input": active.candidate_input}))
     }
 
     async fn invoke_model(
@@ -2119,6 +1990,55 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn planner_dimension(key: &'static str, salience: f64) -> ielts_db::PackDimension {
+        ielts_db::PackDimension {
+            key,
+            statement: "Measured behaviour.".into(),
+            salience,
+        }
+    }
+
+    #[test]
+    fn planner_input_keeps_six_salient_dimensions_in_shared_order() {
+        let input = study_planner_input(json!({"traceId": "plan-1"}), vec![
+            planner_dimension("reading.pace", 0.9),
+            planner_dimension("vocabulary.chronic_misses", 0.8),
+            planner_dimension("vocabulary.overdue_share", 0.8),
+            planner_dimension("practice.active_days_14d", 0.7),
+            planner_dimension("reading.answer_change_share", 0.6),
+            planner_dimension("reading.redo_fix_share", 0.5),
+            planner_dimension("reading.unanswered_share", 0.5),
+            planner_dimension("coach.feedback_pattern", 0.49),
+        ]);
+        assert_eq!(input["traceId"], "plan-1");
+        let dimensions = input["learnerDimensions"].as_array().unwrap();
+        let keys: Vec<_> = dimensions
+            .iter()
+            .map(|dimension| dimension["key"].as_str().unwrap())
+            .collect();
+        assert_eq!(keys, [
+            "reading.pace",
+            "vocabulary.chronic_misses",
+            "vocabulary.overdue_share",
+            "practice.active_days_14d",
+            "reading.answer_change_share",
+            "reading.redo_fix_share",
+        ]);
+        assert_eq!(dimensions[5], json!({
+            "key": "reading.redo_fix_share", "statement": "Measured behaviour.", "salience": 0.5,
+        }));
+    }
+
+    #[test]
+    fn planner_input_omits_dimensions_when_none_qualify() {
+        let input = json!({"traceId": "plan-1"});
+        assert_eq!(study_planner_input(input.clone(), vec![]), input);
+        assert_eq!(
+            study_planner_input(input.clone(), vec![planner_dimension("reading.pace", 0.49)]),
+            input,
+        );
+    }
+
     #[test]
     fn a_sidecar_supplied_cache_key_is_overwritten_and_capped() {
         let mut request = CompletionRequest {
@@ -2127,12 +2047,12 @@ mod tests {
             max_tokens: 100,
             cache_key: Some("x".repeat(500)),
         };
-        apply_host_cache_key(RunKind::MemoryCandidate, &mut request);
+        apply_host_cache_key(RunKind::StudyPlanner, &mut request);
         let key = request.cache_key.clone().unwrap();
-        assert!(key.starts_with("memory-candidate-") && key.len() <= MAX_SIDECAR_CACHE_KEY_LEN);
+        assert!(key.starts_with("study-planner-") && key.len() <= MAX_SIDECAR_CACHE_KEY_LEN);
         assert_ne!(key, "x".repeat(500));
         request.messages = vec![ChatMessage::new("user", "no system")];
-        apply_host_cache_key(RunKind::MemoryCandidate, &mut request);
+        apply_host_cache_key(RunKind::StudyPlanner, &mut request);
         assert!(request.cache_key.is_none(), "no stable system prefix, so no routing key");
     }
 
@@ -2172,16 +2092,16 @@ mod tests {
             max_tokens: 100,
             cache_key: None,
         };
-        let key = sidecar_cache_key(RunKind::MemoryCandidate, &call("sys", "pack A")).unwrap();
-        assert!(key.starts_with("memory-candidate-"), "{key}");
-        assert_eq!(key, sidecar_cache_key(RunKind::MemoryCandidate, &call("sys", "pack B")).unwrap());
-        assert_ne!(key, sidecar_cache_key(RunKind::MemoryCandidate, &call("other", "pack A")).unwrap());
+        let key = sidecar_cache_key(RunKind::StudyPlanner, &call("sys", "pack A")).unwrap();
+        assert!(key.starts_with("study-planner-"), "{key}");
+        assert_eq!(key, sidecar_cache_key(RunKind::StudyPlanner, &call("sys", "pack B")).unwrap());
+        assert_ne!(key, sidecar_cache_key(RunKind::StudyPlanner, &call("other", "pack A")).unwrap());
         assert_ne!(key, sidecar_cache_key(RunKind::WeeklyDream, &call("sys", "pack A")).unwrap());
         let no_system = CompletionRequest {
             messages: vec![ChatMessage::new("user", "pack A")],
             ..call("", "")
         };
-        assert!(sidecar_cache_key(RunKind::MemoryCandidate, &no_system).is_none());
+        assert!(sidecar_cache_key(RunKind::StudyPlanner, &no_system).is_none());
     }
 
     fn framed_reverse_request(method: &str) -> Value {
@@ -2208,54 +2128,9 @@ mod tests {
         manager
     }
 
-    // Uses the same production pre-routing gate as dispatch_host_request.
-    // Framed requests can forge runKind/capabilities, but cannot pick authority.
-    #[tokio::test]
-    async fn run_capability_memory_candidate_rejects_writes_before_db_access() {
-        let manager = manager_for_host_method("memory.candidates.generate").await;
-        let conn = rusqlite::Connection::open_in_memory().unwrap();
-        conn.execute_batch("CREATE TABLE memory_items (id TEXT, status TEXT);
-            CREATE TABLE memory_supports (id TEXT, status TEXT);
-            INSERT INTO memory_items VALUES ('memory-1', 'active');
-            INSERT INTO memory_supports VALUES ('support-1', 'active');").unwrap();
-        let before = conn.total_changes();
-        for method in [
-            "dream.run_weekly", "dream.run_daily", "journal.build_daily",
-            "memory.apply", "memory.apply_consolidations", "memory.promote_candidate",
-            "approval.decide", "approval.record", "prompt.promote_candidate",
-            "prompt.rollback", "eval.run_case", "strategy.record_assignment",
-            "strategy.record_feedback", "strategy.record_outcome", "strategy.promote",
-            "study_plan.create", "thread.create", "unknown.method",
-        ] {
-            let request = framed_reverse_request(method);
-            let result = manager.authorize_host_request(7, "trusted-run", &request).await;
-            assert!(matches!(result, Err(RuntimeHostError::InvalidResponse(ref message))
-                if message.contains("not allowed for MemoryCandidate")), "{method}");
-        }
-        assert_eq!(conn.total_changes(), before);
-        for table in ["memory_items", "memory_supports"] {
-            let status: String = conn.query_row(&format!("SELECT status FROM {table}"), [],
-                |row| row.get(0)).unwrap();
-            assert_eq!(status, "active");
-        }
-    }
-
-    #[tokio::test]
-    async fn run_capability_memory_candidate_preserves_legal_model_tool_and_reads() {
-        let manager = manager_for_host_method("memory.candidates.generate").await;
-        for method in ["tool.invoke", "model.invoke", "learning.learner_skill_state",
-                       "memory.search_active", "learning.evidence_by_ids"] {
-            let request = framed_reverse_request(method);
-            let result = manager.authorize_host_request(7, "trusted-run", &request).await;
-            let enabled = PROVIDED_HOST_CAPABILITIES.iter().any(|(name, _)| *name == method);
-            assert_eq!(result.is_ok(), enabled, "{method}");
-        }
-    }
-
     #[tokio::test]
     async fn run_capability_all_advertised_routes_have_minimal_run_permissions() {
-        let mut runs = vec![("memory.candidates.generate", vec!["tool.invoke", "model.invoke",
-            "learning.learner_skill_state", "memory.search_active", "learning.evidence_by_ids"])];
+        let mut runs: Vec<(&str, Vec<&str>)> = Vec::new();
         runs.push(("dream.weekly", vec!["learning.weekly_pack", "model.invoke", "dream.run_weekly"]));
         runs.push(("planner.study_plan", vec!["learning.learner_skill_state",
             "memory.search_active", "study_plan.create"]));
@@ -2284,7 +2159,7 @@ mod tests {
     #[test]
     fn run_capability_unknown_host_methods_fail_closed() {
         // `dream.daily` is gone: the daily journal has no sidecar run.
-        for method in ["dream.run_weekly", "dream.daily", "memory.candidates.extract",
+        for method in ["dream.run_weekly", "dream.daily", "memory.candidates.extract", "memory.candidates.generate",
                        "unknown", "", "runtime.health"] {
             assert!(ActiveRun::new(method, "trusted-run", json!({}), 7).is_err(), "{method}");
         }
@@ -2455,16 +2330,16 @@ mod tests {
     #[test]
     fn weekly_owns_its_retries_and_has_a_budget_for_three_model_calls() {
         assert_eq!(RunKind::WeeklyDream.model_transport_retries(), 0);
-        assert_eq!(RunKind::MemoryCandidate.model_transport_retries(), crate::ai::MAX_RETRIES);
-        assert!(RunKind::WeeklyDream.budget() > RunKind::MemoryCandidate.budget());
-        assert_eq!(RunKind::MemoryCandidate.budget(), COGNITIVE_REQUEST_TIMEOUT);
+        assert_eq!(RunKind::StudyPlanner.model_transport_retries(), crate::ai::MAX_RETRIES);
+        assert!(RunKind::WeeklyDream.budget() > RunKind::StudyPlanner.budget());
+        assert_eq!(RunKind::StudyPlanner.budget(), COGNITIVE_REQUEST_TIMEOUT);
         let weekly = ActiveRun::new("dream.weekly", "trusted-run", json!({}), 7).unwrap();
         assert!(weekly.deadline > Instant::now() + Duration::from_secs(400));
     }
 
     #[tokio::test]
     async fn run_capability_preserves_trace_generation_deadline_and_envelope_checks() {
-        let manager = manager_for_host_method("memory.candidates.generate").await;
+        let manager = manager_for_host_method("dream.weekly").await;
         let request = framed_reverse_request("model.invoke");
         assert!(manager.authorize_host_request(8, "trusted-run", &request).await.is_err());
         assert!(manager.authorize_host_request(7, "forged-trace", &request).await.is_err());
@@ -2494,9 +2369,7 @@ mod tests {
 
     #[tokio::test]
     async fn non_daily_rpc_rejects_foreign_nested_query_user() {
-        let mut runs = vec!["memory.candidates.generate"];
-        runs.push("planner.study_plan");
-        for host_method in runs {
+        for host_method in ["planner.study_plan"] {
             let manager = manager_for_host_method(host_method).await;
             for method in ["learning.learner_skill_state", "memory.search_active"] {
                 let mut request = framed_reverse_request(method);
@@ -2517,9 +2390,9 @@ mod tests {
         ielts_db::migrate(&mut conn).unwrap();
         conn.execute("INSERT INTO learning_events
             (id,user_id,event_type,source_kind,source_id,idempotency_key,occurred_at,payload_json,
-             content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at)
+             schema_version,consolidation_state,sensitivity,created_at,updated_at)
             VALUES ('foreign','u2','reading.question.outcome','reading_question','source','idem',
-             '2026-08-16T00:00:00Z','{}','hash',1,'pending','normal','2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')", []).unwrap();
+             '2026-08-16T00:00:00Z','{}',1,'pending','normal','2026-08-16T00:00:00Z','2026-08-16T00:00:00Z')", []).unwrap();
         assert!(matches!(local_learning_evidence(&conn, &["foreign".into()]),
             Err(ielts_db::DbError::Validation(message)) if message.contains("host-owned local user")));
         let missing = local_learning_evidence(&conn, &["missing".into()]).unwrap();
@@ -2640,7 +2513,6 @@ mod tests {
         for method in [
             "runtime.health",
             "runtime.shutdown",
-            "memory.candidates.generate",
             "dream.weekly",
             "planner.study_plan",
         ] {
@@ -2715,7 +2587,6 @@ mod tests {
         for method in [
             "study_plan.create",
             "model.invoke",
-            "tool.invoke",
         ] {
             assert!(
                 !is_host_only_method(method),
@@ -2733,14 +2604,14 @@ mod tests {
             max_tokens,
             cache_key: None,
         };
-        assert!(validate_model_request(&request(1), RunKind::MemoryCandidate).is_ok());
-        assert!(validate_model_request(&request(SIDECAR_MAX_OUTPUT_TOKENS), RunKind::MemoryCandidate).is_ok());
+        assert!(validate_model_request(&request(1), RunKind::StudyPlanner).is_ok());
+        assert!(validate_model_request(&request(SIDECAR_MAX_OUTPUT_TOKENS), RunKind::StudyPlanner).is_ok());
         assert!(
-            validate_model_request(&request(0), RunKind::MemoryCandidate).is_err(),
+            validate_model_request(&request(0), RunKind::StudyPlanner).is_err(),
             "a zero ceiling would make every completion return empty"
         );
         assert!(
-            validate_model_request(&request(SIDECAR_MAX_OUTPUT_TOKENS + 1), RunKind::MemoryCandidate).is_err(),
+            validate_model_request(&request(SIDECAR_MAX_OUTPUT_TOKENS + 1), RunKind::StudyPlanner).is_err(),
             "the sidecar must not request an unbounded completion"
         );
         let wire = |extra: Value| {
@@ -2748,8 +2619,8 @@ mod tests {
             body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             body
         };
-        assert!(parse_model_request(wire(json!({"maxTokens": 1500})), RunKind::MemoryCandidate).is_ok());
-        let missing = parse_model_request(wire(json!({})), RunKind::MemoryCandidate).unwrap_err().to_string();
+        assert!(parse_model_request(wire(json!({"maxTokens": 1500})), RunKind::StudyPlanner).is_ok());
+        let missing = parse_model_request(wire(json!({})), RunKind::StudyPlanner).unwrap_err().to_string();
         assert!(missing.contains("maxTokens"), "{missing}");
     }
 
@@ -2768,7 +2639,7 @@ mod tests {
             let too_hot = validate_model_request(&at(1.5), RunKind::WeeklyDream).unwrap_err().to_string();
             assert!(too_hot.contains("temperature"), "{too_hot}");
         }
-        let sampled = validate_model_request(&at(0.6), RunKind::MemoryCandidate).unwrap_err().to_string();
+        let sampled = validate_model_request(&at(0.6), RunKind::StudyPlanner).unwrap_err().to_string();
         assert!(sampled.contains("temperature must be zero"), "{sampled}");
     }
 
@@ -2780,12 +2651,10 @@ mod tests {
             capabilities: BTreeMap::from([
                 ("runtime.health".into(), "1".into()),
                 ("runtime.shutdown".into(), "1".into()),
-                ("memory.candidates.extract".into(), "1".into()),
-                ("memory.candidates.generate".into(), "1".into()),
+                ("dream.weekly".into(), "1".into()),
             ]),
             required_host_capabilities: BTreeMap::from([
                 ("model.invoke".into(), "1".into()),
-                ("tool.invoke".into(), "1".into()),
             ]),
             max_frame_bytes: MAX_FRAME_BYTES,
         }

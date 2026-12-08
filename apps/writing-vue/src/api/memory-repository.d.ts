@@ -11,10 +11,8 @@
 export type MemoryFeedbackKind =
   | 'accurate'
   | 'inaccurate'
-  | 'partially_accurate'
   | 'outdated'
   | 'not_about_me'
-  | 'acknowledged'
 
 /** Mirrors crates/ielts-domain/src/coach_feedback.rs `CoachFeedbackKind` (snake_case). */
 export type CoachFeedbackKind =
@@ -65,28 +63,18 @@ export interface CoachReaskLinkRecord {
 
 export type MemorySourceClass =
   | 'user_explicit'
-  | 'observed'
-  | 'inferred'
-  | 'predicted'
   | 'consolidated'
-  | 'system_policy'
 
 export type MemoryStatus =
-  | 'candidate'
-  | 'pending_review'
   | 'active'
   | 'superseded'
   | 'archived'
-  | 'quarantined'
-  | 'rejected'
   | 'deleted'
 
 export type MemoryContextSource =
   | 'current_instruction'
   | 'explicit_preference'
   | 'active_memory'
-  | 'inferred_candidate'
-  | 'predicted_hypothesis'
 
 export interface MemoryContextEntry {
   priority: number
@@ -94,7 +82,6 @@ export interface MemoryContextEntry {
   id?: string | null
   key: string
   value: unknown
-  pendingVerification: boolean
 }
 
 export interface MemoryContextPreview {
@@ -108,12 +95,6 @@ export interface MemoryContextQuery {
   activity: string
   currentInstruction?: string | null
   limit?: number
-}
-
-export interface PromoteMemoryCandidateCommand {
-  candidateId: string
-  expectedCandidateVersion: number
-  reason: string
 }
 
 export interface PutExplicitPreferenceCommand {
@@ -160,7 +141,6 @@ export interface DailyJournalQuery {
 export interface MemoryContextPreviewResult extends MemoryContextPreview {}
 
 export function getMemoryContextPreview(query?: MemoryContextQuery): Promise<MemoryContextPreviewResult>
-export function promoteMemoryCandidate(command: PromoteMemoryCandidateCommand): Promise<unknown>
 export function putExplicitPreference(command: PutExplicitPreferenceCommand): Promise<ExplicitPreference>
 export function listExplicitPreferences(): Promise<ExplicitPreference[]>
 export function deleteExplicitPreference(command: DeleteExplicitPreferenceCommand): Promise<boolean>
@@ -199,11 +179,9 @@ export function getBackgroundJobStatus(): Promise<unknown[]>
 export function getWeeklyReports(limit?: number, offset?: number): Promise<Record<string, unknown>[]>
 export function getAllWeeklyReports(): ReturnType<typeof getWeeklyReports>
 export function getCurrentWeeklyReport(): Promise<Record<string, unknown> | null>
-export function archiveStaleMemories(): Promise<unknown>
 
 export const memoryRepository: {
   getMemoryContextPreview: typeof getMemoryContextPreview
-  promoteMemoryCandidate: typeof promoteMemoryCandidate
   putExplicitPreference: typeof putExplicitPreference
   listExplicitPreferences: typeof listExplicitPreferences
   deleteExplicitPreference: typeof deleteExplicitPreference
@@ -221,7 +199,6 @@ export const memoryRepository: {
   getWeeklyReports: typeof getWeeklyReports
   getAllWeeklyReports: typeof getAllWeeklyReports
   getCurrentWeeklyReport: typeof getCurrentWeeklyReport
-  archiveStaleMemories: typeof archiveStaleMemories
 }
 
 export default memoryRepository

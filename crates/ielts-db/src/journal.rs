@@ -447,9 +447,8 @@ fn today_observation_ids(
     Ok(ids)
 }
 
-/// Per-memory mutation events for Dream proposals (M7-06). Private/restricted
-/// memories are excluded so their canonical keys never leave the projection;
-/// only the identity-bearing view (id, namespace, canonical_key, change_kind)
+/// Per-memory mutation events for Dream proposals (M7-06). Only the
+/// identity-bearing view (id, namespace, canonical_key, change_kind)
 /// is exposed, never memory content. `change_kind` uses the past-tense form the
 /// Python dream kind_map consumes.
 fn memory_events(
@@ -464,7 +463,7 @@ fn memory_events(
         "SELECT COUNT(*) FROM memory_mutations m
          JOIN memory_items mi ON mi.id = m.memory_id
          WHERE julianday(m.created_at) >= julianday(?1) AND julianday(m.created_at) < julianday(?2)
-           AND mi.sensitivity = 'normal' AND mi.user_id = ?3",
+           AND mi.user_id = ?3",
         params![day_start, day_end, user_id],
         |row| row.get(0),
     )?;
@@ -476,7 +475,6 @@ fn memory_events(
          FROM memory_mutations m
          JOIN memory_items mi ON mi.id = m.memory_id
          WHERE julianday(m.created_at) >= julianday(?1) AND julianday(m.created_at) < julianday(?2)
-           AND mi.sensitivity = 'normal'
            AND mi.user_id = ?4
          ORDER BY m.created_at ASC, m.id ASC
          LIMIT ?3",
@@ -534,17 +532,11 @@ fn memory_evidence_for_event(
              WHEN 'promote' THEN 'support'
              WHEN 'create' THEN 'support'
              ELSE '' END
-           AND (
-             (m.candidate_id IS NOT NULL AND EXISTS (
-               SELECT 1 FROM memory_candidates c, json_each(c.evidence_observation_ids_json) ids
-               WHERE c.id = m.candidate_id AND ids.value = e.observation_id
-             )) OR
-             (m.candidate_id IS NULL AND e.created_at = m.created_at
-              AND NOT EXISTS (
-                SELECT 1 FROM memory_mutations sibling
-                WHERE sibling.id != m.id AND sibling.memory_id = m.memory_id
-                  AND sibling.created_at = m.created_at
-              ))
+           AND e.created_at = m.created_at
+           AND NOT EXISTS (
+             SELECT 1 FROM memory_mutations sibling
+             WHERE sibling.id != m.id AND sibling.memory_id = m.memory_id
+               AND sibling.created_at = m.created_at
            )
          ORDER BY julianday(o.observed_at) DESC, o.id ASC LIMIT 32",
     )?;
@@ -576,7 +568,7 @@ fn memory_mutations(
         let (operation, count) = row?;
         let count = count as u64;
         match operation.as_str() {
-            "propose" | "create" => summary.new_candidates += count,
+            "create" => summary.new_candidates += count,
             "promote" => summary.promoted += count,
             "reinforce" => summary.reinforced += count,
             "refine" => summary.refined += count,

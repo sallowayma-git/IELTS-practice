@@ -202,9 +202,8 @@
 
     <dialog ref="removeDialog" class="card remove-dialog" aria-labelledby="vocab-remove-title">
       <h3 id="vocab-remove-title">{{ removing?.clear ? '清空「' + removing.title + '」？' : '移除 ' + (removing?.term || '') + '？' }}</h3>
-      <p v-if="removing?.captured">这会清除该词表内的学习进度。其他词表和原单词会保留。</p>
-      <p v-else-if="removing?.clear">清空后，原单词和进度仍保存在全部生词里。</p>
-      <p v-else-if="removing?.listId">此单词将从当前词表移除，仍可在全部生词中找到。</p>
+      <p v-if="removing?.listId?.startsWith('list:')">这会删除当前词表内相关单词的复习进度。原单词、笔记和自定义释义会保留。</p>
+      <p v-else-if="removing?.listId">这会删除当前词表内相关单词的复习进度、笔记和自定义释义。原单词和其他词表的进度会保留。</p>
       <p v-else>此单词和它的复习进度会从本地词库移除。</p>
       <div class="management-controls">
         <button class="btn btn-secondary" type="button" @click="removeDialog?.close()">取消</button>
@@ -221,7 +220,7 @@ import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
 import { listBooks, listVocabularyMetadata, listVocabularyReviews, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
-import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
@@ -513,15 +512,10 @@ async function persistLists(next) {
   emit('changed')
 }
 
-function setListMembership(listId, itemIds, included) {
-  const selected = new Set(itemIds)
-  const next = namedLists.value.map(list => {
-    if (list.id !== listId) return list
-    return {
-      ...list,
-      members: included ? [...new Set([...list.members, ...selected])] : list.members.filter(id => !selected.has(id))
-    }
-  })
+function addListMember(listId, itemId) {
+  const next = namedLists.value.map(list => list.id === listId
+    ? { ...list, members: [...new Set([...list.members, itemId])] }
+    : list)
   return persistLists(next)
 }
 
@@ -552,7 +546,7 @@ async function assignWord(item, event) {
   event.target.value = ''
   if (!list || !startMutation('assign')) return
   try {
-    await setListMembership(list.id, [item.id], true)
+    await addListMember(list.id, item.id)
     notice.value = `已将 ${item.term} 加入「${list.title}」。`
   } catch {
     actionError.value = '暂时无法加入词表，请重试。'
@@ -574,7 +568,7 @@ async function addWord() {
       tags: target ? [] : ['custom']
     })).item
     if (definition) await saveListContent(listId, { [item.id]: { definition } })
-    if (target) await setListMembership(listId, [item.id], true)
+    if (target) await addListMember(listId, item.id)
     scope.value = listId
     unitId.value = ''
     resetFilters()
@@ -590,7 +584,7 @@ async function addWord() {
 }
 
 function askRemove(item) {
-  removing.value = { ...item, listId: canEditScope.value ? studyListId.value : null, captured: Boolean(builtInList.value?.editable) }
+  removing.value = { ...item, listId: canEditScope.value ? studyListId.value : null }
   removeDialog.value?.showModal()
 }
 
@@ -599,9 +593,7 @@ function askClearList() {
   removing.value = {
     clear: true,
     listId: studyListId.value,
-    title: scopeTitle.value,
-    members: namedList.value?.members,
-    captured: Boolean(builtInList.value?.editable)
+    title: scopeTitle.value
   }
   removeDialog.value?.showModal()
 }
@@ -612,15 +604,15 @@ async function removeWord() {
   removeDialog.value?.close()
   removing.value = null
   try {
-    if (item.captured) {
-      if (!await removeCapturedVocabItems(item.listId, item.clear ? null : item.id)) throw new Error('Vocabulary item absent')
-      await notifyChanged()
-    } else if (item.listId) {
-      await setListMembership(item.listId, item.clear ? item.members : [item.id], false)
+    if (item.listId) {
+      const named = item.listId.startsWith('list:')
+      const removed = await removeCapturedVocabItems(item.listId, item.clear ? null : item.id)
+      if (!removed && !named) throw new Error('Vocabulary item absent')
+      if (named) await reloadTauriPreferences()
     } else {
       if (!await deleteVocab(item.id)) throw new Error('Vocabulary item absent')
-      await notifyChanged()
     }
+    await notifyChanged()
     notice.value = item.clear ? `已清空「${item.title}」。` : `已移除 ${item.term}。`
   } catch {
     actionError.value = '移除失败，请重试。'

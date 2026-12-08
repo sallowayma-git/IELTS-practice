@@ -224,7 +224,6 @@ fn begin_receipt_failure_leaves_no_partial_run_or_snapshot() {
     for table in [
         "agent_runs",
         "agent_context_snapshots",
-        "agent_context_items",
         "llm_invocations",
     ] {
         let count: i64 = conn

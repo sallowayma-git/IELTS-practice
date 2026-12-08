@@ -155,4 +155,3 @@ pub struct EvaluationDegradation {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub suggest_api_key: bool,
 }
-

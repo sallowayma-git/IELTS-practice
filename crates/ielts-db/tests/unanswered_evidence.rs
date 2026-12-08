@@ -7,7 +7,6 @@ use chrono::{DateTime, Utc};
 use ielts_db::*;
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
 fn at(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value).unwrap().with_timezone(&Utc)
@@ -193,11 +192,9 @@ fn events_recorded_before_the_split_still_verify_and_replay() {
         if let Some(timeline) = object.get_mut("timelineSummary") {
             timeline["answeredCount"] = json!(5);
         }
-        let json = payload.to_string();
-        let hash = format!("{:x}", Sha256::digest(json.as_bytes()));
         conn.execute(
-            "UPDATE learning_events SET payload_json = ?1, content_hash = ?2 WHERE id = ?3",
-            params![json, hash, id],
+            "UPDATE learning_events SET payload_json = ?1 WHERE id = ?2",
+            params![payload.to_string(), id],
         )
         .unwrap();
     }

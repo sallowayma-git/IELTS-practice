@@ -8,9 +8,8 @@
 //! gate, which this module never opens, so a mistake in the statements below
 //! fails with an error instead of deleting a learner's data.
 //!
-//! Provenance is not operational: an agent run that created a memory, a memory
-//! candidate batch or a memory mutation is the audit trail of that memory and is
-//! kept. Only the run rows nothing durable points at are removed.
+//! Provenance is not operational: an agent run that created a memory is the audit
+//! trail of that memory and is kept. Only the run rows nothing durable points at are removed.
 
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::{params, Connection};
@@ -49,16 +48,13 @@ pub fn prune_operational_records(
     let cutoff = (now - Duration::days(keep_days)).to_rfc3339();
     let tx = conn.unchecked_transaction()?;
     let mut report = OperationalPruneReport::default();
-    // Finished runs that no memory, candidate batch or mutation cites. Their
+    // Finished runs past the cutoff. Their
     // tool calls go with them (cascade); the traces that point at a run are
     // detached (SET NULL) and pruned by their own age below.
     report.agent_runs = tx.execute(
         "DELETE FROM agent_runs
          WHERE status != 'running'
-           AND julianday(COALESCE(completed_at, updated_at)) < julianday(?1)
-           AND NOT EXISTS (SELECT 1 FROM memory_items WHERE created_run_id = agent_runs.id)
-           AND NOT EXISTS (SELECT 1 FROM memory_candidate_batches WHERE run_id = agent_runs.id)
-           AND NOT EXISTS (SELECT 1 FROM memory_mutations WHERE run_id = agent_runs.id)",
+           AND julianday(COALESCE(completed_at, updated_at)) < julianday(?1)",
         params![cutoff],
     )?;
     report.context_snapshots = tx.execute(

@@ -46,6 +46,60 @@ assert.equal(handlers.reading_export_archive().submissions.length, handlers.read
 assert.equal(handlers.reading_import_archive().committed, true)
 assert.ok(handlers.reading_list_assets().filter((asset) => !asset.pdfOnly).every((asset) => asset.payloadRef))
 
+// A word may have distinct review states in two lists and a legacy global grade.
+const vocabWord = handlers.vocab_upsert({ cmd: { term: 'orchard', tags: ['reading'] } })
+const vocabGrade = { cmd: { itemId: vocabWord.id, grade: 3 }, listId: 'reading-highlights',
+  requestId: '93b331ae-958e-42b7-a7aa-958c3aa26614' }
+const globalGrade = handlers.vocab_review({ cmd: vocabGrade.cmd })
+assert.deepEqual(handlers.vocab_list_reviews(), [], 'a grade without a list stays global')
+const scopedGrade = { ...vocabGrade, intraGrades: [] }
+const readingGrade = handlers.vocab_review(scopedGrade)
+assert.deepEqual(handlers.vocab_review(scopedGrade), readingGrade)
+assert.throws(() => handlers.vocab_review({ ...scopedGrade, listId: 'custom' }),
+  error => error.envelope?.code === 'vocab.review_conflict')
+assert.deepEqual(handlers.list_settings({ namespace: 'vocab-review-receipts' }), [])
+assert.deepEqual(handlers.vocab_list({}).find(row => row.id === vocabWord.id).review, globalGrade.review)
+handlers.vocab_restore_progress({ progress: {
+  type: 'progress', version: '0.6.2-fix', listId: 'custom', config: {},
+  words: [{ word: 'orchard', meaning: 'fruit garden', correctCount: 5, box: 4,
+    nextReview: '2026-10-30T00:00:00Z' }],
+} })
+const scopedRows = handlers.vocab_list_reviews()
+assert.deepEqual(scopedRows.map(row => [row.listId, row.itemId, Object.keys(row).sort()]).sort(), [
+  ['custom', vocabWord.id, ['itemId', 'listId', 'review']],
+  ['reading-highlights', vocabWord.id, ['itemId', 'listId', 'review']],
+])
+assert.deepEqual(scopedRows.find(row => row.listId === 'reading-highlights').review, readingGrade.review)
+assert.equal(scopedRows.find(row => row.listId === 'custom').review.correctCount, 5)
+assert.equal(scopedRows.find(row => row.listId === 'custom').review.dueAt, '2026-10-30T00:00:00.000Z')
+assert.equal(handlers.vocab_remove_list_items({ listId: 'reading-highlights', itemId: vocabWord.id }).payload, 1)
+assert.deepEqual(handlers.vocab_list_reviews().map(row => row.listId), ['custom'])
+assert.equal(handlers.vocab_delete({ id: vocabWord.id }), true)
+assert.deepEqual(handlers.vocab_list_reviews(), [])
+
+const namedWord = handlers.vocab_upsert({ cmd: { term: 'vineyard', tags: ['reading'] } })
+const customListSettings = { namespace: 'frontend-preferences', key: 'vocabulary-custom-lists' }
+handlers.upsert_setting({ cmd: { ...customListSettings, value: [
+  { id: 'list:mine', title: 'Mine', members: [namedWord.id] },
+  { id: 'list:other', title: 'Other', members: [namedWord.id] },
+] } })
+const namedMembers = () => handlers.list_settings({ namespace: customListSettings.namespace })
+  .find(row => row.key === customListSettings.key).value.map(list => list.members)
+const namedGrade = { cmd: { itemId: namedWord.id, grade: 3 }, intraGrades: [] }
+for (const listId of ['list:mine', 'list:other', 'reading-highlights']) {
+  handlers.vocab_review({ ...namedGrade, listId })
+}
+assert.throws(() => handlers.vocab_remove_list_items({ listId: 'list:missing', itemId: namedWord.id }),
+  error => error.envelope?.code === 'vocab.scope')
+assert.equal(handlers.vocab_remove_list_items({ listId: 'list:mine', itemId: namedWord.id }).payload, 1)
+assert.deepEqual(namedMembers(), [[], [namedWord.id]])
+assert.deepEqual(handlers.vocab_list_reviews().map(row => row.listId).sort(), ['list:other', 'reading-highlights'])
+assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 1)
+assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 0)
+assert.deepEqual(namedMembers(), [[], []])
+assert.deepEqual(handlers.vocab_list_reviews().map(row => row.listId), ['reading-highlights'])
+assert.ok(handlers.vocab_list({}).find(item => item.id === namedWord.id).tags.includes('reading'))
+
 const month = practiceMonth(new Date(2024, 1, 15))
 const daily = dailyPracticeCounts([
   { status: 'completed', submittedAt: new Date(month.start.getTime() - 1).toISOString() },

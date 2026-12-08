@@ -200,7 +200,11 @@ impl CoachStore for ApplicationStore<'_> {
     ) -> Result<ielts_db::LearnerProfileSnapshot, ApplicationError> {
         self.db
             .with_conn(|conn| {
-                ielts_db::learner_projections_refresh(conn)?;
+                // Weak skills need fresh projections only to freeze; a frozen
+                // thread reuses its stored profile.
+                if !ielts_db::coach_profile_is_frozen(conn, thread_id)? {
+                    ielts_db::learner_projections_refresh(conn)?;
+                }
                 ielts_db::freeze_coach_learner_profile_for_activity(conn, thread_id, activity)
             })
             .map_err(enrichment_error)
@@ -424,26 +428,6 @@ impl CognitiveReadStore for ApplicationStore<'_> {
 }
 
 impl MemoryStore for ApplicationStore<'_> {
-    fn prepare_candidate_input(
-        &self,
-        user_id: &str,
-        activity: ielts_domain::Activity,
-        since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<ielts_domain::MemoryCandidateInput, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::prepare_memory_candidate_input(
-                    conn,
-                    user_id,
-                    activity,
-                    since,
-                    max_candidates,
-                )
-            })
-            .map_err(memory_error)
-    }
-
     fn validation_snapshot(
         &self,
         user_id: &str,
@@ -453,30 +437,6 @@ impl MemoryStore for ApplicationStore<'_> {
             .with_conn(|conn| {
                 ielts_db::load_memory_validation_snapshot(conn, user_id, observation_ids)
             })
-            .map_err(memory_error)
-    }
-
-    fn persist_candidate_batch(
-        &self,
-        input: &ielts_domain::MemoryCandidatePersistenceInput,
-    ) -> Result<ielts_domain::MemoryCandidateBatchReceipt, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::persist_memory_candidate_batch(conn, input))
-            .map_err(memory_error)
-    }
-
-    fn promote_candidate(
-        &self,
-        command: &ielts_domain::MemoryPromotionCommand,
-    ) -> Result<ielts_domain::MemoryMutationReceipt, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::promote_memory_candidate(conn, command))
-            .map_err(memory_error)
-    }
-
-    fn reject_candidate(&self, candidate_id: &str) -> Result<(), ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::reject_pending_candidate(conn, candidate_id))
             .map_err(memory_error)
     }
 
@@ -545,7 +505,7 @@ impl MemoryStore for ApplicationStore<'_> {
 
     fn create_learner_memory(
         &self,
-        input: &ielts_domain::MemoryCandidatePersistenceInput,
+        input: &ielts_domain::MemoryWriteInput,
         actor_id: &str,
         reason: &str,
     ) -> Result<ielts_domain::MemoryMutationReceipt, ApplicationError> {
@@ -651,15 +611,6 @@ impl DreamStore for ApplicationStore<'_> {
 }
 
 impl ConsolidationStore for ApplicationStore<'_> {
-    fn archive_stale(
-        &self,
-        now: &str,
-    ) -> Result<ielts_domain::StaleArchiveReport, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::archive_stale(conn, now))
-            .map_err(dream_error)
-    }
-
     fn record_memory_feedback(
         &self,
         memory_id: &str,
@@ -748,4 +699,63 @@ fn journal_error(error: ielts_db::DbError) -> ApplicationError {
 
 fn dream_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("dream.run_failed", error.to_string(), false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ielts_application::CoachStore;
+
+    fn marker_finished_at(db: &AppDb) -> Option<String> {
+        db.with_conn(|conn| {
+            conn.query_row(
+                "SELECT finished_at FROM learning_projection_runs WHERE projector_key='learning_observation_v1'",
+                [],
+                |row| row.get(0),
+            )
+            .map(Some)
+            .or_else(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                other => Err(other.into()),
+            })
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn a_frozen_thread_does_not_refresh_projections_on_later_turns() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("frozen.db");
+        let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(&path)).unwrap();
+        ielts_db::migrate(&mut conn).unwrap();
+        let db = AppDb::from_test_connection(conn, path);
+        let thread = db
+            .with_conn(|conn| {
+                ielts_db::ensure_coach_thread(
+                    conn,
+                    &ielts_db::EnsureCoachThreadCommand {
+                        thread_id: None,
+                        attempt_id: None,
+                        asset_id: None,
+                        kind: "chat".into(),
+                    },
+                )
+            })
+            .unwrap();
+        let store = ApplicationStore::new(&db);
+        assert_eq!(marker_finished_at(&db), None);
+
+        store.learner_profile(&thread.id, ielts_domain::Activity::Reading).unwrap();
+        let after_freeze = marker_finished_at(&db);
+        assert!(after_freeze.is_some(), "the first turn refreshes before freezing");
+
+        // A ledger change would make any refresh rebuild and move the marker.
+        db.with_conn(|conn| {
+            conn.execute("UPDATE learning_ledger_epoch SET epoch = epoch + 1", [])?;
+            Ok(())
+        })
+        .unwrap();
+        store.learner_profile(&thread.id, ielts_domain::Activity::Reading).unwrap();
+        assert_eq!(marker_finished_at(&db), after_freeze);
+    }
 }

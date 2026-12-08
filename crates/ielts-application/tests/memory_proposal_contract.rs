@@ -47,8 +47,6 @@ fn validation_snapshot() -> MemoryValidationSnapshot {
         user_id: USER_ID.to_owned(),
         projector_key: "learning-observations-v1".to_owned(),
         projector_version: 2,
-        ledger_input_hash: "ledger-hash".to_owned(),
-        observation_output_hash: "observation-hash".to_owned(),
         observations: vec![
             observation(
                 READING_EVIDENCE_ID,
@@ -357,7 +355,7 @@ fn unsupported_schema_version_stops_before_any_proposal_decision() {
         serde_json::from_value(wire).expect("wire shape itself should parse");
     let report = MemoryProposalValidator::default().validate(
         &batch,
-        cognitive_origin(MemorySourceClass::Inferred),
+        cognitive_origin(MemorySourceClass::Consolidated),
         &validation_snapshot(),
     );
 
@@ -389,7 +387,7 @@ fn invalid_namespace_wire_value_and_canonical_keys_fail_closed() {
             add_proposal("strategy", &[READING_EVIDENCE_ID]),
             add_proposal("strategy.reading.BadSegment", &[READING_EVIDENCE_ID]),
         ]),
-        cognitive_origin(MemorySourceClass::Inferred),
+        cognitive_origin(MemorySourceClass::Consolidated),
         &validation_snapshot(),
     );
 
@@ -444,7 +442,7 @@ fn every_non_noop_action_rejects_empty_evidence() {
     ];
     let report = MemoryProposalValidator::default().validate(
         &proposal_batch(proposals),
-        cognitive_origin(MemorySourceClass::Inferred),
+        cognitive_origin(MemorySourceClass::Consolidated),
         &validation_snapshot(),
     );
 
@@ -496,7 +494,7 @@ fn every_target_action_rejects_an_unstable_target_id() {
     ];
     let report = MemoryProposalValidator::default().validate(
         &proposal_batch(proposals),
-        cognitive_origin(MemorySourceClass::Inferred),
+        cognitive_origin(MemorySourceClass::Consolidated),
         &validation_snapshot(),
     );
 
@@ -512,11 +510,7 @@ fn cognitive_source_authority_is_host_enforced() {
     let validator = MemoryProposalValidator::default();
     let snapshot = validation_snapshot();
 
-    for allowed in [
-        MemorySourceClass::Inferred,
-        MemorySourceClass::Predicted,
-        MemorySourceClass::Consolidated,
-    ] {
+    for allowed in [MemorySourceClass::Consolidated] {
         let report = validator.validate(
             &proposal_batch(vec![add_proposal(
                 "strategy.reading.authorized_source",
@@ -534,11 +528,7 @@ fn cognitive_source_authority_is_host_enforced() {
         assert_eq!(report.decisions[0].source_class, Some(allowed));
     }
 
-    for forbidden in [
-        MemorySourceClass::UserExplicit,
-        MemorySourceClass::Observed,
-        MemorySourceClass::SystemPolicy,
-    ] {
+    for forbidden in [MemorySourceClass::UserExplicit] {
         let report = validator.validate(
             &proposal_batch(vec![add_proposal(
                 "strategy.reading.forbidden_source",
@@ -614,7 +604,7 @@ fn supersede_same_identity_is_pending_but_batch_repeats_are_duplicates() {
             replacement,
             add_proposal("strategy.reading.existing", &[READING_EVIDENCE_ID]),
         ]),
-        cognitive_origin(MemorySourceClass::Inferred),
+        cognitive_origin(MemorySourceClass::Consolidated),
         &validation_snapshot(),
     );
 
@@ -640,7 +630,7 @@ fn supersede_excludes_only_its_target_from_active_identity_conflicts() {
         snapshot.active_memory.push(other);
         let report = MemoryProposalValidator::default().validate(
             &proposal_batch(vec![supersede_proposal(occupied_key, &[READING_EVIDENCE_ID])]),
-            cognitive_origin(MemorySourceClass::Inferred),
+            cognitive_origin(MemorySourceClass::Consolidated),
             &snapshot,
         );
         assert!(report.decisions[0].issues.is_empty());
@@ -657,7 +647,7 @@ fn supersede_same_identity_still_rejects_stale_cross_user_and_cross_scope_eviden
     ] {
         let report = MemoryProposalValidator::default().validate(
             &proposal_batch(vec![supersede_proposal("strategy.reading.existing", &[evidence])]),
-            cognitive_origin(MemorySourceClass::Inferred),
+            cognitive_origin(MemorySourceClass::Consolidated),
             &validation_snapshot(),
         );
         assert_eq!(report.decisions[0].disposition, MemoryProposalDisposition::Rejected);
@@ -683,7 +673,7 @@ fn supersede_same_identity_requires_a_valid_target_and_authorized_origin() {
         }
         let report = MemoryProposalValidator::default().validate(
             &proposal_batch(vec![supersede_proposal("strategy.reading.existing", &[READING_EVIDENCE_ID])]),
-            cognitive_origin(MemorySourceClass::Inferred),
+            cognitive_origin(MemorySourceClass::Consolidated),
             &snapshot,
         );
         assert_eq!(report.decisions[0].disposition, MemoryProposalDisposition::Rejected);
@@ -706,7 +696,7 @@ fn sensitive_and_injected_evidence_are_quarantined() {
             add_proposal("strategy.reading.sensitive", &["obs-sensitive"]),
             add_proposal("strategy.reading.injected", &["obs-injection"]),
         ]),
-        cognitive_origin(MemorySourceClass::Inferred),
+        cognitive_origin(MemorySourceClass::Consolidated),
         &validation_snapshot(),
     );
 
@@ -726,7 +716,7 @@ fn cross_user_and_cross_scope_evidence_are_rejected() {
             "strategy.reading.evidence_boundary",
             &["obs-other-user", "obs-writing"],
         )]),
-        cognitive_origin(MemorySourceClass::Inferred),
+        cognitive_origin(MemorySourceClass::Consolidated),
         &validation_snapshot(),
     );
 

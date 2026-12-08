@@ -239,7 +239,6 @@ class PackagedReceiptTests(unittest.TestCase):
             plan = {"threadId": "thread", "userMessageId": "user", "invocationId": "invocation"}
             conn.execute("INSERT INTO agent_context_snapshots(id,run_id,planner_version,scope,query_plan_json,token_budget,used_tokens,rendered_context,content_hash,created_at) VALUES('snapshot','coach','canonical-coach-v1','coach:thread',?,1000,20,?,?,'now')",
                          (json.dumps(plan), rendered, digest))
-            conn.execute("INSERT INTO agent_context_items(snapshot_id,item_type,item_id,rank,score,estimated_tokens,inclusion_reason,provenance_json) VALUES('snapshot','CURRENT_TASK','user',0,1,20,'request',?)", (json.dumps({"contentHash": digest}),))
             conn.execute("INSERT INTO agent_context_snapshots(id,run_id,planner_version,scope,query_plan_json,token_budget,used_tokens,rendered_context,content_hash,created_at) VALUES('context-coach-round-1','coach','coach-evidence-v1','coach:thread','{}',6000,20,?,?,'now')",
                          (agent_rendered, hashlib.sha256(agent_rendered.encode()).hexdigest()))
             conn.execute("INSERT INTO llm_invocations(id,run_id,kind,provider,model,request_hash,response_hash,usage_json,latency_ms,provider_request_id,error_json,created_at) VALUES('invocation','coach','completion','openai',?,?,?,?,1,?,?,'now')",

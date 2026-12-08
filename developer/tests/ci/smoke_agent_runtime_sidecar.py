@@ -155,9 +155,9 @@ def main() -> int:
                     "requestedCapabilities": [
                         "runtime.health",
                         "runtime.shutdown",
-                        "memory.candidates.generate",
+                        "dream.weekly",
                     ],
-                    "hostCapabilities": {"model.invoke": "1", "tool.invoke": "1"},
+                    "hostCapabilities": {"model.invoke": "1"},
                 },
             ),
         )
@@ -168,7 +168,6 @@ def main() -> int:
         expected_capabilities = {
             "runtime.health": "1",
             "runtime.shutdown": "1",
-            "memory.candidates.generate": "1",
             "dream.weekly": "1",
             "planner.study_plan": "1",
         }
@@ -178,10 +177,7 @@ def main() -> int:
             raise RuntimeError("handshake protocol/build identity mismatch")
         if metadata.get("capabilities") != expected_capabilities:
             raise RuntimeError("handshake capability versions do not match the release contract")
-        if metadata.get("requiredHostCapabilities") != {
-            "model.invoke": "1",
-            "tool.invoke": "1",
-        }:
+        if metadata.get("requiredHostCapabilities") != {"model.invoke": "1"}:
             raise RuntimeError("sidecar host capability contract mismatch")
 
         write_frame(process.stdin, request("health", "runtime.health", {}))
@@ -189,63 +185,6 @@ def main() -> int:
         if health.get("result", {}).get("state") != "ready":
             raise RuntimeError("frozen sidecar did not become ready")
         idle_rss_bytes, idle_rss_process_count = process_tree_rss_bytes(process.pid)
-
-        write_frame(
-            process.stdin,
-            request("generate", "memory.candidates.generate", {"maxCandidates": 2}),
-        )
-        tool_call = read_frame(process.stdout)
-        if tool_call.get("method") != "tool.invoke" or tool_call.get("traceId") != "smoke-trace":
-            raise RuntimeError("sidecar did not issue the bounded tool request")
-        observation_id = "obs-smoke-1"
-        write_frame(
-            process.stdin,
-            response_for(
-                tool_call,
-                {
-                    "input": {
-                        "observations": [
-                            {
-                                "id": observation_id,
-                                "namespace": "strategy",
-                                "activity": "reading",
-                                "normalizedLabel": "reading local evidence",
-                                "statement": "Checks local evidence before answering.",
-                            }
-                        ],
-                        "activeMemory": [],
-                        "explicitPreferences": [],
-                        "taskScope": {"type": "activity", "key": "reading"},
-                        "maxCandidates": 2,
-                    }
-                },
-            ),
-        )
-        model_call = read_frame(process.stdout)
-        if model_call.get("method") != "model.invoke" or model_call.get("traceId") != "smoke-trace":
-            raise RuntimeError("sidecar did not issue the host-owned model request")
-        if model_call.get("params", {}).get("request", {}).get("maxTokens") != 2000:
-            raise RuntimeError("sidecar model request must declare its output ceiling")
-        write_frame(
-            process.stdin,
-            response_for(
-                model_call,
-                {
-                    "content": "{malformed-json",
-                    "model": "fake-model",
-                    "latencyMs": 1,
-                    "usage": {"inputTokens": 1, "outputTokens": 1},
-                    "providerRequestId": "smoke-provider-request",
-                },
-            ),
-        )
-        generated = read_frame(process.stdout)
-        result = generated.get("result", {})
-        proposals = result.get("batch", {}).get("proposals", [])
-        if generated.get("ok") is not True or result.get("fallbackUsed") is not True:
-            raise RuntimeError("malformed model output did not use deterministic fallback")
-        if len(proposals) != 1 or proposals[0].get("evidenceObservationIds") != [observation_id]:
-            raise RuntimeError("fallback candidate lost its stable evidence ID")
 
         write_frame(process.stdin, request("expired", "runtime.health", {}, deadline_ms=0))
         expired = read_frame(process.stdout)
