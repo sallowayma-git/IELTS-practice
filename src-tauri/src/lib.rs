@@ -163,7 +163,6 @@ pub fn run() {
             commands::history::history_writing_statistics,
             commands::history::history_question_statistics,
             commands::history::export_history,
-            commands::history::delete_history_attempt,
             commands::history::delete_history_attempts,
             commands::history::history_issue_clear_token,
             commands::history::clear_history,

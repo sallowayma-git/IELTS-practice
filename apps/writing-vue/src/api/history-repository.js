@@ -135,11 +135,6 @@ export async function exportHistory(format = 'csv', query = {}) {
   }
 }
 
-export async function deleteHistoryAttempt(attemptId) {
-  const response = await invokeCommand('delete_history_attempt', { attemptId })
-  return unwrapCommandResponse(response, 'delete_history_attempt')
-}
-
 export async function deleteHistoryAttempts(attemptIds) {
   const response = await invokeCommand('delete_history_attempts', {
     cmd: { attemptIds: Array.isArray(attemptIds) ? attemptIds : [] }
@@ -258,7 +253,6 @@ export const historyRepository = {
   getHistoryDetail,
   getWritingHistoryStatistics,
   exportHistory,
-  deleteHistoryAttempt,
   deleteHistoryAttempts,
   clearHistory,
   mapHistoryDetailToSubmission,

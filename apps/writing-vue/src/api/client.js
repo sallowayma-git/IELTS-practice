@@ -8,7 +8,6 @@ import {
   getHistoryDetail,
   getWritingHistoryStatistics,
   exportHistory,
-  deleteHistoryAttempt,
   deleteHistoryAttempts,
   clearHistory
 } from '@/api/history-repository.js'
@@ -462,11 +461,6 @@ export const essays = {
       id: adapted.id || id,
       source: 'tauri'
     }
-  },
-
-  async delete(id) {
-    await deleteHistoryAttempt(id)
-    return true
   },
 
   async batchDelete(ids) {

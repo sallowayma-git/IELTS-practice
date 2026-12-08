@@ -805,12 +805,6 @@ export function createHandlers(state, host) {
       const items = sortNewestFirst(filterHistory(state.history.items, cmd?.query))
       return { format: cmd?.format || 'csv', body: historyCsv(items), recordCount: items.length }
     },
-    delete_history_attempt: ({ attemptId }) => {
-      const before = state.history.items.length
-      state.history.items = state.history.items.filter((item) => item.id !== attemptId)
-      localSuites.remove(attemptId)
-      return state.history.items.length < before
-    },
     delete_history_attempts: ({ cmd }) => {
       const ids = new Set(cmd?.attemptIds || [])
       const before = state.history.items.length

@@ -639,12 +639,6 @@
           "markdownDescription": "Enables the create_backup command without any pre-configured scope."
         },
         {
-          "description": "Enables the delete_history_attempt command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-delete-history-attempt",
-          "markdownDescription": "Enables the delete_history_attempt command without any pre-configured scope."
-        },
-        {
           "description": "Enables the delete_history_attempts command without any pre-configured scope.",
           "type": "string",
           "const": "allow-delete-history-attempts",
@@ -1597,12 +1591,6 @@
           "type": "string",
           "const": "deny-create-backup",
           "markdownDescription": "Denies the create_backup command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the delete_history_attempt command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-delete-history-attempt",
-          "markdownDescription": "Denies the delete_history_attempt command without any pre-configured scope."
         },
         {
           "description": "Denies the delete_history_attempts command without any pre-configured scope.",

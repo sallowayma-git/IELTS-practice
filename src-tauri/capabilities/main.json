@@ -71,7 +71,6 @@
     "allow-suite-run-ai-review",
     "allow-consolidation-archive-stale",
     "allow-create-backup",
-    "allow-delete-history-attempt",
     "allow-delete-history-attempts",
     "allow-dictionary-lookup",
     "allow-dream-run-daily",
