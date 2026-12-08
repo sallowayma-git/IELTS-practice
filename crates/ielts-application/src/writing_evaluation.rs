@@ -804,7 +804,7 @@ mod tests {
         events: Vec<ielts_db::EvaluationEvent>,
         finish: Option<FinishCapture>,
         prepared_provider: Option<(String, String)>,
-        cancel_requested: bool,
+        status: EvaluationStatus,
     }
 
     #[derive(Clone)]
@@ -821,7 +821,7 @@ mod tests {
                     prepared,
                     finish: None,
                     prepared_provider: None,
-                    cancel_requested: false,
+                    status: EvaluationStatus::Queued,
                 })),
             }
         }
@@ -840,7 +840,7 @@ mod tests {
                     prepared: prepared_evaluation(Some(existing)),
                     finish: None,
                     prepared_provider: None,
-                    cancel_requested: false,
+                    status: EvaluationStatus::Completed,
                 })),
             }
         }
@@ -900,8 +900,7 @@ mod tests {
                 result_score,
                 feedback.clone(),
             );
-            if self.state.lock().unwrap().cancel_requested {
-                result.session.cancel_requested = true;
+            if self.state.lock().unwrap().status == EvaluationStatus::Interrupted {
                 result.session.status = EvaluationStatus::Interrupted;
                 result.evaluation.status = EvaluationStatus::Interrupted;
                 result.evaluation.score = None;
@@ -918,13 +917,13 @@ mod tests {
 
         fn request_cancel(&self, evaluation_id: &str) -> Result<bool, ApplicationError> {
             assert_eq!(evaluation_id, "evaluation-1");
-            self.state.lock().unwrap().cancel_requested = true;
+            self.state.lock().unwrap().status = EvaluationStatus::Interrupted;
             Ok(true)
         }
 
         fn cancel_requested(&self, evaluation_id: &str) -> Result<bool, ApplicationError> {
             assert_eq!(evaluation_id, "evaluation-1");
-            Ok(self.state.lock().unwrap().cancel_requested)
+            Ok(self.state.lock().unwrap().status == EvaluationStatus::Interrupted)
         }
     }
 
@@ -1804,7 +1803,7 @@ mod tests {
             let (result, ()) = tokio::join!(execution, cancellation);
             let result = result.unwrap();
             assert_eq!(model.inner.requests.lock().unwrap().len(), 2);
-            assert!(result.session.cancel_requested);
+            assert_eq!(result.session.status, EvaluationStatus::Interrupted);
             assert_eq!(result.evaluation.status, EvaluationStatus::Interrupted);
             assert!(result.evaluation.score.is_none());
             assert!(result.evaluation.feedback.is_none());
@@ -1872,7 +1871,6 @@ mod tests {
     fn prepared_evaluation(existing: Option<EvaluationRunResult>) -> PreparedEvaluation {
         PreparedEvaluation {
             evaluation_id: "evaluation-1".into(),
-            session_id: "session-1".into(),
             essay: "A sufficiently detailed IELTS essay.".into(),
             prompt: Some("Discuss both views.".into()),
             task_type: None,
@@ -1882,7 +1880,6 @@ mod tests {
             prompt_version: "prompt-v1".into(),
             handle: ielts_db::EvaluationHandle {
                 attempt_id: "attempt-1".into(),
-                session_id: "session-1".into(),
                 evaluation_id: "evaluation-1".into(),
                 status: EvaluationStatus::Queued,
                 stage: EvaluationStage::Preparing,
@@ -1900,7 +1897,6 @@ mod tests {
     ) -> EvaluationRunResult {
         EvaluationRunResult {
             session: EvaluationSession {
-                id: "session-1".into(),
                 attempt_id: "attempt-1".into(),
                 evaluation_id: "evaluation-1".into(),
                 status: EvaluationStatus::Completed,
@@ -1908,7 +1904,6 @@ mod tests {
                 revision: 1,
                 sequence: 4,
                 retry_of: None,
-                cancel_requested: false,
                 provider_id: Some("openai-compatible".into()),
                 model: Some("fake-model".into()),
                 started_at: "2026-08-07T00:00:00Z".into(),

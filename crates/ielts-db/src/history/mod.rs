@@ -767,31 +767,6 @@ fn delete_attempt_graph_in_transaction(conn: &Connection, attempt_id: &str) -> D
 }
 
 fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
-    let evaluation_ids = {
-        let mut statement =
-            conn.prepare("SELECT id FROM writing_evaluations WHERE attempt_id = ?1 ORDER BY id")?;
-        let rows = statement.query_map(params![attempt_id], |row| row.get::<_, String>(0))?;
-        let mut ids = Vec::new();
-        for row in rows {
-            ids.push(row?);
-        }
-        ids
-    };
-    for evaluation_id in evaluation_ids {
-        conn.execute(
-            "DELETE FROM evaluation_events WHERE evaluation_id = ?1",
-            params![evaluation_id],
-        )?;
-        conn.execute(
-            "DELETE FROM evaluation_lineage
-             WHERE evaluation_id = ?1 OR retry_of = ?1 OR root_evaluation_id = ?1",
-            params![evaluation_id],
-        )?;
-    }
-    conn.execute(
-        "DELETE FROM evaluation_lineage WHERE attempt_id = ?1",
-        params![attempt_id],
-    )?;
     conn.execute(
         "UPDATE reading_suite_items SET attempt_id = NULL, score_json = NULL WHERE attempt_id = ?1",
         params![attempt_id],

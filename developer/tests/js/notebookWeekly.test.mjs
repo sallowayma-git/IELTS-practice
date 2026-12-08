@@ -397,6 +397,7 @@ test('question types, repeats, redo, writing and coach blocks keep the host orde
   assert.deepEqual(writing.chart.points.map((point) => [point.label, point.value]), [['10/6', 6], ['10/10', 6.5]])
   assert.deepEqual(writing.stats.map((item) => item.value), ['6.3', '6.5', '2 篇'])
   assert.equal(writing.stats[0].delta, '', 'no previous essays: no comparison')
+  assert.deepEqual(writing.examples[0].link, { name: 'Result', params: { sessionId: 'writing-41' } })
   assert.equal(writing.rows[0].text, '最常落在最低两项里的是连贯与衔接（2 次）')
   assert.deepEqual(blocks.coach_signals.tags.map((tag) => tag.text), ['太长 × 2', '有帮助 × 1'])
 })

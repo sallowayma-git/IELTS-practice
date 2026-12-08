@@ -4,7 +4,7 @@
 //! Checkpoints after each stage. Cancel aborts executor only; inputs remain.
 //! Retries create lineage via `retry_of` without losing prior evaluation rows.
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -40,7 +40,6 @@ pub struct EvaluationEvent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvaluationSession {
-    pub id: String,
     pub attempt_id: String,
     pub evaluation_id: String,
     pub status: EvaluationStatus,
@@ -49,7 +48,6 @@ pub struct EvaluationSession {
     pub sequence: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_of: Option<String>,
-    pub cancel_requested: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -84,7 +82,6 @@ pub struct EvaluationRunResult {
 #[serde(rename_all = "camelCase")]
 pub struct EvaluationHandle {
     pub attempt_id: String,
-    pub session_id: String,
     pub evaluation_id: String,
     pub status: EvaluationStatus,
     pub stage: EvaluationStage,
@@ -96,7 +93,6 @@ pub struct EvaluationHandle {
 #[derive(Debug, Clone)]
 pub struct PreparedEvaluation {
     pub evaluation_id: String,
-    pub session_id: String,
     pub essay: String,
     pub prompt: Option<String>,
     pub task_type: Option<WritingTaskType>,
@@ -277,26 +273,46 @@ pub fn prepare_evaluation(
         return Err(DbError::Validation("idempotency_key required".into()));
     }
 
-    // Idempotent start
-    let existing_eval: Result<Option<String>, rusqlite::Error> = conn.query_row(
-        "SELECT evaluation_id FROM attempt_idempotency
-         WHERE scope = 'writing.evaluate' AND idempotency_key = ?1",
-        params![cmd.idempotency_key],
-        |r| r.get(0),
-    );
-    if let Ok(Some(eval_id)) = existing_eval {
-        if let Some(session) = load_session_by_evaluation(conn, &eval_id)? {
-            let evaluation = load_evaluation_result(conn, &eval_id)?.unwrap_or_else(|| {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    if let Some(retry_of) = cmd.retry_of.as_deref() {
+        let valid: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM writing_evaluations WHERE id = ?1 AND attempt_id = ?2)",
+            params![retry_of, cmd.attempt_id],
+            |row| row.get(0),
+        )?;
+        if !valid {
+            return Err(DbError::Validation(
+                "retry_of must reference an evaluation for the same attempt".into(),
+            ));
+        }
+    }
+
+    let existing_eval: Option<String> = tx
+        .query_row(
+            "SELECT evaluation_id FROM attempt_idempotency
+             WHERE scope = 'writing.evaluate' AND idempotency_key = ?1",
+            [&cmd.idempotency_key],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    if let Some(eval_id) = existing_eval {
+        if let Some(session) = load_evaluation_state(&tx, &eval_id)? {
+            if session.attempt_id != cmd.attempt_id || session.retry_of != cmd.retry_of {
+                return Err(DbError::Validation(
+                    "idempotency_key already belongs to a different evaluation request".into(),
+                ));
+            }
+            let evaluation = load_evaluation_result(&tx, &eval_id)?.unwrap_or_else(|| {
                 empty_eval(
                     eval_id.clone(),
                     EvaluationStatus::Running,
                     EvaluationStage::Preparing,
                 )
             });
-            let events = list_events(conn, &eval_id, 0)?;
+            let events = list_events(&tx, &eval_id, 0)?;
             return Ok(PreparedEvaluation {
                 evaluation_id: eval_id,
-                session_id: session.id.clone(),
                 essay: String::new(),
                 prompt: None,
                 task_type: None,
@@ -314,7 +330,7 @@ pub fn prepare_evaluation(
         }
     }
 
-    let draft = get_writing_draft(conn, &cmd.attempt_id)?
+    let draft = get_writing_draft(&tx, &cmd.attempt_id)?
         .ok_or_else(|| DbError::Validation("draft required before evaluation".into()))?;
     if draft.content_text.trim().is_empty() {
         return Err(DbError::Validation("empty essay".into()));
@@ -322,10 +338,9 @@ pub fn prepare_evaluation(
 
     let requested_task_type = parse_task(cmd.task_type.as_deref())?;
     let task_type = reconcile_attempt_task_type(draft.task_type, requested_task_type)?;
-    let policy: ResolvedWritingEvalPolicy = resolve_writing_eval_policy(conn, task_type)?;
+    let policy: ResolvedWritingEvalPolicy = resolve_writing_eval_policy(&tx, task_type)?;
     let now = chrono::Utc::now().to_rfc3339();
     let evaluation_id = Uuid::new_v4().to_string();
-    let session_id = Uuid::new_v4().to_string();
     let revision = 1u32;
     let mut initial_evaluation = empty_eval(
         evaluation_id.clone(),
@@ -336,24 +351,13 @@ pub fn prepare_evaluation(
     let initial_result_json = serde_json::to_string(&initial_evaluation)
         .map_err(|error| DbError::Message(error.to_string()))?;
 
-    // Create evaluation row first, then session — transactionally related.
-    let tx = conn.unchecked_transaction()?;
-    let retry_lineage = cmd
-        .retry_of
-        .as_deref()
-        .map(|retry_of| {
-            resolve_root_evaluation(&tx, &cmd.attempt_id, retry_of)
-                .map(|root| (retry_of, root))
-        })
-        .transpose()?;
-
     persist_attempt_task_type(&tx, &cmd.attempt_id, task_type)?;
 
     tx.execute(
         "INSERT INTO writing_evaluations (
             id, attempt_id, status, stage, provider_id, model, rubric_version, prompt_version,
-            result_json, degradation_json, error_json, started_at, completed_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, NULL, ?10, NULL, ?10)",
+            result_json, degradation_json, error_json, started_at, completed_at, updated_at, retry_of
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, NULL, ?10, NULL, ?10, ?11)",
         params![
             evaluation_id,
             cmd.attempt_id,
@@ -365,51 +369,17 @@ pub fn prepare_evaluation(
             policy.prompt_version.as_str(),
             initial_result_json,
             now,
-        ],
-    )?;
-
-    if let Some((retry_of, root)) = retry_lineage {
-        tx.execute(
-            "INSERT INTO evaluation_lineage (evaluation_id, attempt_id, retry_of, root_evaluation_id, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![evaluation_id, cmd.attempt_id, retry_of, root, now],
-        )?;
-    }
-
-    tx.execute(
-        "INSERT INTO evaluation_sessions (
-            id, attempt_id, evaluation_id, status, stage, revision, sequence, retry_of,
-            cancel_requested, provider_id, model, started_at, updated_at, completed_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, 0, ?8, ?9, ?10, ?10, NULL)",
-        params![
-            session_id,
-            cmd.attempt_id,
-            evaluation_id,
-            status_str(EvaluationStatus::Queued),
-            stage_str(EvaluationStage::Preparing),
-            revision as i64,
             cmd.retry_of,
-            provider_id,
-            model,
-            now,
         ],
     )?;
 
-    tx.execute(
-        "UPDATE evaluation_sessions SET sequence = 1 WHERE id = ?1",
-        params![session_id],
-    )?;
-    tx.execute(
-        "INSERT INTO evaluation_events (
-            evaluation_id, sequence, revision, event_type, stage, payload_json, created_at
-         ) VALUES (?1, 1, ?2, 'stage', ?3, ?4, ?5)",
-        params![
-            evaluation_id,
-            revision as i64,
-            stage_str(EvaluationStage::Preparing),
-            json!({ "stage": "preparing", "status": "queued" }).to_string(),
-            now,
-        ],
+    let initial_event = append_event(
+        &tx,
+        &evaluation_id,
+        revision,
+        "stage",
+        Some(EvaluationStage::Preparing),
+        json!({ "stage": "preparing", "status": "queued" }),
     )?;
 
     // A retry reopens the same attempt. Derive its visible state from the
@@ -424,7 +394,7 @@ pub fn prepare_evaluation(
             cmd.idempotency_key,
             cmd.attempt_id,
             evaluation_id,
-            json!({ "evaluationId": evaluation_id, "sessionId": session_id }).to_string(),
+            json!({ "evaluationId": evaluation_id }).to_string(),
             now
         ],
     )?;
@@ -433,7 +403,6 @@ pub fn prepare_evaluation(
 
     Ok(PreparedEvaluation {
         evaluation_id: evaluation_id.clone(),
-        session_id: session_id.clone(),
         essay: draft.content_text,
         prompt: draft.prompt_snapshot,
         task_type,
@@ -443,12 +412,11 @@ pub fn prepare_evaluation(
         prompt_version: policy.prompt_version,
         handle: EvaluationHandle {
             attempt_id: cmd.attempt_id.clone(),
-            session_id: session_id.clone(),
             evaluation_id: evaluation_id.clone(),
             status: EvaluationStatus::Queued,
             stage: EvaluationStage::Preparing,
             retry_of: cmd.retry_of.clone(),
-            sequence: 1,
+            sequence: initial_event.sequence,
         },
         existing: None,
     })
@@ -462,23 +430,20 @@ pub fn finish_evaluation(
     feedback: Option<WritingFeedbackV4>,
     review_error: Option<ProviderError>,
 ) -> DbResult<EvaluationRunResult> {
-    if let Some(session) = load_session(conn, &prepared.session_id)? {
-        if session.cancel_requested && session.completed_at.is_some() {
-            let evaluation =
-                load_evaluation_result(conn, &prepared.evaluation_id)?.unwrap_or_else(|| {
-                    empty_eval(
-                        prepared.evaluation_id.clone(),
-                        EvaluationStatus::Interrupted,
-                        EvaluationStage::Preparing,
-                    )
-                });
-            let events = list_events(conn, &prepared.evaluation_id, 0)?;
-            return Ok(EvaluationRunResult {
-                session,
-                evaluation,
-                events,
-            });
-        }
+    // Provider I/O is already complete. Serialize the terminal check and the
+    // durable transitions with cancellation on other connections.
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let session = require_evaluation_state(&tx, &prepared.evaluation_id)?;
+    if evaluation_is_terminal(&session) {
+        let mut evaluation = load_recoverable_evaluation(&tx, &prepared.evaluation_id, session.stage)?;
+        evaluation.status = session.status;
+        evaluation.stage = session.stage;
+        let events = list_events(&tx, &prepared.evaluation_id, 0)?;
+        return Ok(EvaluationRunResult {
+            session,
+            evaluation,
+            events,
+        });
     }
     let provider = PreparedProvider {
         score,
@@ -486,15 +451,16 @@ pub fn finish_evaluation(
         feedback,
         review_error,
     };
-    run_state_machine(
-        conn,
+    let result = run_state_machine(
+        &tx,
         &prepared.evaluation_id,
-        &prepared.session_id,
         &provider,
         &prepared.essay,
         prepared.prompt.as_deref(),
         prepared.task_type,
-    )
+    )?;
+    tx.commit()?;
+    Ok(result)
 }
 
 struct PreparedProvider {
@@ -541,8 +507,7 @@ impl WritingProvider for PreparedProvider {
 fn run_state_machine(
     conn: &Connection,
     evaluation_id: &str,
-    session_id: &str,
-    provider: &dyn WritingProvider,
+    provider: &PreparedProvider,
     essay: &str,
     prompt: Option<&str>,
     task_type: Option<WritingTaskType>,
@@ -551,9 +516,6 @@ fn run_state_machine(
     let mut revision = 1u32;
 
     // Preparing
-    if is_cancel_requested(conn, session_id)? {
-        return finalize_cancelled(conn, evaluation_id, session_id, events);
-    }
     let mut evaluation = empty_eval(
         evaluation_id.to_string(),
         EvaluationStatus::Running,
@@ -563,10 +525,8 @@ fn run_state_machine(
     persist_stage(
         conn,
         evaluation_id,
-        session_id,
         EvaluationStatus::Running,
         EvaluationStage::Preparing,
-        revision,
         &evaluation,
     )?;
     events.push(append_event(
@@ -579,17 +539,12 @@ fn run_state_machine(
     )?);
 
     // Scoring
-    if is_cancel_requested(conn, session_id)? {
-        return finalize_cancelled(conn, evaluation_id, session_id, events);
-    }
     evaluation.stage = EvaluationStage::Scoring;
     persist_stage(
         conn,
         evaluation_id,
-        session_id,
         EvaluationStatus::Running,
         EvaluationStage::Scoring,
-        revision,
         &evaluation,
     )?;
     events.push(append_event(
@@ -604,7 +559,7 @@ fn run_state_machine(
     let score = match provider.score(essay, prompt, task_type) {
         Ok(s) => s,
         Err(err) => {
-            return finalize_failed(conn, evaluation_id, session_id, evaluation, events, err);
+            return finalize_failed(conn, evaluation_id, evaluation, events, err);
         }
     };
     evaluation.score = Some(score.clone());
@@ -613,10 +568,8 @@ fn run_state_machine(
     persist_stage(
         conn,
         evaluation_id,
-        session_id,
         EvaluationStatus::Running,
         EvaluationStage::Scoring,
-        revision,
         &evaluation,
     )?;
     events.push(append_event(
@@ -629,24 +582,12 @@ fn run_state_machine(
     )?);
 
     // Reviewing
-    if is_cancel_requested(conn, session_id)? {
-        // Keep the persisted score; mark interrupted/cancelled without deleting inputs
-        return finalize_cancelled_with_partial(
-            conn,
-            evaluation_id,
-            session_id,
-            evaluation,
-            events,
-        );
-    }
     evaluation.stage = EvaluationStage::Reviewing;
     persist_stage(
         conn,
         evaluation_id,
-        session_id,
         EvaluationStatus::Running,
         EvaluationStage::Reviewing,
-        revision,
         &evaluation,
     )?;
     events.push(append_event(
@@ -689,7 +630,7 @@ fn run_state_machine(
                 Some(EvaluationStage::Reviewing),
                 payload,
             )?);
-            return finalize_completed(conn, evaluation_id, session_id, evaluation, events, true);
+            return finalize_completed(conn, evaluation_id, evaluation, events, true);
         }
     }
     revision += 1;
@@ -715,34 +656,12 @@ fn run_state_machine(
         json!({ "message": "finalizing" }),
     )?);
 
-    finalize_completed(conn, evaluation_id, session_id, evaluation, events, false)
+    finalize_completed(conn, evaluation_id, evaluation, events, false)
 }
 
 fn finalize_completed(
     conn: &Connection,
     evaluation_id: &str,
-    session_id: &str,
-    evaluation: WritingEvaluationV4,
-    events: Vec<EvaluationEvent>,
-    degraded: bool,
-) -> DbResult<EvaluationRunResult> {
-    let tx = conn.unchecked_transaction()?;
-    let result = finalize_completed_in_transaction(
-        &tx,
-        evaluation_id,
-        session_id,
-        evaluation,
-        events,
-        degraded,
-    )?;
-    tx.commit()?;
-    Ok(result)
-}
-
-fn finalize_completed_in_transaction(
-    conn: &Connection,
-    evaluation_id: &str,
-    session_id: &str,
     mut evaluation: WritingEvaluationV4,
     mut events: Vec<EvaluationEvent>,
     degraded: bool,
@@ -774,17 +693,8 @@ fn finalize_completed_in_transaction(
         ],
     )?;
 
-    conn.execute(
-        "UPDATE evaluation_sessions SET status = ?1, stage = ?2, completed_at = ?3, updated_at = ?3 WHERE id = ?4",
-        params![
-            status_str(evaluation.status),
-            stage_str(EvaluationStage::Finalizing),
-            now,
-            session_id
-        ],
-    )?;
 
-    let session = load_session(conn, session_id)?.expect("session");
+    let session = require_evaluation_state(conn, evaluation_id)?;
     // Do not let an older provider request which happened to finish later
     // overwrite the attempt-level view of a newer retry.
     sync_attempt_from_latest_evaluation(conn, &session.attempt_id, &now)?;
@@ -828,7 +738,7 @@ fn finalize_completed_in_transaction(
     )?);
 
     Ok(EvaluationRunResult {
-        session,
+        session: require_evaluation_state(conn, evaluation_id)?,
         evaluation,
         events,
     })
@@ -837,22 +747,6 @@ fn finalize_completed_in_transaction(
 fn finalize_failed(
     conn: &Connection,
     evaluation_id: &str,
-    session_id: &str,
-    evaluation: WritingEvaluationV4,
-    events: Vec<EvaluationEvent>,
-    err: ProviderError,
-) -> DbResult<EvaluationRunResult> {
-    let tx = conn.unchecked_transaction()?;
-    let result =
-        finalize_failed_in_transaction(&tx, evaluation_id, session_id, evaluation, events, err)?;
-    tx.commit()?;
-    Ok(result)
-}
-
-fn finalize_failed_in_transaction(
-    conn: &Connection,
-    evaluation_id: &str,
-    session_id: &str,
     mut evaluation: WritingEvaluationV4,
     mut events: Vec<EvaluationEvent>,
     err: ProviderError,
@@ -879,11 +773,7 @@ fn finalize_failed_in_transaction(
             evaluation_id,
         ],
     )?;
-    conn.execute(
-        "UPDATE evaluation_sessions SET status = ?1, updated_at = ?2, completed_at = ?2 WHERE id = ?3",
-        params![status_str(EvaluationStatus::Failed), now, session_id],
-    )?;
-    let session = load_session(conn, session_id)?.expect("session");
+    let session = require_evaluation_state(conn, evaluation_id)?;
     sync_attempt_from_latest_evaluation(conn, &session.attempt_id, &now)?;
     let error = evaluation
         .error
@@ -916,91 +806,7 @@ fn finalize_failed_in_transaction(
         json!(envelope),
     )?);
     Ok(EvaluationRunResult {
-        session,
-        evaluation,
-        events,
-    })
-}
-
-fn finalize_cancelled(
-    conn: &Connection,
-    evaluation_id: &str,
-    session_id: &str,
-    events: Vec<EvaluationEvent>,
-) -> DbResult<EvaluationRunResult> {
-    let evaluation = empty_eval(
-        evaluation_id.to_string(),
-        EvaluationStatus::Interrupted,
-        EvaluationStage::Preparing,
-    );
-    finalize_cancelled_with_partial(conn, evaluation_id, session_id, evaluation, events)
-}
-
-fn finalize_cancelled_with_partial(
-    conn: &Connection,
-    evaluation_id: &str,
-    session_id: &str,
-    evaluation: WritingEvaluationV4,
-    events: Vec<EvaluationEvent>,
-) -> DbResult<EvaluationRunResult> {
-    let tx = conn.unchecked_transaction()?;
-    let result = finalize_cancelled_with_partial_in_transaction(
-        &tx,
-        evaluation_id,
-        session_id,
-        evaluation,
-        events,
-    )?;
-    tx.commit()?;
-    Ok(result)
-}
-
-fn finalize_cancelled_with_partial_in_transaction(
-    conn: &Connection,
-    evaluation_id: &str,
-    session_id: &str,
-    mut evaluation: WritingEvaluationV4,
-    mut events: Vec<EvaluationEvent>,
-) -> DbResult<EvaluationRunResult> {
-    let now = chrono::Utc::now().to_rfc3339();
-    evaluation.status = EvaluationStatus::Interrupted;
-    let result_json = serde_json::to_string(&evaluation).unwrap_or_else(|_| "{}".into());
-    conn.execute(
-        "UPDATE writing_evaluations
-         SET status = ?1, stage = ?2, result_json = ?3, completed_at = ?4, updated_at = ?4
-         WHERE id = ?5",
-        params![
-            status_str(EvaluationStatus::Interrupted),
-            stage_str(evaluation.stage),
-            result_json,
-            now,
-            evaluation_id,
-        ],
-    )?;
-    conn.execute(
-        "UPDATE evaluation_sessions
-         SET status = ?1, stage = ?2, cancel_requested = 1, updated_at = ?3, completed_at = ?3
-         WHERE id = ?4",
-        params![
-            status_str(EvaluationStatus::Interrupted),
-            stage_str(evaluation.stage),
-            now,
-            session_id,
-        ],
-    )?;
-    let session = load_session(conn, session_id)?.expect("session");
-    sync_attempt_from_latest_evaluation(conn, &session.attempt_id, &now)?;
-    // Do NOT wipe attempt content / draft
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        0,
-        "cancelled",
-        Some(evaluation.stage),
-        json!({ "keptInputs": true }),
-    )?);
-    Ok(EvaluationRunResult {
-        session,
+        session: require_evaluation_state(conn, evaluation_id)?,
         evaluation,
         events,
     })
@@ -1009,20 +815,27 @@ fn finalize_cancelled_with_partial_in_transaction(
 /// Whether the learner cancelled this evaluation. Callers check it before
 /// starting further paid model work for a run that is already being discarded.
 pub fn evaluation_cancel_requested(conn: &Connection, evaluation_id: &str) -> DbResult<bool> {
-    Ok(load_session_by_evaluation(conn, evaluation_id)?
-        .is_some_and(|session| session.cancel_requested))
+    let status: Option<String> = conn
+        .query_row(
+            "SELECT status FROM writing_evaluations WHERE id = ?1",
+            [evaluation_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(status.as_deref() == Some("interrupted"))
 }
 
 pub fn request_cancel(conn: &Connection, evaluation_id: &str) -> DbResult<bool> {
-    let Some(session) = load_session_by_evaluation(conn, evaluation_id)? else {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let Some(session) = load_evaluation_state(&tx, evaluation_id)? else {
         return Ok(false);
     };
-    if session.completed_at.is_some() {
+    if evaluation_is_terminal(&session) {
         return Ok(false);
     }
 
     let now = chrono::Utc::now().to_rfc3339();
-    let mut evaluation = load_evaluation_result(conn, evaluation_id)?.unwrap_or_else(|| {
+    let mut evaluation = load_evaluation_result(&tx, evaluation_id)?.unwrap_or_else(|| {
         empty_eval(
             evaluation_id.to_string(),
             EvaluationStatus::Interrupted,
@@ -1033,13 +846,6 @@ pub fn request_cancel(conn: &Connection, evaluation_id: &str) -> DbResult<bool> 
     evaluation.stage = session.stage;
     let result_json =
         serde_json::to_string(&evaluation).map_err(|error| DbError::Message(error.to_string()))?;
-    let tx = conn.unchecked_transaction()?;
-    tx.execute(
-        "UPDATE evaluation_sessions
-         SET status = ?1, cancel_requested = 1, completed_at = ?2, updated_at = ?2
-         WHERE id = ?3",
-        params![status_str(EvaluationStatus::Interrupted), now, session.id],
-    )?;
     tx.execute(
         "UPDATE writing_evaluations
          SET status = ?1, stage = ?2, result_json = ?3, completed_at = ?4, updated_at = ?4
@@ -1120,24 +926,19 @@ pub fn recover_interrupted_sessions(conn: &Connection) -> DbResult<u32> {
     // JSON, event replay and attempt history mutually contradictory.
     let now = chrono::Utc::now().to_rfc3339();
     let tx = conn.unchecked_transaction()?;
-    let sessions = {
+    let evaluation_ids = {
         let mut stmt = tx.prepare(
-            "SELECT id, attempt_id, evaluation_id, status, stage, revision, sequence, retry_of,
-                    cancel_requested, provider_id, model, started_at, updated_at, completed_at
-             FROM evaluation_sessions
+            "SELECT id FROM writing_evaluations
              WHERE completed_at IS NULL AND status IN ('queued', 'running')
              ORDER BY started_at ASC, id ASC",
         )?;
-        let rows = stmt.query_map([], map_session)?;
-        let mut sessions = Vec::new();
-        for row in rows {
-            sessions.push(row?);
-        }
-        sessions
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        rows.collect::<Result<Vec<_>, _>>()?
     };
 
     let mut recovered_attempts = std::collections::BTreeSet::new();
-    for session in &sessions {
+    for evaluation_id in &evaluation_ids {
+        let session = require_evaluation_state(&tx, evaluation_id)?;
         let mut evaluation =
             load_recoverable_evaluation(&tx, &session.evaluation_id, session.stage)?;
         evaluation.status = EvaluationStatus::Interrupted;
@@ -1156,12 +957,6 @@ pub fn recover_interrupted_sessions(conn: &Connection) -> DbResult<u32> {
                 now,
                 session.evaluation_id,
             ],
-        )?;
-        tx.execute(
-            "UPDATE evaluation_sessions
-             SET status = ?1, completed_at = ?2, updated_at = ?2
-             WHERE id = ?3",
-            params![status_str(EvaluationStatus::Interrupted), now, session.id],
         )?;
         append_event(
             &tx,
@@ -1183,7 +978,7 @@ pub fn recover_interrupted_sessions(conn: &Connection) -> DbResult<u32> {
     }
 
     tx.commit()?;
-    Ok(sessions.len() as u32)
+    Ok(evaluation_ids.len() as u32)
 }
 
 fn append_event(
@@ -1195,39 +990,26 @@ fn append_event(
     payload: Value,
 ) -> DbResult<EvaluationEvent> {
     let now = chrono::Utc::now().to_rfc3339();
-    // sequence from session
-    let seq: i64 = conn.query_row(
-        "SELECT sequence FROM evaluation_sessions WHERE evaluation_id = ?1",
-        params![evaluation_id],
-        |r| r.get(0),
-    )?;
-    let next = seq + 1;
-    conn.execute(
-        "UPDATE evaluation_sessions SET sequence = ?1, updated_at = ?2 WHERE evaluation_id = ?3",
-        params![next, now, evaluation_id],
-    )?;
-    conn.execute(
-        "UPDATE evaluation_sessions SET revision = ?1 WHERE evaluation_id = ?2 AND revision < ?1",
-        params![revision as i64, evaluation_id],
-    )?;
-
-    let payload_json = payload.to_string();
-    conn.execute(
-        "INSERT INTO evaluation_events (evaluation_id, sequence, revision, event_type, stage, payload_json, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    let next: u32 = conn.query_row(
+        "INSERT INTO evaluation_events (
+            evaluation_id, sequence, revision, event_type, stage, payload_json, created_at
+         )
+         SELECT ?1, COALESCE(MAX(sequence), 0) + 1, ?2, ?3, ?4, ?5, ?6
+         FROM evaluation_events WHERE evaluation_id = ?1
+         RETURNING sequence",
         params![
             evaluation_id,
-            next,
-            revision as i64,
+            revision,
             event_type,
             stage.map(stage_str),
-            payload_json,
-            now
+            payload.to_string(),
+            now,
         ],
+        |row| row.get(0),
     )?;
     Ok(EvaluationEvent {
         evaluation_id: evaluation_id.to_string(),
-        sequence: next as u32,
+        sequence: next,
         revision,
         event_type: event_type.to_string(),
         stage,
@@ -1239,83 +1021,62 @@ fn append_event(
 fn persist_stage(
     conn: &Connection,
     evaluation_id: &str,
-    session_id: &str,
     status: EvaluationStatus,
     stage: EvaluationStage,
-    revision: u32,
     evaluation: &WritingEvaluationV4,
 ) -> DbResult<()> {
     let now = chrono::Utc::now().to_rfc3339();
     let result_json =
         serde_json::to_string(evaluation).map_err(|e| DbError::Message(e.to_string()))?;
     conn.execute(
-        "UPDATE writing_evaluations SET status = ?1, stage = ?2, result_json = ?3, updated_at = ?4 WHERE id = ?5",
+        "UPDATE writing_evaluations SET status = ?1, stage = ?2, result_json = ?3, updated_at = ?4
+         WHERE id = ?5 AND completed_at IS NULL",
         params![status_str(status), stage_str(stage), result_json, now, evaluation_id],
-    )?;
-    conn.execute(
-        "UPDATE evaluation_sessions SET status = ?1, stage = ?2, revision = ?3, updated_at = ?4 WHERE id = ?5",
-        params![status_str(status), stage_str(stage), revision as i64, now, session_id],
     )?;
     Ok(())
 }
 
-fn is_cancel_requested(conn: &Connection, session_id: &str) -> DbResult<bool> {
-    let v: i64 = conn.query_row(
-        "SELECT cancel_requested FROM evaluation_sessions WHERE id = ?1",
-        params![session_id],
-        |r| r.get(0),
-    )?;
-    Ok(v != 0)
+fn evaluation_is_terminal(state: &EvaluationSession) -> bool {
+    state.completed_at.is_some()
+        || !matches!(state.status, EvaluationStatus::Queued | EvaluationStatus::Running)
 }
 
-fn load_session(conn: &Connection, session_id: &str) -> DbResult<Option<EvaluationSession>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, attempt_id, evaluation_id, status, stage, revision, sequence, retry_of,
-                cancel_requested, provider_id, model, started_at, updated_at, completed_at
-         FROM evaluation_sessions WHERE id = ?1",
-    )?;
-    let mut rows = stmt.query(params![session_id])?;
-    if let Some(row) = rows.next()? {
-        Ok(Some(map_session(row)?))
-    } else {
-        Ok(None)
-    }
+fn require_evaluation_state(conn: &Connection, evaluation_id: &str) -> DbResult<EvaluationSession> {
+    load_evaluation_state(conn, evaluation_id)?
+        .ok_or_else(|| DbError::Validation(format!("unknown writing evaluation {evaluation_id}")))
 }
 
-fn load_session_by_evaluation(
+fn load_evaluation_state(
     conn: &Connection,
     evaluation_id: &str,
 ) -> DbResult<Option<EvaluationSession>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, attempt_id, evaluation_id, status, stage, revision, sequence, retry_of,
-                cancel_requested, provider_id, model, started_at, updated_at, completed_at
-         FROM evaluation_sessions WHERE evaluation_id = ?1 ORDER BY started_at DESC LIMIT 1",
-    )?;
-    let mut rows = stmt.query(params![evaluation_id])?;
-    if let Some(row) = rows.next()? {
-        Ok(Some(map_session(row)?))
-    } else {
-        Ok(None)
-    }
-}
-
-fn map_session(row: &rusqlite::Row<'_>) -> rusqlite::Result<EvaluationSession> {
-    Ok(EvaluationSession {
-        id: row.get(0)?,
-        attempt_id: row.get(1)?,
-        evaluation_id: row.get(2)?,
-        status: parse_status(&row.get::<_, String>(3)?).unwrap_or(EvaluationStatus::Queued),
-        stage: parse_stage(&row.get::<_, String>(4)?).unwrap_or(EvaluationStage::Preparing),
-        revision: row.get::<_, i64>(5)? as u32,
-        sequence: row.get::<_, i64>(6)? as u32,
-        retry_of: row.get(7)?,
-        cancel_requested: row.get::<_, i64>(8)? != 0,
-        provider_id: row.get(9)?,
-        model: row.get(10)?,
-        started_at: row.get(11)?,
-        updated_at: row.get(12)?,
-        completed_at: row.get(13)?,
-    })
+    Ok(conn
+        .query_row(
+            "SELECT e.attempt_id, e.id, e.status, e.stage,
+                    COALESCE((SELECT MAX(revision) FROM evaluation_events WHERE evaluation_id = e.id), 0),
+                    COALESCE((SELECT MAX(sequence) FROM evaluation_events WHERE evaluation_id = e.id), 0),
+                    e.retry_of, e.provider_id, e.model, COALESCE(e.started_at, e.updated_at),
+                    e.updated_at, e.completed_at
+             FROM writing_evaluations e WHERE e.id = ?1",
+            [evaluation_id],
+            |row| {
+                Ok(EvaluationSession {
+                    attempt_id: row.get(0)?,
+                    evaluation_id: row.get(1)?,
+                    status: parse_status(&row.get::<_, String>(2)?).unwrap_or(EvaluationStatus::Queued),
+                    stage: parse_stage(&row.get::<_, String>(3)?).unwrap_or(EvaluationStage::Preparing),
+                    revision: row.get(4)?,
+                    sequence: row.get(5)?,
+                    retry_of: row.get(6)?,
+                    provider_id: row.get(7)?,
+                    model: row.get(8)?,
+                    started_at: row.get(9)?,
+                    updated_at: row.get(10)?,
+                    completed_at: row.get(11)?,
+                })
+            },
+        )
+        .optional()?)
 }
 
 /// A retry is newer because it was created later, not because an older provider
@@ -1376,7 +1137,7 @@ fn load_recoverable_evaluation(
         Ok(result_json) => result_json,
         Err(rusqlite::Error::QueryReturnedNoRows) => {
             return Err(DbError::Validation(format!(
-                "evaluation session references missing evaluation {evaluation_id}"
+                "missing writing evaluation {evaluation_id}"
             )));
         }
         Err(error) => return Err(error.into()),
@@ -1468,25 +1229,6 @@ fn load_evaluation_result(
     }
 }
 
-fn resolve_root_evaluation(conn: &Connection, attempt_id: &str, retry_of: &str) -> DbResult<String> {
-    let result = conn.query_row(
-        "SELECT root.id FROM writing_evaluations parent
-         LEFT JOIN evaluation_lineage lineage ON lineage.evaluation_id = parent.id
-         JOIN writing_evaluations root ON root.id = COALESCE(lineage.root_evaluation_id, parent.id)
-             AND root.attempt_id = parent.attempt_id
-         WHERE parent.id = ?1 AND parent.attempt_id = ?2",
-        params![retry_of, attempt_id],
-        |r| r.get(0),
-    );
-    match result {
-        Ok(root) => Ok(root),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Err(DbError::Validation(
-            "retry_of must reference an evaluation with a valid lineage for the same attempt".into(),
-        )),
-        Err(e) => Err(e.into()),
-    }
-}
-
 fn empty_eval(id: String, status: EvaluationStatus, stage: EvaluationStage) -> WritingEvaluationV4 {
     WritingEvaluationV4 {
         schema_version: WritingEvaluationV4::SCHEMA_VERSION,
@@ -1505,7 +1247,6 @@ fn empty_eval(id: String, status: EvaluationStatus, stage: EvaluationStage) -> W
 fn handle_from_session(session: &EvaluationSession) -> EvaluationHandle {
     EvaluationHandle {
         attempt_id: session.attempt_id.clone(),
-        session_id: session.id.clone(),
         evaluation_id: session.evaluation_id.clone(),
         status: session.status,
         stage: session.stage,
@@ -1614,4 +1355,37 @@ fn persist_attempt_task_type(
     Err(DbError::Validation(
         "writing attempt is missing or its persisted task_type conflicts with evaluation".into(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stage_write_leaves_cancelled_evaluation_interrupted() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO attempts (id, activity, mode, status, started_at, schema_version, created_at, updated_at)
+             VALUES ('essay', 'writing', 'free', 'reviewing', 'now', 2, 'now', 'now');
+             INSERT INTO writing_evaluations (
+                 id, attempt_id, status, stage, rubric_version, prompt_version, updated_at
+             ) VALUES ('evaluation', 'essay', 'queued', 'preparing', 'rubric', 'prompt', 'now');",
+        )
+        .unwrap();
+        assert!(request_cancel(&conn, "evaluation").unwrap());
+        let running = empty_eval(
+            "evaluation".into(),
+            EvaluationStatus::Running,
+            EvaluationStage::Scoring,
+        );
+        persist_stage(&conn, "evaluation", running.status, running.stage, &running).unwrap();
+
+        let state = require_evaluation_state(&conn, "evaluation").unwrap();
+        assert_eq!(state.status, EvaluationStatus::Interrupted);
+        assert_eq!(state.stage, EvaluationStage::Preparing);
+        assert!(state.completed_at.is_some());
+        let evaluation = load_evaluation_for_attempt(&conn, "essay").unwrap().unwrap();
+        assert_eq!(evaluation.status, EvaluationStatus::Interrupted);
+    }
 }

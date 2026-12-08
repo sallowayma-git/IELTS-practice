@@ -325,7 +325,7 @@ function redoBlock(data) {
   }
 }
 
-function writingBlock(data) {
+function writingBlock(data, examples) {
   const previous = data.previous || null
   const essays = list(data.essays)
   const points = essays.map((essay, index) => ({
@@ -342,6 +342,7 @@ function writingBlock(data) {
   const weakest = data.weakest
   return {
     stats,
+    examples,
     rows: weakest ? [{ key: `weakest:${weakest.criterion}`, text: `最常落在最低两项里的是${text(weakest.label)}（${count(weakest.timesLowest)} 次）` }] : [],
     chart: points.length ? {
       kind: 'bandLine',

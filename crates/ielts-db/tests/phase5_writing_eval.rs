@@ -624,7 +624,7 @@ fn cancel_keeps_draft_inputs() {
 }
 
 #[test]
-fn retry_creates_lineage() {
+fn retry_points_to_original_evaluation() {
     let (_dir, conn) = open_db();
     let essay = "Retry lineage should preserve history. ".repeat(40);
     save_writing_draft(&conn, &draft_cmd("a5", &essay, "d5")).unwrap();
@@ -652,14 +652,24 @@ fn retry_creates_lineage() {
     )
     .unwrap();
     assert_ne!(first.session.evaluation_id, second.session.evaluation_id);
-    let n: i64 = conn
+    let retry_of: String = conn
         .query_row(
-            "SELECT COUNT(*) FROM evaluation_lineage WHERE evaluation_id = ?1",
-            rusqlite::params![second.session.evaluation_id],
-            |r| r.get(0),
+            "SELECT retry_of FROM writing_evaluations WHERE id = ?1",
+            [&second.session.evaluation_id],
+            |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(n, 1);
+    assert_eq!(retry_of, first.session.evaluation_id);
+    assert_eq!(second.session.retry_of.as_deref(), Some(retry_of.as_str()));
+    assert!(!list_events(&conn, &first.session.evaluation_id, 0).unwrap().is_empty());
+    assert!(!list_events(&conn, &second.session.evaluation_id, 0).unwrap().is_empty());
+
+    assert_eq!(
+        ielts_db::delete_history_attempts(&conn, &[second.session.attempt_id]).unwrap(),
+        1
+    );
+    assert!(list_events(&conn, &first.session.evaluation_id, 0).unwrap().is_empty());
+    assert!(list_events(&conn, &second.session.evaluation_id, 0).unwrap().is_empty());
 }
 
 #[test]
@@ -689,11 +699,24 @@ fn invalid_retry_of_leaves_database_unchanged_and_backup_exportable() {
         "test-model",
     )
     .unwrap();
+    let fk_error = conn
+        .execute(
+            "UPDATE writing_evaluations SET retry_of = 'missing-evaluation' WHERE id = ?1",
+            [&other.evaluation_id],
+        )
+        .unwrap_err();
+    assert!(matches!(
+        fk_error,
+        rusqlite::Error::SqliteFailure(error, _)
+            if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
+    ));
     let before = ielts_db::create_backup_package(&conn, "retry-test").unwrap();
 
     for (key, retry_of) in [
         ("missing-parent", "missing-evaluation"),
         ("foreign-parent", other.evaluation_id.as_str()),
+        ("other-evaluation", other.evaluation_id.as_str()),
+        ("other-evaluation", "missing-evaluation"),
     ] {
         let result = prepare_evaluation(
             &conn,
@@ -713,7 +736,7 @@ fn invalid_retry_of_leaves_database_unchanged_and_backup_exportable() {
 }
 
 #[test]
-fn recover_marks_running_sessions_interrupted() {
+fn recover_marks_running_evaluations_interrupted() {
     let (_dir, conn) = open_db();
     let essay = "Crash recovery test content. ".repeat(30);
     save_writing_draft(&conn, &draft_cmd("a6", &essay, "d6")).unwrap();
@@ -731,18 +754,11 @@ fn recover_marks_running_sessions_interrupted() {
         [],
     )
     .unwrap();
-    conn.execute(
-        "INSERT INTO evaluation_sessions (
-            id, attempt_id, evaluation_id, status, stage, revision, sequence, cancel_requested, started_at, updated_at
-         ) VALUES ('s-run', 'a6', 'e-run', 'running', 'scoring', 1, 1, 0, '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z')",
-        [],
-    )
-    .unwrap();
     let n = recover_interrupted_sessions(&conn).unwrap();
     assert!(n >= 1);
     let status: String = conn
         .query_row(
-            "SELECT status FROM evaluation_sessions WHERE id = 's-run'",
+            "SELECT status FROM writing_evaluations WHERE id = 'e-run'",
             [],
             |r| r.get(0),
         )
@@ -770,14 +786,7 @@ fn recovery_reconciles_result_event_and_attempt_projection() {
     )
     .unwrap();
 
-    // Simulate a process death after the durable session moved to scoring but
-    // before its JSON snapshot was updated for that stage.
-    conn.execute(
-        "UPDATE evaluation_sessions SET status = 'running', stage = 'scoring', revision = 4
-         WHERE id = ?1",
-        rusqlite::params![prepared.session_id],
-    )
-    .unwrap();
+    // Simulate an interrupted scoring stage with an older JSON snapshot.
     conn.execute(
         "UPDATE writing_evaluations SET status = 'running', stage = 'scoring'
          WHERE id = ?1",
@@ -986,8 +995,8 @@ fn crash_during_unlocked_provider_call_recovers_without_losing_input() {
     assert_eq!(recover_interrupted_sessions(&conn).unwrap(), 1);
     let status: String = conn
         .query_row(
-            "SELECT status FROM evaluation_sessions WHERE id = ?1",
-            rusqlite::params![prepared.session_id],
+            "SELECT status FROM writing_evaluations WHERE id = ?1",
+            rusqlite::params![prepared.evaluation_id],
             |row| row.get(0),
         )
         .unwrap();
@@ -1021,7 +1030,6 @@ fn prepare_returns_a_durable_handle_before_provider_io() {
     .unwrap();
 
     assert_eq!(prepared.handle.attempt_id, "a-handle");
-    assert_eq!(prepared.handle.session_id, prepared.session_id);
     assert_eq!(prepared.handle.evaluation_id, prepared.evaluation_id);
     assert_eq!(prepared.handle.sequence, 1);
     let snapshot = load_evaluation_for_attempt(&conn, "a-handle")
@@ -1073,6 +1081,8 @@ fn cancel_is_immediately_persisted_and_idempotent_start_cannot_overwrite_it() {
     .unwrap();
     assert_eq!(late_result.evaluation.status, EvaluationStatus::Interrupted);
     assert!(late_result.evaluation.score.is_none());
+    assert_eq!(late_result.session.sequence, result.session.sequence);
+    assert_eq!(late_result.events.len(), result.events.len());
     assert_eq!(
         get_writing_draft(&conn, "a-cancel-now")
             .unwrap()
@@ -1080,6 +1090,40 @@ fn cancel_is_immediately_persisted_and_idempotent_start_cannot_overwrite_it() {
             .content_text,
         essay
     );
+}
+
+#[test]
+fn a_second_finish_keeps_the_committed_result_and_events() {
+    let (_dir, conn) = open_db();
+    let essay = "The first committed result is final. ".repeat(40);
+    save_writing_draft(&conn, &draft_cmd("terminal", &essay, "draft-terminal")).unwrap();
+    let prepared = prepare_evaluation(
+        &conn,
+        &StartEvaluationCommand {
+            attempt_id: "terminal".into(),
+            idempotency_key: "finish-terminal".into(),
+            task_type: Some("task2".into()),
+            retry_of: None,
+        },
+        "deterministic",
+        "test-model",
+    )
+    .unwrap();
+    let score = DeterministicProvider.score(&essay, None, None).unwrap();
+    let feedback = DeterministicProvider.review(&essay, &score).unwrap();
+    let completed = ielts_db::finish_evaluation(
+        &conn, &prepared, Ok(score.clone()), None, Some(feedback), None,
+    )
+    .unwrap();
+    let repeated =
+        ielts_db::finish_evaluation(&conn, &prepared, Ok(score), None, None, None).unwrap();
+
+    assert_eq!(completed.evaluation.status, EvaluationStatus::Completed);
+    assert_eq!(repeated.evaluation.status, EvaluationStatus::Completed);
+    assert_eq!(repeated.session.completed_at, completed.session.completed_at);
+    assert_eq!(repeated.session.sequence, completed.session.sequence);
+    assert!(repeated.evaluation.feedback.is_some());
+    assert!(!request_cancel(&conn, &prepared.evaluation_id).unwrap());
 }
 
 #[test]
@@ -1099,6 +1143,9 @@ fn events_have_monotonic_sequence() {
     )
     .unwrap();
     let events = list_events(&conn, &result.session.evaluation_id, 0).unwrap();
+    assert!(!ielts_db::evaluation_cancel_requested(&conn, &result.session.evaluation_id).unwrap());
+    assert_eq!(result.session.sequence, events.last().unwrap().sequence);
+    assert_eq!(result.session.revision, events.iter().map(|event| event.revision).max().unwrap());
     let mut last = 0u32;
     for e in &events {
         assert!(e.sequence > last);

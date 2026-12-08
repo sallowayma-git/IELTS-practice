@@ -112,24 +112,6 @@ CREATE TABLE attempt_idempotency (
   FOREIGN KEY (attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
 );
 
-CREATE TABLE evaluation_sessions (
-  id TEXT PRIMARY KEY NOT NULL,
-  attempt_id TEXT NOT NULL,
-  evaluation_id TEXT NOT NULL,
-  status TEXT NOT NULL,
-  stage TEXT NOT NULL,
-  revision INTEGER NOT NULL DEFAULT 1,
-  sequence INTEGER NOT NULL DEFAULT 0,
-  retry_of TEXT,
-  cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1)),
-  provider_id TEXT,
-  model TEXT,
-  started_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  completed_at TEXT,
-  FOREIGN KEY (attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
-);
-
 CREATE TABLE evaluation_events (
   evaluation_id TEXT NOT NULL,
   sequence INTEGER NOT NULL,
@@ -138,15 +120,8 @@ CREATE TABLE evaluation_events (
   stage TEXT,
   payload_json TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  PRIMARY KEY (evaluation_id, sequence)
-);
-
-CREATE TABLE evaluation_lineage (
-  evaluation_id TEXT PRIMARY KEY NOT NULL,
-  attempt_id TEXT NOT NULL,
-  retry_of TEXT,
-  root_evaluation_id TEXT,
-  created_at TEXT NOT NULL
+  PRIMARY KEY (evaluation_id, sequence),
+  FOREIGN KEY (evaluation_id) REFERENCES writing_evaluations(id) ON DELETE CASCADE
 );
 
 CREATE TABLE "writing_evaluations" (
@@ -154,6 +129,7 @@ CREATE TABLE "writing_evaluations" (
   attempt_id TEXT NOT NULL,
   status TEXT NOT NULL,
   stage TEXT NOT NULL,
+  retry_of TEXT REFERENCES writing_evaluations(id) ON DELETE SET NULL,
   provider_id TEXT,
   model TEXT,
   rubric_version TEXT NOT NULL,
@@ -1128,8 +1104,6 @@ CREATE TABLE learning_ledger_epoch (
 CREATE INDEX idx_annotations_asset ON attempt_annotations(asset_id);
 CREATE INDEX idx_coach_messages_thread_created
   ON coach_messages(thread_id, created_at);
-CREATE INDEX idx_eval_sessions_attempt
-  ON evaluation_sessions(attempt_id, updated_at DESC);
 CREATE INDEX idx_writing_evaluations_attempt_updated
   ON writing_evaluations(attempt_id, updated_at DESC);
 CREATE INDEX idx_endless_sessions_status

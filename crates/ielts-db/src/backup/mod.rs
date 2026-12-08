@@ -21,7 +21,7 @@ use crate::sqlite::{DbError, DbResult};
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
 /// package of any other format, or of another database schema, is rejected.
-pub const BACKUP_SCHEMA_VERSION: u32 = 24;
+pub const BACKUP_SCHEMA_VERSION: u32 = 25;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not
@@ -60,9 +60,7 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "writing_evaluations",
     "writing_drafts",
     "attempt_idempotency",
-    "evaluation_sessions",
     "evaluation_events",
-    "evaluation_lineage",
     "reading_suite_items",
     "remote_reading_suites",
     "remote_reading_suite_snapshots",
@@ -754,25 +752,12 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
         "writing_evaluations",
         "writing_drafts",
         "attempt_idempotency",
-        "evaluation_sessions",
-        "evaluation_lineage",
     ] {
         require_refs(tables[table], "attempt_id", &attempts)?;
     }
     require_optional_refs(tables["attempt_idempotency"], "evaluation_id", &evaluations)?;
-    require_refs(tables["evaluation_sessions"], "evaluation_id", &evaluations)?;
-    for table in [
-        "evaluation_events",
-        "evaluation_lineage",
-    ] {
-        require_refs(tables[table], "evaluation_id", &evaluations)?;
-    }
-    require_optional_refs(tables["evaluation_lineage"], "retry_of", &evaluations)?;
-    require_optional_refs(
-        tables["evaluation_lineage"],
-        "root_evaluation_id",
-        &evaluations,
-    )?;
+    require_refs(tables["evaluation_events"], "evaluation_id", &evaluations)?;
+    require_optional_refs(tables["writing_evaluations"], "retry_of", &evaluations)?;
     require_refs(tables["reading_suite_items"], "suite_id", &suites)?;
     require_refs(tables["reading_suite_items"], "asset_id", &assets)?;
     require_optional_refs(tables["reading_suite_items"], "attempt_id", &attempts)?;

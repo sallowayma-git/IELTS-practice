@@ -87,6 +87,14 @@ fn seed_complete_user_state(conn: &Connection) {
           '2026-01-02T00:40:00Z', '2026-01-02T00:41:00Z', '2026-01-02T00:41:00Z'
         );
 
+        INSERT INTO writing_evaluations (
+          id, attempt_id, status, stage, rubric_version, prompt_version, retry_of,
+          started_at, completed_at, updated_at
+        ) VALUES (
+          'eval-0-retry', 'w1', 'completed', 'finalizing', 'rubric-4', 'prompt-2', 'eval-1',
+          '2026-01-02T00:42:00Z', '2026-01-02T00:43:00Z', '2026-01-02T00:43:00Z'
+        );
+
         INSERT INTO writing_drafts (
           attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
         ) VALUES ('w1', 'Essay body', 'Discuss both views', 2, 'draft-key-1', '2026-01-02T00:39:00Z');
@@ -97,21 +105,9 @@ fn seed_complete_user_state(conn: &Connection) {
           'writing.submit', 'submit-key-1', 'w1', 'eval-1', '{"evaluationId":"eval-1"}', '2026-01-02T00:40:00Z'
         );
 
-        INSERT INTO evaluation_sessions (
-          id, attempt_id, evaluation_id, status, stage, revision, sequence, retry_of,
-          cancel_requested, provider_id, model, started_at, updated_at, completed_at
-        ) VALUES (
-          'session-1', 'w1', 'eval-1', 'completed', 'done', 1, 2, NULL, 0,
-          'openai', 'gpt-test', '2026-01-02T00:40:00Z', '2026-01-02T00:41:00Z', '2026-01-02T00:41:00Z'
-        );
-
         INSERT INTO evaluation_events (
           evaluation_id, sequence, revision, event_type, stage, payload_json, created_at
         ) VALUES ('eval-1', 1, 1, 'progress', 'scored', '{"percent":80}', '2026-01-02T00:40:30Z');
-
-        INSERT INTO evaluation_lineage (
-          evaluation_id, attempt_id, retry_of, root_evaluation_id, created_at
-        ) VALUES ('eval-1', 'w1', NULL, 'eval-1', '2026-01-02T00:40:00Z');
 
         INSERT INTO reading_suite_items (
           suite_id, item_index, asset_id, attempt_id, status, title, category, submitted_at, score_json

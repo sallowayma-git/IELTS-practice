@@ -77,7 +77,6 @@ mod tests {
         WritingFact {
             obs_id: format!("obs-{id}"),
             attempt_id: id.into(),
-            session_id: None,
             task_type: "task2".into(),
             band: 6.0,
             criteria: Vec::new(),
