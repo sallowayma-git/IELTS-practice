@@ -200,6 +200,7 @@
                 v-for="kind in questionKindTags(asset)"
                 :key="kind.key"
                 class="reading-card__kind"
+                :data-kind="kind.key"
               >{{ kind.label }}</span>
             </div>
           </div>
@@ -467,18 +468,26 @@ function handleBrowseRememberPositionChange(event) {
 .reading-card__match-label { color: var(--anth-ink-muted); font-size: var(--anth-text-tag-size); }
 .reading-card mark { background: #ffe08a; color: #3b2605; border-radius: 2px; }
 
+/* Question-kind tags: a faint tint per family (choice / judgement /
+   completion / matching) — enough to tell apart, never louder than text. */
 .reading-card__kind {
+  --kind-tint: var(--anth-ink);
   display: inline-flex;
   align-items: center;
   height: 20px;
   padding: 0 var(--anth-space-2);
-  border: 1px solid var(--anth-rule-strong);
-  border-radius: var(--anth-radius-xs);
-  color: var(--anth-ink-muted);
+  border-radius: var(--radius-pill, 999px);
+  background: color-mix(in srgb, var(--kind-tint) 10%, transparent);
+  color: var(--anth-ink-soft);
   font-size: var(--anth-text-tag-size);
   line-height: 1;
   white-space: nowrap;
 }
+
+.reading-card__kind:is([data-kind="single_choice"], [data-kind="multi_choice"]) { --kind-tint: var(--accent-cobalt); }
+.reading-card__kind[data-kind="judgement"] { --kind-tint: var(--accent-grass); }
+.reading-card__kind[data-kind="completion"] { --kind-tint: var(--accent-mustard); }
+.reading-card__kind:is([data-kind="heading_match"], [data-kind="paragraph_match"], [data-kind="matching"]) { --kind-tint: var(--accent-vermilion); }
 
 .reading-card__footer {
   display: flex;

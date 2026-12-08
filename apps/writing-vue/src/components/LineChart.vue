@@ -32,7 +32,7 @@
         </text>
       </g>
 
-      <!-- Area under the line (kept for geometry; drawn without fill) -->
+      <!-- Tinted area under the line -->
       <path v-if="pathD" :d="areaD" class="chart-area" />
 
       <!-- Line -->
@@ -47,7 +47,7 @@
           :cy="point.y"
           r="3"
           class="data-point"
-          :class="{ 'is-active': hoverIndex === index }"
+          :class="{ 'is-active': hoverIndex === index, 'is-latest': index === points.length - 1 }"
           @mouseenter="hoverIndex = index"
         >
           <title>{{ visibleHistoryData[index].date }} {{ visibleHistoryData[index].practiceLabel || '' }}: {{ formatPointValue(visibleHistoryData[index].score) }}</title>
@@ -222,7 +222,8 @@ const areaD = computed(() => {
 </script>
 
 <style scoped>
-/* Thin ink line on paper; hairline grid; no area wash. */
+/* Bold ink line over a flat tint of the activity colour (--chart-tone,
+   set by the host card); dashed grid; the latest point is the big dot. */
 .line-chart-container {
   position: relative;
   width: 100%;
@@ -241,14 +242,16 @@ const areaD = computed(() => {
 }
 
 .chart-grid .grid-line {
-  stroke: var(--anth-rule);
+  stroke: var(--anth-rule-strong);
   stroke-width: 1;
+  stroke-dasharray: 3 5;
   vector-effect: non-scaling-stroke;
 }
 
 .y-labels .axis-label {
-  fill: var(--anth-ink-faint);
+  fill: var(--anth-ink-soft);
   font-size: 11px;
+  font-weight: 600;
   font-variant-numeric: lining-nums tabular-nums;
   text-anchor: end;
   dominant-baseline: middle;
@@ -257,30 +260,38 @@ const areaD = computed(() => {
 .chart-line {
   fill: none;
   stroke: var(--anth-ink);
-  stroke-width: 1.5;
+  stroke-width: 2.5;
   stroke-linejoin: round;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
 .chart-area {
-  fill: none;
+  fill: var(--chart-tone, var(--anth-ink));
+  fill-opacity: 0.16;
   stroke: none;
 }
 
 .data-points .data-point {
-  fill: var(--anth-canvas);
+  r: 4px;
+  fill: var(--bg-surface-raised);
   stroke: var(--anth-ink);
-  stroke-width: 1.5;
+  stroke-width: 2;
   vector-effect: non-scaling-stroke;
+  transition: r var(--anth-duration-fast) var(--anth-ease);
+}
+
+.data-points .data-point.is-latest {
+  r: 6.5px;
+  fill: var(--chart-tone, var(--anth-accent));
 }
 
 .data-points .data-point:hover,
 .data-points .data-point.is-active {
-  fill: var(--anth-accent);
-  stroke: var(--anth-accent);
+  r: 6.5px;
+  fill: var(--chart-tone, var(--anth-accent));
 }
 
-/* Invisible aiming halo over each point; keeps the visible r=3 dot. */
 .data-points .data-point-hit {
   fill: transparent;
   stroke: none;
@@ -293,24 +304,25 @@ const areaD = computed(() => {
   display: flex;
   gap: 6px;
   align-items: baseline;
-  padding: 5px 10px;
-  border: 1px solid var(--anth-ink);
-  border-radius: var(--anth-radius-xs, 3px);
-  background: var(--bg-surface);
+  padding: 6px 12px;
+  border: var(--border-width-thin, 1.5px) solid var(--anth-ink);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--anth-ink);
   box-shadow: var(--shadow-sm);
   pointer-events: none;
   white-space: nowrap;
 }
 
 .chart-tip__date {
-  color: var(--anth-ink-muted);
+  color: var(--anth-ink-inverse);
+  opacity: 0.7;
   font-size: var(--anth-text-xs, 11px);
 }
 
 .chart-tip__value {
-  color: var(--anth-ink);
+  color: var(--anth-ink-inverse);
   font-size: var(--anth-text-sm, 13px);
-  font-weight: var(--anth-weight-medium);
+  font-weight: 800;
   font-variant-numeric: lining-nums tabular-nums;
 }
 

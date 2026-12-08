@@ -46,7 +46,7 @@
   color: var(--anth-ink);
   font-family: var(--anth-font-serif);
   font-size: var(--anth-text-h1-size);
-  font-weight: var(--anth-weight-semibold);
+  font-weight: var(--anth-weight-display, var(--anth-weight-bold));
   line-height: var(--anth-text-h1-line);
   letter-spacing: var(--anth-tracking-h1);
 }

@@ -17,10 +17,10 @@
     </div>
 
     <div class="dash-row">
-      <section class="card dash-trend" aria-labelledby="dash-trend-title" data-dashboard-trend>
+      <section class="card dash-trend" aria-labelledby="dash-trend-title" data-dashboard-trend :data-trend-activity="activeSeries?.key">
         <div class="panel-header">
           <h3 id="dash-trend-title">成绩走势</h3>
-          <div v-if="series.length > 1" class="segmented toggle-group" role="group" aria-label="走势类型">
+          <div v-if="series.length > 1" class="segmented segmented--dark toggle-group" role="group" aria-label="走势类型">
             <button
               v-for="item in series"
               :key="item.key"
@@ -225,52 +225,81 @@ function randomWriting(type) {
   gap: var(--anth-space-4);
 }
 
+/* KPI tiles: the one place on the shell with colour fills and doodles. */
 .kpi {
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--anth-space-1);
-  padding: var(--anth-space-4) var(--anth-space-5);
+  min-height: 148px;
+  padding: 18px 22px;
+  overflow: hidden;
+  border-width: var(--border-width-thick);
+  isolation: isolate;
 }
 
-.kpi[data-kpi="week"] { --kpi-accent: var(--accent-mustard); }
-.kpi[data-kpi="reading"] { --kpi-accent: var(--accent-sky); }
-.kpi[data-kpi="writing"] { --kpi-accent: var(--accent-pink); }
-.kpi[data-kpi="streak"] { --kpi-accent: var(--accent-olive); }
+.kpi[data-kpi="week"] { background: var(--ink-primary); color: var(--bg-surface); }
+.kpi[data-kpi="reading"] { background: var(--accent-cobalt); color: #FFF; }
+.kpi[data-kpi="writing"] { background: var(--accent-vermilion); color: #FFF; }
+.kpi[data-kpi="streak"] { background: var(--accent-mustard); color: var(--ink-primary); }
 
-.kpi :is(.stat-label, .kpi-sub) {
-  color: var(--ink-secondary);
+.kpi :is(.stat-label, .kpi-sub, .stat-delta) {
+  margin: 0;
+  color: inherit;
+  opacity: 0.85;
 }
 
 .kpi .stat-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
 }
 
-.kpi .stat-label::before {
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border: 1px solid var(--border-ink);
-  border-radius: 50%;
-  background: var(--kpi-accent);
-  content: "";
+.kpi .stat-value {
+  margin: 6px 0 2px;
+  color: inherit;
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
-.kpi-sub,
-.kpi .stat-delta {
-  margin: 0;
-}
+.kpi[data-kpi="week"] .stat-value { color: var(--accent-mustard); }
 
 .kpi-sub {
   font-size: var(--anth-text-small-size);
   line-height: var(--anth-text-small-line);
 }
 
-/* "写作 Band" is a label, not a shouted caption. */
-.kpi[data-kpi="writing"] .stat-label {
-  letter-spacing: normal;
-  text-transform: none;
+.kpi::after {
+  position: absolute;
+  z-index: -1;
+  right: -18px;
+  bottom: -22px;
+  width: 112px;
+  height: 112px;
+  background-repeat: no-repeat;
+  background-size: contain;
+  content: "";
+}
+
+.kpi[data-kpi="week"]::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 4l9 27 27-10-14 25 24 14-28 4 4 28-22-18-22 18 4-28-28-4 24-14L14 21l27 10z' fill='%23F2B634' fill-opacity='.9'/%3E%3C/svg%3E");
+  transform: rotate(-12deg);
+}
+
+.kpi[data-kpi="reading"]::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='26' fill='%23fff' fill-opacity='.22'/%3E%3Cellipse cx='50' cy='50' rx='46' ry='14' fill='none' stroke='%23fff' stroke-opacity='.5' stroke-width='5' transform='rotate(-20 50 50)'/%3E%3C/svg%3E");
+}
+
+.kpi[data-kpi="writing"]::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M8 70c10-30 22-30 28 0s18 30 26 0 20-34 30-6' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.kpi[data-kpi="streak"]::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23E5533A' fill-opacity='.85'%3E%3Ccircle cx='50' cy='24' r='18'/%3E%3Ccircle cx='76' cy='50' r='18'/%3E%3Ccircle cx='50' cy='76' r='18'/%3E%3Ccircle cx='24' cy='50' r='18'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='13' fill='%231F1D1A'/%3E%3C/svg%3E");
+  transform: rotate(12deg);
 }
 
 .dash-row {
@@ -285,6 +314,11 @@ function randomWriting(type) {
   min-width: 0;
 }
 
+.dash .panel-header h3 {
+  font-size: 20px;
+  font-weight: 800;
+}
+
 .dash-empty {
   display: grid;
   justify-items: start;
@@ -295,16 +329,10 @@ function randomWriting(type) {
   font-size: var(--anth-text-small-size);
 }
 
-.dash-error {
-  display: flex;
-  align-items: center;
-  gap: var(--anth-space-2);
-  color: var(--anth-ink-muted);
-  font-size: var(--anth-text-small-size);
-}
-
-/* Recent attempts: rows sit on the card surface, hairline between rows. */
+/* Recent attempts: activity badge, title, big score. */
 .dash-recent > .list {
+  display: grid;
+  gap: 2px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -313,11 +341,12 @@ function randomWriting(type) {
 }
 
 .dash-recent .dash-record {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   width: 100%;
-  padding: var(--anth-space-3) 0;
+  min-height: 64px;
+  padding: 10px 12px;
   border: 0;
-  border-bottom: 1px solid var(--anth-rule);
-  border-radius: 0;
+  border-radius: 14px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -325,17 +354,22 @@ function randomWriting(type) {
   cursor: pointer;
 }
 
-.dash-recent .dash-record:last-child {
-  border-bottom: 0;
+.dash-recent .dash-record + .dash-record::after {
+  position: absolute;
+  top: -1px;
+  right: 12px;
+  left: 12px;
+  border-top: 1px dashed var(--anth-rule-strong);
+  content: "";
 }
 
-.dash-recent .dash-record:hover {
-  background: transparent;
+.dash-recent .dash-record:not(:disabled):hover {
+  background: var(--bg-surface-raised);
 }
 
-.dash-recent .dash-record:not(:disabled):hover .list-row-title {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.dash-recent .dash-record:not(:disabled):hover + .dash-record::after,
+.dash-recent .dash-record:not(:disabled):hover::after {
+  border-color: transparent;
 }
 
 .dash-recent .dash-record:disabled {
@@ -347,11 +381,22 @@ function randomWriting(type) {
   box-shadow: var(--anth-focus-ring);
 }
 
+.dash-recent .list-row-title {
+  font-weight: 700;
+}
+
 .dash-record__score {
   display: grid;
   justify-items: end;
   gap: 2px;
   font-variant-numeric: tabular-nums;
+}
+
+.dash-record__score .t-num {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .dash-record__time {
@@ -360,18 +405,19 @@ function randomWriting(type) {
 }
 
 .dash-tag {
-  padding: 2px 8px;
-  border: 1px solid var(--anth-rule);
-  border-radius: var(--anth-radius-xs);
-  color: var(--anth-ink-muted);
+  justify-self: start;
+  padding: 4px 10px;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background: var(--accent-cobalt);
+  color: #FFF;
   font-size: var(--anth-text-caption-size);
+  font-weight: 700;
   white-space: nowrap;
 }
 
-.dash-tag[data-activity="writing"] {
-  border-color: var(--anth-accent);
-  color: var(--anth-accent);
-}
+.dash-tag[data-activity="writing"] { background: var(--accent-vermilion); }
+.dash-tag[data-activity="listening"] { background: var(--accent-grass); }
 
 @media (max-width: 900px) {
   .dash-kpis {
