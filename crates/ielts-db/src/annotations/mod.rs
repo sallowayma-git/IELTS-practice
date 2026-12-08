@@ -3,7 +3,6 @@
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 use uuid::Uuid;
 
 
@@ -326,11 +325,6 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AnnotationRecord> {
         updated_at: row.get(9)?,
         mismatch: None,
     })
-}
-
-#[allow(dead_code)]
-fn _value_link() -> Value {
-    json!({})
 }
 
 #[cfg(test)]

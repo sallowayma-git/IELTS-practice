@@ -316,8 +316,6 @@ CREATE TABLE learning_projection_runs (
   projector_key TEXT NOT NULL,
   projector_version INTEGER NOT NULL,
   status TEXT NOT NULL,
-  input_count INTEGER NOT NULL DEFAULT 0,
-  output_count INTEGER NOT NULL DEFAULT 0,
   input_hash TEXT NOT NULL,
   output_hash TEXT,
   started_at TEXT NOT NULL,
@@ -1132,8 +1130,6 @@ CREATE INDEX idx_coach_messages_thread_created
   ON coach_messages(thread_id, created_at);
 CREATE INDEX idx_eval_sessions_attempt
   ON evaluation_sessions(attempt_id, updated_at DESC);
-CREATE INDEX idx_eval_events_eval_seq
-  ON evaluation_events(evaluation_id, sequence);
 CREATE INDEX idx_writing_evaluations_attempt_updated
   ON writing_evaluations(attempt_id, updated_at DESC);
 CREATE INDEX idx_endless_sessions_status
@@ -1157,8 +1153,6 @@ CREATE INDEX idx_reading_timer_states_updated
   ON reading_timer_states(updated_at DESC);
 CREATE INDEX idx_agent_runs_status_updated
   ON agent_runs(status, updated_at DESC);
-CREATE INDEX idx_agent_tool_calls_run_sequence
-  ON agent_tool_calls(run_id, sequence);
 CREATE INDEX idx_agent_tool_calls_run_call_id
   ON agent_tool_calls(run_id, call_id);
 CREATE INDEX idx_learner_observations_scope
@@ -1227,10 +1221,6 @@ CREATE INDEX idx_background_jobs_lease
 CREATE UNIQUE INDEX ux_background_jobs_dedupe_queued
   ON background_jobs(job_kind, user_id, dedupe_key)
   WHERE status = 'queued' AND dedupe_key IS NOT NULL;
-CREATE INDEX idx_daily_journals_user_date
-  ON daily_journals(user_id, journal_date, version DESC);
-CREATE INDEX idx_daily_journals_status
-  ON daily_journals(user_id, journal_date, status);
 CREATE INDEX idx_dream_runs_journal
   ON dream_runs(journal_id);
 CREATE INDEX idx_dream_runs_status
@@ -1245,8 +1235,6 @@ CREATE INDEX idx_memory_feedback_user
   ON memory_feedback(user_id, created_at);
 CREATE INDEX idx_agent_threads_user_status
   ON agent_threads(user_id, status, last_message_at DESC);
-CREATE INDEX idx_agent_messages_thread_sequence
-  ON agent_messages(thread_id, sequence);
 CREATE INDEX idx_agent_checkpoints_thread_created
   ON agent_checkpoints(thread_id, created_at DESC);
 CREATE INDEX idx_study_plans_user_created

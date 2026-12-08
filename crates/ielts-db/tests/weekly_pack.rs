@@ -733,9 +733,9 @@ fn projection_runs_with_equal_timestamps_resolve_to_the_last_inserted_run() {
     // A stale run whose id sorts after every random `lpr-<uuid>` id, written first.
     conn.execute(
         "INSERT INTO learning_projection_runs
-         (id, projector_key, projector_version, status, input_count, output_count,
+         (id, projector_key, projector_version, status,
           input_hash, output_hash, started_at, finished_at)
-         VALUES ('lpr-zzzz', ?1, ?2, 'completed', 0, 0, 'stale', 'stale', ?3, ?3)",
+         VALUES ('lpr-zzzz', ?1, ?2, 'completed', 'stale', 'stale', ?3, ?3)",
         params![LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION, tie],
     )
     .unwrap();

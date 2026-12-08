@@ -101,8 +101,6 @@ pub fn insert_journal(
         "coachFeedbackCount": facts.coach_feedback_count,
         "coachReaskCount": facts.coach_reask_count,
         "timeSpentMs": facts.time_spent_ms,
-        "sourceHash": facts.source_hash,
-        "journalDate": facts.journal_date,
         "todayObservationIds": facts.today_observation_ids,
         "memoryEvents": facts.memory_events,
         "dailyReview": facts.daily_review,
@@ -254,7 +252,7 @@ pub fn list_journal_versions(
 
 fn map_journal(row: &rusqlite::Row<'_>) -> rusqlite::Result<DailyJournal> {
     let facts_json: String = row.get(5)?;
-    let facts: JournalFacts =
+    let mut facts: JournalFacts =
         serde_json::from_str(&facts_json).map_err(|error| {
             rusqlite::Error::FromSqlConversionFailure(
                 5,
@@ -262,6 +260,10 @@ fn map_journal(row: &rusqlite::Row<'_>) -> rusqlite::Result<DailyJournal> {
                 Box::new(error),
             )
         })?;
+    let journal_date: String = row.get(2)?;
+    let source_hash: String = row.get(6)?;
+    facts.journal_date.clone_from(&journal_date);
+    facts.source_hash.clone_from(&source_hash);
     let status_str: String = row.get(4)?;
     let status = DailyJournalStatus::parse(&status_str).ok_or_else(|| {
         rusqlite::Error::FromSqlConversionFailure(
@@ -276,11 +278,11 @@ fn map_journal(row: &rusqlite::Row<'_>) -> rusqlite::Result<DailyJournal> {
     Ok(DailyJournal {
         id: row.get(0)?,
         user_id: row.get(1)?,
-        journal_date: row.get(2)?,
+        journal_date,
         version: row.get::<_, i64>(3)? as u32,
         status,
         facts,
-        source_hash: row.get(6)?,
+        source_hash,
         rendered_markdown: row.get(7)?,
         superseded_by: row.get(8)?,
         created_at: row.get(9)?,

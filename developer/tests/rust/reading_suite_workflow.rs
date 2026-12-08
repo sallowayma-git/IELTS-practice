@@ -64,6 +64,45 @@ fn simulation_cross_passage_atomic_submit_history_and_archive() {
 }
 
 #[test]
+fn saving_progress_after_a_draft_does_not_delete_suite_items() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1", "p2", "p3"]);
+    let session = start(&conn, "simulation", "save-progress");
+    let session = save(&conn, &session, "p1", 10);
+    conn.execute_batch(
+        "CREATE TEMP TRIGGER reject_suite_item_delete BEFORE DELETE ON reading_suite_items
+         BEGIN SELECT RAISE(ABORT, 'progress must preserve suite items'); END;",
+    )
+    .unwrap();
+
+    let mut timer = session.timer.clone();
+    timer.paused_at_ms = Some(timer.anchor_ms + 12_000);
+    let position = json!({ "passage": 120, "questions": 45 });
+    let updated = ielts_db::save_suite_progress(
+        &conn,
+        &ielts_db::SuiteProgressCommand {
+            suite_id: session.session_id.clone(),
+            asset_id: "p1".into(),
+            timer_snapshot: timer,
+            next_index: Some(1),
+            position: position.clone(),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(updated.current_index, 1);
+    assert_eq!(updated.sequence, session.sequence);
+    let workflow = updated.workflow.as_ref().unwrap();
+    assert_eq!(workflow.elapsed_ms, 12_000);
+    assert_eq!(workflow.passages[0].duration_ms, 12_000);
+    assert_eq!(workflow.passages[0].position, position);
+    assert_eq!(
+        get_suite_session(&conn, &session.session_id).unwrap(),
+        updated
+    );
+}
+
+#[test]
 fn whole_submit_rolls_back_and_retains_every_draft() {
     let (dir, conn) = open_db(); seed_assets(&conn, &dir, &["p1","p2","p3"]);
     let session = start(&conn, "simulation", "rollback");

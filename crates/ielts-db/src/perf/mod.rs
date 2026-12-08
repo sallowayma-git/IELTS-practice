@@ -2,7 +2,7 @@
 
 use rusqlite::Connection;
 
-use crate::sqlite::{DbError, DbResult};
+use crate::sqlite::DbResult;
 
 /// Soft performance budgets (milliseconds). Enforced in diagnostics, not hard runtime aborts.
 #[derive(Debug, Clone, Copy)]
@@ -150,11 +150,6 @@ pub fn measure_history_list_ms(conn: &Connection) -> DbResult<u128> {
 
 pub fn budgets_ok(elapsed_ms: u64, budget_ms: u64) -> bool {
     elapsed_ms <= budget_ms
-}
-
-#[allow(dead_code)]
-fn _err_link() -> DbError {
-    DbError::Message("perf".into())
 }
 
 #[cfg(test)]

@@ -379,7 +379,7 @@ pub fn save_suite_progress(
         session.current_index = next;
     }
     session.updated_at = chrono::Utc::now().to_rfc3339();
-    persist_suite(&tx, &session)?;
+    persist_suite_row(&tx, &session)?;
     tx.commit()?;
     Ok(session)
 }

@@ -409,16 +409,14 @@ pub(crate) fn learning_observations_rebuild_in_transaction(
     let error_json = issue_json(&build);
     conn.execute(
         "INSERT INTO learning_projection_runs
-         (id, projector_key, projector_version, status, input_count, output_count,
+         (id, projector_key, projector_version, status,
           input_hash, output_hash, started_at, finished_at, error_json, ledger_epoch)
-         VALUES (?1, ?2, ?3, 'completed', ?4, ?5, ?6, ?7, ?8, ?9, ?10,
+         VALUES (?1, ?2, ?3, 'completed', ?4, ?5, ?6, ?7, ?8,
                  (SELECT epoch FROM learning_ledger_epoch WHERE singleton = 1))",
         params![
             run_id,
             LEARNING_OBSERVATION_PROJECTOR_KEY,
             LEARNING_OBSERVATION_PROJECTOR_VERSION,
-            events.len() as i64,
-            build.records.len() as i64,
             input_hash,
             output_hash,
             started_at,
@@ -1566,9 +1564,9 @@ fn record_failed_projection_run(
         .unwrap_or_else(|_| "unavailable".into());
     conn.execute(
         "INSERT INTO learning_projection_runs
-         (id, projector_key, projector_version, status, input_count, output_count,
+         (id, projector_key, projector_version, status,
           input_hash, output_hash, started_at, finished_at, error_json)
-         VALUES (?1, ?2, ?3, 'failed', 0, 0, ?4, NULL, ?5, ?6, ?7)",
+         VALUES (?1, ?2, ?3, 'failed', ?4, NULL, ?5, ?6, ?7)",
         params![
             run_id,
             LEARNING_OBSERVATION_PROJECTOR_KEY,

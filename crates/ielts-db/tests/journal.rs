@@ -289,6 +289,37 @@ fn source_hash_changes_when_input_changes() {
 }
 
 #[test]
+fn journal_identity_comes_from_columns_and_round_trips_in_the_dto() {
+    let (_dir, conn) = open_db();
+    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
+    let journal = insert_journal(&conn, "local", &facts, None).unwrap();
+    let identity_keys: (Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT json_type(facts_json, '$.journalDate'), json_type(facts_json, '$.sourceHash')
+             FROM daily_journals WHERE id = ?1",
+            [&journal.id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(identity_keys, (None, None));
+
+    let latest = load_latest_journal(&conn, "local", DAY).unwrap().unwrap();
+    let dto = serde_json::to_value(&latest).unwrap();
+    assert_eq!(dto["facts"]["journalDate"], dto["journalDate"]);
+    assert_eq!(dto["facts"]["sourceHash"], dto["sourceHash"]);
+    assert_eq!(latest, journal);
+
+    conn.execute(
+        "UPDATE daily_journals
+         SET facts_json = json_set(facts_json, '$.journalDate', '2026-01-01', '$.sourceHash', 'stale')
+         WHERE id = ?1",
+        [&journal.id],
+    )
+    .unwrap();
+    assert_eq!(ielts_db::list_journal_versions(&conn, "local", DAY).unwrap(), vec![journal]);
+}
+
+#[test]
 fn same_day_rerun_creates_new_version_and_supersedes() {
     let (_dir, conn) = open_db();
     let facts = build_daily_facts(&conn, "local", DAY).unwrap();

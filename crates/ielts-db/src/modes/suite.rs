@@ -11,7 +11,7 @@ use uuid::Uuid;
 use ielts_domain::domain::{AttemptMode, SuiteFlowMode, SuiteStatus};
 use ielts_domain::dto::AttemptRecord;
 
-use crate::modes::timer::{TimerMode, TimerState};
+use crate::modes::timer::TimerState;
 use crate::reading::assets::{list_assets, AssetIndexEntry};
 use crate::reading::attempt::{
     save_reading_draft_in_scope, submit_reading_attempt_in_scope, ReadingDraftCommand,
@@ -975,7 +975,7 @@ pub fn cancel_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteS
     Ok(session)
 }
 
-pub(crate) fn persist_suite(conn: &Connection, session: &ReadingSuiteSession) -> DbResult<()> {
+pub(crate) fn persist_suite_row(conn: &Connection, session: &ReadingSuiteSession) -> DbResult<()> {
     let timer_json =
         serde_json::to_string(&session.timer).map_err(|e| DbError::Message(e.to_string()))?;
     let agg_json =
@@ -1016,6 +1016,11 @@ pub(crate) fn persist_suite(conn: &Connection, session: &ReadingSuiteSession) ->
         ],
     )?;
 
+    Ok(())
+}
+
+pub(crate) fn persist_suite(conn: &Connection, session: &ReadingSuiteSession) -> DbResult<()> {
+    persist_suite_row(conn, session)?;
     conn.execute(
         "DELETE FROM reading_suite_items WHERE suite_id = ?1",
         params![session.session_id],
@@ -1247,10 +1252,4 @@ fn load_idempotent_submit(
     } else {
         Ok(None)
     }
-}
-
-// silence unused import warning if TimerMode only used in tests elsewhere
-#[allow(dead_code)]
-fn _timer_mode_link() -> TimerMode {
-    TimerMode::Elapsed
 }

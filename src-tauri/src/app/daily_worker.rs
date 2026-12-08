@@ -80,15 +80,12 @@ pub(crate) fn journal_binding(
     journal_id: &str,
     job_id: &str,
     worker: &str,
-) -> DbResult<serde_json::Value> {
+) -> DbResult<()> {
     db.with_conn(|conn| {
         let journal = ielts_db::load_latest_journal(conn, "local", day)?
             .filter(|j| j.id == journal_id).ok_or_else(|| DbError::Validation("daily journal changed before binding".into()))?;
         let binding = serde_json::json!({"day":day,"userId":"local","journalId":journal.id,"sourceHash":journal.source_hash,"jobId":job_id,"workerId":worker});
-        background_jobs::bind_job_business(conn,job_id,worker,&binding)?;
-        background_jobs::load_job(conn, job_id)?
-            .and_then(|job| job.checkpoint_json)
-            .ok_or_else(|| DbError::Validation("daily binding vanished".into()))
+        background_jobs::bind_job_business(conn, job_id, worker, &binding)
     })
 }
 
@@ -647,6 +644,14 @@ mod tests {
         let retry = db.with_conn(|conn| Ok(background_jobs::load_job(conn, &job.id)?.unwrap())).unwrap();
         let journal = run_daily_journal(&db, &retry, "worker-two").unwrap();
         assert_eq!(journal, ensure_journal(&db, "2026-10-01").unwrap());
+        db.with_conn(|conn| {
+            let completed = background_jobs::load_job(conn, &job.id)?.unwrap();
+            assert_eq!(completed.status, "completed");
+            let checkpoint = completed.checkpoint_json.unwrap();
+            assert_eq!(checkpoint["journalId"].as_str(), Some(journal.as_str()));
+            assert_eq!(checkpoint["workerId"].as_str(), Some("worker-two"));
+            Ok(())
+        }).unwrap();
         // A worker that does not own the lease cannot close the job.
         let stolen = claimed_daily_job(&db, "2026-10-02", "worker-one");
         assert!(run_daily_journal(&db, &stolen, "worker-two").is_err());

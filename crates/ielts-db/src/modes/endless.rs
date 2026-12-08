@@ -2,7 +2,7 @@
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use uuid::Uuid;
 
 use ielts_domain::domain::AttemptMode;
@@ -646,9 +646,4 @@ fn load_submit_idempotent(conn: &Connection, key: &str) -> DbResult<Option<Submi
     } else {
         Ok(None)
     }
-}
-
-#[allow(dead_code)]
-fn _json_link() -> Value {
-    json!({})
 }

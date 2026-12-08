@@ -2,7 +2,7 @@
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::{
@@ -879,9 +879,4 @@ pub fn patch_reading_answer(
     )?;
     tx.commit()?;
     Ok(())
-}
-
-#[allow(dead_code)]
-fn _json_touch() -> Value {
-    json!({})
 }
