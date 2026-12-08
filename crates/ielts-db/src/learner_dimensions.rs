@@ -21,6 +21,7 @@ use crate::coach::ProfileStatement;
 use crate::local_day::local_day_of;
 use crate::practice_facts::practice_times;
 use crate::sqlite::DbResult;
+use crate::writing::evaluation::LATEST_EVALUATION_ORDER;
 
 const WINDOW_DAYS: i64 = 30;
 const CADENCE_DAYS: u64 = 14;
@@ -242,24 +243,31 @@ fn reading_unanswered_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<O
 const EVALUATION_COMPLETED: &str = "user_id = 'local' AND event_type = 'writing_evaluation_completed'
     AND attempt_id IS NOT NULL AND json_valid(payload_json) AND json_extract(payload_json,'$.status') = 'completed'";
 
-/// The four criterion scores of each attempt's latest completed evaluation.
+/// The four criterion scores of each attempt's canonical evaluation, when completed in the window.
+/// Ledger-only imports fall back to their latest completion event.
 fn latest_evaluation_scores(conn: &Connection, now: DateTime<Utc>) -> DbResult<Vec<[f64; 4]>> {
     let (from, to) = window(now, WINDOW_DAYS);
     let rows = collect(
         conn,
         &format!(
-            "SELECT json_extract(payload_json,'$.score.taskResponse'), json_extract(payload_json,'$.score.coherence'),
+            "WITH scores AS (
+                 SELECT payload_json, ROW_NUMBER() OVER (
+                            PARTITION BY attempt_id ORDER BY julianday(occurred_at) DESC, id DESC
+                        ) AS rank
+                   FROM learning_events e
+                  WHERE {EVALUATION_COMPLETED}
+                    AND julianday(occurred_at) BETWEEN julianday(?1) AND julianday(?2)
+                    AND COALESCE((
+                        SELECT id IS json_extract(e.payload_json,'$.evaluationId')
+                          FROM writing_evaluations
+                         WHERE attempt_id = e.attempt_id
+                         ORDER BY {LATEST_EVALUATION_ORDER}
+                         LIMIT 1
+                    ), 1)
+             )
+             SELECT json_extract(payload_json,'$.score.taskResponse'), json_extract(payload_json,'$.score.coherence'),
                     json_extract(payload_json,'$.score.lexical'), json_extract(payload_json,'$.score.grammar')
-               FROM learning_events e
-              WHERE {EVALUATION_COMPLETED}
-                AND julianday(occurred_at) BETWEEN julianday(?1) AND julianday(?2)
-                AND NOT EXISTS (
-                      SELECT 1 FROM learning_events n
-                       WHERE n.attempt_id = e.attempt_id AND n.user_id = e.user_id AND n.event_type = e.event_type
-                         AND json_valid(n.payload_json) AND json_extract(n.payload_json,'$.status') = 'completed'
-                         AND julianday(n.occurred_at) <= julianday(?2)
-                         AND (julianday(n.occurred_at) > julianday(e.occurred_at)
-                              OR (julianday(n.occurred_at) = julianday(e.occurred_at) AND n.id > e.id)))"
+               FROM scores WHERE rank = 1"
         ),
         params![from, to],
         |row| {

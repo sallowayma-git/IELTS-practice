@@ -1082,6 +1082,9 @@ fn load_evaluation_state(
 /// A retry is newer because it was created later, not because an older provider
 /// call happened to write after it. `rowid` makes the ordering deterministic
 /// when tests or fast local calls share the same timestamp.
+pub(crate) const LATEST_EVALUATION_ORDER: &str =
+    "COALESCE(started_at, updated_at) DESC, rowid DESC, id DESC";
+
 struct LatestEvaluationRow {
     id: String,
     status: EvaluationStatus,
@@ -1095,11 +1098,11 @@ fn load_latest_evaluation_row(
 ) -> DbResult<Option<LatestEvaluationRow>> {
     let result: Result<(String, String, Option<String>, Option<String>), rusqlite::Error> = conn
         .query_row(
-            "SELECT id, status, result_json, completed_at
+            &format!("SELECT id, status, result_json, completed_at
              FROM writing_evaluations
              WHERE attempt_id = ?1
-             ORDER BY COALESCE(started_at, updated_at) DESC, rowid DESC, id DESC
-             LIMIT 1",
+             ORDER BY {LATEST_EVALUATION_ORDER}
+             LIMIT 1"),
             params![attempt_id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         );

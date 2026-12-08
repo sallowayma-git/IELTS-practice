@@ -121,7 +121,7 @@ fn event(conn: &Connection, key: &str, event_type: &str, attempt: Option<&str>, 
 
 fn evaluation(conn: &Connection, key: &str, attempt: &str, status: &str, scores: [f64; 4], days: i64) {
     let score = json!({"overall": 6.0, "taskResponse": scores[0], "coherence": scores[1], "lexical": scores[2], "grammar": scores[3]});
-    event(conn, key, "writing_evaluation_completed", Some(attempt), &days_ago(days), json!({"status": status, "score": score}));
+    event(conn, key, "writing_evaluation_completed", Some(attempt), &days_ago(days), json!({"evaluationId": key, "status": status, "score": score}));
 }
 
 /// A writing attempt with one completed evaluation.
@@ -350,6 +350,36 @@ fn two_completed_evaluations_of_one_attempt_count_once_and_the_latest_wins() {
     let weakest = find(&conn, "writing.weakest_criterion").unwrap();
     assert_eq!(weakest.n, 3);
     assert!((weakest.value - 2.0).abs() < 1e-9);
+}
+
+#[test]
+fn late_completion_of_an_old_evaluation_does_not_replace_the_retry_in_dimensions() {
+    let (_dir, conn) = open();
+    for index in 0..3 {
+        let attempt = format!("w{index}");
+        done(&conn, &attempt, "writing", 6);
+        let old = format!("old-{index}");
+        let retry = format!("retry-{index}");
+        for (id, retry_of, started, completed) in [
+            (&old, None, 5, 1),
+            (&retry, Some(&old), 4, 2),
+        ] {
+            conn.execute(
+                "INSERT INTO writing_evaluations
+                    (id, attempt_id, status, stage, retry_of, rubric_version, prompt_version,
+                     started_at, completed_at, updated_at)
+                 VALUES (?1, ?2, 'completed', 'finalizing', ?3, 'test', 'test', ?4, ?5, ?5)",
+                params![id, attempt, retry_of, days_ago(started), days_ago(completed)],
+            )
+            .unwrap();
+        }
+        evaluation(&conn, &retry, &attempt, "completed", [7.0, 7.0, 4.0, 7.0], 2);
+        evaluation(&conn, &old, &attempt, "completed", [4.0, 7.0, 7.0, 7.0], 1);
+    }
+
+    let weakest = find(&conn, "writing.weakest_criterion").unwrap();
+    assert_eq!(weakest.n, 3);
+    assert_eq!(weakest.statement, "Recent writing evaluations: Lexical Resource averages 3.0 band below the other three.");
 }
 
 #[test]

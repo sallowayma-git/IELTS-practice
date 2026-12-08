@@ -53,6 +53,7 @@ use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
 use crate::weekly_report::coach_facts::{read_entry, CoachFact, LatestEvent, NoteVerdict};
 use crate::weekly_report::facts::{facts_of_window, WeekFacts};
+use crate::writing::evaluation::LATEST_EVALUATION_ORDER;
 
 pub const WEEKLY_PACK_SCHEMA_VERSION: u32 = 4;
 /// Upper bound of the whole serialized pack, in `estimate_tokens` units.
@@ -377,8 +378,8 @@ pub(crate) fn evaluation_of(conn: &Connection, event: &str) -> String {
 /// `load_evaluation_for_attempt` (and so history) shows.
 fn canonical_evaluation(conn: &Connection, attempt: &str) -> String {
     conn.query_row(
-        "SELECT id FROM writing_evaluations WHERE attempt_id = ?1
-          ORDER BY COALESCE(started_at, updated_at) DESC, rowid DESC, id DESC LIMIT 1",
+        &format!("SELECT id FROM writing_evaluations WHERE attempt_id = ?1
+          ORDER BY {LATEST_EVALUATION_ORDER} LIMIT 1"),
         [attempt],
         |row| row.get(0),
     )
