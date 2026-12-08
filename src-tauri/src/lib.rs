@@ -388,6 +388,7 @@ pub fn run() {
             commands::enrichment::dictionary_import,
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
+            commands::enrichment::vocab_list_reviews,
             commands::enrichment::vocab_review,
             commands::enrichment::vocab_delete,
             commands::vocabulary_books::vocab_books,

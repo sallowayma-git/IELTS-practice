@@ -218,10 +218,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
-import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
+import { deleteVocab, listVocab, listVocabReviews, upsertVocab } from '@/api/enrichment-repository.js'
 import { listBooks, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
-import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
@@ -387,14 +387,14 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewSettings, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
+    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviews, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
       listBooks(),
       loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items),
       book ? listBookUnits(book) : [],
       book ? loadVocabulary((limit, offset) => listBookWords(book, unit, limit, offset)) : [],
       loadCustomVocabLists(),
       readVocabNotes(),
-      listSettings('vocabulary-review'),
+      listVocabReviews(),
       listSettings('vocabulary-list-content'),
       listSettings('vocabulary-list-order'),
       listSettings('vocabulary-spelling'),
@@ -408,7 +408,7 @@ async function load() {
       scope.value = 'default'
     }
     notes.value = savedNotes
-    reviewStates.value = reviewSettings.items
+    reviewStates.value = reviews.items
     listContent.value = contentSettings.items
     restoredOrder.value = orderSettings.items
     spellingEvidence.value = new Map(spellingSettings.items.map(entry => [entry.key, entry.value]))
@@ -513,15 +513,10 @@ async function persistLists(next) {
   emit('changed')
 }
 
-function setListMembership(listId, itemIds, included) {
-  const selected = new Set(itemIds)
-  const next = namedLists.value.map(list => {
-    if (list.id !== listId) return list
-    return {
-      ...list,
-      members: included ? [...new Set([...list.members, ...selected])] : list.members.filter(id => !selected.has(id))
-    }
-  })
+function addListMember(listId, itemId) {
+  const next = namedLists.value.map(list => list.id === listId
+    ? { ...list, members: [...new Set([...list.members, itemId])] }
+    : list)
   return persistLists(next)
 }
 
@@ -552,7 +547,7 @@ async function assignWord(item, event) {
   event.target.value = ''
   if (!list || !startMutation('assign')) return
   try {
-    await setListMembership(list.id, [item.id], true)
+    await addListMember(list.id, item.id)
     notice.value = `已将 ${item.term} 加入「${list.title}」。`
   } catch {
     actionError.value = '暂时无法加入词表，请重试。'
@@ -574,7 +569,7 @@ async function addWord() {
       tags: target ? [] : ['custom']
     })).item
     if (definition) await saveListContent(listId, { [item.id]: { definition } })
-    if (target) await setListMembership(listId, [item.id], true)
+    if (target) await addListMember(listId, item.id)
     scope.value = listId
     unitId.value = ''
     resetFilters()
@@ -590,7 +585,7 @@ async function addWord() {
 }
 
 function askRemove(item) {
-  removing.value = { ...item, listId: canEditScope.value ? studyListId.value : null, captured: Boolean(builtInList.value?.editable) }
+  removing.value = { ...item, listId: canEditScope.value ? studyListId.value : null }
   removeDialog.value?.showModal()
 }
 
@@ -599,9 +594,7 @@ function askClearList() {
   removing.value = {
     clear: true,
     listId: studyListId.value,
-    title: scopeTitle.value,
-    members: namedList.value?.members,
-    captured: Boolean(builtInList.value?.editable)
+    title: scopeTitle.value
   }
   removeDialog.value?.showModal()
 }
@@ -612,15 +605,15 @@ async function removeWord() {
   removeDialog.value?.close()
   removing.value = null
   try {
-    if (item.captured) {
-      if (!await removeCapturedVocabItems(item.listId, item.clear ? null : item.id)) throw new Error('Vocabulary item absent')
-      await notifyChanged()
-    } else if (item.listId) {
-      await setListMembership(item.listId, item.clear ? item.members : [item.id], false)
+    if (item.listId) {
+      const named = item.listId.startsWith('list:')
+      const removed = await removeCapturedVocabItems(item.listId, item.clear ? null : item.id)
+      if (!removed && !named) throw new Error('Vocabulary item absent')
+      if (named) await reloadTauriPreferences()
     } else {
       if (!await deleteVocab(item.id)) throw new Error('Vocabulary item absent')
-      await notifyChanged()
     }
+    await notifyChanged()
     notice.value = item.clear ? `已清空「${item.title}」。` : `已移除 ${item.term}。`
   } catch {
     actionError.value = '移除失败，请重试。'

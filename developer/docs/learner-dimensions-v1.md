@@ -76,7 +76,7 @@ pub fn salient_dimensions_for_activity(conn: &Connection, activity: Activity, no
 | `reading.answer_change_share` | Reading | 已作答题里 `change_count > 0` 的占比。只统计有时间线的作答（存在 `visit_count > 0` 的题）：部分页面提交空时间线，属于数据有效性过滤 | 0.0 | 0.4 | 20（题数） | `Reading answer changes: 27% of answered questions changed before submitting.` |
 | `reading.unanswered_share` | Reading | 空白的 `attempt_answers` 行数 / 这些作答的 `attempt_answers` 总行数（不用加权的 `question_count`：多选题权重 >1 但只有一行）；只统计至少有 1 行的作答 | 0.0 | 0.2 | 3（作答次数） | `Reading unanswered: 14% of questions.` |
 | `writing.weakest_criterion` | Writing | 每个 attempt 只取最近一条 `status='completed'` 的 `writing_evaluation_completed`（`json_valid` 守卫），四项分求均值；value = 其余三项均值 − 最低项均值 | 0.0 | 1.0 | 3（不同 attempt 数） | `Writing criteria: Lexical Resource averages 0.8 band below the other three.` |
-| `vocabulary.overdue_share` | Vocabulary | 复习过的词里 `due < now` 的占比。数据源：settings 命名空间 `vocabulary-review`（key `[listId, itemId]`，值字段 `dueAt` / `lastReviewedAt`；按词去重，取最近复习的一条）并上没有 settings 条目的 `vocabulary_review_state` 行；无到期日的词不进分子也不进分母 | 0.0 | 0.4 | 20（词数） | `Vocabulary: 46% of reviewed words are due for review.` |
+| `vocabulary.overdue_share` | Vocabulary | 复习过的词里最新一行到期日早于当前时间的占比，每词只计一次，排除没有到期日的词 | 0.0 | 0.4 | 20（词数） | `Vocabulary: 46% of reviewed words are due for review.` |
 | `practice.active_days_14d` | 全局 | 最近 14 个本地日期（按本地日历日回退，夏令时安全）里，有已完成作答或 `vocabulary_review_completed` 事件的天数 | 14 | 14 | 14（距首次练习的天数），历史不足 14 天则不存在 | `Practice: active on 3 of the last 14 days.` |
 
 已删除：`coach.questions_per_attempt`、`reading.score_spread`、`listening.score_spread`、`listening.unanswered_share`（信号弱或与其他维度重复）。

@@ -826,7 +826,8 @@ CREATE TABLE soul_revisions (
 );
 
 CREATE TABLE "vocabulary_review_state" (
-  item_id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL,
+  list_id TEXT NOT NULL DEFAULT '',
   ease_factor REAL,
   interval_days REAL NOT NULL DEFAULT 1,
   repetitions INTEGER NOT NULL DEFAULT 0,
@@ -835,6 +836,8 @@ CREATE TABLE "vocabulary_review_state" (
   lapses INTEGER NOT NULL DEFAULT 0,
   due_at TEXT,
   last_reviewed_at TEXT,
+  legacy_box INTEGER,
+  PRIMARY KEY (item_id, list_id),
   FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
 );
 

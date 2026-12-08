@@ -21,7 +21,7 @@ use crate::sqlite::{DbError, DbResult};
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
 /// package of any other format, or of another database schema, is rejected.
-pub const BACKUP_SCHEMA_VERSION: u32 = 26;
+pub const BACKUP_SCHEMA_VERSION: u32 = 27;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not

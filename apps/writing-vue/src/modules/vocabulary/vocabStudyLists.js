@@ -105,9 +105,12 @@ export async function loadStudyVocabulary(listId, allItems) {
   return defaultVocabulary(allItems)
 }
 
-export function withStudyReviews(items, listId, states, contentRows = [], notes = {}) {
+export function withStudyReviews(items, listId, reviews, contentRows = [], notes = {}) {
   if (listId === 'all') return items
-  const progress = scopedVocabularySettings(states, listId)
+  const progress = new Map()
+  for (const entry of reviews) {
+    if (entry.listId === listId) progress.set(entry.itemId, entry.review)
+  }
   const content = contentRows.find(row => row.key === listId)?.value || {}
   return items.map(item => {
     const patch = Object.hasOwn(content, item.id) ? content[item.id] : null

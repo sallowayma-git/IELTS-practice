@@ -39,6 +39,11 @@ export async function listVocab(limit = 100, offset = 0) {
   return { source: 'tauri', items: unwrapCommandResponse(response, 'vocab_list') || [] }
 }
 
+export async function listVocabReviews() {
+  const response = await invokeCommand('vocab_list_reviews')
+  return { source: 'tauri', items: unwrapCommandResponse(response, 'vocab_list_reviews') || [] }
+}
+
 export async function deleteVocab(id) {
   const response = await invokeCommand('vocab_delete', { id })
   return Boolean(unwrapCommandResponse(response, 'vocab_delete'))
@@ -71,6 +76,7 @@ export const enrichmentRepository = {
   lookupDictionary,
   upsertVocab,
   listVocab,
+  listVocabReviews,
   deleteVocab,
   reviewVocab,
   ensureCoachThread,

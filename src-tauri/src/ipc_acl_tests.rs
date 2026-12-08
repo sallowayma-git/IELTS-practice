@@ -37,6 +37,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
+            commands::enrichment::vocab_list_reviews,
             commands::vocabulary_books::vocab_restore_progress,
             commands::vocabulary_books::vocab_merge_wordlist,
         ])
@@ -72,6 +73,19 @@ fn product_window_cannot_reach_local_commands() {
 }
 
 #[test]
+fn scoped_vocabulary_reviews_are_local_only() {
+    for label in ["main", "idictation-product"] {
+        let error = invoke_at(
+            "vocab_list_reviews",
+            InvokeBody::default(),
+            label,
+            "https://www.idictation.cn/main/book",
+        ).unwrap_err();
+        assert!(error.contains("not allowed"), "{error}");
+    }
+}
+
+#[test]
 fn allowed_command_reaches_its_handler() {
     // Missing arguments are rejected by the handler, i.e. after the ACL let it through.
     let error = invoke("timer_elapsed_seconds", InvokeBody::default()).unwrap_err();
@@ -103,8 +117,20 @@ fn vocabulary_progress_is_restored_through_the_local_ipc() {
         assert_eq!(items[0].term, "embassy");
         let id = &items[0].id;
         let notes = ielts_db::get_setting(&conn, "frontend-preferences", "vocabulary-notes").unwrap().unwrap().value;
-        let key = json!(["custom", id]).to_string();
-        let state = ielts_db::get_setting(&conn, "vocabulary-review", &key).unwrap().unwrap().value;
+        let response = invoke_with_db(
+            "vocab_list_reviews",
+            InvokeBody::default(),
+            "main",
+            LOCAL_ORIGIN,
+            test_db(directory.path()),
+        ).expect("local scoped review list passes the ACL");
+        assert_eq!(response["ok"], true);
+        let reviews = response["data"].as_array().unwrap();
+        assert_eq!(reviews.len(), 1);
+        let row = &reviews[0];
+        assert_eq!(row["listId"], "custom");
+        assert_eq!(row["itemId"], json!(id));
+        let state = &row["review"];
         let content = ielts_db::get_setting(&conn, "vocabulary-list-content", "custom").unwrap().unwrap().value;
         assert_eq!(state["correctCount"], 5);
         assert_eq!(state["box"], 4);

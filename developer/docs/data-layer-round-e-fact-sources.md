@@ -26,16 +26,7 @@
 
 ## E3. 词汇复习状态只存一处
 
-**现状**：带词表的复习状态存在 `settings` 的 `vocabulary-review` 命名空间（key 是 `[listId, itemId]` 的 JSON，value 是序列化的 `ReviewState`），不带词表的复习状态存在 `vocabulary_review_state` 表（`crates/ielts-db/src/vocab/mod.rs:~400-562`，`apply_vocab_review`）。同一个词的同一种状态分两处存，读的人必须合并两处（A 轮的维度就为此写过一段合并逻辑）。
-
-**改法**：
-
-- `vocabulary_review_state` 加 `list_id TEXT NOT NULL DEFAULT ''`（空串表示不带词表），主键改成 `(item_id, list_id)`。带词表的复习状态全部写进这张表。
-- 删除 `vocabulary-review` 命名空间的所有读写；删除维度里合并两处的逻辑，改成直接查表。
-- 删词条、清空词表、移除标签时清理复习状态的路径，改成删表里的行。
-- 备份恢复：settings 里不再有这个命名空间；表结构变了，按 baseline 处理。
-- SM-2 的计算逻辑（`crates/ielts-domain/src/vocab_sm2.rs`）不动。
-- 停下报告的规则：前端如果直接读写 `vocabulary-review` 这个 settings 命名空间（grep `apps/writing-vue/src`），就停下来报告，不改。
+词表内外的复习共用 vocabulary_review_state，以 (item_id, list_id) 区分。空词表标识表示通用复习。前端通过词汇命令读取各词表的进度。删除词条及移除词表成员时同步清理对应行。SM-2 调度沿用同一算法。
 
 ## 不做
 

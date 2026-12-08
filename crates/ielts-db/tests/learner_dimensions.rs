@@ -384,23 +384,19 @@ fn word(conn: &Connection, index: usize) -> String {
 /// Review through the production path, then pin the due date (None removes it).
 fn review_scoped(conn: &Connection, item: &str, list: &str, due_days_ago: Option<i64>) {
     review_vocab_session(conn, &ReviewVocabCommand { item_id: item.into(), grade: 3 }, &[], Some(list)).unwrap();
-    let due = due_days_ago.map(days_ago);
-    let reviewed = days_ago(1);
-    let sql = if due.is_some() {
-        "UPDATE settings SET value_json = json_set(value_json,'$.dueAt',?1,'$.lastReviewedAt',?4) WHERE namespace='vocabulary-review' AND json_extract(key,'$[0]')=?2 AND json_extract(key,'$[1]')=?3"
-    } else {
-        "UPDATE settings SET value_json = json_set(json_remove(value_json,'$.dueAt'),'$.lastReviewedAt',?4) WHERE ?1 IS NULL AND namespace='vocabulary-review' AND json_extract(key,'$[0]')=?2 AND json_extract(key,'$[1]')=?3"
-    };
-    conn.execute(sql, params![due, list, item, reviewed]).unwrap();
+    conn.execute(
+        "UPDATE vocabulary_review_state SET due_at=?1,last_reviewed_at=?2 WHERE item_id=?3 AND list_id=?4",
+        params![due_days_ago.map(days_ago), days_ago(1), item, list],
+    ).unwrap();
 }
 
 fn review_unscoped(conn: &Connection, item: &str, due_days_ago: i64) {
     review_vocab(conn, &ReviewVocabCommand { item_id: item.into(), grade: 2 }).unwrap();
-    conn.execute("UPDATE vocabulary_review_state SET due_at=?1,last_reviewed_at=?3 WHERE item_id=?2", params![days_ago(due_days_ago), item, days_ago(2)]).unwrap();
+    conn.execute("UPDATE vocabulary_review_state SET due_at=?1,last_reviewed_at=?3 WHERE item_id=?2 AND list_id=''", params![days_ago(due_days_ago), item, days_ago(2)]).unwrap();
 }
 
 #[test]
-fn vocabulary_due_share_reads_the_list_scoped_settings_store() {
+fn vocabulary_due_share_reads_list_scoped_rows() {
     let (_dir, conn) = open();
     for index in 0..20 {
         let item = word(&conn, index);
@@ -592,4 +588,37 @@ fn a_frozen_thread_keeps_its_dimensions_and_dim_ids_are_not_recalls() {
     freeze_coach_learner_profile(&conn, &thread).unwrap();
     assert_eq!(stored(&conn), bytes);
     assert!(coach_profile_message(&frozen).unwrap().contains("dim:"));
+}
+
+
+#[test]
+fn chronic_vocabulary_combines_lapses_from_production_reviews_across_lists() {
+    let (_dir, conn) = open();
+    for i in 0..20 {
+        let item = word(&conn, i);
+        if i >= 3 {
+            review_scoped(&conn, &item, "list-a", Some(1));
+            continue;
+        }
+        let asset = if i == 0 { "passage-a" } else { "passage-b" };
+        conn.execute("UPDATE vocabulary_items SET source_asset_id=?1 WHERE id=?2", params![asset, item]).unwrap();
+        for (list, misses) in [("list-a", 2), ("list-b", 1)] {
+            for _ in 0..misses {
+                review_vocab_session(&conn, &ReviewVocabCommand { item_id: item.clone(), grade: 0 }, &[], Some(list)).unwrap();
+            }
+        }
+        conn.execute("UPDATE vocabulary_review_state SET last_reviewed_at=?1 WHERE item_id=?2 AND list_id != ''", params![days_ago(1), item]).unwrap();
+    }
+    assert!(find(&conn, "vocabulary.chronic_misses").is_none());
+    for asset in ["passage-a", "passage-b"] {
+        conn.execute(
+            "INSERT INTO learning_events (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,occurred_at,payload_json,created_at,updated_at)
+             VALUES (?1,'local','reading_question_outcome','test',?1,?1,'reading',?1,?2,?3,?2,?2)",
+            params![asset, days_ago(2), r#"{"isCorrect":false,"answered":true}"#],
+        ).unwrap();
+    }
+    let measured = find(&conn, "vocabulary.chronic_misses").unwrap();
+    assert_eq!(measured.n, 20);
+    assert_eq!(measured.value, 0.15);
+    assert!(is_injected(&conn, Activity::Vocabulary, "vocabulary.chronic_misses"));
 }

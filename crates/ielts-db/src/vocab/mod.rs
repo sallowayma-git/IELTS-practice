@@ -202,7 +202,7 @@ pub fn get_vocab(conn: &Connection, id: &str) -> DbResult<VocabularyItem> {
                 v.source_asset_id, v.source_attempt_id, v.tags_json, v.created_at, v.updated_at,
                 r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count
          FROM vocabulary_items v
-         LEFT JOIN vocabulary_review_state r ON r.item_id = v.id
+         LEFT JOIN vocabulary_review_state r ON r.item_id = v.id AND r.list_id = ''
          WHERE v.id = ?1",
         params![id],
         map_item,
@@ -217,7 +217,7 @@ pub fn list_vocab(conn: &Connection, limit: u32, offset: u32) -> DbResult<Vec<Vo
                 v.source_asset_id, v.source_attempt_id, v.tags_json, v.created_at, v.updated_at,
                 r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count
          FROM vocabulary_items v
-         LEFT JOIN vocabulary_review_state r ON r.item_id = v.id
+         LEFT JOIN vocabulary_review_state r ON r.item_id = v.id AND r.list_id = ''
          ORDER BY v.updated_at DESC, v.id ASC
          LIMIT ?1 OFFSET ?2",
     )?;
@@ -232,15 +232,7 @@ pub fn list_vocab(conn: &Connection, limit: u32, offset: u32) -> DbResult<Vec<Vo
 pub fn delete_vocab(conn: &Connection, id: &str) -> DbResult<bool> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let n = with_delete_gate(&tx, || {
-        let deleted = tx.execute("DELETE FROM vocabulary_items WHERE id = ?1", params![id])?;
-        if deleted > 0 {
-            tx.execute(
-                "DELETE FROM settings WHERE namespace = ?1
-                 AND CASE WHEN json_valid(key) THEN json_extract(key, '$[1]') = ?2 ELSE 0 END",
-                params![REVIEW_NAMESPACE, id],
-            )?;
-        }
-        Ok(deleted)
+        Ok(tx.execute("DELETE FROM vocabulary_items WHERE id = ?1", [id])?)
     })?;
     tx.commit()?;
     Ok(n > 0)
@@ -260,9 +252,10 @@ pub fn chronic_vocab(
     limit: u32,
 ) -> DbResult<Vec<ChronicVocabItem>> {
     let mut stmt = conn.prepare(
-        "SELECT v.term, r.lapses, v.source_asset_id
+        "SELECT v.term, SUM(r.lapses) AS lapses, v.source_asset_id
          FROM vocabulary_items v JOIN vocabulary_review_state r ON r.item_id = v.id
-         WHERE r.lapses >= ?1 ORDER BY r.lapses DESC, v.normalized_term ASC, v.id ASC LIMIT ?2",
+         GROUP BY v.id HAVING SUM(r.lapses) >= ?1
+         ORDER BY lapses DESC, v.normalized_term ASC, v.id ASC LIMIT ?2",
     )?;
     let rows = stmt.query_map(params![min_lapses, limit.min(500)], |row| {
         Ok(ChronicVocabItem {
@@ -276,7 +269,17 @@ pub fn chronic_vocab(
 
 /// Apply review grade; does not touch attempt scores.
 pub fn review_vocab(conn: &Connection, cmd: &ReviewVocabCommand) -> DbResult<VocabularyItem> {
-    apply_vocab_review(conn, cmd, None, None, None, None)
+    review_vocab_single(conn, cmd, None, None)
+}
+
+/// Apply one grade outside a multi-step session, optionally in a named list.
+pub fn review_vocab_single(
+    conn: &Connection,
+    cmd: &ReviewVocabCommand,
+    list_id: Option<&str>,
+    request_id: Option<&str>,
+) -> DbResult<VocabularyItem> {
+    apply_vocab_review(conn, cmd, None, list_id, None, request_id)
 }
 
 /// Commit the spaced session result as a single review. Provisional grades
@@ -297,9 +300,6 @@ pub fn review_vocab_session_once(
     list_id: Option<&str>,
     request_id: &str,
 ) -> DbResult<VocabularyItem> {
-    if Uuid::parse_str(request_id).is_err() {
-        return Err(DbError::Validation("invalid vocabulary review request ID".into()));
-    }
     apply_vocab_review(conn, cmd, Some(intra_grades), list_id, None, Some(request_id))
 }
 
@@ -403,8 +403,7 @@ fn replay_session_review(
     Ok(review)
 }
 
-const REVIEW_NAMESPACE: &str = "vocabulary-review";
-const REVIEW_RECEIPTS: &str = "vocabulary-review-receipts";
+const REVIEW_RECEIPTS: &str = "vocab-review-receipts";
 
 fn scoped_review_key(list_id: Option<&str>, item_id: &str) -> DbResult<Option<String>> {
     let Some(list_id) = list_id else { return Ok(None) };
@@ -414,10 +413,66 @@ fn scoped_review_key(list_id: Option<&str>, item_id: &str) -> DbResult<Option<St
     Ok(Some(json!([list_id, item_id]).to_string()))
 }
 
-fn read_scoped_review(conn: &Connection, key: &str) -> DbResult<Option<ReviewState>> {
-    get_setting(conn, REVIEW_NAMESPACE, key)?
-        .map(|entry| serde_json::from_value(entry.value).map_err(|error| DbError::Validation(error.to_string())))
-        .transpose()
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScopedVocabularyReview {
+    pub list_id: String,
+    pub item_id: String,
+    pub review: ReviewState,
+}
+
+fn decode_review(row: &rusqlite::Row<'_>, start: usize) -> rusqlite::Result<ReviewState> {
+    let ease: Option<f64> = row.get(start)?;
+    Ok(ReviewState {
+        ease: ease.unwrap_or(DEFAULT_EASE_FACTOR),
+        initialized: ease.is_some(),
+        interval_days: row.get(start + 1)?,
+        repetitions: row.get(start + 2)?,
+        intra_cycles: row.get(start + 3)?,
+        correct_count: row.get(start + 4)?,
+        lapses: row.get(start + 5)?,
+        due_at: row.get(start + 6)?,
+        last_reviewed_at: row.get(start + 7)?,
+        legacy_box: row.get(start + 8)?,
+    })
+}
+
+const REVIEW_COLUMNS: &str =
+    "ease_factor,interval_days,repetitions,intra_cycles,correct_count,lapses,due_at,last_reviewed_at,legacy_box";
+
+pub fn list_vocab_reviews(conn: &Connection) -> DbResult<Vec<ScopedVocabularyReview>> {
+    let mut query = conn.prepare(&format!(
+        "SELECT list_id,item_id,{REVIEW_COLUMNS} FROM vocabulary_review_state
+         WHERE list_id != '' ORDER BY list_id,item_id"
+    ))?;
+    let rows = query.query_map([], |row| {
+        Ok(ScopedVocabularyReview { list_id: row.get(0)?, item_id: row.get(1)?, review: decode_review(row, 2)? })
+    })?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+fn read_review(conn: &Connection, item_id: &str, list_id: &str) -> DbResult<Option<ReviewState>> {
+    Ok(conn.query_row(
+        &format!("SELECT {REVIEW_COLUMNS} FROM vocabulary_review_state WHERE item_id=?1 AND list_id=?2"),
+        params![item_id, list_id],
+        |row| decode_review(row, 0),
+    ).optional()?)
+}
+
+fn store_review(conn: &Connection, item_id: &str, list_id: &str, review: &ReviewState) -> DbResult<()> {
+    conn.execute(
+        "INSERT INTO vocabulary_review_state (
+             item_id,list_id,ease_factor,interval_days,repetitions,intra_cycles,correct_count,lapses,due_at,last_reviewed_at,legacy_box
+         ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+         ON CONFLICT(item_id,list_id) DO UPDATE SET
+             ease_factor=excluded.ease_factor, interval_days=excluded.interval_days, repetitions=excluded.repetitions,
+             intra_cycles=excluded.intra_cycles, correct_count=excluded.correct_count, lapses=excluded.lapses,
+             due_at=excluded.due_at, last_reviewed_at=excluded.last_reviewed_at, legacy_box=excluded.legacy_box",
+        params![item_id, list_id, review.initialized.then_some(review.ease), review.interval_days,
+            review.repetitions, review.intra_cycles, review.correct_count, review.lapses,
+            review.due_at, review.last_reviewed_at, review.legacy_box],
+    )?;
+    Ok(())
 }
 
 #[derive(Debug, PartialEq)]
@@ -427,19 +482,28 @@ struct StoredReview {
     last_reviewed_at: Option<String>,
 }
 
-fn load_review(conn: &Connection, item_id: &str) -> DbResult<StoredReview> {
-    conn.query_row(
-        "SELECT ease_factor, interval_days, repetitions, intra_cycles, lapses, correct_count, last_reviewed_at
-         FROM vocabulary_review_state WHERE item_id=?1",
-        [item_id],
-        |row| Ok(StoredReview {
+impl From<&ReviewState> for StoredReview {
+    fn from(review: &ReviewState) -> Self {
+        Self {
             state: Sm2State {
-                ease_factor: row.get(0)?, interval: row.get(1)?, repetitions: row.get(2)?,
-                intra_cycles: row.get(3)?, lapses: row.get(4)?,
+                ease_factor: review.initialized.then_some(review.ease),
+                interval: review.interval_days,
+                repetitions: review.repetitions,
+                intra_cycles: review.intra_cycles,
+                lapses: review.lapses,
             },
-            correct_count: row.get(5)?, last_reviewed_at: row.get(6)?,
-        }),
-    ).optional()?.ok_or_else(|| DbError::Validation(format!("vocabulary review state missing: {item_id}")))
+            correct_count: review.correct_count,
+            last_reviewed_at: review.last_reviewed_at.clone(),
+        }
+    }
+}
+
+#[cfg(test)]
+fn load_review(conn: &Connection, item_id: &str) -> DbResult<StoredReview> {
+    read_review(conn, item_id, "")?
+        .as_ref()
+        .map(StoredReview::from)
+        .ok_or_else(|| DbError::Validation(format!("vocabulary review state missing: {item_id}")))
 }
 
 // A supplied time identifies an exact review for replay; production assigns a fresh time.
@@ -462,6 +526,9 @@ fn apply_vocab_review(
     at_ms: Option<i64>,
     request_id: Option<&str>,
 ) -> DbResult<VocabularyItem> {
+    if request_id.is_some_and(|id| Uuid::parse_str(id).is_err()) {
+        return Err(DbError::Validation("invalid vocabulary review request ID".into()));
+    }
     let rating = review_rating(cmd.grade)?;
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let mut item = get_vocab(&tx, &cmd.item_id)?;
@@ -478,27 +545,19 @@ fn apply_vocab_review(
         }
     }
     let scope_key = scoped_review_key(list_id, &cmd.item_id)?;
-    let old = match scope_key.as_deref() {
-        Some(key) => {
-            let scoped = read_scoped_review(&tx, key)?;
-            item.review = scoped.or_else(|| if list_id == Some("default") { item.review.take() } else { None });
-            match &item.review {
-                Some(review) => StoredReview {
-                    state: Sm2State {
-                        ease_factor: review.initialized.then_some(review.ease),
-                        interval: review.interval_days,
-                        repetitions: review.repetitions,
-                        intra_cycles: review.intra_cycles,
-                        lapses: review.lapses,
-                    },
-                    correct_count: review.correct_count,
-                    last_reviewed_at: review.last_reviewed_at.clone(),
-                },
-                None => StoredReview { state: Sm2State::default(), correct_count: 0, last_reviewed_at: None },
-            }
-        }
-        None => load_review(&tx, &cmd.item_id)?,
-    };
+    let list = list_id.unwrap_or_default();
+    if let Some(list_id) = list_id {
+        let review = read_review(&tx, &cmd.item_id, list_id)?;
+        item.review = review.or_else(|| if list_id == "default" { item.review.take() } else { None });
+    }
+    if list.is_empty() && item.review.is_none() {
+        return Err(DbError::Validation(format!("vocabulary review state missing: {}", cmd.item_id)));
+    }
+    let old = item.review.as_ref().map(StoredReview::from).unwrap_or_else(|| StoredReview {
+        state: Sm2State::default(),
+        correct_count: 0,
+        last_reviewed_at: None,
+    });
     let previous_ms = old
         .last_reviewed_at
         .as_deref()
@@ -543,34 +602,23 @@ fn apply_vocab_review(
         (Some(_), Some(_)) => Some(local_next_review(now_ms, state.interval)?),
         (_, due) => due.map(ms_to_rfc3339).transpose()?,
     };
-    if let Some(key) = scope_key {
-        let scoped = ReviewState {
-            ease: state.ease_factor.unwrap_or(DEFAULT_EASE_FACTOR),
-            initialized: state.ease_factor.is_some(),
-            intra_cycles: state.intra_cycles,
-            correct_count: review.correct_count,
-            legacy_box: item.review.as_ref().and_then(|review| review.legacy_box),
-            interval_days: state.interval,
-            repetitions: state.repetitions,
-            due_at,
-            last_reviewed_at: Some(reviewed_at.clone()),
-            lapses: state.lapses,
-        };
-        let value = serde_json::to_value(&scoped).map_err(|error| DbError::Validation(error.to_string()))?;
-        upsert_setting(&tx, REVIEW_NAMESPACE, &key, &value)?;
-        item.review = Some(scoped);
-    } else {
-        tx.execute(
-            "UPDATE vocabulary_review_state SET ease_factor=?1, interval_days=?2, repetitions=?3,
-                intra_cycles=?4, correct_count=?5, due_at=?6, last_reviewed_at=?7, lapses=?8 WHERE item_id=?9",
-            params![state.ease_factor, state.interval, state.repetitions, state.intra_cycles,
-                review.correct_count, due_at, reviewed_at, state.lapses, cmd.item_id],
-        )?;
-        tx.execute(
-            "UPDATE vocabulary_items SET updated_at=?1 WHERE id=?2",
-            params![reviewed_at, cmd.item_id],
-        )?;
-        item = get_vocab(&tx, &cmd.item_id)?;
+    let saved = ReviewState {
+        ease: state.ease_factor.unwrap_or(DEFAULT_EASE_FACTOR),
+        initialized: state.ease_factor.is_some(),
+        intra_cycles: state.intra_cycles,
+        correct_count: review.correct_count,
+        legacy_box: item.review.as_ref().and_then(|review| review.legacy_box),
+        interval_days: state.interval,
+        repetitions: state.repetitions,
+        due_at,
+        last_reviewed_at: Some(reviewed_at.clone()),
+        lapses: state.lapses,
+    };
+    store_review(&tx, &cmd.item_id, list, &saved)?;
+    item.review = Some(saved);
+    if list.is_empty() {
+        tx.execute("UPDATE vocabulary_items SET updated_at=?1 WHERE id=?2", params![reviewed_at, cmd.item_id])?;
+        item.updated_at.clone_from(&reviewed_at);
     }
     let mut payload = json!({"normalizedTerm": item.normalized_term, "grade": cmd.grade,
         "lapses": state.lapses, "intervalDays": state.interval, "repetitions": state.repetitions});
@@ -765,26 +813,45 @@ mod tests {
         let separate = review_vocab_at(&conn, &cmd, Some(&[]), Some("custom-1"), Some(NOW)).unwrap();
         assert_eq!(separate.review.unwrap().repetitions, 1);
 
-        let records = crate::settings::list_settings(&conn, Some(REVIEW_NAMESPACE)).unwrap();
+        let records = list_vocab_reviews(&conn).unwrap();
         assert_eq!(records.len(), 2);
+        assert_eq!(records[0].list_id, "custom-1");
+        assert_eq!(records[0].item_id, "abandon");
+        assert_eq!(records[0].review.repetitions, 1);
+        assert_eq!(records[1].list_id, "default");
+        assert_eq!(records[1].review.repetitions, 2);
+        let unscoped = read_review(&conn, "abandon", "").unwrap().unwrap();
+        assert!(unscoped.last_reviewed_at.is_some());
         assert_eq!(get_vocab(&conn, "abandon").unwrap().review.unwrap().repetitions, 0);
         assert!(delete_vocab(&conn, "abandon").unwrap());
-        assert!(crate::settings::list_settings(&conn, Some(REVIEW_NAMESPACE)).unwrap().is_empty());
+        assert!(list_vocab_reviews(&conn).unwrap().is_empty());
+        assert!(read_review(&conn, "abandon", "").unwrap().is_none());
+    }
+
+    #[test]
+    fn single_grade_with_a_list_preserves_scope_and_receipt() {
+        let conn = db();
+        let item = add_word(&conn, "single");
+        let cmd = ReviewVocabCommand { item_id: item.id.clone(), grade: 3 };
+        let request = Uuid::new_v4().to_string();
+        let result = review_vocab_single(&conn, &cmd, Some("custom"), Some(&request)).unwrap();
+        assert_eq!(read_review(&conn, &item.id, "custom").unwrap(), result.review);
+        assert_eq!(review_vocab_single(&conn, &cmd, Some("custom"), Some(&request)).unwrap(), result);
+        assert!(read_review(&conn, &item.id, "").unwrap().unwrap().last_reviewed_at.is_none());
     }
 
     #[test]
     fn scoped_reviews_preserve_imported_legacy_box() {
         let conn = db();
         add_word(&conn, "abandon");
-        let key = scoped_review_key(Some("custom"), "abandon").unwrap().unwrap();
-        upsert_setting(
-            &conn, REVIEW_NAMESPACE, &key,
-            &json!({"ease": 2.5, "intervalDays": 1, "repetitions": 0, "lapses": 0, "box": 4}),
-        ).unwrap();
+        let imported = serde_json::from_value(json!({
+            "ease": 2.5, "intervalDays": 1, "repetitions": 0, "lapses": 0, "box": 4
+        })).unwrap();
+        store_review(&conn, "abandon", "custom", &imported).unwrap();
         let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
         let item = review_vocab_session(&conn, &cmd, &[], Some("custom")).unwrap();
         assert_eq!(item.review.unwrap().legacy_box, Some(4));
-        assert_eq!(read_scoped_review(&conn, &key).unwrap().unwrap().legacy_box, Some(4));
+        assert_eq!(read_review(&conn, "abandon", "custom").unwrap().unwrap().legacy_box, Some(4));
     }
 
     #[test]

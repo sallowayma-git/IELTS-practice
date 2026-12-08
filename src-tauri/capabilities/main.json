@@ -224,6 +224,7 @@
     "allow-timer-should-auto-submit",
     "allow-upsert-setting",
     "allow-vocab-list",
+    "allow-vocab-list-reviews",
     "allow-vocab-delete",
     "allow-vocab-books",
     "allow-vocab-remove-list-items",

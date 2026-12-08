@@ -1,22 +1,40 @@
 use super::*;
+use crate::vocab::{read_review, review_vocab_session, ReviewState, ReviewVocabCommand};
 use serde_json::json;
 
 fn fixture() -> Connection {
     let mut conn = Connection::open_in_memory().unwrap();
     crate::migrate(&mut conn).unwrap();
-    conn.execute(
-        "INSERT INTO vocabulary_items(id,term,normalized_term,tags_json,created_at,updated_at)
-         VALUES ('shared','abandon','abandon',?1,'now','now')",
-        [json!([
-            "reading",
-            "listening-spelling",
-            "listening-spelling-p1",
-            "custom"
-        ])
-        .to_string()],
+    crate::upsert_vocab(
+        &conn,
+        &crate::UpsertVocabCommand {
+            id: Some("shared".into()),
+            term: "abandon".into(),
+            definition: None,
+            phonetic: None,
+            part_of_speech: None,
+            example: None,
+            source_asset_id: None,
+            source_attempt_id: None,
+            tags: ["reading", "listening-spelling", "listening-spelling-p1", "custom"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        },
     )
     .unwrap();
     conn
+}
+
+fn review(conn: &Connection, list_id: Option<&str>) -> ReviewState {
+    let cmd = ReviewVocabCommand {
+        item_id: "shared".into(),
+        grade: 3,
+    };
+    review_vocab_session(conn, &cmd, &[], list_id)
+        .unwrap()
+        .review
+        .unwrap()
 }
 
 #[test]
@@ -29,22 +47,8 @@ fn removing_spelling_membership_keeps_the_word_other_lists_and_their_counters() 
         &json!({"count":6,"p1":2,"p4":1}),
     )
     .unwrap();
-    let p1_key = json!(["spelling-errors-p1", "shared"]).to_string();
-    let other_key = json!(["spelling-errors-master", "shared"]).to_string();
-    upsert_setting(
-        &conn,
-        "vocabulary-review",
-        &p1_key,
-        &json!({"correctCount":1}),
-    )
-    .unwrap();
-    upsert_setting(
-        &conn,
-        "vocabulary-review",
-        &other_key,
-        &json!({"correctCount":5}),
-    )
-    .unwrap();
+    review(&conn, Some("spelling-errors-p1"));
+    let other = review(&conn, Some("spelling-errors-master"));
     upsert_setting(
         &conn,
         "vocabulary-list-content",
@@ -71,12 +75,11 @@ fn removing_spelling_membership_keeps_the_word_other_lists_and_their_counters() 
         crate::get_vocab(&conn, "shared").unwrap().tags,
         ["reading", "listening-spelling", "custom"]
     );
-    assert!(get_setting(&conn, "vocabulary-review", &p1_key)
-        .unwrap()
-        .is_none());
-    assert!(get_setting(&conn, "vocabulary-review", &other_key)
-        .unwrap()
-        .is_some());
+    assert!(read_review(&conn, "shared", "spelling-errors-p1").unwrap().is_none());
+    assert_eq!(
+        read_review(&conn, "shared", "spelling-errors-master").unwrap(),
+        Some(other)
+    );
     let content = get_setting(&conn, "vocabulary-list-content", "spelling-errors-p1")
         .unwrap()
         .unwrap();
@@ -109,7 +112,13 @@ fn clearing_reading_scope_purges_only_reading_occurrences_and_preserves_shared_w
         &source,
     )
     .unwrap();
+    review(&conn, Some("reading-highlights"));
+    let unscoped = review(&conn, None);
+    let other = review(&conn, Some("custom"));
     assert_eq!(remove_items(&conn, "reading-highlights", None).unwrap(), 1);
+    assert!(read_review(&conn, "shared", "reading-highlights").unwrap().is_none());
+    assert_eq!(crate::get_vocab(&conn, "shared").unwrap().review, Some(unscoped));
+    assert_eq!(read_review(&conn, "shared", "custom").unwrap(), Some(other));
     let entry = get_setting(&conn, PREFERENCES, "reading-vocabulary-occurrences")
         .unwrap()
         .unwrap();
@@ -121,4 +130,18 @@ fn clearing_reading_scope_purges_only_reading_occurrences_and_preserves_shared_w
     );
     assert_eq!(entry.value[&listening], source[&listening]);
     assert_eq!(crate::get_vocab(&conn, "shared").unwrap().term, "abandon");
+}
+
+
+#[test]
+fn clearing_a_named_list_removes_only_its_reviews_and_members() {
+    let conn = fixture();
+    upsert_setting(&conn, PREFERENCES, CUSTOM_LISTS,
+        &serde_json::json!([{"id":"list:test","title":"Test","members":["shared"]}])).unwrap();
+    review(&conn, Some("list:test"));
+    let separate = review(&conn, Some("other"));
+    assert_eq!(remove_items(&conn, "list:test", None).unwrap(), 1);
+    assert_eq!(get_setting(&conn, PREFERENCES, CUSTOM_LISTS).unwrap().unwrap().value[0]["members"], serde_json::json!([]));
+    assert!(read_review(&conn, "shared", "list:test").unwrap().is_none());
+    assert_eq!(read_review(&conn, "shared", "other").unwrap(), Some(separate));
 }

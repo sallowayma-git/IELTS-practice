@@ -39,7 +39,7 @@ pub enum NoteVerdict {
     Wished,
     /// The coach saw a difficulty that keeps coming back.
     Difficulty,
-    /// The learner said an explanation strategy helped.
+    /// The coach model marked its strategy as helped in a teaching note.
     Helped,
     /// The learner said it did not help.
     NotHelped,
@@ -180,7 +180,8 @@ pub struct Tally {
 
 /// Everything the learner signalled about one teaching strategy in the window:
 /// feedback on answers the coach gave with it (`need_example`, `too_long`, ...)
-/// and the learner's reports that it `helped` or `not_helped`. Counts only: the
+/// and the coach model's `helped` / `not_helped` self-reports in teaching notes.
+/// Those notes are excluded from strategy feedback statistics. The
 /// strategy is the coach's choice, so nothing here says it caused anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StrategyFeedback {

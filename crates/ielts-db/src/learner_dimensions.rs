@@ -8,7 +8,7 @@
 //! dimension does not exist; it is never reported as zero. Pure reads: nothing
 //! here writes, caches or hashes.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use chrono::{DateTime, Days, Duration, Local, Utc};
 use rusqlite::types::ValueRef;
@@ -27,7 +27,6 @@ const CADENCE_DAYS: u64 = 14;
 /// A dimension is only worth a prompt slot at or above this salience.
 const SALIENCE_FLOOR: f64 = 0.5;
 const MAX_STATEMENT_CHARS: usize = 300;
-const REVIEW_NAMESPACE: &str = "vocabulary-review";
 const CRITERIA: [&str; 4] =
     ["Task Response", "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy"];
 
@@ -169,10 +168,6 @@ fn median(mut values: Vec<f64>) -> f64 {
     if values.len() % 2 == 1 { values[mid] } else { (values[mid - 1] + values[mid]) / 2.0 }
 }
 
-fn parse_instant(value: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(value.trim()).ok().map(|at| at.with_timezone(&Utc))
-}
-
 // ---- reading ---------------------------------------------------------------
 
 struct AnswerRow {
@@ -290,47 +285,25 @@ fn writing_weakest_criterion(conn: &Connection, now: DateTime<Utc>) -> DbResult<
 // ---- vocabulary ------------------------------------------------------------
 
 /// `(last reviewed, due)` of one word.
-type ReviewDates = (Option<DateTime<Utc>>, Option<DateTime<Utc>>);
-
-/// List-scoped review state lives in the settings store (key `[listId, itemId]`);
-/// the table only carries unscoped reviews. Both are one stream of
-/// `(word, last reviewed, due)`; per word the latest review wins, and a row that
-/// was never reviewed says nothing.
-fn review_dates(conn: &Connection) -> DbResult<HashMap<String, ReviewDates>> {
-    let mut rows = collect(
-        conn,
-        "SELECT json_extract(key,'$[1]'), json_extract(value_json,'$.lastReviewedAt'), json_extract(value_json,'$.dueAt')
-           FROM settings WHERE namespace = ?1 AND json_valid(key) AND json_valid(value_json)",
-        [REVIEW_NAMESPACE],
-        |row| Ok((text(row, 0)?, text(row, 1)?, text(row, 2)?)),
-    )?;
-    rows.extend(collect(
-        conn,
-        "SELECT item_id, last_reviewed_at, due_at FROM vocabulary_review_state",
-        [],
-        |row| Ok((text(row, 0)?, text(row, 1)?, text(row, 2)?)),
-    )?);
-    let mut words: HashMap<String, ReviewDates> = HashMap::new();
-    for (item, reviewed, due) in rows {
-        let (Some(item), Some(reviewed)) = (item, reviewed.as_deref().and_then(parse_instant)) else { continue };
-        let dates = (Some(reviewed), due.as_deref().and_then(parse_instant));
-        let slot = words.entry(item).or_insert(dates);
-        if dates.0 > slot.0 {
-            *slot = dates;
-        }
-    }
-    Ok(words)
-}
-
 fn vocabulary_overdue_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
-    let due: Vec<DateTime<Utc>> =
-        review_dates(conn)?.into_values().filter(|(reviewed, _)| reviewed.is_some_and(|at| at <= now)).filter_map(|(_, due)| due).collect();
-    if due.is_empty() {
+    let (overdue, total): (u32, u32) = conn.query_row(
+        "WITH latest AS (
+           SELECT due_at, ROW_NUMBER() OVER (
+             PARTITION BY item_id ORDER BY julianday(last_reviewed_at) DESC, list_id DESC
+           ) AS rank
+           FROM vocabulary_review_state WHERE julianday(last_reviewed_at) <= julianday(?1)
+         )
+         SELECT COUNT(CASE WHEN julianday(due_at) < julianday(?1) THEN 1 END), COUNT(*)
+           FROM latest WHERE rank=1 AND julianday(due_at) IS NOT NULL",
+        [now.to_rfc3339()],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if total == 0 {
         return Ok(None);
     }
-    let share = due.iter().filter(|at| **at < now).count() as f64 / due.len() as f64;
+    let share = f64::from(overdue) / f64::from(total);
     let text = format!("Vocabulary: {}% of reviewed words are due for review.", percent(share));
-    Ok(measured(share, due.len(), text))
+    Ok(measured(share, total as usize, text))
 }
 
 // ---- practice cadence ------------------------------------------------------
@@ -411,15 +384,11 @@ fn chronic_vocabulary_misses(conn: &Connection, now: DateTime<Utc>) -> DbResult<
     let rows = collect(
         conn,
         "WITH reviewed AS (
-           SELECT item_id FROM vocabulary_review_state
+           SELECT item_id, SUM(lapses) AS lapses FROM vocabulary_review_state
             WHERE julianday(last_reviewed_at) <= julianday(?1)
-           UNION
-           SELECT json_extract(key,'$[1]') FROM settings
-            WHERE namespace='vocabulary-review' AND json_valid(key) AND json_valid(value_json)
-              AND julianday(json_extract(value_json,'$.lastReviewedAt')) <= julianday(?1)
+            GROUP BY item_id
          )
-         SELECT v.term, v.source_asset_id, r.lapses>=3
-            AND julianday(r.last_reviewed_at) <= julianday(?1) AND EXISTS (
+         SELECT v.term, v.source_asset_id, reviewed.lapses>=3 AND EXISTS (
               SELECT 1 FROM learning_events e
                WHERE e.user_id='local' AND e.event_type='reading_question_outcome'
                  AND e.asset_id=v.source_asset_id
@@ -428,8 +397,7 @@ fn chronic_vocabulary_misses(conn: &Connection, now: DateTime<Utc>) -> DbResult<
                  AND julianday(e.occurred_at) <= julianday(?1)
             ) AS chronic
            FROM reviewed JOIN vocabulary_items v ON v.id=reviewed.item_id
-           LEFT JOIN vocabulary_review_state r ON r.item_id=v.id
-          ORDER BY r.lapses DESC, v.normalized_term, v.id",
+          ORDER BY reviewed.lapses DESC, v.normalized_term, v.id",
         [now.to_rfc3339()],
         |row| Ok((row.get::<_, String>(0)?, text(row, 1)?, row.get::<_, Option<bool>>(2)?.unwrap_or(false))),
     )?;

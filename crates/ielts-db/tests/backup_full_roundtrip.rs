@@ -254,6 +254,10 @@ fn seed_complete_user_state(conn: &Connection) {
           item_id, ease_factor, interval_days, repetitions, due_at, last_reviewed_at, lapses
         ) VALUES ('vocab-1', 2.6, 3, 2, '2026-01-09T00:00:00Z', '2026-01-06T00:00:00Z', 1);
 
+        INSERT INTO vocabulary_review_state (
+          item_id, list_id, ease_factor, interval_days, repetitions, due_at, last_reviewed_at, lapses, legacy_box
+        ) VALUES ('vocab-1', 'reading-highlights', 2.3, 4, 1, '2026-01-10T00:00:00Z', '2026-01-06T00:00:00Z', 2, 3);
+
         INSERT INTO dictionary_entries (
           term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license, payload_json
         ) VALUES ('atlas', 'atlas', 'a book of maps', '/atlas/', 'noun', 'Open the atlas.', 'fixture', 'CC0', '{"rank":1}');
