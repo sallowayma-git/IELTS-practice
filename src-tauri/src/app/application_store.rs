@@ -248,15 +248,6 @@ impl CoachFeedbackStore for ApplicationStore<'_> {
             .with_conn(|conn| ielts_db::record_reask_link(conn, command))
             .map_err(coach_feedback_error)
     }
-
-    fn record_coach_strategy_assignment(
-        &self,
-        command: &ielts_domain::RecordCoachStrategyAssignmentCommand,
-    ) -> Result<ielts_domain::CoachStrategyAssignmentRecord, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::record_coach_strategy_assignment(conn, command))
-            .map_err(coach_feedback_error)
-    }
 }
 
 impl AgentStore for ApplicationStore<'_> {
@@ -327,41 +318,6 @@ impl AgentThreadStore for ApplicationStore<'_> {
     ) -> Result<Vec<ielts_domain::AgentMessageRecord>, ApplicationError> {
         self.db
             .with_conn(|conn| ielts_db::list_messages(conn, thread_id, limit))
-            .map_err(agent_thread_error)
-    }
-
-    fn save_checkpoint(
-        &self,
-        command: &ielts_domain::SaveCheckpointCommand,
-    ) -> Result<ielts_domain::AgentCheckpointRecord, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::save_checkpoint(conn, command))
-            .map_err(agent_thread_error)
-    }
-
-    fn load_latest_checkpoint(
-        &self,
-        thread_id: &str,
-    ) -> Result<Option<ielts_domain::AgentCheckpointRecord>, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::load_latest_checkpoint(conn, thread_id))
-            .map_err(agent_thread_error)
-    }
-
-    fn request_cancel(
-        &self,
-        command: &ielts_domain::RequestCancelCommand,
-    ) -> Result<ielts_domain::CancelOutcome, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::request_thread_cancel(conn, command))
-            .map_err(agent_thread_error)
-    }
-
-    fn restart_recovery(
-        &self,
-    ) -> Result<ielts_domain::ThreadRecoveryReport, ApplicationError> {
-        self.db
-            .with_conn(ielts_db::restart_recovery)
             .map_err(agent_thread_error)
     }
 
@@ -448,15 +404,6 @@ impl LearningObservationStore for ApplicationStore<'_> {
 }
 
 impl CognitiveReadStore for ApplicationStore<'_> {
-    fn observation_snapshot(
-        &self,
-        query: &ielts_domain::ObservationSnapshotQuery,
-    ) -> Result<ielts_domain::ObservationSnapshot, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::observation_snapshot(conn, query))
-            .map_err(cognitive_read_error)
-    }
-
     fn observations_by_ids(
         &self,
         ids: &[String],
@@ -648,55 +595,12 @@ impl LearnerModelAdminStore for ApplicationStore<'_> {
 
 #[cfg(feature = "daily-dream-v1")]
 impl JournalStore for ApplicationStore<'_> {
-    fn build_facts(
-        &self,
-        query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<ielts_domain::JournalFacts, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::build_fresh_daily_facts(conn, &query.user_id, &query.journal_date))
-            .map_err(journal_error)
-    }
-
-    fn insert_journal(
-        &self,
-        facts: &ielts_domain::JournalFacts,
-        rendered_markdown: Option<&str>,
-    ) -> Result<ielts_domain::DailyJournal, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::insert_journal(conn, "local", facts, rendered_markdown)
-            })
-            .map_err(journal_error)
-    }
-
-    fn load_latest_journal(
-        &self,
-        query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<Option<ielts_domain::DailyJournal>, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::load_latest_journal(conn, &query.user_id, &query.journal_date)
-            })
-            .map_err(journal_error)
-    }
-
     fn ensure_journal(
         &self,
         query: &ielts_domain::DailyJournalQuery,
     ) -> Result<ielts_domain::DailyJournal, ApplicationError> {
         self.db
             .with_conn(|conn| ielts_db::ensure_journal(conn, &query.user_id, &query.journal_date))
-            .map_err(journal_error)
-    }
-
-    fn list_journal_versions(
-        &self,
-        query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<Vec<ielts_domain::DailyJournal>, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::list_journal_versions(conn, &query.user_id, &query.journal_date)
-            })
             .map_err(journal_error)
     }
 }

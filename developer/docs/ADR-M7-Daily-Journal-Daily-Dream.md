@@ -44,7 +44,7 @@ Dream proposals（REINFORCE/REFINE/IMPROVE/REGRESS/CONTRADICT/NOOP，固定 6 �
 ## 当前限制
 - 无 OS scheduler：dream 不在关机后自动跑；仅启动 catch-up + 手动 + idle。
 - shadow / canary 未跑（M6 PythonPersonalizedCoach shadow 也未 canary）；dream enrichment 是 Python overlay，未做 live model E2E（与 M3/M5/M6 一致：验 contract/protocol/persistence 边界 + 确定性测试，不验 live model 输出）。
-- `journal_list_versions` 当前返回空（JournalStore port 只暴露 latest；version 历史是 future diagnostic，不伪造单行）。
+- `journal_get_daily` 返回当天最新版本，历史版本保留在 SQLite。
 - preference promotion 仍需人工/M10 自动化（M6 遗留）。
 
 ## Feature gate

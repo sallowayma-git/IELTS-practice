@@ -4,22 +4,16 @@
 //! and the controlled-action approval gate. Mirrors the application port
 //! trait `AgentThreadStore`. All writes are transactional; sequence numbers
 //! are computed inside the transaction so concurrent appends cannot collide.
-//!
-//! M12-02 cancellation: `request_thread_cancel` marks the latest non-terminal
-//! checkpoint as interrupted by writing a `final` checkpoint with an
-//! `interrupted` payload, then the recovery path observes it. Write tools are
-//! never auto-replayed: `restart_recovery` only marks threads interrupted; it
-//! does not re-execute any tool.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
 use uuid::Uuid;
 
 use ielts_domain::{
-    ActionKind, AgentCheckpointRecord, AgentMessageRecord, AgentThread, AppendMessageCommand,
-    ApprovalStatus, CheckpointStage, CreateStudyPlanCommand, CreateStudyPlanItemCommand,
+    ActionKind, AgentMessageRecord, AgentThread, AppendMessageCommand,
+    ApprovalStatus, CreateStudyPlanCommand, CreateStudyPlanItemCommand,
     CreateThreadCommand, DecideApprovalCommand, MarkPlanItemDoneCommand, MessageRole,
-    RecordApprovalCommand, RequestCancelCommand, SaveCheckpointCommand, StudyPlan,
+    RecordApprovalCommand, StudyPlan,
     StudyPlanItem, StudyPlanSnapshot, ThreadKind, ThreadRecoveryReport, ThreadStatus,
 };
 
@@ -27,9 +21,6 @@ use crate::sqlite::{DbError, DbResult};
 
 /// M12-06: the controlled-action approval record (db-facing alias).
 pub type ActionApproval = ielts_domain::ActionApproval;
-/// M12-02: the cancellation outcome (db-facing alias).
-pub type CancelOutcome = ielts_domain::CancelOutcome;
-
 /// M12-01: create a thread. Returns the persisted row with server-assigned
 /// id/timestamps. The caller provides the user_id, kind, and title.
 pub fn create_thread(conn: &Connection, command: &CreateThreadCommand) -> DbResult<AgentThread> {
@@ -168,97 +159,6 @@ pub fn list_messages(
     )?;
     let rows = statement.query_map(params![thread_id, bounded], map_message)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
-}
-
-/// M12-02: save a checkpoint. Each checkpoint is an immutable row; the latest
-/// by created_at is the recovery point.
-pub fn save_checkpoint(
-    conn: &Connection,
-    command: &SaveCheckpointCommand,
-) -> DbResult<AgentCheckpointRecord> {
-    require_text(&command.thread_id, "threadId")?;
-    let id = format!("acp-{}", Uuid::new_v4());
-    let now = chrono::Utc::now().to_rfc3339();
-    let payload_json = command
-        .payload
-        .as_ref()
-        .map(serialize_json)
-        .transpose()?;
-    conn.execute(
-        "INSERT INTO agent_checkpoints (id, thread_id, run_id, stage, payload_json, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![
-            id,
-            command.thread_id,
-            command.run_id,
-            command.stage.as_str(),
-            payload_json,
-            now,
-        ],
-    )?;
-    Ok(AgentCheckpointRecord {
-        id,
-        thread_id: command.thread_id.clone(),
-        run_id: command.run_id.clone(),
-        stage: command.stage,
-        payload: command.payload.clone(),
-        created_at: now,
-    })
-}
-
-/// M12-02: load the latest checkpoint for a thread. Returns None when the
-/// thread has no checkpoints (a fresh run).
-pub fn load_latest_checkpoint(
-    conn: &Connection,
-    thread_id: &str,
-) -> DbResult<Option<AgentCheckpointRecord>> {
-    require_text(thread_id, "threadId")?;
-    let row = conn
-        .query_row(
-            "SELECT id, thread_id, run_id, stage, payload_json, created_at
-             FROM agent_checkpoints
-             WHERE thread_id = ?1
-             ORDER BY created_at DESC
-             LIMIT 1",
-            params![thread_id],
-            map_checkpoint,
-        )
-        .optional()?;
-    Ok(row)
-}
-
-/// M12-02: request cancellation of a thread run. Writes a `final` checkpoint
-/// with a `{"interrupted": true}` payload so the recovery path can observe
-/// the cancellation. Returns `cancelled: true` when the latest checkpoint was
-/// non-terminal.
-pub fn request_thread_cancel(conn: &Connection, command: &RequestCancelCommand) -> DbResult<CancelOutcome> {
-    require_text(&command.thread_id, "threadId")?;
-    let latest = load_latest_checkpoint(conn, &command.thread_id)?;
-    let Some(checkpoint) = latest else {
-        return Ok(CancelOutcome {
-            thread_id: command.thread_id.clone(),
-            cancelled: false,
-        });
-    };
-    if checkpoint.stage.is_terminal() {
-        return Ok(CancelOutcome {
-            thread_id: command.thread_id.clone(),
-            cancelled: false,
-        });
-    }
-    save_checkpoint(
-        conn,
-        &SaveCheckpointCommand {
-            thread_id: command.thread_id.clone(),
-            run_id: checkpoint.run_id.clone(),
-            stage: CheckpointStage::Final,
-            payload: Some(serde_json::json!({"interrupted": true, "reason": "user_cancel"})),
-        },
-    )?;
-    Ok(CancelOutcome {
-        thread_id: command.thread_id.clone(),
-        cancelled: true,
-    })
 }
 
 /// M12-02: startup recovery. Marks threads whose latest checkpoint is
@@ -601,25 +501,6 @@ fn map_message(row: &rusqlite::Row<'_>) -> rusqlite::Result<AgentMessageRecord> 
     })
 }
 
-fn map_checkpoint(row: &rusqlite::Row<'_>) -> rusqlite::Result<AgentCheckpointRecord> {
-    let stage_str: String = row.get(3)?;
-    let stage = parse_enum(&stage_str, "checkpoint_stage").map_err(to_sql_error)?;
-    let payload_json: Option<String> = row.get(4)?;
-    let payload = payload_json
-        .as_deref()
-        .map(|raw| parse_json(raw, "agent checkpoint payload"))
-        .transpose()
-        .map_err(to_sql_error)?;
-    Ok(AgentCheckpointRecord {
-        id: row.get(0)?,
-        thread_id: row.get(1)?,
-        run_id: row.get(2)?,
-        stage,
-        payload,
-        created_at: row.get(5)?,
-    })
-}
-
 fn map_approval(row: &rusqlite::Row<'_>) -> rusqlite::Result<ActionApproval> {
     let kind_str: String = row.get(2)?;
     let action_kind = parse_enum(&kind_str, "action_kind").map_err(to_sql_error)?;
@@ -676,12 +557,6 @@ impl EnumParse for ThreadStatus {
 impl EnumParse for MessageRole {
     fn parse(value: &str) -> Option<Self> {
         MessageRole::parse(value)
-    }
-}
-
-impl EnumParse for CheckpointStage {
-    fn parse(value: &str) -> Option<Self> {
-        CheckpointStage::parse(value)
     }
 }
 

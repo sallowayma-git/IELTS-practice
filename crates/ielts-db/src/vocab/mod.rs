@@ -653,7 +653,8 @@ fn map_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<VocabularyItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{learning_events::list_learning_events, migrate::migrate};
+    use crate::{learning_events::list_learning_events_filtered, migrate::migrate};
+    use ielts_domain::SearchLearningEventsQuery;
     use ielts_domain::vocab_sm2::DAY_MS;
     const NOW: i64 = 1_700_000_000_000;
 
@@ -726,7 +727,14 @@ mod tests {
         assert_eq!(review.due_at, Some(local_next_review(NOW, 6.0).unwrap()));
         assert_eq!(load_review(&conn, "abandon").unwrap().correct_count, 1);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             usize::from(crate::learning_events::learning_event_generation_enabled())
         );
     }
@@ -855,7 +863,14 @@ mod tests {
             );
             assert_eq!(stored.correct_count, 7);
             assert_eq!(item.review.unwrap().due_at, None);
-            let events = list_learning_events(&conn, None, None, 100).unwrap();
+            let events = list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
             assert_eq!(
                 events.len(),
                 usize::from(crate::learning_events::learning_event_generation_enabled())
@@ -944,14 +959,28 @@ mod tests {
         assert_eq!(review(&conn, 2, NOW).unwrap(), first);
         assert_eq!(load_review(&conn, "abandon").unwrap(), stored);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             1
         );
         assert!(review(&conn, 0, NOW).is_err());
         assert_eq!(get_vocab(&conn, "abandon").unwrap(), first);
         assert_eq!(load_review(&conn, "abandon").unwrap(), stored);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             1
         );
     }
@@ -966,7 +995,14 @@ mod tests {
         assert_eq!(get_vocab(&conn, "abandon").unwrap(), before);
         assert_eq!(load_review(&conn, "abandon").unwrap(), state);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             0
         );
     }
@@ -1020,7 +1056,14 @@ mod tests {
         assert_eq!(get_vocab(&conn, "abandon").unwrap().review, None);
         assert!(review(&conn, 2, NOW).is_err());
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             0
         );
     }

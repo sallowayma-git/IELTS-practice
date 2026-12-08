@@ -622,12 +622,21 @@ mod tests {
 
         let latest = ensure_journal(&db, day).unwrap();
         db.with_conn(|conn| {
-            let versions = ielts_db::list_journal_versions(conn, "local", day)?;
-            assert_eq!(versions[0].id, latest);
-            assert_eq!(versions[0].facts.attempts_count, 40, "the newest version saw every write");
-            for pair in versions.windows(2) {
-                assert_ne!(pair[0].source_hash, pair[1].source_hash, "a version republished unchanged facts");
-            }
+            let journal = ielts_db::load_latest_journal(conn, "local", day)?.unwrap();
+            assert_eq!(journal.id, latest);
+            assert_eq!(journal.facts.attempts_count, 40, "the newest version saw every write");
+            let duplicate_versions: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM daily_journals newer
+                 JOIN daily_journals older
+                   ON older.user_id = newer.user_id
+                  AND older.journal_date = newer.journal_date
+                  AND older.version = newer.version - 1
+                  AND older.source_hash = newer.source_hash
+                 WHERE newer.user_id = 'local' AND newer.journal_date = ?1",
+                [day],
+                |row| row.get(0),
+            )?;
+            assert_eq!(duplicate_versions, 0, "a version republished unchanged facts");
             Ok(())
         }).unwrap();
     }

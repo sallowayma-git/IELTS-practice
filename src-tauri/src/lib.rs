@@ -128,17 +128,9 @@ pub fn run() {
             #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_thread_archive,
             #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::agent_thread_save_checkpoint,
-            #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::agent_thread_load_latest_checkpoint,
-            #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::agent_thread_request_cancel,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_approval_list,
             #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_approval_decide,
-            #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::study_plan_create,
             #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::study_plan_list_items,
             #[cfg(feature = "agent-threads-v1")]
@@ -146,15 +138,11 @@ pub fn run() {
             #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::study_plan_mark_done,
             commands::diagnostics::get_app_info,
-            commands::diagnostics::check_for_updates,
             commands::diagnostics::install_update,
             commands::diagnostics::restart_after_update,
             commands::ota::ota_check,
             commands::ota::ota_install_content,
             commands::ota::ota_open_download_page,
-            commands::diagnostics::get_startup_diagnostics,
-            commands::diagnostics::get_performance_budgets,
-            commands::diagnostics::get_query_plan_baselines,
             commands::paths::get_app_data_paths,
             commands::history::list_history,
             commands::history::list_history_attempts,
@@ -166,12 +154,7 @@ pub fn run() {
             commands::history::delete_history_attempts,
             commands::history::history_issue_clear_token,
             commands::history::clear_history,
-            commands::learning::learning_get_attempt_detail,
             commands::learning::learning_compare_attempts,
-            commands::learning::learning_get_question_history,
-            commands::learning::learning_search_events,
-            #[cfg(feature = "learning-observation-v1")]
-            commands::learning::learning_observations_snapshot,
             #[cfg(feature = "learning-observation-v1")]
             commands::learning::learning_observations_get_by_ids,
             #[cfg(feature = "learning-observation-v1")]
@@ -220,10 +203,6 @@ pub fn run() {
             #[cfg(feature = "daily-dream-v1")]
             commands::journal::journal_get_daily,
             #[cfg(feature = "daily-dream-v1")]
-            commands::journal::journal_rerun,
-            #[cfg(feature = "daily-dream-v1")]
-            commands::journal::journal_list_versions,
-            #[cfg(feature = "daily-dream-v1")]
             commands::journal::dream_run_daily,
             #[cfg(feature = "daily-dream-v1")]
             commands::journal::background_job_status,
@@ -249,7 +228,6 @@ pub fn run() {
             commands::settings::upsert_setting,
             commands::settings::set_secret,
             commands::settings::list_secret_refs,
-            commands::settings::delete_secret,
             commands::backup::create_backup,
             commands::backup_status::backup_status_get,
             commands::backup_status::backup_mirror_dir_set,
@@ -390,7 +368,6 @@ pub fn run() {
             commands::enrichment::annotation_delete,
             commands::enrichment::annotation_revalidate,
             commands::enrichment::dictionary_lookup,
-            commands::enrichment::dictionary_import,
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
             commands::enrichment::vocab_review,
@@ -421,8 +398,6 @@ pub fn run() {
             commands::memory_card::coach_dismiss_memory_card,
             #[cfg(feature = "learning-observation-v1")]
             commands::coach_feedback::coach_record_reask_link,
-            #[cfg(feature = "learning-observation-v1")]
-            commands::coach_feedback::coach_record_strategy_assignment,
         ])
         .setup(|app| {
             // Register now, parse off the main thread: startup never waits on the 5 MB file.

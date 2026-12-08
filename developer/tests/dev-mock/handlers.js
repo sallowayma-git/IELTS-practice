@@ -995,10 +995,6 @@ export function createHandlers(state, host) {
       return clone(ref)
     },
     list_secret_refs: () => clone(state.secretRefs),
-    delete_secret: ({ name }) => {
-      state.secretRefs = state.secretRefs.filter((row) => row.name !== name)
-      return true
-    },
     ai_list_configs: () => clone(state.aiConfigs),
     ai_upsert_config: ({ cmd }) => {
       const now = cmd.id ? state.aiConfigs.find((row) => row.id === cmd.id) : null
@@ -1157,15 +1153,11 @@ export function createHandlers(state, host) {
     import_backup_path: ({ dryRun }) => ({ dryRun: dryRun !== false, valid: true, attemptCount: 0, settingsCount: 0, secretRefCount: 0, warnings: [] }),
     get_app_info: () => clone(APP_INFO),
     get_app_data_paths: () => clone(APP_DATA_PATHS),
-    check_for_updates: () => ({ configured: false, updateAvailable: false, installed: false, requiresRestart: false, currentVersion: APP_INFO.version, latestVersion: null, body: null, stage: 'unconfigured', message: '此构建未配置签名更新通道。' }),
     install_update: () => null,
     restart_after_update: () => null,
     ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
     ota_install_content: () => [],
     ota_open_download_page: () => null,
-    get_startup_diagnostics: () => ({ bootId: 'dev-mock', startedAt: new Date().toISOString(), appData: APP_DATA_PATHS.appData, logsDir: APP_DATA_PATHS.logs, legacyDataDirs: [], notes: ['dev-mock: no native host'] }),
-    get_performance_budgets: () => ({}),
-    get_query_plan_baselines: () => [],
     cognitive_runtime_status: () => ({ status: 'stopped' }),
     cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
     cognitive_runtime_cancel: () => null,
@@ -1179,7 +1171,6 @@ export function createHandlers(state, host) {
     agent_get_run: ({ runId }) => ({ runId, status: 'completed', steps: [], output: null }),
     agent_cancel_run: ({ runId }) => ({ runId, status: 'cancelled' }),
     study_plan_run: () => ({ planId: notebook.plan.plan.id, status: 'completed' }),
-    study_plan_create: () => ({ planId: notebook.plan.plan.id }),
     study_plan_get_latest: () => clone(notebook.plan),
     study_plan_list_items: () => clone(notebook.plan.items),
     study_plan_mark_done: ({ itemId }) => {
@@ -1192,9 +1183,6 @@ export function createHandlers(state, host) {
     agent_thread_list_messages: () => [],
     agent_thread_append_message: ({ threadId, text }) => ({ id: idFrom('msg'), threadId, role: 'user', text, createdAt: new Date().toISOString() }),
     agent_thread_archive: () => true,
-    agent_thread_save_checkpoint: () => null,
-    agent_thread_load_latest_checkpoint: () => null,
-    agent_thread_request_cancel: () => null,
     agent_approval_list: () => [],
     agent_approval_decide: () => true,
     memory_context_preview: () => ({ items: [], tokenBudget: 0 }),
@@ -1278,7 +1266,6 @@ export function createHandlers(state, host) {
       return null
     },
     coach_record_reask_link: () => null,
-    coach_record_strategy_assignment: () => null,
     coach_ensure_thread: ({ cmd }) => {
       coachThreadId = `coach-${cmd?.attemptId || 'thread'}`
       return { id: coachThreadId, attemptId: cmd?.attemptId || null, status: 'open' }
@@ -1296,8 +1283,6 @@ export function createHandlers(state, host) {
       facts: { journalDate: query.journalDate, timeSpentMs: 0, writingEvalSummary: { completed: 0, degraded: 0, averageBand: null }, skillDeltas: [], memoryChanges: ZERO_MEMORY_CHANGES, coachFeedbackCount: 0, coachReaskCount: 0, sourceHash: 'mock', todayObservationIds: [], memoryEvents: [] },
       sourceHash: 'mock', renderedMarkdown: null, supersededBy: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     }),
-    journal_rerun: () => null,
-    journal_list_versions: () => [],
     dream_run_daily: () => ({ status: 'completed', journalDate: dateOf(new Date().toISOString()) }),
     background_job_status: () => notebook.dayList.map((day) => ({
       id: `job-${day}`, jobKind: 'daily_journal', userId: 'local', status: 'completed', priority: 0,
@@ -1312,10 +1297,6 @@ export function createHandlers(state, host) {
     learner_model_rebuild: () => ({ status: 'completed' }),
     learner_model_verify: () => ({ status: 'verified' }),
     learning_compare_attempts: ({ query }) => ({ assetId: query?.assetId || null, comparisons: [], gapHours: query?.minimumGapHours ?? 12 }),
-    learning_get_attempt_detail: () => null,
-    learning_get_question_history: () => [],
-    learning_search_events: () => [],
-    learning_observations_snapshot: () => null,
     learning_observations_get_by_ids: ({ ids = [] }) => ({
       schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, ledgerInputHash: 'ledger', observationOutputHash: 'obs',
       generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
@@ -1343,7 +1324,6 @@ export function createHandlers(state, host) {
     annotation_delete: () => true,
     annotation_revalidate: () => [],
     dictionary_lookup: ({ term }) => ({ term, phonetic: null, definitions: [{ partOfSpeech: 'n.', meaning: `${term}（dev-mock 释义）` }] }),
-    dictionary_import: () => 0,
     vocab_record_listening_spelling: ({ attemptId, entries = [] }) => {
       if (state.settings.some(row => row.namespace === 'vocabulary-spelling-attempts' && row.key === attemptId)) return bare(0)
       const attempt = state.history.details[attemptId]?.attempt

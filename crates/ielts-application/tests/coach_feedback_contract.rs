@@ -5,9 +5,8 @@
 
 use ielts_application::{ApplicationError, CoachFeedbackService, CoachFeedbackStore};
 use ielts_domain::{
-    CoachFeedbackKind, CoachFeedbackRecord, CoachFollowupType, CoachReaskLinkRecord,
-    CoachStrategyAssignmentRecord, CoachStrategyId, RecordCoachFeedbackCommand,
-    RecordCoachStrategyAssignmentCommand, RecordReaskLinkCommand,
+    CoachFeedbackKind, CoachFeedbackRecord, CoachReaskLinkRecord, RecordCoachFeedbackCommand,
+    RecordReaskLinkCommand,
 };
 use std::sync::Mutex;
 
@@ -15,7 +14,6 @@ use std::sync::Mutex;
 struct CapturingStore {
     feedback: Mutex<Vec<RecordCoachFeedbackCommand>>,
     reask: Mutex<Vec<RecordReaskLinkCommand>>,
-    assignments: Mutex<Vec<RecordCoachStrategyAssignmentCommand>>,
 }
 
 impl CoachFeedbackStore for CapturingStore {
@@ -43,24 +41,6 @@ impl CoachFeedbackStore for CapturingStore {
             parent_assistant_message_id: command.parent_assistant_message_id.clone(),
             new_user_message_id: command.new_user_message_id.clone(),
             feedback_kind: CoachFeedbackKind::ReaskSameQuestion,
-            created_at: "2026-08-16T00:00:00Z".into(),
-        })
-    }
-
-    fn record_coach_strategy_assignment(
-        &self,
-        command: &RecordCoachStrategyAssignmentCommand,
-    ) -> Result<CoachStrategyAssignmentRecord, ApplicationError> {
-        self.assignments.lock().unwrap().push(command.clone());
-        Ok(CoachStrategyAssignmentRecord {
-            id: "csa-1".into(),
-            user_id: command.user_id.clone(),
-            coach_message_id: command.coach_message_id.clone(),
-            strategy_id: command.strategy_id,
-            skills_addressed: command.skills_addressed.clone(),
-            memory_ids_used: command.memory_ids_used.clone(),
-            context_snapshot_id: command.context_snapshot_id.clone(),
-            followup_type: command.followup_type,
             created_at: "2026-08-16T00:00:00Z".into(),
         })
     }
@@ -95,25 +75,4 @@ fn service_delegates_reask_link() {
         .unwrap();
     assert_eq!(record.feedback_kind, CoachFeedbackKind::ReaskSameQuestion);
     assert_eq!(store.reask.lock().unwrap().len(), 1);
-}
-
-#[test]
-fn service_delegates_strategy_assignment_with_full_metadata() {
-    let store = CapturingStore::default();
-    let service = CoachFeedbackService::new(&store);
-    let record = service
-        .record_strategy_assignment(&RecordCoachStrategyAssignmentCommand {
-            user_id: "local".into(),
-            coach_message_id: "cmsg-1".into(),
-            strategy_id: CoachStrategyId::SocraticPromptV1,
-            skills_addressed: vec!["reading.tfng".into()],
-            memory_ids_used: vec!["mem-1".into(), "mem-2".into()],
-            context_snapshot_id: Some("ctx-1".into()),
-            followup_type: CoachFollowupType::SocraticPrompt,
-        })
-        .unwrap();
-    assert_eq!(record.strategy_id, CoachStrategyId::SocraticPromptV1);
-    assert_eq!(record.skills_addressed, vec!["reading.tfng".to_string()]);
-    assert_eq!(record.memory_ids_used.len(), 2);
-    assert_eq!(record.context_snapshot_id.as_deref(), Some("ctx-1"));
 }

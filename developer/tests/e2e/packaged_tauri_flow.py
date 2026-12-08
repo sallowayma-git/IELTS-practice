@@ -2418,10 +2418,9 @@ def main() -> int:
                     or rejected.get("error") != f"Command {command} not allowed by ACL"):
                 raise RuntimeError(f"product prompt authority still exposed: {command}: {rejected}")
         checks["promptAuthorityBoundary"] = "passed"
-        # Registered but host-only commands are refused by the capability too.
+        # The capability refuses host-only commands.
         for command in (
-            "learning_observations_rebuild", "cognitive_runtime_restart", "delete_secret",
-            "check_for_updates",
+            "learning_observations_rebuild", "cognitive_runtime_restart",
         ):
             rejected = driver.script("""
                 return window.__TAURI_INTERNALS__.invoke(arguments[0], {})
@@ -2430,7 +2429,7 @@ def main() -> int:
             """, [command])
             if (not isinstance(rejected, dict) or rejected.get("resolved") is not False
                     or rejected.get("error") != f"Command {command} not allowed by ACL"):
-                raise RuntimeError(f"host-only command reachable from the webview: {command}: {rejected}")
+                raise RuntimeError(f"command outside the allow-list reached from the webview: {command}: {rejected}")
         checks["ipcAllowList"] = "passed"
         missing_agent_run = driver.script(
             "return window.__TAURI_INTERNALS__.invoke('agent_get_run', {runId: 'e2e-missing-agent-run'})"

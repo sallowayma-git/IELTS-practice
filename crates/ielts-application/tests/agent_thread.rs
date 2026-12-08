@@ -16,11 +16,10 @@
 use ielts_application::{AgentThreadService, AgentThreadStore, ApplicationError};
 use ielts_db::{migrate, open_connection, DbOpenOptions};
 use ielts_domain::{
-    ActionApproval, AgentCheckpointRecord, AgentMessageRecord, AgentThread,
-    AppendMessageCommand, CancelOutcome, CheckpointStage, CreateStudyPlanCommand,
+    ActionApproval, AgentMessageRecord, AgentThread,
+    AppendMessageCommand, CreateStudyPlanCommand,
     CreateStudyPlanItemCommand, CreateThreadCommand, DecideApprovalCommand, MarkPlanItemDoneCommand,
-    MessageRole, RecordApprovalCommand, RequestCancelCommand, SaveCheckpointCommand, ThreadKind,
-    ThreadRecoveryReport,
+    MessageRole, RecordApprovalCommand, ThreadKind,
 };
 use serde_json::json;
 use tempfile::tempdir;
@@ -68,31 +67,6 @@ impl AgentThreadStore for DbStore {
         limit: u32,
     ) -> Result<Vec<AgentMessageRecord>, ApplicationError> {
         ielts_db::list_messages(&self.conn, thread_id, limit).map_err(db_error)
-    }
-
-    fn save_checkpoint(
-        &self,
-        command: &SaveCheckpointCommand,
-    ) -> Result<AgentCheckpointRecord, ApplicationError> {
-        ielts_db::save_checkpoint(&self.conn, command).map_err(db_error)
-    }
-
-    fn load_latest_checkpoint(
-        &self,
-        thread_id: &str,
-    ) -> Result<Option<AgentCheckpointRecord>, ApplicationError> {
-        ielts_db::load_latest_checkpoint(&self.conn, thread_id).map_err(db_error)
-    }
-
-    fn request_cancel(
-        &self,
-        command: &RequestCancelCommand,
-    ) -> Result<CancelOutcome, ApplicationError> {
-        ielts_db::request_thread_cancel(&self.conn, command).map_err(db_error)
-    }
-
-    fn restart_recovery(&self) -> Result<ThreadRecoveryReport, ApplicationError> {
-        ielts_db::restart_recovery(&self.conn).map_err(db_error)
     }
 
     fn create_study_plan(
@@ -246,54 +220,6 @@ fn forbidden_action_kind_is_rejected_by_authority() {
 }
 
 #[test]
-fn cancel_writes_final_checkpoint_via_service() {
-    let store = open_store();
-    let thread_id = seed_thread(&store, "local", ThreadKind::Workspace, "t1");
-    let svc = service(&store);
-    svc.save_checkpoint(&SaveCheckpointCommand {
-        thread_id: thread_id.clone(),
-        run_id: Some("run-1".into()),
-        stage: CheckpointStage::ToolBefore,
-        payload: None,
-    })
-    .unwrap();
-    let outcome = svc
-        .request_cancel(&RequestCancelCommand {
-            thread_id: thread_id.clone(),
-        })
-        .unwrap();
-    assert!(outcome.cancelled);
-    let latest = svc.load_latest_checkpoint(&thread_id).unwrap().unwrap();
-    assert_eq!(latest.stage, CheckpointStage::Final);
-}
-
-#[test]
-fn restart_recovery_marks_interrupted_via_service() {
-    let store = open_store();
-    let t1 = seed_thread(&store, "local", ThreadKind::Workspace, "t1");
-    let t2 = seed_thread(&store, "local", ThreadKind::Workspace, "t2");
-    let svc = service(&store);
-    svc.save_checkpoint(&SaveCheckpointCommand {
-        thread_id: t1.clone(),
-        run_id: Some("run-1".into()),
-        stage: CheckpointStage::ModelResponse,
-        payload: None,
-    })
-    .unwrap();
-    svc.save_checkpoint(&SaveCheckpointCommand {
-        thread_id: t2.clone(),
-        run_id: Some("run-2".into()),
-        stage: CheckpointStage::Final,
-        payload: None,
-    })
-    .unwrap();
-    let report = svc.restart_recovery().unwrap();
-    assert_eq!(report.interrupted_threads, 1);
-    let latest_t1 = svc.load_latest_checkpoint(&t1).unwrap().unwrap();
-    assert_eq!(latest_t1.stage, CheckpointStage::Final);
-}
-
-#[test]
 fn thread_privacy_scoped_by_user() {
     let store = open_store();
     let _alice = seed_thread(&store, "alice", ThreadKind::Workspace, "a1");
@@ -362,27 +288,4 @@ fn study_plan_validates_goal_and_items() {
         })
         .unwrap_err();
     assert_eq!(err2.code, "agent_thread.invalid_request");
-}
-
-#[test]
-fn retry_lineage_via_service() {
-    let store = open_store();
-    let thread_id = seed_thread(&store, "local", ThreadKind::Workspace, "t1");
-    let svc = service(&store);
-    svc.save_checkpoint(&SaveCheckpointCommand {
-        thread_id: thread_id.clone(),
-        run_id: Some("run-parent".into()),
-        stage: CheckpointStage::ModelResponse,
-        payload: None,
-    })
-    .unwrap();
-    svc.save_checkpoint(&SaveCheckpointCommand {
-        thread_id: thread_id.clone(),
-        run_id: Some("run-child".into()),
-        stage: CheckpointStage::ContextBuilt,
-        payload: Some(json!({"retryOf": "run-parent"})),
-    })
-    .unwrap();
-    let latest = svc.load_latest_checkpoint(&thread_id).unwrap().unwrap();
-    assert_eq!(latest.run_id.as_deref(), Some("run-child"));
 }

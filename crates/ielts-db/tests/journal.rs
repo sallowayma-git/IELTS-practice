@@ -316,7 +316,7 @@ fn journal_identity_comes_from_columns_and_round_trips_in_the_dto() {
         [&journal.id],
     )
     .unwrap();
-    assert_eq!(ielts_db::list_journal_versions(&conn, "local", DAY).unwrap(), vec![journal]);
+    assert_eq!(load_latest_journal(&conn, "local", DAY).unwrap(), Some(journal));
 }
 
 #[test]
@@ -764,35 +764,6 @@ fn late_contradiction_cannot_hide_behind_128_event_limit_or_borrow_support() {
     let contradiction = bounded.memory_events.last().unwrap();
     assert_eq!(contradiction.change_kind, "contradicted");
     assert_eq!(contradiction.evidence_observation_ids, ["obs-counter"]);
-}
-
-#[test]
-fn list_journal_versions_returns_every_version_newest_first() {
-    let (_dir, conn) = open_db();
-    assert!(ielts_db::list_journal_versions(&conn, "local", DAY).unwrap().is_empty());
-    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
-    let first = insert_journal(&conn, "local", &facts, None).unwrap();
-    seed_attempt(&conn, "att-1", "2026-08-16T10:00:00Z", 600_000);
-    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
-    let second = insert_journal(&conn, "local", &facts, None).unwrap();
-    // Another day and another user are not part of this day's history.
-    let other_day = build_daily_facts(&conn, "local", "2026-08-17").unwrap();
-    insert_journal(&conn, "local", &other_day, None).unwrap();
-    insert_journal(&conn, "u2", &build_daily_facts(&conn, "u2", DAY).unwrap(), None).unwrap();
-
-    let versions = ielts_db::list_journal_versions(&conn, "local", DAY).unwrap();
-    let rows = versions
-        .iter()
-        .map(|j| (j.id.as_str(), j.version, j.status))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        rows,
-        vec![
-            (second.id.as_str(), 2, DailyJournalStatus::Published),
-            (first.id.as_str(), 1, DailyJournalStatus::Superseded),
-        ]
-    );
-    assert_eq!(versions[1].superseded_by.as_deref(), Some(second.id.as_str()));
 }
 
 fn submit_reading(dir: &std::path::Path, conn: &rusqlite::Connection) {

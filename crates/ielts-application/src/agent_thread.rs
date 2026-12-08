@@ -1,18 +1,12 @@
 //! M12 General Agent Thread application service.
 //!
-//! Thin persistence-backed service over the db authority. Owns the use-case
-//! boundary: thread lifecycle (M12-01), checkpoint/cancellation (M12-02),
-//! study plan CRUD (M12-04), and the controlled-action approval gate
-//! (M12-06). Rust is the authority for controlled actions; Python owns the
-//! planner orchestration. The service never re-executes write tools on
-//! recovery (M12-02).
+//! Thread lifecycle, study plans, and controlled-action approvals.
+//! Rust owns persistence and Python orchestrates the planner.
 
 use ielts_domain::{
-    ActionApproval, AgentCheckpointRecord, AgentMessageRecord, AgentThread, AppendMessageCommand,
-    CancelOutcome, CreateStudyPlanCommand, CreateThreadCommand,
-    DecideApprovalCommand, MarkPlanItemDoneCommand, RecordApprovalCommand, RequestCancelCommand,
-    SaveCheckpointCommand, StudyPlan, StudyPlanItem, StudyPlanSnapshot,
-    ThreadRecoveryReport,
+    ActionApproval, AgentMessageRecord, AgentThread, AppendMessageCommand, CreateStudyPlanCommand,
+    CreateThreadCommand, DecideApprovalCommand, MarkPlanItemDoneCommand, RecordApprovalCommand,
+    StudyPlan, StudyPlanItem, StudyPlanSnapshot,
 };
 
 use crate::ApplicationError;
@@ -37,17 +31,6 @@ pub trait AgentThreadStore {
         thread_id: &str,
         limit: u32,
     ) -> Result<Vec<AgentMessageRecord>, ApplicationError>;
-    fn save_checkpoint(
-        &self,
-        command: &SaveCheckpointCommand,
-    ) -> Result<AgentCheckpointRecord, ApplicationError>;
-    fn load_latest_checkpoint(
-        &self,
-        thread_id: &str,
-    ) -> Result<Option<AgentCheckpointRecord>, ApplicationError>;
-    fn request_cancel(&self, command: &RequestCancelCommand)
-        -> Result<CancelOutcome, ApplicationError>;
-    fn restart_recovery(&self) -> Result<ThreadRecoveryReport, ApplicationError>;
     fn create_study_plan(
         &self,
         command: &CreateStudyPlanCommand,
@@ -129,40 +112,6 @@ impl<'a> AgentThreadService<'a> {
     ) -> Result<Vec<AgentMessageRecord>, ApplicationError> {
         validate_thread_id(thread_id)?;
         self.store.list_messages(thread_id, limit)
-    }
-
-    /// M12-02: save a checkpoint.
-    pub fn save_checkpoint(
-        &self,
-        command: &SaveCheckpointCommand,
-    ) -> Result<AgentCheckpointRecord, ApplicationError> {
-        validate_thread_id(&command.thread_id)?;
-        self.store.save_checkpoint(command)
-    }
-
-    /// M12-02: load the latest checkpoint for a thread.
-    pub fn load_latest_checkpoint(
-        &self,
-        thread_id: &str,
-    ) -> Result<Option<AgentCheckpointRecord>, ApplicationError> {
-        validate_thread_id(thread_id)?;
-        self.store.load_latest_checkpoint(thread_id)
-    }
-
-    /// M12-02: request cancellation of a thread run. Returns whether a
-    /// non-terminal checkpoint was interrupted.
-    pub fn request_cancel(
-        &self,
-        command: &RequestCancelCommand,
-    ) -> Result<CancelOutcome, ApplicationError> {
-        validate_thread_id(&command.thread_id)?;
-        self.store.request_cancel(command)
-    }
-
-    /// M12-02: startup recovery. Marks interrupted threads; never replays
-    /// write tools.
-    pub fn restart_recovery(&self) -> Result<ThreadRecoveryReport, ApplicationError> {
-        self.store.restart_recovery()
     }
 
     /// M12-04: create a study plan with its items.
@@ -312,8 +261,8 @@ fn validate_title(title: &str) -> Result<(), ApplicationError> {
 mod tests {
     use super::*;
     use ielts_domain::{
-        ActionKind, ApprovalStatus, CheckpointStage, DecideApprovalCommand, MessageRole,
-        RecordApprovalCommand, RequestCancelCommand, SaveCheckpointCommand, ThreadKind,
+        ActionKind, ApprovalStatus, DecideApprovalCommand, MessageRole,
+        RecordApprovalCommand, ThreadKind,
     };
     use serde_json::json;
     use std::sync::Mutex;
@@ -322,10 +271,7 @@ mod tests {
     struct CapturingStore {
         threads: Mutex<Vec<AgentThread>>,
         messages: Mutex<Vec<AgentMessageRecord>>,
-        checkpoints: Mutex<Vec<AgentCheckpointRecord>>,
         approvals: Mutex<Vec<ActionApproval>>,
-        cancel_calls: Mutex<Vec<RequestCancelCommand>>,
-        recovery: Mutex<Option<ThreadRecoveryReport>>,
     }
 
     impl AgentThreadStore for CapturingStore {
@@ -384,47 +330,6 @@ mod tests {
             _limit: u32,
         ) -> Result<Vec<AgentMessageRecord>, ApplicationError> {
             Ok(self.messages.lock().unwrap().clone())
-        }
-
-        fn save_checkpoint(
-            &self,
-            command: &SaveCheckpointCommand,
-        ) -> Result<AgentCheckpointRecord, ApplicationError> {
-            let checkpoint = AgentCheckpointRecord {
-                id: "acp-1".into(),
-                thread_id: command.thread_id.clone(),
-                run_id: command.run_id.clone(),
-                stage: command.stage,
-                payload: command.payload.clone(),
-                created_at: "2026-08-16T00:00:00Z".into(),
-            };
-            self.checkpoints.lock().unwrap().push(checkpoint.clone());
-            Ok(checkpoint)
-        }
-
-        fn load_latest_checkpoint(
-            &self,
-            _thread_id: &str,
-        ) -> Result<Option<AgentCheckpointRecord>, ApplicationError> {
-            Ok(self.checkpoints.lock().unwrap().last().cloned())
-        }
-
-        fn request_cancel(
-            &self,
-            command: &RequestCancelCommand,
-        ) -> Result<CancelOutcome, ApplicationError> {
-            self.cancel_calls.lock().unwrap().push(command.clone());
-            Ok(CancelOutcome {
-                thread_id: command.thread_id.clone(),
-                cancelled: true,
-            })
-        }
-
-        fn restart_recovery(&self) -> Result<ThreadRecoveryReport, ApplicationError> {
-            Ok(self.recovery.lock().unwrap().clone().unwrap_or(ThreadRecoveryReport {
-                interrupted_threads: 0,
-                interrupted_checkpoints: 0,
-            }))
         }
 
         fn create_study_plan(
@@ -571,33 +476,5 @@ mod tests {
             })
             .unwrap_err();
         assert_eq!(err.code, "agent_thread.invalid_request");
-    }
-
-    #[test]
-    fn request_cancel_delegates_to_store() {
-        let store = CapturingStore::default();
-        let service = AgentThreadService::new(&store);
-        let outcome = service
-            .request_cancel(&RequestCancelCommand {
-                thread_id: "at-1".into(),
-            })
-            .unwrap();
-        assert!(outcome.cancelled);
-        assert_eq!(store.cancel_calls.lock().unwrap().len(), 1);
-    }
-
-    #[test]
-    fn save_checkpoint_delegates_to_store() {
-        let store = CapturingStore::default();
-        let service = AgentThreadService::new(&store);
-        let checkpoint = service
-            .save_checkpoint(&SaveCheckpointCommand {
-                thread_id: "at-1".into(),
-                run_id: Some("run-1".into()),
-                stage: CheckpointStage::ContextBuilt,
-                payload: Some(json!({"ctx": "built"})),
-            })
-            .unwrap();
-        assert_eq!(checkpoint.stage, CheckpointStage::ContextBuilt);
     }
 }

@@ -2,8 +2,7 @@
 use ielts_application::CoachFeedbackService;
 #[cfg(feature = "learning-observation-v1")]
 use ielts_domain::{
-    CommandResponse, ErrorEnvelope, RecordCoachFeedbackCommand,
-    RecordCoachStrategyAssignmentCommand, RecordReaskLinkCommand,
+    CommandResponse, ErrorEnvelope, RecordCoachFeedbackCommand, RecordReaskLinkCommand,
 };
 #[cfg(feature = "learning-observation-v1")]
 use tauri::State;
@@ -35,19 +34,6 @@ pub fn coach_record_reask_link(
 ) -> CommandResponse<ielts_domain::CoachReaskLinkRecord> {
     let store = ApplicationStore::new(db.inner());
     respond(CoachFeedbackService::new(&store).record_reask_link(&command))
-}
-
-/// M6-04: record the teaching-strategy provenance for a coach response. The
-/// body text remains natural language; this metadata records what teaching form
-/// was used and which context/memory fed the response.
-#[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
-pub fn coach_record_strategy_assignment(
-    db: State<'_, AppDb>,
-    command: RecordCoachStrategyAssignmentCommand,
-) -> CommandResponse<ielts_domain::CoachStrategyAssignmentRecord> {
-    let store = ApplicationStore::new(db.inner());
-    respond(CoachFeedbackService::new(&store).record_strategy_assignment(&command))
 }
 
 /// Durable feedback already recorded in a coach thread, so a reopened panel

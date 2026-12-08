@@ -69,8 +69,6 @@ MOCK_SCRIPT = r"""
         backups: 'C:/Users/fixture/AppData/Roaming/IELTS Atlas/backups', imports: 'C:/atlas/imports',
         exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/Users/fixture/AppData/Roaming/IELTS Atlas/db' };
       case 'list_backups': return { ok: true, data: backups };
-      case 'check_for_updates': return { configured: false, updateAvailable: false, installed: false, requiresRestart: false,
-        currentVersion: '0.9.4', latestVersion: null, body: null, stage: 'unconfigured', message: '此构建未配置签名更新通道。' };
       default: return { ok: true, data: null };
     }
   };

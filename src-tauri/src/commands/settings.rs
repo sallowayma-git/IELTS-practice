@@ -185,22 +185,6 @@ pub fn list_secret_refs(db: State<'_, AppDb>) -> CommandResponse<Vec<SecretRef>>
     }
 }
 
-#[tauri::command]
-pub fn delete_secret(
-    db: State<'_, AppDb>,
-    vault: State<'_, AppVault>,
-    name: String,
-) -> CommandResponse<bool> {
-    if let Err(error) = check_webview_secret_name(&name) {
-        return CommandResponse::failure(error);
-    }
-    let _ = vault.0.delete_secret(&name);
-    match db.with_conn(|conn| ielts_db::delete_secret_ref(conn, &name)) {
-        Ok(v) => CommandResponse::success(v),
-        Err(e) => CommandResponse::failure(map_db_err(e)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::check_webview_setting;

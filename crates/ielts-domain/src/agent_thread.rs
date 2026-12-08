@@ -124,57 +124,6 @@ impl MessageRole {
     }
 }
 
-/// M12-02: the checkpoint stage state machine. A run advances through these
-/// stages; the latest persisted stage is the recovery point after restart.
-/// `final` is terminal; any other stage on an interrupted run is replay-safe
-/// for read-only tools but write tools require approval (M12-02).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../apps/writing-vue/src/types/generated/")
-)]
-pub enum CheckpointStage {
-    ContextBuilt,
-    ModelResponse,
-    ToolBefore,
-    ToolAfter,
-    WaitingApproval,
-    Final,
-}
-
-impl CheckpointStage {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ContextBuilt => "context_built",
-            Self::ModelResponse => "model_response",
-            Self::ToolBefore => "tool_before",
-            Self::ToolAfter => "tool_after",
-            Self::WaitingApproval => "waiting_approval",
-            Self::Final => "final",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "context_built" => Some(Self::ContextBuilt),
-            "model_response" => Some(Self::ModelResponse),
-            "tool_before" => Some(Self::ToolBefore),
-            "tool_after" => Some(Self::ToolAfter),
-            "waiting_approval" => Some(Self::WaitingApproval),
-            "final" => Some(Self::Final),
-            _ => None,
-        }
-    }
-
-    /// Returns true when the stage is terminal. An interrupted run whose
-    /// latest checkpoint is not terminal is a recovery candidate.
-    pub const fn is_terminal(self) -> bool {
-        matches!(self, Self::Final)
-    }
-}
-
 /// M12-06: the controlled-action three-layer gate.
 ///
 /// - `Allow`: executed without approval (low-risk, reversible).
@@ -355,20 +304,6 @@ pub struct AgentMessageRecord {
     pub created_at: String,
 }
 
-/// M12-02: a checkpoint for thread-run recovery.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentCheckpointRecord {
-    pub id: String,
-    pub thread_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub run_id: Option<String>,
-    pub stage: CheckpointStage,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub payload: Option<serde_json::Value>,
-    pub created_at: String,
-}
-
 /// M12-04: a study plan proposal.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -440,34 +375,6 @@ pub struct AppendMessageCommand {
     pub content: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload: Option<serde_json::Value>,
-}
-
-/// M12-02: command to save a checkpoint.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SaveCheckpointCommand {
-    pub thread_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub run_id: Option<String>,
-    pub stage: CheckpointStage,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub payload: Option<serde_json::Value>,
-}
-
-/// M12-02: command to request cancellation of a thread run.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RequestCancelCommand {
-    pub thread_id: String,
-}
-
-/// M12-02: the outcome of a cancellation request. `cancelled` is true when a
-/// non-terminal checkpoint existed and was marked interrupted.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CancelOutcome {
-    pub thread_id: String,
-    pub cancelled: bool,
 }
 
 /// M12-02: the recovery report after restart. Threads whose latest checkpoint
@@ -698,21 +605,5 @@ mod tests {
         assert!(is_denied_self_modifying_tool("edit_soul"));
         assert!(is_denied_self_modifying_tool("install_unreviewed_skill"));
         assert!(!is_denied_self_modifying_tool("memory.candidate_input"));
-    }
-
-    #[test]
-    fn checkpoint_stage_round_trips() {
-        for stage in [
-            CheckpointStage::ContextBuilt,
-            CheckpointStage::ModelResponse,
-            CheckpointStage::ToolBefore,
-            CheckpointStage::ToolAfter,
-            CheckpointStage::WaitingApproval,
-            CheckpointStage::Final,
-        ] {
-            assert_eq!(CheckpointStage::parse(stage.as_str()), Some(stage));
-        }
-        assert!(CheckpointStage::Final.is_terminal());
-        assert!(!CheckpointStage::ToolBefore.is_terminal());
     }
 }

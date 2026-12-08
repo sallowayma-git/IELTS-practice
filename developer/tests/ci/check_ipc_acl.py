@@ -9,7 +9,7 @@ check keeps that allow-list in step with the code:
   the product call is denied at runtime);
 * every allowed command must be registered and named by the frontend (a
   diagnostic, rebuild or developer-tools command stays host-only);
-* deleted M10/M11 commands must stay unregistered.
+* retired commands must stay unregistered.
 """
 from __future__ import annotations
 
@@ -29,6 +29,23 @@ DELETED_COMMANDS = {
     "prompt_propose_candidate", "skill_list_versions", "teaching_strategy_select",
     "teaching_strategy_promote_candidate", "teaching_strategy_user_state",
     "coach_link_outcome",
+    "agent_thread_load_latest_checkpoint",
+    "agent_thread_request_cancel",
+    "agent_thread_save_checkpoint",
+    "check_for_updates",
+    "coach_record_strategy_assignment",
+    "delete_secret",
+    "dictionary_import",
+    "get_performance_budgets",
+    "get_query_plan_baselines",
+    "get_startup_diagnostics",
+    "journal_list_versions",
+    "journal_rerun",
+    "learning_get_attempt_detail",
+    "learning_get_question_history",
+    "learning_observations_snapshot",
+    "learning_search_events",
+    "study_plan_create",
 }
 
 

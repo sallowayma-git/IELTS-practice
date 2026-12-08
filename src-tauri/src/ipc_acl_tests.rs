@@ -33,7 +33,8 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
         .manage(db)
         .invoke_handler(tauri::generate_handler![
             commands::modes::timer_elapsed_seconds,
-            commands::settings::delete_secret,
+            #[cfg(feature = "developer-tools")]
+            commands::learning::learning_events_verify,
             commands::settings::upsert_setting,
             commands::soul::soul_get,
             commands::soul::soul_update,
@@ -135,8 +136,8 @@ fn vocabulary_wordlist_is_merged_through_the_local_ipc() {
 }
 
 #[test]
-fn host_only_command_is_refused_before_its_handler() {
-    let error = invoke("delete_secret", InvokeBody::default()).unwrap_err();
+fn host_only_command_is_refused_by_the_acl() {
+    let error = invoke("learning_events_verify", InvokeBody::default()).unwrap_err();
     assert!(error.contains("not allowed"), "{error}");
 }
 
