@@ -731,6 +731,7 @@ fn validate_json_cells(tables: &HashMap<&str, &BackupTable>) -> DbResult<()> {
 fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult<()> {
     let assets = text_set(tables["practice_assets"], "id")?;
     let suites = text_set(tables["reading_suites"], "id")?;
+    let endless = text_set(tables["endless_sessions"], "id")?;
     let attempts = text_set(tables["attempts"], "id")?;
     let evaluations = text_set(tables["writing_evaluations"], "id")?;
     let runs = text_set(tables["dream_runs"], "id")?;
@@ -745,7 +746,7 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_optional_refs(revisions, "reverts_id", &text_set(revisions, "id")?)?;
     require_refs(tables["writing_topics"], "asset_id", &assets)?;
     require_optional_refs(tables["attempts"], "asset_id", &assets)?;
-    require_optional_refs(tables["attempts"], "suite_id", &suites)?;
+    validate_attempt_owner_refs(tables["attempts"], &suites, &endless)?;
     require_refs(tables["attempt_answers"], "attempt_id", &attempts)?;
     require_optional_refs(tables["attempt_annotations"], "attempt_id", &attempts)?;
     require_refs(tables["attempt_annotations"], "asset_id", &assets)?;
@@ -780,7 +781,6 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     let snapshots = text_set(tables["remote_reading_suite_snapshots"], "id")?;
     require_refs(remote_parts, "suite_id", &remote_suites)?;
     require_optional_refs(remote_parts, "snapshot_id", &snapshots)?;
-    let endless = text_set(tables["endless_sessions"], "id")?;
     require_optional_refs(tables["endless_sessions"], "current_asset_id", &assets)?;
     require_optional_refs(tables["endless_sessions"], "current_attempt_id", &attempts)?;
     validate_timer_owner_refs(tables["reading_timer_states"], &attempts, &endless)?;
@@ -791,7 +791,7 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     validate_memory_references(tables, &agent_runs)?;
     require_optional_refs(tables["vocabulary_items"], "source_asset_id", &assets)?;
     require_optional_refs(tables["vocabulary_items"], "source_attempt_id", &attempts)?;
-    require_optional_refs(tables["mode_idempotency"], "attempt_id", &attempts)?;
+    validate_mode_idempotency_refs(tables["mode_idempotency"], &attempts, &suites, &endless)?;
     require_refs(tables["vocabulary_review_state"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_list_review"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_list_metadata"], "item_id", &vocab)?;
@@ -891,6 +891,73 @@ fn require_optional_refs(
                     table.name, column
                 )))
             }
+        }
+    }
+    Ok(())
+}
+
+fn validate_attempt_owner_refs(
+    table: &BackupTable,
+    suites: &HashSet<String>,
+    endless_sessions: &HashSet<String>,
+) -> DbResult<()> {
+    let mode_index = column_index(table, "mode")?;
+    let owner_index = column_index(table, "suite_id")?;
+    for row in &table.rows {
+        let BackupSqlValue::Text(mode) = &row[mode_index] else {
+            return Err(DbError::Validation("attempts.mode must be text".into()));
+        };
+        let owner = match &row[owner_index] {
+            BackupSqlValue::Null => continue,
+            BackupSqlValue::Text(owner) => owner,
+            _ => {
+                return Err(DbError::Validation(
+                    "optional text reference attempts.suite_id has invalid type".into(),
+                ));
+            }
+        };
+        let valid = match mode.as_str() {
+            "suite" => suites.contains(owner),
+            "endless" => endless_sessions.contains(owner),
+            _ => false,
+        };
+        if !valid {
+            return Err(DbError::Validation(format!(
+                "dangling reference attempts.suite_id={owner} for mode {mode}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_mode_idempotency_refs(
+    table: &BackupTable,
+    attempts: &HashSet<String>,
+    suites: &HashSet<String>,
+    endless_sessions: &HashSet<String>,
+) -> DbResult<()> {
+    require_optional_refs(table, "attempt_id", attempts)?;
+    let scope_index = column_index(table, "scope")?;
+    let entity_index = column_index(table, "entity_id")?;
+    for row in &table.rows {
+        let (BackupSqlValue::Text(scope), BackupSqlValue::Text(entity)) =
+            (&row[scope_index], &row[entity_index])
+        else {
+            return Err(DbError::Validation(
+                "mode_idempotency.scope and entity_id must be text".into(),
+            ));
+        };
+        let owners = match scope.as_str() {
+            "suite.create" | "suite.submit" => suites,
+            "endless.create" | "endless.submit" => endless_sessions,
+            "memorize.create" => attempts,
+            // Preserve receipts whose scope has no defined reference contract.
+            _ => continue,
+        };
+        if !owners.contains(entity) {
+            return Err(DbError::Validation(format!(
+                "dangling reference mode_idempotency.entity_id={entity} for scope {scope}"
+            )));
         }
     }
     Ok(())

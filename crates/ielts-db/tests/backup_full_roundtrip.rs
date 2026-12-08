@@ -5,6 +5,10 @@ use ielts_db::{
     validate_backup, DbOpenOptions,
 };
 use ielts_db::backup::BACKUP_SCHEMA_VERSION;
+use ielts_db::modes::endless::{
+    create_endless_session, save_endless_passage_draft, CreateEndlessCommand,
+    SaveEndlessPassageDraftCommand,
+};
 use ielts_domain::dto::{AiConfigDto, BackupPackage, BackupSqlValue};
 use rusqlite::Connection;
 use serde_json::json;
@@ -540,6 +544,137 @@ fn failed_full_restore_rolls_back_without_polluting_target() {
         create_backup_package(&target, "after").unwrap().database,
         before
     );
+}
+
+#[test]
+fn backup_roundtrip_preserves_endless_attempt_owner() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("endless-source.db"));
+    let path = dir.path().join("endless-passage.json");
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&json!({
+            "examId": "endless-passage",
+            "category": "P1",
+            "frequency": "high",
+            "answerKey": { "q1": "TRUE" },
+            "interactionModel": {},
+            "questionGroups": []
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    ielts_db::import_asset_payload_file(&source, &path).unwrap();
+    let create = CreateEndlessCommand {
+        pool_policy: None,
+        seed: Some("backup-endless".into()),
+        idempotency_key: Some("create-endless".into()),
+    };
+    let session = create_endless_session(&source, &create).unwrap();
+    let asset_id = session.current_asset_id.clone().unwrap();
+    let draft = save_endless_passage_draft(
+        &source,
+        &serde_json::from_value::<SaveEndlessPassageDraftCommand>(json!({
+            "sessionId": session.id,
+            "assetId": asset_id,
+            "answers": { "q1": "TRUE" },
+            "idempotencyKey": "save-endless"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(draft.attempt.suite_id.as_deref(), Some(session.id.as_str()));
+
+    let package = create_backup_package(&source, "endless-roundtrip").unwrap();
+    let target = open_v2(dir.path().join("endless-target.db"));
+    let report = import_backup(&target, &package, false).unwrap();
+    assert!(report.ok, "{:?}", report.errors);
+    assert_eq!(
+        create_endless_session(&target, &create).unwrap().id,
+        session.id
+    );
+    let restored = ielts_db::get_open_reading_draft_with_timer(
+        &target,
+        &asset_id,
+        None,
+        Some(&session.id),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(restored.attempt, draft.attempt);
+}
+
+#[test]
+fn backup_rejects_attempt_owner_from_the_wrong_mode() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("wrong-owner.db"));
+    seed_complete_user_state(&source);
+    for (mode, owner) in [
+        ("endless", "suite-1"),
+        ("suite", "endless-1"),
+        ("endless", "missing-session"),
+        ("single", "suite-1"),
+    ] {
+        source
+            .execute(
+                "UPDATE attempts SET mode = ?1, suite_id = ?2 WHERE id = 'r1'",
+                [mode, owner],
+            )
+            .unwrap();
+        let error = create_backup_package(&source, "wrong-owner").err();
+        assert!(
+            matches!(error, Some(ref error) if error.to_string().contains("attempts.suite_id")),
+            "expected rejection of {mode}/{owner}, got {error:?}"
+        );
+    }
+}
+
+#[test]
+fn backup_validates_mode_idempotency_entity_by_scope() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("mode-receipts.db"));
+    seed_complete_user_state(&source);
+    for (scope, entity, attempt_id, wrong_entity) in [
+        ("suite.create", "suite-1", None, "endless-1"),
+        ("suite.submit", "suite-1", Some("r1"), "r1"),
+        ("endless.create", "endless-1", None, "suite-1"),
+        ("endless.submit", "endless-1", Some("r1"), "r1"),
+        ("memorize.create", "m1", Some("m1"), "suite-1"),
+    ] {
+        source
+            .execute(
+                "INSERT INTO mode_idempotency
+                 (scope, idempotency_key, entity_id, attempt_id, created_at)
+                 VALUES (?1, 'replay', ?2, ?3, '2026-01-01T00:00:00Z')",
+                (scope, entity, attempt_id),
+            )
+            .unwrap();
+        let mut package = create_backup_package(&source, "mode-receipts").unwrap();
+        let receipts = package
+            .database
+            .iter_mut()
+            .find(|table| table.name == "mode_idempotency")
+            .unwrap();
+        let scope_index = receipts.columns.iter().position(|column| column == "scope").unwrap();
+        let entity_index = receipts
+            .columns
+            .iter()
+            .position(|column| column == "entity_id")
+            .unwrap();
+        let row = receipts
+            .rows
+            .iter_mut()
+            .find(|row| matches!(&row[scope_index], BackupSqlValue::Text(value) if value == scope))
+            .unwrap();
+        row[entity_index] = BackupSqlValue::Text(wrong_entity.into());
+        rechecksum(&mut package);
+
+        let error = validate_backup(&package).unwrap_err();
+        assert!(
+            error.to_string().contains("mode_idempotency.entity_id"),
+            "{scope}: {error}"
+        );
+    }
 }
 
 #[test]
