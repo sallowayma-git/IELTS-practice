@@ -1,25 +1,14 @@
-#[cfg(feature = "learning-observation-v1")]
 use ielts_application::CognitiveReadService;
-#[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+#[cfg(feature = "developer-tools")]
 use ielts_application::LearningObservationService;
 use ielts_domain::{
-    AttemptComparison, AttemptEvidenceView, CommandResponse, CompareAttemptsQuery, ErrorEnvelope,
-    LearningEventEvidenceBatch, LearningEventSearchResult, ObservationBatch, ObservationSnapshot,
-    ObservationSnapshotQuery, QuestionHistory, QuestionHistoryQuery, SearchLearningEventsQuery,
+    AttemptComparison, CommandResponse, CompareAttemptsQuery, ErrorEnvelope,
+    LearningEventEvidenceBatch, ObservationBatch,
 };
 use tauri::State;
 
-#[cfg(feature = "learning-observation-v1")]
 use crate::app::application_store::ApplicationStore;
 use crate::app::state::AppDb;
-
-#[tauri::command]
-pub fn learning_get_attempt_detail(
-    db: State<'_, AppDb>,
-    attempt_id: String,
-) -> CommandResponse<AttemptEvidenceView> {
-    respond(db.with_conn(|conn| ielts_db::get_attempt_evidence(conn, &attempt_id)))
-}
 
 #[tauri::command]
 pub fn learning_compare_attempts(
@@ -30,33 +19,6 @@ pub fn learning_compare_attempts(
 }
 
 #[tauri::command]
-pub fn learning_get_question_history(
-    db: State<'_, AppDb>,
-    query: QuestionHistoryQuery,
-) -> CommandResponse<QuestionHistory> {
-    respond(db.with_conn(|conn| ielts_db::get_question_history(conn, &query)))
-}
-
-#[tauri::command]
-pub fn learning_search_events(
-    db: State<'_, AppDb>,
-    query: SearchLearningEventsQuery,
-) -> CommandResponse<LearningEventSearchResult> {
-    respond(db.with_conn(|conn| ielts_db::search_learning_events(conn, &query)))
-}
-
-#[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
-pub fn learning_observations_snapshot(
-    db: State<'_, AppDb>,
-    query: ObservationSnapshotQuery,
-) -> CommandResponse<ObservationSnapshot> {
-    let store = ApplicationStore::new(db.inner());
-    respond_application(CognitiveReadService::new(&store).snapshot(&query))
-}
-
-#[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
 pub fn learning_observations_get_by_ids(
     db: State<'_, AppDb>,
     ids: Vec<String>,
@@ -66,7 +28,6 @@ pub fn learning_observations_get_by_ids(
 }
 
 #[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
 pub fn learning_events_get_evidence_by_ids(
     db: State<'_, AppDb>,
     ids: Vec<String>,
@@ -93,7 +54,7 @@ pub fn learning_events_verify(
 }
 
 #[tauri::command]
-#[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+#[cfg(feature = "developer-tools")]
 pub fn learning_observations_rebuild(
     db: State<'_, AppDb>,
 ) -> CommandResponse<ielts_db::LearningObservationsRebuildReport> {
@@ -102,7 +63,7 @@ pub fn learning_observations_rebuild(
 }
 
 #[tauri::command]
-#[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+#[cfg(feature = "developer-tools")]
 pub fn learning_observations_verify(
     db: State<'_, AppDb>,
 ) -> CommandResponse<ielts_db::LearningObservationsVerifyReport> {
@@ -121,7 +82,6 @@ fn respond<T>(result: ielts_db::DbResult<T>) -> CommandResponse<T> {
     }
 }
 
-#[cfg(feature = "learning-observation-v1")]
 fn respond_application<T>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> CommandResponse<T> {

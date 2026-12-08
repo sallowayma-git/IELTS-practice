@@ -620,7 +620,7 @@ fn observation_weights(conn: &Connection, skill_key: &str) -> Vec<(f64, f64)> {
 
 fn observation_has_intervention(conn: &Connection, event_id: &str, intervention_id: &str) -> bool {
     conn.query_row(
-        "SELECT intervention_id FROM learner_skill_observations WHERE event_id = ?1",
+        "SELECT json_extract(context_json, '$.interventionId') FROM learner_skill_observations WHERE event_id = ?1",
         params![event_id],
         |row| row.get::<_, Option<String>>(0),
     )
@@ -710,6 +710,19 @@ fn assert_rebuild_matches(conn: &Connection, expected: &ielts_domain::LearnerSta
     assert_eq!(observation_ids(conn), ids);
 }
 
+fn learner_marker_matches_current_epoch(conn: &Connection) -> bool {
+    conn.query_row(
+        "SELECT EXISTS (
+            SELECT 1 FROM learning_projection_runs p JOIN learning_ledger_epoch e
+            ON e.singleton = 1 AND p.source_epoch = e.epoch
+            WHERE p.projector_key = 'learner_model_v1'
+         )",
+        [],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
 #[test]
 fn real_submit_refreshes_each_read_entry_without_manual_rebuild_or_hot_writes() {
     for entry in ["state", "needs", "combined"] {
@@ -734,7 +747,9 @@ fn real_submit_refreshes_each_read_entry_without_manual_rebuild_or_hot_writes() 
         }
         let first = state(&conn);
         assert!(first.states.iter().all(|row| row.evidence_count == 1));
+        assert!(learner_marker_matches_current_epoch(&conn));
         submit_fixture(dir.path(), &conn, 2);
+        assert!(!learner_marker_matches_current_epoch(&conn));
         let second = state(&conn);
         assert_ne!(first.states, second.states);
         assert!(second.states.iter().all(|row| row.evidence_count == 2));
@@ -769,14 +784,9 @@ fn reads_repair_m2_m4_content_mapping_changes_and_deactivation() {
         "UPDATE learner_skill_observations SET outcome=0.25",
         "UPDATE learner_skill_observations SET context_json='{}'",
         "UPDATE learner_skill_state SET mastery_mean=0.99",
-        "UPDATE skill_review_schedule SET priority=0.99",
+        "UPDATE learner_skill_state SET next_review_at='2030-01-01T00:00:00Z'",
     ] {
         conn.execute_batch(corruption).unwrap();
-        if !corruption.contains("learner_observations") {
-            // M4 rows and mapping config are outside the ledger epoch: only a
-            // dropped marker (a version bump) makes a read rebuild them.
-            invalidate_learner_marker(&conn);
-        }
         assert_eq!(state(&conn), original, "{corruption}");
         assert!(learner_model_verify(&conn).unwrap().consistent);
     }
@@ -785,27 +795,23 @@ fn reads_repair_m2_m4_content_mapping_changes_and_deactivation() {
         "UPDATE question_skill_map SET mapping_version=mapping_version+1, weight=0.5",
     )
     .unwrap();
-    invalidate_learner_marker(&conn);
     assert_ne!(state(&conn).states, original.states);
     assert_ne!(observation_ids(&conn), ids);
     conn.execute_batch("UPDATE question_skill_map SET active=0 WHERE skill_key='reading.tfng'")
         .unwrap();
-    invalidate_learner_marker(&conn);
     assert_eq!(state(&conn).states.len(), 1);
     conn.execute_batch("UPDATE question_skill_map SET active=1 WHERE skill_key='reading.tfng'; UPDATE skill_catalog SET active=0 WHERE skill_key='reading.multi_choice'").unwrap();
-    invalidate_learner_marker(&conn);
     let one = state(&conn);
     assert_eq!(one.states.len(), 1);
     assert_eq!(one.states[0].skill_key, "reading.tfng");
     conn.execute_batch("UPDATE skill_catalog SET active=1 WHERE skill_key='reading.multi_choice'")
         .unwrap();
-    invalidate_learner_marker(&conn);
     assert_eq!(state(&conn).states.len(), 2);
 }
 
 #[test]
 fn projection_late_failures_reject_stale_success_and_roll_back() {
-    for table in ["learning_projection_runs", "skill_review_schedule"] {
+    for table in ["learning_projection_runs", "learner_skill_state"] {
         let (dir, conn) = open_db();
         submit_fixture(dir.path(), &conn, 1);
         let original = state(&conn);
@@ -1219,10 +1225,10 @@ fn real_reimport_preserves_each_submitted_kind_and_active_curated_priority() {
     assert_eq!(new.states.len(), 2);
     let mut statement = conn
         .prepare(
-            "SELECT o.attempt_id, o.skill_key, json_extract(e.payload_json, '$.questionKind'),
+            "SELECT json_extract(o.context_json, '$.attemptId'), o.skill_key, json_extract(e.payload_json, '$.questionKind'),
                 a.submitted_asset_fingerprint
          FROM learner_skill_observations o JOIN learning_events e ON e.id=o.event_id
-         JOIN attempts a ON a.id=o.attempt_id ORDER BY o.attempt_id",
+         JOIN attempts a ON a.id=json_extract(o.context_json, '$.attemptId') ORDER BY json_extract(o.context_json, '$.attemptId')",
         )
         .unwrap();
     let rows = statement
@@ -1452,7 +1458,7 @@ fn matching_groups_feed_their_own_sub_type_skill_and_unknown_matching_is_not_hea
 
     let rows = skill_rows(
         &conn,
-        "SELECT question_id, skill_key, error_type FROM learner_skill_observations ORDER BY question_id",
+        "SELECT json_extract(context_json, '$.questionId') AS question_id, skill_key, error_type FROM learner_skill_observations ORDER BY question_id",
     );
     let keys: Vec<(&str, &str)> = rows.iter().map(|row| (row.0.as_str(), row.1.as_str())).collect();
     assert_eq!(

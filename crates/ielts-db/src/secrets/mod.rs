@@ -119,14 +119,20 @@ impl SecretVault {
 
     pub fn delete_secret(&self, name: &str) -> DbResult<bool> {
         let mut vault = self.load()?;
-        let removed = vault.entries.remove(name).is_some();
-        if removed {
-            if let Ok(key) = keyring::Entry::new(SERVICE, name) {
-                let _ = key.delete_credential();
-            }
-            self.store(&vault)?;
+        if !vault.entries.contains_key(name) {
+            return Ok(false);
         }
-        Ok(removed)
+        // Delete the OS credential first and keep the index entry if that
+        // fails: the index is the only record of the name, so dropping it
+        // would orphan the key with nothing left to retry.
+        let key = keyring::Entry::new(SERVICE, name).map_err(keyring_error)?;
+        match key.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => {}
+            Err(e) => return Err(keyring_error(e)),
+        }
+        vault.entries.remove(name);
+        self.store(&vault)?;
+        Ok(true)
     }
 
     fn load(&self) -> DbResult<VaultFile> {

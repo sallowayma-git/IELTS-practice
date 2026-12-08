@@ -125,10 +125,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { initializeCoreVocabulary } from '@/api/vocabulary-books.js'
+import { initializeCoreVocabulary, listVocabularyMetadata, listVocabularyReviews } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
-import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
-import { listVocab, listVocabReviews } from '@/api/enrichment-repository.js'
+import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
+import { listVocab } from '@/api/enrichment-repository.js'
 import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
@@ -247,13 +247,13 @@ function beginSession(rows, title = DAILY_STUDY, newOnly = false) {
 async function loadStudyList(listId, rows) {
   const selected = await loadStudyVocabulary(listId, rows)
   if (selected.listId === 'all') return selected
-  const [{ items: reviews }, { items: content }, { items: order }, { items: metadataRows }, notes] = await Promise.all([
-    listVocabReviews(), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
-    listSettings('vocabulary-progress-metadata'),
+  const [states, { items: content }, { items: order }, metadataRows, notes] = await Promise.all([
+    listVocabularyReviews(), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
+    listVocabularyMetadata(),
     selected.listId === 'reading-highlights' ? readVocabNotes() : {}
   ])
-  const metadata = scopedVocabularySettings(metadataRows, selected.listId)
-  const reviewed = orderRestoredVocabulary(withStudyReviews(selected.items, selected.listId, reviews, content, notes), order, selected.listId)
+  const metadata = scopedVocabularyMetadata(metadataRows, selected.listId)
+  const reviewed = orderRestoredVocabulary(withStudyReviews(selected.items, selected.listId, states, content, notes), order, selected.listId)
     .map(item => {
       const source = metadata.get(item.id)?.source
       return source ? { ...item, restoredSource: source } : item

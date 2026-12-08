@@ -286,7 +286,7 @@ pub(crate) fn start_suite_in_transaction(
             "题目版本已变化，请重新确认组卷预览".into(),
         ));
     }
-    let mut session = create_suite_session(&tx, &cmd.create)?;
+    let mut session = create_suite_in_transaction(tx, &cmd.create)?;
     session.workflow = Some(SuiteWorkflow {
         parent_suite_id: None,
         version: 2,
@@ -379,7 +379,7 @@ pub fn save_suite_progress(
         session.current_index = next;
     }
     session.updated_at = chrono::Utc::now().to_rfc3339();
-    persist_suite(&tx, &session)?;
+    persist_suite_row(&tx, &session)?;
     tx.commit()?;
     Ok(session)
 }

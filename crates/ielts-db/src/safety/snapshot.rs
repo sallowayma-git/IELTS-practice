@@ -11,7 +11,8 @@
 //! ever rotated; the user's own files next to it are never touched.
 //!
 //! Files are `pre-<op>-<unix-ms>.db` in the app's `backups` directory. Only the
-//! newest [`keep_for`] of each operation are kept; user-made JSON
+//! newest [`keep_for`] of each operation are kept, with future-dated copies
+//! ranked after copies at or before the current time. User-made JSON
 //! backups in the same directory are never touched (the pattern does not match
 //! them). A snapshot is a plain SQLite database, restorable by copying it over
 //! the live file while the app is closed.
@@ -84,7 +85,7 @@ fn snapshot_at(conn: &Connection, dir: &Path, op: &str, stamp_ms: i64) -> DbResu
     result?;
     // The snapshot is on disk and verified; failing to tidy old ones must not
     // turn a successful safety copy into an error.
-    if let Err(error) = rotate(dir) {
+    if let Err(error) = rotate(dir, stamp_ms) {
         tracing::warn!(%error, "snapshot rotation failed; the new snapshot is kept");
     }
     Ok(target)
@@ -181,14 +182,16 @@ pub fn latest_snapshot(dir: &Path, op: &str) -> DbResult<Option<(i64, PathBuf)>>
     Ok(scan(dir)?.remove(op).and_then(|found| found.into_iter().next()))
 }
 
-/// Keep the newest [`keep_for`] snapshots of each operation; drop older ones
-/// and any half-written `.tmp` left behind by a crash. Rotation is per operation,
-/// so a flood of `clear-history` copies can never evict the only `pre-migrate`
-/// copy. Files that do not match the naming pattern are never touched.
-fn rotate(dir: &Path) -> DbResult<()> {
+/// Keep up to [`keep_for`] snapshots of each operation, preferring copies at or
+/// before `now_ms`, and remove `.tmp` files left behind by a crash. Rotation is
+/// per operation, so `clear-history` copies can never evict a `pre-migrate` copy.
+/// Files that do not match the naming pattern are never touched.
+fn rotate(dir: &Path, now_ms: i64) -> DbResult<()> {
     remove_stale_temp_files(dir)?;
     let mut first_error = None;
-    for (op, snapshots) in scan(dir)? {
+    for (op, mut snapshots) in scan(dir)? {
+        // Preserve the newest-first order within each group.
+        snapshots.sort_by_key(|(stamp, _)| *stamp > now_ms);
         for (_, path) in snapshots.iter().skip(keep_for(&op)) {
             if let Err(error) = fs::remove_file(path) {
                 first_error.get_or_insert(DbError::Io(error));
@@ -263,11 +266,12 @@ fn sync_backups_as(
     mirror: Option<&Path>,
     computer: &str,
 ) -> DbResult<()> {
-    if let Err(error) = weekly_copy_if_due(dir, now.timestamp_millis()) {
+    let now_ms = now.timestamp_millis();
+    if let Err(error) = weekly_copy_if_due(dir, now_ms) {
         tracing::warn!(%error, "weekly snapshot copy failed");
     }
     match mirror {
-        Some(root) => sync_mirror(dir, root, computer),
+        Some(root) => sync_mirror(dir, root, computer, now_ms),
         None => Ok(()),
     }
 }
@@ -284,7 +288,7 @@ fn weekly_copy_if_due(dir: &Path, now_ms: i64) -> DbResult<()> {
     let target = dir.join(format!("{PREFIX}weekly-{now_ms}{SUFFIX}"));
     if !target.exists() {
         copy_atomic(&daily, &target)?;
-        rotate(dir)?;
+        rotate(dir, now_ms)?;
     }
     Ok(())
 }
@@ -327,7 +331,7 @@ fn mirror_subdir_for(root: &Path, computer: &str) -> PathBuf {
 /// Copy the newest local daily and weekly into the subfolder when absent there
 /// (so a mirror configured late, or reconnected after days, catches up), then
 /// rotate the subfolder. The mirror root itself must already exist.
-fn sync_mirror(dir: &Path, root: &Path, computer: &str) -> DbResult<()> {
+fn sync_mirror(dir: &Path, root: &Path, computer: &str, now_ms: i64) -> DbResult<()> {
     if !root.is_dir() {
         return Err(DbError::Message(format!(
             "mirror folder {} is not available",
@@ -341,7 +345,7 @@ fn sync_mirror(dir: &Path, root: &Path, computer: &str) -> DbResult<()> {
             copy_if_absent(&file, &sub)?;
         }
     }
-    rotate(&sub)
+    rotate(&sub, now_ms)
 }
 
 fn copy_if_absent(file: &Path, into: &Path) -> DbResult<()> {
@@ -491,6 +495,23 @@ mod tests {
     }
 
     #[test]
+    fn rotation_keeps_the_pre_restore_snapshot_after_clock_rollback() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = seeded_conn();
+        let now_ms = 1_760_000_000_000;
+        let oldest_future = touch_at(dir.path(), "restore", now_ms + 1);
+        for offset in 2..=SNAPSHOT_KEEP as i64 {
+            touch_at(dir.path(), "restore", now_ms + offset);
+        }
+
+        let snapshot = snapshot_at(&conn, dir.path(), "restore", now_ms).unwrap();
+
+        assert!(snapshot.is_file());
+        assert!(!oldest_future.exists());
+        assert_eq!(count(dir.path(), "restore"), SNAPSHOT_KEEP);
+    }
+
+    #[test]
     fn every_new_stamp_comes_from_now() {
         let dir = tempfile::tempdir().unwrap();
         let now = at(40);
@@ -583,7 +604,7 @@ mod tests {
         for age in 1..=9 {
             touch(dir.path(), "daily", age);
         }
-        rotate(dir.path()).unwrap();
+        rotate(dir.path(), chrono::Utc::now().timestamp_millis()).unwrap();
         assert_eq!(count(dir.path(), "daily"), 7);
         for name in others {
             assert!(dir.path().join(name).is_file(), "{name}");

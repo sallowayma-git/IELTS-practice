@@ -207,8 +207,9 @@ fn seed_skill_obs(conn: &rusqlite::Connection, id: &str, skill: &str, outcome: f
         "INSERT INTO learner_skill_observations (
            id, user_id, event_id, skill_key, outcome, mapping_weight, evidence_weight,
            novelty_weight, familiarity_weight, time_weight, error_type, context_json,
-           observed_at, asset_id, question_id
-         ) VALUES (?1, 'local', ?1, ?2, ?3, 1, 1, 1, 1, 1, NULL, '{}', ?4, 'asset', 'q')",
+           observed_at
+         ) VALUES (?1, 'local', ?1, ?2, ?3, 1, 1, 1, 1, 1, NULL,
+                   json_object('assetId', 'asset', 'questionId', 'q'), ?4)",
         params![id, skill, outcome, at],
     )
     .unwrap();
@@ -286,6 +287,37 @@ fn source_hash_changes_when_input_changes() {
     seed_attempt(&conn, "att-2", "2026-08-16T11:00:00Z", 900_000);
     let facts2 = build_daily_facts(&conn, "local", DAY).unwrap();
     assert_ne!(facts1.source_hash, facts2.source_hash);
+}
+
+#[test]
+fn journal_identity_comes_from_columns_and_round_trips_in_the_dto() {
+    let (_dir, conn) = open_db();
+    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
+    let journal = insert_journal(&conn, "local", &facts, None).unwrap();
+    let identity_keys: (Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT json_type(facts_json, '$.journalDate'), json_type(facts_json, '$.sourceHash')
+             FROM daily_journals WHERE id = ?1",
+            [&journal.id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(identity_keys, (None, None));
+
+    let latest = load_latest_journal(&conn, "local", DAY).unwrap().unwrap();
+    let dto = serde_json::to_value(&latest).unwrap();
+    assert_eq!(dto["facts"]["journalDate"], dto["journalDate"]);
+    assert_eq!(dto["facts"]["sourceHash"], dto["sourceHash"]);
+    assert_eq!(latest, journal);
+
+    conn.execute(
+        "UPDATE daily_journals
+         SET facts_json = json_set(facts_json, '$.journalDate', '2026-01-01', '$.sourceHash', 'stale')
+         WHERE id = ?1",
+        [&journal.id],
+    )
+    .unwrap();
+    assert_eq!(load_latest_journal(&conn, "local", DAY).unwrap(), Some(journal));
 }
 
 #[test]
@@ -624,35 +656,6 @@ fn late_contradiction_cannot_hide_behind_128_event_limit_or_borrow_support() {
     assert_eq!(contradiction.evidence_observation_ids, ["obs-counter"]);
 }
 
-#[test]
-fn list_journal_versions_returns_every_version_newest_first() {
-    let (_dir, conn) = open_db();
-    assert!(ielts_db::list_journal_versions(&conn, "local", DAY).unwrap().is_empty());
-    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
-    let first = insert_journal(&conn, "local", &facts, None).unwrap();
-    seed_attempt(&conn, "att-1", "2026-08-16T10:00:00Z", 600_000);
-    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
-    let second = insert_journal(&conn, "local", &facts, None).unwrap();
-    // Another day and another user are not part of this day's history.
-    let other_day = build_daily_facts(&conn, "local", "2026-08-17").unwrap();
-    insert_journal(&conn, "local", &other_day, None).unwrap();
-    insert_journal(&conn, "u2", &build_daily_facts(&conn, "u2", DAY).unwrap(), None).unwrap();
-
-    let versions = ielts_db::list_journal_versions(&conn, "local", DAY).unwrap();
-    let rows = versions
-        .iter()
-        .map(|j| (j.id.as_str(), j.version, j.status))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        rows,
-        vec![
-            (second.id.as_str(), 2, DailyJournalStatus::Published),
-            (first.id.as_str(), 1, DailyJournalStatus::Superseded),
-        ]
-    );
-    assert_eq!(versions[1].superseded_by.as_deref(), Some(second.id.as_str()));
-}
-
 fn submit_reading(dir: &std::path::Path, conn: &rusqlite::Connection) {
     let path = dir.join("journal-asset.json");
     std::fs::write(
@@ -831,8 +834,8 @@ fn daily_review_counts_completed_suites_once_on_completion_day() {
     for (suite, hour) in [("a", "10"), ("b", "12")] {
         let end = format!("2026-08-16T{hour}:00:00Z");
         conn.execute(
-            "INSERT INTO reading_suites (id, mode, flow_mode, status, completed_at, created_at, updated_at)
-             VALUES (?1, 'suite', 'classic', 'completed', ?2, ?2, ?2)",
+            "INSERT INTO reading_suites (id, flow_mode, status, completed_at, created_at, updated_at)
+             VALUES (?1, 'classic', 'completed', ?2, ?2, ?2)",
             params![suite, end],
         ).unwrap();
         for i in 0..3 {
@@ -844,9 +847,9 @@ fn daily_review_counts_completed_suites_once_on_completion_day() {
             conn.execute("UPDATE attempts SET suite_id = ?2, mode = 'suite' WHERE id = ?1",
                 params![attempt, suite]).unwrap();
             conn.execute(
-                "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status, category)
-                 VALUES (?1, ?2, ?3, ?4, 'submitted', ?5)",
-                params![suite, i, asset, attempt, group],
+                "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status)
+                 VALUES (?1, ?2, ?3, ?4, 'submitted')",
+                params![suite, i, asset, attempt],
             ).unwrap();
         }
     }

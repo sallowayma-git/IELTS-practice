@@ -1,12 +1,9 @@
-//! M7 Daily Journal + M8 Weekly Dream/Consolidation Tauri commands
-//! (feature-gated `daily-dream-v1`).
+//! M7 Daily Journal + M8 Weekly Dream/Consolidation Tauri commands.
 //!
 //! The daily journal is a deterministic summary of facts: Rust builds and
 //! versions it, no model and no dream are involved. The only dream is the weekly
 //! weekly pass, which runs in the Python sidecar; Rust is the durable authority
 //! that persists its run, stores its digest prose, and gates its memory mutations.
-
-#![cfg(feature = "daily-dream-v1")]
 
 use ielts_application::{
     ApplicationError, ConsolidationService, DreamService, JournalService, MemoryService, WeeklyEvidence,
@@ -36,90 +33,6 @@ pub fn journal_get_daily(
     let store = ApplicationStore::new(db.inner());
     let service = JournalService::new(&store);
     respond(service.ensure_journal(&query))
-}
-
-/// Manually rerun the daily journal for a day: build fresh deterministic facts
-/// and insert a new versioned journal, superseding the previous one (M7-05).
-/// The background_job row is an honest audit trail: the command claims the job
-/// it enqueued, marks it completed only after the journal row exists, and
-/// records failures via `fail_job` — never before the work happens.
-#[tauri::command]
-pub fn journal_rerun(
-    db: State<'_, AppDb>,
-    query: DailyJournalQuery,
-) -> CommandResponse<DailyJournal> {
-    let store = ApplicationStore::new(db.inner());
-    let service = JournalService::new(&store);
-    const WORKER_ID: &str = "manual-rerun";
-    let now = now_iso();
-    // Reclaim stale running leases (e.g. a previous run that panicked) so
-    // the ledger never permanently strands a job mid-session.
-    let _ = db.with_conn(|conn| background_jobs::lease_recover(conn, &now, 300));
-    let dedupe = format!("daily_journal:{}:{}", query.user_id, query.journal_date);
-    let enqueue_result = db.with_conn(|conn| {
-        background_jobs::enqueue_job(
-            conn,
-            "daily_journal",
-            &query.user_id,
-            &now,
-            5,
-            Some(&dedupe),
-            None,
-        )
-    });
-    let job_id = match enqueue_result {
-        Ok(id) => id,
-        Err(error) => {
-            return CommandResponse::failure(ErrorEnvelope::new(
-                "journal.background_job_failed",
-                error.to_string(),
-                false,
-            ));
-        }
-    };
-    let claimed = db
-        .with_conn(|conn| background_jobs::claim_job_by_id(conn, &job_id, &now, WORKER_ID))
-        .unwrap_or(false);
-    if !claimed {
-        return CommandResponse::failure(ErrorEnvelope::new(
-            "journal.background_job_failed",
-            "enqueued journal job is not claimable",
-            false,
-        ));
-    }
-    let result = service
-        .build_facts(&query)
-        .and_then(|facts| service.insert_journal(&facts, None));
-    match &result {
-        Ok(_) => {
-            let _ = db.with_conn(|conn| {
-                background_jobs::finish_job(conn, &job_id, WORKER_ID, &now_iso())
-            });
-        }
-        Err(error) => {
-            let _ = db.with_conn(|conn| {
-                background_jobs::fail_job(
-                    conn,
-                    &job_id,
-                    WORKER_ID,
-                    &now_iso(),
-                    &error.message,
-                    0,
-                )
-            });
-        }
-    }
-    respond(result)
-}
-
-/// List all journal versions for a day, including superseded history.
-#[tauri::command]
-pub fn journal_list_versions(
-    db: State<'_, AppDb>,
-    query: DailyJournalQuery,
-) -> CommandResponse<Vec<DailyJournal>> {
-    let store = ApplicationStore::new(db.inner());
-    respond(JournalService::new(&store).list_journal_versions(&query))
 }
 
 /// "整理今天": refresh the deterministic daily summary of a day on demand. The
@@ -672,8 +585,7 @@ mod tests {
             user_id: user_id.to_string(),
             journal_date: "2026-10-10".to_string(),
         };
-        let facts = service.build_facts(&query).unwrap();
-        service.insert_journal(&facts, None).unwrap().id
+        service.ensure_journal(&query).unwrap().id
     }
 
     fn window(key: &str, start: &str, end: &str) -> WeeklyWindow {

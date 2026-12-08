@@ -266,6 +266,19 @@ fn missing_audio_file_is_rejected_at_seed() {
 }
 
 #[test]
+fn reseeding_an_indexed_pack_notices_deleted_audio() {
+    let (dir, conn) = open_db();
+    let pack = dir.path().join("listening");
+    let payload = sample_payload();
+    write_pack(&pack, &payload, &wav_bytes());
+    seed(&conn, &pack).unwrap();
+    let audio = pack.join(payload["meta"]["audio"].as_str().unwrap());
+    fs::remove_file(audio).unwrap();
+    let err = seed(&conn, &pack).unwrap_err().to_string();
+    assert!(err.contains("not accessible"), "{err}");
+}
+
+#[test]
 fn audio_directory_is_rejected_at_seed() {
     let (dir, conn) = open_db();
     let pack = dir.path().join("listening");

@@ -239,30 +239,6 @@ fn append_learning_event_with_status(
     })
 }
 
-pub const fn learning_event_generation_enabled() -> bool {
-    cfg!(feature = "learning-event-ledger-v1")
-}
-
-pub fn append_learning_event_if_enabled(
-    conn: &Connection,
-    event: NewLearningEvent,
-) -> DbResult<Option<LearningEvent>> {
-    if !learning_event_generation_enabled() {
-        return Ok(None);
-    }
-    append_learning_event(conn, event).map(Some)
-}
-
-pub fn project_reading_attempt_events_if_enabled(
-    conn: &Connection,
-    attempt: &AttemptRecord,
-) -> DbResult<LearningEventProjectionReport> {
-    if !learning_event_generation_enabled() {
-        return Ok(LearningEventProjectionReport::default());
-    }
-    project_reading_attempt_events(conn, attempt)
-}
-
 pub fn project_reading_attempt_events(
     conn: &Connection,
     attempt: &AttemptRecord,
@@ -281,16 +257,6 @@ pub fn project_reading_attempt_events(
         }
     }
     Ok(report)
-}
-
-pub fn project_listening_attempt_events_if_enabled(
-    conn: &Connection,
-    attempt: &AttemptRecord,
-) -> DbResult<LearningEventProjectionReport> {
-    if !learning_event_generation_enabled() {
-        return Ok(LearningEventProjectionReport::default());
-    }
-    project_listening_attempt_events(conn, attempt)
 }
 
 pub fn project_listening_attempt_events(
@@ -319,34 +285,6 @@ pub struct LearningEventProjectionReport {
     pub expected: u32,
     pub inserted: u32,
     pub existing: u32,
-}
-
-pub fn list_learning_events(
-    conn: &Connection,
-    asset_id: Option<&str>,
-    attempt_id: Option<&str>,
-    limit: u32,
-) -> DbResult<Vec<LearningEvent>> {
-    let limit = i64::from(limit.clamp(1, 200));
-    let mut sql = String::from("SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at FROM learning_events WHERE 1=1");
-    let mut values: Vec<String> = Vec::new();
-    if let Some(asset_id) = asset_id {
-        sql.push_str(" AND asset_id = ?");
-        values.push(asset_id.into());
-    }
-    if let Some(attempt_id) = attempt_id {
-        sql.push_str(" AND attempt_id = ?");
-        values.push(attempt_id.into());
-    }
-    sql.push_str(" ORDER BY occurred_at ASC, id ASC LIMIT ?");
-    let mut params: Vec<&dyn rusqlite::ToSql> = values
-        .iter()
-        .map(|value| value as &dyn rusqlite::ToSql)
-        .collect();
-    params.push(&limit);
-    let mut statement = conn.prepare(&sql)?;
-    let rows = statement.query_map(rusqlite::params_from_iter(params), map_event)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
 }
 
 pub fn list_learning_events_filtered(

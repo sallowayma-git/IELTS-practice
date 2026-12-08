@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-list-metadata"
+description = "Enables the vocab_list_metadata command without any pre-configured scope."
+commands.allow = ["vocab_list_metadata"]
+
+[[permission]]
+identifier = "deny-vocab-list-metadata"
+description = "Denies the vocab_list_metadata command without any pre-configured scope."
+commands.deny = ["vocab_list_metadata"]

@@ -25,10 +25,6 @@ export function normalizeProviderUrl(url) {
   return String(url || '').trim().replace(/\/+$/, '')
 }
 
-export function getProviderDefaultBaseUrl(provider) {
-  return PROVIDER_DEFAULTS[provider]?.base_url || ''
-}
-
 export function isProviderDefaultUrl(provider, url) {
   const defaults = PROVIDER_DEFAULTS[provider]
   return Boolean(defaults && normalizeProviderUrl(url) === normalizeProviderUrl(defaults.base_url))

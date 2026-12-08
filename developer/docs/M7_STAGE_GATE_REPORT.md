@@ -8,7 +8,7 @@
 M7 Daily Journal + Daily Dream v1 阶段契约验证完成：
 
 - **M7-01 SQLite Job Worker**（Rust authority）：`background_jobs`（atomic claim `BEGIN IMMEDIATE`+`RETURNING`、heartbeat、lease timeout、dedupe_key、startup recovery、retry count、checkpoint）。不复制 TechSpar process-local task_status。
-- **M7-02 触发语义**：app 启动 catch-up（`startup_recovery_with_catch_up` 回收 interrupted，并从 canonical activity dates 为缺失窗口入队）+ 手动 `journal_rerun`/`dream_run_daily`。不引入 OS scheduler；不承诺关机后自动做梦。
+- **M7-02 触发语义**：app 启动 catch-up（`startup_recovery_with_catch_up` 回收 interrupted，并从 canonical activity dates 为缺失窗口入队）+ 手动 `dream_run_daily`。不引入 OS scheduler；不承诺关机后自动做梦。
 - **M7-03 Deterministic JournalFacts**（不调 LLM）：§23.14 伪代码实现，从 attempts/writing_evals/learner_skill_observations/memory_mutations/coach_feedback/coach_reask 聚合；source_hash 稳定；private memory 只 count 不复制正文。
 - **M7-04 LLM Journal Enrichment**（Python overlay）：LLM 只产 title/summary/openHypotheses；`facts_json` enrichment 前后逐字节不变；no-LLM path 仍产 deterministic enrichment。
 - **M7-05 canonical 在 SQLite，Markdown 是 export view**：同天重算 → 新 version + 旧 superseded；不 append Markdown。
@@ -42,14 +42,13 @@ M7 Daily Journal + Daily Dream v1 阶段契约验证完成：
 
 1. **无 OS scheduler / 常驻 worker**：关机期间不执行 dream；启动时只从 canonical activity dates 补入缺失的 journal/dream 队列，仍需现有执行路径 claim/运行。产品文案不承诺关机后自动做梦。
 2. **shadow/canary 未跑**：dream enrichment 是 Python overlay，未做 live model E2E（与 M3/M5/M6 一致：验 contract/protocol/persistence 边界 + 确定性测试，不验 live model 输出）。
-3. **`journal_list_versions` 返回空**：JournalStore port 只暴露 latest journal；version 历史是 future diagnostic，返回空而非伪造单行。
+3. **日报版本**：`journal_get_daily` 返回当天最新版本，历史版本保留在 SQLite。
 4. **capacity 常量是基线**：未跨数据量验证；任务书未定义硬性阈值，是观测值。
 
 ## 遗留项
 
 - 接入真实 LLM provider 后重跑 dream enrichment，对比 deterministic-only vs LLM-enriched 质量。
 - 若 canary 证明 PythonPersonalizedCoach shadow（M6）稳定，dream orchestrator 可复用同一 sidecar 路径。
-- `journal_list_versions` 补 version 历史 diagnostic（需 JournalStore port 扩展）。
 
 ## DoD 核对（任务书 §8382-8393）
 

@@ -107,8 +107,8 @@ impl PracticeLink {
     }
 
     /// Open the result page of one writing evaluation.
-    pub fn writing_result(session_id: &str) -> Self {
-        Self::new("Result", &[("sessionId", session_id)])
+    pub fn writing_result(attempt_id: &str) -> Self {
+        Self::new("Result", &[("sessionId", attempt_id)])
     }
 
     /// The writing composer.

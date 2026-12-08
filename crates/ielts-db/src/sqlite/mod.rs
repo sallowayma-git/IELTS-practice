@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use rusqlite::{Connection, OpenFlags};
 use thiserror::Error;
@@ -86,6 +86,10 @@ pub fn open_connection(opts: &DbOpenOptions) -> DbResult<Connection> {
         opts.busy_timeout_ms as u64,
     ))?;
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    // Performance hints only. cache_size reads the schema, so on a damaged
+    // file it fails; opening must still succeed so the integrity check can
+    // fall back to read-only.
+    let _ = conn.execute_batch("PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000;");
     if !opts.read_only {
         conn.execute_batch("PRAGMA secure_delete = FAST;")?;
     }
@@ -99,13 +103,5 @@ pub fn open_connection(opts: &DbOpenOptions) -> DbResult<Connection> {
 
 pub fn checkpoint_wal(conn: &Connection) -> DbResult<()> {
     conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
-    Ok(())
-}
-
-pub fn backup_file(src: &Path, dest: &Path) -> DbResult<()> {
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::copy(src, dest)?;
     Ok(())
 }

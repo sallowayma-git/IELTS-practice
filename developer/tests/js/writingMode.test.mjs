@@ -48,6 +48,13 @@ console.log('writing mode: ok')
 const draftSource = fs.readFileSync(path.join(repoRoot, 'apps/writing-vue/src/composables/useDraft.js'), 'utf8')
 assert.doesNotMatch(composeSource, /@click="scheduleSave"/)
 assert.match(draftSource, /function isDraftOverride\(value\)/)
+// Hydration gate: autosave (timer and unmount flush) must not write before the
+// stored draft was read successfully, or a failed load lets an empty editor
+// overwrite the saved draft.
+assert.match(draftSource, /let hydrated = false/)
+assert.match(draftSource, /generation !== saveGeneration \|\| !hydrated/)
+assert.match(draftSource, /await getDraft\(attemptId\)\s+hydrated = true/)
+assert.match(draftSource, /if \(hydrated && lastSnapshot && signature\(lastSnapshot\)/)
 assert.match(draftSource, /if \(isDraftOverride\(override\)\) return normalizeDraft\(override\)/)
 const submitSource = composeSource.slice(composeSource.indexOf('async function submitEssay()'))
 assert.match(submitSource, /await discardDraft\(\)\.catch\(/)

@@ -32,8 +32,8 @@ pub fn persist_completed_attempt(
         params![fingerprint, attempt.id],
     )?;
     match attempt.activity {
-        Activity::Reading => crate::project_reading_attempt_events_if_enabled(conn, attempt)?,
-        Activity::Listening => crate::project_listening_attempt_events_if_enabled(conn, attempt)?,
+        Activity::Reading => crate::project_reading_attempt_events(conn, attempt)?,
+        Activity::Listening => crate::project_listening_attempt_events(conn, attempt)?,
         _ => unreachable!(),
     };
     Ok(())
@@ -128,7 +128,7 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
     }
 
     for ann in &attempt.annotations {
-        conn.execute(
+        let changed = conn.execute(
             // Not REPLACE: a replacement is an implicit DELETE that bypasses the
             // delete gate. Update the row in place on id conflict instead.
             "INSERT INTO attempt_annotations (
@@ -138,7 +138,9 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
                 attempt_id = excluded.attempt_id, asset_id = excluded.asset_id,
                 scope = excluded.scope, question_id = excluded.question_id, kind = excluded.kind,
                 anchor_json = excluded.anchor_json, note_text = excluded.note_text,
-                updated_at = excluded.updated_at",
+                updated_at = excluded.updated_at
+            WHERE attempt_annotations.attempt_id IS excluded.attempt_id
+              AND attempt_annotations.asset_id = excluded.asset_id",
             params![
                 ann.id,
                 ann.attempt_id,
@@ -152,6 +154,12 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
                 now,
             ],
         )?;
+        if changed == 0 {
+            return Err(DbError::Validation(format!(
+                "annotation id belongs to another attempt or asset: {}",
+                ann.id
+            )));
+        }
     }
 
     Ok(())

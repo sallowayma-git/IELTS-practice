@@ -1,69 +1,10 @@
-//! JournalService + DreamService integration tests: build_facts delegation and
-//! fail-closed dream runs (a failed run does not block the journal).
+//! DreamService integration tests for fail-closed weekly runs.
 
 use std::sync::Mutex;
 
-use ielts_domain::{DailyDreamQuery, DreamRun, DreamRunStatus, JournalFacts};
+use ielts_domain::{DailyDreamQuery, DreamRun, DreamRunStatus};
 
-use ielts_application::{ApplicationError, DreamService, DreamStore, JournalService, JournalStore};
-
-// ---- JournalStore fake ----
-
-#[derive(Default)]
-struct FakeJournalStore {
-    facts: Mutex<Option<JournalFacts>>,
-}
-
-impl JournalStore for FakeJournalStore {
-    fn build_facts(
-        &self,
-        query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<JournalFacts, ApplicationError> {
-        Ok(self.facts.lock().unwrap().clone().unwrap_or_else(|| JournalFacts {
-            journal_date: query.journal_date.clone(),
-            attempts_count: 5,
-            writing_eval_summary: Default::default(),
-            skill_deltas: Vec::new(),
-            memory_changes: Default::default(),
-            coach_feedback_count: 0,
-            coach_reask_count: 0,
-            time_spent_ms: 0,
-            source_hash: "fake-hash".into(),
-            today_observation_ids: Vec::new(),
-            memory_events: Vec::new(),
-            daily_review: None,
-        }))
-    }
-
-    fn insert_journal(
-        &self,
-        _facts: &JournalFacts,
-        _rendered_markdown: Option<&str>,
-    ) -> Result<ielts_domain::DailyJournal, ApplicationError> {
-        unreachable!("not used in these tests")
-    }
-
-    fn load_latest_journal(
-        &self,
-        _query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<Option<ielts_domain::DailyJournal>, ApplicationError> {
-        unreachable!("not used in these tests")
-    }
-
-    fn list_journal_versions(
-        &self,
-        _query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<Vec<ielts_domain::DailyJournal>, ApplicationError> {
-        unreachable!("not used in these tests")
-    }
-
-    fn ensure_journal(
-        &self,
-        _query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<ielts_domain::DailyJournal, ApplicationError> {
-        unreachable!("not used in these tests")
-    }
-}
+use ielts_application::{ApplicationError, DreamService, DreamStore};
 
 // ---- DreamStore fake ----
 
@@ -137,34 +78,9 @@ impl DreamStore for FakeDreamStore {
 // ---- Tests ----
 
 #[test]
-fn journal_service_delegates_build_facts_to_store() {
-    let store = FakeJournalStore::default();
-    let service = JournalService::new(&store);
-    let query = ielts_domain::DailyJournalQuery {
-        user_id: "local".into(),
-        journal_date: "2026-08-16".into(),
-    };
-    let facts = service.build_facts(&query).unwrap();
-    assert_eq!(facts.journal_date, "2026-08-16");
-    assert_eq!(facts.attempts_count, 5);
-}
-
-#[test]
-fn a_failed_weekly_run_does_not_block_the_deterministic_journal() {
-    // The journal is deterministic and always buildable; the weekly run is
-    // fail-closed, so a failure is only recorded on the run row.
-    let journal_store = FakeJournalStore::default();
-    let journal_service = JournalService::new(&journal_store);
+fn weekly_run_failure_is_recorded() {
     let dream_store = FakeDreamStore::default();
     let dream_service = DreamService::new(&dream_store);
-
-    let facts = journal_service
-        .build_facts(&ielts_domain::DailyJournalQuery {
-            user_id: "local".into(),
-            journal_date: "2026-08-16".into(),
-        })
-        .unwrap();
-    assert_eq!(facts.journal_date, "2026-08-16");
 
     let run = dream_service
         .insert_dream_run(

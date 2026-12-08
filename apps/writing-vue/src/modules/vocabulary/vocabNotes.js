@@ -5,8 +5,11 @@ let writeTail = Promise.resolve()
 
 export async function readVocabNotes() {
   const { items } = await listSettings('frontend-preferences')
-  const value = items.find(item => item.key === KEY)?.value
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+  const entry = items.find(item => item.key === KEY)
+  if (!entry) return {}
+  // A stored value we cannot read is a failed read: writing a merged blob back would wipe it.
+  if (entry.value && typeof entry.value === 'object' && !Array.isArray(entry.value)) return entry.value
+  throw new Error('Vocabulary notes are unreadable; refusing to overwrite them.')
 }
 
 export function vocabNoteFor(notes, listId, itemId) {

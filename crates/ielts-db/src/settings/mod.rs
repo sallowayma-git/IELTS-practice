@@ -66,6 +66,23 @@ pub fn list_settings(conn: &Connection, namespace: Option<&str>) -> DbResult<Vec
     Ok(out)
 }
 
+#[cfg(test)]
+mod corrupt_json_tests {
+    use super::*;
+
+    #[test]
+    fn a_corrupt_stored_value_fails_the_list_instead_of_reading_as_null() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let insert = "INSERT INTO settings (namespace, key, value_json, updated_at) VALUES ('ui','bad','{oops','now')";
+        assert!(conn.execute(insert, []).is_err(), "the schema must refuse non-JSON values");
+        conn.pragma_update(None, "ignore_check_constraints", true).unwrap();
+        conn.execute(insert, []).unwrap();
+        assert!(list_settings(&conn, Some("ui")).is_err());
+        assert!(get_setting(&conn, "ui", "bad").is_err());
+    }
+}
+
 pub fn upsert_setting(
     conn: &Connection,
     namespace: &str,
@@ -398,7 +415,11 @@ pub fn delete_secret_ref(conn: &Connection, name: &str) -> DbResult<bool> {
 
 fn map_setting_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SettingEntry> {
     let value_json: String = row.get(2)?;
-    let value = serde_json::from_str(&value_json).unwrap_or(Value::Null);
+    // Corrupt JSON must fail the read: a caller that sees `null` would write a
+    // merged blob back over the other keys it could not see.
+    let value = serde_json::from_str(&value_json).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(2, rusqlite::types::Type::Text, Box::new(error))
+    })?;
     Ok(SettingEntry {
         namespace: row.get(0)?,
         key: row.get(1)?,

@@ -5,6 +5,10 @@ use ielts_db::{
     validate_backup, DbOpenOptions,
 };
 use ielts_db::backup::BACKUP_SCHEMA_VERSION;
+use ielts_db::modes::endless::{
+    create_endless_session, save_endless_passage_draft, CreateEndlessCommand,
+    SaveEndlessPassageDraftCommand,
+};
 use ielts_domain::dto::{AiConfigDto, BackupPackage, BackupSqlValue};
 use rusqlite::Connection;
 use serde_json::json;
@@ -36,14 +40,12 @@ fn seed_complete_user_state(conn: &Connection) {
           NULL, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
         );
 
-        INSERT INTO reading_suites (
-          id, mode, flow_mode, status, current_index, timer_policy_json, created_at, updated_at,
-          frequency_scope, seed, aggregate_json, completed_at, timer_state_json
-        ) VALUES (
-          'suite-1', 'suite', 'linear', 'active', 0, '{"limitMs":3600000}',
-          '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z', 'all', 'seed-1',
-          '{"correct":1}', NULL, '{"elapsedMs":1234,"running":true}'
-        );
+        INSERT INTO reading_suites (id, flow_mode, status, created_at, updated_at)
+        VALUES ('suite-1', 'linear', 'active', '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z');
+
+        INSERT INTO reading_timer_states (suite_id, state_json, updated_at)
+        VALUES ('suite-1', '{"source":"suite","anchorMs":1000,"effectiveStartTimeMs":1024,"mode":"elapsed","pausedOffsetMs":0,"running":true}',
+                '2026-01-01T00:00:01Z');
 
         INSERT INTO attempts (
           id, activity, asset_id, mode, suite_id, status, started_at, submitted_at, completed_at,
@@ -83,9 +85,17 @@ fn seed_complete_user_state(conn: &Connection) {
           '2026-01-02T00:40:00Z', '2026-01-02T00:41:00Z', '2026-01-02T00:41:00Z'
         );
 
+        INSERT INTO writing_evaluations (
+          id, attempt_id, status, stage, rubric_version, prompt_version, retry_of,
+          started_at, completed_at, updated_at
+        ) VALUES (
+          'eval-0-retry', 'w1', 'completed', 'finalizing', 'rubric-4', 'prompt-2', 'eval-1',
+          '2026-01-02T00:42:00Z', '2026-01-02T00:43:00Z', '2026-01-02T00:43:00Z'
+        );
+
         INSERT INTO writing_drafts (
-          attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
-        ) VALUES ('w1', 'Essay body', 'Discuss both views', 'task2', 2, 'draft-key-1', '2026-01-02T00:39:00Z');
+          attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
+        ) VALUES ('w1', 'Essay body', 'Discuss both views', 2, 'draft-key-1', '2026-01-02T00:39:00Z');
 
         INSERT INTO attempt_idempotency (
           scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at
@@ -93,28 +103,12 @@ fn seed_complete_user_state(conn: &Connection) {
           'writing.submit', 'submit-key-1', 'w1', 'eval-1', '{"evaluationId":"eval-1"}', '2026-01-02T00:40:00Z'
         );
 
-        INSERT INTO evaluation_sessions (
-          id, attempt_id, evaluation_id, status, stage, revision, sequence, retry_of,
-          cancel_requested, provider_id, model, started_at, updated_at, completed_at
-        ) VALUES (
-          'session-1', 'w1', 'eval-1', 'completed', 'done', 1, 2, NULL, 0,
-          'openai', 'gpt-test', '2026-01-02T00:40:00Z', '2026-01-02T00:41:00Z', '2026-01-02T00:41:00Z'
-        );
-
         INSERT INTO evaluation_events (
           evaluation_id, sequence, revision, event_type, stage, payload_json, created_at
         ) VALUES ('eval-1', 1, 1, 'progress', 'scored', '{"percent":80}', '2026-01-02T00:40:30Z');
 
-        INSERT INTO evaluation_lineage (
-          evaluation_id, attempt_id, retry_of, root_evaluation_id, created_at
-        ) VALUES ('eval-1', 'w1', NULL, 'eval-1', '2026-01-02T00:40:00Z');
-
-        INSERT INTO reading_suite_items (
-          suite_id, item_index, asset_id, attempt_id, status, title, category, submitted_at, score_json
-        ) VALUES (
-          'suite-1', 0, 'asset-reading', 'r1', 'completed', 'Reading One', 'P1',
-          '2026-01-01T00:10:00Z', '{"correct":1,"total":1}'
-        );
+        INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status)
+        VALUES ('suite-1', 0, 'asset-reading', 'r1', 'submitted');
 
         INSERT INTO endless_sessions (
           id, status, pool_policy_json, pool_json, current_asset_id, current_attempt_id,
@@ -258,6 +252,13 @@ fn seed_complete_user_state(conn: &Connection) {
           item_id, list_id, ease_factor, interval_days, repetitions, due_at, last_reviewed_at, lapses, legacy_box
         ) VALUES ('vocab-1', 'reading-highlights', 2.3, 4, 1, '2026-01-10T00:00:00Z', '2026-01-06T00:00:00Z', 2, 3);
 
+        INSERT INTO vocabulary_list_metadata (list_id, item_id, metadata_json, updated_at)
+        VALUES ('reading-highlights', 'vocab-1', '{"source":"Passage 1"}', '2026-01-06T00:00:00Z');
+
+        INSERT INTO vocabulary_review_receipts (request_id, item_id, signature_json, review_json, created_at)
+        VALUES ('3c614767-f1f6-498b-8b47-8728f9024d28', 'vocab-1', '["vocab-1","reading-highlights",3,[]]',
+                '{"ease":2.3,"intervalDays":4,"repetitions":1,"lapses":2,"box":3}', '2026-01-06T00:00:00Z');
+
         INSERT INTO dictionary_entries (
           term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license, payload_json
         ) VALUES ('atlas', 'atlas', 'a book of maps', '/atlas/', 'noun', 'Open the atlas.', 'fixture', 'CC0', '{"rank":1}');
@@ -316,8 +317,8 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
     seed_complete_user_state(&source);
     source
         .execute(
-            "INSERT INTO reading_timer_states(scope, owner_id, state_json, updated_at)
-             VALUES ('attempt', 'r1', ?1, '2026-07-17T00:00:00Z')",
+            "INSERT INTO reading_timer_states(attempt_id, state_json, updated_at)
+             VALUES ('r1', ?1, '2026-07-17T00:00:00Z')",
             [json!({
                 "source": "single",
                 "anchorMs": 1_000,
@@ -370,7 +371,7 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
     assert_eq!(
         target
             .query_row(
-                "SELECT COUNT(*) FROM reading_timer_states WHERE scope='attempt' AND owner_id='r1'",
+                "SELECT COUNT(*) FROM reading_timer_states WHERE attempt_id='r1'",
                 [],
                 |row| row.get::<_, i64>(0),
             )
@@ -504,6 +505,137 @@ fn failed_full_restore_rolls_back_without_polluting_target() {
         create_backup_package(&target, "after").unwrap().database,
         before
     );
+}
+
+#[test]
+fn backup_roundtrip_preserves_endless_attempt_owner() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("endless-source.db"));
+    let path = dir.path().join("endless-passage.json");
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&json!({
+            "examId": "endless-passage",
+            "category": "P1",
+            "frequency": "high",
+            "answerKey": { "q1": "TRUE" },
+            "interactionModel": {},
+            "questionGroups": []
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    ielts_db::import_asset_payload_file(&source, &path).unwrap();
+    let create = CreateEndlessCommand {
+        pool_policy: None,
+        seed: Some("backup-endless".into()),
+        idempotency_key: Some("create-endless".into()),
+    };
+    let session = create_endless_session(&source, &create).unwrap();
+    let asset_id = session.current_asset_id.clone().unwrap();
+    let draft = save_endless_passage_draft(
+        &source,
+        &serde_json::from_value::<SaveEndlessPassageDraftCommand>(json!({
+            "sessionId": session.id,
+            "assetId": asset_id,
+            "answers": { "q1": "TRUE" },
+            "idempotencyKey": "save-endless"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(draft.attempt.suite_id.as_deref(), Some(session.id.as_str()));
+
+    let package = create_backup_package(&source, "endless-roundtrip").unwrap();
+    let target = open_v2(dir.path().join("endless-target.db"));
+    let report = import_backup(&target, &package, false).unwrap();
+    assert!(report.ok, "{:?}", report.errors);
+    assert_eq!(
+        create_endless_session(&target, &create).unwrap().id,
+        session.id
+    );
+    let restored = ielts_db::get_open_reading_draft_with_timer(
+        &target,
+        &asset_id,
+        None,
+        Some(&session.id),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(restored.attempt, draft.attempt);
+}
+
+#[test]
+fn backup_rejects_attempt_owner_from_the_wrong_mode() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("wrong-owner.db"));
+    seed_complete_user_state(&source);
+    for (mode, owner) in [
+        ("endless", "suite-1"),
+        ("suite", "endless-1"),
+        ("endless", "missing-session"),
+        ("single", "suite-1"),
+    ] {
+        source
+            .execute(
+                "UPDATE attempts SET mode = ?1, suite_id = ?2 WHERE id = 'r1'",
+                [mode, owner],
+            )
+            .unwrap();
+        let error = create_backup_package(&source, "wrong-owner").err();
+        assert!(
+            matches!(error, Some(ref error) if error.to_string().contains("attempts.suite_id")),
+            "expected rejection of {mode}/{owner}, got {error:?}"
+        );
+    }
+}
+
+#[test]
+fn backup_validates_mode_idempotency_entity_by_scope() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("mode-receipts.db"));
+    seed_complete_user_state(&source);
+    for (scope, entity, attempt_id, wrong_entity) in [
+        ("suite.create", "suite-1", None, "endless-1"),
+        ("suite.submit", "suite-1", Some("r1"), "r1"),
+        ("endless.create", "endless-1", None, "suite-1"),
+        ("endless.submit", "endless-1", Some("r1"), "r1"),
+        ("memorize.create", "m1", Some("m1"), "suite-1"),
+    ] {
+        source
+            .execute(
+                "INSERT INTO mode_idempotency
+                 (scope, idempotency_key, entity_id, attempt_id, created_at)
+                 VALUES (?1, 'replay', ?2, ?3, '2026-01-01T00:00:00Z')",
+                (scope, entity, attempt_id),
+            )
+            .unwrap();
+        let mut package = create_backup_package(&source, "mode-receipts").unwrap();
+        let receipts = package
+            .database
+            .iter_mut()
+            .find(|table| table.name == "mode_idempotency")
+            .unwrap();
+        let scope_index = receipts.columns.iter().position(|column| column == "scope").unwrap();
+        let entity_index = receipts
+            .columns
+            .iter()
+            .position(|column| column == "entity_id")
+            .unwrap();
+        let row = receipts
+            .rows
+            .iter_mut()
+            .find(|row| matches!(&row[scope_index], BackupSqlValue::Text(value) if value == scope))
+            .unwrap();
+        row[entity_index] = BackupSqlValue::Text(wrong_entity.into());
+        rechecksum(&mut package);
+
+        let error = validate_backup(&package).unwrap_err();
+        assert!(
+            error.to_string().contains("mode_idempotency.entity_id"),
+            "{scope}: {error}"
+        );
+    }
 }
 
 #[test]

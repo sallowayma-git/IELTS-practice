@@ -145,6 +145,7 @@ pub fn import_reading_archive_value(
 
     let attempt_ids = attempts.iter().map(|attempt| attempt.id.clone()).collect();
     let tx = conn.unchecked_transaction()?;
+    tx.execute_batch("PRAGMA defer_foreign_keys = ON")?;
     for attempt in &attempts {
         if let Err(error) = import_attempt(&tx, attempt) {
             drop(tx);

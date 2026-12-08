@@ -225,14 +225,49 @@ fn malformed_suite_timer_is_rejected_instead_of_silently_reset() {
         },
     )
     .unwrap();
+    let mut timer = session.timer.clone();
+    timer.effective_start_time_ms += 1_000;
+    ielts_db::modes::save_reading_timer_state(
+        &conn,
+        ielts_db::modes::TimerOwnerScope::Suite,
+        &session.session_id,
+        &timer,
+    )
+    .unwrap();
+    let stored: String = conn
+        .query_row(
+            "SELECT state_json FROM reading_timer_states WHERE suite_id = ?1",
+            [&session.session_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(stored, serde_json::to_string(&timer).unwrap());
+    assert_eq!(
+        get_suite_session(&conn, &session.session_id).unwrap().timer,
+        timer
+    );
+
     conn.execute(
-        "UPDATE reading_suites SET timer_state_json = '{not-json', timer_policy_json = '{not-json' WHERE id = ?1",
+        "UPDATE reading_timer_states SET state_json = '{}' WHERE suite_id = ?1",
         [&session.session_id],
     )
     .unwrap();
 
     let error = get_suite_session(&conn, &session.session_id).unwrap_err();
     assert!(error.to_string().contains("suite timer state is invalid"));
+
+    conn.execute(
+        "DELETE FROM reading_timer_states WHERE suite_id = ?1",
+        [&session.session_id],
+    )
+    .unwrap();
+    let created_at = chrono::DateTime::parse_from_rfc3339(&session.created_at)
+        .unwrap()
+        .timestamp_millis();
+    assert_eq!(
+        get_suite_session(&conn, &session.session_id).unwrap().timer,
+        TimerState::new_suite(created_at)
+    );
 }
 
 #[test]
@@ -352,6 +387,16 @@ fn suite_create_submit_and_recover() {
     .unwrap();
     assert_eq!(r3.suite_session.status, SuiteStatus::Completed);
     assert_eq!(r3.suite_session.aggregate.submitted_passages, 3);
+    let reloaded = get_suite_session(&conn, &session.session_id).unwrap();
+    assert_eq!(
+        serde_json::to_value(&reloaded.aggregate).unwrap(),
+        serde_json::to_value(&r3.suite_session.aggregate).unwrap()
+    );
+    for (loaded, submitted) in reloaded.sequence.iter().zip(&r3.suite_session.sequence) {
+        assert_eq!(loaded.score_info, submitted.score_info);
+        assert_eq!(loaded.submitted_at, submitted.submitted_at);
+        assert_eq!(loaded.title, submitted.title);
+    }
     assert!(r2.submission.score.accuracy > 0.0);
 
     let again = submit_suite_passage(
@@ -376,6 +421,61 @@ fn suite_create_submit_and_recover() {
         r3.submission.score.accuracy
     );
     assert!(again.submission.idempotent_replay);
+
+    let attempt_id = &r1.submission.attempt.id;
+    conn.execute(
+        "INSERT INTO reading_timer_states (attempt_id, state_json, updated_at)
+         VALUES (?1, ?2, ?3)",
+        rusqlite::params![
+            attempt_id,
+            serde_json::to_string(&session.timer).unwrap(),
+            session.updated_at,
+        ],
+    )
+    .unwrap();
+    ielts_db::safety::with_delete_gate(&conn, || {
+        conn.execute(
+            "DELETE FROM learning_events WHERE attempt_id = ?1",
+            [attempt_id],
+        )?;
+        conn.execute("DELETE FROM attempts WHERE id = ?1", [attempt_id])?;
+        Ok(())
+    })
+    .unwrap();
+
+    let without_first_attempt = get_suite_session(&conn, &session.session_id).unwrap();
+    assert_eq!(
+        without_first_attempt.sequence[0].status,
+        PassageStatus::Submitted
+    );
+    assert!(without_first_attempt.sequence[0].attempt_id.is_none());
+    assert!(without_first_attempt.sequence[0].score_info.is_none());
+    assert_eq!(
+        without_first_attempt.aggregate.total_questions,
+        reloaded.aggregate.total_questions - r1.suite_session.aggregate.total_questions
+    );
+    let timer_exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM reading_timer_states WHERE attempt_id = ?1)",
+            [attempt_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!timer_exists);
+
+    conn.execute(
+        "DELETE FROM reading_suites WHERE id = ?1",
+        [&session.session_id],
+    )
+    .unwrap();
+    let survivors: u32 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM attempts WHERE suite_id = ?1",
+            [&session.session_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(survivors, 2);
 }
 
 #[test]
@@ -481,28 +581,34 @@ fn suite_draft_recovers_answers_progress_and_timer_after_reopen() {
     timer.paused_offset_ms = 2_500;
     timer.pause(timer.anchor_ms + 8_000);
 
-    let saved = save_suite_passage_draft(
-        &conn,
-        &SaveSuitePassageDraftCommand {
-            suite_id: session.session_id.clone(),
-            asset_id: "p1".into(),
-            asset_revision: None,
-            asset_fingerprint: None,
-            answers: json!({ "q1": "TRUE" }),
-            marked_questions: vec!["q2".into()],
-            question_timeline: vec![ReadingQuestionProgress {
-                question_id: "q1".into(),
-                change_count: 2,
-                visit_count: 3,
-                elapsed_ms: 4_000,
-                answered_at: Some("2026-07-13T12:00:00Z".into()),
-            }],
-            title_snapshot: Some("P1".into()),
-            timer_snapshot: Some(timer.clone()),
-            idempotency_key: "draft-p1".into(),
-        },
-    )
-    .unwrap();
+    let mut draft = SaveSuitePassageDraftCommand {
+        suite_id: session.session_id.clone(),
+        asset_id: "p1".into(),
+        asset_revision: None,
+        asset_fingerprint: None,
+        answers: json!({ "q1": "TRUE" }),
+        marked_questions: vec!["q2".into()],
+        question_timeline: vec![ReadingQuestionProgress {
+            question_id: "q1".into(),
+            change_count: 2,
+            visit_count: 3,
+            elapsed_ms: 4_000,
+            answered_at: Some("2026-07-13T12:00:00Z".into()),
+        }],
+        title_snapshot: Some("P1".into()),
+        timer_snapshot: Some(timer.clone()),
+        idempotency_key: "draft-p1".into(),
+    };
+    let saved = save_suite_passage_draft(&conn, &draft).unwrap();
+    for operation in ["INSERT", "UPDATE", "DELETE"] {
+        conn.execute_batch(&format!(
+            "CREATE TEMP TRIGGER reject_suite_item_{operation} BEFORE {operation} ON reading_suite_items
+             BEGIN SELECT RAISE(ABORT, 'autosave wrote a suite item'); END;"
+        ))
+        .unwrap();
+    }
+    draft.idempotency_key = "draft-p1-repeat".into();
+    save_suite_passage_draft(&conn, &draft).unwrap();
     assert_eq!(saved.attempt.mode, AttemptMode::Suite);
     assert_eq!(
         saved.attempt.suite_id.as_deref(),
@@ -563,8 +669,8 @@ fn suite_submit_rolls_back_attempt_session_and_idempotency() {
     )
     .unwrap();
     conn.execute_batch(&format!(
-        "CREATE TRIGGER fail_suite_items BEFORE DELETE ON reading_suite_items
-         WHEN OLD.suite_id = '{}'
+        "CREATE TRIGGER fail_suite_items BEFORE UPDATE ON reading_suite_items
+         WHEN NEW.suite_id = '{}'
          BEGIN SELECT RAISE(ABORT, 'inject suite item failure'); END;",
         session.session_id.replace('\'', "''")
     ))
@@ -1014,4 +1120,39 @@ fn endless_draft_resumes_under_its_session_owner_after_reload() {
         .map(|a| a.question_id.as_str())
         .collect();
     assert_eq!(ids, vec!["q1", "q2"]);
+}
+
+fn draft_cmd(attempt_id: &str, asset_id: &str) -> ReadingDraftCommand {
+    ReadingDraftCommand {
+        attempt_id: attempt_id.into(),
+        asset_id: asset_id.into(),
+        asset_revision: None,
+        asset_fingerprint: None,
+        answers: json!({ "q1": "TRUE" }),
+        marked_questions: vec![],
+        question_timeline: vec![],
+        title_snapshot: None,
+        timer_snapshot: None,
+        idempotency_key: format!("draft-{attempt_id}"),
+    }
+}
+
+#[test]
+fn idictation_reading_is_draftable_but_never_picked_from_the_pool() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1-a", "idictation-reading-x"]);
+
+    save_reading_draft(&conn, &draft_cmd("r-idict", "idictation-reading-x")).unwrap();
+    for n in 0..40 {
+        let cmd = PickReadingPracticeAssetCommand { category: None, seed: Some(format!("s{n}")) };
+        assert_eq!(pick_reading_practice_asset(&conn, &cmd).unwrap().asset_id, "p1-a");
+    }
+}
+
+#[test]
+fn draft_is_rejected_for_a_stub_row_without_content() {
+    let (_dir, conn) = open_db();
+    ielts_db::ensure_asset_stub(&conn, "stub-1", Activity::Reading, "Stub", None).unwrap();
+    let err = save_reading_draft(&conn, &draft_cmd("r-stub", "stub-1")).unwrap_err();
+    assert!(err.to_string().contains("not answerable"), "{err}");
 }

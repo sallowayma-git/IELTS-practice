@@ -31,11 +31,25 @@ pub const RAW_TRUTH_TABLES: &[&str] = &[
     "explicit_user_preferences",
     "vocabulary_items",
     "vocabulary_review_state",
+    "vocabulary_list_metadata",
     // Conditional: the trigger only guards user-authored rows (is_official = 0).
     "writing_topics",
     "remote_reading_suites",
     "remote_reading_suite_parts",
     "remote_reading_suite_snapshots",
+    // User-authored agent chat, journals, plans and soul history.
+    "agent_threads",
+    "agent_messages",
+    "daily_journals",
+    "study_plans",
+    "study_plan_items",
+    "soul_revisions",
+    // Provider book index; entries also cascade from vocabulary_items.
+    "vocabulary_books",
+    "vocabulary_book_units",
+    "vocabulary_book_entries",
+    // Conditional: the trigger only guards source_class = 'user_explicit' rows.
+    "memory_items",
 ];
 
 const SAVEPOINT: &str = "delete_gate";

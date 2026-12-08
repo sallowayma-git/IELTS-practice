@@ -38,11 +38,6 @@ impl ErrorEnvelope {
         self.context = Some(context);
         self
     }
-
-    pub fn with_cause_id(mut self, cause_id: impl Into<String>) -> Self {
-        self.cause_id = Some(cause_id.into());
-        self
-    }
 }
 
 #[derive(Debug, Error)]
@@ -70,5 +65,3 @@ impl DomainError {
         }
     }
 }
-
-pub type DomainResult<T> = Result<T, DomainError>;

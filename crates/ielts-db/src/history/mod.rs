@@ -217,13 +217,18 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
         stmt.query_row(params_iter, |r| r.get::<_, i64>(0))? as u32
     };
 
+    // List rows never carry the essay/prompt bodies (no list consumer reads
+    // them; search still filters on them in WHERE). Suite rows take their
+    // progress and elapsed time straight from reading_suites, no per-row load.
+    let (progress_sql, elapsed_sql) = if grouped { (SUITE_PROGRESS_SQL, SUITE_ELAPSED_SQL) } else { ("NULL", "NULL") };
     let list_sql = format!(
-        "SELECT id, activity, asset_id, mode, suite_id, status, started_at, submitted_at, completed_at,
-                duration_ms, score_value, score_scale, correct_count, question_count, title_snapshot,
-                prompt_snapshot, content_text, schema_version, task_type
-         FROM {source}
+        "SELECT h.id, h.activity, h.asset_id, h.mode, h.suite_id, h.status, h.started_at, h.submitted_at,
+                h.completed_at, h.duration_ms, h.score_value, h.score_scale, h.correct_count,
+                h.question_count, h.title_snapshot, NULL, NULL, h.schema_version, h.task_type,
+                {progress_sql}, {elapsed_sql}
+         FROM {source} h
          {where_sql}
-         ORDER BY COALESCE(submitted_at, started_at) DESC, id DESC
+         ORDER BY COALESCE(h.submitted_at, h.started_at) DESC, h.id DESC
          LIMIT ? OFFSET ?"
     );
 
@@ -233,16 +238,17 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
 
     let mut stmt = conn.prepare(&list_sql)?;
     let params_iter = params_from_iter(all_binds.iter().map(|b| b.as_ref()));
-    let rows = stmt.query_map(params_iter, map_attempt_row)?;
+    let rows = stmt.query_map(params_iter, |row| {
+        Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?, row.get::<_, Option<u64>>(20)?))
+    })?;
 
     let mut items = Vec::new();
     for row in rows {
-        let attempt = row?;
-        let mut item=history_item_from_attempt(&attempt);
-        if grouped && attempt.suite_id.as_ref()==Some(&attempt.id) {
-            let session=crate::get_suite_session(conn,&attempt.id)?;
-            item.suite_progress=Some(session.aggregate.submitted_passages);
-            if let Some(workflow)=session.workflow {item.duration_ms=workflow.elapsed_ms;}
+        let (attempt, progress, elapsed_ms) = row?;
+        let mut item = history_item_from_attempt(&attempt);
+        item.suite_progress = progress;
+        if let Some(elapsed_ms) = elapsed_ms {
+            item.duration_ms = elapsed_ms;
         }
         items.push(item);
     }
@@ -262,6 +268,12 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
     })
 }
 
+/// Suite-row columns of the list query: submitted passages and workflow time.
+const SUITE_PROGRESS_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
+    SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id = h.id AND i.status = 'submitted') END";
+const SUITE_ELAPSED_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
+    SELECT CASE WHEN json_valid(s.workflow_json) THEN json_extract(s.workflow_json, '$.elapsedMs') END FROM reading_suites s WHERE s.id = h.id) END";
+
 const HISTORY_RECORDS_SOURCE: &str = "(
  SELECT a.* FROM attempts a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
  UNION ALL
@@ -271,11 +283,45 @@ const HISTORY_RECORDS_SOURCE: &str = "(
    CASE WHEN s.status='completed' AND COUNT(a.id)=3 AND SUM(a.question_count)>0 THEN SUM(a.correct_count)*1.0/SUM(a.question_count) END,
    'ratio', CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.correct_count) END,
    CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.question_count) END,
-   '阅读套题 · ' || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT title FROM reading_suite_items WHERE suite_id=s.id ORDER BY item_index)),s.id),
+   '阅读套题 · ' || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT COALESCE(CASE WHEN i.status='submitted' THEN a.title_snapshot END, pa.title, i.asset_id) AS title
+          FROM reading_suite_items i LEFT JOIN attempts a ON a.id=i.attempt_id
+          LEFT JOIN practice_assets pa ON pa.id=i.asset_id WHERE i.suite_id=s.id ORDER BY i.item_index)),s.id),
    NULL, NULL, 1, s.created_at, s.updated_at, NULL, NULL
  FROM reading_suites s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
  GROUP BY s.id
 )";
+
+/// Completed practices per local day and activity, in the same grouped view
+/// the history list shows (a finished suite is one practice). `start_day` and
+/// `end_day` are inclusive `YYYY-MM-DD` local days; `None` leaves that side open.
+pub fn history_activity_days(
+    conn: &Connection,
+    start_day: Option<&str>,
+    end_day: Option<&str>,
+) -> DbResult<Vec<HistoryActivityDay>> {
+    crate::local_day::register_local_day_fn(conn, chrono::Local)?;
+    let sql = format!(
+        "SELECT day, activity, COUNT(*) FROM (
+           SELECT ielts_local_day(submitted_at) AS day, activity FROM {HISTORY_RECORDS_SOURCE}
+           WHERE mode != 'memorize' AND lower(status) = 'completed' AND submitted_at IS NOT NULL
+         )
+         WHERE day IS NOT NULL AND (?1 IS NULL OR day >= ?1) AND (?2 IS NULL OR day <= ?2)
+         GROUP BY day, activity ORDER BY day"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params![start_day, end_day], |row| {
+        Ok(HistoryActivityDay { day: row.get(0)?, activity: row.get(1)?, count: row.get(2)? })
+    })?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryActivityDay {
+    pub day: String,
+    pub activity: String,
+    pub count: u32,
+}
 
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
     let attempt = load_attempt(conn, attempt_id)?;
@@ -533,8 +579,11 @@ pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
 /// many of its ids are erasable now. Hosts take a snapshot only when this is
 /// non-zero, so a rejected or empty request never evicts a restore point.
 pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let ids = expand_history_targets(conn, attempt_ids)?;
+    let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
     let mut count = 0;
+    for suite_id in &suites {
+        count += u32::from(suite_is_orphaned(conn, suite_id)?);
+    }
     for id in &ids {
         ensure_history_attempt(conn, id)?;
         let exists: bool = conn.query_row(
@@ -553,8 +602,8 @@ pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String
 /// bulk operation into a half-deleted list, and it must not be able to erase a
 /// draft/reviewing workflow that history intentionally hides.
 pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let ids = expand_history_targets(conn, attempt_ids)?;
-    if ids.is_empty() {
+    let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
+    if ids.is_empty() && suites.is_empty() {
         return Ok(0);
     }
     let tx = conn.unchecked_transaction()?;
@@ -570,16 +619,24 @@ pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbR
     if deleted > 0 {
         crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
     }
+    // A requested suite that never had attempts (cancelled/failed/interrupted)
+    // is not reached by the attempt loop above.
+    for suite_id in &suites {
+        deleted += u32::from(delete_suite_if_orphaned(&tx, suite_id)?);
+    }
     tx.commit()?;
     Ok(deleted)
 }
 
-fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<Vec<String>> {
+/// Expand a delete request into attempt ids plus the suite ids named directly.
+fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<(Vec<String>, Vec<String>)> {
     let mut expanded = std::collections::BTreeSet::new();
+    let mut suites = Vec::new();
     for id in normalized_history_ids(ids)? {
         let status: Option<String> = conn.query_row("SELECT status FROM reading_suites WHERE id=?1", [&id], |row| row.get(0)).optional()?;
         if let Some(status) = status {
             if status == "active" { return Err(DbError::Validation("进行中的套题不能从历史删除".into())); }
+            suites.push(id.clone());
             let mut stmt = conn.prepare("SELECT id FROM attempts WHERE suite_id=?1")?;
             expanded.extend(stmt.query_map([&id], |row| row.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?);
         } else {
@@ -591,7 +648,7 @@ fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<Vec<Str
             } else { expanded.insert(id); }
         }
     }
-    Ok(expanded.into_iter().collect())
+    Ok((expanded.into_iter().collect(), suites))
 }
 
 /// The attempts `clear_history` would erase: terminal history of `activity`
@@ -617,7 +674,21 @@ fn clearable_attempt_ids(conn: &Connection, activity: Option<Activity>) -> DbRes
 /// How many attempts `clear_history(activity)` would erase right now. Hosts use
 /// it to decide whether a pre-destructive snapshot is worth taking.
 pub fn count_clearable_history(conn: &Connection, activity: Option<Activity>) -> DbResult<u32> {
-    Ok(clearable_attempt_ids(conn, activity)?.len() as u32)
+    Ok((clearable_attempt_ids(conn, activity)?.len() + orphaned_suite_ids(conn, activity)?.len()) as u32)
+}
+
+/// Finished suites with no attempts left (reading only). They show in History
+/// but have no attempt to select, so `clear_history` removes them directly.
+fn orphaned_suite_ids(conn: &Connection, activity: Option<Activity>) -> DbResult<Vec<String>> {
+    if !matches!(activity, None | Some(Activity::Reading)) {
+        return Ok(Vec::new());
+    }
+    let mut stmt = conn.prepare(
+        "SELECT s.id FROM reading_suites s WHERE s.status != 'active'
+           AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id)",
+    )?;
+    let ids = stmt.query_map([], |row| row.get(0))?.collect::<Result<Vec<String>, _>>()?;
+    Ok(ids)
 }
 
 /// Clear terminal history in one transaction. `None` means every activity,
@@ -632,6 +703,9 @@ pub fn clear_history(conn: &Connection, activity: Option<Activity>) -> DbResult<
     }
     if deleted > 0 {
         crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
+    }
+    for suite_id in orphaned_suite_ids(&tx, activity)? {
+        deleted += u32::from(delete_suite_if_orphaned(&tx, &suite_id)?);
     }
     tx.commit()?;
     Ok(deleted)
@@ -693,35 +767,6 @@ fn delete_attempt_graph_in_transaction(conn: &Connection, attempt_id: &str) -> D
 }
 
 fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
-    let evaluation_ids = {
-        let mut statement =
-            conn.prepare("SELECT id FROM writing_evaluations WHERE attempt_id = ?1 ORDER BY id")?;
-        let rows = statement.query_map(params![attempt_id], |row| row.get::<_, String>(0))?;
-        let mut ids = Vec::new();
-        for row in rows {
-            ids.push(row?);
-        }
-        ids
-    };
-    for evaluation_id in evaluation_ids {
-        conn.execute(
-            "DELETE FROM evaluation_events WHERE evaluation_id = ?1",
-            params![evaluation_id],
-        )?;
-        conn.execute(
-            "DELETE FROM evaluation_lineage
-             WHERE evaluation_id = ?1 OR retry_of = ?1 OR root_evaluation_id = ?1",
-            params![evaluation_id],
-        )?;
-    }
-    conn.execute(
-        "DELETE FROM evaluation_lineage WHERE attempt_id = ?1",
-        params![attempt_id],
-    )?;
-    conn.execute(
-        "UPDATE reading_suite_items SET attempt_id = NULL, score_json = NULL WHERE attempt_id = ?1",
-        params![attempt_id],
-    )?;
     conn.execute(
         "UPDATE endless_sessions SET current_attempt_id = NULL WHERE current_attempt_id = ?1",
         params![attempt_id],
@@ -731,15 +776,7 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
         "UPDATE coach_threads SET attempt_id = NULL WHERE attempt_id = ?1",
         params![attempt_id],
     )?;
-    conn.execute(
-        "UPDATE vocabulary_items SET source_attempt_id = NULL WHERE source_attempt_id = ?1",
-        params![attempt_id],
-    )?;
     crate::listening::attempt::finish_listening_draft(conn, attempt_id, None)?;
-    conn.execute(
-        "DELETE FROM reading_timer_states WHERE scope = 'attempt' AND owner_id = ?1",
-        params![attempt_id],
-    )?;
     // Jiufen provider records (plug/jiufen `scoped_key`: "{prefix}-{attempt}").
     conn.execute(
         "DELETE FROM settings WHERE namespace='jiufen.online' AND key IN (?1,?2,?3)",
@@ -749,7 +786,6 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
             format!("suite-submit-v1-{attempt_id}")
         ],
     )?;
-    delete_mode_idempotency_replays_for_attempt(conn, attempt_id)?;
     // The ledger rows of this attempt go with it, deliberately: 0028 made the
     // foreign key RESTRICT, so nothing else can erase them as a side effect.
     // Deleting them cascades into the observation evidence they back; the
@@ -758,11 +794,37 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
         "DELETE FROM learning_events WHERE attempt_id = ?1",
         params![attempt_id],
     )?;
+    let suite_id: Option<String> = conn
+        .query_row("SELECT suite_id FROM attempts WHERE id = ?1", params![attempt_id], |row| row.get(0))
+        .optional()?
+        .flatten();
+    // mode_idempotency rows that replay this attempt go with it (ON DELETE CASCADE).
     let deleted = conn.execute("DELETE FROM attempts WHERE id = ?1", params![attempt_id])?;
-    conn.execute("DELETE FROM mode_idempotency WHERE entity_id IN (SELECT id FROM reading_suites s WHERE s.status!='active' AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id=s.id))", [])?;
-    conn.execute("DELETE FROM reading_suite_items WHERE suite_id IN (SELECT id FROM reading_suites s WHERE s.status!='active' AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id=s.id))", [])?;
-    conn.execute("DELETE FROM reading_suites WHERE status!='active' AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id=reading_suites.id)", [])?;
+    if let Some(suite_id) = suite_id {
+        delete_suite_if_orphaned(conn, &suite_id)?;
+    }
     Ok(deleted > 0)
+}
+
+fn suite_is_orphaned(conn: &Connection, suite_id: &str) -> DbResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM reading_suites s WHERE s.id = ?1 AND s.status != 'active'
+                       AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id))",
+        params![suite_id],
+        |row| row.get(0),
+    )?)
+}
+
+/// A finished suite whose last attempt is gone has nothing left to show. Only
+/// the given suite is considered; other suites are untouched. Returns whether
+/// the suite was removed.
+fn delete_suite_if_orphaned(conn: &Connection, suite_id: &str) -> DbResult<bool> {
+    if !suite_is_orphaned(conn, suite_id)? {
+        return Ok(false);
+    }
+    conn.execute("DELETE FROM mode_idempotency WHERE entity_id = ?1", params![suite_id])?;
+    conn.execute("DELETE FROM reading_suites WHERE id = ?1", params![suite_id])?;
+    Ok(true)
 }
 
 /// A Coach request snapshot contains the exact submitted answers. Keep the
@@ -827,62 +889,6 @@ fn redact_coach_thread_requests(conn: &Connection, thread_id: &str) -> DbResult<
                               '$.threadId') = ?1
          )",
         params![thread_id],
-    )?;
-    Ok(())
-}
-
-/// Mode idempotency predates a direct attempt foreign key. Its response is
-/// JSON, so substring matching is wrong: a short attempt ID such as `a1`
-/// matches an unrelated `a100` replay. Only delete exact values at fields
-/// whose schema denotes an attempt. The JSON guard also leaves corrupt legacy
-/// rows alone instead of turning a history deletion into a database error.
-fn delete_mode_idempotency_replays_for_attempt(
-    conn: &Connection,
-    attempt_id: &str,
-) -> DbResult<()> {
-    conn.execute(
-        "DELETE FROM mode_idempotency
-         WHERE (scope = 'memorize.create' AND entity_id = ?1)
-            OR CASE
-                 WHEN json_valid(response_json) THEN
-                   json_extract(response_json, '$.attempt.id') = ?1
-                   OR json_extract(response_json, '$.submission.attempt.id') = ?1
-                   OR json_extract(response_json, '$.currentAttemptId') = ?1
-                   OR json_extract(response_json, '$.current_attempt_id') = ?1
-                   OR json_extract(response_json, '$.session.currentAttemptId') = ?1
-                   OR json_extract(response_json, '$.session.current_attempt_id') = ?1
-                   OR (
-                     scope IN ('suite.create', 'suite.submit')
-                     AND (
-                       EXISTS (
-                         SELECT 1
-                         FROM json_each(response_json, '$.sequence') AS sequence_item
-                         WHERE json_extract(sequence_item.value, '$.attemptId') = ?1
-                            OR json_extract(sequence_item.value, '$.attempt_id') = ?1
-                            OR json_extract(sequence_item.value, '$.sessionId') = ?1
-                            OR json_extract(sequence_item.value, '$.session_id') = ?1
-                       )
-                       OR EXISTS (
-                         SELECT 1
-                         FROM json_each(response_json, '$.suiteSession.sequence') AS sequence_item
-                         WHERE json_extract(sequence_item.value, '$.attemptId') = ?1
-                            OR json_extract(sequence_item.value, '$.attempt_id') = ?1
-                            OR json_extract(sequence_item.value, '$.sessionId') = ?1
-                            OR json_extract(sequence_item.value, '$.session_id') = ?1
-                       )
-                       OR EXISTS (
-                         SELECT 1
-                         FROM json_each(response_json, '$.suite_session.sequence') AS sequence_item
-                         WHERE json_extract(sequence_item.value, '$.attemptId') = ?1
-                            OR json_extract(sequence_item.value, '$.attempt_id') = ?1
-                            OR json_extract(sequence_item.value, '$.sessionId') = ?1
-                            OR json_extract(sequence_item.value, '$.session_id') = ?1
-                       )
-                     )
-                   )
-                 ELSE 0
-               END",
-        params![attempt_id],
     )?;
     Ok(())
 }

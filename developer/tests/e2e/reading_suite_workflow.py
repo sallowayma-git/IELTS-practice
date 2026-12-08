@@ -202,12 +202,13 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
     open_progress(timeout_id)
     with database_connection(app_data, writable=True) as conn:
-        row = conn.execute('SELECT timer_state_json,workflow_json FROM reading_suites WHERE id=?', [timeout_id]).fetchone()
+        row = conn.execute('SELECT t.state_json,s.workflow_json FROM reading_suites s JOIN reading_timer_states t ON t.suite_id=s.id WHERE s.id=?', [timeout_id]).fetchone()
         timer, workflow = json.loads(row[0]), json.loads(row[1])
         now_ms = int(time.time()*1000)
         timer.update(anchorMs=now_ms-3599000, effectiveStartTimeMs=now_ms-3599000, pausedOffsetMs=0, pausedAtMs=now_ms, running=False)
         workflow['elapsedMs']=3599000; workflow['passages'][0]['durationMs']=3599000
-        conn.execute('UPDATE reading_suites SET timer_state_json=?,workflow_json=? WHERE id=?', [json.dumps(timer),json.dumps(workflow),timeout_id])
+        conn.execute('UPDATE reading_timer_states SET state_json=? WHERE suite_id=?', [json.dumps(timer),timeout_id])
+        conn.execute('UPDATE reading_suites SET workflow_json=? WHERE id=?', [json.dumps(workflow),timeout_id])
     driver.script('location.reload(); return true')
     click('[data-reading-suite-start-current]')
     wait(driver, "return !!document.querySelector('.suite-pause-cover')")

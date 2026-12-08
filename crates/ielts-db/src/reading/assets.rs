@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use rusqlite::{params, Connection};
@@ -40,6 +40,12 @@ pub struct AssetIndexEntry {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
 }
+
+/// Bump when the seeder derives different index data from the same payload
+/// (question kinds, `answerable`, metadata shape). Seeding skips a row whose
+/// stored sha256 and derivation version match the manifest, so a bump is what
+/// forces the next launch to re-derive every built-in row.
+pub(crate) const INDEX_DERIVATION_VERSION: u32 = 2;
 
 const MAX_PDF_BYTES: usize = 20 * 1024 * 1024;
 
@@ -148,6 +154,9 @@ pub fn seed_builtin_reading_pack_for_ota(
             )));
         }
         let payload_path = pack_dir.join(relative);
+        if reading_row_is_current(&tx, entry, &manifest.pack_id, &payload_path)? {
+            continue;
+        }
         let raw = fs::read_to_string(&payload_path)?;
         let raw_hash = hex::encode(Sha256::digest(raw.as_bytes()));
         if raw_hash != entry.sha256 {
@@ -187,7 +196,8 @@ pub fn seed_builtin_reading_pack_for_ota(
             metadata: Some(json!({
                 "resourcePack": &manifest.pack_id,
                 "sha256": &entry.sha256,
-                "answerable": reading_answerable(&entry.exam_id, false, &payload),
+                "derivation": INDEX_DERIVATION_VERSION,
+                "answerable": reading_answerable(false, &payload),
             })),
         };
         if let Some(previous) = protected
@@ -227,6 +237,41 @@ pub fn seed_builtin_reading_pack_for_ota(
         declared: manifest.asset_count,
         imported: manifest.entries.len() - retained,
     })
+}
+
+/// True when the indexed row was already derived from exactly this manifest
+/// entry at this location: the payload was hashed when the row was written, so
+/// launch needs neither to read nor to hash it again. `content_ref` is part of
+/// the match because it is an absolute path that moves with the install dir.
+fn reading_row_is_current(
+    conn: &Connection,
+    entry: &ReadingResourceEntry,
+    pack_id: &str,
+    payload_path: &Path,
+) -> DbResult<bool> {
+    let current = conn.query_row(
+        "SELECT EXISTS (
+             SELECT 1 FROM practice_assets
+             WHERE id = ?1 AND activity = 'reading' AND content_ref = ?2
+               AND source_key = ?3 AND title = ?4
+               AND category IS ?5 AND difficulty IS ?6 AND frequency IS ?7
+               AND json_extract(metadata_json, '$.sha256') = ?8
+               AND json_extract(metadata_json, '$.derivation') = ?9
+         )",
+        params![
+            entry.exam_id,
+            payload_path.display().to_string(),
+            format!("{pack_id}:{}", entry.exam_id),
+            entry.title,
+            entry.category,
+            entry.difficulty,
+            entry.frequency,
+            entry.sha256,
+            INDEX_DERIVATION_VERSION,
+        ],
+        |row| row.get(0),
+    )?;
+    Ok(current)
 }
 
 /// Keep resumable bundled questions readable after the native installer replaces
@@ -282,7 +327,7 @@ fn protected_reading_assets(conn: &Connection) -> DbResult<HashMap<String, Prote
          JOIN reading_suites suite ON suite.id = item.suite_id
          LEFT JOIN attempts draft ON draft.id = item.attempt_id
          WHERE pa.activity = 'reading' AND suite.status = 'active' AND item.status <> 'submitted'
-           AND COALESCE(json_extract(suite.workflow_json, '$.passages[' || item.item_index || '].fingerprint'),
+           AND COALESCE(item.fingerprint,
                         draft.submitted_asset_fingerprint, pa.fingerprint) = pa.fingerprint
          ORDER BY 1, 4, 5, 6",
     )?;
@@ -791,7 +836,7 @@ pub fn import_asset_payload(
         content_ref,
         fingerprint: fp,
         pdf_only: false,
-        metadata: Some(json_meta(&exam_id, payload)),
+        metadata: Some(json_meta(payload)),
     };
     upsert_practice_asset(conn, &asset)?;
     set_question_kinds(
@@ -823,39 +868,22 @@ fn parse_question_kinds(raw: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn json_meta(exam_id: &str, payload: &Value) -> Value {
+fn json_meta(payload: &Value) -> Value {
     json!({
         "questionCount": payload.get("questionCount").cloned().unwrap_or(Value::Null),
         "hasAnswerKey": payload.get("answerKey").is_some(),
-        "answerable": reading_answerable(exam_id, false, payload),
+        "answerable": reading_answerable(false, payload),
     })
 }
 
-/// The one rule for "can be picked for suite/endless practice": a scorable,
-/// non-PDF reading payload. Written into `metadata_json.answerable` at index
-/// time so picking never has to open payload files.
-pub(crate) fn reading_answerable(id: &str, pdf_only: bool, payload: &Value) -> bool {
-    !id.starts_with("idictation-reading-") && !pdf_only && !load_answer_key(payload).is_empty()
+/// "Payload is scorable": non-PDF with an answer key. Written into
+/// `metadata_json.answerable` at index time. Pool eligibility (idictation
+/// papers are excluded) is the pool consumer's policy, not part of this flag.
+pub(crate) fn reading_answerable(pdf_only: bool, payload: &Value) -> bool {
+    !pdf_only && !load_answer_key(payload).is_empty()
 }
 
 use serde_json::json;
-
-/// Scan a directory of JSON reading payloads.
-pub fn scan_asset_directory(dir: &Path) -> DbResult<Vec<PathBuf>> {
-    let mut out = Vec::new();
-    if !dir.is_dir() {
-        return Ok(out);
-    }
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) == Some("json") {
-            out.push(path);
-        }
-    }
-    out.sort();
-    Ok(out)
-}
 
 #[cfg(test)]
 mod resource_pack_tests {

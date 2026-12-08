@@ -16,12 +16,6 @@ async function main() {
   );
 
   assert.strictEqual(
-    providerForm.getProviderDefaultBaseUrl('openrouter'),
-    'https://openrouter.ai/api/v1',
-    'openrouter default base URL must stay stable'
-  );
-
-  assert.strictEqual(
     providerForm.isProviderDefaultUrl('deepseek', 'https://api.deepseek.com/v1/'),
     true,
     'default URL detection should ignore trailing slash'
@@ -63,7 +57,6 @@ async function main() {
     defaults: providerForm.PROVIDER_DEFAULTS,
     checked: [
       'normalizeProviderUrl',
-      'getProviderDefaultBaseUrl',
       'isProviderDefaultUrl',
       'resolveProviderBaseUrlOnChange'
     ]

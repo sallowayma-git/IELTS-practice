@@ -57,7 +57,7 @@ const readingGrade = handlers.vocab_review(scopedGrade)
 assert.deepEqual(handlers.vocab_review(scopedGrade), readingGrade)
 assert.throws(() => handlers.vocab_review({ ...scopedGrade, listId: 'custom' }),
   error => error.envelope?.code === 'vocab.review_conflict')
-assert.equal(handlers.list_settings({ namespace: 'vocab-review-receipts' }).length, 1)
+assert.deepEqual(handlers.list_settings({ namespace: 'vocab-review-receipts' }), [])
 assert.deepEqual(handlers.vocab_list({}).find(row => row.id === vocabWord.id).review, globalGrade.review)
 handlers.vocab_restore_progress({ progress: {
   type: 'progress', version: '0.6.2-fix', listId: 'custom', config: {},

@@ -1,6 +1,7 @@
+use ielts_domain::SearchLearningEventsQuery;
 use ielts_db::{
     import_asset_payload_file, learning_events_by_ids, learning_observations_rebuild,
-    learning_observations_verify, list_learning_events, migrate, observation_snapshot,
+    learning_observations_verify, list_learning_events_filtered, migrate, observation_snapshot,
     observations_by_ids, open_connection, submit_reading_attempt, DbError, DbOpenOptions,
     ReadingSubmitCommand,
 };
@@ -161,7 +162,14 @@ fn submitted_reading_evidence_is_missing_after_hash_tampering_and_recovers_on_re
         idempotency_key: "evidence-submit".into(),
     };
     submit_reading_attempt(&conn, &command).unwrap();
-    let event = list_learning_events(&conn, None, Some(&command.attempt_id), 20)
+    let event = list_learning_events_filtered(
+        &conn,
+        &SearchLearningEventsQuery {
+            attempt_id: Some(command.attempt_id.to_owned()),
+            limit: 20,
+            ..Default::default()
+        },
+    )
         .unwrap()
         .into_iter()
         .find(|event| event.question_id.as_deref() == Some("q1"))

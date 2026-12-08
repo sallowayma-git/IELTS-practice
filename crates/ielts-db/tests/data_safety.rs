@@ -6,11 +6,8 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use ielts_db::{
-    build_daily_facts, create_backup_package, delete_attempt, delete_history_attempts,
-    finish_dream_run, import_backup,
-    insert_dream_run, insert_journal, migrate, open_connection,
-    prune_operational_records,
-    read_backup_file, snapshot_before, start_dream_run, upsert_attempt,
+    create_backup_package, delete_attempt, delete_history_attempts, import_backup, migrate,
+    open_connection, prune_operational_records, read_backup_file, snapshot_before, upsert_attempt,
     with_delete_gate, write_backup_file, DbError, DbOpenOptions,
     OPERATIONAL_RETENTION_DAYS, SNAPSHOT_KEEP,
 };
@@ -55,16 +52,6 @@ fn terminal_attempt(id: &str, day: u32) -> AttemptRecord {
 
 fn count(conn: &Connection, sql: &str) -> i64 {
     conn.query_row(sql, [], |row| row.get(0)).unwrap()
-}
-
-/// A completed dream run to hang a digest on.
-fn dream_run(conn: &Connection) -> String {
-    let facts = build_daily_facts(conn, "local", "2026-10-10").unwrap();
-    let journal = insert_journal(conn, "local", &facts, None).unwrap().id;
-    let run = insert_dream_run(conn, "local", &journal, Some("weekly:2026-W41:x")).unwrap();
-    start_dream_run(conn, &run.id, "2026-10-10T09:00:00Z").unwrap();
-    finish_dream_run(conn, &run.id, "out", "2026-10-10T09:01:00Z").unwrap();
-    run.id
 }
 
 fn gate_open(conn: &Connection) -> i64 {

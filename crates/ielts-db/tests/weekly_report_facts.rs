@@ -60,7 +60,19 @@ fn a_retry_beats_the_original_call_that_finishes_after_it() {
     assert_eq!(essay.band, score.overall);
     assert!(essay.criteria.iter().all(|(_, value)| *value != 3.0), "no criterion of the late call: {:?}", essay.criteria);
     assert_eq!(essay.criteria.len(), 4);
-    assert_eq!(essay.session_id.as_deref(), Some(retry.session.id.as_str()));
+    assert_eq!(essay.attempt_id, "essay");
+    let report = ielts_db::build_weekly_report(
+        &conn,
+        "local",
+        &ielts_db::WeeklyWindow::new("writing-retry", now - Duration::days(1), now + Duration::days(1)),
+        FixedOffset::east_opt(0).unwrap(),
+        ielts_domain::WeeklyReportState::Live,
+        now,
+    )
+    .unwrap();
+    let block = report.blocks.iter().find(|block| block.id == "writing_bands").unwrap();
+    assert_eq!(block.examples[0].link.name, "Result");
+    assert_eq!(block.examples[0].link.params["sessionId"], "essay");
 
     // The model pack sees the same single essay: one line, one scored
     // observation, and the stale call's band is not a citable id.

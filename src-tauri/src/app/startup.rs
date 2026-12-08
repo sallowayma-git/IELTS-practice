@@ -12,17 +12,14 @@ pub(crate) fn pre_setup_writes(db: &AppDb) {
     // M7-02/R3: enqueue missing daily journal windows discovered from canonical
     // activity dates. Business logic runs later, in the in-app consumer. No OS
     // scheduler is implied, so the app makes no promise about work while closed.
-    #[cfg(feature = "daily-dream-v1")]
     recover_background_jobs(db);
     // M12-02: mark threads whose latest checkpoint is non-terminal as
     // interrupted. Write tools are never auto-replayed; the user must retry.
-    #[cfg(feature = "agent-threads-v1")]
     if let Err(err) = db.with_conn(ielts_db::restart_recovery) {
         tracing::warn!(error = %err, "agent thread startup recovery failed");
     }
 }
 
-#[cfg(feature = "daily-dream-v1")]
 fn recover_background_jobs(db: &AppDb) {
     let now = chrono::Utc::now().to_rfc3339();
     let recovered = db.with_conn(|conn| {
@@ -37,7 +34,8 @@ fn recover_background_jobs(db: &AppDb) {
         Ok::<(), ielts_db::DbError>(())
     });
     if let Err(err) = recovered {
-        tracing::warn!(error = %err, "background job startup recovery failed");
+        tracing::warn!(error = %err, "background job startup recovery failed; the daily worker will rescan");
+        super::request_daily_rescan();
     }
 }
 

@@ -2,7 +2,7 @@
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use uuid::Uuid;
 
 use ielts_domain::domain::AttemptMode;
@@ -589,10 +589,10 @@ fn load(conn: &Connection, id: &str) -> DbResult<EndlessSession> {
 fn store_idempotent(conn: &Connection, key: &str, session: &EndlessSession) -> DbResult<()> {
     let json = serde_json::to_string(session).map_err(|e| DbError::Message(e.to_string()))?;
     conn.execute(
-        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
-         VALUES ('endless.create', ?1, ?2, ?3, ?4)
+        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
+         VALUES ('endless.create', ?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(scope, idempotency_key) DO UPDATE SET response_json = excluded.response_json",
-        params![key, session.id, json, chrono::Utc::now().to_rfc3339()],
+        params![key, session.id, json, chrono::Utc::now().to_rfc3339(), session.current_attempt_id],
     )?;
     Ok(())
 }
@@ -619,14 +619,15 @@ fn store_submit_idempotent(
 ) -> DbResult<()> {
     let json = serde_json::to_string(result).map_err(|e| DbError::Message(e.to_string()))?;
     conn.execute(
-        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
-         VALUES ('endless.submit', ?1, ?2, ?3, ?4)
+        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
+         VALUES ('endless.submit', ?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(scope, idempotency_key) DO UPDATE SET response_json = excluded.response_json",
         params![
             key,
             result.session.id,
             json,
-            chrono::Utc::now().to_rfc3339()
+            chrono::Utc::now().to_rfc3339(),
+            result.submission.attempt.id
         ],
     )?;
     Ok(())
@@ -645,9 +646,4 @@ fn load_submit_idempotent(conn: &Connection, key: &str) -> DbResult<Option<Submi
     } else {
         Ok(None)
     }
-}
-
-#[allow(dead_code)]
-fn _json_link() -> Value {
-    json!({})
 }

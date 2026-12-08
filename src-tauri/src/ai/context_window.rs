@@ -260,6 +260,7 @@ impl Budget {
 }
 
 /// Budget for an already-estimated input size.
+#[cfg(test)]
 pub(crate) fn budget_for(model: &str, estimated_input: u32, max_tokens: u32) -> Budget {
     budget_for_window(model, estimated_input, max_tokens, None)
 }
@@ -280,6 +281,7 @@ pub(crate) fn budget_for_window(model: &str, estimated_input: u32, max_tokens: u
 
 /// Budget for a plain completion: `estimate_tokens` over every message's
 /// content, plus a fixed overhead per message.
+#[cfg(test)]
 pub(crate) fn context_budget(model: &str, messages: &[ChatMessage], max_tokens: u32) -> Budget {
     context_budget_for_window(model, messages, max_tokens, None)
 }

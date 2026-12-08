@@ -611,26 +611,6 @@ pub fn load_job(conn: &Connection, job_id: &str) -> DbResult<Option<BackgroundJo
     Ok(job)
 }
 
-/// Load the next queued job due at or before `now` without claiming it
-/// (inspection only).
-pub fn peek_next_queued(conn: &Connection, now: &str) -> DbResult<Option<BackgroundJob>> {
-    require_text(now, "now")?;
-    let job = conn
-        .query_row(
-            "SELECT id, job_kind, user_id, status, priority, scheduled_at, locked_at,
-                    locked_by, heartbeat_at, attempts, max_attempts, dedupe_key, last_error,
-                    checkpoint_json, created_at, updated_at
-             FROM background_jobs
-             WHERE status = 'queued' AND scheduled_at <= ?1
-             ORDER BY priority DESC, scheduled_at ASC
-             LIMIT 1",
-            params![now],
-            map_job,
-        )
-        .optional()?;
-    Ok(job)
-}
-
 fn map_job(row: &rusqlite::Row<'_>) -> rusqlite::Result<BackgroundJob> {
     let checkpoint_json: Option<String> = row.get(13)?;
     let checkpoint = checkpoint_json

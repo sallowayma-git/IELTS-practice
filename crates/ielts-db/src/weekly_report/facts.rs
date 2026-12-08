@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::cognitive_read::ensure_observations_fresh;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
-use crate::weekly_pack::{evaluation_of, field, instant, window_observations, AssetBook, Obs};
+use crate::weekly_pack::{field, instant, window_observations, AssetBook, Obs};
 
 pub use super::coach_facts::{AskedQuestion, CoachFact, NoteFact, NoteVerdict, RedoQuestion, StrategyFeedback, Tally};
 use super::coach_facts::coach_week;
@@ -94,9 +94,8 @@ pub struct RedoFact {
 #[derive(Debug, Clone, PartialEq)]
 pub struct WritingFact {
     pub obs_id: String,
+    /// Attempt identity used by the writing result route.
     pub attempt_id: String,
-    /// Evaluation session, for the result page link.
-    pub session_id: Option<String>,
     pub task_type: String,
     pub band: f64,
     /// Criterion scores, lowest first.
@@ -194,17 +193,6 @@ fn count(value: Option<&Value>) -> u32 {
 
 fn attempt_duration(conn: &Connection, attempt: &str) -> i64 {
     conn.query_row("SELECT duration_ms FROM attempts WHERE id = ?1", [attempt], |row| row.get(0)).unwrap_or(0)
-}
-
-/// The session that produced `evaluation`, the one the example opens.
-fn writing_session(conn: &Connection, evaluation: &str) -> Option<String> {
-    conn.query_row(
-        "SELECT id FROM evaluation_sessions WHERE evaluation_id = ?1
-          ORDER BY started_at DESC, id DESC LIMIT 1",
-        [evaluation],
-        |row| row.get(0),
-    )
-    .ok()
 }
 
 fn reading_facts(conn: &Connection, window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOffset>) -> Vec<ReadingAttemptFact> {
@@ -323,8 +311,8 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
 
 /// One fact per essay. The window already holds only each essay's canonical
 /// evaluation (`weekly_pack::canonical_writing`), so a band's criteria are the
-/// scores of its own ledger event and its session is that evaluation's.
-fn writing_facts(conn: &Connection, window: &[Obs], offset: Option<FixedOffset>) -> Vec<WritingFact> {
+/// scores of its own ledger event.
+fn writing_facts(window: &[Obs], offset: Option<FixedOffset>) -> Vec<WritingFact> {
     let mut criteria: BTreeMap<&str, Vec<(String, f64)>> = BTreeMap::new();
     for o in window.iter().filter(|o| o.kind == "writing.evaluation.criterion_score") {
         if let (Some(name), Some(value)) = (o.value_text.as_deref(), o.value_num) {
@@ -341,7 +329,6 @@ fn writing_facts(conn: &Connection, window: &[Obs], offset: Option<FixedOffset>)
             WritingFact {
                 obs_id: o.id.clone(),
                 attempt_id: field(&o.payload, "attemptId").to_owned(),
-                session_id: writing_session(conn, &evaluation_of(conn, event)),
                 task_type: o.payload.get("taskType").and_then(Value::as_str).unwrap_or("writing").to_owned(),
                 band: o.value_num.unwrap_or_default(),
                 criteria: scores,
@@ -388,7 +375,7 @@ pub(crate) fn facts_of_window(
         reading: reading_facts(conn, window, assets, offset),
         misses: miss_facts(window, assets, offset),
         redos: redo_facts(window, assets, offset),
-        writing: writing_facts(conn, window, offset),
+        writing: writing_facts(window, offset),
         coach: coach.days,
         coach_questions: coach.asked,
         coach_redos: coach.redone,

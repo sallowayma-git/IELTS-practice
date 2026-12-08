@@ -17,14 +17,14 @@ M4 由 Rust domain + SQLite projection 持有 canonical derived learner state。
 0015 learner model v1 (M4)
 ```
 
-`0015_learner_model_v1`（已并入 `0001_baseline.sql`） 创建并 seed 五个 M4 边界：`skill_catalog`、`question_skill_map`、`learner_skill_observations`、`learner_skill_state`、`skill_review_schedule`。
+`0015_learner_model_v1`（已并入 `0001_baseline.sql`） 创建并 seed 四个 M4 表：`skill_catalog`、`question_skill_map`、`learner_skill_observations`、`learner_skill_state`。
 
 ## 数据与所有权
 
 - `skill_catalog` 是 versioned、curated taxonomy；`model_proposed` 永不直接 active。
 - `question_skill_map` 记录 `builtin`、`content_pack`、`manual`、`model_proposed` 来源与 mapping version。确定性 question-kind fallback 以 builtin provenance 落库。
 - `learner_skill_observations` 是从 M2 observation/event replay 的可删除重建投影，stable ID 由 event、skill、mapping version 和 source fingerprint 决定。
-- `learner_skill_state` 和 `skill_review_schedule` 是 M4 derived rows；rebuild 会清理并重建它们，但不会删除 taxonomy/map 配置。
+- `learner_skill_state` 是 M4 状态投影。复习需求由 `schedule_for` 从状态派生，回放哈希使用状态的 `referenceAt`，读取使用调用方的 `as_of`。重建保留 taxonomy/map 配置。
 - intervention 只作为事件/观察 provenance 回链，不被解释为因果证明。
 
 ## 算法
@@ -46,7 +46,7 @@ Scheduler 按任务书的 weakness、uncertainty、overdue、recency gap 权重�
 ## 适配层与回滚
 
 - application 层将生产 bounded read port 与 developer-only rebuild/verify port 分离。
-- Tauri commands 受 `learner-model-v1` Cargo feature 约束；Vue 的 `VITE_FEATURE_LEARNER_MODEL_V1` 默认 `false`，关闭时不注册 learner route/nav。
+- Tauri 生产读取命令直接编译，rebuild/verify 由 `developer-tools` 控制。Vue 的 `VITE_FEATURE_LEARNER_MODEL_V1` 默认 `false`，关闭时不注册 learner route/nav。
 - rollback 方式是关闭前端 flag、停止调用 learner commands，或回退 migration 前的应用版本；M4 rows 可由 full rebuild 删除/重建，M2 ledger/observation 不受影响。
 - 未增加 filesystem、shell 或 process capability；M4 不引入 Python DB 路径。
 
@@ -60,7 +60,7 @@ Scheduler 按任务书的 weakness、uncertainty、overdue、recency gap 权重�
 
 ### 2026-10-02 生产读取整改
 
-状态与复习需求读取先修复M2，再在单一M4事务内检查M2未变、verify/rebuild/reverify后返回；失败不返回旧成功快照。纯verify预测首次builtin mapping且逐行比较skill observations，不再只核对数量。热读不重复写投影，不把重建放入作答提交事务；仍是全量确定性核验，尚未引入增量缓存或宣称大规模性能门通过。
+状态与复习需求读取先修复 M2，再在同一 M4 事务内检查 M2 新鲜度和上次核验的 ledger epoch。只有核验记录失效时才全量核验，发现不一致就重建并再次核验。显式 verify 始终全量逐行比较，包括对首次 builtin mapping 的预测。失败时返回错误。
 
 桌面生产快照固定当前用户`local`，admin全量投影保留其他用户；referenceAt按用户计算，避免别人的新证据影响本用户hash。独立review分页保持priority降序，以`afterSkillKey`在当前排序结果定位；游标不再字典过滤，若anchor已消失则要求重启分页。证据在跨页期间改变时仍应重新读取，未承诺冻结式跨页快照。
 

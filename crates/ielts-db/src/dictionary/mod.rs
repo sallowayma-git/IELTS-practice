@@ -1,4 +1,4 @@
-//! Local dictionary index (Phase 8). Static entries loaded into SQLite for offline lookup.
+//! Local dictionary lookup from SQLite and the bundled lexicon.
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -25,60 +25,6 @@ pub struct DictionaryEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload: Option<serde_json::Value>,
     pub found: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ImportDictionaryCommand {
-    pub entries: Vec<DictionaryEntry>,
-}
-
-pub fn upsert_dictionary_entry(conn: &Connection, entry: &DictionaryEntry) -> DbResult<()> {
-    let term = entry.term.trim();
-    if term.is_empty() || entry.definition.trim().is_empty() {
-        return Err(DbError::Validation("term and definition required".into()));
-    }
-    let normalized = if entry.normalized_term.trim().is_empty() {
-        normalize_term(term)
-    } else {
-        entry.normalized_term.clone()
-    };
-    let payload = entry.payload.as_ref().map(|v| v.to_string());
-    conn.execute(
-        "INSERT INTO dictionary_entries (
-            term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license, payload_json
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-         ON CONFLICT(term) DO UPDATE SET
-            normalized_term = excluded.normalized_term,
-            definition = excluded.definition,
-            phonetic = excluded.phonetic,
-            part_of_speech = excluded.part_of_speech,
-            example = excluded.example,
-            source_label = excluded.source_label,
-            license = excluded.license,
-            payload_json = excluded.payload_json",
-        params![
-            term,
-            normalized,
-            entry.definition.trim(),
-            entry.phonetic,
-            entry.part_of_speech,
-            entry.example,
-            entry.source_label,
-            entry.license,
-            payload,
-        ],
-    )?;
-    Ok(())
-}
-
-pub fn import_dictionary(conn: &Connection, cmd: &ImportDictionaryCommand) -> DbResult<u32> {
-    let mut n = 0u32;
-    for entry in &cmd.entries {
-        upsert_dictionary_entry(conn, entry)?;
-        n += 1;
-    }
-    Ok(n)
 }
 
 pub fn lookup_term(conn: &Connection, term: &str) -> DbResult<DictionaryEntry> {
@@ -135,13 +81,8 @@ pub fn lookup_term(conn: &Connection, term: &str) -> DbResult<DictionaryEntry> {
     }
 }
 
-pub fn dictionary_count(conn: &Connection) -> DbResult<i64> {
-    let n: i64 = conn.query_row("SELECT COUNT(*) FROM dictionary_entries", [], |r| r.get(0))?;
-    Ok(n)
-}
-
 /// Bundled ECDICT subset (`assets/wordlists/ecdict_reading.bundle.js`), read-only and
-/// held in memory. User-imported `dictionary_entries` rows always win over it.
+/// held in memory. Existing `dictionary_entries` rows always win over it.
 #[derive(Debug, Default)]
 pub struct BundledDictionary {
     entries: Vec<BundledRaw>,

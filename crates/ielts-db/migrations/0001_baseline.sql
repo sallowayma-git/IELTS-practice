@@ -43,23 +43,24 @@ CREATE TABLE attempt_annotations (
 
 CREATE TABLE reading_suites (
   id TEXT PRIMARY KEY NOT NULL,
-  mode TEXT NOT NULL,
   flow_mode TEXT NOT NULL,
   status TEXT NOT NULL,
   current_index INTEGER NOT NULL DEFAULT 0,
-  timer_policy_json TEXT,
+  frequency_scope TEXT NOT NULL DEFAULT 'all',
+  workflow_json TEXT,
+  completed_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
-, frequency_scope TEXT NOT NULL DEFAULT 'all', seed TEXT, aggregate_json TEXT, completed_at TEXT, timer_state_json TEXT, workflow_json TEXT);
+);
 
 CREATE TABLE reading_suite_items (
-  suite_id TEXT NOT NULL,
+  suite_id TEXT NOT NULL REFERENCES reading_suites(id) ON DELETE CASCADE,
   item_index INTEGER NOT NULL,
-  asset_id TEXT NOT NULL,
-  attempt_id TEXT,
-  status TEXT NOT NULL, title TEXT, category TEXT, submitted_at TEXT, score_json TEXT,
-  PRIMARY KEY (suite_id, item_index),
-  FOREIGN KEY (suite_id) REFERENCES reading_suites(id) ON DELETE CASCADE
+  asset_id TEXT NOT NULL REFERENCES practice_assets(id),
+  attempt_id TEXT REFERENCES attempts(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'active', 'submitted')),
+  fingerprint TEXT,
+  PRIMARY KEY (suite_id, item_index)
 );
 
 CREATE TABLE coach_threads (
@@ -86,7 +87,7 @@ CREATE TABLE coach_messages (
 CREATE TABLE settings (
   namespace TEXT NOT NULL,
   key TEXT NOT NULL,
-  value_json TEXT NOT NULL,
+  value_json TEXT NOT NULL CHECK (json_valid(value_json)),
   updated_at TEXT NOT NULL,
   PRIMARY KEY (namespace, key)
 );
@@ -95,7 +96,6 @@ CREATE TABLE writing_drafts (
   attempt_id TEXT PRIMARY KEY NOT NULL,
   content_text TEXT NOT NULL DEFAULT '',
   prompt_snapshot TEXT,
-  task_type TEXT,
   word_count INTEGER NOT NULL DEFAULT 0,
   idempotency_key TEXT,
   updated_at TEXT NOT NULL,
@@ -113,24 +113,6 @@ CREATE TABLE attempt_idempotency (
   FOREIGN KEY (attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
 );
 
-CREATE TABLE evaluation_sessions (
-  id TEXT PRIMARY KEY NOT NULL,
-  attempt_id TEXT NOT NULL,
-  evaluation_id TEXT NOT NULL,
-  status TEXT NOT NULL,
-  stage TEXT NOT NULL,
-  revision INTEGER NOT NULL DEFAULT 1,
-  sequence INTEGER NOT NULL DEFAULT 0,
-  retry_of TEXT,
-  cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1)),
-  provider_id TEXT,
-  model TEXT,
-  started_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  completed_at TEXT,
-  FOREIGN KEY (attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
-);
-
 CREATE TABLE evaluation_events (
   evaluation_id TEXT NOT NULL,
   sequence INTEGER NOT NULL,
@@ -139,15 +121,8 @@ CREATE TABLE evaluation_events (
   stage TEXT,
   payload_json TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  PRIMARY KEY (evaluation_id, sequence)
-);
-
-CREATE TABLE evaluation_lineage (
-  evaluation_id TEXT PRIMARY KEY NOT NULL,
-  attempt_id TEXT NOT NULL,
-  retry_of TEXT,
-  root_evaluation_id TEXT,
-  created_at TEXT NOT NULL
+  PRIMARY KEY (evaluation_id, sequence),
+  FOREIGN KEY (evaluation_id) REFERENCES writing_evaluations(id) ON DELETE CASCADE
 );
 
 CREATE TABLE "writing_evaluations" (
@@ -155,6 +130,7 @@ CREATE TABLE "writing_evaluations" (
   attempt_id TEXT NOT NULL,
   status TEXT NOT NULL,
   stage TEXT NOT NULL,
+  retry_of TEXT REFERENCES writing_evaluations(id) ON DELETE SET NULL,
   provider_id TEXT,
   model TEXT,
   rubric_version TEXT NOT NULL,
@@ -186,6 +162,8 @@ CREATE TABLE mode_idempotency (
   entity_id TEXT NOT NULL,
   response_json TEXT,
   created_at TEXT NOT NULL,
+  -- The attempt this replay returns; NULL for suite/session-level rows (keyed by entity_id).
+  attempt_id TEXT REFERENCES attempts(id) ON DELETE CASCADE,
   PRIMARY KEY (scope, idempotency_key)
 );
 
@@ -198,7 +176,7 @@ CREATE TABLE vocabulary_items (
   part_of_speech TEXT,
   example TEXT,
   source_asset_id TEXT,
-  source_attempt_id TEXT,
+  source_attempt_id TEXT REFERENCES attempts(id) ON DELETE SET NULL,
   tags_json TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -238,11 +216,12 @@ CREATE TABLE writing_prompts (
 );
 
 CREATE TABLE reading_timer_states (
-  scope TEXT NOT NULL CHECK(scope IN ('attempt', 'endless')),
-  owner_id TEXT NOT NULL,
-  state_json TEXT NOT NULL,
+  attempt_id TEXT UNIQUE REFERENCES attempts(id) ON DELETE CASCADE,
+  endless_id TEXT UNIQUE REFERENCES endless_sessions(id) ON DELETE CASCADE,
+  suite_id TEXT UNIQUE REFERENCES reading_suites(id) ON DELETE CASCADE,
+  state_json TEXT NOT NULL CHECK (json_valid(state_json)),
   updated_at TEXT NOT NULL,
-  PRIMARY KEY(scope, owner_id)
+  CHECK ((attempt_id IS NOT NULL) + (endless_id IS NOT NULL) + (suite_id IS NOT NULL) = 1)
 );
 
 CREATE TABLE agent_runs (
@@ -451,11 +430,6 @@ CREATE TABLE learner_skill_observations (
   error_type TEXT,
   context_json TEXT NOT NULL,
   observed_at TEXT NOT NULL,
-  asset_id TEXT NOT NULL,
-  question_id TEXT NOT NULL,
-  attempt_id TEXT,
-  intervention_id TEXT,
-  intervention_type TEXT,
   UNIQUE(event_id, skill_key),
   FOREIGN KEY (event_id) REFERENCES learning_events(id) ON DELETE CASCADE,
   FOREIGN KEY (skill_key) REFERENCES skill_catalog(skill_key)
@@ -476,32 +450,6 @@ CREATE TABLE learner_skill_state (
   next_review_at TEXT,
   model_version TEXT NOT NULL,
   explanation_json TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, skill_key),
-  FOREIGN KEY (skill_key) REFERENCES skill_catalog(skill_key)
-);
-
-CREATE TABLE skill_review_schedule (
-  user_id TEXT NOT NULL DEFAULT 'local',
-  skill_key TEXT NOT NULL,
-  due_at TEXT NOT NULL,
-  priority REAL NOT NULL CHECK (priority >= 0 AND priority <= 1),
-  priority_band TEXT NOT NULL
-    CHECK (priority_band IN ('urgent','high','moderate','watch')),
-  preferred_probe TEXT NOT NULL
-    CHECK (preferred_probe IN (
-      'novel_item',
-      'same_item_retention',
-      'contrastive_pair',
-      'coach_micro_drill',
-      'writing_rewrite'
-    )),
-  avoid_asset_ids_json TEXT NOT NULL,
-  reason_codes_json TEXT NOT NULL,
-  supporting_observation_ids_json TEXT NOT NULL,
-  last_scheduled_at TEXT,
-  source_model_version TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
   PRIMARY KEY (user_id, skill_key),
   FOREIGN KEY (skill_key) REFERENCES skill_catalog(skill_key)
 );
@@ -827,7 +775,7 @@ CREATE TABLE soul_revisions (
 
 CREATE TABLE "vocabulary_review_state" (
   item_id TEXT NOT NULL,
-  list_id TEXT NOT NULL DEFAULT '',
+  list_id TEXT NOT NULL DEFAULT '' CHECK (length(list_id) <= 512),
   ease_factor REAL,
   interval_days REAL NOT NULL DEFAULT 1,
   repetitions INTEGER NOT NULL DEFAULT 0,
@@ -838,6 +786,35 @@ CREATE TABLE "vocabulary_review_state" (
   last_reviewed_at TEXT,
   legacy_box INTEGER,
   PRIMARY KEY (item_id, list_id),
+  FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
+-- Imported source details of one word inside one study list (frequency, source
+-- exam, spelling input...). Written by progress restore, read by the vocabulary UI.
+CREATE TABLE vocabulary_list_metadata (
+  list_id TEXT NOT NULL CHECK (length(list_id) BETWEEN 1 AND 512),
+  item_id TEXT NOT NULL,
+  metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (list_id, item_id),
+  FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
+CREATE TRIGGER trg_delete_gate_vocabulary_list_metadata
+BEFORE DELETE ON vocabulary_list_metadata
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_list_metadata may only be deleted through an explicit user path');
+END;
+
+-- Idempotency receipts of list review requests: a replayed request id returns
+-- the stored result instead of scheduling the word twice.
+CREATE TABLE vocabulary_review_receipts (
+  request_id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL,
+  signature_json TEXT NOT NULL CHECK (json_valid(signature_json)),
+  review_json TEXT NOT NULL CHECK (json_valid(review_json)),
+  created_at TEXT NOT NULL,
   FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
 );
 
@@ -971,10 +948,6 @@ CREATE TABLE learning_ledger_epoch (
 CREATE INDEX idx_annotations_asset ON attempt_annotations(asset_id);
 CREATE INDEX idx_coach_messages_thread_created
   ON coach_messages(thread_id, created_at);
-CREATE INDEX idx_eval_sessions_attempt
-  ON evaluation_sessions(attempt_id, updated_at DESC);
-CREATE INDEX idx_eval_events_eval_seq
-  ON evaluation_events(evaluation_id, sequence);
 CREATE INDEX idx_writing_evaluations_attempt_updated
   ON writing_evaluations(attempt_id, updated_at DESC);
 CREATE INDEX idx_endless_sessions_status
@@ -994,12 +967,12 @@ CREATE INDEX idx_writing_prompts_task_updated
 CREATE UNIQUE INDEX idx_writing_prompts_one_active_per_task
   ON writing_prompts(task_type)
   WHERE is_active = 1;
+CREATE INDEX idx_reading_suite_items_attempt ON reading_suite_items(attempt_id);
+
 CREATE INDEX idx_reading_timer_states_updated
   ON reading_timer_states(updated_at DESC);
 CREATE INDEX idx_agent_runs_status_updated
   ON agent_runs(status, updated_at DESC);
-CREATE INDEX idx_agent_tool_calls_run_sequence
-  ON agent_tool_calls(run_id, sequence);
 CREATE INDEX idx_agent_tool_calls_run_call_id
   ON agent_tool_calls(run_id, call_id);
 CREATE INDEX idx_learner_observations_scope
@@ -1027,14 +1000,6 @@ CREATE INDEX idx_question_skill_map_lookup
   ON question_skill_map(asset_id, question_id, active, mapping_version);
 CREATE INDEX idx_learner_skill_observations_skill_time
   ON learner_skill_observations(user_id, skill_key, observed_at, id);
-CREATE INDEX idx_learner_skill_observations_asset
-  ON learner_skill_observations(user_id, skill_key, asset_id, observed_at);
-CREATE INDEX idx_learner_skill_observations_intervention
-  ON learner_skill_observations(intervention_id, observed_at);
-CREATE INDEX idx_learner_skill_state_due
-  ON learner_skill_state(user_id, next_review_at, skill_key);
-CREATE INDEX idx_skill_review_schedule_due
-  ON skill_review_schedule(user_id, due_at, priority DESC, skill_key);
 CREATE INDEX idx_agent_context_snapshots_run
   ON agent_context_snapshots(run_id, created_at);
 CREATE INDEX idx_llm_invocations_run
@@ -1058,10 +1023,6 @@ CREATE INDEX idx_background_jobs_lease
 CREATE UNIQUE INDEX ux_background_jobs_dedupe_queued
   ON background_jobs(job_kind, user_id, dedupe_key)
   WHERE status = 'queued' AND dedupe_key IS NOT NULL;
-CREATE INDEX idx_daily_journals_user_date
-  ON daily_journals(user_id, journal_date, version DESC);
-CREATE INDEX idx_daily_journals_status
-  ON daily_journals(user_id, journal_date, status);
 CREATE INDEX idx_dream_runs_journal
   ON dream_runs(journal_id);
 CREATE INDEX idx_dream_runs_status
@@ -1076,8 +1037,6 @@ CREATE INDEX idx_memory_feedback_user
   ON memory_feedback(user_id, created_at);
 CREATE INDEX idx_agent_threads_user_status
   ON agent_threads(user_id, status, last_message_at DESC);
-CREATE INDEX idx_agent_messages_thread_sequence
-  ON agent_messages(thread_id, sequence);
 CREATE INDEX idx_agent_checkpoints_thread_created
   ON agent_checkpoints(thread_id, created_at DESC);
 CREATE INDEX idx_study_plans_user_created
@@ -1086,8 +1045,8 @@ CREATE INDEX idx_study_plan_items_plan
   ON study_plan_items(plan_id, created_at);
 CREATE INDEX idx_agent_action_approvals_status_created
   ON agent_action_approvals(status, created_at DESC);
-CREATE INDEX idx_learning_events_pending
-  ON learning_events(consolidation_state, occurred_at);
+CREATE INDEX idx_learning_events_time
+  ON learning_events(occurred_at, id);
 CREATE INDEX idx_learning_events_attempt
   ON learning_events(attempt_id, occurred_at);
 CREATE INDEX idx_learning_events_asset
@@ -1103,8 +1062,17 @@ CREATE INDEX idx_practice_assets_source_key
   ON practice_assets(source_key);
 CREATE INDEX idx_attempts_activity_submitted
   ON attempts(activity, submitted_at DESC);
+CREATE INDEX idx_attempts_history_order
+  ON attempts(COALESCE(submitted_at, started_at) DESC, id DESC);
+CREATE INDEX idx_attempts_activity_history_order
+  ON attempts(activity, COALESCE(submitted_at, started_at) DESC, id DESC);
+CREATE INDEX idx_mode_idempotency_attempt ON mode_idempotency(attempt_id) WHERE attempt_id IS NOT NULL;
+CREATE INDEX idx_vocabulary_items_source_attempt ON vocabulary_items(source_attempt_id) WHERE source_attempt_id IS NOT NULL;
 CREATE INDEX idx_attempts_status ON attempts(status);
 CREATE INDEX idx_attempts_suite ON attempts(suite_id);
+CREATE INDEX idx_attempts_asset ON attempts(asset_id);
+CREATE INDEX idx_attempt_idempotency_attempt
+  ON attempt_idempotency(attempt_id, scope, created_at);
 CREATE INDEX idx_attempts_writing_task_type_submitted
   ON attempts(task_type, submitted_at DESC)
   WHERE activity = 'writing';
@@ -1242,6 +1210,77 @@ BEGIN
   SELECT RAISE(ABORT, 'delete_gate: writing_topics may only be deleted through an explicit user path');
 END;
 
+CREATE TRIGGER trg_delete_gate_agent_threads
+BEFORE DELETE ON agent_threads
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: agent_threads may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_agent_messages
+BEFORE DELETE ON agent_messages
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: agent_messages may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_daily_journals
+BEFORE DELETE ON daily_journals
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: daily_journals may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_study_plans
+BEFORE DELETE ON study_plans
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: study_plans may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_study_plan_items
+BEFORE DELETE ON study_plan_items
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: study_plan_items may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_soul_revisions
+BEFORE DELETE ON soul_revisions
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: soul_revisions may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_vocabulary_books
+BEFORE DELETE ON vocabulary_books
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_books may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_vocabulary_book_units
+BEFORE DELETE ON vocabulary_book_units
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_book_units may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_vocabulary_book_entries
+BEFORE DELETE ON vocabulary_book_entries
+WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: vocabulary_book_entries may only be deleted through an explicit user path');
+END;
+
+CREATE TRIGGER trg_delete_gate_memory_items
+BEFORE DELETE ON memory_items
+WHEN OLD.source_class = 'user_explicit'
+ AND COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'delete_gate: memory_items may only be deleted through an explicit user path');
+END;
+
 -- learning ledger epoch: O(1) freshness check for the observation projection.
 --
 -- The projection (learner_observations) is a pure function of learning_events.
@@ -1256,6 +1295,7 @@ END;
 -- MUST recreate the six trg_ledger_epoch_* triggers, or reads will treat a
 -- stale projection as fresh. tests/cognitive_read.rs pins them.
 
+-- Changes to M4 output, observation evidence, or mapping inputs invalidate the verified epoch.
 CREATE TRIGGER trg_ledger_epoch_events_insert
 AFTER INSERT ON learning_events
 BEGIN
@@ -1345,3 +1385,95 @@ INSERT INTO skill_catalog (skill_key, activity, parent_key, label, description, 
   ('writing.grammar', 'writing', NULL, 'Grammatical range and accuracy', 'Use a range of structures with errors that rarely impede meaning.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z'),
   ('writing.lexical', 'writing', NULL, 'Lexical resource', 'Use a wide enough range of vocabulary precisely and naturally.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z'),
   ('writing.taskResponse', 'writing', NULL, 'Task response', 'Answer every part of the task and keep a clear position throughout.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z');
+
+-- Invalidate M4 when projection evidence, skill rows, or mapping changes.
+-- The rebuild writes the marker after replacing the derived rows.
+CREATE TRIGGER trg_learner_marker_learner_skill_observations_insert
+AFTER INSERT ON learner_skill_observations
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_observations_update
+AFTER UPDATE ON learner_skill_observations
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_observations_delete
+AFTER DELETE ON learner_skill_observations
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_state_insert
+AFTER INSERT ON learner_skill_state
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_state_update
+AFTER UPDATE ON learner_skill_state
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_state_delete
+AFTER DELETE ON learner_skill_state
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_question_skill_map_insert
+AFTER INSERT ON question_skill_map
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_question_skill_map_update
+AFTER UPDATE ON question_skill_map
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_question_skill_map_delete
+AFTER DELETE ON question_skill_map
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_skill_catalog_insert
+AFTER INSERT ON skill_catalog
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_skill_catalog_update
+AFTER UPDATE ON skill_catalog
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_skill_catalog_delete
+AFTER DELETE ON skill_catalog
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_evidence_insert
+AFTER INSERT ON learner_observation_evidence
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_evidence_update
+AFTER UPDATE ON learner_observation_evidence
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_evidence_delete
+AFTER DELETE ON learner_observation_evidence
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;

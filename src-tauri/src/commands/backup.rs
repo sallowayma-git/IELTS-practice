@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ielts_domain::dto::{BackupManifest, CommandResponse, ImportBackupReport};
+use ielts_domain::dto::{BackupManifest, BackupPackage, CommandResponse, ImportBackupReport};
 use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
 use tauri::State;
@@ -298,22 +298,21 @@ pub fn pick_backup_import_path(
     }
 }
 
-/// A restore replaces the current data. Validate it first (dry run); only a
-/// package that passes gets a snapshot of the state it is about to replace.
-/// Returns the rejecting report when the package does not pass.
-fn preflight_restore(
+fn import_backup_package(
     db: &AppDb,
     paths: &AppPaths,
-    package: &ielts_domain::dto::BackupPackage,
-) -> Result<Option<ImportBackupReport>, ErrorEnvelope> {
-    let dry = db
-        .with_conn(|conn| ielts_db::import_backup(conn, package, true))
-        .map_err(map_db_err)?;
-    if !dry.ok {
-        return Ok(Some(dry));
+    package: &BackupPackage,
+    dry_run: bool,
+) -> Result<ImportBackupReport, ErrorEnvelope> {
+    // Keep the lock through commit so the snapshot captures the exact state
+    // the restore replaces. VACUUM INTO runs after the dry-run rollback.
+    let conn = db.lock_conn().map_err(map_db_err)?;
+    let preview = ielts_db::import_backup(&conn, package, true).map_err(map_db_err)?;
+    if dry_run || !preview.ok {
+        return Ok(preview);
     }
-    db.snapshot_before(paths, "restore")?;
-    Ok(None)
+    db.snapshot_before_locked(&conn, paths, "restore")?;
+    ielts_db::import_backup(&conn, package, false).map_err(map_db_err)
 }
 
 #[tauri::command]
@@ -333,24 +332,13 @@ pub fn import_backup_path(
         Ok(p) => p,
         Err(e) => return CommandResponse::failure(map_db_err(e)),
     };
-    if !dry_run {
-        match preflight_restore(&db, &paths, &package) {
-            Ok(None) => {}
-            Ok(Some(rejected)) => return CommandResponse::success(rejected),
-            Err(error) => return CommandResponse::failure(error),
-        }
-    }
-    let result = db.with_conn(|conn| {
-        let mut report = ielts_db::import_backup(conn, &package, dry_run)?;
+    let result = import_backup_package(&db, &paths, &package, dry_run).and_then(|mut report| {
         if report.ok && report.secret_refs_imported > 0 {
             report.warnings.push(
                 "备份只包含 API Key 的引用，不包含密钥本身：同一设备且本机凭据记录仍在时可继续使用；换设备后必须重新填写 API Key。"
                     .into(),
             );
         }
-        Ok(report)
-    });
-    let result = result.and_then(|mut report| {
         if report.ok && !dry_run {
             match crate::ai::list_ai_configs_with_vault(db.inner(), vault.inner()) {
                 Ok(configs) => {
@@ -365,7 +353,8 @@ pub fn import_backup_path(
                     // `import_backup` has already committed its validated
                     // snapshot. Never turn that into a false failed restore;
                     // instead disable AI until the user repairs the metadata.
-                    db.with_conn(|conn| ielts_db::set_default_ai_config(conn, None))?;
+                    db.with_conn(|conn| ielts_db::set_default_ai_config(conn, None))
+                        .map_err(map_db_err)?;
                     report.warnings.push(
                         "恢复后的 AI 配置无法在本机验证，已取消默认状态；请在设置中检查并重新填写 API Key。"
                             .into(),
@@ -376,40 +365,88 @@ pub fn import_backup_path(
         Ok(report)
     });
     match result {
-        Ok(report) => CommandResponse::success(report),
-        Err(e) => CommandResponse::failure(map_db_err(e)),
+        Ok(report) => {
+            if report.ok && !dry_run {
+                crate::app::request_daily_rescan();
+            }
+            CommandResponse::success(report)
+        }
+        Err(error) => CommandResponse::failure(error),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{preflight_restore, BackupImportGrants};
+    use super::{import_backup_package, BackupImportGrants};
     use crate::app::state::test_support::{test_db, test_paths};
     use std::{fs, time::Duration};
 
     #[test]
-    fn a_rejected_restore_takes_no_snapshot_and_a_valid_one_does() {
+    fn preview_and_rejection_leave_no_snapshot_and_restore_saves_the_preimage() {
         let dir = tempfile::tempdir().unwrap();
         let paths = test_paths(dir.path());
         let db = test_db(dir.path());
-        let mut tampered = db
-            .with_conn(|conn| ielts_db::create_backup_package(conn, "t"))
+        let package = db
+            .with_conn(|conn| {
+                ielts_db::upsert_setting(conn, "ui", "theme", &serde_json::json!("light"))?;
+                let package = ielts_db::create_backup_package(conn, "t")?;
+                ielts_db::upsert_setting(conn, "ui", "theme", &serde_json::json!("dark"))?;
+                Ok(package)
+            })
             .unwrap();
+        let mut tampered = package.clone();
         tampered.manifest.checksum_sha256 = "tampered".into();
-        let rejected = preflight_restore(&db, &paths, &tampered).unwrap();
-        assert!(rejected.is_some_and(|report| !report.ok));
-        assert!(!paths.backups.exists(), "a rejected restore must not evict restore points");
+        let rejected = import_backup_package(&db, &paths, &tampered, false).unwrap();
+        assert!(!rejected.ok);
+        assert!(!paths.backups.exists());
 
-        let valid = db
-            .with_conn(|conn| ielts_db::create_backup_package(conn, "t"))
-            .unwrap();
-        assert!(preflight_restore(&db, &paths, &valid).unwrap().is_none());
-        let names: Vec<String> = fs::read_dir(&paths.backups)
+        let preview = import_backup_package(&db, &paths, &package, true).unwrap();
+        assert!(preview.ok && preview.dry_run);
+        assert!(!paths.backups.exists());
+
+        let restored = import_backup_package(&db, &paths, &package, false).unwrap();
+        assert!(restored.ok && !restored.dry_run);
+        let snapshots: Vec<_> = fs::read_dir(&paths.backups)
             .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .map(|entry| entry.unwrap().path())
             .collect();
-        assert_eq!(names.len(), 1, "{names:?}");
-        assert!(names[0].starts_with("pre-restore-"), "{names:?}");
+        assert_eq!(snapshots.len(), 1, "{snapshots:?}");
+        let name = snapshots[0].file_name().unwrap().to_string_lossy();
+        assert!(name.starts_with("pre-restore-"), "{name}");
+        let snapshot =
+            ielts_db::open_connection(&ielts_db::DbOpenOptions::read_only(&snapshots[0])).unwrap();
+        let saved = ielts_db::get_setting(&snapshot, "ui", "theme")
+            .unwrap()
+            .unwrap();
+        let live = db
+            .with_conn(|conn| ielts_db::get_setting(conn, "ui", "theme"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.value, serde_json::json!("dark"));
+        assert_eq!(live.value, serde_json::json!("light"));
+    }
+
+    #[test]
+    fn snapshot_failure_aborts_restore() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        let package = db
+            .with_conn(|conn| {
+                let package = ielts_db::create_backup_package(conn, "t")?;
+                ielts_db::upsert_setting(conn, "ui", "theme", &serde_json::json!("dark"))?;
+                Ok(package)
+            })
+            .unwrap();
+        fs::write(&paths.backups, b"blocks snapshot directory creation").unwrap();
+
+        let error = import_backup_package(&db, &paths, &package, false).unwrap_err();
+        assert_eq!(error.code, "db.snapshot_failed");
+        let live = db
+            .with_conn(|conn| ielts_db::get_setting(conn, "ui", "theme"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(live.value, serde_json::json!("dark"));
     }
 
     #[test]

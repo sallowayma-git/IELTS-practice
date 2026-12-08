@@ -80,15 +80,12 @@ pub(crate) fn journal_binding(
     journal_id: &str,
     job_id: &str,
     worker: &str,
-) -> DbResult<serde_json::Value> {
+) -> DbResult<()> {
     db.with_conn(|conn| {
         let journal = ielts_db::load_latest_journal(conn, "local", day)?
             .filter(|j| j.id == journal_id).ok_or_else(|| DbError::Validation("daily journal changed before binding".into()))?;
         let binding = serde_json::json!({"day":day,"userId":"local","journalId":journal.id,"sourceHash":journal.source_hash,"jobId":job_id,"workerId":worker});
-        background_jobs::bind_job_business(conn,job_id,worker,&binding)?;
-        background_jobs::load_job(conn, job_id)?
-            .and_then(|job| job.checkpoint_json)
-            .ok_or_else(|| DbError::Validation("daily binding vanished".into()))
+        background_jobs::bind_job_business(conn, job_id, worker, &binding)
     })
 }
 
@@ -385,8 +382,9 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
     tauri::async_runtime::spawn(async move {
         let worker = format!("daily-worker-{}", uuid::Uuid::new_v4());
         // lib::run already performed the startup catch-up scan before setup.
-        // Start the periodic clock here rather than repeating that full scan.
-        let mut last_scan = Instant::now();
+        // The full scan re-hashes every past active day, so it runs once per
+        // local day (rollover closes yesterday), not on a timer.
+        let mut scanned_day = chrono::Local::now().date_naive();
         let mut last_lease_recovery: Option<Instant> = None;
         let mut last_weekly_check: Option<Instant> = None;
         let mut last_operational_prune: Option<Instant> = None;
@@ -395,9 +393,13 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
             let db = app.state::<AppDb>();
             let now = chrono::Utc::now().to_rfc3339();
             let next = db.with_conn(|conn| {
-                if last_scan.elapsed() >= Duration::from_secs(900) {
-                    background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
-                    last_scan = Instant::now();
+                let today = chrono::Local::now().date_naive();
+                if scanned_day != today || super::take_daily_rescan() {
+                    if let Err(error) = background_jobs::startup_recovery_with_catch_up(conn, &now, 300) {
+                        super::request_daily_rescan();
+                        return Err(error);
+                    }
+                    scanned_day = today;
                     last_lease_recovery = Some(Instant::now());
                 } else if last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {
                     background_jobs::recover_daily_leases(conn, &now, 300)?;
@@ -585,12 +587,21 @@ mod tests {
 
         let latest = ensure_journal(&db, day).unwrap();
         db.with_conn(|conn| {
-            let versions = ielts_db::list_journal_versions(conn, "local", day)?;
-            assert_eq!(versions[0].id, latest);
-            assert_eq!(versions[0].facts.attempts_count, 40, "the newest version saw every write");
-            for pair in versions.windows(2) {
-                assert_ne!(pair[0].source_hash, pair[1].source_hash, "a version republished unchanged facts");
-            }
+            let journal = ielts_db::load_latest_journal(conn, "local", day)?.unwrap();
+            assert_eq!(journal.id, latest);
+            assert_eq!(journal.facts.attempts_count, 40, "the newest version saw every write");
+            let duplicate_versions: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM daily_journals newer
+                 JOIN daily_journals older
+                   ON older.user_id = newer.user_id
+                  AND older.journal_date = newer.journal_date
+                  AND older.version = newer.version - 1
+                  AND older.source_hash = newer.source_hash
+                 WHERE newer.user_id = 'local' AND newer.journal_date = ?1",
+                [day],
+                |row| row.get(0),
+            )?;
+            assert_eq!(duplicate_versions, 0, "a version republished unchanged facts");
             Ok(())
         }).unwrap();
     }
@@ -607,6 +618,14 @@ mod tests {
         let retry = db.with_conn(|conn| Ok(background_jobs::load_job(conn, &job.id)?.unwrap())).unwrap();
         let journal = run_daily_journal(&db, &retry, "worker-two").unwrap();
         assert_eq!(journal, ensure_journal(&db, "2026-10-01").unwrap());
+        db.with_conn(|conn| {
+            let completed = background_jobs::load_job(conn, &job.id)?.unwrap();
+            assert_eq!(completed.status, "completed");
+            let checkpoint = completed.checkpoint_json.unwrap();
+            assert_eq!(checkpoint["journalId"].as_str(), Some(journal.as_str()));
+            assert_eq!(checkpoint["workerId"].as_str(), Some("worker-two"));
+            Ok(())
+        }).unwrap();
         // A worker that does not own the lease cannot close the job.
         let stolen = claimed_daily_job(&db, "2026-10-02", "worker-one");
         assert!(run_daily_journal(&db, &stolen, "worker-two").is_err());

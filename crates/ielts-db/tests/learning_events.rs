@@ -1,11 +1,12 @@
 mod listening_fixture;
 
+use ielts_domain::SearchLearningEventsQuery;
 use serde_json::json;
 use tempfile::tempdir;
 
 use ielts_db::{
     append_learning_event, event_key, import_asset_payload_file, learning_events_rebuild,
-    learning_events_verify, list_learning_events, migrate, open_connection,
+    learning_events_verify, list_learning_events_filtered, migrate, open_connection,
     seed_builtin_listening_pack, submit_listening_attempt, submit_reading_attempt, DbOpenOptions,
     ListeningSubmitCommand, NewLearningEvent, ReadingQuestionProgress, ReadingSubmitCommand,
 };
@@ -82,7 +83,12 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     };
     let first = submit_reading_attempt(&conn, &command).unwrap();
     assert!(!first.idempotent_replay);
-    let events = list_learning_events(&conn, None, Some("attempt-ledger-1"), 20).unwrap();
+    let query = SearchLearningEventsQuery {
+        attempt_id: Some("attempt-ledger-1".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let events = list_learning_events_filtered(&conn, &query).unwrap();
     assert_eq!(events.len(), 3);
     assert_eq!(
         events
@@ -96,7 +102,7 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     let replay = submit_reading_attempt(&conn, &command).unwrap();
     assert!(replay.idempotent_replay);
     assert_eq!(
-        list_learning_events(&conn, None, Some("attempt-ledger-1"), 20)
+        list_learning_events_filtered(&conn, &query)
             .unwrap()
             .len(),
         3
@@ -114,7 +120,7 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     let rebuild = learning_events_rebuild(&conn, 100).unwrap();
     assert_eq!(rebuild.inserted_events, 3);
     assert_eq!(
-        list_learning_events(&conn, None, Some("attempt-ledger-1"), 20)
+        list_learning_events_filtered(&conn, &query)
             .unwrap()
             .iter()
             .map(|event| (event.idempotency_key.clone(), event.payload.clone()))
@@ -126,7 +132,7 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     // ledger rows deliberately (migration 0028 made the foreign key RESTRICT).
     ielts_db::delete_attempt(&conn, "attempt-ledger-1").unwrap();
     assert!(
-        list_learning_events(&conn, None, Some("attempt-ledger-1"), 20)
+        list_learning_events_filtered(&conn, &query)
             .unwrap()
             .is_empty()
     );
@@ -200,20 +206,30 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     for id in ["a1", "a2", "a3"] {
         submit(id, false);
     }
-    let old_events = list_learning_events(&conn, None, Some("a3"), 20).unwrap();
+    let old_query = SearchLearningEventsQuery {
+        attempt_id: Some("a3".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let old_events = list_learning_events_filtered(&conn, &old_query).unwrap();
     assert!(old_events.iter().all(|event| event.payload["attemptOrdinal"] == 3));
     assert!(ielts_db::delete_attempt(&conn, "a1").unwrap());
     assert!(ielts_db::delete_attempt(&conn, "a2").unwrap());
     submit("a4", true);
-    let new_events = list_learning_events(&conn, None, Some("a4"), 20).unwrap();
+    let new_query = SearchLearningEventsQuery {
+        attempt_id: Some("a4".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let new_events = list_learning_events_filtered(&conn, &new_query).unwrap();
     assert!(new_events.iter().all(|event| event.payload["attemptOrdinal"] == 4));
     for _ in 0..2 {
         let ledger = learning_events_rebuild(&conn, 100).unwrap();
         assert_eq!(ledger.inserted_events, 0);
         assert_eq!(ledger.existing_events, 6);
         assert!(learning_events_verify(&conn).unwrap().consistent);
-        assert_eq!(list_learning_events(&conn, None, Some("a3"), 20).unwrap(), old_events);
-        assert_eq!(list_learning_events(&conn, None, Some("a4"), 20).unwrap(), new_events);
+        assert_eq!(list_learning_events_filtered(&conn, &old_query).unwrap(), old_events);
+        assert_eq!(list_learning_events_filtered(&conn, &new_query).unwrap(), new_events);
     }
     let first = ielts_db::learning_observations_rebuild(&conn).unwrap();
     let second = ielts_db::learning_observations_rebuild(&conn).unwrap();
@@ -237,7 +253,7 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     conn.execute("DELETE FROM learning_events WHERE attempt_id='a3' AND event_type='attempt_completed'", []).unwrap();
     let repaired = learning_events_rebuild(&conn, 100).unwrap();
     assert_eq!(repaired.inserted_events, 1);
-    let repaired_events = list_learning_events(&conn, None, Some("a3"), 20).unwrap();
+    let repaired_events = list_learning_events_filtered(&conn, &old_query).unwrap();
     assert!(repaired_events.iter().all(|event| event.payload["attemptOrdinal"] == 3));
     assert!(learning_events_verify(&conn).unwrap().consistent);
     assert_eq!(learning_events_rebuild(&conn, 100).unwrap().inserted_events, 0);
@@ -333,7 +349,12 @@ fn listening_rows_participate_in_the_payload_check() {
 fn listening_rebuild_leaves_reading_events_untouched() {
     let (dir, conn) = open_db();
     submit_reading_ledger_attempt(dir.path(), &conn, "r-ledger-1");
-    let reading_events = list_learning_events(&conn, None, Some("r-ledger-1"), 20).unwrap();
+    let query = SearchLearningEventsQuery {
+        attempt_id: Some("r-ledger-1".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let reading_events = list_learning_events_filtered(&conn, &query).unwrap();
     assert_eq!(reading_events.len(), 3);
 
     submit_listening_ledger_attempt(dir.path(), &conn, "l-ledger-4");
@@ -347,7 +368,8 @@ fn listening_rebuild_leaves_reading_events_untouched() {
     assert_eq!(learning_events_rebuild(&conn, 100).unwrap().inserted_events, 1);
 
     assert_eq!(
-        list_learning_events(&conn, None, Some("r-ledger-1"), 20).unwrap(),
+        list_learning_events_filtered(&conn, &query)
+        .unwrap(),
         reading_events
     );
     assert!(learning_events_verify(&conn).unwrap().consistent);

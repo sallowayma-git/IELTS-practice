@@ -8,7 +8,7 @@ import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
  * already registered in src-tauri/src/lib.rs invoke_handler.
  */
 
-// --- M3 memory-core-v1 ---
+// --- M3 memory core ---
 
 export async function getMemoryContextPreview(query = {}) {
   const response = await invokeCommand('memory_context_preview', { input: query })

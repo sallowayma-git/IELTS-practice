@@ -106,6 +106,13 @@ fn coach_turn(conn: &Connection, thread: &str, attempt: &str, asset: &str, at: &
 }
 
 fn essay(conn: &Connection, id: &str, when: &str, score: Value) {
+    conn.execute(
+        "INSERT INTO attempts (id, activity, mode, status, started_at, submitted_at, completed_at,
+             schema_version, created_at, updated_at, task_type)
+         VALUES (?1, 'writing', 'practice', 'completed', ?2, ?2, ?2, 1, ?2, ?2, 'task2')",
+        params![id, when],
+    )
+    .unwrap();
     let payload = json!({
         "evaluationId": id, "attemptId": id, "status": "completed", "stage": "finalizing",
         "taskType": "task2", "providerId": "fake", "model": "fake", "score": score
@@ -170,8 +177,8 @@ fn facts_text(conn: &Connection) -> String {
     }
     for w in &facts.writing {
         out.push(format!(
-            "writing {} {} {:?} {} {} {:?} {}",
-            w.obs_id, w.attempt_id, w.session_id, w.task_type, w.band, w.criteria, w.day
+            "writing {} {} {} {} {:?} {}",
+            w.obs_id, w.attempt_id, w.task_type, w.band, w.criteria, w.day
         ));
     }
     let coach = facts.coach.iter().map(|c| format!(

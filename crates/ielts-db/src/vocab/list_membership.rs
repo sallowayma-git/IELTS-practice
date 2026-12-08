@@ -1,7 +1,7 @@
 //! Detach words from one captured vocabulary list, leaving shared words intact.
 
 use crate::safety::with_delete_gate;
-use crate::{delete_setting, get_setting, upsert_setting, DbError, DbResult};
+use crate::{get_setting, upsert_setting, DbError, DbResult};
 use rusqlite::Connection;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -46,8 +46,7 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
             "UPDATE vocabulary_items SET tags_json=?1 WHERE id=?2",
             (&tags, id),
         )?;
-        let key = serde_json::json!([list_id, id]).to_string();
-        delete_setting(&tx, "vocabulary-progress-metadata", &key)?;
+        super::list_metadata::clear_item(&tx, list_id, id)?;
         if let Some(field) = spelling_field {
             if let Some(entry) = get_setting(&tx, "vocabulary-spelling", id)? {
                 let mut evidence = entry.value;
@@ -83,6 +82,11 @@ fn remove_custom_items(conn: &Connection, list_id: &str, item_id: Option<&str>) 
     members.retain(|id| !id.as_str().is_some_and(|id| removed.contains(id)));
     if item_id.is_none() || !removed.is_empty() {
         delete_list_reviews(&tx, list_id, item_id)?;
+        if let Some(id) = item_id {
+            super::list_metadata::clear_item(&tx, list_id, id)?;
+        } else {
+            super::list_metadata::clear_list(&tx, list_id)?;
+        }
     }
     if !removed.is_empty() {
         upsert_setting(&tx, PREFERENCES, CUSTOM_LISTS, &lists)?;

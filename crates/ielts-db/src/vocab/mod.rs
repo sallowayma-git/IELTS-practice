@@ -3,6 +3,8 @@
 pub mod books;
 pub mod list_membership;
 pub mod core_lexicon;
+pub mod list_metadata;
+mod list_review;
 pub mod listening_spelling;
 pub mod progress;
 pub mod wordlist;
@@ -19,9 +21,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::learning_events::{append_learning_event_if_enabled, event_key, NewLearningEvent};
+use crate::learning_events::{append_learning_event, event_key, NewLearningEvent};
 use crate::safety::with_delete_gate;
-use crate::settings::{get_setting, upsert_setting};
 use crate::sqlite::{DbError, DbResult};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -158,8 +159,8 @@ pub fn upsert_vocab(conn: &Connection, cmd: &UpsertVocabCommand) -> DbResult<Voc
             term = excluded.term,
             normalized_term = excluded.normalized_term,
             definition = CASE
-                WHEN excluded.definition IS NOT NULL THEN excluded.definition
-                WHEN definition = ?12 THEN NULL
+                WHEN definition IS NULL OR trim(definition) = '' OR definition = ?12
+                    THEN excluded.definition
                 ELSE definition END,
             phonetic = COALESCE(excluded.phonetic, phonetic),
             part_of_speech = COALESCE(excluded.part_of_speech, part_of_speech),
@@ -200,7 +201,7 @@ pub fn get_vocab(conn: &Connection, id: &str) -> DbResult<VocabularyItem> {
     conn.query_row(
         "SELECT v.id, v.term, v.normalized_term, v.definition, v.phonetic, v.part_of_speech, v.example,
                 v.source_asset_id, v.source_attempt_id, v.tags_json, v.created_at, v.updated_at,
-                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count
+                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count, r.legacy_box
          FROM vocabulary_items v
          LEFT JOIN vocabulary_review_state r ON r.item_id = v.id AND r.list_id = ''
          WHERE v.id = ?1",
@@ -215,7 +216,7 @@ pub fn list_vocab(conn: &Connection, limit: u32, offset: u32) -> DbResult<Vec<Vo
     let mut stmt = conn.prepare(
         "SELECT v.id, v.term, v.normalized_term, v.definition, v.phonetic, v.part_of_speech, v.example,
                 v.source_asset_id, v.source_attempt_id, v.tags_json, v.created_at, v.updated_at,
-                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count
+                r.ease_factor, r.interval_days, r.repetitions, r.due_at, r.last_reviewed_at, r.lapses, r.intra_cycles, r.correct_count, r.legacy_box
          FROM vocabulary_items v
          LEFT JOIN vocabulary_review_state r ON r.item_id = v.id AND r.list_id = ''
          ORDER BY v.updated_at DESC, v.id ASC
@@ -232,7 +233,7 @@ pub fn list_vocab(conn: &Connection, limit: u32, offset: u32) -> DbResult<Vec<Vo
 pub fn delete_vocab(conn: &Connection, id: &str) -> DbResult<bool> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let n = with_delete_gate(&tx, || {
-        Ok(tx.execute("DELETE FROM vocabulary_items WHERE id = ?1", [id])?)
+        Ok(tx.execute("DELETE FROM vocabulary_items WHERE id = ?1", params![id])?)
     })?;
     tx.commit()?;
     Ok(n > 0)
@@ -403,16 +404,6 @@ fn replay_session_review(
     Ok(review)
 }
 
-const REVIEW_RECEIPTS: &str = "vocab-review-receipts";
-
-fn scoped_review_key(list_id: Option<&str>, item_id: &str) -> DbResult<Option<String>> {
-    let Some(list_id) = list_id else { return Ok(None) };
-    if list_id.trim().is_empty() || list_id.len() > 512 {
-        return Err(DbError::Validation("invalid vocabulary list ID".into()));
-    }
-    Ok(Some(json!([list_id, item_id]).to_string()))
-}
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScopedVocabularyReview {
@@ -534,17 +525,18 @@ fn apply_vocab_review(
     let mut item = get_vocab(&tx, &cmd.item_id)?;
     let signature = request_id.map(|_| json!([cmd.item_id, list_id, cmd.grade, intra_grades]));
     if let Some((request_id, signature)) = request_id.zip(signature.as_ref()) {
-        if let Some(receipt) = get_setting(&tx, REVIEW_RECEIPTS, request_id)? {
-            if receipt.value.get("signature") != Some(signature) {
+        if let Some(receipt) = list_review::receipt(&tx, request_id)? {
+            if receipt.signature != *signature {
                 return Err(DbError::Validation("vocabulary review request ID already used".into()));
             }
-            item.review = serde_json::from_value(receipt.value["review"].clone())
-                .map_err(|error| DbError::Validation(error.to_string()))?;
+            item.review = receipt.review;
             tx.commit()?;
             return Ok(item);
         }
     }
-    let scope_key = scoped_review_key(list_id, &cmd.item_id)?;
+    if list_id.is_some_and(|id| id.trim().is_empty() || id.len() > 512) {
+        return Err(DbError::Validation("invalid vocabulary list ID".into()));
+    }
     let list = list_id.unwrap_or_default();
     if let Some(list_id) = list_id {
         let review = read_review(&tx, &cmd.item_id, list_id)?;
@@ -578,7 +570,8 @@ fn apply_vocab_review(
             .timestamp_millis()
             .max(previous_ms.map_or(i64::MIN, |v| v.saturating_add(1)))
     });
-    let source_id = format!("{}:{now_ms}", scope_key.as_deref().unwrap_or(&cmd.item_id));
+    let source_scope = list_id.map_or_else(|| cmd.item_id.clone(), |list| json!([list, cmd.item_id]).to_string());
+    let source_id = format!("{source_scope}:{now_ms}");
     let key = event_key(
         LearningEventType::VocabularyReviewCompleted,
         Some(&source_id),
@@ -648,9 +641,9 @@ fn apply_vocab_review(
         schema_version: LearningEventType::SCHEMA_VERSION,
         sensitivity: "normal".into(),
     };
-    append_learning_event_if_enabled(&tx, event)?;
+    append_learning_event(&tx, event)?;
     if let Some((request_id, signature)) = request_id.zip(signature) {
-        upsert_setting(&tx, REVIEW_RECEIPTS, request_id, &json!({ "signature": signature, "review": item.review }))?;
+        list_review::save_receipt(&tx, request_id, &cmd.item_id, &signature, item.review.as_ref())?;
     }
     tx.commit()?;
     Ok(item)
@@ -703,7 +696,7 @@ fn map_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<VocabularyItem> {
             initialized: row.get::<_, Option<f64>>(12)?.is_some(),
             intra_cycles: row.get(18)?,
             correct_count: row.get(19)?,
-            legacy_box: None,
+            legacy_box: row.get(20)?,
             interval_days,
             repetitions: row.get(14)?,
             due_at: row.get(15)?,
@@ -732,7 +725,8 @@ fn map_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<VocabularyItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{learning_events::list_learning_events, migrate::migrate};
+    use crate::{learning_events::list_learning_events_filtered, migrate::migrate};
+    use ielts_domain::SearchLearningEventsQuery;
     use ielts_domain::vocab_sm2::DAY_MS;
     const NOW: i64 = 1_700_000_000_000;
 
@@ -805,9 +799,47 @@ mod tests {
         assert_eq!(review.due_at, Some(local_next_review(NOW, 6.0).unwrap()));
         assert_eq!(load_review(&conn, "abandon").unwrap().correct_count, 1);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
-            usize::from(crate::learning_events::learning_event_generation_enabled())
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
+            1
         );
+    }
+
+    #[test]
+    fn upsert_keeps_a_real_definition_but_fills_blank_or_placeholder_ones() {
+        let conn = db();
+        let save = |definition: Option<&str>| {
+            upsert_vocab(&conn, &UpsertVocabCommand {
+                id: Some("w".into()), term: "w".into(), definition: definition.map(Into::into),
+                phonetic: None, part_of_speech: None, example: None,
+                source_asset_id: None, source_attempt_id: None, tags: vec![],
+            }).unwrap().definition
+        };
+        assert_eq!(save(Some("mine")).as_deref(), Some("mine"));
+        assert_eq!(save(Some("dictionary")).as_deref(), Some("mine"));
+        conn.execute("UPDATE vocabulary_items SET definition=?1", [PLACEHOLDER_DEFINITION]).unwrap();
+        assert_eq!(save(Some("dictionary")).as_deref(), Some("dictionary"));
+        conn.execute("UPDATE vocabulary_items SET definition='  '", []).unwrap();
+        assert_eq!(save(Some("again")).as_deref(), Some("again"));
+    }
+
+    #[test]
+    fn deleting_a_word_removes_its_receipts_and_list_state() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let request = Uuid::new_v4().to_string();
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
+        review_vocab_session_once(&conn, &cmd, &[], Some("custom"), &request).unwrap();
+        assert!(list_review::receipt(&conn, &request).unwrap().is_some());
+        assert!(delete_vocab(&conn, "abandon").unwrap());
+        assert!(list_review::receipt(&conn, &request).unwrap().is_none());
+        assert!(list_vocab_reviews(&conn).unwrap().is_empty());
     }
 
     #[test]
@@ -937,11 +969,15 @@ mod tests {
             );
             assert_eq!(stored.correct_count, 7);
             assert_eq!(item.review.unwrap().due_at, None);
-            let events = list_learning_events(&conn, None, None, 100).unwrap();
-            assert_eq!(
-                events.len(),
-                usize::from(crate::learning_events::learning_event_generation_enabled())
-            );
+            let events = list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(events.len(), 1);
             if let Some(event) = events.first() {
                 assert_eq!(
                     event.event_type,
@@ -1016,7 +1052,6 @@ mod tests {
         assert_eq!(load_review(&conn, "abandon").unwrap().correct_count, 2);
     }
     #[test]
-    #[cfg(feature = "learning-event-ledger-v1")]
     fn exact_review_replay_is_noop_and_different_grade_conflicts() {
         let conn = db();
         add_word(&conn, "abandon");
@@ -1026,19 +1061,32 @@ mod tests {
         assert_eq!(review(&conn, 2, NOW).unwrap(), first);
         assert_eq!(load_review(&conn, "abandon").unwrap(), stored);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             1
         );
         assert!(review(&conn, 0, NOW).is_err());
         assert_eq!(get_vocab(&conn, "abandon").unwrap(), first);
         assert_eq!(load_review(&conn, "abandon").unwrap(), stored);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             1
         );
     }
     #[test]
-    #[cfg(feature = "learning-event-ledger-v1")]
     fn event_failure_rolls_back_state_and_word_metadata() {
         let conn = db();
         let before = add_word(&conn, "abandon");
@@ -1048,7 +1096,14 @@ mod tests {
         assert_eq!(get_vocab(&conn, "abandon").unwrap(), before);
         assert_eq!(load_review(&conn, "abandon").unwrap(), state);
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             0
         );
     }
@@ -1102,7 +1157,14 @@ mod tests {
         assert_eq!(get_vocab(&conn, "abandon").unwrap().review, None);
         assert!(review(&conn, 2, NOW).is_err());
         assert_eq!(
-            list_learning_events(&conn, None, None, 100).unwrap().len(),
+            list_learning_events_filtered(
+                &conn,
+                &SearchLearningEventsQuery {
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap().len(),
             0
         );
     }

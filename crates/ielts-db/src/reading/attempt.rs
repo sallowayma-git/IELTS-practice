@@ -2,12 +2,11 @@
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-use uuid::Uuid;
+use serde_json::Value;
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::{
-    AttemptAnswer, AttemptRecord, ReadingAnalysisSignals, SingleAttemptAnalysis,
+    AttemptAnswer, AttemptRecord, PracticeAssetV2, ReadingAnalysisSignals, SingleAttemptAnalysis,
 };
 
 use crate::attempts::upsert_attempt;
@@ -145,10 +144,9 @@ pub(crate) fn save_reading_draft_in_scope(
         return Err(DbError::Validation("idempotency_key required".into()));
     }
     ensure_open_reading_attempt_scope(conn, &cmd.attempt_id, &cmd.asset_id, mode, suite_id)?;
-    let loaded = load_answerable_asset(
+    let asset = load_draftable_asset(
         conn,
         &cmd.asset_id,
-        Activity::Reading,
         cmd.asset_revision,
         cmd.asset_fingerprint.as_deref(),
     )?;
@@ -188,7 +186,7 @@ pub(crate) fn save_reading_draft_in_scope(
         title_snapshot: Some(
             cmd.title_snapshot
                 .clone()
-                .unwrap_or_else(|| loaded.asset.title.clone()),
+                .unwrap_or_else(|| asset.title.clone()),
         ),
         prompt_snapshot: None,
         content_text: None,
@@ -199,7 +197,7 @@ pub(crate) fn save_reading_draft_in_scope(
     upsert_attempt(conn, &attempt)?;
     conn.execute(
         "UPDATE attempts SET submitted_asset_fingerprint = ?1 WHERE id = ?2",
-        params![loaded.asset.fingerprint, attempt.id],
+        params![asset.fingerprint, attempt.id],
     )?;
     if mode == AttemptMode::Single {
         if let Some(timer) = cmd.timer_snapshot.as_ref() {
@@ -748,6 +746,73 @@ pub(crate) fn progress_by_question(
         .collect()
 }
 
+pub(crate) fn is_jiufen_asset(asset: &PracticeAssetV2) -> bool {
+    asset.metadata.as_ref().is_some_and(|metadata| {
+        metadata["remoteProvider"] == "jiufen"
+            && metadata["jiufenOwner"]
+                .as_str()
+                .is_some_and(|owner| !owner.trim().is_empty())
+    })
+}
+
+/// Draft and submit share the checks for activity, content source and version.
+pub(crate) fn check_indexed_asset(
+    asset: &PracticeAssetV2,
+    expected_activity: Activity,
+    expected_revision: Option<u32>,
+    expected_fingerprint: Option<&str>,
+) -> DbResult<()> {
+    let label = crate::reading::assets::activity_name(expected_activity);
+    let asset_id = &asset.id;
+    if asset.activity != expected_activity {
+        return Err(DbError::Validation(format!(
+            "asset is not a {label} asset: {asset_id}"
+        )));
+    }
+    // Jiufen payloads use the host cache, so their index has no file path.
+    let has_file = asset
+        .content_ref
+        .as_deref()
+        .is_some_and(|path| !path.trim().is_empty());
+    if asset.pdf_only || !(has_file || is_jiufen_asset(asset)) {
+        return Err(DbError::Validation(format!(
+            "{label} asset is not answerable: {asset_id}"
+        )));
+    }
+    if expected_revision.is_some_and(|revision| revision != asset.schema_version) {
+        return Err(DbError::Validation(format!(
+            "{label} asset revision mismatch: {asset_id}"
+        )));
+    }
+    if expected_fingerprint.is_some_and(|fingerprint| fingerprint.trim() != asset.fingerprint) {
+        return Err(DbError::Validation(format!(
+            "{label} asset fingerprint mismatch: {asset_id}"
+        )));
+    }
+    Ok(())
+}
+
+/// Autosave validates from the index only: opening and parsing the payload on
+/// every draft is wasted work. `metadata_json.answerable` was decided when the
+/// row was written; only an explicit `false` rejects (plugin-written rows carry
+/// no flag).
+/// Submit still loads the payload and checks the answer key.
+fn load_draftable_asset(
+    conn: &Connection,
+    asset_id: &str,
+    expected_revision: Option<u32>,
+    expected_fingerprint: Option<&str>,
+) -> DbResult<ielts_domain::dto::PracticeAssetV2> {
+    let asset = crate::reading::assets::get_practice_asset(conn, asset_id)?;
+    check_indexed_asset(&asset, Activity::Reading, expected_revision, expected_fingerprint)?;
+    if asset.metadata.as_ref().is_some_and(|m| m["answerable"] == false) {
+        return Err(DbError::Validation(format!(
+            "reading asset is not answerable: {asset_id}"
+        )));
+    }
+    Ok(asset)
+}
+
 fn load_answerable_asset(
     conn: &Connection,
     asset_id: &str,
@@ -758,28 +823,8 @@ fn load_answerable_asset(
     let loaded =
         crate::reading::assets::load_practice_asset_payload_for_activity(conn, asset_id, expected_activity)?;
     let label = crate::reading::assets::activity_name(expected_activity);
-    if loaded.asset.pdf_only {
-        return Err(DbError::Validation(format!(
-            "{label} asset is not answerable: {asset_id}"
-        )));
-    }
-    if let Some(revision) = expected_revision {
-        if revision != loaded.asset.schema_version {
-            return Err(DbError::Validation(format!(
-                "{label} asset revision mismatch: {asset_id}"
-            )));
-        }
-    }
-    if let Some(fingerprint) = expected_fingerprint {
-        if fingerprint.trim() != loaded.asset.fingerprint {
-            return Err(DbError::Validation(format!(
-                "{label} asset fingerprint mismatch: {asset_id}"
-            )));
-        }
-    }
-    if load_answer_key(&loaded.payload).is_empty()
-        && !(loaded.asset.id.starts_with("jiufen-native-") && loaded.asset.metadata.as_ref().and_then(|m| m["jiufenOwner"].as_str()).is_some())
-    {
+    check_indexed_asset(&loaded.asset, expected_activity, expected_revision, expected_fingerprint)?;
+    if load_answer_key(&loaded.payload).is_empty() && !is_jiufen_asset(&loaded.asset) {
         return Err(DbError::Validation(format!(
             "{label} asset is not answerable: {asset_id}"
         )));
@@ -834,13 +879,4 @@ pub fn patch_reading_answer(
     )?;
     tx.commit()?;
     Ok(())
-}
-
-pub fn new_attempt_id() -> String {
-    format!("reading-{}", Uuid::new_v4())
-}
-
-#[allow(dead_code)]
-fn _json_touch() -> Value {
-    json!({})
 }

@@ -23,6 +23,13 @@
         <li v-for="row in block.rows" :key="row.key"><span>{{ row.text }}</span></li>
       </ul>
 
+      <ul v-if="block.examples?.length" class="notebook-notes notebook-block__rows">
+        <li v-for="item in block.examples" :key="item.key">
+          <router-link class="text-link" :to="item.link">{{ item.label }}</router-link>
+          <span v-if="item.detail"> · {{ item.detail }}</span>
+        </li>
+      </ul>
+
       <p v-if="block.tags.length" class="notebook-block__tags">
         <span v-for="tag in block.tags" :key="tag.key" class="tag">{{ tag.text }}</span>
       </p>

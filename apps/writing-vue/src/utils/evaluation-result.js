@@ -2,7 +2,6 @@ function hasOwnKeys(value) {
   return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0
 }
 
-export const EVALUATION_CONTRACT_VERSION = 'v4'
 
 export const TASK_ANALYSIS_LABELS = {
   task_fulfillment: '任务完成度',

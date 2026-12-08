@@ -1,7 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
+use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
 
 use ielts_db::{
@@ -124,17 +125,22 @@ impl AppDb {
 
     /// Pre-destructive snapshot (`VACUUM INTO backups/pre-<op>-<ms>.db`). The
     /// caller must not run the destructive work when this fails.
-    pub(crate) fn snapshot_before(&self, paths: &AppPaths, op: &str) -> Result<(), ielts_domain::ErrorEnvelope> {
+    pub(crate) fn snapshot_before(&self, paths: &AppPaths, op: &str) -> Result<(), ErrorEnvelope> {
+        let conn = self.lock_conn().map_err(snapshot_error)?;
+        self.snapshot_before_locked(&conn, paths, op)
+    }
+
+    /// Take a snapshot while the caller retains the connection lock.
+    pub(crate) fn snapshot_before_locked(
+        &self,
+        conn: &MutexGuard<'_, rusqlite::Connection>,
+        paths: &AppPaths,
+        op: &str,
+    ) -> Result<(), ErrorEnvelope> {
         self.require_writable()?;
-        self.with_conn(|conn| ielts_db::snapshot_before(conn, &paths.backups, op))
+        ielts_db::snapshot_before(conn, &paths.backups, op)
             .map(|_| ())
-            .map_err(|error| ielts_domain::ErrorEnvelope {
-                code: "db.snapshot_failed".into(),
-                message: format!("nothing was changed: the safety snapshot failed ({error})"),
-                retryable: true,
-                context: None,
-                cause_id: None,
-            })
+            .map_err(snapshot_error)
     }
 
     /// The connection behind this handle, for the AI usage ledger: it writes
@@ -147,11 +153,14 @@ impl AppDb {
         &self,
         f: impl FnOnce(&rusqlite::Connection) -> DbResult<T>,
     ) -> DbResult<T> {
-        let guard = self
-            .conn
-            .lock()
-            .map_err(|_| ielts_db::DbError::Message("db lock poisoned".into()))?;
+        let guard = self.lock_conn()?;
         f(&guard)
+    }
+
+    pub(crate) fn lock_conn(&self) -> DbResult<MutexGuard<'_, rusqlite::Connection>> {
+        self.conn
+            .lock()
+            .map_err(|_| DbError::Message("db lock poisoned".into()))
     }
 
     /// Exercise search reads installed payloads using an independent snapshot
@@ -185,6 +194,16 @@ impl AppDb {
             integrity: IntegrityStatus::Ok,
             path,
         }
+    }
+}
+
+fn snapshot_error(error: DbError) -> ErrorEnvelope {
+    ErrorEnvelope {
+        code: "db.snapshot_failed".into(),
+        message: format!("nothing was changed: the safety snapshot failed ({error})"),
+        retryable: true,
+        context: None,
+        cause_id: None,
     }
 }
 

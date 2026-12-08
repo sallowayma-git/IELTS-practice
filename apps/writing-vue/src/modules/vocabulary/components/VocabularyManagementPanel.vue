@@ -217,8 +217,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
-import { deleteVocab, listVocab, listVocabReviews, upsertVocab } from '@/api/enrichment-repository.js'
-import { listBooks, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
+import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
+import { listBooks, listVocabularyMetadata, listVocabularyReviews, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
@@ -226,7 +226,7 @@ import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { vocabStudyPlanForList } from '../vocabStudyPlan.js'
-import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
+import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
 import WordPronunciation from './WordPronunciation.vue'
@@ -326,7 +326,7 @@ const scopedItems = computed(() => {
   const items = listId === 'default' ? orderCoreVocabulary(listItems.value, coreOrder.value) : listItems.value
   return orderRestoredVocabulary(withStudyReviews(items, listId, reviewStates.value, listContent.value, notes.value), restoredOrder.value, listId)
 })
-const scopedMetadata = computed(() => scopedVocabularySettings(progressMetadata.value, studyListId.value))
+const scopedMetadata = computed(() => scopedVocabularyMetadata(progressMetadata.value, studyListId.value))
 const rows = computed(() => {
   const ordered = scope.value === 'all' || bookId.value
     ? sortVocabRows(scopedItems.value, now.value)
@@ -386,18 +386,18 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviews, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
+    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewRows, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
       listBooks(),
       loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items),
       book ? listBookUnits(book) : [],
       book ? loadVocabulary((limit, offset) => listBookWords(book, unit, limit, offset)) : [],
       loadCustomVocabLists(),
       readVocabNotes(),
-      listVocabReviews(),
+      listVocabularyReviews(),
       listSettings('vocabulary-list-content'),
       listSettings('vocabulary-list-order'),
       listSettings('vocabulary-spelling'),
-      listSettings('vocabulary-progress-metadata'),
+      listVocabularyMetadata(),
       readPreferenceStrict('vocabulary-study-plan', {}),
       loadCoreVocabularyIndex()
     ])
@@ -407,11 +407,11 @@ async function load() {
       scope.value = 'default'
     }
     notes.value = savedNotes
-    reviewStates.value = reviews.items
+    reviewStates.value = reviewRows
     listContent.value = contentSettings.items
     restoredOrder.value = orderSettings.items
     spellingEvidence.value = new Map(spellingSettings.items.map(entry => [entry.key, entry.value]))
-    progressMetadata.value = savedMetadata.items
+    progressMetadata.value = savedMetadata
     plan.value = savedPlan || {}
     books.value = catalogue || []
     units.value = sections || []
@@ -654,7 +654,11 @@ async function stagePickedFile(file) {
 async function saveListContent(listId, patches) {
   if (!Object.keys(patches).length) return
   const { items } = await listSettings('vocabulary-list-content')
-  const saved = items.find(entry => entry.key === listId)?.value || {}
+  const stored = items.find(entry => entry.key === listId)
+  if (stored && (!stored.value || typeof stored.value !== 'object' || Array.isArray(stored.value))) {
+    throw new Error('List content is unreadable; refusing to overwrite it.')
+  }
+  const saved = stored?.value || {}
   const next = { ...saved }
   for (const [id, patch] of Object.entries(patches)) {
     Object.defineProperty(next, id, { value: { ...saved[id], ...patch }, enumerable: true, configurable: true })

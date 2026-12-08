@@ -12,11 +12,11 @@ use crate::app::application_store::ApplicationStore;
 use crate::app::state::{AppDb, AppVault};
 use ielts_db::{
     delete_annotation, delete_vocab, ensure_coach_thread, forget_coach_preference,
-    import_dictionary, list_annotations,
+    list_annotations,
     list_coach_messages, list_vocab, lookup_term_with_bundled, revalidate_annotations,
     review_vocab_session, review_vocab_session_once, upsert_annotation, upsert_vocab, AnnotationRecord, BundledDictionary,
     CoachMessage, CoachRunResult, CoachThread, DictionaryEntry, EnsureCoachThreadCommand,
-    ImportDictionaryCommand, ReviewVocabCommand, RunCoachCommand, UpsertAnnotationCommand,
+    ReviewVocabCommand, RunCoachCommand, UpsertAnnotationCommand,
     UpsertVocabCommand, VocabularyItem, PLACEHOLDER_DEFINITION,
 };
 
@@ -132,17 +132,6 @@ pub fn dictionary_lookup(
 }
 
 #[tauri::command]
-pub fn dictionary_import(
-    db: State<'_, AppDb>,
-    cmd: ImportDictionaryCommand,
-) -> CommandResponse<u32> {
-    match db.with_conn(|conn| import_dictionary(conn, &cmd)) {
-        Ok(v) => CommandResponse::success(v),
-        Err(e) => CommandResponse::failure(map_err(e)),
-    }
-}
-
-#[tauri::command]
 pub fn vocab_upsert(
     db: State<'_, AppDb>,
     bundled: State<'_, BundledDictionaryState>,
@@ -174,16 +163,6 @@ pub fn vocab_list(
     match db.with_conn(|conn| list_vocab(conn, limit.unwrap_or(100), offset.unwrap_or(0))) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),
-    }
-}
-
-#[tauri::command]
-pub fn vocab_list_reviews(
-    db: State<'_, AppDb>,
-) -> CommandResponse<Vec<ielts_db::ScopedVocabularyReview>> {
-    match db.with_conn(ielts_db::list_vocab_reviews) {
-        Ok(reviews) => CommandResponse::success(reviews),
-        Err(error) => CommandResponse::failure(map_err(error)),
     }
 }
 

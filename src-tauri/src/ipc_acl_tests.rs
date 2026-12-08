@@ -29,15 +29,17 @@ fn invoke_at(cmd: &str, body: InvokeBody, label: &str, origin: &str) -> Result<s
 
 fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: crate::app::state::AppDb) -> Result<serde_json::Value, String> {
     let app = mock_builder()
+        .manage(crate::app::state::test_support::test_paths(db.path.parent().unwrap()))
         .manage(db)
         .invoke_handler(tauri::generate_handler![
             commands::modes::timer_elapsed_seconds,
-            commands::settings::delete_secret,
+            #[cfg(feature = "developer-tools")]
+            commands::learning::learning_events_verify,
             commands::settings::upsert_setting,
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
-            commands::enrichment::vocab_list_reviews,
+            commands::vocabulary_books::vocab_list_reviews,
             commands::vocabulary_books::vocab_restore_progress,
             commands::vocabulary_books::vocab_merge_wordlist,
         ])
@@ -124,8 +126,7 @@ fn vocabulary_progress_is_restored_through_the_local_ipc() {
             LOCAL_ORIGIN,
             test_db(directory.path()),
         ).expect("local scoped review list passes the ACL");
-        assert_eq!(response["ok"], true);
-        let reviews = response["data"].as_array().unwrap();
+        let reviews = response.as_array().unwrap();
         assert_eq!(reviews.len(), 1);
         let row = &reviews[0];
         assert_eq!(row["listId"], "custom");
@@ -162,8 +163,8 @@ fn vocabulary_wordlist_is_merged_through_the_local_ipc() {
 }
 
 #[test]
-fn host_only_command_is_refused_before_its_handler() {
-    let error = invoke("delete_secret", InvokeBody::default()).unwrap_err();
+fn host_only_command_is_refused_by_the_acl() {
+    let error = invoke("learning_events_verify", InvokeBody::default()).unwrap_err();
     assert!(error.contains("not allowed"), "{error}");
 }
 

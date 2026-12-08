@@ -1,16 +1,15 @@
-use super::{list_membership::delete_list_reviews, read_review, store_review, ReviewState};
+use super::{list_membership::delete_list_reviews, list_metadata, read_review, store_review, ReviewState};
 use crate::{
     get_setting, normalize_term, upsert_setting, upsert_vocab, DbError, DbResult,
     UpsertVocabCommand,
 };
 use chrono::DateTime;
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 
 const PREFERENCES: &str = "frontend-preferences";
-const METADATA: &str = "vocabulary-progress-metadata";
 const CONTENT: &str = "vocabulary-list-content";
 const ORDER: &str = "vocabulary-list-order";
 const LISTS: &str = "vocabulary-custom-lists";
@@ -339,9 +338,8 @@ fn detach_polluted_default_extras(conn: &Connection, ids: &HashSet<&str>) -> DbR
         conn.execute(
             "UPDATE vocabulary_items SET tags_json=(SELECT json_group_array(value) FROM json_each(tags_json) WHERE value!='ielts-core') WHERE id=?1", [id],
         )?;
-        let key = json!(["default", id]).to_string();
-        delete_list_reviews(conn, "default", Some(*id))?;
-        crate::delete_setting(conn, METADATA, &key)?;
+        delete_list_reviews(conn, "default", Some(id))?;
+        list_metadata::clear_item(conn, "default", id)?;
     }
     super::list_membership::clear_list_notes(conn, "default", ids)?;
     super::list_membership::clear_list_content(conn, "default", ids)
@@ -406,26 +404,16 @@ fn retain_reading_owners(
              WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='reading')",
             [id],
         )?;
-        let from = json!(["default", id]).to_string();
-        let to = json!([READING_LIST, id]).to_string();
         if read_review(conn, id, READING_LIST)?.is_none() {
-            let review = match read_review(conn, id, "default")? {
-                Some(review) => Some(review),
-                None => crate::get_vocab(conn, id)?
-                    .review
-                    .filter(|row| row.initialized || row.last_reviewed_at.is_some()),
-            };
-            if let Some(mut review) = review {
-                // This copies a schedule into a second list. Keep lapses on the source row.
+            let source = read_review(conn, id, "default")?.or(
+                read_review(conn, id, "")?.filter(|row| row.initialized || row.last_reviewed_at.is_some()),
+            );
+            if let Some(mut review) = source {
                 review.lapses = 0;
                 store_review(conn, id, READING_LIST, &review)?;
             }
         }
-        if get_setting(conn, METADATA, &to)?.is_none() {
-            if let Some(entry) = get_setting(conn, METADATA, &from)? {
-                upsert_setting(conn, METADATA, &to, &entry.value)?;
-            }
-        }
+        list_metadata::copy_missing(conn, "default", READING_LIST, id)?;
     }
     Ok(())
 }
@@ -481,11 +469,7 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
 
     if !preserve_membership {
         delete_list_reviews(tx, id, None)?;
-        tx.execute(
-            "DELETE FROM settings WHERE namespace = ?1
-             AND CASE WHEN json_valid(key) THEN json_extract(key, '$[0]') = ?2 ELSE 0 END",
-            params![METADATA, id],
-        )?;
+        list_metadata::clear_list(tx, id)?;
         if let Some(tag) = tag {
             super::listening_spelling::clear_list_evidence(tx, id, tag)?;
             tx.execute(
@@ -573,7 +557,6 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
             .map(|id| crate::get_vocab(tx, &id))
             .transpose()?;
         let item_id = replace_word(tx, word, old.as_ref(), tag)?;
-        let scoped_key = json!([id, item_id]).to_string();
         let new_member = known.insert(item_id.clone());
         let mut text = Map::from_iter([(
             "definition".into(),
@@ -616,9 +599,9 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         })
         .collect();
         if !metadata.is_empty() {
-            upsert_setting(&tx, METADATA, &scoped_key, &Value::Object(metadata))?;
+            list_metadata::save(tx, id, &item_id, &Value::Object(metadata))?;
         } else if mode == RestoreMode::UpdateFromBackup {
-            crate::delete_setting(tx, METADATA, &scoped_key)?;
+            list_metadata::clear_item(tx, id, &item_id)?;
         }
         if mode == RestoreMode::UpdateFromBackup {
             notes.remove(&item_id);
@@ -803,10 +786,7 @@ mod tests {
         assert_eq!(content[id_of("emperor")]["definition"], "n. 皇帝；君主");
         let exact = id_of("exact");
         assert_eq!(content[&exact]["definition"], "my exact definition");
-        assert_eq!(
-            read_review(&conn, &exact, "default").unwrap().unwrap().correct_count,
-            8
-        );
+        assert_eq!(read_review(&conn, &exact, "default").unwrap().unwrap().correct_count, 8);
         assert!(!crate::get_vocab(&conn, &id_of("straypollution"))
             .unwrap()
             .tags
@@ -869,14 +849,9 @@ mod tests {
             .unwrap()
             .value;
         assert_eq!(evidence, json!({ "count":5, "p4":2 }));
-        let metadata = get_setting(
-            &conn,
-            METADATA,
-            &json!(["spelling-errors-p1", word.id]).to_string(),
-        )
-        .unwrap()
-        .unwrap()
-        .value;
+        let metadata = list_metadata::load(&conn, "spelling-errors-p1", &word.id)
+            .unwrap()
+            .unwrap();
         assert_eq!(metadata["errorCount"], 6);
     }
 
@@ -907,21 +882,17 @@ mod tests {
         restore_payload(&conn, second).unwrap();
         let items = crate::list_vocab(&conn, 10, 0).unwrap();
         assert_eq!(items.len(), 1);
-        let first_key = json!(["list:first", items[0].id]).to_string();
-        let second_key = json!(["list:second", items[0].id]).to_string();
-        let first_state = read_review(&conn, &items[0].id, "list:first").unwrap().unwrap();
-        let second_state = read_review(&conn, &items[0].id, "list:second").unwrap().unwrap();
+        let item_id = &items[0].id;
+        let first_state = read_review(&conn, item_id, "list:first").unwrap().unwrap();
+        let second_state = read_review(&conn, item_id, "list:second").unwrap().unwrap();
         assert_eq!(first_state.legacy_box, Some(4));
         assert_eq!(first_state.correct_count, 3);
         assert_eq!(second_state.legacy_box, Some(2));
         assert_eq!(second_state.correct_count, 1);
-        let metadata = get_setting(&conn, METADATA, &first_key)
-            .unwrap()
-            .unwrap()
-            .value;
+        let metadata = list_metadata::load(&conn, "list:first", item_id).unwrap().unwrap();
         assert_eq!(metadata["freq"], 0.23);
         assert_eq!(metadata["source"], "P1 听力练习");
-        assert!(get_setting(&conn, METADATA, &second_key).unwrap().is_none());
+        assert!(list_metadata::load(&conn, "list:second", item_id).unwrap().is_none());
         let plan = load_value(&conn, "vocabulary-study-plan").unwrap();
         assert_eq!(plan["theme"], "auto");
         assert_eq!(plan["notify"], true);

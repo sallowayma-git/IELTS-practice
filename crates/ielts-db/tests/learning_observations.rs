@@ -16,6 +16,20 @@ fn open_db() -> (tempfile::TempDir, Connection) {
 }
 
 #[test]
+fn ledger_load_order_is_served_by_the_time_index() {
+    let (_dir, conn) = open_db();
+    let plan = conn
+        .prepare("EXPLAIN QUERY PLAN SELECT id FROM learning_events ORDER BY occurred_at ASC, id ASC")
+        .unwrap()
+        .query_map([], |row| row.get::<_, String>(3))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert!(plan.iter().any(|step| step.contains("idx_learning_events_time")), "{plan:?}");
+    assert!(!plan.iter().any(|step| step.contains("TEMP B-TREE")), "{plan:?}");
+}
+
+#[test]
 fn replay_is_idempotent_and_reading_transitions_are_golden() {
     let (_dir, conn) = open_db();
     insert_reading_question(

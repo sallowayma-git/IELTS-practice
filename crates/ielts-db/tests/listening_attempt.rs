@@ -2,10 +2,11 @@
 
 mod listening_fixture;
 
+use ielts_domain::SearchLearningEventsQuery;
 use serde_json::json;
 
 use ielts_db::{
-    get_open_listening_draft, list_learning_events, save_listening_draft, seed_builtin_listening_pack,
+    get_open_listening_draft, list_learning_events_filtered, save_listening_draft, seed_builtin_listening_pack,
     submit_listening_attempt, ListeningDraftCommand, ListeningQuestionProgress,
     ListeningSubmitCommand,
 };
@@ -243,7 +244,15 @@ fn submit_writes_one_attempt_event_and_one_event_per_question() {
     )
     .unwrap();
 
-    let events = list_learning_events(&conn, None, Some("l-att-events"), 200).unwrap();
+    let events = list_learning_events_filtered(
+        &conn,
+        &SearchLearningEventsQuery {
+            attempt_id: Some("l-att-events".to_owned()),
+            limit: 101,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     assert_eq!(events.len(), 7, "1 attempt + 6 questions");
 
     let attempt_events: Vec<_> = events
