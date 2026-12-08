@@ -19,6 +19,9 @@ use ielts_db::{
 use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{WritingFeedbackV4, WritingScoreV4};
 
+include!("../../../developer/tests/rust/writing_lexical_replace_db.rs");
+include!("../../../developer/tests/rust/writing_chart_snapshot_db.rs");
+
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
@@ -34,6 +37,7 @@ fn draft_cmd(id: &str, text: &str, key: &str) -> SaveDraftCommand {
         asset_id: None,
         content_text: Some(text.into()),
         prompt_snapshot: Some("Discuss both views.".into()),
+        chart_facts: None,
         task_type: Some(WritingTaskType::Task2),
         idempotency_key: key.into(),
     }
@@ -545,6 +549,7 @@ fn review_failure_degrades_but_keeps_score() {
     assert_eq!(result.evaluation.status, EvaluationStatus::Degraded);
     assert!(result.evaluation.score.is_some());
     let degradation = result.evaluation.degradation.unwrap();
+    assert_eq!(degradation.missing, ["feedback", "annotations"]);
     assert!(!degradation.suggest_api_key);
     let encoded = serde_json::to_value(&degradation).unwrap();
     assert!(encoded.get("suggestApiKey").is_none());
@@ -893,12 +898,9 @@ fn retry_keeps_latest_result_when_an_older_provider_call_finishes_late() {
     };
     let late_feedback = WritingFeedbackV4 {
         overall: Some("stale response".into()),
-        plan: vec![],
-        paragraphs: vec![],
-        sentences: vec![],
-        rewrites: vec![],
+        ..WritingFeedbackV4::default()
     };
-    finish_evaluation(&conn, &first, Ok(late_score), None, Some(late_feedback), None).unwrap();
+    finish_evaluation(&conn, &first, Ok(late_score), None, Some(late_feedback), None, None).unwrap();
 
     let latest = load_evaluation_for_attempt(&conn, "a-latest-retry")
         .unwrap()
@@ -1077,6 +1079,7 @@ fn cancel_is_immediately_persisted_and_idempotent_start_cannot_overwrite_it() {
         None,
         None,
         None,
+        None,
     )
     .unwrap();
     assert_eq!(late_result.evaluation.status, EvaluationStatus::Interrupted);
@@ -1112,11 +1115,11 @@ fn a_second_finish_keeps_the_committed_result_and_events() {
     let score = DeterministicProvider.score(&essay, None, None).unwrap();
     let feedback = DeterministicProvider.review(&essay, &score).unwrap();
     let completed = ielts_db::finish_evaluation(
-        &conn, &prepared, Ok(score.clone()), None, Some(feedback), None,
+        &conn, &prepared, Ok(score.clone()), None, Some(feedback), None, None,
     )
     .unwrap();
     let repeated =
-        ielts_db::finish_evaluation(&conn, &prepared, Ok(score), None, None, None).unwrap();
+        ielts_db::finish_evaluation(&conn, &prepared, Ok(score), None, None, None, None).unwrap();
 
     assert_eq!(completed.evaluation.status, EvaluationStatus::Completed);
     assert_eq!(repeated.evaluation.status, EvaluationStatus::Completed);

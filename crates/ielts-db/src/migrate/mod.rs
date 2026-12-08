@@ -19,12 +19,20 @@ pub struct Migration {
 
 /// Every schema version, in order. Append only: a released migration is never
 /// edited. Version 1 is the baseline that replaced the pre-release history.
-static MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "baseline",
-    sql: include_str!("../../migrations/0001_baseline.sql"),
-    rebuilds: None,
-}];
+static MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "baseline",
+        sql: include_str!("../../migrations/0001_baseline.sql"),
+        rebuilds: None,
+    },
+    Migration {
+        version: 2,
+        name: "writing_chart_snapshots",
+        sql: include_str!("../../migrations/0002_writing_chart_snapshots.sql"),
+        rebuilds: None,
+    },
+];
 
 pub fn current_version(conn: &Connection) -> DbResult<i64> {
     conn.execute_batch(
@@ -277,11 +285,14 @@ mod tests {
     #[test]
     fn a_fresh_database_migrates_to_latest_and_is_idempotent() {
         let mut conn = fresh();
-        assert_eq!(migrate(&mut conn).unwrap(), vec![latest_version()]);
+        let expected: Vec<_> = MIGRATIONS.iter().map(|migration| migration.version).collect();
+        assert_eq!(migrate(&mut conn).unwrap(), expected);
         assert_eq!(current_version(&conn).unwrap(), latest_version());
         verify_idempotent(&mut conn).unwrap();
         assert!(!has_pending_migrations(&conn).unwrap());
     }
+
+    include!("../../../../developer/tests/rust/writing_task1_chart_migration.rs");
 
     #[test]
     fn migration_versions_are_consecutive_from_one() {

@@ -43,6 +43,9 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
+use ielts_domain::domain::EvaluationStatus;
+use ielts_domain::dto::{AnnotationPolarity, WritingIssueKind};
+
 use crate::coach_signal_digest::{digest_notes, read_coach_notes, NoteRange, SignalDigestEntry, SignalWindows};
 use crate::cognitive_read::ensure_observations_fresh;
 use crate::learning_observations::{
@@ -99,7 +102,7 @@ enum Facet {
     Attempt,
     Miss { qtype: String, asset: String, attempt: String, qid: String },
     Redo { fixed: u32, still: u32, newly: u32 },
-    Writing { lowest: Vec<String> },
+    Writing { lowest: Vec<String>, issue_counts: WritingIssueCounts },
     Coach { kinds: BTreeMap<String, u32>, reasks: u32 },
     Review,
 }
@@ -582,6 +585,39 @@ fn redo_lines(facts: &WeekFacts) -> Vec<WeeklyLine> {
     lines
 }
 
+pub(crate) type WritingIssueCounts = BTreeMap<WritingIssueKind, u32>;
+
+/// Count issues on the exact evaluation that owns the already-canonical score.
+/// Imported score observations without a result row still contribute their band.
+pub(crate) fn writing_issue_counts(conn: &Connection, evaluation_id: &str) -> WritingIssueCounts {
+    if evaluation_id.is_empty() {
+        return BTreeMap::new();
+    }
+    let Some(feedback) = crate::writing::evaluation::load_evaluation_result(conn, evaluation_id)
+        .ok()
+        .flatten()
+        .filter(|evaluation| {
+            matches!(evaluation.status, EvaluationStatus::Completed | EvaluationStatus::Degraded)
+        })
+        .and_then(|evaluation| evaluation.feedback)
+    else {
+        return BTreeMap::new();
+    };
+    let mut counts = BTreeMap::new();
+    for annotation in feedback.annotations {
+        if annotation.polarity == AnnotationPolarity::Issue {
+            *counts.entry(annotation.kind).or_default() += 1;
+        }
+    }
+    counts
+}
+
+pub(crate) fn add_writing_issue_counts(target: &mut WritingIssueCounts, counts: &WritingIssueCounts) {
+    for (&kind, &count) in counts {
+        *target.entry(kind).or_default() += count;
+    }
+}
+
 fn writing_lines(facts: &WeekFacts) -> Vec<WeeklyLine> {
     let mut lines = Vec::new();
     for w in &facts.writing {
@@ -591,7 +627,11 @@ fn writing_lines(facts: &WeekFacts) -> Vec<WeeklyLine> {
             text += &format!(", lowest {}", lowest.join(", "));
         }
         let names = w.criteria.iter().take(2).map(|(name, _)| name.clone()).collect();
-        lines.push(line(vec![w.obs_id.clone()], w.day.to_string(), "writing", text, Facet::Writing { lowest: names }));
+        if !w.issue_counts.is_empty() {
+            let counts = serde_json::to_string(&w.issue_counts).expect("writing issue counts are serializable");
+            text += &format!(", writing issues {counts}");
+        }
+        lines.push(line(vec![w.obs_id.clone()], w.day.to_string(), "writing", text, Facet::Writing { lowest: names, issue_counts: w.issue_counts.clone() }));
     }
     lines
 }
@@ -846,6 +886,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
     let (mut attempts, mut misses, mut writing) = (0u32, 0u32, 0u32);
     let (mut fixed, mut still, mut newly, mut reasks, mut reviews) = (0u32, 0u32, 0u32, 0u32, 0u32);
     let mut lowest: BTreeMap<&str, u32> = BTreeMap::new();
+    let mut writing_issues = WritingIssueCounts::new();
     let mut feedback: BTreeMap<&str, u32> = BTreeMap::new();
     for line in lines {
         match &line.facet {
@@ -859,7 +900,8 @@ fn header(lines: &[WeeklyLine]) -> Value {
                 by_question.entry((asset.as_str(), qid.as_str())).or_default().insert(attempt);
             }
             Facet::Redo { fixed: f, still: s, newly: n } => (fixed, still, newly) = (fixed + f, still + s, newly + n),
-            Facet::Writing { lowest: names } => {
+            Facet::Writing { lowest: names, issue_counts } => {
+                add_writing_issue_counts(&mut writing_issues, issue_counts);
                 writing += 1;
                 names.iter().for_each(|name| *lowest.entry(name).or_default() += 1);
             }
@@ -893,7 +935,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
             "missedAgainInSamePassage": same,
         },
         "redo": {"fixed": fixed, "stillWrong": still, "newlyWrong": newly},
-        "writing": {"attempts": writing, "lowestCriteria": lowest},
+        "writing": {"attempts": writing, "lowestCriteria": lowest, "byIssueKind": writing_issues},
         "coach": {"feedback": feedback, "reasks": reasks, "reviewedOlderAttempts": reviews},
     })
 }

@@ -190,9 +190,9 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
             package.manifest.schema_version
         )));
     }
-    if i64::from(package.manifest.database_schema_version) != latest_version() {
+    if !(1..=latest_version()).contains(&i64::from(package.manifest.database_schema_version)) {
         return Err(DbError::Validation(format!(
-            "unsupported backup database schema {}; this build reads schema {}",
+            "unsupported backup database schema {}; this build reads schemas 1 through {}",
             package.manifest.database_schema_version,
             latest_version()
         )));
@@ -208,6 +208,7 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
     validate_snapshot_counts(package)?;
     let tables = table_map(&package.database)?;
     validate_json_cells(&tables)?;
+    validate_chart_image_snapshots(tables["attempts"])?;
     validate_logical_references(&tables)?;
     validate_redundant_views(package, &tables)?;
     Ok(Vec::new())
@@ -394,14 +395,30 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
 
 fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResult<()> {
     let target_version = current_version(conn)?;
-    if target_version != i64::from(package.manifest.database_schema_version) {
+    let source_version = i64::from(package.manifest.database_schema_version);
+    if target_version != latest_version() || source_version > target_version {
         return Err(DbError::Validation(format!(
             "backup database schema {} does not match target schema {}",
             package.manifest.database_schema_version, target_version
         )));
     }
     for table in &package.database {
-        if table.columns != table_columns(conn, &table.name)? {
+        let mut expected = table_columns(conn, &table.name)?;
+        // Chart columns are nullable. Restore inserts the exported columns, so
+        // a backup made before their addition leaves those values NULL.
+        match table.name.as_str() {
+            "writing_topics" if source_version == 1 => {
+                expected.retain(|column| column != "chart_facts");
+            }
+            "attempts" if source_version == 1 => {
+                expected.retain(|column| !matches!(column.as_str(), "chart_facts_snapshot" | "chart_image_snapshot"));
+            }
+            "attempts" if !table.columns.iter().any(|column| column == "chart_image_snapshot") => {
+                expected.retain(|column| column != "chart_image_snapshot");
+            }
+            _ => {}
+        }
+        if table.columns != expected {
             return Err(DbError::Validation(format!(
                 "backup table {} columns do not match target schema",
                 table.name
@@ -717,6 +734,23 @@ fn validate_json_cells(tables: &HashMap<&str, &BackupTable>) -> DbResult<()> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+fn validate_chart_image_snapshots(attempts: &BackupTable) -> DbResult<()> {
+    let Some(column) = attempts.columns.iter().position(|name| name == "chart_image_snapshot") else {
+        return Ok(());
+    };
+    for (index, row) in attempts.rows.iter().enumerate() {
+        let validation = match &row[column] {
+            BackupSqlValue::Null => Ok(()),
+            BackupSqlValue::Text(value) => crate::writing::topics::validate_inline_chart_image(value),
+            _ => Err(DbError::Validation("expected inline chart image text or NULL".into())),
+        };
+        validation.map_err(|error| DbError::Validation(format!(
+            "invalid attempts.chart_image_snapshot row {index}: {error}"
+        )))?;
     }
     Ok(())
 }

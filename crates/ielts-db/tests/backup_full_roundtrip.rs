@@ -757,13 +757,17 @@ fn mismatched_database_schema_is_rejected_without_touching_the_database() {
     seed_complete_user_state(&source);
     let target = open_v2(dir.path().join("target.db"));
     let before = create_backup_package(&target, "before").unwrap().database;
-    for version in [0, latest_version() as u32 - 1, latest_version() as u32 + 1] {
+    for (version, expected_error) in [
+        (0, "unsupported backup database schema"),
+        (1, "columns do not match target schema"),
+        (latest_version() as u32 + 1, "unsupported backup database schema"),
+    ] {
         let mut package = create_backup_package(&source, "schema").unwrap();
         package.manifest.database_schema_version = version;
         rechecksum(&mut package);
         let report = import_backup(&target, &package, false).unwrap();
         assert!(!report.ok, "database schema {version} must be rejected");
-        assert!(report.errors[0].contains("unsupported backup database schema"));
+        assert!(report.errors[0].contains(expected_error));
         assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
     }
 }

@@ -1,0 +1,2789 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "key": "education_school",
+      "category": "education",
+      "label_zh": "学校教育",
+      "label_en": "School Education",
+      "chunks": [
+        {
+          "text": "narrow attainment gaps",
+          "gloss": "缩小学业成绩差距",
+          "example": "Free tutoring can narrow attainment gaps between pupils from different backgrounds.",
+          "example_zh": "免费辅导有助于缩小不同家庭背景学生的学业成绩差距。"
+        },
+        {
+          "text": "set clear learning goals",
+          "gloss": "设定明确的学习目标",
+          "example": "Teachers set clear learning goals before introducing a new topic.",
+          "example_zh": "教师在介绍新主题前设定明确的学习目标。"
+        },
+        {
+          "text": "give constructive feedback",
+          "gloss": "给予建设性反馈",
+          "example": "Peer review allows students to give constructive feedback on each other's writing.",
+          "example_zh": "同伴互评让学生能够对彼此的写作给予建设性反馈。"
+        },
+        {
+          "text": "strengthen basic literacy",
+          "gloss": "加强基础读写能力",
+          "example": "Daily reading can strengthen basic literacy in the early years of school.",
+          "example_zh": "每天阅读能加强低年级学生的基础读写能力。"
+        },
+        {
+          "text": "encourage independent learning",
+          "gloss": "鼓励自主学习",
+          "example": "Open-ended projects encourage independent learning by letting pupils choose their own research questions.",
+          "example_zh": "开放式项目允许学生自行选择研究问题，从而鼓励自主学习。"
+        },
+        {
+          "text": "address disruptive behaviour",
+          "gloss": "处理扰乱课堂的行为",
+          "example": "Schools can address disruptive behaviour by teaching pupils to manage frustration.",
+          "example_zh": "学校可以通过教学生应对挫折来处理扰乱课堂的行为。"
+        },
+        {
+          "text": "offer practical instruction",
+          "gloss": "提供实践教学",
+          "example": "School gardens offer practical instruction in how food is grown.",
+          "example_zh": "校园菜园可以提供有关食物种植的实践教学。"
+        },
+        {
+          "text": "reduce class sizes",
+          "gloss": "缩小班级规模",
+          "example": "Rural schools may struggle to reduce class sizes when qualified teachers are scarce.",
+          "example_zh": "合格教师短缺时，乡村学校可能难以缩小班级规模。"
+        },
+        {
+          "text": "design an inclusive curriculum",
+          "gloss": "设计包容性课程",
+          "example": "Teachers can design an inclusive curriculum by choosing books that reflect different family backgrounds.",
+          "example_zh": "教师选用反映不同家庭背景的书籍，可以设计出包容性课程。"
+        },
+        {
+          "text": "assess student progress",
+          "gloss": "评估学生进步情况",
+          "example": "Short quizzes can help teachers assess student progress throughout the term.",
+          "example_zh": "小测验可以帮助教师评估学生整个学期的进步情况。"
+        },
+        {
+          "text": "maintain academic standards",
+          "gloss": "维持学业标准",
+          "example": "Schools can maintain academic standards while offering more than one route to graduation.",
+          "example_zh": "学校可以在维持学业标准的同时提供多种毕业路径。"
+        },
+        {
+          "text": "support struggling learners",
+          "gloss": "帮扶学习有困难的学生",
+          "example": "Smaller reading groups can support struggling learners without disrupting the rest of the class.",
+          "example_zh": "规模较小的阅读小组可以帮扶学习有困难的学生，同时避免打乱其他同学的学习。"
+        },
+        {
+          "text": "develop sound study habits",
+          "gloss": "培养良好的学习习惯",
+          "example": "A regular revision schedule helps pupils develop sound study habits.",
+          "example_zh": "定期复习有助于学生培养良好的学习习惯。"
+        },
+        {
+          "text": "ease exam pressure",
+          "gloss": "减轻考试压力",
+          "example": "Spreading assessments across the year may ease exam pressure on final-year pupils.",
+          "example_zh": "把考核分散到全年可能减轻毕业年级学生的考试压力。"
+        },
+        {
+          "text": "promote regular attendance",
+          "gloss": "促进学生按时到校",
+          "example": "Free school transport can promote regular attendance in remote communities.",
+          "example_zh": "免费校车有助于偏远地区的学生按时到校。"
+        },
+        {
+          "text": "teach conflict resolution",
+          "gloss": "教授化解冲突的方法",
+          "example": "Role play can teach conflict resolution before minor disagreements escalate.",
+          "example_zh": "角色扮演可以教学生在小分歧升级前化解冲突。"
+        },
+        {
+          "text": "foster intellectual curiosity",
+          "gloss": "培养求知欲",
+          "example": "Classroom experiments foster intellectual curiosity by giving children a chance to test their ideas.",
+          "example_zh": "课堂实验让儿童有机会验证自己的想法，从而培养求知欲。"
+        },
+        {
+          "text": "broaden subject choices",
+          "gloss": "拓宽学科选择",
+          "example": "Nearby schools can share specialist teachers to broaden subject choices.",
+          "example_zh": "相邻学校可以共享专科教师，给学生提供更多学科选择。"
+        }
+      ]
+    },
+    {
+      "key": "higher_education",
+      "category": "education",
+      "label_zh": "高等教育",
+      "label_en": "Higher Education",
+      "chunks": [
+        {
+          "text": "widen access to university",
+          "gloss": "扩大接受大学教育的机会",
+          "example": "Need-based grants can widen access to university for students from low-income households.",
+          "example_zh": "按经济需要发放的助学金可以让更多低收入家庭的学生上大学。"
+        },
+        {
+          "text": "cover living expenses",
+          "gloss": "支付生活开销",
+          "example": "Some students work on campus to cover living expenses during term time.",
+          "example_zh": "一些学生在学期中在校园兼职以支付生活开销。"
+        },
+        {
+          "text": "recognise prior learning",
+          "gloss": "认可既往学习成果",
+          "example": "Colleges can recognise prior learning when adults return to formal education.",
+          "example_zh": "成年人重返正规教育时，院校可以认可他们既往的学习成果。"
+        },
+        {
+          "text": "offer vocational pathways",
+          "gloss": "提供职业教育路径",
+          "example": "Universities can offer vocational pathways for students seeking specialist skills in healthcare or engineering.",
+          "example_zh": "大学可以为希望掌握医疗或工程专业技能的学生提供职业教育路径。"
+        },
+        {
+          "text": "undertake original research",
+          "gloss": "开展原创研究",
+          "example": "Final-year students can undertake original research on issues that affect their communities.",
+          "example_zh": "毕业年级学生可以围绕影响当地社区的问题开展原创研究。"
+        },
+        {
+          "text": "gain industry experience",
+          "gloss": "积累行业经验",
+          "example": "A paid placement lets students gain industry experience before they graduate.",
+          "example_zh": "带薪实习让学生在毕业前积累行业经验。"
+        },
+        {
+          "text": "strengthen academic writing",
+          "gloss": "提高学术写作水平",
+          "example": "Writing workshops can strengthen academic writing across a range of degree programmes.",
+          "example_zh": "写作工作坊可以提高不同学位课程学生的学术写作水平。"
+        },
+        {
+          "text": "review admission criteria",
+          "gloss": "审查录取标准",
+          "example": "Universities should review admission criteria when certain groups remain underrepresented.",
+          "example_zh": "某些群体的入学比例持续偏低时，大学应审查录取标准。"
+        },
+        {
+          "text": "manage student debt",
+          "gloss": "管理学生债务",
+          "example": "Clear repayment guidance helps graduates manage student debt during periods of unstable employment.",
+          "example_zh": "清晰的还款指引有助于毕业生在就业不稳定时管理学生债务。"
+        },
+        {
+          "text": "maintain research integrity",
+          "gloss": "维护科研诚信",
+          "example": "Researchers must maintain research integrity even when their findings disappoint a funding body.",
+          "example_zh": "即使研究结果令资助机构失望，研究人员也必须维护科研诚信。"
+        },
+        {
+          "text": "improve graduate employability",
+          "gloss": "增强毕业生就业竞争力",
+          "example": "Career mentoring can improve graduate employability by helping students present their skills clearly.",
+          "example_zh": "职业导师辅导学生清楚地展示技能，从而增强毕业生的就业竞争力。"
+        },
+        {
+          "text": "supervise doctoral candidates",
+          "gloss": "指导博士生",
+          "example": "Experienced researchers supervise doctoral candidates as they plan and evaluate their studies.",
+          "example_zh": "经验丰富的研究人员指导博士生规划和评估自己的研究。"
+        },
+        {
+          "text": "attract international applicants",
+          "gloss": "吸引国际申请者",
+          "example": "Affordable accommodation can help universities attract international applicants.",
+          "example_zh": "价格适中的住宿有助于大学吸引国际申请者。"
+        },
+        {
+          "text": "expand postgraduate provision",
+          "gloss": "增加研究生教育供给",
+          "example": "Regional universities may expand postgraduate provision in fields where employers report skills shortages.",
+          "example_zh": "如果雇主反映某些领域技能人才不足，当地高校可以在这些领域增加研究生教育供给。"
+        },
+        {
+          "text": "balance teaching and research",
+          "gloss": "平衡教学与科研",
+          "example": "Universities should give lecturers enough time to balance teaching and research.",
+          "example_zh": "大学应给讲师留出足够时间，以便他们平衡教学与科研。"
+        },
+        {
+          "text": "question established theories",
+          "gloss": "质疑既有理论",
+          "example": "Seminars encourage undergraduates to question established theories using evidence from recent studies.",
+          "example_zh": "研讨课鼓励本科生用近期研究证据质疑既有理论。"
+        },
+        {
+          "text": "share research findings",
+          "gloss": "分享研究成果",
+          "example": "Universities can share research findings in plain language with the people who helped collect the data.",
+          "example_zh": "大学可以用通俗语言向参与收集数据的人分享研究成果。"
+        },
+        {
+          "text": "award scholarships on merit",
+          "gloss": "按成绩和能力发放奖学金",
+          "example": "Some universities award scholarships on merit to recognise exceptional work in specific subjects.",
+          "example_zh": "有些大学按成绩和能力发放奖学金，表彰在特定学科中表现突出的学生。"
+        }
+      ]
+    },
+    {
+      "key": "technology_life",
+      "category": "technology",
+      "label_zh": "科技与日常生活",
+      "label_en": "Technology and Daily Life",
+      "chunks": [
+        {
+          "text": "protect personal data",
+          "gloss": "保护个人数据",
+          "example": "Households can protect personal data by limiting which permissions mobile apps receive.",
+          "example_zh": "用户可以限制手机应用获取的权限，以保护个人数据。"
+        },
+        {
+          "text": "expand digital access",
+          "gloss": "扩大数字服务覆盖面",
+          "example": "Libraries can expand digital access by lending tablets to residents without a computer.",
+          "example_zh": "图书馆向没有电脑的居民出借平板，可以扩大数字服务覆盖面。"
+        },
+        {
+          "text": "automate routine payments",
+          "gloss": "自动处理日常付款",
+          "example": "Banking apps allow users to automate routine payments such as rent and utility bills.",
+          "example_zh": "银行应用可以自动处理房租和水电费等日常付款。"
+        },
+        {
+          "text": "enable remote consultations",
+          "gloss": "支持远程问诊",
+          "example": "Video platforms can enable remote consultations for patients who live far from a clinic.",
+          "example_zh": "视频平台可以帮助住处离诊所较远的患者进行远程问诊。"
+        },
+        {
+          "text": "extend battery life",
+          "gloss": "延长电池续航时间",
+          "example": "Manufacturers can extend battery life by reducing the power used when a device is idle.",
+          "example_zh": "制造商可以通过降低设备待机时的耗电量来延长电池续航时间。"
+        },
+        {
+          "text": "simplify household tasks",
+          "gloss": "简化家务",
+          "example": "Programmable appliances can simplify household tasks for families with irregular work hours.",
+          "example_zh": "可编程家电可以为工作时间不规律的家庭简化家务。"
+        },
+        {
+          "text": "rely on mobile navigation",
+          "gloss": "依赖手机导航",
+          "example": "Drivers who rely on mobile navigation may struggle when their signal drops in the countryside.",
+          "example_zh": "依赖手机导航的司机在乡村遇到信号中断时可能会找不到路。"
+        },
+        {
+          "text": "develop digital confidence",
+          "gloss": "增强使用数字工具的信心",
+          "example": "One-to-one support can help older residents develop digital confidence.",
+          "example_zh": "一对一指导可以帮助老年居民增强使用数字工具的信心。"
+        },
+        {
+          "text": "limit screen exposure",
+          "gloss": "减少接触屏幕的时间",
+          "example": "Families can limit screen exposure by keeping phones outside bedrooms at night.",
+          "example_zh": "家庭可以通过晚上把手机留在卧室外来减少接触屏幕的时间。"
+        },
+        {
+          "text": "schedule software updates",
+          "gloss": "安排软件更新",
+          "example": "People can schedule software updates overnight to avoid interruptions during the working day.",
+          "example_zh": "人们可以安排软件在夜间更新，以免打断白天的工作。"
+        },
+        {
+          "text": "enable contactless payments",
+          "gloss": "支持非接触式支付",
+          "example": "Market traders can enable contactless payments with a small card reader.",
+          "example_zh": "市场摊贩可以用小型读卡器支持非接触式支付。"
+        },
+        {
+          "text": "monitor household energy use",
+          "gloss": "监测家庭用能",
+          "example": "Smart meters let residents monitor household energy use throughout the day.",
+          "example_zh": "智能电表可以让居民监测全天的家庭用能。"
+        },
+        {
+          "text": "preserve offline alternatives",
+          "gloss": "保留线下办理方式",
+          "example": "Councils should preserve offline alternatives for anyone who cannot submit forms online.",
+          "example_zh": "地方政府应为无法在线提交表格的人保留线下办理方式。"
+        },
+        {
+          "text": "avoid premature replacement",
+          "gloss": "避免过早更换",
+          "example": "Affordable repairs help owners avoid premature replacement of otherwise reliable devices.",
+          "example_zh": "价格合理的维修可以帮助用户避免过早更换其他功能正常的设备。"
+        },
+        {
+          "text": "store files securely",
+          "gloss": "安全存储文件",
+          "example": "Small businesses can store files securely by restricting access to authorised staff.",
+          "example_zh": "小企业可以把访问权限限制在获授权的员工范围内，从而安全存储文件。"
+        },
+        {
+          "text": "simplify account recovery",
+          "gloss": "简化账户找回流程",
+          "example": "Services can simplify account recovery by providing clear instructions and several ways to verify identity.",
+          "example_zh": "服务提供方可以通过明确指引和多种身份验证方式简化账户找回流程。"
+        },
+        {
+          "text": "adopt assistive technology",
+          "gloss": "采用辅助技术",
+          "example": "People with limited vision may adopt assistive technology to read labels independently.",
+          "example_zh": "视力受限的人可以采用辅助技术独立阅读标签。"
+        },
+        {
+          "text": "improve broadband reliability",
+          "gloss": "提高宽带连接的可靠性",
+          "example": "Investment in local networks could improve broadband reliability in isolated villages.",
+          "example_zh": "投资本地网络可提高偏远村落宽带连接的可靠性。"
+        }
+      ]
+    },
+    {
+      "key": "ai_automation",
+      "category": "technology",
+      "label_zh": "人工智能与自动化",
+      "label_en": "AI and Automation",
+      "chunks": [
+        {
+          "text": "automate repetitive work",
+          "gloss": "将重复性工作自动化",
+          "example": "Factories often automate repetitive work to free staff for quality checks.",
+          "example_zh": "工厂常将重复性工作自动化，让员工腾出时间进行质量检查。"
+        },
+        {
+          "text": "retain human oversight",
+          "gloss": "保留人工监督",
+          "example": "Hospitals should retain human oversight when software recommends changes to patient care.",
+          "example_zh": "软件就患者照护提出改变建议时，医院应保留人工监督。"
+        },
+        {
+          "text": "audit automated decisions",
+          "gloss": "审计自动化决策",
+          "example": "Banks can audit automated decisions to see whether qualified applicants are rejected disproportionately.",
+          "example_zh": "银行可以审计自动化决策，查看符合条件的申请人是否被过多拒绝。"
+        },
+        {
+          "text": "detect patterns in data",
+          "gloss": "发现数据中的规律",
+          "example": "Machine learning can detect patterns in data from thousands of traffic sensors.",
+          "example_zh": "机器学习可以发现数千个交通传感器所收集数据中的规律。"
+        },
+        {
+          "text": "reduce manual errors",
+          "gloss": "减少人工错误",
+          "example": "An automated stock system can reduce manual errors in large warehouses.",
+          "example_zh": "自动库存系统可以减少大型仓库中的人工错误。"
+        },
+        {
+          "text": "verify generated content",
+          "gloss": "核实生成内容",
+          "example": "Editors must verify generated content before publishing summaries of public meetings.",
+          "example_zh": "编辑发布公共会议摘要前，必须核实生成内容。"
+        },
+        {
+          "text": "retrain displaced workers",
+          "gloss": "为岗位被取代的工人提供转岗培训",
+          "example": "A regional training fund could help retrain displaced workers for nearby vacancies.",
+          "example_zh": "地区培训基金可以为岗位被取代的工人提供培训，帮助他们到附近的空缺岗位就业。"
+        },
+        {
+          "text": "disclose AI involvement",
+          "gloss": "披露人工智能的参与",
+          "example": "Schools can require pupils to disclose AI involvement when submitting coursework.",
+          "example_zh": "学校可以要求学生在提交课程作业时披露人工智能的参与情况。"
+        },
+        {
+          "text": "evaluate model performance",
+          "gloss": "评估模型表现",
+          "example": "Teams should evaluate model performance with examples from a range of real situations.",
+          "example_zh": "团队应使用来自不同真实场景的样本评估模型表现。"
+        },
+        {
+          "text": "streamline administrative processes",
+          "gloss": "简化行政流程",
+          "example": "Automated reminders can streamline administrative processes in busy clinics.",
+          "example_zh": "自动提醒可以简化繁忙诊所的行政流程。"
+        },
+        {
+          "text": "question algorithmic recommendations",
+          "gloss": "质疑算法建议",
+          "example": "Staff should be free to question algorithmic recommendations when local conditions change.",
+          "example_zh": "当地情况发生变化时，员工应有权质疑算法建议。"
+        },
+        {
+          "text": "safeguard sensitive records",
+          "gloss": "保护敏感记录",
+          "example": "Organisations must safeguard sensitive records when testing new tools on internal documents.",
+          "example_zh": "机构用内部文件测试新工具时，必须保护敏感记录。"
+        },
+        {
+          "text": "define clear accountability",
+          "gloss": "明确责任归属",
+          "example": "Employers need to define clear accountability before delegating hiring decisions to software.",
+          "example_zh": "雇主在把招聘决策交给软件前，需要明确责任归属。"
+        },
+        {
+          "text": "use representative training data",
+          "gloss": "使用有代表性的训练数据",
+          "example": "Developers should use representative training data so language tools can handle a range of accents.",
+          "example_zh": "开发者应使用有代表性的训练数据，使语言工具能够处理不同口音。"
+        },
+        {
+          "text": "oversee system deployment",
+          "gloss": "监督系统部署",
+          "example": "A cross-functional team can oversee system deployment in a large public agency.",
+          "example_zh": "跨职能团队可以监督大型公共机构部署系统。"
+        },
+        {
+          "text": "identify biased outcomes",
+          "gloss": "找出带有偏见的结果",
+          "example": "Regular reviews can identify biased outcomes in automated recruitment before they become widespread.",
+          "example_zh": "定期审查可以在自动招聘产生的偏见结果扩大前将其找出。"
+        },
+        {
+          "text": "complement professional judgement",
+          "gloss": "辅助专业判断",
+          "example": "Decision-support tools can complement professional judgement in complex cases.",
+          "example_zh": "决策支持工具可以在复杂情形下辅助专业判断。"
+        },
+        {
+          "text": "design accessible interfaces",
+          "gloss": "设计无障碍界面",
+          "example": "Developers should design accessible interfaces for workers who use speech or keyboard controls.",
+          "example_zh": "开发者应为使用语音或键盘操控的员工设计无障碍界面。"
+        }
+      ]
+    },
+    {
+      "key": "internet_media",
+      "category": "technology",
+      "label_zh": "互联网与媒体",
+      "label_en": "Internet and Media",
+      "chunks": [
+        {
+          "text": "verify the original source",
+          "gloss": "核实原始来源",
+          "example": "Readers should verify the original source before sharing a dramatic headline.",
+          "example_zh": "读者转发耸动的标题前应核实原始来源。"
+        },
+        {
+          "text": "distinguish fact from opinion",
+          "gloss": "区分事实与观点",
+          "example": "Schools can teach children to distinguish fact from opinion in online news coverage.",
+          "example_zh": "学校可以教儿童区分网络新闻报道中的事实与观点。"
+        },
+        {
+          "text": "disclose paid promotions",
+          "gloss": "披露付费推广",
+          "example": "Influencers should disclose paid promotions so followers can judge their recommendations fairly.",
+          "example_zh": "网红应披露付费推广，让关注者能够客观看待其推荐。"
+        },
+        {
+          "text": "correct misleading reports",
+          "gloss": "纠正误导性报道",
+          "example": "News outlets should correct misleading reports promptly and explain what changed.",
+          "example_zh": "新闻机构应及时纠正误导性报道，并说明修改了什么。"
+        },
+        {
+          "text": "diversify news sources",
+          "gloss": "拓宽新闻来源",
+          "example": "Readers who diversify news sources may encounter perspectives missing from their usual feed.",
+          "example_zh": "拓宽新闻来源的读者可能会接触到平时信息流里看不到的观点。"
+        },
+        {
+          "text": "protect editorial independence",
+          "gloss": "保障编辑独立性",
+          "example": "Public broadcasters need stable funding to protect editorial independence.",
+          "example_zh": "公共广播机构需要稳定资金来保障编辑独立性。"
+        },
+        {
+          "text": "challenge harmful stereotypes",
+          "gloss": "挑战有害的刻板印象",
+          "example": "Documentaries can challenge harmful stereotypes by letting people describe their own experiences.",
+          "example_zh": "纪录片可以让当事人讲述亲身经历，以挑战有害的刻板印象。"
+        },
+        {
+          "text": "regulate targeted advertising",
+          "gloss": "规范定向广告",
+          "example": "Several proposals seek to regulate targeted advertising directed at children.",
+          "example_zh": "有几项提案旨在规范面向儿童的定向广告。"
+        },
+        {
+          "text": "reduce exposure to misinformation",
+          "gloss": "减少接触错误信息",
+          "example": "Clearer source labels may reduce exposure to misinformation during emergencies.",
+          "example_zh": "更清晰的来源标签可能减少人们在紧急情况下接触错误信息的机会。"
+        },
+        {
+          "text": "moderate online discussions",
+          "gloss": "管理网络讨论",
+          "example": "Community volunteers can moderate online discussions and remove personal attacks.",
+          "example_zh": "社区志愿者可以管理网络讨论并删除人身攻击内容。"
+        },
+        {
+          "text": "capture audience attention",
+          "gloss": "吸引受众注意",
+          "example": "News apps use striking images to capture audience attention on crowded screens.",
+          "example_zh": "新闻应用使用醒目的图片，在信息密集的屏幕上吸引受众注意。"
+        },
+        {
+          "text": "publish a public correction",
+          "gloss": "公开发布更正",
+          "example": "The newspaper agreed to publish a public correction after misquoting the council leader.",
+          "example_zh": "报纸错误引用市议会负责人言论后，同意公开发布更正。"
+        },
+        {
+          "text": "build trust with readers",
+          "gloss": "建立读者信任",
+          "example": "Local journalists can build trust with readers by explaining how their stories were reported.",
+          "example_zh": "地方记者可以说明报道的采写过程，从而建立读者信任。"
+        },
+        {
+          "text": "confirm the date of publication",
+          "gloss": "核对发布日期",
+          "example": "Before reposting an article about road closures, confirm the date of publication.",
+          "example_zh": "转发道路封闭的报道之前，请核对发布日期。"
+        },
+        {
+          "text": "track browsing behaviour",
+          "gloss": "追踪浏览行为",
+          "example": "Advertising networks track browsing behaviour to predict which products users might buy.",
+          "example_zh": "广告网络追踪浏览行为，以预测用户可能购买的产品。"
+        },
+        {
+          "text": "reach underserved audiences",
+          "gloss": "覆盖服务不足的受众",
+          "example": "Podcasts in minority languages can reach underserved audiences in rural areas.",
+          "example_zh": "少数族裔语言播客可以覆盖服务不足的乡村受众。"
+        },
+        {
+          "text": "protect confidential sources",
+          "gloss": "保护保密消息来源",
+          "example": "Reporters must protect confidential sources who risk losing their jobs for speaking out.",
+          "example_zh": "记者必须保护那些可能因发声而失去工作的保密消息来源。"
+        },
+        {
+          "text": "broaden public debate",
+          "gloss": "拓宽公众讨论范围",
+          "example": "Open interviews can broaden public debate by including people directly affected by policy changes.",
+          "example_zh": "公开访谈可以让受政策变化直接影响的人参与进来，从而拓宽公众讨论范围。"
+        }
+      ]
+    },
+    {
+      "key": "environment_pollution",
+      "category": "environment",
+      "label_zh": "环境与污染",
+      "label_en": "Environment and Pollution",
+      "chunks": [
+        {
+          "text": "curb industrial emissions",
+          "gloss": "遏制工业排放",
+          "example": "Stricter inspections can curb industrial emissions near densely populated districts.",
+          "example_zh": "更严格的检查可以遏制人口密集区附近的工业排放。"
+        },
+        {
+          "text": "improve urban air quality",
+          "gloss": "改善城市空气质量",
+          "example": "Electric buses could improve urban air quality along busy corridors.",
+          "example_zh": "电动公交车可以改善繁忙路段的城市空气质量。"
+        },
+        {
+          "text": "treat industrial wastewater",
+          "gloss": "处理工业废水",
+          "example": "Factories must treat industrial wastewater before releasing it into local waterways.",
+          "example_zh": "工厂必须在将工业废水排入当地水道之前完成处理。"
+        },
+        {
+          "text": "reduce single-use packaging",
+          "gloss": "减少一次性包装",
+          "example": "Refill stations help retailers reduce single-use packaging for everyday products.",
+          "example_zh": "补充装填点可以帮助零售商减少日用品的一次性包装。"
+        },
+        {
+          "text": "monitor water contamination",
+          "gloss": "监测水污染",
+          "example": "Regular sampling allows authorities to monitor water contamination downstream of the mine.",
+          "example_zh": "定期采样使主管部门能够监测矿场下游的水污染。"
+        },
+        {
+          "text": "cut household waste",
+          "gloss": "减少家庭垃圾",
+          "example": "Meal planning is one way to cut household waste and save money.",
+          "example_zh": "规划餐食是减少家庭垃圾和节省开支的一种方法。"
+        },
+        {
+          "text": "sort recyclable materials",
+          "gloss": "分拣可回收材料",
+          "example": "Clear labels help residents sort recyclable materials before collection.",
+          "example_zh": "清晰的标识有助于居民在垃圾收运前分拣可回收材料。"
+        },
+        {
+          "text": "control construction dust",
+          "gloss": "控制建筑扬尘",
+          "example": "Builders can control construction dust by dampening exposed surfaces during dry weather.",
+          "example_zh": "建筑商可以在干燥天气打湿裸露表面，从而控制建筑扬尘。"
+        },
+        {
+          "text": "reduce traffic noise",
+          "gloss": "降低交通噪声",
+          "example": "Lower speed limits can reduce traffic noise near schools and homes.",
+          "example_zh": "降低限速可减少学校和住宅附近的交通噪声。"
+        },
+        {
+          "text": "collect hazardous waste",
+          "gloss": "收集危险废物",
+          "example": "Local authorities can collect hazardous waste at dedicated drop-off points.",
+          "example_zh": "地方主管部门可以在专门的投放点收集危险废物。"
+        },
+        {
+          "text": "prevent illegal dumping",
+          "gloss": "防止非法倾倒",
+          "example": "Affordable collection services can help prevent illegal dumping in isolated areas.",
+          "example_zh": "价格合理的收运服务有助于防止偏远地区出现非法倾倒。"
+        },
+        {
+          "text": "restore contaminated land",
+          "gloss": "修复受污染土地",
+          "example": "A clean-up fund could restore contaminated land around abandoned factories.",
+          "example_zh": "污染治理基金可以用于修复废弃工厂周围受污染的土地。"
+        },
+        {
+          "text": "publish pollution data",
+          "gloss": "公布污染数据",
+          "example": "Councils can publish pollution data so residents can compare different neighbourhoods.",
+          "example_zh": "地方政府可以公布污染数据，让居民比较不同街区的情况。"
+        },
+        {
+          "text": "enforce discharge limits",
+          "gloss": "执行排放限值",
+          "example": "Environmental officers must enforce discharge limits consistently across the region.",
+          "example_zh": "环境监管人员必须在整个地区一致执行排放限值。"
+        },
+        {
+          "text": "recover valuable materials",
+          "gloss": "回收有价值的材料",
+          "example": "Recycling facilities can recover valuable materials from old electrical equipment.",
+          "example_zh": "回收设施可以从旧电气设备中回收有价值的材料。"
+        },
+        {
+          "text": "contain an oil spill",
+          "gloss": "控制漏油扩散",
+          "example": "Harbour crews worked overnight to contain an oil spill before it reached nearby beaches.",
+          "example_zh": "港口工作人员连夜控制漏油扩散，以免油污漂到附近的海滩。"
+        },
+        {
+          "text": "reduce nutrient runoff",
+          "gloss": "减少养分随径流流失",
+          "example": "Planting strips of grass along streams can reduce nutrient runoff from farms.",
+          "example_zh": "在溪流旁种植草带可以减少农田养分随径流流失。"
+        },
+        {
+          "text": "phase out harmful additives",
+          "gloss": "逐步淘汰有害添加剂",
+          "example": "Manufacturers can phase out harmful additives as safer alternatives become available.",
+          "example_zh": "随着更安全的替代品出现，制造商可以逐步淘汰有害添加剂。"
+        }
+      ]
+    },
+    {
+      "key": "climate_energy",
+      "category": "environment",
+      "label_zh": "气候与能源",
+      "label_en": "Climate and Energy",
+      "chunks": [
+        {
+          "text": "decarbonise electricity generation",
+          "gloss": "推动发电脱碳",
+          "example": "Investment in offshore wind can help countries decarbonise electricity generation.",
+          "example_zh": "投资海上风电可帮助各国推动发电脱碳。"
+        },
+        {
+          "text": "improve energy efficiency",
+          "gloss": "提高能源效率",
+          "example": "Better insulation is one way to improve energy efficiency in older homes.",
+          "example_zh": "加强保温是提高老旧住宅能源效率的一种方法。"
+        },
+        {
+          "text": "expand renewable capacity",
+          "gloss": "扩大可再生能源装机容量",
+          "example": "Grid upgrades would help the region expand renewable capacity without delaying new projects.",
+          "example_zh": "电网升级将帮助该地区扩大可再生能源装机容量，避免新项目延误。"
+        },
+        {
+          "text": "reduce dependence on fossil fuels",
+          "gloss": "减少对化石燃料的依赖",
+          "example": "Electrified railways can reduce dependence on fossil fuels in the transport sector.",
+          "example_zh": "电气化铁路可减少交通运输部门对化石燃料的依赖。"
+        },
+        {
+          "text": "store surplus electricity",
+          "gloss": "储存多余电力",
+          "example": "Shared batteries can store surplus electricity from rooftop solar panels for evening use.",
+          "example_zh": "共享电池可以储存屋顶太阳能板产生的多余电力，供晚间使用。"
+        },
+        {
+          "text": "strengthen flood defences",
+          "gloss": "加强防洪设施",
+          "example": "Coastal towns may need to strengthen flood defences as sea levels rise.",
+          "example_zh": "随着海平面上升，沿海城镇可能需要加强防洪设施。"
+        },
+        {
+          "text": "adapt to extreme heat",
+          "gloss": "适应极端高温",
+          "example": "Shade and flexible working hours help outdoor workers adapt to extreme heat.",
+          "example_zh": "遮阴设施和弹性工时有助于户外工作人员适应极端高温。"
+        },
+        {
+          "text": "finance clean energy projects",
+          "gloss": "为清洁能源项目融资",
+          "example": "Public guarantees can help smaller firms finance clean energy projects.",
+          "example_zh": "公共担保可以帮助小企业为清洁能源项目融资。"
+        },
+        {
+          "text": "reduce peak electricity demand",
+          "gloss": "降低电力需求峰值",
+          "example": "Flexible tariffs can reduce peak electricity demand by encouraging households to run appliances later.",
+          "example_zh": "灵活定价可以鼓励住户晚些使用电器，从而降低电力需求峰值。"
+        },
+        {
+          "text": "set emissions targets",
+          "gloss": "设定排放目标",
+          "example": "Cities can set emissions targets for their buildings and publish annual progress reports.",
+          "example_zh": "城市可以为建筑设定排放目标，并公布年度进展报告。"
+        },
+        {
+          "text": "retrofit older buildings",
+          "gloss": "改造老旧建筑",
+          "example": "Owners often need financial support to retrofit older buildings with efficient heating systems.",
+          "example_zh": "业主往往需要资金支持，才能为老旧建筑改装高效供暖系统。"
+        },
+        {
+          "text": "expand district heating",
+          "gloss": "扩大区域供热范围",
+          "example": "Councils could expand district heating in areas where homes stand close together.",
+          "example_zh": "地方政府可以在住宅密集地区扩大区域供热范围。"
+        },
+        {
+          "text": "price carbon emissions",
+          "gloss": "为碳排放定价",
+          "example": "Governments can price carbon emissions to encourage investment in cleaner production.",
+          "example_zh": "政府可以为碳排放定价，以鼓励企业投资更清洁的生产方式。"
+        },
+        {
+          "text": "protect households from price shocks",
+          "gloss": "保护家庭免受价格冲击",
+          "example": "Targeted subsidies can protect households from price shocks during sudden rises in gas prices.",
+          "example_zh": "天然气价格突然上涨时，定向补贴能保护家庭免受价格冲击。"
+        },
+        {
+          "text": "switch to low-carbon heating",
+          "gloss": "改用低碳供暖",
+          "example": "Grants may help landlords switch to low-carbon heating when existing boilers fail.",
+          "example_zh": "现有锅炉发生故障时，补助金可能帮助房东改用低碳供暖。"
+        },
+        {
+          "text": "improve grid resilience",
+          "gloss": "增强电网韧性",
+          "example": "Regional energy storage can improve grid resilience during severe storms.",
+          "example_zh": "区域储能可以增强电网在强风暴中的韧性。"
+        },
+        {
+          "text": "track progress towards net zero",
+          "gloss": "跟踪净零排放进展",
+          "example": "Annual emissions accounts help companies track progress towards net zero.",
+          "example_zh": "年度排放核算有助于企业跟踪实现净零排放的进展。"
+        },
+        {
+          "text": "support a fair transition",
+          "gloss": "支持公正转型",
+          "example": "Retraining and temporary income payments can support a fair transition in coal-dependent communities.",
+          "example_zh": "再培训和临时收入补助可以支持依赖煤炭产业的社区实现公正转型。"
+        }
+      ]
+    },
+    {
+      "key": "wildlife_conservation",
+      "category": "environment",
+      "label_zh": "野生动物保护",
+      "label_en": "Wildlife Conservation",
+      "chunks": [
+        {
+          "text": "restore degraded habitats",
+          "gloss": "修复退化的栖息地",
+          "example": "Removing invasive plants can help restore degraded habitats on smaller islands.",
+          "example_zh": "清除入侵植物有助于修复小岛上退化的栖息地。"
+        },
+        {
+          "text": "preserve genetic diversity",
+          "gloss": "保护遗传多样性",
+          "example": "Seed banks can preserve genetic diversity when wild plant populations decline.",
+          "example_zh": "野生植物种群减少时，种子库可以保护遗传多样性。"
+        },
+        {
+          "text": "prevent habitat fragmentation",
+          "gloss": "防止栖息地破碎化",
+          "example": "Careful planning can prevent habitat fragmentation when new roads are built through forests.",
+          "example_zh": "在林区修建新公路时，周密规划可以防止栖息地破碎化。"
+        },
+        {
+          "text": "reduce human-wildlife conflict",
+          "gloss": "减少人兽冲突",
+          "example": "Better fencing around crops can reduce human-wildlife conflict near protected areas.",
+          "example_zh": "改进农田围栏可以减少保护区附近的人兽冲突。"
+        },
+        {
+          "text": "regulate wildlife trade",
+          "gloss": "规范野生动物贸易",
+          "example": "Customs authorities need reliable records to regulate wildlife trade across borders.",
+          "example_zh": "海关部门需要可靠的记录来规范跨境野生动物贸易。"
+        },
+        {
+          "text": "monitor breeding populations",
+          "gloss": "监测繁殖种群",
+          "example": "Volunteers monitor breeding populations of seabirds on cliffs along the coast.",
+          "example_zh": "志愿者在沿海崖壁上监测海鸟的繁殖种群。"
+        },
+        {
+          "text": "connect isolated habitats",
+          "gloss": "连通孤立的栖息地",
+          "example": "Wildlife corridors can connect isolated habitats across farmland.",
+          "example_zh": "野生动物廊道可以连通农田之间孤立的栖息地。"
+        },
+        {
+          "text": "designate marine reserves",
+          "gloss": "划定海洋保护区",
+          "example": "Governments can designate marine reserves where vulnerable species feed or breed.",
+          "example_zh": "政府可以在脆弱物种觅食或繁殖的水域划定海洋保护区。"
+        },
+        {
+          "text": "limit disturbance during nesting",
+          "gloss": "减少筑巢期干扰",
+          "example": "Seasonal path closures can limit disturbance during nesting along the shoreline.",
+          "example_zh": "季节性关闭步道可以减少海岸线附近鸟类筑巢期的干扰。"
+        },
+        {
+          "text": "reintroduce native species",
+          "gloss": "重新引入本地物种",
+          "example": "Conservation teams can reintroduce native species once suitable habitats have recovered.",
+          "example_zh": "适宜的栖息地恢复后，保护团队可以重新引入本地物种。"
+        },
+        {
+          "text": "prevent the spread of invasive species",
+          "gloss": "防止入侵物种扩散",
+          "example": "Cleaning hiking equipment can help prevent the spread of invasive species between reserves.",
+          "example_zh": "清洁徒步装备有助于防止入侵物种在保护区间扩散。"
+        },
+        {
+          "text": "protect traditional grazing routes",
+          "gloss": "保护传统放牧路线",
+          "example": "Planners can protect traditional grazing routes that cross land used by wild herbivores.",
+          "example_zh": "规划人员可以保护穿越野生食草动物活动区的传统放牧路线。"
+        },
+        {
+          "text": "tackle illegal hunting",
+          "gloss": "遏制非法狩猎",
+          "example": "Community patrols can help tackle illegal hunting near park boundaries.",
+          "example_zh": "社区巡逻有助于遏制公园边界附近的非法狩猎。"
+        },
+        {
+          "text": "restore natural river flows",
+          "gloss": "恢复河流的自然流态",
+          "example": "Removing obsolete barriers can restore natural river flows and improve fish migration.",
+          "example_zh": "拆除废弃的拦河设施可以恢复河流的自然流态，便利鱼类洄游。"
+        },
+        {
+          "text": "measure conservation outcomes",
+          "gloss": "衡量保护成效",
+          "example": "Researchers can measure conservation outcomes by comparing wildlife surveys before and after a project.",
+          "example_zh": "研究人员可以比较项目实施前后的野生动物调查结果，从而衡量保护成效。"
+        },
+        {
+          "text": "protect vulnerable pollinators",
+          "gloss": "保护脆弱的传粉动物",
+          "example": "Leaving patches of wildflowers can protect vulnerable pollinators on intensively farmed land.",
+          "example_zh": "保留成片野花可以保护集约耕作区内脆弱的传粉动物。"
+        },
+        {
+          "text": "fund long-term conservation",
+          "gloss": "为长期保护提供资金",
+          "example": "A share of park revenues could fund long-term conservation outside the main visitor areas.",
+          "example_zh": "公园的部分收入可以为主要游览区以外的长期保护工作提供资金。"
+        },
+        {
+          "text": "survey coastal wildlife",
+          "gloss": "调查沿海野生动物",
+          "example": "Scientists use remote cameras to survey coastal wildlife without approaching sensitive breeding sites.",
+          "example_zh": "科学家用远程相机调查沿海野生动物，避免靠近敏感的繁殖地点。"
+        }
+      ]
+    },
+    {
+      "key": "economy_work",
+      "category": "economy",
+      "label_zh": "经济与就业",
+      "label_en": "Economy and Work",
+      "chunks": [
+        {
+          "text": "create stable jobs",
+          "gloss": "创造稳定岗位",
+          "example": "Investment in local repair services could create stable jobs outside major cities.",
+          "example_zh": "投资本地维修服务有望在大城市以外创造稳定岗位。"
+        },
+        {
+          "text": "negotiate fair wages",
+          "gloss": "协商公平薪酬",
+          "example": "Collective bargaining helps employees negotiate fair wages when living costs rise.",
+          "example_zh": "生活成本上涨时，集体谈判有助于员工协商公平薪酬。"
+        },
+        {
+          "text": "address skills shortages",
+          "gloss": "应对技能人才短缺",
+          "example": "Paid apprenticeships can address skills shortages in construction and manufacturing.",
+          "example_zh": "带薪学徒项目能应对建筑业和制造业的技能人才短缺。"
+        },
+        {
+          "text": "support flexible working",
+          "gloss": "支持灵活办公",
+          "example": "Employers can support flexible working by agreeing on core hours with each team.",
+          "example_zh": "雇主可以与各团队约定核心工作时段，以支持灵活办公。"
+        },
+        {
+          "text": "improve labour productivity",
+          "gloss": "提高劳动生产率",
+          "example": "Reliable equipment can improve labour productivity in small workshops.",
+          "example_zh": "可靠设备可以提高小作坊的劳动生产率。"
+        },
+        {
+          "text": "retain experienced staff",
+          "gloss": "留住有经验的员工",
+          "example": "Clear promotion routes can help small firms retain experienced staff.",
+          "example_zh": "明确的晋升路径有助于小企业留住有经验的员工。"
+        },
+        {
+          "text": "expand collective bargaining",
+          "gloss": "扩大集体谈判覆盖范围",
+          "example": "Sector-level agreements could expand collective bargaining among workers at small firms.",
+          "example_zh": "行业层面的协议可以把集体谈判扩大到更多小企业员工。"
+        },
+        {
+          "text": "recognise transferable skills",
+          "gloss": "认可可迁移技能",
+          "example": "Recruiters who recognise transferable skills may find suitable candidates from unrelated industries.",
+          "example_zh": "认可可迁移技能的招聘人员可能从其他行业找到合适人选。"
+        },
+        {
+          "text": "ease barriers to employment",
+          "gloss": "减轻就业障碍",
+          "example": "Reliable childcare can ease barriers to employment for parents returning to work.",
+          "example_zh": "可靠的托育服务可以减轻父母重返职场时面临的就业障碍。"
+        },
+        {
+          "text": "broaden the tax base",
+          "gloss": "扩大税基",
+          "example": "Simpler registration rules could broaden the tax base by bringing more firms into the formal economy.",
+          "example_zh": "简化登记规则可以让更多企业进入正规经济，从而扩大税基。"
+        },
+        {
+          "text": "invest in staff development",
+          "gloss": "投入员工培养",
+          "example": "Small firms can invest in staff development through shared training programmes.",
+          "example_zh": "小企业可以通过共用培训项目投入员工培养。"
+        },
+        {
+          "text": "reduce job insecurity",
+          "gloss": "减少就业不稳定性",
+          "example": "Longer notice periods can reduce job insecurity for staff on short contracts.",
+          "example_zh": "延长通知期限可以减少短期合同员工面临的就业不稳定性。"
+        },
+        {
+          "text": "manage seasonal demand",
+          "gloss": "应对季节性需求",
+          "example": "Hotels hire temporary staff to manage seasonal demand during school holidays.",
+          "example_zh": "酒店在学校假期雇用临时员工，以应对季节性需求。"
+        },
+        {
+          "text": "protect workers' rights",
+          "gloss": "保护劳动者权益",
+          "example": "Routine inspections help protect workers' rights in sectors where temporary contracts are common.",
+          "example_zh": "在临时合同普遍的行业，例行检查有助于保护劳动者权益。"
+        },
+        {
+          "text": "boost regional investment",
+          "gloss": "增加区域投资",
+          "example": "Better rail connections could boost regional investment by improving access to national markets.",
+          "example_zh": "更好的铁路连接能改善进入全国市场的条件，从而增加区域投资。"
+        },
+        {
+          "text": "raise household incomes",
+          "gloss": "提高家庭收入",
+          "example": "Access to better-paid jobs can raise household incomes in former industrial towns.",
+          "example_zh": "获得薪酬更高的岗位可以提高老工业城镇的家庭收入。"
+        },
+        {
+          "text": "improve job matching",
+          "gloss": "改善人岗匹配",
+          "example": "Career advisers can improve job matching by identifying skills that applicants overlook.",
+          "example_zh": "职业顾问可以找出求职者忽略的技能，从而改善人岗匹配。"
+        },
+        {
+          "text": "balance work and care",
+          "gloss": "兼顾工作和照护",
+          "example": "Predictable shifts make it easier for employees to balance work and care.",
+          "example_zh": "可预知的轮班安排让员工更容易兼顾工作和照护。"
+        }
+      ]
+    },
+    {
+      "key": "consumerism",
+      "category": "economy",
+      "label_zh": "消费主义",
+      "label_en": "Consumerism",
+      "chunks": [
+        {
+          "text": "make informed purchases",
+          "gloss": "作出知情的购买决定",
+          "example": "Clear product labels help shoppers make informed purchases within their budgets.",
+          "example_zh": "清晰的产品标签帮助消费者在预算内作出知情的购买决定。"
+        },
+        {
+          "text": "resist impulse buying",
+          "gloss": "克制冲动购物",
+          "example": "A written shopping list can help consumers resist impulse buying at the checkout.",
+          "example_zh": "购物清单有助于消费者在结账时克制冲动购物。"
+        },
+        {
+          "text": "compare lifetime costs",
+          "gloss": "比较全使用周期成本",
+          "example": "Shoppers can compare lifetime costs by considering typical repairs as well as the purchase price.",
+          "example_zh": "消费者比较全使用周期成本时，可以考虑常见维修支出和购买价格。"
+        },
+        {
+          "text": "encourage responsible consumption",
+          "gloss": "鼓励负责任的消费",
+          "example": "Repair workshops can encourage responsible consumption by keeping useful goods in circulation.",
+          "example_zh": "维修工坊可以让有用的商品继续流通，从而鼓励负责任的消费。"
+        },
+        {
+          "text": "question environmental claims",
+          "gloss": "质疑环保宣传",
+          "example": "Consumers should question environmental claims that appear without supporting evidence.",
+          "example_zh": "消费者应质疑缺乏证据支持的环保宣传。"
+        },
+        {
+          "text": "discourage excessive spending",
+          "gloss": "遏制过度消费",
+          "example": "Clear repayment schedules may discourage excessive spending through delayed payment services.",
+          "example_zh": "明确的还款安排可能遏制通过延期付款服务产生的过度消费。"
+        },
+        {
+          "text": "improve product durability",
+          "gloss": "提高产品耐用性",
+          "example": "Longer warranties could encourage manufacturers to improve product durability.",
+          "example_zh": "延长保修期可能促使制造商提高产品耐用性。"
+        },
+        {
+          "text": "promote second-hand markets",
+          "gloss": "促进二手市场发展",
+          "example": "Community fairs can promote second-hand markets for toys and school uniforms.",
+          "example_zh": "社区集市可以促进玩具和校服二手市场的发展。"
+        },
+        {
+          "text": "influence purchasing decisions",
+          "gloss": "影响购买决策",
+          "example": "Product ratings can influence purchasing decisions even when the reviewers provide little detail.",
+          "example_zh": "即使评价者提供的细节很少，产品评分也会影响购买决策。"
+        },
+        {
+          "text": "reduce unnecessary returns",
+          "gloss": "减少不必要的退货",
+          "example": "Detailed measurements can reduce unnecessary returns for clothes sold online.",
+          "example_zh": "详细的尺寸信息可以减少网购服装不必要的退货。"
+        },
+        {
+          "text": "justify a price premium",
+          "gloss": "证明较高的价格合理",
+          "example": "Reliable after-sales support can justify a price premium for household appliances.",
+          "example_zh": "可靠的售后服务可以证明家用电器较高的价格是合理的。"
+        },
+        {
+          "text": "disclose hidden charges",
+          "gloss": "披露隐含收费",
+          "example": "Travel websites should disclose hidden charges before customers confirm a booking.",
+          "example_zh": "旅游网站应在顾客确认预订前披露隐含收费。"
+        },
+        {
+          "text": "favour reusable products",
+          "gloss": "优先选择可重复使用的产品",
+          "example": "Schools can favour reusable products when purchasing items for lunchtime activities.",
+          "example_zh": "学校采购午间活动用品时，可以优先选择可重复使用的产品。"
+        },
+        {
+          "text": "extend product lifespans",
+          "gloss": "延长产品使用寿命",
+          "example": "Access to spare parts can extend product lifespans and lower repair costs.",
+          "example_zh": "获得备件可以延长产品使用寿命，并降低维修成本。"
+        },
+        {
+          "text": "exploit brand loyalty",
+          "gloss": "利用消费者的品牌忠诚度",
+          "example": "Some retailers exploit brand loyalty by charging existing customers more than new ones.",
+          "example_zh": "有些零售商利用消费者的品牌忠诚度，向老客户收取比新客户更高的价格。"
+        },
+        {
+          "text": "strengthen consumer protection",
+          "gloss": "加强消费者权益保护",
+          "example": "Clear rules on refunds could strengthen consumer protection in online marketplaces.",
+          "example_zh": "明确的退款规则可以加强网络市场上的消费者权益保护。"
+        },
+        {
+          "text": "reduce reliance on credit",
+          "gloss": "减少对信贷的依赖",
+          "example": "Emergency savings can help families reduce reliance on credit for unexpected repairs.",
+          "example_zh": "应急存款有助于家庭在面对突发维修开支时减少对信贷的依赖。"
+        },
+        {
+          "text": "shape consumer expectations",
+          "gloss": "塑造消费者预期",
+          "example": "Free delivery can shape consumer expectations about how quickly purchases should arrive.",
+          "example_zh": "免运费服务可以塑造消费者对到货速度的预期。"
+        }
+      ]
+    },
+    {
+      "key": "globalization",
+      "category": "economy",
+      "label_zh": "全球化",
+      "label_en": "Globalisation",
+      "chunks": [
+        {
+          "text": "enter overseas markets",
+          "gloss": "进入海外市场",
+          "example": "Small producers can enter overseas markets through partnerships with local distributors.",
+          "example_zh": "小型生产商可以与当地经销商合作进入海外市场。"
+        },
+        {
+          "text": "diversify supply chains",
+          "gloss": "扩大供应链来源",
+          "example": "Manufacturers may diversify supply chains after repeated delays at a single port.",
+          "example_zh": "同一港口反复出现延误后，制造商可能会扩大供应链来源。"
+        },
+        {
+          "text": "lower trade barriers",
+          "gloss": "降低贸易壁垒",
+          "example": "Regional agreements can lower trade barriers for agricultural exporters.",
+          "example_zh": "区域协定可以为农产品出口商降低贸易壁垒。"
+        },
+        {
+          "text": "attract foreign investment",
+          "gloss": "吸引外商投资",
+          "example": "Reliable public services can help cities attract foreign investment without offering large subsidies.",
+          "example_zh": "可靠的公共服务可以帮助城市吸引外商投资，同时避免大额补贴。"
+        },
+        {
+          "text": "protect domestic producers",
+          "gloss": "保护本国生产者",
+          "example": "Temporary tariffs may protect domestic producers while they adapt to international competition.",
+          "example_zh": "临时关税可以在本国生产者适应国际竞争的过程中给予保护。"
+        },
+        {
+          "text": "facilitate cross-border cooperation",
+          "gloss": "促进跨境合作",
+          "example": "Shared research facilities can facilitate cross-border cooperation on regional water shortages.",
+          "example_zh": "共享科研设施可以促进各方就区域缺水问题开展跨境合作。"
+        },
+        {
+          "text": "harmonise product standards",
+          "gloss": "协调产品标准",
+          "example": "Trade partners can harmonise product standards to reduce duplicate testing for exporters.",
+          "example_zh": "贸易伙伴可以协调产品标准，减少出口商面对的重复检测。"
+        },
+        {
+          "text": "outsource customer support",
+          "gloss": "将客服外包",
+          "example": "Companies may outsource customer support to meet demand across multiple time zones.",
+          "example_zh": "企业可能将客服外包，以满足不同时区的客户需求。"
+        },
+        {
+          "text": "depend on imported goods",
+          "gloss": "依赖进口商品",
+          "example": "Smaller economies may depend on imported goods for equipment they cannot produce locally.",
+          "example_zh": "较小经济体可能依赖进口来获得本地无法生产的设备。"
+        },
+        {
+          "text": "strengthen regional integration",
+          "gloss": "加强区域一体化",
+          "example": "Shared transport networks can strengthen regional integration among neighbouring economies.",
+          "example_zh": "共享交通网络可以加强相邻经济体之间的区域一体化。"
+        },
+        {
+          "text": "share technical expertise",
+          "gloss": "共享专业技术知识",
+          "example": "Engineering teams can share technical expertise with overseas suppliers to improve production quality.",
+          "example_zh": "工程团队可与海外供应商共享专业技术知识，以提高生产质量。"
+        },
+        {
+          "text": "preserve local industries",
+          "gloss": "维持本地产业",
+          "example": "Public purchasing can help preserve local industries during periods of intense import competition.",
+          "example_zh": "在进口竞争激烈的时期，公共采购可以帮助维持本地产业。"
+        },
+        {
+          "text": "monitor labour conditions abroad",
+          "gloss": "监督海外劳动条件",
+          "example": "Large retailers can monitor labour conditions abroad through direct visits to supplier factories.",
+          "example_zh": "大型零售商可以直接走访供应商工厂，监督海外劳动条件。"
+        },
+        {
+          "text": "adapt products to local tastes",
+          "gloss": "根据本地偏好调整产品",
+          "example": "Companies often adapt products to local tastes before launching them in a new country.",
+          "example_zh": "企业在一个新国家推出商品前，常根据当地偏好调整产品。"
+        },
+        {
+          "text": "streamline customs procedures",
+          "gloss": "简化海关手续",
+          "example": "The new agreement could streamline customs procedures for goods shipped between neighbouring countries.",
+          "example_zh": "新协定可能简化邻国之间货物运输的海关手续。"
+        },
+        {
+          "text": "expand access to global markets",
+          "gloss": "扩大进入全球市场的机会",
+          "example": "Online platforms can expand access to global markets for independent craft producers.",
+          "example_zh": "网络平台可让更多独立手工艺生产者有机会进入全球市场。"
+        },
+        {
+          "text": "reshape patterns of migration",
+          "gloss": "改变迁移模式",
+          "example": "Shifts in global manufacturing can reshape patterns of migration between neighbouring regions.",
+          "example_zh": "全球制造业的变化可以改变相邻地区之间的迁移模式。"
+        },
+        {
+          "text": "reduce exposure to exchange rate risk",
+          "gloss": "降低汇率风险敞口",
+          "example": "Exporters can reduce exposure to exchange rate risk by agreeing on prices in their own currency.",
+          "example_zh": "出口商可以通过约定用本国货币定价来降低汇率风险敞口。"
+        }
+      ]
+    },
+    {
+      "key": "urbanization_housing",
+      "category": "society",
+      "label_zh": "城市化与住房",
+      "label_en": "Urbanisation and Housing",
+      "chunks": [
+        {
+          "text": "expand affordable housing",
+          "gloss": "增加可负担住房供给",
+          "example": "Councils can expand affordable housing by building on vacant land near train stations.",
+          "example_zh": "地方政府可以利用火车站附近的闲置土地增加可负担住房供给。"
+        },
+        {
+          "text": "prevent urban sprawl",
+          "gloss": "遏制城市无序扩张",
+          "example": "Developing vacant city sites can help prevent urban sprawl into neighbouring farmland.",
+          "example_zh": "开发城内空置地块有助于防止城市无序扩张侵占周边农田。"
+        },
+        {
+          "text": "revitalise neglected neighbourhoods",
+          "gloss": "振兴长期被忽视的街区",
+          "example": "Local grants can revitalise neglected neighbourhoods by supporting shops and repairing public spaces.",
+          "example_zh": "地方拨款可以通过扶持商店和修缮公共空间来振兴长期被忽视的街区。"
+        },
+        {
+          "text": "stabilise rental prices",
+          "gloss": "稳定租金水平",
+          "example": "A steady supply of rental homes may help stabilise rental prices near universities.",
+          "example_zh": "稳定的出租住房供应可能有助于稳定高校附近的租金水平。"
+        },
+        {
+          "text": "develop mixed-use districts",
+          "gloss": "开发混合用途街区",
+          "example": "Planning authorities can develop mixed-use districts where people can live close to shops and offices.",
+          "example_zh": "规划部门可以开发混合用途街区，让居民住在商店和办公场所附近。"
+        },
+        {
+          "text": "improve access to green space",
+          "gloss": "提升绿地可达性",
+          "example": "Small public gardens can improve access to green space in crowded inner-city neighbourhoods.",
+          "example_zh": "小型公共花园能让拥挤的市中心街区居民更方便地使用绿地。"
+        },
+        {
+          "text": "ease overcrowding",
+          "gloss": "缓解过度拥挤",
+          "example": "Building larger family homes could ease overcrowding in areas with many small flats.",
+          "example_zh": "在小户型公寓较多的地区建设更大的家庭住房可以缓解过度拥挤。"
+        },
+        {
+          "text": "renovate vacant properties",
+          "gloss": "翻修空置房产",
+          "example": "Housing associations can renovate vacant properties for families on long waiting lists.",
+          "example_zh": "住房协会可以翻修空置房产，供长期排队等候的家庭居住。"
+        },
+        {
+          "text": "manage population growth",
+          "gloss": "应对人口增长",
+          "example": "Fast-growing towns must improve infrastructure to manage population growth.",
+          "example_zh": "快速扩张的城镇必须改善基础设施，以应对人口增长。"
+        },
+        {
+          "text": "protect tenants from eviction",
+          "gloss": "保护租户免遭驱逐",
+          "example": "Legal advice can protect tenants from eviction when a landlord ignores required procedures.",
+          "example_zh": "房东不遵守规定程序时，法律咨询可以保护租户免遭驱逐。"
+        },
+        {
+          "text": "limit speculative investment",
+          "gloss": "限制投机性投资",
+          "example": "Higher taxes on empty homes may limit speculative investment in areas with housing shortages.",
+          "example_zh": "对空置住宅征收更高的税费可能限制住房短缺地区的投机性投资。"
+        },
+        {
+          "text": "address housing shortages",
+          "gloss": "应对住房短缺",
+          "example": "Converting vacant offices into flats could help address housing shortages in the city centre.",
+          "example_zh": "将空置办公室改建为公寓有助于应对市中心的住房短缺。"
+        },
+        {
+          "text": "streamline planning approvals",
+          "gloss": "简化规划审批",
+          "example": "Municipal authorities can streamline planning approvals for extensions that meet clear design standards.",
+          "example_zh": "市政部门可以简化符合明确设计标准的扩建项目审批。"
+        },
+        {
+          "text": "maintain public infrastructure",
+          "gloss": "维护公共基础设施",
+          "example": "Cities need predictable funding to maintain public infrastructure as new districts grow.",
+          "example_zh": "新城区不断发展时，城市需要可预期的资金来维护公共基础设施。"
+        },
+        {
+          "text": "meet minimum housing standards",
+          "gloss": "达到最低住房标准",
+          "example": "Landlords must meet minimum housing standards before renting flats to new tenants.",
+          "example_zh": "房东在向新租户出租公寓前，必须确保住房达到最低标准。"
+        },
+        {
+          "text": "preserve neighbourhood character",
+          "gloss": "保留街区特色",
+          "example": "Using local materials in new buildings can help preserve neighbourhood character.",
+          "example_zh": "新建筑采用本地材料有助于保留街区特色。"
+        },
+        {
+          "text": "design pedestrian-friendly streets",
+          "gloss": "设计便于步行的街道",
+          "example": "Planners can design pedestrian-friendly streets by adding wider pavements and safer crossings.",
+          "example_zh": "规划者可以通过拓宽人行道和增设更安全的过街设施，设计便于步行的街道。"
+        },
+        {
+          "text": "coordinate land use and transport",
+          "gloss": "协调土地使用与交通规划",
+          "example": "Local agencies must coordinate land use and transport when large developments are approved.",
+          "example_zh": "批准大型开发项目时，地方机构必须协调土地使用与交通规划。"
+        }
+      ]
+    },
+    {
+      "key": "transport",
+      "category": "society",
+      "label_zh": "交通出行",
+      "label_en": "Transport",
+      "chunks": [
+        {
+          "text": "ease traffic congestion",
+          "gloss": "缓解交通拥堵",
+          "example": "More reliable buses can ease traffic congestion on routes into the city centre.",
+          "example_zh": "更可靠的公交服务可以缓解通往市中心道路上的交通拥堵。"
+        },
+        {
+          "text": "expand rail capacity",
+          "gloss": "扩大铁路运力",
+          "example": "Longer platforms would help the operator expand rail capacity during busy periods.",
+          "example_zh": "延长站台可以帮助运营方扩大高峰时段的铁路运力。"
+        },
+        {
+          "text": "improve service frequency",
+          "gloss": "提高发车频率",
+          "example": "The operator will improve service frequency on routes serving large employment centres.",
+          "example_zh": "运营方将提高通往大型就业中心线路的发车频率。"
+        },
+        {
+          "text": "build protected cycle lanes",
+          "gloss": "建设有物理隔离的自行车道",
+          "example": "Local authorities can build protected cycle lanes to make busy junctions safer.",
+          "example_zh": "地方主管部门可以建设有物理隔离的自行车道，让繁忙路口更安全。"
+        },
+        {
+          "text": "reduce car dependence",
+          "gloss": "减少对私家车的依赖",
+          "example": "Locating shops near housing can reduce car dependence among suburban residents.",
+          "example_zh": "把商店设在住宅附近可以减少郊区居民对私家车的依赖。"
+        },
+        {
+          "text": "integrate ticketing systems",
+          "gloss": "整合票务系统",
+          "example": "Regional authorities can integrate ticketing systems so passengers use one pass for buses and trains.",
+          "example_zh": "区域主管部门可以整合票务系统，让乘客用同一张卡乘坐公交和火车。"
+        },
+        {
+          "text": "extend evening services",
+          "gloss": "延长晚间运营时间",
+          "example": "Local operators could extend evening services for hospitality workers finishing late.",
+          "example_zh": "本地运营商可以延长晚间运营时间，方便很晚下班的餐旅业员工。"
+        },
+        {
+          "text": "improve road safety",
+          "gloss": "改善道路安全",
+          "example": "Better lighting can improve road safety near pedestrian crossings.",
+          "example_zh": "更好的照明可以改善行人过街点附近的道路安全。"
+        },
+        {
+          "text": "reduce journey times",
+          "gloss": "缩短出行时间",
+          "example": "Dedicated lanes can reduce journey times for buses on congested roads.",
+          "example_zh": "专用车道能够缩短公交车在拥堵路段的行驶时间。"
+        },
+        {
+          "text": "coordinate connecting services",
+          "gloss": "协调接驳服务",
+          "example": "Operators should coordinate connecting services so passengers spend less time waiting between buses.",
+          "example_zh": "运营方应协调接驳服务，减少乘客换乘公交时的等候时间。"
+        },
+        {
+          "text": "expand step-free access",
+          "gloss": "扩大无台阶通行覆盖范围",
+          "example": "Rail operators can expand step-free access by installing lifts at suburban stations.",
+          "example_zh": "铁路运营方可以在郊区车站安装电梯，使更多车站实现无台阶通行。"
+        },
+        {
+          "text": "shift freight onto rail",
+          "gloss": "将货物运输转向铁路",
+          "example": "New terminals could help retailers shift freight onto rail for longer journeys.",
+          "example_zh": "新货运站可帮助零售商将长途货物运输转向铁路。"
+        },
+        {
+          "text": "make fares more affordable",
+          "gloss": "降低票价负担",
+          "example": "Discounted passes can make fares more affordable for people travelling to work daily.",
+          "example_zh": "优惠通票可以降低日常通勤者的票价负担。"
+        },
+        {
+          "text": "increase parking charges",
+          "gloss": "提高停车收费",
+          "example": "Some councils increase parking charges to discourage unnecessary car journeys into town.",
+          "example_zh": "有些地方政府提高停车收费，以减少开车进城的非必要出行。"
+        },
+        {
+          "text": "maintain rural routes",
+          "gloss": "维持乡村交通线路",
+          "example": "Service subsidies can help operators maintain rural routes with low passenger numbers.",
+          "example_zh": "运营补贴可以帮助运营方维持客流量较低的乡村交通线路。"
+        },
+        {
+          "text": "improve access to stations",
+          "gloss": "改善前往车站的通行条件",
+          "example": "Better footpaths can improve access to stations for people who live nearby.",
+          "example_zh": "更完善的人行道可以改善附近居民前往车站的通行条件。"
+        },
+        {
+          "text": "separate pedestrians from traffic",
+          "gloss": "将行人与车流分隔开",
+          "example": "Wide verges can separate pedestrians from traffic on fast suburban roads.",
+          "example_zh": "宽阔的路边绿带可以在车速较高的郊区道路上将行人与车流分隔开。"
+        },
+        {
+          "text": "account for travel demand",
+          "gloss": "考虑出行需求",
+          "example": "Planners must account for travel demand when deciding where to add new bus services.",
+          "example_zh": "规划者决定在哪些地方增设公交服务时，必须考虑出行需求。"
+        }
+      ]
+    },
+    {
+      "key": "government_policy",
+      "category": "government",
+      "label_zh": "政府与公共政策",
+      "label_en": "Government and Public Policy",
+      "chunks": [
+        {
+          "text": "allocate public funds",
+          "gloss": "分配公共资金",
+          "example": "Councils must allocate public funds according to the needs of different neighbourhoods.",
+          "example_zh": "地方政府必须根据不同街区的需要分配公共资金。"
+        },
+        {
+          "text": "consult affected communities",
+          "gloss": "征询受影响社区的意见",
+          "example": "Officials should consult affected communities before closing local service centres.",
+          "example_zh": "官员应在关闭本地服务中心前征询受影响社区的意见。"
+        },
+        {
+          "text": "evaluate policy outcomes",
+          "gloss": "评估政策结果",
+          "example": "Independent researchers can evaluate policy outcomes after the pilot programme ends.",
+          "example_zh": "试点项目结束后，独立研究人员可以评估政策结果。"
+        },
+        {
+          "text": "strengthen public accountability",
+          "gloss": "加强公共问责",
+          "example": "Open procurement records can strengthen public accountability for major spending decisions.",
+          "example_zh": "公开采购记录可以加强针对重大支出决策的公共问责。"
+        },
+        {
+          "text": "target financial support",
+          "gloss": "有针对性地提供经济支持",
+          "example": "Councils can target financial support at households struggling to pay for heating.",
+          "example_zh": "地方政府可以把经济支持定向提供给难以支付供暖费用的家庭。"
+        },
+        {
+          "text": "coordinate service delivery",
+          "gloss": "协调公共服务的提供",
+          "example": "Local agencies should coordinate service delivery when families need support from several departments.",
+          "example_zh": "家庭需要多个部门提供支持时，地方机构应协调公共服务的提供。"
+        },
+        {
+          "text": "implement policy reforms",
+          "gloss": "落实政策改革",
+          "example": "Smaller councils may need specialist staff to implement policy reforms effectively.",
+          "example_zh": "规模较小的地方政府可能需要专业人员才能有效落实政策改革。"
+        },
+        {
+          "text": "set funding priorities",
+          "gloss": "确定资金使用的优先事项",
+          "example": "Elected representatives should set funding priorities after reviewing local needs.",
+          "example_zh": "民选代表应在审查地方需求后确定资金使用的优先事项。"
+        },
+        {
+          "text": "maintain public trust",
+          "gloss": "维持公众信任",
+          "example": "Clear explanations help authorities maintain public trust when services must change.",
+          "example_zh": "服务必须调整时，清晰的解释有助于主管部门维持公众信任。"
+        },
+        {
+          "text": "delegate decision-making powers",
+          "gloss": "下放决策权",
+          "example": "Central governments can delegate decision-making powers to councils with local knowledge.",
+          "example_zh": "中央政府可以把决策权下放给了解当地情况的地方政府。"
+        },
+        {
+          "text": "review existing regulations",
+          "gloss": "审查现有法规",
+          "example": "Officials should review existing regulations when new requirements overlap with older ones.",
+          "example_zh": "新要求与旧要求出现重叠时，相关官员应审查现有法规。"
+        },
+        {
+          "text": "expand access to public services",
+          "gloss": "扩大获得公共服务的机会",
+          "example": "Mobile advice centres can expand access to public services in remote districts.",
+          "example_zh": "流动咨询中心可以让偏远地区的居民有更多机会获得公共服务。"
+        },
+        {
+          "text": "publish spending figures",
+          "gloss": "公开支出数据",
+          "example": "Authorities should publish spending figures in a format residents can easily understand.",
+          "example_zh": "主管部门应以居民容易理解的形式公开支出数据。"
+        },
+        {
+          "text": "enforce rules consistently",
+          "gloss": "始终如一地执行规定",
+          "example": "Inspectors must enforce rules consistently when dealing with businesses of different sizes.",
+          "example_zh": "检查人员面对不同规模的企业时，必须始终如一地执行规定。"
+        },
+        {
+          "text": "respond to public concerns",
+          "gloss": "回应公众关切",
+          "example": "Regular meetings allow officials to respond to public concerns about changes to local transport.",
+          "example_zh": "定期会议让政府官员能够回应公众对本地交通调整的关切。"
+        },
+        {
+          "text": "pilot a new policy",
+          "gloss": "试行新政策",
+          "example": "A city may pilot a new policy in two districts before expanding it regionwide.",
+          "example_zh": "城市可以先在两个区试行新政策，再推广到全区。"
+        },
+        {
+          "text": "meet statutory obligations",
+          "gloss": "履行法定义务",
+          "example": "Agencies need adequate funding to meet statutory obligations during periods of rising demand.",
+          "example_zh": "需求上升时，各机构需要充足的资金来履行法定义务。"
+        },
+        {
+          "text": "balance competing interests",
+          "gloss": "平衡相互冲突的利益",
+          "example": "Public inquiries can help planners balance competing interests when allocating scarce urban land.",
+          "example_zh": "规划者分配稀缺的城市土地时，公开调查可以帮助他们平衡相互冲突的利益。"
+        }
+      ]
+    },
+    {
+      "key": "crime_law",
+      "category": "government",
+      "label_zh": "犯罪与法律",
+      "label_en": "Crime and Law",
+      "chunks": [
+        {
+          "text": "deter repeat offending",
+          "gloss": "遏制再犯",
+          "example": "Consistent supervision and practical help can deter repeat offending after release from prison.",
+          "example_zh": "出狱后持续的监督与实际帮助有助于遏制再犯。"
+        },
+        {
+          "text": "provide access to legal advice",
+          "gloss": "让人们获得法律咨询",
+          "example": "Community centres can provide access to legal advice for people on low incomes.",
+          "example_zh": "社区中心可以让低收入者获得法律咨询。"
+        },
+        {
+          "text": "investigate alleged offences",
+          "gloss": "调查涉嫌违法的行为",
+          "example": "Specialist teams investigate alleged offences involving complex financial records.",
+          "example_zh": "专业团队负责调查涉及复杂财务记录的涉嫌违法行为。"
+        },
+        {
+          "text": "improve rehabilitation programmes",
+          "gloss": "改进改造项目",
+          "example": "Prisons can improve rehabilitation programmes by offering training linked to local job vacancies.",
+          "example_zh": "监狱可以提供适应当地空缺岗位的培训，以改进改造项目。"
+        },
+        {
+          "text": "protect vulnerable witnesses",
+          "gloss": "保护处于弱势的证人",
+          "example": "Courts may use video links to protect vulnerable witnesses during trials.",
+          "example_zh": "审判期间，法院可以通过视频连线保护处于弱势的证人。"
+        },
+        {
+          "text": "strengthen neighbourhood policing",
+          "gloss": "加强社区警务",
+          "example": "Regular visits by local officers may strengthen neighbourhood policing in isolated communities.",
+          "example_zh": "警员定期走访可以加强偏远社区的警务工作。"
+        },
+        {
+          "text": "serve a custodial sentence",
+          "gloss": "服监禁刑",
+          "example": "Someone who commits a serious offence may serve a custodial sentence.",
+          "example_zh": "犯下严重罪行的人可能需要服监禁刑。"
+        },
+        {
+          "text": "impose proportionate penalties",
+          "gloss": "施加与违法程度相称的处罚",
+          "example": "Judges should impose proportionate penalties that reflect the seriousness of each offence.",
+          "example_zh": "法官应施加与各项违法行为严重程度相称的处罚。"
+        },
+        {
+          "text": "gather reliable evidence",
+          "gloss": "收集可靠证据",
+          "example": "Investigators must gather reliable evidence before bringing a case to court.",
+          "example_zh": "调查人员在将案件提交法院之前，必须收集可靠证据。"
+        },
+        {
+          "text": "expand community sentencing",
+          "gloss": "扩大社区矫正刑罚的适用范围",
+          "example": "Courts could expand community sentencing for nonviolent offenders who pose little public risk.",
+          "example_zh": "法院可以对公共风险较低的非暴力罪犯扩大社区矫正刑罚的适用范围。"
+        },
+        {
+          "text": "ensure a fair trial",
+          "gloss": "保障公正审判",
+          "example": "Independent legal representation helps ensure a fair trial for defendants.",
+          "example_zh": "独立的法律代理有助于保障被告得到公正审判。"
+        },
+        {
+          "text": "compensate victims of crime",
+          "gloss": "赔偿犯罪受害者",
+          "example": "A public fund can compensate victims of crime when offenders cannot pay.",
+          "example_zh": "违法者无力赔偿时，公共基金可以赔偿犯罪受害者。"
+        },
+        {
+          "text": "prevent youth offending",
+          "gloss": "预防青少年犯罪",
+          "example": "After-school mentoring can help prevent youth offending in areas with few organised activities.",
+          "example_zh": "在有组织活动较少的地区，课后导师辅导有助于预防青少年犯罪。"
+        },
+        {
+          "text": "overturn an unsafe conviction",
+          "gloss": "推翻不可靠的有罪判决",
+          "example": "New evidence can give an appeal court grounds to overturn an unsafe conviction.",
+          "example_zh": "新证据可以为上诉法院推翻不可靠的有罪判决提供依据。"
+        },
+        {
+          "text": "reinstate driving privileges",
+          "gloss": "恢复驾驶资格",
+          "example": "The court may reinstate driving privileges after the driver completes a required safety course.",
+          "example_zh": "驾驶员完成规定的安全课程后，法院可以恢复其驾驶资格。"
+        },
+        {
+          "text": "uphold the rule of law",
+          "gloss": "维护法治",
+          "example": "Independent courts help uphold the rule of law when public pressure is intense.",
+          "example_zh": "公众压力巨大时，独立的法院有助于维护法治。"
+        },
+        {
+          "text": "encourage early reporting",
+          "gloss": "鼓励尽早报案",
+          "example": "Confidential helplines can encourage early reporting of threats and harassment.",
+          "example_zh": "保密求助热线有助于鼓励人们在遭遇威胁或骚扰后尽早报案。"
+        },
+        {
+          "text": "reduce pressure on courts",
+          "gloss": "减轻法院负担",
+          "example": "Mediation can reduce pressure on courts by settling some disputes before a hearing.",
+          "example_zh": "调解可以在听证前解决部分纠纷，从而减轻法院负担。"
+        }
+      ]
+    },
+    {
+      "key": "health_lifestyle",
+      "category": "society",
+      "label_zh": "健康与生活方式",
+      "label_en": "Health and Lifestyle",
+      "chunks": [
+        {
+          "text": "promote healthier habits",
+          "gloss": "促进更健康的生活习惯",
+          "example": "Local health campaigns can promote healthier habits through practical advice and free classes.",
+          "example_zh": "本地健康宣传可以通过实用建议和免费课程促进更健康的生活习惯。"
+        },
+        {
+          "text": "improve access to primary care",
+          "gloss": "改善获得初级医疗服务的机会",
+          "example": "Evening appointments could improve access to primary care for people who work full time.",
+          "example_zh": "晚间门诊可以让全职工作者更容易获得初级医疗服务。"
+        },
+        {
+          "text": "maintain a regular sleep schedule",
+          "gloss": "保持规律作息",
+          "example": "Consistent shift patterns make it easier for staff to maintain a regular sleep schedule.",
+          "example_zh": "稳定的轮班安排能让员工更容易保持规律作息。"
+        },
+        {
+          "text": "reduce avoidable illness",
+          "gloss": "减少可预防疾病",
+          "example": "Routine health checks can reduce avoidable illness by identifying problems at an early stage.",
+          "example_zh": "常规健康检查可以尽早发现问题，从而减少可预防疾病。"
+        },
+        {
+          "text": "support mental well-being",
+          "gloss": "支持心理健康",
+          "example": "Safe communal spaces can support mental well-being for people living alone.",
+          "example_zh": "安全的公共交流空间可以支持独居者的心理健康。"
+        },
+        {
+          "text": "manage long-term conditions",
+          "gloss": "管理慢性病",
+          "example": "Trained community nurses can help patients manage long-term conditions at home.",
+          "example_zh": "受过培训的社区护士可以帮助患者在家管理慢性病。"
+        },
+        {
+          "text": "raise awareness of health risks",
+          "gloss": "提升对健康风险的认识",
+          "example": "Simple labels can raise awareness of health risks linked to excessive salt intake.",
+          "example_zh": "简单清晰的标签可以提升人们对盐摄入过多所带来的健康风险的认识。"
+        },
+        {
+          "text": "reduce barriers to treatment",
+          "gloss": "减少就医障碍",
+          "example": "Interpreting services can reduce barriers to treatment for people with limited local language skills.",
+          "example_zh": "口译服务可以减少当地语言能力有限者的就医障碍。"
+        },
+        {
+          "text": "encourage routine screening",
+          "gloss": "鼓励定期筛查",
+          "example": "Text reminders can encourage routine screening among patients who rarely visit their clinic.",
+          "example_zh": "短信提醒可以鼓励很少去诊所的患者进行定期筛查。"
+        },
+        {
+          "text": "tackle sedentary lifestyles",
+          "gloss": "应对久坐的生活方式",
+          "example": "Walking groups can help workplaces tackle sedentary lifestyles among office staff.",
+          "example_zh": "步行小组有助于单位应对办公室员工久坐的生活方式。"
+        },
+        {
+          "text": "improve health literacy",
+          "gloss": "提高健康素养",
+          "example": "Libraries can improve health literacy by explaining how to assess online information.",
+          "example_zh": "图书馆可以讲解如何评估网络信息，以提高公众的健康素养。"
+        },
+        {
+          "text": "reduce workplace stress",
+          "gloss": "减轻工作压力",
+          "example": "Predictable deadlines and adequate staffing can reduce workplace stress.",
+          "example_zh": "可预期的期限和充足的人手可以减轻工作压力。"
+        },
+        {
+          "text": "address unequal health outcomes",
+          "gloss": "应对健康结果不平等",
+          "example": "Local planning can address unequal health outcomes by directing resources towards underserved districts.",
+          "example_zh": "地方规划可以把资源投向服务不足的地区，以应对健康结果不平等。"
+        },
+        {
+          "text": "strengthen preventive care",
+          "gloss": "加强预防性医疗",
+          "example": "Family doctors can strengthen preventive care by discussing risk factors before symptoms develop.",
+          "example_zh": "家庭医生可以在症状出现前与患者讨论风险因素，以加强预防性医疗。"
+        },
+        {
+          "text": "develop healthier routines",
+          "gloss": "养成更健康的日常习惯",
+          "example": "Flexible work schedules may help parents develop healthier routines around meals and rest.",
+          "example_zh": "灵活的工作日程可能帮助父母在进餐和休息方面养成更健康的日常习惯。"
+        },
+        {
+          "text": "meet rising care needs",
+          "gloss": "满足日益增长的照护需求",
+          "example": "Care providers must recruit and train more staff to meet rising care needs.",
+          "example_zh": "照护服务机构必须招聘和培训更多员工，以满足日益增长的照护需求。"
+        },
+        {
+          "text": "provide timely referrals",
+          "gloss": "及时安排转诊",
+          "example": "Local clinics can provide timely referrals when patients need specialist assessment.",
+          "example_zh": "患者需要专科评估时，当地诊所可以及时安排转诊。"
+        },
+        {
+          "text": "improve continuity of care",
+          "gloss": "提高照护的连续性",
+          "example": "Shared patient records can improve continuity of care when people move between clinics.",
+          "example_zh": "在患者转到其他诊所就医时，共享病历可以提高照护的连续性。"
+        }
+      ]
+    },
+    {
+      "key": "sport_fitness",
+      "category": "society",
+      "label_zh": "运动与健身",
+      "label_en": "Sport and Fitness",
+      "chunks": [
+        {
+          "text": "increase participation in sport",
+          "gloss": "提高体育运动参与度",
+          "example": "Free weekend sessions can increase participation in sport among teenagers from low-income families.",
+          "example_zh": "周末免费活动可以提高低收入家庭青少年的体育运动参与度。"
+        },
+        {
+          "text": "maintain physical fitness",
+          "gloss": "保持身体健康",
+          "example": "A brisk daily walk can help older adults maintain physical fitness.",
+          "example_zh": "每天快走有助于老年人保持身体健康。"
+        },
+        {
+          "text": "expand access to sports facilities",
+          "gloss": "扩大使用体育设施的机会",
+          "example": "Shared agreements between schools and clubs can expand access to sports facilities after class.",
+          "example_zh": "学校和俱乐部的共享协议可以让更多人在课后使用体育设施。"
+        },
+        {
+          "text": "prevent overuse injuries",
+          "gloss": "预防过度使用损伤",
+          "example": "Rest days can help young runners prevent overuse injuries during intensive training.",
+          "example_zh": "休息日有助于年轻跑者在高强度训练期间预防过度使用损伤。"
+        },
+        {
+          "text": "develop team skills",
+          "gloss": "培养团队协作能力",
+          "example": "Small-sided games let pupils develop team skills through frequent passes and short discussions.",
+          "example_zh": "小场地比赛让学生通过频繁传球和简短交流培养团队协作能力。"
+        },
+        {
+          "text": "reduce competitive pressure",
+          "gloss": "减轻比赛压力",
+          "example": "A wider range of recreational leagues could reduce competitive pressure on young athletes.",
+          "example_zh": "更多种类的休闲联赛可以减轻年轻运动员的比赛压力。"
+        },
+        {
+          "text": "improve coaching standards",
+          "gloss": "提高教练执教水平",
+          "example": "Clubs can improve coaching standards by paying for regular staff training.",
+          "example_zh": "俱乐部可以通过资助员工定期培训来提高教练执教水平。"
+        },
+        {
+          "text": "encourage lifelong physical activity",
+          "gloss": "鼓励终身运动",
+          "example": "Positive experiences at school can encourage lifelong physical activity.",
+          "example_zh": "在校期间的积极运动体验可以鼓励人们终身运动。"
+        },
+        {
+          "text": "provide fair access to training",
+          "gloss": "公平提供训练机会",
+          "example": "Local clubs can provide fair access to training by holding sessions at several locations.",
+          "example_zh": "地方俱乐部可以通过在多个地点组织训练来公平提供训练机会。"
+        },
+        {
+          "text": "build endurance gradually",
+          "gloss": "逐步增强耐力",
+          "example": "Beginner cyclists can build endurance gradually by increasing the length of their rides each week.",
+          "example_zh": "初学骑行的人可以每周增加骑行距离，逐步增强耐力。"
+        },
+        {
+          "text": "adapt activities for different abilities",
+          "gloss": "针对不同能力调整活动",
+          "example": "Teachers can adapt activities for different abilities by changing the rules and equipment.",
+          "example_zh": "教师可以改变规则和器材，针对不同能力调整活动。"
+        },
+        {
+          "text": "promote fair play",
+          "gloss": "提倡公平竞赛",
+          "example": "Coaches can promote fair play by recognising players who respect their opponents.",
+          "example_zh": "教练可以表扬尊重对手的队员，以提倡公平竞赛。"
+        },
+        {
+          "text": "improve movement skills",
+          "gloss": "提升基本动作技能",
+          "example": "Regular dance lessons can improve movement skills among children who rarely play competitive sports.",
+          "example_zh": "定期舞蹈课可以提升很少参加竞技体育运动的儿童的基本动作技能。"
+        },
+        {
+          "text": "balance training and recovery",
+          "gloss": "平衡训练与恢复",
+          "example": "Athletes must balance training and recovery to handle demanding competition schedules.",
+          "example_zh": "运动员必须平衡训练与恢复，以应对紧张的赛程。"
+        },
+        {
+          "text": "fund grassroots sport",
+          "gloss": "为基层体育提供资金",
+          "example": "A share of ticket revenue could fund grassroots sport in the surrounding area.",
+          "example_zh": "部分门票收入可以为周边地区的基层体育提供资金。"
+        },
+        {
+          "text": "set realistic fitness goals",
+          "gloss": "设定切实可行的健身目标",
+          "example": "New gym members can set realistic fitness goals after discussing their schedules with a trainer.",
+          "example_zh": "新会员可以与教练讨论自己的日程后，设定切实可行的健身目标。"
+        },
+        {
+          "text": "make exercise a habit",
+          "gloss": "养成锻炼习惯",
+          "example": "Booking a regular class can help people make exercise a habit.",
+          "example_zh": "预订固定时段的课程有助于人们养成锻炼习惯。"
+        },
+        {
+          "text": "retain volunteer coaches",
+          "gloss": "留住志愿教练",
+          "example": "Covering travel costs could help rural clubs retain volunteer coaches.",
+          "example_zh": "报销交通费用有助于乡村俱乐部留住志愿教练。"
+        }
+      ]
+    },
+    {
+      "key": "family_children",
+      "category": "society",
+      "label_zh": "家庭与儿童",
+      "label_en": "Families and Children",
+      "chunks": [
+        {
+          "text": "share childcare responsibilities",
+          "gloss": "分担育儿责任",
+          "example": "Flexible schedules make it easier for parents to share childcare responsibilities.",
+          "example_zh": "灵活的工作时间让父母更容易分担育儿责任。"
+        },
+        {
+          "text": "provide affordable childcare",
+          "gloss": "提供价格可负担的托育服务",
+          "example": "Municipal nurseries can provide affordable childcare to families with irregular working hours.",
+          "example_zh": "市立托育机构可以为工作时间不规律的家庭提供价格可负担的托育服务。"
+        },
+        {
+          "text": "set consistent boundaries",
+          "gloss": "设定一致的行为界限",
+          "example": "Parents can set consistent boundaries by explaining the reasons behind family rules.",
+          "example_zh": "父母可以通过解释家规背后的原因来设定一致的行为界限。"
+        },
+        {
+          "text": "strengthen family relationships",
+          "gloss": "加强家庭关系",
+          "example": "Shared activities can strengthen family relationships without requiring expensive outings.",
+          "example_zh": "一起开展活动可以加强家庭关系，也省去昂贵的外出花费。"
+        },
+        {
+          "text": "support early childhood development",
+          "gloss": "支持儿童的早期发展",
+          "example": "Play sessions run by trained staff can support early childhood development.",
+          "example_zh": "由受训人员组织的游戏活动可以支持儿童的早期发展。"
+        },
+        {
+          "text": "recognise children's emotional needs",
+          "gloss": "认识到儿童的情感需求",
+          "example": "Regular conversations can help adults recognise children's emotional needs during family changes.",
+          "example_zh": "家庭发生变化时，经常交谈可以帮助成年人认识到儿童的情感需求。"
+        },
+        {
+          "text": "encourage age-appropriate independence",
+          "gloss": "鼓励与年龄相称的独立性",
+          "example": "Simple household duties can encourage age-appropriate independence among primary school children.",
+          "example_zh": "简单的家务可以培养小学生与年龄相称的独立性。"
+        },
+        {
+          "text": "balance work and parenting",
+          "gloss": "兼顾工作与育儿",
+          "example": "Predictable working hours help parents balance work and parenting throughout the school year.",
+          "example_zh": "可预知的工作时间有助于父母在整个学年兼顾工作与育儿。"
+        },
+        {
+          "text": "reduce financial pressure on families",
+          "gloss": "减轻家庭经济压力",
+          "example": "Free school meals can reduce financial pressure on families during difficult periods.",
+          "example_zh": "免费校餐可以在困难时期减轻家庭经济压力。"
+        },
+        {
+          "text": "provide parental leave",
+          "gloss": "提供育儿假",
+          "example": "Employers that provide parental leave give staff time to adjust after a birth or adoption.",
+          "example_zh": "提供育儿假的雇主让员工有时间适应生育或收养孩子后的生活变化。"
+        },
+        {
+          "text": "arrange after-school care",
+          "gloss": "安排课后托管",
+          "example": "Neighbouring families can arrange after-school care together when formal places are scarce.",
+          "example_zh": "正式托管名额不足时，邻近的家庭可以一起安排课后托管。"
+        },
+        {
+          "text": "encourage open communication",
+          "gloss": "鼓励坦诚沟通",
+          "example": "Listening calmly to a child's concerns can encourage open communication within the family.",
+          "example_zh": "平静地倾听孩子的担忧有助于鼓励家人之间坦诚沟通。"
+        },
+        {
+          "text": "support single-parent households",
+          "gloss": "支持单亲家庭",
+          "example": "Weekend advice sessions can support single-parent households with limited time during the week.",
+          "example_zh": "周末咨询可以为工作日时间有限的单亲家庭提供支持。"
+        },
+        {
+          "text": "preserve time for play",
+          "gloss": "保留玩耍时间",
+          "example": "Parents can preserve time for play by avoiding a packed schedule of extracurricular lessons.",
+          "example_zh": "父母可以避免把课外班排得过满，为孩子保留玩耍时间。"
+        },
+        {
+          "text": "build secure attachments",
+          "gloss": "建立安全型依恋",
+          "example": "Consistent care can help young children build secure attachments to trusted adults.",
+          "example_zh": "稳定的照护可以帮助幼儿与信任的成年人建立安全型依恋。"
+        },
+        {
+          "text": "share household chores",
+          "gloss": "分担家务",
+          "example": "Families that share household chores give children practice in taking responsibility.",
+          "example_zh": "共同分担家务的家庭能让孩子练习承担责任。"
+        },
+        {
+          "text": "offer practical parenting support",
+          "gloss": "提供实用的育儿支持",
+          "example": "Community nurses can offer practical parenting support to families with a new baby.",
+          "example_zh": "社区护士可以为刚迎来新生儿的家庭提供实用的育儿支持。"
+        },
+        {
+          "text": "protect children's privacy",
+          "gloss": "保护儿童隐私",
+          "example": "Parents can protect children's privacy by asking permission before posting personal photos online.",
+          "example_zh": "父母可以在网上发布孩子的个人照片前先征得其同意，以保护儿童隐私。"
+        }
+      ]
+    },
+    {
+      "key": "ageing_society",
+      "category": "society",
+      "label_zh": "老龄化社会",
+      "label_en": "Ageing Society",
+      "chunks": [
+        {
+          "text": "support independent living",
+          "gloss": "支持独立生活",
+          "example": "Minor home adaptations can support independent living for older residents with limited mobility.",
+          "example_zh": "对住宅进行小幅改造，可以支持行动不便的老年居民独立生活。"
+        },
+        {
+          "text": "reduce loneliness among older adults",
+          "gloss": "减轻老年人的孤独感",
+          "example": "Regular group activities can reduce loneliness among older adults who live alone.",
+          "example_zh": "定期集体活动可以减轻独居老年人的孤独感。"
+        },
+        {
+          "text": "expand home care services",
+          "gloss": "扩大居家照护服务",
+          "example": "Local authorities can expand home care services where nursing homes have long waiting lists.",
+          "example_zh": "养老院等候名单较长的地区，地方主管部门可以扩大居家照护服务。"
+        },
+        {
+          "text": "adapt housing for later life",
+          "gloss": "改造住房以适应晚年生活",
+          "example": "Councils can help residents adapt housing for later life through grants for accessible bathrooms.",
+          "example_zh": "地方政府可以资助无障碍浴室改造，帮助居民让住房适应晚年生活。"
+        },
+        {
+          "text": "retain older workers",
+          "gloss": "留住年长员工",
+          "example": "Part-time options can help employers retain older workers with valuable technical skills.",
+          "example_zh": "提供兼职选择有助于雇主留住具有重要技术技能的年长员工。"
+        },
+        {
+          "text": "train informal carers",
+          "gloss": "培训非正式照护者",
+          "example": "Local charities can train informal carers to support relatives with daily routines.",
+          "example_zh": "当地慈善机构可以培训非正式照护者，让他们帮助亲属处理日常生活事务。"
+        },
+        {
+          "text": "fund long-term care",
+          "gloss": "为长期照护提供资金",
+          "example": "Governments must decide how to fund long-term care as demand for support rises.",
+          "example_zh": "随着照护需求上升，政府必须决定如何为长期照护提供资金。"
+        },
+        {
+          "text": "improve pension security",
+          "gloss": "提高养老金保障",
+          "example": "Automatic workplace enrolment could improve pension security for employees with modest earnings.",
+          "example_zh": "职场养老金自动参保机制可以提高收入不高的员工的养老金保障。"
+        },
+        {
+          "text": "promote active ageing",
+          "gloss": "促进积极老龄化",
+          "example": "Affordable swimming sessions can promote active ageing in communities with limited leisure facilities.",
+          "example_zh": "价格实惠的游泳活动可以在休闲设施有限的社区促进积极老龄化。"
+        },
+        {
+          "text": "plan for retirement",
+          "gloss": "为退休做准备",
+          "example": "Independent advice can help workers plan for retirement as their circumstances change.",
+          "example_zh": "工作者的个人情况发生变化时，独立咨询可以帮助他们为退休做准备。"
+        },
+        {
+          "text": "recognise age discrimination",
+          "gloss": "识别年龄歧视",
+          "example": "Training can help managers recognise age discrimination when reviewing applications for promotion.",
+          "example_zh": "培训可以帮助管理人员在审查晋升申请时识别年龄歧视。"
+        },
+        {
+          "text": "support family caregivers",
+          "gloss": "支持家庭照护者",
+          "example": "Short breaks for carers can support family caregivers who provide round-the-clock assistance.",
+          "example_zh": "提供短期喘息服务可以支持全天照顾家人的家庭照护者。"
+        },
+        {
+          "text": "reduce the risk of falls",
+          "gloss": "降低跌倒风险",
+          "example": "Better hallway lighting can reduce the risk of falls in sheltered housing.",
+          "example_zh": "改善走廊照明可以降低老年人照护型住宅里的跌倒风险。"
+        },
+        {
+          "text": "maintain social ties",
+          "gloss": "维持社会联系",
+          "example": "Community transport helps people maintain social ties after they stop driving.",
+          "example_zh": "社区交通服务帮助人们在停止驾驶后维持社会联系。"
+        },
+        {
+          "text": "meet accessibility needs",
+          "gloss": "满足无障碍需求",
+          "example": "Banks can meet accessibility needs by offering seating and quieter appointment times.",
+          "example_zh": "银行可以通过提供座位和较安静的预约时段满足无障碍需求。"
+        },
+        {
+          "text": "expand intergenerational programmes",
+          "gloss": "扩大代际交流项目",
+          "example": "Libraries can expand intergenerational programmes by pairing students with older readers.",
+          "example_zh": "图书馆可以让学生和老年读者结对，从而扩大代际交流项目。"
+        },
+        {
+          "text": "provide age-friendly transport",
+          "gloss": "提供适老交通服务",
+          "example": "Towns can provide age-friendly transport by running frequent buses with low floors.",
+          "example_zh": "城镇可以通过开行班次密集的低地板公交来提供适老交通服务。"
+        },
+        {
+          "text": "reduce avoidable hospital admissions",
+          "gloss": "减少可避免的住院",
+          "example": "Timely visits from community nurses can reduce avoidable hospital admissions among frail residents.",
+          "example_zh": "社区护士及时上门可以减少体弱居民可避免的住院。"
+        }
+      ]
+    },
+    {
+      "key": "gender_equality",
+      "category": "society",
+      "label_zh": "性别平等",
+      "label_en": "Gender Equality",
+      "chunks": [
+        {
+          "text": "narrow the gender pay gap",
+          "gloss": "缩小性别薪酬差距",
+          "example": "Transparent promotion criteria can help firms narrow the gender pay gap.",
+          "example_zh": "透明的晋升标准有助于企业缩小性别薪酬差距。"
+        },
+        {
+          "text": "remove barriers to promotion",
+          "gloss": "消除晋升障碍",
+          "example": "Predictable working hours may remove barriers to promotion for employees with caring responsibilities.",
+          "example_zh": "可预知的工作时间可能消除承担照护责任的员工面对的晋升障碍。"
+        },
+        {
+          "text": "challenge traditional gender roles",
+          "gloss": "挑战传统性别角色",
+          "example": "School books can challenge traditional gender roles by showing men and women in varied professions.",
+          "example_zh": "学校用书可以通过展现从事不同职业的男女形象来挑战传统性别角色。"
+        },
+        {
+          "text": "share unpaid care work",
+          "gloss": "分担无偿照护劳动",
+          "example": "Paid parental leave for both parents can make it easier to share unpaid care work.",
+          "example_zh": "为父母双方提供带薪育儿假可以让他们更容易分担无偿照护劳动。"
+        },
+        {
+          "text": "prevent workplace harassment",
+          "gloss": "防止职场骚扰",
+          "example": "Clear reporting procedures can help organisations prevent workplace harassment.",
+          "example_zh": "明确的举报程序有助于机构防止职场骚扰。"
+        },
+        {
+          "text": "raise women's representation",
+          "gloss": "提高女性代表比例",
+          "example": "Transparent recruitment may raise women's representation on boards in traditionally male-dominated sectors.",
+          "example_zh": "透明招聘可能提高传统上男性居多行业的董事会女性代表比例。"
+        },
+        {
+          "text": "ensure equal pay for equal work",
+          "gloss": "保障同工同酬",
+          "example": "Regular salary reviews help employers ensure equal pay for equal work.",
+          "example_zh": "定期审查薪资有助于雇主保障同工同酬。"
+        },
+        {
+          "text": "expand access to leadership training",
+          "gloss": "扩大接受领导力培训的机会",
+          "example": "Remote workshops can expand access to leadership training for staff in smaller branches.",
+          "example_zh": "远程工作坊可以让小型分支机构的员工有更多机会接受领导力培训。"
+        },
+        {
+          "text": "reduce bias in recruitment",
+          "gloss": "减少招聘偏见",
+          "example": "Structured interviews can reduce bias in recruitment by giving candidates comparable questions.",
+          "example_zh": "结构化面试向不同求职者提出可比较的问题，有助于减少招聘偏见。"
+        },
+        {
+          "text": "collect gender-disaggregated data",
+          "gloss": "收集按性别分类的数据",
+          "example": "Local agencies can collect gender-disaggregated data to see who benefits from training schemes.",
+          "example_zh": "地方机构可以收集按性别分类的数据，了解哪些人从培训计划中受益。"
+        },
+        {
+          "text": "improve pay transparency",
+          "gloss": "提高薪酬透明度",
+          "example": "Publishing salary bands can improve pay transparency across large organisations.",
+          "example_zh": "公布薪资范围可以提高大型机构内部的薪酬透明度。"
+        },
+        {
+          "text": "offer confidential reporting channels",
+          "gloss": "提供保密举报渠道",
+          "example": "Employers should offer confidential reporting channels for staff who experience discrimination.",
+          "example_zh": "雇主应为遭受歧视的员工提供保密举报渠道。"
+        },
+        {
+          "text": "support women's economic participation",
+          "gloss": "支持女性参与经济活动",
+          "example": "Reliable public childcare can support women's economic participation in areas with high care costs.",
+          "example_zh": "在照护成本较高的地区，可靠的公共托育服务可以支持女性参与经济活动。"
+        },
+        {
+          "text": "review biased assessment criteria",
+          "gloss": "审查带有偏见的评价标准",
+          "example": "Professional bodies can review biased assessment criteria that reward uninterrupted career histories.",
+          "example_zh": "专业团体可以审查偏重未曾中断职业生涯的评价标准。"
+        },
+        {
+          "text": "address unequal caring responsibilities",
+          "gloss": "解决照护责任分配不均",
+          "example": "Flexible parental leave can help address unequal caring responsibilities within families.",
+          "example_zh": "灵活的育儿假制度有助于解决家庭内照护责任分配不均的问题。"
+        },
+        {
+          "text": "promote equal access to education",
+          "gloss": "促进平等获得教育的机会",
+          "example": "Safe transport can promote equal access to education for girls in remote villages.",
+          "example_zh": "安全的交通能够促进偏远村落的女孩平等获得教育的机会。"
+        },
+        {
+          "text": "identify patterns of exclusion",
+          "gloss": "识别反复出现的排斥现象",
+          "example": "Comparing promotion records across departments can identify patterns of exclusion that individual cases might conceal.",
+          "example_zh": "比较各部门的晋升记录有助于识别单个案例可能掩盖的反复出现的排斥现象。"
+        },
+        {
+          "text": "measure progress on equality",
+          "gloss": "衡量平等方面的进展",
+          "example": "Annual workforce surveys help large employers measure progress on equality across different roles.",
+          "example_zh": "年度员工调查帮助大雇主衡量不同岗位在平等方面的进展。"
+        }
+      ]
+    },
+    {
+      "key": "culture_tradition",
+      "category": "culture",
+      "label_zh": "文化与传统",
+      "label_en": "Culture and Tradition",
+      "chunks": [
+        {
+          "text": "preserve oral traditions",
+          "gloss": "保护口头传统",
+          "example": "Local museums can preserve oral traditions by recording stories told by older residents.",
+          "example_zh": "地方博物馆可以记录年长居民讲述的故事，以保护口头传统。"
+        },
+        {
+          "text": "pass down traditional skills",
+          "gloss": "传承传统技艺",
+          "example": "Experienced craftspeople can pass down traditional skills through paid apprenticeships.",
+          "example_zh": "经验丰富的工匠可以通过带薪学徒培训传承传统技艺。"
+        },
+        {
+          "text": "maintain a shared cultural identity",
+          "gloss": "维系共同的文化认同",
+          "example": "Community festivals can maintain a shared cultural identity across generations.",
+          "example_zh": "社区节庆活动可以维系不同世代共同的文化认同。"
+        },
+        {
+          "text": "revitalise minority languages",
+          "gloss": "振兴少数群体语言",
+          "example": "Local radio programmes can help revitalise minority languages among younger listeners.",
+          "example_zh": "地方广播节目可以帮助少数群体语言重新在年轻听众中流行起来。"
+        },
+        {
+          "text": "document local customs",
+          "gloss": "记录地方习俗",
+          "example": "Students can document local customs by interviewing residents about seasonal celebrations.",
+          "example_zh": "学生可以采访居民，了解各季节的庆典活动，从而记录地方习俗。"
+        },
+        {
+          "text": "protect historic landmarks",
+          "gloss": "保护历史地标",
+          "example": "Planning rules can protect historic landmarks from unsuitable development nearby.",
+          "example_zh": "规划规定可以保护历史地标免受附近不当开发的影响。"
+        },
+        {
+          "text": "sustain cultural practices",
+          "gloss": "延续文化习俗",
+          "example": "Community grants can help groups sustain cultural practices that rely on shared rehearsal space.",
+          "example_zh": "社区补助可以帮助团体延续需要共用排练场地的文化习俗。"
+        },
+        {
+          "text": "promote intercultural dialogue",
+          "gloss": "促进跨文化对话",
+          "example": "A shared storytelling event can promote intercultural dialogue between recent arrivals and long-term residents.",
+          "example_zh": "共同参加故事分享活动可以促进新来者与长期居民之间的跨文化对话。"
+        },
+        {
+          "text": "interpret historical objects",
+          "gloss": "解读历史物品",
+          "example": "Audio guides can help visitors interpret historical objects in their original social context.",
+          "example_zh": "语音导览可以帮助参观者结合原有社会背景解读历史物品。"
+        },
+        {
+          "text": "adapt inherited customs",
+          "gloss": "调整传承下来的习俗",
+          "example": "Communities sometimes adapt inherited customs to accommodate work schedules and changing family arrangements.",
+          "example_zh": "社区有时会调整传承下来的习俗，以适应工作日程和家庭安排的变化。"
+        },
+        {
+          "text": "recognise contested histories",
+          "gloss": "承认存在争议的历史叙述",
+          "example": "Museums can recognise contested histories by presenting accounts from people with different experiences.",
+          "example_zh": "博物馆可以呈现不同亲历者的讲述，以承认历史叙述中的争议。"
+        },
+        {
+          "text": "restore heritage buildings",
+          "gloss": "修复历史建筑",
+          "example": "Local authorities can restore heritage buildings for use as libraries or meeting halls.",
+          "example_zh": "地方主管部门可以修复历史建筑，将其用作图书馆或会议厅。"
+        },
+        {
+          "text": "preserve traditional music",
+          "gloss": "保护传统音乐",
+          "example": "Community archives can preserve traditional music through recordings of informal gatherings.",
+          "example_zh": "社区档案馆可通过录制非正式聚会保护传统音乐。"
+        },
+        {
+          "text": "respect cultural norms",
+          "gloss": "尊重文化规范",
+          "example": "Visitors can respect cultural norms by checking local expectations before attending a religious ceremony.",
+          "example_zh": "访客可以在参加宗教仪式前了解当地要求，以尊重当地文化规范。"
+        },
+        {
+          "text": "commemorate historical events",
+          "gloss": "纪念历史事件",
+          "example": "Schools can invite residents to commemorate historical events through readings and personal accounts.",
+          "example_zh": "学校可以邀请居民通过朗读和讲述亲身经历来纪念历史事件。"
+        },
+        {
+          "text": "maintain traditional craftsmanship",
+          "gloss": "延续传统工艺",
+          "example": "Repair projects can maintain traditional craftsmanship by employing local specialist builders.",
+          "example_zh": "修缮项目可以通过雇用本地专业工匠来延续传统工艺。"
+        },
+        {
+          "text": "express a sense of belonging",
+          "gloss": "表达归属感",
+          "example": "Shared celebrations give residents a chance to express a sense of belonging.",
+          "example_zh": "共同参与庆祝活动给了居民表达归属感的机会。"
+        },
+        {
+          "text": "make heritage accessible",
+          "gloss": "让文化遗产更容易接触",
+          "example": "Tactile models can make heritage accessible to visitors with limited vision.",
+          "example_zh": "触摸模型可以让视力受限的参观者更容易接触文化遗产。"
+        }
+      ]
+    },
+    {
+      "key": "travel_exploration",
+      "category": "culture",
+      "label_zh": "旅行与探索",
+      "label_en": "Travel and Exploration",
+      "chunks": [
+        {
+          "text": "experience everyday local life",
+          "gloss": "体验当地日常生活",
+          "example": "A stay with a host family lets visitors experience everyday local life away from major attractions.",
+          "example_zh": "在寄宿家庭居住可以让游客避开主要景点，体验当地日常生活。"
+        },
+        {
+          "text": "support locally owned businesses",
+          "gloss": "支持本地人经营的企业",
+          "example": "Travellers can support locally owned businesses by booking guides through a community association.",
+          "example_zh": "游客可以通过社区协会预约导游，支持本地人经营的企业。"
+        },
+        {
+          "text": "spread visitor demand",
+          "gloss": "分散旅游需求",
+          "example": "Promoting spring events can spread visitor demand across more of the year.",
+          "example_zh": "推广春季活动可以把旅游需求分散到一年中更多时段。"
+        },
+        {
+          "text": "limit visitor numbers",
+          "gloss": "限制游客数量",
+          "example": "The park may limit visitor numbers during periods when popular paths become overcrowded.",
+          "example_zh": "热门步道出现过度拥挤时，公园可能会限制游客数量。"
+        },
+        {
+          "text": "explore less-visited destinations",
+          "gloss": "探索游客较少的目的地",
+          "example": "Rail passes encourage travellers to explore less-visited destinations along the same route.",
+          "example_zh": "铁路通票鼓励游客探索同一线路上游客较少的目的地。"
+        },
+        {
+          "text": "develop responsible tourism",
+          "gloss": "发展负责任的旅游业",
+          "example": "Coastal towns can develop responsible tourism by setting clear rules for tour operators.",
+          "example_zh": "沿海城镇可以通过为旅行社设定明确规则来发展负责任的旅游业。"
+        },
+        {
+          "text": "reduce the environmental impact of travel",
+          "gloss": "减少旅行对环境的影响",
+          "example": "Using trains for short journeys can reduce the environmental impact of travel.",
+          "example_zh": "短途出行乘坐火车可以减少旅行对环境的影响。"
+        },
+        {
+          "text": "respect local etiquette",
+          "gloss": "尊重当地礼仪",
+          "example": "A short orientation can help travellers respect local etiquette when visiting religious sites.",
+          "example_zh": "简短的行前介绍可以帮助游客在参观宗教场所时尊重当地礼仪。"
+        },
+        {
+          "text": "avoid peak-season crowds",
+          "gloss": "避开旅游旺季的人潮",
+          "example": "Travellers can visit in late autumn to avoid peak-season crowds.",
+          "example_zh": "游客可以选择在深秋到访，以避开旅游旺季的人潮。"
+        },
+        {
+          "text": "protect fragile destinations",
+          "gloss": "保护脆弱的旅游目的地",
+          "example": "Marked paths can protect fragile destinations from damage caused by heavy foot traffic.",
+          "example_zh": "标明行走路线可以保护脆弱的旅游目的地免受大量游客踩踏带来的破坏。"
+        },
+        {
+          "text": "share tourism revenue",
+          "gloss": "分享旅游收入",
+          "example": "Tour operators can share tourism revenue with villages that maintain walking trails.",
+          "example_zh": "旅行社可以与维护徒步线路的村落分享旅游收入。"
+        },
+        {
+          "text": "prioritise visitor safety",
+          "gloss": "优先考虑游客安全",
+          "example": "Guides should prioritise visitor safety when weather conditions change unexpectedly.",
+          "example_zh": "天气突然变化时，导游应优先考虑游客安全。"
+        },
+        {
+          "text": "plan a flexible itinerary",
+          "gloss": "规划灵活的行程",
+          "example": "Independent travellers can plan a flexible itinerary around seasonal ferry schedules.",
+          "example_zh": "自助游客可以根据季节性渡轮时刻表规划灵活的行程。"
+        },
+        {
+          "text": "meet residents on equal terms",
+          "gloss": "以平等的方式与当地居民交流",
+          "example": "Community events can help tourists meet residents on equal terms.",
+          "example_zh": "社区活动可以帮助游客以平等的方式与当地居民交流。"
+        },
+        {
+          "text": "preserve public access to beaches",
+          "gloss": "保障公众进入海滩的权利",
+          "example": "New resorts should preserve public access to beaches that nearby communities already use.",
+          "example_zh": "新度假村应保障公众继续进入周边社区居民原本使用的海滩。"
+        },
+        {
+          "text": "distribute tourism benefits",
+          "gloss": "分配旅游业收益",
+          "example": "Regional councils can distribute tourism benefits by promoting trips beyond major city centres.",
+          "example_zh": "地区政府可以推广大城市中心以外的行程，将旅游业收益带到更多地方。"
+        },
+        {
+          "text": "address seasonal overcrowding",
+          "gloss": "应对季节性拥挤",
+          "example": "Timed entry can help popular sites address seasonal overcrowding without shortening opening hours.",
+          "example_zh": "分时入场有助于热门景点应对季节性拥挤，同时维持开放时间。"
+        },
+        {
+          "text": "learn from unfamiliar surroundings",
+          "gloss": "从陌生环境中学习",
+          "example": "Travelling independently can help young adults learn from unfamiliar surroundings and solve problems more confidently.",
+          "example_zh": "独立旅行有助于年轻人从陌生环境中学习，并更有信心地解决问题。"
+        }
+      ]
+    },
+    {
+      "key": "food_diet",
+      "category": "society",
+      "label_zh": "饮食与营养",
+      "label_en": "Food and Diet",
+      "chunks": [
+        {
+          "text": "maintain a balanced diet",
+          "gloss": "保持均衡饮食",
+          "example": "Affordable fresh produce helps families maintain a balanced diet on a tight budget.",
+          "example_zh": "价格合理的新鲜农产品帮助预算紧张的家庭保持均衡饮食。"
+        },
+        {
+          "text": "reduce added sugar",
+          "gloss": "减少添加糖用量",
+          "example": "Bakeries can reduce added sugar by relying on the natural sweetness of fruit.",
+          "example_zh": "面包店可以利用水果的天然甜味来减少添加糖用量。"
+        },
+        {
+          "text": "improve nutrition labelling",
+          "gloss": "改进营养标签",
+          "example": "Retailers can improve nutrition labelling by placing key information on the front of packaging.",
+          "example_zh": "零售商可以把关键信息放在包装正面，以改进营养标签。"
+        },
+        {
+          "text": "prepare meals from scratch",
+          "gloss": "用原材料从头做饭",
+          "example": "Cooking classes can help students prepare meals from scratch without buying specialised equipment.",
+          "example_zh": "烹饪课可以帮助学生用原材料从头做饭，无需购买专用设备。"
+        },
+        {
+          "text": "expand access to fresh produce",
+          "gloss": "扩大获得新鲜农产品的机会",
+          "example": "Mobile markets can expand access to fresh produce in neighbourhoods without supermarkets.",
+          "example_zh": "流动市场可以让没有超市的街区更方便地买到新鲜农产品。"
+        },
+        {
+          "text": "reduce food insecurity",
+          "gloss": "减少粮食不安全问题",
+          "example": "Reliable school meals can reduce food insecurity among children from low-income households.",
+          "example_zh": "稳定供应的校餐可以减少低收入家庭儿童面临的粮食不安全问题。"
+        },
+        {
+          "text": "regulate marketing to children",
+          "gloss": "规范面向儿童的营销",
+          "example": "Authorities may regulate marketing to children when adverts promote products high in salt or sugar.",
+          "example_zh": "广告推广高盐或高糖产品时，主管部门可以规范面向儿童的营销。"
+        },
+        {
+          "text": "limit highly processed foods",
+          "gloss": "限制高度加工食品",
+          "example": "School canteens can limit highly processed foods while keeping menus affordable.",
+          "example_zh": "学校食堂可以在维持餐价可负担的同时限制高度加工食品。"
+        },
+        {
+          "text": "meet dietary requirements",
+          "gloss": "满足膳食要求",
+          "example": "A larger canteen menu can help schools meet dietary requirements relating to allergies and religious practices.",
+          "example_zh": "增加食堂菜品选择可以帮助学校满足与过敏和宗教习俗相关的膳食要求。"
+        },
+        {
+          "text": "encourage healthier food choices",
+          "gloss": "鼓励更健康的食物选择",
+          "example": "Displaying fruit at eye level can encourage healthier food choices at school.",
+          "example_zh": "把水果摆放在视线高度，可以鼓励学生在学校选择更健康的食物。"
+        },
+        {
+          "text": "improve school meal quality",
+          "gloss": "提高校餐质量",
+          "example": "Training for kitchen staff can improve school meal quality across a district.",
+          "example_zh": "为厨房员工提供培训可以提高整个地区的校餐质量。"
+        },
+        {
+          "text": "redistribute surplus food",
+          "gloss": "重新分配多余食物",
+          "example": "Local charities can redistribute surplus food from shops to community kitchens.",
+          "example_zh": "本地慈善机构可以把商店的多余食物送到社区厨房。"
+        },
+        {
+          "text": "disclose common allergens",
+          "gloss": "标明常见过敏原",
+          "example": "Restaurants should disclose common allergens even when they change their menus at short notice.",
+          "example_zh": "即使临时更改菜单，餐馆也应标明常见过敏原。"
+        },
+        {
+          "text": "reduce portion sizes",
+          "gloss": "减小单份分量",
+          "example": "Restaurants may reduce portion sizes when customers frequently leave food uneaten.",
+          "example_zh": "顾客经常吃不完时，餐馆可以减小单份分量。"
+        },
+        {
+          "text": "improve access to nutritious meals",
+          "gloss": "让更多人获得有营养的餐食",
+          "example": "Subsidised community kitchens can improve access to nutritious meals for older residents.",
+          "example_zh": "有补贴的社区厨房能让更多老年居民获得有营养的餐食。"
+        },
+        {
+          "text": "promote sustainable diets",
+          "gloss": "推广可持续饮食",
+          "example": "Public canteens can promote sustainable diets by offering appealing meals based on beans and vegetables.",
+          "example_zh": "公共食堂可以提供以豆类和蔬菜为主的可口餐食，以推广可持续饮食。"
+        },
+        {
+          "text": "preserve regional food traditions",
+          "gloss": "保留地方饮食传统",
+          "example": "Local markets can preserve regional food traditions by supporting small producers who use family recipes.",
+          "example_zh": "本地市场可以支持使用家传食谱的小型生产者，以保留地方饮食传统。"
+        },
+        {
+          "text": "enforce food safety standards",
+          "gloss": "执行食品安全标准",
+          "example": "Local authorities must enforce food safety standards at temporary markets as well as permanent shops.",
+          "example_zh": "地方主管部门必须在临时市场和固定商店执行食品安全标准。"
+        }
+      ]
+    },
+    {
+      "key": "arts_funding",
+      "category": "culture",
+      "label_zh": "艺术资助",
+      "label_en": "Arts Funding",
+      "chunks": [
+        {
+          "text": "secure public funding for the arts",
+          "gloss": "为艺术争取公共资助",
+          "example": "Regional theatres can secure public funding for the arts by demonstrating their educational work.",
+          "example_zh": "地方剧院可以通过展示教育工作为艺术争取公共资助。"
+        },
+        {
+          "text": "support emerging artists",
+          "gloss": "扶持新兴艺术家",
+          "example": "Affordable studio space can help local councils support emerging artists.",
+          "example_zh": "价格可负担的工作室有助于地方政府扶持新兴艺术家。"
+        },
+        {
+          "text": "widen access to the arts",
+          "gloss": "扩大参与艺术活动的机会",
+          "example": "Free rehearsals open to the public can widen access to the arts.",
+          "example_zh": "向公众免费开放排练可以扩大参与艺术活动的机会。"
+        },
+        {
+          "text": "protect artistic freedom",
+          "gloss": "保护艺术创作自由",
+          "example": "Independent grant panels can protect artistic freedom when they award public money.",
+          "example_zh": "独立的拨款评审委员会可以在分配公共资金时保护艺术创作自由。"
+        },
+        {
+          "text": "diversify revenue streams",
+          "gloss": "拓宽收入来源",
+          "example": "Small galleries can diversify revenue streams through memberships and weekend courses.",
+          "example_zh": "小型画廊可以通过会员制度和周末课程拓宽收入来源。"
+        },
+        {
+          "text": "fund community arts programmes",
+          "gloss": "为社区艺术项目提供资金",
+          "example": "City authorities can fund community arts programmes in areas without a permanent theatre.",
+          "example_zh": "城市主管部门可以在没有固定剧院的地区为社区艺术项目提供资金。"
+        },
+        {
+          "text": "justify public expenditure",
+          "gloss": "论证公共支出的合理性",
+          "example": "Arts organisations can justify public expenditure by showing how their work benefits local residents.",
+          "example_zh": "艺术机构可以说明工作如何惠及当地居民，以论证公共支出的合理性。"
+        },
+        {
+          "text": "maintain cultural venues",
+          "gloss": "维护文化场馆",
+          "example": "Local councils need predictable funding to maintain cultural venues throughout the year.",
+          "example_zh": "地方政府需要可预期的资金来全年维护文化场馆。"
+        },
+        {
+          "text": "preserve public art collections",
+          "gloss": "保护公共艺术藏品",
+          "example": "Shared storage facilities can help small galleries preserve public art collections safely.",
+          "example_zh": "共享储存设施可以帮助小型画廊安全保护公共艺术藏品。"
+        },
+        {
+          "text": "commission original work",
+          "gloss": "委托创作原创作品",
+          "example": "Regional festivals can commission original work from composers who rarely receive national attention.",
+          "example_zh": "地方艺术节可以委托很少受到全国关注的作曲家创作原创作品。"
+        },
+        {
+          "text": "reduce financial barriers to attendance",
+          "gloss": "降低到场观演的经济门槛",
+          "example": "Pay-what-you-can evenings can reduce financial barriers to attendance for people on modest incomes.",
+          "example_zh": "观众按能力付费的晚场可以降低收入不高者到场观演的经济门槛。"
+        },
+        {
+          "text": "award grants transparently",
+          "gloss": "透明地发放资助",
+          "example": "Arts councils should award grants transparently and publish their reasons for choosing successful applicants.",
+          "example_zh": "艺术委员会应透明地发放资助，并公布选择获资助申请人的理由。"
+        },
+        {
+          "text": "evaluate cultural impact",
+          "gloss": "评估文化影响",
+          "example": "Surveys can help museums evaluate cultural impact beyond the number of tickets sold.",
+          "example_zh": "调查有助于博物馆从售票数量以外的角度评估文化影响。"
+        },
+        {
+          "text": "balance sponsorship and independence",
+          "gloss": "平衡赞助与独立性",
+          "example": "Written agreements can help galleries balance sponsorship and independence when working with commercial partners.",
+          "example_zh": "与商业伙伴合作时，书面协议可帮助画廊平衡赞助与独立性。"
+        },
+        {
+          "text": "sustain touring productions",
+          "gloss": "维持巡演制作",
+          "example": "Several small theatres can pool resources to sustain touring productions in rural areas.",
+          "example_zh": "多家小剧院可以整合资源，在乡村地区维持巡演制作。"
+        },
+        {
+          "text": "develop local audiences",
+          "gloss": "培养本地观众群体",
+          "example": "Libraries can develop local audiences for live performance by hosting free short concerts.",
+          "example_zh": "图书馆可以通过举办免费短场音乐会，为现场演出培养本地观众群体。"
+        },
+        {
+          "text": "support conservation work",
+          "gloss": "支持藏品保护工作",
+          "example": "Long-term grants can support conservation work on delicate objects that require specialist care.",
+          "example_zh": "长期资助可以支持对需要专业维护的脆弱藏品开展保护工作。"
+        },
+        {
+          "text": "expand arts education",
+          "gloss": "扩大艺术教育的覆盖范围",
+          "example": "Partnerships with local musicians can expand arts education in schools with limited budgets.",
+          "example_zh": "与本地音乐家合作，可以在预算有限的学校扩大艺术教育的覆盖范围。"
+        }
+      ]
+    }
+  ]
+}

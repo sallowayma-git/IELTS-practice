@@ -50,8 +50,16 @@ assert.ok(handlers.reading_list_assets().filter((asset) => !asset.pdfOnly).every
 const vocabWord = handlers.vocab_upsert({ cmd: { term: 'orchard', tags: ['reading'] } })
 const vocabGrade = { cmd: { itemId: vocabWord.id, grade: 3 }, listId: 'reading-highlights',
   requestId: '93b331ae-958e-42b7-a7aa-958c3aa26614' }
+const vocabReviews = () => {
+  const result = handlers.vocab_list_reviews()
+  assert.equal(result.__bareInvoke, true)
+  return result.payload
+}
+const vocabMetadata = handlers.vocab_list_metadata()
+assert.equal(vocabMetadata.__bareInvoke, true)
+assert.ok(Array.isArray(vocabMetadata.payload))
 const globalGrade = handlers.vocab_review({ cmd: vocabGrade.cmd })
-assert.deepEqual(handlers.vocab_list_reviews(), [], 'a grade without a list stays global')
+assert.deepEqual(vocabReviews(), [], 'a grade without a list stays global')
 const scopedGrade = { ...vocabGrade, intraGrades: [] }
 const readingGrade = handlers.vocab_review(scopedGrade)
 assert.deepEqual(handlers.vocab_review(scopedGrade), readingGrade)
@@ -64,7 +72,7 @@ handlers.vocab_restore_progress({ progress: {
   words: [{ word: 'orchard', meaning: 'fruit garden', correctCount: 5, box: 4,
     nextReview: '2026-10-30T00:00:00Z' }],
 } })
-const scopedRows = handlers.vocab_list_reviews()
+const scopedRows = vocabReviews()
 assert.deepEqual(scopedRows.map(row => [row.listId, row.itemId, Object.keys(row).sort()]).sort(), [
   ['custom', vocabWord.id, ['itemId', 'listId', 'review']],
   ['reading-highlights', vocabWord.id, ['itemId', 'listId', 'review']],
@@ -73,9 +81,9 @@ assert.deepEqual(scopedRows.find(row => row.listId === 'reading-highlights').rev
 assert.equal(scopedRows.find(row => row.listId === 'custom').review.correctCount, 5)
 assert.equal(scopedRows.find(row => row.listId === 'custom').review.dueAt, '2026-10-30T00:00:00.000Z')
 assert.equal(handlers.vocab_remove_list_items({ listId: 'reading-highlights', itemId: vocabWord.id }).payload, 1)
-assert.deepEqual(handlers.vocab_list_reviews().map(row => row.listId), ['custom'])
+assert.deepEqual(vocabReviews().map(row => row.listId), ['custom'])
 assert.equal(handlers.vocab_delete({ id: vocabWord.id }), true)
-assert.deepEqual(handlers.vocab_list_reviews(), [])
+assert.deepEqual(vocabReviews(), [])
 
 const namedWord = handlers.vocab_upsert({ cmd: { term: 'vineyard', tags: ['reading'] } })
 const customListSettings = { namespace: 'frontend-preferences', key: 'vocabulary-custom-lists' }
@@ -93,11 +101,11 @@ assert.throws(() => handlers.vocab_remove_list_items({ listId: 'list:missing', i
   error => error.envelope?.code === 'vocab.scope')
 assert.equal(handlers.vocab_remove_list_items({ listId: 'list:mine', itemId: namedWord.id }).payload, 1)
 assert.deepEqual(namedMembers(), [[], [namedWord.id]])
-assert.deepEqual(handlers.vocab_list_reviews().map(row => row.listId).sort(), ['list:other', 'reading-highlights'])
+assert.deepEqual(vocabReviews().map(row => row.listId).sort(), ['list:other', 'reading-highlights'])
 assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 1)
 assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 0)
 assert.deepEqual(namedMembers(), [[], []])
-assert.deepEqual(handlers.vocab_list_reviews().map(row => row.listId), ['reading-highlights'])
+assert.deepEqual(vocabReviews().map(row => row.listId), ['reading-highlights'])
 assert.ok(handlers.vocab_list({}).find(item => item.id === namedWord.id).tags.includes('reading'))
 
 const month = practiceMonth(new Date(2024, 1, 15))
@@ -229,5 +237,63 @@ const unanswered = listeningSubmit.attempt.answers.find((row) => row.questionId 
 assert.equal(unanswered.answer, '', 'an absent answer is the empty string, like the Rust submit')
 assert.equal(unanswered.isCorrect, false)
 assert.equal(unanswered.marked, true)
+
+const mockEssay = '  🧭 Universities must equips students.\r\nPractical projects make very big changes.  '
+const mockAttempt = 'writing-canonical-contract'
+handlers.writing_save_draft({ cmd: {
+  attemptId: mockAttempt, activity: 'writing', mode: 'freeform',
+  taskType: 'task2', contentText: mockEssay
+} })
+handlers.writing_submit_attempt({ cmd: { attemptId: mockAttempt } })
+const writingTimers = []
+const originalSetTimeout = globalThis.setTimeout
+let mockRun
+try {
+  globalThis.setTimeout = (callback) => writingTimers.push(callback)
+  mockRun = handlers.writing_start_evaluation({ cmd: { attemptId: mockAttempt } })
+} finally {
+  globalThis.setTimeout = originalSetTimeout
+}
+state.writing.drafts[mockAttempt].contentText = 'Later draft contents.'
+for (const fire of writingTimers) fire()
+const liveWriting = handlers.writing_get_evaluation({ attemptId: mockAttempt })
+const historyWriting = handlers.get_history_detail({ attemptId: mockAttempt })
+assert.equal(liveWriting.schemaVersion, 5)
+assert.equal(historyWriting.attempt.contentText, mockEssay)
+assert.equal(historyWriting.evaluation.id, mockRun.evaluationId)
+assert.deepEqual(historyWriting.evaluation.feedback, liveWriting.feedback)
+assert.deepEqual(historyWriting.evaluation.lexical, liveWriting.lexical)
+assert.ok(liveWriting.feedback.annotations.every(item => mockEssay.slice(item.start, item.end) === item.quote))
+assert.ok(liveWriting.feedback.annotations.some(item => item.quote === 'equips'))
+
+const chartFixture = {
+  id: 'mock-guarded-chart',
+  taskType: 'task1',
+  category: 'Economy',
+  difficulty: 2,
+  titleJson: 'The chart shows travel by train.',
+  chartFacts: 'Rail | 30'
+}
+const shownChart = handlers.writing_topic_upsert({ cmd: chartFixture })
+const chartAttempt = 'writing-chart-revision-contract'
+handlers.writing_save_draft({ cmd: {
+  attemptId: chartAttempt, activity: 'writing', mode: 'bank', assetId: shownChart.id,
+  taskType: 'task1', contentText: 'Rail reached 30%.', promptSnapshot: shownChart.titleJson
+} })
+const currentChart = handlers.writing_topic_upsert({ cmd: { ...chartFixture, chartFacts: 'Rail | 45' } })
+assert.notEqual(currentChart.updatedAt, shownChart.updatedAt)
+const chartSubmit = { attemptId: chartAttempt, idempotencyKey: 'chart-revision-contract' }
+assert.throws(
+  () => handlers.writing_submit_attempt({
+    cmd: chartSubmit, expectedCatalogChart: { topicId: shownChart.id, updatedAt: shownChart.updatedAt }
+  }),
+  error => error.envelope?.code === 'writing.topic_changed'
+)
+assert.equal(state.writing.attempts[chartAttempt], undefined)
+const acceptedChart = handlers.writing_submit_attempt({
+  cmd: chartSubmit, expectedCatalogChart: { topicId: currentChart.id, updatedAt: currentChart.updatedAt }
+})
+assert.equal(acceptedChart.status, 'submitted')
+assert.equal(acceptedChart.chartFactsSnapshot, 'Rail | 45')
 
 console.log('Integration contracts passed: current mock commands, typed reports, preferences and the reading/listening data tools')

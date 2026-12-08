@@ -3,7 +3,7 @@ use ielts_db::{
     AppendCoachMessageCommand, CoachMessage, EvaluationEvent, EvaluationRunResult,
     PreparedEvaluation, ProviderError, RecordCoachFailureCommand, StartEvaluationCommand,
 };
-use ielts_domain::dto::{WritingDiagnosisV4, WritingFeedbackV4, WritingScoreV4};
+use ielts_domain::dto::{WritingDiagnosisV4, WritingFeedbackV4, WritingLexicalV1, WritingScoreV4};
 use ielts_domain::{
     EmbeddingRequest, EmbeddingResponse, PracticeLibrarySearchResult, ReadingSimilarPracticeResult,
     SearchPracticeLibraryQuery,
@@ -261,6 +261,7 @@ pub trait WritingEvaluationStore: Send + Sync {
         diagnosis: Option<WritingDiagnosisV4>,
         feedback: Option<WritingFeedbackV4>,
         review_error: Option<ProviderError>,
+        lexical: Option<Result<WritingLexicalV1, ProviderError>>,
     ) -> Result<EvaluationRunResult, ApplicationError>;
 
     fn request_cancel(&self, evaluation_id: &str) -> Result<bool, ApplicationError>;

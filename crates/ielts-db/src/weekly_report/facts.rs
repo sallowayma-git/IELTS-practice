@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::cognitive_read::ensure_observations_fresh;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
-use crate::weekly_pack::{field, instant, window_observations, AssetBook, Obs};
+use crate::weekly_pack::{evaluation_of, field, instant, window_observations, writing_issue_counts, AssetBook, Obs, WritingIssueCounts};
 
 pub use super::coach_facts::{AskedQuestion, CoachFact, NoteFact, NoteVerdict, RedoQuestion, StrategyFeedback, Tally};
 use super::coach_facts::coach_week;
@@ -100,6 +100,7 @@ pub struct WritingFact {
     pub band: f64,
     /// Criterion scores, lowest first.
     pub criteria: Vec<(String, f64)>,
+    pub(crate) issue_counts: WritingIssueCounts,
     pub day: NaiveDate,
 }
 
@@ -312,7 +313,7 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
 /// One fact per essay. The window already holds only each essay's canonical
 /// evaluation (`weekly_pack::canonical_writing`), so a band's criteria are the
 /// scores of its own ledger event.
-fn writing_facts(window: &[Obs], offset: Option<FixedOffset>) -> Vec<WritingFact> {
+fn writing_facts(conn: &Connection, window: &[Obs], offset: Option<FixedOffset>) -> Vec<WritingFact> {
     let mut criteria: BTreeMap<&str, Vec<(String, f64)>> = BTreeMap::new();
     for o in window.iter().filter(|o| o.kind == "writing.evaluation.criterion_score") {
         if let (Some(name), Some(value)) = (o.value_text.as_deref(), o.value_num) {
@@ -324,6 +325,7 @@ fn writing_facts(window: &[Obs], offset: Option<FixedOffset>) -> Vec<WritingFact
         .filter(|o| o.kind == "writing.evaluation.overall_band")
         .map(|o| {
             let event = field(&o.payload, "eventId");
+            let evaluation_id = evaluation_of(conn, event);
             let mut scores = criteria.get(event).cloned().unwrap_or_default();
             scores.sort_by(|left, right| left.1.total_cmp(&right.1).then(left.0.cmp(&right.0)));
             WritingFact {
@@ -332,6 +334,7 @@ fn writing_facts(window: &[Obs], offset: Option<FixedOffset>) -> Vec<WritingFact
                 task_type: o.payload.get("taskType").and_then(Value::as_str).unwrap_or("writing").to_owned(),
                 band: o.value_num.unwrap_or_default(),
                 criteria: scores,
+                issue_counts: writing_issue_counts(conn, &evaluation_id),
                 day: local_day(&o.at, offset),
             }
         })
@@ -375,7 +378,7 @@ pub(crate) fn facts_of_window(
         reading: reading_facts(conn, window, assets, offset),
         misses: miss_facts(window, assets, offset),
         redos: redo_facts(window, assets, offset),
-        writing: writing_facts(window, offset),
+        writing: writing_facts(conn, window, offset),
         coach: coach.days,
         coach_questions: coach.asked,
         coach_redos: coach.redone,

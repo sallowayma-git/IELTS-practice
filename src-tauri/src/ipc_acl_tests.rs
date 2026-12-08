@@ -9,6 +9,8 @@ use tauri::WebviewWindowBuilder;
 use crate::app::state::test_support::test_db;
 use crate::commands;
 
+include!("../../developer/tests/rust/writing_lexical_ipc.rs");
+
 /// The origin Tauri serves the bundled frontend from; anything else is remote.
 const LOCAL_ORIGIN: &str = if cfg!(windows) {
     "http://tauri.localhost"
@@ -31,6 +33,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
     let app = mock_builder()
         .manage(crate::app::state::test_support::test_paths(db.path.parent().unwrap()))
         .manage(db)
+        .manage(commands::writing::WritingLexicalWork::default())
         .invoke_handler(tauri::generate_handler![
             commands::modes::timer_elapsed_seconds,
             #[cfg(feature = "developer-tools")]
@@ -42,6 +45,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::vocabulary_books::vocab_list_reviews,
             commands::vocabulary_books::vocab_restore_progress,
             commands::vocabulary_books::vocab_merge_wordlist,
+            commands::writing::writing_generate_lexical,
         ])
         .build(tauri::generate_context!())
         .expect("mock app builds with the real context");

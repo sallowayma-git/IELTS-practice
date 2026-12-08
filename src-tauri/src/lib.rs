@@ -87,6 +87,7 @@ pub fn run() {
         .manage(vault)
         .manage(jiufen::service::Account::default())
         .manage(commands::online_suite::OnlineSuiteWork::default())
+        .manage(commands::writing::WritingLexicalWork::default())
         .manage(idictation::service::Account::default())
         .manage(agent::WorkspaceGrants::default())
         .manage(agent::AgentCancelRegistry::default())
@@ -207,6 +208,7 @@ pub fn run() {
             commands::writing::writing_list_evaluation_events,
             commands::writing::writing_cancel_evaluation,
             commands::writing::writing_get_evaluation,
+            commands::writing::writing_generate_lexical,
             commands::writing::writing_topic_list,
             commands::writing::writing_topic_get,
             commands::writing::writing_topic_upsert,

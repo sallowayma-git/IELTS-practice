@@ -30,6 +30,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             // frontend numeric primary key. Number() turns valid IDs into NaN.
             topic_id: topicId,
             topic_text: typeof raw.topic_text === 'string' ? raw.topic_text : '',
+            chart_facts: typeof raw.chart_facts === 'string' ? raw.chart_facts : '',
             category: typeof raw.category === 'string' ? raw.category : '',
             content: typeof raw.content === 'string' ? raw.content : '',
             word_count: Number.isFinite(Number(raw.word_count)) ? Number(raw.word_count) : 0,
@@ -45,6 +46,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         return !!payload && (
             payload.content.trim().length > 0 ||
             payload.topic_text.trim().length > 0 ||
+            payload.chart_facts.trim().length > 0 ||
             payload.category.trim().length > 0
         )
     }
@@ -76,7 +78,9 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             assetId: payload.topic_id === null ? null : String(payload.topic_id),
             contentText: payload.content,
             promptSnapshot: JSON.stringify(metadata),
+            chartFacts: payload.chart_facts,
             taskType: payload.task_type,
+            useCurrentCatalogChart: payload.task_type === 'task1' && payload.topic_mode === 'bank' && payload.topic_id !== null,
             idempotencyKey: newIdempotencyKey('compose-draft')
         })
         lastSnapshot = { ...payload, last_saved: draft?.updatedAt || draft?.updated_at || null }
@@ -99,14 +103,21 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         const { draft } = await getDraft(attemptId)
         hydrated = true
         if (!draft) return null
+        const promptSnapshot = draft.promptSnapshot ?? draft.prompt_snapshot ?? ''
         let metadata = {}
         try {
-            metadata = JSON.parse(draft.promptSnapshot || draft.prompt_snapshot || '{}')
+            metadata = JSON.parse(promptSnapshot) ?? {}
         } catch {
-            metadata = { topic_text: draft.promptSnapshot || draft.prompt_snapshot || '' }
+            // Submitted drafts store a plain prompt rather than editor metadata.
         }
         const payload = normalizeDraft({
             ...metadata,
+            task_type: metadata.task_type ?? metadata.taskType ?? draft.taskType ?? draft.task_type,
+            topic_mode: metadata.topic_mode ?? metadata.topicMode
+                ?? (draft.mode === 'freeform' ? 'free' : draft.mode),
+            topic_id: metadata.topic_id ?? metadata.topicId ?? draft.assetId ?? draft.asset_id,
+            topic_text: metadata.topic_text ?? promptSnapshot,
+            chart_facts: draft.chartFacts ?? draft.chart_facts ?? '',
             content: draft.contentText || draft.content_text || '',
             word_count: draft.wordCount ?? draft.word_count,
             last_saved: draft.updatedAt || draft.updated_at || null

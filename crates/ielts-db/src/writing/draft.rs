@@ -1,5 +1,7 @@
 //! Writing draft repository + idempotent submit tokens (Phase 5).
 
+use std::borrow::Cow;
+
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, WritingTaskType};
@@ -10,6 +12,8 @@ use uuid::Uuid;
 
 use crate::attempts::{parse_writing_task_type, upsert_attempt};
 use crate::sqlite::{DbError, DbResult};
+
+use super::topics::{normalize_chart_facts, validate_inline_chart_image};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +28,8 @@ pub struct WritingDraft {
     pub mode: Option<AttemptMode>,
     pub content_text: String,
     pub prompt_snapshot: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart_facts: Option<String>,
     pub task_type: Option<WritingTaskType>,
     pub word_count: u32,
     pub idempotency_key: Option<String>,
@@ -31,6 +37,14 @@ pub struct WritingDraft {
 }
 
 pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult<WritingDraft> {
+    save_writing_draft_with_chart_selection(conn, cmd, false)
+}
+
+pub fn save_writing_draft_with_chart_selection(
+    conn: &Connection,
+    cmd: &SaveDraftCommand,
+    use_current_catalog_chart: bool,
+) -> DbResult<WritingDraft> {
     if cmd.activity != Activity::Writing {
         return Err(DbError::Validation(
             "save_writing_draft requires activity=writing".into(),
@@ -47,18 +61,48 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
     let task_type = cmd.task_type.ok_or_else(|| {
         DbError::Validation("writing drafts require an explicit task_type (task1 or task2)".into())
     })?;
-    validate_topic_task_type(conn, cmd.asset_id.as_deref(), task_type)?;
+    let chart_facts = normalize_chart_facts(cmd.chart_facts.as_deref())?;
+    let chart_facts =
+        chart_facts.filter(|_| task_type == WritingTaskType::Task1 && cmd.asset_id.is_none());
 
     // Take the write lock before inspecting an existing attempt.  A stale
     // autosave must either see the newer terminal state and fail, or lose the
     // write race; it must never overwrite that state with `draft`.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let cloned_source = if has_cloned_chart_source(&tx, &cmd.attempt_id)? {
+        get_writing_draft(&tx, &cmd.attempt_id)?
+    } else {
+        None
+    };
+    let select_catalog_chart = use_current_catalog_chart
+        && task_type == WritingTaskType::Task1
+        && cmd.mode == AttemptMode::Bank
+        && cmd.asset_id.is_some();
+    let preserve_chart = !select_catalog_chart
+        && cloned_source.as_ref().is_some_and(|draft| {
+            draft.asset_id == cmd.asset_id
+                && draft.mode == Some(cmd.mode)
+                && comparable_prompt(draft.prompt_snapshot.as_deref())
+                    == comparable_prompt(cmd.prompt_snapshot.as_deref())
+                && draft.task_type == Some(task_type)
+                && (draft.asset_id.is_some() || draft.chart_facts == chart_facts)
+        });
+    let prompt_snapshot = if preserve_chart {
+        cloned_source
+            .as_ref()
+            .and_then(|draft| draft.prompt_snapshot.clone())
+    } else {
+        cmd.prompt_snapshot.clone()
+    };
+    if !preserve_chart {
+        validate_topic_task_type(&tx, cmd.asset_id.as_deref(), task_type)?;
+    }
     let existing_open_status = ensure_open_writing_draft_scope(&tx, cmd)?;
 
     let now = chrono::Utc::now().to_rfc3339();
     let content = cmd.content_text.clone().unwrap_or_default();
     let word_count = count_words(&content);
-    let title_snapshot = title_from_prompt(cmd.prompt_snapshot.as_deref());
+    let title_snapshot = title_from_prompt(prompt_snapshot.as_deref());
 
     // A new attempt begins as a draft.  An already-active attempt stays
     // active: autosave changes its content, never its lifecycle direction.
@@ -79,13 +123,22 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
         correct_count: None,
         question_count: None,
         title_snapshot,
-        prompt_snapshot: cmd.prompt_snapshot.clone(),
+        prompt_snapshot: prompt_snapshot.clone(),
         content_text: Some(content.clone()),
         task_type: Some(task_type),
         answers: vec![],
         annotations: vec![],
     };
     upsert_attempt(&tx, &attempt)?;
+    let chart_facts = if preserve_chart {
+        cloned_source.and_then(|draft| draft.chart_facts)
+    } else {
+        if cloned_source.is_some() {
+            clear_cloned_chart_source(&tx, &cmd.attempt_id)?;
+        }
+        set_chart_snapshot(&tx, &cmd.attempt_id, chart_facts.as_deref(), None)?;
+        chart_facts
+    };
 
     tx.execute(
         "INSERT INTO writing_drafts (
@@ -100,7 +153,7 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
         params![
             cmd.attempt_id,
             content,
-            cmd.prompt_snapshot,
+            prompt_snapshot,
             word_count as i64,
             cmd.idempotency_key,
             now,
@@ -114,7 +167,8 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
         asset_id: cmd.asset_id.clone(),
         mode: Some(cmd.mode),
         content_text: content,
-        prompt_snapshot: cmd.prompt_snapshot.clone(),
+        prompt_snapshot,
+        chart_facts,
         task_type: Some(task_type),
         word_count,
         idempotency_key: Some(cmd.idempotency_key.clone()),
@@ -125,7 +179,8 @@ pub fn save_writing_draft(conn: &Connection, cmd: &SaveDraftCommand) -> DbResult
 pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingDraft>> {
     let mut stmt = conn.prepare(
         "SELECT d.attempt_id, a.asset_id, a.mode, d.content_text, d.prompt_snapshot,
-                a.task_type, d.word_count, d.idempotency_key, d.updated_at
+                a.task_type, d.word_count, d.idempotency_key, d.updated_at,
+                a.chart_facts_snapshot
          FROM writing_drafts d
          LEFT JOIN attempts a ON a.id = d.attempt_id
          WHERE d.attempt_id = ?1",
@@ -142,6 +197,7 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
                 .map(parse_attempt_mode),
             content_text: row.get(3)?,
             prompt_snapshot: row.get(4)?,
+            chart_facts: row.get(9)?,
             task_type: parse_writing_task_type(persisted_task_type),
             word_count: row.get::<_, i64>(6)? as u32,
             idempotency_key: row.get(7)?,
@@ -238,6 +294,15 @@ pub fn clone_writing_draft(
         annotations: vec![],
     };
     upsert_attempt(&tx, &attempt)?;
+    let chart_frozen = task_type == WritingTaskType::Task1;
+    if chart_frozen {
+        tx.execute(
+            "UPDATE attempts SET (chart_facts_snapshot, chart_image_snapshot) =
+               (SELECT chart_facts_snapshot, chart_image_snapshot FROM attempts WHERE id = ?1)
+             WHERE id = ?2",
+            params![cmd.source_attempt_id, attempt_id],
+        )?;
+    }
     tx.execute(
         "INSERT INTO writing_drafts (
             attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
@@ -258,7 +323,10 @@ pub fn clone_writing_draft(
         params![
             cmd.idempotency_key,
             attempt.id,
-            serde_json::json!({ "attemptId": attempt.id }).to_string(),
+            serde_json::json!({
+                "attemptId": attempt.id,
+                "chartSourceFrozen": chart_frozen
+            }).to_string(),
             now,
         ],
     )?;
@@ -270,6 +338,7 @@ pub fn clone_writing_draft(
         mode: Some(mode),
         content_text: source_draft.content_text,
         prompt_snapshot: source_draft.prompt_snapshot,
+        chart_facts: source_draft.chart_facts,
         task_type: Some(task_type),
         word_count: source_draft.word_count,
         idempotency_key: Some(cmd.idempotency_key.clone()),
@@ -401,10 +470,25 @@ fn writing_attempt_mode_name(mode: AttemptMode) -> &'static str {
     }
 }
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpectedCatalogChart {
+    pub topic_id: String,
+    pub updated_at: String,
+}
+
 /// Mark attempt submitted. Idempotent: same key returns prior attempt_id without re-mutating.
 pub fn submit_writing_attempt(
     conn: &Connection,
     cmd: &SubmitAttemptCommand,
+) -> DbResult<AttemptRecord> {
+    submit_writing_attempt_with_catalog_chart(conn, cmd, None)
+}
+
+pub fn submit_writing_attempt_with_catalog_chart(
+    conn: &Connection,
+    cmd: &SubmitAttemptCommand,
+    expected_catalog_chart: Option<&ExpectedCatalogChart>,
 ) -> DbResult<AttemptRecord> {
     if cmd.idempotency_key.trim().is_empty() {
         return Err(DbError::Validation("idempotency_key required".into()));
@@ -426,6 +510,7 @@ pub fn submit_writing_attempt(
         return Err(DbError::Validation("cannot submit empty essay".into()));
     }
 
+    snapshot_chart_source_at_revision(&tx, &draft, draft.task_type, expected_catalog_chart)?;
     let mut attempt = load_attempt_minimal(&tx, &cmd.attempt_id)?;
     attempt.status = AttemptStatus::Submitted;
     attempt.submitted_at = Some(now.clone());
@@ -448,6 +533,104 @@ pub fn submit_writing_attempt(
     tx.commit()?;
 
     Ok(attempt)
+}
+
+/// Resolve linked chart facts and image together when the draft becomes immutable.
+pub(super) fn snapshot_chart_source(
+    conn: &Connection,
+    draft: &WritingDraft,
+    task_type: Option<WritingTaskType>,
+) -> DbResult<Option<String>> {
+    snapshot_chart_source_at_revision(conn, draft, task_type, None)
+}
+
+fn snapshot_chart_source_at_revision(
+    conn: &Connection,
+    draft: &WritingDraft,
+    task_type: Option<WritingTaskType>,
+    expected: Option<&ExpectedCatalogChart>,
+) -> DbResult<Option<String>> {
+    if let Some(expected) = expected {
+        if task_type != Some(WritingTaskType::Task1)
+            || draft.mode != Some(AttemptMode::Bank)
+            || draft.asset_id.as_deref() != Some(expected.topic_id.as_str())
+        {
+            return Err(DbError::WritingTopicChanged);
+        }
+    }
+    if task_type != Some(WritingTaskType::Task1) {
+        return Ok(None);
+    }
+    if has_cloned_chart_source(conn, &draft.attempt_id)? {
+        return if expected.is_some() {
+            Err(DbError::WritingTopicChanged)
+        } else {
+            Ok(draft.chart_facts.clone())
+        };
+    }
+    let Some(asset_id) = draft.asset_id.as_deref() else {
+        return Ok(draft.chart_facts.clone());
+    };
+    let topic = conn
+        .query_row(
+            "SELECT wt.chart_facts, wt.image_path, pa.updated_at
+             FROM writing_topics wt JOIN practice_assets pa ON pa.id = wt.asset_id
+             WHERE wt.asset_id = ?1 AND wt.task_type = 'task1'",
+            [asset_id],
+            |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .optional()?;
+    if let Some(expected) = expected {
+        if !topic.as_ref().is_some_and(|(_, _, updated_at)| updated_at == &expected.updated_at) {
+            return Err(DbError::WritingTopicChanged);
+        }
+    }
+    let (facts, image, _) = topic.unwrap_or_default();
+    // Current uploads are self-contained data URLs. Opaque legacy paths
+    // cannot identify immutable content and are not displayed by the client.
+    let image = image.filter(|value| validate_inline_chart_image(value).is_ok());
+    set_chart_snapshot(conn, &draft.attempt_id, facts.as_deref(), image.as_deref())?;
+    Ok(facts)
+}
+
+fn set_chart_snapshot(
+    conn: &Connection,
+    attempt_id: &str,
+    facts: Option<&str>,
+    image: Option<&str>,
+) -> DbResult<()> {
+    conn.execute(
+        "UPDATE attempts SET chart_facts_snapshot = ?1, chart_image_snapshot = ?2 WHERE id = ?3",
+        params![facts, image, attempt_id],
+    )?;
+    Ok(())
+}
+
+fn has_cloned_chart_source(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM attempt_idempotency
+         WHERE scope = 'writing.clone' AND attempt_id = ?1
+           AND json_extract(response_json, '$.chartSourceFrozen') = 1)",
+        [attempt_id],
+        |row| row.get(0),
+    )
+    .map_err(Into::into)
+}
+
+fn clear_cloned_chart_source(conn: &Connection, attempt_id: &str) -> DbResult<()> {
+    conn.execute(
+        "UPDATE attempt_idempotency
+         SET response_json = json_remove(response_json, '$.chartSourceFrozen')
+         WHERE scope = 'writing.clone' AND attempt_id = ?1",
+        [attempt_id],
+    )?;
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -539,6 +722,28 @@ fn load_attempt_minimal(conn: &Connection, id: &str) -> DbResult<AttemptRecord> 
 
 fn count_words(text: &str) -> u32 {
     text.split_whitespace().filter(|w| !w.is_empty()).count() as u32
+}
+
+/// Autosave wraps the question in editor metadata; submitted drafts may have
+/// the same question as plain text. Only unwrap the recognized editor shape.
+fn comparable_prompt(prompt: Option<&str>) -> Option<Cow<'_, str>> {
+    #[derive(serde::Deserialize)]
+    struct EditorPrompt {
+        task_type: String,
+        topic_mode: String,
+        topic_text: String,
+    }
+
+    let prompt = prompt?.trim();
+    let metadata = serde_json::from_str::<EditorPrompt>(prompt)
+        .ok()
+        .filter(|metadata| {
+            matches!(metadata.task_type.as_str(), "task1" | "task2")
+                && matches!(metadata.topic_mode.as_str(), "bank" | "free")
+        });
+    Some(metadata.map_or(Cow::Borrowed(prompt), |value| {
+        Cow::Owned(value.topic_text.trim().to_owned())
+    }))
 }
 
 /// History list title from the first non-empty prompt line (truncated).

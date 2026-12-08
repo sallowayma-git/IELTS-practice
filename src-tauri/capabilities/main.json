@@ -241,6 +241,7 @@
     "allow-weekly-report-list",
     "allow-writing-cancel-evaluation",
     "allow-writing-clone-draft",
+    "allow-writing-generate-lexical",
     "allow-writing-get-draft",
     "allow-writing-get-evaluation",
     "allow-writing-list-evaluation-events",

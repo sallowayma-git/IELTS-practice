@@ -2,7 +2,7 @@ use ielts_db::{
     list_writing_topics, migrate, open_connection, seed_builtin_writing_catalog,
     upsert_writing_topic, DbOpenOptions,
 };
-use ielts_domain::domain::WritingTaskType;
+use ielts_domain::domain::{Activity, WritingTaskType};
 use ielts_domain::dto::{ListWritingTopicsQuery, UpsertWritingTopicCommand};
 use rusqlite::Connection;
 use serde_json::json;
@@ -45,6 +45,7 @@ fn command(id: &str) -> UpsertWritingTopicCommand {
         difficulty: 3,
         title_json: "Discuss whether schools should teach practical skills.".into(),
         image_path: None,
+        chart_facts: None,
         is_official: Some(false),
     }
 }
@@ -225,3 +226,5 @@ fn user_topics_are_gated_and_official_topics_are_not() {
     assert!(ielts_db::delete_writing_topic(conn, "user-topic").unwrap());
     assert_eq!(count("user-topic"), 0);
 }
+
+include!("../../../developer/tests/rust/writing_task1_chart_topics.rs");
