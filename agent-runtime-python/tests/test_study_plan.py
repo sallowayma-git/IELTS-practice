@@ -171,6 +171,8 @@ class FakeHostBridge:
 
 class LearnerDimensionBehaviorTests(unittest.TestCase):
     def _plan(self, **inputs) -> StudyPlanProposal:
+        # Supply the measured context so these cases isolate deterministic ordering and cadence.
+        inputs.setdefault("uncertainty", {"reading.tfng": 0.0})
         bridge = FakeHostBridge()
         result = StudyPlannerOrchestrator(bridge).plan(
             PlannerRunInput(_planner_input(**inputs), _capabilities())
