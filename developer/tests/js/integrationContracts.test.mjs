@@ -58,7 +58,7 @@ assert.deepEqual(handlers.vocab_review(scopedGrade), readingGrade)
 assert.throws(() => handlers.vocab_review({ ...scopedGrade, listId: 'custom' }),
   error => error.envelope?.code === 'vocab.review_conflict')
 assert.equal(handlers.list_settings({ namespace: 'vocab-review-receipts' }).length, 1)
-assert.equal(handlers.vocab_list()[0].review, globalGrade.review)
+assert.deepEqual(handlers.vocab_list({}).find(row => row.id === vocabWord.id).review, globalGrade.review)
 handlers.vocab_restore_progress({ progress: {
   type: 'progress', version: '0.6.2-fix', listId: 'custom', config: {},
   words: [{ word: 'orchard', meaning: 'fruit garden', correctCount: 5, box: 4,
@@ -98,7 +98,7 @@ assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: nu
 assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 0)
 assert.deepEqual(namedMembers(), [[], []])
 assert.deepEqual(handlers.vocab_list_reviews().map(row => row.listId), ['reading-highlights'])
-assert.ok(handlers.vocab_list().find(item => item.id === namedWord.id).tags.includes('reading'))
+assert.ok(handlers.vocab_list({}).find(item => item.id === namedWord.id).tags.includes('reading'))
 
 const month = practiceMonth(new Date(2024, 1, 15))
 const daily = dailyPracticeCounts([
