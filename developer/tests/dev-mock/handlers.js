@@ -1555,6 +1555,7 @@ export function createHandlers(state, host) {
       }
       if (itemId == null) scopedReviews.delete(listId)
       else if (ids.has(itemId)) scopedReviews.get(listId)?.delete(itemId)
+      if (named) return bare(ids.size)
       const metadataKeys = new Set([...ids].map(id => JSON.stringify([listId, id])))
       state.settings = state.settings.filter(row => row.namespace !== 'vocabulary-progress-metadata' || !metadataKeys.has(row.key))
       for (const row of state.settings) {

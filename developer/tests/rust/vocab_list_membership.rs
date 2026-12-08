@@ -140,8 +140,11 @@ fn clearing_a_named_list_removes_only_its_reviews_and_members() {
         &serde_json::json!([{"id":"list:test","title":"Test","members":["shared"]}])).unwrap();
     review(&conn, Some("list:test"));
     let separate = review(&conn, Some("other"));
+    let definitions = json!({"shared": {"definition": "我的释义"}});
+    upsert_setting(&conn, "vocabulary-list-content", "list:test", &definitions).unwrap();
     assert_eq!(remove_items(&conn, "list:test", None).unwrap(), 1);
     assert_eq!(get_setting(&conn, PREFERENCES, CUSTOM_LISTS).unwrap().unwrap().value[0]["members"], serde_json::json!([]));
     assert!(read_review(&conn, "shared", "list:test").unwrap().is_none());
     assert_eq!(read_review(&conn, "shared", "other").unwrap(), Some(separate));
+    assert_eq!(get_setting(&conn, "vocabulary-list-content", "list:test").unwrap().unwrap().value, definitions);
 }

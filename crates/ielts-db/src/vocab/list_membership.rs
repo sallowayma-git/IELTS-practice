@@ -86,13 +86,6 @@ fn remove_custom_items(conn: &Connection, list_id: &str, item_id: Option<&str>) 
     }
     if !removed.is_empty() {
         upsert_setting(&tx, PREFERENCES, CUSTOM_LISTS, &lists)?;
-        let ids = removed.iter().map(String::as_str).collect();
-        clear_list_content(&tx, list_id, &ids)?;
-        clear_list_notes(&tx, list_id, &ids)?;
-        for id in &ids {
-            let key = serde_json::json!([list_id, id]).to_string();
-            delete_setting(&tx, "vocabulary-progress-metadata", &key)?;
-        }
     }
     tx.commit()?;
     Ok(removed.len())
