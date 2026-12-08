@@ -1,6 +1,6 @@
 # ADR: M3-00A Python Cognitive Runtime Bootstrap
 
-- 状态：Implemented / feature-gated（`memory-core-v1`）
+- 状态：Implemented
 - 日期：2026-08-14
 - 范围：[v1.3 历史基线](https://github.com/sallowayma-git/IELTS-practice/blob/76aa89ec5eee00e778716efdb9b7c1e6f49b113a/developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.3_Post_M2_Python_First_RAG.md) 的 M3-00A
 
@@ -31,4 +31,4 @@ sidecar 采用懒启动：`setup()`（`lib.rs:199-248`）只 `.manage()` Runtime
 
 ## Rollback and metrics
 
-该 slice 已接入 shipping bundle，但 Rust-only 回退仍在：sidecar 缺失或 hash 不匹配时 `memory_generate_candidates` 返回 `memory.runtime_unavailable`（retryable），不写任何 canonical 数据。回滚方式为删除 sidecar 源/产物并关闭 `memory-core-v1` feature；不产生 SQLite migration 或用户数据变更。`RuntimeMetrics`（starts/crashes/unavailable/forced_shutdowns）与 `RuntimeStatus` 已由 `cognitive_runtime_status`/`cognitive_runtime_health` 命令暴露。
+该 slice 已接入 shipping bundle，但 Rust-only 回退仍在：sidecar 缺失或 hash 不匹配时 `memory_generate_candidates` 返回 `memory.runtime_unavailable`（retryable），不写任何 canonical 数据。sidecar 回退不产生 SQLite migration 或用户数据变更。`RuntimeMetrics`（starts/crashes/unavailable/forced_shutdowns）与 `RuntimeStatus` 已由 `cognitive_runtime_status`/`cognitive_runtime_health` 命令暴露。

@@ -1,22 +1,16 @@
-#[cfg(all(feature = "developer-tools", feature = "learner-model-v1"))]
+#[cfg(feature = "developer-tools")]
 use ielts_application::LearnerModelAdminService;
-#[cfg(feature = "learner-model-v1")]
 use ielts_application::LearnerModelService;
-#[cfg(feature = "learner-model-v1")]
 use ielts_domain::{
     CommandResponse, ErrorEnvelope, LearnerStateQuery, LearnerStateSnapshot, SkillReviewNeedsQuery,
     SkillReviewNeedsSnapshot,
 };
-#[cfg(feature = "learner-model-v1")]
 use tauri::State;
 
-#[cfg(feature = "learner-model-v1")]
 use crate::app::application_store::ApplicationStore;
-#[cfg(feature = "learner-model-v1")]
 use crate::app::state::AppDb;
 
 #[tauri::command]
-#[cfg(feature = "learner-model-v1")]
 pub fn learner_model_get_state(
     db: State<'_, AppDb>,
     query: LearnerStateQuery,
@@ -26,7 +20,6 @@ pub fn learner_model_get_state(
 }
 
 #[tauri::command]
-#[cfg(feature = "learner-model-v1")]
 pub fn learner_model_get_review_needs(
     db: State<'_, AppDb>,
     query: SkillReviewNeedsQuery,
@@ -36,7 +29,7 @@ pub fn learner_model_get_review_needs(
 }
 
 #[tauri::command]
-#[cfg(all(feature = "developer-tools", feature = "learner-model-v1"))]
+#[cfg(feature = "developer-tools")]
 pub fn learner_model_rebuild(
     db: State<'_, AppDb>,
 ) -> CommandResponse<ielts_domain::LearnerRebuildReport> {
@@ -45,7 +38,7 @@ pub fn learner_model_rebuild(
 }
 
 #[tauri::command]
-#[cfg(all(feature = "developer-tools", feature = "learner-model-v1"))]
+#[cfg(feature = "developer-tools")]
 pub fn learner_model_verify(
     db: State<'_, AppDb>,
 ) -> CommandResponse<ielts_domain::LearnerVerifyReport> {
@@ -53,7 +46,6 @@ pub fn learner_model_verify(
     respond_application(LearnerModelAdminService::new(&store).verify())
 }
 
-#[cfg(feature = "learner-model-v1")]
 fn respond_application<T>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> CommandResponse<T> {

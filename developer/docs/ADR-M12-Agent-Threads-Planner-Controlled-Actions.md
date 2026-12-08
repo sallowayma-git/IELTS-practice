@@ -42,7 +42,7 @@ Python planner 产 proposal 提交 `study_plan.create`；Rust 持久化 + 分配
 - checkpoint/cancellation 的 child retry run 是 contract 就绪，未在 AgentService::run 核心 loop 完整 wire-up（不破坏现有 run loop）。
 
 ## Capabilities（供 Python 对齐）
-- `thread.create`/`thread.append_message`/`thread.list`/`thread.save_checkpoint` v1 + `approval.list`/`approval.decide` v1 + `study_plan.create`/`study_plan.list_items`/`study_plan.mark_done` v1（均 daily-dream-v1 feature）。
+- `thread.create`/`thread.append_message`/`thread.list`/`thread.save_checkpoint` v1 + `approval.list`/`approval.decide` v1 + `study_plan.create`/`study_plan.list_items`/`study_plan.mark_done` v1。
 
 ## 产品默认工作区决策（2026-10-01，覆盖历史目录选择流程）
 

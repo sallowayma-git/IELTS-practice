@@ -47,8 +47,8 @@ Dream proposals（REINFORCE/REFINE/IMPROVE/REGRESS/CONTRADICT/NOOP，固定 6 �
 - `journal_get_daily` 返回当天最新版本，历史版本保留在 SQLite。
 - preference promotion 仍需人工/M10 自动化（M6 遗留）。
 
-## Feature gate
-`daily-dream-v1 = ["context-compiler-v1"]`（M7 依赖 M3 memory + M4 learner + M5 context + M6 coach feedback）。加入 src-tauri default feature set。
+## 构建与依赖
+Daily Journal 与上下文编译均直接编入桌面端。M7 依赖 M3 memory、M4 learner、M5 context 和 M6 coach feedback。
 
 ## Capabilities（供 Python 对齐）
 - `journal.build_daily` v1 — 入参 `{query: DailyJournalQuery{userId, journalDate}}`，出参 `JournalFacts`。

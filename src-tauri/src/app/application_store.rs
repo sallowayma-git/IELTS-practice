@@ -593,7 +593,6 @@ impl LearnerModelAdminStore for ApplicationStore<'_> {
     }
 }
 
-#[cfg(feature = "daily-dream-v1")]
 impl JournalStore for ApplicationStore<'_> {
     fn ensure_journal(
         &self,
@@ -605,7 +604,6 @@ impl JournalStore for ApplicationStore<'_> {
     }
 }
 
-#[cfg(feature = "daily-dream-v1")]
 impl DreamStore for ApplicationStore<'_> {
     fn insert_dream_run(
         &self,
@@ -652,7 +650,6 @@ impl DreamStore for ApplicationStore<'_> {
     }
 }
 
-#[cfg(feature = "daily-dream-v1")]
 impl ConsolidationStore for ApplicationStore<'_> {
     fn archive_stale(
         &self,
@@ -745,12 +742,10 @@ fn learner_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("learning.learner_model_failed", error.to_string(), false)
 }
 
-#[cfg(feature = "daily-dream-v1")]
 fn journal_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("journal.build_failed", error.to_string(), false)
 }
 
-#[cfg(feature = "daily-dream-v1")]
 fn dream_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("dream.run_failed", error.to_string(), false)
 }

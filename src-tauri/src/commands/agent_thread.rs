@@ -1,28 +1,22 @@
 //! M12 General Agent Thread / Planner / Approval Tauri commands.
 //!
-//! Feature-gated on `agent-threads-v1`. These commands wrap the
+//! These commands wrap the
 //! `AgentThreadService` use cases for the IPC boundary. Rust is the
 //! controlled-action authority; the LLM may only request approval-gated
 //! actions, never execute them directly. Forbidden action kinds are rejected
 //! by the reverse-RPC dispatcher before reaching this layer.
 
-#[cfg(feature = "agent-threads-v1")]
 use ielts_application::AgentThreadService;
-#[cfg(feature = "agent-threads-v1")]
 use ielts_domain::{
     CommandResponse, CreateThreadCommand, DecideApprovalCommand, ErrorEnvelope, MarkPlanItemDoneCommand,
 };
-#[cfg(feature = "agent-threads-v1")]
 use tauri::State;
 
-#[cfg(feature = "agent-threads-v1")]
 use crate::app::application_store::ApplicationStore;
-#[cfg(feature = "agent-threads-v1")]
 use crate::app::state::AppDb;
 
 /// M12-01: create a thread.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn agent_thread_create(
     db: State<'_, AppDb>,
     command: CreateThreadCommand,
@@ -33,7 +27,6 @@ pub fn agent_thread_create(
 
 /// M12-01: append a message to a thread.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn agent_thread_append_message(
     db: State<'_, AppDb>,
     command: ielts_domain::AppendMessageCommand,
@@ -44,7 +37,6 @@ pub fn agent_thread_append_message(
 
 /// M12-01: list threads for a user.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn agent_thread_list(
     db: State<'_, AppDb>,
     user_id: String,
@@ -56,7 +48,6 @@ pub fn agent_thread_list(
 
 /// M12-01: list messages for a thread.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn agent_thread_list_messages(
     db: State<'_, AppDb>,
     thread_id: String,
@@ -68,7 +59,6 @@ pub fn agent_thread_list_messages(
 
 /// M12-01: archive a thread.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn agent_thread_archive(
     db: State<'_, AppDb>,
     thread_id: String,
@@ -79,7 +69,6 @@ pub fn agent_thread_archive(
 
 /// M12-06: list pending approvals.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn agent_approval_list(
     db: State<'_, AppDb>,
     limit: Option<u32>,
@@ -90,7 +79,6 @@ pub fn agent_approval_list(
 
 /// M12-06: decide a pending approval (approve or reject).
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn agent_approval_decide(
     db: State<'_, AppDb>,
     command: DecideApprovalCommand,
@@ -101,7 +89,6 @@ pub fn agent_approval_decide(
 
 /// M12-04: list study plan items for a plan.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn study_plan_list_items(
     db: State<'_, AppDb>,
     plan_id: String,
@@ -113,7 +100,6 @@ pub fn study_plan_list_items(
 /// M12-04: latest plan + items for the console plan panel. Plan IDs are not
 /// thread IDs — the UI reads the snapshot instead of guessing ids.
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn study_plan_get_latest(
     db: State<'_, AppDb>,
     user_id: String,
@@ -124,7 +110,6 @@ pub fn study_plan_get_latest(
 
 /// M12-04: mark a plan item done (or not done).
 #[tauri::command]
-#[cfg(feature = "agent-threads-v1")]
 pub fn study_plan_mark_done(
     db: State<'_, AppDb>,
     command: MarkPlanItemDoneCommand,
@@ -133,7 +118,6 @@ pub fn study_plan_mark_done(
     respond(AgentThreadService::new(&store).mark_plan_item_done(&command))
 }
 
-#[cfg(feature = "agent-threads-v1")]
 fn respond<T>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> CommandResponse<T> {

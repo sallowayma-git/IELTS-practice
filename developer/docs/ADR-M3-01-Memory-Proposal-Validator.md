@@ -26,7 +26,7 @@ M3-01 原稿把 persistence/promotion/migration 列为“非目标”，现已�
 
 - `0014_memory_profile_core`（已并入 `0001_baseline.sql`） 已创建（`memory_items`、`memory_candidate_batches`、`memory_candidates`、`memory_evidence`、`memory_mutations`、`explicit_user_preferences`），注册于 `0013_learning_observation_projection`（已并入 `0001_baseline.sql`） 之后；
 - `persist_memory_candidate_batch` 落候选并支持 `request_id` + `payload_hash` 幂等重放；`promote_memory_candidate` 用 CAS + `MAX_ACTIVE_MEMORY_PER_SCOPE` 容量上限；`memory_mutations` 全量审计；`forget_memory` 写 redacted tombstone；`memory_context_preview` 按 priority 组装 explicit/active/candidate context；
-- feature flag：`memory-core-v1` Cargo feature + `features/memory_auto_candidates_v1` 设置（默认 `proposal_only`）；Tauri commands 已接通（`memory_generate_candidates` 及 cognitive_runtime 生命周期命令、`memory_promote_candidate`、`memory_put_explicit_preference`、`memory_context_preview`、`memory_forget`）；
+- `features/memory_auto_candidates_v1` 设置（默认 `proposal_only`）；Tauri commands 已接通（`memory_generate_candidates` 及 cognitive_runtime 生命周期命令、`memory_promote_candidate`、`memory_put_explicit_preference`、`memory_context_preview`、`memory_forget`）；
 - Python candidate extractor 通过 reverse RPC（`tool.invoke` + `model.invoke`）接入；Python 仍无 sqlite/keyring/DB 路径。
 
 ## 取舍与非目标（现状）

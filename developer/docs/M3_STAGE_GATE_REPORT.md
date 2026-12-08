@@ -11,7 +11,7 @@ M3 vertical slice 阶段契约验证完成（历史 gate），覆盖 M3-00A 到 
 - M3-01 proposal validator 合同不变（7 namespace、9 action、activity scope、source class 规则、5 种 disposition）；
 - `0014_memory_profile_core`（已并入 `0001_baseline.sql`） 落地（`memory_items`/`memory_candidate_batches`/`memory_candidates`/`memory_evidence`/`memory_mutations`/`explicit_user_preferences`）；
 - persistence（`persist_memory_candidate_batch`，含幂等重放）、promotion（`promote_memory_candidate`，CAS + 容量上限）、audit（`memory_mutations`）、forget（redacted tombstone + 语义标签擦除）、context preview、explicit preference 全部落地；
-- Tauri commands 已接通且 feature-gated（`memory-core-v1`）：`memory_generate_candidates`、`cognitive_runtime_status/health/cancel/restart`、`memory_promote_candidate`、`memory_put_explicit_preference`、`memory_context_preview`、`memory_forget`；
+- Tauri commands 已接通：`memory_generate_candidates`、`cognitive_runtime_status/health/cancel/restart`、`memory_promote_candidate`、`memory_put_explicit_preference`、`memory_context_preview`、`memory_forget`；
 - Python 只通过 reverse RPC 调 model/tool，无 sqlite/keyring/DB 路径（静态门禁强制）。
 
 ## M3 直接验证（本次会话实测）

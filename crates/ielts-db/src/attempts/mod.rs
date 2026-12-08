@@ -32,8 +32,8 @@ pub fn persist_completed_attempt(
         params![fingerprint, attempt.id],
     )?;
     match attempt.activity {
-        Activity::Reading => crate::project_reading_attempt_events_if_enabled(conn, attempt)?,
-        Activity::Listening => crate::project_listening_attempt_events_if_enabled(conn, attempt)?,
+        Activity::Reading => crate::project_reading_attempt_events(conn, attempt)?,
+        Activity::Listening => crate::project_listening_attempt_events(conn, attempt)?,
         _ => unreachable!(),
     };
     Ok(())

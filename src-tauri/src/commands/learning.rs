@@ -1,6 +1,5 @@
-#[cfg(feature = "learning-observation-v1")]
 use ielts_application::CognitiveReadService;
-#[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+#[cfg(feature = "developer-tools")]
 use ielts_application::LearningObservationService;
 use ielts_domain::{
     AttemptComparison, CommandResponse, CompareAttemptsQuery, ErrorEnvelope,
@@ -8,7 +7,6 @@ use ielts_domain::{
 };
 use tauri::State;
 
-#[cfg(feature = "learning-observation-v1")]
 use crate::app::application_store::ApplicationStore;
 use crate::app::state::AppDb;
 
@@ -21,7 +19,6 @@ pub fn learning_compare_attempts(
 }
 
 #[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
 pub fn learning_observations_get_by_ids(
     db: State<'_, AppDb>,
     ids: Vec<String>,
@@ -31,7 +28,6 @@ pub fn learning_observations_get_by_ids(
 }
 
 #[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
 pub fn learning_events_get_evidence_by_ids(
     db: State<'_, AppDb>,
     ids: Vec<String>,
@@ -58,7 +54,7 @@ pub fn learning_events_verify(
 }
 
 #[tauri::command]
-#[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+#[cfg(feature = "developer-tools")]
 pub fn learning_observations_rebuild(
     db: State<'_, AppDb>,
 ) -> CommandResponse<ielts_db::LearningObservationsRebuildReport> {
@@ -67,7 +63,7 @@ pub fn learning_observations_rebuild(
 }
 
 #[tauri::command]
-#[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+#[cfg(feature = "developer-tools")]
 pub fn learning_observations_verify(
     db: State<'_, AppDb>,
 ) -> CommandResponse<ielts_db::LearningObservationsVerifyReport> {
@@ -86,7 +82,6 @@ fn respond<T>(result: ielts_db::DbResult<T>) -> CommandResponse<T> {
     }
 }
 
-#[cfg(feature = "learning-observation-v1")]
 fn respond_application<T>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> CommandResponse<T> {

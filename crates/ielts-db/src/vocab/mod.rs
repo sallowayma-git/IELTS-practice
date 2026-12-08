@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::learning_events::{append_learning_event_if_enabled, event_key, NewLearningEvent};
+use crate::learning_events::{append_learning_event, event_key, NewLearningEvent};
 use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
 
@@ -570,7 +570,7 @@ fn apply_vocab_review(
         schema_version: LearningEventType::SCHEMA_VERSION,
         sensitivity: "normal".into(),
     };
-    append_learning_event_if_enabled(&tx, event)?;
+    append_learning_event(&tx, event)?;
     if let Some((request_id, signature)) = request_id.zip(signature) {
         list_review::save_receipt(&tx, request_id, &cmd.item_id, &signature, item.review.as_ref())?;
     }
@@ -735,7 +735,7 @@ mod tests {
                 },
             )
             .unwrap().len(),
-            usize::from(crate::learning_events::learning_event_generation_enabled())
+            1
         );
     }
 
@@ -871,10 +871,7 @@ mod tests {
                 },
             )
             .unwrap();
-            assert_eq!(
-                events.len(),
-                usize::from(crate::learning_events::learning_event_generation_enabled())
-            );
+            assert_eq!(events.len(), 1);
             if let Some(event) = events.first() {
                 assert_eq!(
                     event.event_type,
@@ -949,7 +946,6 @@ mod tests {
         assert_eq!(load_review(&conn, "abandon").unwrap().correct_count, 2);
     }
     #[test]
-    #[cfg(feature = "learning-event-ledger-v1")]
     fn exact_review_replay_is_noop_and_different_grade_conflicts() {
         let conn = db();
         add_word(&conn, "abandon");
@@ -985,7 +981,6 @@ mod tests {
         );
     }
     #[test]
-    #[cfg(feature = "learning-event-ledger-v1")]
     fn event_failure_rolls_back_state_and_word_metadata() {
         let conn = db();
         let before = add_word(&conn, "abandon");

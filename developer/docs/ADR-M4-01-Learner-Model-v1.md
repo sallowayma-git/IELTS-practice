@@ -46,7 +46,7 @@ Scheduler 按任务书的 weakness、uncertainty、overdue、recency gap 权重�
 ## 适配层与回滚
 
 - application 层将生产 bounded read port 与 developer-only rebuild/verify port 分离。
-- Tauri commands 受 `learner-model-v1` Cargo feature 约束；Vue 的 `VITE_FEATURE_LEARNER_MODEL_V1` 默认 `false`，关闭时不注册 learner route/nav。
+- Tauri 生产读取命令直接编译，rebuild/verify 由 `developer-tools` 控制。Vue 的 `VITE_FEATURE_LEARNER_MODEL_V1` 默认 `false`，关闭时不注册 learner route/nav。
 - rollback 方式是关闭前端 flag、停止调用 learner commands，或回退 migration 前的应用版本；M4 rows 可由 full rebuild 删除/重建，M2 ledger/observation 不受影响。
 - 未增加 filesystem、shell 或 process capability；M4 不引入 Python DB 路径。
 

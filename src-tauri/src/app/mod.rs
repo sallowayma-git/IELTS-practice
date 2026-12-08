@@ -5,7 +5,6 @@ pub(crate) mod clock;
 pub mod logging;
 pub(crate) mod run_audit;
 pub(crate) mod startup;
-#[cfg(feature = "daily-dream-v1")]
 pub(crate) mod daily_worker;
 pub mod fatal;
 pub mod state;
@@ -19,7 +18,6 @@ pub(crate) fn request_daily_rescan() {
     DAILY_RESCAN.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-#[cfg(feature = "daily-dream-v1")]
 fn take_daily_rescan() -> bool {
     DAILY_RESCAN.swap(false, std::sync::atomic::Ordering::Relaxed)
 }

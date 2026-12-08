@@ -69,8 +69,6 @@ def main() -> int:
     ):
         if command not in tauri:
             failures.append(f"Tauri learner command is missing {command}")
-    if 'feature = "learner-model-v1"' not in tauri:
-        failures.append("Tauri learner commands are not feature gated")
     if "learnerModelV1" not in flags or "VITE_FEATURE_LEARNER_MODEL_V1" not in flags:
         failures.append("frontend learner-model feature flag is missing")
     if "VITE_FEATURE_LEARNER_MODEL_V1,\n    false" not in flags:

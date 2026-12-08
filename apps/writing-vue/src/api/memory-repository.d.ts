@@ -5,7 +5,7 @@
  * JSON-serializable values; responses come back through the Rust
  * CommandResponse envelope and are unwrapped by tauri-bridge. Memory types
  * mirror crates/ielts-domain serde shapes (camelCase) but are declared inline
- * because the memory-core-v1 types are not part of generated/domain.ts.
+ * because the memory types are not part of generated/domain.ts.
  */
 
 export type MemoryFeedbackKind =

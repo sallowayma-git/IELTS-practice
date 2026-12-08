@@ -1,12 +1,9 @@
-//! M7 Daily Journal + M8 Weekly Dream/Consolidation Tauri commands
-//! (feature-gated `daily-dream-v1`).
+//! M7 Daily Journal + M8 Weekly Dream/Consolidation Tauri commands.
 //!
 //! The daily journal is a deterministic summary of facts: Rust builds and
 //! versions it, no model and no dream are involved. The only dream is the weekly
 //! weekly pass, which runs in the Python sidecar; Rust is the durable authority
 //! that persists its run, stores its digest prose, and gates its memory mutations.
-
-#![cfg(feature = "daily-dream-v1")]
 
 use ielts_application::{
     ApplicationError, ConsolidationService, DreamService, JournalService, MemoryService,

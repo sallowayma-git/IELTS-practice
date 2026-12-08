@@ -17,7 +17,7 @@ use ielts_domain::dto::{
 use ielts_domain::ErrorEnvelope;
 
 use crate::attempts::writing_task_type_str;
-use crate::learning_events::{append_learning_event_if_enabled, NewLearningEvent};
+use crate::learning_events::{append_learning_event, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 use crate::writing::draft::get_writing_draft;
 use crate::writing::eval_resolve::{
@@ -711,7 +711,7 @@ fn finalize_completed(
         .map(serde_json::to_value)
         .transpose()
         .map_err(|error| DbError::Message(error.to_string()))?;
-    append_learning_event_if_enabled(
+    append_learning_event(
         conn,
         NewLearningEvent::writing_evaluation_completed(
             evaluation_id,
@@ -781,7 +781,7 @@ fn finalize_failed(
         .map(serde_json::to_value)
         .transpose()
         .map_err(|error| DbError::Message(error.to_string()))?;
-    append_learning_event_if_enabled(
+    append_learning_event(
         conn,
         NewLearningEvent::writing_evaluation_completed(
             evaluation_id,

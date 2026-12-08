@@ -38,7 +38,6 @@ const COGNITIVE_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// The weekly run makes up to `MODEL_MAX_ATTEMPTS` (3) model calls with backoff;
 /// each may take as long as the provider timeout (5..=300 s, default 60 s). The
 /// sidecar bounds itself by `WEEKLY_RUN_DEADLINE_MS` (400 s), slightly below this.
-#[cfg(feature = "daily-dream-v1")]
 const WEEKLY_REQUEST_TIMEOUT: Duration = Duration::from_secs(420);
 const START_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
@@ -87,21 +86,14 @@ const REQUIRED_RUNTIME_CAPABILITIES: &[(&str, &str)] = &[
 const PROVIDED_HOST_CAPABILITIES: &[(&str, &str)] = &[
     ("model.invoke", "1"),
     ("tool.invoke", "1"),
-    #[cfg(feature = "context-compiler-v1")]
     ("learning.learner_skill_state", "1"),
-    #[cfg(feature = "context-compiler-v1")]
     ("memory.search_active", "1"),
-    #[cfg(feature = "context-compiler-v1")]
     ("learning.evidence_by_ids", "1"),
-    #[cfg(feature = "daily-dream-v1")]
     ("dream.run_weekly", "1"),
-    #[cfg(feature = "daily-dream-v1")]
     ("learning.weekly_pack", "1"),
-    #[cfg(feature = "agent-threads-v1")]
     ("study_plan.create", "1"),
 ];
 /// Saturday or Sunday, in `now`'s own zone.
-#[cfg(feature = "daily-dream-v1")]
 pub(crate) fn is_weekend<Tz: chrono::TimeZone>(now: &chrono::DateTime<Tz>) -> bool {
     use chrono::{Datelike, Weekday};
     matches!(now.weekday(), Weekday::Sat | Weekday::Sun)
@@ -117,7 +109,6 @@ pub(crate) fn is_weekend<Tz: chrono::TimeZone>(now: &chrono::DateTime<Tz>) -> bo
 /// latest weekend at or before `now` (`weekend_key`): Saturday and Sunday share
 /// it, and so does every weekday after, so a retry on Monday belongs to the
 /// weekend it is retrying.
-#[cfg(feature = "daily-dream-v1")]
 pub(crate) fn plan_weekly_window<Tz: chrono::TimeZone>(
     now: &chrono::DateTime<Tz>,
     last_completed_end: Option<chrono::DateTime<chrono::Utc>>,
@@ -131,7 +122,6 @@ pub(crate) fn plan_weekly_window<Tz: chrono::TimeZone>(
 
 /// ISO week (`YYYY-Www`) of the latest Saturday or Sunday at or before `now`, in
 /// `now`'s own zone.
-#[cfg(feature = "daily-dream-v1")]
 pub(crate) fn weekend_key<Tz: chrono::TimeZone>(now: &chrono::DateTime<Tz>) -> String {
     use chrono::{Datelike, Duration, Weekday};
     // Monday..Friday step back to the Sunday before; Saturday and Sunday stay.
@@ -145,7 +135,6 @@ pub(crate) fn weekend_key<Tz: chrono::TimeZone>(now: &chrono::DateTime<Tz>) -> S
 
 /// ISO week of the first weekend at or after `now`: the weekend whose run will
 /// close what is practised now. Saturday and Sunday are their own weekend.
-#[cfg(feature = "daily-dream-v1")]
 pub(crate) fn upcoming_weekend_key<Tz: chrono::TimeZone>(now: &chrono::DateTime<Tz>) -> String {
     use chrono::{Datelike, Duration, Weekday};
     let ahead = match now.weekday() {
@@ -157,7 +146,6 @@ pub(crate) fn upcoming_weekend_key<Tz: chrono::TimeZone>(now: &chrono::DateTime<
 
 /// Start of `now`'s calendar day in `now`'s zone, as a UTC instant: the retry
 /// bound is one weekly attempt per local day.
-#[cfg(feature = "daily-dream-v1")]
 pub(crate) fn local_day_start_utc<Tz: chrono::TimeZone>(now: &chrono::DateTime<Tz>) -> chrono::DateTime<chrono::Utc> {
     use chrono::{Duration, NaiveTime, Utc};
     now.timezone()
@@ -170,7 +158,6 @@ pub(crate) fn local_day_start_utc<Tz: chrono::TimeZone>(now: &chrono::DateTime<T
 /// builds it. Read-only: both the pack and the validate-only preflight must see
 /// the same blocks and facts the submission will be validated against, so the
 /// construction lives here once.
-#[cfg(feature = "daily-dream-v1")]
 fn weekly_window_report(
     conn: &rusqlite::Connection,
     window: &ielts_db::WeeklyWindow,
@@ -188,7 +175,6 @@ fn weekly_window_report(
 
 /// The weekly pack of one window, as the sidecar receives it: the learner's real
 /// practice records, bounded (see `ielts_db::weekly_pack`).
-#[cfg(feature = "daily-dream-v1")]
 pub(crate) fn weekly_pack_value(
     db: &AppDb,
     window: &ielts_db::WeeklyWindow,
@@ -221,7 +207,6 @@ pub(crate) fn weekly_pack_value(
 /// This is read-only by construction — it opens no journal, creates no run and
 /// persists no report — and it never returns prose, only the validator's
 /// metrics so the sidecar can repair once before submitting.
-#[cfg(feature = "daily-dream-v1")]
 fn weekly_validate_only(
     db: &AppDb,
     window: &ielts_db::WeeklyWindow,
@@ -249,7 +234,6 @@ static REQUEST_SEQUENCE: AtomicU64 = AtomicU64::new(1);
 /// Serialize an `ApplicationError`-bearing service result into a JSON value
 /// with a `String` error channel, so the reverse-RPC dispatcher can map it to
 /// a single `RuntimeHostError::InvalidResponse`.
-#[cfg(any(feature = "context-compiler-v1", feature = "agent-threads-v1"))]
 fn serialize_result<T: serde::Serialize>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> Result<Value, String> {
@@ -638,7 +622,6 @@ fn validate_local_rpc_user(value: &Value) -> Result<(), RuntimeHostError> {
     Ok(())
 }
 
-#[cfg(feature = "context-compiler-v1")]
 fn local_learning_evidence(
     conn: &rusqlite::Connection,
     ids: &[String],
@@ -678,9 +661,7 @@ struct ActiveRun {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RunKind {
     MemoryCandidate,
-    #[cfg(feature = "daily-dream-v1")]
     WeeklyDream,
-    #[cfg(feature = "agent-threads-v1")]
     StudyPlanner,
 }
 
@@ -689,9 +670,7 @@ impl RunKind {
     fn cache_purpose(self) -> &'static str {
         match self {
             Self::MemoryCandidate => "memory-candidate",
-            #[cfg(feature = "daily-dream-v1")]
             Self::WeeklyDream => "dream-weekly",
-            #[cfg(feature = "agent-threads-v1")]
             Self::StudyPlanner => "study-planner",
         }
     }
@@ -699,9 +678,7 @@ impl RunKind {
     fn from_host_method(method: &str) -> Result<Self, RuntimeHostError> {
         match method {
             "memory.candidates.generate" => Ok(Self::MemoryCandidate),
-            #[cfg(feature = "daily-dream-v1")]
             "dream.weekly" => Ok(Self::WeeklyDream),
-            #[cfg(feature = "agent-threads-v1")]
             "planner.study_plan" => Ok(Self::StudyPlanner),
             _ => Err(RuntimeHostError::InvalidResponse(format!(
                 "unsupported cognitive host method: {method}"
@@ -720,10 +697,8 @@ impl RunKind {
             Self::MemoryCandidate => matches!(method,
                 "tool.invoke" | "model.invoke" | "learning.learner_skill_state"
                 | "memory.search_active" | "learning.evidence_by_ids"),
-            #[cfg(feature = "daily-dream-v1")]
             Self::WeeklyDream => matches!(method,
                 "learning.weekly_pack" | "model.invoke" | "dream.run_weekly"),
-            #[cfg(feature = "agent-threads-v1")]
             Self::StudyPlanner => matches!(method,
                 "learning.learner_skill_state" | "memory.search_active" | "study_plan.create"),
         }
@@ -734,7 +709,6 @@ impl RunKind {
     /// Wall-clock budget of one run of this kind.
     fn budget(self) -> Duration {
         match self {
-            #[cfg(feature = "daily-dream-v1")]
             Self::WeeklyDream => WEEKLY_REQUEST_TIMEOUT,
             _ => COGNITIVE_REQUEST_TIMEOUT,
         }
@@ -746,7 +720,6 @@ impl RunKind {
     /// layers never multiply: the weekly run makes at most 3 provider requests.
     fn model_transport_retries(self) -> u32 {
         match self {
-            #[cfg(feature = "daily-dream-v1")]
             Self::WeeklyDream => 0,
             _ => crate::ai::MAX_RETRIES,
         }
@@ -857,7 +830,6 @@ impl RuntimeManager {
                         "model.invoke": "1",
                         "tool.invoke": "1"
                     });
-                    #[cfg(feature = "context-compiler-v1")]
                     {
                         let caps = host_capabilities.as_object_mut().expect("object");
                         for (capability, version) in PROVIDED_HOST_CAPABILITIES {
@@ -1017,7 +989,6 @@ impl RuntimeManager {
     /// candidate pool, makes one model call (retried by the sidecar, at most 3
     /// calls) and submits patterns that the host re-validates by stable memory
     /// id. `binding` carries the host-owned window token and the worker identity.
-    #[cfg(feature = "daily-dream-v1")]
     pub(crate) async fn run_weekly_dream(
         &self,
         reservation: &mut RuntimeReservation,
@@ -1028,7 +999,6 @@ impl RuntimeManager {
         self.run_bound_dream(reservation, "dream.weekly", trace_id, json!({ "window": window.token() }), binding).await
     }
 
-    #[cfg(feature = "daily-dream-v1")]
     async fn run_bound_dream(
         &self,
         reservation: &mut RuntimeReservation,
@@ -1071,7 +1041,6 @@ impl RuntimeManager {
     /// sidecar. The orchestrator submits its proposal via the
     /// ``study_plan.create`` reverse-RPC (Rust persists); the reply carries
     /// the host-assigned planId inside the proposal wire.
-    #[cfg(feature = "agent-threads-v1")]
     pub(crate) async fn run_study_planner(
         &self,
         reservation: &mut RuntimeReservation,
@@ -1465,7 +1434,6 @@ impl RuntimeManager {
         validate_local_rpc_user(&Value::Object(params.clone()))?;
         // The weekly window is host-owned: the sidecar cannot widen the pool or
         // attribute a run to another week.
-        #[cfg(feature = "daily-dream-v1")]
         if matches!(active.kind, RunKind::WeeklyDream) && method != "model.invoke" {
             let window = params.get("window").and_then(Value::as_str);
             let user = params.get("userId").and_then(Value::as_str).unwrap_or("local");
@@ -1491,17 +1459,14 @@ impl RuntimeManager {
             Some("model.invoke") => {
                 self.invoke_model(app, params, request_budget, active.kind).await
             }
-            #[cfg(feature = "context-compiler-v1")]
             Some(method @ ("learning.learner_skill_state"
                 | "memory.search_active"
                 | "learning.evidence_by_ids")) => {
                 self.invoke_learner_memory_reads(app, method, params).await
             }
-            #[cfg(feature = "daily-dream-v1")]
             Some(method @ ("dream.run_weekly" | "learning.weekly_pack")) => {
                 self.invoke_journal_dream(app, method, params, &active).await
             }
-            #[cfg(feature = "agent-threads-v1")]
             Some("study_plan.create") => self.invoke_study_plan_create(app, params).await,
             Some(method) => Err(RuntimeHostError::InvalidResponse(format!(
                 "unsupported host method: {method}"
@@ -1517,7 +1482,6 @@ impl RuntimeManager {
     /// tool delegates to an existing bounded store method, applies a 64 KiB
     /// response ceiling, and never exposes a DB handle. Audit summaries do not
     /// copy canonical body text — only derived DTOs leave the host.
-    #[cfg(feature = "context-compiler-v1")]
     async fn invoke_learner_memory_reads(
         &self,
         app: &AppHandle,
@@ -1596,7 +1560,6 @@ impl RuntimeManager {
     /// target the pack's own memories, then pass the cognitive-proposal gate and are
     /// applied without any delete. The daily journal is deterministic and has no
     /// sidecar involvement.
-    #[cfg(feature = "daily-dream-v1")]
     async fn invoke_journal_dream<R: tauri::Runtime>(
         &self,
         app: &tauri::AppHandle<R>,
@@ -1682,7 +1645,6 @@ impl RuntimeManager {
     /// run kind is allowed to reach. Rust is the controlled-action authority:
     /// the study plan is persisted here; Python owns planner orchestration.
     /// Forbidden action kinds are rejected by the `tool.invoke` dispatcher.
-    #[cfg(feature = "agent-threads-v1")]
     async fn invoke_study_plan_create(
         &self,
         app: &AppHandle,
@@ -1999,7 +1961,6 @@ fn validate_model_request(request: &CompletionRequest, kind: RunKind) -> Result<
     }
     // The weekly narrative samples at the snapshot's 0.6; every other sidecar
     // call (memory candidates) stays deterministic at zero.
-    #[cfg(feature = "daily-dream-v1")]
     if matches!(kind, RunKind::WeeklyDream) {
         if !(0.0..=1.0).contains(&request.temperature) {
             return Err(RuntimeHostError::InvalidResponse(
@@ -2007,12 +1968,6 @@ fn validate_model_request(request: &CompletionRequest, kind: RunKind) -> Result<
             ));
         }
     } else if request.temperature != 0.0 {
-        return Err(RuntimeHostError::InvalidResponse(
-            "memory model temperature must be zero".into(),
-        ));
-    }
-    #[cfg(not(feature = "daily-dream-v1"))]
-    if request.temperature != 0.0 {
         return Err(RuntimeHostError::InvalidResponse(
             "memory model temperature must be zero".into(),
         ));
@@ -2221,7 +2176,6 @@ mod tests {
         assert!(key.starts_with("memory-candidate-"), "{key}");
         assert_eq!(key, sidecar_cache_key(RunKind::MemoryCandidate, &call("sys", "pack B")).unwrap());
         assert_ne!(key, sidecar_cache_key(RunKind::MemoryCandidate, &call("other", "pack A")).unwrap());
-        #[cfg(feature = "daily-dream-v1")]
         assert_ne!(key, sidecar_cache_key(RunKind::WeeklyDream, &call("sys", "pack A")).unwrap());
         let no_system = CompletionRequest {
             messages: vec![ChatMessage::new("user", "pack A")],
@@ -2302,9 +2256,7 @@ mod tests {
     async fn run_capability_all_advertised_routes_have_minimal_run_permissions() {
         let mut runs = vec![("memory.candidates.generate", vec!["tool.invoke", "model.invoke",
             "learning.learner_skill_state", "memory.search_active", "learning.evidence_by_ids"])];
-        #[cfg(feature = "daily-dream-v1")]
         runs.push(("dream.weekly", vec!["learning.weekly_pack", "model.invoke", "dream.run_weekly"]));
-        #[cfg(feature = "agent-threads-v1")]
         runs.push(("planner.study_plan", vec!["learning.learner_skill_state",
             "memory.search_active", "study_plan.create"]));
         for (host_method, allowed) in runs {
@@ -2341,7 +2293,6 @@ mod tests {
     /// Weekly is reachable only through the host-selected `dream.weekly` run
     /// kind, and that kind grants exactly the pack read, the model call and the
     /// host-validated submission of digest and mutations.
-    #[cfg(feature = "daily-dream-v1")]
     #[tokio::test]
     async fn weekly_run_kind_is_host_selected_and_minimal() {
         assert!(ActiveRun::new("dream.weekly", "trusted-run", json!({"window":"2026-W40"}), 7).is_ok());
@@ -2377,7 +2328,6 @@ mod tests {
     }
 
     /// Drive the `dream.run_weekly` reverse-RPC exactly as the sidecar does.
-    #[cfg(feature = "daily-dream-v1")]
     async fn weekly_preflight<R: tauri::Runtime>(
         app: &tauri::AppHandle<R>,
         window: &ielts_db::WeeklyWindow,
@@ -2406,7 +2356,6 @@ mod tests {
     /// the same facts the real write builds, and writes nothing: no journal, no
     /// dream run, no report. It runs before `ensure_journal`, so the sidecar's
     /// repair pass can never be the attempt that creates a run.
-    #[cfg(feature = "daily-dream-v1")]
     #[tokio::test]
     async fn weekly_validate_only_returns_metrics_and_writes_nothing() {
         let directory = tempfile::tempdir().unwrap();
@@ -2503,7 +2452,6 @@ mod tests {
 
     /// The model gateway's transport retries and the weekly sidecar's own retry
     /// loop must never multiply, and the weekly budget must fit its three calls.
-    #[cfg(feature = "daily-dream-v1")]
     #[test]
     fn weekly_owns_its_retries_and_has_a_budget_for_three_model_calls() {
         assert_eq!(RunKind::WeeklyDream.model_transport_retries(), 0);
@@ -2544,11 +2492,9 @@ mod tests {
         assert!(manager.authorize_host_request(7, "trusted-run", &request).await.is_err());
     }
 
-    #[cfg(feature = "context-compiler-v1")]
     #[tokio::test]
     async fn non_daily_rpc_rejects_foreign_nested_query_user() {
         let mut runs = vec!["memory.candidates.generate"];
-        #[cfg(feature = "agent-threads-v1")]
         runs.push("planner.study_plan");
         for host_method in runs {
             let manager = manager_for_host_method(host_method).await;
@@ -2564,7 +2510,6 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "context-compiler-v1")]
     #[test]
     fn evidence_by_ids_rejects_foreign_user_in_real_sqlite_before_projection() {
         let dir = tempfile::tempdir().unwrap();
@@ -2582,14 +2527,12 @@ mod tests {
         assert_eq!(missing.missing_ids, vec!["missing"]);
     }
 
-    #[cfg(feature = "daily-dream-v1")]
     fn local(offset_hours: i32, utc: &str) -> chrono::DateTime<chrono::FixedOffset> {
         use chrono::TimeZone;
         chrono::FixedOffset::east_opt(offset_hours * 3600).unwrap()
             .from_utc_datetime(&chrono::DateTime::parse_from_rfc3339(utc).unwrap().naive_utc())
     }
 
-    #[cfg(feature = "daily-dream-v1")]
     fn utc(value: &str) -> chrono::DateTime<chrono::Utc> {
         chrono::DateTime::parse_from_rfc3339(value).unwrap().with_timezone(&chrono::Utc)
     }
@@ -2598,7 +2541,6 @@ mod tests {
     /// weekend at or before now, by the LOCAL day. Saturday, Sunday and every
     /// weekday after share it, so a weekday retry belongs to the weekend it retries.
     /// Whether a window is due is the worker's one predicate, not decided here.
-    #[cfg(feature = "daily-dream-v1")]
     #[test]
     fn weekly_window_keys_the_latest_weekend_by_the_local_day() {
         // 2026-10-03/04 is the weekend of W40; 10/10 and 10/11 that of W41.
@@ -2625,7 +2567,6 @@ mod tests {
 
     /// The window starts where the last COMPLETED one ended (exclusive), never
     /// further back than 28 days; a missed weekend folds into the next one.
-    #[cfg(feature = "daily-dream-v1")]
     #[test]
     fn weekly_window_runs_from_the_last_completed_end_capped_at_28_days() {
         let now = local(0, "2026-10-10T09:30:45Z");
@@ -2649,7 +2590,6 @@ mod tests {
         assert_eq!(plan_weekly_window(&noisy, None).unwrap().end, end);
     }
 
-    #[cfg(feature = "daily-dream-v1")]
     #[test]
     fn the_retry_bound_is_one_attempt_per_local_day() {
         // Saturday 11:00 at UTC+8: the local day began Friday 16:00Z.
@@ -2657,7 +2597,6 @@ mod tests {
         assert_eq!(local_day_start_utc(&local(0, "2026-10-10T03:00:00Z")), utc("2026-10-10T00:00:00Z"));
     }
 
-    #[cfg(feature = "agent-threads-v1")]
     #[test]
     fn study_plan_create_uses_lossless_proposal_adapter() {
         let probe = json!({"skillKey": "reading.tfng", "probeKind": "contrastive_pair",
@@ -2823,7 +2762,6 @@ mod tests {
             max_tokens: 2_500,
             cache_key: None,
         };
-        #[cfg(feature = "daily-dream-v1")]
         {
             assert!(validate_model_request(&at(0.6), RunKind::WeeklyDream).is_ok());
             assert!(validate_model_request(&at(1.0), RunKind::WeeklyDream).is_ok());

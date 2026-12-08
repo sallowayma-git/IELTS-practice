@@ -25,9 +25,5 @@ export const featureFlags = Object.freeze({
   memoryCenterV1: resolveFeatureFlag(
     buildEnvironment.VITE_FEATURE_MEMORY_CENTER_V1,
     false
-  ),
-  agentThreadsV1: resolveFeatureFlag(
-    buildEnvironment.VITE_FEATURE_AGENT_THREADS_V1,
-    true
   )
 })

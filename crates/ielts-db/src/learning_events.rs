@@ -240,30 +240,6 @@ fn append_learning_event_with_status(
     })
 }
 
-pub const fn learning_event_generation_enabled() -> bool {
-    cfg!(feature = "learning-event-ledger-v1")
-}
-
-pub fn append_learning_event_if_enabled(
-    conn: &Connection,
-    event: NewLearningEvent,
-) -> DbResult<Option<LearningEvent>> {
-    if !learning_event_generation_enabled() {
-        return Ok(None);
-    }
-    append_learning_event(conn, event).map(Some)
-}
-
-pub fn project_reading_attempt_events_if_enabled(
-    conn: &Connection,
-    attempt: &AttemptRecord,
-) -> DbResult<LearningEventProjectionReport> {
-    if !learning_event_generation_enabled() {
-        return Ok(LearningEventProjectionReport::default());
-    }
-    project_reading_attempt_events(conn, attempt)
-}
-
 pub fn project_reading_attempt_events(
     conn: &Connection,
     attempt: &AttemptRecord,
@@ -282,16 +258,6 @@ pub fn project_reading_attempt_events(
         }
     }
     Ok(report)
-}
-
-pub fn project_listening_attempt_events_if_enabled(
-    conn: &Connection,
-    attempt: &AttemptRecord,
-) -> DbResult<LearningEventProjectionReport> {
-    if !learning_event_generation_enabled() {
-        return Ok(LearningEventProjectionReport::default());
-    }
-    project_listening_attempt_events(conn, attempt)
 }
 
 pub fn project_listening_attempt_events(

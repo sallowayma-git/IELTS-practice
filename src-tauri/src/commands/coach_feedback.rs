@@ -1,21 +1,15 @@
-#[cfg(feature = "learning-observation-v1")]
 use ielts_application::CoachFeedbackService;
-#[cfg(feature = "learning-observation-v1")]
 use ielts_domain::{
     CommandResponse, ErrorEnvelope, RecordCoachFeedbackCommand, RecordReaskLinkCommand,
 };
-#[cfg(feature = "learning-observation-v1")]
 use tauri::State;
 
-#[cfg(feature = "learning-observation-v1")]
 use crate::app::application_store::ApplicationStore;
-#[cfg(feature = "learning-observation-v1")]
 use crate::app::state::AppDb;
 
 /// M6-05: record canonical coach feedback (user interaction fact). Idempotent
 /// on (coach_message_id, feedback_kind).
 #[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
 pub fn coach_record_feedback(
     db: State<'_, AppDb>,
     command: RecordCoachFeedbackCommand,
@@ -27,7 +21,6 @@ pub fn coach_record_feedback(
 /// M6-06: record a re-ask linkage between a prior assistant message and a new
 /// user message. Asking a new question never creates a row here.
 #[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
 pub fn coach_record_reask_link(
     db: State<'_, AppDb>,
     command: RecordReaskLinkCommand,
@@ -39,7 +32,6 @@ pub fn coach_record_reask_link(
 /// Durable feedback already recorded in a coach thread, so a reopened panel
 /// shows (and keeps locked) the verdict a learner already gave.
 #[tauri::command]
-#[cfg(feature = "learning-observation-v1")]
 pub fn coach_list_feedback(
     db: State<'_, AppDb>,
     thread_id: String,
@@ -54,7 +46,6 @@ pub fn coach_list_feedback(
     }
 }
 
-#[cfg(feature = "learning-observation-v1")]
 fn respond<T>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> CommandResponse<T> {

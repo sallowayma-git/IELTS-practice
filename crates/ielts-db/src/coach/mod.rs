@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use ielts_domain::LearningEventType;
 
-use crate::learning_events::{append_learning_event_if_enabled, NewLearningEvent};
+use crate::learning_events::{append_learning_event, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 
 mod cards;
@@ -280,7 +280,7 @@ fn append_coach_message_in_transaction(
         _ => None,
     };
     if let Some(event_type) = event_type {
-        append_learning_event_if_enabled(
+        append_learning_event(
             conn,
             NewLearningEvent {
                 event_type,
