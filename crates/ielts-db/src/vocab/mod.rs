@@ -548,7 +548,16 @@ fn apply_vocab_review(
     let list = list_id.unwrap_or_default();
     if let Some(list_id) = list_id {
         let review = read_review(&tx, &cmd.item_id, list_id)?;
-        item.review = review.or_else(|| if list_id == "default" { item.review.take() } else { None });
+        item.review = review.or_else(|| {
+            if list_id != "default" {
+                return None;
+            }
+            // Carry the schedule into the core list. The global row still owns its lapses.
+            item.review.take().map(|mut inherited| {
+                inherited.lapses = 0;
+                inherited
+            })
+        });
     }
     if list.is_empty() && item.review.is_none() {
         return Err(DbError::Validation(format!("vocabulary review state missing: {}", cmd.item_id)));
@@ -838,6 +847,19 @@ mod tests {
         assert_eq!(read_review(&conn, &item.id, "custom").unwrap(), result.review);
         assert_eq!(review_vocab_single(&conn, &cmd, Some("custom"), Some(&request)).unwrap(), result);
         assert!(read_review(&conn, &item.id, "").unwrap().unwrap().last_reviewed_at.is_none());
+    }
+
+    #[test]
+    fn default_list_inherits_schedule_without_copying_global_lapses() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        review(&conn, 0, NOW - 2 * DAY_MS).unwrap();
+        review(&conn, 0, NOW - DAY_MS).unwrap();
+        let cmd = ReviewVocabCommand { item_id: "abandon".into(), grade: 3 };
+        let scoped = review_vocab_at(&conn, &cmd, Some(&[]), Some("default"), Some(NOW)).unwrap();
+        assert_eq!(scoped.review.unwrap().lapses, 0);
+        assert_eq!(get_vocab(&conn, "abandon").unwrap().review.unwrap().lapses, 2);
+        assert!(chronic_vocab(&conn, 3, 20).unwrap().is_empty());
     }
 
     #[test]

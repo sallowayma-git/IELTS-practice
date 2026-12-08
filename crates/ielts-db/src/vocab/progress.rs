@@ -415,7 +415,9 @@ fn retain_reading_owners(
                     .review
                     .filter(|row| row.initialized || row.last_reviewed_at.is_some()),
             };
-            if let Some(review) = review {
+            if let Some(mut review) = review {
+                // This copies a schedule into a second list. Keep lapses on the source row.
+                review.lapses = 0;
                 store_review(conn, id, READING_LIST, &review)?;
             }
         }

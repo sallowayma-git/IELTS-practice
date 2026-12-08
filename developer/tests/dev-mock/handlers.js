@@ -1674,7 +1674,7 @@ export function createHandlers(state, host) {
         intervalDays: previous.intervalDays || 1,
         intraCycles: previous.intraCycles || 0,
         correctCount: previous.correctCount || 0,
-        lapses: previous.lapses || 0,
+        lapses: listId === null || scoped ? previous.lapses || 0 : 0,
       }
       const now = new Date()
       const initialize = rating => {
