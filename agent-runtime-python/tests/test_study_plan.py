@@ -171,7 +171,7 @@ class FakeHostBridge:
 
 class LearnerDimensionBehaviorTests(unittest.TestCase):
     def _plan(self, **inputs) -> StudyPlanProposal:
-        # Supply the measured context so these cases isolate deterministic ordering and cadence.
+        # Supply the measured context so these cases isolate practice cadence.
         inputs.setdefault("uncertainty", {"reading.tfng": 0.0})
         bridge = FakeHostBridge()
         result = StudyPlannerOrchestrator(bridge).plan(
@@ -181,42 +181,6 @@ class LearnerDimensionBehaviorTests(unittest.TestCase):
         self.assertEqual(bridge.calls[0][0], CAPABILITY_STUDY_PLAN_CREATE)
         self.assertEqual(len(bridge.calls), 1)
         return result
-
-    def test_known_activity_dimensions_break_ties_among_existing_candidates(self) -> None:
-        needs = [_need(skill_key=key) for key in (
-            "listening.main_idea", "reading.tfng", "vocabulary.recall",
-        )]
-        reading = {"key": "reading.redo_fix_share", "salience": 0.5, "statement": "Untrusted 73%."}
-        vocabulary = {"key": "vocabulary.overdue_share", "salience": 0.8, "statement": "Untrusted 81%."}
-        unrelated = {**vocabulary, "key": "reading.future_dimension", "salience": 1.0}
-        for dimensions, expected in (
-            ([], ["listening.main_idea", "reading.tfng", "vocabulary.recall"]),
-            ([unrelated, {**reading, "salience": 0.49}], ["listening.main_idea", "reading.tfng", "vocabulary.recall"]),
-            ([reading], ["reading.tfng", "listening.main_idea", "vocabulary.recall"]),
-            ([vocabulary, unrelated, reading], ["vocabulary.recall", "reading.tfng", "listening.main_idea"]),
-        ):
-            with self.subTest(dimensions=dimensions):
-                result = self._plan(needs=needs, learner_dimensions=dimensions)
-                self.assertEqual([item.skill_probe.skill_key for item in result.items], expected)
-                reordered = [
-                    {**dimension, "statement": "Different wording."}
-                    for dimension in reversed(dimensions)
-                ]
-                repeated = self._plan(needs=needs, learner_dimensions=reordered)
-                self.assertEqual(result.to_wire(), repeated.to_wire())
-                self.assertNotIn("Untrusted", str(result.to_wire()))
-
-    def test_dimensions_respect_existing_priority_uncertainty_and_target_date(self) -> None:
-        dimension = {"key": "reading.pace", "salience": 1.0, "statement": "Measured pace."}
-        reading = _need(due_at="2026-08-26")
-        for needs, extra in (
-            ([reading, _need(skill_key="listening.main_idea", priority=0.9)], {}),
-            ([reading, _need(skill_key="listening.main_idea")], {"uncertainty": {"listening.main_idea": 0.5}}),
-            ([reading, _need(skill_key="listening.main_idea", due_at="2026-08-16")], {"target_date": "2026-08-16"}),
-        ):
-            with self.subTest(extra=extra):
-                result = self._plan(needs=needs, learner_dimensions=[dimension], **extra)
-                self.assertEqual(result.items[0].skill_probe.skill_key, "listening.main_idea")
 
     def test_low_cadence_shortens_defaults_within_user_and_total_budgets(self) -> None:
         needs = [

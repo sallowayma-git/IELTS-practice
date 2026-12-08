@@ -41,7 +41,8 @@ pub enum NoteVerdict {
     Difficulty,
     /// The coach model marked its strategy as helped in a teaching note.
     Helped,
-    /// The learner said it did not help.
+    /// The coach model marked its strategy as not helped in a teaching note.
+    /// This self-assessment does not count toward strategy feedback statistics.
     NotHelped,
 }
 
