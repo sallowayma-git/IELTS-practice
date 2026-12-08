@@ -270,9 +270,7 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
 
 /// Suite-row columns of the list query: submitted passages and workflow time.
 const SUITE_PROGRESS_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
-    SELECT COALESCE(CASE WHEN json_valid(s.aggregate_json) THEN json_extract(s.aggregate_json, '$.submittedPassages') END,
-                    (SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id = s.id AND i.status = 'submitted'))
-    FROM reading_suites s WHERE s.id = h.id) END";
+    SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id = h.id AND i.status = 'submitted') END";
 const SUITE_ELAPSED_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
     SELECT CASE WHEN json_valid(s.workflow_json) THEN json_extract(s.workflow_json, '$.elapsedMs') END FROM reading_suites s WHERE s.id = h.id) END";
 
@@ -285,7 +283,9 @@ const HISTORY_RECORDS_SOURCE: &str = "(
    CASE WHEN s.status='completed' AND COUNT(a.id)=3 AND SUM(a.question_count)>0 THEN SUM(a.correct_count)*1.0/SUM(a.question_count) END,
    'ratio', CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.correct_count) END,
    CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.question_count) END,
-   '阅读套题 · ' || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT title FROM reading_suite_items WHERE suite_id=s.id ORDER BY item_index)),s.id),
+   '阅读套题 · ' || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT COALESCE(CASE WHEN i.status='submitted' THEN a.title_snapshot END, pa.title, i.asset_id) AS title
+          FROM reading_suite_items i LEFT JOIN attempts a ON a.id=i.attempt_id
+          LEFT JOIN practice_assets pa ON pa.id=i.asset_id WHERE i.suite_id=s.id ORDER BY i.item_index)),s.id),
    NULL, NULL, 1, s.created_at, s.updated_at, NULL, NULL
  FROM reading_suites s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
  GROUP BY s.id
@@ -768,10 +768,6 @@ fn delete_attempt_graph_in_transaction(conn: &Connection, attempt_id: &str) -> D
 
 fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
     conn.execute(
-        "UPDATE reading_suite_items SET attempt_id = NULL, score_json = NULL WHERE attempt_id = ?1",
-        params![attempt_id],
-    )?;
-    conn.execute(
         "UPDATE endless_sessions SET current_attempt_id = NULL WHERE current_attempt_id = ?1",
         params![attempt_id],
     )?;
@@ -781,10 +777,6 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
         params![attempt_id],
     )?;
     crate::listening::attempt::finish_listening_draft(conn, attempt_id, None)?;
-    conn.execute(
-        "DELETE FROM reading_timer_states WHERE scope = 'attempt' AND owner_id = ?1",
-        params![attempt_id],
-    )?;
     // Jiufen provider records (plug/jiufen `scoped_key`: "{prefix}-{attempt}").
     conn.execute(
         "DELETE FROM settings WHERE namespace='jiufen.online' AND key IN (?1,?2,?3)",
@@ -831,7 +823,6 @@ fn delete_suite_if_orphaned(conn: &Connection, suite_id: &str) -> DbResult<bool>
         return Ok(false);
     }
     conn.execute("DELETE FROM mode_idempotency WHERE entity_id = ?1", params![suite_id])?;
-    conn.execute("DELETE FROM reading_suite_items WHERE suite_id = ?1", params![suite_id])?;
     conn.execute("DELETE FROM reading_suites WHERE id = ?1", params![suite_id])?;
     Ok(true)
 }

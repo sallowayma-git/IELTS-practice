@@ -13,7 +13,7 @@ fn start(conn: &rusqlite::Connection, mode: &str, key: &str) -> ielts_db::Readin
     // Fixed elapsed snapshots must be in the past relative to the real clock.
     session.timer.anchor_ms -= 60_000;
     session.timer.effective_start_time_ms = session.timer.anchor_ms;
-    conn.execute("UPDATE reading_suites SET timer_state_json=?1 WHERE id=?2", rusqlite::params![serde_json::to_string(&session.timer).unwrap(),session.session_id]).unwrap();
+    conn.execute("UPDATE reading_timer_states SET state_json=?1 WHERE suite_id=?2", rusqlite::params![serde_json::to_string(&session.timer).unwrap(),session.session_id]).unwrap();
     session
 }
 
@@ -175,7 +175,7 @@ fn restarting_a_running_suite_recovers_only_the_last_durable_checkpoint() {
     let mut stored_timer = session.timer.clone();
     stored_timer.running = true;
     stored_timer.paused_at_ms = None;
-    conn.execute("UPDATE reading_suites SET timer_state_json=?1 WHERE id=?2", rusqlite::params![serde_json::to_string(&stored_timer).unwrap(),session.session_id]).unwrap();
+    conn.execute("UPDATE reading_timer_states SET state_json=?1 WHERE suite_id=?2", rusqlite::params![serde_json::to_string(&stored_timer).unwrap(),session.session_id]).unwrap();
     let recovered = get_suite_session(&conn, &session.session_id).unwrap();
     assert!(!recovered.timer.running);
     assert_eq!(recovered.timer.elapsed_ms(chrono::Utc::now().timestamp_millis()+86_400_000),12_000);

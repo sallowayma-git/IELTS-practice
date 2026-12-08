@@ -768,7 +768,21 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_optional_refs(remote_parts, "snapshot_id", &snapshots)?;
     require_optional_refs(tables["endless_sessions"], "current_asset_id", &assets)?;
     require_optional_refs(tables["endless_sessions"], "current_attempt_id", &attempts)?;
-    validate_timer_owner_refs(tables["reading_timer_states"], &attempts, &endless)?;
+    let timers = tables["reading_timer_states"];
+    let owner_columns = ["attempt_id", "endless_id", "suite_id"];
+    require_optional_refs(timers, owner_columns[0], &attempts)?;
+    require_optional_refs(timers, owner_columns[1], &endless)?;
+    require_optional_refs(timers, owner_columns[2], &suites)?;
+    let owner_indices = [
+        column_index(timers, owner_columns[0])?,
+        column_index(timers, owner_columns[1])?,
+        column_index(timers, owner_columns[2])?,
+    ];
+    for row in &timers.rows {
+        if owner_indices.iter().filter(|&&i| matches!(&row[i], BackupSqlValue::Text(_))).count() != 1 {
+            return Err(DbError::Validation("reading timer must have exactly one owner".into()));
+        }
+    }
     require_optional_refs(tables["coach_threads"], "attempt_id", &attempts)?;
     require_optional_refs(tables["coach_threads"], "asset_id", &assets)?;
     require_refs(tables["coach_messages"], "thread_id", &threads)?;
@@ -942,35 +956,6 @@ fn validate_mode_idempotency_refs(
         if !owners.contains(entity) {
             return Err(DbError::Validation(format!(
                 "dangling reference mode_idempotency.entity_id={entity} for scope {scope}"
-            )));
-        }
-    }
-    Ok(())
-}
-
-fn validate_timer_owner_refs(
-    table: &BackupTable,
-    attempts: &HashSet<String>,
-    endless_sessions: &HashSet<String>,
-) -> DbResult<()> {
-    let scope_index = column_index(table, "scope")?;
-    let owner_index = column_index(table, "owner_id")?;
-    for row in &table.rows {
-        let (BackupSqlValue::Text(scope), BackupSqlValue::Text(owner_id)) =
-            (&row[scope_index], &row[owner_index])
-        else {
-            return Err(DbError::Validation(
-                "reading timer owner must be text".into(),
-            ));
-        };
-        let valid = match scope.as_str() {
-            "attempt" => attempts.contains(owner_id),
-            "endless" => endless_sessions.contains(owner_id),
-            _ => false,
-        };
-        if !valid {
-            return Err(DbError::Validation(format!(
-                "dangling reading timer owner {scope}:{owner_id}"
             )));
         }
     }

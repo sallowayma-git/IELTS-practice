@@ -944,8 +944,8 @@ fn daily_review_counts_completed_suites_once_on_completion_day() {
     for (suite, hour) in [("a", "10"), ("b", "12")] {
         let end = format!("2026-08-16T{hour}:00:00Z");
         conn.execute(
-            "INSERT INTO reading_suites (id, mode, flow_mode, status, completed_at, created_at, updated_at)
-             VALUES (?1, 'suite', 'classic', 'completed', ?2, ?2, ?2)",
+            "INSERT INTO reading_suites (id, flow_mode, status, completed_at, created_at, updated_at)
+             VALUES (?1, 'classic', 'completed', ?2, ?2, ?2)",
             params![suite, end],
         ).unwrap();
         for i in 0..3 {
@@ -957,9 +957,9 @@ fn daily_review_counts_completed_suites_once_on_completion_day() {
             conn.execute("UPDATE attempts SET suite_id = ?2, mode = 'suite' WHERE id = ?1",
                 params![attempt, suite]).unwrap();
             conn.execute(
-                "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status, category)
-                 VALUES (?1, ?2, ?3, ?4, 'submitted', ?5)",
-                params![suite, i, asset, attempt, group],
+                "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status)
+                 VALUES (?1, ?2, ?3, ?4, 'submitted')",
+                params![suite, i, asset, attempt],
             ).unwrap();
         }
     }

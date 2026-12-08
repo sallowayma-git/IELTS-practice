@@ -286,7 +286,7 @@ pub(crate) fn start_suite_in_transaction(
             "题目版本已变化，请重新确认组卷预览".into(),
         ));
     }
-    let mut session = create_suite_session(&tx, &cmd.create)?;
+    let mut session = create_suite_in_transaction(tx, &cmd.create)?;
     session.workflow = Some(SuiteWorkflow {
         parent_suite_id: None,
         version: 2,

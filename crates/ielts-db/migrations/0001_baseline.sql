@@ -43,23 +43,24 @@ CREATE TABLE attempt_annotations (
 
 CREATE TABLE reading_suites (
   id TEXT PRIMARY KEY NOT NULL,
-  mode TEXT NOT NULL,
   flow_mode TEXT NOT NULL,
   status TEXT NOT NULL,
   current_index INTEGER NOT NULL DEFAULT 0,
-  timer_policy_json TEXT,
+  frequency_scope TEXT NOT NULL DEFAULT 'all',
+  workflow_json TEXT,
+  completed_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
-, frequency_scope TEXT NOT NULL DEFAULT 'all', seed TEXT, aggregate_json TEXT, completed_at TEXT, timer_state_json TEXT, workflow_json TEXT);
+);
 
 CREATE TABLE reading_suite_items (
-  suite_id TEXT NOT NULL,
+  suite_id TEXT NOT NULL REFERENCES reading_suites(id) ON DELETE CASCADE,
   item_index INTEGER NOT NULL,
-  asset_id TEXT NOT NULL,
-  attempt_id TEXT,
-  status TEXT NOT NULL, title TEXT, category TEXT, submitted_at TEXT, score_json TEXT,
-  PRIMARY KEY (suite_id, item_index),
-  FOREIGN KEY (suite_id) REFERENCES reading_suites(id) ON DELETE CASCADE
+  asset_id TEXT NOT NULL REFERENCES practice_assets(id),
+  attempt_id TEXT REFERENCES attempts(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'active', 'submitted')),
+  fingerprint TEXT,
+  PRIMARY KEY (suite_id, item_index)
 );
 
 CREATE TABLE coach_threads (
@@ -215,11 +216,12 @@ CREATE TABLE writing_prompts (
 );
 
 CREATE TABLE reading_timer_states (
-  scope TEXT NOT NULL CHECK(scope IN ('attempt', 'endless')),
-  owner_id TEXT NOT NULL,
-  state_json TEXT NOT NULL,
+  attempt_id TEXT UNIQUE REFERENCES attempts(id) ON DELETE CASCADE,
+  endless_id TEXT UNIQUE REFERENCES endless_sessions(id) ON DELETE CASCADE,
+  suite_id TEXT UNIQUE REFERENCES reading_suites(id) ON DELETE CASCADE,
+  state_json TEXT NOT NULL CHECK (json_valid(state_json)),
   updated_at TEXT NOT NULL,
-  PRIMARY KEY(scope, owner_id)
+  CHECK ((attempt_id IS NOT NULL) + (endless_id IS NOT NULL) + (suite_id IS NOT NULL) = 1)
 );
 
 CREATE TABLE agent_runs (
@@ -1123,6 +1125,8 @@ CREATE INDEX idx_writing_prompts_task_updated
 CREATE UNIQUE INDEX idx_writing_prompts_one_active_per_task
   ON writing_prompts(task_type)
   WHERE is_active = 1;
+CREATE INDEX idx_reading_suite_items_attempt ON reading_suite_items(attempt_id);
+
 CREATE INDEX idx_reading_timer_states_updated
   ON reading_timer_states(updated_at DESC);
 CREATE INDEX idx_agent_runs_status_updated

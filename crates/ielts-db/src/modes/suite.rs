@@ -11,7 +11,9 @@ use uuid::Uuid;
 use ielts_domain::domain::{AttemptMode, SuiteFlowMode, SuiteStatus};
 use ielts_domain::dto::AttemptRecord;
 
-use crate::modes::timer::TimerState;
+use crate::modes::timer::{
+    load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,
+};
 use crate::reading::assets::{list_assets, AssetIndexEntry};
 use crate::reading::attempt::{
     save_reading_draft_in_scope, submit_reading_attempt_in_scope, ReadingDraftCommand,
@@ -330,6 +332,16 @@ pub(crate) fn recompute_aggregate(sequence: &[SuitePassageEntry]) -> SuiteAggreg
 /// Simulation: sequential only (enforced on submit).
 /// Stationary: same sequential submit; UI may freeze navigation (policy flag only).
 pub fn create_suite_session(
+    conn: &Connection,
+    cmd: &CreateSuiteCommand,
+) -> DbResult<ReadingSuiteSession> {
+    let tx = conn.unchecked_transaction()?;
+    let session = create_suite_in_transaction(&tx, cmd)?;
+    tx.commit()?;
+    Ok(session)
+}
+
+pub(crate) fn create_suite_in_transaction(
     conn: &Connection,
     cmd: &CreateSuiteCommand,
 ) -> DbResult<ReadingSuiteSession> {
@@ -812,14 +824,21 @@ pub fn save_suite_passage_draft(
             })
             .sum();
     }
+    let passage = &mut session.sequence[passage_index];
+    if passage.attempt_id.as_deref() != Some(attempt_id.as_str())
+        || passage.status != PassageStatus::Active
     {
-        let passage = &mut session.sequence[passage_index];
+        tx.execute(
+            "UPDATE reading_suite_items SET attempt_id = ?1, status = 'active'
+             WHERE suite_id = ?2 AND item_index = ?3",
+            params![attempt_id, session.session_id, passage_index],
+        )?;
         passage.status = PassageStatus::Active;
         passage.attempt_id = Some(attempt_id.clone());
         passage.session_id = Some(attempt_id);
     }
     session.updated_at = chrono::Utc::now().to_rfc3339();
-    persist_suite(&tx, &session)?;
+    persist_suite_row(&tx, &session)?;
     tx.commit()?;
     Ok(SaveSuitePassageDraftResult {
         suite_session: session,
@@ -919,22 +938,21 @@ pub(crate) fn submit_suite_passage_in_transaction(
         Some(&session.session_id),
     )?;
 
-    let score_info = json!({
-        "correct": submit.score.correct,
-        "total": submit.score.total,
-        "totalQuestions": submit.score.total,
-        "accuracy": submit.score.accuracy,
-        "percentage": submit.score.percentage,
-        "duration": submit.attempt.duration_ms / 1000,
-    });
-
     {
         let passage = &mut session.sequence[passage_index];
         passage.status = PassageStatus::Submitted;
         passage.attempt_id = Some(attempt_id.clone());
         passage.session_id = Some(attempt_id);
         passage.submitted_at = submit.attempt.submitted_at.clone();
-        passage.score_info = Some(score_info);
+        if let Some(title) = &submit.attempt.title_snapshot {
+            passage.title = title.clone();
+        }
+        passage.score_info = Some(passage_score(
+            submit.attempt.correct_count,
+            submit.attempt.question_count,
+            submit.attempt.score_value,
+            submit.attempt.duration_ms,
+        ));
     }
 
     if let Some(next) = session
@@ -966,34 +984,29 @@ pub(crate) fn submit_suite_passage_in_transaction(
 }
 
 pub fn cancel_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteSession> {
-    let mut session = load_suite(conn, suite_id)?;
+    let tx = conn.unchecked_transaction()?;
+    let mut session = load_suite(&tx, suite_id)?;
     if session.status == SuiteStatus::Active {
         session.status = SuiteStatus::Cancelled;
         session.updated_at = chrono::Utc::now().to_rfc3339();
-        persist_suite(conn, &session)?;
+        persist_suite_row(&tx, &session)?;
     }
+    tx.commit()?;
     Ok(session)
 }
 
 pub(crate) fn persist_suite_row(conn: &Connection, session: &ReadingSuiteSession) -> DbResult<()> {
-    let timer_json =
-        serde_json::to_string(&session.timer).map_err(|e| DbError::Message(e.to_string()))?;
-    let agg_json =
-        serde_json::to_string(&session.aggregate).map_err(|e| DbError::Message(e.to_string()))?;
     conn.execute(
         "INSERT INTO reading_suites (
-            id, mode, flow_mode, status, current_index, timer_policy_json, created_at, updated_at,
-            frequency_scope, seed, aggregate_json, completed_at, timer_state_json, workflow_json
-         ) VALUES (?1, 'suite', ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9, ?10, ?5, ?11)
+            id, flow_mode, status, current_index, created_at, updated_at,
+            frequency_scope, completed_at, workflow_json
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
          ON CONFLICT(id) DO UPDATE SET
             flow_mode = excluded.flow_mode,
             status = excluded.status,
             current_index = excluded.current_index,
-            timer_policy_json = excluded.timer_policy_json,
-            timer_state_json = excluded.timer_state_json,
             updated_at = excluded.updated_at,
             frequency_scope = excluded.frequency_scope,
-            aggregate_json = excluded.aggregate_json,
             completed_at = excluded.completed_at,
             workflow_json = excluded.workflow_json",
         params![
@@ -1001,11 +1014,9 @@ pub(crate) fn persist_suite_row(conn: &Connection, session: &ReadingSuiteSession
             flow_str(session.flow_mode),
             status_str(session.status),
             session.current_index as i64,
-            timer_json,
             session.created_at,
             session.updated_at,
             freq_str(session.frequency_scope),
-            agg_json,
             session.completed_at,
             session
                 .workflow
@@ -1015,43 +1026,74 @@ pub(crate) fn persist_suite_row(conn: &Connection, session: &ReadingSuiteSession
                 .map_err(|e| DbError::Message(e.to_string()))?,
         ],
     )?;
-
+    save_reading_timer_state(
+        conn,
+        TimerOwnerScope::Suite,
+        &session.session_id,
+        &session.timer,
+    )?;
     Ok(())
 }
 
 pub(crate) fn persist_suite(conn: &Connection, session: &ReadingSuiteSession) -> DbResult<()> {
     persist_suite_row(conn, session)?;
-    conn.execute(
-        "DELETE FROM reading_suite_items WHERE suite_id = ?1",
-        params![session.session_id],
+    let mut upsert = conn.prepare(
+        "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status, fingerprint)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(suite_id, item_index) DO UPDATE SET
+            asset_id = excluded.asset_id,
+            attempt_id = excluded.attempt_id,
+            status = excluded.status,
+            fingerprint = excluded.fingerprint
+         WHERE asset_id IS NOT excluded.asset_id
+            OR attempt_id IS NOT excluded.attempt_id
+            OR status IS NOT excluded.status
+            OR fingerprint IS NOT excluded.fingerprint",
     )?;
     for entry in &session.sequence {
-        let score_json = entry.score_info.as_ref().map(|v| v.to_string());
-        conn.execute(
-            "INSERT INTO reading_suite_items (
-                suite_id, item_index, asset_id, attempt_id, status, title, category, submitted_at, score_json
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![
-                session.session_id,
-                entry.index as i64,
-                entry.asset_id,
-                entry.attempt_id,
-                passage_status_str(entry.status),
-                entry.title,
-                entry.category,
-                entry.submitted_at,
-                score_json,
-            ],
-        )?;
+        let fingerprint = session
+            .workflow
+            .as_ref()
+            .and_then(|workflow| workflow.passages.get(entry.index as usize))
+            .map(|passage| passage.fingerprint.as_str());
+        upsert.execute(params![
+            session.session_id,
+            entry.index,
+            entry.asset_id,
+            entry.attempt_id,
+            passage_status_str(entry.status),
+            fingerprint,
+        ])?;
     }
+    conn.execute(
+        "DELETE FROM reading_suite_items WHERE suite_id = ?1 AND item_index >= ?2",
+        params![session.session_id, session.sequence.len() as i64],
+    )?;
     Ok(())
+}
+
+fn passage_score(
+    correct: Option<f64>,
+    total: Option<u32>,
+    accuracy: Option<f64>,
+    duration_ms: u64,
+) -> Value {
+    let accuracy = accuracy.unwrap_or_default();
+    let total = total.unwrap_or_default();
+    json!({
+        "correct": correct.unwrap_or_default(),
+        "total": total,
+        "totalQuestions": total,
+        "accuracy": accuracy,
+        "percentage": (accuracy * 100.0).round(),
+        "duration": duration_ms / 1000,
+    })
 }
 
 pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteSession> {
     let row = conn.query_row(
         "SELECT id, flow_mode, status, current_index, created_at, updated_at,
-                frequency_scope, aggregate_json, completed_at,
-                COALESCE(timer_state_json, timer_policy_json), workflow_json
+                frequency_scope, completed_at, workflow_json
          FROM reading_suites WHERE id = ?1",
         params![suite_id],
         |r| {
@@ -1065,8 +1107,6 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
                 r.get::<_, String>(6)?,
                 r.get::<_, Option<String>>(7)?,
                 r.get::<_, Option<String>>(8)?,
-                r.get::<_, Option<String>>(9)?,
-                r.get::<_, Option<String>>(10)?,
             ))
         },
     );
@@ -1078,85 +1118,56 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
         created_at,
         updated_at,
         frequency_scope,
-        aggregate_json,
         completed_at,
-        timer_json,
         workflow_json,
     ) = row.map_err(|_| DbError::Message(format!("suite not found: {suite_id}")))?;
 
-    let timer: TimerState = match timer_json.as_deref() {
-        Some(json) => serde_json::from_str(json).map_err(|error| {
-            DbError::Message(format!(
-                "suite timer state is invalid for {suite_id}: {error}"
-            ))
-        })?,
-        None => {
-            let fallback = chrono::DateTime::parse_from_rfc3339(&created_at)
-                .map(|d| d.timestamp_millis())
+    let timer =
+        load_reading_timer_state(conn, TimerOwnerScope::Suite, suite_id)?.unwrap_or_else(|| {
+            let anchor = chrono::DateTime::parse_from_rfc3339(&created_at)
+                .map(|date| date.timestamp_millis())
                 .unwrap_or_else(|_| chrono::Utc::now().timestamp_millis());
-            TimerState::new_suite(fallback)
-        }
-    };
+            TimerState::new_suite(anchor)
+        });
 
     let mut stmt = conn.prepare(
-        "SELECT item.item_index, item.asset_id, item.attempt_id, item.status, item.title,
-                item.category, item.submitted_at, item.score_json,
+        "SELECT item.item_index, item.asset_id, item.attempt_id, item.status,
+                COALESCE(CASE WHEN item.status = 'submitted' THEN a.title_snapshot END, asset.title, item.asset_id),
+                a.submitted_at, a.correct_count, a.question_count, a.score_value, a.duration_ms,
                 item.status <> 'submitted' AND COALESCE(
-                    json_extract(suite.workflow_json, '$.passages[' || item.item_index || '].fingerprint'),
-                    draft.submitted_asset_fingerprint, asset.fingerprint
+                    item.fingerprint, a.submitted_asset_fingerprint, asset.fingerprint
                 ) IS NOT asset.fingerprint
          FROM reading_suite_items item
-         JOIN reading_suites suite ON suite.id = item.suite_id
-         LEFT JOIN attempts draft ON draft.id = item.attempt_id
+         LEFT JOIN attempts a ON a.id = item.attempt_id
          LEFT JOIN practice_assets asset ON asset.id = item.asset_id
-         WHERE item.suite_id = ?1 ORDER BY item.item_index ASC",
+         WHERE item.suite_id = ?1 ORDER BY item.item_index",
     )?;
     let rows = stmt.query_map(params![suite_id], |r| {
-        Ok((
-            r.get::<_, i64>(0)?,
-            r.get::<_, String>(1)?,
-            r.get::<_, Option<String>>(2)?,
-            r.get::<_, String>(3)?,
-            r.get::<_, Option<String>>(4)?,
-            r.get::<_, Option<String>>(5)?,
-            r.get::<_, Option<String>>(6)?,
-            r.get::<_, Option<String>>(7)?,
-            r.get::<_, bool>(8)?,
-        ))
-    })?;
-
-    let mut sequence = Vec::new();
-    for row in rows {
-        let (
-            idx,
-            asset_id,
-            attempt_id,
-            st,
-            title,
-            category,
-            submitted_at,
-            score_json,
-            asset_version_unavailable,
-        ) = row?;
-        sequence.push(SuitePassageEntry {
-            index: idx as u32,
+        let index = r.get::<_, u32>(0)?;
+        let asset_id: String = r.get(1)?;
+        let attempt_id: Option<String> = r.get(2)?;
+        let status = parse_passage_status(&r.get::<_, String>(3)?);
+        let score_info = if status == PassageStatus::Submitted && attempt_id.is_some() {
+            Some(passage_score(r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?))
+        } else {
+            None
+        };
+        Ok(SuitePassageEntry {
+            index,
             exam_id: asset_id.clone(),
             asset_id,
-            title: title.unwrap_or_default(),
-            category: category.unwrap_or_default(),
-            status: parse_passage_status(&st),
-            asset_version_unavailable,
+            title: r.get(4)?,
+            category: format!("P{}", index + 1),
+            status,
+            asset_version_unavailable: r.get(10)?,
             session_id: attempt_id.clone(),
             attempt_id,
-            submitted_at,
-            score_info: score_json.and_then(|s| serde_json::from_str(&s).ok()),
-        });
-    }
-
-    let aggregate = aggregate_json
-        .as_deref()
-        .and_then(|j| serde_json::from_str(j).ok())
-        .unwrap_or_else(|| recompute_aggregate(&sequence));
+            submitted_at: r.get(5)?,
+            score_info,
+        })
+    })?;
+    let sequence = rows.collect::<Result<Vec<_>, _>>()?;
+    let aggregate = recompute_aggregate(&sequence);
 
     Ok(ReadingSuiteSession {
         workflow: workflow_json

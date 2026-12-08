@@ -327,7 +327,7 @@ fn protected_reading_assets(conn: &Connection) -> DbResult<HashMap<String, Prote
          JOIN reading_suites suite ON suite.id = item.suite_id
          LEFT JOIN attempts draft ON draft.id = item.attempt_id
          WHERE pa.activity = 'reading' AND suite.status = 'active' AND item.status <> 'submitted'
-           AND COALESCE(json_extract(suite.workflow_json, '$.passages[' || item.item_index || '].fingerprint'),
+           AND COALESCE(item.fingerprint,
                         draft.submitted_asset_fingerprint, pa.fingerprint) = pa.fingerprint
          ORDER BY 1, 4, 5, 6",
     )?;

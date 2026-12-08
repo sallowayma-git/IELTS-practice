@@ -40,14 +40,12 @@ fn seed_complete_user_state(conn: &Connection) {
           NULL, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
         );
 
-        INSERT INTO reading_suites (
-          id, mode, flow_mode, status, current_index, timer_policy_json, created_at, updated_at,
-          frequency_scope, seed, aggregate_json, completed_at, timer_state_json
-        ) VALUES (
-          'suite-1', 'suite', 'linear', 'active', 0, '{"limitMs":3600000}',
-          '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z', 'all', 'seed-1',
-          '{"correct":1}', NULL, '{"elapsedMs":1234,"running":true}'
-        );
+        INSERT INTO reading_suites (id, flow_mode, status, created_at, updated_at)
+        VALUES ('suite-1', 'linear', 'active', '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z');
+
+        INSERT INTO reading_timer_states (suite_id, state_json, updated_at)
+        VALUES ('suite-1', '{"source":"suite","anchorMs":1000,"effectiveStartTimeMs":1024,"mode":"elapsed","pausedOffsetMs":0,"running":true}',
+                '2026-01-01T00:00:01Z');
 
         INSERT INTO attempts (
           id, activity, asset_id, mode, suite_id, status, started_at, submitted_at, completed_at,
@@ -109,12 +107,8 @@ fn seed_complete_user_state(conn: &Connection) {
           evaluation_id, sequence, revision, event_type, stage, payload_json, created_at
         ) VALUES ('eval-1', 1, 1, 'progress', 'scored', '{"percent":80}', '2026-01-02T00:40:30Z');
 
-        INSERT INTO reading_suite_items (
-          suite_id, item_index, asset_id, attempt_id, status, title, category, submitted_at, score_json
-        ) VALUES (
-          'suite-1', 0, 'asset-reading', 'r1', 'completed', 'Reading One', 'P1',
-          '2026-01-01T00:10:00Z', '{"correct":1,"total":1}'
-        );
+        INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status)
+        VALUES ('suite-1', 0, 'asset-reading', 'r1', 'submitted');
 
         INSERT INTO endless_sessions (
           id, status, pool_policy_json, pool_json, current_asset_id, current_attempt_id,
@@ -352,8 +346,8 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
     seed_complete_user_state(&source);
     source
         .execute(
-            "INSERT INTO reading_timer_states(scope, owner_id, state_json, updated_at)
-             VALUES ('attempt', 'r1', ?1, '2026-07-17T00:00:00Z')",
+            "INSERT INTO reading_timer_states(attempt_id, state_json, updated_at)
+             VALUES ('r1', ?1, '2026-07-17T00:00:00Z')",
             [json!({
                 "source": "single",
                 "anchorMs": 1_000,
@@ -406,7 +400,7 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
     assert_eq!(
         target
             .query_row(
-                "SELECT COUNT(*) FROM reading_timer_states WHERE scope='attempt' AND owner_id='r1'",
+                "SELECT COUNT(*) FROM reading_timer_states WHERE attempt_id='r1'",
                 [],
                 |row| row.get::<_, i64>(0),
             )
