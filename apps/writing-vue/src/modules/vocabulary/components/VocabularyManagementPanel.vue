@@ -202,9 +202,7 @@
 
     <dialog ref="removeDialog" class="card remove-dialog" aria-labelledby="vocab-remove-title">
       <h3 id="vocab-remove-title">{{ removing?.clear ? '清空「' + removing.title + '」？' : '移除 ' + (removing?.term || '') + '？' }}</h3>
-      <p v-if="removing?.captured">这会清除该词表内的学习进度。其他词表和原单词会保留。</p>
-      <p v-else-if="removing?.clear">清空后，原单词和进度仍保存在全部生词里。</p>
-      <p v-else-if="removing?.listId">此单词将从当前词表移除，仍可在全部生词中找到。</p>
+      <p v-if="removing?.listId">这会删除当前词表内相关单词的复习进度、笔记和自定义释义。原单词和其他词表的进度会保留。</p>
       <p v-else>此单词和它的复习进度会从本地词库移除。</p>
       <div class="management-controls">
         <button class="btn btn-secondary" type="button" @click="removeDialog?.close()">取消</button>

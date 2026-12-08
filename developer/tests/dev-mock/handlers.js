@@ -1541,9 +1541,10 @@ export function createHandlers(state, host) {
         for (const id of named.members) {
           if (itemId == null || id === itemId) ids.add(id)
         }
-        if (!ids.size) return bare(0)
-        named.members = named.members.filter(id => !ids.has(id))
-        preference.updatedAt = new Date().toISOString()
+        if (ids.size) {
+          named.members = named.members.filter(id => !ids.has(id))
+          preference.updatedAt = new Date().toISOString()
+        }
       } else {
         for (const item of vocabulary.values()) {
           if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
@@ -1552,7 +1553,8 @@ export function createHandlers(state, host) {
           }
         }
       }
-      for (const id of ids) scopedReviews.get(listId)?.delete(id)
+      if (itemId == null) scopedReviews.delete(listId)
+      else if (ids.has(itemId)) scopedReviews.get(listId)?.delete(itemId)
       const metadataKeys = new Set([...ids].map(id => JSON.stringify([listId, id])))
       state.settings = state.settings.filter(row => row.namespace !== 'vocabulary-progress-metadata' || !metadataKeys.has(row.key))
       for (const row of state.settings) {
