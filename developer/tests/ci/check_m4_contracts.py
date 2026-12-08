@@ -28,7 +28,6 @@ def main() -> int:
         "question_skill_map",
         "learner_skill_observations",
         "learner_skill_state",
-        "skill_review_schedule",
     ):
         if f"CREATE TABLE {table} (" not in migration:
             failures.append(f"M4 migration is missing table {table}")

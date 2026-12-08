@@ -362,7 +362,7 @@ pub const MIN_PRIORITY_EVIDENCE_COUNT: u64 = 3;
 pub const MIN_PRIORITY_DISTINCT_ASSETS: u64 = 2;
 /// Reason code reported for skills below the evidence threshold. Their
 /// priority is 0, so they land in the lowest band ("watch") — the persisted
-/// band vocabulary (CHECK constraint on skill_review_schedule) is unchanged.
+/// band vocabulary exposed by review needs is unchanged.
 pub const INSUFFICIENT_EVIDENCE_REASON: &str = "insufficient_evidence";
 
 pub fn has_priority_evidence(state: &SkillState) -> bool {

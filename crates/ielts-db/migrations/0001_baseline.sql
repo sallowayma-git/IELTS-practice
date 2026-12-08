@@ -505,11 +505,6 @@ CREATE TABLE learner_skill_observations (
   error_type TEXT,
   context_json TEXT NOT NULL,
   observed_at TEXT NOT NULL,
-  asset_id TEXT NOT NULL,
-  question_id TEXT NOT NULL,
-  attempt_id TEXT,
-  intervention_id TEXT,
-  intervention_type TEXT,
   UNIQUE(event_id, skill_key),
   FOREIGN KEY (event_id) REFERENCES learning_events(id) ON DELETE CASCADE,
   FOREIGN KEY (skill_key) REFERENCES skill_catalog(skill_key)
@@ -530,29 +525,6 @@ CREATE TABLE learner_skill_state (
   next_review_at TEXT,
   model_version TEXT NOT NULL,
   explanation_json TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, skill_key),
-  FOREIGN KEY (skill_key) REFERENCES skill_catalog(skill_key)
-);
-
-CREATE TABLE skill_review_schedule (
-  user_id TEXT NOT NULL DEFAULT 'local',
-  skill_key TEXT NOT NULL,
-  due_at TEXT NOT NULL,
-  priority REAL NOT NULL CHECK (priority >= 0 AND priority <= 1),
-  priority_band TEXT NOT NULL
-    CHECK (priority_band IN ('urgent','high','moderate','watch')),
-  preferred_probe TEXT NOT NULL
-    CHECK (preferred_probe IN (
-      'novel_item',
-      'same_item_retention',
-      'contrastive_pair',
-      'coach_micro_drill',
-      'writing_rewrite'
-    )),
-  avoid_asset_ids_json TEXT NOT NULL,
-  reason_codes_json TEXT NOT NULL,
-  supporting_observation_ids_json TEXT NOT NULL,
   PRIMARY KEY (user_id, skill_key),
   FOREIGN KEY (skill_key) REFERENCES skill_catalog(skill_key)
 );
@@ -1098,7 +1070,8 @@ CREATE TABLE remote_reading_suite_parts (
 
 CREATE TABLE learning_ledger_epoch (
   singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1),
-  epoch INTEGER NOT NULL
+  epoch INTEGER NOT NULL,
+  learner_epoch INTEGER
 );
 
 -- ===== indexes =====
@@ -1166,14 +1139,6 @@ CREATE INDEX idx_question_skill_map_lookup
   ON question_skill_map(asset_id, question_id, active, mapping_version);
 CREATE INDEX idx_learner_skill_observations_skill_time
   ON learner_skill_observations(user_id, skill_key, observed_at, id);
-CREATE INDEX idx_learner_skill_observations_asset
-  ON learner_skill_observations(user_id, skill_key, asset_id, observed_at);
-CREATE INDEX idx_learner_skill_observations_intervention
-  ON learner_skill_observations(intervention_id, observed_at);
-CREATE INDEX idx_learner_skill_state_due
-  ON learner_skill_state(user_id, next_review_at, skill_key);
-CREATE INDEX idx_skill_review_schedule_due
-  ON skill_review_schedule(user_id, due_at, priority DESC, skill_key);
 CREATE INDEX idx_agent_context_snapshots_run
   ON agent_context_snapshots(run_id, created_at);
 CREATE INDEX idx_agent_context_items_snapshot
@@ -1470,6 +1435,112 @@ END;
 -- rebuilds learning_events or learner_observations (create/copy/drop/rename)
 -- MUST recreate the six trg_ledger_epoch_* triggers, or reads will treat a
 -- stale projection as fresh. tests/cognitive_read.rs pins them.
+
+-- Changes to M4 output, observation evidence, or mapping inputs invalidate the verified epoch.
+CREATE TRIGGER trg_learner_epoch_evidence_insert
+AFTER INSERT ON learner_observation_evidence
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_evidence_update
+AFTER UPDATE ON learner_observation_evidence
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_evidence_delete
+AFTER DELETE ON learner_observation_evidence
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_learner_skill_observations_insert
+AFTER INSERT ON learner_skill_observations
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_learner_skill_observations_update
+AFTER UPDATE ON learner_skill_observations
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_learner_skill_observations_delete
+AFTER DELETE ON learner_skill_observations
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_learner_skill_state_insert
+AFTER INSERT ON learner_skill_state
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_learner_skill_state_update
+AFTER UPDATE ON learner_skill_state
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_learner_skill_state_delete
+AFTER DELETE ON learner_skill_state
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_question_skill_map_insert
+AFTER INSERT ON question_skill_map
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_question_skill_map_update
+AFTER UPDATE ON question_skill_map
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_question_skill_map_delete
+AFTER DELETE ON question_skill_map
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_skill_catalog_insert
+AFTER INSERT ON skill_catalog
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_skill_catalog_update
+AFTER UPDATE ON skill_catalog
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_learner_epoch_skill_catalog_delete
+AFTER DELETE ON skill_catalog
+BEGIN
+  UPDATE learning_ledger_epoch SET learner_epoch = NULL
+    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
+END;
 
 CREATE TRIGGER trg_ledger_epoch_events_insert
 AFTER INSERT ON learning_events

@@ -12,7 +12,7 @@ use ielts_domain::{
     priority_band, review_priority, trend_direction, uncertainty_band, LearnerModelConfig,
     LearnerRebuildReport, LearnerStateQuery, LearnerStateSnapshot, LearnerVerifyReport,
     SkillObservation, SkillReviewNeed, SkillReviewNeedsQuery, SkillReviewNeedsSnapshot,
-    SkillReviewProbe, SkillState, SkillStateView, TrendDirection, UncertaintyBand,
+    SkillState, SkillStateView, TrendDirection,
     INSUFFICIENT_EVIDENCE_REASON, LEARNER_MODEL_SCHEMA_VERSION, LEARNER_SCHEDULER_VERSION,
     LEARNER_STATE_MODEL_VERSION, LEARNER_TAXONOMY_VERSION, MAX_LEARNER_LIMIT,
 };
@@ -63,12 +63,6 @@ struct MappingRow {
     mapping_version: i64,
 }
 
-#[derive(Debug, Clone)]
-struct ScheduleRecord {
-    user_id: String,
-    need: SkillReviewNeed,
-}
-
 #[derive(Debug)]
 struct BuildResult {
     observations: Vec<SkillObservation>,
@@ -87,20 +81,19 @@ pub fn learner_model_rebuild(conn: &Connection) -> DbResult<LearnerRebuildReport
 
 fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRebuildReport> {
     let built = build_skill_observations(conn, true)?;
-    let (states, schedules, state_hash) = build_states_and_schedules(
+    let states = build_states(
         &built.observations,
         &built.reference_at,
         LearnerModelConfig::default(),
-    )?;
+    );
 
     // These are all M4-owned derived rows. Keep taxonomy and question mapping
     // because they are versioned configuration, not replay output.
-    conn.execute("DELETE FROM skill_review_schedule", [])?;
     conn.execute("DELETE FROM learner_skill_state", [])?;
     conn.execute("DELETE FROM learner_skill_observations", [])?;
     insert_skill_observations(conn, &built.observations)?;
     insert_skill_states(conn, &states)?;
-    insert_skill_schedules(conn, &schedules)?;
+    let state_hash = hash_derived(&states)?;
 
     Ok(LearnerRebuildReport {
         taxonomy_version: LEARNER_TAXONOMY_VERSION,
@@ -109,7 +102,7 @@ fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRe
         input_count: built.input_count,
         observation_count: built.observations.len() as u64,
         state_count: states.len() as u64,
-        schedule_count: schedules.len() as u64,
+        schedule_count: states.len() as u64,
         input_hash: built.input_hash,
         state_hash,
     })
@@ -118,26 +111,27 @@ fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRe
 /// Verify M4 derived rows against a fresh deterministic build without writes.
 pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> {
     let built = build_skill_observations(conn, false)?;
-    let (expected_states, expected_schedules, expected_hash) = build_states_and_schedules(
+    let expected_states = build_states(
         &built.observations,
         &built.reference_at,
         LearnerModelConfig::default(),
-    )?;
-    let stored_observations = count_rows(conn, "learner_skill_observations")?;
-    let mut expected_observations = built.observations.clone();
+    );
+    let stored = load_stored_skill_observations(conn)?;
+    let stored_observations = stored.len() as u64;
+    let mut expected_observations = built.observations;
     expected_observations.sort_by(|left, right| left.id.cmp(&right.id));
     let stored_states = load_stored_states(conn)?;
-    let stored_schedules = load_stored_schedules(conn)?;
-    let stored_hash = hash_derived(&stored_states, &stored_schedules)?;
+    let stored_hash = hash_derived(&stored_states)?;
+    let expected_hash = hash_derived(&expected_states)?;
     let mut mismatches = Vec::new();
-    if load_stored_skill_observations(conn)? != expected_observations {
+    if stored != expected_observations {
         mismatches.push("skill observation content mismatch".into());
     }
-    if stored_observations != built.observations.len() as u64 {
+    if stored_observations != expected_observations.len() as u64 {
         mismatches.push(format!(
             "observation count mismatch: stored={}, expected={}",
             stored_observations,
-            built.observations.len()
+            expected_observations.len()
         ));
     }
     if stored_states.len() != expected_states.len() {
@@ -147,13 +141,6 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
             expected_states.len()
         ));
     }
-    if stored_schedules.len() != expected_schedules.len() {
-        mismatches.push(format!(
-            "schedule count mismatch: stored={}, expected={}",
-            stored_schedules.len(),
-            expected_schedules.len()
-        ));
-    }
     if stored_hash != expected_hash {
         mismatches.push("derived state hash mismatch".into());
     }
@@ -161,11 +148,11 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
         consistent: mismatches.is_empty(),
         input_count: built.input_count,
         stored_observation_count: stored_observations,
-        expected_observation_count: built.observations.len() as u64,
+        expected_observation_count: expected_observations.len() as u64,
         stored_state_count: stored_states.len() as u64,
         expected_state_count: expected_states.len() as u64,
-        stored_schedule_count: stored_schedules.len() as u64,
-        expected_schedule_count: expected_schedules.len() as u64,
+        stored_schedule_count: stored_states.len() as u64,
+        expected_schedule_count: expected_states.len() as u64,
         input_hash: built.input_hash,
         stored_state_hash: stored_hash,
         expected_state_hash: expected_hash,
@@ -178,7 +165,7 @@ pub fn learner_state_snapshot(
     query: &LearnerStateQuery,
 ) -> DbResult<LearnerStateSnapshot> {
     let tx = fresh_learner_transaction(conn)?;
-    let snapshot = read_learner_state_snapshot(&tx, query)?;
+    let (snapshot, _) = read_learner_state_snapshot(&tx, query)?;
     tx.commit()?;
     Ok(snapshot)
 }
@@ -187,19 +174,30 @@ fn fresh_learner_transaction(conn: &Connection) -> DbResult<Transaction<'_>> {
     crate::cognitive_read::ensure_observations_fresh(conn)?;
     let tx = conn.unchecked_transaction()?;
     crate::cognitive_read::require_observations_fresh(&tx)?;
-    if !learner_model_verify(&tx)?.consistent {
-        learner_model_rebuild_in_transaction(&tx)?;
+    let fresh: bool = tx.query_row(
+        "SELECT learner_epoch IS epoch FROM learning_ledger_epoch WHERE singleton = 1",
+        [],
+        |row| row.get(0),
+    )?;
+    if !fresh {
         if !learner_model_verify(&tx)?.consistent {
-            return Err(DbError::Validation(
-                "learner projection is not fresh after rebuild".into(),
-            ));
+            learner_model_rebuild_in_transaction(&tx)?;
+            if !learner_model_verify(&tx)?.consistent {
+                return Err(DbError::Validation(
+                    "learner projection is not fresh after rebuild".into(),
+                ));
+            }
         }
+        tx.execute(
+            "UPDATE learning_ledger_epoch SET learner_epoch = epoch WHERE singleton = 1",
+            [],
+        )?;
     }
     Ok(tx)
 }
 
 /// Bring the M2 observation and M4 skill projections up to date, the same
-/// verify-then-repair every learner read performs. Readers of the derived
+/// freshness check used by learner snapshots. Readers of the derived
 /// tables that are not learner snapshots (the daily journal) call this first.
 pub fn learner_projections_refresh(conn: &Connection) -> DbResult<()> {
     fresh_learner_transaction(conn)?.commit()?;
@@ -220,26 +218,15 @@ pub fn learner_skill_snapshot_as_of(
     as_of: DateTime<Utc>,
 ) -> DbResult<ielts_domain::LearnerSkillSnapshot> {
     let tx = fresh_learner_transaction(conn)?;
-    let state = read_learner_state_snapshot(&tx, query)?;
-    let selected = state
-        .states
+    let (state, states) = read_learner_state_snapshot(&tx, query)?;
+    let mut needs = states
         .iter()
-        .map(|row| row.skill_key.as_str())
-        .collect::<BTreeSet<_>>();
-    let mut records = read_schedules_as_of(&tx, as_of)?;
-    records.retain(|row| {
-        row.user_id == DESKTOP_USER_ID && selected.contains(row.need.skill_key.as_str())
-    });
-    records.sort_by(|left, right| {
-        right
-            .need
-            .priority
-            .total_cmp(&left.need.priority)
-            .then_with(|| left.need.skill_key.cmp(&right.need.skill_key))
-    });
+        .map(|state| schedule_for(state, as_of))
+        .collect::<Vec<_>>();
+    sort_review_needs(&mut needs);
     let snapshot = ielts_domain::LearnerSkillSnapshot {
         state,
-        needs: records.into_iter().map(|row| row.need).collect(),
+        needs,
         needs_available: true,
     };
     ensure_response_size(&snapshot)?;
@@ -250,7 +237,7 @@ pub fn learner_skill_snapshot_as_of(
 fn read_learner_state_snapshot(
     conn: &Connection,
     query: &LearnerStateQuery,
-) -> DbResult<LearnerStateSnapshot> {
+) -> DbResult<(LearnerStateSnapshot, Vec<SkillState>)> {
     let limit = query.limit.clamp(1, MAX_LEARNER_LIMIT) as usize;
     let mut states = load_stored_states(conn)?;
     states.retain(|state| state.user_id == DESKTOP_USER_ID);
@@ -271,18 +258,7 @@ fn read_learner_state_snapshot(
     let continuation = truncated
         .then(|| states.last().map(|state| state.skill_key.clone()))
         .flatten();
-    let selected_skill_keys = states
-        .iter()
-        .map(|state| state.skill_key.as_str())
-        .collect::<BTreeSet<_>>();
-    let schedules = load_stored_schedules(conn)?
-        .into_iter()
-        .filter(|schedule| {
-            schedule.user_id == DESKTOP_USER_ID
-                && selected_skill_keys.contains(schedule.need.skill_key.as_str())
-        })
-        .collect::<Vec<_>>();
-    let state_hash = hash_derived(&states, &schedules)?;
+    let state_hash = hash_derived(&states)?;
     let generated_at = latest_instant(
         states
             .iter()
@@ -302,7 +278,7 @@ fn read_learner_state_snapshot(
         continuation,
     };
     ensure_response_size(&response)?;
-    Ok(response)
+    Ok((response, states))
 }
 
 pub fn skill_review_needs_snapshot(
@@ -330,22 +306,19 @@ fn read_skill_review_needs_snapshot(
     as_of: DateTime<Utc>,
 ) -> DbResult<SkillReviewNeedsSnapshot> {
     let limit = query.limit.clamp(1, MAX_LEARNER_LIMIT) as usize;
-    let mut needs = read_schedules_as_of(conn, as_of)?;
-    needs.retain(|record| record.user_id == DESKTOP_USER_ID);
+    let mut needs = load_stored_states(conn)?
+        .iter()
+        .filter(|state| state.user_id == DESKTOP_USER_ID)
+        .map(|state| schedule_for(state, as_of))
+        .collect::<Vec<_>>();
     if let Some(due_before) = query.due_before.as_deref() {
-        needs.retain(|record| record.need.due_at.as_str() <= due_before);
+        needs.retain(|need| need.due_at.as_str() <= due_before);
     }
-    needs.sort_by(|left, right| {
-        right
-            .need
-            .priority
-            .total_cmp(&left.need.priority)
-            .then_with(|| left.need.skill_key.cmp(&right.need.skill_key))
-    });
+    sort_review_needs(&mut needs);
     if let Some(after) = query.after_skill_key.as_deref() {
         let index = needs
             .iter()
-            .position(|record| record.need.skill_key == after)
+            .position(|record| record.skill_key == after)
             .ok_or_else(|| {
                 DbError::Validation("review cursor no longer exists; restart pagination".into())
             })?;
@@ -354,13 +327,13 @@ fn read_skill_review_needs_snapshot(
     let truncated = needs.len() > limit;
     needs.truncate(limit);
     let continuation = truncated
-        .then(|| needs.last().map(|record| record.need.skill_key.clone()))
+        .then(|| needs.last().map(|record| record.skill_key.clone()))
         .flatten();
     let response = SkillReviewNeedsSnapshot {
         schema_version: LEARNER_MODEL_SCHEMA_VERSION,
         scheduler_version: LEARNER_SCHEDULER_VERSION.into(),
         generated_at: as_of.to_rfc3339(),
-        needs: needs.into_iter().map(|record| record.need).collect(),
+        needs,
         truncated,
         continuation,
     };
@@ -711,10 +684,13 @@ fn load_stored_skill_observations(conn: &Connection) -> DbResult<Vec<SkillObserv
     let mut statement = conn.prepare(
         "SELECT id, user_id, event_id, skill_key, outcome, mapping_weight, evidence_weight,
                 novelty_weight, familiarity_weight, time_weight, error_type, context_json,
-                observed_at, asset_id, question_id, attempt_id, intervention_id, intervention_type
+                observed_at
          FROM learner_skill_observations ORDER BY id",
     )?;
     let rows = statement.query_map([], |row| {
+        let context: Value =
+            serde_json::from_str(&row.get::<_, String>(11)?).unwrap_or(Value::Null);
+        let field = |key: &str| context[key].as_str().map(str::to_owned);
         Ok(SkillObservation {
             id: row.get(0)?,
             user_id: row.get(1)?,
@@ -727,13 +703,13 @@ fn load_stored_skill_observations(conn: &Connection) -> DbResult<Vec<SkillObserv
             familiarity_weight: row.get(8)?,
             time_weight: row.get(9)?,
             error_type: row.get(10)?,
-            context: serde_json::from_str(&row.get::<_, String>(11)?).unwrap_or(Value::Null),
             observed_at: row.get(12)?,
-            asset_id: row.get(13)?,
-            question_id: row.get(14)?,
-            attempt_id: row.get(15)?,
-            intervention_id: row.get(16)?,
-            intervention_type: row.get(17)?,
+            asset_id: field("assetId").unwrap_or_default(),
+            question_id: field("questionId").unwrap_or_default(),
+            attempt_id: field("attemptId"),
+            intervention_id: field("interventionId"),
+            intervention_type: field("interventionType"),
+            context,
         })
     })?;
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
@@ -745,8 +721,8 @@ fn insert_skill_observations(conn: &Connection, observations: &[SkillObservation
             "INSERT INTO learner_skill_observations
              (id, user_id, event_id, skill_key, outcome, mapping_weight, evidence_weight,
               novelty_weight, familiarity_weight, time_weight, error_type, context_json,
-              observed_at, asset_id, question_id, attempt_id, intervention_id, intervention_type)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+              observed_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
              ON CONFLICT(event_id, skill_key) DO UPDATE SET
                id = excluded.id,
                outcome = excluded.outcome,
@@ -757,12 +733,7 @@ fn insert_skill_observations(conn: &Connection, observations: &[SkillObservation
                time_weight = excluded.time_weight,
                error_type = excluded.error_type,
                context_json = excluded.context_json,
-               observed_at = excluded.observed_at,
-               asset_id = excluded.asset_id,
-               question_id = excluded.question_id,
-               attempt_id = excluded.attempt_id,
-               intervention_id = excluded.intervention_id,
-               intervention_type = excluded.intervention_type",
+               observed_at = excluded.observed_at",
             params![
                 observation.id,
                 observation.user_id,
@@ -777,11 +748,6 @@ fn insert_skill_observations(conn: &Connection, observations: &[SkillObservation
                 observation.error_type,
                 serde_json::to_string(&observation.context).map_err(json_error)?,
                 observation.observed_at,
-                observation.asset_id,
-                observation.question_id,
-                observation.attempt_id,
-                observation.intervention_id,
-                observation.intervention_type,
             ],
         )?;
     }
@@ -874,11 +840,11 @@ fn stability_groups(observations: &[SkillObservation]) -> BTreeMap<SkillInstant,
         .collect()
 }
 
-fn build_states_and_schedules(
+fn build_states(
     observations: &[SkillObservation],
     reference_at: &str,
     config: LearnerModelConfig,
-) -> DbResult<(Vec<SkillState>, Vec<ScheduleRecord>, String)> {
+) -> Vec<SkillState> {
     let stability_by_instant = stability_groups(observations);
     let mut stability_judged: BTreeSet<SkillInstant> = BTreeSet::new();
     let mut states: BTreeMap<(String, String), SkillState> = BTreeMap::new();
@@ -994,14 +960,11 @@ fn build_states_and_schedules(
         *latest = latest_instant([*latest, observation.observed_at.as_str()]).unwrap_or(*latest);
     }
     let mut output_states = Vec::new();
-    let mut schedules = Vec::new();
     for (key, mut state) in states {
         let reference_at = user_references
             .get(state.user_id.as_str())
             .copied()
             .unwrap_or(reference_at);
-        let reference =
-            parse_time(reference_at).unwrap_or_else(|| parse_time(EMPTY_REFERENCE_AT).unwrap());
         let outcomes = recent_outcomes.get(&key).cloned().unwrap_or_default();
         let (mut trend_outcomes, independent_attempts) =
             independent_attempt_outcomes(&trend_observations[&key]);
@@ -1067,44 +1030,14 @@ fn build_states_and_schedules(
             "novelEvidenceCount": novel_counts.get(&key).copied().unwrap_or(0),
             "referenceAt": reference_at,
         });
-        output_states.push(state.clone());
-
-        let (overdue_factor, recency_gap_factor) = schedule_time_factors(&state, reference);
-        let priority = review_priority(&state, overdue_factor, recency_gap_factor);
-        let need = SkillReviewNeed {
-            skill_key: state.skill_key.clone(),
-            priority,
-            priority_band: priority_band(priority),
-            due_at: state
-                .next_review_at
-                .clone()
-                .unwrap_or_else(|| reference_at.to_string()),
-            preferred_probe: preferred_probe(&state),
-            avoid_asset_ids: avoid_asset_ids.clone(),
-            reason_codes: reason_codes(&state, overdue_factor),
-            uncertainty_band: uncertainty_band(state.uncertainty),
-            mastery_mean: state.mastery_mean,
-            evidence_count: state.evidence_count,
-            distinct_asset_count: state.distinct_asset_count,
-            supporting_observation_ids,
-        };
-        schedules.push(ScheduleRecord {
-            user_id: state.user_id.clone(),
-            need,
-        });
+        output_states.push(state);
     }
     output_states.sort_by(|left, right| {
         left.user_id
             .cmp(&right.user_id)
             .then_with(|| left.skill_key.cmp(&right.skill_key))
     });
-    schedules.sort_by(|left, right| {
-        left.user_id
-            .cmp(&right.user_id)
-            .then_with(|| left.need.skill_key.cmp(&right.need.skill_key))
-    });
-    let state_hash = hash_derived(&output_states, &schedules)?;
-    Ok((output_states, schedules, state_hash))
+    output_states
 }
 
 fn insert_skill_states(conn: &Connection, states: &[SkillState]) -> DbResult<()> {
@@ -1113,8 +1046,8 @@ fn insert_skill_states(conn: &Connection, states: &[SkillState]) -> DbResult<()>
             "INSERT INTO learner_skill_state
              (user_id, skill_key, alpha, beta, mastery_mean, uncertainty, evidence_count,
               distinct_asset_count, recent_error_rate, stability_days, last_practiced_at,
-              next_review_at, model_version, explanation_json, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+              next_review_at, model_version, explanation_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 state.user_id,
                 state.skill_key,
@@ -1130,34 +1063,6 @@ fn insert_skill_states(conn: &Connection, states: &[SkillState]) -> DbResult<()>
                 state.next_review_at,
                 state.model_version,
                 serde_json::to_string(&state.explanation).map_err(json_error)?,
-                state
-                    .last_practiced_at
-                    .as_deref()
-                    .unwrap_or(EMPTY_REFERENCE_AT),
-            ],
-        )?;
-    }
-    Ok(())
-}
-
-fn insert_skill_schedules(conn: &Connection, schedules: &[ScheduleRecord]) -> DbResult<()> {
-    for schedule in schedules {
-        let need = &schedule.need;
-        conn.execute(
-            "INSERT INTO skill_review_schedule
-             (user_id, skill_key, due_at, priority, priority_band, preferred_probe,
-              avoid_asset_ids_json, reason_codes_json, supporting_observation_ids_json)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![
-                schedule.user_id,
-                need.skill_key,
-                need.due_at,
-                need.priority,
-                need.priority_band,
-                probe_key(&need.preferred_probe),
-                serde_json::to_string(&need.avoid_asset_ids).map_err(json_error)?,
-                serde_json::to_string(&need.reason_codes).map_err(json_error)?,
-                serde_json::to_string(&need.supporting_observation_ids).map_err(json_error)?,
             ],
         )?;
     }
@@ -1168,7 +1073,7 @@ fn load_stored_states(conn: &Connection) -> DbResult<Vec<SkillState>> {
     let mut statement = conn.prepare(
         "SELECT user_id, skill_key, alpha, beta, mastery_mean, uncertainty,
                 evidence_count, distinct_asset_count, recent_error_rate, stability_days,
-                last_practiced_at, next_review_at, model_version, explanation_json, updated_at
+                last_practiced_at, next_review_at, model_version, explanation_json
          FROM learner_skill_state
          ORDER BY user_id, skill_key",
     )?;
@@ -1195,71 +1100,49 @@ fn load_stored_states(conn: &Connection) -> DbResult<Vec<SkillState>> {
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
 }
 
-fn load_stored_schedules(conn: &Connection) -> DbResult<Vec<ScheduleRecord>> {
-    load_schedules(conn, None)
+fn schedule_reference_at(state: &SkillState) -> &str {
+    state.explanation["referenceAt"]
+        .as_str()
+        .unwrap_or(EMPTY_REFERENCE_AT)
 }
 
-fn read_schedules_as_of(conn: &Connection, as_of: DateTime<Utc>) -> DbResult<Vec<ScheduleRecord>> {
-    load_schedules(conn, Some(as_of))
-}
-
-fn load_schedules(
-    conn: &Connection,
-    as_of: Option<DateTime<Utc>>,
-) -> DbResult<Vec<ScheduleRecord>> {
-    let mut statement = conn.prepare(
-        "SELECT user_id, skill_key, due_at, priority, priority_band, preferred_probe,
-                avoid_asset_ids_json, reason_codes_json, supporting_observation_ids_json
-         FROM skill_review_schedule
-         ORDER BY user_id, skill_key",
-    )?;
-    let rows = statement.query_map([], |row| {
-        let preferred_probe = parse_probe(&row.get::<_, String>(5)?).map_err(to_sql_error)?;
-        let avoid_asset_ids = parse_string_vec(&row.get::<_, String>(6)?).map_err(to_sql_error)?;
-        let reason_codes = parse_string_vec(&row.get::<_, String>(7)?).map_err(to_sql_error)?;
-        let supporting_observation_ids =
-            parse_string_vec(&row.get::<_, String>(8)?).map_err(to_sql_error)?;
-        Ok(ScheduleRecord {
-            user_id: row.get(0)?,
-            need: SkillReviewNeed {
-                skill_key: row.get(1)?,
-                priority: row.get(3)?,
-                priority_band: row.get(4)?,
-                due_at: row.get(2)?,
-                preferred_probe,
-                avoid_asset_ids,
-                reason_codes,
-                uncertainty_band: UncertaintyBand::High,
-                mastery_mean: 0.0,
-                evidence_count: 0,
-                distinct_asset_count: 0,
-                supporting_observation_ids,
-            },
-        })
-    })?;
-    let mut records = rows.collect::<Result<Vec<_>, _>>()?;
-    // The schedule table intentionally stores only the scheduling projection;
-    // join state for the explanatory fields exposed by the read contract.
-    let states = load_stored_states(conn)?;
-    let by_key = states
-        .into_iter()
-        .map(|state| ((state.user_id.clone(), state.skill_key.clone()), state))
-        .collect::<BTreeMap<_, _>>();
-    for record in &mut records {
-        if let Some(state) = by_key.get(&(record.user_id.clone(), record.need.skill_key.clone())) {
-            record.need.uncertainty_band = uncertainty_band(state.uncertainty);
-            record.need.mastery_mean = state.mastery_mean;
-            record.need.evidence_count = state.evidence_count;
-            record.need.distinct_asset_count = state.distinct_asset_count;
-            if let Some(as_of) = as_of {
-                let (overdue, recency) = schedule_time_factors(state, as_of);
-                record.need.priority = review_priority(state, overdue, recency);
-                record.need.priority_band = priority_band(record.need.priority);
-                record.need.reason_codes = reason_codes(state, overdue);
-            }
-        }
+fn schedule_for(state: &SkillState, as_of: DateTime<Utc>) -> SkillReviewNeed {
+    let (overdue, recency) = schedule_time_factors(state, as_of);
+    let priority = review_priority(state, overdue, recency);
+    let strings = |key: &str| {
+        state.explanation[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|value| value.as_str().map(str::to_owned))
+            .collect::<Vec<_>>()
+    };
+    SkillReviewNeed {
+        skill_key: state.skill_key.clone(),
+        priority,
+        priority_band: priority_band(priority),
+        due_at: state
+            .next_review_at
+            .clone()
+            .unwrap_or_else(|| schedule_reference_at(state).to_owned()),
+        preferred_probe: preferred_probe(state),
+        avoid_asset_ids: strings("avoidAssetIds"),
+        reason_codes: reason_codes(state, overdue),
+        uncertainty_band: uncertainty_band(state.uncertainty),
+        mastery_mean: state.mastery_mean,
+        evidence_count: state.evidence_count,
+        distinct_asset_count: state.distinct_asset_count,
+        supporting_observation_ids: strings("supportingObservationIds"),
     }
-    Ok(records)
+}
+
+fn sort_review_needs(needs: &mut [SkillReviewNeed]) {
+    needs.sort_by(|left, right| {
+        right
+            .priority
+            .total_cmp(&left.priority)
+            .then_with(|| left.skill_key.cmp(&right.skill_key))
+    });
 }
 
 fn state_view(state: &SkillState) -> SkillStateView {
@@ -1494,16 +1377,17 @@ fn stable_skill_observation_id(
     format!("sobs-{}", sha256_hex(&source)[..32].to_string())
 }
 
-fn hash_derived(states: &[SkillState], schedules: &[ScheduleRecord]) -> DbResult<String> {
-    let mut values = Vec::with_capacity(states.len() + schedules.len());
+fn hash_derived(states: &[SkillState]) -> DbResult<String> {
+    let mut values = Vec::with_capacity(states.len() * 2);
     for state in states {
         values.push(serde_json::to_string(state).map_err(json_error)?);
-    }
-    for schedule in schedules {
+
+        let reference = parse_time(schedule_reference_at(state))
+            .unwrap_or_else(|| parse_time(EMPTY_REFERENCE_AT).unwrap());
         values.push(
             serde_json::to_string(&json!({
-                "userId": schedule.user_id,
-                "need": schedule.need,
+                "userId": state.user_id,
+                "need": schedule_for(state, reference),
             }))
             .map_err(json_error)?,
         );
@@ -1516,35 +1400,8 @@ fn sha256_hex(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))
 }
 
-fn probe_key(probe: &SkillReviewProbe) -> &'static str {
-    match probe {
-        SkillReviewProbe::NovelItem => "novel_item",
-        SkillReviewProbe::SameItemRetention => "same_item_retention",
-        SkillReviewProbe::ContrastivePair => "contrastive_pair",
-        SkillReviewProbe::CoachMicroDrill => "coach_micro_drill",
-        SkillReviewProbe::WritingRewrite => "writing_rewrite",
-    }
-}
-
-fn parse_probe(value: &str) -> Result<SkillReviewProbe, DbError> {
-    serde_json::from_value(Value::String(value.to_string())).map_err(json_error)
-}
-
-fn count_rows(conn: &Connection, table: &str) -> DbResult<u64> {
-    let sql = format!("SELECT COUNT(*) FROM {table}");
-    Ok(conn.query_row(&sql, [], |row| row.get::<_, i64>(0))? as u64)
-}
-
-fn parse_string_vec(value: &str) -> Result<Vec<String>, DbError> {
-    serde_json::from_str(value).map_err(json_error)
-}
-
 fn json_error(error: serde_json::Error) -> DbError {
     DbError::Message(format!("learner JSON error: {error}"))
-}
-
-fn to_sql_error(error: DbError) -> rusqlite::Error {
-    rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(error))
 }
 
 fn ensure_response_size<T: Serialize>(value: &T) -> DbResult<()> {
@@ -1620,12 +1477,11 @@ mod tests {
             let wrong = same_instant_observation(wrong_id, 0.0);
             for order in [[&correct, &wrong], [&wrong, &correct]] {
                 let observations = vec![prior.clone(), order[0].clone(), order[1].clone()];
-                let (states, _, _) = build_states_and_schedules(
+                let states = build_states(
                     &observations,
                     "2026-08-12T12:00:00Z",
                     LearnerModelConfig::default(),
-                )
-                .unwrap();
+                );
                 results.push(states[0].stability_days);
             }
         }
@@ -1641,12 +1497,11 @@ mod tests {
     }
 
     fn built_state(observations: &[SkillObservation]) -> SkillState {
-        let (states, _, _) = build_states_and_schedules(
+        let states = build_states(
             observations,
             "2026-08-12T12:00:00Z",
             LearnerModelConfig::default(),
-        )
-        .unwrap();
+        );
         states.into_iter().next().unwrap()
     }
 

@@ -209,8 +209,8 @@ fn without_soul_or_hypotheses_it_matches_the_selection_the_coach_used_before() {
     memory(&conn, "mem-archived", "strategy", "Archived note.", "inferred", 1.0, "archived");
     preference(&conn, "coach.tone", json!("brief"));
     conn.execute(
-        "INSERT INTO learner_skill_state (user_id,skill_key,mastery_mean,distinct_asset_count,evidence_count,model_version,explanation_json,updated_at)
-         VALUES ('local','reading.tfng',0.4,3,3,'test','{}','2026-10-01T00:00:00Z')",
+        "INSERT INTO learner_skill_state (user_id,skill_key,mastery_mean,distinct_asset_count,evidence_count,model_version,explanation_json)
+         VALUES ('local','reading.tfng',0.4,3,3,'test','{}')",
         [],
     )
     .unwrap();

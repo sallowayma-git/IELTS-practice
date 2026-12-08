@@ -207,8 +207,9 @@ fn seed_skill_obs(conn: &rusqlite::Connection, id: &str, skill: &str, outcome: f
         "INSERT INTO learner_skill_observations (
            id, user_id, event_id, skill_key, outcome, mapping_weight, evidence_weight,
            novelty_weight, familiarity_weight, time_weight, error_type, context_json,
-           observed_at, asset_id, question_id
-         ) VALUES (?1, 'local', ?1, ?2, ?3, 1, 1, 1, 1, 1, NULL, '{}', ?4, 'asset', 'q')",
+           observed_at
+         ) VALUES (?1, 'local', ?1, ?2, ?3, 1, 1, 1, 1, 1, NULL,
+                   json_object('assetId', 'asset', 'questionId', 'q'), ?4)",
         params![id, skill, outcome, at],
     )
     .unwrap();

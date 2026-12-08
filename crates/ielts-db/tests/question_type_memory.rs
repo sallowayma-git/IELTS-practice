@@ -46,8 +46,8 @@ fn map_question(conn: &Connection, asset: &str, question: &str, skill: &str) {
 
 fn skill_state(conn: &Connection, skill: &str, mastery: f64) {
     conn.execute(
-        "INSERT INTO learner_skill_state (user_id,skill_key,mastery_mean,distinct_asset_count,evidence_count,model_version,explanation_json,updated_at)
-         VALUES ('local',?1,?2,3,3,'test','{}','2026-10-01T00:00:00Z')",
+        "INSERT INTO learner_skill_state (user_id,skill_key,mastery_mean,distinct_asset_count,evidence_count,model_version,explanation_json)
+         VALUES ('local',?1,?2,3,3,'test','{}')",
         params![skill, mastery],
     )
     .unwrap();

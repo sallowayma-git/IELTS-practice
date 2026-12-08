@@ -625,7 +625,7 @@ fn observation_weights(conn: &Connection, skill_key: &str) -> Vec<(f64, f64)> {
 
 fn observation_has_intervention(conn: &Connection, event_id: &str, intervention_id: &str) -> bool {
     conn.query_row(
-        "SELECT intervention_id FROM learner_skill_observations WHERE event_id = ?1",
+        "SELECT json_extract(context_json, '$.interventionId') FROM learner_skill_observations WHERE event_id = ?1",
         params![event_id],
         |row| row.get::<_, Option<String>>(0),
     )
@@ -705,6 +705,15 @@ fn state(conn: &Connection) -> ielts_domain::LearnerStateSnapshot {
     ielts_db::learner_state_snapshot(conn, &LearnerStateQuery::default()).unwrap()
 }
 
+fn learner_is_verified_at_current_epoch(conn: &Connection) -> bool {
+    conn.query_row(
+        "SELECT learner_epoch IS epoch FROM learning_ledger_epoch WHERE singleton = 1",
+        [],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
 #[test]
 fn real_submit_refreshes_each_read_entry_without_manual_rebuild_or_hot_writes() {
     for entry in ["state", "needs", "combined"] {
@@ -729,8 +738,11 @@ fn real_submit_refreshes_each_read_entry_without_manual_rebuild_or_hot_writes() 
         }
         let first = state(&conn);
         assert!(first.states.iter().all(|row| row.evidence_count == 1));
+        assert!(learner_is_verified_at_current_epoch(&conn));
         submit_fixture(dir.path(), &conn, 2);
+        assert!(!learner_is_verified_at_current_epoch(&conn));
         let second = state(&conn);
+        assert!(learner_is_verified_at_current_epoch(&conn));
         assert_ne!(first.state_hash, second.state_hash);
         assert!(second.states.iter().all(|row| row.evidence_count == 2));
         assert!(
@@ -764,9 +776,10 @@ fn reads_repair_m2_m4_content_mapping_changes_and_deactivation() {
         "UPDATE learner_skill_observations SET outcome=0.25",
         "UPDATE learner_skill_observations SET context_json='{}'",
         "UPDATE learner_skill_state SET mastery_mean=0.99",
-        "UPDATE skill_review_schedule SET priority=0.99",
+        "UPDATE learner_skill_state SET next_review_at='2030-01-01T00:00:00Z'",
     ] {
         conn.execute_batch(corruption).unwrap();
+        assert!(!learner_is_verified_at_current_epoch(&conn));
         assert_eq!(state(&conn).state_hash, original.state_hash, "{corruption}");
         assert!(learner_model_verify(&conn).unwrap().consistent);
     }
@@ -791,7 +804,7 @@ fn reads_repair_m2_m4_content_mapping_changes_and_deactivation() {
 
 #[test]
 fn projection_late_failures_reject_stale_success_and_roll_back() {
-    for table in ["learning_projection_runs", "skill_review_schedule"] {
+    for table in ["learning_projection_runs", "learner_skill_state"] {
         let (dir, conn) = open_db();
         submit_fixture(dir.path(), &conn, 1);
         let original = state(&conn);
@@ -1212,10 +1225,10 @@ fn real_reimport_preserves_each_submitted_kind_and_active_curated_priority() {
     assert_eq!(new.states.len(), 2);
     let mut statement = conn
         .prepare(
-            "SELECT o.attempt_id, o.skill_key, json_extract(e.payload_json, '$.questionKind'),
+            "SELECT json_extract(o.context_json, '$.attemptId'), o.skill_key, json_extract(e.payload_json, '$.questionKind'),
                 a.submitted_asset_fingerprint
          FROM learner_skill_observations o JOIN learning_events e ON e.id=o.event_id
-         JOIN attempts a ON a.id=o.attempt_id ORDER BY o.attempt_id",
+         JOIN attempts a ON a.id=json_extract(o.context_json, '$.attemptId') ORDER BY json_extract(o.context_json, '$.attemptId')",
         )
         .unwrap();
     let rows = statement
@@ -1450,7 +1463,7 @@ fn matching_groups_feed_their_own_sub_type_skill_and_unknown_matching_is_not_hea
 
     let rows = skill_rows(
         &conn,
-        "SELECT question_id, skill_key, error_type FROM learner_skill_observations ORDER BY question_id",
+        "SELECT json_extract(context_json, '$.questionId') AS question_id, skill_key, error_type FROM learner_skill_observations ORDER BY question_id",
     );
     let keys: Vec<(&str, &str)> = rows.iter().map(|row| (row.0.as_str(), row.1.as_str())).collect();
     assert_eq!(

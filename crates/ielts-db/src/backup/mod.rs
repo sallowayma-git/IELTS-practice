@@ -42,7 +42,6 @@ const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("learning_ledger_epoch", "class C change counter, trigger-maintained; a restore bumps it so projections go stale"),
     ("learner_skill_observations", "class C, learner_model_rebuild"),
     ("learner_skill_state", "class C, learner_model_rebuild"),
-    ("skill_review_schedule", "class C, learner_model_rebuild"),
     ("llm_invocations", "class D operational log, pruned by age"),
 ];
 
