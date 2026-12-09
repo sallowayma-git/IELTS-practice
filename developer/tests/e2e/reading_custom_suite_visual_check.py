@@ -120,7 +120,7 @@ def choose(page, asset_id, filled_count):
     page.get_by_role('button', name='收起', exact=True).click()
     button = page.locator(f"[data-reading-asset-id='{asset_id}'] [data-action='start']")
     button.wait_for(state="visible")
-    button.evaluate("node => { node.scrollIntoView({block:'start'}); node.closest('.scroll-region')?.scrollBy(0, -96); }")
+    button.evaluate("node => node.scrollIntoView({block: 'center'})")
     button.click()
     page.get_by_role('button', name='展开已选题', exact=True).click()
     page.wait_for_function(

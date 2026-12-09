@@ -253,6 +253,7 @@
         v-if="customSuiteDraft"
         id="custom-suite-selection-bar"
         class="card custom-suite-selection-bar"
+        :class="{ 'is-collapsed': selectionCollapsed }"
         data-custom-suite-selection
       >
         <div class="custom-suite-selection-main">
@@ -389,6 +390,16 @@ function handleBrowseRememberPositionChange(event) {
 #custom-suite-selection-bar .custom-suite-picked-chip > button:first-child { min-width: 0; flex: 1; }
 #custom-suite-selection-bar .custom-suite-picked-chip > button:last-child:not(:first-child) { flex: none; }
 #browse-view:has(#custom-suite-selection-bar) .reading-card-grid { padding-bottom: 280px; }
+
+@media (max-width: 640px) {
+  #custom-suite-selection-bar.is-collapsed { padding: 8px 12px; }
+  #custom-suite-selection-bar.is-collapsed .custom-suite-selection-main {
+    display: flex;
+    align-items: center;
+  }
+  #custom-suite-selection-bar.is-collapsed .custom-suite-selection-actions { display: none; }
+}
+
 
 .browse-question-kind {
   display: flex;
