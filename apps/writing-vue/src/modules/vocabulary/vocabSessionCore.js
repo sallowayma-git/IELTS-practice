@@ -78,6 +78,7 @@ export function createSession(items, {
   newLimit = DEFAULT_NEW_LIMIT,
   pauseBetweenBatches = false,
   preferNew = false,
+  sessionId = null,
   random = null
 } = {}) {
   const { due, fresh } = buildQueue(items, now)
@@ -101,7 +102,10 @@ export function createSession(items, {
     batchNumber: 1,
     batchTotal: first.batch.length,
     batchCompleted: 0,
+    batchIds: first.batch.map(item => item.id),
+    completedIds: [],
     pauseBetweenBatches,
+    sessionId,
     random
   }
 }
@@ -117,7 +121,99 @@ export function nextBatch(session, batchSize = session.batchSize) {
     batchSize,
     batchNumber: session.batchNumber + 1,
     batchTotal: next.batch.length,
-    batchCompleted: 0
+    batchCompleted: 0,
+    batchIds: next.batch.map(item => item.id),
+    completedIds: []
+  }
+}
+
+/** Honest per-batch progress: finished, being retested, not yet touched. */
+export function batchProgress(session) {
+  const total = session.batchIds.length
+  const done = session.completedIds.length
+  const retesting = session.batch.filter(item => item.requeued || item.cycleType).length
+  return { total, done, retesting, untouched: Math.max(0, total - done - retesting) }
+}
+
+const SNAPSHOT_VERSION = 1
+
+function retestFields(item) {
+  return {
+    id: item.id,
+    cycleType: item.cycleType ?? null,
+    intraCycles: item.intraCycles ?? 0,
+    provisionalEase: item.provisionalEase ?? null,
+    intraGrades: item.intraGrades ?? [],
+    requeued: Boolean(item.requeued)
+  }
+}
+
+/** Plain JSON snapshot: word ids plus retest fields, never word objects. */
+export function serializeSession(session) {
+  return {
+    version: SNAPSHOT_VERSION,
+    sessionId: session.sessionId ?? null,
+    batchNumber: session.batchNumber,
+    batchSize: session.batchSize,
+    batchTotal: session.batchTotal,
+    batchCompleted: session.batchCompleted,
+    dueTotal: session.dueTotal,
+    freshTotal: session.freshTotal,
+    duePending: session.duePending,
+    stats: { ...session.stats },
+    batchIds: [...session.batchIds],
+    completedIds: [...session.completedIds],
+    batch: session.batch.map(retestFields),
+    backlog: session.backlog.map(item => item.id)
+  }
+}
+
+function restoreBatchItem(entry, byId) {
+  const item = byId.get(entry?.id)
+  if (!item) return null
+  return entry.requeued ? { ...item, ...retestFields(entry) } : item
+}
+
+function number(value, fallback) {
+  return Number.isFinite(value) ? value : fallback
+}
+
+/**
+ * Rebuild a session from a snapshot and the current items. Ids that no longer
+ * exist are dropped. Always resumes at "recall"; half-finished spelling or
+ * feedback state is discarded. Returns null when there is nothing to resume.
+ */
+export function restoreSession(snapshot, items, { pauseBetweenBatches = false, random = null } = {}) {
+  if (snapshot?.version !== SNAPSHOT_VERSION) return null
+  const byId = new Map(items.map(item => [item.id, item]))
+  const known = ids => (Array.isArray(ids) ? ids : []).filter(id => byId.has(id))
+  const batch = (Array.isArray(snapshot.batch) ? snapshot.batch : [])
+    .map(entry => restoreBatchItem(entry, byId)).filter(Boolean)
+  const backlog = known(snapshot.backlog).map(id => byId.get(id))
+  if (!batch.length && !backlog.length) return null
+
+  const batchIds = known(snapshot.batchIds)
+  const completedIds = known(snapshot.completedIds)
+  return {
+    batch,
+    backlog,
+    current: batch[0] || null,
+    stage: batch.length ? 'recall' : 'batch-finished',
+    recognition: null,
+    spellingMisses: 0,
+    stats: { ...emptyStats(), ...snapshot.stats },
+    dueTotal: number(snapshot.dueTotal, 0),
+    freshTotal: number(snapshot.freshTotal, 0),
+    duePending: number(snapshot.duePending, 0),
+    batchSize: Math.max(1, number(snapshot.batchSize, BATCH_SIZE)),
+    batchNumber: Math.max(1, number(snapshot.batchNumber, 1)),
+    batchTotal: batchIds.length,
+    batchCompleted: completedIds.length,
+    batchIds,
+    completedIds,
+    pauseBetweenBatches,
+    sessionId: typeof snapshot.sessionId === 'string' ? snapshot.sessionId : null,
+    random
   }
 }
 
@@ -234,6 +330,7 @@ function finalize(session, { skipped = false } = {}) {
       ? { ...session.stats, [grade]: session.stats[grade] + 1 }
       : session.stats,
     batchCompleted: session.batchCompleted + Number(needsReview),
+    completedIds: needsReview ? [...session.completedIds, item.id] : session.completedIds,
     lastResult: {
       id: item.id,
       grade,
@@ -258,5 +355,8 @@ export default {
   nextBatch,
   rateRecall,
   submitSpelling,
-  skip
+  skip,
+  batchProgress,
+  serializeSession,
+  restoreSession
 }

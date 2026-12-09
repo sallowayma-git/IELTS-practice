@@ -4,17 +4,23 @@
       <header class="vocab-session__header">
         <div class="vocab-session__heading">
           <h2 id="vocab-session-title">{{ title }}</h2>
-          <span v-if="stage !== 'complete' && stage !== 'batch-finished'" class="section-meta">第 {{ session.batchNumber }} 批 · 剩余 {{ batchRemaining }}</span>
+          <span v-if="stage !== 'complete' && stage !== 'batch-finished'" class="section-meta">第 {{ session.batchNumber }} 批 · 已完成 {{ progress.done }}/{{ progress.total }} · 重测中 {{ progress.retesting }}</span>
         </div>
         <button v-if="showClose" class="btn btn-ghost btn-sm" type="button" :disabled="hasPendingSaves" @click="close">
           关闭
         </button>
       </header>
 
-      <progress v-if="!finished && session.batchTotal" class="vocab-session__progress"
-        :value="session.batchCompleted" :max="session.batchTotal" aria-label="本批复习进度" />
+      <div v-if="!finished && progress.total" class="vocab-session__progress" role="progressbar" aria-label="本批复习进度"
+        aria-valuemin="0" :aria-valuemax="progress.total" :aria-valuenow="progress.done"
+        :aria-valuetext="`已完成 ${progress.done}，重测中 ${progress.retesting}，共 ${progress.total}`">
+        <span class="vocab-session__progress-done" :style="{ flexGrow: progress.done }" />
+        <span class="vocab-session__progress-retest" :style="{ flexGrow: progress.retesting }" />
+        <span class="vocab-session__progress-rest" :style="{ flexGrow: progress.untouched }" />
+      </div>
 
-      <div v-if="session.dueTotal + session.freshTotal" class="vocab-session__chips" aria-label="本轮学习统计">
+      <div v-if="roundTotal" class="vocab-session__chips" aria-label="本轮学习统计">
+        <span class="tag tag-neutral">本轮 {{ reviewedCount }}/{{ roundTotal }}</span>
         <span class="tag tag-neutral">新词 {{ session.freshTotal }}</span>
         <span class="tag tag-neutral">复习 {{ session.dueTotal }}</span>
         <span class="tag tag-neutral">正确率 {{ accuracy }}%</span>
@@ -86,6 +92,7 @@
               {{ detailsOpen ? '隐藏释义' : '看释义' }} <kbd>F</kbd>
             </button>
             <p v-if="cycleFeedback" class="section-meta">{{ cycleFeedback }}</p>
+            <p v-if="previousLine" class="section-meta">{{ previousLine }}</p>
             <p v-if="feedback.dueAt" class="section-meta">下次复习 · {{ feedback.dueAt }}</p>
             <p v-else-if="feedback.recorded" class="section-meta">复习结果已保存。</p>
             <dl v-if="feedback.review" class="vocab-session__review-metrics">
@@ -124,11 +131,24 @@
     <aside v-if="detailsVisible" id="vocab-word-details" class="card vocab-session__details" aria-label="词汇详情">
         <div id="vocab-recall-meaning">
           <h3>释义</h3>
-          <p>{{ meaning(detailWord) || '暂无释义' }}</p>
+          <p class="vocab-session__detail-text">{{ meaning(detailWord) || '暂无释义' }}</p>
         </div>
         <div v-if="detailWord.example">
           <h3>例句</h3>
-          <p lang="en">{{ detailWord.example }}</p>
+          <p class="vocab-session__detail-text vocab-session__detail-example" lang="en">{{ detailWord.example }}</p>
+        </div>
+        <div>
+          <h3>复习记录</h3>
+          <p v-if="answerLogFailed" class="section-meta">暂时无法读取作答记录</p>
+          <p v-else-if="!answerLog.length" class="section-meta">还没有作答记录</p>
+          <ol v-else class="vocab-session__answers">
+            <li v-for="record in answerLog" :key="record.id">
+              <span class="vocab-session__answer-time">{{ relativeTime(record.answeredAt) }}</span>
+              {{ gradeLabel(record.recognition) }} → {{ gradeLabel(record.grade) }}
+              <template v-if="spellingDetail(record)"> · {{ spellingDetail(record) }}</template>
+              <span v-if="record.final" class="tag tag-neutral">已排期</span>
+            </li>
+          </ol>
         </div>
         <div v-if="detailWord.spelling?.userInput || detailWord.spelling?.count">
           <h3>听力错拼</h3>
@@ -156,11 +176,15 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { reviewVocab } from '@/api/enrichment-repository.js'
+import { listVocabAnswers, recordVocabAnswer } from '@/api/enrichment-repository.js'
 import WordPronunciation from './WordPronunciation.vue'
+import { gradeLabel, previousAnswerLine, relativeTime, spellingDetail } from '../vocabAnswerHistory.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { DEFAULT_VOCAB_SHORTCUTS, normalizeVocabShortcuts } from '../vocabReviewShortcuts.js'
-import { GRADE, MAX_INTRA_CYCLES, createSession, nextBatch, rateRecall, skip, submitSpelling } from '../vocabSessionCore.js'
+import {
+  GRADE, MAX_INTRA_CYCLES, batchProgress, createSession, nextBatch, rateRecall, restoreSession,
+  serializeSession, skip, submitSpelling
+} from '../vocabSessionCore.js'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -171,9 +195,10 @@ const props = defineProps({
   active: { type: Boolean, default: true },
   listId: { type: String, default: null },
   preferNew: { type: Boolean, default: false },
-  shortcuts: { type: Object, default: () => DEFAULT_VOCAB_SHORTCUTS }
+  shortcuts: { type: Object, default: () => DEFAULT_VOCAB_SHORTCUTS },
+  snapshot: { type: Object, default: null }
 })
-const emit = defineEmits(['close', 'updated', 'finished'])
+const emit = defineEmits(['close', 'updated', 'finished', 'snapshot'])
 
 const RATINGS = [
   { value: 'easy', label: '很熟' },
@@ -183,13 +208,17 @@ const RATINGS = [
 ]
 
 const bindings = computed(() => normalizeVocabShortcuts(props.shortcuts) || DEFAULT_VOCAB_SHORTCUTS)
-const session = ref(createSession(props.items, {
+const restored = restoreSession(props.snapshot, props.items, { pauseBetweenBatches: true })
+const resumed = restored ? props.snapshot : null
+const session = ref(restored ?? createSession(props.items, {
   batchSize: props.batchSize,
   newLimit: props.newLimit,
   reviewLimit: props.reviewLimit,
   preferNew: props.preferNew,
+  sessionId: crypto.randomUUID(),
   pauseBetweenBatches: true
 }))
+const zeroOutcomes = () => ({ correct: 0, near: 0, wrong: 0 })
 const typed = ref('')
 const feedback = ref(null)
 const detailsOpen = ref(false)
@@ -198,17 +227,22 @@ const notes = ref({})
 const noteDraft = ref('')
 const noteBusy = ref(false)
 const noteStatus = ref('')
-const pendingSaves = ref([])
+// Unsaved answers outlive the session itself: flush them even when the
+// snapshot has no batch left to resume (the backend is idempotent per requestId).
+const pendingAnswers = ref(Array.isArray(props.snapshot?.pending) ? props.snapshot.pending : [])
+const answerLog = ref([])
+const answerLogFailed = ref(false)
 const saving = ref(false)
 const saveError = ref('')
 const finished = ref(false)
-const outcomes = ref({ correct: 0, near: 0, wrong: 0 })
-const batchOutcomes = ref({ correct: 0, near: 0, wrong: 0 })
+const outcomes = ref({ ...zeroOutcomes(), ...resumed?.outcomes })
+const batchOutcomes = ref({ ...zeroOutcomes(), ...resumed?.batchOutcomes })
 const panel = ref(null)
 const inputEl = ref(null)
 const nextEl = ref(null)
 let closed = false
 let notesRead = 0
+let answersRead = 0
 
 const stage = computed(() => feedback.value ? 'feedback' : finished.value ? 'complete' : session.value.stage)
 const displayedItems = computed(() => new Map(props.items.map(item => [item.id, item])))
@@ -217,20 +251,20 @@ const current = computed(() => displayWord(session.value.current))
 const stats = computed(() => session.value.stats)
 const spellingMisses = computed(() => session.value.spellingMisses)
 const remainingTries = computed(() => Math.max(0, 3 - spellingMisses.value))
-const batchRemaining = computed(() => feedback.value?.batchRemaining ?? session.value.batch.length)
+const progress = computed(() => batchProgress(session.value))
+const roundTotal = computed(() => session.value.dueTotal + session.value.freshTotal)
 const reviewedCount = computed(() => Object.values(stats.value).reduce((total, count) => total + count, 0))
 const accuracy = computed(() => {
-  if (stage.value === 'complete') {
-    const total = session.value.dueTotal + session.value.freshTotal
-    return total ? Math.round(outcomes.value.correct * 100 / total) : 0
-  }
-  const total = session.value.batchTotal
-  return total ? Math.round(batchOutcomes.value.correct * 100 / total) : 0
+  const roundView = stage.value === 'complete'
+  const completed = roundView ? reviewedCount.value : session.value.batchCompleted
+  const correct = (roundView ? outcomes.value : batchOutcomes.value).correct
+  return completed ? Math.round(correct * 100 / completed) : 0
 })
 const summaryOutcomes = computed(() => stage.value === 'batch-finished' ? batchOutcomes.value : outcomes.value)
 const detailWord = computed(() => displayWord(feedback.value?.word) || current.value)
+const previousLine = computed(() => feedback.value ? previousAnswerLine(answerLog.value, feedback.value.requestId) : '')
 const detailsVisible = computed(() => detailsOpen.value && detailWord.value)
-const hasPendingSaves = computed(() => pendingSaves.value.length > 0)
+const hasPendingSaves = computed(() => pendingAnswers.value.length > 0)
 const queuedIds = computed(() => session.value.batch.concat(session.value.backlog).map(word => word.id))
 defineExpose({ hasPendingSaves, queuedIds })
 const title = computed(() => ({
@@ -261,6 +295,7 @@ const spellingExample = computed(() => {
 })
 
 watch([() => detailWord.value?.id, () => props.listId], syncNote, { immediate: true })
+watch([() => detailsOpen.value && detailWord.value?.id, () => props.listId], () => void loadAnswers(), { immediate: true })
 watch(() => props.active, active => { if (active) void loadNotes() }, { immediate: true })
 
 function syncNote() {
@@ -283,6 +318,23 @@ async function loadNotes() {
     notesReady.value = true
   } catch {
     if (!closed && request === notesRead) noteStatus.value = '暂时无法读取笔记。'
+  }
+}
+
+async function loadAnswers() {
+  const request = ++answersRead
+  const wordId = detailsOpen.value && detailWord.value?.id
+  if (!wordId) return
+  if (answerLog.value[0]?.itemId !== wordId) answerLog.value = []
+  try {
+    const records = await listVocabAnswers(wordId, props.listId, 10)
+    if (closed || request !== answersRead) return
+    answerLog.value = records
+    answerLogFailed.value = false
+  } catch {
+    if (closed || request !== answersRead) return
+    answerLog.value = []
+    answerLogFailed.value = true
   }
 }
 
@@ -339,19 +391,54 @@ function showFeedback(next, answer, skipped = false) {
   const correct = !skipped && answer.toLowerCase() === before.current.term.trim().toLowerCase()
   const misses = before.spellingMisses + Number(!skipped && !correct)
   const outcome = result.grade === 'wrong' ? 'wrong' : (result.grade === 'hard' || misses ? 'near' : 'correct')
+  const requestId = crypto.randomUUID()
   feedback.value = {
-    word: before.current, result, answer, skipped, correct, outcome,
+    word: before.current, result, answer, skipped, correct, outcome, requestId,
     recognition: RATINGS.find(rating => rating.value === before.recognition)?.label,
     spellingMisses: misses,
-    batchRemaining: before.batch.length, dueAt: '', recorded: false
+    dueAt: '', recorded: false
   }
   detailsOpen.value = true
   focusWhenActive(nextEl)
-  if (!result.needsReview) return
-  outcomes.value[outcome]++
-  batchOutcomes.value[outcome]++
-  pendingSaves.value = [...pendingSaves.value, { ...result, requestId: crypto.randomUUID() }]
+  queueAnswer(answerCommand(before, result, requestId, answer, misses, skipped), outcome)
+  emitSnapshot()
   if (!saveError.value) void drainSaves()
+}
+
+function answerCommand(before, result, requestId, answer, spellingMisses, skipped) {
+  return {
+    requestId,
+    answeredAt: new Date().toISOString(),
+    itemId: result.id,
+    listId: props.listId,
+    sessionId: session.value.sessionId ?? null,
+    recognition: GRADE[before.recognition],
+    grade: GRADE[result.grade],
+    spellingAnswer: answer || null,
+    spellingMisses,
+    skipped,
+    cycleType: result.cycleType,
+    intraCycles: result.intraCycles,
+    final: result.needsReview,
+    intraGrades: result.needsReview ? result.intraGrades : null
+  }
+}
+
+function queueAnswer(command, outcome) {
+  if (command.final) {
+    outcomes.value[outcome]++
+    batchOutcomes.value[outcome]++
+  }
+  pendingAnswers.value = [...pendingAnswers.value, command]
+}
+
+function emitSnapshot() {
+  emit('snapshot', {
+    ...serializeSession(session.value),
+    outcomes: { ...outcomes.value },
+    batchOutcomes: { ...batchOutcomes.value },
+    pending: pendingAnswers.value.map(entry => ({ ...entry }))
+  })
 }
 
 function submit() {
@@ -373,7 +460,8 @@ function continueAfterFeedback() {
 
 function startNextBatch() {
   session.value = nextBatch(session.value, props.batchSize)
-  batchOutcomes.value = { correct: 0, near: 0, wrong: 0 }
+  batchOutcomes.value = zeroOutcomes()
+  emitSnapshot()
   focusWhenActive(panel)
 }
 
@@ -382,19 +470,15 @@ async function drainSaves() {
   saving.value = true
   saveError.value = ''
   try {
-    while (pendingSaves.value.length) {
-      const result = pendingSaves.value[0]
-      const { item } = await reviewVocab(result.id, GRADE[result.grade], result.intraGrades, props.listId, result.requestId)
-      if (!item) throw new Error('Missing saved vocabulary item')
-      pendingSaves.value = pendingSaves.value.slice(1)
+    while (pendingAnswers.value.length) {
+      const answer = pendingAnswers.value[0]
+      const { item } = await recordVocabAnswer(answer)
+      if (answer.final && !item) throw new Error('Missing saved vocabulary item')
+      pendingAnswers.value = pendingAnswers.value.slice(1)
+      emitSnapshot()
       if (closed) continue
-      if (feedback.value?.result.id === result.id) {
-        const date = new Date(item.review?.dueAt ?? '')
-        feedback.value.dueAt = Number.isFinite(date.getTime()) ? date.toLocaleString() : ''
-        feedback.value.recorded = true
-        feedback.value.review = item.review
-      }
-      emit('updated', item)
+      if (item) applySavedReview(answer, item)
+      if (detailsOpen.value && detailWord.value?.id === answer.itemId) void loadAnswers()
     }
   } catch (err) {
     if (!closed) {
@@ -404,6 +488,16 @@ async function drainSaves() {
   } finally {
     saving.value = false
   }
+}
+
+function applySavedReview(answer, item) {
+  if (feedback.value?.requestId === answer.requestId) {
+    const date = new Date(item.review?.dueAt ?? '')
+    feedback.value.dueAt = Number.isFinite(date.getTime()) ? date.toLocaleString() : ''
+    feedback.value.recorded = true
+    feedback.value.review = item.review
+  }
+  emit('updated', item)
 }
 
 function close() {
@@ -455,6 +549,7 @@ function handleKeyboard(event) {
 
 onMounted(() => {
   document.addEventListener('keydown', handleKeyboard)
+  if (pendingAnswers.value.length) void drainSaves()
 })
 onBeforeUnmount(() => {
   closed = true
@@ -494,6 +589,12 @@ onBeforeUnmount(() => {
 .vocab-session__details p { margin: 0 0 var(--anth-space-1); }
 .vocab-session__details h3 { font-size: var(--anth-text-body-size); }
 .vocab-session__details .tag { margin-inline-end: .25rem; }
+.vocab-session__answers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--anth-space-1); }
+.vocab-session__answers li {
+  font-size: var(--anth-text-body-lg-size);
+  line-height: var(--anth-text-body-lg-line);
+}
+.vocab-session__answer-time { color: var(--anth-ink-muted); margin-inline-end: .25rem; }
 .vocab-session__notes { display: grid; justify-items: start; gap: var(--anth-space-2); min-width: 0; }
 .vocab-session__notes textarea { width: 100%; min-height: 5rem; resize: vertical; }
 .vocab-session__review-metrics { display: flex; gap: var(--anth-space-4); flex-wrap: wrap; margin: 0; }
@@ -501,11 +602,16 @@ onBeforeUnmount(() => {
 .vocab-session__review-metrics dd { margin: 0; }
 .vocab-session__chips { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
 .vocab-session__progress {
-  display: block;
+  display: flex;
   width: 100%;
   height: 6px;
-  accent-color: var(--anth-accent);
+  overflow: hidden;
+  border-radius: var(--anth-radius-chip);
 }
+.vocab-session__progress > span { flex-basis: 0; flex-shrink: 0; min-width: 0; }
+.vocab-session__progress-done { background: var(--anth-accent); }
+.vocab-session__progress-retest { background: var(--anth-accent); opacity: .4; }
+.vocab-session__progress-rest { background: var(--anth-rule); }
 .vocab-session__header,
 .vocab-session__heading,
 .vocab-session__wordline,
@@ -558,7 +664,16 @@ onBeforeUnmount(() => {
   color: var(--anth-ink-muted);
   overflow-wrap: anywhere;
 }
-.vocab-session__example { font-style: italic; }
+.vocab-session__example,
+.vocab-session__details .vocab-session__detail-text {
+  font-size: var(--anth-text-body-lg-size);
+  line-height: var(--anth-text-body-lg-line);
+}
+.vocab-session__example,
+.vocab-session__details .vocab-session__detail-example {
+  font-family: var(--anth-font-serif);
+  font-style: italic;
+}
 .vocab-session__definition {
   font-family: var(--anth-font-serif);
   overflow-wrap: anywhere;

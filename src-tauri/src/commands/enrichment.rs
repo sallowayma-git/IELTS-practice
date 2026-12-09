@@ -1,7 +1,7 @@
 //! Annotations, dictionary, vocab, coach Tauri commands (Phase 8).
 
 use ielts_application::{ApplicationError, CoachService};
-use ielts_domain::dto::CommandResponse;
+use ielts_domain::dto::{CommandResponse, RecordVocabAnswerCommand, VocabAnswerRecord};
 use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
 use tauri::ipc::{Channel, CommandArg, CommandItem, InvokeBody, InvokeError};
@@ -13,10 +13,11 @@ use crate::app::state::{AppDb, AppVault};
 use ielts_db::{
     delete_annotation, delete_vocab, ensure_coach_thread, forget_coach_preference,
     list_annotations,
-    list_coach_messages, list_vocab, lookup_term_with_bundled, revalidate_annotations,
-    review_vocab_session, review_vocab_session_once, upsert_annotation, upsert_vocab, AnnotationRecord, BundledDictionary,
+    list_coach_messages, list_vocab, list_vocab_answers, lookup_term_with_bundled,
+    record_vocab_answer, revalidate_annotations, RecordVocabAnswerResult,
+    upsert_annotation, upsert_vocab, AnnotationRecord, BundledDictionary,
     CoachMessage, CoachRunResult, CoachThread, DictionaryEntry, EnsureCoachThreadCommand,
-    ReviewVocabCommand, RunCoachCommand, UpsertAnnotationCommand,
+    RunCoachCommand, UpsertAnnotationCommand,
     UpsertVocabCommand, VocabularyItem, PLACEHOLDER_DEFINITION,
 };
 
@@ -167,18 +168,24 @@ pub fn vocab_list(
 }
 
 #[tauri::command]
-pub fn vocab_review(
+pub fn vocab_record_answer(
     db: State<'_, AppDb>,
-    cmd: ReviewVocabCommand,
-    intra_grades: Option<Vec<u8>>,
+    cmd: RecordVocabAnswerCommand,
+) -> CommandResponse<RecordVocabAnswerResult> {
+    match db.with_conn(|conn| record_vocab_answer(conn, &cmd)) {
+        Ok(v) => CommandResponse::success(v),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_answer_history(
+    db: State<'_, AppDb>,
+    item_id: String,
     list_id: Option<String>,
-    request_id: Option<String>,
-) -> CommandResponse<VocabularyItem> {
-    match db.with_conn(|conn| match (intra_grades, request_id) {
-        (Some(grades), Some(id)) => review_vocab_session_once(conn, &cmd, &grades, list_id.as_deref(), &id),
-        (Some(grades), None) => review_vocab_session(conn, &cmd, &grades, list_id.as_deref()),
-        (None, id) => ielts_db::review_vocab_single(conn, &cmd, list_id.as_deref(), id.as_deref()),
-    }) {
+    limit: Option<u32>,
+) -> CommandResponse<Vec<VocabAnswerRecord>> {
+    match db.with_conn(|conn| list_vocab_answers(conn, &item_id, list_id.as_deref(), limit.unwrap_or(20))) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),
     }

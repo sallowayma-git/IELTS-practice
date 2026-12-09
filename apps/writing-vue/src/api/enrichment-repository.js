@@ -44,9 +44,15 @@ export async function deleteVocab(id) {
   return Boolean(unwrapCommandResponse(response, 'vocab_delete'))
 }
 
-export async function reviewVocab(itemId, grade, intraGrades = null, listId = null, requestId = null) {
-  const response = await invokeCommand('vocab_review', { cmd: { itemId, grade }, intraGrades, listId, requestId })
-  return { source: 'tauri', item: unwrapCommandResponse(response, 'vocab_review') }
+export async function recordVocabAnswer(answer) {
+  const response = await invokeCommand('vocab_record_answer', { cmd: answer })
+  const result = unwrapCommandResponse(response, 'vocab_record_answer')
+  return { answerId: result.answerId, item: result.item ?? null }
+}
+
+export async function listVocabAnswers(itemId, listId = null, limit = 20) {
+  const response = await invokeCommand('vocab_answer_history', { itemId, listId, limit })
+  return unwrapCommandResponse(response, 'vocab_answer_history') || []
 }
 
 export async function ensureCoachThread(cmd) {
@@ -72,7 +78,8 @@ export const enrichmentRepository = {
   upsertVocab,
   listVocab,
   deleteVocab,
-  reviewVocab,
+  recordVocabAnswer,
+  listVocabAnswers,
   ensureCoachThread,
   listCoachMessages,
   isTauriRuntime

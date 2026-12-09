@@ -32,6 +32,12 @@ static MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0002_writing_chart_snapshots.sql"),
         rebuilds: None,
     },
+    Migration {
+        version: 3,
+        name: "vocabulary_answer_log",
+        sql: include_str!("../../migrations/0003_vocabulary_answer_log.sql"),
+        rebuilds: None,
+    },
 ];
 
 pub fn current_version(conn: &Connection) -> DbResult<i64> {

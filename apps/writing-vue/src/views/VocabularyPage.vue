@@ -44,6 +44,8 @@
           :shortcuts="studyPlan.shortcuts"
           :new-limit="studyPlan.newLimit"
           :review-limit="studyPlan.reviewLimit"
+          :snapshot="sessionSnapshot"
+          @snapshot="saveSnapshot"
           @updated="applyUpdatedItem"
           @finished="finishStudy"
         />
@@ -123,7 +125,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { initializeCoreVocabulary, listVocabularyMetadata, listVocabularyReviews } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
@@ -133,7 +135,7 @@ import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } fro
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
 import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
-import { buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
+import { buildQueue, restoreSession } from '@/modules/vocabulary/vocabSessionCore.js'
 import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
 import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan, vocabStudyPlanForList } from '@/modules/vocabulary/vocabStudyPlan.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
@@ -144,6 +146,7 @@ import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySe
 const DAILY_STUDY = '今日学习'
 const ACTIVE_LIST_KEY = 'vocabulary-active-list'
 const PLAN_KEY = 'vocabulary-study-plan'
+const SESSION_KEY_PREFIX = 'vocabulary-session:'
 const preferences = useTauriPreferences()
 const route = useRoute()
 const router = useRouter()
@@ -157,6 +160,7 @@ const planSaving = ref(false)
 const planNotice = ref('')
 const sessionItems = ref([])
 const sessionPanel = ref(null)
+const sessionSnapshot = shallowRef(null)
 const settingsButton = ref(null)
 const settingsDialog = ref(null)
 const settingsSection = ref('')
@@ -221,6 +225,7 @@ let alive = true
 let loadGeneration = 0
 let refreshOnClose = false
 let pendingListSwitches = 0
+let snapshotWrites = Promise.resolve()
 
 const counts = computed(() => vocabCounts(studyItems.value, Date.now()))
 const masteredCount = computed(() => studyItems.value.filter(item =>
@@ -234,14 +239,44 @@ async function refreshItems() {
   return rows
 }
 
-function beginSession(rows, title = DAILY_STUDY, newOnly = false) {
+// Round snapshots: one durable key per study list, written through a single
+// promise chain so an older step can never overwrite a newer one.
+function writeSnapshot(value, listId = studyListId.value) {
+  const key = SESSION_KEY_PREFIX + listId
+  snapshotWrites = snapshotWrites
+    .then(() => preferences.setDurable(key, value))
+    .catch(writeError => console.error('保存复习进度失败:', writeError))
+}
+
+function saveSnapshot(payload) {
+  writeSnapshot({ ...payload, preferNew: preferNew.value })
+}
+
+async function readSnapshot(listId) {
+  await snapshotWrites
+  const saved = await readPreferenceStrict(SESSION_KEY_PREFIX + listId, null)
+  return saved && typeof saved === 'object' ? saved : null
+}
+
+// A new round (snapshot === null) overwrites whatever the list had saved.
+function beginSession(rows, title = DAILY_STUDY, newOnly = false, snapshot = null) {
   studyItems.value = rows
   const { due, fresh } = buildQueue(rows, Date.now())
+  const hasQueue = newOnly ? fresh.length : due.length || fresh.length
   preferNew.value = newOnly
-  sessionItems.value = (newOnly ? fresh.length : due.length || fresh.length) ? rows : []
+  sessionSnapshot.value = snapshot
+  const mounts = hasQueue || restoreSession(snapshot, rows, {}) !== null || snapshot?.pending?.length > 0
+  sessionItems.value = mounts ? rows : []
   studyTitle.value = title
   finished.value = false
   sessionKey.value++
+  if (!snapshot) writeSnapshot(null)
+}
+
+async function resumeSession(selection) {
+  const snapshot = await readSnapshot(studyListId.value)
+  if (!alive) return
+  beginSession(selection.items, selection.title, snapshot?.preferNew === true, snapshot)
 }
 
 async function loadStudyList(listId, rows) {
@@ -295,7 +330,7 @@ async function initialize() {
     if (selection.listId !== requested) await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)
     if (!alive) return
     studyListId.value = selection.listId
-    beginSession(selection.items, selection.title)
+    await resumeSession(selection)
   } catch (loadError) {
     console.error('加载生词学习进度失败:', loadError)
     if (alive) error.value = '请重试加载本地学习进度。'
@@ -425,8 +460,10 @@ async function returnToStudy() {
       }
       const refreshed = new Map(selection.items.map(row => [row.id, row]))
       const removedFromQueue = sessionPanel.value?.queuedIds.some(id => !refreshed.has(id))
-      if (changedList || finished.value || !sessionItems.value.length || removedFromQueue) {
+      if (finished.value) {
         beginSession(selection.items, selection.title)
+      } else if (changedList || !sessionItems.value.length || removedFromQueue) {
+        await resumeSession(selection)
       } else {
         studyItems.value = selection.items
         sessionItems.value = sessionItems.value.map(row => refreshed.get(row.id)).filter(Boolean)
@@ -463,6 +500,8 @@ async function startFromSettings(newOnly) {
 
 function finishStudy() {
   finished.value = true
+  sessionSnapshot.value = null
+  writeSnapshot(null)
   if (route.query.from === 'more') void router.push({ path: '/', query: { view: 'more' } })
 }
 

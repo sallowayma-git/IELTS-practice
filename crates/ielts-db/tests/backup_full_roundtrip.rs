@@ -259,6 +259,14 @@ fn seed_complete_user_state(conn: &Connection) {
         VALUES ('3c614767-f1f6-498b-8b47-8728f9024d28', 'vocab-1', '["vocab-1","reading-highlights",3,[]]',
                 '{"ease":2.3,"intervalDays":4,"repetitions":1,"lapses":2,"box":3}', '2026-01-06T00:00:00Z');
 
+        INSERT INTO vocabulary_answer_log (
+          id, item_id, list_id, session_id, answered_at, recognition, grade,
+          spelling_answer, spelling_misses, skipped, cycle_type, intra_cycles, final
+        ) VALUES (
+          '8d1f3c6e-7a45-4a38-9d0e-2b6b0c6f5a11', 'vocab-1', 'reading-highlights', 'session-1',
+          '2026-01-06T00:00:00Z', 2, 2, 'atlas', 0, 0, NULL, 0, 1
+        );
+
         INSERT INTO dictionary_entries (
           term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license, payload_json
         ) VALUES ('atlas', 'atlas', 'a book of maps', '/atlas/', 'noun', 'Open the atlas.', 'fixture', 'CC0', '{"rank":1}');

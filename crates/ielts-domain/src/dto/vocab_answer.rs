@@ -1,0 +1,74 @@
+use serde::{Deserialize, Serialize};
+
+#[cfg(feature = "ts-export")]
+use ts_rs::TS;
+
+/// One vocabulary answer, sent for every answer of a review session, including
+/// retest answers that do not schedule the word yet.
+///
+/// Grades use the SM-2 scale: 0 wrong, 1 hard, 2 good, 3 easy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct RecordVocabAnswerCommand {
+    /// Client request UUID; replaying the same payload under it is a no-op.
+    pub request_id: String,
+    pub item_id: String,
+    /// `None` is the global scope.
+    #[serde(default)]
+    pub list_id: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    /// The learner's self-rating.
+    pub recognition: u8,
+    /// The final grade of this answer.
+    pub grade: u8,
+    #[serde(default)]
+    pub spelling_answer: Option<String>,
+    pub spelling_misses: u32,
+    pub skipped: bool,
+    /// Cycle state after this answer: `normal`, `easy_verification` or none.
+    #[serde(default)]
+    pub cycle_type: Option<String>,
+    pub intra_cycles: u32,
+    /// When the learner answered (RFC3339). Queued answers drained after a
+    /// restart carry their original time; the server falls back to now when it
+    /// is missing, unparseable, in the future or older than 30 days.
+    #[serde(default)]
+    pub answered_at: Option<String>,
+    /// True when this answer completed the word and schedules it.
+    #[serde(rename = "final")]
+    pub is_final: bool,
+    /// Grades of the whole in-session loop; required when `final`.
+    #[serde(default)]
+    pub intra_grades: Option<Vec<u8>>,
+}
+
+/// A stored vocabulary answer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct VocabAnswerRecord {
+    pub id: String,
+    pub item_id: String,
+    pub list_id: Option<String>,
+    pub session_id: Option<String>,
+    pub answered_at: String,
+    pub recognition: u8,
+    pub grade: u8,
+    pub spelling_answer: Option<String>,
+    pub spelling_misses: u32,
+    pub skipped: bool,
+    pub cycle_type: Option<String>,
+    pub intra_cycles: u32,
+    #[serde(rename = "final")]
+    pub is_final: bool,
+}

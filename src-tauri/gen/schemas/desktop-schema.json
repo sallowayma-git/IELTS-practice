@@ -1821,6 +1821,12 @@
           "markdownDescription": "Enables the upsert_setting command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_answer_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-answer-history",
+          "markdownDescription": "Enables the vocab_answer_history command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_book_units command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-book-units",
@@ -1875,6 +1881,12 @@
           "markdownDescription": "Enables the vocab_merge_wordlist command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_record_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-record-answer",
+          "markdownDescription": "Enables the vocab_record_answer command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_record_listening_spelling command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-record-listening-spelling",
@@ -1891,12 +1903,6 @@
           "type": "string",
           "const": "allow-vocab-restore-progress",
           "markdownDescription": "Enables the vocab_restore_progress command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the vocab_review command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-vocab-review",
-          "markdownDescription": "Enables the vocab_review command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_upsert command without any pre-configured scope.",
@@ -3309,6 +3315,12 @@
           "markdownDescription": "Denies the upsert_setting command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_answer_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-answer-history",
+          "markdownDescription": "Denies the vocab_answer_history command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_book_units command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-book-units",
@@ -3363,6 +3375,12 @@
           "markdownDescription": "Denies the vocab_merge_wordlist command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_record_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-record-answer",
+          "markdownDescription": "Denies the vocab_record_answer command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_record_listening_spelling command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-record-listening-spelling",
@@ -3379,12 +3397,6 @@
           "type": "string",
           "const": "deny-vocab-restore-progress",
           "markdownDescription": "Denies the vocab_restore_progress command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the vocab_review command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-vocab-review",
-          "markdownDescription": "Denies the vocab_review command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_upsert command without any pre-configured scope.",

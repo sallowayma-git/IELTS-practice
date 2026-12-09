@@ -683,7 +683,103 @@ export function createHandlers(state, host) {
 
   const sessionStub = (kind) => (args) => ({ id: `${kind}-mock`, kind, status: 'active', ...args?.cmd, startedAt: new Date().toISOString() })
 
-  return {
+  const applyVocabReview = ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
+    const item = vocabulary.get(cmd.itemId)
+    if (!item) return null
+    const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
+    const receipt = requestId && state.vocabLists.receipts[requestId]
+    if (receipt) {
+      if (receipt.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
+      return { ...item, review: receipt.review }
+    }
+    const key = listId == null ? null : listKey(listId, item.id)
+    const stored = key && state.vocabLists.reviews[key]
+    const previous = (key ? stored?.review ?? (listId === 'default' ? item.review : null) : item.review) || {}
+    const review = {
+      ...previous,
+      initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
+      ease: previous.ease ?? 2.5,
+      repetitions: previous.repetitions || 0,
+      intervalDays: previous.intervalDays || 1,
+      intraCycles: previous.intraCycles || 0,
+      correctCount: previous.correctCount || 0,
+      lapses: listId === null || stored ? previous.lapses || 0 : 0,
+    }
+    const now = new Date()
+    const initialize = rating => {
+      review.ease = [2.5, 1.8, 2.5, 2.8][rating]
+      review.initialized = true
+      review.intraCycles = rating === 3 ? 0 : 1
+    }
+    const clampEase = value => Math.min(3, Math.max(1.3, value))
+    const schedule = rating => {
+      if (!review.initialized) {
+        initialize(rating)
+        review.lapses += Number(rating === 0)
+        return
+      }
+      review.ease = clampEase(review.ease + [-0.2, -0.14, 0, 0.1][rating])
+      review.repetitions = rating ? review.repetitions + 1 : 0
+      review.correctCount = rating ? review.correctCount + 1 : 0
+      review.intraCycles = rating ? 0 : 1
+      review.lapses += Number(rating === 0)
+      review.intervalDays = review.repetitions === 0 ? 1 : review.repetitions === 1 ? 6 : Math.round(review.intervalDays * review.ease)
+      const due = new Date(now)
+      if (intraGrades == null) due.setTime(due.getTime() + review.intervalDays * 86_400_000)
+      else due.setDate(due.getDate() + review.intervalDays)
+      review.dueAt = due.toISOString()
+    }
+    function advance(cycle, rating) {
+      if (!review.initialized) {
+        initialize(rating || 1)
+        if (!rating) schedule(rating)
+      } else if (cycle) {
+        review.ease = clampEase(review.ease + [-0.1, -0.1, 0.05, 0.15][rating])
+        review.intraCycles += 1
+      } else {
+        schedule(rating)
+      }
+      if (cycle === 'verify') {
+        if (rating === 3) schedule(rating)
+        else review.intraCycles = 1
+        return rating === 3 ? null : 'normal'
+      }
+      if (!cycle) {
+        if (rating === 3) schedule(rating)
+        return rating === 1 || rating === 2 ? 'normal' : null
+      }
+      if (rating === 3) {
+        review.intraCycles = 0
+        return 'verify'
+      }
+      if (review.intraCycles < 12) return 'normal'
+      schedule(rating)
+      return null
+    }
+    const invalidGrade = grade => ![0, 1, 2, 3].includes(grade)
+    if (invalidGrade(cmd.grade) || (intraGrades || []).some(invalidGrade)) {
+      throw fail('vocab.invalid_grade', '无效的复习评分')
+    }
+    if (intraGrades == null) schedule(cmd.grade)
+    else {
+      let cycle = null
+      for (const rating of intraGrades) {
+        cycle = advance(cycle, rating)
+        if (!cycle) throw fail('vocab.invalid_grade', '轮内成绩超出词汇学习周期')
+      }
+      if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
+    }
+    review.lastReviewedAt = now.toISOString()
+    if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
+    if (key) {
+      state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
+      return { ...item, review }
+    }
+    item.review = review
+    return item
+  }
+
+  const handlers = {
     // plug/jiufen commands. Rust returns bare values (Result<bool, String>,
     // Catalog) and src/api/jiufen.js consumes core invoke directly without
     // unwrapping the CommandResponse envelope, so these payloads must go out
@@ -1706,101 +1802,25 @@ export function createHandlers(state, host) {
       .slice(offset, offset + limit),
     vocab_list_reviews: () => bare(clone(Object.values(state.vocabLists.reviews))),
     vocab_list_metadata: () => bare(clone(Object.values(state.vocabLists.metadata))),
-    vocab_review: ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
-      const item = vocabulary.get(cmd.itemId)
-      if (!item) return null
-      const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
-      const receipt = requestId && state.vocabLists.receipts[requestId]
-      if (receipt) {
-        if (receipt.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
-        return { ...item, review: receipt.review }
+    vocab_record_answer: ({ cmd }) => {
+      const answers = (state.vocabAnswers ||= [])
+      const { requestId, intraGrades = null, ...rest } = cmd
+      const stored = answers.find(answer => answer.id === requestId)
+      if (stored && JSON.stringify({ ...stored, answeredAt: null }) !== JSON.stringify({ id: requestId, ...rest, intraGrades: undefined, answeredAt: null })) {
+        throw fail('vocab.answer_conflict', '此作答请求已使用')
       }
-      const key = listId == null ? null : listKey(listId, item.id)
-      const stored = key && state.vocabLists.reviews[key]
-      const previous = (key ? stored?.review ?? (listId === 'default' ? item.review : null) : item.review) || {}
-      const review = {
-        ...previous,
-        initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
-        ease: previous.ease ?? 2.5,
-        repetitions: previous.repetitions || 0,
-        intervalDays: previous.intervalDays || 1,
-        intraCycles: previous.intraCycles || 0,
-        correctCount: previous.correctCount || 0,
-        lapses: listId === null || stored ? previous.lapses || 0 : 0,
+      if (!stored) {
+        const { intraGrades: _omit, ...record } = { id: requestId, ...rest, answeredAt: cmd.answeredAt || new Date().toISOString() }
+        answers.push(record)
       }
-      const now = new Date()
-      const initialize = rating => {
-        review.ease = [2.5, 1.8, 2.5, 2.8][rating]
-        review.initialized = true
-        review.intraCycles = rating === 3 ? 0 : 1
-      }
-      const clampEase = value => Math.min(3, Math.max(1.3, value))
-      const schedule = rating => {
-        if (!review.initialized) {
-          initialize(rating)
-          review.lapses += Number(rating === 0)
-          return
-        }
-        review.ease = clampEase(review.ease + [-0.2, -0.14, 0, 0.1][rating])
-        review.repetitions = rating ? review.repetitions + 1 : 0
-        review.correctCount = rating ? review.correctCount + 1 : 0
-        review.intraCycles = rating ? 0 : 1
-        review.lapses += Number(rating === 0)
-        review.intervalDays = review.repetitions === 0 ? 1 : review.repetitions === 1 ? 6 : Math.round(review.intervalDays * review.ease)
-        const due = new Date(now)
-        if (intraGrades == null) due.setTime(due.getTime() + review.intervalDays * 86_400_000)
-        else due.setDate(due.getDate() + review.intervalDays)
-        review.dueAt = due.toISOString()
-      }
-      function advance(cycle, rating) {
-        if (!review.initialized) {
-          initialize(rating || 1)
-          if (!rating) schedule(rating)
-        } else if (cycle) {
-          review.ease = clampEase(review.ease + [-0.1, -0.1, 0.05, 0.15][rating])
-          review.intraCycles += 1
-        } else {
-          schedule(rating)
-        }
-        if (cycle === 'verify') {
-          if (rating === 3) schedule(rating)
-          else review.intraCycles = 1
-          return rating === 3 ? null : 'normal'
-        }
-        if (!cycle) {
-          if (rating === 3) schedule(rating)
-          return rating === 1 || rating === 2 ? 'normal' : null
-        }
-        if (rating === 3) {
-          review.intraCycles = 0
-          return 'verify'
-        }
-        if (review.intraCycles < 12) return 'normal'
-        schedule(rating)
-        return null
-      }
-      const invalidGrade = grade => ![0, 1, 2, 3].includes(grade)
-      if (invalidGrade(cmd.grade) || (intraGrades || []).some(invalidGrade)) {
-        throw fail('vocab.invalid_grade', '无效的复习评分')
-      }
-      if (intraGrades == null) schedule(cmd.grade)
-      else {
-        let cycle = null
-        for (const rating of intraGrades) {
-          cycle = advance(cycle, rating)
-          if (!cycle) throw fail('vocab.invalid_grade', '轮内成绩超出词汇学习周期')
-        }
-        if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
-      }
-      review.lastReviewedAt = now.toISOString()
-      if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
-      if (key) {
-        state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
-        return { ...item, review }
-      }
-      item.review = review
-      return item
+      if (!cmd.final) return { answerId: requestId, item: null }
+      const item = applyVocabReview({ cmd: { itemId: cmd.itemId, grade: cmd.grade }, intraGrades, listId: cmd.listId ?? null, requestId })
+      return { answerId: requestId, item }
     },
+    vocab_answer_history: ({ itemId, listId = null, limit = 20 }) => (state.vocabAnswers || [])
+      .filter(answer => answer.itemId === itemId && (answer.listId ?? null) === listId)
+      .reverse()
+      .slice(0, Math.min(50, Math.max(1, limit))),
     vocab_delete: ({ id }) => {
       if (!vocabulary.delete(id)) return false
       for (const store of [state.vocabLists.reviews, state.vocabLists.metadata]) {
@@ -1814,6 +1834,7 @@ export function createHandlers(state, host) {
       return true
     }
   }
+  return handlers
 }
 
 const listKey = (listId, itemId) => `${listId}\u0000${itemId}`
