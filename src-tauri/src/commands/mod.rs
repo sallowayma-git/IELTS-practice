@@ -6,6 +6,7 @@ pub mod backup_status;
 pub mod coach_feedback;
 pub mod diagnostics;
 pub mod enrichment;
+pub mod sentence_analysis;
 pub mod history;
 pub mod journal;
 pub mod learning;

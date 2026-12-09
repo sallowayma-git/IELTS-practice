@@ -334,6 +334,7 @@ pub fn run() {
             commands::enrichment::annotation_delete,
             commands::enrichment::annotation_revalidate,
             commands::enrichment::dictionary_lookup,
+            commands::sentence_analysis::sentence_analysis_lookup,
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
             commands::enrichment::vocab_review,
@@ -368,6 +369,9 @@ pub fn run() {
                 .join("wordlists")
                 .join("ecdict_reading.bundle.js");
             app.manage(commands::enrichment::BundledDictionaryState::new(ecdict));
+            app.manage(commands::sentence_analysis::SentenceAnalysisState::new(
+                app.path().resource_dir()?.join("sentence-analysis"),
+            ));
             let warm = app.handle().clone();
             std::thread::spawn(move || {
                 warm.state::<commands::enrichment::BundledDictionaryState>()

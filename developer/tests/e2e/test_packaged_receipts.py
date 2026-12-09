@@ -48,7 +48,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "historyWidgets", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
             "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
-            "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
+            "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
@@ -170,7 +170,8 @@ class PackagedReceiptTests(unittest.TestCase):
              patch.object(flow, "cleanup_test_ai_config") as cleanup, \
              patch.object(flow, "_credential_exists", return_value=True):
             with self.assertRaisesRegex(RuntimeError, "receipt failed"):
-                flow.check_coach(None, self.root, "asset", {}, SimpleNamespace(base_url="http://127.0.0.1:1/v1"), {})
+                flow.check_coach(None, self.root, "asset", {}, SimpleNamespace(base_url="http://127.0.0.1:1/v1"), {},
+                                 self.root)
             config_id = calls[0][1]["cmd"]["id"]
             uuid.UUID(config_id)
             self.assertNotEqual(config_id, "packaged-coach-e2e")

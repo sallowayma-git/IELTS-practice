@@ -47,6 +47,7 @@
       "../assets/resource-pack/reading": "reading",
       "../assets/resource-pack/listening": "listening",
       "../assets/generated/writing-topics": "writing-topics",
+      "../assets/generated/sentence-analysis": "sentence-analysis",
       "../assets/wordlists/ecdict_reading.bundle.js": "wordlists/ecdict_reading.bundle.js",
       "../assets/wordlists/ECDICT_LICENSE.txt": "wordlists/ECDICT_LICENSE.txt"
     },

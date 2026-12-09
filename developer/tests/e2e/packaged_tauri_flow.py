@@ -228,7 +228,7 @@ FLOW_CHECKS = (
     "historyWidgets", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
-    "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
+    "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
 )
 
@@ -980,6 +980,8 @@ def assert_selection_coach_ui(driver: Driver, asset_id: str) -> None:
     """)
     require(state.get("toolbar") is True, "selection toolbar did not open before submit")
     require(state.get("askCoach") is False, "ask-coach button must not exist before submit")
+    require(not driver.script("return Boolean(document.querySelector('[data-role=sentence-analysis], .sentence-drawer'))"),
+            "sentence analysis must not appear before submit")
     require(state.get("panel") is False, "coach panel must stay closed before submit")
 
 
@@ -1056,7 +1058,109 @@ def assert_selection_coach_request(driver: Driver, asset_id: str, attempt_id: st
             f"selection coach evidence is not bound to the reviewed asset: {identity.get('assetId')!r}")
 
 
-def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict, provider: FakeCoachProvider, checks: dict):
+def assert_sentence_analysis_review(driver: Driver, resource_root: Path, exam_id: str, provider: FakeCoachProvider):
+    text = "Researchers carefully examined environmental adaptation."
+    nodes = [
+        {"id": str(index), "parent": None, "start": text.index(word), "end": text.index(word) + len(word),
+         "role": role, "form": "word", "tags": [], "zh": word, "rel": role}
+        for index, (word, role) in enumerate([
+            ("Researchers", "subject"), ("carefully", "adverbial"), ("examined", "predicate"),
+            ("environmental adaptation", "object"),
+        ])
+    ]
+    resource = resource_root / "sentence-analysis" / f"{exam_id}.json"
+    resource.write_text(json.dumps([{
+        "sentenceId": f"{exam_id}:A:0", "text": text, "analysis": {
+            "textHash": hashlib.sha256(text.encode()).hexdigest(), "gist": "E2E fixture", "nodes": nodes,
+        },
+    }]), encoding="utf-8")
+
+    driver.script("""
+        const root = document.querySelector('#left .passage-block');
+        const fixtures = [
+          ['e2e-word', 'Researchers'],
+          ['e2e-sentence', arguments[0]],
+          ['e2e-sentence-miss', 'This unrelated paragraph has no bundled analysis.'],
+        ];
+        for (const [id, text] of fixtures) {
+          const p = document.createElement('p');
+          const span = document.createElement('span');
+          span.id = id;
+          span.className = 'hl';
+          span.textContent = text;
+          p.append(span);
+          root.append(p);
+        }
+        window.getSelection().removeAllRanges();
+        document.querySelector('#e2e-word').click();
+        return true;
+    """, [text])
+    wait_for_value(driver, "return Boolean(document.querySelector('#review-highlight-dictionary-bubble'))",
+                   label="single word still opens dictionary bubble")
+    driver.script("""
+        const highlight = document.querySelector('#e2e-sentence');
+        const range = document.createRange();
+        range.setStart(highlight.firstChild, 0);
+        range.setEnd(highlight.firstChild, Math.min(30, highlight.textContent.length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+        return true;
+    """)
+    wait_for_value(driver, "return Boolean(document.querySelector('#selbar.is-open'))",
+                   label="selection toolbar opens over the existing highlight")
+    selection_kept = driver.script("""
+        const selection = window.getSelection();
+        const before = selection.toString();
+        document.querySelector('#e2e-sentence').click();
+        return Boolean(before) && selection.toString() === before
+            && Boolean(document.querySelector('#selbar.is-open'))
+            && !document.querySelector('.sentence-drawer');
+    """)
+    assert selection_kept, "click after dragging over a highlight must preserve the selection toolbar"
+    driver.script("window.getSelection().removeAllRanges(); return true")
+    driver.script("document.querySelector('#e2e-sentence').click(); return true")
+    wait_for_value(driver, "return Boolean(document.querySelector('.sentence-drawer[open] .tree-card'))",
+                   label="sentence highlight opens local analysis")
+    linked = driver.script("""
+        const inline = document.querySelector('.sentence-inline-node[data-node-id="0"]');
+        const tree = document.querySelector('.tree-card[data-node-id="0"]');
+        inline.dispatchEvent(new PointerEvent('pointerenter'));
+        return new Promise(resolve => setTimeout(() => resolve(
+          inline.textContent.trim() === '[Researchers]' && tree.classList.contains('active')), 0));
+    """)
+    require(linked, "inline annotation did not activate its tree card")
+    driver.script("""
+        document.querySelector('.sentence-drawer').close();
+        return true;
+    """)
+    wait_for_value(driver, "return !document.querySelector('.sentence-drawer')")
+    driver.script("""
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector('#e2e-sentence-miss'));
+        window.getSelection().addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+        return true;
+    """)
+    wait_for_value(driver, "return Boolean(document.querySelector('#selbar.is-open [data-role=sentence-analysis]'))")
+    driver.script("document.querySelector('[data-role=sentence-analysis]').click(); return true")
+    wait_for_value(driver, "return document.querySelector('.sentence-drawer .ai-button')?.textContent.includes('用 AI 解析这句')")
+    count = len(provider.requests)
+    driver.script("document.querySelector('.sentence-drawer .ai-button').click(); return true")
+    wait_for_value(driver, "return Boolean(document.querySelector('#reading-coach-panel.is-open'))")
+    body = wait_for_provider_requests(provider, count + 1)
+    controls = next((data for message in body.get("messages", [])
+                     if (data := decode_prefixed_json(message, CONTROLS_MARKER))), {})
+    require(controls.get("controls", {}).get("action") == "sentence_analysis"
+            and controls.get("controls", {}).get("promptKind") == "preset",
+            "sentence analysis did not use the coach preset")
+    require(any("写作迁移" in (message.get("content") or "") for message in body.get("messages", [])),
+            "sentence analysis preset user message was missing")
+
+
+def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict, provider: FakeCoachProvider,
+                checks: dict, resource_root: Path):
     config_id = str(uuid.uuid4())
     try:
         config = invoke_data(driver, "ai_upsert_config", {"cmd": {
@@ -1065,12 +1169,13 @@ def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: di
             "apiKey": "packaged-local-only-key"}})
         require(_credential_exists(config_id), "test credential was not written to Windows Credential Manager")
         invoke_data(driver, "ai_set_default_config", {"id": config["id"]})
-        return _check_coach_with_config(driver, app_data, asset_id, asset_payload, provider, checks)
+        return _check_coach_with_config(driver, app_data, asset_id, asset_payload, provider, checks, resource_root)
     finally:
         cleanup_test_ai_config(driver, config_id)
 
 
-def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict, provider: FakeCoachProvider, checks: dict):
+def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict,
+                             provider: FakeCoachProvider, checks: dict, resource_root: Path):
     attempt = invoke_data(driver, "reading_submit_attempt", {"cmd": {
         "attemptId": "packaged-coach-attempt", "assetId": asset_id, "answers": {},
         "markedQuestions": [], "questionTimeline": [], "idempotencyKey": "packaged-coach-submit"}})
@@ -1104,6 +1209,8 @@ def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asse
     checks["selectionCoachUi"] = "passed"
     assert_selection_coach_request(driver, asset_id, attempt["attempt"]["id"], provider)
     checks["selectionCoachRequest"] = "passed"
+    assert_sentence_analysis_review(driver, resource_root, asset_payload.get("examId") or asset_id, provider)
+    checks["sentenceAnalysisReview"] = "passed"
     return receipts
 
 
@@ -2557,7 +2664,10 @@ def main() -> int:
         if isinstance(payload_data.get("payload"), dict) and "asset" in payload_data["payload"] and "payload" in payload_data["payload"]:
             raise RuntimeError("reading payload is double wrapped")
         checks["bundledResources"] = "passed"
-        metadata["coachReceipts"] = check_coach(driver, Path(isolated_app_data.name), str(asset_id), payload_data["payload"], fake_coach_provider, checks)
+        metadata["coachReceipts"] = check_coach(
+            driver, Path(isolated_app_data.name), str(asset_id), payload_data["payload"], fake_coach_provider, checks,
+            runtime_app.parent,
+        )
         require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
         navigation_samples = []
