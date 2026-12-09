@@ -969,6 +969,12 @@
           "markdownDescription": "Enables the restart_after_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the sentence_analysis_lookup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sentence-analysis-lookup",
+          "markdownDescription": "Enables the sentence_analysis_lookup command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_secret command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-secret",
@@ -1819,6 +1825,12 @@
           "type": "string",
           "const": "deny-restart-after-update",
           "markdownDescription": "Denies the restart_after_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sentence_analysis_lookup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sentence-analysis-lookup",
+          "markdownDescription": "Denies the sentence_analysis_lookup command without any pre-configured scope."
         },
         {
           "description": "Denies the set_secret command without any pre-configured scope.",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sentence-analysis-lookup"
+description = "Enables the sentence_analysis_lookup command without any pre-configured scope."
+commands.allow = ["sentence_analysis_lookup"]
+
+[[permission]]
+identifier = "deny-sentence-analysis-lookup"
+description = "Denies the sentence_analysis_lookup command without any pre-configured scope."
+commands.deny = ["sentence_analysis_lookup"]

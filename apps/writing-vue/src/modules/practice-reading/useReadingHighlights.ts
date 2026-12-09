@@ -93,6 +93,8 @@ export interface DictionaryEntry {
 export interface ReadingHighlightControllerOptions {
   assetIdSource?: () => string | null | undefined
   reviewModeSource?: () => boolean | undefined
+  sentenceAnalysisEnabled?: () => boolean
+  onSentenceAnalysis?: (selection: SentenceSelection) => void
   getAttemptId?: () => string
   ensureAttemptId?: () => string
   onAttemptEnsured?: () => void
@@ -104,6 +106,11 @@ export interface ReadingHighlightControllerOptions {
   vocabularyActivity?: 'reading' | 'listening'
   vocabularySourceTitle?: () => string | null | undefined
   vocabularyOccurrenceId?: () => string | null | undefined
+}
+
+export interface SentenceSelection {
+  text: string
+  paragraphText: string
 }
 
 function createDictionaryBubbleState() {
@@ -138,6 +145,7 @@ function resolveQuestionId(raw: unknown): string {
 export function useReadingHighlights(options: ReadingHighlightControllerOptions = {}) {
   const selectionToolbarVisible = ref(false)
   const selectionVocabTerm = ref('')
+  const canAnalyzeSelection = ref(false)
   // isAbove flips the bar over a bottom-edge selection; the arrow mirrors it.
   const selectionToolbarStyle = reactive({ top: '0px', left: '0px', isAbove: false })
   // True while the active selection sits inside an existing .hl mark; drives
@@ -688,6 +696,38 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     lastSelectionRange = null
     currentHighlightNode = null
     selectionVocabTerm.value = ''
+    canAnalyzeSelection.value = false
+  }
+
+  function sentenceRangeText(range: Range) {
+    const content = range.cloneContents()
+    content.querySelectorAll('p, br').forEach(node => node.after('\n'))
+    return (content.textContent || '').trim()
+  }
+
+  function isSentenceSelection(range: Range) {
+    const passage = getHighlightRoots().passage
+    return Boolean(options.onSentenceAnalysis && options.sentenceAnalysisEnabled?.() && reviewMode()
+      && passage?.contains(range.commonAncestorContainer)
+      && !isInsideExplanationNode(range.startContainer) && !isInsideExplanationNode(range.endContainer)
+      && (sentenceRangeText(range).match(/\p{L}+(?:['’\-]\p{L}+)*/gu)?.length || 0) > 3)
+  }
+
+  function openSentenceAnalysis(range = lastSelectionRange) {
+    if (!range || !isSentenceSelection(range)) return false
+    const paragraphs = Array.from(getHighlightRoots().passage?.querySelectorAll<HTMLElement>('.passage-block p') || [])
+      .filter(paragraph => !isInsideExplanationNode(paragraph))
+    const touched = paragraphs.filter(paragraph => range.intersectsNode(paragraph))
+    const text = sentenceRangeText(range)
+    const paragraphText = touched.map(paragraph => paragraph.innerText).join('\n\n')
+    closeSelectionToolbar()
+    closeDictionaryBubble()
+    window.getSelection()?.removeAllRanges()
+    options.onSentenceAnalysis?.({
+      text,
+      paragraphText
+    })
+    return true
   }
 
   function closeDictionaryBubble() {
@@ -739,6 +779,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       const selection = window.getSelection?.()
       if (!selection || !selection.rangeCount || selection.isCollapsed) {
         selectionVocabTerm.value = ''
+        canAnalyzeSelection.value = false
         if (!currentHighlightNode) {
           selectionToolbarVisible.value = false
         }
@@ -756,6 +797,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         return
       }
       lastSelectionRange = range.cloneRange()
+      canAnalyzeSelection.value = isSentenceSelection(range)
       selectionVocabTerm.value = vocabularyTerm(range.toString())
       currentHighlightNode = highlightNode
       selectionHasMark.value = Boolean(highlightNode)
@@ -776,6 +818,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     if (!roots.some((root) => root.contains(container))) return
     event.preventDefault()
     lastSelectionRange = range.cloneRange()
+    canAnalyzeSelection.value = isSentenceSelection(range)
     selectionVocabTerm.value = vocabularyTerm(range.toString())
     currentHighlightNode = container?.closest?.('.hl') as HTMLElement | null
     selectionHasMark.value = Boolean(currentHighlightNode)
@@ -999,6 +1042,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     }
     const highlight = target?.closest?.('.hl') as HTMLElement | null
     if (highlight && Object.values(getHighlightRoots()).some((root) => root?.contains(highlight))) {
+      const range = document.createRange()
+      range.selectNodeContents(highlight)
+      if (openSentenceAnalysis(range)) return
       void openDictionaryBubble(highlight)
       return
     }
@@ -1079,6 +1125,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   }
 
   return {
+    canAnalyzeSelection,
+    openSentenceAnalysis,
     selectionToolbarVisible,
     selectionVocabTerm,
     selectionToolbarStyle,

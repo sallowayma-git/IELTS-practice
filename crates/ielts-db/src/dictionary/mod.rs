@@ -101,6 +101,10 @@ struct BundledRaw {
     p: Option<String>,
     #[serde(default)]
     x: Option<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    f: Option<u32>,
 }
 
 pub const BUNDLED_DICTIONARY_LABEL: &str = "ECDICT";
@@ -172,6 +176,8 @@ impl BundledDictionary {
             payload: Some(serde_json::json!({
                 "english": e.d,
                 "exchange": e.x,
+                "tags": e.tags,
+                "frq": e.f,
                 "requested": term.trim(),
             })),
             found: true,

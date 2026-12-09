@@ -72,6 +72,7 @@
     "allow-create-backup",
     "allow-delete-history-attempts",
     "allow-dictionary-lookup",
+    "allow-sentence-analysis-lookup",
     "allow-dream-run-daily",
     "allow-endless-advance",
     "allow-endless-cancel",
