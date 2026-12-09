@@ -11,8 +11,12 @@ ROOT = Path(__file__).resolve().parents[4]
 PAYLOADS = ROOT / "assets/resource-pack/reading/payloads"
 LABEL = re.compile(r"^\s*([A-Z])[.:]?\s*$")
 END = re.compile(r"""[.!?]+["'”’»)\]]*(?=\s|$)""")
-PREFIX = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Prof|St|e\.g|i\.e|c)\.$", re.I)
+PREFIX = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Prof|St|e\.g|i\.e)\.$", re.I)
+CIRCA = re.compile(r"(?<![\w.°])c\.$", re.I)
 INITIALISM = re.compile(r"\b(?:[A-Z]\.){2,}$")
+# Geographic and era initialisms can supply the final period of a sentence.
+TERMINAL_INITIALISM = re.compile(r"\b(?:U\.S\.(?:A\.)?|U\.K\.|U\.N\.|E\.U\.|B\.C\.(?:E\.)?|A\.D\.|C\.E\.)$")
+INSTITUTION = re.compile(r"^(?:Army|Congress|Department|Embassy|Government|Navy|Senate|Supreme Court)\b")
 # Spaced initials in names, including lower-case surname particles and pseudonyms.
 SPACED_INITIALS = re.compile(r"\b[A-Z]\.(?: [A-Z]\.)+(?= (?:[A-Z][a-z]|(?:de|van|von) )|[,;])")
 NAME_INITIAL = re.compile(
@@ -69,6 +73,18 @@ class PassageParagraphs(HTMLParser):
             self.label_parts.append(data)
 
 
+def is_abbreviation_period(prefix, following):
+    if PREFIX.search(prefix):
+        return True
+    if CIRCA.search(prefix):
+        return following[:1].isdigit()
+    if TERMINAL_INITIALISM.search(prefix):
+        return bool(CONTINUING.match(following) or following[:1].isdigit() or INSTITUTION.match(following))
+    if INITIALISM.search(prefix):
+        return True
+    return prefix.lower().endswith(("etc.", " et al.")) and bool(CONTINUING.match(following))
+
+
 def split_sentences(text):
     name_periods = {
         match.start() + offset
@@ -83,9 +99,7 @@ def split_sentences(text):
         if end < len(text) and match[0] == ".":
             prefix = text[start:end]
             following = text[end:].lstrip()
-            if match.start() in name_periods or PREFIX.search(prefix) or INITIALISM.search(prefix):
-                continue
-            if prefix.lower().endswith(("etc.", " et al.")) and CONTINUING.match(following):
+            if match.start() in name_periods or is_abbreviation_period(prefix, following):
                 continue
         if match[0][-1] in "\"'”’»" and CONTINUING.match(text[end:].lstrip()):
             continue

@@ -50,6 +50,24 @@ def assert_name_initials_keep_the_sentence_together():
     ]
 
 
+def assert_terminal_abbreviations():
+    assert list(split_sentences(
+        "It came from the U.S. Department of Education. The books arrived in the U.S. "
+        "They remained there. Construction took place between 18 B.C. and 12 B.C. "
+        "Cestius' pyramid still stands. They made observations at Flagstaff, Arizona, U.S.A. "
+        "Lowell described the canals. D.H. Lawrence wrote about it."
+    )) == [
+        "It came from the U.S. Department of Education.",
+        "The books arrived in the U.S.",
+        "They remained there.",
+        "Construction took place between 18 B.C. and 12 B.C.",
+        "Cestius' pyramid still stands.",
+        "They made observations at Flagstaff, Arizona, U.S.A.",
+        "Lowell described the canals.",
+        "D.H. Lawrence wrote about it.",
+    ]
+
+
 def fixture_record(sentence_id, tokens):
     return {
         "sentenceId": sentence_id,
@@ -122,6 +140,9 @@ class SentenceAnalysisTest(TestCase):
 
     def test_name_initials(self):
         assert_name_initials_keep_the_sentence_together()
+
+    def test_terminal_abbreviations(self):
+        assert_terminal_abbreviations()
 
     def test_utf16_offsets(self):
         assert_offsets_use_original_utf16_positions_with_normalization()
