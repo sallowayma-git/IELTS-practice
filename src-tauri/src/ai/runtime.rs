@@ -732,9 +732,10 @@ impl AiRuntime {
         loop {
             let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url));
             let (request, prepared) = credentials.request(&self.client, &endpoint, adapter, body);
+            let streamed = prepared.as_ref().map_or(body, |wire| &wire.body)["stream"] == true;
             let (failure, rejected, wait) = match request.send().await {
                 Ok(response) if response.status().is_success() => {
-                    return Ok(OpenedResponse { response, retry_count, endpoint });
+                    return Ok(OpenedResponse { response, retry_count, endpoint, streamed });
                 }
                 Ok(response) => {
                     let status = response.status();
@@ -790,6 +791,9 @@ struct OpenedResponse {
     response: reqwest::Response,
     retry_count: u32,
     endpoint: String,
+    /// Whether the body actually sent (after any subscription rewrite) asked
+    /// for a stream: how to read a reply that names no content type.
+    streamed: bool,
 }
 
 struct SubscriptionBinding {
@@ -1362,13 +1366,13 @@ impl AiRuntime {
                 .into_completion(&self.config.model)
                 .map_err(|failure| self.safe_wire_failure(failure));
         }
-        let OpenedResponse { response, retry_count, .. } = opened;
+        let OpenedResponse { response, retry_count, streamed, .. } = opened;
         let header_request_id = provider_request_id_from_headers(response.headers());
         let fail = |error: ModelError| {
             ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, header_request_id.clone())
                 .into_trace()
         };
-        if !is_event_stream(&response) {
+        if !is_event_stream(&response, streamed) {
             let value = response
                 .json::<Value>()
                 .await
@@ -1452,11 +1456,11 @@ impl AiRuntime {
         started: Instant,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<WireReply, AgentModelFailure> {
-        let OpenedResponse { response, retry_count, endpoint } = opened;
+        let OpenedResponse { response, retry_count, endpoint, streamed } = opened;
         let adapter = adapter(self.config.protocol);
         let header_id = (!self.uses_subscription())
             .then(|| provider_request_id_from_headers(response.headers())).flatten();
-        let fold = if is_event_stream(&response) {
+        let fold = if is_event_stream(&response, streamed) {
             let fold = StreamFold {
                 decoder: Some(adapter.decoder()),
                 requires_terminal_event: true,
@@ -1582,12 +1586,16 @@ fn stream_refused(status: reqwest::StatusCode, body: &str) -> bool {
     matches!(status.as_u16(), 400 | 404 | 405 | 422) && body.to_ascii_lowercase().contains("stream")
 }
 
-fn is_event_stream(response: &reqwest::Response) -> bool {
-    response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.trim().to_ascii_lowercase().starts_with("text/event-stream"))
+/// A reply is read as server-sent events when its content type says so. A
+/// reply that names no content type (the Codex backend sends its stream bare)
+/// is read the way the request asked for.
+fn is_event_stream(response: &reqwest::Response, streamed: bool) -> bool {
+    match response.headers().get(reqwest::header::CONTENT_TYPE) {
+        Some(value) => value
+            .to_str()
+            .is_ok_and(|value| value.trim().to_ascii_lowercase().starts_with("text/event-stream")),
+        None => streamed,
+    }
 }
 
 /// Whether content seen so far may be forwarded as it streams. The coach reply
