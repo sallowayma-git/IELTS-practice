@@ -13,6 +13,13 @@ LABEL = re.compile(r"^\s*([A-Z])[.:]?\s*$")
 END = re.compile(r"""[.!?]+["'”’»)\]]*(?=\s|$)""")
 PREFIX = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Prof|St|e\.g|i\.e|c)\.$", re.I)
 INITIALISM = re.compile(r"\b(?:[A-Z]\.){2,}$")
+# Spaced initials in names, including lower-case surname particles and pseudonyms.
+SPACED_INITIALS = re.compile(r"\b[A-Z]\.(?: [A-Z]\.)+(?= (?:[A-Z][a-z]|(?:de|van|von) )|[,;])")
+NAME_INITIAL = re.compile(
+    r"\b(?!(?:War|Type|Theory) )[A-Z][a-z]+ [A-Z]\.(?= [A-Z][a-z])"
+    r"|(?<=[‘“'\"])[A-Z]\.(?= [A-Z][a-z])"
+    r"|\b[A-Z]\.(?= [A-Z][a-z]+ [A-Z][a-z])"
+)
 CONTINUING = re.compile(r"^(?:[a-z,;:]|[”’»])")
 
 
@@ -63,15 +70,22 @@ class PassageParagraphs(HTMLParser):
 
 
 def split_sentences(text):
+    name_periods = {
+        match.start() + offset
+        for pattern in (SPACED_INITIALS, NAME_INITIAL)
+        for match in pattern.finditer(text)
+        for offset, char in enumerate(match[0])
+        if char == "."
+    }
     start = 0
     for match in END.finditer(text):
         end = match.end()
         if end < len(text) and match[0] == ".":
             prefix = text[start:end]
             following = text[end:].lstrip()
-            if PREFIX.search(prefix) or INITIALISM.search(prefix):
+            if match.start() in name_periods or PREFIX.search(prefix) or INITIALISM.search(prefix):
                 continue
-            if prefix.lower().endswith("etc.") and CONTINUING.match(following):
+            if prefix.lower().endswith(("etc.", " et al.")) and CONTINUING.match(following):
                 continue
         if match[0][-1] in "\"'”’»" and CONTINUING.match(text[end:].lstrip()):
             continue

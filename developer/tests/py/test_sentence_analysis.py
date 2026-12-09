@@ -32,6 +32,24 @@ def assert_abbreviations_decimals_and_quotes():
     ]
 
 
+def assert_name_initials_keep_the_sentence_together():
+    assert list(split_sentences(
+        "In 1943, Maurice Ewing and J. L. Worzel conducted an experiment. "
+        "William B. Cohen described it. Studies by J. I. P. de Vries et al. confirmed it. "
+        "She wrote as ‘K. Mansfield’. They looked for a letter X. When it appeared, they stopped. "
+        "It ended in World War I. The researchers returned."
+    )) == [
+        "In 1943, Maurice Ewing and J. L. Worzel conducted an experiment.",
+        "William B. Cohen described it.",
+        "Studies by J. I. P. de Vries et al. confirmed it.",
+        "She wrote as ‘K. Mansfield’.",
+        "They looked for a letter X.",
+        "When it appeared, they stopped.",
+        "It ended in World War I.",
+        "The researchers returned.",
+    ]
+
+
 def fixture_record(sentence_id, tokens):
     return {
         "sentenceId": sentence_id,
@@ -92,6 +110,7 @@ class SentenceAnalysisTest(TestCase):
     def test_passage_snapshots(self):
         cases = [
             ("p1-high-01", 44, "934f659a6364ec9c8a1fdc8ada85f98c3aaf3dfcf43fdda12b93ae237819a372"),
+            ("p1-medium-182", 38, "fab7272c38baff70536c3d1fcadbd48bd4a2751601e1a827c5de5fa91483893e"),
             ("p2-medium-213", 41, "ab62e34a2b65e90231949080103b25c76ce006fa69aec09760937eb1eba4fe3b"),
         ]
         for exam, count, digest in cases:
@@ -100,6 +119,9 @@ class SentenceAnalysisTest(TestCase):
 
     def test_abbreviations_decimals_and_quotes(self):
         assert_abbreviations_decimals_and_quotes()
+
+    def test_name_initials(self):
+        assert_name_initials_keep_the_sentence_together()
 
     def test_utf16_offsets(self):
         assert_offsets_use_original_utf16_positions_with_normalization()
