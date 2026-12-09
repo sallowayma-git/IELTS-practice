@@ -1097,6 +1097,29 @@ def assert_sentence_analysis_review(driver: Driver, resource_root: Path, exam_id
     """, [text])
     wait_for_value(driver, "return Boolean(document.querySelector('#review-highlight-dictionary-bubble'))",
                    label="single word still opens dictionary bubble")
+    driver.script("""
+        const highlight = document.querySelector('#e2e-sentence');
+        const range = document.createRange();
+        range.setStart(highlight.firstChild, 0);
+        range.setEnd(highlight.firstChild, Math.min(30, highlight.textContent.length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+        return true;
+    """)
+    wait_for_value(driver, "return Boolean(document.querySelector('#selbar.is-open'))",
+                   label="selection toolbar opens over the existing highlight")
+    selection_kept = driver.script("""
+        const selection = window.getSelection();
+        const before = selection.toString();
+        document.querySelector('#e2e-sentence').click();
+        return Boolean(before) && selection.toString() === before
+            && Boolean(document.querySelector('#selbar.is-open'))
+            && !document.querySelector('.sentence-drawer');
+    """)
+    assert selection_kept, "click after dragging over a highlight must preserve the selection toolbar"
+    driver.script("window.getSelection().removeAllRanges(); return true")
     driver.script("document.querySelector('#e2e-sentence').click(); return true")
     wait_for_value(driver, "return Boolean(document.querySelector('.sentence-drawer[open] .tree-card'))",
                    label="sentence highlight opens local analysis")

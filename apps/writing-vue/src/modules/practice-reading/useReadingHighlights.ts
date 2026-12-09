@@ -1042,6 +1042,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     }
     const highlight = target?.closest?.('.hl') as HTMLElement | null
     if (highlight && Object.values(getHighlightRoots()).some((root) => root?.contains(highlight))) {
+      if (window.getSelection()?.isCollapsed === false) return
       const range = document.createRange()
       range.selectNodeContents(highlight)
       if (openSentenceAnalysis(range)) return

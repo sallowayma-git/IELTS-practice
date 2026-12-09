@@ -438,10 +438,12 @@ W41_PLAN = ["判断题对比练习易混题约15分钟", "段落大意配对换�
 # no-AI state line and the plan's three entries. Every one must resolve to a
 # real route, and the set differs by state.
 W41_PLAN_LINKS = ["#/", "#/", "#/writing"]
+W41_WRITING_LINKS = ["#/result/writing-41-2", "#/result/writing-41-1"]
+W41_DATA_LINKS = W41_WRITING_LINKS + W41_PLAN_LINKS
 W41_LINKS = {
-    "final": ["#/?view=browse&kind=judgement"] + W41_PLAN_LINKS,
-    "final_no_ai": ["#/settings"] + W41_PLAN_LINKS,
-    "narrative_failed": W41_PLAN_LINKS,
+    "final": ["#/?view=browse&kind=judgement"] + W41_DATA_LINKS,
+    "final_no_ai": ["#/settings"] + W41_DATA_LINKS,
+    "narrative_failed": W41_DATA_LINKS,
 }
 
 

@@ -94,6 +94,10 @@ TAURI_AGENT_MOCK = """
   }));
   window.__agentShouldFail = false;
   const invokeMock = async (command, args = {}) => {
+    if (command === 'backup_status_get') {
+      if (Object.keys(args).length) throw new Error('unexpected backup status arguments');
+      return { ok: true, data: { integrity: 'ok', readOnly: false }, error: null };
+    }
     window.__agentCommandLog.push({ command, args });
     if (command === 'jiufen_restore' || command === 'jiufen_is_connected') {
       if (Object.keys(args).length) throw new Error('unexpected account startup arguments');
