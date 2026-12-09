@@ -139,7 +139,7 @@ hr {
   font-family: var(--anth-font-serif);
   font-size: var(--anth-text-h1-size);
   line-height: var(--anth-text-h1-line);
-  font-weight: var(--anth-weight-semibold);
+  font-weight: var(--anth-weight-display, var(--anth-weight-bold));
   letter-spacing: var(--anth-tracking-h1);
   color: var(--anth-ink);
 }

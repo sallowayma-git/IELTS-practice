@@ -76,8 +76,6 @@
 
 .atlas-paper :is(.library-workspace-header__title, .agent-page-header h1) {
   margin: 0;
-  font-size: clamp(1.75rem, 3vw, 2.125rem);
-  line-height: var(--anth-leading-tight);
 }
 
 /* Quiet labels. English uppercase eyebrows are retired. */

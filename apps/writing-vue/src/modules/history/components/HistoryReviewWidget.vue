@@ -116,8 +116,8 @@ const reviews = computed(() => [...scoredBySubject.value.values()].flatMap(entri
 .rhythm-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; list-style: none; padding: 0; margin: var(--anth-space-3) 0 0; }
 .rhythm-days li { display: grid; place-items: center; gap: .2rem; padding: .35rem 0; border-radius: 8px; background: var(--anth-canvas); color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 .rhythm-days li.is-active { background: var(--anth-accent-soft); color: var(--anth-ink); }
-.review-rows { display: grid; list-style: none; margin: 0; padding: 0; }
-.review-rows li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-block: .5rem; border-bottom: 1px solid var(--anth-rule); }
+.review-rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+.review-rows li { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-block: .5rem; border-bottom: 1px solid var(--anth-rule); }
 .review-rows li:last-child { border-bottom: 0; }
 .review-link { display: flex; align-items: center; gap: .5rem; width: 100%; min-width: 0; color: var(--anth-ink); }
 .review-link strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

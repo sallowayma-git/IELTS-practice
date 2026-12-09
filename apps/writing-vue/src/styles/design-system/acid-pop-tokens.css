@@ -1,30 +1,47 @@
+/*
+ * Shell skin tokens (v4).
+ *
+ *   - Colour blocks carry hierarchy; ink lines stay.
+ *   - Hard press shadow means "you can press this": primary CTA at rest,
+ *     other controls and interactive cards only on hover. Static
+ *     containers never cast a shadow (--anth-shadow-1 is transparent).
+ *     Floating layers (dialogs, popovers, tooltips) keep --shadow-md/sm.
+ *   - Activity colours: reading = cobalt, writing = vermilion (tomato),
+ *     listening = grass. Doodles live on the overview KPI tiles only.
+ */
 .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) {
-  --bg-canvas: #EEEAE1;
-  --bg-surface: #F7F5EF;
+  --bg-canvas: #ECE7DC;
+  --bg-surface: #F8F5EE;
   --bg-surface-raised: #FFFDF8;
   --bg-surface-muted: #E6E1D6;
   --ink-primary: #1F1D1A;
   --ink-secondary: #46423B;
   --border-ink: var(--ink-primary);
-  --accent-vermilion: #DF5830;
-  --accent-mustard: #E8B33A;
+  --accent-vermilion: #B33B28;
+  --accent-cobalt: #3B62D4;
+  --accent-mustard: #F2B634;
+  --accent-grass: #317C49;
   --accent-olive: #A8D5BA;
   --accent-pink: #E9B9C4;
   --accent-sky: #9CC3DE;
   --border-width-thin: 1.5px;
   --border-width-thick: 2px;
-  --radius-card: 16px;
-  --radius-window: 14px;
+  --radius-card: 20px;
+  --radius-window: 16px;
   --radius-button: 12px;
   --radius-pill: 9999px;
+  --shadow-press: 3px 3px 0 var(--border-ink);
   --shadow-sm: 2px 2px 0 var(--border-ink);
   --shadow-md: 4px 4px 0 var(--border-ink);
   --shadow-active: 1px 1px 0 var(--border-ink);
 
   --anth-font-serif: var(--anth-font-sans);
   --anth-weight-semibold: 700;
-  --anth-tracking-display: -0.02em;
-  --anth-tracking-h1: -0.02em;
+  --anth-weight-display: 800;
+  --anth-text-h1-size: 48px;
+  --anth-text-h1-line: 52px;
+  --anth-tracking-display: -0.03em;
+  --anth-tracking-h1: -0.03em;
   --anth-tracking-h2: -0.02em;
   --anth-canvas: var(--bg-canvas);
   --anth-surface: var(--bg-surface);
@@ -40,17 +57,19 @@
   --anth-field-border: rgba(20, 20, 20, 0.40);
   --anth-field-shadow: none;
   --anth-accent: var(--accent-vermilion);
-  --anth-accent-fill: var(--ink-primary);
-  --anth-accent-contrast: var(--bg-surface);
+  --anth-accent-fill: var(--accent-vermilion);
+  --anth-accent-contrast: #FFF;
   --anth-radius-pill: var(--radius-pill);
   --anth-radius-control: var(--radius-button);
   --anth-radius-card: var(--radius-card);
   --anth-radius-dialog: var(--radius-window);
   --anth-radius-chip: var(--radius-pill);
-  --anth-shadow-1: var(--shadow-sm);
+  --anth-shadow-1: 0 0 0 transparent;
   --anth-shadow-2: var(--shadow-md);
+  --anth-shadow-lift: var(--shadow-press);
   --anth-shadow-inset: inset 0 1px 0 var(--border-ink);
+  --anth-highlight: 0 0 0 transparent;
   --anth-halo-accent: 0 0 0 2px var(--accent-vermilion);
-  --anth-glow-primary: var(--shadow-sm);
+  --anth-glow-primary: var(--shadow-press);
   --anth-focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--border-ink);
 }

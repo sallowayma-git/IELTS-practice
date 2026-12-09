@@ -836,8 +836,7 @@ async function submitEssay() {
   border: var(--border-width-thin) solid var(--border-ink);
   border-radius: var(--anth-radius-card);
   background: var(--anth-surface-raised);
-  box-shadow: var(--shadow-md);
-  transition: border-color var(--anth-duration-fast) var(--anth-ease), box-shadow var(--anth-duration-fast) var(--anth-ease);
+  transition: border-color var(--anth-duration-fast) var(--anth-ease);
 }
 .editor-card:focus-within {
   outline: 2px solid var(--accent-vermilion);

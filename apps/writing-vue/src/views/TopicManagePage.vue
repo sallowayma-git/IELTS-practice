@@ -158,7 +158,7 @@
                 <span v-if="topic.is_official" class="tag tag-neutral">官方</span>
               </div>
               <div class="topic-card__actions">
-                <button class="btn btn-primary btn-sm practice" type="button" @click="startWriting(topic)">开始写作</button>
+                <button class="btn btn-secondary btn-sm practice" type="button" @click="startWriting(topic)">开始写作</button>
                 <button class="btn btn-ghost btn-sm edit" type="button" title="编辑" @click="openEditor(topic)">编辑</button>
                 <button
                   class="btn btn-danger-ghost btn-sm delete"

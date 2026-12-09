@@ -113,7 +113,7 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
 }
 
 .dash-start .category-card {
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   min-height: 0;
   padding: var(--anth-space-3) 0;
   background: transparent;
@@ -123,11 +123,32 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
   background: transparent;
 }
 
+/* Activity badge: reading = cobalt, writing = vermilion. */
 .dash-start .category-icon {
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-h2-size);
-  font-weight: var(--anth-weight-semibold);
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: 12px;
+  background: var(--accent-cobalt);
+  color: #FFF;
+  font-size: 15px;
+  font-weight: 800;
   line-height: 1;
+}
+
+.dash-start [data-writing-card] .category-icon {
+  background: var(--accent-vermilion);
+}
+
+.dash-start .category-title {
+  font-weight: 700;
+}
+
+.dash-start > .panel-header h3 {
+  font-size: 20px;
+  font-weight: 800;
 }
 
 .dash-start .category-main {
@@ -140,7 +161,8 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
 /* Group labels: tiny muted captions that split reading rows from writing rows. */
 .dash-start .dash-group-label {
   margin: var(--anth-space-3) 0 0;
-  color: var(--anth-ink-faint);
+  color: var(--anth-ink);
+  font-weight: 700;
   font-size: var(--anth-text-caption-size);
 }
 
@@ -166,7 +188,7 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
   }
 
   .dash-start .category-card {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
   }
 
   .dash-start .category-actions {
