@@ -15,6 +15,8 @@ pub enum DbError {
     Import(String),
     #[error("新版包含正在作答的阅读题。请先处理下方练习，再安装阅读题库更新。")]
     ReadingPackBlocked(Vec<crate::reading::ReadingPackBlocker>),
+    #[error("题库题目或图表已更新，请重新选择题目后提交。")]
+    WritingTopicChanged,
     #[error("validation error: {0}")]
     Validation(String),
     #[error("{0}")]
@@ -105,4 +107,3 @@ pub fn checkpoint_wal(conn: &Connection) -> DbResult<()> {
     conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
     Ok(())
 }
-

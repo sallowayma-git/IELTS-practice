@@ -5,15 +5,16 @@
 //! teach yesterday's learner. Promotion (the model's weekly mutations) and
 //! forgetting (this sweep) are the two halves of one weekly pass, and the sweep is
 //! its deterministic half: no model call, no judgement, only three rules over the
-//! timestamps and counters memories already carry.
+//! timestamps memories already carry. It is the only forgetting there is.
 //!
 //! * `expired`: a memory whose `valid_to` has come (a `recent` memory is written
 //!   with an expiry 30 days out; see `MemoryHorizon`).
 //! * `improved`: an inferred memory the weekly pass marked `improved` and nothing
 //!   has observed for [`IMPROVED_FORGET_DAYS`] days. The learner got past it.
-//! * `stale`: an inferred preference, strategy, behavior or metacognition memory
-//!   that was neither observed nor recalled for [`STALE_FORGET_DAYS`] days and was
-//!   recalled fewer than [`STALE_RECALL_FLOOR`] times in all. Nobody needed it.
+//! * `stale`: an inferred memory in a namespace of [`STALE_DAYS`] that nothing has
+//!   observed for that namespace's number of days. Recall does not count: a memory
+//!   the profile keeps injecting must not keep itself alive (`recall_count` and
+//!   `last_recalled_at` are diagnostics, never a retention signal).
 //!
 //! The learner's own memories (`user_explicit`) and policy memories are never
 //! touched, and `goal` memories are never forgotten for being quiet. Forgetting
@@ -31,22 +32,37 @@ use crate::sqlite::DbResult;
 
 /// An `improved` memory is forgotten once it was last observed longer ago than this.
 pub const IMPROVED_FORGET_DAYS: i64 = 21;
-/// A quiet memory is forgotten once it was last observed or recalled longer ago than this...
-pub const STALE_FORGET_DAYS: i64 = 90;
-/// ...and was recalled fewer than this many times in its life.
-pub const STALE_RECALL_FLOOR: i64 = 3;
+/// How long a namespace may go unobserved before its inferred memories are forgotten.
+/// `goal` is absent on purpose: a goal is never forgotten for being quiet.
+pub const STALE_DAYS: [(&str, i64); 6] = [
+    ("behavior", 21),
+    ("metacognition", 60),
+    ("strategy", 60),
+    ("preference", 90),
+    ("knowledge", 120),
+    ("language", 120),
+];
 
 /// The audit actor of every forgetting archive: the weekly pass, not the model.
 const ACTOR_TYPE: &str = "dream";
 const ACTOR_ID: &str = "weekly_dream";
 
-/// A memory the learner or policy owns. Expiry never touches these either, even
+/// A memory the learner owns. Expiry never touches these either, even
 /// if a row somehow carries a `valid_to`.
-const NOT_OWNED: &str = "source_class NOT IN ('user_explicit','system_policy')";
+const NOT_OWNED: &str = "source_class != 'user_explicit'";
 /// What the model inferred. Only these can be outgrown or go stale.
-const INFERRED: &str = "source_class IN ('inferred','consolidated','observed')";
-/// Namespaces that can go stale for being quiet. `goal` never does.
-const QUIET_NAMESPACES: &str = "namespace IN ('preference','strategy','behavior','metacognition')";
+const INFERRED: &str = "source_class = 'consolidated'";
+/// A memory's last sign of life. Recall is deliberately not part of it.
+const FRESHNESS: &str = "julianday(COALESCE(last_observed_at, updated_at, created_at))";
+
+/// SQL for "the stale cutoff of this row's namespace" given `now` as `?2`: one arm per [`STALE_DAYS`] entry.
+fn stale_cutoff_sql() -> String {
+    let arms: String = STALE_DAYS
+        .iter()
+        .map(|(namespace, days)| format!("WHEN '{namespace}' THEN julianday(?2,'-{days} days') "))
+        .collect();
+    format!("CASE namespace {arms}END")
+}
 
 /// What one sweep archived, by reason, memory ids in ascending order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -72,7 +88,6 @@ pub fn sweep_forgotten_memories(conn: &Connection, user_id: &str, now: DateTime<
     let tx = rusqlite::Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let at = now.to_rfc3339();
     let improved_before = (now - Duration::days(IMPROVED_FORGET_DAYS)).to_rfc3339();
-    let stale_before = (now - Duration::days(STALE_FORGET_DAYS)).to_rfc3339();
     let report = ForgetReport {
         expired: forget(
             &tx,
@@ -99,11 +114,10 @@ pub fn sweep_forgotten_memories(conn: &Connection, user_id: &str, now: DateTime<
             &at,
             "stale",
             &format!(
-                "{INFERRED} AND {QUIET_NAMESPACES} AND recall_count < {STALE_RECALL_FLOOR}
-                 AND MAX(julianday(COALESCE(last_observed_at, updated_at)), COALESCE(julianday(last_recalled_at), 0))
-                     < julianday(?2)"
+                "{INFERRED} AND {FRESHNESS} < {}",
+                stale_cutoff_sql()
             ),
-            &stale_before,
+            &at,
         )?,
     };
     tx.commit()?;
@@ -129,7 +143,7 @@ fn forget(
     let mut archived = Vec::with_capacity(found.len());
     for (id, version) in found {
         if crate::memory::archive_memory_record_at(conn, &id, version, ACTOR_TYPE, Some(ACTOR_ID), reason, now)? {
-            crate::consolidation::propagate_support_change_in_transaction(conn, &id, "archived", now)?;
+            crate::consolidation::propagate_support_change_in_transaction(conn, &id, now)?;
             archived.push(id);
         }
     }
@@ -148,9 +162,8 @@ mod tests {
         let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("cas.db"))).unwrap();
         migrate(&mut conn).unwrap();
         conn.execute(
-            "INSERT INTO memory_items (id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-                source_class,created_by,content_hash,created_at,updated_at,version)
-             VALUES ('mem-1','local','strategy','activity:reading','procedural','k','l','c','active','inferred','t','h','2026-01-01','2026-01-01',2)",
+            "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,created_at,updated_at,version)
+             VALUES ('mem-1','local','strategy','activity:reading','k','l','c','active','consolidated','t','h','2026-01-01','2026-01-01',2)",
             [],
         )
         .unwrap();

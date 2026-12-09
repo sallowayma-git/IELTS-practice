@@ -5,13 +5,13 @@ use ielts_domain::{
     ObservationEvidenceRef, ObservationSnapshot, ObservationSnapshotQuery, ProjectionFreshness,
     COGNITIVE_READ_SCHEMA_VERSION, MAX_COGNITIVE_READ_LIMIT,
 };
-use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection, OptionalExtension};
+use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection};
 use serde_json::Value;
 
 use crate::learning_observations::{
-    current_ledger_epoch, learning_observations_rebuild, learning_observations_verify,
-    validated_learning_event_payload, LearningObservationsVerifyReport, RawLedgerEvent,
-    LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION,
+    current_ledger_epoch, learning_observations_rebuild, read_marker,
+    validated_learning_event_payload, RawLedgerEvent, LEARNING_OBSERVATION_PROJECTOR_KEY,
+    LEARNING_OBSERVATION_PROJECTOR_VERSION,
 };
 use crate::sqlite::{DbError, DbResult};
 
@@ -21,8 +21,6 @@ const MAX_EVIDENCE_REFS: usize = 128;
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 
 struct ProjectionHeader {
-    input_hash: String,
-    output_hash: String,
     generated_at: String,
 }
 
@@ -56,8 +54,6 @@ pub fn observation_snapshot(
         schema_version: COGNITIVE_READ_SCHEMA_VERSION,
         projector_key: LEARNING_OBSERVATION_PROJECTOR_KEY.into(),
         projector_version: LEARNING_OBSERVATION_PROJECTOR_VERSION,
-        ledger_input_hash: header.input_hash,
-        observation_output_hash: header.output_hash,
         generated_at: header.generated_at,
         freshness: ProjectionFreshness::Fresh,
         observations,
@@ -82,8 +78,6 @@ pub fn observations_by_ids(conn: &Connection, ids: &[String]) -> DbResult<Observ
         schema_version: COGNITIVE_READ_SCHEMA_VERSION,
         projector_key: LEARNING_OBSERVATION_PROJECTOR_KEY.into(),
         projector_version: LEARNING_OBSERVATION_PROJECTOR_VERSION,
-        ledger_input_hash: header.input_hash,
-        observation_output_hash: header.output_hash,
         generated_at: header.generated_at,
         freshness: ProjectionFreshness::Fresh,
         observations,
@@ -118,18 +112,22 @@ fn ensure_fresh(conn: &Connection) -> DbResult<ProjectionHeader> {
         return Ok(header);
     }
     // Not provably current by epoch: rebuild (incremental, idempotent) so the
-    // completed run records the current epoch. This is deliberately outside any
+    // marker records the current epoch. This is deliberately outside any
     // caller-owned business transaction: a cognitive read may repair derived
     // state, but never blocks a submit.
-    //
-    // The rebuild applies the built projection and records its run in one
-    // transaction, so its report already carries the verified hashes; a second
-    // full ledger load + build would only re-derive them.
-    let report = learning_observations_rebuild(conn)?;
+    learning_observations_rebuild(conn)?;
+    let marker = read_marker(
+        conn,
+        LEARNING_OBSERVATION_PROJECTOR_KEY,
+        LEARNING_OBSERVATION_PROJECTOR_VERSION,
+    )?;
+    let Some((_, finished_at)) = marker else {
+        return Err(DbError::Validation(
+            "learning observation projection has no freshness marker after rebuild".into(),
+        ));
+    };
     Ok(ProjectionHeader {
-        input_hash: report.input_hash,
-        output_hash: report.output_hash,
-        generated_at: projection_run_finished_at(conn, &report.run_id)?,
+        generated_at: finished_at,
     })
 }
 
@@ -137,111 +135,28 @@ pub(crate) fn ensure_observations_fresh(conn: &Connection) -> DbResult<()> {
     ensure_fresh(conn).map(|_| ())
 }
 
-/// Recheck in the learner read transaction: another connection may have
-/// committed evidence between M2 repair and acquiring this snapshot.
-pub(crate) fn require_observations_fresh(conn: &Connection) -> DbResult<()> {
-    if fresh_without_rebuild(conn)?.is_some() {
-        return Ok(());
-    }
-    let verify = learning_observations_verify(conn)?;
-    if !verify.consistent || !projection_run_matches(conn, &verify)? {
-        return Err(DbError::Validation(
-            "learning observations changed before learner read; retry".into(),
-        ));
-    }
-    Ok(())
-}
-
-/// The header of the latest completed run when the stored rows still match it
-/// and the ledger has not changed since, so every learner read after the first
-/// skips building the whole projection again.
-fn fresh_without_rebuild(conn: &Connection) -> DbResult<Option<ProjectionHeader>> {
-    let Some((input_hash, Some(output_hash), status, version, Some(finished_at), run_epoch)) =
-        latest_projection_run(conn)?
-    else {
+/// The M2 marker `(source_epoch, finished_at)` when the ledger has not changed
+/// since it was written; `None` means the observations need a rebuild.
+pub(crate) fn fresh_observation_marker(conn: &Connection) -> DbResult<Option<(i64, String)>> {
+    let marker = read_marker(
+        conn,
+        LEARNING_OBSERVATION_PROJECTOR_KEY,
+        LEARNING_OBSERVATION_PROJECTOR_VERSION,
+    )?;
+    let Some(marker) = marker else {
         return Ok(None);
     };
-    if status != "completed" || version != LEARNING_OBSERVATION_PROJECTOR_VERSION {
+    Ok((marker.0 == current_ledger_epoch(conn)?).then_some(marker))
+}
+
+fn fresh_without_rebuild(conn: &Connection) -> DbResult<Option<ProjectionHeader>> {
+    let Some((_, finished_at)) = fresh_observation_marker(conn)? else {
         return Ok(None);
-    }
-    if run_epoch != Some(current_ledger_epoch(conn)?) {
-        return Ok(None);
-    }
+    };
     require_text(&finished_at, "projection.finishedAt")?;
     Ok(Some(ProjectionHeader {
-        input_hash,
-        output_hash,
         generated_at: finished_at,
     }))
-}
-
-fn latest_projection_run(
-    conn: &Connection,
-) -> DbResult<
-    Option<(
-        String,
-        Option<String>,
-        String,
-        i64,
-        Option<String>,
-        Option<i64>,
-    )>,
-> {
-    conn.query_row(
-        "SELECT input_hash, output_hash, status, projector_version, finished_at, ledger_epoch
-         FROM learning_projection_runs
-         WHERE projector_key = ?1
-         ORDER BY COALESCE(finished_at, started_at) DESC, rowid DESC
-         LIMIT 1",
-        params![LEARNING_OBSERVATION_PROJECTOR_KEY],
-        |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get(2)?,
-                row.get(3)?,
-                row.get(4)?,
-                row.get(5)?,
-            ))
-        },
-    )
-    .optional()
-    .map_err(Into::into)
-}
-
-/// `finished_at` of the run the rebuild just recorded, not of "the latest run":
-/// a concurrent rebuild must not change which run this read reports.
-fn projection_run_finished_at(conn: &Connection, run_id: &str) -> DbResult<String> {
-    let finished_at: Option<String> = conn
-        .query_row(
-            "SELECT finished_at FROM learning_projection_runs
-             WHERE id = ?1 AND status = 'completed'",
-            params![run_id],
-            |row| row.get(0),
-        )
-        .optional()?
-        .flatten();
-    let finished_at = finished_at.ok_or_else(|| {
-        DbError::Validation("completed learning observation projection has no finishedAt".into())
-    })?;
-    require_text(&finished_at, "projection.finishedAt")?;
-    Ok(finished_at)
-}
-
-fn projection_run_matches(
-    conn: &Connection,
-    verify: &LearningObservationsVerifyReport,
-) -> DbResult<bool> {
-    let Some((input_hash, output_hash, status, projector_version, _finished_at, _epoch)) =
-        latest_projection_run(conn)?
-    else {
-        return Ok(false);
-    };
-    Ok(status == "completed"
-        && projector_version == LEARNING_OBSERVATION_PROJECTOR_VERSION
-        && input_hash == verify.input_hash
-        && output_hash.as_deref() == Some(verify.expected_output_hash.as_str())
-        && verify.stored_output_hash == verify.expected_output_hash)
 }
 
 fn load_observations(
@@ -442,7 +357,7 @@ fn load_learning_events_by_ids(
         .join(",");
     let sql = format!(
         "SELECT id,user_id,event_type,source_kind,source_id,activity,asset_id,attempt_id,
-                question_id,skill_key,occurred_at,payload_json,content_hash,schema_version,sensitivity,
+                question_id,skill_key,occurred_at,payload_json,schema_version,sensitivity,
                 consolidation_state
          FROM learning_events
          WHERE sensitivity = 'normal' AND id IN ({placeholders})
@@ -465,10 +380,9 @@ fn load_learning_events_by_ids(
             row.get::<_, Option<String>>(9)?,
             row.get::<_, String>(10)?,
             payload_json,
-            row.get::<_, String>(12)?,
-            row.get::<_, i64>(13)?,
+            row.get::<_, i64>(12)?,
+            row.get::<_, String>(13)?,
             row.get::<_, String>(14)?,
-            row.get::<_, String>(15)?,
         ))
     })?;
     rows.collect::<Result<Vec<_>, _>>()?
@@ -487,7 +401,6 @@ fn load_learning_events_by_ids(
                 skill_key,
                 occurred_at,
                 payload_json,
-                content_hash,
                 schema_version,
                 sensitivity,
                 consolidation_state,
@@ -506,7 +419,6 @@ fn load_learning_events_by_ids(
                     question_id: question_id.clone(),
                     occurred_at: occurred_at.clone(),
                     payload_json,
-                    content_hash: content_hash.clone(),
                     schema_version,
                     sensitivity: sensitivity.clone(),
                     consolidation_state,
@@ -525,7 +437,6 @@ fn load_learning_events_by_ids(
                     skill_key,
                     occurred_at,
                     payload,
-                    content_hash,
                     schema_version,
                     sensitivity,
                     trust: "canonical_learning_truth".into(),

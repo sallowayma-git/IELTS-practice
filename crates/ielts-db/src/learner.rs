@@ -21,9 +21,12 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use crate::learning_observations::{read_marker, write_marker, LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION};
 use crate::sqlite::{DbError, DbResult};
 
 pub const LEARNER_MODEL_PROJECTOR_KEY: &str = "learner_model_v1";
+/// Bump when the M4 build changes in a way stored rows cannot express.
+const LEARNER_MODEL_PROJECTOR_VERSION: i64 = 1;
 const MAX_STATE_EXPLANATION_OBSERVATIONS: usize = 12;
 const MAX_AVOID_ASSETS: usize = 5;
 const MAX_LEARNER_RESPONSE_BYTES: usize = 1_048_576;
@@ -67,7 +70,6 @@ struct MappingRow {
 struct BuildResult {
     observations: Vec<SkillObservation>,
     input_count: u64,
-    input_hash: String,
     reference_at: String,
 }
 
@@ -93,7 +95,7 @@ fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRe
     conn.execute("DELETE FROM learner_skill_observations", [])?;
     insert_skill_observations(conn, &built.observations)?;
     insert_skill_states(conn, &states)?;
-    let state_hash = hash_derived(&states)?;
+    write_learner_marker(conn)?;
 
     Ok(LearnerRebuildReport {
         taxonomy_version: LEARNER_TAXONOMY_VERSION,
@@ -103,12 +105,43 @@ fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRe
         observation_count: built.observations.len() as u64,
         state_count: states.len() as u64,
         schedule_count: states.len() as u64,
-        input_hash: built.input_hash,
-        state_hash,
     })
 }
 
-/// Verify M4 derived rows against a fresh deterministic build without writes.
+/// The M4 marker follows the M2 marker it was built from. Without an M2
+/// marker nothing is recorded, so the next read rebuilds.
+fn write_learner_marker(conn: &Connection) -> DbResult<()> {
+    let m2 = read_marker(
+        conn,
+        LEARNING_OBSERVATION_PROJECTOR_KEY,
+        LEARNING_OBSERVATION_PROJECTOR_VERSION,
+    )?;
+    match m2 {
+        Some((epoch, _)) => write_marker(
+            conn,
+            LEARNER_MODEL_PROJECTOR_KEY,
+            LEARNER_MODEL_PROJECTOR_VERSION,
+            epoch,
+        ),
+        None => {
+            conn.execute(
+                "DELETE FROM learning_projection_runs WHERE projector_key = ?1",
+                [LEARNER_MODEL_PROJECTOR_KEY],
+            )?;
+            Ok(())
+        }
+    }
+}
+
+/// M4 is fresh when its marker was built from the same M2 epoch as the
+/// current, fresh M2 marker.
+fn learner_model_is_fresh(conn: &Connection, observation_epoch: i64) -> DbResult<bool> {
+    let marker = read_marker(conn, LEARNER_MODEL_PROJECTOR_KEY, LEARNER_MODEL_PROJECTOR_VERSION)?;
+    Ok(marker.is_some_and(|(epoch, _)| epoch == observation_epoch))
+}
+
+/// Diagnostic only: compare M4 derived rows with a fresh deterministic build,
+/// structurally and without writes. Never on a read path.
 pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> {
     let built = build_skill_observations(conn, false)?;
     let expected_states = build_states(
@@ -121,8 +154,6 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
     let mut expected_observations = built.observations;
     expected_observations.sort_by(|left, right| left.id.cmp(&right.id));
     let stored_states = load_stored_states(conn)?;
-    let stored_hash = hash_derived(&stored_states)?;
-    let expected_hash = hash_derived(&expected_states)?;
     let mut mismatches = Vec::new();
     if stored != expected_observations {
         mismatches.push("skill observation content mismatch".into());
@@ -141,8 +172,8 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
             expected_states.len()
         ));
     }
-    if stored_hash != expected_hash {
-        mismatches.push("derived state hash mismatch".into());
+    if stored_states != expected_states {
+        mismatches.push("skill state content mismatch".into());
     }
     Ok(LearnerVerifyReport {
         consistent: mismatches.is_empty(),
@@ -153,9 +184,6 @@ pub fn learner_model_verify(conn: &Connection) -> DbResult<LearnerVerifyReport> 
         expected_state_count: expected_states.len() as u64,
         stored_schedule_count: stored_states.len() as u64,
         expected_schedule_count: expected_states.len() as u64,
-        input_hash: built.input_hash,
-        stored_state_hash: stored_hash,
-        expected_state_hash: expected_hash,
         mismatches,
     })
 }
@@ -173,31 +201,21 @@ pub fn learner_state_snapshot(
 fn fresh_learner_transaction(conn: &Connection) -> DbResult<Transaction<'_>> {
     crate::cognitive_read::ensure_observations_fresh(conn)?;
     let tx = conn.unchecked_transaction()?;
-    crate::cognitive_read::require_observations_fresh(&tx)?;
-    let fresh: bool = tx.query_row(
-        "SELECT learner_epoch IS epoch FROM learning_ledger_epoch WHERE singleton = 1",
-        [],
-        |row| row.get(0),
-    )?;
-    if !fresh {
-        if !learner_model_verify(&tx)?.consistent {
-            learner_model_rebuild_in_transaction(&tx)?;
-            if !learner_model_verify(&tx)?.consistent {
-                return Err(DbError::Validation(
-                    "learner projection is not fresh after rebuild".into(),
-                ));
-            }
-        }
-        tx.execute(
-            "UPDATE learning_ledger_epoch SET learner_epoch = epoch WHERE singleton = 1",
-            [],
-        )?;
+    // Recheck inside the read snapshot: another connection may have committed
+    // evidence between the M2 repair and this transaction.
+    let Some((observation_epoch, _)) = crate::cognitive_read::fresh_observation_marker(&tx)? else {
+        return Err(DbError::Validation(
+            "learning observations changed before learner read; retry".into(),
+        ));
+    };
+    if !learner_model_is_fresh(&tx, observation_epoch)? {
+        learner_model_rebuild_in_transaction(&tx)?;
     }
     Ok(tx)
 }
 
 /// Bring the M2 observation and M4 skill projections up to date, the same
-/// freshness check used by learner snapshots. Readers of the derived
+/// marker check every learner read performs. Readers of the derived
 /// tables that are not learner snapshots (the daily journal) call this first.
 pub fn learner_projections_refresh(conn: &Connection) -> DbResult<()> {
     fresh_learner_transaction(conn)?.commit()?;
@@ -258,7 +276,6 @@ fn read_learner_state_snapshot(
     let continuation = truncated
         .then(|| states.last().map(|state| state.skill_key.clone()))
         .flatten();
-    let state_hash = hash_derived(&states)?;
     let generated_at = latest_instant(
         states
             .iter()
@@ -272,7 +289,6 @@ fn read_learner_state_snapshot(
         taxonomy_version: LEARNER_TAXONOMY_VERSION,
         model_version: LEARNER_STATE_MODEL_VERSION.into(),
         generated_at,
-        state_hash,
         states: view_states,
         truncated,
         continuation,
@@ -344,7 +360,6 @@ fn read_skill_review_needs_snapshot(
 fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbResult<BuildResult> {
     let sources = load_source_observations(conn)?;
     let mut observations = Vec::new();
-    let mut input_parts = Vec::new();
     let practice_gaps = practice_gaps(&sources);
 
     for source in &sources {
@@ -398,18 +413,6 @@ fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbRe
                 intervention_id: source.intervention_id.clone(),
                 intervention_type: source.intervention_type.clone(),
             };
-            input_parts.push(format!(
-                "{}|{}|{}|{}|{}|{}|{}|{}|{}",
-                observation.event_id,
-                observation.skill_key,
-                mapping.mapping_version,
-                mapping.mapping_source,
-                mapping.weight,
-                observation.outcome,
-                observation.novelty_weight,
-                observation.familiarity_weight,
-                observation.observed_at
-            ));
             observations.push(observation);
         }
     }
@@ -418,7 +421,6 @@ fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbRe
             .cmp(&replay_instant(&right.observed_at))
             .then_with(|| left.id.cmp(&right.id))
     });
-    input_parts.sort();
     let reference_at = latest_instant(
         observations
             .iter()
@@ -429,7 +431,6 @@ fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbRe
     Ok(BuildResult {
         observations,
         input_count: sources.len() as u64,
-        input_hash: sha256_hex(&input_parts.join("\n")),
         reference_at,
     })
 }
@@ -1377,25 +1378,6 @@ fn stable_skill_observation_id(
     format!("sobs-{}", sha256_hex(&source)[..32].to_string())
 }
 
-fn hash_derived(states: &[SkillState]) -> DbResult<String> {
-    let mut values = Vec::with_capacity(states.len() * 2);
-    for state in states {
-        values.push(serde_json::to_string(state).map_err(json_error)?);
-
-        let reference = parse_time(schedule_reference_at(state))
-            .unwrap_or_else(|| parse_time(EMPTY_REFERENCE_AT).unwrap());
-        values.push(
-            serde_json::to_string(&json!({
-                "userId": state.user_id,
-                "need": schedule_for(state, reference),
-            }))
-            .map_err(json_error)?,
-        );
-    }
-    values.sort();
-    Ok(sha256_hex(&values.join("\n")))
-}
-
 fn sha256_hex(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))
 }
@@ -1417,6 +1399,37 @@ fn ensure_response_size<T: Serialize>(value: &T) -> DbResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn projector_version_pins_every_model_input() {
+        let message = "changing any of these requires bumping LEARNER_MODEL_PROJECTOR_VERSION and this test";
+        assert_eq!(
+            (
+                LEARNER_MODEL_PROJECTOR_VERSION,
+                LEARNER_TAXONOMY_VERSION,
+                LEARNER_STATE_MODEL_VERSION,
+                LEARNER_SCHEDULER_VERSION,
+            ),
+            (1, 1, "weighted_beta_v1", "skill_review_v1"),
+            "{message}"
+        );
+        let config = LearnerModelConfig::default();
+        assert_eq!(
+            [
+                config.half_life_days,
+                config.same_asset_under_12h_novelty,
+                config.same_asset_under_12h_familiarity,
+                config.same_asset_12_to_72h_novelty,
+                config.same_asset_12_to_72h_familiarity,
+                config.same_asset_over_72h_novelty,
+                config.same_asset_over_72h_familiarity,
+                config.new_asset_novelty,
+                config.new_asset_familiarity,
+            ],
+            [21.0, 0.10, 0.25, 0.35, 0.50, 0.65, 0.75, 1.0, 1.0],
+            "{message}"
+        );
+    }
 
     #[test]
     fn same_session_success_does_not_grow_stability() {

@@ -80,8 +80,11 @@ def main(binary):
             require(driver.script("return document.querySelector('[data-vocab-term]').textContent") == 'word0600', 'stale book data')
             checks['switchBook'] = 'passed'
             with closing(database_connection(Path(folder))) as conn:
-                reviewed = conn.execute("SELECT last_reviewed_at FROM vocabulary_review_state WHERE item_id='fixture-0000'").fetchone()[0]
-                require(reviewed is not None, 'review was not durable')
+                reviewed = conn.execute(
+                    "SELECT last_reviewed_at FROM vocabulary_review_state WHERE item_id=? AND list_id=?",
+                    ("fixture-0000", "book:book-a/unit:unit-b"),
+                ).fetchone()
+                require(reviewed is not None and reviewed[0] is not None, 'scoped review was not durable')
             driver.script('location.reload()')
             wait_for_vue(driver)
             driver.script("location.hash='#/vocabulary'")

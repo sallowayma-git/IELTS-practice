@@ -5,6 +5,7 @@ export interface WritingTopicViewModel {
   difficulty: number
   title_json: string
   image_path: string | null
+  chart_facts: string | null
   image_url: string | null
   is_official: boolean
   usage_count: number

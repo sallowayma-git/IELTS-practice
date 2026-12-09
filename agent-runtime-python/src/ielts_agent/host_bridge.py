@@ -9,10 +9,22 @@ from __future__ import annotations
 
 import itertools
 import time
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Protocol
 
 from .framing import read_frame, write_frame
 from .protocol import MAX_FRAME_BYTES, PROTOCOL_VERSION, ProtocolError
+
+
+class HostBridge(Protocol):
+    def invoke(
+        self,
+        method: str,
+        params: dict[str, Any],
+        *,
+        trace_id: str,
+        deadline_ms: int,
+        started_at: float,
+    ) -> dict[str, Any]: ...
 
 
 class FramedHostBridge:

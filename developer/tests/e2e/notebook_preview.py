@@ -92,11 +92,11 @@ MOCK = r"""
     { id: 'mem-tfng', canonicalKey: 'reading.tfng', statement: '判断题中，你常把“未提及”误判为“错误”。',
       sourceClass: 'observed', namespace: 'skill', status: 'active', version: 2, scope: 'activity:reading',
       confidenceBand: 'medium', supportCount: 4, contradictionCount: 0, firstSeen: '2026-09-14T09:00:00Z',
-      pendingVerification: false, evidenceObservationIds: ['obs-tfng-0'], lastSeen: '2026-10-02T09:00:00Z' },
+      evidenceObservationIds: ['obs-tfng-0'], lastSeen: '2026-10-02T09:00:00Z' },
     { id: 'mem-time', canonicalKey: 'pace.reading', statement: '阅读时，后半部分的节奏往往比前半部分慢一半。',
       sourceClass: 'observed', namespace: 'skill', status: 'active', version: 1, scope: 'activity:reading',
       confidenceBand: 'medium', supportCount: 2, contradictionCount: 0, firstSeen: '2026-10-01T09:00:00Z',
-      pendingVerification: false, evidenceObservationIds: [], lastSeen: '2026-10-05T09:00:00Z' },
+      evidenceObservationIds: [], lastSeen: '2026-10-05T09:00:00Z' },
   ];
   // What the learner typed in the Notebook (memory_list_explicit_preferences).
   const preferences = scenario === 'empty' ? [] : [
@@ -135,7 +135,7 @@ MOCK = r"""
   const events = (ids) => ids.map((id) => ({
     id: 'ev-' + id, userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9', questionId: 'q9',
     skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-    occurredAt: '2026-10-02', payload: {}, contentHash: 'hash-' + id, schemaVersion: 1, sensitivity: 'normal',
+    occurredAt: '2026-10-02', payload: {}, schemaVersion: 1, sensitivity: 'normal',
     trust: 'canonical_learning_truth' }));
 
   const invoke = async (command, args = {}) => {
@@ -148,7 +148,7 @@ MOCK = r"""
       case 'weekly_report_list': return { ok: true, data: window.__weeklyReports(weeklyScenario).list };
       case 'memory_list_explicit_preferences': return { ok: true, data: preferences };
       case 'learning_observations_get_by_ids': return { ok: true, data: { schemaVersion: 1, projectorKey: 'learning_observations',
-        projectorVersion: 1, ledgerInputHash: 'ledger', observationOutputHash: 'obs', generatedAt: '2026-10-02T23:00:00Z',
+        projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z',
         freshness: 'fresh', observations: observations(args.ids || []), missingIds: [] } };
       case 'learning_events_get_evidence_by_ids': return { ok: true, data: { schemaVersion: 1,
         events: events(args.ids || []), missingIds: [] } };

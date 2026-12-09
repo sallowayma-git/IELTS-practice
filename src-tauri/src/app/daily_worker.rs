@@ -331,30 +331,6 @@ fn execute(app: &tauri::AppHandle, job: &BackgroundJob, worker: &str) -> DbResul
     run_daily_journal(&db, job, worker).map(|_| ())
 }
 
-/// The local calendar day the stale sweep last ran under. Derived from the same
-/// instant the sweep is given, so the guard and the age cutoff agree.
-fn stale_archive_day_key<Tz: chrono::TimeZone>(now: &DateTime<Tz>) -> String
-where
-    Tz::Offset: std::fmt::Display,
-{
-    now.format("%Y-%m-%d").to_string()
-}
-
-/// One attempt at the daily stale-memory archive. `Ok(None)` means today already
-/// ran; the database keeps that guard, so it survives a restart.
-fn archive_stale_if_due<Tz: chrono::TimeZone>(
-    db: &AppDb,
-    now: &DateTime<Tz>,
-) -> DbResult<Option<ielts_domain::StaleArchiveReport>>
-where
-    Tz::Offset: std::fmt::Display,
-{
-    let now_utc = now.with_timezone(&chrono::Utc).to_rfc3339();
-    db.with_conn(|conn| {
-        ielts_db::archive_stale_once_per_day(conn, &now_utc, &stale_archive_day_key(now))
-    })
-}
-
 /// Age-based cleanup of operational traces (class D). Raw data is never pruned
 /// here; see `ielts_db::safety`.
 fn prune_operational(db: &AppDb) {
@@ -412,7 +388,6 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
         let mut last_lease_recovery: Option<Instant> = None;
         let mut last_weekly_check: Option<Instant> = None;
         let mut last_operational_prune: Option<Instant> = None;
-        let mut last_stale_archive_day: Option<String> = None;
         let mut snapshot_schedule = SnapshotSchedule::default();
         loop {
             let db = app.state::<AppDb>();
@@ -456,16 +431,6 @@ pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<(
                     if last_operational_prune.is_none_or(|last| last.elapsed() >= OPERATIONAL_PRUNE_INTERVAL) {
                         last_operational_prune = Some(Instant::now());
                         prune_operational(&db);
-                    }
-                    // Archive stale memory at most once per local day. A failure
-                    // leaves the day unset, so the next idle tick retries.
-                    let local_now = chrono::Local::now();
-                    let today = stale_archive_day_key(&local_now);
-                    if last_stale_archive_day.as_deref() != Some(today.as_str()) {
-                        match archive_stale_if_due(&db, &local_now) {
-                            Ok(_) => last_stale_archive_day = Some(today),
-                            Err(error) => tracing::warn!(%error, "stale memory archive failed"),
-                        }
                     }
                     // Idle: the weekly pass gets its turn, outside any job lease.
                     if last_weekly_check.is_none_or(|last| last.elapsed() >= WEEKLY_CHECK_INTERVAL) {
@@ -813,10 +778,8 @@ mod tests {
     fn expired_memory(db: &AppDb, id: &str) {
         db.with_conn(|conn| {
             conn.execute(
-                "INSERT INTO memory_items (id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-                    source_class,created_by,content_hash,valid_to,last_observed_at,created_at,updated_at)
-                 VALUES (?1,'local','strategy','activity:reading','procedural',?1,'label','该学习者需要先确认证据。','active',
-                    'consolidated','weekly_dream',?1,'2026-10-09T03:00:00Z','2026-10-01T00:00:00Z','2026-09-09T00:00:00Z','2026-09-09T00:00:00Z')",
+                "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,valid_to,last_observed_at,created_at,updated_at)
+                 VALUES (?1,'local','strategy','activity:reading',?1,'label','该学习者需要先确认证据。','active','consolidated','weekly_dream',?1,'2026-10-09T03:00:00Z','2026-10-01T00:00:00Z','2026-09-09T00:00:00Z','2026-09-09T00:00:00Z')",
                 [id],
             )?;
             Ok(())
@@ -895,7 +858,6 @@ mod tests {
     }
 
     fn seed_scored_outcome(db: &AppDb, index: usize) {
-        use sha2::{Digest, Sha256};
         db.with_conn(|conn| {
             let payload = serde_json::json!({
                 "attemptId": "attempt-1", "assetId": "P1", "questionId": format!("q{index}"),
@@ -904,11 +866,11 @@ mod tests {
             }).to_string();
             conn.execute(
                 "INSERT INTO learning_events (id, user_id, event_type, source_kind, source_id, idempotency_key,
-                    activity, asset_id, attempt_id, question_id, occurred_at, payload_json, content_hash,
+                    activity, asset_id, attempt_id, question_id, occurred_at, payload_json,
                     schema_version, consolidation_state, sensitivity, created_at, updated_at)
                  VALUES (?1, 'local', 'reading_question_outcome', 'test', ?1, ?1, 'reading', 'P1', NULL, ?2,
-                    '2026-10-07T10:00:00Z', ?3, ?4, 1, 'pending', 'normal', '2026-10-07T10:00:00Z', '2026-10-07T10:00:00Z')",
-                rusqlite::params![format!("ev-{index}"), format!("q{index}"), payload, hex::encode(Sha256::digest(payload.as_bytes()))],
+                    '2026-10-07T10:00:00Z', ?3, 1, 'pending', 'normal', '2026-10-07T10:00:00Z', '2026-10-07T10:00:00Z')",
+                rusqlite::params![format!("ev-{index}"), format!("q{index}"), payload],
             )?;
             Ok(())
         }).unwrap();
@@ -995,15 +957,7 @@ mod tests {
                 ("mem-write", "activity:writing", "Plan before writing."),
             ] {
                 conn.execute(
-                    "INSERT INTO memory_items (
-                       id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,
-                       content,status,source_class,confidence,importance,source_trust,sensitivity,
-                       improvement_state,first_observed_at,last_observed_at,version,created_by,
-                       content_hash,created_at,updated_at
-                     ) VALUES (?1,'local','strategy',?2,'procedural','strategy.skim_stem',
-                               'skim stem',?3,'active','inferred',0.7,0.5,0.7,'normal','baseline',
-                               '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?4,
-                               '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
+                    "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES (?1,'local','strategy',?2,'strategy.skim_stem','skim stem',?3,'active','consolidated',0.7,'baseline','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?4,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
                     rusqlite::params![id, scope, content, format!("hash-{id}")],
                 )?;
             }
@@ -1065,52 +1019,5 @@ mod tests {
             Ok(())
         })
         .unwrap();
-    }
-
-    /// W3-5: one daily call archives aged memory; the same local day is a no-op.
-    #[test]
-    fn the_worker_archives_stale_memory_once_a_day() {
-        let (_dir, db) = test_db("stale-archive.db");
-        db.with_conn(|conn| {
-            for (id, namespace) in [("mem-old", "strategy"), ("mem-pref", "preference")] {
-                conn.execute(
-                    "INSERT INTO memory_items (
-                        id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-                        content, status, source_class, confidence, importance, source_trust,
-                        sensitivity, improvement_state, version, created_by, content_hash,
-                        created_at, updated_at
-                     ) VALUES (?1,'local',?2,'consolidated','procedural',?3,?4,?5,'active',
-                               'consolidated',0.7,0.5,0.7,'normal','baseline',1,'test',?6,
-                               '2020-01-01T00:00:00+00:00','2020-01-01T00:00:00+00:00')",
-                    rusqlite::params![
-                        id,
-                        namespace,
-                        format!("key-{id}"),
-                        format!("label-{id}"),
-                        format!("content-{id}"),
-                        format!("hash-{id}"),
-                    ],
-                )?;
-            }
-            Ok(())
-        }).unwrap();
-
-        let now = at(8, "2026-10-02T00:00:00+08:00");
-        let report = archive_stale_if_due(&db, &now).unwrap().expect("the first daily call sweeps");
-        assert!(report.archived_count >= 1, "{report:?}");
-
-        let status = |id: &str| {
-            db.with_conn(|conn| {
-                let status = conn.query_row(
-                    "SELECT status FROM memory_items WHERE id=?1",
-                    [id],
-                    |row| row.get::<_, String>(0),
-                )?;
-                Ok(status)
-            }).unwrap()
-        };
-        assert_eq!(status("mem-old"), "archived", "an aged row is archived, not deleted");
-        assert!(archive_stale_if_due(&db, &now).unwrap().is_none(), "the same day is a no-op");
-        assert_eq!(status("mem-pref"), "active", "preference is never auto-archived");
     }
 }

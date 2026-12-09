@@ -18,7 +18,7 @@ const invoke=async(command,args)=>{
   if(command==='vocab_books')return [{id:'book',title:'爱听写示例词书',provider:'idictation',wordCount:1,unitCount:1}];
   if(command==='vocab_book_units')return [{id:'unit',title:'DAY 9',wordCount:1}];
   if(command==='vocab_book_words')return [{id:'local-word',term:'major',definition:'adj. 主要的',review:{}}];
-  if(command==='vocab_list')return {ok:true,data:[]};
+  if(command==='vocab_list'||command==='vocab_list_reviews')return {ok:true,data:[]};
   if(command==='idictation_training_start'){mode=args.mode;number=0;return prompt()}
   if(command==='idictation_training_audio'||command==='idictation_training_close')return;
   if(command==='idictation_training_answer'){number++;return {correct:true,word:'major',definition:'adj. 主要的',next:prompt()}}

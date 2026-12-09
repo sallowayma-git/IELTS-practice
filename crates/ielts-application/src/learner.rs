@@ -93,7 +93,6 @@ mod tests {
                 taxonomy_version: 1,
                 model_version: "weighted_beta_v1".into(),
                 generated_at: "1970-01-01T00:00:00Z".into(),
-                state_hash: "empty".into(),
                 states: Vec::new(),
                 truncated: false,
                 continuation: None,

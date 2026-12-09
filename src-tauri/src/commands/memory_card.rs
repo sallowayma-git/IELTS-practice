@@ -43,6 +43,15 @@ impl MemoryCardStore for CardStore<'_> {
             .map_err(card_error)
     }
 
+    fn adopt_card_memory(&self, memory_id: &str) -> Result<(), ApplicationError> {
+        self.0
+            .with_conn(|conn| {
+                ielts_db::adopt_card_memory(conn, memory_id, "coach_memory_card", "learner confirmed an auto-saved card")
+            })
+            .map(|_| ())
+            .map_err(card_error)
+    }
+
     fn record_card_state(&self, message_id: &str, state: &str) -> Result<(), ApplicationError> {
         self.0.with_conn(|conn| ielts_db::set_memory_card_state(conn, message_id, state)).map_err(card_error)
     }
@@ -173,7 +182,7 @@ fn queue(
         let saved_version = if state == Some("confirmed") {
             let activity_kind = serde_json::from_value(serde_json::json!(activity))?;
             let key = ielts_db::memory_card_key_for_activity(&message_id, index as usize, activity_kind);
-            let mut statement = conn.prepare("SELECT version FROM memory_items WHERE user_id='local' AND canonical_key=?1 AND source_class='user_explicit' AND status='active'")?;
+            let mut statement = conn.prepare("SELECT version FROM memory_items WHERE user_id='local' AND canonical_key=?1 AND source_class IN ('user_explicit','consolidated') AND status='active'")?;
             let mut matches = statement.query([key])?;
             match matches.next()? {
                 Some(row) => Some(row.get(0)?),
@@ -207,7 +216,7 @@ fn has_competing_preference(conn: &rusqlite::Connection, activity: &str) -> ielt
     let scope = format!("activity:{activity}");
     conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM memory_items WHERE user_id='local' AND status='active'
-                       AND namespace='preference' AND source_class='user_explicit' AND scope IN ('global',?1))
+                       AND namespace='preference' AND source_class IN ('user_explicit','consolidated') AND scope IN ('global',?1))
           OR EXISTS(SELECT 1 FROM explicit_user_preferences WHERE user_id='local' AND status='active'
                     AND scope IN ('global',?1) AND (preference_key LIKE 'coach.teaching.%' OR preference_key GLOB 'user_note.*'))",
         [scope], |row| row.get(0),
@@ -278,7 +287,7 @@ pub(crate) fn save_due_notebook_preferences(db: &AppDb, now: chrono::DateTime<ch
                 Ok(())
             }).map_err(card_error);
             mark(true)?;
-            if let Err(error) = confirm(db, &card.message_id, card.note_index, &card.text) {
+            if let Err(error) = auto_save(db, &card.message_id, card.note_index, &card.text) {
                 mark(false)?;
                 tracing::warn!(code = %error.code, "automatic coach preference could not be saved");
             }
@@ -294,6 +303,13 @@ fn confirm(db: &AppDb, message_id: &str, note_index: u32, text: &str) -> Result<
     let (memory, cards) = (ApplicationStore::new(db), CardStore(db));
     MemoryCardService::new(&memory, &cards)
         .confirm(LOCAL_USER, message_id, note_index as usize, text)
+        .map(|memory_id| MemoryCardConfirmed { memory_id })
+}
+
+fn auto_save(db: &AppDb, message_id: &str, note_index: u32, text: &str) -> Result<MemoryCardConfirmed, ApplicationError> {
+    let (memory, cards) = (ApplicationStore::new(db), CardStore(db));
+    MemoryCardService::new(&memory, &cards)
+        .auto_save(LOCAL_USER, message_id, note_index as usize, text)
         .map(|memory_id| MemoryCardConfirmed { memory_id })
 }
 
@@ -415,12 +431,31 @@ mod tests {
         assert!(state(&db, &answer).is_none());
         save_due_notebook_preferences(&db, due);
         assert_eq!(state(&db, &answer).as_deref(), Some("confirmed"));
+        let saved: String = db
+            .with_conn(|conn| {
+                conn.query_row("SELECT source_class FROM memory_items WHERE canonical_key LIKE 'preference.%'", [], |row| row.get(0))
+                    .map_err(Into::into)
+            })
+            .unwrap();
+        assert_eq!(saved, "consolidated", "an automatic save is not the learner's own word");
+        let listed = edit_queue(&db, NotebookPreferenceAction::List).unwrap();
+        assert!(listed.cards[0].saved_version.is_some(), "the notebook still shows the card as saved");
         let undo = edit_queue(&db, NotebookPreferenceAction::Undo { message_id: answer.clone(), note_index: 0 }).unwrap();
         assert!(undo.cards.is_empty());
         save_due_notebook_preferences(&db, due + chrono::Duration::days(10));
         assert_eq!(state(&db, &answer).as_deref(), Some("dismissed"));
         let key = ielts_db::memory_card_key(&answer, 0);
         assert!(db.with_conn(|conn| ielts_db::active_card_memory(conn, LOCAL_USER, &key)).unwrap().is_none());
+    }
+
+    #[test]
+    fn an_auto_saved_preference_counts_as_a_competing_preference_for_its_scope_only() {
+        let (_dir, db, answer) = fixture();
+        let competing = |activity: &str| db.with_conn(|conn| has_competing_preference(conn, activity)).unwrap();
+        assert!(!competing("reading"));
+        auto_save(&db, &answer, 0, "判断题上先给例子再讲证据").unwrap();
+        assert!(competing("reading"), "a consolidated preference competes like a confirmed one");
+        assert!(!competing("writing"));
     }
 
     fn state(db: &AppDb, message: &str) -> Option<String> {

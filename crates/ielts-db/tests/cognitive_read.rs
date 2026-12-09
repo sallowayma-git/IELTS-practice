@@ -8,7 +8,6 @@ use ielts_db::{
 use ielts_domain::{ObservationSnapshotQuery, ProjectionFreshness};
 use rusqlite::{params, Connection};
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 
 fn open_db() -> (tempfile::TempDir, Connection) {
@@ -43,8 +42,6 @@ fn snapshot_rebuilds_stale_rows_and_keeps_a_bounded_versioned_contract() {
     assert_eq!(first.freshness, ProjectionFreshness::Fresh);
     assert_eq!(first.schema_version, 1);
     assert_eq!(first.projector_version, ielts_db::LEARNING_OBSERVATION_PROJECTOR_VERSION);
-    assert!(!first.ledger_input_hash.is_empty());
-    assert!(!first.observation_output_hash.is_empty());
     assert!(!first.generated_at.is_empty());
     assert_eq!(first.observations.len(), 1);
     assert!(first.truncated);
@@ -67,7 +64,12 @@ fn snapshot_rebuilds_stale_rows_and_keeps_a_bounded_versioned_contract() {
         .iter()
         .all(|observation| observation.namespace == "reading"));
     assert_eq!(next.generated_at, first.generated_at);
-    assert_eq!(next.observation_output_hash, first.observation_output_hash);
+    let original_ids = first
+        .observations
+        .iter()
+        .chain(next.observations.iter())
+        .map(|observation| observation.id.clone())
+        .collect::<Vec<_>>();
 
     let first_id = first.observations[0].id.clone();
     let batch =
@@ -106,8 +108,12 @@ fn snapshot_rebuilds_stale_rows_and_keeps_a_bounded_versioned_contract() {
     .unwrap();
     assert_eq!(rebuilt.freshness, ProjectionFreshness::Fresh);
     assert_eq!(
-        rebuilt.observation_output_hash,
-        first.observation_output_hash
+        rebuilt
+            .observations
+            .iter()
+            .map(|observation| observation.id.clone())
+            .collect::<Vec<_>>(),
+        original_ids
     );
     assert!(!rebuilt.generated_at.is_empty());
     assert_eq!(rebuilt.observations.len(), 4);
@@ -169,7 +175,7 @@ fn submitted_reading_evidence_is_missing_after_hash_tampering_and_recovers_on_re
         .find(|event| event.question_id.as_deref() == Some("q1"))
         .unwrap();
     let ids = vec![event.id.clone()];
-    let baseline = learning_observations_rebuild(&conn).unwrap();
+    learning_observations_rebuild(&conn).unwrap();
     let evidence = learning_events_by_ids(&conn, &ids).unwrap();
     assert_eq!(evidence.events.len(), 1);
     assert_eq!(evidence.events[0].payload["isCorrect"], false);
@@ -181,15 +187,6 @@ fn submitted_reading_evidence_is_missing_after_hash_tampering_and_recovers_on_re
             |row| row.get(0),
         )
         .unwrap();
-    let mut tampered: serde_json::Value = serde_json::from_str(&original).unwrap();
-    tampered["isCorrect"] = json!(true);
-    conn.execute(
-        "UPDATE learning_events SET payload_json = ?2 WHERE id = ?1",
-        params![event.id, tampered.to_string()],
-    )
-    .unwrap();
-    // The stored-hash fast path must notice the edit and rebuild rather than
-    // serve the observation built on the original payload as fresh.
     let query = ObservationSnapshotQuery {
         namespaces: vec!["reading".into()],
         scope: None,
@@ -197,9 +194,23 @@ fn submitted_reading_evidence_is_missing_after_hash_tampering_and_recovers_on_re
         after_id: None,
         limit: 50,
     };
+    let before = observation_snapshot(&conn, &query).unwrap();
+    let mut tampered: serde_json::Value = serde_json::from_str(&original).unwrap();
+    tampered["isCorrect"] = json!(true);
+    conn.execute(
+        "UPDATE learning_events SET payload_json = ?2 WHERE id = ?1",
+        params![event.id, tampered.to_string()],
+    )
+    .unwrap();
+    // The epoch must notice the edit and rebuild rather than serve the
+    // observations built on the original payload as fresh.
     let snapshot = observation_snapshot(&conn, &query).unwrap();
-    assert_ne!(snapshot.ledger_input_hash, baseline.input_hash);
-    assert_ne!(snapshot.observation_output_hash, baseline.output_hash);
+    assert_ne!(snapshot.observations, before.observations);
+    conn.execute(
+        "UPDATE learning_events SET payload_json = '{broken' WHERE id = ?1",
+        params![event.id],
+    )
+    .unwrap();
     let isolated = learning_observations_rebuild(&conn).unwrap();
     assert_eq!(isolated.quarantined_event_ids, ids);
     assert!(learning_observations_verify(&conn).unwrap().consistent);
@@ -230,11 +241,10 @@ fn submitted_reading_evidence_is_missing_after_hash_tampering_and_recovers_on_re
     );
     let restored = learning_observations_rebuild(&conn).unwrap();
     assert_eq!(restored.quarantined, 0);
-    assert_eq!(restored.input_hash, baseline.input_hash);
-    assert_eq!(restored.output_hash, baseline.output_hash);
+    assert_eq!(observation_snapshot(&conn, &query).unwrap().observations, before.observations);
     assert_eq!(
-        learning_observations_rebuild(&conn).unwrap().output_hash,
-        restored.output_hash
+        learning_observations_rebuild(&conn).unwrap().output_count,
+        restored.output_count
     );
     assert_eq!(learning_events_by_ids(&conn, &ids).unwrap(), evidence);
 }
@@ -252,11 +262,11 @@ fn gateway_and_projector_reject_hash_valid_writing_band_and_accept_corrected_rep
     conn.execute(
         "INSERT INTO learning_events
          (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,occurred_at,
-          payload_json,content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at)
+          payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at)
          VALUES ('writing-band','local','writing_evaluation_completed','test','writing-band',
-                 'writing-band','writing','2026-08-12T00:00:00Z',?1,?2,1,'pending','normal',
+                 'writing-band','writing','2026-08-12T00:00:00Z',?1,1,'pending','normal',
                  '2026-08-12T00:00:00Z','2026-08-12T00:00:00Z')",
-        params![encoded, sha256_hex(&encoded)]
+        params![encoded]
     ).unwrap();
     let ids = vec!["writing-band".into()];
     assert_eq!(
@@ -271,16 +281,16 @@ fn gateway_and_projector_reject_hash_valid_writing_band_and_accept_corrected_rep
     payload["score"]["overall"] = json!(9.0);
     let encoded = payload.to_string();
     conn.execute(
-        "UPDATE learning_events SET payload_json = ?1, content_hash = ?2 WHERE id = 'writing-band'",
-        params![encoded, sha256_hex(&encoded)],
+        "UPDATE learning_events SET payload_json = ?1 WHERE id = 'writing-band'",
+        params![encoded],
     )
     .unwrap();
     let restored = learning_observations_rebuild(&conn).unwrap();
     assert_eq!(restored.quarantined, 0);
     assert_eq!(restored.output_count, 6);
     assert_eq!(
-        learning_observations_rebuild(&conn).unwrap().output_hash,
-        restored.output_hash
+        learning_observations_rebuild(&conn).unwrap().output_count,
+        restored.output_count
     );
     let accepted = learning_events_by_ids(&conn, &ids).unwrap();
     assert!(accepted.missing_ids.is_empty());
@@ -322,8 +332,8 @@ fn gateway_returns_explicit_missing_for_invalid_schema_json_semantics_and_quaran
     )
     .unwrap();
     for (id, encoded) in [("json", "{broken"), ("shape", "{}"), ("reference", "{\"attemptId\":\"a\",\"assetId\":\"other\",\"questionId\":\"q\",\"attemptOrdinal\":1,\"changeCount\":0,\"visitCount\":0,\"elapsedMs\":0}")] {
-        conn.execute("UPDATE learning_events SET payload_json = ?2, content_hash = ?3 WHERE id = ?1",
-            params![id, encoded, sha256_hex(encoded)]).unwrap();
+        conn.execute("UPDATE learning_events SET payload_json = ?2 WHERE id = ?1",
+            params![id, encoded]).unwrap();
     }
     let report = learning_observations_rebuild(&conn).unwrap();
     assert_eq!(report.quarantined, 5);
@@ -372,7 +382,7 @@ fn gateway_checks_unprojected_events_and_preserves_processed_and_ignored_evidenc
     )
     .unwrap();
     conn.execute(
-        "UPDATE learning_events SET content_hash = 'wrong' WHERE id = 'corrupt'",
+        "UPDATE learning_events SET payload_json = '[1,2' WHERE id = 'corrupt'",
         [],
     )
     .unwrap();
@@ -405,8 +415,15 @@ fn read_snapshot(conn: &Connection) -> ielts_domain::ObservationSnapshot {
     observation_snapshot(conn, &ObservationSnapshotQuery::default()).unwrap()
 }
 
-fn run_count(conn: &Connection) -> i64 {
-    conn.query_row("SELECT COUNT(*) FROM learning_projection_runs", [], |r| r.get(0)).unwrap()
+/// The one M2 freshness marker row: `(source_epoch, finished_at)`.
+fn marker(conn: &Connection) -> (i64, String) {
+    conn.query_row(
+        "SELECT source_epoch, finished_at FROM learning_projection_runs
+         WHERE projector_key = 'learning_observation_v1'",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -414,9 +431,9 @@ fn unchanged_ledger_is_fresh_without_rebuild() {
     let (_dir, conn) = open_db();
     insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
     read_snapshot(&conn);
-    let runs = run_count(&conn);
+    let runs = marker(&conn);
     read_snapshot(&conn);
-    assert_eq!(run_count(&conn), runs);
+    assert_eq!(marker(&conn), runs);
 }
 
 #[test]
@@ -424,10 +441,10 @@ fn new_event_makes_projection_stale_and_next_read_rebuilds() {
     let (_dir, conn) = open_db();
     insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
     read_snapshot(&conn);
-    let runs = run_count(&conn);
+    let runs = marker(&conn);
     insert_reading_question(&conn, "q-b", "2026-08-12T01:01:00Z", "normal");
     read_snapshot(&conn);
-    assert_eq!(run_count(&conn), runs + 1);
+    assert_ne!(marker(&conn), runs);
 }
 
 #[test]
@@ -435,12 +452,13 @@ fn direct_observation_update_makes_projection_stale() {
     let (_dir, conn) = open_db();
     insert_reading_question(&conn, "q-a", "2026-08-12T01:00:00Z", "normal");
     read_snapshot(&conn);
-    let runs = run_count(&conn);
+    let runs = marker(&conn);
     conn.execute("UPDATE learner_observations SET created_at = created_at", []).unwrap();
     read_snapshot(&conn);
-    assert_eq!(run_count(&conn), runs + 1);
+    let rebuilt = marker(&conn);
+    assert_ne!(rebuilt, runs);
     read_snapshot(&conn);
-    assert_eq!(run_count(&conn), runs + 1);
+    assert_eq!(marker(&conn), rebuilt);
 }
 
 #[test]
@@ -483,17 +501,11 @@ fn insert_reading_question(conn: &Connection, id: &str, occurred_at: &str, sensi
     conn.execute(
         "INSERT INTO learning_events
          (id, user_id, event_type, source_kind, source_id, idempotency_key, activity, asset_id,
-          attempt_id, question_id, skill_key, occurred_at, payload_json, content_hash,
+          attempt_id, question_id, skill_key, occurred_at, payload_json,
           schema_version, consolidation_state, sensitivity, created_at, updated_at)
          VALUES (?1, 'local', 'reading_question_outcome', 'test', ?1, ?1, 'reading', 'asset-1',
-                 NULL, NULL, NULL, ?2, ?3, ?4, 1, 'pending', ?5, ?2, ?2)",
-        params![id, occurred_at, payload, sha256_hex(&payload), sensitivity,],
+                 NULL, NULL, NULL, ?2, ?3, 1, 'pending', ?4, ?2, ?2)",
+        params![id, occurred_at, payload, sensitivity,],
     )
     .unwrap();
-}
-
-fn sha256_hex(value: &str) -> String {
-    let mut digest = Sha256::new();
-    digest.update(value.as_bytes());
-    hex::encode(digest.finalize())
 }

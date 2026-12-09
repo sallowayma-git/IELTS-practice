@@ -68,8 +68,8 @@ pub fn vocab_restore_progress(
 #[tauri::command]
 pub fn vocab_list_reviews(
     db: State<'_, AppDb>,
-) -> Result<Vec<ielts_db::vocab::list_review::ListReview>, String> {
-    db.with_conn(ielts_db::vocab::list_review::list_all)
+) -> Result<Vec<ielts_db::vocab::ScopedVocabularyReview>, String> {
+    db.with_conn(ielts_db::vocab::list_vocab_reviews)
         .map_err(|error| error.to_string())
 }
 

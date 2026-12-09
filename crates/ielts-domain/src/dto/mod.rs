@@ -5,6 +5,8 @@ mod attempt;
 mod commands;
 mod evaluation;
 mod reading_analysis;
+mod sentence_analysis;
+mod writing_feedback;
 mod writing_prompt;
 mod writing_topic;
 
@@ -13,5 +15,7 @@ pub use attempt::*;
 pub use commands::*;
 pub use evaluation::*;
 pub use reading_analysis::*;
+pub use sentence_analysis::*;
+pub use writing_feedback::*;
 pub use writing_prompt::*;
 pub use writing_topic::*;

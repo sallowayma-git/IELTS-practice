@@ -28,11 +28,6 @@ export async function getMemoryCatalog(query = {}) {
   return unwrapCommandResponse(response, 'memory_catalog_list')
 }
 
-export async function promoteMemoryCandidate(command) {
-  const response = await invokeCommand('memory_promote_candidate', { input: command })
-  return unwrapCommandResponse(response, 'memory_promote_candidate')
-}
-
 export async function putExplicitPreference(command) {
   const response = await invokeCommand('memory_put_explicit_preference', { input: command })
   return unwrapCommandResponse(response, 'memory_put_explicit_preference')
@@ -225,16 +220,8 @@ export async function getCurrentWeeklyReport() {
   return unwrapCommandResponse(response, 'weekly_report_current')
 }
 
-// --- M8 consolidation ---
-
-export async function archiveStaleMemories() {
-  const response = await invokeCommand('consolidation_archive_stale', {})
-  return unwrapCommandResponse(response, 'consolidation_archive_stale')
-}
-
 export const memoryRepository = {
   getMemoryContextPreview,
-  promoteMemoryCandidate,
   putExplicitPreference,
   listExplicitPreferences,
   deleteExplicitPreference,
@@ -251,8 +238,7 @@ export const memoryRepository = {
   getBackgroundJobStatus,
   getWeeklyReports,
   getAllWeeklyReports,
-  getCurrentWeeklyReport,
-  archiveStaleMemories
+  getCurrentWeeklyReport
 }
 
 export default memoryRepository

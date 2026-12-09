@@ -120,6 +120,15 @@ pub struct HistoryDetailResponse {
     pub attempt: AttemptRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evaluation: Option<WritingEvaluationV4>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub evaluation_provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub chart_facts: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub chart_image: Option<String>,
     /// Deterministic reading review analysis, derived from the attempt on read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analysis_signals: Option<crate::dto::ReadingAnalysisSignals>,
@@ -563,6 +572,8 @@ pub struct SaveDraftCommand {
     pub content_text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_snapshot: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart_facts: Option<String>,
     /// Required by the writing repository at runtime. It stays optional in
     /// the transport DTO only so older clients receive a clear validation
     /// error instead of a serde decode failure.

@@ -203,6 +203,7 @@ fn built_in_order(conn: &Connection, list_id: &str, tag: &str) -> DbResult<Vec<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vocab::{read_review, store_review, ReviewState};
 
     fn database() -> Connection {
         let mut db = Connection::open_in_memory().unwrap();
@@ -291,12 +292,20 @@ mod tests {
         .unwrap();
         let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
         let notes = json!({"custom": { (item.id.clone()): "mine" }});
-        let review = crate::vocab::ReviewState {
-            ease: 2.5, initialized: false, intra_cycles: 0, correct_count: 4,
-            interval_days: 1.0, repetitions: 0, due_at: None, last_reviewed_at: None, lapses: 0,
+        let review = ReviewState {
+            correct_count: 4,
+            legacy_box: Some(3),
+            ease: 2.5,
+            initialized: false,
+            intra_cycles: 0,
+            interval_days: 1.0,
+            repetitions: 0,
+            due_at: None,
+            last_reviewed_at: None,
+            lapses: 0,
         };
         upsert_setting(&conn, PREFERENCES, "vocabulary-notes", &notes).unwrap();
-        crate::vocab::list_review::save(&conn, "custom", &item.id, &review).unwrap();
+        store_review(&conn, &item.id, "custom", &review).unwrap();
         let changed = merge(
             &conn,
             "custom",
@@ -320,7 +329,10 @@ mod tests {
                 .value,
             notes
         );
-        assert_eq!(crate::vocab::list_review::load(&conn, "custom", &item.id).unwrap(), Some(review));
+        assert_eq!(
+            read_review(&conn, &item.id, "custom").unwrap(),
+            Some(review)
+        );
         assert!(merge(
             &conn,
             "list:missing",

@@ -22,10 +22,15 @@ export async function saveDraft(payload) {
     assetId: payload.assetId || null,
     contentText: payload.contentText || '',
     promptSnapshot: payload.promptSnapshot || null,
+    chartFacts: payload.chartFacts || null,
     taskType,
     idempotencyKey: payload.idempotencyKey || newIdempotencyKey('draft')
   }
-  const response = await invokeCommand('writing_save_draft', { cmd })
+  const args = { cmd }
+  if (taskType === 'task1' && cmd.mode === 'bank' && cmd.assetId && payload.useCurrentCatalogChart === true) {
+    args.useCurrentCatalogChart = true
+  }
+  const response = await invokeCommand('writing_save_draft', args)
   return { source: 'tauri', draft: unwrapCommandResponse(response, 'writing_save_draft') }
 }
 
@@ -47,13 +52,15 @@ export async function cloneWritingDraft(sourceAttemptId, idempotencyKey) {
   }
 }
 
-export async function submitAttempt(attemptId, idempotencyKey) {
-  const response = await invokeCommand('writing_submit_attempt', {
+export async function submitAttempt(attemptId, idempotencyKey, expectedCatalogChart) {
+  const args = {
     cmd: {
       attemptId,
       idempotencyKey: idempotencyKey || newIdempotencyKey('submit')
     }
-  })
+  }
+  if (expectedCatalogChart) args.expectedCatalogChart = expectedCatalogChart
+  const response = await invokeCommand('writing_submit_attempt', args)
   return { source: 'tauri', attempt: unwrapCommandResponse(response, 'writing_submit_attempt') }
 }
 
@@ -98,6 +105,11 @@ export async function getEvaluationForAttempt(attemptId) {
   }
 }
 
+export async function generateLexical(attemptId, { force = false } = {}) {
+  const response = await invokeCommand('writing_generate_lexical', { attemptId, force })
+  return unwrapCommandResponse(response, 'writing_generate_lexical')
+}
+
 export const writingRepository = {
   saveDraft,
   getDraft,
@@ -107,6 +119,7 @@ export const writingRepository = {
   listEvaluationEvents,
   cancelEvaluation,
   getEvaluationForAttempt,
+  generateLexical,
   newIdempotencyKey,
   isTauriRuntime
 }

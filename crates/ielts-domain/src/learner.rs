@@ -165,7 +165,6 @@ pub struct LearnerStateSnapshot {
     pub taxonomy_version: i64,
     pub model_version: String,
     pub generated_at: String,
-    pub state_hash: String,
     pub states: Vec<SkillStateView>,
     pub truncated: bool,
     pub continuation: Option<String>,
@@ -203,8 +202,6 @@ pub struct LearnerRebuildReport {
     pub observation_count: u64,
     pub state_count: u64,
     pub schedule_count: u64,
-    pub input_hash: String,
-    pub state_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,9 +215,6 @@ pub struct LearnerVerifyReport {
     pub expected_state_count: u64,
     pub stored_schedule_count: u64,
     pub expected_schedule_count: u64,
-    pub input_hash: String,
-    pub stored_state_hash: String,
-    pub expected_state_hash: String,
     pub mismatches: Vec<String>,
 }
 

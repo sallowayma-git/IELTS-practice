@@ -34,11 +34,11 @@ fn seed(conn: &Connection) {
            VALUES ('vu1','vb1','s','u',0);"
     ))
     .unwrap();
-    for (id, class) in [("mem-user", "user_explicit"), ("mem-obs", "observed")] {
+    for (id, class) in [("mem-user", "user_explicit"), ("mem-consolidated", "consolidated")] {
         conn.execute(
-            "INSERT INTO memory_items (id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
+            "INSERT INTO memory_items (id,namespace,scope,canonical_key,normalized_label,content,status,
                source_class,created_by,content_hash,created_at,updated_at)
-             VALUES (?1,'preference','activity:reading','semantic',?1,?1,'c','active',?2,'test',?1,
+             VALUES (?1,'preference','activity:reading',?1,?1,'c','active',?2,'test',?1,
                '2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
             rusqlite::params![id, class],
         )
@@ -88,7 +88,7 @@ fn ungated_deletes_of_user_truth_fail_and_gated_deletes_work() {
 fn only_user_explicit_memories_are_gated() {
     let (_dir, conn) = open_db();
     seed(&conn);
-    conn.execute("DELETE FROM memory_items WHERE id='mem-obs'", []).unwrap();
+    conn.execute("DELETE FROM memory_items WHERE id='mem-consolidated'", []).unwrap();
     assert!(conn.execute("DELETE FROM memory_items WHERE id='mem-user'", []).is_err());
 }
 

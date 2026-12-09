@@ -31,13 +31,13 @@ M9 Memory Center + Learner Profile + Evidence UX 阶段契约验证完成（默�
 ## 诚实限制
 
 1. **未做 live model E2E**：Memory Center 是只读 UI + feedback 路径，与 M3-M8 一致——验 contract/protocol/persistence 边界 + 确定性测试（Rust 侧 evidence lineage 已由 context_materialization/consolidation 测试覆盖），不验 live model 输出。
-2. **memory.candidate_pool 是 bounded sample**（M8 遗留）：「系统观察」tab 当前依赖 `memory_context_preview`（bounded reading activity slice）；full cross-activity pool 待 M9 diagnostic 扩展（M8 stage gate 已记录）。
+2. **memory.candidate_pool** 已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md；「系统观察」tab 当前依赖 `memory_context_preview`（bounded）。
 3. **Evidence Drawer 跳转深度**：受限于已有 command 返回字段；memory→observation→event→attempt 链复用 M2.1 read tools。
 4. **shadow/canary 未跑**：feedback 路径未在真实用户上验证 UX。
 
 ## 遗留项
 
-- `memory.candidate_pool` 扩展为 full cross-activity pool（M8 遗留）。
+- `memory.candidate_pool`：已于 2026-12 D 轮删除，不再扩展，见 data-layer-round-d-memory-pipeline.md。
 - Evidence Drawer 跳转深度补全（需 M2.1 read tool 返回更多 attempt/question 字段）。
 - Memory Center canary：小比例用户开启 flag，收集 feedback UX 数据。
 

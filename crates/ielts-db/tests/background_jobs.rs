@@ -344,10 +344,10 @@ fn startup_catch_up_discovers_canonical_activity_dates_and_dedupes() {
         "INSERT INTO learning_events
            (id, user_id, event_type, source_kind, source_id, idempotency_key, activity,
             asset_id, attempt_id, question_id, skill_key, occurred_at, payload_json,
-            content_hash, schema_version, consolidation_state, sensitivity, created_at, updated_at)
+            schema_version, consolidation_state, sensitivity, created_at, updated_at)
          VALUES ('lev-catchup', 'u2', 'reading.question.outcome', 'reading_question',
                  'source-catchup', 'idem-catchup', 'reading', NULL, NULL, NULL, NULL,
-                 '2026-08-16T11:00:00Z', '{}', 'hash-catchup', 1, 'pending', 'normal',
+                 '2026-08-16T11:00:00Z', '{}', 1, 'pending', 'normal',
                  '2026-08-16T11:00:00Z', '2026-08-16T11:00:00Z')",
         [],
     )

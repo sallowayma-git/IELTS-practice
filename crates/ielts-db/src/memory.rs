@@ -1,193 +1,26 @@
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use ielts_domain::{
     is_user_note_key, validate_explicit_preference, ActiveMemorySummary, Activity,
     ExplicitPreference, ExplicitPreferenceDelete, ExplicitPreferenceIssue,
-    ExplicitPreferenceUpsert, MemoryArchiveCommand, MemoryCandidateActiveSummary,
-    MemoryCandidateBatchReceipt, MemoryCandidateInput, MemoryCandidateObservationSummary,
-    MemoryCandidatePersistenceInput, MemoryCandidatePreferenceSummary, MemoryCandidateReceipt,
-    MemoryCatalog, MemoryCatalogEntry, MemoryCatalogQuery, MemoryConfidenceBand,
-    MemoryContextEntry, MemoryContextPreview, MemoryContextQuery, MemoryContextSource,
-    MemoryForgetCommand, MemoryHorizon, MemoryMutationProposal, MemoryMutationReceipt, MemoryNamespace,
-    MemoryObservationEvidence, MemoryPromotionCommand, MemoryProposalDisposition, MemoryScope,
-    MemorySourceClass, MemoryStatus, MemoryValidationSnapshot, RefutedMemorySummary, MAX_ACTIVE_MEMORY_PER_SCOPE,
-    MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE,
-    MAX_EXPLICIT_PREFERENCES, MAX_MEMORY_CANDIDATE_OBSERVATIONS, MAX_MEMORY_CONTEXT_ITEMS,
-    MAX_MEMORY_PROPOSALS, MAX_MEMORY_STATEMENT_BYTES, MAX_USER_NOTE_PREFERENCES,
-    RECENT_MEMORY_VALIDITY_DAYS, USER_NOTE_PREFERENCE_PREFIX,
+    ExplicitPreferenceUpsert, MemoryArchiveCommand, MemoryCatalog, MemoryCatalogEntry,
+    MemoryCatalogQuery, MemoryConfidenceBand, MemoryContextEntry, MemoryContextPreview,
+    MemoryContextQuery, MemoryContextSource, MemoryForgetCommand, MemoryHorizon,
+    MemoryMutationProposal, MemoryMutationReceipt, MemoryNamespace, MemoryObservationEvidence,
+    MemoryProposalDisposition, MemoryScope, MemorySourceClass, MemoryStatus,
+    MemoryValidationSnapshot, MemoryWriteInput, RefutedMemorySummary, MAX_ACTIVE_MEMORY_PER_SCOPE,
+    MAX_EXPLICIT_PREFERENCES, MAX_MEMORY_CONTEXT_ITEMS, MAX_USER_NOTE_PREFERENCES, RECENT_MEMORY_VALIDITY_DAYS,
+    USER_NOTE_PREFERENCE_PREFIX,
 };
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::coach::RememberedPreference;
-use crate::cognitive_read::{observation_snapshot, observations_by_ids};
+use crate::cognitive_read::observations_by_ids;
 use crate::sqlite::{DbError, DbResult};
-
-pub fn prepare_memory_candidate_input(
-    conn: &Connection,
-    user_id: &str,
-    activity: Activity,
-    since: Option<String>,
-    max_candidates: usize,
-) -> DbResult<MemoryCandidateInput> {
-    require_text(user_id, "userId")?;
-    if !(1..=MAX_MEMORY_PROPOSALS).contains(&max_candidates) {
-        return Err(DbError::Validation(format!(
-            "maxCandidates must be between 1 and {MAX_MEMORY_PROPOSALS}"
-        )));
-    }
-    let observation_namespaces = activity_observation_namespaces(activity);
-    let observations: Vec<MemoryCandidateObservationSummary> = if observation_namespaces.is_empty()
-    {
-        // This activity has no observation namespaces yet (W3-2/W3-3), so the
-        // correct candidate input is the empty set. `observation_snapshot`
-        // treats an empty namespace list as "no filter", so calling it here
-        // would read every reading/writing/coach observation and relabel it as
-        // this activity. Do not rely on that global semantic; choose no rows.
-        Vec::new()
-    } else {
-        let namespaces = observation_namespaces
-            .iter()
-            .map(|value| (*value).to_owned())
-            .collect();
-        let snapshot = observation_snapshot(
-            conn,
-            &ielts_domain::ObservationSnapshotQuery {
-                namespaces,
-                since,
-                limit: MAX_MEMORY_CANDIDATE_OBSERVATIONS,
-                ..Default::default()
-            },
-        )?;
-        snapshot
-            .observations
-            .into_iter()
-            .filter(|item| item.user_id == user_id)
-            .map(|item| {
-                let statement = item
-                    .value_text
-                    .filter(|value| !value.trim().is_empty())
-                    .unwrap_or_else(|| item.payload.to_string());
-                MemoryCandidateObservationSummary {
-                    id: item.id,
-                    namespace: memory_namespace_for_observation(&item.namespace),
-                    activity,
-                    normalized_label: format!("{} {}", item.observation_type, item.scope_key),
-                    statement: truncate_utf8(statement, MAX_MEMORY_STATEMENT_BYTES),
-                    canonical_key: None,
-                }
-            })
-            .collect()
-    };
-    let task_scope = MemoryScope::Activity { key: activity };
-    let active_memory = load_active_memory(conn, user_id)?
-        .into_iter()
-        .filter(|item| item.scope == task_scope)
-        .take(MAX_ACTIVE_MEMORY_PER_SCOPE)
-        .map(|item| MemoryCandidateActiveSummary {
-            id: item.id,
-            namespace: item.namespace,
-            normalized_label: item.canonical_key.clone(),
-            canonical_key: item.canonical_key,
-            scope: item.scope,
-        })
-        .collect();
-    Ok(MemoryCandidateInput {
-        observations,
-        active_memory,
-        explicit_preferences: load_candidate_preferences(conn, user_id, task_scope.storage_key())?,
-        task_scope,
-        max_candidates,
-    })
-}
-
-fn truncate_utf8(mut value: String, max_bytes: usize) -> String {
-    if value.len() <= max_bytes {
-        return value;
-    }
-    let mut boundary = max_bytes;
-    while boundary > 0 && !value.is_char_boundary(boundary) {
-        boundary -= 1;
-    }
-    value.truncate(boundary);
-    value
-}
-
-fn activity_observation_namespaces(activity: Activity) -> &'static [&'static str] {
-    match activity {
-        Activity::Reading => &[
-            "reading.attempt.score",
-            "reading.question.outcome",
-            "reading.question.answer_change_count",
-            "reading.question.visit_count",
-            "reading.question.elapsed_ms",
-            "reading.repeat.corrected",
-            "reading.repeat.still_wrong",
-            "reading.repeat.newly_wrong",
-            "reading.repeat.still_correct",
-        ],
-        Activity::Writing => &[
-            "writing.evaluation.status",
-            "writing.evaluation.overall_band",
-            "writing.evaluation.criterion_score",
-            "writing.evaluation.degraded",
-        ],
-        // No listening/vocabulary observation namespaces exist yet (W3-2/W3-3).
-        Activity::Listening | Activity::Vocabulary => &[],
-    }
-}
-
-fn memory_namespace_for_observation(namespace: &str) -> MemoryNamespace {
-    match namespace {
-        "reading.question.answer_change_count"
-        | "reading.question.visit_count"
-        | "reading.question.elapsed_ms" => MemoryNamespace::Behavior,
-        value if value.starts_with("reading.repeat.") => MemoryNamespace::Strategy,
-        "writing.evaluation.overall_band" | "writing.evaluation.criterion_score" => {
-            MemoryNamespace::Language
-        }
-        "writing.evaluation.status" | "writing.evaluation.degraded" => {
-            MemoryNamespace::Metacognition
-        }
-        _ => MemoryNamespace::Knowledge,
-    }
-}
-
-fn load_candidate_preferences(
-    conn: &Connection,
-    user_id: &str,
-    activity_scope: &str,
-) -> DbResult<Vec<MemoryCandidatePreferenceSummary>> {
-    let mut statement = conn.prepare(
-        "SELECT preference_key,scope,value_json FROM explicit_user_preferences
-         WHERE user_id=?1 AND status='active' AND scope IN ('global',?2)
-         ORDER BY preference_key,scope LIMIT ?3",
-    )?;
-    let preferences = statement
-        .query_map(
-            params![user_id, activity_scope, MAX_EXPLICIT_PREFERENCES as i64],
-            |row| {
-                let raw: String = row.get(2)?;
-                Ok(MemoryCandidatePreferenceSummary {
-                    preference_key: row.get(0)?,
-                    scope: row.get(1)?,
-                    value: serde_json::from_str(&raw).map_err(|error| {
-                        rusqlite::Error::FromSqlConversionFailure(
-                            2,
-                            rusqlite::types::Type::Text,
-                            Box::new(error),
-                        )
-                    })?,
-                })
-            },
-        )?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(DbError::from)?;
-    Ok(preferences)
-}
 
 pub fn load_memory_validation_snapshot(
     conn: &Connection,
@@ -237,8 +70,6 @@ pub fn load_memory_validation_snapshot(
         user_id: user_id.to_owned(),
         projector_key: batch.projector_key,
         projector_version: batch.projector_version,
-        ledger_input_hash: batch.ledger_input_hash,
-        observation_output_hash: batch.observation_output_hash,
         observations,
         active_memory: load_active_memory(conn, user_id)?,
         refuted_memory: load_refuted_memory(conn, user_id)?,
@@ -273,219 +104,145 @@ fn load_refuted_memory(conn: &Connection, user_id: &str) -> DbResult<Vec<Refuted
     Ok(refuted)
 }
 
-pub fn persist_memory_candidate_batch(
-    conn: &Connection,
-    input: &MemoryCandidatePersistenceInput,
-) -> DbResult<MemoryCandidateBatchReceipt> {
-    validate_candidate_input(input)?;
-    let payload_hash = hash_json(&json!({
-        "userId": input.user_id,
-        "sourceClass": input.source_class,
-        "batch": input.batch,
-    }))?;
-    if let Some(receipt) = replay_candidate_batch(conn, &input.request_id, &payload_hash)? {
-        return Ok(receipt);
-    }
-
-    let tx = conn.unchecked_transaction()?;
-    verify_snapshot_in_transaction(&tx, &input.snapshot)?;
-    let batch_id = format!("mcbat-{}", Uuid::new_v4());
-    let now = chrono::Utc::now().to_rfc3339();
-    let batch_status = batch_status(input);
-    tx.execute(
-        "INSERT INTO memory_candidate_batches (
-           id,request_id,user_id,schema_version,source_class,payload_hash,status,run_id,created_at,updated_at
-         ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?9)",
-        params![
-            batch_id,
-            input.request_id,
-            input.user_id,
-            input.batch.schema_version,
-            input.source_class.as_str(),
-            payload_hash,
-            batch_status,
-            input.run_id,
-            now,
-        ],
-    )?;
-
-    let observations = input
-        .snapshot
-        .observations
-        .iter()
-        .map(|item| (item.id.as_str(), item))
-        .collect::<BTreeMap<_, _>>();
-    let active = input
-        .snapshot
-        .active_memory
-        .iter()
-        .map(|item| (item.id.as_str(), item))
-        .collect::<BTreeMap<_, _>>();
-    let mut receipts = Vec::with_capacity(input.validation.decisions.len());
-    for decision in &input.validation.decisions {
-        let proposal = input.batch.proposals.get(decision.proposal_index).ok_or_else(|| {
-            DbError::Validation("validation decision references a missing proposal".into())
-        })?;
-        let candidate_id = format!("mcand-{}", Uuid::new_v4());
-        let target_summary = proposal
-            .target_memory_id()
-            .and_then(|id| active.get(id).copied());
-        let quarantined = decision.disposition == MemoryProposalDisposition::Quarantined;
-        let fields = if quarantined {
-            CandidateFields::default()
-        } else {
-            candidate_fields(proposal, target_summary)
-        };
-        let expected_target_version = proposal
-            .target_memory_id()
-            .and_then(|id| active.get(id).map(|item| item.version as i64));
-        let evidence = if quarantined {
-            Vec::new()
-        } else {
-            proposal
-                .evidence_observation_ids()
-                .iter()
-                .filter_map(|id| observations.get(id.as_str()).copied())
-                .map(evidence_snapshot_json)
-                .collect::<Vec<_>>()
-        };
-        let evidence_ids = if quarantined {
-            "[]".into()
-        } else {
-            serde_json::to_string(proposal.evidence_observation_ids())?
-        };
-        let evidence_json = serde_json::to_string(&evidence)?;
-        let issues_json = serde_json::to_string(&decision.issues)?;
-        let proposal_json = if quarantined {
-            None
-        } else {
-            Some(serde_json::to_string(proposal)?)
-        };
-        let candidate_hash = hash_json(&json!({
-            "batchId": batch_id,
-            "proposalIndex": decision.proposal_index,
-            "proposal": proposal_json,
-            "evidence": evidence,
-        }))?;
-        tx.execute(
-            "INSERT INTO memory_candidates (
-               id,batch_id,proposal_index,action,target_memory_id,expected_target_version,
-               namespace,canonical_key,normalized_label,scope,proposed_statement,source_class,
-               disposition,evidence_observation_ids_json,evidence_snapshot_json,issues_json,
-               proposal_json,payload_hash,version,created_at,updated_at
-             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,1,?19,?19)",
-            params![
-                candidate_id,
-                batch_id,
-                decision.proposal_index as i64,
-                proposal.action(),
-                proposal.target_memory_id(),
-                expected_target_version,
-                fields.namespace,
-                fields.canonical_key,
-                fields.normalized_label,
-                fields.scope,
-                fields.statement,
-                input.source_class.as_str(),
-                decision.disposition.as_str(),
-                evidence_ids,
-                evidence_json,
-                issues_json,
-                proposal_json,
-                candidate_hash,
-                now,
-            ],
-        )?;
-        audit_candidate_decision(&tx, &candidate_id, decision.disposition, &now)?;
-        receipts.push(MemoryCandidateReceipt {
-            id: candidate_id,
-            proposal_index: decision.proposal_index,
-            disposition: decision.disposition.as_str().into(),
-            version: 1,
-        });
-    }
-    tx.commit()?;
-    Ok(MemoryCandidateBatchReceipt {
-        batch_id,
-        request_id: input.request_id.clone(),
-        replayed: false,
-        candidates: receipts,
-    })
+/// Who writes a memory and why: one value shared by every write of one pass.
+pub struct MemoryWriteContext<'a> {
+    pub user_id: &'a str,
+    pub source_class: MemorySourceClass,
+    pub actor_type: &'a str,
+    pub actor_id: Option<&'a str>,
+    /// The run the mutations belong to (`dream_runs.id` for the weekly pass).
+    pub run_id: Option<&'a str>,
+    pub reason: &'a str,
 }
 
-pub fn promote_memory_candidate(
+/// What one pass did: the receipts of the mutations that landed, and how many
+/// proposals the host refused (unknown evidence, a target that is no longer
+/// active, an unsafe statement, a full scope with nothing evictable).
+#[derive(Debug, Default)]
+pub struct AppliedMemoryMutations {
+    pub applied: Vec<MemoryMutationReceipt>,
+    pub rejected: usize,
+}
+
+/// [`apply_memory_mutations_in_transaction`] in a transaction of its own.
+pub fn apply_memory_mutations(
     conn: &Connection,
-    command: &MemoryPromotionCommand,
-) -> DbResult<MemoryMutationReceipt> {
-    validate_actor(&command.actor_type)?;
-    require_text(&command.reason, "reason")?;
+    ctx: &MemoryWriteContext<'_>,
+    proposals: &[MemoryMutationProposal],
+) -> DbResult<AppliedMemoryMutations> {
     let tx = conn.unchecked_transaction()?;
-    let candidate = load_pending_candidate(&tx, &command.candidate_id)?;
-    if candidate.version != command.expected_candidate_version {
-        return Err(DbError::Validation("stale candidate version".into()));
+    let outcome = apply_memory_mutations_in_transaction(&tx, ctx, proposals)?;
+    tx.commit()?;
+    Ok(outcome)
+}
+
+/// Apply already-validated proposals inside the caller's transaction, so the
+/// memory changes commit or vanish together with whatever else the caller
+/// writes (the weekly report). Each proposal runs in its own savepoint: one the
+/// host refuses is rolled back alone and counted, the rest still land.
+///
+/// The host re-checks three things at the write: every evidence observation
+/// exists, the target is an active memory, and the statement is safe for a
+/// prompt. Everything else was the validator's job.
+pub fn apply_memory_mutations_in_transaction(
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
+    proposals: &[MemoryMutationProposal],
+) -> DbResult<AppliedMemoryMutations> {
+    require_text(ctx.user_id, "userId")?;
+    require_text(ctx.reason, "reason")?;
+    validate_actor(ctx.actor_type)?;
+    // A memory another proposal of this pass targets, or one this pass already
+    // wrote, is never evicted to make room.
+    let mut protected: BTreeSet<String> = proposals
+        .iter()
+        .filter_map(MemoryMutationProposal::target_memory_id)
+        .map(str::to_owned)
+        .collect();
+    let mut outcome = AppliedMemoryMutations::default();
+    for proposal in proposals {
+        if matches!(proposal, MemoryMutationProposal::Noop {}) {
+            continue;
+        }
+        conn.execute_batch("SAVEPOINT memory_mutation")?;
+        match apply_one(conn, ctx, proposal, &protected) {
+            Ok(receipt) => {
+                conn.execute_batch("RELEASE memory_mutation")?;
+                protected.extend(receipt.memory_id.clone());
+                outcome.applied.push(receipt);
+            }
+            Err(error) => {
+                conn.execute_batch("ROLLBACK TO memory_mutation; RELEASE memory_mutation")?;
+                if !is_refusal(&error) {
+                    return Err(error);
+                }
+                outcome.rejected += 1;
+            }
+        }
     }
-    verify_candidate_evidence(&tx, &candidate.evidence_snapshot)?;
-    let proposal: MemoryMutationProposal = serde_json::from_str(&candidate.proposal_json)
-        .map_err(|error| DbError::Validation(format!("candidate proposal is invalid: {error}")))?;
-    let new_evidence_ids = verify_new_lifecycle_evidence(&tx, &proposal, &candidate.evidence_snapshot)?;
+    Ok(outcome)
+}
+
+/// A proposal the host may refuse alone: its own validation, or a constraint
+/// the write ran into (the one-active-per-identity unique index). Anything else
+/// (I/O, a missing table, corruption) is a failure of the run, not of the proposal.
+fn is_refusal(error: &DbError) -> bool {
+    match error {
+        DbError::Validation(_) => true,
+        DbError::Sqlite(rusqlite::Error::SqliteFailure(failure, _)) => {
+            failure.code == rusqlite::ErrorCode::ConstraintViolation
+        }
+        _ => false,
+    }
+}
+
+fn apply_one(
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
+    proposal: &MemoryMutationProposal,
+    protected: &BTreeSet<String>,
+) -> DbResult<MemoryMutationReceipt> {
     let now = chrono::Utc::now().to_rfc3339();
-    let (memory_id, memory_status, memory_version, before, after) =
-        apply_proposal(&tx, &proposal, &candidate, command, &now)?;
-    attach_evidence(
-        &tx,
-        &memory_id,
-        &proposal,
-        &candidate.evidence_snapshot,
-        &new_evidence_ids,
-        &now,
-    )?;
-    let changed = tx.execute(
-        "UPDATE memory_candidates
-         SET disposition='promoted',resolved_memory_id=?1,version=version+1,updated_at=?2
-         WHERE id=?3 AND disposition='pending' AND version=?4",
-        params![memory_id, now, command.candidate_id, command.expected_candidate_version],
-    )?;
-    if changed != 1 {
-        return Err(DbError::Validation("stale candidate resolution".into()));
-    }
-    tx.execute(
+    let evidence = load_evidence(conn, ctx.user_id, proposal.evidence_observation_ids())?;
+    let (memory_id, status, version, before, after) = apply_proposal(conn, ctx, proposal, protected, &now)?;
+    attach_evidence(conn, &memory_id, proposal, &evidence, &now)?;
+    conn.execute(
         "INSERT INTO memory_mutations (
-           id,memory_id,candidate_id,operation,actor_type,actor_id,before_json,after_json,reason,created_at
+           id,memory_id,operation,actor_type,actor_id,run_id,before_json,after_json,reason,created_at
          ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
         params![
             format!("mmut-{}", Uuid::new_v4()),
             memory_id,
-            command.candidate_id,
-            mutation_operation(&proposal),
-            command.actor_type,
-            command.actor_id,
+            mutation_operation(proposal),
+            ctx.actor_type,
+            ctx.actor_id,
+            ctx.run_id,
             before,
             after,
-            command.reason,
+            ctx.reason,
             now,
         ],
     )?;
-    tx.commit()?;
     Ok(MemoryMutationReceipt {
-        candidate_id: command.candidate_id.clone(),
         memory_id: Some(memory_id),
         action: proposal.action().into(),
-        memory_status: Some(memory_status),
-        memory_version: Some(memory_version),
+        memory_status: Some(status),
+        memory_version: Some(version),
     })
 }
 
-/// Write a memory the learner wrote or confirmed themselves (`user_explicit`).
+/// Write a memory the learner wrote or confirmed themselves (`user_explicit`), or one the
+/// host saved on their behalf from a coach card (`consolidated`: it decays like any other
+/// inferred memory).
 ///
-/// The candidate pipeline is for what the model proposes (its tables hold only
-/// cognitive source classes), so this is the learner's counterpart: the caller has
-/// run the same validator over a single `ADD` (trusted origin, `user_explicit`), and
-/// this inserts the memory with its evidence and its audit row in ONE transaction,
-/// through the same insert and the same capacity rule as every promotion. It can only
-/// create; it never touches another memory. Learner memories are never evicted.
+/// The caller has run the validator over a single `ADD` (trusted origin, one of those two
+/// classes); this inserts the memory with its evidence and its audit row in ONE
+/// transaction, through the same insert and the same capacity rule as every weekly
+/// write. It can only create; it never touches another memory. `user_explicit` memories
+/// are never evicted.
 pub fn create_learner_memory(
     conn: &Connection,
-    input: &MemoryCandidatePersistenceInput,
+    input: &MemoryWriteInput,
     actor_id: &str,
     reason: &str,
 ) -> DbResult<MemoryMutationReceipt> {
@@ -496,16 +253,16 @@ pub fn create_learner_memory(
     else {
         return Err(DbError::Validation("a learner memory is exactly one ADD".into()));
     };
+    let source_class = input.source_class;
     let accepted = matches!(
         input.validation.decisions.as_slice(),
         [decision] if decision.disposition == MemoryProposalDisposition::Pending
-            && decision.source_class == Some(MemorySourceClass::UserExplicit)
+            && decision.source_class == Some(source_class)
     );
-    if input.source_class != MemorySourceClass::UserExplicit || !accepted || input.snapshot.user_id != input.user_id {
+    if !accepted || input.snapshot.user_id != input.user_id {
         return Err(DbError::Validation("the validator did not accept this learner memory".into()));
     }
     let tx = conn.unchecked_transaction()?;
-    verify_snapshot_in_transaction(&tx, &input.snapshot)?;
     let held: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM memory_items
            WHERE user_id=?1 AND namespace=?2 AND canonical_key=?3 AND scope=?4 AND status='active')",
@@ -515,33 +272,20 @@ pub fn create_learner_memory(
     if held {
         return Err(DbError::Validation("an active memory already has this identity".into()));
     }
-    let observations = input.snapshot.observations.iter().map(|item| (item.id.as_str(), item)).collect::<BTreeMap<_, _>>();
-    let evidence = proposal
-        .evidence_observation_ids()
-        .iter()
-        .filter_map(|id| observations.get(id.as_str()).copied())
-        .map(evidence_snapshot_json)
-        .collect::<Vec<_>>();
+    let evidence = load_evidence(&tx, &input.user_id, proposal.evidence_observation_ids())?;
     let now = chrono::Utc::now().to_rfc3339();
-    let candidate = PendingCandidate {
-        user_id: input.user_id.clone(),
-        source_class: MemorySourceClass::UserExplicit,
-        proposal_json: String::new(),
-        evidence_snapshot: evidence,
-        expected_target_version: None,
-        version: 1,
+    let ctx = MemoryWriteContext {
+        user_id: &input.user_id,
+        source_class,
+        actor_type: "user",
+        actor_id: Some(actor_id),
+        run_id: None,
+        reason,
     };
-    // There is no candidate row: the empty id protects no sibling from eviction.
-    let command = MemoryPromotionCommand {
-        candidate_id: String::new(),
-        expected_candidate_version: 1,
-        actor_type: "user".into(),
-        actor_id: Some(actor_id.to_owned()),
-        reason: reason.to_owned(),
-    };
-    let (memory_id, status, version, _, after) =
-        insert_active_memory(&tx, &candidate, &command, *namespace, canonical_key, *scope, statement, None, None, &now)?;
-    attach_evidence(&tx, &memory_id, proposal, &candidate.evidence_snapshot, &[], &now)?;
+    let (memory_id, status, version, _, after) = insert_active_memory(
+        &tx, &ctx, &BTreeSet::new(), *namespace, canonical_key, *scope, statement, None, None, &now,
+    )?;
+    attach_evidence(&tx, &memory_id, proposal, &evidence, &now)?;
     tx.execute(
         "INSERT INTO memory_mutations (
            id,memory_id,operation,actor_type,actor_id,after_json,reason,created_at
@@ -550,25 +294,11 @@ pub fn create_learner_memory(
     )?;
     tx.commit()?;
     Ok(MemoryMutationReceipt {
-        candidate_id: String::new(),
         memory_id: Some(memory_id),
         action: "ADD".into(),
         memory_status: Some(status),
         memory_version: Some(version),
     })
-}
-
-/// A validated candidate that could not be promoted (its target moved, or the
-/// scope has nothing evictable) must not stay `pending`: pending candidates are
-/// shown to the coach as unverified context. No-op unless the candidate is still
-/// pending.
-pub fn reject_pending_candidate(conn: &Connection, candidate_id: &str) -> DbResult<()> {
-    conn.execute(
-        "UPDATE memory_candidates SET disposition='rejected',version=version+1,updated_at=?1
-         WHERE id=?2 AND disposition='pending'",
-        params![chrono::Utc::now().to_rfc3339(), candidate_id],
-    )?;
-    Ok(())
 }
 
 /// The one write path for an explicit preference. The value is validated here
@@ -833,12 +563,10 @@ pub fn memory_context_preview(
             id: None,
             key: "current_instruction".into(),
             value: Value::String(instruction.clone()),
-            pending_verification: false,
         });
     }
     load_explicit_context(conn, &query.user_id, scope, &mut entries)?;
     load_active_context(conn, &query.user_id, scope, &mut entries)?;
-    load_candidate_context(conn, &query.user_id, scope, &mut entries)?;
     entries.sort_by(|left, right| {
         left.priority
             .cmp(&right.priority)
@@ -857,8 +585,7 @@ pub fn memory_context_preview(
 /// Product-host memory catalog (M9/18.3/18.4): governable memory items with
 /// governance metadata + bounded evidence ids. This is NOT a Context Pack —
 /// the compiler preview (``memory_context_preview``) stays scoped to the
-/// compiler; the console reads this instead. Private/restricted rows never
-/// leave the store, regardless of write-side defaults.
+/// compiler; the console reads this instead.
 pub fn load_memory_catalog(conn: &Connection, query: &MemoryCatalogQuery) -> DbResult<MemoryCatalog> {
     require_text(&query.user_id, "userId")?;
     let limit = query.limit.clamp(1, ielts_domain::MAX_MEMORY_CATALOG_ITEMS) as usize;
@@ -880,9 +607,9 @@ pub fn load_memory_catalog(conn: &Connection, query: &MemoryCatalogQuery) -> DbR
                     ORDER BY rowid LIMIT 32
                  ) e)
          FROM memory_items m
-         WHERE m.user_id = ?1 AND m.sensitivity = 'normal'
+         WHERE m.user_id = ?1
            AND m.status IN {status_sql}
-         ORDER BY m.importance DESC, m.confidence DESC, m.updated_at DESC, m.id
+         ORDER BY m.confidence DESC, julianday(COALESCE(m.last_observed_at, m.updated_at)) DESC, m.id
          LIMIT ?2"
     );
     let mut statement = conn.prepare(&sql)?;
@@ -912,7 +639,6 @@ pub fn load_memory_catalog(conn: &Connection, query: &MemoryCatalogQuery) -> DbR
             first_seen: row.get(9)?,
             last_seen: row.get(10)?,
             evidence_observation_ids: evidence_ids,
-            pending_verification: false,
         })
     })?;
     let mut entries = Vec::new();
@@ -943,9 +669,9 @@ pub fn archive_memory(conn: &Connection, command: &MemoryArchiveCommand) -> DbRe
     }
     let now = chrono::Utc::now().to_rfc3339();
     archive_memory_record(&tx, &command.memory_id, &command.actor_type,
-        command.actor_id.as_deref(), &command.reason, &now)?;
+        command.actor_id.as_deref(), &command.reason, None, &now)?;
     crate::consolidation::propagate_support_change_in_transaction(
-        &tx, &command.memory_id, "archived", &now)?;
+        &tx, &command.memory_id, &now)?;
     tx.commit()?;
     Ok(())
 }
@@ -958,6 +684,7 @@ pub(crate) fn archive_memory_record(
     actor_type: &str,
     actor_id: Option<&str>,
     reason: &str,
+    run_id: Option<&str>,
     now: &str,
 ) -> DbResult<bool> {
     let before = memory_state_json(conn, memory_id)?;
@@ -970,10 +697,10 @@ pub(crate) fn archive_memory_record(
     let after = memory_state_json(conn, memory_id)?;
     conn.execute(
         "INSERT INTO memory_mutations
-         (id,memory_id,operation,actor_type,actor_id,before_json,after_json,reason,created_at)
-         VALUES (?1,?2,'archive',?3,?4,?5,?6,?7,?8)",
+         (id,memory_id,operation,actor_type,actor_id,run_id,before_json,after_json,reason,created_at)
+         VALUES (?1,?2,'archive',?3,?4,?5,?6,?7,?8,?9)",
         params![format!("mmut-{}", Uuid::new_v4()), memory_id, actor_type,
-            actor_id, before, after, reason, now],
+            actor_id, run_id, before, after, reason, now],
     )?;
     Ok(true)
 }
@@ -995,7 +722,7 @@ pub(crate) fn archive_memory_record_at(
     if current != Some(expected_version) {
         return Ok(false);
     }
-    archive_memory_record(conn, memory_id, actor_type, actor_id, reason, now)
+    archive_memory_record(conn, memory_id, actor_type, actor_id, reason, None, now)
 }
 
 pub fn forget_memory(conn: &Connection, command: &MemoryForgetCommand) -> DbResult<()> {
@@ -1006,7 +733,7 @@ pub fn forget_memory(conn: &Connection, command: &MemoryForgetCommand) -> DbResu
     let now = chrono::Utc::now().to_rfc3339();
     let changed = tx.execute(
         "UPDATE memory_items
-         SET status='deleted',content='[deleted]',structured_json=NULL,title=NULL,
+         SET status='deleted',content='[deleted]',structured_json=NULL,
              canonical_key='redacted',normalized_label='redacted',subject_key=NULL,
              version=version+1,updated_at=?1
          WHERE id=?2 AND version=?3 AND status != 'deleted'",
@@ -1016,16 +743,7 @@ pub fn forget_memory(conn: &Connection, command: &MemoryForgetCommand) -> DbResu
         return Err(DbError::Validation("stale or missing memory".into()));
     }
     crate::consolidation::propagate_support_change_in_transaction(
-        &tx, &command.memory_id, "deleted", &now)?;
-    tx.execute(
-        "UPDATE memory_candidates
-         SET canonical_key=CASE WHEN COALESCE(resolved_memory_id,target_memory_id)=?2 THEN NULL ELSE canonical_key END,
-             normalized_label=CASE WHEN COALESCE(resolved_memory_id,target_memory_id)=?2 THEN NULL ELSE normalized_label END,
-             proposed_statement=NULL, proposal_json=NULL,
-             evidence_observation_ids_json='[]',evidence_snapshot_json='[]',updated_at=?1
-         WHERE target_memory_id=?2 OR resolved_memory_id=?2",
-        params![now, command.memory_id],
-    )?;
+        &tx, &command.memory_id, &now)?;
     tx.execute(
         "DELETE FROM memory_evidence WHERE memory_id=?1",
         [&command.memory_id],
@@ -1094,420 +812,70 @@ fn load_active_memory(conn: &Connection, user_id: &str) -> DbResult<Vec<ActiveMe
     .collect()
 }
 
-fn validate_candidate_input(input: &MemoryCandidatePersistenceInput) -> DbResult<()> {
-    require_text(&input.request_id, "requestId")?;
-    require_text(&input.user_id, "userId")?;
-    if input.user_id != input.snapshot.user_id {
-        return Err(DbError::Validation("snapshot user does not match request user".into()));
-    }
-    if !matches!(
-        input.source_class,
-        MemorySourceClass::Inferred | MemorySourceClass::Predicted | MemorySourceClass::Consolidated
-    ) {
-        return Err(DbError::Validation(
-            "candidate persistence accepts only cognitive source classes".into(),
-        ));
-    }
-    if input.validation.decisions.len() != input.batch.proposals.len()
-        && input.validation.batch_issues.is_empty()
-    {
-        return Err(DbError::Validation(
-            "validation decisions do not cover proposal batch".into(),
-        ));
-    }
-    if input
-        .validation
-        .decisions
-        .iter()
-        .any(|decision| decision.source_class != Some(input.source_class))
-    {
-        return Err(DbError::Validation("validator source class mismatch".into()));
-    }
-    Ok(())
+/// One observation a memory rests on, as the host reads it at write time.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EvidenceRef {
+    observation_id: String,
+    source_fingerprint: String,
+    projector_key: String,
+    projector_version: i64,
+    event_ids: Vec<String>,
 }
 
-fn verify_snapshot_in_transaction(tx: &Transaction<'_>, snapshot: &MemoryValidationSnapshot) -> DbResult<()> {
-    for observation in &snapshot.observations {
-        let current = tx
+/// Every evidence id must name an observation of this learner.
+fn load_evidence(conn: &Connection, user_id: &str, ids: &[String]) -> DbResult<Vec<EvidenceRef>> {
+    let mut seen = BTreeSet::new();
+    let mut evidence = Vec::new();
+    for id in ids.iter().filter(|id| seen.insert(id.as_str())) {
+        let row: Option<(String, String, i64)> = conn
             .query_row(
-                "SELECT user_id,projector_key,projector_version,source_fingerprint
-                 FROM learner_observations WHERE id=?1",
-                [&observation.id],
-                |row| {
-                    Ok((
-                        row.get::<_, String>(0)?,
-                        row.get::<_, String>(1)?,
-                        row.get::<_, i64>(2)?,
-                        row.get::<_, String>(3)?,
-                    ))
-                },
+                "SELECT source_fingerprint,projector_key,projector_version
+                 FROM learner_observations WHERE id=?1 AND user_id=?2",
+                params![id, user_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()?;
-        let expected = (
-            observation.user_id.as_str(),
-            observation.projector_key.as_str(),
-            observation.projector_version,
-            observation.source_fingerprint.as_str(),
-        );
-        if current.as_ref().map(|item| (item.0.as_str(), item.1.as_str(), item.2, item.3.as_str()))
-            != Some(expected)
-        {
-            return Err(DbError::Validation(format!(
-                "stale observation evidence: {}",
-                observation.id
-            )));
-        }
+        let Some((source_fingerprint, projector_key, projector_version)) = row else {
+            return Err(DbError::Validation(format!("unknown evidence observation: {id}")));
+        };
+        let mut statement = conn.prepare(
+            "SELECT event_id FROM learner_observation_evidence
+             WHERE observation_id=?1 ORDER BY ordinal,event_id,evidence_role",
+        )?;
+        let event_ids = statement
+            .query_map([id], |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        evidence.push(EvidenceRef {
+            observation_id: id.clone(),
+            source_fingerprint,
+            projector_key,
+            projector_version,
+            event_ids,
+        });
     }
-    for memory in &snapshot.active_memory {
-        let current = tx
-            .query_row(
-                "SELECT user_id,status,version FROM memory_items WHERE id=?1",
-                [&memory.id],
-                |row| {
-                    Ok((
-                        row.get::<_, String>(0)?,
-                        row.get::<_, String>(1)?,
-                        row.get::<_, i64>(2)?,
-                    ))
-                },
-            )
-            .optional()?;
-        if current != Some((memory.user_id.clone(), "active".into(), memory.version as i64)) {
-            return Err(DbError::Validation(format!("stale target memory: {}", memory.id)));
-        }
-    }
-    Ok(())
+    Ok(evidence)
 }
 
-fn replay_candidate_batch(
-    conn: &Connection,
-    request_id: &str,
-    payload_hash: &str,
-) -> DbResult<Option<MemoryCandidateBatchReceipt>> {
-    let existing = conn
-        .query_row(
-            "SELECT id,payload_hash FROM memory_candidate_batches WHERE request_id=?1",
-            [request_id],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-        )
-        .optional()?;
-    let Some((batch_id, stored_hash)) = existing else {
-        return Ok(None);
-    };
-    if stored_hash != payload_hash {
-        return Err(DbError::Validation(
-            "requestId was already used with a different payload".into(),
-        ));
-    }
-    let mut statement = conn.prepare(
-        "SELECT id,proposal_index,disposition,version
-         FROM memory_candidates WHERE batch_id=?1 ORDER BY proposal_index",
-    )?;
-    let candidates = statement
-        .query_map([&batch_id], |row| {
-            Ok(MemoryCandidateReceipt {
-                id: row.get(0)?,
-                proposal_index: row.get::<_, i64>(1)? as usize,
-                disposition: row.get(2)?,
-                version: row.get::<_, i64>(3)? as u64,
-            })
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(MemoryCandidateBatchReceipt {
-        batch_id,
-        request_id: request_id.into(),
-        replayed: true,
-        candidates,
-    }))
-}
-
-#[derive(Default)]
-struct CandidateFields {
-    namespace: Option<String>,
-    canonical_key: Option<String>,
-    normalized_label: Option<String>,
-    scope: Option<String>,
-    statement: Option<String>,
-}
-
-fn candidate_fields(
-    proposal: &MemoryMutationProposal,
-    target: Option<&ActiveMemorySummary>,
-) -> CandidateFields {
-    match proposal {
-        MemoryMutationProposal::Add {
-            namespace,
-            canonical_key,
-            scope,
-            statement,
-            ..
-        } => CandidateFields {
-            namespace: Some(namespace.as_str().into()),
-            canonical_key: Some(canonical_key.clone()),
-            normalized_label: Some(normalize_label(canonical_key)),
-            scope: Some(scope.storage_key().into()),
-            statement: Some(statement.clone()),
-        },
-        MemoryMutationProposal::Supersede {
-            namespace,
-            canonical_key,
-            scope,
-            proposed_statement,
-            ..
-        } => CandidateFields {
-            namespace: Some(namespace.as_str().into()),
-            canonical_key: Some(canonical_key.clone()),
-            normalized_label: Some(normalize_label(canonical_key)),
-            scope: Some(scope.storage_key().into()),
-            statement: Some(proposed_statement.clone()),
-        },
-        MemoryMutationProposal::Refine {
-            proposed_statement, ..
-        } => candidate_fields_from_target(target, Some(proposed_statement.clone())),
-        _ => candidate_fields_from_target(target, None),
-    }
-}
-
-fn candidate_fields_from_target(
-    target: Option<&ActiveMemorySummary>,
-    statement: Option<String>,
-) -> CandidateFields {
-    CandidateFields {
-        namespace: target.map(|item| item.namespace.as_str().into()),
-        canonical_key: target.map(|item| item.canonical_key.clone()),
-        normalized_label: target.map(|item| normalize_label(&item.canonical_key)),
-        scope: target.map(|item| item.scope.storage_key().into()),
-        statement,
-    }
-}
-
-fn batch_status(input: &MemoryCandidatePersistenceInput) -> &'static str {
-    if !input.validation.batch_issues.is_empty() {
-        return "rejected";
-    }
-    let quarantined = input
-        .validation
-        .decisions
-        .iter()
-        .any(|item| item.disposition == MemoryProposalDisposition::Quarantined);
-    let accepted = input.validation.decisions.iter().any(|item| {
-        matches!(
-            item.disposition,
-            MemoryProposalDisposition::Pending
-                | MemoryProposalDisposition::Duplicate
-                | MemoryProposalDisposition::Noop
-        )
-    });
-    match (accepted, quarantined) {
-        (false, true) => "quarantined",
-        (true, true) => "partially_accepted",
-        (true, false) => "accepted",
-        (false, false) => "rejected",
-    }
-}
-
-fn evidence_snapshot_json(observation: &MemoryObservationEvidence) -> Value {
-    json!({
-        "id": observation.id,
-        "userId": observation.user_id,
-        "sourceFingerprint": observation.source_fingerprint,
-        "projectorKey": observation.projector_key,
-        "projectorVersion": observation.projector_version,
-        "eventIds": observation.event_ids,
-    })
-}
-
-fn audit_candidate_decision(
-    tx: &Transaction<'_>,
-    candidate_id: &str,
-    disposition: MemoryProposalDisposition,
-    now: &str,
-) -> DbResult<()> {
-    let operation = match disposition {
-        MemoryProposalDisposition::Rejected => "reject",
-        MemoryProposalDisposition::Quarantined => "quarantine",
-        _ => "propose",
-    };
-    tx.execute(
-        "INSERT INTO memory_mutations (
-           id,candidate_id,operation,actor_type,actor_id,after_json,reason,created_at
-         ) VALUES (?1,?2,?3,'agent','memory-validator',?4,?5,?6)",
-        params![
-            format!("mmut-{}", Uuid::new_v4()),
-            candidate_id,
-            operation,
-            json!({"disposition": disposition.as_str()}).to_string(),
-            format!("validator disposition: {}", disposition.as_str()),
-            now,
-        ],
-    )?;
-    Ok(())
-}
-
-struct PendingCandidate {
-    user_id: String,
-    source_class: MemorySourceClass,
-    proposal_json: String,
-    evidence_snapshot: Vec<Value>,
-    expected_target_version: Option<u64>,
-    version: u64,
-}
-
-fn load_pending_candidate(tx: &Transaction<'_>, id: &str) -> DbResult<PendingCandidate> {
-    tx.query_row(
-        "SELECT b.user_id,c.source_class,c.proposal_json,c.evidence_snapshot_json,
-                c.expected_target_version,c.version,c.disposition
-         FROM memory_candidates c
-         JOIN memory_candidate_batches b ON b.id=c.batch_id
-         WHERE c.id=?1",
-        [id],
-        |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, Option<String>>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, Option<i64>>(4)?,
-                row.get::<_, i64>(5)?,
-                row.get::<_, String>(6)?,
-            ))
-        },
+/// The version of an active memory of this learner: the only thing a mutation may target.
+fn active_target_version(conn: &Connection, user_id: &str, memory_id: &str) -> DbResult<u64> {
+    conn.query_row(
+        "SELECT version FROM memory_items WHERE id=?1 AND user_id=?2 AND status='active'",
+        params![memory_id, user_id],
+        |row| row.get(0),
     )
     .optional()?
-    .ok_or_else(|| DbError::Validation("candidate not found".into()))
-    .and_then(
-        |(user_id, source, proposal, evidence, target_version, version, disposition)| {
-            if disposition != "pending" {
-                return Err(DbError::Validation("candidate is not pending".into()));
-            }
-            Ok(PendingCandidate {
-                user_id,
-                source_class: MemorySourceClass::parse(&source)
-                    .ok_or_else(|| DbError::Validation("invalid candidate source class".into()))?,
-                proposal_json: proposal.ok_or_else(|| {
-                    DbError::Validation("pending candidate has no proposal".into())
-                })?,
-                evidence_snapshot: serde_json::from_str(&evidence).map_err(|error| {
-                    DbError::Validation(format!("candidate evidence is invalid: {error}"))
-                })?,
-                expected_target_version: target_version.map(|value| value as u64),
-                version: version as u64,
-            })
-        },
-    )
-}
-
-fn verify_candidate_evidence(tx: &Transaction<'_>, evidence: &[Value]) -> DbResult<()> {
-    for item in evidence {
-        let id = json_text(item, "id")?;
-        let fingerprint = json_text(item, "sourceFingerprint")?;
-        let projector_key = json_text(item, "projectorKey")?;
-        let projector_version = item
-            .get("projectorVersion")
-            .and_then(Value::as_i64)
-            .ok_or_else(|| DbError::Validation("evidence projectorVersion is required".into()))?;
-        let valid = tx.query_row(
-            "SELECT EXISTS(
-               SELECT 1 FROM learner_observations
-               WHERE id=?1 AND source_fingerprint=?2 AND projector_key=?3 AND projector_version=?4
-             )",
-            params![id, fingerprint, projector_key, projector_version],
-            |row| row.get::<_, i64>(0),
-        )?;
-        if valid != 1 {
-            return Err(DbError::Validation(format!("stale observation evidence: {id}")));
-        }
-    }
-    Ok(())
-}
-
-fn requires_new_lifecycle_evidence(proposal: &MemoryMutationProposal) -> bool {
-    matches!(proposal, MemoryMutationProposal::Reinforce { .. }
-        | MemoryMutationProposal::Improve { .. } | MemoryMutationProposal::Regress { .. })
-}
-
-fn evidence_observed_at(value: &str) -> DbResult<chrono::DateTime<chrono::FixedOffset>> {
-    chrono::DateTime::parse_from_rfc3339(value)
-        .map_err(|_| DbError::Validation("invalid lifecycle evidence observedAt".into()))
-}
-
-fn verify_new_lifecycle_evidence(
-    tx: &Transaction<'_>,
-    proposal: &MemoryMutationProposal,
-    evidence: &[Value],
-) -> DbResult<Vec<String>> {
-    if !requires_new_lifecycle_evidence(proposal) {
-        return Ok(Vec::new());
-    }
-    let target_id = proposal.target_memory_id()
-        .ok_or_else(|| DbError::Validation("lifecycle proposal has no target memory".into()))?;
-    // Compare observation times, never promotion wall-clock times. Evidence
-    // already attached under any role cannot become a new lifecycle fact.
-    let mut statement = tx.prepare(
-        "SELECT o.observed_at FROM memory_evidence e
-         LEFT JOIN learner_observations o ON o.id=e.observation_id
-           AND o.source_fingerprint=e.source_fingerprint
-           AND o.projector_key=e.projector_key AND o.projector_version=e.projector_version
-         WHERE e.memory_id=?1",
-    )?;
-    let prior_times = statement.query_map([target_id], |row| row.get::<_, Option<String>>(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-    let latest = prior_times
-        .into_iter()
-        .map(|value| {
-            let value = value.ok_or_else(|| {
-                DbError::Validation(
-                    "previous lifecycle evidence is unavailable; rebuild the projection".into(),
-                )
-            })?;
-            evidence_observed_at(&value)
-        })
-        .collect::<DbResult<Vec<_>>>()?
-        .into_iter()
-        .max()
-        .ok_or_else(|| DbError::Validation("target memory has no lifecycle evidence".into()))?;
-
-    let mut new_evidence_ids = Vec::new();
-    for item in evidence {
-        let id = json_text(item, "id")?;
-        let observed_at: Option<String> = tx.query_row(
-            "SELECT o.observed_at FROM learner_observations o
-             JOIN memory_items m ON m.id=?1 AND m.user_id=o.user_id
-             WHERE o.id=?2
-               AND NOT EXISTS (SELECT 1 FROM memory_evidence e
-                               WHERE e.memory_id=?1 AND e.observation_id=o.id)
-               AND EXISTS (SELECT 1 FROM learner_observation_evidence oe
-                           JOIN learning_events le ON le.id=oe.event_id
-                           WHERE oe.observation_id=o.id AND le.user_id=o.user_id
-                             AND le.sensitivity='normal')
-               AND NOT EXISTS (SELECT 1 FROM learner_observation_evidence oe
-                               JOIN learning_events le ON le.id=oe.event_id
-                               WHERE oe.observation_id=o.id AND le.sensitivity!='normal')",
-            params![target_id, id], |row| row.get(0),
-        ).optional()?;
-        if observed_at.map(|value| evidence_observed_at(&value))
-            .transpose()?.is_some_and(|value| value > latest)
-        {
-            new_evidence_ids.push(id.to_owned());
-        }
-    }
-    if new_evidence_ids.is_empty() {
-        return Err(DbError::Validation(format!(
-            "{} requires new evidence observed after the previous lifecycle evidence",
-            proposal.action(),
-        )));
-    }
-    Ok(new_evidence_ids)
+    .ok_or_else(|| DbError::Validation(format!("target memory is not active: {memory_id}")))
 }
 
 fn apply_proposal(
-    tx: &Transaction<'_>,
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
     proposal: &MemoryMutationProposal,
-    candidate: &PendingCandidate,
-    command: &MemoryPromotionCommand,
+    protected: &BTreeSet<String>,
     now: &str,
 ) -> DbResult<(String, MemoryStatus, u64, Option<String>, String)> {
-    refuse_protected_target(tx, proposal, candidate)?;
+    refuse_protected_target(conn, ctx, proposal)?;
     match proposal {
         MemoryMutationProposal::Add {
             namespace,
@@ -1517,15 +885,15 @@ fn apply_proposal(
             horizon,
             ..
         } => insert_active_memory(
-            tx,
-            candidate,
-            command,
+            conn,
+            ctx,
+            protected,
             *namespace,
             canonical_key,
             *scope,
             statement,
             None,
-            valid_until(*horizon, candidate.source_class, now)?.as_deref(),
+            valid_until(*horizon, ctx.source_class, now)?.as_deref(),
             now,
         ),
         MemoryMutationProposal::Supersede {
@@ -1536,12 +904,10 @@ fn apply_proposal(
             proposed_statement,
             ..
         } => {
-            let expected = candidate.expected_target_version.ok_or_else(|| {
-                DbError::Validation("supersede candidate has no target version".into())
-            })?;
-            let before = memory_state_json(tx, target_memory_id)?;
+            let expected = active_target_version(conn, ctx.user_id, target_memory_id)?;
+            let before = memory_state_json(conn, target_memory_id)?;
             guarded_memory_update(
-                tx,
+                conn,
                 target_memory_id,
                 expected,
                 "UPDATE memory_items SET status='superseded',version=version+1,updated_at=?1
@@ -1549,9 +915,9 @@ fn apply_proposal(
                 now,
             )?;
             let (new_id, status, version, _, after) = insert_active_memory(
-                tx,
-                candidate,
-                command,
+                conn,
+                ctx,
+                protected,
                 *namespace,
                 canonical_key,
                 *scope,
@@ -1560,27 +926,28 @@ fn apply_proposal(
                 None,
                 now,
             )?;
+            crate::consolidation::carry_supports_to_successor(conn, target_memory_id, &new_id, now)?;
             Ok((new_id, status, version, before, after))
         }
-        _ => update_target_memory(tx, proposal, candidate, now),
+        _ => update_target_memory(conn, ctx, proposal, now),
     }
 }
 
-/// A memory the learner confirmed (or the policy owns) is theirs: no inferred
-/// proposal rewrites, supersedes, archives or reinforces it. The weekly pack never
-/// offers its id, so this only fires on an id the model could not have been shown.
+/// A memory the learner confirmed is theirs: no weekly proposal rewrites, supersedes,
+/// archives or reinforces it. The weekly pack never offers its id, so this only fires on
+/// an id the model could not have been shown.
 fn refuse_protected_target(
-    tx: &Transaction<'_>,
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
     proposal: &MemoryMutationProposal,
-    candidate: &PendingCandidate,
 ) -> DbResult<()> {
     let Some(target) = proposal.target_memory_id() else { return Ok(()) };
-    if matches!(candidate.source_class, MemorySourceClass::UserExplicit | MemorySourceClass::SystemPolicy) {
+    if ctx.source_class == MemorySourceClass::UserExplicit {
         return Ok(());
     }
-    let protected: Option<bool> = tx
+    let protected: Option<bool> = conn
         .query_row(
-            "SELECT source_class IN ('user_explicit','system_policy') FROM memory_items WHERE id=?1",
+            "SELECT source_class='user_explicit' FROM memory_items WHERE id=?1",
             [target],
             |row| row.get(0),
         )
@@ -1594,8 +961,8 @@ fn refuse_protected_target(
 }
 
 /// When a new memory stops being valid: `RECENT_MEMORY_VALIDITY_DAYS` after it is
-/// written if the proposal said `recent`, never otherwise. The learner's own and
-/// policy memories never expire whatever the proposal says (the validator refuses
+/// written if the proposal said `recent`, never otherwise. The learner's own
+/// memories never expire whatever the proposal says (the validator refuses
 /// that combination too; this is the write-side guarantee). The model names a
 /// horizon; the host owns the clock.
 fn valid_until(
@@ -1603,8 +970,7 @@ fn valid_until(
     source_class: MemorySourceClass,
     now: &str,
 ) -> DbResult<Option<String>> {
-    let owned = matches!(source_class, MemorySourceClass::UserExplicit | MemorySourceClass::SystemPolicy);
-    if horizon != Some(MemoryHorizon::Recent) || owned {
+    if horizon != Some(MemoryHorizon::Recent) || source_class == MemorySourceClass::UserExplicit {
         return Ok(None);
     }
     let written = chrono::DateTime::parse_from_rfc3339(now)
@@ -1612,10 +978,11 @@ fn valid_until(
     Ok(Some((written + chrono::Duration::days(RECENT_MEMORY_VALIDITY_DAYS)).to_rfc3339()))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn insert_active_memory(
-    tx: &Transaction<'_>,
-    candidate: &PendingCandidate,
-    command: &MemoryPromotionCommand,
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
+    protected: &BTreeSet<String>,
     namespace: MemoryNamespace,
     canonical_key: &str,
     scope: MemoryScope,
@@ -1625,143 +992,110 @@ fn insert_active_memory(
     now: &str,
 ) -> DbResult<(String, MemoryStatus, u64, Option<String>, String)> {
     require_safe_statement(statement)?;
-    make_room_for_insert(tx, command, candidate, namespace, scope, now)?;
+    make_room_for_insert(conn, ctx, protected, scope, now)?;
     let memory_id = format!("mem-{}", Uuid::new_v4());
-    let content_hash = hash_text(statement);
     let subject_key = match scope.storage_key().strip_prefix("activity:") {
-        Some(activity) => crate::question_type::subject_key_for(tx, canonical_key)?
+        Some(activity) => crate::question_type::subject_key_for(conn, canonical_key)?
             .filter(|key| key.split_once('.').is_some_and(|(owner, _)| owner == activity)),
         None => None,
     };
-    let (confidence, source_trust) = source_weights(candidate.source_class);
-    tx.execute(
+    conn.execute(
         "INSERT INTO memory_items (
-           id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-           source_class,confidence,importance,source_trust,sensitivity,improvement_state,
+           id,user_id,namespace,scope,canonical_key,normalized_label,content,status,
+           source_class,confidence,improvement_state,
            first_observed_at,last_observed_at,version,supersedes_id,created_by,content_hash,
            created_at,updated_at,valid_to,subject_key
-         ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'active',?9,?10,0.5,?11,'normal','baseline',
-                   ?12,?12,1,?13,?14,?15,?12,?12,?16,?17)",
+         ) VALUES (?1,?2,?3,?4,?5,?6,?7,'active',?8,?9,'baseline',
+                   ?10,?10,1,?11,?12,?13,?10,?10,?14,?15)",
         params![
             memory_id,
-            candidate.user_id,
+            ctx.user_id,
             namespace.as_str(),
             scope.storage_key(),
-            memory_type(namespace),
             canonical_key,
             normalize_label(canonical_key),
             statement,
-            candidate.source_class.as_str(),
-            confidence,
-            source_trust,
+            ctx.source_class.as_str(),
+            initial_confidence(ctx.source_class),
             now,
             supersedes_id,
-            command.actor_id.as_deref().unwrap_or(&command.actor_type),
-            content_hash,
+            ctx.actor_id.unwrap_or(ctx.actor_type),
+            hash_text(statement),
             valid_to,
             subject_key,
         ],
     )?;
-    let after = memory_state_json(tx, &memory_id)?.unwrap_or_else(|| "{}".into());
+    let after = memory_state_json(conn, &memory_id)?.unwrap_or_else(|| "{}".into());
     Ok((memory_id, MemoryStatus::Active, 1, None, after))
 }
 
-/// Pools a capacity eviction may take its victim from. `user_explicit` and
-/// `system_policy` memories are in neither: they are never evicted.
-const OTHER_NAMESPACES: &str = "m.source_class NOT IN ('user_explicit','system_policy') AND m.namespace NOT IN ('preference','goal')";
-const DERIVED_PREFERENCES: &str = "m.source_class NOT IN ('user_explicit','system_policy') AND m.namespace IN ('preference','goal')";
+/// Pools a capacity eviction may take its victim from. `user_explicit` memories are in
+/// neither: they are never evicted.
+const OTHER_NAMESPACES: &str = "m.source_class != 'user_explicit' AND m.namespace NOT IN ('preference','goal')";
+const AUTO_SAVED_PREFERENCES: &str = "m.source_class != 'user_explicit' AND m.namespace IN ('preference','goal')";
 
 /// A full scope evicts instead of refusing: archives the least valuable active
 /// memory (reason `capacity`) in the caller's transaction, so the insert lands.
-/// Never evicted: `user_explicit` memories, and any memory another candidate of
-/// the same weekly batch targets or resolved into. Fails only when nothing in
-/// the scope is evictable.
-///
-/// Preference and goal memories are shielded from every other namespace's
-/// eviction, so the model's own preference/goal memories cannot be allowed to
-/// pile up until nothing is left to displace: such an insert first pays for
-/// itself past `MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE`, from its own pool.
+/// Never evicted: `user_explicit` memories, and any memory in `protected` (another
+/// proposal of the same weekly pass targets it, or the pass just wrote it). Fails only
+/// when nothing in the scope is evictable.
 fn make_room_for_insert(
-    tx: &Transaction<'_>,
-    command: &MemoryPromotionCommand,
-    candidate: &PendingCandidate,
-    namespace: MemoryNamespace,
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
+    protected: &BTreeSet<String>,
     scope: MemoryScope,
     now: &str,
 ) -> DbResult<()> {
-    let user_id = candidate.user_id.as_str();
-    let derived_preference = matches!(namespace, MemoryNamespace::Preference | MemoryNamespace::Goal)
-        && !matches!(candidate.source_class, MemorySourceClass::UserExplicit | MemorySourceClass::SystemPolicy);
-    if derived_preference {
-        let held = tx.query_row(
-            &format!(
-                "SELECT COUNT(*) FROM memory_items m WHERE m.user_id=?1 AND m.scope=?2 AND m.status='active' AND {DERIVED_PREFERENCES}"
-            ),
-            params![user_id, scope.storage_key()],
-            |row| row.get::<_, i64>(0),
-        )?;
-        if held >= MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE as i64 {
-            evict_least_valuable(tx, command, user_id, scope, now, DERIVED_PREFERENCES)?
-                .ok_or_else(|| DbError::Validation("derived preference capacity reached".into()))?;
-        }
-    }
-    let active_count = tx.query_row(
+    let active_count = conn.query_row(
         "SELECT COUNT(*) FROM memory_items WHERE user_id=?1 AND scope=?2 AND status='active'",
-        params![user_id, scope.storage_key()],
+        params![ctx.user_id, scope.storage_key()],
         |row| row.get::<_, i64>(0),
     )?;
     if active_count < MAX_ACTIVE_MEMORY_PER_SCOPE as i64 {
         return Ok(());
     }
     // The learner's own memory outranks the model's: when nothing else can make room,
-    // it displaces the least valuable inferred preference rather than being refused.
-    let mut victim = evict_least_valuable(tx, command, user_id, scope, now, OTHER_NAMESPACES)?;
-    if victim.is_none() && candidate.source_class == MemorySourceClass::UserExplicit {
-        victim = evict_least_valuable(tx, command, user_id, scope, now, DERIVED_PREFERENCES)?;
+    // it displaces the least valuable auto-saved preference rather than being refused.
+    let mut victim = evict_least_valuable(conn, ctx, protected, scope, now, OTHER_NAMESPACES)?;
+    if victim.is_none() && ctx.source_class == MemorySourceClass::UserExplicit {
+        victim = evict_least_valuable(conn, ctx, protected, scope, now, AUTO_SAVED_PREFERENCES)?;
     }
     victim.ok_or_else(|| DbError::Validation("active memory capacity reached".into()))?;
     Ok(())
 }
 
-/// Archives the least valuable memory of `pool` (a fixed SQL condition on `m`).
+/// Archives the least valuable unprotected memory of `pool` (a fixed SQL condition on `m`).
 /// Times compare as instants (julianday), so mixed offsets order by real time
 /// rather than by text. `None` when the pool holds nothing evictable.
 fn evict_least_valuable(
-    tx: &Transaction<'_>,
-    command: &MemoryPromotionCommand,
-    user_id: &str,
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
+    protected: &BTreeSet<String>,
     scope: MemoryScope,
     now: &str,
     pool: &str,
 ) -> DbResult<Option<String>> {
-    let victim: Option<String> = tx
-        .query_row(
-            &format!(
-                "SELECT m.id FROM memory_items m
-                 WHERE m.user_id=?1 AND m.scope=?2 AND m.status='active' AND {pool}
-                   AND NOT EXISTS (
-                     SELECT 1 FROM memory_candidates c
-                     WHERE c.batch_id=(SELECT batch_id FROM memory_candidates WHERE id=?3)
-                       AND (c.target_memory_id=m.id OR c.resolved_memory_id=m.id))
-                 ORDER BY m.importance ASC, m.contradicted_count DESC, m.confidence ASC,
-                          julianday(COALESCE(m.last_observed_at, m.updated_at)) ASC,
-                          m.recall_count ASC, m.id ASC
-                 LIMIT 1"
-            ),
-            params![user_id, scope.storage_key(), command.candidate_id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(victim) = victim else { return Ok(None) };
-    archive_memory_record(tx, &victim, &command.actor_type, command.actor_id.as_deref(), "capacity", now)?;
-    crate::consolidation::propagate_support_change_in_transaction(tx, &victim, "archived", now)?;
+    let mut statement = conn.prepare(&format!(
+        "SELECT m.id FROM memory_items m
+         WHERE m.user_id=?1 AND m.scope=?2 AND m.status='active' AND {pool}
+         ORDER BY m.contradicted_count DESC, m.confidence ASC,
+                  julianday(COALESCE(m.last_observed_at, m.updated_at)) ASC,
+                  m.recall_count ASC, m.id ASC"
+    ))?;
+    let ids = statement
+        .query_map(params![ctx.user_id, scope.storage_key()], |row| row.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(victim) = ids.into_iter().find(|id| !protected.contains(id)) else {
+        return Ok(None);
+    };
+    archive_memory_record(conn, &victim, ctx.actor_type, ctx.actor_id, "capacity", ctx.run_id, now)?;
+    crate::consolidation::propagate_support_change_in_transaction(conn, &victim, now)?;
     Ok(Some(victim))
 }
 
 /// Last line of defence at the `memory_items` write: a model-written statement
 /// that carries an injection/secret marker or a forbidden-inference claim is
-/// never persisted, even if a caller skipped the proposal validator. The
-/// promotion fails and the caller settles the candidate as rejected.
+/// never persisted, even if a caller skipped the proposal validator.
 fn require_safe_statement(statement: &str) -> DbResult<()> {
     if ielts_domain::is_safe_for_prompt(statement) {
         Ok(())
@@ -1771,21 +1105,19 @@ fn require_safe_statement(statement: &str) -> DbResult<()> {
 }
 
 fn update_target_memory(
-    tx: &Transaction<'_>,
+    conn: &Connection,
+    ctx: &MemoryWriteContext<'_>,
     proposal: &MemoryMutationProposal,
-    candidate: &PendingCandidate,
     now: &str,
 ) -> DbResult<(String, MemoryStatus, u64, Option<String>, String)> {
     let target_id = proposal
         .target_memory_id()
         .ok_or_else(|| DbError::Validation("proposal has no target memory".into()))?;
-    let expected = candidate
-        .expected_target_version
-        .ok_or_else(|| DbError::Validation("candidate has no target version".into()))?;
-    let before = memory_state_json(tx, target_id)?;
+    let expected = active_target_version(conn, ctx.user_id, target_id)?;
+    let before = memory_state_json(conn, target_id)?;
     match proposal {
         MemoryMutationProposal::Reinforce { .. } => guarded_memory_update(
-            tx,
+            conn,
             target_id,
             expected,
             "UPDATE memory_items SET confidence=MIN(1,confidence+0.05),last_observed_at=?1,
@@ -1796,7 +1128,7 @@ fn update_target_memory(
             proposed_statement, ..
         } => {
             require_safe_statement(proposed_statement)?;
-            let changed = tx.execute(
+            let changed = conn.execute(
                 "UPDATE memory_items SET content=?1,content_hash=?2,last_observed_at=?3,
                         version=version+1,updated_at=?3
                  WHERE id=?4 AND status='active' AND version=?5",
@@ -1805,7 +1137,7 @@ fn update_target_memory(
             require_single_cas(changed)?;
         }
         MemoryMutationProposal::Improve { .. } => guarded_memory_update(
-            tx,
+            conn,
             target_id,
             expected,
             "UPDATE memory_items SET improvement_state='improved',last_observed_at=?1,
@@ -1813,7 +1145,7 @@ fn update_target_memory(
             now,
         )?,
         MemoryMutationProposal::Regress { .. } => {
-            let changed = tx.execute(
+            let changed = conn.execute(
                 "UPDATE memory_items SET improvement_state='regressed',last_observed_at=?1,
                         version=version+1,updated_at=?1
                  WHERE id=?2 AND status='active' AND version=?3 AND improvement_state='improved'",
@@ -1826,7 +1158,7 @@ fn update_target_memory(
             }
         }
         MemoryMutationProposal::Contradict { .. } => guarded_memory_update(
-            tx,
+            conn,
             target_id,
             expected,
             "UPDATE memory_items SET contradicted_count=contradicted_count+1,last_observed_at=?1,
@@ -1834,16 +1166,16 @@ fn update_target_memory(
             now,
         )?,
         MemoryMutationProposal::Archive { .. } => {
-            guarded_memory_update(tx, target_id, expected,
+            guarded_memory_update(conn, target_id, expected,
                 "UPDATE memory_items SET status='archived',version=version+1,updated_at=?1
                  WHERE id=?2 AND status='active' AND version=?3", now)?;
             crate::consolidation::propagate_support_change_in_transaction(
-                tx, target_id, "archived", now)?;
+                conn, target_id, now)?;
         }
         _ => return Err(DbError::Validation("unsupported target mutation".into())),
     }
-    let after = memory_state_json(tx, target_id)?.unwrap_or_else(|| "{}".into());
-    let (status, version) = tx.query_row(
+    let after = memory_state_json(conn, target_id)?.unwrap_or_else(|| "{}".into());
+    let (status, version) = conn.query_row(
         "SELECT status,version FROM memory_items WHERE id=?1",
         [target_id],
         |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
@@ -1859,13 +1191,13 @@ fn update_target_memory(
 }
 
 fn guarded_memory_update(
-    tx: &Transaction<'_>,
+    conn: &Connection,
     target_id: &str,
     expected: u64,
     sql: &str,
     now: &str,
 ) -> DbResult<()> {
-    require_single_cas(tx.execute(sql, params![now, target_id, expected])?)
+    require_single_cas(conn.execute(sql, params![now, target_id, expected])?)
 }
 
 fn require_single_cas(changed: usize) -> DbResult<()> {
@@ -1877,11 +1209,10 @@ fn require_single_cas(changed: usize) -> DbResult<()> {
 }
 
 fn attach_evidence(
-    tx: &Transaction<'_>,
+    conn: &Connection,
     memory_id: &str,
     proposal: &MemoryMutationProposal,
-    evidence: &[Value],
-    new_evidence_ids: &[String],
+    evidence: &[EvidenceRef],
     now: &str,
 ) -> DbResult<()> {
     let role = match proposal {
@@ -1889,46 +1220,26 @@ fn attach_evidence(
         MemoryMutationProposal::Contradict { .. } => "contradict",
         _ => "support",
     };
-    let mut inserted = 0;
     for item in evidence {
-        let observation_id = json_text(item, "id")?;
-        let source_fingerprint = json_text(item, "sourceFingerprint")?;
-        let projector_key = json_text(item, "projectorKey")?;
-        let projector_version = item
-            .get("projectorVersion")
-            .and_then(Value::as_i64)
-            .ok_or_else(|| DbError::Validation("evidence projectorVersion is required".into()))?;
-        let event_ids = item
-            .get("eventIds")
-            .cloned()
-            .unwrap_or_else(|| Value::Array(Vec::new()));
-        let event_ids_json = serde_json::to_string(&event_ids)?;
-        let evidence_hash = hash_json(item)?;
-        let changed = tx.execute(
+        let event_ids_json = serde_json::to_string(&item.event_ids)?;
+        let evidence_hash = hash_json(&serde_json::to_value(item)?)?;
+        conn.execute(
             "INSERT OR IGNORE INTO memory_evidence (
                memory_id,observation_id,source_fingerprint,projector_key,projector_version,
                evidence_role,event_ids_json,evidence_hash,created_at
              ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
             params![
                 memory_id,
-                observation_id,
-                source_fingerprint,
-                projector_key,
-                projector_version,
+                item.observation_id,
+                item.source_fingerprint,
+                item.projector_key,
+                item.projector_version,
                 role,
                 event_ids_json,
                 evidence_hash,
                 now,
             ],
         )?;
-        if new_evidence_ids.iter().any(|id| id == observation_id) {
-            inserted += changed;
-        }
-    }
-    if requires_new_lifecycle_evidence(proposal) && inserted == 0 {
-        return Err(DbError::Validation(format!(
-            "{} requires at least one new independent evidence item", proposal.action(),
-        )));
     }
     Ok(())
 }
@@ -1955,7 +1266,6 @@ fn load_explicit_context(
             id: Some(format!("preference:{pref_scope}:{key}")),
             key,
             value: serde_json::from_str(&value)?,
-            pending_verification: false,
         });
     }
     Ok(())
@@ -1969,8 +1279,8 @@ fn load_active_context(
 ) -> DbResult<()> {
     let mut statement = conn.prepare(
         "SELECT id,canonical_key,content FROM memory_items
-         WHERE user_id=?1 AND scope=?2 AND status='active' AND sensitivity='normal'
-         ORDER BY importance DESC,confidence DESC,updated_at DESC,id",
+         WHERE user_id=?1 AND scope=?2 AND status='active'
+         ORDER BY confidence DESC,julianday(COALESCE(last_observed_at, updated_at)) DESC,id",
     )?;
     let rows = statement.query_map(params![user_id, scope], |row| {
         Ok((
@@ -1987,53 +1297,6 @@ fn load_active_context(
             id: Some(id),
             key,
             value: Value::String(content),
-            pending_verification: false,
-        });
-    }
-    Ok(())
-}
-
-fn load_candidate_context(
-    conn: &Connection,
-    user_id: &str,
-    scope: &str,
-    out: &mut Vec<MemoryContextEntry>,
-) -> DbResult<()> {
-    let mut statement = conn.prepare(
-        "SELECT c.id,COALESCE(c.canonical_key,c.target_memory_id,c.id),c.proposed_statement,c.source_class
-         FROM memory_candidates c
-         JOIN memory_candidate_batches b ON b.id=c.batch_id
-         WHERE b.user_id=?1 AND c.scope=?2 AND c.disposition='pending'
-           AND c.proposed_statement IS NOT NULL
-           AND NOT EXISTS (
-               SELECT 1 FROM memory_items m
-               WHERE m.id IN (c.target_memory_id, c.resolved_memory_id)
-                 AND (m.sensitivity != 'normal' OR m.status != 'active')
-           )
-         ORDER BY c.created_at DESC,c.id",
-    )?;
-    let rows = statement.query_map(params![user_id, scope], |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, String>(1)?,
-            row.get::<_, String>(2)?,
-            row.get::<_, String>(3)?,
-        ))
-    })?;
-    for row in rows {
-        let (id, key, statement, source) = row?;
-        let predicted = source == "predicted";
-        out.push(MemoryContextEntry {
-            priority: if predicted { 5 } else { 4 },
-            source: if predicted {
-                MemoryContextSource::PredictedHypothesis
-            } else {
-                MemoryContextSource::InferredCandidate
-            },
-            id: Some(id),
-            key,
-            value: Value::String(statement),
-            pending_verification: true,
         });
     }
     Ok(())
@@ -2086,22 +1349,10 @@ fn parse_observation_activity(namespace: &str) -> DbResult<Activity> {
     }
 }
 
-fn source_weights(source: MemorySourceClass) -> (f64, f64) {
+fn initial_confidence(source: MemorySourceClass) -> f64 {
     match source {
-        MemorySourceClass::Predicted => (0.4, 0.4),
-        MemorySourceClass::Inferred => (0.7, 0.7),
-        MemorySourceClass::Consolidated => (0.8, 0.8),
-        MemorySourceClass::Observed => (0.9, 1.0),
-        MemorySourceClass::UserExplicit | MemorySourceClass::SystemPolicy => (1.0, 1.0),
-    }
-}
-
-fn memory_type(namespace: MemoryNamespace) -> &'static str {
-    match namespace {
-        MemoryNamespace::Strategy | MemoryNamespace::Behavior => "procedural",
-        MemoryNamespace::Goal => "goal",
-        MemoryNamespace::Preference | MemoryNamespace::Metacognition => "inferred_profile",
-        MemoryNamespace::Knowledge | MemoryNamespace::Language => "semantic",
+        MemorySourceClass::Consolidated => 0.8,
+        MemorySourceClass::UserExplicit => 1.0,
     }
 }
 
@@ -2115,11 +1366,11 @@ fn mutation_operation(proposal: &MemoryMutationProposal) -> &'static str {
         MemoryMutationProposal::Contradict { .. } => "contradict",
         MemoryMutationProposal::Supersede { .. } => "supersede",
         MemoryMutationProposal::Archive { .. } => "archive",
-        MemoryMutationProposal::Noop {} => "reject",
+        MemoryMutationProposal::Noop {} => unreachable!("noop is filtered before write"),
     }
 }
 
-fn normalize_label(canonical_key: &str) -> String {
+pub(crate) fn normalize_label(canonical_key: &str) -> String {
     canonical_key
         .rsplit('.')
         .next()
@@ -2136,20 +1387,13 @@ fn validate_actor(actor: &str) -> DbResult<()> {
     }
 }
 
-fn json_text<'a>(value: &'a Value, key: &str) -> DbResult<&'a str> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .ok_or_else(|| DbError::Validation(format!("evidence {key} is required")))
-}
-
 fn hash_json(value: &Value) -> DbResult<String> {
     let bytes = serde_json::to_vec(value)
         .map_err(|error| DbError::Validation(format!("cannot hash JSON: {error}")))?;
     Ok(hex::encode(Sha256::digest(bytes)))
 }
 
-fn hash_text(value: &str) -> String {
+pub(crate) fn hash_text(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))
 }
 
@@ -2322,7 +1566,7 @@ mod tests {
             valid_until(Some(MemoryHorizon::Recent), inferred, now).unwrap().as_deref(),
             Some("2026-12-04T10:00:00+00:00")
         );
-        for owned in [MemorySourceClass::UserExplicit, MemorySourceClass::SystemPolicy] {
+        for owned in [MemorySourceClass::UserExplicit] {
             assert_eq!(valid_until(Some(MemoryHorizon::Recent), owned, now).unwrap(), None, "{owned:?}");
         }
         assert!(valid_until(Some(MemoryHorizon::Recent), inferred, "not a time").is_err());

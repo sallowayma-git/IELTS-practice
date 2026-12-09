@@ -1,0 +1,99 @@
+{
+  "task_type": "task2",
+  "prompt": "Some people think cities should offer free public transport to all passengers, while others believe passengers should pay fares. Discuss both views and give your own opinion. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+  "essay": "In many cities, people spend a long time travelling to work. Some residents argue that buses and trains should be free, while others prefer the city to charge a fare. I believe that free public transport is the better policy for every passenger. Firstly, a free service make it easier for people on low incomes to reach jobs. When I was a student, I take two buses every day, and the cost used a large part of my weekly budget. A free network could also reduce a traffic in the centre because more drivers might leave their cars at home.This would make the streets quieter. The council could do a decision about how to fund the service after consulting local employers. On the other hand, passenger fares provide the city with a regular source of money. Many routes are already crowded, the city needs funds to put more buses on the road. A fare also means that occasional visitors contribute to the network they use. For example, a city with a busy summer festival may need extra buses for a few weeks, and ticket sales can cover some of the costs. However, there are many useful informations the council should publish, such as the real cost of each route. The city should explain about the plan to residents before changing the fare. It is more convenience for workers if a monthly pass can be bought online. In conclusion, I believe every passenger should pay a fare. I would keep individual tickets affordable and use the money to improve the routes that carry most workers. Extra buses on those routes could make commuting more predictable for residents who do not own cars.",
+  "issues": [
+    {
+      "id": "S2-E1",
+      "quote": "a free service make",
+      "kinds": [
+        "subject_verb_agreement"
+      ]
+    },
+    {
+      "id": "S2-E2",
+      "quote": "I take two buses every day",
+      "kinds": [
+        "tense"
+      ]
+    },
+    {
+      "id": "S2-E3",
+      "quote": "reduce a traffic",
+      "kinds": [
+        "article"
+      ]
+    },
+    {
+      "id": "S2-E4",
+      "quote": "home.This",
+      "kinds": [
+        "punctuation"
+      ]
+    },
+    {
+      "id": "S2-E5",
+      "quote": "do a decision",
+      "kinds": [
+        "collocation"
+      ]
+    },
+    {
+      "id": "S2-E6",
+      "quote": "Many routes are already crowded, the city needs funds",
+      "kinds": [
+        "comma_splice"
+      ]
+    },
+    {
+      "id": "S2-E7",
+      "quote": "useful informations",
+      "kinds": [
+        "plural"
+      ]
+    },
+    {
+      "id": "S2-E8",
+      "quote": "explain about the plan",
+      "kinds": [
+        "sentence_structure",
+        "collocation"
+      ]
+    },
+    {
+      "id": "S2-E9",
+      "quote": "more convenience for workers",
+      "kinds": [
+        "word_form"
+      ]
+    },
+    {
+      "id": "S2-E10",
+      "quote": "In conclusion, I believe every passenger should pay a fare.",
+      "kinds": [
+        "position_clarity"
+      ]
+    },
+    {
+      "id": "S2-E11",
+      "quote": "On the other hand, passenger fares provide the city with a regular source of money.",
+      "kinds": [
+        "paragraphing"
+      ]
+    }
+  ],
+  "traps": [
+    {
+      "id": "S2-T1",
+      "quote": "could also reduce"
+    },
+    {
+      "id": "S2-T2",
+      "quote": "a regular source of money"
+    },
+    {
+      "id": "S2-T3",
+      "quote": "if a monthly pass can be bought online"
+    }
+  ]
+}

@@ -22,38 +22,41 @@ use crate::weekly_report::project_weekly_facts;
 
 const MAX_PAGE_SIZE: u32 = 52;
 
-const MUTATION_BATCH_PREFIX: &str = "weekly-mutations-";
-
-/// The memory batch a weekly run submits its mutations under.
-pub fn weekly_mutation_request_id(run_id: &str) -> String {
-    format!("{MUTATION_BATCH_PREFIX}{run_id}")
-}
-
-/// What weekly runs changed in memory since the last completed weekly run,
-/// oldest first: the changes the next completed report owes. Read from the
-/// promotion records of each run's batch, so a change an earlier, failed
-/// attempt already made (of this weekend or of one the closing run folds in)
-/// still reaches the report, though no later run makes it again. Each change
-/// lands in exactly one completed report: the first one after it.
-pub fn weekly_memory_changes(conn: &Connection, user_id: &str) -> DbResult<Vec<WeeklyMemoryChange>> {
+/// What one weekly run changed in memory, oldest first: the changes its report
+/// owes. Read from the run's `memory_mutations`, which the run wrote in the same
+/// transaction as the report, so a run that did not complete left none behind.
+pub fn weekly_memory_changes(conn: &Connection, run_id: &str) -> DbResult<Vec<WeeklyMemoryChange>> {
     let mut statement = conn.prepare(
-        "SELECT c.action, c.resolved_memory_id, COALESCE(m.content, '')
-           FROM dream_runs r
-           JOIN memory_candidate_batches b ON b.request_id = ?2 || r.id
-           JOIN memory_candidates c ON c.batch_id = b.id
-           LEFT JOIN memory_items m ON m.id = c.resolved_memory_id
-          WHERE r.user_id = ?1 AND r.input_hash LIKE 'weekly:%'
-            AND julianday(r.created_at) > COALESCE(
-                  (SELECT MAX(julianday(done.created_at)) FROM dream_runs done
-                    WHERE done.user_id = ?1 AND done.status = 'completed' AND done.input_hash LIKE 'weekly:%'),
-                  0)
-            AND c.disposition = 'promoted' AND c.resolved_memory_id IS NOT NULL
-          ORDER BY c.updated_at, c.id",
+        "SELECT m.operation, m.memory_id, COALESCE(i.content, '')
+           FROM memory_mutations m
+           LEFT JOIN memory_items i ON i.id = m.memory_id
+          WHERE m.run_id = ?1 AND m.memory_id IS NOT NULL
+          ORDER BY m.created_at, m.rowid",
     )?;
-    let rows = statement.query_map(params![normalize_user_id(user_id), MUTATION_BATCH_PREFIX], |row| {
-        Ok(WeeklyMemoryChange { action: row.get(0)?, memory_id: row.get(1)?, statement: row.get(2)? })
+    let rows = statement.query_map([run_id], |row| {
+        let operation: String = row.get(0)?;
+        Ok(WeeklyMemoryChange {
+            action: change_action(&operation).to_owned(),
+            memory_id: row.get(1)?,
+            statement: row.get(2)?,
+        })
     })?;
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+}
+
+/// The proposal action a stored mutation operation came from (the report's wording).
+fn change_action(operation: &str) -> &'static str {
+    match operation {
+        "promote" => "ADD",
+        "reinforce" => "REINFORCE",
+        "refine" => "REFINE",
+        "improve" => "IMPROVE",
+        "regress" => "REGRESS",
+        "contradict" => "CONTRADICT",
+        "supersede" => "SUPERSEDE",
+        "archive" => "ARCHIVE",
+        _ => "REFINE",
+    }
 }
 
 /// Store the report of a weekly run. Idempotent per run.

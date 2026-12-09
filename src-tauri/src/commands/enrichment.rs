@@ -14,7 +14,7 @@ use ielts_db::{
     delete_annotation, delete_vocab, ensure_coach_thread, forget_coach_preference,
     list_annotations,
     list_coach_messages, list_vocab, lookup_term_with_bundled, revalidate_annotations,
-    review_vocab, review_vocab_session, review_vocab_session_once, upsert_annotation, upsert_vocab, AnnotationRecord, BundledDictionary,
+    review_vocab_session, review_vocab_session_once, upsert_annotation, upsert_vocab, AnnotationRecord, BundledDictionary,
     CoachMessage, CoachRunResult, CoachThread, DictionaryEntry, EnsureCoachThreadCommand,
     ReviewVocabCommand, RunCoachCommand, UpsertAnnotationCommand,
     UpsertVocabCommand, VocabularyItem, PLACEHOLDER_DEFINITION,
@@ -177,7 +177,7 @@ pub fn vocab_review(
     match db.with_conn(|conn| match (intra_grades, request_id) {
         (Some(grades), Some(id)) => review_vocab_session_once(conn, &cmd, &grades, list_id.as_deref(), &id),
         (Some(grades), None) => review_vocab_session(conn, &cmd, &grades, list_id.as_deref()),
-        (None, _) => review_vocab(conn, &cmd),
+        (None, id) => ielts_db::review_vocab_single(conn, &cmd, list_id.as_deref(), id.as_deref()),
     }) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),

@@ -1,11 +1,13 @@
 //! Detach words from one captured vocabulary list, leaving shared words intact.
 
+use crate::safety::with_delete_gate;
 use crate::{get_setting, upsert_setting, DbError, DbResult};
 use rusqlite::Connection;
 use serde_json::Value;
 use std::collections::HashSet;
 
 const PREFERENCES: &str = "frontend-preferences";
+const CUSTOM_LISTS: &str = "vocabulary-custom-lists";
 
 pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> DbResult<usize> {
     let (tag, spelling_field) = match list_id {
@@ -13,11 +15,8 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
         "spelling-errors-p4" => ("listening-spelling-p4", Some("p4")),
         "spelling-errors-master" => ("listening-spelling", Some("count")),
         "reading-highlights" => ("reading", None),
-        _ => {
-            return Err(DbError::Validation(
-                "vocabulary list cannot be edited".into(),
-            ))
-        }
+        _ if list_id.starts_with("list:") => return remove_custom_items(conn, list_id, item_id),
+        _ => return Err(DbError::Validation("vocabulary list cannot be edited".into())),
     };
     let tx = conn.unchecked_transaction()?;
     let rows: Vec<(String, String)> = {
@@ -30,7 +29,11 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
         rows.collect::<Result<_, _>>()?
     };
     let ids: HashSet<&str> = rows.iter().map(|(id, _)| id.as_str()).collect();
+    if item_id.is_none() || !ids.is_empty() {
+        delete_list_reviews(&tx, list_id, item_id)?;
+    }
     if ids.is_empty() {
+        tx.commit()?;
         return Ok(0);
     }
     for (id, tags) in &rows {
@@ -43,7 +46,6 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
             "UPDATE vocabulary_items SET tags_json=?1 WHERE id=?2",
             (&tags, id),
         )?;
-        super::list_review::clear_item(&tx, list_id, id)?;
         super::list_metadata::clear_item(&tx, list_id, id)?;
         if let Some(field) = spelling_field {
             if let Some(entry) = get_setting(&tx, "vocabulary-spelling", id)? {
@@ -63,6 +65,49 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
     }
     tx.commit()?;
     Ok(ids.len())
+}
+
+fn remove_custom_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> DbResult<usize> {
+    let tx = conn.unchecked_transaction()?;
+    let mut lists = get_setting(&tx, PREFERENCES, CUSTOM_LISTS)?
+        .map_or(Value::Null, |entry| entry.value);
+    let members = lists.as_array_mut().and_then(|lists| {
+        lists.iter_mut().find(|list| list["id"].as_str() == Some(list_id))
+    }).and_then(|list| list.get_mut("members")).and_then(Value::as_array_mut)
+        .ok_or_else(|| DbError::Validation("vocabulary list cannot be edited".into()))?;
+    let removed: HashSet<String> = members.iter()
+        .filter_map(Value::as_str)
+        .filter(|id| item_id.is_none_or(|item| *id == item))
+        .map(str::to_owned).collect();
+    members.retain(|id| !id.as_str().is_some_and(|id| removed.contains(id)));
+    if item_id.is_none() || !removed.is_empty() {
+        delete_list_reviews(&tx, list_id, item_id)?;
+        if let Some(id) = item_id {
+            super::list_metadata::clear_item(&tx, list_id, id)?;
+        } else {
+            super::list_metadata::clear_list(&tx, list_id)?;
+        }
+    }
+    if !removed.is_empty() {
+        upsert_setting(&tx, PREFERENCES, CUSTOM_LISTS, &lists)?;
+    }
+    tx.commit()?;
+    Ok(removed.len())
+}
+
+pub(super) fn delete_list_reviews(
+    conn: &Connection,
+    list_id: &str,
+    item_id: Option<&str>,
+) -> DbResult<()> {
+    with_delete_gate(conn, || {
+        conn.execute(
+            "DELETE FROM vocabulary_review_state
+             WHERE list_id = ?1 AND (?2 IS NULL OR item_id = ?2)",
+            (list_id, item_id),
+        )?;
+        Ok(())
+    })
 }
 
 pub(super) fn clear_list_content(conn: &Connection, list: &str, ids: &HashSet<&str>) -> DbResult<()> {

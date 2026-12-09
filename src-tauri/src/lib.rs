@@ -87,6 +87,7 @@ pub fn run() {
         .manage(vault)
         .manage(jiufen::service::Account::default())
         .manage(commands::online_suite::OnlineSuiteWork::default())
+        .manage(commands::writing::WritingLexicalWork::default())
         .manage(idictation::service::Account::default())
         .manage(agent::WorkspaceGrants::default())
         .manage(agent::AgentCancelRegistry::default())
@@ -146,14 +147,11 @@ pub fn run() {
             commands::learning::learning_compare_attempts,
             commands::learning::learning_observations_get_by_ids,
             commands::learning::learning_events_get_evidence_by_ids,
-            #[cfg(feature = "developer-tools")]
-            commands::memory::memory_generate_candidates,
             commands::memory::cognitive_runtime_status,
             commands::memory::cognitive_runtime_health,
             commands::memory::cognitive_runtime_cancel,
             #[cfg(feature = "developer-tools")]
             commands::memory::cognitive_runtime_restart,
-            commands::memory::memory_promote_candidate,
             commands::memory::memory_put_explicit_preference,
             commands::memory::memory_list_explicit_preferences,
             commands::memory::memory_delete_explicit_preference,
@@ -186,7 +184,6 @@ pub fn run() {
             // patterns. The only entry is the host-gated sidecar reverse-RPC
             // handler, which calls `commands::journal::run_weekly_consolidation`.
             commands::journal::memory_record_feedback,
-            commands::journal::consolidation_archive_stale,
             // Soul preferences: reads and audited writes only, all through
             // `ielts_db::soul`; availability does not depend on the dream features.
             commands::soul::soul_get,
@@ -211,6 +208,7 @@ pub fn run() {
             commands::writing::writing_list_evaluation_events,
             commands::writing::writing_cancel_evaluation,
             commands::writing::writing_get_evaluation,
+            commands::writing::writing_generate_lexical,
             commands::writing::writing_topic_list,
             commands::writing::writing_topic_get,
             commands::writing::writing_topic_upsert,
@@ -336,6 +334,7 @@ pub fn run() {
             commands::enrichment::annotation_delete,
             commands::enrichment::annotation_revalidate,
             commands::enrichment::dictionary_lookup,
+            commands::sentence_analysis::sentence_analysis_lookup,
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
             commands::enrichment::vocab_review,
@@ -370,6 +369,9 @@ pub fn run() {
                 .join("wordlists")
                 .join("ecdict_reading.bundle.js");
             app.manage(commands::enrichment::BundledDictionaryState::new(ecdict));
+            app.manage(commands::sentence_analysis::SentenceAnalysisState::new(
+                app.path().resource_dir()?.join("sentence-analysis"),
+            ));
             let warm = app.handle().clone();
             std::thread::spawn(move || {
                 warm.state::<commands::enrichment::BundledDictionaryState>()

@@ -71,6 +71,9 @@ DEFAULT_COGNITIVE_DEADLINE_MS = 8_000
 # Conservative: a single skill probe (one TFNG set, one writing rewrite, one
 # micro-drill) fits well within this bound.
 DEFAULT_PROBE_MINUTES = 15
+DEFAULT_WRITING_REWRITE_MINUTES = 25
+LOW_CADENCE_REDUCTION_MINUTES = 5
+MIN_DIMENSION_SALIENCE = 0.5
 
 # Minimum probe minutes — used to decide whether remaining available_minutes can
 # still fit at least one more item.
@@ -206,7 +209,7 @@ class StudyPlannerOrchestrator:
           1. ``priority`` (desc) — the M4 scheduler's due/overdue ranking;
           2. learner ``uncertainty`` (desc) — tiebreaker;
           3. ``target_date`` distance (asc) — near target ⇒ higher priority;
-          4. ``skill_key`` (asc) — final stable tiebreaker.
+          4. ``skill_key`` (asc) as the final stable tiebreaker.
 
         The total ``estimated_minutes`` is bounded by ``available_minutes``
         (and a recent-workload cap so a heavy week is not over-scheduled).
@@ -226,6 +229,11 @@ class StudyPlannerOrchestrator:
         ordered = self._order_needs(
             needs, uncertainty, planner_input.target_date, planner_input.plan_date
         )
+        low_cadence = any(
+            dimension.key == "practice.active_days_14d"
+            and dimension.salience >= MIN_DIMENSION_SALIENCE
+            for dimension in planner_input.learner_dimensions
+        )
 
         avoid_skills = self._avoid_skills(planner_input.user_preferences)
         items: list[StudyPlanItem] = []
@@ -235,7 +243,9 @@ class StudyPlannerOrchestrator:
                 break
             if need.skill_key in avoid_skills:
                 continue
-            estimate = self._estimate_minutes(need, planner_input)
+            estimate = self._estimate_minutes(
+                need, planner_input, low_cadence=low_cadence
+            )
             if total + estimate > available:
                 # Does at least one more probe still fit at the minimum?
                 if total + MIN_PROBE_MINUTES > available:
@@ -369,22 +379,20 @@ class StudyPlannerOrchestrator:
 
     @staticmethod
     def _estimate_minutes(
-        need: SkillReviewNeed, planner_input: PlannerInput
+        need: SkillReviewNeed, planner_input: PlannerInput, *, low_cadence: bool
     ) -> int:
-        """Estimate minutes for one skill probe (deterministic).
-
-        Default DEFAULT_PROBE_MINUTES. The user may cap per-session minutes via
-        ``user_preferences.max_session_minutes``; the estimate never exceeds
-        that cap and never drops below MIN_PROBE_MINUTES.
-        """
-        estimate = DEFAULT_PROBE_MINUTES
+        """Choose a default duration, then apply cadence and the user limit."""
+        estimate = (
+            DEFAULT_WRITING_REWRITE_MINUTES
+            if need.preferred_probe is SkillProbeKind.WRITING_REWRITE
+            else DEFAULT_PROBE_MINUTES
+        )
+        if low_cadence:
+            estimate = max(MIN_PROBE_MINUTES, estimate - LOW_CADENCE_REDUCTION_MINUTES)
         max_session = planner_input.user_preferences.get("max_session_minutes")
         if isinstance(max_session, int) and max_session >= MIN_PROBE_MINUTES:
             estimate = min(estimate, max_session)
-        # Writing rewrites take longer than a TFNG set; bump deterministically.
-        if need.preferred_probe is SkillProbeKind.WRITING_REWRITE:
-            estimate = max(estimate, 25)
-        return max(MIN_PROBE_MINUTES, estimate)
+        return estimate
 
     @staticmethod
     def _question_kind_for(skill_key: str) -> QuestionKind:

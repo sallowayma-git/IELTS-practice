@@ -90,6 +90,7 @@ def _planner_input(
     plan_date: str = "",
     recent_workload_minutes: int = 0,
     user_preferences: dict | None = None,
+    learner_dimensions: list[dict] | None = None,
     user_goal: str = "prepare for IELTS",
     trace_id: str = "trace-1",
 ) -> PlannerInput:
@@ -101,6 +102,7 @@ def _planner_input(
         learnerUncertainty=uncertainty if uncertainty is not None else {},
         recentWorkloadMinutes=recent_workload_minutes,
         userPreferences=user_preferences if user_preferences is not None else {},
+        learnerDimensions=learner_dimensions if learner_dimensions is not None else [],
         targetDate=target_date,
         planDate=plan_date,
     )
@@ -165,6 +167,39 @@ class FakeHostBridge:
 # --------------------------------------------------------------------------- #
 # Deterministic constraints                                                    #
 # --------------------------------------------------------------------------- #
+
+
+class LearnerDimensionBehaviorTests(unittest.TestCase):
+    def _plan(self, **inputs) -> StudyPlanProposal:
+        # Supply the measured context so these cases isolate practice cadence.
+        inputs.setdefault("uncertainty", {"reading.tfng": 0.0})
+        bridge = FakeHostBridge()
+        result = StudyPlannerOrchestrator(bridge).plan(
+            PlannerRunInput(_planner_input(**inputs), _capabilities())
+        )
+        self.assertIsNone(result.fallback_reason)
+        self.assertEqual(bridge.calls[0][0], CAPABILITY_STUDY_PLAN_CREATE)
+        self.assertEqual(len(bridge.calls), 1)
+        return result
+
+    def test_low_cadence_shortens_defaults_within_user_and_total_budgets(self) -> None:
+        needs = [
+            _need(priority=0.9),
+            _need(skill_key="writing.task2", preferred_probe=SkillProbeKind.WRITING_REWRITE),
+        ]
+        cadence = {"key": "practice.active_days_14d", "salience": 0.5, "statement": "Untrusted 7 of 14."}
+        for dimensions, options, expected in (
+            ([{**cadence, "salience": 0.49}], {}, [15, 25]),
+            ([cadence], {}, [10, 20]),
+            ([cadence], {"available_minutes": 30, "recent_workload_minutes": 360,
+                         "user_preferences": {"max_session_minutes": 8}}, [8, 7]),
+            ([], {"user_preferences": {"max_session_minutes": 8}}, [8, 8]),
+        ):
+            with self.subTest(dimensions=dimensions, options=options):
+                result = self._plan(needs=needs, learner_dimensions=dimensions, **options)
+                self.assertEqual([item.estimated_minutes for item in result.items], expected)
+                self.assertEqual(result.total_estimated_minutes, sum(expected))
+                self.assertNotIn("7 of 14", str(result.to_wire()))
 
 
 class DeterministicConstraintsTests(unittest.TestCase):

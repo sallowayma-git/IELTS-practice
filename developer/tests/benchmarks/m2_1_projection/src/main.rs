@@ -62,7 +62,6 @@ struct DatasetReport {
     verify: DurationReport,
     history_single_delete: DurationReport,
     database_size: DatabaseSize,
-    projection_run_growth: ProjectionRunGrowth,
 }
 
 #[derive(Serialize)]
@@ -80,18 +79,6 @@ struct DatabaseSize {
     wal_bytes: u64,
     allocated_bytes: u64,
     live_page_bytes: u64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ProjectionRunGrowth {
-    attempted_rebuilds: usize,
-    completed_runs_before: i64,
-    completed_runs_after: i64,
-    failed_runs_after: i64,
-    retained_completed_runs: i64,
-    db_file_bytes_before: u64,
-    db_file_bytes_after: u64,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -147,8 +134,6 @@ fn run_dataset(
     let database_size = database_size(&conn, &db_path)?;
     let baseline_path = temp.path().join("baseline.db");
     fs::copy(&db_path, &baseline_path)?;
-    let completed_runs_before = run_count(&conn, "completed")?;
-
     for _ in 0..warmups {
         let report = learning_observations_rebuild(&conn)?;
         assert_eq!(report.input_count, event_count as u64);
@@ -185,9 +170,6 @@ fn run_dataset(
     eprintln!("m2.1 benchmark: delete samples complete for {event_count}");
 
     checkpoint_wal(&conn)?;
-    let completed_runs_after = run_count(&conn, "completed")?;
-    let failed_runs_after = run_count(&conn, "failed")?;
-    let db_file_bytes_after = file_len(&db_path)?;
     let dataset = DatasetReport {
         learning_event_count: event_count,
         attempt_count,
@@ -196,15 +178,6 @@ fn run_dataset(
         rebuild,
         verify,
         history_single_delete,
-        projection_run_growth: ProjectionRunGrowth {
-            attempted_rebuilds: warmups + samples,
-            completed_runs_before,
-            completed_runs_after,
-            failed_runs_after,
-            retained_completed_runs: completed_runs_after,
-            db_file_bytes_before: database_size.file_bytes,
-            db_file_bytes_after,
-        },
         database_size,
     };
     Ok((dataset, environment))
@@ -366,15 +339,6 @@ fn count(conn: &Connection, table: &str) -> Result<i64, Box<dyn Error>> {
         return Err("unsupported benchmark count table".into());
     }
     Ok(conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))?)
-}
-
-fn run_count(conn: &Connection, status: &str) -> Result<i64, Box<dyn Error>> {
-    Ok(conn.query_row(
-        "SELECT COUNT(*) FROM learning_projection_runs
-         WHERE projector_key='learning_observation_v1' AND status=?1",
-        [status],
-        |row| row.get(0),
-    )?)
 }
 
 fn file_len(path: &Path) -> Result<u64, Box<dyn Error>> {

@@ -597,12 +597,6 @@
           "markdownDescription": "Enables the cognitive_runtime_status command without any pre-configured scope."
         },
         {
-          "description": "Enables the consolidation_archive_stale command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-consolidation-archive-stale",
-          "markdownDescription": "Enables the consolidation_archive_stale command without any pre-configured scope."
-        },
-        {
           "description": "Enables the create_backup command without any pre-configured scope.",
           "type": "string",
           "const": "allow-create-backup",
@@ -855,22 +849,10 @@
           "markdownDescription": "Enables the memory_forget command without any pre-configured scope."
         },
         {
-          "description": "Enables the memory_generate_candidates command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-memory-generate-candidates",
-          "markdownDescription": "Enables the memory_generate_candidates command without any pre-configured scope."
-        },
-        {
           "description": "Enables the memory_list_explicit_preferences command without any pre-configured scope.",
           "type": "string",
           "const": "allow-memory-list-explicit-preferences",
           "markdownDescription": "Enables the memory_list_explicit_preferences command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the memory_promote_candidate command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-memory-promote-candidate",
-          "markdownDescription": "Enables the memory_promote_candidate command without any pre-configured scope."
         },
         {
           "description": "Enables the memory_put_explicit_preference command without any pre-configured scope.",
@@ -987,6 +969,12 @@
           "markdownDescription": "Enables the restart_after_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the sentence_analysis_lookup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sentence-analysis-lookup",
+          "markdownDescription": "Enables the sentence_analysis_lookup command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_secret command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-secret",
@@ -1095,6 +1083,18 @@
           "markdownDescription": "Enables the vocab_list command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_list_metadata command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-list-metadata",
+          "markdownDescription": "Enables the vocab_list_metadata command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_list_reviews command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-list-reviews",
+          "markdownDescription": "Enables the vocab_list_reviews command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_review command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-review",
@@ -1129,6 +1129,12 @@
           "type": "string",
           "const": "allow-writing-clone-draft",
           "markdownDescription": "Enables the writing_clone_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_generate_lexical command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-generate-lexical",
+          "markdownDescription": "Enables the writing_generate_lexical command without any pre-configured scope."
         },
         {
           "description": "Enables the writing_get_draft command without any pre-configured scope.",
@@ -1449,12 +1455,6 @@
           "markdownDescription": "Denies the cognitive_runtime_status command without any pre-configured scope."
         },
         {
-          "description": "Denies the consolidation_archive_stale command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-consolidation-archive-stale",
-          "markdownDescription": "Denies the consolidation_archive_stale command without any pre-configured scope."
-        },
-        {
           "description": "Denies the create_backup command without any pre-configured scope.",
           "type": "string",
           "const": "deny-create-backup",
@@ -1707,22 +1707,10 @@
           "markdownDescription": "Denies the memory_forget command without any pre-configured scope."
         },
         {
-          "description": "Denies the memory_generate_candidates command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-memory-generate-candidates",
-          "markdownDescription": "Denies the memory_generate_candidates command without any pre-configured scope."
-        },
-        {
           "description": "Denies the memory_list_explicit_preferences command without any pre-configured scope.",
           "type": "string",
           "const": "deny-memory-list-explicit-preferences",
           "markdownDescription": "Denies the memory_list_explicit_preferences command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the memory_promote_candidate command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-memory-promote-candidate",
-          "markdownDescription": "Denies the memory_promote_candidate command without any pre-configured scope."
         },
         {
           "description": "Denies the memory_put_explicit_preference command without any pre-configured scope.",
@@ -1839,6 +1827,12 @@
           "markdownDescription": "Denies the restart_after_update command without any pre-configured scope."
         },
         {
+          "description": "Denies the sentence_analysis_lookup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sentence-analysis-lookup",
+          "markdownDescription": "Denies the sentence_analysis_lookup command without any pre-configured scope."
+        },
+        {
           "description": "Denies the set_secret command without any pre-configured scope.",
           "type": "string",
           "const": "deny-set-secret",
@@ -1947,6 +1941,18 @@
           "markdownDescription": "Denies the vocab_list command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_list_metadata command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-list-metadata",
+          "markdownDescription": "Denies the vocab_list_metadata command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_list_reviews command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-list-reviews",
+          "markdownDescription": "Denies the vocab_list_reviews command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_review command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-review",
@@ -1981,6 +1987,12 @@
           "type": "string",
           "const": "deny-writing-clone-draft",
           "markdownDescription": "Denies the writing_clone_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_generate_lexical command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-generate-lexical",
+          "markdownDescription": "Denies the writing_generate_lexical command without any pre-configured scope."
         },
         {
           "description": "Denies the writing_get_draft command without any pre-configured scope.",

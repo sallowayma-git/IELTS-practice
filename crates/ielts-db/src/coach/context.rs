@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use ielts_domain::dto::{AnnotationPolarity, IssueSeverity};
 use ielts_domain::{
     Activity, AttemptMode, AttemptRecord, AttemptStatus, EvaluationStatus, WritingFeedbackV4,
     WritingTaskType,
@@ -422,8 +423,11 @@ fn resolve_writing_selector(
             "score": {"overall": score.overall, "taskResponse": score.task_response,
                 "coherence": score.coherence, "lexical": score.lexical,
                 "grammar": score.grammar},
-            "feedback": {"overall": feedback.and_then(|value| value.overall.clone()),
-                "sentences": capped_sentences(feedback)}},
+            "feedback": {
+                "strengths": feedback.and_then(|value| value.strengths.as_ref().or(value.overall.as_ref())),
+                "priority": feedback.and_then(|value| value.priority.as_ref()),
+                "annotations": capped_annotations(feedback),
+            }},
         "evidenceLimitations": limitations,
     });
     let quote = selection_quote(&selector)?;
@@ -496,16 +500,28 @@ fn writing_task_type_str(task_type: WritingTaskType) -> &'static str {
     }
 }
 
-/// At most 12 sentence notes keep the stable evidence prefix bounded; feedback
-/// serialization failure degrades to no sentences, never to raw JSON.
-fn capped_sentences(feedback: Option<&WritingFeedbackV4>) -> Value {
-    let Some(feedback) = feedback else {
-        return json!([]);
+fn capped_annotations(feedback: Option<&WritingFeedbackV4>) -> Vec<Value> {
+    let issues = feedback
+        .into_iter()
+        .flat_map(|feedback| &feedback.annotations)
+        .filter(|annotation| annotation.polarity == AnnotationPolarity::Issue);
+    let is_error = |annotation: &&ielts_domain::dto::WritingAnnotation| {
+        annotation.severity == Some(IssueSeverity::Error)
     };
-    match serde_json::to_value(&feedback.sentences) {
-        Ok(Value::Array(items)) => Value::Array(items.into_iter().take(12).collect()),
-        _ => json!([]),
-    }
+    issues
+        .clone()
+        .filter(is_error)
+        .chain(issues.filter(|annotation| !is_error(annotation)))
+        .take(12)
+        .map(|annotation| {
+            json!({
+                "quote": annotation.quote,
+                "kind": annotation.kind,
+                "fix": annotation.fix,
+                "note": annotation.note,
+            })
+        })
+        .collect()
 }
 
 /// One rule for both scenes: explicit quote first, then the selection payload.

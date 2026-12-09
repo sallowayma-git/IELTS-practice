@@ -350,6 +350,12 @@ pub async fn study_plan_run(
             "message": "study planner run was abandoned before completion",
         }),
     );
+    let dimensions = db
+        .with_conn(|conn| ielts_db::dimension_context(conn, chrono::Utc::now()))
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "failed to read study planner dimensions");
+            Vec::new()
+        });
     let mut reservation = match runtime.reserve_generation(&app).await {
         Ok(reservation) => reservation,
         Err(error) => {
@@ -368,7 +374,7 @@ pub async fn study_plan_run(
         "planDate": request.plan_date.unwrap_or_default(),
     });
     let outcome = runtime
-        .run_study_planner(&mut reservation, &audit_run_id, planner_input)
+        .run_study_planner(&mut reservation, &audit_run_id, planner_input, dimensions)
         .await;
     let payload = match outcome {
         Ok(value) => value,

@@ -1,80 +1,56 @@
 use std::collections::BTreeSet;
 
 use ielts_domain::{
-    is_user_note_key, validate_explicit_preference, Activity, ExplicitPreference,
-    ExplicitPreferenceDelete, ExplicitPreferenceIssue, ExplicitPreferenceUpsert, MemoryCandidateBatchReceipt,
-    MemoryCandidateInput,
-    MemoryCandidatePersistenceInput, MemoryCatalog, MemoryCatalogQuery, MemoryContextPreview,
+    is_user_note_key, validate_explicit_preference, ExplicitPreference,
+    ExplicitPreferenceDelete, ExplicitPreferenceIssue, ExplicitPreferenceUpsert,
+    MemoryCatalog, MemoryCatalogQuery, MemoryContextPreview,
     MemoryContextQuery, MemoryArchiveCommand, MemoryForgetCommand,
     MemoryMutationProposal, MemoryMutationProposalBatch, MemoryMutationReceipt, MemoryNamespace,
-    MemoryProposalDisposition, MemoryProposalValidationReport, MemoryPromotionCommand, MemoryScope, MemorySourceClass,
-    MemoryValidationSnapshot, MAX_USER_NOTE_PREFERENCES, MEMORY_PROPOSAL_SCHEMA_VERSION,
+    MemoryProposalDisposition, MemoryProposalValidationReport, MemoryScope, MemorySourceClass,
+    MemoryValidationSnapshot, MemoryWriteInput, MAX_USER_NOTE_PREFERENCES,
+    MEMORY_PROPOSAL_SCHEMA_VERSION,
 };
 
 use crate::ApplicationError;
 
 use super::{MemoryProposalOrigin, MemoryProposalValidator};
 
-#[derive(Debug, Clone)]
-pub struct SubmitMemoryCandidatesCommand {
-    pub request_id: String,
-    pub user_id: String,
-    pub run_id: Option<String>,
-    pub batch: MemoryMutationProposalBatch,
-}
-
 /// One memory the learner wrote or confirmed themselves (a coach preference
 /// card, say). It enters through the same validator and promotion as every other
 /// memory; only its origin differs.
 #[derive(Debug, Clone)]
 pub struct CreateLearnerMemoryCommand {
-    /// Names the write in logs and audit; one request, one memory.
-    pub request_id: String,
     pub user_id: String,
     pub namespace: MemoryNamespace,
     pub canonical_key: String,
     pub scope: MemoryScope,
     pub statement: String,
+    /// `UserExplicit` when the learner confirmed it themselves, `Consolidated` when the host
+    /// saved it for them: only the first is exempt from forgetting and eviction.
+    pub source_class: MemorySourceClass,
     /// Observations the memory rests on (the learner's own message, for a coach card).
     pub evidence_observation_ids: Vec<String>,
     pub actor_id: String,
     pub reason: String,
 }
 
-/// What happened to one batch of cognitive mutations.
+/// What the validator made of one batch of cognitive mutations. The accepted
+/// proposals are applied by the host inside its own transaction (the weekly
+/// report's), not here: validating writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct AppliedMutations {
-    /// Proposals the validator accepted (pending), whether or not promotion held.
-    pub validated: usize,
+pub struct ValidatedMutations {
+    /// Proposals the validator accepted, in the order the model sent them.
+    pub accepted: Vec<MemoryMutationProposal>,
     /// Proposals the validator did not accept (invalid, duplicate, quarantined).
     pub rejected: usize,
-    pub applied: Vec<MemoryMutationReceipt>,
 }
 
 pub trait MemoryStore {
-    fn prepare_candidate_input(
-        &self,
-        user_id: &str,
-        activity: Activity,
-        since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<MemoryCandidateInput, ApplicationError>;
-
     fn validation_snapshot(
         &self,
         user_id: &str,
         observation_ids: &[String],
     ) -> Result<MemoryValidationSnapshot, ApplicationError>;
-
-    fn persist_candidate_batch(
-        &self,
-        input: &MemoryCandidatePersistenceInput,
-    ) -> Result<MemoryCandidateBatchReceipt, ApplicationError>;
-
-    fn promote_candidate(
-        &self,
-        command: &MemoryPromotionCommand,
-    ) -> Result<MemoryMutationReceipt, ApplicationError>;
 
     fn upsert_explicit_preference(
         &self,
@@ -96,19 +72,16 @@ pub trait MemoryStore {
     /// console. Not a Context Pack; private/restricted rows never leave the db.
     fn load_catalog(&self, query: &MemoryCatalogQuery) -> Result<MemoryCatalog, ApplicationError>;
 
-    /// Settle a validated candidate that could not be promoted so it does not
-    /// linger as pending (pending candidates reach the coach as unverified context).
-    fn reject_candidate(&self, candidate_id: &str) -> Result<(), ApplicationError>;
-
     fn archive_memory(&self, command: &MemoryArchiveCommand) -> Result<(), ApplicationError>;
     fn forget_memory(&self, command: &MemoryForgetCommand) -> Result<(), ApplicationError>;
 
-    /// Write a validated `user_explicit` memory the learner wrote or confirmed, in one
+    /// Write a validated learner-origin memory (`user_explicit`, or the host's `consolidated`
+    /// auto-save of a card the learner has not yet confirmed) in one
     /// transaction (see `ielts_db::create_learner_memory`). Stores that only serve the
     /// model's proposals need not implement it.
     fn create_learner_memory(
         &self,
-        _input: &MemoryCandidatePersistenceInput,
+        _input: &MemoryWriteInput,
         _actor_id: &str,
         _reason: &str,
     ) -> Result<MemoryMutationReceipt, ApplicationError> {
@@ -129,95 +102,47 @@ impl<'a> MemoryService<'a> {
         }
     }
 
-    pub fn prepare_candidate_input(
+    /// The weekly dream's gate: validate the batch with the same validator as every
+    /// cognitive proposal and hand back the proposals it accepted. Nothing is written
+    /// here; the caller applies them in the same transaction as its report, so a
+    /// failure leaves memory unchanged.
+    pub fn validate_cognitive_mutations(
         &self,
         user_id: &str,
-        activity: Activity,
-        since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<MemoryCandidateInput, ApplicationError> {
-        self.store
-            .prepare_candidate_input(user_id, activity, since, max_candidates)
-    }
-
-    pub fn submit_cognitive_candidates(
-        &self,
-        command: &SubmitMemoryCandidatesCommand,
+        batch: &MemoryMutationProposalBatch,
         source_class: MemorySourceClass,
-    ) -> Result<MemoryCandidateBatchReceipt, ApplicationError> {
-        let evidence_ids = command
-            .batch
+    ) -> Result<ValidatedMutations, ApplicationError> {
+        let evidence_ids = batch
             .proposals
             .iter()
             .flat_map(|proposal| proposal.evidence_observation_ids().iter().cloned())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let snapshot = self
-            .store
-            .validation_snapshot(&command.user_id, &evidence_ids)?;
+        let snapshot = self.store.validation_snapshot(user_id, &evidence_ids)?;
         let validation = self.validator.validate(
-            &command.batch,
+            batch,
             MemoryProposalOrigin::CognitiveRuntime { source_class },
             &snapshot,
         );
-        self.store.persist_candidate_batch(&MemoryCandidatePersistenceInput {
-            request_id: command.request_id.clone(),
-            user_id: command.user_id.clone(),
-            run_id: command.run_id.clone(),
-            source_class,
-            batch: command.batch.clone(),
-            validation,
-            snapshot,
-        })
-    }
-
-    /// The weekly dream's write path: validate the batch with the same gate as
-    /// every cognitive proposal, then promote each accepted candidate as the
-    /// `dream` actor. A candidate that validated but cannot be promoted (its
-    /// target moved, or a full scope has nothing evictable) is settled as
-    /// rejected and costs the batch nothing else.
-    pub fn apply_cognitive_mutations(
-        &self,
-        command: &SubmitMemoryCandidatesCommand,
-        source_class: MemorySourceClass,
-        reason: &str,
-    ) -> Result<AppliedMutations, ApplicationError> {
-        let receipt = self.submit_cognitive_candidates(command, source_class)?;
-        let mut outcome = AppliedMutations::default();
-        for candidate in &receipt.candidates {
-            match candidate.disposition.as_str() {
-                "pending" => outcome.validated += 1,
-                "noop" => continue,
-                _ => {
-                    outcome.rejected += 1;
-                    continue;
-                }
-            }
-            let promotion = MemoryPromotionCommand {
-                candidate_id: candidate.id.clone(),
-                expected_candidate_version: candidate.version,
-                actor_type: "dream".into(),
-                actor_id: Some("weekly_dream".into()),
-                reason: reason.into(),
-            };
-            match self.store.promote_candidate(&promotion) {
-                Ok(done) => outcome.applied.push(done),
-                Err(_) => self.store.reject_candidate(&candidate.id)?,
+        if !validation.batch_issues.is_empty() {
+            return Ok(ValidatedMutations { accepted: Vec::new(), rejected: batch.proposals.len() });
+        }
+        let mut outcome = ValidatedMutations::default();
+        for decision in &validation.decisions {
+            let Some(proposal) = batch.proposals.get(decision.proposal_index) else { continue };
+            match decision.disposition {
+                MemoryProposalDisposition::Pending => outcome.accepted.push(proposal.clone()),
+                MemoryProposalDisposition::Noop => {}
+                _ => outcome.rejected += 1,
             }
         }
         Ok(outcome)
     }
 
-    pub fn promote_candidate(
-        &self,
-        command: &MemoryPromotionCommand,
-    ) -> Result<MemoryMutationReceipt, ApplicationError> {
-        self.store.promote_candidate(command)
-    }
-
-    /// Create a `user_explicit` memory for what the learner wrote or confirmed. The
-    /// same validator as every proposal (the trusted origin may claim `user_explicit`),
+    /// Create a memory for what the learner wrote or confirmed (`user_explicit`), or that
+    /// the host saved for them (`consolidated`). The same validator as every proposal
+    /// (the trusted origin may claim either),
     /// then one transaction writes the memory with its evidence and audit row. A
     /// learner memory is never evicted by capacity governance and can only be created,
     /// never used to change another memory.
@@ -237,7 +162,7 @@ impl<'a> MemoryService<'a> {
             }],
         };
         let snapshot = self.store.validation_snapshot(&command.user_id, &command.evidence_observation_ids)?;
-        let source_class = MemorySourceClass::UserExplicit;
+        let source_class = command.source_class;
         let validation =
             self.validator.validate(&batch, MemoryProposalOrigin::RustTrusted { source_class }, &snapshot);
         let accepted = validation.batch_issues.is_empty()
@@ -245,10 +170,8 @@ impl<'a> MemoryService<'a> {
         if !accepted {
             return Err(refusal(&validation));
         }
-        let input = MemoryCandidatePersistenceInput {
-            request_id: command.request_id.clone(),
+        let input = MemoryWriteInput {
             user_id: command.user_id.clone(),
-            run_id: None,
             source_class,
             batch,
             validation,

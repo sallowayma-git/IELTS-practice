@@ -12,7 +12,7 @@ function consoleState(overrides = {}) {
     persistedPlanItems, formatStudyProbe, summarizeBackgroundJob, summarizeJournal, formatJournalDate, localDay,
     agentRepository: {}, getMemoryCatalog: async () => ({ userId: 'local', entries: [] }),
     markStudyPlanItemDone: async () => {}, forgetMemory: async () => {}, archiveMemory: async () => {},
-    recordMemoryFeedback: async () => {}, archiveStaleMemories: async () => {},
+    recordMemoryFeedback: async () => {},
     getBackgroundJobStatus: async () => [], listAgentThreads: async () => [], listPendingApprovals: async () => [],
     getDailyJournal: async () => null, triggerDailyDream: async () => {}
   }

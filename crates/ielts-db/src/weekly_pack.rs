@@ -43,6 +43,9 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
+use ielts_domain::domain::EvaluationStatus;
+use ielts_domain::dto::{AnnotationPolarity, WritingIssueKind};
+
 use crate::coach_signal_digest::{digest_notes, read_coach_notes, NoteRange, SignalDigestEntry, SignalWindows};
 use crate::cognitive_read::ensure_observations_fresh;
 use crate::learning_observations::{
@@ -51,7 +54,9 @@ use crate::learning_observations::{
 use crate::learner::canonical_reading_skill_key;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
-use crate::weekly_report::coach_facts::{read_entry, NoteVerdict};
+use crate::weekly_report::coach_facts::{read_entry, CoachFact, LatestEvent, NoteVerdict};
+use crate::weekly_report::facts::{facts_of_window, WeekFacts};
+use crate::writing::evaluation::LATEST_EVALUATION_ORDER;
 
 pub const WEEKLY_PACK_SCHEMA_VERSION: u32 = 4;
 /// Upper bound of the whole serialized pack, in `estimate_tokens` units.
@@ -97,7 +102,7 @@ enum Facet {
     Attempt,
     Miss { qtype: String, asset: String, attempt: String, qid: String },
     Redo { fixed: u32, still: u32, newly: u32 },
-    Writing { lowest: Vec<String> },
+    Writing { lowest: Vec<String>, issue_counts: WritingIssueCounts },
     Coach { kinds: BTreeMap<String, u32>, reasks: u32 },
     Review,
 }
@@ -182,7 +187,7 @@ impl PackSignal {
     /// theirs to say, so it becomes memory only through the coach's direct save
     /// (their own long-term words) or a confirmed card, never by consolidation.
     pub fn earns_promotion(&self) -> bool {
-        self.kind != "preference"
+        self.kind == "difficulty"
             && ((self.remember && self.horizon == "durable")
                 || (self.repeat_count >= PROMOTE_MIN_REPEATS && self.distinct_assets >= PROMOTE_MIN_ASSETS))
     }
@@ -206,6 +211,15 @@ pub struct PackPreference {
     pub value: String,
 }
 
+const WEEKLY_DIMENSION_TOKEN_BUDGET: u32 = 400;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PackDimension {
+    pub key: &'static str,
+    pub statement: String,
+    pub salience: f64,
+}
+
 #[derive(Debug, Clone)]
 pub struct WeeklyPack {
     pub start: String,
@@ -219,6 +233,7 @@ pub struct WeeklyPack {
     pub memories: Vec<PackMemory>,
     pub confirmed: Vec<PackConfirmed>,
     pub preferences: Vec<PackPreference>,
+    pub learner_dimensions: Vec<PackDimension>,
 }
 
 impl WeeklyPack {
@@ -234,6 +249,9 @@ impl WeeklyPack {
             "confirmed": self.confirmed,
             "preferences": self.preferences,
         });
+        if !self.learner_dimensions.is_empty() {
+            pack["learnerDimensions"] = json!(self.learner_dimensions);
+        }
         if self.omitted > 0 {
             pack["omitted"] = json!(format!("omitted {} older items", self.omitted));
         }
@@ -363,8 +381,8 @@ pub(crate) fn evaluation_of(conn: &Connection, event: &str) -> String {
 /// `load_evaluation_for_attempt` (and so history) shows.
 fn canonical_evaluation(conn: &Connection, attempt: &str) -> String {
     conn.query_row(
-        "SELECT id FROM writing_evaluations WHERE attempt_id = ?1
-          ORDER BY COALESCE(started_at, updated_at) DESC, rowid DESC, id DESC LIMIT 1",
+        &format!("SELECT id FROM writing_evaluations WHERE attempt_id = ?1
+          ORDER BY {LATEST_EVALUATION_ORDER} LIMIT 1"),
         [attempt],
         |row| row.get(0),
     )
@@ -509,66 +527,48 @@ fn learner_answer(conn: &Connection, attempt: &str, qid: &str) -> Value {
     found.and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or(Value::Null)
 }
 
-fn line(ids: Vec<String>, at: &str, kind: &'static str, text: String, facet: Facet) -> WeeklyLine {
-    WeeklyLine { ids, date: day(at), kind, text, facet }
+fn line(ids: Vec<String>, date: String, kind: &'static str, text: String, facet: Facet) -> WeeklyLine {
+    WeeklyLine { ids, date, kind, text, facet }
 }
 
-fn reading_lines(conn: &Connection, window: &[Obs], assets: &mut AssetBook<'_>) -> Vec<WeeklyLine> {
+/// The attempts' score lines and the wrong answers, rendered from the week's facts.
+fn reading_lines(conn: &Connection, facts: &WeekFacts, assets: &mut AssetBook<'_>) -> Vec<WeeklyLine> {
     let mut lines = Vec::new();
-    for o in window.iter().filter(|o| o.kind == "reading.attempt.score") {
-        let asset = field(&o.payload, "assetId");
-        let correct = o.payload.get("correctCount").and_then(Value::as_f64);
-        let total = o.payload.get("questionCount").and_then(Value::as_u64);
-        let mut score = match (correct, total) {
+    for r in &facts.reading {
+        let recorded = &r.recorded;
+        let mut score = match (recorded.correct, recorded.total) {
             (Some(correct), Some(total)) => format!("correct {correct}/{total}"),
-            _ => format!("score {:.2}", o.value_num.unwrap_or_default()),
+            _ => format!("score {:.2}", recorded.value),
         };
         // Blanks are not misses (no miss line); the attempt line still says how many.
-        if let Some(blank) = o.payload.get("unansweredCount").and_then(Value::as_u64).filter(|n| *n > 0) {
+        if let Some(blank) = recorded.unanswered.filter(|n| *n > 0) {
             score += &format!(", {blank} unanswered");
         }
-        let ordinal = o.payload.get("attemptOrdinal").and_then(Value::as_u64).unwrap_or(1);
-        let text = format!("{asset} \"{}\" {score}, attempt #{ordinal}", assets.title(asset));
-        lines.push(line(vec![o.id.clone()], &o.at, "reading", text, Facet::Attempt));
+        let text = format!("{} \"{}\" {score}, attempt #{}", r.asset_id, r.title, r.ordinal);
+        lines.push(line(vec![r.obs_id.clone()], r.day.to_string(), "reading", text, Facet::Attempt));
     }
-    for o in window.iter().filter(|o| o.kind == "reading.question.outcome" && o.polarity.as_deref() == Some("negative")) {
-        let (asset, attempt, qid) = (field(&o.payload, "assetId"), field(&o.payload, "attemptId"), field(&o.payload, "questionId"));
+    for m in &facts.misses {
         // One naming for question-type and error-cause stats: the skill key.
-        let qtype = canonical_reading_skill_key(o.payload.get("questionKind").and_then(Value::as_str).unwrap_or("unknown"));
-        let given = show_answer(&learner_answer(conn, attempt, qid));
-        let key = assets.key(asset, qid).map_or_else(|| "(key unavailable)".to_owned(), |key| show_answer(&key));
-        let text = format!("{asset} {} [{qtype}] answered {given} -> key {key}", assets.label(asset, qid));
-        let facet = Facet::Miss { qtype, asset: asset.into(), attempt: attempt.into(), qid: normalize_question_id(qid) };
-        lines.push(line(vec![o.id.clone()], &o.at, "miss", text, facet));
+        let qtype = canonical_reading_skill_key(&m.qtype);
+        let given = show_answer(&learner_answer(conn, &m.attempt_id, &m.question_id));
+        let key = assets.key(&m.asset_id, &m.question_id).map_or_else(|| "(key unavailable)".to_owned(), |key| show_answer(&key));
+        let text = format!("{} {} [{qtype}] answered {given} -> key {key}", m.asset_id, m.label);
+        let facet = Facet::Miss { qtype, asset: m.asset_id.clone(), attempt: m.attempt_id.clone(), qid: m.question_id.clone() };
+        lines.push(line(vec![m.obs_id.clone()], m.day.to_string(), "miss", text, facet));
     }
     lines
 }
 
 /// A redo is a later attempt of a passage the learner already did: one line per
 /// redo attempt says how many of the earlier misses it fixed.
-fn redo_lines(window: &[Obs], assets: &mut AssetBook<'_>) -> Vec<WeeklyLine> {
-    let mut redos: BTreeMap<String, Vec<&Obs>> = BTreeMap::new();
-    for o in window.iter().filter(|o| o.kind.starts_with("reading.repeat.")) {
-        redos.entry(field(&o.payload, "currentAttemptId").to_owned()).or_default().push(o);
-    }
+fn redo_lines(facts: &WeekFacts) -> Vec<WeeklyLine> {
     let mut lines = Vec::new();
-    for group in redos.values() {
-        let asset = field(&group[0].payload, "assetId");
-        let mut questions = |kind: &str| -> Vec<String> {
-            group
-                .iter()
-                .filter(|o| o.kind == kind)
-                .map(|o| assets.label(asset, field(&o.payload, "questionId")))
-                .collect()
-        };
-        let (fixed, still, newly) = (
-            questions("reading.repeat.corrected"),
-            questions("reading.repeat.still_wrong"),
-            questions("reading.repeat.newly_wrong"),
-        );
+    for r in &facts.redos {
+        let (fixed, still, newly) = (&r.fixed, &r.still_wrong, &r.newly_wrong);
         let mut text = format!(
-            "redo {asset} \"{}\": fixed {} of {} earlier misses",
-            assets.title(asset),
+            "redo {} \"{}\": fixed {} of {} earlier misses",
+            r.asset_id,
+            r.title,
             fixed.len(),
             fixed.len() + still.len()
         );
@@ -578,35 +578,60 @@ fn redo_lines(window: &[Obs], assets: &mut AssetBook<'_>) -> Vec<WeeklyLine> {
         if !newly.is_empty() {
             text += &format!("; newly wrong {}", newly.join(","));
         }
-        // Misses first: they are the evidence a mutation about repeated errors needs.
-        let mut ordered: Vec<&&Obs> = group.iter().collect();
-        ordered.sort_by_key(|o| (o.kind != "reading.repeat.still_wrong", o.kind != "reading.repeat.corrected"));
-        let ids = ordered.iter().take(MAX_LINE_IDS).map(|o| o.id.clone()).collect();
+        let ids = r.obs_ids.iter().take(MAX_LINE_IDS).cloned().collect();
         let facet = Facet::Redo { fixed: fixed.len() as u32, still: still.len() as u32, newly: newly.len() as u32 };
-        lines.push(line(ids, &group[0].at, "redo", text, facet));
+        lines.push(line(ids, r.day.to_string(), "redo", text, facet));
     }
     lines
 }
 
-fn writing_lines(window: &[Obs]) -> Vec<WeeklyLine> {
-    let mut criteria: BTreeMap<&str, Vec<(&str, f64)>> = BTreeMap::new();
-    for o in window.iter().filter(|o| o.kind == "writing.evaluation.criterion_score") {
-        if let (Some(name), Some(value)) = (o.value_text.as_deref(), o.value_num) {
-            criteria.entry(field(&o.payload, "eventId")).or_default().push((name, value));
+pub(crate) type WritingIssueCounts = BTreeMap<WritingIssueKind, u32>;
+
+/// Count issues on the exact evaluation that owns the already-canonical score.
+/// Imported score observations without a result row still contribute their band.
+pub(crate) fn writing_issue_counts(conn: &Connection, evaluation_id: &str) -> WritingIssueCounts {
+    if evaluation_id.is_empty() {
+        return BTreeMap::new();
+    }
+    let Some(feedback) = crate::writing::evaluation::load_evaluation_result(conn, evaluation_id)
+        .ok()
+        .flatten()
+        .filter(|evaluation| {
+            matches!(evaluation.status, EvaluationStatus::Completed | EvaluationStatus::Degraded)
+        })
+        .and_then(|evaluation| evaluation.feedback)
+    else {
+        return BTreeMap::new();
+    };
+    let mut counts = BTreeMap::new();
+    for annotation in feedback.annotations {
+        if annotation.polarity == AnnotationPolarity::Issue {
+            *counts.entry(annotation.kind).or_default() += 1;
         }
     }
+    counts
+}
+
+pub(crate) fn add_writing_issue_counts(target: &mut WritingIssueCounts, counts: &WritingIssueCounts) {
+    for (&kind, &count) in counts {
+        *target.entry(kind).or_default() += count;
+    }
+}
+
+fn writing_lines(facts: &WeekFacts) -> Vec<WeeklyLine> {
     let mut lines = Vec::new();
-    for o in window.iter().filter(|o| o.kind == "writing.evaluation.overall_band") {
-        let mut scores = criteria.get(field(&o.payload, "eventId")).cloned().unwrap_or_default();
-        scores.sort_by(|left, right| left.1.total_cmp(&right.1).then(left.0.cmp(right.0)));
-        let lowest: Vec<String> = scores.iter().take(2).map(|(name, value)| format!("{name} {value}")).collect();
-        let task = o.payload.get("taskType").and_then(Value::as_str).unwrap_or("writing");
-        let mut text = format!("{task} band {}", o.value_num.unwrap_or_default());
+    for w in &facts.writing {
+        let lowest: Vec<String> = w.criteria.iter().take(2).map(|(name, value)| format!("{name} {value}")).collect();
+        let mut text = format!("{} band {}", w.task_type, w.band);
         if !lowest.is_empty() {
             text += &format!(", lowest {}", lowest.join(", "));
         }
-        let names = scores.iter().take(2).map(|(name, _)| (*name).to_owned()).collect();
-        lines.push(line(vec![o.id.clone()], &o.at, "writing", text, Facet::Writing { lowest: names }));
+        let names = w.criteria.iter().take(2).map(|(name, _)| name.clone()).collect();
+        if !w.issue_counts.is_empty() {
+            let counts = serde_json::to_string(&w.issue_counts).expect("writing issue counts are serializable");
+            text += &format!(", writing issues {counts}");
+        }
+        lines.push(line(vec![w.obs_id.clone()], w.day.to_string(), "writing", text, Facet::Writing { lowest: names, issue_counts: w.issue_counts.clone() }));
     }
     lines
 }
@@ -626,86 +651,64 @@ fn attempt_score_id(conn: &Connection, user_id: &str, attempt: &str) -> Option<S
     .ok()
 }
 
-/// One coach day on one attempt: the feedback and re-asks of that day. What the
-/// coach learned about the learner (its teaching notes) is not here but in the
-/// pack's `signals`, summarised once over the whole window.
-#[derive(Default)]
-struct CoachDay {
-    asset: String,
-    at: String,
-    kinds: BTreeMap<String, u32>,
-    reasks: u32,
-}
-
-impl CoachDay {
-    /// The day's line is dated by its latest event, whichever query saw it.
-    fn seen(&mut self, asset: String, at: String) {
-        if self.at.is_empty() || moment(&at) >= moment(&self.at) {
-            (self.asset, self.at) = (asset, at);
-        }
-    }
-
-    /// Feedback and re-asks.
-    fn parts(&self) -> Vec<String> {
-        let kinds: Vec<String> = self
-            .kinds
-            .iter()
-            .map(|(kind, count)| if *count > 1 { format!("{kind} x{count}") } else { kind.clone() })
-            .collect();
-        let mut parts = Vec::new();
-        if !kinds.is_empty() {
-            parts.push(format!("feedback {}", kinds.join(", ")));
-        }
-        if self.reasks > 0 {
-            parts.push(format!("re-asked {}x", self.reasks));
-        }
-        parts
-    }
-
-    /// The day as a line citing the attempt's score, the one citable id a coach
-    /// day has. `None` when the day holds nothing to say.
-    fn line(&self, title: &str, score: Option<&String>) -> Option<WeeklyLine> {
-        let parts = self.parts();
-        if parts.is_empty() {
-            return None;
-        }
-        let facet = Facet::Coach { kinds: self.kinds.clone(), reasks: self.reasks };
-        let ids = score.cloned().into_iter().collect();
-        Some(line(ids, &self.at, "coach", format!("coach on {title}: {}", parts.join("; ")), facet))
-    }
-}
-
 /// A stored timestamp as an instant, so differently formatted offsets still order by real time.
-fn moment(at: &str) -> Option<DateTime<Utc>> {
+pub(crate) fn moment(at: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(at).ok().map(|value| value.with_timezone(&Utc))
 }
 
-type CoachDays = BTreeMap<(String, String), CoachDay>;
+/// One coach day on one attempt as a line citing the attempt's score, the one
+/// citable id a coach day has: its feedback and re-asks. What the coach learned
+/// about the learner (its teaching notes) is not here but in the pack's
+/// `signals`, summarised once over the whole window. `None` when the day holds
+/// no feedback and no re-ask (it only asked, or only left notes).
+fn coach_line(fact: &CoachFact, title: &str, score: Option<&String>) -> Option<WeeklyLine> {
+    let latest = fact.latest.as_ref()?;
+    let kinds: Vec<String> = fact
+        .feedback
+        .iter()
+        .map(|(kind, count)| if *count > 1 { format!("{kind} x{count}") } else { kind.clone() })
+        .collect();
+    let mut parts = Vec::new();
+    if !kinds.is_empty() {
+        parts.push(format!("feedback {}", kinds.join(", ")));
+    }
+    if fact.reasks > 0 {
+        parts.push(format!("re-asked {}x", fact.reasks));
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let facet = Facet::Coach { kinds: fact.feedback.clone(), reasks: fact.reasks };
+    let ids = score.cloned().into_iter().collect();
+    Some(line(ids, day(&latest.at), "coach", format!("coach on {title}: {}", parts.join("; ")), facet))
+}
 
 /// The coach lines of the window, newest day first, within `budget` tokens, and
 /// how many days the budget left out.
 fn coach_lines(
     conn: &Connection,
     user_id: &str,
-    from: &str,
-    to: &str,
+    facts: &WeekFacts,
     budget: u32,
     assets: &mut AssetBook<'_>,
 ) -> DbResult<(Vec<WeeklyLine>, usize)> {
-    let mut days: Vec<((String, String), CoachDay)> = coach_days(conn, user_id, from, to)?.into_iter().collect();
+    let mut days: Vec<(&CoachFact, &LatestEvent)> =
+        facts.coach.iter().filter_map(|fact| Some((fact, fact.latest.as_ref()?))).collect();
     // Newest day first, by real time, with the attempt id only as a tiebreak.
-    days.sort_by(|(left_key, left), (right_key, right)| {
-        moment(&right.at).cmp(&moment(&left.at)).then_with(|| left_key.cmp(right_key))
+    days.sort_by(|(left, left_at), (right, right_at)| {
+        moment(&right_at.at)
+            .cmp(&moment(&left_at.at))
+            .then_with(|| (&left.attempt_id, left.day).cmp(&(&right.attempt_id, right.day)))
     });
     let (mut lines, mut left, mut omitted) = (Vec::new(), budget, 0);
-    for ((attempt, _), entry) in days {
-        let title = if entry.asset.is_empty() {
+    for (fact, latest) in days {
+        let title = if latest.asset_id.is_empty() {
             "an attempt".to_owned()
         } else {
-            format!("{} \"{}\"", entry.asset, assets.title(&entry.asset))
+            format!("{} \"{}\"", latest.asset_id, assets.title(&latest.asset_id))
         };
-        let score = attempt_score_id(conn, user_id, &attempt);
-        let Some(line) = entry.line(&title, score.as_ref()) else { continue };
+        let score = attempt_score_id(conn, user_id, &fact.attempt_id);
+        let Some(line) = coach_line(fact, &title, score.as_ref()) else { continue };
         let cost = line_tokens(&line);
         // Once the budget ran out inside a day, the older days get nothing either.
         if omitted > 0 || cost > left {
@@ -716,58 +719,6 @@ fn coach_lines(
         lines.push(line);
     }
     Ok((lines, omitted))
-}
-
-fn coach_days(conn: &Connection, user_id: &str, from: &str, to: &str) -> DbResult<CoachDays> {
-    let mut days = CoachDays::new();
-    add_feedback_days(conn, user_id, from, to, &mut days)?;
-    add_reask_days(conn, from, to, &mut days)?;
-    Ok(days)
-}
-
-fn add_feedback_days(conn: &Connection, user_id: &str, from: &str, to: &str, days: &mut CoachDays) -> DbResult<()> {
-    let mut feedback = conn.prepare(
-        "SELECT COALESCE(t.attempt_id, ''), COALESCE(t.asset_id, a.asset_id, ''), f.feedback_kind, f.created_at
-           FROM coach_feedback f
-           JOIN coach_messages m ON m.id = f.coach_message_id
-           JOIN coach_threads t ON t.id = m.thread_id
-           LEFT JOIN attempts a ON a.id = t.attempt_id
-          WHERE f.user_id = ?1 AND f.feedback_kind != 'reask_same_question'
-            AND julianday(f.created_at) > julianday(?2) AND julianday(f.created_at) <= julianday(?3)
-          ORDER BY julianday(f.created_at), f.id",
-    )?;
-    let rows = feedback.query_map(params![user_id, from, to], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?))
-    })?;
-    for row in rows {
-        let (attempt, asset, kind, at) = row?;
-        let entry = days.entry((attempt, day(&at))).or_default();
-        entry.seen(asset, at);
-        *entry.kinds.entry(kind).or_default() += 1;
-    }
-    Ok(())
-}
-
-fn add_reask_days(conn: &Connection, from: &str, to: &str, days: &mut CoachDays) -> DbResult<()> {
-    let mut reasks = conn.prepare(
-        "SELECT COALESCE(t.attempt_id, ''), COALESCE(t.asset_id, a.asset_id, ''), r.created_at
-           FROM coach_reask_links r
-           JOIN coach_messages m ON m.id = r.parent_assistant_message_id
-           JOIN coach_threads t ON t.id = m.thread_id
-           LEFT JOIN attempts a ON a.id = t.attempt_id
-          WHERE julianday(r.created_at) > julianday(?1) AND julianday(r.created_at) <= julianday(?2)
-          ORDER BY julianday(r.created_at), r.new_user_message_id",
-    )?;
-    let rows = reasks.query_map(params![from, to], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
-    })?;
-    for row in rows {
-        let (attempt, asset, at) = row?;
-        let entry = days.entry((attempt, day(&at))).or_default();
-        entry.seen(asset, at);
-        entry.reasks += 1;
-    }
-    Ok(())
 }
 
 /// What the coach learned about the learner in the window `(start, end]`,
@@ -922,7 +873,7 @@ fn review_lines(conn: &Connection, user_id: &str, from: &str, to: &str, assets: 
         let asset = asset.unwrap_or_default();
         let text = format!("reviewed {asset} \"{}\", attempt of {}", assets.title(&asset), day(&finished));
         let ids = attempt_score_id(conn, user_id, &attempt).into_iter().collect();
-        lines.push(line(ids, &opened, "review", text, Facet::Review));
+        lines.push(line(ids, day(&opened), "review", text, Facet::Review));
     }
     Ok(lines)
 }
@@ -935,6 +886,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
     let (mut attempts, mut misses, mut writing) = (0u32, 0u32, 0u32);
     let (mut fixed, mut still, mut newly, mut reasks, mut reviews) = (0u32, 0u32, 0u32, 0u32, 0u32);
     let mut lowest: BTreeMap<&str, u32> = BTreeMap::new();
+    let mut writing_issues = WritingIssueCounts::new();
     let mut feedback: BTreeMap<&str, u32> = BTreeMap::new();
     for line in lines {
         match &line.facet {
@@ -948,7 +900,8 @@ fn header(lines: &[WeeklyLine]) -> Value {
                 by_question.entry((asset.as_str(), qid.as_str())).or_default().insert(attempt);
             }
             Facet::Redo { fixed: f, still: s, newly: n } => (fixed, still, newly) = (fixed + f, still + s, newly + n),
-            Facet::Writing { lowest: names } => {
+            Facet::Writing { lowest: names, issue_counts } => {
+                add_writing_issue_counts(&mut writing_issues, issue_counts);
                 writing += 1;
                 names.iter().for_each(|name| *lowest.entry(name).or_default() += 1);
             }
@@ -982,7 +935,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
             "missedAgainInSamePassage": same,
         },
         "redo": {"fixed": fixed, "stillWrong": still, "newlyWrong": newly},
-        "writing": {"attempts": writing, "lowestCriteria": lowest},
+        "writing": {"attempts": writing, "lowestCriteria": lowest, "byIssueKind": writing_issues},
         "coach": {"feedback": feedback, "reasks": reasks, "reviewedOlderAttempts": reviews},
     })
 }
@@ -1047,8 +1000,9 @@ pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<
         "SELECT id, namespace, scope, canonical_key, content, version, COALESCE(last_observed_at, updated_at),
                 improvement_state, recall_count
            FROM memory_items
-          WHERE user_id = ?1 AND status = 'active' AND sensitivity = 'normal'
-            AND source_class NOT IN ('user_explicit','system_policy','predicted')
+          WHERE user_id = ?1 AND status = 'active'
+            AND source_class != 'user_explicit'
+            AND namespace IN ('knowledge','language','strategy')
             AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''
           ORDER BY julianday(COALESCE(last_observed_at, updated_at)) DESC, id
           LIMIT ?2",
@@ -1080,7 +1034,7 @@ fn confirmed_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<PackConf
     let mut statement = conn.prepare(
         "SELECT namespace, scope, canonical_key, content
            FROM memory_items
-          WHERE user_id = ?1 AND status = 'active' AND sensitivity = 'normal' AND source_class = 'user_explicit'
+          WHERE user_id = ?1 AND status = 'active' AND source_class = 'user_explicit'
             AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''
           ORDER BY julianday(COALESCE(last_observed_at, updated_at)) DESC, id
           LIMIT ?2",
@@ -1120,13 +1074,14 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     let (from, to) = (instant(start), instant(end));
     let window = window_observations(conn, user_id, &from, &to)?;
     let mut assets = AssetBook::new(conn);
-    let mut lines = reading_lines(conn, &window, &mut assets);
-    lines.extend(redo_lines(&window, &mut assets));
-    lines.extend(writing_lines(&window));
+    let facts = facts_of_window(conn, user_id, &window, &mut assets, (start, end), None)?;
+    let mut lines = reading_lines(conn, &facts, &mut assets);
+    lines.extend(redo_lines(&facts));
+    lines.extend(writing_lines(&facts));
     let (signals, signals_omitted) = coach_signals(conn, user_id, start, end, WEEKLY_SIGNAL_TOKEN_BUDGET)?;
     let signal_cost: u32 = signals.iter().map(item_tokens).sum();
     let line_budget = WEEKLY_COACH_TOKEN_BUDGET.saturating_sub(signal_cost);
-    let (coach, lines_omitted) = coach_lines(conn, user_id, &from, &to, line_budget, &mut assets)?;
+    let (coach, lines_omitted) = coach_lines(conn, user_id, &facts, line_budget, &mut assets)?;
     let coach_omitted = signals_omitted + lines_omitted;
     lines.extend(coach);
     lines.extend(review_lines(conn, user_id, &from, &to, &mut assets)?);
@@ -1143,6 +1098,7 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
         memories: Vec::new(),
         confirmed: Vec::new(),
         preferences: Vec::new(),
+        learner_dimensions: Vec::new(),
     };
     (pack.preferences, pack.confirmed, pack.memories) = fit_context(
         explicit_preferences(conn, user_id)?,
@@ -1156,7 +1112,30 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     (pack.lines, pack.omitted) = cap_lines(lines, budget);
     pack.omitted += coach_omitted;
     enforce_cap(&mut pack);
+    let spare = WEEKLY_PACK_TOKEN_CAP.saturating_sub(pack.estimated_tokens());
+    let (dimensions, _) = take_fitting(dimension_context(conn, end)?, WEEKLY_DIMENSION_TOKEN_BUDGET);
+    pack.learner_dimensions = take_fitting(dimensions, spare.saturating_sub(10)).0;
+    while pack.estimated_tokens() > WEEKLY_PACK_TOKEN_CAP && pack.learner_dimensions.pop().is_some() {}
     Ok(pack)
+}
+
+/// Evidence-backed dimensions in descending salience, with ties sorted by key.
+pub fn dimension_context(conn: &Connection, as_of: DateTime<Utc>) -> DbResult<Vec<PackDimension>> {
+    Ok(pack_dimensions(crate::learner_dimensions::measure_dimensions_at(conn, as_of)?))
+}
+
+fn pack_dimensions(
+    mut dimensions: Vec<crate::learner_dimensions::MeasuredDimension>,
+) -> Vec<PackDimension> {
+    dimensions.sort_by(|a, b| b.salience.total_cmp(&a.salience).then_with(|| a.key.cmp(b.key)));
+    dimensions
+        .into_iter()
+        .map(|dimension| PackDimension {
+            key: dimension.key,
+            statement: dimension.statement,
+            salience: dimension.salience,
+        })
+        .collect()
 }
 
 fn item_tokens<T: Serialize>(item: &T) -> u32 {
@@ -1216,10 +1195,38 @@ fn enforce_cap(pack: &mut WeeklyPack) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn dimension_context_breaks_salience_ties_by_key_without_filtering() {
+        let measured = [
+            ("reading.pace", 0.5),
+            ("reading.answer_change_share", 0.5),
+            ("vocabulary.overdue_share", 1.0),
+            ("practice.active_days_14d", 0.0),
+        ]
+            .into_iter()
+            .map(|(key, salience)| crate::learner_dimensions::MeasuredDimension {
+                key,
+                activity: None,
+                value: 0.0,
+                n: 20,
+                statement: key.to_owned(),
+                salience,
+            })
+            .collect();
+        let dimensions = pack_dimensions(measured);
+        let keys: Vec<_> = dimensions.iter().map(|dimension| dimension.key).collect();
+        assert_eq!(keys, [
+            "vocabulary.overdue_share",
+            "reading.answer_change_share",
+            "reading.pace",
+            "practice.active_days_14d",
+        ]);
+    }
+
     fn miss(day: &str, qtype: &str, asset: &str, qid: &str, filler: usize) -> WeeklyLine {
         line(
             vec![format!("obs-{asset}-{qid}-{day}")],
-            day,
+            day.to_owned(),
             "miss",
             format!("{asset} {qid} [{qtype}] {}", "x".repeat(filler)),
             Facet::Miss { qtype: canonical_reading_skill_key(qtype), asset: asset.into(), attempt: format!("a-{asset}-{day}"), qid: qid.into() },
@@ -1227,7 +1234,7 @@ mod tests {
     }
 
     fn attempt(day: &str, filler: usize) -> WeeklyLine {
-        line(vec![format!("obs-attempt-{day}")], day, "reading", "y".repeat(filler), Facet::Attempt)
+        line(vec![format!("obs-attempt-{day}")], day.to_owned(), "reading", "y".repeat(filler), Facet::Attempt)
     }
 
     #[test]

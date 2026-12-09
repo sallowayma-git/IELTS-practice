@@ -34,7 +34,7 @@ MOCK = r"""
     sourceHash: 'source-hash-' + journalDate, renderedMarkdown: null, supersededBy: null,
     createdAt: journalDate + 'T23:00:00Z', updatedAt: journalDate + 'T23:00:00Z' });
   const withCatalogDefaults = (rows) => rows.map(row => ({ scope: 'activity:reading', confidenceBand: 'medium',
-    supportCount: 1, contradictionCount: 0, firstSeen: row.lastSeen, pendingVerification: false, ...row }));
+    supportCount: 1, contradictionCount: 0, firstSeen: row.lastSeen, ...row }));
   const job = (id, jobKind, status, dedupeKey) => ({ id, jobKind, userId: 'local', status, priority: 0,
     scheduledAt: '2026-10-03T00:00:00Z', lockedAt: null, heartbeatAt: null, attempts: 1, maxAttempts: 3,
     dedupeKey, lastError: null, createdAt: '2026-10-03T00:00:00Z', updatedAt: '2026-10-03T00:00:00Z' });
@@ -130,8 +130,7 @@ MOCK = r"""
       case 'weekly_report_current': return { ok: true, data: window.__weeklyReports(window.__weeklyScenario || 'live_final').current };
       case 'weekly_report_list': return { ok: true, data: window.__weeklyReports(window.__weeklyScenario || 'live_final').list };
       case 'learning_observations_get_by_ids': return { ok: true, data: { schemaVersion: 1, projectorKey: 'learning_observations',
-        projectorVersion: 1, ledgerInputHash: 'ledger-hash-notebook', observationOutputHash: 'observation-hash-notebook',
-        generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', observations: [{
+        projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', observations: [{
         id: 'obs-tfng', userId: 'local', observationType: 'question_outcome', namespace: 'reading', scopeKind: 'skill',
         scopeKey: 'reading.tfng', polarity: null, valueNum: null, valueText: '第 9 题改答后仍错误：原文没有提到价格变化。',
         payload: {}, confidence: 0.8, evidenceStrength: 0.7, observedAt: '2026-10-02',
@@ -141,7 +140,7 @@ MOCK = r"""
       case 'learning_events_get_evidence_by_ids': return { ok: true, data: { schemaVersion: 1, events: [{
         id: 'ev-tfng', userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9',
         questionId: 'q9', skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-        occurredAt: '2026-10-02', payload: {}, contentHash: 'content-hash-ev-tfng', schemaVersion: 1,
+        occurredAt: '2026-10-02', payload: {}, schemaVersion: 1,
         sensitivity: 'normal', trust: 'canonical_learning_truth' }], missingIds: [] } };
       case 'memory_record_feedback': {
         const memory = window.__catalog.find(row => row.id === args.memoryId);
@@ -439,10 +438,12 @@ W41_PLAN = ["判断题对比练习易混题约15分钟", "段落大意配对换�
 # no-AI state line and the plan's three entries. Every one must resolve to a
 # real route, and the set differs by state.
 W41_PLAN_LINKS = ["#/", "#/", "#/writing"]
+W41_WRITING_LINKS = ["#/result/writing-41-2", "#/result/writing-41-1"]
+W41_DATA_LINKS = W41_WRITING_LINKS + W41_PLAN_LINKS
 W41_LINKS = {
-    "final": ["#/?view=browse&kind=judgement"] + W41_PLAN_LINKS,
-    "final_no_ai": ["#/settings"] + W41_PLAN_LINKS,
-    "narrative_failed": W41_PLAN_LINKS,
+    "final": ["#/?view=browse&kind=judgement"] + W41_DATA_LINKS,
+    "final_no_ai": ["#/settings"] + W41_DATA_LINKS,
+    "narrative_failed": W41_DATA_LINKS,
 }
 
 

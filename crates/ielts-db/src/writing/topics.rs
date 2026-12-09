@@ -28,6 +28,7 @@ const MAX_TOPIC_ID_LEN: usize = 160;
 const MAX_CATEGORY_LEN: usize = 120;
 const MAX_TITLE_JSON_LEN: usize = 64 * 1024;
 const MAX_IMPORT_TOPICS: usize = 500;
+const MAX_CHART_FACTS_CHARS: usize = 2_000;
 const MAX_TOPIC_IMAGE_BYTES: usize = 5 * 1024 * 1024;
 
 /// Outcome of indexing the immutable writing catalog shipped with the app.
@@ -57,6 +58,8 @@ struct BuiltinWritingCatalogTopic {
     prompt: String,
     category: String,
     difficulty: u8,
+    #[serde(default, alias = "chartFacts")]
+    chart_facts: Option<String>,
 }
 
 #[derive(Debug)]
@@ -67,6 +70,7 @@ struct RawTopic {
     difficulty: String,
     title_json: String,
     image_path: Option<String>,
+    chart_facts: Option<String>,
     is_official: i64,
     usage_count: i64,
     created_at: String,
@@ -187,6 +191,7 @@ fn builtin_catalog_command(raw: BuiltinWritingCatalogTopic) -> DbResult<UpsertWr
         difficulty: raw.difficulty,
         title_json: raw.prompt,
         image_path: None,
+        chart_facts: raw.chart_facts,
         is_official: Some(true),
     };
     validate_writing_topic_command(&command)?;
@@ -208,6 +213,7 @@ fn builtin_catalog_seed_action(
         normalized.difficulty,
         &normalized.title_json,
         normalized.image_path.as_deref(),
+        normalized.chart_facts.as_deref(),
         true,
     );
     let existing: Option<(String, Option<i64>, String)> = conn
@@ -275,7 +281,7 @@ pub fn list_writing_topics(
         "SELECT
             wt.asset_id, wt.task_type, COALESCE(pa.category, ''), COALESCE(pa.difficulty, ''),
             wt.title_json, wt.image_path, wt.is_official,
-            COUNT(at.id), pa.created_at, pa.updated_at
+            COUNT(at.id), pa.created_at, pa.updated_at, wt.chart_facts
          FROM writing_topics wt
          JOIN practice_assets pa ON pa.id = wt.asset_id
          LEFT JOIN attempts at ON at.asset_id = wt.asset_id AND at.activity = 'writing'
@@ -488,6 +494,7 @@ fn upsert_writing_topic_inner(
         normalized.difficulty,
         &normalized.title_json,
         normalized.image_path.as_deref(),
+        normalized.chart_facts.as_deref(),
         is_official,
     );
 
@@ -527,12 +534,13 @@ fn upsert_writing_topic_inner(
     )?;
     conn.execute(
         "INSERT INTO writing_topics (
-            asset_id, task_type, title_json, image_path, is_official, created_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+            asset_id, task_type, title_json, image_path, chart_facts, is_official, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
          ON CONFLICT(asset_id) DO UPDATE SET
             task_type = excluded.task_type,
             title_json = excluded.title_json,
             image_path = excluded.image_path,
+            chart_facts = excluded.chart_facts,
             is_official = excluded.is_official,
             updated_at = excluded.updated_at",
         params![
@@ -540,6 +548,7 @@ fn upsert_writing_topic_inner(
             task_type,
             normalized.title_json,
             normalized.image_path,
+            normalized.chart_facts,
             if is_official { 1 } else { 0 },
             now,
         ],
@@ -558,6 +567,7 @@ struct NormalizedTopicInput {
     title_json: String,
     title_text: String,
     image_path: Option<String>,
+    chart_facts: Option<String>,
 }
 
 fn validate_writing_topic_command(command: &UpsertWritingTopicCommand) -> DbResult<()> {
@@ -589,7 +599,17 @@ fn normalize_writing_topic_command(
         title_json,
         title_text,
         image_path: normalize_topic_image_path(command.image_path.as_deref())?,
+        chart_facts: normalize_chart_facts(command.chart_facts.as_deref())?,
     })
+}
+
+pub(crate) fn normalize_chart_facts(value: Option<&str>) -> DbResult<Option<String>> {
+    if value.is_some_and(|text| text.chars().count() > MAX_CHART_FACTS_CHARS) {
+        return Err(DbError::Validation(format!(
+            "chart facts must contain at most {MAX_CHART_FACTS_CHARS} characters"
+        )));
+    }
+    Ok(normalized_optional_text(value))
 }
 
 fn normalize_topic_image_path(value: Option<&str>) -> DbResult<Option<String>> {
@@ -602,6 +622,11 @@ fn normalize_topic_image_path(value: Option<&str>) -> DbResult<Option<String>> {
         // file:// capability through this field.
         return Ok(Some(value));
     }
+    validate_inline_chart_image(&value)?;
+    Ok(Some(value))
+}
+
+pub(crate) fn validate_inline_chart_image(value: &str) -> DbResult<()> {
     let (header, payload) = value
         .split_once(',')
         .ok_or_else(|| DbError::Validation("topic image data URL is missing its payload".into()))?;
@@ -616,6 +641,11 @@ fn normalize_topic_image_path(value: Option<&str>) -> DbResult<Option<String>> {
             "topic image must be a PNG, JPEG, or WebP data URL".into(),
         ));
     }
+    if payload.len() > MAX_TOPIC_IMAGE_BYTES.div_ceil(3) * 4 {
+        return Err(DbError::Validation(format!(
+            "topic image must contain 1..={MAX_TOPIC_IMAGE_BYTES} bytes"
+        )));
+    }
     let bytes = STANDARD
         .decode(payload)
         .map_err(|_| DbError::Validation("topic image data URL contains invalid base64".into()))?;
@@ -624,7 +654,7 @@ fn normalize_topic_image_path(value: Option<&str>) -> DbResult<Option<String>> {
             "topic image must contain 1..={MAX_TOPIC_IMAGE_BYTES} bytes"
         )));
     }
-    Ok(Some(value))
+    Ok(())
 }
 
 fn load_writing_topic(conn: &Connection, id: &str) -> DbResult<Option<WritingTopicDto>> {
@@ -633,7 +663,7 @@ fn load_writing_topic(conn: &Connection, id: &str) -> DbResult<Option<WritingTop
             "SELECT
                 wt.asset_id, wt.task_type, COALESCE(pa.category, ''), COALESCE(pa.difficulty, ''),
                 wt.title_json, wt.image_path, wt.is_official,
-                COUNT(at.id), pa.created_at, pa.updated_at
+                COUNT(at.id), pa.created_at, pa.updated_at, wt.chart_facts
              FROM writing_topics wt
              JOIN practice_assets pa ON pa.id = wt.asset_id
              LEFT JOIN attempts at ON at.asset_id = wt.asset_id AND at.activity = 'writing'
@@ -658,6 +688,7 @@ fn raw_topic_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawTopic> {
         usage_count: row.get(7)?,
         created_at: row.get(8)?,
         updated_at: row.get(9)?,
+        chart_facts: row.get(10)?,
     })
 }
 
@@ -686,6 +717,7 @@ fn raw_topic_into_dto(raw: RawTopic) -> DbResult<WritingTopicDto> {
         difficulty,
         title_json: raw.title_json,
         image_path: raw.image_path,
+        chart_facts: raw.chart_facts,
         is_official: raw.is_official != 0,
         usage_count: raw.usage_count.clamp(0, i64::from(u32::MAX)) as u32,
         created_at: raw.created_at,
@@ -734,6 +766,7 @@ fn topic_fingerprint(
     difficulty: u8,
     title_json: &str,
     image_path: Option<&str>,
+    chart_facts: Option<&str>,
     is_official: bool,
 ) -> String {
     let mut hasher = Sha256::new();
@@ -746,6 +779,10 @@ fn topic_fingerprint(
         if is_official { "1" } else { "0" },
     ] {
         hasher.update(value.as_bytes());
+        hasher.update([0]);
+    }
+    if let Some(chart_facts) = chart_facts {
+        hasher.update(chart_facts.as_bytes());
         hasher.update([0]);
     }
     hex::encode(hasher.finalize())

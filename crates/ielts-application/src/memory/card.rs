@@ -1,6 +1,8 @@
 //! Preference cards: the coach offers to remember a note, the learner decides.
 //!
-//! Confirming writes one `user_explicit` `preference` memory through
+//! Confirming writes one `preference` memory (`user_explicit` when the learner
+//! confirms by hand, `consolidated` when the host auto-saves it, so it decays
+//! like any inferred memory) through
 //! [`MemoryService::create_learner_memory`] (the one validator, the one promotion,
 //! the one capacity rule) and records the decision in the coach message's payload.
 //! Dismissing only records the decision. Neither adds a table: the card and its
@@ -13,8 +15,7 @@
 //! decision) finds the memory that is already there and only records the decision.
 
 use ielts_db::{memory_card_key_for_activity, MemoryCardSource, CARD_CONFIRMED, CARD_DISMISSED};
-use ielts_domain::{is_safe_for_prompt, MemoryNamespace, MemoryScope};
-use sha2::{Digest, Sha256};
+use ielts_domain::{is_safe_for_prompt, MemoryNamespace, MemoryScope, MemorySourceClass};
 
 use crate::ApplicationError;
 
@@ -36,6 +37,12 @@ pub trait MemoryCardStore {
     /// The learner's active memory for this card key, if confirmed before.
     fn active_card_memory(&self, user_id: &str, canonical_key: &str) -> Result<Option<String>, ApplicationError>;
 
+    /// The learner confirmed by hand a card that was auto-saved: make its memory theirs
+    /// (`user_explicit`). A no-op for a memory that is not an auto-save.
+    fn adopt_card_memory(&self, _memory_id: &str) -> Result<(), ApplicationError> {
+        Ok(())
+    }
+
     /// Write `memoryCardState` (`confirmed` | `dismissed`) into the message payload.
     fn record_card_state(&self, message_id: &str, state: &str) -> Result<(), ApplicationError>;
 
@@ -55,14 +62,38 @@ impl<'a> MemoryCardService<'a> {
         Self { memory, cards }
     }
 
-    /// Remember the card as the learner wrote it. Returns the memory's id.
+    /// Remember the card as the learner wrote it (`user_explicit`). Returns the memory's id.
     pub fn confirm(&self, user_id: &str, message_id: &str, note_index: usize, text: &str) -> Result<String, ApplicationError> {
+        self.confirm_as(user_id, message_id, note_index, text, MemorySourceClass::UserExplicit)
+    }
+
+    /// Remember the card on the learner's behalf, without a decision from them: an
+    /// ordinary decaying memory (`consolidated`), not one of the learner's own.
+    pub fn auto_save(&self, user_id: &str, message_id: &str, note_index: usize, text: &str) -> Result<String, ApplicationError> {
+        self.confirm_as(user_id, message_id, note_index, text, MemorySourceClass::Consolidated)
+    }
+
+    fn confirm_as(
+        &self,
+        user_id: &str,
+        message_id: &str,
+        note_index: usize,
+        text: &str,
+        source_class: MemorySourceClass,
+    ) -> Result<String, ApplicationError> {
         let text = card_text(text)?;
         let card = self.card(user_id, message_id, note_index)?;
         let key = memory_card_key_for_activity(message_id, note_index, card.activity);
         let memory_id = match self.cards.active_card_memory(user_id, &key)? {
-            Some(existing) => existing,
-            None => self.create(user_id, message_id, note_index, &key, &text, card)?,
+            Some(existing) => {
+                // A hand confirmation of an auto-saved card is the learner's own word now;
+                // an automatic save of an existing memory changes nothing.
+                if source_class == MemorySourceClass::UserExplicit {
+                    self.cards.adopt_card_memory(&existing)?;
+                }
+                existing
+            }
+            None => self.create(user_id, &key, &text, card, source_class)?,
         };
         // The subject is a label, not the decision: a failure here never fails the confirm.
         if let Err(error) = self.cards.tag_card_subject(&memory_id, message_id, note_index) {
@@ -95,11 +126,10 @@ impl<'a> MemoryCardService<'a> {
     fn create(
         &self,
         user_id: &str,
-        message_id: &str,
-        note_index: usize,
         key: &str,
         text: &str,
         card: MemoryCardSource,
+        source_class: MemorySourceClass,
     ) -> Result<String, ApplicationError> {
         let evidence = card.evidence_observation_id.ok_or_else(|| {
             ApplicationError::new(
@@ -110,13 +140,12 @@ impl<'a> MemoryCardService<'a> {
         })?;
         let created = MemoryService::new(self.memory)
             .create_learner_memory(&CreateLearnerMemoryCommand {
-                // The text is part of the key: after a refusal, the learner may edit it and try again.
-                request_id: format!("coach-card:{message_id}:{note_index}:{}", text_hash(text)),
                 user_id: user_id.to_owned(),
                 namespace: MemoryNamespace::Preference,
                 canonical_key: key.to_owned(),
                 scope: MemoryScope::Activity { key: card.activity },
                 statement: text.to_owned(),
+                source_class,
                 evidence_observation_ids: vec![evidence],
                 actor_id: "coach_memory_card".into(),
                 reason: "learner confirmed a coach preference card".into(),
@@ -142,10 +171,6 @@ fn card_text(text: &str) -> Result<String, ApplicationError> {
         return refuse("这句话里有不能交给教练的内容（像指令、密钥或健康、性格类判断），不能保存。请换一种说法。");
     }
     Ok(text)
-}
-
-fn text_hash(text: &str) -> String {
-    Sha256::digest(text.as_bytes())[..6].iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// A refusal of the validator becomes the card's own code; anything else is passed through.

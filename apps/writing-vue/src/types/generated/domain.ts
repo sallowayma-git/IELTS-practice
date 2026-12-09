@@ -5,6 +5,22 @@
  * Regenerate guidance: keep field names in camelCase matching serde rename_all.
  */
 
+import type { CriterionAdvice } from './CriterionAdvice';
+import type { WritingAnnotation } from './WritingAnnotation';
+import type { WritingLexicalV1 } from './WritingLexicalV1';
+
+export type { CriterionAdvice, WritingAnnotation, WritingLexicalV1 };
+export type { AnnotationPolarity } from './AnnotationPolarity';
+export type { ChunkOrigin } from './ChunkOrigin';
+export type { Criterion } from './Criterion';
+export type { IssueSeverity } from './IssueSeverity';
+export type { LexicalSource } from './LexicalSource';
+export type { SynonymEntry } from './SynonymEntry';
+export type { TopicChunk } from './TopicChunk';
+export type { TopicGroup } from './TopicGroup';
+export type { UpgradeEntry } from './UpgradeEntry';
+export type { WritingIssueKind } from './WritingIssueKind';
+
 export type Activity = 'reading' | 'writing' | 'listening' | 'vocabulary';
 
 export type AttemptMode =
@@ -90,11 +106,16 @@ export interface SentenceFeedback {
 }
 
 export interface WritingFeedbackV4 {
-  overall?: string;
+  strengths?: string;
+  priority?: string;
   plan: string[];
+  practice?: string;
+  criteria?: CriterionAdvice;
   paragraphs: ParagraphFeedback[];
-  sentences: SentenceFeedback[];
-  rewrites: string[];
+  annotations?: WritingAnnotation[];
+  overall?: string;
+  sentences?: SentenceFeedback[];
+  rewrites?: string[];
 }
 
 export interface EvaluationDegradation {
@@ -104,9 +125,9 @@ export interface EvaluationDegradation {
   suggestApiKey?: boolean;
 }
 
-/** Canonical evaluation result. Never write legacy aliases into this shape. */
+/** Canonical evaluation result. Schema 5 retains the original type name. */
 export interface WritingEvaluationV4 {
-  schemaVersion: 4 | number;
+  schemaVersion: 5 | number;
   id: string;
   status: EvaluationStatus;
   stage: EvaluationStage;
@@ -114,6 +135,7 @@ export interface WritingEvaluationV4 {
   score?: WritingScoreV4;
   diagnosis?: WritingDiagnosisV4;
   feedback?: WritingFeedbackV4;
+  lexical?: WritingLexicalV1;
   degradation?: EvaluationDegradation;
   error?: ErrorEnvelope;
 }
@@ -285,6 +307,9 @@ export interface HistoryDetailResponse {
   summary: HistoryListItemVm
   attempt: AttemptRecord
   evaluation?: WritingEvaluationV4 | null
+  evaluationProvider?: string
+  chartFacts?: string
+  chartImage?: string
   analysisSignals?: ReadingAnalysisSignals | null
   singleAttemptAnalysis?: SingleAttemptAnalysis | null
 }
@@ -413,6 +438,7 @@ export interface SaveDraftCommand {
   assetId?: string | null
   contentText?: string | null
   promptSnapshot?: string | null
+  chartFacts?: string | null
   taskType?: WritingTaskType | null
   idempotencyKey: string
 }

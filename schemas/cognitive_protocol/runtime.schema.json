@@ -17,10 +17,9 @@
     "requiredHostCapabilities": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["model.invoke", "tool.invoke"],
+      "required": ["model.invoke"],
       "properties": {
-        "model.invoke": { "const": "1" },
-        "tool.invoke": { "const": "1" }
+        "model.invoke": { "const": "1" }
       }
     },
     "maxFrameBytes": { "type": "integer", "minimum": 1024 }

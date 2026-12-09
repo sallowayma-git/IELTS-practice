@@ -11,8 +11,8 @@ use uuid::Uuid;
 
 use ielts_domain::domain::{AttemptStatus, EvaluationStage, EvaluationStatus, WritingTaskType};
 use ielts_domain::dto::{
-    EvaluationDegradation, WritingDiagnosisV4, WritingEvaluationV4, WritingFeedbackV4,
-    WritingScoreV4,
+    EvaluationDegradation, LexicalSource, WritingDiagnosisV4, WritingEvaluationV4, WritingFeedbackV4,
+    WritingLexicalV1, WritingScoreV4,
 };
 use ielts_domain::ErrorEnvelope;
 
@@ -20,9 +20,7 @@ use crate::attempts::writing_task_type_str;
 use crate::learning_events::{append_learning_event, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 use crate::writing::draft::get_writing_draft;
-use crate::writing::eval_resolve::{
-    default_system_prompt, resolve_writing_eval_policy, ResolvedWritingEvalPolicy,
-};
+use crate::writing::eval_resolve::{default_system_prompt, resolve_writing_eval_policy};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +93,8 @@ pub struct PreparedEvaluation {
     pub evaluation_id: String,
     pub essay: String,
     pub prompt: Option<String>,
+    pub chart_facts: Option<String>,
+    pub topic_category: Option<String>,
     pub task_type: Option<WritingTaskType>,
     /// Active system prompt body (Settings prompt bank or default schema instruction).
     pub system_prompt: String,
@@ -108,6 +108,7 @@ pub struct PreparedEvaluation {
 
 /// Rubric generation recorded on each evaluation row.
 const RUBRIC_VERSION: &str = "rubric-v2";
+const LANGUAGE_FEEDBACK_VERSION: &str = "review-v2+lexical-v1";
 
 /// Provider abstraction: production plugs real HTTP/AI; tests use Fake/Deterministic.
 pub trait WritingProvider: Send + Sync {
@@ -174,12 +175,11 @@ impl WritingProvider for DeterministicProvider {
     }
     fn review(
         &self,
-        essay: &str,
+        _essay: &str,
         score: &WritingScoreV4,
     ) -> Result<WritingFeedbackV4, ProviderError> {
-        let first = essay.lines().next().unwrap_or("").trim();
         Ok(WritingFeedbackV4 {
-            overall: Some(format!(
+            strengths: Some(format!(
                 "Deterministic review: overall band {:.1}. Focus on development and precision.",
                 score.overall
             )),
@@ -187,17 +187,7 @@ impl WritingProvider for DeterministicProvider {
                 "Strengthen topic sentences".into(),
                 "Add one concrete example per body paragraph".into(),
             ],
-            paragraphs: vec![],
-            sentences: if first.is_empty() {
-                vec![]
-            } else {
-                vec![ielts_domain::dto::SentenceFeedback {
-                    sentence: first.to_string(),
-                    correction: None,
-                    kind: Some("observation".into()),
-                }]
-            },
-            rewrites: vec![],
+            ..WritingFeedbackV4::default()
         })
     }
 }
@@ -258,6 +248,7 @@ pub fn start_evaluation(
         provider.diagnosis(),
         feedback,
         review_error,
+        None,
     )
 }
 
@@ -273,6 +264,7 @@ pub fn prepare_evaluation(
         return Err(DbError::Validation("idempotency_key required".into()));
     }
 
+    // Hold the autosave and submit write lock until all evaluation inputs are queued.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     if let Some(retry_of) = cmd.retry_of.as_deref() {
         let valid: bool = tx.query_row(
@@ -315,6 +307,8 @@ pub fn prepare_evaluation(
                 evaluation_id: eval_id,
                 essay: String::new(),
                 prompt: None,
+                chart_facts: None,
+                topic_category: None,
                 task_type: None,
                 system_prompt: default_system_prompt(None),
                 temperature: 0.2,
@@ -336,9 +330,18 @@ pub fn prepare_evaluation(
         return Err(DbError::Validation("empty essay".into()));
     }
 
+    let topic_category = tx
+        .query_row(
+            "SELECT NULLIF(TRIM(pa.category), '') FROM writing_topics wt
+             JOIN practice_assets pa ON pa.id = wt.asset_id WHERE wt.asset_id = ?1",
+            [draft.asset_id.as_deref()],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten();
     let requested_task_type = parse_task(cmd.task_type.as_deref())?;
     let task_type = reconcile_attempt_task_type(draft.task_type, requested_task_type)?;
-    let policy: ResolvedWritingEvalPolicy = resolve_writing_eval_policy(&tx, task_type)?;
+    let policy = resolve_writing_eval_policy(&tx, task_type)?;
     let now = chrono::Utc::now().to_rfc3339();
     let evaluation_id = Uuid::new_v4().to_string();
     let revision = 1u32;
@@ -352,6 +355,22 @@ pub fn prepare_evaluation(
         .map_err(|error| DbError::Message(error.to_string()))?;
 
     persist_attempt_task_type(&tx, &cmd.attempt_id, task_type)?;
+    // The ordinary submit command already captured the snapshot. Direct starts
+    // can also evaluate an open draft, so capture its topic before queuing.
+    let chart_facts = if task_type == Some(WritingTaskType::Task1) {
+        let is_open: bool = tx.query_row(
+            "SELECT status IN ('draft', 'active') AND submitted_at IS NULL FROM attempts WHERE id = ?1",
+            [&cmd.attempt_id],
+            |row| row.get(0),
+        )?;
+        if is_open {
+            super::draft::snapshot_chart_source(&tx, &draft, task_type)?
+        } else {
+            draft.chart_facts.clone()
+        }
+    } else {
+        None
+    };
 
     tx.execute(
         "INSERT INTO writing_evaluations (
@@ -405,6 +424,8 @@ pub fn prepare_evaluation(
         evaluation_id: evaluation_id.clone(),
         essay: draft.content_text,
         prompt: draft.prompt_snapshot,
+        chart_facts,
+        topic_category,
         task_type,
         system_prompt: policy.system_prompt,
         temperature: policy.temperature,
@@ -429,6 +450,7 @@ pub fn finish_evaluation(
     diagnosis: Option<WritingDiagnosisV4>,
     feedback: Option<WritingFeedbackV4>,
     review_error: Option<ProviderError>,
+    lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
     // Provider I/O is already complete. Serialize the terminal check and the
     // durable transitions with cancellation on other connections.
@@ -445,6 +467,21 @@ pub fn finish_evaluation(
             events,
         });
     }
+    if lexical.as_ref().is_some_and(|result| {
+        !matches!(
+            result,
+            Ok(WritingLexicalV1 {
+                source: LexicalSource::BankOnly,
+                ..
+            })
+        )
+    }) {
+        let prompt_version = format!("{}+{LANGUAGE_FEEDBACK_VERSION}", prepared.prompt_version);
+        tx.execute(
+            "UPDATE writing_evaluations SET prompt_version = ?1 WHERE id = ?2",
+            params![prompt_version, prepared.evaluation_id],
+        )?;
+    }
     let provider = PreparedProvider {
         score,
         diagnosis,
@@ -458,6 +495,7 @@ pub fn finish_evaluation(
         &prepared.essay,
         prepared.prompt.as_deref(),
         prepared.task_type,
+        lexical,
     )?;
     tx.commit()?;
     Ok(result)
@@ -511,6 +549,7 @@ fn run_state_machine(
     essay: &str,
     prompt: Option<&str>,
     task_type: Option<WritingTaskType>,
+    lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
     let mut events = Vec::new();
     let mut revision = 1u32;
@@ -559,6 +598,13 @@ fn run_state_machine(
     let score = match provider.score(essay, prompt, task_type) {
         Ok(s) => s,
         Err(err) => {
+            match lexical {
+                Some(Ok(lexical)) => evaluation.lexical = Some(lexical),
+                Some(Err(error)) => {
+                    evaluation.degradation = Some(lexical_degradation(evaluation.stage, error));
+                }
+                None => {}
+            }
             return finalize_failed(conn, evaluation_id, evaluation, events, err);
         }
     };
@@ -599,6 +645,14 @@ fn run_state_machine(
         json!({ "message": "reviewing" }),
     )?);
 
+    let lexical_error = match lexical {
+        Some(Ok(lexical)) => {
+            evaluation.lexical = Some(lexical);
+            None
+        }
+        Some(Err(error)) => Some(error),
+        None => None,
+    };
     match provider.review(essay, &score) {
         Ok(feedback) => {
             evaluation.feedback = Some(feedback);
@@ -606,10 +660,14 @@ fn run_state_machine(
         Err(err) => {
             // Degrade: keep score, mark degraded
             evaluation.status = EvaluationStatus::Degraded;
+            let mut missing = vec!["feedback".into(), "annotations".into()];
+            if lexical_error.is_some() {
+                missing.push("lexical".into());
+            }
             evaluation.degradation = Some(EvaluationDegradation {
                 stage: EvaluationStage::Reviewing,
                 reason: err.message.clone(),
-                missing: vec!["feedback".into(), "sentences".into()],
+                missing,
                 suggest_api_key: err.recovery.as_ref().is_some_and(|recovery| {
                     recovery.code.starts_with("ai.subscription.")
                         && recovery.context.as_ref().is_some_and(|context| {
@@ -646,6 +704,9 @@ fn run_state_machine(
     // Finalizing
     evaluation.stage = EvaluationStage::Finalizing;
     evaluation.status = EvaluationStatus::Completed;
+    if let Some(error) = lexical_error {
+        evaluation.degradation = Some(lexical_degradation(evaluation.stage, error));
+    }
     revision += 1;
     events.push(append_event(
         conn,
@@ -657,6 +718,15 @@ fn run_state_machine(
     )?);
 
     finalize_completed(conn, evaluation_id, evaluation, events, false)
+}
+
+fn lexical_degradation(stage: EvaluationStage, error: ProviderError) -> EvaluationDegradation {
+    EvaluationDegradation {
+        stage,
+        reason: error.message,
+        missing: vec!["lexical".into()],
+        suggest_api_key: false,
+    }
 }
 
 fn finalize_completed(
@@ -759,9 +829,16 @@ fn finalize_failed(
     evaluation.error = Some(envelope.clone());
     let result_json = serde_json::to_string(&evaluation).unwrap_or_else(|_| "{}".into());
     let error_json = serde_json::to_string(evaluation.error.as_ref().unwrap()).unwrap();
+    let degradation = evaluation
+        .degradation
+        .as_ref()
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|error| DbError::Message(error.to_string()))?;
     conn.execute(
         "UPDATE writing_evaluations
          SET status = ?1, stage = ?2, result_json = ?3, error_json = ?4,
+             degradation_json = ?7,
              completed_at = ?5, updated_at = ?5
          WHERE id = ?6",
         params![
@@ -771,6 +848,7 @@ fn finalize_failed(
             error_json,
             now,
             evaluation_id,
+            degradation.as_ref().map(Value::to_string),
         ],
     )?;
     let session = require_evaluation_state(conn, evaluation_id)?;
@@ -790,7 +868,7 @@ fn finalize_failed(
             stage_str(evaluation.stage),
             evaluation.task_type.map(writing_task_type_str),
             None,
-            None,
+            degradation.as_ref(),
             error.as_ref(),
             session.provider_id.as_deref(),
             session.model.as_deref(),
@@ -906,17 +984,24 @@ pub fn load_evaluation_for_attempt(
     conn: &Connection,
     attempt_id: &str,
 ) -> DbResult<Option<WritingEvaluationV4>> {
+    load_evaluation_with_provider(conn, attempt_id).map(|(evaluation, _)| evaluation)
+}
+
+pub(crate) fn load_evaluation_with_provider(
+    conn: &Connection,
+    attempt_id: &str,
+) -> DbResult<(Option<WritingEvaluationV4>, Option<String>)> {
     match load_latest_evaluation_row(conn, attempt_id)? {
         Some(latest) => {
             let Some(json) = latest.result_json.filter(|value| !value.is_empty()) else {
-                return Ok(None);
+                return Ok((None, None));
             };
             let mut v: WritingEvaluationV4 = serde_json::from_str(&json)
                 .map_err(|e| DbError::Message(format!("eval parse: {e}")))?;
             v.id = latest.id;
-            Ok(Some(v))
+            Ok((Some(v), latest.provider_id))
         }
-        None => Ok(None),
+        None => Ok((None, None)),
     }
 }
 
@@ -1082,29 +1167,33 @@ fn load_evaluation_state(
 /// A retry is newer because it was created later, not because an older provider
 /// call happened to write after it. `rowid` makes the ordering deterministic
 /// when tests or fast local calls share the same timestamp.
+pub(crate) const LATEST_EVALUATION_ORDER: &str =
+    "COALESCE(started_at, updated_at) DESC, rowid DESC, id DESC";
+
 struct LatestEvaluationRow {
     id: String,
     status: EvaluationStatus,
     result_json: Option<String>,
     completed_at: Option<String>,
+    provider_id: Option<String>,
 }
 
 fn load_latest_evaluation_row(
     conn: &Connection,
     attempt_id: &str,
 ) -> DbResult<Option<LatestEvaluationRow>> {
-    let result: Result<(String, String, Option<String>, Option<String>), rusqlite::Error> = conn
+    let result: Result<(String, String, Option<String>, Option<String>, Option<String>), rusqlite::Error> = conn
         .query_row(
-            "SELECT id, status, result_json, completed_at
+            &format!("SELECT id, status, result_json, completed_at, provider_id
              FROM writing_evaluations
              WHERE attempt_id = ?1
-             ORDER BY COALESCE(started_at, updated_at) DESC, rowid DESC, id DESC
-             LIMIT 1",
+             ORDER BY {LATEST_EVALUATION_ORDER}
+             LIMIT 1"),
             params![attempt_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
         );
     match result {
-        Ok((id, status, result_json, completed_at)) => {
+        Ok((id, status, result_json, completed_at, provider_id)) => {
             let status = parse_status(&status).ok_or_else(|| {
                 DbError::Validation(format!("unknown writing evaluation status for {id}"))
             })?;
@@ -1113,6 +1202,7 @@ fn load_latest_evaluation_row(
                 status,
                 result_json,
                 completed_at,
+                provider_id,
             }))
         }
         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
@@ -1209,7 +1299,176 @@ fn sync_attempt_from_latest_evaluation(
     Ok(())
 }
 
-fn load_evaluation_result(
+#[derive(Debug)]
+pub enum LexicalPreparation {
+    Cached(WritingLexicalV1),
+    Pending(PreparedLexicalReplacement),
+}
+
+#[derive(Debug)]
+pub struct PreparedLexicalReplacement {
+    attempt_id: String,
+    evaluation_id: String,
+    expected_result_json: String,
+    pub essay: String,
+    pub prompt: Option<String>,
+    pub chart_facts: Option<String>,
+    pub topic_category: Option<String>,
+    pub task_type: Option<WritingTaskType>,
+    pub feedback: Option<WritingFeedbackV4>,
+}
+
+pub fn prepare_lexical_replacement(
+    conn: &Connection,
+    attempt_id: &str,
+    force: bool,
+) -> DbResult<LexicalPreparation> {
+    if attempt_id.trim().is_empty() {
+        return Err(DbError::Validation("attempt_id required".into()));
+    }
+    let tx = conn.unchecked_transaction()?;
+    let latest = load_latest_evaluation_row(&tx, attempt_id)?
+        .ok_or_else(|| DbError::Validation("writing evaluation not found".into()))?;
+    if !matches!(latest.status, EvaluationStatus::Completed | EvaluationStatus::Degraded) {
+        return Err(DbError::Validation(
+            "lexical analysis requires a completed writing evaluation".into(),
+        ));
+    }
+    let result_json = latest
+        .result_json
+        .ok_or_else(|| DbError::Validation("writing evaluation result not retained".into()))?;
+    let evaluation: WritingEvaluationV4 = serde_json::from_str(&result_json)
+        .map_err(|error| DbError::Message(format!("eval parse: {error}")))?;
+    if evaluation.score.is_none() {
+        return Err(DbError::Validation("writing evaluation score not retained".into()));
+    }
+    if !force {
+        if let Some(lexical) = evaluation.lexical {
+            tx.commit()?;
+            return Ok(LexicalPreparation::Cached(lexical));
+        }
+    }
+
+    // A retained draft only fills absent legacy fields. Read chart facts
+    // from the attempt snapshot even if the original topic still exists.
+    let (essay, prompt, chart_facts, task_type, topic_category) = tx.query_row(
+        "SELECT COALESCE(a.content_text, d.content_text),
+                COALESCE(a.prompt_snapshot, d.prompt_snapshot),
+                a.chart_facts_snapshot,
+                a.task_type,
+                NULLIF(TRIM(pa.category), '')
+         FROM attempts a
+         LEFT JOIN writing_drafts d ON d.attempt_id = a.id
+         LEFT JOIN writing_topics wt ON wt.asset_id = a.asset_id
+         LEFT JOIN practice_assets pa ON pa.id = wt.asset_id
+         WHERE a.id = ?1 AND a.activity = 'writing'",
+        [attempt_id],
+        |row| {
+            Ok((
+                row.get::<_, Option<String>>(0)?,
+                row.get::<_, Option<String>>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<String>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+            ))
+        },
+    )?;
+    let essay = essay
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| DbError::Validation("writing attempt has no retained essay".into()))?;
+    tx.commit()?;
+
+    Ok(LexicalPreparation::Pending(PreparedLexicalReplacement {
+        attempt_id: attempt_id.into(),
+        evaluation_id: latest.id,
+        expected_result_json: result_json,
+        essay,
+        prompt,
+        chart_facts,
+        topic_category,
+        task_type: evaluation
+            .task_type
+            .or_else(|| crate::attempts::parse_writing_task_type(task_type)),
+        feedback: evaluation.feedback,
+    }))
+}
+
+/// Commit only successful lexical output. False means the snapshot became stale
+/// during analysis. A provider error never calls this function.
+pub fn replace_lexical_for_attempt(
+    conn: &Connection,
+    prepared: &PreparedLexicalReplacement,
+    lexical: &WritingLexicalV1,
+) -> DbResult<bool> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let Some(latest) = load_latest_evaluation_row(&tx, &prepared.attempt_id)? else {
+        return Ok(false);
+    };
+    if latest.id != prepared.evaluation_id
+        || !matches!(latest.status, EvaluationStatus::Completed | EvaluationStatus::Degraded)
+        || latest.result_json.as_deref() != Some(prepared.expected_result_json.as_str())
+    {
+        return Ok(false);
+    }
+
+    // Patching raw JSON preserves future fields and historical producer data.
+    let mut result: serde_json::Map<String, Value> =
+        serde_json::from_str(&prepared.expected_result_json)
+            .map_err(|error| DbError::Message(format!("eval parse: {error}")))?;
+    result.insert(
+        "lexical".into(),
+        serde_json::to_value(lexical).map_err(|error| DbError::Message(error.to_string()))?,
+    );
+    if result.get_mut("degradation").is_some_and(remove_lexical_gap) {
+        result.remove("degradation");
+    }
+    let old_degradation: Option<String> = tx.query_row(
+        "SELECT degradation_json FROM writing_evaluations WHERE id = ?1",
+        [&prepared.evaluation_id],
+        |row| row.get(0),
+    )?;
+    let degradation = old_degradation.and_then(patch_stored_degradation);
+    let updated_json =
+        serde_json::to_string(&result).map_err(|error| DbError::Message(error.to_string()))?;
+    let count = tx.execute(
+        "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2
+         WHERE id = ?3 AND result_json = ?4",
+        params![
+            updated_json,
+            degradation,
+            prepared.evaluation_id,
+            prepared.expected_result_json,
+        ],
+    )?;
+    tx.commit()?;
+    Ok(count == 1)
+}
+
+/// Return true when removing the lexical marker leaves no missing component.
+fn remove_lexical_gap(degradation: &mut Value) -> bool {
+    let Some(missing) = degradation.get_mut("missing").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let before = missing.len();
+    missing.retain(|part| part.as_str() != Some("lexical"));
+    before != 0 && missing.is_empty()
+}
+
+fn patch_stored_degradation(raw: String) -> Option<String> {
+    let Ok(degradation) = serde_json::from_str::<Value>(&raw) else {
+        return Some(raw);
+    };
+    let mut updated = degradation.clone();
+    if remove_lexical_gap(&mut updated) {
+        None
+    } else if updated != degradation {
+        Some(updated.to_string())
+    } else {
+        Some(raw)
+    }
+}
+
+pub(crate) fn load_evaluation_result(
     conn: &Connection,
     evaluation_id: &str,
 ) -> DbResult<Option<WritingEvaluationV4>> {
@@ -1239,6 +1498,7 @@ fn empty_eval(id: String, status: EvaluationStatus, stage: EvaluationStage) -> W
         score: None,
         diagnosis: None,
         feedback: None,
+        lexical: None,
         degradation: None,
         error: None,
     }

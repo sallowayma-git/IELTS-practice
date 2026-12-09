@@ -15,6 +15,8 @@ import {
   writingDetail,
 } from './seed.js'
 import { coachScenarioMessages } from './coach-scenarios.js'
+import { buildWritingReviewFixture } from './writing-review-fixtures.mjs'
+import { mockWritingReviewFields } from './mock-writing-review.mjs'
 import { weeklyReports } from './weekly-reports.js'
 import { mockLocalReadingSuites, mockTimerElapsedMs } from './local-reading-suites.js'
 
@@ -29,6 +31,14 @@ function fail(code, message) {
 /** Mark a handler payload as a bare command result (no CommandResponse envelope). */
 function bare(payload) {
   return { __bareInvoke: true, payload }
+}
+
+function writingChartFacts(value) {
+  if (value == null) return null
+  if (typeof value !== 'string' || Array.from(value).length > 2000) {
+    throw fail('writing.validation', 'chart facts must contain at most 2000 characters')
+  }
+  return value.trim() || null
 }
 
 const clone = (value) => JSON.parse(JSON.stringify(value ?? null))
@@ -327,11 +337,15 @@ function recordReadingSubmission(state, cmd, suiteId = null) {
 
 function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType) {
   const events = state.writing.events[evaluationId] || []
+  const attempt = ownOf(state.writing.attempts, attemptId)
+  const draft = ownOf(state.writing.drafts, attemptId)
+  const contentText = attempt?.contentText ?? draft?.contentText ?? ''
+  const chartFacts = attempt ? attempt.chartFactsSnapshot : draft?.chartFacts
+  const topic = state.topics.find(row => row.id === (attempt?.assetId ?? draft?.assetId))
   const finish = () => {
     const band = taskType === 'task1' ? 6.0 : 6.5
-    const evaluation = buildWritingEvaluation({ id: evaluationId, band, taskType })
+    const evaluation = buildWritingEvaluation({ id: evaluationId, band, taskType, contentText, chartFacts })
     state.writing.evaluations[attemptId] = { ...evaluation, attemptId }
-    const attempt = ownOf(state.writing.attempts, attemptId)
     const submittedAt = attempt?.submittedAt || new Date().toISOString()
     const item = {
       id: attemptId,
@@ -349,8 +363,12 @@ function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType)
       sessionId: attemptId,
     }
     state.history.items = [item, ...state.history.items.filter((row) => row.id !== attemptId)]
-    const draft = ownOf(state.writing.drafts, attemptId) || {}
-    state.history.details[attemptId] = writingDetail(item, band, { contentText: draft.contentText, promptSnapshot: draft.promptSnapshot })
+    state.history.details[attemptId] = writingDetail(item, band, {
+      contentText,
+      promptSnapshot: attempt?.promptSnapshot ?? draft?.promptSnapshot,
+      chartFacts,
+      chartImage: taskType === 'task1' ? topic?.imagePath : null
+    }, evaluation)
   }
   EVAL_EVENT_TEMPLATE.forEach((step, index) => {
     const delay = 700 * (index + 1)
@@ -839,19 +857,21 @@ export function createHandlers(state, host) {
     },
     writing_topic_get: ({ id }) => clone(state.topics.find((topic) => topic.id === id) || null),
     writing_topic_upsert: ({ cmd }) => {
-      const now = new Date().toISOString()
       const existing = cmd.id ? state.topics.find((topic) => topic.id === cmd.id) : null
+      const prior = Date.parse(existing?.updatedAt)
+      const now = new Date(Number.isFinite(prior) ? Math.max(Date.now(), prior + 1) : Date.now()).toISOString()
       const image = cmd.imagePath || null
+      const chartFacts = writingChartFacts(cmd.chartFacts)
       if (existing) {
         Object.assign(existing, {
           taskType: cmd.taskType, category: cmd.category, difficulty: cmd.difficulty, titleJson: cmd.titleJson,
-          imagePath: image, isOfficial: cmd.isOfficial ?? existing.isOfficial, updatedAt: now,
+          imagePath: image, chartFacts, isOfficial: cmd.isOfficial ?? existing.isOfficial, updatedAt: now,
         })
         return clone(existing)
       }
       const created = {
         id: cmd.id || idFrom('topic'), taskType: cmd.taskType, category: cmd.category, difficulty: cmd.difficulty,
-        titleJson: cmd.titleJson, imagePath: image, isOfficial: Boolean(cmd.isOfficial), usageCount: 0, createdAt: now, updatedAt: now,
+        titleJson: cmd.titleJson, imagePath: image, chartFacts, isOfficial: Boolean(cmd.isOfficial), usageCount: 0, createdAt: now, updatedAt: now,
       }
       state.topics.unshift(created)
       return clone(created)
@@ -863,9 +883,12 @@ export function createHandlers(state, host) {
     },
     writing_topic_import: ({ cmd }) => {
       let created = 0
-      for (const topic of cmd?.topics || []) {
+      const topics = (cmd?.topics || []).map((topic) => ({
+        ...topic, chartFacts: writingChartFacts(topic.chartFacts),
+      }))
+      for (const topic of topics) {
         const now = new Date().toISOString()
-        state.topics.unshift({ id: topic.id || idFrom('topic'), taskType: topic.taskType, category: topic.category, difficulty: topic.difficulty, titleJson: topic.titleJson, imagePath: topic.imagePath || null, isOfficial: false, usageCount: 0, createdAt: now, updatedAt: now })
+        state.topics.unshift({ id: topic.id || idFrom('topic'), taskType: topic.taskType, category: topic.category, difficulty: topic.difficulty, titleJson: topic.titleJson, imagePath: topic.imagePath || null, chartFacts: topic.chartFacts, isOfficial: false, usageCount: 0, createdAt: now, updatedAt: now })
         created += 1
       }
       return { created, updated: 0 }
@@ -905,7 +928,15 @@ export function createHandlers(state, host) {
       return state.prompts.length < before
     },
     writing_save_draft: ({ cmd }) => {
-      const draft = { attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null, contentText: cmd.contentText || '', promptSnapshot: cmd.promptSnapshot ?? null, taskType: cmd.taskType ?? null, wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length, updatedAt: new Date().toISOString() }
+      const chartFacts = writingChartFacts(cmd.chartFacts)
+      const draft = {
+        attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null,
+        contentText: cmd.contentText || '', promptSnapshot: cmd.promptSnapshot ?? null,
+        chartFacts: cmd.taskType === 'task1' && !cmd.assetId ? chartFacts : null,
+        taskType: cmd.taskType ?? null,
+        wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length,
+        updatedAt: new Date().toISOString(),
+      }
       state.writing.drafts[cmd.attemptId] = draft
       return clone(draft)
     },
@@ -913,16 +944,32 @@ export function createHandlers(state, host) {
     writing_clone_draft: ({ cmd }) => {
       const source = ownOf(state.writing.drafts, cmd.sourceAttemptId)
       if (!source) throw fail('writing.draft_not_found', 'draft not found')
-      const attemptId = idFrom('writing')
+      const attemptId = idFrom('attempt')
       const copy = { ...source, attemptId, updatedAt: new Date().toISOString() }
       state.writing.drafts[attemptId] = copy
       return clone(copy)
     },
-    writing_submit_attempt: ({ cmd }) => {
+    writing_submit_attempt: ({ cmd, expectedCatalogChart }) => {
       const draft = ownOf(state.writing.drafts, cmd.attemptId) || { contentText: '', promptSnapshot: null, mode: 'freeform' }
-      const submittedAt = new Date().toISOString()
-      state.writing.attempts[cmd.attemptId] = { attemptId: cmd.attemptId, submittedAt, mode: draft.mode, promptSnapshot: draft.promptSnapshot, taskType: draft.taskType }
-      return { id: cmd.attemptId, attemptId: cmd.attemptId, status: 'submitted', submittedAt, contentText: draft.contentText }
+      const existing = ownOf(state.writing.attempts, cmd.attemptId)
+      if (existing) return clone(existing)
+      const topic = state.topics.find((row) => row.id === draft.assetId)
+      if (expectedCatalogChart && (draft.taskType !== 'task1' || draft.mode !== 'bank'
+        || topic?.taskType !== 'task1' || topic.id !== expectedCatalogChart.topicId
+        || topic.updatedAt !== expectedCatalogChart.updatedAt)) {
+        throw fail('writing.topic_changed', '题库题目或图表已更新，请重新选择题目后提交。')
+      }
+      const chartFactsSnapshot = draft.taskType === 'task1'
+        ? (draft.assetId ? topic?.chartFacts : draft.chartFacts) ?? null
+        : null
+      draft.chartFacts = chartFactsSnapshot
+      const attempt = {
+        id: cmd.attemptId, attemptId: cmd.attemptId, status: 'submitted', submittedAt: new Date().toISOString(),
+        mode: draft.mode, promptSnapshot: draft.promptSnapshot, contentText: draft.contentText,
+        taskType: draft.taskType, chartFactsSnapshot, assetId: draft.assetId,
+      }
+      state.writing.attempts[cmd.attemptId] = attempt
+      return clone(attempt)
     },
     writing_start_evaluation: ({ cmd, onEvent }) => {
       const evaluationId = `eval-${cmd.attemptId}-${Date.now().toString(36)}`
@@ -945,6 +992,32 @@ export function createHandlers(state, host) {
       if (live) return clone(live)
       const detail = ownOf(state.history.details, attemptId)
       return detail?.evaluation ? clone({ ...detail.evaluation, attemptId }) : null
+    },
+    writing_generate_lexical: ({ attemptId, force }) => {
+      const detail = ownOf(state.history.details, attemptId)
+      const evaluation = detail?.evaluation
+      if (!evaluation?.score) throw fail('writing.error', '词汇分析需要已完成的写作评测。')
+      if (!force && evaluation.lexical) return clone(evaluation.lexical)
+      const generated = attemptId.startsWith('writing-review-')
+        ? buildWritingReviewFixture(detail.attempt.taskType === 'task1'
+            ? 'writing-review-task1-facts' : 'writing-review-task2').evaluation.lexical
+        : mockWritingReviewFields(detail.attempt.contentText).lexical
+      const lexical = detail.evaluationProvider === 'deterministic'
+        ? {
+            ...generated,
+            source: 'bank_only',
+            synonyms: generated.synonyms.filter(entry => entry.origin === 'bank'),
+            upgrades: [],
+            topics: generated.topics.filter(group => group.key === 'data_description')
+          }
+        : generated
+      evaluation.lexical = lexical
+      const missing = evaluation.degradation?.missing
+      if (Array.isArray(missing) && missing.includes('lexical')) {
+        evaluation.degradation.missing = missing.filter(key => key !== 'lexical')
+        if (!evaluation.degradation.missing.length) delete evaluation.degradation
+      }
+      return clone(lexical)
     },
     list_settings: ({ namespace }) => clone(state.settings.filter((row) => !namespace || row.namespace === namespace)),
     upsert_setting: ({ cmd }) => {
@@ -1187,8 +1260,6 @@ export function createHandlers(state, host) {
     agent_approval_decide: () => true,
     memory_context_preview: () => ({ items: [], tokenBudget: 0 }),
     memory_catalog_list: ({ input = {} }) => ({ userId: 'local', entries: clone(notebook.catalog), truncated: false, includeArchived: Boolean(input.includeArchived) }),
-    memory_generate_candidates: () => [],
-    memory_promote_candidate: ({ input }) => ({ memoryId: input?.memoryId || null, status: 'promoted' }),
     memory_list_explicit_preferences: () => clone(preferences),
     memory_put_explicit_preference: ({ input }) => {
       const row = { userId: 'local', preferenceKey: input.preferenceKey, scope: input.scope || 'global', value: input.value,
@@ -1253,7 +1324,7 @@ export function createHandlers(state, host) {
         const at = new Date().toISOString()
         notebook.catalog.unshift({ id: card.memoryId, canonicalKey: `preference.reading.card_${notebook.catalog.length}`, statement: clean,
           sourceClass: 'user_explicit', namespace: 'preference', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'high',
-          supportCount: 1, contradictionCount: 0, firstSeen: at, pendingVerification: false, evidenceObservationIds: [], lastSeen: at })
+          supportCount: 1, contradictionCount: 0, firstSeen: at, evidenceObservationIds: [], lastSeen: at })
       }
       memoryCards[key] = { ...card, state: 'confirmed' }
       return { memoryId: card.memoryId }
@@ -1291,15 +1362,13 @@ export function createHandlers(state, host) {
     })),
     weekly_report_current: () => clone(reports.current),
     weekly_report_list: ({ limit = 8, offset = 0 } = {}) => clone(reports.list.slice(offset, offset + Math.max(1, Math.min(limit, 52)))),
-    consolidation_archive_stale: () => ({ archived: 0 }),
     learner_model_get_state: () => ({ states: clone(notebook.states) }),
     learner_model_get_review_needs: () => ({ needs: clone(notebook.needs) }),
     learner_model_rebuild: () => ({ status: 'completed' }),
     learner_model_verify: () => ({ status: 'verified' }),
     learning_compare_attempts: ({ query }) => ({ assetId: query?.assetId || null, comparisons: [], gapHours: query?.minimumGapHours ?? 12 }),
     learning_observations_get_by_ids: ({ ids = [] }) => ({
-      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, ledgerInputHash: 'ledger', observationOutputHash: 'obs',
-      generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
+      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
       observations: ids.map((id) => ({
         id, userId: 'local', observationType: 'question_outcome', namespace: 'reading', scopeKind: 'skill', scopeKey: 'reading.tfng',
         polarity: null, valueNum: null, valueText: '第 9 题改答后仍错误：原文没有提到价格变化。', payload: {}, confidence: 0.8, evidenceStrength: 0.7,
@@ -1312,7 +1381,7 @@ export function createHandlers(state, host) {
       events: ids.map((id) => ({
         id: `ev-${id}`, userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9', questionId: 'q9',
         skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-        occurredAt: '2026-10-02', payload: {}, contentHash: `hash-${id}`, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
+        occurredAt: '2026-10-02', payload: {}, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
       })),
     }),
     learning_events_rebuild: () => null,
@@ -1439,6 +1508,7 @@ export function createHandlers(state, host) {
         state.vocabLists.reviews[key] = { listId, itemId: item.id, review: {
           ease: word.easeFactor ?? 2.5, initialized: word.easeFactor != null,
           intervalDays: word.interval ?? 0, repetitions: word.repetitions ?? 0,
+          box: Math.min(5, Math.max(1, word.box ?? 1)),
           intraCycles: word.intraCycles ?? 0, correctCount: word.correctCount ?? 0, lapses: word.lapses ?? 0,
           dueAt: word.nextReview ? new Date(word.nextReview).toISOString() : null,
           lastReviewedAt: word.lastReviewed ? new Date(word.lastReviewed).toISOString() : null
@@ -1512,17 +1582,33 @@ export function createHandlers(state, host) {
         'spelling-errors-master': ['listening-spelling', 'count'],
         'reading-highlights': ['reading']
       }
-      if (!Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
-      const [tag, spellingField] = lists[listId]
+      const preference = state.settings.find(row =>
+        row.namespace === 'frontend-preferences' && row.key === 'vocabulary-custom-lists')
+      const named = listId.startsWith('list:') && Array.isArray(preference?.value)
+        ? preference.value.find(list => list?.id === listId && Array.isArray(list.members))
+        : null
+      if (!named && !Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
+      const [tag, spellingField] = lists[listId] || []
       const ids = new Set()
-      for (const item of vocabulary.values()) {
-        if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
-          item.tags = item.tags.filter(value => value !== tag)
-          ids.add(item.id)
+      if (named) {
+        for (const id of named.members) {
+          if (itemId == null || id === itemId) ids.add(id)
+        }
+        if (ids.size) {
+          named.members = named.members.filter(id => !ids.has(id))
+          preference.updatedAt = new Date().toISOString()
+        }
+      } else {
+        for (const item of vocabulary.values()) {
+          if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
+            item.tags = item.tags.filter(value => value !== tag)
+            ids.add(item.id)
+          }
         }
       }
-      dropListEntries(state.vocabLists.reviews, listId, ids)
-      dropListEntries(state.vocabLists.metadata, listId, ids)
+      dropListEntries(state.vocabLists.reviews, listId, itemId == null ? null : ids)
+      dropListEntries(state.vocabLists.metadata, listId, itemId == null ? null : ids)
+      if (named) return bare(ids.size)
       for (const row of state.settings) {
         if (spellingField && row.namespace === 'vocabulary-spelling' && ids.has(row.key)) delete row.value[spellingField]
         if (row.key === listId && row.namespace === 'vocabulary-list-content' && row.value) {
@@ -1535,7 +1621,7 @@ export function createHandlers(state, host) {
         if (row.key === 'vocabulary-notes' && row.value?.[listId]) {
           for (const id of ids) delete row.value[listId][id]
         }
-        if (!spellingField && row.key === 'reading-vocabulary-occurrences') {
+        if (listId === 'reading-highlights' && row.key === 'reading-vocabulary-occurrences') {
           for (const [key, source] of Object.entries(row.value || {})) {
             if (!key.startsWith('["reading",')) continue
             const occurrences = source.occurrences || []
@@ -1618,8 +1704,8 @@ export function createHandlers(state, host) {
     vocab_list: ({ limit = 100, offset = 0 }) => [...vocabulary.values()]
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
       .slice(offset, offset + limit),
-    vocab_list_reviews: () => clone(Object.values(state.vocabLists.reviews)),
-    vocab_list_metadata: () => clone(Object.values(state.vocabLists.metadata)),
+    vocab_list_reviews: () => bare(clone(Object.values(state.vocabLists.reviews))),
+    vocab_list_metadata: () => bare(clone(Object.values(state.vocabLists.metadata))),
     vocab_review: ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
       const item = vocabulary.get(cmd.itemId)
       if (!item) return null
@@ -1640,7 +1726,7 @@ export function createHandlers(state, host) {
         intervalDays: previous.intervalDays || 1,
         intraCycles: previous.intraCycles || 0,
         correctCount: previous.correctCount || 0,
-        lapses: previous.lapses || 0,
+        lapses: listId === null || stored ? previous.lapses || 0 : 0,
       }
       const now = new Date()
       const initialize = rating => {
@@ -1707,7 +1793,7 @@ export function createHandlers(state, host) {
         if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
       }
       review.lastReviewedAt = now.toISOString()
-      if (requestId) state.vocabLists.receipts[requestId] = { signature, review }
+      if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
       if (key) {
         state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
         return { ...item, review }
@@ -1715,7 +1801,18 @@ export function createHandlers(state, host) {
       item.review = review
       return item
     },
-    vocab_delete: ({ id }) => vocabulary.delete(id)
+    vocab_delete: ({ id }) => {
+      if (!vocabulary.delete(id)) return false
+      for (const store of [state.vocabLists.reviews, state.vocabLists.metadata]) {
+        for (const [key, row] of Object.entries(store)) {
+          if (row.itemId === id) delete store[key]
+        }
+      }
+      for (const [key, receipt] of Object.entries(state.vocabLists.receipts)) {
+        if (receipt.itemId === id) delete state.vocabLists.receipts[key]
+      }
+      return true
+    }
   }
 }
 

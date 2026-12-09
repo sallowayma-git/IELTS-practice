@@ -15,6 +15,7 @@ pub const DREAM_SCHEMA_VERSION: u32 = 1;
 /// Status of a dream run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts-export", derive(TS))]
 pub enum DreamRunStatus {
     Queued,
     Running,

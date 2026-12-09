@@ -9,6 +9,8 @@ use tauri::WebviewWindowBuilder;
 use crate::app::state::test_support::test_db;
 use crate::commands;
 
+include!("../../developer/tests/rust/writing_lexical_ipc.rs");
+
 /// The origin Tauri serves the bundled frontend from; anything else is remote.
 const LOCAL_ORIGIN: &str = if cfg!(windows) {
     "http://tauri.localhost"
@@ -31,6 +33,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
     let app = mock_builder()
         .manage(crate::app::state::test_support::test_paths(db.path.parent().unwrap()))
         .manage(db)
+        .manage(commands::writing::WritingLexicalWork::default())
         .invoke_handler(tauri::generate_handler![
             commands::modes::timer_elapsed_seconds,
             #[cfg(feature = "developer-tools")]
@@ -39,8 +42,10 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
+            commands::vocabulary_books::vocab_list_reviews,
             commands::vocabulary_books::vocab_restore_progress,
             commands::vocabulary_books::vocab_merge_wordlist,
+            commands::writing::writing_generate_lexical,
         ])
         .build(tauri::generate_context!())
         .expect("mock app builds with the real context");
@@ -71,6 +76,19 @@ fn product_window_cannot_reach_local_commands() {
     let error = invoke_at("soul_get", InvokeBody::default(),
         "main", "https://www.idictation.cn/main/book").unwrap_err();
     assert!(error.contains("not allowed"), "{error}");
+}
+
+#[test]
+fn scoped_vocabulary_reviews_are_local_only() {
+    for label in ["main", "idictation-product"] {
+        let error = invoke_at(
+            "vocab_list_reviews",
+            InvokeBody::default(),
+            label,
+            "https://www.idictation.cn/main/book",
+        ).unwrap_err();
+        assert!(error.contains("not allowed"), "{error}");
+    }
 }
 
 #[test]
@@ -105,9 +123,22 @@ fn vocabulary_progress_is_restored_through_the_local_ipc() {
         assert_eq!(items[0].term, "embassy");
         let id = &items[0].id;
         let notes = ielts_db::get_setting(&conn, "frontend-preferences", "vocabulary-notes").unwrap().unwrap().value;
-        let state = ielts_db::vocab::list_review::load(&conn, "custom", id).unwrap().unwrap();
+        let response = invoke_with_db(
+            "vocab_list_reviews",
+            InvokeBody::default(),
+            "main",
+            LOCAL_ORIGIN,
+            test_db(directory.path()),
+        ).expect("local scoped review list passes the ACL");
+        let reviews = response.as_array().unwrap();
+        assert_eq!(reviews.len(), 1);
+        let row = &reviews[0];
+        assert_eq!(row["listId"], "custom");
+        assert_eq!(row["itemId"], json!(id));
+        let state = &row["review"];
         let content = ielts_db::get_setting(&conn, "vocabulary-list-content", "custom").unwrap().unwrap().value;
-        assert_eq!(state.correct_count, 5);
+        assert_eq!(state["correctCount"], 5);
+        assert_eq!(state["box"], 4);
         assert_eq!(content[id]["definition"], "Custom fixture definition");
         assert_eq!(notes["custom"][id], "Custom fixture note");
     }

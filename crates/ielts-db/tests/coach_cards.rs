@@ -63,10 +63,8 @@ fn card(conn: &Connection, notes: Value) -> Option<CoachMemoryCard> {
 
 fn add_memory(conn: &Connection, id: &str, content: &str, status: &str) {
     conn.execute(
-        "INSERT INTO memory_items (id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-           source_class,confidence,importance,sensitivity,created_by,content_hash,created_at,updated_at)
-         VALUES (?1,'preference','activity:reading','semantic',?1,?1,?2,?3,'user_explicit',0.8,0.8,'normal','test',?1,
-           '2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
+        "INSERT INTO memory_items (id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,created_by,content_hash,created_at,updated_at)
+         VALUES (?1,'preference','activity:reading',?1,?1,?2,?3,'user_explicit',0.8,'test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
         params![id, content, status],
     )
     .unwrap();
@@ -158,7 +156,7 @@ fn the_first_qualifying_note_wins_and_note_index_points_at_it() {
 fn a_statement_that_is_already_an_active_memory_earns_no_card_but_other_statuses_do() {
     let (_dir, conn, _) = fixture();
     add_memory(&conn, "mem-archived", "先讲结论再讲证据", "archived");
-    add_memory(&conn, "mem-candidate", "喜欢例子", "candidate");
+    add_memory(&conn, "mem-superseded", "喜欢例子", "superseded");
     assert!(card(&conn, json!([preference("先讲结论，再讲证据。", true)])).is_some());
     assert!(card(&conn, json!([preference("喜欢例子", true)])).is_some());
     add_memory(&conn, "mem-active", "Prefers SHORT examples", "active");

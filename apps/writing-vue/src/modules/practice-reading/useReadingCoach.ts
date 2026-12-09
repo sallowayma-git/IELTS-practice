@@ -1288,6 +1288,27 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       return
     }
     const action = String(actionId || 'explain_selection').trim()
+    if (action === 'sentence_analysis' && explicitSelection) {
+      const { sentenceText, paragraphText, analysis, ...selectionContext } = explicitSelection
+      selectedContext.value = selectionContext
+      const query = [
+        '你是雅思阅读金牌讲师。学生在复盘时选中了下面这个长难句。如果给出了本地结构树 JSON，以它为准，不要另起一套分析；没有给出时，先自行做结构分析。',
+        '用 Markdown 按以下顺序输出：',
+        '1. 结构标注：写出原句，用 [ ] 标主干、( ) 标从句；然后分别列出：复合结构、情态链、动词短语。',
+        '2. 简化版本：主干句，加一句中文直译。',
+        '3. 逐层拆解：从外到内说明每个从句和非谓语修饰谁、起什么作用。',
+        '4. 理解陷阱 Δ：2–4 条，指出最容易误读的位置（指代、省略、倒装、否定范围、修饰对象歧义）以及正确的理解。',
+        '5. 难词深析：最多 5 个对理解有障碍的学术词，每个给出：音标和重音、近义词辨析（结合雅思同义替换考点）、常见搭配。不要编造真题出处。',
+        '6. 写作迁移：给 1 个可以迁移到雅思写作的句型模板。',
+        '不要输出 Mermaid 图，客户端已经渲染了结构树。',
+        '',
+        `原句：${sentenceText}`,
+        `所在段落：${paragraphText}`,
+        ...(analysis ? [`本地结构树 JSON（偏移为 UTF-16）：${JSON.stringify(analysis)}`] : [])
+      ].join('\n')
+      await sendCoachQuery(query, { surface, action, promptKind: 'preset', selectionContext })
+      return
+    }
     const queryMap: Record<string, string> = {
       explain_selection: '请像老师一样给我讲这句话：先拆出句子主干和从句结构，再解释关键词和难词的中文意思，然后给出自然的中文翻译；如果它和某道题的题干或选项构成同义替换，请指出对应关系。',
       locate_evidence: '根据我选中的内容定位相关证据',

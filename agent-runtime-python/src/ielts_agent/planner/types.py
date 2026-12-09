@@ -338,6 +338,13 @@ class SkillStateView(_HostViewModel):
     evidence_count: int = Field(default=0, ge=0, alias="evidenceCount")
 
 
+class PlannerDimension(_StrictModel):
+    """Evidence-backed behaviour measured by the Rust host."""
+    key: str = Field(min_length=1)
+    statement: str
+    salience: float = Field(ge=0.0, le=1.0)
+
+
 class PlannerInput(_StrictModel):
     """M12-04 planner input snapshot (frozen, deterministic).
 
@@ -361,6 +368,9 @@ class PlannerInput(_StrictModel):
     # ``learning.learner_skill_state`` if the host advertises it.
     skill_review_needs: list[SkillReviewNeed] = Field(
         default_factory=list, alias="skillReviewNeeds", max_length=64
+    )
+    learner_dimensions: list[PlannerDimension] = Field(
+        default_factory=list, alias="learnerDimensions", max_length=6
     )
     # Learner uncertainty per skill (0..1). Higher = more uncertain = higher
     # priority when target_date is near. May be empty; the planner falls back

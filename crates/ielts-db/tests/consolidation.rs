@@ -30,8 +30,7 @@ fn support_graph(conn: &rusqlite::Connection) {
         ("mem-a", "mem-a", "supports_consolidation"),
         ("mem-b", "mem-a", "supports_consolidation"),
         ("mem-a", "mem-other", "supports_consolidation"),
-        ("mem-other", "mem-beyond-other", "supports_consolidation"),
-        ("mem-a", "mem-unrelated", "contradicts")] {
+        ("mem-other", "mem-beyond-other", "supports_consolidation")] {
         conn.execute("INSERT INTO memory_relations
             (id,source_memory_id,target_memory_id,relation_kind,created_at)
             VALUES (?1,?2,?3,?4,?5)",
@@ -63,7 +62,7 @@ fn memory_state(conn: &rusqlite::Connection, id: &str) -> (String, i64, String) 
 #[test]
 fn notebook_correction_saves_user_preference_and_archives_original_atomically() {
     let (_dir, conn) = open_db();
-    insert_memory(&conn, "mem-original", "observed", "activity:reading", "asset", "active");
+    insert_memory(&conn, "mem-original", "consolidated", "activity:reading", "asset", "active");
     let correct = |version, user, text| {
         ielts_db::consolidation::correct_memory(&conn, "mem-original", version, user, text, NOW)
     };
@@ -100,7 +99,7 @@ fn lifecycle_invalidates_transitive_supports_once_without_crossing_owners() {
             assert_eq!(memory_state(&conn, id).1, 1);
         }
         let relation_count: i64 = conn.query_row("SELECT COUNT(*) FROM memory_relations", [], |r| r.get(0)).unwrap();
-        assert_eq!(relation_count, 7, "lineage survives {action}");
+        assert_eq!(relation_count, 6, "lineage survives {action}");
         let archived_audits: i64 = conn.query_row("SELECT COUNT(*) FROM memory_mutations
             WHERE operation='archive' AND memory_id IN ('mem-b','mem-c')", [], |r| r.get(0)).unwrap();
         assert_eq!(archived_audits, 2);
@@ -155,24 +154,6 @@ fn outdated_and_not_about_me_stop_source_and_dependents() {
     }
 }
 
-#[test]
-fn stale_sweep_counts_and_audits_transitive_archives() {
-    let (_dir, conn) = open_db();
-    support_graph(&conn);
-    conn.execute("UPDATE memory_items SET namespace='behavior',status='active',
-        updated_at='2020-01-01T00:00:00Z',created_at='2020-01-01T00:00:00Z'
-        WHERE id='mem-a'", []).unwrap();
-    let report = ielts_db::archive_stale(&conn, NOW).unwrap();
-    assert_eq!(report.archived_count, 3);
-    for id in ["mem-a", "mem-b", "mem-c"] {
-        assert_eq!(memory_state(&conn,id).0, "archived");
-    }
-    let audits: i64 = conn.query_row("SELECT COUNT(*) FROM memory_mutations WHERE operation='archive'", [], |r| r.get(0)).unwrap();
-    assert_eq!(audits, 3);
-    assert_eq!(ielts_db::archive_stale(&conn,NOW).unwrap().archived_count, 0);
-}
-
-
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("consol.db"))).unwrap();
@@ -189,13 +170,7 @@ fn insert_memory(
     status: &str,
 ) {
     conn.execute(
-        "INSERT INTO memory_items (
-            id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-            content, status, source_class, confidence, importance, source_trust,
-            sensitivity, improvement_state, version, created_by, content_hash,
-            created_at, updated_at, subject_key
-         ) VALUES (?1,'local','strategy',?2,'procedural',?3,?4,?5,?6,?7,0.7,0.5,0.7,
-                   'normal','baseline',1,'test',?8,?9,?9,?10)",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,version,created_by,content_hash,created_at,updated_at,subject_key) VALUES (?1,'local','strategy',?2,?3,?4,?5,?6,?7,0.7,'baseline',1,'test',?8,?9,?9,?10)",
         params![
             id,
             scope,
@@ -232,8 +207,8 @@ fn attach_practice(conn: &rusqlite::Connection, id: &str, asset: &str, activity:
         VALUES (?1,'q1','\"answer\"',0)", [&attempt]).unwrap();
     conn.execute("INSERT INTO learning_events
         (id,user_id,event_type,source_kind,idempotency_key,activity,asset_id,attempt_id,
-         question_id,skill_key,occurred_at,payload_json,content_hash,created_at,updated_at)
-        VALUES (?1,?2,'reading_question_outcome','test',?1,?3,?4,?5,'q1',?6,?7,'{}',?1,?7,?7)",
+         question_id,skill_key,occurred_at,payload_json,created_at,updated_at)
+        VALUES (?1,?2,'reading_question_outcome','test',?1,?3,?4,?5,'q1',?6,?7,'{}',?7,?7)",
         params![event,USER,activity,asset,attempt,skill,NOW]).unwrap();
     conn.execute("INSERT INTO learner_observations
         (id,user_id,observation_type,namespace,scope_kind,scope_key,payload_json,observed_at,
@@ -250,60 +225,10 @@ fn attach_practice(conn: &rusqlite::Connection, id: &str, asset: &str, activity:
 }
 
 
-/// Insert an active row in an arbitrary namespace with an explicit write time
-/// and `last_observed_at` left NULL. This is the exact shape
-/// `apply_consolidation` writes, and the shape the stale sweep must age from
-/// `created_at`/`updated_at` rather than treat as infinitely stale.
-fn insert_memory_aged(
-    conn: &rusqlite::Connection,
-    id: &str,
-    namespace: &str,
-    written_at: &str,
-) {
-    conn.execute(
-        "INSERT INTO memory_items (
-            id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-            content, status, source_class, confidence, importance, source_trust,
-            sensitivity, improvement_state, version, created_by, content_hash,
-            created_at, updated_at
-         ) VALUES (?1,'local',?2,'consolidated','procedural',?3,?4,?5,'active',
-                   'consolidated',0.7,0.5,0.7,'normal','baseline',1,'test',?6,?7,?7)",
-        params![
-            id,
-            namespace,
-            format!("key-{id}"),
-            format!("label-{id}"),
-            format!("content-{id}"),
-            format!("hash-{id}"),
-            written_at,
-        ],
-    )
-    .unwrap();
-}
-
-fn set_last_observed(conn: &rusqlite::Connection, id: &str, observed_at: &str) {
-    conn.execute(
-        "UPDATE memory_items SET last_observed_at=?2 WHERE id=?1",
-        params![id, observed_at],
-    )
-    .unwrap();
-}
-
-fn status_of(conn: &rusqlite::Connection, id: &str) -> String {
-    conn.query_row(
-        "SELECT status FROM memory_items WHERE id=?1",
-        params![id],
-        |row| row.get(0),
-    )
-    .unwrap()
-}
-
-
-
 #[test]
 fn user_refute_inaccurate_does_not_delete_learning_facts() {
     let (_dir, conn) = open_db();
-    insert_memory(&conn,"mem-a","observed","reading","asset-1","active");
+    insert_memory(&conn,"mem-a","consolidated","reading","asset-1","active");
     let record = record_memory_feedback(
         &conn,
         "mem-a",
@@ -332,160 +257,6 @@ fn user_refute_inaccurate_does_not_delete_learning_facts() {
         )
         .unwrap();
     assert_eq!(feedback_count, 1);
-}
-
-#[test]
-fn archive_stale_matches_namespace_not_memory_type() {
-    let (_dir, conn) = open_db();
-    // namespace='strategy' (medium => 60 days), memory_type='procedural'.
-    insert_memory(&conn, "mem-old", "observed", "reading", "asset-1", "active");
-    set_last_observed(&conn, "mem-old", "2026-01-01T00:00:00+00:00");
-
-    let report = ielts_db::archive_stale(&conn, NOW).unwrap();
-
-    assert_eq!(
-        report.archived_count, 1,
-        "stale strategy-namespace memory must archive; binding the kind to \
-         memory_type matched zero rows"
-    );
-    assert_eq!(status_of(&conn, "mem-old"), "archived");
-    // preference/goal are never auto-archived (never_auto / validity_driven).
-    assert!(report.skipped_kinds.contains(&"preference".to_string()));
-    assert!(report.skipped_kinds.contains(&"goal".to_string()));
-    // The report must actually carry the per-kind policy it resolved.
-    assert!(
-        report
-            .policy_by_kind
-            .iter()
-            .any(|(kind, policy)| kind == "strategy" && policy == "medium"),
-        "policy_by_kind was hardcoded empty: {:?}",
-        report.policy_by_kind
-    );
-}
-
-#[test]
-fn archive_stale_keeps_recent_and_non_active_memories() {
-    let (_dir, conn) = open_db();
-    insert_memory(&conn, "mem-fresh", "observed", "reading", "asset-1", "active");
-    set_last_observed(&conn, "mem-fresh", NOW);
-    insert_memory(
-        &conn,
-        "mem-superseded",
-        "observed",
-        "reading",
-        "asset-2",
-        "superseded",
-    );
-    set_last_observed(&conn, "mem-superseded", "2026-01-01T00:00:00+00:00");
-
-    let report = ielts_db::archive_stale(&conn, NOW).unwrap();
-
-    assert_eq!(report.archived_count, 0);
-    assert_eq!(status_of(&conn, "mem-fresh"), "active");
-    assert_eq!(
-        status_of(&conn, "mem-superseded"),
-        "superseded",
-        "the sweep only touches active rows"
-    );
-}
-
-
-
-#[test]
-fn archive_stale_ages_a_never_observed_row_from_its_write_time() {
-    let (_dir, conn) = open_db();
-    // strategy => medium => 60 days. NOW is 2026-08-16.
-    insert_memory_aged(&conn, "mem-recent", "strategy", "2026-08-01T00:00:00+00:00");
-    insert_memory_aged(&conn, "mem-ancient", "strategy", "2026-01-01T00:00:00+00:00");
-
-    let report = ielts_db::archive_stale(&conn, NOW).unwrap();
-
-    assert_eq!(report.archived_count, 1);
-    assert_eq!(
-        status_of(&conn, "mem-recent"),
-        "active",
-        "written 15 days ago, inside the 60-day window"
-    );
-    assert_eq!(
-        status_of(&conn, "mem-ancient"),
-        "archived",
-        "written 227 days ago, outside the 60-day window"
-    );
-}
-
-
-#[test]
-fn archive_stale_applies_the_per_namespace_policy_window() {
-    let (_dir, conn) = open_db();
-    // 40 days before NOW: past behavior's 21d, inside knowledge's 120d.
-    let forty_days_ago = "2026-07-07T00:00:00+00:00";
-    insert_memory_aged(&conn, "mem-behavior", "behavior", forty_days_ago);
-    insert_memory_aged(&conn, "mem-knowledge", "knowledge", forty_days_ago);
-    // preference is never_auto — no window at all, regardless of age.
-    insert_memory_aged(&conn, "mem-pref", "preference", "2020-01-01T00:00:00+00:00");
-
-    let report = ielts_db::archive_stale(&conn, NOW).unwrap();
-
-    assert_eq!(status_of(&conn, "mem-behavior"), "archived", "fast = 21 days");
-    assert_eq!(status_of(&conn, "mem-knowledge"), "active", "slow = 120 days");
-    assert_eq!(
-        status_of(&conn, "mem-pref"),
-        "active",
-        "never_auto kinds are never swept, at any age"
-    );
-    assert_eq!(report.archived_count, 1);
-    assert!(report.skipped_kinds.contains(&"preference".to_string()));
-}
-
-/// W3-5: the worker runs the sweep at most once per local day. The day guard is
-/// a setting in the same transaction as the archive, so the second call of the
-/// day is a no-op rather than a second sweep.
-#[test]
-fn the_daily_stale_archive_sweeps_once_per_day_and_only_archives() {
-    let (_dir, conn) = open_db();
-    insert_memory_aged(&conn, "mem-strategy", "strategy", "2026-01-01T00:00:00+00:00");
-    insert_memory_aged(&conn, "mem-behavior", "behavior", "2026-01-01T00:00:00+00:00");
-    insert_memory_aged(&conn, "mem-pref", "preference", "2020-01-01T00:00:00+00:00");
-
-    let first = ielts_db::archive_stale_once_per_day(&conn, NOW, "2026-08-16")
-        .unwrap()
-        .expect("the first call of a day sweeps");
-    assert_eq!(first.archived_count, 2);
-    for id in ["mem-strategy", "mem-behavior"] {
-        assert_eq!(status_of(&conn, id), "archived", "{id}");
-        let rows: i64 = conn
-            .query_row("SELECT COUNT(*) FROM memory_items WHERE id=?1", [id], |row| row.get(0))
-            .unwrap();
-        assert_eq!(rows, 1, "{id} is archived, never deleted");
-    }
-    assert_eq!(
-        status_of(&conn, "mem-pref"),
-        "active",
-        "never_auto kinds are never swept, at any age"
-    );
-
-    let archived_rows = |conn: &rusqlite::Connection| -> i64 {
-        conn.query_row("SELECT COUNT(*) FROM memory_items WHERE status='archived'", [], |row| row.get(0))
-            .unwrap()
-    };
-    let after_first = archived_rows(&conn);
-    assert!(ielts_db::archive_stale_once_per_day(&conn, NOW, "2026-08-16")
-        .unwrap()
-        .is_none(), "the same day key must not sweep again");
-    assert_eq!(archived_rows(&conn), after_first, "the second call archived nothing");
-
-    // A new day sweeps again: a row that went stale in between is picked up.
-    insert_memory_aged(&conn, "mem-later", "behavior", "2026-07-01T00:00:00+00:00");
-    let next = ielts_db::archive_stale_once_per_day(&conn, NOW, "2026-08-17")
-        .unwrap()
-        .expect("a new day key sweeps");
-    assert_eq!(next.archived_count, 1);
-    assert_eq!(status_of(&conn, "mem-later"), "archived");
-    assert_eq!(
-        ielts_db::get_setting(&conn, "memory", "last_stale_archive_day").unwrap().unwrap().value,
-        json!("2026-08-17"),
-        "the guard records the day that just ran"
-    );
 }
 
 /// "不准确" is a promise the weekly pass must keep: the validation snapshot
@@ -522,17 +293,53 @@ fn the_validation_snapshot_remembers_what_the_learner_marked_inaccurate() {
 // never constructed.
 // ---------------------------------------------------------------------------
 
+fn archive(conn: &rusqlite::Connection, id: &str) {
+    let version = memory_state(conn, id).1 as u64;
+    ielts_db::archive_memory(conn, &ielts_domain::MemoryArchiveCommand {
+        memory_id: id.into(), expected_version: version, actor_type: "user".into(),
+        actor_id: Some(USER.into()), reason: "user archive".into(),
+    }).unwrap();
+}
+
+fn support(conn: &rusqlite::Connection, source: &str, target: &str) {
+    conn.execute("INSERT INTO memory_relations
+        (id,source_memory_id,target_memory_id,relation_kind,created_at)
+        VALUES (?1,?2,?3,'supports_consolidation',?4)",
+        params![format!("mrel-{source}-{target}"), source, target, NOW]).unwrap();
+}
+
+/// A pattern lives while any support is active; it goes only with its last one,
+/// and what it supports alone goes with it.
 #[test]
-fn stale_sweep_preserves_user_policy_foreign_and_recalled_memories() {
+fn a_pattern_is_archived_only_when_every_support_is_gone() {
     let (_dir, conn) = open_db();
-    for (id, source) in [("mem-owned", "user_explicit"), ("mem-policy", "system_policy"), ("mem-foreign", "inferred"), ("mem-recalled", "inferred")] {
-        insert_memory(&conn, id, source, "activity:reading", "asset", "active");
+    for id in ["mem-sup-1", "mem-sup-2", "mem-sup-3", "mem-pattern", "mem-child", "mem-shared-child"] {
+        insert_memory(&conn, id, "consolidated", "activity:reading", "asset", "active");
     }
-    conn.execute("UPDATE memory_items SET created_at='2025-01-01T00:00:00Z',updated_at='2025-01-01T00:00:00Z' WHERE id IN ('mem-owned','mem-policy','mem-foreign','mem-recalled')", []).unwrap();
-    conn.execute("UPDATE memory_items SET user_id='other' WHERE id='mem-foreign'", []).unwrap();
-    conn.execute("UPDATE memory_items SET last_recalled_at=?1 WHERE id='mem-recalled'", [NOW]).unwrap();
-    ielts_db::archive_stale(&conn, NOW).unwrap();
-    for id in ["mem-owned", "mem-policy", "mem-foreign", "mem-recalled"] {
-        assert_eq!(memory_state(&conn, id).0, "active", "{id}");
+    for (source, target) in [("mem-sup-1", "mem-pattern"), ("mem-sup-2", "mem-pattern"), ("mem-pattern", "mem-child"),
+        ("mem-pattern", "mem-shared-child"), ("mem-sup-3", "mem-shared-child")] {
+        support(&conn, source, target);
     }
+    archive(&conn, "mem-sup-1");
+    assert_eq!(memory_state(&conn, "mem-pattern").0, "active", "one support is still active");
+    assert_eq!(memory_state(&conn, "mem-child").0, "active");
+    archive(&conn, "mem-sup-2");
+    assert_eq!(memory_state(&conn, "mem-pattern").0, "archived", "its last support is gone");
+    assert_eq!(memory_state(&conn, "mem-child").0, "archived", "child had no other support");
+    assert_eq!(memory_state(&conn, "mem-shared-child").0, "active", "sup-3 still holds it");
+    assert_eq!(memory_state(&conn, "mem-sup-3").0, "active");
+}
+
+#[test]
+fn a_refuted_support_leaves_a_pattern_with_other_supports_alone() {
+    let (_dir, conn) = open_db();
+    for id in ["mem-sup-1", "mem-sup-2", "mem-pattern"] {
+        insert_memory(&conn, id, "consolidated", "activity:reading", "asset", "active");
+    }
+    support(&conn, "mem-sup-1", "mem-pattern");
+    support(&conn, "mem-sup-2", "mem-pattern");
+    record_memory_feedback(&conn, "mem-sup-1", MemoryFeedbackKind::Inaccurate, USER, &json!({}), NOW).unwrap();
+    assert_eq!(memory_state(&conn, "mem-pattern").0, "active");
+    record_memory_feedback(&conn, "mem-sup-2", MemoryFeedbackKind::Outdated, USER, &json!({}), NOW).unwrap();
+    assert_eq!(memory_state(&conn, "mem-pattern").0, "archived");
 }

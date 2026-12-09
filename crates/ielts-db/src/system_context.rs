@@ -15,9 +15,8 @@
 //!   model-written `soul.companionNotes` is labelled as an observation, never as
 //!   something the learner said.
 //! - **Explicit preferences** are everything that is not Soul.
-//! - **Memories** are active, normal-sensitivity, unexpired reading memories.
-//!   `predicted` hypotheses never reach a prompt (they are unverified), and the
-//!   teaching-relevant namespaces (`preference`, `goal`, `strategy`) are
+//! - **Memories** are active, unexpired reading memories.
+//!   The teaching-relevant namespaces (`preference`, `goal`, `strategy`) are
 //!   offered before facts about content, because a coach acts on how the learner
 //!   wants to be taught first.
 //! - **Weak skills** come from the learner model with the same evidence gate as
@@ -43,10 +42,11 @@ use serde_json::{Map, Value};
 use ielts_domain::{estimate_tokens, is_safe_for_prompt, Activity, MemoryScope, USER_NOTE_PREFERENCE_PREFIX};
 
 use crate::coach::{
-    LearnerProfileSnapshot, ProfileStatement, WeakSkill, PROFILE_MAX_MEMORIES,
+    LearnerProfileSnapshot, ProfileStatement, WeakSkill, PROFILE_MAX_DIMENSIONS, PROFILE_MAX_MEMORIES,
     PROFILE_MAX_PREFERENCES, PROFILE_MAX_WEAK_SKILLS, PROFILE_TOKEN_BUDGET,
     WEAK_SKILL_MASTERY_CEILING, WEAK_SKILL_MIN_DISTINCT_ASSETS,
 };
+use crate::learner_dimensions::salient_dimensions_for_activity;
 use crate::recent_signals::recent_signals_for_activity;
 use crate::soul::soul_profile;
 use crate::sqlite::DbResult;
@@ -65,7 +65,10 @@ the learner said). Other entries tailor emphasis and examples; preference and st
 show how this learner likes to be explained to: pick the strategy accordingly unless that \
 conflicts with the evidence rules. Entries with `signal:` ids are unconfirmed observations of what \
 the learner told the coach in recent days: weaker than preference and soul entries, use \
-them only to adjust emphasis, never as confirmed facts, and never repeat them to the learner:";
+them only to adjust emphasis, never as confirmed facts, and never repeat them to the learner. \
+Entries with `dim:` ids are behaviour facts measured by the app from the learner's recent \
+practice (not the learner's words): use them to adjust pacing and emphasis, and never recite \
+the numbers to the learner:";
 
 /// The profile message of a thread, or `None` when the profile is empty.
 pub fn coach_profile_message(profile: &LearnerProfileSnapshot) -> Option<String> {
@@ -139,8 +142,9 @@ fn build_coach_system_context_for_activity_at(conn: &Connection, user_id: &str, 
     let weak_skills = weak_skill_rows(conn, user_id, scope.trim_start_matches("activity:"))?;
     let recent_signals = recent_signals_for_activity(conn, now, scope.trim_start_matches("activity:"))?;
     let recent_signals = keep_new(recent_signals, |entry| entry.statement.as_str(), &seen);
-    let teaching_notes = keep_new(crate::coach::teaching_note_lines(conn)?, |note| note.as_str(), &seen);
-    let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, teaching_notes };
+    let measured = salient_dimensions_for_activity(conn, activity, now, PROFILE_MAX_DIMENSIONS)?;
+    let dimensions = keep_new(measured, |entry| entry.statement.as_str(), &seen);
+    let profile = LearnerProfileSnapshot { preferences, memories, weak_skills, recent_signals, dimensions };
     Ok(fit(profile, PROFILE_TOKEN_BUDGET))
 }
 
@@ -150,14 +154,15 @@ fn tokens(profile: &LearnerProfileSnapshot) -> u32 {
 
 /// Deterministic shrink to the budget, by authority: what the system guessed
 /// goes before what the learner said. Recent signals first (the least certain
-/// entries), then teaching notes, inferred memories, weak skills, and the
-/// learner's own preferences last, with their Soul settings at the very head.
+/// entries), then inferred memories, host-measured dimensions
+/// (facts, but not the learner's words), weak skills, and the learner's own
+/// preferences last, with their Soul settings at the very head.
 /// Within each list, the lowest-priority tail goes first.
 fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapshot {
     while tokens(&profile) > budget {
         if profile.recent_signals.pop().is_none()
-            && profile.teaching_notes.pop().is_none()
             && profile.memories.pop().is_none()
+            && profile.dimensions.pop().is_none()
             && profile.weak_skills.pop().is_none()
             && profile.preferences.pop().is_none()
         {
@@ -263,21 +268,20 @@ fn remember(seen: &mut HashSet<String>, kept: &[ProfileStatement]) {
     seen.extend(kept.iter().map(|entry| identity(&entry.statement)));
 }
 
-/// Active, unexpired, normal-sensitivity reading memories. `explicit` selects
-/// the learner-stated ones (preferences) or the learned ones. `predicted`
-/// hypotheses are never offered: a prompt cannot present them as observed.
+/// Active, unexpired reading memories. `explicit` selects
+/// the learner-stated ones (preferences) or the learned ones.
 fn memory_rows(conn: &Connection, user_id: &str, scope: &str, explicit: bool, now: DateTime<Utc>) -> DbResult<Vec<ProfileStatement>> {
     let now = now.to_rfc3339();
     let mut query = conn.prepare(
         "SELECT id,content FROM memory_items
-         WHERE user_id=?1 AND scope=?2 AND status='active' AND sensitivity='normal'
-           AND source_class != 'predicted' AND (subject_key IS NULL OR scope = 'global')
+         WHERE user_id=?1 AND scope=?2 AND status='active'
+           AND (subject_key IS NULL OR scope = 'global')
            AND (source_class='user_explicit')=?3
            AND (valid_to IS NULL OR valid_to>?4)
          ORDER BY CASE namespace
                     WHEN 'preference' THEN 0 WHEN 'goal' THEN 0 WHEN 'strategy' THEN 1
                     WHEN 'metacognition' THEN 2 WHEN 'behavior' THEN 2 ELSE 3 END,
-                  importance DESC, confidence DESC,
+                  confidence DESC,
                   julianday(COALESCE(last_observed_at,updated_at)) DESC, id",
     )?;
     let rows = query.query_map(params![user_id, scope, explicit, now], |row| {
@@ -337,18 +341,22 @@ mod tests {
     }
 
     /// Every list has entries; each lower budget must take away the next list in
-    /// order: signals, then memories, then weak skills, then preferences.
+    /// order: signals, then memories, then dimensions, then weak skills, then
+    /// preferences.
     #[test]
-    fn the_budget_takes_signals_first_then_memories_weak_skills_and_preferences() {
+    fn the_budget_takes_signals_first_then_memories_dimensions_weak_skills_and_preferences() {
         let full = LearnerProfileSnapshot {
             preferences: vec![entry("preference:global:a")],
             memories: vec![entry("mem-1")],
             weak_skills: vec![skill()],
             recent_signals: vec![entry("signal:m:0"), entry("signal:m:1")],
+            dimensions: vec![entry("dim:reading.pace")],
             ..Default::default()
         };
-        let lists = |p: &LearnerProfileSnapshot| (p.recent_signals.len(), p.memories.len(), p.weak_skills.len(), p.preferences.len());
-        assert_eq!(lists(&fit(full.clone(), u32::MAX)), (2, 1, 1, 1));
+        let lists = |p: &LearnerProfileSnapshot| {
+            (p.recent_signals.len(), p.memories.len(), p.dimensions.len(), p.weak_skills.len(), p.preferences.len())
+        };
+        assert_eq!(lists(&fit(full.clone(), u32::MAX)), (2, 1, 1, 1, 1));
 
         let mut shrinking = full;
         let mut seen = vec![lists(&shrinking)];
@@ -361,13 +369,21 @@ mod tests {
         // One entry at a time, from the least certain list to the most certain.
         assert_eq!(
             seen,
-            vec![(2, 1, 1, 1), (1, 1, 1, 1), (0, 1, 1, 1), (0, 0, 1, 1), (0, 0, 0, 1), (0, 0, 0, 0)]
+            vec![
+                (2, 1, 1, 1, 1),
+                (1, 1, 1, 1, 1),
+                (0, 1, 1, 1, 1),
+                (0, 0, 1, 1, 1),
+                (0, 0, 0, 1, 1),
+                (0, 0, 0, 0, 1),
+                (0, 0, 0, 0, 0)
+            ]
         );
     }
 
     #[test]
     fn the_label_still_describes_every_entry_family() {
-        for family in ["`soul:`", "`signal:`", "preference and strategy entries"] {
+        for family in ["`soul:`", "`signal:`", "`dim:`", "preference and strategy entries"] {
             assert!(COACH_PROFILE_LABEL.contains(family), "{family}");
         }
     }

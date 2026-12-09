@@ -31,11 +31,11 @@ use ielts_application::{
 use ielts_domain::{
     Activity, CoachFeedbackKind, CoachStrategyId,
     ExplicitPreference, ExplicitPreferenceUpsert, LearnerStateQuery, LearnerStateSnapshot,
-    LearningEventEvidenceBatch, MemoryCandidateBatchReceipt,
-    MemoryCandidateInput, MemoryCandidatePersistenceInput, MemoryContextPreview,
+    LearningEventEvidenceBatch, MemoryContextPreview,
     MemoryContextQuery, MemoryForgetCommand, MemoryMutationProposal,
-    MemoryMutationProposalBatch, MemoryMutationReceipt, MemoryPromotionCommand, MemoryScope,
-    MemorySourceClass, MemoryValidationSnapshot, ObservationBatch, RecordCoachFeedbackCommand,
+    MemoryMutationProposalBatch, MemoryScope,
+    MemorySourceClass, MemoryValidationSnapshot, ObservationBatch,
+    RecordCoachFeedbackCommand,
     RecordReaskLinkCommand, SkillReviewNeedsQuery,
     SkillReviewNeedsSnapshot,
 };
@@ -48,27 +48,7 @@ use ielts_domain::{
 struct ClosedLoopFakeStore {
     feedback: Mutex<Vec<RecordCoachFeedbackCommand>>,
     reask: Mutex<Vec<RecordReaskLinkCommand>>,
-    promotions: Mutex<Vec<MemoryPromotionCommand>>,
     explicit_preferences: Mutex<Vec<ExplicitPreferenceUpsert>>,
-    /// Tracks which preference candidate canonical keys have been submitted
-    /// (i.e. the extractor produced them). A submitted-but-not-promoted
-    /// candidate stays "pending".
-    candidate_keys: Mutex<Vec<String>>,
-}
-
-impl ClosedLoopFakeStore {
-    /// Returns true if a preference candidate with this canonical key has been
-    /// submitted (i.e. the extractor produced it) but NOT yet promoted to an
-    /// active preference.
-    fn is_pending_candidate(&self, canonical_key: &str) -> bool {
-        let keys = self.candidate_keys.lock().unwrap();
-        let promoted = self.promotions.lock().unwrap();
-        let has_candidate = keys.iter().any(|k| k == canonical_key);
-        let has_promotion = promoted
-            .iter()
-            .any(|cmd| !cmd.candidate_id.is_empty());
-        has_candidate && !has_promotion
-    }
 }
 
 impl CoachFeedbackStore for ClosedLoopFakeStore {
@@ -123,22 +103,6 @@ impl CoachFeedbackStore for ClosedLoopFakeStore {
 }
 
 impl MemoryStore for ClosedLoopFakeStore {
-    fn prepare_candidate_input(
-        &self,
-        _user_id: &str,
-        activity: Activity,
-        _since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<MemoryCandidateInput, ApplicationError> {
-        Ok(MemoryCandidateInput {
-            observations: Vec::new(),
-            active_memory: Vec::new(),
-            explicit_preferences: Vec::new(),
-            task_scope: MemoryScope::Activity { key: activity },
-            max_candidates,
-        })
-    }
-
     fn validation_snapshot(
         &self,
         user_id: &str,
@@ -148,60 +112,10 @@ impl MemoryStore for ClosedLoopFakeStore {
             user_id: user_id.into(),
             projector_key: "learning-observations-v1".into(),
             projector_version: 2,
-            ledger_input_hash: "ledger-hash".into(),
-            observation_output_hash: "obs-hash".into(),
             observations: Vec::new(),
             active_memory: Vec::new(),
             refuted_memory: Vec::new(),
         })
-    }
-
-    fn persist_candidate_batch(
-        &self,
-        input: &MemoryCandidatePersistenceInput,
-    ) -> Result<MemoryCandidateBatchReceipt, ApplicationError> {
-        // Record the candidate canonical keys so is_pending_candidate can check them.
-        let mut keys = self.candidate_keys.lock().unwrap();
-        let mut receipts = Vec::new();
-        for (index, proposal) in input.batch.proposals.iter().enumerate() {
-            let canonical_key = match proposal {
-                MemoryMutationProposal::Add { canonical_key, .. } => canonical_key.clone(),
-                _ => continue,
-            };
-            if !keys.contains(&canonical_key) {
-                keys.push(canonical_key);
-            }
-            receipts.push(ielts_domain::MemoryCandidateReceipt {
-                id: format!("cand-{index}"),
-                proposal_index: index,
-                disposition: "pending".into(),
-                version: 1,
-            });
-        }
-        Ok(MemoryCandidateBatchReceipt {
-            batch_id: format!("batch-{}", input.request_id),
-            request_id: input.request_id.clone(),
-            replayed: false,
-            candidates: receipts,
-        })
-    }
-
-    fn promote_candidate(
-        &self,
-        command: &MemoryPromotionCommand,
-    ) -> Result<MemoryMutationReceipt, ApplicationError> {
-        self.promotions.lock().unwrap().push(command.clone());
-        Ok(MemoryMutationReceipt {
-            candidate_id: command.candidate_id.clone(),
-            memory_id: Some(format!("mem-{}", command.candidate_id)),
-            action: "promote".into(),
-            memory_status: Some(ielts_domain::MemoryStatus::Active),
-            memory_version: Some(2),
-        })
-    }
-
-    fn reject_candidate(&self, _candidate_id: &str) -> Result<(), ApplicationError> {
-        Ok(())
     }
 
     fn upsert_explicit_preference(
@@ -267,7 +181,6 @@ fn context_preview(
                 id: None,
                 key: pref.preference_key.clone(),
                 value: pref.value.clone(),
-                pending_verification: false,
             })
             .collect();
         Ok(MemoryContextPreview {
@@ -297,7 +210,6 @@ impl LearnerModelStore for ClosedLoopFakeStore {
             taxonomy_version: 1,
             model_version: "weighted_beta_v1".into(),
             generated_at: "2026-08-16T00:00:00Z".into(),
-            state_hash: "empty".into(),
             states: Vec::new(),
             truncated: false,
             continuation: None,
@@ -325,8 +237,6 @@ impl CognitiveReadStore for ClosedLoopFakeStore {
             schema_version: 1,
             projector_key: "learning-observations-v1".into(),
             projector_version: 2,
-            ledger_input_hash: "ledger-hash".into(),
-            observation_output_hash: "obs-hash".into(),
             generated_at: "2026-08-16T00:00:00Z".into(),
             freshness: ielts_domain::ProjectionFreshness::Fresh,
             observations: Vec::new(),
@@ -471,7 +381,7 @@ fn attempt_a_records_feedback_once() {
 }
 
 #[test]
-fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
+fn feedback_is_fact_not_preference_and_validating_a_proposal_writes_nothing() {
     let store = ClosedLoopFakeStore::default();
     let coach_service = CoachFeedbackService::new(&store);
     let memory_service = ielts_application::MemoryService::new(&store);
@@ -486,7 +396,7 @@ fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
         })
         .unwrap();
 
-    // The preference extractor produces a CANDIDATE — it does NOT auto-promote.
+    // The preference extractor produces a PROPOSAL — it does not write anything.
     let batch = extract_preference_candidates(
         &[CoachFeedbackKind::NeedExample],
         Some(CoachStrategyId::EvidenceFirstV1),
@@ -505,25 +415,16 @@ fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
     let _validation = MemoryProposalValidator::default().validate(
         &batch,
         MemoryProposalOrigin::CognitiveRuntime {
-            source_class: MemorySourceClass::Inferred,
+            source_class: MemorySourceClass::Consolidated,
         },
         &validation_snapshot,
     );
-    let receipt = memory_service
-        .submit_cognitive_candidates(
-            &ielts_application::SubmitMemoryCandidatesCommand {
-                request_id: "req-1".into(),
-                user_id: "local".into(),
-                run_id: Some("run-1".into()),
-                batch: batch.clone(),
-            },
-            MemorySourceClass::Inferred,
-        )
+    let validated = memory_service
+        .validate_cognitive_mutations("local", &batch, MemorySourceClass::Consolidated)
         .unwrap();
 
-    // The candidate was persisted.
-    assert_eq!(receipt.candidates.len(), 1);
-    assert_eq!(receipt.candidates[0].disposition, "pending");
+    // The service judged the one proposal; nothing was written.
+    assert_eq!(validated.accepted.len() + validated.rejected, 1);
 
     // CRITICAL: the candidate does NOT appear in context_preview (not promoted).
     // context_preview only returns explicit preferences and active memories.
@@ -537,14 +438,9 @@ fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
         .unwrap();
     assert!(
         preview.entries.is_empty(),
-        "pending candidate must NOT appear in context_preview — it is not a confirmed preference"
+        "a validated proposal must NOT appear in context_preview — it is not a confirmed preference"
     );
 
-    // The store tracks the candidate as pending.
-    assert!(
-        store.is_pending_candidate("preference.coach.example_first"),
-        "candidate should be pending (submitted but not promoted)"
-    );
 }
 
 #[test]
@@ -648,25 +544,16 @@ fn closed_loop_attempt_a_to_b_keeps_candidate_pending() {
     let _validation = MemoryProposalValidator::default().validate(
         &candidate_batch,
         MemoryProposalOrigin::CognitiveRuntime {
-            source_class: MemorySourceClass::Inferred,
+            source_class: MemorySourceClass::Consolidated,
         },
         &validation_snapshot,
     );
-    let receipt = memory_service
-        .submit_cognitive_candidates(
-            &ielts_application::SubmitMemoryCandidatesCommand {
-                request_id: "req-loop".into(),
-                user_id: "local".into(),
-                run_id: Some("run-loop".into()),
-                batch: candidate_batch,
-            },
-            MemorySourceClass::Inferred,
-        )
+    let validated = memory_service
+        .validate_cognitive_mutations("local", &candidate_batch, MemorySourceClass::Consolidated)
         .unwrap();
-    assert_eq!(receipt.candidates.len(), 1);
-    assert_eq!(receipt.candidates[0].disposition, "pending");
+    assert_eq!(validated.accepted.len() + validated.rejected, 1);
 
-    // The candidate is pending — it has NOT become an active preference.
+    // Validation writes nothing — the proposal has NOT become an active preference.
     let preview = memory_service
         .context_preview(&MemoryContextQuery {
             user_id: "local".into(),
@@ -677,6 +564,6 @@ fn closed_loop_attempt_a_to_b_keeps_candidate_pending() {
         .unwrap();
     assert!(
         preview.entries.is_empty(),
-        "pending candidate must not surface as active preference in the context preview"
+        "a validated proposal must not surface as active preference in the context preview"
     );
 }

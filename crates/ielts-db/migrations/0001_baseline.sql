@@ -289,17 +289,15 @@ CREATE TABLE learner_observation_evidence (
   FOREIGN KEY (event_id) REFERENCES learning_events(id) ON DELETE CASCADE
 );
 
+-- One freshness marker per projection. `source_epoch` is the ledger epoch the
+-- projection was built from (M2: the epoch after its own writes; M4: the M2
+-- marker's `source_epoch`). A projection is fresh when its marker matches.
 CREATE TABLE learning_projection_runs (
-  id TEXT PRIMARY KEY NOT NULL,
-  projector_key TEXT NOT NULL,
+  projector_key TEXT PRIMARY KEY NOT NULL,
   projector_version INTEGER NOT NULL,
-  status TEXT NOT NULL,
-  input_hash TEXT NOT NULL,
-  output_hash TEXT,
-  started_at TEXT NOT NULL,
-  finished_at TEXT,
-  error_json TEXT
-, ledger_epoch INTEGER);
+  source_epoch INTEGER NOT NULL,
+  finished_at TEXT NOT NULL
+);
 
 CREATE TABLE explicit_user_preferences (
   user_id TEXT NOT NULL DEFAULT 'local',
@@ -323,30 +321,16 @@ CREATE TABLE memory_items (
       'knowledge','language','strategy','behavior','metacognition','preference','goal'
     )),
   scope TEXT NOT NULL,
-  memory_type TEXT NOT NULL
-    CHECK (memory_type IN (
-      'semantic','episodic','procedural','inferred_profile','goal','constraint'
-    )),
   canonical_key TEXT NOT NULL,
   normalized_label TEXT NOT NULL,
   subject_key TEXT,
-  title TEXT,
   content TEXT NOT NULL,
   structured_json TEXT CHECK (structured_json IS NULL OR json_valid(structured_json)),
-  status TEXT NOT NULL DEFAULT 'candidate'
-    CHECK (status IN (
-      'candidate','pending_review','active','superseded','archived',
-      'rejected','quarantined','deleted'
-    )),
+  status TEXT NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active','superseded','archived','deleted')),
   source_class TEXT NOT NULL
-    CHECK (source_class IN (
-      'user_explicit','observed','inferred','predicted','consolidated','system_policy'
-    )),
+    CHECK (source_class IN ('user_explicit','consolidated')),
   confidence REAL NOT NULL DEFAULT 0 CHECK (confidence >= 0 AND confidence <= 1),
-  importance REAL NOT NULL DEFAULT 0 CHECK (importance >= 0 AND importance <= 1),
-  source_trust REAL NOT NULL DEFAULT 0 CHECK (source_trust >= 0 AND source_trust <= 1),
-  sensitivity TEXT NOT NULL DEFAULT 'normal'
-    CHECK (sensitivity IN ('normal','private','restricted')),
   improvement_state TEXT NOT NULL DEFAULT 'baseline'
     CHECK (improvement_state IN ('baseline','improved','regressed')),
   valid_to TEXT,
@@ -358,66 +342,11 @@ CREATE TABLE memory_items (
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   supersedes_id TEXT,
   created_by TEXT NOT NULL,
-  created_run_id TEXT,
   content_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (supersedes_id) REFERENCES memory_items(id)
-    ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED,
-  FOREIGN KEY (created_run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
-);
-
-CREATE TABLE memory_candidate_batches (
-  id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 6) = 'mcbat-'),
-  request_id TEXT NOT NULL UNIQUE,
-  user_id TEXT NOT NULL DEFAULT 'local',
-  schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
-  source_class TEXT NOT NULL
-    CHECK (source_class IN ('inferred','predicted','consolidated')),
-  payload_hash TEXT NOT NULL,
-  status TEXT NOT NULL
-    CHECK (status IN ('accepted','partially_accepted','rejected','quarantined')),
-  run_id TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
-);
-
-CREATE TABLE memory_candidates (
-  id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 6) = 'mcand-'),
-  batch_id TEXT NOT NULL,
-  proposal_index INTEGER NOT NULL CHECK (proposal_index >= 0),
-  action TEXT NOT NULL
-    CHECK (action IN (
-      'ADD','REINFORCE','REFINE','IMPROVE','REGRESS','CONTRADICT','SUPERSEDE','ARCHIVE','NOOP'
-    )),
-  target_memory_id TEXT,
-  expected_target_version INTEGER CHECK (expected_target_version IS NULL OR expected_target_version >= 1),
-  namespace TEXT
-    CHECK (namespace IS NULL OR namespace IN (
-      'knowledge','language','strategy','behavior','metacognition','preference','goal'
-    )),
-  canonical_key TEXT,
-  normalized_label TEXT,
-  scope TEXT,
-  proposed_statement TEXT,
-  source_class TEXT NOT NULL
-    CHECK (source_class IN ('inferred','predicted','consolidated')),
-  disposition TEXT NOT NULL
-    CHECK (disposition IN ('pending','duplicate','rejected','quarantined','noop','promoted','stale')),
-  evidence_observation_ids_json TEXT NOT NULL
-    CHECK (json_valid(evidence_observation_ids_json)),
-  evidence_snapshot_json TEXT NOT NULL CHECK (json_valid(evidence_snapshot_json)),
-  issues_json TEXT NOT NULL CHECK (json_valid(issues_json)),
-  proposal_json TEXT CHECK (proposal_json IS NULL OR json_valid(proposal_json)),
-  payload_hash TEXT NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
-  resolved_memory_id TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE (batch_id, proposal_index),
-  FOREIGN KEY (batch_id) REFERENCES memory_candidate_batches(id) ON DELETE CASCADE,
-  FOREIGN KEY (resolved_memory_id) REFERENCES memory_items(id) ON DELETE SET NULL
+    ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE TABLE memory_evidence (
@@ -427,9 +356,7 @@ CREATE TABLE memory_evidence (
   projector_key TEXT NOT NULL,
   projector_version INTEGER NOT NULL CHECK (projector_version >= 1),
   evidence_role TEXT NOT NULL DEFAULT 'support'
-    CHECK (evidence_role IN (
-      'support','contradict','improvement','user_feedback','context','outcome'
-    )),
+    CHECK (evidence_role IN ('support','contradict','improvement')),
   event_ids_json TEXT NOT NULL CHECK (json_valid(event_ids_json)),
   evidence_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
@@ -440,11 +367,10 @@ CREATE TABLE memory_evidence (
 CREATE TABLE memory_mutations (
   id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 5) = 'mmut-'),
   memory_id TEXT,
-  candidate_id TEXT,
   operation TEXT NOT NULL
     CHECK (operation IN (
-      'propose','create','promote','reinforce','refine','improve','regress','contradict',
-      'supersede','archive','reject','quarantine','restore','delete'
+      'create','promote','reinforce','refine','improve','regress','contradict',
+      'supersede','archive','delete'
     )),
   actor_type TEXT NOT NULL
     CHECK (actor_type IN ('user','agent','dream','system','developer')),
@@ -455,8 +381,7 @@ CREATE TABLE memory_mutations (
   reason TEXT NOT NULL,
   created_at TEXT NOT NULL,
   FOREIGN KEY (memory_id) REFERENCES memory_items(id) ON DELETE SET NULL,
-  FOREIGN KEY (candidate_id) REFERENCES memory_candidates(id) ON DELETE SET NULL,
-  FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
+  FOREIGN KEY (run_id) REFERENCES dream_runs(id) ON DELETE SET NULL
 );
 
 CREATE TABLE skill_catalog (
@@ -541,19 +466,6 @@ CREATE TABLE agent_context_snapshots (
   content_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
   FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL
-);
-
-CREATE TABLE agent_context_items (
-  snapshot_id TEXT NOT NULL,
-  item_type TEXT NOT NULL,
-  item_id TEXT NOT NULL,
-  rank INTEGER NOT NULL CHECK (rank >= 0),
-  score REAL NOT NULL,
-  estimated_tokens INTEGER NOT NULL CHECK (estimated_tokens >= 0),
-  inclusion_reason TEXT NOT NULL,
-  provenance_json TEXT,
-  PRIMARY KEY (snapshot_id, item_type, item_id),
-  FOREIGN KEY (snapshot_id) REFERENCES agent_context_snapshots(id) ON DELETE CASCADE
 );
 
 CREATE TABLE llm_invocations (
@@ -695,12 +607,7 @@ CREATE TABLE memory_relations (
   source_memory_id TEXT NOT NULL,
   target_memory_id TEXT NOT NULL,
   relation_kind TEXT NOT NULL
-    CHECK (relation_kind IN (
-      'supports_consolidation',
-      'supersedes',
-      'contradicts',
-      'decays_into'
-    )),
+    CHECK (relation_kind IN ('supports_consolidation')),
   created_at TEXT NOT NULL,
   UNIQUE(source_memory_id, target_memory_id, relation_kind),
   FOREIGN KEY (source_memory_id) REFERENCES memory_items(id)
@@ -713,25 +620,12 @@ CREATE TABLE memory_feedback (
   id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 4) = 'mfb-'),
   memory_id TEXT NOT NULL,
   feedback_kind TEXT NOT NULL
-    CHECK (feedback_kind IN (
-      'accurate',
-      'inaccurate',
-      'partially_accurate',
-      'outdated',
-      'not_about_me',
-      'acknowledged'
-    )),
+    CHECK (feedback_kind IN ('accurate','inaccurate','outdated','not_about_me')),
   user_id TEXT NOT NULL DEFAULT 'local',
   payload_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(payload_json)),
   created_at TEXT NOT NULL,
   FOREIGN KEY (memory_id) REFERENCES memory_items(id)
     ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED
-);
-
-CREATE TABLE memory_capacity_state (
-  memory_kind TEXT PRIMARY KEY NOT NULL,
-  state_json TEXT NOT NULL CHECK (json_valid(state_json)),
-  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE agent_threads (
@@ -741,8 +635,7 @@ CREATE TABLE agent_threads (
     'workspace',
     'study_plan',
     'coach_review',
-    'attempt_review',
-    'memory_manager'
+    'attempt_review'
   )),
   title TEXT NOT NULL,
   summary TEXT,
@@ -844,7 +737,6 @@ CREATE TABLE "learning_events" (
   skill_key TEXT,
   occurred_at TEXT NOT NULL,
   payload_json TEXT NOT NULL,
-  content_hash TEXT NOT NULL,
   schema_version INTEGER NOT NULL DEFAULT 1,
   consolidation_state TEXT NOT NULL DEFAULT 'pending'
     CHECK (consolidation_state IN ('pending','processed','ignored','quarantined')),
@@ -882,24 +774,8 @@ CREATE TABLE soul_revisions (
 );
 
 CREATE TABLE "vocabulary_review_state" (
-  item_id TEXT PRIMARY KEY NOT NULL,
-  ease_factor REAL,
-  interval_days REAL NOT NULL DEFAULT 1,
-  repetitions INTEGER NOT NULL DEFAULT 0,
-  intra_cycles INTEGER NOT NULL DEFAULT 0,
-  correct_count INTEGER NOT NULL DEFAULT 0,
-  lapses INTEGER NOT NULL DEFAULT 0,
-  due_at TEXT,
-  last_reviewed_at TEXT,
-  FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
-);
-
--- Review progress of one word inside one study list. `vocabulary_review_state`
--- above is the global (all-words) schedule; a list keeps its own schedule.
--- NULL ease_factor = not initialized.
-CREATE TABLE vocabulary_list_review (
-  list_id TEXT NOT NULL CHECK (length(list_id) BETWEEN 1 AND 512),
   item_id TEXT NOT NULL,
+  list_id TEXT NOT NULL DEFAULT '' CHECK (length(list_id) <= 512),
   ease_factor REAL,
   interval_days REAL NOT NULL DEFAULT 1,
   repetitions INTEGER NOT NULL DEFAULT 0,
@@ -908,16 +784,10 @@ CREATE TABLE vocabulary_list_review (
   lapses INTEGER NOT NULL DEFAULT 0,
   due_at TEXT,
   last_reviewed_at TEXT,
-  PRIMARY KEY (list_id, item_id),
+  legacy_box INTEGER,
+  PRIMARY KEY (item_id, list_id),
   FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
 );
-
-CREATE TRIGGER trg_delete_gate_vocabulary_list_review
-BEFORE DELETE ON vocabulary_list_review
-WHEN COALESCE((SELECT open FROM delete_gate WHERE singleton = 1), 0) = 0
-BEGIN
-  SELECT RAISE(ABORT, 'delete_gate: vocabulary_list_review may only be deleted through an explicit user path');
-END;
 
 -- Imported source details of one word inside one study list (frequency, source
 -- exam, spelling input...). Written by progress restore, read by the vocabulary UI.
@@ -1070,8 +940,7 @@ CREATE TABLE remote_reading_suite_parts (
 
 CREATE TABLE learning_ledger_epoch (
   singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1),
-  epoch INTEGER NOT NULL,
-  learner_epoch INTEGER
+  epoch INTEGER NOT NULL
 );
 
 -- ===== indexes =====
@@ -1112,10 +981,8 @@ CREATE INDEX idx_learner_observations_type_time
   ON learner_observations(observation_type, observed_at);
 CREATE INDEX idx_learner_observation_evidence_event
   ON learner_observation_evidence(event_id);
-CREATE INDEX idx_learning_projection_runs_lookup
-  ON learning_projection_runs(projector_key, projector_version, started_at);
 CREATE INDEX idx_memory_active_scope
-  ON memory_items(user_id, scope, memory_type, status);
+  ON memory_items(user_id, scope, status);
 CREATE INDEX idx_memory_subject
   ON memory_items(subject_key, status);
 CREATE INDEX idx_memory_canonical
@@ -1125,14 +992,8 @@ CREATE INDEX idx_memory_recency
 CREATE UNIQUE INDEX uq_memory_active_canonical
   ON memory_items(user_id, scope, canonical_key)
   WHERE status = 'active';
-CREATE INDEX idx_memory_candidates_pending
-  ON memory_candidates(disposition, source_class, created_at);
-CREATE INDEX idx_memory_candidates_target
-  ON memory_candidates(target_memory_id, disposition);
 CREATE INDEX idx_memory_mutations_memory
   ON memory_mutations(memory_id, created_at);
-CREATE INDEX idx_memory_mutations_candidate
-  ON memory_mutations(candidate_id, created_at);
 CREATE INDEX idx_skill_catalog_activity
   ON skill_catalog(activity, active, taxonomy_version);
 CREATE INDEX idx_question_skill_map_lookup
@@ -1141,8 +1002,6 @@ CREATE INDEX idx_learner_skill_observations_skill_time
   ON learner_skill_observations(user_id, skill_key, observed_at, id);
 CREATE INDEX idx_agent_context_snapshots_run
   ON agent_context_snapshots(run_id, created_at);
-CREATE INDEX idx_agent_context_items_snapshot
-  ON agent_context_items(snapshot_id, rank);
 CREATE INDEX idx_llm_invocations_run
   ON llm_invocations(run_id, created_at);
 CREATE UNIQUE INDEX ux_coach_feedback_message_kind
@@ -1428,7 +1287,7 @@ END;
 -- `learning_ledger_epoch` is a one-row change counter bumped by these triggers
 -- on every INSERT/UPDATE/DELETE of either table, so "nothing changed since the
 -- last completed run" is one integer comparison against
--- `learning_projection_runs.ledger_epoch`. The counter is not backed up; a
+-- `learning_projection_runs.source_epoch`. The counter is not backed up; a
 -- restore writes through these triggers and so leaves any stored run stale.
 --
 -- WARNING: DROP TABLE removes a table's triggers. Any future migration that
@@ -1437,111 +1296,6 @@ END;
 -- stale projection as fresh. tests/cognitive_read.rs pins them.
 
 -- Changes to M4 output, observation evidence, or mapping inputs invalidate the verified epoch.
-CREATE TRIGGER trg_learner_epoch_evidence_insert
-AFTER INSERT ON learner_observation_evidence
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_evidence_update
-AFTER UPDATE ON learner_observation_evidence
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_evidence_delete
-AFTER DELETE ON learner_observation_evidence
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_learner_skill_observations_insert
-AFTER INSERT ON learner_skill_observations
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_learner_skill_observations_update
-AFTER UPDATE ON learner_skill_observations
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_learner_skill_observations_delete
-AFTER DELETE ON learner_skill_observations
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_learner_skill_state_insert
-AFTER INSERT ON learner_skill_state
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_learner_skill_state_update
-AFTER UPDATE ON learner_skill_state
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_learner_skill_state_delete
-AFTER DELETE ON learner_skill_state
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_question_skill_map_insert
-AFTER INSERT ON question_skill_map
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_question_skill_map_update
-AFTER UPDATE ON question_skill_map
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_question_skill_map_delete
-AFTER DELETE ON question_skill_map
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_skill_catalog_insert
-AFTER INSERT ON skill_catalog
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_skill_catalog_update
-AFTER UPDATE ON skill_catalog
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
-CREATE TRIGGER trg_learner_epoch_skill_catalog_delete
-AFTER DELETE ON skill_catalog
-BEGIN
-  UPDATE learning_ledger_epoch SET learner_epoch = NULL
-    WHERE singleton = 1 AND learner_epoch IS NOT NULL;
-END;
-
 CREATE TRIGGER trg_ledger_epoch_events_insert
 AFTER INSERT ON learning_events
 BEGIN
@@ -1585,15 +1339,6 @@ INSERT INTO delete_gate (singleton, open) VALUES
 
 INSERT INTO learning_ledger_epoch (singleton, epoch) VALUES
   (1, 0);
-
-INSERT INTO memory_capacity_state (memory_kind, state_json, updated_at) VALUES
-  ('behavior', '{"policy":"fast","archiveAfterDays":21}', '2026-08-16T00:00:00Z'),
-  ('goal', '{"policy":"validity_driven","archiveAfterDays":null}', '2026-08-16T00:00:00Z'),
-  ('knowledge', '{"policy":"slow","archiveAfterDays":120}', '2026-08-16T00:00:00Z'),
-  ('language', '{"policy":"slow","archiveAfterDays":120}', '2026-08-16T00:00:00Z'),
-  ('metacognition', '{"policy":"medium","archiveAfterDays":60}', '2026-08-16T00:00:00Z'),
-  ('preference', '{"policy":"never_auto","archiveAfterDays":null}', '2026-08-16T00:00:00Z'),
-  ('strategy', '{"policy":"medium","archiveAfterDays":60}', '2026-08-16T00:00:00Z');
 
 INSERT INTO skill_catalog (skill_key, activity, parent_key, label, description, taxonomy_version, mapping_source, active, created_at, updated_at) VALUES
   ('listening.diagram_completion', 'listening', NULL, 'Diagram labelling', 'Match local description and label the diagram correctly.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z'),
@@ -1640,3 +1385,95 @@ INSERT INTO skill_catalog (skill_key, activity, parent_key, label, description, 
   ('writing.grammar', 'writing', NULL, 'Grammatical range and accuracy', 'Use a range of structures with errors that rarely impede meaning.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z'),
   ('writing.lexical', 'writing', NULL, 'Lexical resource', 'Use a wide enough range of vocabulary precisely and naturally.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z'),
   ('writing.taskResponse', 'writing', NULL, 'Task response', 'Answer every part of the task and keep a clear position throughout.', 1, 'builtin', 1, '2026-08-12T00:00:00Z', '2026-08-12T00:00:00Z');
+
+-- Invalidate M4 when projection evidence, skill rows, or mapping changes.
+-- The rebuild writes the marker after replacing the derived rows.
+CREATE TRIGGER trg_learner_marker_learner_skill_observations_insert
+AFTER INSERT ON learner_skill_observations
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_observations_update
+AFTER UPDATE ON learner_skill_observations
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_observations_delete
+AFTER DELETE ON learner_skill_observations
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_state_insert
+AFTER INSERT ON learner_skill_state
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_state_update
+AFTER UPDATE ON learner_skill_state
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_learner_skill_state_delete
+AFTER DELETE ON learner_skill_state
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_question_skill_map_insert
+AFTER INSERT ON question_skill_map
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_question_skill_map_update
+AFTER UPDATE ON question_skill_map
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_question_skill_map_delete
+AFTER DELETE ON question_skill_map
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_skill_catalog_insert
+AFTER INSERT ON skill_catalog
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_skill_catalog_update
+AFTER UPDATE ON skill_catalog
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_skill_catalog_delete
+AFTER DELETE ON skill_catalog
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_evidence_insert
+AFTER INSERT ON learner_observation_evidence
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_evidence_update
+AFTER UPDATE ON learner_observation_evidence
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+CREATE TRIGGER trg_learner_marker_evidence_delete
+AFTER DELETE ON learner_observation_evidence
+BEGIN
+  DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
