@@ -74,7 +74,7 @@
 }
 
 /* Selected segment: ink outline instead of a shadow. */
-.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(.segmented-item, .shui-segmented-btn, .mode-btn, .task-btn, .toggle-item):is([aria-selected="true"], [aria-pressed="true"], .is-selected, .is-active, .active) {
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(.segmented-item, .shui-segmented-btn, .mode-btn, .task-btn, .toggle-item):is([aria-selected="true"], [aria-pressed="true"], .is-selected, .is-active, .active):where(:not(:focus-visible)) {
   box-shadow: inset 0 0 0 var(--border-width-thin) var(--border-ink);
 }
 
