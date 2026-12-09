@@ -1,9 +1,6 @@
 //! Settings + secret-ref commands (Phase 4).
 //! Secrets go to vault; SQLite stores refs only.
 
-use ielts_db::vocab::progress::{
-    acknowledge_reading_import, is_reading_import_id, READING_IMPORT_INBOX,
-};
 use ielts_domain::dto::{
     CommandResponse, SecretRef, SetSecretCommand, SettingEntry, UpsertSettingCommand,
 };
@@ -40,8 +37,6 @@ pub fn list_settings(
 /// Everything else is host state: `secret_refs` (keychain references),
 /// `weekly_digest` (model output), `reading_draft`, `features`, and so on.
 const WEBVIEW_WRITABLE_NAMESPACES: &[&str] = &["app", "frontend-preferences"];
-/// Keys in `app` that the host itself reads or migrates.
-const HOST_OWNED_APP_KEYS: &[&str] = &["history_limit"];
 const MAX_SETTING_KEY_CHARS: usize = 200;
 
 /// The host's allow-list for interface writes. Pure, so it is unit-tested.
@@ -53,9 +48,6 @@ pub(crate) fn check_webview_setting(namespace: &str, key: &str) -> Result<(), St
     }
     if key.trim().is_empty() || key.chars().count() > MAX_SETTING_KEY_CHARS {
         return Err("setting key must be 1-200 characters".into());
-    }
-    if namespace == "app" && HOST_OWNED_APP_KEYS.contains(&key) {
-        return Err(format!("setting {key:?} is owned by the host"));
     }
     Ok(())
 }
@@ -124,15 +116,7 @@ pub fn upsert_setting(
     db: State<'_, AppDb>,
     cmd: UpsertSettingCommand,
 ) -> CommandResponse<SettingEntry> {
-    let acknowledge = cmd.namespace == READING_IMPORT_INBOX
-        && cmd.value.is_null()
-        && is_reading_import_id(&cmd.key);
-    let permission = if acknowledge {
-        Ok(())
-    } else {
-        check_webview_setting(&cmd.namespace, &cmd.key)
-    };
-    if let Err(message) = permission {
+    if let Err(message) = check_webview_setting(&cmd.namespace, &cmd.key) {
         return CommandResponse::failure(ErrorEnvelope {
             code: "settings.forbidden".into(),
             message,
@@ -152,16 +136,26 @@ pub fn upsert_setting(
             });
         }
     }
-    match db.with_conn(|conn| {
-        if acknowledge {
-            acknowledge_reading_import(conn, &cmd.key)
-        } else {
-            ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)
-        }
-    }) {
+    match db.with_conn(|conn| ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_db_err(e)),
     }
+}
+
+fn check_webview_secret_name(name: &str) -> Result<(), ErrorEnvelope> {
+    const SUBSCRIPTION_PREFIX: &[u8] = b"ai.sub.";
+    if name
+        .as_bytes()
+        .get(..SUBSCRIPTION_PREFIX.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(SUBSCRIPTION_PREFIX))
+    {
+        return Err(ErrorEnvelope::new(
+            "settings.forbidden",
+            "订阅登录凭据由供应商登录管理",
+            false,
+        ));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -170,6 +164,9 @@ pub fn set_secret(
     vault: State<'_, AppVault>,
     cmd: SetSecretCommand,
 ) -> CommandResponse<SecretRef> {
+    if let Err(error) = check_webview_secret_name(&cmd.name) {
+        return CommandResponse::failure(error);
+    }
     let ref_id = match vault.0.set_secret(&cmd.name, &cmd.secret) {
         Ok(r) => r,
         Err(e) => return CommandResponse::failure(map_db_err(e)),
@@ -188,22 +185,23 @@ pub fn list_secret_refs(db: State<'_, AppDb>) -> CommandResponse<Vec<SecretRef>>
     }
 }
 
-#[tauri::command]
-pub fn delete_secret(
-    db: State<'_, AppDb>,
-    vault: State<'_, AppVault>,
-    name: String,
-) -> CommandResponse<bool> {
-    let _ = vault.0.delete_secret(&name);
-    match db.with_conn(|conn| ielts_db::delete_secret_ref(conn, &name)) {
-        Ok(v) => CommandResponse::success(v),
-        Err(e) => CommandResponse::failure(map_db_err(e)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::check_webview_setting;
+
+    #[test]
+    fn subscription_credentials_are_reserved_from_generic_secret_commands() {
+        for name in [
+            "ai.sub.",
+            "AI.Sub.fixture.access_token",
+            "ai.sUB.fixture.refresh_token",
+        ] {
+            assert!(super::check_webview_secret_name(name).is_err());
+        }
+        for name in ["ai.api_key.fixture", "ai.submarine", "ai.密钥"] {
+            assert!(super::check_webview_secret_name(name).is_ok());
+        }
+    }
 
     #[test]
     fn history_widget_layout_validates_shape_and_unique_ids() {
@@ -268,9 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn host_owned_keys_and_oversized_keys_are_refused() {
-        assert!(check_webview_setting("app", "history_limit").is_err());
-        assert!(check_webview_setting("frontend-preferences", "history_limit").is_ok());
+    fn blank_and_oversized_keys_are_refused() {
         assert!(check_webview_setting("app", "   ").is_err());
         assert!(check_webview_setting("app", &"k".repeat(201)).is_err());
         assert!(check_webview_setting("app", &"k".repeat(200)).is_ok());

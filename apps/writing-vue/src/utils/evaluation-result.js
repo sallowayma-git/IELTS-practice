@@ -4,7 +4,6 @@ function hasOwnKeys(value) {
   return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0
 }
 
-export const EVALUATION_CONTRACT_VERSION = 'v4'
 
 export const TASK_ANALYSIS_LABELS = {
   task_fulfillment: '任务完成度',
@@ -519,6 +518,7 @@ export function resolveEvaluationConsumption(payload, overrides = {}) {
     sentences: annotationSentences(annotations),
     input_context: inputContext,
     review_degraded: reviewDegraded,
+    review_suggest_api_key: reviewDegraded && degradation.suggestApiKey === true,
     review_status: reviewStatus,
     topic_text: pickText(overrides.topic_text, parsed.topic_text, inputContext.topic_text),
     topic_source: pickText(overrides.topic_source, parsed.topic_source, inputContext.topic_source)
@@ -673,6 +673,7 @@ export function buildEvaluationView(payload, overrides = {}) {
     annotations: resolved.annotations,
     inputContext: resolved.input_context,
     reviewDegraded: resolved.review_degraded,
+    reviewSuggestApiKey: resolved.review_suggest_api_key,
     reviewStatus: resolved.review_status,
     topicText: resolved.topic_text,
     topicSource: resolved.topic_source

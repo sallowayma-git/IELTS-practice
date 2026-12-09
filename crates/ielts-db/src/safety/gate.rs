@@ -31,9 +31,25 @@ pub const RAW_TRUTH_TABLES: &[&str] = &[
     "explicit_user_preferences",
     "vocabulary_items",
     "vocabulary_review_state",
+    "vocabulary_list_metadata",
+    // Conditional: the trigger only guards user-authored rows (is_official = 0).
+    "writing_topics",
     "remote_reading_suites",
     "remote_reading_suite_parts",
     "remote_reading_suite_snapshots",
+    // User-authored agent chat, journals, plans and soul history.
+    "agent_threads",
+    "agent_messages",
+    "daily_journals",
+    "study_plans",
+    "study_plan_items",
+    "soul_revisions",
+    // Provider book index; entries also cascade from vocabulary_items.
+    "vocabulary_books",
+    "vocabulary_book_units",
+    "vocabulary_book_entries",
+    // Conditional: the trigger only guards source_class = 'user_explicit' rows.
+    "memory_items",
 ];
 
 const SAVEPOINT: &str = "delete_gate";
@@ -103,14 +119,6 @@ pub fn with_delete_gate<T>(conn: &Connection, work: impl FnOnce() -> DbResult<T>
     let value = work()?;
     gate.finish()?;
     Ok(value)
-}
-
-/// Force the gate closed. The gate is never persisted open; this is the
-/// startup belt-and-braces and the first thing a test of "closed after an
-/// error" would otherwise have to assume.
-pub fn close_delete_gate(conn: &Connection) -> DbResult<()> {
-    conn.execute("UPDATE delete_gate SET open = 0 WHERE open != 0", [])?;
-    Ok(())
 }
 
 #[cfg(test)]

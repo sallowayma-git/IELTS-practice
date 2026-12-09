@@ -70,6 +70,7 @@ mod tests {
             wrong: 3,
             duration_ms,
             ordinal: 1,
+            recorded: Default::default(),
         }
     }
 
@@ -78,7 +79,6 @@ mod tests {
             issue_counts: Default::default(),
             obs_id: format!("obs-{id}"),
             attempt_id: id.into(),
-            session_id: None,
             task_type: "task2".into(),
             band: 6.0,
             criteria: Vec::new(),

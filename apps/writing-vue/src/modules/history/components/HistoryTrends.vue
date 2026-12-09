@@ -248,15 +248,7 @@ function readConfig() {
     }
     return { widgets: [...widgets.values()], limit: ranges.includes(saved.limit) ? saved.limit : 15 }
   }
-  const legacy = preferences.get('history-trend-display', null)
-  const defaults = defaultConfig()
-  if (ranges.includes(legacy?.limit)) defaults.limit = legacy.limit
-  if (Array.isArray(legacy?.hidden)) {
-    const trend = defaults.widgets[0]
-    const shown = trend.activities.filter(activity => !legacy.hidden.includes(activity))
-    if (shown.length) trend.activities = shown
-  }
-  return defaults
+  return defaultConfig()
 }
 
 const config = ref(defaultConfig())

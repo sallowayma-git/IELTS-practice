@@ -19,7 +19,8 @@ local-day projection and IPC allow-list. There is one current weekly writer.
 - Before upgrading, the migrator validates the divergent 31-33 history and its
   identifying columns. Unknown names, gaps and mixed local/remote histories are
   refused. Recognized local history is copied, including original timestamps,
-  to `migration_meta.weekly_snapshot.original_migrations`.
+  to `migration_meta.weekly_snapshot.original_migrations`. (Superseded: the pre-release
+  migration history was squashed into `0001_baseline.sql`; this bridge and `migration_meta` are gone.)
 - The bridge then applies remote 31-33 and replaces their ledger entries in one
   transaction. Profile columns, complete matching skills and remote cleanup are
   therefore present even on a previously upgraded snapshot database. Failure
@@ -32,10 +33,9 @@ local-day projection and IPC allow-list. There is one current weekly writer.
 - Remote old backups without question-kinds columns rebuild that derived index
   within the restore transaction. Packages that already carry the column retain
   their original cells, preserving lossless current-format round trips.
-- Historical prose JSON stays untouched in `weekly_digests`. The read-only
-  `weekly_history_list` command feeds Notebook's weekly shelf: a legacy digest
-  becomes a prose-only card in its own window, deduplicated by week so a typed
-  report always wins. There is no separate 历史周记 block. Stored fact
+- (Superseded: only schema-v3 typed reports exist; the legacy prose digest list
+  and `weekly_history_list` were removed before release.) There is no separate
+  历史周记 block. Stored fact
   references render as escaped plain text. Typed reports continue to use
   `weekly_report_list/current`; prose is never treated as a typed report.
 

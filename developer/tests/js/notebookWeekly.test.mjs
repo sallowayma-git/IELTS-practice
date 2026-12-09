@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { legacyWeeklyEntry } from '../../../apps/writing-vue/src/modules/notebook/legacy.js'
 import {
   BLOCK_HEADINGS,
   STATE_LINES,
@@ -191,9 +190,6 @@ test('a finished week shows displayTitle verbatim, the local date range and the 
     'volume', 'accuracy', 'question_types', 'repeated_misses', 'redo_progress', 'writing_bands', 'coach_signals', 'next_week_plan'
   ])
   assert.deepEqual(entry.blocks.map((block) => block.heading), Object.values(BLOCK_HEADINGS))
-  for (const block of entry.blocks) {
-    assert.equal(block.lead, '', `${block.kind}: a v3 block carries no sentence of its own`)
-  }
 })
 
 test('a final narrative is the only prose: paragraphs, groups, routes, ask and points', () => {
@@ -249,9 +245,6 @@ test('live, final_no_ai and narrative_failed render data only, even with a store
     assert.equal(entry.firstSentence, '', `${state}: no excerpt`)
     assert.equal(entry.blocks.length, 8, `${state}: the data blocks still show`)
     assert.deepEqual(entry.stateLine, STATE_LINES[state])
-  }
-  for (const block of buildWeeklyReport(report({ state: 'live' })).blocks) {
-    assert.equal(block.lead, '', 'a live block carries no sentence either')
   }
 
   // A final without a usable body is data-only too; it has no state line.
@@ -347,7 +340,7 @@ test('narrative targets open the same routes the rest of the app uses', () => {
 
 test('every number the page writes is a number the block data carries', () => {
   for (const block of report().blocks) {
-    const view = buildBlock(block, { legacy: false })
+    const view = buildBlock(block)
     const shown = [
       ...view.stats.flatMap((item) => [item.value, item.delta]),
       ...view.rows.map((row) => row.text),
@@ -404,6 +397,7 @@ test('question types, repeats, redo, writing and coach blocks keep the host orde
   assert.deepEqual(writing.chart.points.map((point) => [point.label, point.value]), [['10/6', 6], ['10/10', 6.5]])
   assert.deepEqual(writing.stats.map((item) => item.value), ['6.3', '6.5', '2 篇'])
   assert.equal(writing.stats[0].delta, '', 'no previous essays: no comparison')
+  assert.deepEqual(writing.examples[0].link, { name: 'Result', params: { sessionId: 'writing-41' } })
   assert.equal(writing.rows[0].text, '最常落在最低两项里的是连贯与衔接（2 次）')
   assert.deepEqual(blocks.coach_signals.tags.map((tag) => tag.text), ['太长 × 2', '有帮助 × 1'])
 })
@@ -448,39 +442,10 @@ test('entries: the live week first, then finished weeks newest first; empty or u
   assert.equal(buildWeeklyReport(week('2026-W53', '2026-12-27T15:59:59Z', '2027-01-03T15:00:00Z')).dateLabel, '2026年12月28日 – 2027年1月3日')
 })
 
-test('legacy blocks-only reports keep their stored title and per-block sentence, read-only', () => {
-  const legacy = buildWeeklyReport(report({
-    schemaVersion: 2,
-    displayTitle: undefined,
-    title: '旧周记：正确率上来了',
-    facts: undefined,
-    narrative: undefined,
-    practiceCount: 9,
-    blocks: [{
-      id: 'accuracy', kind: 'accuracy', memoryIds: [],
-      narrative: '正确率比上周高。',
-      data: { correct: 58, answered: 78, blank: 2, total: 80, rate: 0.74, perDay: [], previous: null },
-      examples: []
-    }]
-  }))
-  assert.equal(legacy.title, '旧周记：正确率上来了')
-  assert.equal(legacy.blocks[0].lead, '正确率比上周高。')
-  assert.equal(legacy.firstSentence, '正确率比上周高。')
-  assert.deepEqual(legacy.paragraphs, [])
-  assert.deepEqual(legacy.groups, [])
-  assert.equal(legacy.askUser, null)
-  assert.deepEqual(legacy.points, [])
-  assert.equal(legacy.practiceCount, 9, 'a v2 report stored its practice count')
-
-  const untitled = buildWeeklyReport(report({
-    schemaVersion: 1, displayTitle: undefined, title: '', narrative: undefined, facts: undefined
-  }))
-  assert.equal(untitled.title, '这一周')
-
-  // buildBlock keeps the legacy sentence only when asked to.
-  const block = { id: 'volume', kind: 'volume', narrative: '旧句子。', data: {} }
-  assert.equal(buildBlock(block).lead, '旧句子。')
-  assert.equal(buildBlock(block, { legacy: false }).lead, '')
+test('a report that is not schema v3 is not a report', () => {
+  assert.equal(buildWeeklyReport(report({ schemaVersion: 2 })), null)
+  assert.equal(buildWeeklyReport(report({ schemaVersion: 1 })), null)
+  assert.equal(buildWeeklyReport(report({ schemaVersion: undefined })), null)
 })
 
 test('weeklySequence numbers weeks globally by start, newest first, independent of the month shown', () => {
@@ -524,7 +489,7 @@ test('weeklyMonthSlots lists every Thursday of the month, with empty slots betwe
 // Execute the real repository pagination and NotebookPage loader against the
 // command boundary, then display its month slots. This catches a
 // correct formatter fed only the first eight (or first 52) stored weeks.
-function weeklyRepository(persisted, legacy = []) {
+function weeklyRepository(persisted) {
   const source = readFileSync(new URL('../../../apps/writing-vue/src/api/memory-repository.js', import.meta.url), 'utf8')
     .replace(/^import .*$/m, '')
     .replace(/^export default .*$/m, '')
@@ -532,11 +497,11 @@ function weeklyRepository(persisted, legacy = []) {
   const calls = []
   const invoke = async (command, { limit, offset }) => {
     calls.push({ command, limit, offset })
-    const rows = command === 'weekly_report_list' ? persisted : legacy
+    const rows = command === 'weekly_report_list' ? persisted : []
     return { ok: true, data: rows.slice(offset, offset + Math.max(1, Math.min(limit, 52))) }
   }
   const repository = new Function('invokeCommand', 'unwrapCommandResponse',
-    `${source}\nreturn { getAllWeeklyReports, getAllWeeklyHistory }`)(invoke, (response) => response.data)
+    `${source}\nreturn { getAllWeeklyReports }`)(invoke, (response) => response.data)
   return { ...repository, calls }
 }
 
@@ -548,8 +513,6 @@ function loadNotebookWeeks(repository) {
     ...repository,
     getCurrentWeeklyReport: async () => null,
     settledValue: (result) => result.status === 'fulfilled' ? result.value : null,
-    listRows: (value) => Array.isArray(value) ? value : [],
-    legacyWeeklyEntry,
     weeklyEntries,
     weeklySequence
   }
@@ -591,20 +554,3 @@ for (const size of [9, 60]) {
     assert.equal(weeklyMonthSlots(next, oldMonth).find((entry) => entry.week?.window === oldest.window)?.week.sequence, 1)
   })
 }
-
-test('legacy pagination crosses 52 rows and shares one complete sequence with modern reports', async () => {
-  const stored = archiveReports(61)
-  const legacy = stored.slice(1).map((entry, index) => ({
-    runId: `legacy-${index}`, window: entry.window, start: entry.windowStart, end: entry.windowEnd,
-    digest: { title: '历史周记', body: ['这周做过阅读练习。'] }
-  }))
-  const repository = weeklyRepository(stored.slice(0, 1), legacy)
-  const weeks = await loadNotebookWeeks(repository)
-  assert.equal(weeks.length, 61)
-  assert.equal(weeks[0].schemaVersion, 3)
-  assert.equal(weeks[0].sequence, 61)
-  assert.equal(weeks.at(-1).sequence, 1)
-  assert.deepEqual(repository.calls.filter((call) => call.command === 'weekly_history_list').map((call) => call.offset), [0, 52])
-  const oldest = weeks.at(-1)
-  assert.ok(weeklyMonthSlots(weeks, weeklyMonth(oldest)).some((slot) => slot.week === oldest))
-})

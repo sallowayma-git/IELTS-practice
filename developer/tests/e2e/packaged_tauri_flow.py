@@ -48,7 +48,7 @@ LISTENING_SCREENSHOT = ROOT / "developer/tests/e2e/reports/listening-practice-cu
 # Staged over the shipped (empty) `listening` resource so the packaged app seeds
 # a deterministic exam: resource_dir()/listening/manifest.json is read at startup.
 LISTENING_FIXTURE = ROOT / "developer/tests/fixtures/listening-pack"
-# crates/ielts-db/migrations/0040_listening_skills.sql seeds these keys.
+# crates/ielts-db/migrations/0001_baseline.sql seeds these keys.
 # They are a required subset, not an exact inventory: a later migration may add
 # a listening skill or label, but none of these may vanish or go inactive.
 LISTENING_SKILL_KEYS = (
@@ -225,10 +225,10 @@ FLOW_CHECKS = (
     "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
     "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-    "historyRetentionBoundary", "historyWidgets", "readingView", "readingPerformance", "notesDialog",
+    "historyWidgets", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
-    "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
+    "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
 )
 
@@ -853,10 +853,6 @@ def assert_coach_receipt(conn, payload: dict, message: dict, provider: FakeCoach
     rendered = snapshot["rendered_context"]
     digest = hashlib.sha256(rendered.encode()).hexdigest()
     require(snapshot["content_hash"] == digest == invocation["request_hash"], "Coach request hash mismatch")
-    items = conn.execute("SELECT * FROM agent_context_items WHERE snapshot_id=?", (snapshot_id,)).fetchall()
-    require(len(items) == 1 and items[0]["item_id"] == user["id"]
-            and json.loads(items[0]["provenance_json"])["contentHash"] == digest,
-            "Coach context item provenance mismatch")
     round_snapshot = conn.execute("SELECT * FROM agent_context_snapshots WHERE id=?", (f'context-{run_id}-round-1',)).fetchone()
     require(round_snapshot is not None and round_snapshot['scope'] == f"coach:{message['thread_id']}"
             and round_snapshot['content_hash'] == hashlib.sha256(round_snapshot['rendered_context'].encode()).hexdigest(),
@@ -984,6 +980,8 @@ def assert_selection_coach_ui(driver: Driver, asset_id: str) -> None:
     """)
     require(state.get("toolbar") is True, "selection toolbar did not open before submit")
     require(state.get("askCoach") is False, "ask-coach button must not exist before submit")
+    require(not driver.script("return Boolean(document.querySelector('[data-role=sentence-analysis], .sentence-drawer'))"),
+            "sentence analysis must not appear before submit")
     require(state.get("panel") is False, "coach panel must stay closed before submit")
 
 
@@ -1060,7 +1058,109 @@ def assert_selection_coach_request(driver: Driver, asset_id: str, attempt_id: st
             f"selection coach evidence is not bound to the reviewed asset: {identity.get('assetId')!r}")
 
 
-def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict, provider: FakeCoachProvider, checks: dict):
+def assert_sentence_analysis_review(driver: Driver, resource_root: Path, exam_id: str, provider: FakeCoachProvider):
+    text = "Researchers carefully examined environmental adaptation."
+    nodes = [
+        {"id": str(index), "parent": None, "start": text.index(word), "end": text.index(word) + len(word),
+         "role": role, "form": "word", "tags": [], "zh": word, "rel": role}
+        for index, (word, role) in enumerate([
+            ("Researchers", "subject"), ("carefully", "adverbial"), ("examined", "predicate"),
+            ("environmental adaptation", "object"),
+        ])
+    ]
+    resource = resource_root / "sentence-analysis" / f"{exam_id}.json"
+    resource.write_text(json.dumps([{
+        "sentenceId": f"{exam_id}:A:0", "text": text, "analysis": {
+            "textHash": hashlib.sha256(text.encode()).hexdigest(), "gist": "E2E fixture", "nodes": nodes,
+        },
+    }]), encoding="utf-8")
+
+    driver.script("""
+        const root = document.querySelector('#left .passage-block');
+        const fixtures = [
+          ['e2e-word', 'Researchers'],
+          ['e2e-sentence', arguments[0]],
+          ['e2e-sentence-miss', 'This unrelated paragraph has no bundled analysis.'],
+        ];
+        for (const [id, text] of fixtures) {
+          const p = document.createElement('p');
+          const span = document.createElement('span');
+          span.id = id;
+          span.className = 'hl';
+          span.textContent = text;
+          p.append(span);
+          root.append(p);
+        }
+        window.getSelection().removeAllRanges();
+        document.querySelector('#e2e-word').click();
+        return true;
+    """, [text])
+    wait_for_value(driver, "return Boolean(document.querySelector('#review-highlight-dictionary-bubble'))",
+                   label="single word still opens dictionary bubble")
+    driver.script("""
+        const highlight = document.querySelector('#e2e-sentence');
+        const range = document.createRange();
+        range.setStart(highlight.firstChild, 0);
+        range.setEnd(highlight.firstChild, Math.min(30, highlight.textContent.length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+        return true;
+    """)
+    wait_for_value(driver, "return Boolean(document.querySelector('#selbar.is-open'))",
+                   label="selection toolbar opens over the existing highlight")
+    selection_kept = driver.script("""
+        const selection = window.getSelection();
+        const before = selection.toString();
+        document.querySelector('#e2e-sentence').click();
+        return Boolean(before) && selection.toString() === before
+            && Boolean(document.querySelector('#selbar.is-open'))
+            && !document.querySelector('.sentence-drawer');
+    """)
+    assert selection_kept, "click after dragging over a highlight must preserve the selection toolbar"
+    driver.script("window.getSelection().removeAllRanges(); return true")
+    driver.script("document.querySelector('#e2e-sentence').click(); return true")
+    wait_for_value(driver, "return Boolean(document.querySelector('.sentence-drawer[open] .tree-card'))",
+                   label="sentence highlight opens local analysis")
+    linked = driver.script("""
+        const inline = document.querySelector('.sentence-inline-node[data-node-id="0"]');
+        const tree = document.querySelector('.tree-card[data-node-id="0"]');
+        inline.dispatchEvent(new PointerEvent('pointerenter'));
+        return new Promise(resolve => setTimeout(() => resolve(
+          inline.textContent.trim() === '[Researchers]' && tree.classList.contains('active')), 0));
+    """)
+    require(linked, "inline annotation did not activate its tree card")
+    driver.script("""
+        document.querySelector('.sentence-drawer').close();
+        return true;
+    """)
+    wait_for_value(driver, "return !document.querySelector('.sentence-drawer')")
+    driver.script("""
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector('#e2e-sentence-miss'));
+        window.getSelection().addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+        return true;
+    """)
+    wait_for_value(driver, "return Boolean(document.querySelector('#selbar.is-open [data-role=sentence-analysis]'))")
+    driver.script("document.querySelector('[data-role=sentence-analysis]').click(); return true")
+    wait_for_value(driver, "return document.querySelector('.sentence-drawer .ai-button')?.textContent.includes('用 AI 解析这句')")
+    count = len(provider.requests)
+    driver.script("document.querySelector('.sentence-drawer .ai-button').click(); return true")
+    wait_for_value(driver, "return Boolean(document.querySelector('#reading-coach-panel.is-open'))")
+    body = wait_for_provider_requests(provider, count + 1)
+    controls = next((data for message in body.get("messages", [])
+                     if (data := decode_prefixed_json(message, CONTROLS_MARKER))), {})
+    require(controls.get("controls", {}).get("action") == "sentence_analysis"
+            and controls.get("controls", {}).get("promptKind") == "preset",
+            "sentence analysis did not use the coach preset")
+    require(any("写作迁移" in (message.get("content") or "") for message in body.get("messages", [])),
+            "sentence analysis preset user message was missing")
+
+
+def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict, provider: FakeCoachProvider,
+                checks: dict, resource_root: Path):
     config_id = str(uuid.uuid4())
     try:
         config = invoke_data(driver, "ai_upsert_config", {"cmd": {
@@ -1069,12 +1169,13 @@ def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: di
             "apiKey": "packaged-local-only-key"}})
         require(_credential_exists(config_id), "test credential was not written to Windows Credential Manager")
         invoke_data(driver, "ai_set_default_config", {"id": config["id"]})
-        return _check_coach_with_config(driver, app_data, asset_id, asset_payload, provider, checks)
+        return _check_coach_with_config(driver, app_data, asset_id, asset_payload, provider, checks, resource_root)
     finally:
         cleanup_test_ai_config(driver, config_id)
 
 
-def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict, provider: FakeCoachProvider, checks: dict):
+def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict,
+                             provider: FakeCoachProvider, checks: dict, resource_root: Path):
     attempt = invoke_data(driver, "reading_submit_attempt", {"cmd": {
         "attemptId": "packaged-coach-attempt", "assetId": asset_id, "answers": {},
         "markedQuestions": [], "questionTimeline": [], "idempotencyKey": "packaged-coach-submit"}})
@@ -1108,6 +1209,8 @@ def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asse
     checks["selectionCoachUi"] = "passed"
     assert_selection_coach_request(driver, asset_id, attempt["attempt"]["id"], provider)
     checks["selectionCoachRequest"] = "passed"
+    assert_sentence_analysis_review(driver, resource_root, asset_payload.get("examId") or asset_id, provider)
+    checks["sentenceAnalysisReview"] = "passed"
     return receipts
 
 
@@ -1788,16 +1891,25 @@ def check_listening_ipc(driver: Driver) -> dict:
                       list(group.get("questionIds") or [])) for group in groups]
     require(actual_groups == expected_groups,
             f"listening payload questionGroups differ from the fixture: {actual_groups}")
-    audio = driver.script(
-        "return window.__TAURI_INTERNALS__.invoke('listening_get_audio_data_url', {assetId: arguments[0]})",
+    # The ielts-audio protocol streams the recording; a real <audio> element
+    # proves the URL, CSP and range handling work end to end.
+    audio_url = driver.script(
+        "const url = window.__TAURI_INTERNALS__.convertFileSrc(arguments[0], 'ielts-audio');"
+        "const el = new Audio(); window.__ieltsAudioProbe = {url, el};"
+        "el.preload = 'metadata'; el.src = url; return url;",
         [exam_id])
-    require(isinstance(audio, dict) and audio.get("ok") is True, f"listening_get_audio_data_url failed: {audio}")
-    data_url = audio.get("data")
-    require(isinstance(data_url, str) and data_url.startswith("data:audio/"),
-            f"listening audio is not a data URL: {str(data_url)[:64]!r}")
+    require(isinstance(audio_url, str) and "ielts-audio" in audio_url, f"unexpected listening audio URL: {audio_url!r}")
+    deadline = time.time() + 15
+    duration = 0
+    while time.time() < deadline and not duration:
+        duration = driver.script(
+            "const el = window.__ieltsAudioProbe.el; return el.error ? -1 : (el.duration || 0);") or 0
+        require(duration >= 0, "listening audio element reported a load error")
+        if not duration: time.sleep(0.25)
+    require(duration > 0, f"listening audio never reported a duration for {audio_url}")
     return {"assetId": exam_id, "assetCount": len(assets),
             "questionGroups": len(groups), "questions": len(view["questionOrder"]),
-            "audioPrefix": data_url[:22]}
+            "audioUrl": audio_url, "audioDuration": duration}
 
 
 def wait_for_listening_control(driver: Driver, question_id: str, control_type: str,
@@ -1880,11 +1992,12 @@ def check_listening_view(driver: Driver) -> dict:
         if (!src) return null;
         const play = document.querySelector('.listening-audio__play');
         const seek = document.querySelector('.listening-audio__seek');
-        return {src: src.slice(0, 22), controls: Boolean(play && !play.disabled && seek)};
-    """, 30, label="listening audio element")
+        return {src, expected: window.__TAURI_INTERNALS__.convertFileSrc(arguments[0], 'ielts-audio'),
+                controls: Boolean(play && !play.disabled && seek)};
+    """, 30, label="listening audio element", args=[exam_id])
     require(audio.get("controls") is True, f"listening audio transport is unavailable: {audio}")
-    require(str(audio.get("src", "")).startswith("data:audio/"),
-            f"listening audio element lost its data URL: {audio}")
+    require(audio["src"] == audio.get("expected"),
+            f"listening audio element lost its protocol URL: {audio}")
     nav = driver.script(r"""
         return Array.from(document.querySelectorAll('.listening-section-nav__item')).map((button) => ({
           text: button.textContent.replace(/\s+/g, ' ').trim(),
@@ -2409,10 +2522,9 @@ def main() -> int:
                     or rejected.get("error") != f"Command {command} not allowed by ACL"):
                 raise RuntimeError(f"product prompt authority still exposed: {command}: {rejected}")
         checks["promptAuthorityBoundary"] = "passed"
-        # Registered but host-only commands are refused by the capability too.
+        # The capability refuses host-only commands.
         for command in (
-            "learning_observations_rebuild", "cognitive_runtime_restart", "delete_secret",
-            "check_for_updates",
+            "learning_observations_rebuild", "cognitive_runtime_restart",
         ):
             rejected = driver.script("""
                 return window.__TAURI_INTERNALS__.invoke(arguments[0], {})
@@ -2421,7 +2533,7 @@ def main() -> int:
             """, [command])
             if (not isinstance(rejected, dict) or rejected.get("resolved") is not False
                     or rejected.get("error") != f"Command {command} not allowed by ACL"):
-                raise RuntimeError(f"host-only command reachable from the webview: {command}: {rejected}")
+                raise RuntimeError(f"command outside the allow-list reached from the webview: {command}: {rejected}")
         checks["ipcAllowList"] = "passed"
         missing_agent_run = driver.script(
             "return window.__TAURI_INTERNALS__.invoke('agent_get_run', {runId: 'e2e-missing-agent-run'})"
@@ -2540,18 +2652,6 @@ def main() -> int:
                 or rejected_data.get("imported") != 0):
             raise RuntimeError(f"reading_import_archive did not fail closed: {rejected_archive}")
         checks["readingArchiveBoundary"] = "passed"
-        retention = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('history_get_retention_policy')"
-        )
-        retention_data = (retention or {}).get("data") if isinstance(retention, dict) else None
-        if not isinstance(retention, dict) or not retention.get("ok") or retention_data != {"maxTerminalAttempts": None}:
-            raise RuntimeError(f"history_get_retention_policy failed: {retention}")
-        invalid_retention = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('history_set_retention_policy', {cmd: {maxTerminalAttempts: 50}})"
-        )
-        if not isinstance(invalid_retention, dict) or invalid_retention.get("ok"):
-            raise RuntimeError(f"finite retention policy was accepted: {invalid_retention}")
-        checks["historyRetentionBoundary"] = "passed"
         asset_id = assets[0].get("id") or assets[0].get("assetId") or assets[0].get("asset_id")
         if not asset_id:
             raise RuntimeError(f"reading_list_assets returned an entry without an id: {assets[0]}")
@@ -2564,7 +2664,10 @@ def main() -> int:
         if isinstance(payload_data.get("payload"), dict) and "asset" in payload_data["payload"] and "payload" in payload_data["payload"]:
             raise RuntimeError("reading payload is double wrapped")
         checks["bundledResources"] = "passed"
-        metadata["coachReceipts"] = check_coach(driver, Path(isolated_app_data.name), str(asset_id), payload_data["payload"], fake_coach_provider, checks)
+        metadata["coachReceipts"] = check_coach(
+            driver, Path(isolated_app_data.name), str(asset_id), payload_data["payload"], fake_coach_provider, checks,
+            runtime_app.parent,
+        )
         require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
         navigation_samples = []

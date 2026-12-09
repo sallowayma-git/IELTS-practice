@@ -3,7 +3,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { legacyWeeklyEntry } from '../../../apps/writing-vue/src/modules/notebook/legacy.js'
 import { weeklyEntries } from '../../../apps/writing-vue/src/modules/notebook/weekly.js'
 import { dailyPracticeCounts, practiceMonth } from '../../../apps/writing-vue/src/modules/history/practiceCalendar.js'
 
@@ -39,14 +38,6 @@ const current = handlers.weekly_report_current()
 const reports = handlers.weekly_report_list()
 assert.equal(weeklyEntries(current, reports).length, 3)
 assert.ok(reports.every((report) => report.blocks.length && !report.body))
-const legacyRows = handlers.weekly_history_list()
-assert.ok(legacyRows.map(legacyWeeklyEntry).every((entry) => entry.body.length))
-const merged = weeklyEntries(current, reports, legacyRows.map(legacyWeeklyEntry))
-assert.deepEqual(merged.map((entry) => entry.window), [
-  '2026-W42', '2026-W41', '2026-W40', '2026-W39', '2026-W38', '2026-W37', '2026-W36'
-], 'legacy weeks fill the shelf without duplicating a v3 window')
-assert.deepEqual(merged.slice(1, 3).map((entry) => entry.schemaVersion), [3, 3], 'a v3 report wins over the legacy digest for the same window')
-assert.ok(merged.slice(3).every((entry) => entry.legacy && entry.blocks.length === 0), 'legacy weeks are prose-only')
 handlers.memory_put_explicit_preference({ input: { preferenceKey: 'user_note.goal', value: '先练阅读' } })
 assert.equal(handlers.memory_list_explicit_preferences()[0].value, '先练阅读')
 assert.equal(handlers.memory_delete_explicit_preference({ input: { preferenceKey: 'user_note.goal' } }), true)
@@ -54,6 +45,68 @@ assert.deepEqual(handlers.memory_list_explicit_preferences(), [])
 assert.equal(handlers.reading_export_archive().submissions.length, handlers.reading_export_archive().count)
 assert.equal(handlers.reading_import_archive().committed, true)
 assert.ok(handlers.reading_list_assets().filter((asset) => !asset.pdfOnly).every((asset) => asset.payloadRef))
+
+// A word may have distinct review states in two lists and a legacy global grade.
+const vocabWord = handlers.vocab_upsert({ cmd: { term: 'orchard', tags: ['reading'] } })
+const vocabGrade = { cmd: { itemId: vocabWord.id, grade: 3 }, listId: 'reading-highlights',
+  requestId: '93b331ae-958e-42b7-a7aa-958c3aa26614' }
+const vocabReviews = () => {
+  const result = handlers.vocab_list_reviews()
+  assert.equal(result.__bareInvoke, true)
+  return result.payload
+}
+const vocabMetadata = handlers.vocab_list_metadata()
+assert.equal(vocabMetadata.__bareInvoke, true)
+assert.ok(Array.isArray(vocabMetadata.payload))
+const globalGrade = handlers.vocab_review({ cmd: vocabGrade.cmd })
+assert.deepEqual(vocabReviews(), [], 'a grade without a list stays global')
+const scopedGrade = { ...vocabGrade, intraGrades: [] }
+const readingGrade = handlers.vocab_review(scopedGrade)
+assert.deepEqual(handlers.vocab_review(scopedGrade), readingGrade)
+assert.throws(() => handlers.vocab_review({ ...scopedGrade, listId: 'custom' }),
+  error => error.envelope?.code === 'vocab.review_conflict')
+assert.deepEqual(handlers.list_settings({ namespace: 'vocab-review-receipts' }), [])
+assert.deepEqual(handlers.vocab_list({}).find(row => row.id === vocabWord.id).review, globalGrade.review)
+handlers.vocab_restore_progress({ progress: {
+  type: 'progress', version: '0.6.2-fix', listId: 'custom', config: {},
+  words: [{ word: 'orchard', meaning: 'fruit garden', correctCount: 5, box: 4,
+    nextReview: '2026-10-30T00:00:00Z' }],
+} })
+const scopedRows = vocabReviews()
+assert.deepEqual(scopedRows.map(row => [row.listId, row.itemId, Object.keys(row).sort()]).sort(), [
+  ['custom', vocabWord.id, ['itemId', 'listId', 'review']],
+  ['reading-highlights', vocabWord.id, ['itemId', 'listId', 'review']],
+])
+assert.deepEqual(scopedRows.find(row => row.listId === 'reading-highlights').review, readingGrade.review)
+assert.equal(scopedRows.find(row => row.listId === 'custom').review.correctCount, 5)
+assert.equal(scopedRows.find(row => row.listId === 'custom').review.dueAt, '2026-10-30T00:00:00.000Z')
+assert.equal(handlers.vocab_remove_list_items({ listId: 'reading-highlights', itemId: vocabWord.id }).payload, 1)
+assert.deepEqual(vocabReviews().map(row => row.listId), ['custom'])
+assert.equal(handlers.vocab_delete({ id: vocabWord.id }), true)
+assert.deepEqual(vocabReviews(), [])
+
+const namedWord = handlers.vocab_upsert({ cmd: { term: 'vineyard', tags: ['reading'] } })
+const customListSettings = { namespace: 'frontend-preferences', key: 'vocabulary-custom-lists' }
+handlers.upsert_setting({ cmd: { ...customListSettings, value: [
+  { id: 'list:mine', title: 'Mine', members: [namedWord.id] },
+  { id: 'list:other', title: 'Other', members: [namedWord.id] },
+] } })
+const namedMembers = () => handlers.list_settings({ namespace: customListSettings.namespace })
+  .find(row => row.key === customListSettings.key).value.map(list => list.members)
+const namedGrade = { cmd: { itemId: namedWord.id, grade: 3 }, intraGrades: [] }
+for (const listId of ['list:mine', 'list:other', 'reading-highlights']) {
+  handlers.vocab_review({ ...namedGrade, listId })
+}
+assert.throws(() => handlers.vocab_remove_list_items({ listId: 'list:missing', itemId: namedWord.id }),
+  error => error.envelope?.code === 'vocab.scope')
+assert.equal(handlers.vocab_remove_list_items({ listId: 'list:mine', itemId: namedWord.id }).payload, 1)
+assert.deepEqual(namedMembers(), [[], [namedWord.id]])
+assert.deepEqual(vocabReviews().map(row => row.listId).sort(), ['list:other', 'reading-highlights'])
+assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 1)
+assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 0)
+assert.deepEqual(namedMembers(), [[], []])
+assert.deepEqual(vocabReviews().map(row => row.listId), ['reading-highlights'])
+assert.ok(handlers.vocab_list({}).find(item => item.id === namedWord.id).tags.includes('reading'))
 
 const month = practiceMonth(new Date(2024, 1, 15))
 const daily = dailyPracticeCounts([
@@ -156,12 +209,6 @@ assert.deepEqual(handlers.listening_get_open_draft({ assetId: listeningAsset.id 
 // skill key, so build the envelope code from parts instead of spelling it.
 const listeningErrorCode = ['listening', 'error'].join('.')
 
-const audioUrl = handlers.listening_get_audio_data_url({ assetId: listeningAsset.id })
-assert.match(audioUrl, /^data:audio\/wav;base64,/)
-assert.throws(
-  () => handlers.listening_get_audio_data_url({ assetId: 'missing' }),
-  (error) => error.envelope.code === listeningErrorCode && /listening asset not found/.test(error.message)
-)
 assert.throws(
   () => handlers.listening_submit_attempt({ cmd: { attemptId: 'listening-missing', assetId: 'missing', answers: {} } }),
   (error) => error.envelope.code === listeningErrorCode && /listening asset not found/.test(error.message)
@@ -190,14 +237,6 @@ const unanswered = listeningSubmit.attempt.answers.find((row) => row.questionId 
 assert.equal(unanswered.answer, '', 'an absent answer is the empty string, like the Rust submit')
 assert.equal(unanswered.isCorrect, false)
 assert.equal(unanswered.marked, true)
-
-const history = legacyWeeklyEntry({ runId: 'old', window: '2026-W41', digest: {
-  title: '旧周记', body: ['练了 {{f:count}} 次', '<img src=x onerror=alert(1)>', '{{f:missing}}'],
-  facts: { count: { value: 3 } }, nextSteps: [{ text: '换一篇文章' }]
-} })
-assert.deepEqual(history.body, ['练了 3 次', '<img src=x onerror=alert(1)>', '〔引用不可用〕'])
-assert.equal(history.groups[0].items[0].text, '换一篇文章')
-assert.equal(history.groups[0].items[0].route, null)
 
 const mockEssay = '  🧭 Universities must equips students.\r\nPractical projects make very big changes.  '
 const mockAttempt = 'writing-canonical-contract'
@@ -257,4 +296,4 @@ const acceptedChart = handlers.writing_submit_attempt({
 assert.equal(acceptedChart.status, 'submitted')
 assert.equal(acceptedChart.chartFactsSnapshot, 'Rail | 45')
 
-console.log('Integration contracts passed: current mock commands, typed reports, legacy plain text, preferences and the reading/listening data tools')
+console.log('Integration contracts passed: current mock commands, typed reports, preferences and the reading/listening data tools')

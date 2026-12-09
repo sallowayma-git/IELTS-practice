@@ -1,26 +1,7 @@
 // Runs only inside the separate, same-origin product window. No cookies,
 // credentials, signing implementation or generic local IPC cross this boundary.
-function startIdictationRead(slot, operation, input, preferDirect = false) {
+function startIdictationRead(slot, operation, input) {
   const origin = 'https://www.idictation.cn'
-  const versions = {
-    '/assets/index-119a4b05.js': { hash:'51d0c314236baeb59da92c76d2f551b92a7420d15894440e3a24e7d3992823eb', post:'c$', fold:'aP', numbers:'aQ', sentenceScore:'gF' },
-    '/assets/index-64364bef.js': { hash:'234e3d8511764006795aa50f2bc7dd712f940b40438030ebf2289f2a6b73425d', post:'d7', fold:'aP', numbers:'aQ', sentenceScore:'gL' },
-    '/assets/index-7417cec6.js': {
-      hash:'54aadc6cf08821ef8c7f5b4f79db1c4bfd3a16af60a6753158a32f3db69ab46a', post:'d7', fold:'aO', numbers:'aP', sentenceScore:'gO',
-      cloze:{path:'/assets/setting.vue_vue_type_script_setup_true_lang-91776fc4.js',hash:'87641346ce2adc310f652a4eec71af609072ae844bf34d16135925b3f6badc28'},
-      synonym:{path:'/assets/index-76955eec.js',hash:'ebe693ad114d9dab8849f579997752eafcfd34ab5e1edae7e77f927bc92eab31'}
-    },
-    '/assets/index-dab1aca2.js': {
-      hash:'7fb63b819e74ca9b6857cd7ba40a7f4eb442ff46fb64244309c9538869b2d8b6', post:'d7', fold:'aO', numbers:'aP', sentenceScore:'gO',
-      cloze:{path:'/assets/setting.vue_vue_type_script_setup_true_lang-3d4d67c2.js',hash:'3014ffc74657bb97e578c42f681d269cc0015cd9f87358e30638f91c7c96c50f'},
-      synonym:{path:'/assets/index-cdf3ce3c.js',hash:'c43458722a5f8ab46d9dd9f10526cb45fee075a2a7dcee87798c0d097bed946f'}
-    }
-  }
-  const synonym = {
-    synonymBooks: { exportName: 'l' },
-    synonymChapters: { exportName: 'a', field: 'book_id' },
-    synonymChapter: { exportName: 'g', field: 'chapter_id' }
-  }
   const allowed = {
     readingCatalog: '/api/study/zhenti/v1/combined/jianya/list',
     listeningCatalog: '/api/study/zhenti/v1/combined/jianya/list',
@@ -44,9 +25,9 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
     chapters: '/api/study/lexicon/v2/chapter/list',
     words: '/api/study/lexicon/v1/list',
     mistakeWords: '/api/study/lexicon/v1/error/list',
-    synonymBooks: null,
-    synonymChapters: null,
-    synonymChapter: null,
+    synonymBooks: '/api/study/synonym/v1/book/list',
+    synonymChapters: '/api/study/synonym/v1/chapter/list',
+    synonymChapter: '/api/study/synonym/v1/chapter/detail',
     readerCatalog: '/api/study/reader/v1/documents/list',
     readerDocument: '/api/study/reader/v1/documents/show',
     readerCollections: '/api/study/reader/v1/sentences/collections/list',
@@ -73,13 +54,7 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
     trainingMastery: '/api/study/lexicon/v1/mastery/short-term/count'
   }
   if (window.top !== window || location.origin !== origin || !Object.hasOwn(allowed, operation)) return false
-  const directVocabulary = preferDirect && ['account', 'books', 'chapters', 'words'].includes(operation)
-  const scripts = [...document.querySelectorAll('script[type="module"][src]')]
-    .map(script => script.src).filter(src => src.startsWith(origin + '/assets/index-') && src.endsWith('.js'))
-  if (!scripts.length && !directVocabulary) return 'loading'
-  const entry = scripts.find(src => Object.hasOwn(versions, src.slice(origin.length)))
-  if (!entry && !directVocabulary) return 'version'
-  const version = entry ? versions[entry.slice(origin.length)] : null
+  if (document.readyState === 'loading') return 'loading'
   const pick = (row, fields) => Object.fromEntries(fields.filter(k => Object.hasOwn(row, k)).map(k => [k, row[k]]))
   const expandPrompt = html => {
     if (typeof html !== 'string' || !html.trim() || html.length > 24000) throw {atlasCode:'request'}
@@ -434,21 +409,46 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
   const ensureActive = () => {
     if (controller.signal.aborted || window[slot] !== state || location.origin !== origin) throw { atlasCode: 'cancelled' }
   }
-  // Reuses the exact entry already loaded by this page: importing another
-  // version or importing on a blank page would mount the product a second time.
-  // Pin both URL and content. A changed deployment fails closed instead of
-  // interpreting the same minified export name as another operation.
-  const loadPinned = async (url, expectedHash) => {
-    const response = await fetch(url, { credentials: 'same-origin', cache: 'force-cache', signal: controller.signal })
+  // The HMAC key ships in the product entry; read it once per page load and
+  // fall back to the last known key if the signer shape is not found.
+  const signingKey = async () => {
+    const entry = [...document.querySelectorAll('script[type="module"][src]')]
+      .map(script => script.src).find(src => src.startsWith(origin + '/assets/'))
+    const cached = window.__atlasIdictationSigning
+    if (cached && cached.entry === entry) return cached.key
+    let key = null
+    if (entry) {
+      try {
+        const response = await fetch(entry, { credentials: 'same-origin', cache: 'force-cache' })
+        if (response.ok) key = idictationSigningKey(await response.text())
+      } catch {}
+      ensureActive()
+    }
+    key ??= IDICTATION_FALLBACK_KEY
+    window.__atlasIdictationSigning = { entry, key }
+    return key
+  }
+  // Same wire format as the product's own POST helper: nulls dropped,
+  // api_key/timestamp/nonce/sign added, session cookie + XSRF header.
+  const post = async ({ url, data }) => {
+    const body = Object.fromEntries(Object.entries(data ?? {}).filter(([, value]) => value != null))
+    Object.assign(body, { api_key: encodeURIComponent(url), timestamp: Math.floor(Date.now() / 1000),
+      nonce: Math.random().toString(36).slice(2, 12) })
+    body.sign = await idictationSign(body, await signingKey())
     ensureActive()
-    if (!response.ok) throw { atlasCode: 'version' }
-    const bytes = await response.arrayBuffer()
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' }
+    const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]*)/.exec(document.cookie || '')
+    if (xsrf) headers['X-XSRF-TOKEN'] = decodeURIComponent(xsrf[1])
+    const response = await fetch(new URL(url, origin + '/').href, {
+      method: 'POST', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+      headers, body: JSON.stringify(body), signal: controller.signal
+    })
     ensureActive()
-    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
-      .map(byte => byte.toString(16).padStart(2, '0')).join('')
+    const payload = await response.json().catch(() => null)
     ensureActive()
-    if (hash !== expectedHash) throw { atlasCode: 'version' }
-    return import(url)
+    if (!response.ok) throw { status: response.status, values: payload?.values }
+    if (payload?.status !== 0) throw { status: Number(payload?.status) || 502, values: payload?.values }
+    return payload.values
   }
   async function writingPrompt(content, rawImage, requireChart) {
     const prompt = expandPrompt(content)
@@ -461,67 +461,22 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
     }
     return {prompt:prompt.text,image}
   }
-  let transport = 'official'
-  async function loadOfficial() {
-    if (!version) throw {atlasCode:'version'}
-    return loadPinned(entry, version.hash)
-  }
-  async function requestDirectVocabulary() {
-    const response = await fetch(origin + allowed[operation], {
-      method: 'POST', credentials: 'same-origin', redirect: 'error',
-      cache: 'no-store', headers: {'Content-Type': 'application/json', Accept: 'application/json'},
-      body: JSON.stringify(input), signal: controller.signal
-    })
-    ensureActive()
-    if (!response.ok) throw {status: response.status}
-    const payload = await response.json()
-    if (payload?.status !== 0 || !Object.hasOwn(payload, 'values')) throw {status: payload?.status}
-    const value = project(payload.values)
-    if (operation === 'account' && value.id == null) throw {status: 401}
-    return value
-  }
   async function read() {
-    if (directVocabulary) {
-      try {
-        const value = await requestDirectVocabulary()
-        transport = 'direct'
-        return value
-      } catch (error) {
-        ensureActive()
-        // Do not retry an explicit access/rate restriction.
-        if ([403, 429, 468].includes(Number(error?.status)) || !version) throw error
-      }
+    if (['synonymChapters', 'synonymChapter'].includes(operation)) {
+      const field = operation === 'synonymChapters' ? 'book_id' : 'chapter_id'
+      if (!Number.isSafeInteger(input[field]) || input[field] <= 0) throw { atlasCode: 'request' }
+      return post({ url: allowed[operation], data: { [field]: input[field] } })
     }
-    const module = await loadOfficial()
-    ensureActive()
-    if (Object.hasOwn(synonym, operation)) {
-      if (!version.synonym) throw { atlasCode: 'version' }
-      const spec = synonym[operation]
-      const id = spec.field ? input[spec.field] : undefined
-      if (spec.field && (!Number.isSafeInteger(id) || id <= 0)) throw { atlasCode: 'request' }
-      const api = await loadPinned(origin + version.synonym.path, version.synonym.hash)
-      ensureActive()
-      const read = api[spec.exportName]
-      if (typeof read !== 'function') throw { atlasCode: 'version' }
-      return read(id, controller.signal)
-    }
-    const post = module[version.post]
-    if (typeof post !== 'function') throw { atlasCode: 'version' }
+    if (operation === 'synonymBooks') return post({ url: allowed[operation], data: {} })
     if (operation === 'articleAudio') return startArticleAudio(input,controller.signal,state)
     const sentenceScore = () => {
-      const score = module[version.sentenceScore]
-      if (typeof score !== 'function') throw {atlasCode:'version'}
-      const value = score(input.reference, input.answer)
+      const value = idictationSentenceScore(input.reference, input.answer)
       if (typeof value !== 'string' || !/^(?:0\.\d{2}|1\.00)$/.test(value)) throw {atlasCode:'request'}
       return value
     }
     if (operation === 'articleSentenceScore') return sentenceScore()
     if (operation === 'articleCloze') {
-      if (!version.cloze) throw {atlasCode:'cloze'}
-      const settings = await loadPinned(origin + version.cloze.path, version.cloze.hash)
-      ensureActive()
-      if (typeof settings.c !== 'function') throw {atlasCode:'cloze'}
-      const segments = settings.c(input.sentence, input.categories)
+      const segments = idictationCloze(input.sentence, input.categories)
       if (!Array.isArray(segments) || segments.length > 600) throw {atlasCode:'request'}
       return segments.map(segment => pick(segment, ['text','blank','id']))
     }
@@ -529,38 +484,38 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
         operation === 'articleMark' || operation === 'articleCollect' || operation === 'articleDictationSave' ||
         operation === 'readerBookmark' || operation === 'readerProgress' || operation === 'readerCompletion' ||
         operation === 'readerAnnotationSave' || operation === 'readerAnnotationDelete') {
-      const account = await post({url:allowed.account,data:{},signal:controller.signal})
+      const account = await post({url:allowed.account,data:{}})
       ensureActive()
       if (!input.expectedOwner || String(account.id)!==input.expectedOwner) throw {atlasCode:'account'}
     }
     if (operation === 'readerBookmark') {
       const {document_id,version_id,sentence_id,collected} = input
-      return post({url:allowed.readerBookmark,data:{document_id,version_id,sentence_id,collected},signal:controller.signal})
+      return post({url:allowed.readerBookmark,data:{document_id,version_id,sentence_id,collected}})
     }
     if (operation === 'readerProgress') {
       const {document_id,block_key,text_offset,lock_version} = input
-      return post({url:allowed.readerProgress,data:{document_id,block_key,text_offset,lock_version},signal:controller.signal})
+      return post({url:allowed.readerProgress,data:{document_id,block_key,text_offset,lock_version}})
     }
     if (operation === 'readerCompletion') {
-      return post({url:allowed.readerCompletion,data:{document_id:input.document_id,completed:true},signal:controller.signal})
+      return post({url:allowed.readerCompletion,data:{document_id:input.document_id,completed:true}})
     }
     if (operation === 'readerAnnotationSave' || operation === 'readerAnnotationDelete') {
-      return post({url:allowed[operation],data:input.request,signal:controller.signal})
+      return post({url:allowed[operation],data:input.request})
     }
     if (operation === 'articleDictationSave') {
       const score = sentenceScore()
       await post({url:allowed.articleDictationSave,data:{
         key:input.key,article_id:input.articleId,type:score==='1.00'?'success':'fail',error_word:input.answer
-      },signal:controller.signal})
+      }})
       return score
     }
     if (operation === 'articleMark') {
-      return post({url:allowed.articleMark,data:{article_id:input.articleId,choice:input.choice,key:input.key},signal:controller.signal})
+      return post({url:allowed.articleMark,data:{article_id:input.articleId,choice:input.choice,key:input.key}})
     }
     if (operation === 'articleCollect') {
       if (!/^[1-9]\d{0,14}$/.test(String(input.articleId))) throw {atlasCode:'request'}
       // The no-notes product action supplies no body.
-      return post({url:'/api/study/article/v1/collect/add/'+input.articleId,signal:controller.signal})
+      return post({url:'/api/study/article/v1/collect/add/'+input.articleId})
     }
     if (['readingExam','listeningExam','listeningJijingExam','listeningJijingPart'].includes(operation)) {
       if (!/^[1-9]\d{0,14}$/.test(input.testId)) throw {atlasCode:'request'}
@@ -570,15 +525,15 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
         listeningJijingExam:'/api/study/zhenti/v1/jj/test/show/',
         listeningJijingPart:'/api/study/zhenti/v1/jj/part/show/'
       }[operation]
-      return post({url:path+input.testId,data:{},signal:controller.signal})
+      return post({url:path+input.testId,data:{}})
     }
     if (operation === 'speakingTopic') {
       if (!/^[1-9]\d{0,14}$/.test(input.topicId)) throw {atlasCode:'request'}
-      return post({url:'/api/study/kouyu-zhenti/v1/show/'+input.topicId,data:{},signal:controller.signal})
+      return post({url:'/api/study/kouyu-zhenti/v1/show/'+input.topicId,data:{}})
     }
     if (operation === 'writingExam') {
       if (!/^[1-9]\d{0,14}$/.test(input.testId) || !['task1','task2'].includes(input.task)) throw {atlasCode:'request'}
-      const result = await post({url:'/api/study/xiezuo-zhenti/v1/test/show/'+input.testId,data:{},signal:controller.signal})
+      const result = await post({url:'/api/study/xiezuo-zhenti/v1/test/show/'+input.testId,data:{}})
       ensureActive()
       const part = input.task === 'task1' ? result.xiaozuowen : result.dazuowen
       if (!part || String(result.test_id) !== input.testId ||
@@ -592,7 +547,7 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
       let material = input.inline
       if (!material?.content) {
         if (!/^[1-9]\d{0,14}$/.test(String(input.testId))) throw {atlasCode:'request'}
-        const response = await post({url:'/api/study/'+prefix+'/v1/test/show/'+input.testId,data:{},signal:controller.signal})
+        const response = await post({url:'/api/study/'+prefix+'/v1/test/show/'+input.testId,data:{}})
         ensureActive()
         const result = response.values ?? response
         const part = input.task === 'task1' ? result.xiaozuowen : result.dazuowen
@@ -602,8 +557,8 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
       }
       return writingPrompt(material.content,material.image,input.task === 'task1')
     }
-    if (operation === 'readingSubmit') return post({url:allowed.readingSubmit,data:input.request,signal:controller.signal})
-    if (operation === 'trainingFinish') return post({url:allowed.trainingFinish,data:input.request,signal:controller.signal})
+    if (operation === 'readingSubmit') return post({url:allowed.readingSubmit,data:input.request})
+    if (operation === 'trainingFinish') return post({url:allowed.trainingFinish,data:input.request})
     if (operation === 'trainingAudio') {
       window.__atlasVocabularyAudio?.pause()
       const audio = new Audio()
@@ -620,9 +575,8 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
       })
     }
     if (operation === 'trainingAnswer') {
-      const foldSpelling = module[version.fold]
-      const normalizeNumbers = module[version.numbers]
-      if (typeof foldSpelling !== 'function' || typeof normalizeNumbers !== 'function') throw {atlasCode:'version'}
+      const foldSpelling = idictationFoldSpelling
+      const normalizeNumbers = idictationNormalizeNumbers
       const list = value => {
         if (Array.isArray(value)) return value
         if (typeof value !== 'string' || !value.trim()) return []
@@ -640,19 +594,19 @@ function startIdictationRead(slot, operation, input, preferDirect = false) {
       const body={...input.request,type:correct?'success':'fail'}
       if (!correct) body.error_word=input.choiceCorrect == null?input.typed:''
       if (input.cycle) body.if_learned=correct&&!input.hasFuture?1:0
-      return post({url:allowed.trainingAnswer,data:body,signal:controller.signal}).then(()=>({correct}))
+      return post({url:allowed.trainingAnswer,data:body}).then(()=>({correct}))
     }
-    return post({ url: allowed[operation], data: input, signal: controller.signal })
+    return post({ url: allowed[operation], data: input })
   }
   read().then(value => {
     ensureActive()
-    state.result = { ok: true, value: transport === 'direct' ? value : project(value) }
-    if (directVocabulary) state.result.transport = transport
+    const projected = project(value)
+    if (operation === 'account' && projected.id == null) throw { status: 401 }
+    state.result = { ok: true, value: projected }
   }).catch(error => {
     const status = Number(error?.status)
-    state.result = { ok: false, error: error?.atlasCode === 'version' ? 'version'
-      : status === 401 || /^\/login(?:\/|$)/.test(location.pathname || '') ? 'expired'
-      : [403, 429, 468].includes(status) && directVocabulary ? 'restricted'
+    state.result = { ok: false, error: status === 401 || /^\/login(?:\/|$)/.test(location.pathname || '') ? 'expired'
+      : [403, 429, 468].includes(status) ? 'restricted'
       : error?.atlasCode === 'account' ? 'account'
       : ['readerProgress','readerAnnotationSave','readerAnnotationDelete'].includes(operation) &&
         error?.values?.code === 'CONFLICT' ? 'readerConflict'

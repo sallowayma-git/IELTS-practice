@@ -11,6 +11,16 @@
       "is_enabled": true
     }
   ],
+  "persistedBeforeProtocols": {
+    "id": "legacy-openai",
+    "configName": "OpenAI",
+    "provider": "openai",
+    "baseUrl": "https://api.openai.com/v1",
+    "defaultModel": "gpt-4o-mini",
+    "isDefault": false,
+    "isEnabled": true,
+    "hasSecret": false
+  },
   "expectedRuntimeSettings": {
     "provider": "openai-compatible",
     "baseUrl": "https://api.openai.com/v1",

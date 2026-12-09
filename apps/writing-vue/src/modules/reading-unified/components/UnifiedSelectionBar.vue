@@ -13,6 +13,7 @@
     <button v-if="canRemove" type="button" id="btnUH" data-role="remove-highlight" @click="$emit('remove')">Remove</button>
     <button type="button" id="btnHL" data-role="highlight" @click="$emit('highlight')">Highlight</button>
     <button v-if="canLookup" type="button" data-role="lookup" @click="$emit('lookup')">查词</button>
+    <button v-if="canAnalyzeSentence" type="button" data-role="sentence-analysis" @click="$emit('sentence-analysis')">句子解析</button>
     <button
       v-if="canAskCoach"
       type="button"
@@ -31,7 +32,8 @@ const props = defineProps({
   position: { type: Object, default: () => ({}) },
   canRemove: { type: Boolean, default: false },
   canLookup: { type: Boolean, default: false },
-  canAskCoach: { type: Boolean, default: false }
+  canAskCoach: { type: Boolean, default: false },
+  canAnalyzeSentence: { type: Boolean, default: false }
 })
 
 // position carries the isAbove flag for the class binding; only top/left are CSS.
@@ -40,5 +42,5 @@ const barStyle = computed(() => {
   return style
 })
 
-defineEmits(['hold', 'note', 'remove', 'highlight', 'lookup', 'ask-coach'])
+defineEmits(['hold', 'note', 'remove', 'highlight', 'lookup', 'ask-coach', 'sentence-analysis'])
 </script>

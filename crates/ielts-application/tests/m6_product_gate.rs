@@ -9,7 +9,6 @@
 //! ```text
 //! Attempt A: Matching Headings error
 //!   → record_coach_feedback(incorrect)
-//!   → record_coach_strategy_assignment(evidence_first_v1, skill=reading.matching_headings)
 //! Attempt B: same skill error
 //!   → preference candidate extractor produces candidate (preference.coach.*)
 //!   → candidate stays pending (NOT promoted to active preference)
@@ -18,7 +17,6 @@
 //! Assertions:
 //! - Feedback is an interaction fact; it does NOT auto-become a preference.
 //! - Re-ask linkage is exact (parent → new user message).
-//! - Strategy assignment persists with contextSnapshotId provenance.
 //!
 //! Uses a FakeStore implementing the M6 store ports — no SQLite, no
 //! provider, no sidecar. The test verifies the closed-loop DATA FLOW, not model
@@ -31,15 +29,14 @@ use ielts_application::{
     LearnerModelStore, MemoryStore, MemoryProposalOrigin, MemoryProposalValidator,
 };
 use ielts_domain::{
-    Activity, CoachFeedbackKind, CoachFollowupType, CoachStrategyId,
+    Activity, CoachFeedbackKind, CoachStrategyId,
     ExplicitPreference, ExplicitPreferenceUpsert, LearnerStateQuery, LearnerStateSnapshot,
-    LearningEventEvidenceBatch, MemoryCandidateBatchReceipt,
-    MemoryCandidateInput, MemoryCandidatePersistenceInput, MemoryContextPreview,
+    LearningEventEvidenceBatch, MemoryContextPreview,
     MemoryContextQuery, MemoryForgetCommand, MemoryMutationProposal,
-    MemoryMutationProposalBatch, MemoryMutationReceipt, MemoryPromotionCommand, MemoryScope,
-    MemorySourceClass, MemoryValidationSnapshot, ObservationBatch, ObservationSnapshot,
-    ObservationSnapshotQuery, RecordCoachFeedbackCommand,
-    RecordCoachStrategyAssignmentCommand, RecordReaskLinkCommand, SkillReviewNeedsQuery,
+    MemoryMutationProposalBatch, MemoryScope,
+    MemorySourceClass, MemoryValidationSnapshot, ObservationBatch,
+    RecordCoachFeedbackCommand,
+    RecordReaskLinkCommand, SkillReviewNeedsQuery,
     SkillReviewNeedsSnapshot,
 };
 
@@ -51,28 +48,7 @@ use ielts_domain::{
 struct ClosedLoopFakeStore {
     feedback: Mutex<Vec<RecordCoachFeedbackCommand>>,
     reask: Mutex<Vec<RecordReaskLinkCommand>>,
-    assignments: Mutex<Vec<RecordCoachStrategyAssignmentCommand>>,
-    promotions: Mutex<Vec<MemoryPromotionCommand>>,
     explicit_preferences: Mutex<Vec<ExplicitPreferenceUpsert>>,
-    /// Tracks which preference candidate canonical keys have been submitted
-    /// (i.e. the extractor produced them). A submitted-but-not-promoted
-    /// candidate stays "pending".
-    candidate_keys: Mutex<Vec<String>>,
-}
-
-impl ClosedLoopFakeStore {
-    /// Returns true if a preference candidate with this canonical key has been
-    /// submitted (i.e. the extractor produced it) but NOT yet promoted to an
-    /// active preference.
-    fn is_pending_candidate(&self, canonical_key: &str) -> bool {
-        let keys = self.candidate_keys.lock().unwrap();
-        let promoted = self.promotions.lock().unwrap();
-        let has_candidate = keys.iter().any(|k| k == canonical_key);
-        let has_promotion = promoted
-            .iter()
-            .any(|cmd| !cmd.candidate_id.is_empty());
-        has_candidate && !has_promotion
-    }
 }
 
 impl CoachFeedbackStore for ClosedLoopFakeStore {
@@ -124,47 +100,9 @@ impl CoachFeedbackStore for ClosedLoopFakeStore {
             created_at: "2026-08-16T00:00:00Z".into(),
         })
     }
-
-    fn record_coach_strategy_assignment(
-        &self,
-        command: &RecordCoachStrategyAssignmentCommand,
-    ) -> Result<ielts_domain::CoachStrategyAssignmentRecord, ApplicationError> {
-        let index = {
-            let mut guard = self.assignments.lock().unwrap();
-            guard.push(command.clone());
-            guard.len() - 1
-        };
-        Ok(ielts_domain::CoachStrategyAssignmentRecord {
-            id: format!("csa-{index}"),
-            user_id: command.user_id.clone(),
-            coach_message_id: command.coach_message_id.clone(),
-            strategy_id: command.strategy_id,
-            skills_addressed: command.skills_addressed.clone(),
-            memory_ids_used: command.memory_ids_used.clone(),
-            context_snapshot_id: command.context_snapshot_id.clone(),
-            followup_type: command.followup_type,
-            created_at: "2026-08-16T00:00:00Z".into(),
-        })
-    }
 }
 
 impl MemoryStore for ClosedLoopFakeStore {
-    fn prepare_candidate_input(
-        &self,
-        _user_id: &str,
-        activity: Activity,
-        _since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<MemoryCandidateInput, ApplicationError> {
-        Ok(MemoryCandidateInput {
-            observations: Vec::new(),
-            active_memory: Vec::new(),
-            explicit_preferences: Vec::new(),
-            task_scope: MemoryScope::Activity { key: activity },
-            max_candidates,
-        })
-    }
-
     fn validation_snapshot(
         &self,
         user_id: &str,
@@ -174,60 +112,10 @@ impl MemoryStore for ClosedLoopFakeStore {
             user_id: user_id.into(),
             projector_key: "learning-observations-v1".into(),
             projector_version: 2,
-            ledger_input_hash: "ledger-hash".into(),
-            observation_output_hash: "obs-hash".into(),
             observations: Vec::new(),
             active_memory: Vec::new(),
             refuted_memory: Vec::new(),
         })
-    }
-
-    fn persist_candidate_batch(
-        &self,
-        input: &MemoryCandidatePersistenceInput,
-    ) -> Result<MemoryCandidateBatchReceipt, ApplicationError> {
-        // Record the candidate canonical keys so is_pending_candidate can check them.
-        let mut keys = self.candidate_keys.lock().unwrap();
-        let mut receipts = Vec::new();
-        for (index, proposal) in input.batch.proposals.iter().enumerate() {
-            let canonical_key = match proposal {
-                MemoryMutationProposal::Add { canonical_key, .. } => canonical_key.clone(),
-                _ => continue,
-            };
-            if !keys.contains(&canonical_key) {
-                keys.push(canonical_key);
-            }
-            receipts.push(ielts_domain::MemoryCandidateReceipt {
-                id: format!("cand-{index}"),
-                proposal_index: index,
-                disposition: "pending".into(),
-                version: 1,
-            });
-        }
-        Ok(MemoryCandidateBatchReceipt {
-            batch_id: format!("batch-{}", input.request_id),
-            request_id: input.request_id.clone(),
-            replayed: false,
-            candidates: receipts,
-        })
-    }
-
-    fn promote_candidate(
-        &self,
-        command: &MemoryPromotionCommand,
-    ) -> Result<MemoryMutationReceipt, ApplicationError> {
-        self.promotions.lock().unwrap().push(command.clone());
-        Ok(MemoryMutationReceipt {
-            candidate_id: command.candidate_id.clone(),
-            memory_id: Some(format!("mem-{}", command.candidate_id)),
-            action: "promote".into(),
-            memory_status: Some(ielts_domain::MemoryStatus::Active),
-            memory_version: Some(2),
-        })
-    }
-
-    fn reject_candidate(&self, _candidate_id: &str) -> Result<(), ApplicationError> {
-        Ok(())
     }
 
     fn upsert_explicit_preference(
@@ -293,7 +181,6 @@ fn context_preview(
                 id: None,
                 key: pref.preference_key.clone(),
                 value: pref.value.clone(),
-                pending_verification: false,
             })
             .collect();
         Ok(MemoryContextPreview {
@@ -323,7 +210,6 @@ impl LearnerModelStore for ClosedLoopFakeStore {
             taxonomy_version: 1,
             model_version: "weighted_beta_v1".into(),
             generated_at: "2026-08-16T00:00:00Z".into(),
-            state_hash: "empty".into(),
             states: Vec::new(),
             truncated: false,
             continuation: None,
@@ -346,31 +232,11 @@ impl LearnerModelStore for ClosedLoopFakeStore {
 }
 
 impl CognitiveReadStore for ClosedLoopFakeStore {
-    fn observation_snapshot(
-        &self,
-        _query: &ObservationSnapshotQuery,
-    ) -> Result<ObservationSnapshot, ApplicationError> {
-        Ok(ObservationSnapshot {
-            schema_version: 1,
-            projector_key: "learning-observations-v1".into(),
-            projector_version: 2,
-            ledger_input_hash: "ledger-hash".into(),
-            observation_output_hash: "obs-hash".into(),
-            generated_at: "2026-08-16T00:00:00Z".into(),
-            freshness: ielts_domain::ProjectionFreshness::Fresh,
-            observations: Vec::new(),
-            truncated: false,
-            continuation: None,
-        })
-    }
-
     fn observations_by_ids(&self, ids: &[String]) -> Result<ObservationBatch, ApplicationError> {
         Ok(ObservationBatch {
             schema_version: 1,
             projector_key: "learning-observations-v1".into(),
             projector_version: 2,
-            ledger_input_hash: "ledger-hash".into(),
-            observation_output_hash: "obs-hash".into(),
             generated_at: "2026-08-16T00:00:00Z".into(),
             freshness: ielts_domain::ProjectionFreshness::Fresh,
             observations: Vec::new(),
@@ -494,7 +360,7 @@ fn extract_preference_candidates(
 // ---------------------------------------------------------------------------
 
 #[test]
-fn attempt_a_records_feedback_and_strategy_assignment_with_provenance() {
+fn attempt_a_records_feedback_once() {
     let store = ClosedLoopFakeStore::default();
     let service = CoachFeedbackService::new(&store);
 
@@ -510,38 +376,12 @@ fn attempt_a_records_feedback_and_strategy_assignment_with_provenance() {
         .unwrap();
     assert_eq!(feedback.feedback_kind, CoachFeedbackKind::Incorrect);
 
-    // M6-04: record the strategy provenance alongside the coach response.
-    let assignment = service
-        .record_strategy_assignment(&RecordCoachStrategyAssignmentCommand {
-            user_id: "local".into(),
-            coach_message_id: "cmsg-attempt-a".into(),
-            strategy_id: CoachStrategyId::EvidenceFirstV1,
-            skills_addressed: vec!["reading.matching_headings".into()],
-            memory_ids_used: vec![],
-            context_snapshot_id: Some("ctx-attempt-a".into()),
-            followup_type: CoachFollowupType::Explain,
-        })
-        .unwrap();
-
-    // Strategy assignment persists with full metadata including contextSnapshotId.
-    assert_eq!(assignment.strategy_id, CoachStrategyId::EvidenceFirstV1);
-    assert_eq!(
-        assignment.skills_addressed,
-        vec!["reading.matching_headings".to_string()]
-    );
-    assert_eq!(
-        assignment.context_snapshot_id.as_deref(),
-        Some("ctx-attempt-a")
-    );
-    assert_eq!(assignment.followup_type, CoachFollowupType::Explain);
-
     // Feedback is a fact, recorded exactly once.
     assert_eq!(store.feedback.lock().unwrap().len(), 1);
-    assert_eq!(store.assignments.lock().unwrap().len(), 1);
 }
 
 #[test]
-fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
+fn feedback_is_fact_not_preference_and_validating_a_proposal_writes_nothing() {
     let store = ClosedLoopFakeStore::default();
     let coach_service = CoachFeedbackService::new(&store);
     let memory_service = ielts_application::MemoryService::new(&store);
@@ -556,7 +396,7 @@ fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
         })
         .unwrap();
 
-    // The preference extractor produces a CANDIDATE — it does NOT auto-promote.
+    // The preference extractor produces a PROPOSAL — it does not write anything.
     let batch = extract_preference_candidates(
         &[CoachFeedbackKind::NeedExample],
         Some(CoachStrategyId::EvidenceFirstV1),
@@ -575,25 +415,16 @@ fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
     let _validation = MemoryProposalValidator::default().validate(
         &batch,
         MemoryProposalOrigin::CognitiveRuntime {
-            source_class: MemorySourceClass::Inferred,
+            source_class: MemorySourceClass::Consolidated,
         },
         &validation_snapshot,
     );
-    let receipt = memory_service
-        .submit_cognitive_candidates(
-            &ielts_application::SubmitMemoryCandidatesCommand {
-                request_id: "req-1".into(),
-                user_id: "local".into(),
-                run_id: Some("run-1".into()),
-                batch: batch.clone(),
-            },
-            MemorySourceClass::Inferred,
-        )
+    let validated = memory_service
+        .validate_cognitive_mutations("local", &batch, MemorySourceClass::Consolidated)
         .unwrap();
 
-    // The candidate was persisted.
-    assert_eq!(receipt.candidates.len(), 1);
-    assert_eq!(receipt.candidates[0].disposition, "pending");
+    // The service judged the one proposal; nothing was written.
+    assert_eq!(validated.accepted.len() + validated.rejected, 1);
 
     // CRITICAL: the candidate does NOT appear in context_preview (not promoted).
     // context_preview only returns explicit preferences and active memories.
@@ -607,14 +438,9 @@ fn feedback_is_fact_not_preference_and_candidate_stays_pending() {
         .unwrap();
     assert!(
         preview.entries.is_empty(),
-        "pending candidate must NOT appear in context_preview — it is not a confirmed preference"
+        "a validated proposal must NOT appear in context_preview — it is not a confirmed preference"
     );
 
-    // The store tracks the candidate as pending.
-    assert!(
-        store.is_pending_candidate("preference.coach.example_first"),
-        "candidate should be pending (submitted but not promoted)"
-    );
 }
 
 #[test]
@@ -672,7 +498,7 @@ fn feedback_retry_is_idempotent_on_message_and_kind() {
 fn closed_loop_attempt_a_to_b_keeps_candidate_pending() {
     // The M6 Product Gate loop (§8173-8186), Attempts A and B:
     //   Attempt A (Matching Headings error)
-    //     → feedback(incorrect) + strategy_assignment(evidence_first_v1)
+    //     → feedback(incorrect)
     //   Attempt B (same skill error)
     //     → preference candidate appears (pending, not promoted)
     let store = ClosedLoopFakeStore::default();
@@ -686,17 +512,6 @@ fn closed_loop_attempt_a_to_b_keeps_candidate_pending() {
             coach_message_id: "cmsg-a".into(),
             feedback_kind: CoachFeedbackKind::Incorrect,
             payload: None,
-        })
-        .unwrap();
-    coach_service
-        .record_strategy_assignment(&RecordCoachStrategyAssignmentCommand {
-            user_id: "local".into(),
-            coach_message_id: "cmsg-a".into(),
-            strategy_id: CoachStrategyId::EvidenceFirstV1,
-            skills_addressed: vec!["reading.matching_headings".into()],
-            memory_ids_used: vec![],
-            context_snapshot_id: Some("ctx-a".into()),
-            followup_type: CoachFollowupType::Explain,
         })
         .unwrap();
 
@@ -729,25 +544,16 @@ fn closed_loop_attempt_a_to_b_keeps_candidate_pending() {
     let _validation = MemoryProposalValidator::default().validate(
         &candidate_batch,
         MemoryProposalOrigin::CognitiveRuntime {
-            source_class: MemorySourceClass::Inferred,
+            source_class: MemorySourceClass::Consolidated,
         },
         &validation_snapshot,
     );
-    let receipt = memory_service
-        .submit_cognitive_candidates(
-            &ielts_application::SubmitMemoryCandidatesCommand {
-                request_id: "req-loop".into(),
-                user_id: "local".into(),
-                run_id: Some("run-loop".into()),
-                batch: candidate_batch,
-            },
-            MemorySourceClass::Inferred,
-        )
+    let validated = memory_service
+        .validate_cognitive_mutations("local", &candidate_batch, MemorySourceClass::Consolidated)
         .unwrap();
-    assert_eq!(receipt.candidates.len(), 1);
-    assert_eq!(receipt.candidates[0].disposition, "pending");
+    assert_eq!(validated.accepted.len() + validated.rejected, 1);
 
-    // The candidate is pending — it has NOT become an active preference.
+    // Validation writes nothing — the proposal has NOT become an active preference.
     let preview = memory_service
         .context_preview(&MemoryContextQuery {
             user_id: "local".into(),
@@ -758,34 +564,6 @@ fn closed_loop_attempt_a_to_b_keeps_candidate_pending() {
         .unwrap();
     assert!(
         preview.entries.is_empty(),
-        "pending candidate must not surface as active preference in the context preview"
+        "a validated proposal must not surface as active preference in the context preview"
     );
-
-    // The strategy provenance of Attempt A is intact.
-    assert_eq!(store.assignments.lock().unwrap().len(), 1);
-}
-
-#[test]
-fn no_feedback_path_still_works() {
-    // M6 test: "no feedback path still works" — a strategy assignment
-    // can be recorded without any user feedback at all.
-    let store = ClosedLoopFakeStore::default();
-    let coach_service = CoachFeedbackService::new(&store);
-
-    let assignment = coach_service
-        .record_strategy_assignment(&RecordCoachStrategyAssignmentCommand {
-            user_id: "local".into(),
-            coach_message_id: "cmsg-no-feedback".into(),
-            strategy_id: CoachStrategyId::ConciseDirectV1,
-            skills_addressed: vec!["reading.tfng".into()],
-            memory_ids_used: vec![],
-            context_snapshot_id: None,
-            followup_type: CoachFollowupType::ConciseDirect,
-        })
-        .unwrap();
-    assert_eq!(assignment.strategy_id, CoachStrategyId::ConciseDirectV1);
-
-    // No feedback was recorded, but the strategy provenance is intact.
-    assert!(store.feedback.lock().unwrap().is_empty());
-    assert_eq!(store.assignments.lock().unwrap().len(), 1);
 }

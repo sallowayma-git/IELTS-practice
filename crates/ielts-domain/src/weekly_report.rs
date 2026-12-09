@@ -6,9 +6,6 @@
 //! number the page shows (and the chart it draws); the model never computes a
 //! number. The report also carries the projected [`WeeklyFact`] map the model
 //! writes against, and the model's validated [`WeeklyNarrative`].
-//!
-//! The v2 shape (a title plus one sentence per block, no facts) is still read
-//! for historical display, but never written: one current schema, one writer.
 
 use std::collections::BTreeMap;
 
@@ -16,9 +13,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub const WEEKLY_REPORT_SCHEMA_VERSION: u32 = 3;
-/// The remote typed-block shape written before the narrative layer merged.
-/// Read-only: parsed for display, never produced.
-pub const LEGACY_WEEKLY_REPORT_SCHEMA_VERSION: u32 = 2;
 
 /// At most this many characters in the narrative's title.
 pub const WEEKLY_TITLE_CHARS: usize = 16;
@@ -113,8 +107,8 @@ impl PracticeLink {
     }
 
     /// Open the result page of one writing evaluation.
-    pub fn writing_result(session_id: &str) -> Self {
-        Self::new("Result", &[("sessionId", session_id)])
+    pub fn writing_result(attempt_id: &str) -> Self {
+        Self::new("Result", &[("sessionId", attempt_id)])
     }
 
     /// The writing composer.
@@ -159,10 +153,6 @@ pub struct ReportBlock {
     /// Active memories this block's data speaks to.
     #[serde(default)]
     pub memory_ids: Vec<String>,
-    /// A v2 per-block sentence. Filled only when parsing a historical v2
-    /// report; v3 never writes it.
-    #[serde(default, skip_serializing_if = "Option::is_none", rename = "narrative")]
-    pub legacy_narrative: Option<String>,
 }
 
 impl ReportBlock {
@@ -173,7 +163,6 @@ impl ReportBlock {
             data,
             examples: Vec::new(),
             memory_ids: Vec::new(),
-            legacy_narrative: None,
         }
     }
 
@@ -329,8 +318,7 @@ pub struct WeeklyReport {
     pub state: WeeklyReportState,
     pub generated_at: String,
     /// The one title the page shows: the narrative's, else derived from blocks.
-    /// Historical v2 rows carry it under `title`.
-    #[serde(default, alias = "title")]
+    #[serde(default)]
     pub display_title: String,
     pub blocks: Vec<ReportBlock>,
     /// The facts projected from the blocks and the Soul profile. The model may
@@ -415,32 +403,7 @@ mod tests {
     }
 
     #[test]
-    fn a_legacy_v2_report_reads_its_title_and_block_sentences() {
-        let raw = json!({
-            "schemaVersion": 2,
-            "window": "2026-W41",
-            "windowStart": "2026-10-04T16:00:00Z",
-            "windowEnd": "2026-10-11T16:00:00Z",
-            "state": "final",
-            "generatedAt": "2026-10-11T16:00:00Z",
-            "title": "本周练习",
-            "blocks": [{
-                "id": "accuracy", "kind": "accuracy",
-                "data": {"correct": 9, "answered": 12},
-                "examples": [], "memoryIds": [], "narrative": "正确率不错。"
-            }],
-            "memoryChanges": []
-        });
-        let report: WeeklyReport = serde_json::from_value(raw).unwrap();
-        assert_eq!(report.schema_version, LEGACY_WEEKLY_REPORT_SCHEMA_VERSION);
-        assert_eq!(report.display_title, "本周练习");
-        assert_eq!(report.blocks[0].legacy_narrative.as_deref(), Some("正确率不错。"));
-        assert!(report.narrative.is_none());
-        assert!(report.facts.is_empty());
-    }
-
-    #[test]
-    fn v3_serializes_one_title_and_never_a_legacy_sentence() {
+    fn v3_serializes_one_title() {
         let report = WeeklyReport {
             schema_version: WEEKLY_REPORT_SCHEMA_VERSION,
             window: "2026-W41".to_owned(),

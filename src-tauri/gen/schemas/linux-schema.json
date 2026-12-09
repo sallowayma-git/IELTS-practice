@@ -459,24 +459,6 @@
           "markdownDescription": "Enables the agent_thread_list_messages command without any pre-configured scope."
         },
         {
-          "description": "Enables the agent_thread_load_latest_checkpoint command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-agent-thread-load-latest-checkpoint",
-          "markdownDescription": "Enables the agent_thread_load_latest_checkpoint command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the agent_thread_request_cancel command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-agent-thread-request-cancel",
-          "markdownDescription": "Enables the agent_thread_request_cancel command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the agent_thread_save_checkpoint command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-agent-thread-save-checkpoint",
-          "markdownDescription": "Enables the agent_thread_save_checkpoint command without any pre-configured scope."
-        },
-        {
           "description": "Enables the ai_delete_config command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ai-delete-config",
@@ -537,12 +519,6 @@
           "markdownDescription": "Enables the background_job_status command without any pre-configured scope."
         },
         {
-          "description": "Enables the check_for_updates command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-check-for-updates",
-          "markdownDescription": "Enables the check_for_updates command without any pre-configured scope."
-        },
-        {
           "description": "Enables the clear_history command without any pre-configured scope.",
           "type": "string",
           "const": "allow-clear-history",
@@ -591,12 +567,6 @@
           "markdownDescription": "Enables the coach_record_reask_link command without any pre-configured scope."
         },
         {
-          "description": "Enables the coach_record_strategy_assignment command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-coach-record-strategy-assignment",
-          "markdownDescription": "Enables the coach_record_strategy_assignment command without any pre-configured scope."
-        },
-        {
           "description": "Enables the coach_run command without any pre-configured scope.",
           "type": "string",
           "const": "allow-coach-run",
@@ -627,40 +597,16 @@
           "markdownDescription": "Enables the cognitive_runtime_status command without any pre-configured scope."
         },
         {
-          "description": "Enables the consolidation_archive_stale command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-consolidation-archive-stale",
-          "markdownDescription": "Enables the consolidation_archive_stale command without any pre-configured scope."
-        },
-        {
           "description": "Enables the create_backup command without any pre-configured scope.",
           "type": "string",
           "const": "allow-create-backup",
           "markdownDescription": "Enables the create_backup command without any pre-configured scope."
         },
         {
-          "description": "Enables the delete_history_attempt command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-delete-history-attempt",
-          "markdownDescription": "Enables the delete_history_attempt command without any pre-configured scope."
-        },
-        {
           "description": "Enables the delete_history_attempts command without any pre-configured scope.",
           "type": "string",
           "const": "allow-delete-history-attempts",
           "markdownDescription": "Enables the delete_history_attempts command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the delete_secret command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-delete-secret",
-          "markdownDescription": "Enables the delete_secret command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the dictionary_import command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-dictionary-import",
-          "markdownDescription": "Enables the dictionary_import command without any pre-configured scope."
         },
         {
           "description": "Enables the dictionary_lookup command without any pre-configured scope.",
@@ -741,40 +687,10 @@
           "markdownDescription": "Enables the get_history_detail command without any pre-configured scope."
         },
         {
-          "description": "Enables the get_performance_budgets command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-get-performance-budgets",
-          "markdownDescription": "Enables the get_performance_budgets command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the get_query_plan_baselines command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-get-query-plan-baselines",
-          "markdownDescription": "Enables the get_query_plan_baselines command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the get_startup_diagnostics command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-get-startup-diagnostics",
-          "markdownDescription": "Enables the get_startup_diagnostics command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the history_get_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-history-get-retention-policy",
-          "markdownDescription": "Enables the history_get_retention_policy command without any pre-configured scope."
-        },
-        {
           "description": "Enables the history_issue_clear_token command without any pre-configured scope.",
           "type": "string",
           "const": "allow-history-issue-clear-token",
           "markdownDescription": "Enables the history_issue_clear_token command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the history_set_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-history-set-retention-policy",
-          "markdownDescription": "Enables the history_set_retention_policy command without any pre-configured scope."
         },
         {
           "description": "Enables the history_writing_statistics command without any pre-configured scope.",
@@ -799,18 +715,6 @@
           "type": "string",
           "const": "allow-journal-get-daily",
           "markdownDescription": "Enables the journal_get_daily command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the journal_list_versions command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-journal-list-versions",
-          "markdownDescription": "Enables the journal_list_versions command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the journal_rerun command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-journal-rerun",
-          "markdownDescription": "Enables the journal_rerun command without any pre-configured scope."
         },
         {
           "description": "Enables the learner_model_get_review_needs command without any pre-configured scope.",
@@ -861,18 +765,6 @@
           "markdownDescription": "Enables the learning_events_verify command without any pre-configured scope."
         },
         {
-          "description": "Enables the learning_get_attempt_detail command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-learning-get-attempt-detail",
-          "markdownDescription": "Enables the learning_get_attempt_detail command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the learning_get_question_history command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-learning-get-question-history",
-          "markdownDescription": "Enables the learning_get_question_history command without any pre-configured scope."
-        },
-        {
           "description": "Enables the learning_observations_get_by_ids command without any pre-configured scope.",
           "type": "string",
           "const": "allow-learning-observations-get-by-ids",
@@ -885,22 +777,10 @@
           "markdownDescription": "Enables the learning_observations_rebuild command without any pre-configured scope."
         },
         {
-          "description": "Enables the learning_observations_snapshot command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-learning-observations-snapshot",
-          "markdownDescription": "Enables the learning_observations_snapshot command without any pre-configured scope."
-        },
-        {
           "description": "Enables the learning_observations_verify command without any pre-configured scope.",
           "type": "string",
           "const": "allow-learning-observations-verify",
           "markdownDescription": "Enables the learning_observations_verify command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the learning_search_events command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-learning-search-events",
-          "markdownDescription": "Enables the learning_search_events command without any pre-configured scope."
         },
         {
           "description": "Enables the list_backups command without any pre-configured scope.",
@@ -969,22 +849,10 @@
           "markdownDescription": "Enables the memory_forget command without any pre-configured scope."
         },
         {
-          "description": "Enables the memory_generate_candidates command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-memory-generate-candidates",
-          "markdownDescription": "Enables the memory_generate_candidates command without any pre-configured scope."
-        },
-        {
           "description": "Enables the memory_list_explicit_preferences command without any pre-configured scope.",
           "type": "string",
           "const": "allow-memory-list-explicit-preferences",
           "markdownDescription": "Enables the memory_list_explicit_preferences command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the memory_promote_candidate command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-memory-promote-candidate",
-          "markdownDescription": "Enables the memory_promote_candidate command without any pre-configured scope."
         },
         {
           "description": "Enables the memory_put_explicit_preference command without any pre-configured scope.",
@@ -1101,6 +969,12 @@
           "markdownDescription": "Enables the restart_after_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the sentence_analysis_lookup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sentence-analysis-lookup",
+          "markdownDescription": "Enables the sentence_analysis_lookup command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_secret command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-secret",
@@ -1123,12 +997,6 @@
           "type": "string",
           "const": "allow-soul-update",
           "markdownDescription": "Enables the soul_update command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the study_plan_create command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-study-plan-create",
-          "markdownDescription": "Enables the study_plan_create command without any pre-configured scope."
         },
         {
           "description": "Enables the study_plan_get_latest command without any pre-configured scope.",
@@ -1215,6 +1083,18 @@
           "markdownDescription": "Enables the vocab_list command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_list_metadata command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-list-metadata",
+          "markdownDescription": "Enables the vocab_list_metadata command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_list_reviews command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-list-reviews",
+          "markdownDescription": "Enables the vocab_list_reviews command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_review command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-review",
@@ -1225,12 +1105,6 @@
           "type": "string",
           "const": "allow-vocab-upsert",
           "markdownDescription": "Enables the vocab_upsert command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the weekly_history_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-weekly-history-list",
-          "markdownDescription": "Enables the weekly_history_list command without any pre-configured scope."
         },
         {
           "description": "Enables the weekly_report_current command without any pre-configured scope.",
@@ -1443,24 +1317,6 @@
           "markdownDescription": "Denies the agent_thread_list_messages command without any pre-configured scope."
         },
         {
-          "description": "Denies the agent_thread_load_latest_checkpoint command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-agent-thread-load-latest-checkpoint",
-          "markdownDescription": "Denies the agent_thread_load_latest_checkpoint command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the agent_thread_request_cancel command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-agent-thread-request-cancel",
-          "markdownDescription": "Denies the agent_thread_request_cancel command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the agent_thread_save_checkpoint command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-agent-thread-save-checkpoint",
-          "markdownDescription": "Denies the agent_thread_save_checkpoint command without any pre-configured scope."
-        },
-        {
           "description": "Denies the ai_delete_config command without any pre-configured scope.",
           "type": "string",
           "const": "deny-ai-delete-config",
@@ -1521,12 +1377,6 @@
           "markdownDescription": "Denies the background_job_status command without any pre-configured scope."
         },
         {
-          "description": "Denies the check_for_updates command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-check-for-updates",
-          "markdownDescription": "Denies the check_for_updates command without any pre-configured scope."
-        },
-        {
           "description": "Denies the clear_history command without any pre-configured scope.",
           "type": "string",
           "const": "deny-clear-history",
@@ -1575,12 +1425,6 @@
           "markdownDescription": "Denies the coach_record_reask_link command without any pre-configured scope."
         },
         {
-          "description": "Denies the coach_record_strategy_assignment command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-coach-record-strategy-assignment",
-          "markdownDescription": "Denies the coach_record_strategy_assignment command without any pre-configured scope."
-        },
-        {
           "description": "Denies the coach_run command without any pre-configured scope.",
           "type": "string",
           "const": "deny-coach-run",
@@ -1611,40 +1455,16 @@
           "markdownDescription": "Denies the cognitive_runtime_status command without any pre-configured scope."
         },
         {
-          "description": "Denies the consolidation_archive_stale command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-consolidation-archive-stale",
-          "markdownDescription": "Denies the consolidation_archive_stale command without any pre-configured scope."
-        },
-        {
           "description": "Denies the create_backup command without any pre-configured scope.",
           "type": "string",
           "const": "deny-create-backup",
           "markdownDescription": "Denies the create_backup command without any pre-configured scope."
         },
         {
-          "description": "Denies the delete_history_attempt command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-delete-history-attempt",
-          "markdownDescription": "Denies the delete_history_attempt command without any pre-configured scope."
-        },
-        {
           "description": "Denies the delete_history_attempts command without any pre-configured scope.",
           "type": "string",
           "const": "deny-delete-history-attempts",
           "markdownDescription": "Denies the delete_history_attempts command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the delete_secret command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-delete-secret",
-          "markdownDescription": "Denies the delete_secret command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the dictionary_import command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-dictionary-import",
-          "markdownDescription": "Denies the dictionary_import command without any pre-configured scope."
         },
         {
           "description": "Denies the dictionary_lookup command without any pre-configured scope.",
@@ -1725,40 +1545,10 @@
           "markdownDescription": "Denies the get_history_detail command without any pre-configured scope."
         },
         {
-          "description": "Denies the get_performance_budgets command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-get-performance-budgets",
-          "markdownDescription": "Denies the get_performance_budgets command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the get_query_plan_baselines command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-get-query-plan-baselines",
-          "markdownDescription": "Denies the get_query_plan_baselines command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the get_startup_diagnostics command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-get-startup-diagnostics",
-          "markdownDescription": "Denies the get_startup_diagnostics command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the history_get_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-history-get-retention-policy",
-          "markdownDescription": "Denies the history_get_retention_policy command without any pre-configured scope."
-        },
-        {
           "description": "Denies the history_issue_clear_token command without any pre-configured scope.",
           "type": "string",
           "const": "deny-history-issue-clear-token",
           "markdownDescription": "Denies the history_issue_clear_token command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the history_set_retention_policy command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-history-set-retention-policy",
-          "markdownDescription": "Denies the history_set_retention_policy command without any pre-configured scope."
         },
         {
           "description": "Denies the history_writing_statistics command without any pre-configured scope.",
@@ -1783,18 +1573,6 @@
           "type": "string",
           "const": "deny-journal-get-daily",
           "markdownDescription": "Denies the journal_get_daily command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the journal_list_versions command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-journal-list-versions",
-          "markdownDescription": "Denies the journal_list_versions command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the journal_rerun command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-journal-rerun",
-          "markdownDescription": "Denies the journal_rerun command without any pre-configured scope."
         },
         {
           "description": "Denies the learner_model_get_review_needs command without any pre-configured scope.",
@@ -1845,18 +1623,6 @@
           "markdownDescription": "Denies the learning_events_verify command without any pre-configured scope."
         },
         {
-          "description": "Denies the learning_get_attempt_detail command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-learning-get-attempt-detail",
-          "markdownDescription": "Denies the learning_get_attempt_detail command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the learning_get_question_history command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-learning-get-question-history",
-          "markdownDescription": "Denies the learning_get_question_history command without any pre-configured scope."
-        },
-        {
           "description": "Denies the learning_observations_get_by_ids command without any pre-configured scope.",
           "type": "string",
           "const": "deny-learning-observations-get-by-ids",
@@ -1869,22 +1635,10 @@
           "markdownDescription": "Denies the learning_observations_rebuild command without any pre-configured scope."
         },
         {
-          "description": "Denies the learning_observations_snapshot command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-learning-observations-snapshot",
-          "markdownDescription": "Denies the learning_observations_snapshot command without any pre-configured scope."
-        },
-        {
           "description": "Denies the learning_observations_verify command without any pre-configured scope.",
           "type": "string",
           "const": "deny-learning-observations-verify",
           "markdownDescription": "Denies the learning_observations_verify command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the learning_search_events command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-learning-search-events",
-          "markdownDescription": "Denies the learning_search_events command without any pre-configured scope."
         },
         {
           "description": "Denies the list_backups command without any pre-configured scope.",
@@ -1953,22 +1707,10 @@
           "markdownDescription": "Denies the memory_forget command without any pre-configured scope."
         },
         {
-          "description": "Denies the memory_generate_candidates command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-memory-generate-candidates",
-          "markdownDescription": "Denies the memory_generate_candidates command without any pre-configured scope."
-        },
-        {
           "description": "Denies the memory_list_explicit_preferences command without any pre-configured scope.",
           "type": "string",
           "const": "deny-memory-list-explicit-preferences",
           "markdownDescription": "Denies the memory_list_explicit_preferences command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the memory_promote_candidate command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-memory-promote-candidate",
-          "markdownDescription": "Denies the memory_promote_candidate command without any pre-configured scope."
         },
         {
           "description": "Denies the memory_put_explicit_preference command without any pre-configured scope.",
@@ -2085,6 +1827,12 @@
           "markdownDescription": "Denies the restart_after_update command without any pre-configured scope."
         },
         {
+          "description": "Denies the sentence_analysis_lookup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sentence-analysis-lookup",
+          "markdownDescription": "Denies the sentence_analysis_lookup command without any pre-configured scope."
+        },
+        {
           "description": "Denies the set_secret command without any pre-configured scope.",
           "type": "string",
           "const": "deny-set-secret",
@@ -2107,12 +1855,6 @@
           "type": "string",
           "const": "deny-soul-update",
           "markdownDescription": "Denies the soul_update command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the study_plan_create command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-study-plan-create",
-          "markdownDescription": "Denies the study_plan_create command without any pre-configured scope."
         },
         {
           "description": "Denies the study_plan_get_latest command without any pre-configured scope.",
@@ -2199,6 +1941,18 @@
           "markdownDescription": "Denies the vocab_list command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_list_metadata command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-list-metadata",
+          "markdownDescription": "Denies the vocab_list_metadata command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_list_reviews command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-list-reviews",
+          "markdownDescription": "Denies the vocab_list_reviews command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_review command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-review",
@@ -2209,12 +1963,6 @@
           "type": "string",
           "const": "deny-vocab-upsert",
           "markdownDescription": "Denies the vocab_upsert command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the weekly_history_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-weekly-history-list",
-          "markdownDescription": "Denies the weekly_history_list command without any pre-configured scope."
         },
         {
           "description": "Denies the weekly_report_current command without any pre-configured scope.",

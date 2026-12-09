@@ -336,6 +336,7 @@ mod tests {
             wrong: 3,
             duration_ms: 0,
             ordinal: 1,
+            recorded: Default::default(),
         }
     }
 

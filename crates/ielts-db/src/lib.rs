@@ -30,10 +30,11 @@ pub mod memory_card;
 pub mod memory_forgetting;
 pub mod memory_provenance;
 pub mod learner;
+pub mod learner_dimensions;
+mod practice_facts;
 pub mod llm_usage;
 pub mod migrate;
 pub mod modes;
-pub mod perf;
 pub mod question_type;
 pub mod transient_assets;
 pub mod reading;
@@ -71,8 +72,8 @@ pub use learning_tools::*;
 pub use library_search::search_practice_library;
 pub use reading_similarity::{build_reading_similarity_index, reading_similar_practice, ReadingSimilarityIndex};
 pub use listening::assets::{
-    list_listening_assets, load_listening_audio_data_url, load_listening_payload,
-    load_listening_payload_for_view, load_listening_sections, load_sections,
+    list_listening_assets, load_listening_payload,
+    load_listening_payload_for_view, load_listening_sections, load_sections, resolve_listening_audio,
     seed_builtin_listening_pack, validate_exam_source, ListeningExamMeta, ListeningExamSourceV1,
     ListeningQuestionGroup, ListeningResourceAsset, ListeningResourceManifestV1,
 };
@@ -82,18 +83,17 @@ pub use listening::attempt::{
 };
 pub use memory::*;
 pub use memory_card::{
-    active_card_memory, load_memory_card, memory_card_key, memory_card_key_for_activity, set_memory_card_state, MemoryCardSource, CARD_CONFIRMED,
+    active_card_memory, adopt_card_memory, load_memory_card, memory_card_key, memory_card_key_for_activity, set_memory_card_state, MemoryCardSource, CARD_CONFIRMED,
     CARD_DISMISSED,
 };
 pub use memory_forgetting::{
-    sweep_forgotten_memories, ForgetReport, IMPROVED_FORGET_DAYS, STALE_FORGET_DAYS, STALE_RECALL_FLOOR,
+    sweep_forgotten_memories, ForgetReport, IMPROVED_FORGET_DAYS, STALE_DAYS,
 };
 pub use memory_provenance::{memory_coach_sources, CoachMessageSource};
 pub use learner::*;
 pub use llm_usage::*;
 pub use migrate::*;
 pub use modes::*;
-pub use perf::*;
 pub use question_type::{question_type_memories, question_type_of, question_types_for_thread, subject_key_for, QUESTION_TYPE_MEMORY_MAX};
 pub use reading::*;
 pub use safety::*;
@@ -110,9 +110,8 @@ pub use system_context::{build_coach_system_context, build_coach_system_context_
 pub use vocab::*;
 pub use weekly_pack::*;
 pub use weekly_report::{
-    build_blocks, build_weekly_report, has_usable_body, list_legacy_weekly_digests, list_weekly_reports,
-    list_legacy_weekly_digests_page, list_weekly_reports_page,
-    previous_weekly_digest, project_weekly_facts, put_weekly_report, validate_narrative, LegacyWeeklyDigest,
-    NarrativeOutcome, SkillContext, WeekFacts, week_facts, weekly_memory_changes, weekly_mutation_request_id,
+    build_blocks, build_weekly_report, has_usable_body, list_weekly_reports, list_weekly_reports_page,
+    previous_weekly_digest, project_weekly_facts, put_weekly_report, validate_narrative,
+    NarrativeOutcome, SkillContext, WeekFacts, week_facts, weekly_memory_changes,
 };
 pub use writing::*;

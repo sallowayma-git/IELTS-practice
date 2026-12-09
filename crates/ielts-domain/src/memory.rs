@@ -14,57 +14,12 @@ pub const MAX_MEMORY_EVIDENCE_IDS: usize = 32;
 pub const MAX_MEMORY_KEY_BYTES: usize = 160;
 pub const MAX_MEMORY_STATEMENT_BYTES: usize = 4 * 1024;
 pub const MAX_ACTIVE_MEMORY_PER_SCOPE: usize = 128;
-/// How many `preference`/`goal` memories the model (not the learner, not host
-/// policy) may hold in one scope. Those namespaces are shielded from other
-/// namespaces' capacity evictions, so without this bound they could fill a scope.
-pub const MAX_DERIVED_PREFERENCE_MEMORIES_PER_SCOPE: usize = 32;
 pub const MAX_MEMORY_CONTEXT_ITEMS: u32 = 100;
 pub const MAX_MEMORY_CATALOG_ITEMS: u32 = 200;
-pub const MAX_MEMORY_CANDIDATE_OBSERVATIONS: u32 = 200;
 pub const MAX_EXPLICIT_PREFERENCES: usize = 100;
 /// How long a `recent`-horizon memory stays valid after the weekly consolidation
 /// writes it (`memory_items.valid_to`).
 pub const RECENT_MEMORY_VALIDITY_DAYS: i64 = 30;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemoryCandidateObservationSummary {
-    pub id: String,
-    pub namespace: MemoryNamespace,
-    pub activity: Activity,
-    pub normalized_label: String,
-    pub statement: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub canonical_key: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemoryCandidateActiveSummary {
-    pub id: String,
-    pub namespace: MemoryNamespace,
-    pub canonical_key: String,
-    pub normalized_label: String,
-    pub scope: MemoryScope,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemoryCandidatePreferenceSummary {
-    pub preference_key: String,
-    pub scope: String,
-    pub value: serde_json::Value,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemoryCandidateInput {
-    pub observations: Vec<MemoryCandidateObservationSummary>,
-    pub active_memory: Vec<MemoryCandidateActiveSummary>,
-    pub explicit_preferences: Vec<MemoryCandidatePreferenceSummary>,
-    pub task_scope: MemoryScope,
-    pub max_candidates: usize,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -106,39 +61,27 @@ impl MemoryNamespace {
     }
 }
 
+/// Where a memory came from. `UserExplicit`: the learner wrote or confirmed it, so it is
+/// never evicted or rewritten by the weekly pass. `Consolidated`: the weekly pass (or a host
+/// auto-save) wrote it, and it decays like any other inference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MemorySourceClass {
     UserExplicit,
-    Observed,
-    Inferred,
-    Predicted,
     Consolidated,
-    SystemPolicy,
 }
 
 impl MemorySourceClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::UserExplicit => "user_explicit",
-            Self::Observed => "observed",
-            Self::Inferred => "inferred",
-            Self::Predicted => "predicted",
             Self::Consolidated => "consolidated",
-            Self::SystemPolicy => "system_policy",
         }
     }
 
     pub fn parse(value: &str) -> Option<Self> {
-        [
-            Self::UserExplicit,
-            Self::Observed,
-            Self::Inferred,
-            Self::Predicted,
-            Self::Consolidated,
-            Self::SystemPolicy,
-        ]
-        .into_iter()
+        [Self::UserExplicit, Self::Consolidated]
+            .into_iter()
         .find(|source| source.as_str() == value)
     }
 }
@@ -146,42 +89,25 @@ impl MemorySourceClass {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MemoryStatus {
-    Candidate,
-    PendingReview,
     Active,
     Superseded,
     Archived,
-    Quarantined,
-    Rejected,
     Deleted,
 }
 
 impl MemoryStatus {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Candidate => "candidate",
-            Self::PendingReview => "pending_review",
             Self::Active => "active",
             Self::Superseded => "superseded",
             Self::Archived => "archived",
-            Self::Quarantined => "quarantined",
-            Self::Rejected => "rejected",
             Self::Deleted => "deleted",
         }
     }
 
     pub fn parse(value: &str) -> Option<Self> {
-        [
-            Self::Candidate,
-            Self::PendingReview,
-            Self::Active,
-            Self::Superseded,
-            Self::Archived,
-            Self::Quarantined,
-            Self::Rejected,
-            Self::Deleted,
-        ]
-        .into_iter()
+        [Self::Active, Self::Superseded, Self::Archived, Self::Deleted]
+            .into_iter()
         .find(|status| status.as_str() == value)
     }
 }
@@ -354,8 +280,6 @@ pub struct MemoryValidationSnapshot {
     pub user_id: String,
     pub projector_key: String,
     pub projector_version: i64,
-    pub ledger_input_hash: String,
-    pub observation_output_hash: String,
     pub observations: Vec<MemoryObservationEvidence>,
     pub active_memory: Vec<ActiveMemorySummary>,
     /// Memories the learner marked inaccurate (M8-09 feedback). Suppression is
@@ -572,13 +496,13 @@ pub struct MemoryProposalValidationReport {
     pub decisions: Vec<MemoryProposalDecision>,
 }
 
+/// One memory the learner wrote or confirmed (or the host auto-saved for them), already
+/// run through the validator: the store re-checks that the validator accepted exactly this
+/// single `ADD` before it writes anything.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemoryCandidatePersistenceInput {
-    pub request_id: String,
+pub struct MemoryWriteInput {
     pub user_id: String,
-    #[serde(default)]
-    pub run_id: Option<String>,
     pub source_class: MemorySourceClass,
     pub batch: MemoryMutationProposalBatch,
     pub validation: MemoryProposalValidationReport,
@@ -587,37 +511,7 @@ pub struct MemoryCandidatePersistenceInput {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MemoryCandidateReceipt {
-    pub id: String,
-    pub proposal_index: usize,
-    pub disposition: String,
-    pub version: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MemoryCandidateBatchReceipt {
-    pub batch_id: String,
-    pub request_id: String,
-    pub replayed: bool,
-    pub candidates: Vec<MemoryCandidateReceipt>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemoryPromotionCommand {
-    pub candidate_id: String,
-    pub expected_candidate_version: u64,
-    pub actor_type: String,
-    #[serde(default)]
-    pub actor_id: Option<String>,
-    pub reason: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct MemoryMutationReceipt {
-    pub candidate_id: String,
     pub memory_id: Option<String>,
     pub action: String,
     pub memory_status: Option<MemoryStatus>,
@@ -667,8 +561,6 @@ pub enum MemoryContextSource {
     CurrentInstruction,
     ExplicitPreference,
     ActiveMemory,
-    InferredCandidate,
-    PredictedHypothesis,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -679,7 +571,6 @@ pub struct MemoryContextEntry {
     pub id: Option<String>,
     pub key: String,
     pub value: serde_json::Value,
-    pub pending_verification: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -692,7 +583,7 @@ pub struct MemoryContextPreview {
 }
 
 /// Product-host catalog query. This is NOT a Context Pack: it lists
-/// governable memory items, pending candidates, and explicit preferences.
+/// governable memory items and explicit preferences.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MemoryCatalogQuery {
@@ -750,7 +641,6 @@ pub struct MemoryCatalogEntry {
     pub last_seen: String,
     #[serde(default)]
     pub evidence_observation_ids: Vec<String>,
-    pub pending_verification: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

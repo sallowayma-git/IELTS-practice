@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-mirror-dir-set"
+description = "Enables the backup_mirror_dir_set command without any pre-configured scope."
+commands.allow = ["backup_mirror_dir_set"]
+
+[[permission]]
+identifier = "deny-backup-mirror-dir-set"
+description = "Denies the backup_mirror_dir_set command without any pre-configured scope."
+commands.deny = ["backup_mirror_dir_set"]

@@ -1,6 +1,8 @@
 mod config;
 mod context_window;
 mod runtime;
+pub(crate) mod subscription;
+mod wire;
 
 pub(crate) use config::{
     is_provider_missing, list_ai_configs_with_vault, load_provider_config, load_runtime,

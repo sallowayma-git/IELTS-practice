@@ -27,23 +27,17 @@ fn insert_memory(
     id: &str,
     scope: &str,
     namespace: &str,
-    memory_type: &str,
+    _memory_type: &str,
     canonical_key: &str,
     content: &str,
 ) {
     conn.execute(
-        "INSERT INTO memory_items (
-            id,user_id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-            source_class,confidence,importance,source_trust,sensitivity,improvement_state,
-            first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at
-         ) VALUES (?1,'local',?2,?3,?4,?5,?5,?6,'active','inferred',0.7,0.5,0.7,'normal',
-                   'baseline','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?7,
-                   '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES (?1,'local',?2,?3,?5,?5,?6,'active','consolidated',0.7,'baseline','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1,'test',?7,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
         params![
             id,
             namespace,
             scope,
-            memory_type,
+            _memory_type,
             canonical_key,
             content,
             format!("hash-{id}")
@@ -55,13 +49,10 @@ fn insert_memory(
 struct GlobalRow {
     id: String,
     namespace: String,
-    memory_type: String,
     content: String,
     structured_json: Option<String>,
     source_class: String,
     confidence: f64,
-    importance: f64,
-    source_trust: f64,
     created_by: String,
     content_hash: String,
     updated_at: String,
@@ -71,8 +62,8 @@ struct GlobalRow {
 
 fn active_global(conn: &Connection, canonical_key: &str) -> Option<GlobalRow> {
     conn.query_row(
-        "SELECT id,namespace,memory_type,content,structured_json,source_class,confidence,
-                importance,source_trust,created_by,content_hash,updated_at,last_observed_at,version
+        "SELECT id,namespace,content,structured_json,source_class,confidence,
+                created_by,content_hash,updated_at,last_observed_at,version
          FROM memory_items
          WHERE user_id='local' AND scope='global' AND canonical_key=?1 AND status='active'",
         [canonical_key],
@@ -80,18 +71,15 @@ fn active_global(conn: &Connection, canonical_key: &str) -> Option<GlobalRow> {
             Ok(GlobalRow {
                 id: row.get(0)?,
                 namespace: row.get(1)?,
-                memory_type: row.get(2)?,
-                content: row.get(3)?,
-                structured_json: row.get(4)?,
-                source_class: row.get(5)?,
-                confidence: row.get(6)?,
-                importance: row.get(7)?,
-                source_trust: row.get(8)?,
-                created_by: row.get(9)?,
-                content_hash: row.get(10)?,
-                updated_at: row.get(11)?,
-                last_observed_at: row.get(12)?,
-                version: row.get(13)?,
+                content: row.get(2)?,
+                structured_json: row.get(3)?,
+                source_class: row.get(4)?,
+                confidence: row.get(5)?,
+                created_by: row.get(6)?,
+                content_hash: row.get(7)?,
+                updated_at: row.get(8)?,
+                last_observed_at: row.get(9)?,
+                version: row.get(10)?,
             })
         },
     )
@@ -177,12 +165,12 @@ fn insert_reading_outcome(
     conn.execute(
         "INSERT INTO learning_events (
             id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,
-            occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,
+            occurred_at,payload_json,schema_version,consolidation_state,sensitivity,
             created_at,updated_at
          ) VALUES (?1,'local','reading_question_outcome','test',?1,?1,'reading',?2,
-                   '2026-11-01T00:00:00Z',?3,?4,1,'pending','normal',
+                   '2026-11-01T00:00:00Z',?3,1,'pending','normal',
                    '2026-11-01T00:00:00Z','2026-11-01T00:00:00Z')",
-        params![id, asset_id, payload, sha256(&payload)],
+        params![id, asset_id, payload],
     )
     .unwrap();
 }
@@ -219,13 +207,9 @@ fn a_key_in_two_activity_scopes_becomes_one_global_memory_with_support_edges() {
         "Read the stem before the passage. / Plan the paragraph before writing."
     );
     assert_eq!(row.namespace, "strategy");
-    assert_eq!(row.memory_type, "procedural");
     assert_eq!(row.source_class, "consolidated");
     assert_eq!(row.created_by, "weekly-cross-module");
-    assert_eq!(
-        (row.confidence, row.importance, row.source_trust),
-        (0.7, 0.6, 0.7)
-    );
+    assert_eq!(row.confidence, 0.7);
     assert_eq!(row.content_hash, sha256(&row.content));
     assert_eq!(active_global_count(&conn), 1);
 
@@ -324,24 +308,6 @@ fn only_keys_shared_by_two_scopes_with_one_identity_promote() {
         "procedural",
         "strategy.conflict",
         "Writing behaviour.",
-    );
-    insert_memory(
-        &conn,
-        "mem-type-read",
-        "activity:reading",
-        "strategy",
-        "procedural",
-        "strategy.type_conflict",
-        "Procedural version.",
-    );
-    insert_memory(
-        &conn,
-        "mem-type-write",
-        "activity:writing",
-        "strategy",
-        "semantic",
-        "strategy.type_conflict",
-        "Semantic version.",
     );
 
     let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
@@ -474,173 +440,6 @@ fn a_full_global_scope_skips_promotion_without_failing() {
 }
 
 #[test]
-fn chronic_vocabulary_across_two_assets_becomes_one_global_language_memory() {
-    let (_dir, conn) = open_db();
-    insert_vocabulary(&conn, "vocab-abandon", "abandon", "abandon", "asset-A", 5);
-    insert_vocabulary(&conn, "vocab-brittle", "brittle", "brittle", "asset-B", 4);
-    insert_vocabulary(&conn, "vocab-candid", "candid", "candid", "asset-A", 3);
-    insert_vocabulary(&conn, "vocab-dormant", "dormant", "dormant", "asset-B", 2);
-    insert_vocabulary(&conn, "vocab-erratic", "erratic", "erratic", "asset-C", 9);
-    insert_reading_outcome(&conn, "ev-a-wrong", "asset-A", false, None);
-    insert_reading_outcome(&conn, "ev-b-wrong", "asset-B", false, Some(true));
-    insert_reading_outcome(&conn, "ev-c-correct", "asset-C", true, None);
-    insert_reading_outcome(&conn, "ev-c-unanswered", "asset-C", false, Some(false));
-
-    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
-
-    assert_eq!(report.promoted, vec![CHRONIC_KEY]);
-    let row = active_global(&conn, CHRONIC_KEY).expect("one chronic vocabulary memory");
-    assert_eq!(row.namespace, "language");
-    assert_eq!(row.memory_type, "semantic");
-    assert_eq!(row.source_class, "consolidated");
-    assert_eq!(row.created_by, "weekly-cross-module");
-    assert!(
-        row.content.contains("abandon (5 lapses)"),
-        "{}",
-        row.content
-    );
-    assert!(
-        row.content.contains("brittle (4 lapses)"),
-        "{}",
-        row.content
-    );
-    assert!(row.content.contains("candid (3 lapses)"), "{}", row.content);
-    assert!(!row.content.contains("dormant"), "{}", row.content);
-    assert!(!row.content.contains("erratic"), "{}", row.content);
-    assert_eq!(relation_count(&conn, &row.id), 0);
-
-    let structured: Value =
-        serde_json::from_str(row.structured_json.as_deref().expect("structured terms")).unwrap();
-    assert_eq!(structured["assetCount"], 2);
-    let terms = structured["terms"].as_array().unwrap();
-    assert_eq!(terms.len(), 3);
-    assert_eq!(terms[0]["term"], "abandon");
-    assert_eq!(terms[0]["lapses"], 5);
-    assert_eq!(terms[0]["assetIds"], json!(["asset-A"]));
-    assert_eq!(terms[1]["term"], "brittle");
-    assert_eq!(terms[2]["term"], "candid");
-
-    let rerun = promote_cross_module_memories(&conn, "local", LATER).unwrap();
-    assert!(rerun.promoted.is_empty() && rerun.updated.is_empty());
-    assert_eq!(active_global_count(&conn), 1);
-}
-
-#[test]
-fn chronic_vocabulary_from_one_asset_is_not_promoted() {
-    let (_dir, conn) = open_db();
-    insert_vocabulary(&conn, "vocab-abandon", "abandon", "abandon", "asset-A", 5);
-    insert_vocabulary(&conn, "vocab-brittle", "brittle", "brittle", "asset-A", 4);
-    // A second asset exists, but this term never crossed the lapse threshold.
-    insert_vocabulary(&conn, "vocab-candid", "candid", "candid", "asset-B", 2);
-    insert_reading_outcome(&conn, "ev-a-wrong", "asset-A", false, None);
-    insert_reading_outcome(&conn, "ev-b-wrong", "asset-B", false, None);
-
-    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
-
-    assert!(report.promoted.is_empty() && report.updated.is_empty());
-    assert!(active_global(&conn, CHRONIC_KEY).is_none());
-}
-
-#[test]
-fn both_rules_can_promote_in_the_same_weekly_call() {
-    let (_dir, conn) = open_db();
-    insert_memory(
-        &conn,
-        "mem-read",
-        "activity:reading",
-        "strategy",
-        "procedural",
-        "strategy.skim_stem",
-        "Read the stem first.",
-    );
-    insert_memory(
-        &conn,
-        "mem-write",
-        "activity:writing",
-        "strategy",
-        "procedural",
-        "strategy.skim_stem",
-        "Plan before writing.",
-    );
-    insert_vocabulary(&conn, "vocab-abandon", "abandon", "abandon", "asset-A", 5);
-    insert_vocabulary(&conn, "vocab-brittle", "brittle", "brittle", "asset-B", 4);
-    insert_reading_outcome(&conn, "ev-a-wrong", "asset-A", false, None);
-    insert_reading_outcome(&conn, "ev-b-wrong", "asset-B", false, None);
-
-    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
-
-    let mut promoted = report.promoted.clone();
-    promoted.sort();
-    let mut expected = vec!["strategy.skim_stem".to_owned(), CHRONIC_KEY.to_owned()];
-    expected.sort();
-    assert_eq!(promoted, expected);
-    assert_eq!(active_global_count(&conn), 2);
-    assert!(active_global(&conn, "strategy.skim_stem").is_some());
-    assert!(active_global(&conn, CHRONIC_KEY).is_some());
-}
-
-/// Five high-lapse terms from one asset fill the top-five selection; the single
-/// low-lapse term from the second asset never makes it. The gate must judge the
-/// selected terms, not the candidate list, or a one-asset story is promoted.
-#[test]
-fn chronic_vocabulary_whose_top_five_come_from_one_asset_is_not_promoted() {
-    let (_dir, conn) = open_db();
-    for (index, lapses) in [9, 8, 7, 6, 5].into_iter().enumerate() {
-        insert_vocabulary(
-            &conn,
-            &format!("vocab-a-{index}"),
-            &format!("term-a-{index}"),
-            &format!("term-a-{index}"),
-            "asset-A",
-            lapses,
-        );
-    }
-    insert_vocabulary(&conn, "vocab-b", "term-b", "term-b", "asset-B", 3);
-    insert_reading_outcome(&conn, "ev-a-wrong", "asset-A", false, None);
-    insert_reading_outcome(&conn, "ev-b-wrong", "asset-B", false, None);
-
-    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
-
-    assert!(report.promoted.is_empty() && report.updated.is_empty());
-    assert!(report.changes.is_empty());
-    assert!(active_global(&conn, CHRONIC_KEY).is_none());
-    assert_eq!(active_global_count(&conn), 0);
-}
-
-/// The complement: when the selected five themselves span two assets, the
-/// promotion happens and structured_json records both.
-#[test]
-fn chronic_vocabulary_whose_top_five_span_two_assets_is_promoted() {
-    let (_dir, conn) = open_db();
-    for (id, term, asset, lapses) in [
-        ("vocab-a-1", "term-a-1", "asset-A", 9),
-        ("vocab-a-2", "term-a-2", "asset-A", 7),
-        ("vocab-a-3", "term-a-3", "asset-A", 5),
-        ("vocab-b-1", "term-b-1", "asset-B", 8),
-        ("vocab-b-2", "term-b-2", "asset-B", 6),
-    ] {
-        insert_vocabulary(&conn, id, term, term, asset, lapses);
-    }
-    insert_reading_outcome(&conn, "ev-a-wrong", "asset-A", false, None);
-    insert_reading_outcome(&conn, "ev-b-wrong", "asset-B", false, None);
-
-    let report = promote_cross_module_memories(&conn, "local", NOW).unwrap();
-
-    assert_eq!(report.promoted, vec![CHRONIC_KEY]);
-    let row = active_global(&conn, CHRONIC_KEY).expect("one chronic vocabulary memory");
-    let structured: Value =
-        serde_json::from_str(row.structured_json.as_deref().expect("structured terms")).unwrap();
-    assert_eq!(structured["assetCount"], 2);
-    assert_eq!(structured["terms"].as_array().unwrap().len(), 5);
-    assert_eq!(report.changes.len(), 1);
-    assert_eq!(report.changes[0].action, "ADD");
-    assert_eq!(report.changes[0].memory_id, row.id);
-}
-
-/// A promoted global memory the user archived ("inaccurate", "outdated", "not
-/// about me") is a decision, not a gap: the next weekly pass must not refresh or
-/// recreate it, even if the underlying activity memories still qualify.
-#[test]
 fn an_archived_promotion_is_not_refreshed_or_recreated() {
     let (_dir, conn) = open_db();
     insert_memory(
@@ -747,34 +546,6 @@ fn a_forgotten_promotion_is_not_recreated() {
 
 /// Rule B has no memory-item sources, but archive keeps its canonical key, so
 /// the same-key non-active check is enough to honor the verdict.
-#[test]
-fn an_archived_chronic_vocabulary_promotion_is_not_recreated() {
-    let (_dir, conn) = open_db();
-    insert_vocabulary(&conn, "vocab-abandon", "abandon", "abandon", "asset-A", 5);
-    insert_vocabulary(&conn, "vocab-brittle", "brittle", "brittle", "asset-B", 4);
-    insert_reading_outcome(&conn, "ev-a-wrong", "asset-A", false, None);
-    insert_reading_outcome(&conn, "ev-b-wrong", "asset-B", false, None);
-    promote_cross_module_memories(&conn, "local", NOW).unwrap();
-    let row = active_global(&conn, CHRONIC_KEY).unwrap();
-    archive_memory(
-        &conn,
-        &MemoryArchiveCommand {
-            memory_id: row.id.clone(),
-            expected_version: row.version as u64,
-            actor_type: "user".into(),
-            actor_id: Some("local".into()),
-            reason: "not_about_me".into(),
-        },
-    )
-    .unwrap();
-
-    let rerun = promote_cross_module_memories(&conn, "local", LATER).unwrap();
-
-    assert!(rerun.promoted.is_empty() && rerun.updated.is_empty());
-    assert!(active_global(&conn, CHRONIC_KEY).is_none());
-    assert_eq!(active_global_count(&conn), 0);
-}
-
 #[test]
 fn cross_module_promotion_preserves_explicit_global_memory() {
     let (_dir, conn) = open_db();

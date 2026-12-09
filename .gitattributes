@@ -2,3 +2,6 @@
 /assets/resource-pack/reading/payloads/*.json text eol=lf
 # The listening fixture manifest pins sha256 over the exact exam JSON bytes.
 /developer/tests/fixtures/listening-pack/*.json text eol=lf
+# Exact bytes are checked against the generated weekly pack and facts.
+/crates/ielts-db/tests/fixtures/weekly_pack_snapshot.json text eol=lf
+/crates/ielts-db/tests/fixtures/weekly_facts_snapshot.txt text eol=lf

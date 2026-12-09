@@ -276,7 +276,6 @@ pub fn agent_cancel_run(
     CommandResponse::success(cancels.cancel(run_id.trim()))
 }
 
-#[cfg(feature = "agent-threads-v1")]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RunStudyPlannerRequest {
@@ -289,7 +288,6 @@ pub struct RunStudyPlannerRequest {
     pub plan_date: Option<String>,
 }
 
-#[cfg(feature = "agent-threads-v1")]
 fn default_available_minutes() -> u32 {
     60
 }
@@ -298,7 +296,6 @@ fn default_available_minutes() -> u32 {
 /// proposal is persisted via the `study_plan.create` reverse-RPC — Rust stays
 /// the only writer of study-plan state. The reply carries the host-assigned
 /// `planId` so the UI can list items without guessing ids from threads.
-#[cfg(feature = "agent-threads-v1")]
 #[tauri::command]
 pub async fn study_plan_run(
     app: tauri::AppHandle,
@@ -353,6 +350,12 @@ pub async fn study_plan_run(
             "message": "study planner run was abandoned before completion",
         }),
     );
+    let dimensions = db
+        .with_conn(|conn| ielts_db::dimension_context(conn, chrono::Utc::now()))
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "failed to read study planner dimensions");
+            Vec::new()
+        });
     let mut reservation = match runtime.reserve_generation(&app).await {
         Ok(reservation) => reservation,
         Err(error) => {
@@ -371,7 +374,7 @@ pub async fn study_plan_run(
         "planDate": request.plan_date.unwrap_or_default(),
     });
     let outcome = runtime
-        .run_study_planner(&mut reservation, &audit_run_id, planner_input)
+        .run_study_planner(&mut reservation, &audit_run_id, planner_input, dimensions)
         .await;
     let payload = match outcome {
         Ok(value) => value,
@@ -425,7 +428,6 @@ pub async fn study_plan_run(
     Ok(CommandResponse::success(proposal))
 }
 
-#[cfg(feature = "agent-threads-v1")]
 fn planner_fail(
     audit: &mut RunAuditGuard<'_>,
     code: &str,
@@ -458,5 +460,5 @@ fn path_error(message: impl Into<String>) -> ErrorEnvelope {
 }
 
 fn application_error(error: ApplicationError) -> ErrorEnvelope {
-    ErrorEnvelope::new(error.code, error.message, error.retryable)
+    error.into_envelope()
 }

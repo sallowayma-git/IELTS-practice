@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{begin_agent_run, BeginAgentRunCommand, DbError, DbResult};
 use ielts_domain::{estimate_tokens, rendered_hash, AgentRunKind, CoachFollowupType, CoachStrategyId};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 /// Strategy recorded when the model names none, or one outside the catalog.
@@ -70,7 +70,9 @@ pub fn begin_coach_trace(
         json!({"storage":"remote_evidence_digest","requestHash":hash,"usedTokens":used,
             "threadId":thread_id,"userMessageId":user_message_id}).to_string()
     } else { rendered.clone() };
-    let stored_hash = rendered_hash(&stored_rendered);
+    // Only a transient request is replaced by a digest; otherwise the stored
+    // text is the rendered text and its hash is `hash`.
+    let stored_hash = if transient { rendered_hash(&stored_rendered) } else { hash.clone() };
     let now = chrono::Utc::now().to_rfc3339();
     begin_agent_run(
         &tx,
@@ -87,14 +89,6 @@ pub fn begin_coach_trace(
     tx.execute("INSERT INTO agent_context_snapshots (id,run_id,planner_version,scope,query_plan_json,token_budget,used_tokens,rendered_context,content_hash,created_at)
         VALUES (?1,?2,'canonical-coach-v1',?3,?4,?5,?6,?7,?8,?9)",
         params![snapshot,id,format!("coach:{thread_id}"),plan.to_string(),budget,used,stored_rendered,stored_hash,now])?;
-    tx.execute("INSERT INTO agent_context_items (snapshot_id,item_type,item_id,rank,score,estimated_tokens,inclusion_reason,provenance_json)
-        VALUES (?1,'CURRENT_TASK',?2,0,1,?3,'host request snapshot or remote evidence digest',?4)",
-        params![snapshot,user_message_id,used,json!({"sourceKind":"coach_request", "sourceId":user_message_id,"contentHash":stored_hash,"requestHash":hash,"sensitivity":"normal"}).to_string()])?;
-    for (rank, memory_id) in memory_ids.iter().enumerate() {
-        tx.execute("INSERT INTO agent_context_items (snapshot_id,item_type,item_id,rank,score,estimated_tokens,inclusion_reason,provenance_json)
-            VALUES (?1,'ACTIVE_MEMORY',?2,?3,1,0,'frozen coach learner profile',?4)",
-            params![snapshot,memory_id,rank as i64 + 1,json!({"sourceKind":"coach_learner_profile","sourceId":thread_id,"sensitivity":"normal"}).to_string()])?;
-    }
     tx.execute("INSERT INTO llm_invocations (id,run_id,kind,provider,model,request_hash,created_at) VALUES (?1,?2,'completion',?3,?4,?5,?6)",
         params![invocation,id,provider,model,hash,now])?;
     tx.execute("UPDATE agent_runs SET result_json=?1 WHERE id=?2",
@@ -138,8 +132,9 @@ pub fn begin_coach_evidence_round(conn:&Connection,run:&str,round:u32,request:&V
     if round==0||round>4||used>budget {return Err(DbError::Validation("invalid evidence round budget".into()));}
     let hash=rendered_hash(&rendered);
     let stored=if transient {json!({"storage":"remote_evidence_digest","requestHash":hash,"usedTokens":used}).to_string()} else {rendered};
+    let stored_hash=if transient {rendered_hash(&stored)} else {hash.clone()};
     let id=format!("context-{run}-round-{round}");
-    tx.execute("INSERT INTO agent_context_snapshots(id,run_id,planner_version,scope,query_plan_json,token_budget,used_tokens,rendered_context,content_hash,created_at) VALUES(?1,?2,'coach-evidence-v1',?3,?4,?5,?6,?7,?8,?9)",params![id,run,format!("coach:{thread}"),json!({"round":round,"status":"running","requestHash":hash,"requestFormat":"internal-agent-request-v1","reasoningEchoStored":false}).to_string(),budget,used,stored,rendered_hash(&stored),chrono::Utc::now().to_rfc3339()])?;
+    tx.execute("INSERT INTO agent_context_snapshots(id,run_id,planner_version,scope,query_plan_json,token_budget,used_tokens,rendered_context,content_hash,created_at) VALUES(?1,?2,'coach-evidence-v1',?3,?4,?5,?6,?7,?8,?9)",params![id,run,format!("coach:{thread}"),json!({"round":round,"status":"running","requestHash":hash,"requestFormat":"internal-agent-request-v1","reasoningEchoStored":false}).to_string(),budget,used,stored,stored_hash,chrono::Utc::now().to_rfc3339()])?;
     tx.execute("UPDATE agent_runs SET rounds=?2 WHERE id=?1",params![run,round])?;
     if round==1 {
         tx.execute("UPDATE agent_runs SET result_json=json_set(result_json,'$.evidenceAgent',json('true'),'$.invocationAccounting','aggregate','$.requestSnapshotKind','seed') WHERE id=?1",[run])?;
@@ -259,66 +254,57 @@ pub fn fail_coach_trace(
     Ok(())
 }
 
-/// Counts a turn's question-type memories as recalled and records them on the
-/// run's context snapshot. Only `mem-` ids count; a run with no snapshot writes
-/// nothing, so a missing trace never fails the turn.
+/// Counts a turn's question-type memories as recalled and appends them to the
+/// run's `memoryIdsUsed`. Only `mem-` ids count; a memory the run already lists
+/// is not counted twice, and a missing run writes nothing, so a missing trace
+/// never fails the turn.
 pub fn record_turn_memories(conn: &Connection, run_id: &str, memory_ids: &[String]) -> DbResult<()> {
-    let snapshot = format!("context-{run_id}");
-    let exists: bool = conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM agent_context_snapshots WHERE id=?1)",
-        [&snapshot],
-        |row| row.get(0),
-    )?;
-    if !exists {
+    let stored: Option<Option<String>> = conn
+        .query_row("SELECT result_json FROM agent_runs WHERE id=?1 AND status='running'", [run_id], |row| row.get(0))
+        .optional()?;
+    let Some(result_json) = stored else {
+        return Ok(());
+    };
+    let mut used = used_memory_ids(result_json.as_deref());
+    let fresh = new_turn_memories(&used, memory_ids);
+    if fresh.is_empty() {
         return Ok(());
     }
     let tx = conn.unchecked_transaction()?;
     let now = chrono::Utc::now().to_rfc3339();
-    for memory_id in memory_ids.iter().filter(|id| id.starts_with("mem-")) {
-        record_turn_memory(&tx, &snapshot, memory_id, &now)?;
+    for memory_id in &fresh {
+        tx.execute(
+            "UPDATE memory_items SET recall_count=recall_count+1,last_recalled_at=?1 WHERE id=?2",
+            params![now, memory_id],
+        )?;
     }
+    used.extend(fresh);
     tx.execute(
-        "UPDATE agent_runs SET result_json=json_set(result_json,'$.memoryIdsUsed',
-            json((SELECT json_group_array(item_id) FROM
-                  (SELECT item_id FROM agent_context_items
-                   WHERE snapshot_id=?2 AND item_type='ACTIVE_MEMORY' ORDER BY rank))))
+        "UPDATE agent_runs SET result_json=json_set(result_json,'$.memoryIdsUsed',json(?2))
          WHERE id=?1 AND status='running'",
-        params![run_id, snapshot],
+        params![run_id, json!(used).to_string()],
     )?;
     tx.commit()?;
     Ok(())
 }
 
-/// One recall plus one context row, skipped when this snapshot already holds the memory.
-fn record_turn_memory(conn: &Connection, snapshot: &str, memory_id: &str, now: &str) -> DbResult<()> {
-    let present: bool = conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM agent_context_items WHERE snapshot_id=?1 AND item_type='ACTIVE_MEMORY' AND item_id=?2)",
-        params![snapshot, memory_id],
-        |row| row.get(0),
-    )?;
-    if present {
-        return Ok(());
+fn used_memory_ids(result_json: Option<&str>) -> Vec<String> {
+    result_json
+        .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+        .and_then(|value| value.get("memoryIdsUsed").cloned())
+        .and_then(|ids| serde_json::from_value(ids).ok())
+        .unwrap_or_default()
+}
+
+/// The `mem-` ids not yet used by the run, each once.
+fn new_turn_memories(used: &[String], memory_ids: &[String]) -> Vec<String> {
+    let mut fresh: Vec<String> = Vec::new();
+    for id in memory_ids.iter().filter(|id| id.starts_with("mem-")) {
+        if !used.contains(id) && !fresh.contains(id) {
+            fresh.push(id.clone());
+        }
     }
-    conn.execute(
-        "UPDATE memory_items SET recall_count=recall_count+1,last_recalled_at=?1 WHERE id=?2",
-        params![now, memory_id],
-    )?;
-    let rank: i64 = conn.query_row(
-        "SELECT COALESCE(MAX(rank),0)+1 FROM agent_context_items WHERE snapshot_id=?1",
-        [snapshot],
-        |row| row.get(0),
-    )?;
-    conn.execute(
-        "INSERT INTO agent_context_items (snapshot_id,item_type,item_id,rank,score,estimated_tokens,inclusion_reason,provenance_json)
-        VALUES (?1,'ACTIVE_MEMORY',?2,?3,1,0,'question-type memory for this turn',?4)",
-        params![
-            snapshot,
-            memory_id,
-            rank,
-            json!({"sourceKind":"coach_question_type_memory","sourceId":memory_id,"sensitivity":"normal"}).to_string()
-        ],
-    )?;
-    Ok(())
+    fresh
 }
 
 fn verify_trace_thread(conn: &Connection, run_id: &str, thread_id: &str) -> DbResult<()> {

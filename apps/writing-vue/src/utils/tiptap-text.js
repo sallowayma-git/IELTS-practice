@@ -26,15 +26,3 @@ export function renderTopicTitle(titleJson) {
   return extractTextFromTiptap(titleJson)
 }
 
-export function getTopicTitlePreview(titleJson, { fallback = '自由写作', maxLength = 50 } = {}) {
-  if (!titleJson) return fallback
-
-  const text = extractTextFromTiptap(titleJson)
-  if (text) return text.substring(0, maxLength)
-
-  if (typeof titleJson === 'string') {
-    return titleJson.substring(0, maxLength) || fallback
-  }
-  return fallback
-}
-

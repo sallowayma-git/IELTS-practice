@@ -61,9 +61,6 @@ def install_tauri_mock(page, list_response=REAL_LIST_RESPONSE):
             return { ok: true, data: { count: 0 } };
           }
           if (command === 'list_settings') return { ok: true, data: [] };
-          if (command === 'history_get_retention_policy') {
-            return { ok: true, data: { maxTerminalAttempts: 100 } };
-          }
           if (command === 'ai_list_configs') return { ok: true, data: [] };
           if (command === 'writing_prompt_list') return { ok: true, data: [] };
           if (command === 'writing_topic_statistics') {
@@ -74,9 +71,6 @@ def install_tauri_mock(page, list_response=REAL_LIST_RESPONSE):
             return { appData: 'C:/atlas/data', logs: 'C:/atlas/logs', backups: 'C:/atlas/backups', imports: 'C:/atlas/imports', exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/atlas/data/db' };
           }
           if (command === 'list_backups') return { ok: true, data: [] };
-          if (command === 'check_for_updates') {
-            return { configured: false, updateAvailable: false, installed: false, requiresRestart: false, currentVersion: '0.1.0', latestVersion: null, body: null, stage: 'unconfigured', message: '此构建未配置签名更新通道。' };
-          }
           return { ok: true, data: null };
         }
       };

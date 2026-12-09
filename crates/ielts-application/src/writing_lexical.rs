@@ -361,6 +361,7 @@ fn parse(
         .map_err(|error| ProviderError {
             message: format!("AI vocabulary analysis JSON invalid: {error}"),
             retryable: true,
+            recovery: None,
         })?;
     let essay = prepared.essay;
     let utf16: Vec<_> = essay.encode_utf16().collect();
@@ -429,6 +430,7 @@ pub(super) fn require_model_contribution(lexical: &WritingLexicalV1) -> Result<(
         Err(ProviderError {
             message: "词汇分析未生成可用的学习条目。".into(),
             retryable: true,
+            recovery: None,
         })
     }
 }

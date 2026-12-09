@@ -16,7 +16,6 @@
         已移除这一处高亮。
         <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="undoOccurrence">撤销</button>
       </p>
-      <p v-if="unmatchedArticles" class="section-meta">{{ unmatchedArticles }} 篇旧版阅读来源待匹配。</p>
       <div class="reading-sources__actions">
         <label>查看范围
           <select v-model="scope" class="input" aria-label="查看阅读生词范围">
@@ -37,26 +36,6 @@
         <button v-if="selectedSource && rows.length" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
           @click="askRemove(null, '清空本篇生词')">清空本篇生词</button>
       </div>
-
-      <details v-if="!embeddedAsset" class="reading-sources__finder">
-        <summary>导入旧版阅读生词备份</summary>
-        <div class="reading-sources__actions">
-          <label>选择旧版 Atlas JSON 备份
-            <input class="input" type="file" accept=".json,application/json" :disabled="busy" @change="previewBackupFile">
-          </label>
-          <button v-if="savedBackup" class="btn btn-secondary btn-sm" type="button" :disabled="busy"
-            @click="previewBackup(savedBackup)">重新匹配已保存备份</button>
-        </div>
-        <p v-if="backupMessage" class="section-meta" role="status">{{ backupMessage }}</p>
-        <div v-if="pendingBackup" class="reading-sources__actions">
-          <p class="section-meta">
-            {{ pendingBackup.projection.articles.length }} 篇可关联 · {{ pendingBackup.newWords.length }} 个新词 ·
-            {{ pendingBackup.projection.occurrences.length }} 处待打开原文定位 ·
-            {{ pendingBackup.projection.missingArticles }} 篇未匹配 · {{ pendingBackup.projection.missingOccurrences }} 处暂不可定位
-          </p>
-          <button class="btn btn-primary btn-sm" type="button" :disabled="busy" @click="commitBackup">确认导入</button>
-        </div>
-      </details>
 
       <details v-if="!embeddedAsset && availableAssets.length" class="reading-sources__finder">
         <summary>浏览阅读题库</summary>
@@ -118,7 +97,7 @@
       </section>
 
       <h4 ref="wordHeading" class="reading-sources__word-heading" tabindex="-1">{{ scope ? '本篇生词' : '全部阅读生词' }}</h4>
-      <form v-if="manualSource && !manualSource.unmatched" class="reading-sources__actions" @submit.prevent="associateWord">
+      <form v-if="manualSource" class="reading-sources__actions" @submit.prevent="associateWord">
         <label>手动关联生词
           <input v-model.trim="manualTerm" class="input" placeholder="输入英文单词" maxlength="120" required>
         </label>
@@ -135,9 +114,7 @@
             </header>
             <p v-if="row.item.definition">{{ row.item.definition }}</p>
             <details v-for="entry in row.entries" :key="entry.source.id" class="reading-sources__occurrences">
-              <summary>{{ entry.source.title }} · {{ entry.occurrences.length }} 处高亮
-                <span v-if="entry.pending"> · {{ entry.pending }} 处待定位</span>
-              </summary>
+              <summary>{{ entry.source.title }} · {{ entry.occurrences.length }} 处高亮</summary>
               <ul v-if="entry.occurrences.length">
                 <li v-for="occurrence in entry.occurrences" :key="occurrence.id">
                   <span lang="en">{{ occurrence.context || occurrence.quote }}</span>
@@ -190,7 +167,6 @@ import WordPronunciation from './WordPronunciation.vue'
 import {
   addReadingVocabSourceWord,
   formatReadingVocabTxt,
-  getReadingVocabImport,
   readReadingVocabSources,
   readingVocabSourceItemIds,
   readingVocabSourceKey,
@@ -200,10 +176,6 @@ import {
   removeReadingVocabSourceWords,
   restoreReadingVocabOccurrence
 } from '../readingVocabOccurrences.js'
-import {
-  commitReadingVocabImport, mergeReadingVocabImports, planReadingVocabImport, removeUnavailableReadingVocab, resumeReadingVocabImports
-} from '../readingVocabImport.js'
-import { prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { hasLegacyReadingSource, readingVocabularyTxtFilename, selectReadingShelfArticles } from '../readingVocabShelf.js'
 
 const props = defineProps({ items: { type: Array, default: () => [] }, embeddedAsset: { type: Object, default: null } })
@@ -229,19 +201,15 @@ const availableAssets = ref([])
 const newItems = ref([])
 const removeDialog = ref(null)
 const removal = ref(null)
-const pendingBackup = ref(null)
-const backupMessage = ref('')
 const exporting = ref(false)
 const exportStatus = ref('')
 const removedOccurrence = ref(null)
 
 const assets = computed(() => new Map(availableAssets.value.map(asset => [asset.id, asset])))
-const savedBackup = computed(() => getReadingVocabImport(sourceIndex.value))
 const localItems = computed(() => [...props.items, ...newItems.value])
 const snapshot = computed(() => collectSources(sourceIndex.value, localItems.value, assets.value))
 const words = computed(() => snapshot.value.words)
 const sources = computed(() => snapshot.value.sources)
-const unmatchedArticles = computed(() => snapshot.value.unmatched)
 const articleResults = computed(() => availableAssets.value
   .filter(asset => !asset.pdfOnly && String(asset.title || asset.id).toLowerCase().includes(keyword.value.toLowerCase())).slice(0, 12))
 
@@ -256,15 +224,15 @@ function createSource(id, asset, data = {}) {
   const timestamp = value => Date.parse(value) || 0
   const lastActivityAt = (data.occurrences || []).reduce(
     (latest, row) => Math.max(latest, timestamp(row.createdAt)),
-    Math.max(timestamp(data.lastVisitedAt), timestamp(data.legacyVisit?.lastVisitedAt))
+    timestamp(data.lastVisitedAt)
   )
   return {
     id, title: asset?.title || data.sourceTitle || data.occurrences?.[0]?.sourceTitle || id,
     category: asset?.category || '雅思阅读', sourceLabel, lastActivityAt,
     canOpen: canOpenSource(id, asset),
     canPractice: !isIdictationMaterial(id) && canOpenSource(id, asset),
-    pending: new Map(), words: new Map(),
-    keepWhenEmpty: !data.legacyManual || Boolean(data.lastVisitedAt || data.legacyVisit),
+    words: new Map(),
+    keepWhenEmpty: true,
     shelfRemoved: Boolean(data.shelfRemoved)
   }
 }
@@ -285,13 +253,6 @@ function collectSources(index, items, catalog) {
       if (!words.has(occurrence.itemId)) continue
       entry.words.get(occurrence.itemId)?.push(occurrence)
     }
-    const removed = new Set(data.legacyRemoved || [])
-    const anchors = new Set((data.occurrences || []).map(row => row.id))
-    for (const { itemId, anchor } of data.legacyPending || []) {
-      if (entry.words.has(itemId) && !removed.has(anchor.id) && !anchors.has(data.legacyFound?.[anchor.id])) {
-        entry.pending.set(itemId, (entry.pending.get(itemId) || 0) + 1)
-      }
-    }
     grouped.set(id, entry)
   }
 
@@ -306,26 +267,7 @@ function collectSources(index, items, catalog) {
     const entry = grouped.get(id)
     if (!entry.words.has(item.id)) entry.words.set(item.id, [])
   }
-  const backup = getReadingVocabImport(index)
-  const unavailable = backup ? planReadingVocabImport(backup, catalog, []).projection.unavailable : []
-  const byTerm = unavailable.length ? new Map(items.map(item => [item.normalizedTerm, item])) : null
-  for (const { article, visit, terms } of unavailable) {
-    const id = JSON.stringify(['legacy-article', article.id])
-    const entry = { ...createSource(id, null, { sourceTitle: article.title, legacyVisit: visit }),
-      unmatched: true, legacyArticleId: article.id, legacyTerms: new Map(), sourceLabel: '旧版阅读备份', canOpen: false, canPractice: false }
-    for (const [normalized, { term, pending }] of terms) {
-      const hint = backup.ownerHints?.[term.id]
-      const existing = byTerm.get(normalized)
-      if (!existing && Object.hasOwn(backup.boundItems || {}, normalized)) continue
-      const word = existing || { ...hint, id: JSON.stringify(['legacy-word', term.id]), term: hint?.term || normalized }
-      words.set(word.id, word)
-      entry.words.set(word.id, [])
-      entry.legacyTerms.set(word.id, term.id)
-      if (pending) entry.pending.set(word.id, pending)
-    }
-    grouped.set(id, entry)
-  }
-  return { words, unmatched: unavailable.length,
+  return { words,
     sources: [...grouped.values()].filter(source => !source.shelfRemoved && (source.keepWhenEmpty || source.words.size))
       .sort((a, b) => a.title.localeCompare(b.title)) }
 }
@@ -348,7 +290,7 @@ const rows = computed(() => {
   for (const source of selected) {
     for (const [itemId, occurrences] of source.words) {
       if (!byWord.has(itemId)) byWord.set(itemId, { item: words.value.get(itemId), entries: [] })
-      byWord.get(itemId).entries.push({ source, occurrences, pending: source.pending?.get(itemId) || 0 })
+      byWord.get(itemId).entries.push({ source, occurrences })
     }
   }
   return [...byWord.values()].sort((a, b) => a.item.term.localeCompare(b.item.term, 'en'))
@@ -387,10 +329,6 @@ onMounted(async () => {
   try {
     const [, library] = await Promise.all([loadSources(), listReadingAssets().catch(() => ({ items: [] }))])
     availableAssets.value = library.items
-    if (await resumeReadingVocabImports()) {
-      await loadSources()
-      emit('changed')
-    }
     if (props.embeddedAsset) newItems.value = await readWords()
     else if (scope.value && !selectedSource.value) scope.value = ''
   } catch {
@@ -461,14 +399,12 @@ async function undoOccurrence() {
 function askRemove(ids, title) {
   const source = selectedSource.value
   if (!source) return
-  removal.value = { assetId: source.id, ids: ids || [...source.words.keys()], title, legacyArticleId: source.legacyArticleId,
-    termIds: ids && source.legacyTerms ? ids.map(id => source.legacyTerms.get(id)).filter(Boolean) : null }
+  removal.value = { assetId: source.id, ids: ids || [...source.words.keys()], title }
   removeDialog.value?.showModal()
 }
 
 function askRemoveArticle(source) {
-  removal.value = { assetId: source.id, ids: [...source.words.keys()], title: `移出书架「${source.title}」`, article: true,
-    legacyArticleId: source.legacyArticleId }
+  removal.value = { assetId: source.id, ids: [...source.words.keys()], title: `移出书架「${source.title}」`, article: true }
   removeDialog.value?.showModal()
 }
 
@@ -476,10 +412,7 @@ async function removeWords() {
   const current = removal.value
   if (!current || busy.value) return
   const remove = current.article ? removeReadingVocabShelfArticle : removeReadingVocabSourceWords
-  const action = current.legacyArticleId
-    ? () => removeUnavailableReadingVocab(current.legacyArticleId, { termIds: current.termIds, removeVisit: current.article }, assets.value, localItems.value)
-    : () => remove(current.assetId, current.ids)
-  if (await updateSources(action)) {
+  if (await updateSources(() => remove(current.assetId, current.ids))) {
     if (current.article && scope.value === current.assetId) scope.value = ''
     removeDialog.value?.close()
     emit('changed')
@@ -509,41 +442,6 @@ async function exportTxt(assetId) {
     exportStatus.value = '暂时无法导出阅读生词，请重试。'
   } finally {
     exporting.value = false
-  }
-}
-
-function previewBackup(candidate) {
-  pendingBackup.value = { candidate, ...planReadingVocabImport(candidate, assets.value, localItems.value, true) }
-  backupMessage.value = '未匹配的旧版记录会留在本机，可在题库或词库补全后重新匹配。'
-}
-
-async function previewBackupFile(event) {
-  const input = event.target
-  const file = input.files?.[0]
-  if (!file) return
-  pendingBackup.value = null
-  busy.value = true
-  try {
-    const backup = JSON.parse(await file.text())
-    previewBackup(mergeReadingVocabImports(savedBackup.value, prepareReadingVocabImport(backup)))
-  } catch {
-    backupMessage.value = '无法读取旧版 Atlas 阅读词汇备份。'
-  } finally {
-    busy.value = false
-    input.value = ''
-  }
-}
-
-async function commitBackup() {
-  const pending = pendingBackup.value
-  if (busy.value || !pending) return
-  if (await updateSources(async () => {
-    const { projection, created } = await commitReadingVocabImport(pending.candidate, assets.value, localItems.value)
-    newItems.value = [...newItems.value, ...created]
-    backupMessage.value = `已保存旧版备份。${projection.articles.length} 篇已匹配，${projection.missingArticles} 篇、${projection.missingAssociations} 条生词关联待匹配。`
-  })) {
-    pendingBackup.value = null
-    emit('changed')
   }
 }
 </script>

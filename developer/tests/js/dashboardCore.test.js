@@ -18,15 +18,18 @@ const NOW = new Date(2026, 9, 19, 12, 0, 0) // 2026-10-19 local noon
 const reading = (occurredAt, value) => ({ activity: 'reading', occurredAt, score: { value } })
 const writing = (occurredAt, value) => ({ activity: 'writing', occurredAt, score: { value } })
 
+const day = (y, m, d, activity = 'reading', count = 1) =>
+  ({ day: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, activity, count })
+
 function testWeekCountWindowIsSevenLocalDays() {
-  const records = [
-    reading(at(2026, 10, 19), 0.5), // today
-    writing(at(2026, 10, 13), 6), // 6 days ago: inside
-    reading(at(2026, 10, 12), 0.5), // 7 days ago: outside
-    reading(at(2026, 10, 20, 8), 0.5), // future: outside
-    reading('', 0.5) // unknown time: ignored
+  const days = [
+    day(2026, 10, 19), // today
+    day(2026, 10, 13, 'writing', 2), // 6 days ago: inside
+    day(2026, 10, 12), // 7 days ago: outside
+    day(2026, 10, 20) // future: outside
   ]
-  assert.equal(weekCount(records, NOW), 2)
+  assert.equal(weekCount(days, NOW), 3)
+  assert.equal(weekCount(days, NOW, 'writing'), 2)
   assert.equal(weekCount([], NOW), 0)
 }
 
@@ -49,14 +52,10 @@ function testRecentAverageHandlesEmptyAndUnpairedActivities() {
 }
 
 function testStreakEndsTodayOrYesterday() {
-  const run = [at(2026, 10, 19), at(2026, 10, 18), at(2026, 10, 17)]
-  assert.equal(streakDays(run.map((t) => reading(t, 0.5)), NOW), 3)
-  const endsYesterday = [at(2026, 10, 18), at(2026, 10, 17)].map((t) => reading(t, 0.5))
-  assert.equal(streakDays(endsYesterday, NOW), 2)
-  const gap = [at(2026, 10, 19), at(2026, 10, 17)].map((t) => reading(t, 0.5))
-  assert.equal(streakDays(gap, NOW), 1)
-  const stale = [reading(at(2026, 10, 15), 0.5)]
-  assert.equal(streakDays(stale, NOW), 0)
+  assert.equal(streakDays([day(2026, 10, 19), day(2026, 10, 18), day(2026, 10, 17)], NOW), 3)
+  assert.equal(streakDays([day(2026, 10, 18), day(2026, 10, 17)], NOW), 2)
+  assert.equal(streakDays([day(2026, 10, 19), day(2026, 10, 17)], NOW), 1)
+  assert.equal(streakDays([day(2026, 10, 15)], NOW), 0)
   assert.equal(streakDays([], NOW), 0)
   assert.equal(dayIndex(at(2026, 10, 19, 23)) - dayIndex(at(2026, 10, 19, 1)), 0, 'same local day')
 }
@@ -72,18 +71,20 @@ function testRecentRecordsNewestFirstAndLimited() {
   assert.equal(records.length, 3, 'input is not mutated')
 }
 
-function testDashboardCountsTheWholeHistoryBeyondOnePage() {
-  // 130 consecutive days: more than the retired 100-record single page. The
-  // streak and this-week tiles must come from every page, not the newest one.
-  const records = Array.from({ length: 130 }, (_, index) =>
-    reading(at(2026, 10, 19 - index), 0.5))
-  const dashboard = buildDashboard(records, NOW)
-  assert.equal(dashboard.streak, 130, 'streak reads the oldest page too')
+function testDashboardStreakComesFromTheDayAggregate() {
+  // 130 consecutive days of aggregate rows, but only a short recent record slice.
+  const days = Array.from({ length: 130 }, (_, index) => {
+    const date = new Date(2026, 9, 19 - index)
+    return day(date.getFullYear(), date.getMonth() + 1, date.getDate())
+  })
+  const records = Array.from({ length: 12 }, (_, index) => reading(at(2026, 10, 19 - index), 0.5))
+  const dashboard = buildDashboard(records, days, NOW)
+  assert.equal(dashboard.streak, 130, 'streak reads every day, not just the recent slice')
   assert.equal(dashboard.week.total, 7, 'this week counts the last seven local days')
   assert.equal(dashboard.week.reading, 7)
   assert.equal(dashboard.reading.count, 10, 'the average still uses only the newest ten')
   assert.equal(dashboard.recent.length, 6, 'the recent list stays short')
-  assert.equal(records.length, 130, 'input is not mutated')
+  assert.equal(records.length, 12, 'input is not mutated')
 }
 
 function testDeltaFormatting() {
@@ -108,7 +109,7 @@ const tests = [
   testRecentAverageHandlesEmptyAndUnpairedActivities,
   testStreakEndsTodayOrYesterday,
   testRecentRecordsNewestFirstAndLimited,
-  testDashboardCountsTheWholeHistoryBeyondOnePage,
+  testDashboardStreakComesFromTheDayAggregate,
   testDeltaFormatting,
   testDefaultTrendKeyFollowsNewestAttempt
 ]

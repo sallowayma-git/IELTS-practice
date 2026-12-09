@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
-use ielts_domain::{CoachStrategyId, TEACHING_NOTE_STRATEGY_CHARS};
+use ielts_domain::TEACHING_NOTE_STRATEGY_CHARS;
 use rusqlite::{params, Connection};
 use serde_json::Value;
 
@@ -25,7 +25,7 @@ use crate::coach_signal_digest::{
 };
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
-use crate::weekly_pack::{field, note_field, note_text, Obs};
+use crate::weekly_pack::{field, moment, note_field, note_text, Obs};
 
 use super::facts::local_day;
 
@@ -39,9 +39,10 @@ pub enum NoteVerdict {
     Wished,
     /// The coach saw a difficulty that keeps coming back.
     Difficulty,
-    /// The learner said an explanation strategy helped.
+    /// The coach model marked its strategy as helped in a teaching note.
     Helped,
-    /// The learner said it did not help.
+    /// The coach model marked its strategy as not helped in a teaching note.
+    /// This self-assessment does not count toward strategy feedback statistics.
     NotHelped,
 }
 
@@ -127,6 +128,28 @@ pub struct CoachFact {
     /// Messages the learner sent to the coach (the automatic review excluded).
     pub asks: u32,
     pub notes: Vec<NoteFact>,
+    /// The latest feedback or re-ask of the day (asks and notes leave it
+    /// alone), which dates and names the day's pack line.
+    pub latest: Option<LatestEvent>,
+}
+
+/// When, and on which passage, a coach day last saw feedback or a re-ask.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LatestEvent {
+    /// The stored timestamp, as written.
+    pub at: String,
+    pub asset_id: String,
+}
+
+impl CoachFact {
+    /// Note a feedback or re-ask: the day belongs to its latest event, by real
+    /// time, the later row winning a tie.
+    fn seen(&mut self, asset: &str, at: &str) {
+        let newer = self.latest.as_ref().map_or(true, |last| moment(at) >= moment(&last.at));
+        if newer {
+            self.latest = Some(LatestEvent { at: at.to_owned(), asset_id: asset.to_owned() });
+        }
+    }
 }
 
 /// One time the learner asked the coach about one question.
@@ -158,7 +181,8 @@ pub struct Tally {
 
 /// Everything the learner signalled about one teaching strategy in the window:
 /// feedback on answers the coach gave with it (`need_example`, `too_long`, ...)
-/// and the learner's reports that it `helped` or `not_helped`. Counts only: the
+/// and the coach model's `helped` / `not_helped` self-reports in teaching notes.
+/// Those notes are excluded from strategy feedback statistics. The
 /// strategy is the coach's choice, so nothing here says it caused anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StrategyFeedback {
@@ -200,26 +224,20 @@ pub(super) fn coach_week(
     window: &[Obs],
     from: &str,
     to: &str,
-    offset: FixedOffset,
+    offset: Option<FixedOffset>,
 ) -> DbResult<CoachWeek> {
     let mut days = BTreeMap::new();
     add_feedback(conn, user_id, &mut days, from, to, offset)?;
     add_reasks(conn, &mut days, from, to, offset)?;
     let asked = add_asks(conn, &mut days, from, to, offset)?;
     add_notes(conn, &mut days, from, to, offset)?;
-    let strategies = strategy_feedback(conn, user_id, &days, from, to)?;
+    let strategies = strategy_feedback(conn, user_id, from, to)?;
     Ok(CoachWeek { days: days.into_values().collect(), asked, redone: redone_questions(conn, window)?, strategies })
 }
 
 /// What a strategy's name is, ignoring case, hyphens, underscores and spacing.
 pub(crate) fn strategy_key(label: &str) -> String {
     label.to_lowercase().replace(['-', '_'], " ").split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// The catalog id a strategy label names, if it names one.
-fn catalog_strategy(label: &str) -> Option<&'static str> {
-    let key = strategy_key(label);
-    CoachStrategyId::ALL.into_iter().map(CoachStrategyId::as_str).find(|id| strategy_key(id) == key)
 }
 
 type Signals = BTreeMap<String, BTreeMap<String, Tally>>;
@@ -234,12 +252,10 @@ fn signal(signals: &mut Signals, strategy: &str, kind: &str, asset: &str, times:
 
 /// Per teaching strategy: the feedback given on the answers the coach wrote with
 /// it (joined on the coach message, so a strategy is credited only with its own
-/// answers) plus the `helped` / `not_helped` reports of the notes. Notes naming
-/// something outside the strategy catalog are left to the free-form tally.
+/// answers).
 fn strategy_feedback(
     conn: &Connection,
     user_id: &str,
-    days: &BTreeMap<DayKey, CoachFact>,
     from: &str,
     to: &str,
 ) -> DbResult<Vec<StrategyFeedback>> {
@@ -262,18 +278,6 @@ fn strategy_feedback(
         let (strategy, kind, asset, times) = row?;
         signal(&mut signals, &strategy, &kind, &asset, times);
     }
-    for fact in days.values() {
-        for note in &fact.notes {
-            let reported = match note.verdict {
-                NoteVerdict::Helped => "helped",
-                NoteVerdict::NotHelped => "not_helped",
-                _ => continue,
-            };
-            if let Some(strategy) = note.strategy.as_deref().and_then(catalog_strategy) {
-                signal(&mut signals, strategy, reported, &fact.asset_id, 1);
-            }
-        }
-    }
     Ok(signals.into_iter().map(|(strategy, signals)| StrategyFeedback { strategy, signals }).collect())
 }
 
@@ -283,7 +287,7 @@ fn add_feedback(
     days: &mut BTreeMap<DayKey, CoachFact>,
     from: &str,
     to: &str,
-    offset: FixedOffset,
+    offset: Option<FixedOffset>,
 ) -> DbResult<()> {
     // A `reask_same_question` verdict row would count the same re-ask a second
     // time: the re-ask link table is the one source of re-asks.
@@ -302,7 +306,9 @@ fn add_feedback(
     })?;
     for row in rows {
         let (attempt, asset, kind, at) = row?;
-        *day_entry(days, attempt, asset, local_day(&at, offset)).feedback.entry(kind).or_default() += 1;
+        let entry = day_entry(days, attempt, asset.clone(), local_day(&at, offset));
+        entry.seen(&asset, &at);
+        *entry.feedback.entry(kind).or_default() += 1;
     }
     Ok(())
 }
@@ -312,7 +318,7 @@ fn add_reasks(
     days: &mut BTreeMap<DayKey, CoachFact>,
     from: &str,
     to: &str,
-    offset: FixedOffset,
+    offset: Option<FixedOffset>,
 ) -> DbResult<()> {
     let mut query = conn.prepare(
         "SELECT COALESCE(t.attempt_id, ''), COALESCE(t.asset_id, a.asset_id, ''), r.created_at
@@ -328,7 +334,9 @@ fn add_reasks(
     })?;
     for row in rows {
         let (attempt, asset, at) = row?;
-        day_entry(days, attempt, asset, local_day(&at, offset)).reasks += 1;
+        let entry = day_entry(days, attempt, asset.clone(), local_day(&at, offset));
+        entry.seen(&asset, &at);
+        entry.reasks += 1;
     }
     Ok(())
 }
@@ -339,7 +347,7 @@ fn add_asks(
     days: &mut BTreeMap<DayKey, CoachFact>,
     from: &str,
     to: &str,
-    offset: FixedOffset,
+    offset: Option<FixedOffset>,
 ) -> DbResult<Vec<AskedQuestion>> {
     let mut query = conn.prepare(
         "SELECT COALESCE(t.attempt_id, ''), COALESCE(t.asset_id, a.asset_id, ''), m.id, m.structured_payload, m.created_at
@@ -388,7 +396,7 @@ fn add_notes(
     days: &mut BTreeMap<DayKey, CoachFact>,
     from: &str,
     to: &str,
-    offset: FixedOffset,
+    offset: Option<FixedOffset>,
 ) -> DbResult<()> {
     for (note, read) in read_window_notes(conn, from, to)? {
         let day = local_day(&note.created_at, offset);

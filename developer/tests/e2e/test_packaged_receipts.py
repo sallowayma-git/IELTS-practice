@@ -15,30 +15,12 @@ from unittest.mock import patch
 
 import packaged_tauri_flow as flow
 
-QUESTION_KINDS_FIXTURE = (
-    flow.ROOT / "developer/tests/fixtures/weekly-snapshot/0031_practice_assets_question_kinds.sql"
-)
-
-
-def migration_version(path: Path) -> int:
-    return int(path.name.split("_", 1)[0])
-
-
-def add_snapshot_question_kinds(schema: sqlite3.Connection) -> None:
-    """Mirror crates/ielts-db/src/migrate/snapshot.rs::add_question_kinds."""
-    columns = {row[1] for row in schema.execute("PRAGMA table_info(practice_assets)")}
-    if "question_kinds_json" not in columns:
-        schema.executescript(QUESTION_KINDS_FIXTURE.read_text(encoding="utf-8"))
+BASELINE = flow.ROOT / "crates/ielts-db/migrations/0001_baseline.sql"
 
 
 def replay_migrations(schema: sqlite3.Connection) -> None:
-    """Replay the SQL files in the order crates/ielts-db/src/migrate/mod.rs applies them."""
-    for migration in sorted((flow.ROOT / "crates/ielts-db/migrations").glob("*.sql")):
-        # run_in_transaction adds the snapshot column inside the version-34
-        # step, before 0034's SQL, so later migrations can read it.
-        if migration_version(migration) == 34:
-            add_snapshot_question_kinds(schema)
-        schema.executescript(migration.read_text(encoding="utf-8"))
+    """Apply the baseline schema that crates/ielts-db/src/migrate/mod.rs registers as version 1."""
+    schema.executescript(BASELINE.read_text(encoding="utf-8"))
 
 
 class PackagedReceiptTests(unittest.TestCase):
@@ -63,10 +45,10 @@ class PackagedReceiptTests(unittest.TestCase):
             "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-            "historyRetentionBoundary", "historyWidgets", "readingView", "readingPerformance", "notesDialog",
+            "historyWidgets", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
             "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
-            "selectionCoachRequest", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
+            "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
@@ -188,7 +170,8 @@ class PackagedReceiptTests(unittest.TestCase):
              patch.object(flow, "cleanup_test_ai_config") as cleanup, \
              patch.object(flow, "_credential_exists", return_value=True):
             with self.assertRaisesRegex(RuntimeError, "receipt failed"):
-                flow.check_coach(None, self.root, "asset", {}, SimpleNamespace(base_url="http://127.0.0.1:1/v1"), {})
+                flow.check_coach(None, self.root, "asset", {}, SimpleNamespace(base_url="http://127.0.0.1:1/v1"), {},
+                                 self.root)
             config_id = calls[0][1]["cmd"]["id"]
             uuid.UUID(config_id)
             self.assertNotEqual(config_id, "packaged-coach-e2e")
@@ -257,7 +240,6 @@ class PackagedReceiptTests(unittest.TestCase):
             plan = {"threadId": "thread", "userMessageId": "user", "invocationId": "invocation"}
             conn.execute("INSERT INTO agent_context_snapshots(id,run_id,planner_version,scope,query_plan_json,token_budget,used_tokens,rendered_context,content_hash,created_at) VALUES('snapshot','coach','canonical-coach-v1','coach:thread',?,1000,20,?,?,'now')",
                          (json.dumps(plan), rendered, digest))
-            conn.execute("INSERT INTO agent_context_items(snapshot_id,item_type,item_id,rank,score,estimated_tokens,inclusion_reason,provenance_json) VALUES('snapshot','CURRENT_TASK','user',0,1,20,'request',?)", (json.dumps({"contentHash": digest}),))
             conn.execute("INSERT INTO agent_context_snapshots(id,run_id,planner_version,scope,query_plan_json,token_budget,used_tokens,rendered_context,content_hash,created_at) VALUES('context-coach-round-1','coach','coach-evidence-v1','coach:thread','{}',6000,20,?,?,'now')",
                          (agent_rendered, hashlib.sha256(agent_rendered.encode()).hexdigest()))
             conn.execute("INSERT INTO llm_invocations(id,run_id,kind,provider,model,request_hash,response_hash,usage_json,latency_ms,provider_request_id,error_json,created_at) VALUES('invocation','coach','completion','openai',?,?,?,?,1,?,?,'now')",
@@ -366,7 +348,6 @@ class PackagedReceiptTests(unittest.TestCase):
         for statement, message in (
             ("INSERT INTO dream_runs(id,journal_id,user_id,status,created_at,updated_at) VALUES('dream','journal','local','completed','now','now')", "dream_runs"),
             ("INSERT INTO agent_runs(id,provider_id,model,status,result_json,created_at,updated_at) VALUES('audit','deterministic','daily-dream-v1','completed','{}','now','now')", "model audit"),
-            ("INSERT INTO background_jobs(id,job_kind,scheduled_at,dedupe_key,created_at,updated_at) VALUES('legacy','daily_dream','now','daily_dream:local:2026-09-30','now','now')", "daily_dream job"),
         ):
             with self.subTest(message=message):
                 self.setUp()

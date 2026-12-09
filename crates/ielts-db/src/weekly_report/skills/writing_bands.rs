@@ -100,20 +100,19 @@ fn previous(writing: &[WritingFact]) -> Value {
     json!({"essays": writing.len() as u32, "average": average(writing)})
 }
 
-/// Essays with a result page, lowest band first (the most telling), then oldest.
+/// Writing examples, lowest band first (the most telling), then oldest.
 fn examples(essays: &[&WritingFact]) -> Vec<BlockExample> {
-    let mut linked: Vec<(&WritingFact, &str)> =
-        essays.iter().filter_map(|essay| Some((*essay, essay.session_id.as_deref()?))).collect();
-    linked.sort_by(|(left, _), (right, _)| {
+    let mut linked = essays.to_vec();
+    linked.sort_by(|left, right| {
         left.band.total_cmp(&right.band).then(left.day.cmp(&right.day)).then(left.obs_id.cmp(&right.obs_id))
     });
     linked
         .into_iter()
         .take(MAX_EXAMPLES)
-        .map(|(essay, session)| BlockExample {
+        .map(|essay| BlockExample {
             label: format!("{} {}", essay.task_type, essay.band),
             detail: lowest_detail(essay),
-            link: PracticeLink::writing_result(session),
+            link: PracticeLink::writing_result(&essay.attempt_id),
         })
         .collect()
 }
@@ -146,12 +145,11 @@ mod tests {
         NaiveDate::from_ymd_opt(2026, 10, d).unwrap()
     }
 
-    fn essay(id: &str, d: u32, band: f64, session: Option<&str>, criteria: &[(&str, f64)]) -> WritingFact {
+    fn essay(id: &str, d: u32, band: f64, criteria: &[(&str, f64)]) -> WritingFact {
         WritingFact {
             issue_counts: Default::default(),
             obs_id: format!("obs-{id}"),
             attempt_id: format!("att-{id}"),
-            session_id: session.map(str::to_owned),
             task_type: "task2".to_owned(),
             band,
             criteria: criteria.iter().map(|(c, s)| ((*c).to_owned(), *s)).collect(),
@@ -181,9 +179,9 @@ mod tests {
 
     fn week() -> Vec<WritingFact> {
         vec![
-            essay("c", 9, 6.5, Some("s-c"), &[("grammar", 6.0), ("lexical", 6.0), ("coherence", 7.0)]),
-            essay("a", 6, 6.0, None, &[("grammar", 5.5), ("coherence", 6.0), ("lexical", 6.5)]),
-            essay("b", 7, 7.0, Some("s-b"), &[("coherence", 6.5), ("lexical", 7.0), ("grammar", 7.5)]),
+            essay("c", 9, 6.5, &[("grammar", 6.0), ("lexical", 6.0), ("coherence", 7.0)]),
+            essay("a", 6, 6.0, &[("grammar", 5.5), ("coherence", 6.0), ("lexical", 6.5)]),
+            essay("b", 7, 7.0, &[("coherence", 6.5), ("lexical", 7.0), ("grammar", 7.5)]),
         ]
     }
 
@@ -215,7 +213,7 @@ mod tests {
         assert_eq!(block.data["average"], json!(6.5));
         assert_eq!(block.data["best"], json!(7.0));
         // (6.0 + 6.5 + 6.5) / 3 = 6.333…
-        let uneven = vec![essay("a", 6, 6.0, None, &[]), essay("b", 7, 6.5, None, &[]), essay("c", 8, 6.5, None, &[])];
+        let uneven = vec![essay("a", 6, 6.0, &[]), essay("b", 7, 6.5, &[]), essay("c", 8, 6.5, &[])];
         let block = run(uneven, Vec::new(), &[]).unwrap();
         assert_eq!(block.data["average"], json!(6.3));
         assert_eq!(block.data["weakest"], Value::Null);
@@ -227,8 +225,8 @@ mod tests {
         // coherence, grammar and lexical are each lowest twice: the smallest key wins.
         assert_eq!(block.data["weakest"], json!({"criterion": "coherence", "label": "连贯与衔接", "timesLowest": 2}));
         let skewed = vec![
-            essay("a", 6, 6.0, None, &[("lexical", 5.5), ("grammar", 6.0)]),
-            essay("b", 7, 6.0, None, &[("lexical", 5.5), ("taskResponse", 6.0)]),
+            essay("a", 6, 6.0, &[("lexical", 5.5), ("grammar", 6.0)]),
+            essay("b", 7, 6.0, &[("lexical", 5.5), ("taskResponse", 6.0)]),
         ];
         let block = run(skewed, Vec::new(), &[]).unwrap();
         assert_eq!(block.data["weakest"], json!({"criterion": "lexical", "label": "词汇资源", "timesLowest": 2}));
@@ -238,19 +236,19 @@ mod tests {
     fn previous_is_null_or_counts_and_average() {
         let block = run(week(), Vec::new(), &[]).unwrap();
         assert_eq!(block.data["previous"], Value::Null);
-        let before = vec![essay("p", 1, 5.5, None, &[]), essay("q", 2, 6.0, None, &[])];
+        let before = vec![essay("p", 1, 5.5, &[]), essay("q", 2, 6.0, &[])];
         let block = run(week(), before, &[]).unwrap();
         assert_eq!(block.data["previous"], json!({"essays": 2, "average": 5.8}));
     }
 
     #[test]
-    fn examples_only_for_essays_with_a_result_page() {
+    fn examples_link_to_attempts_in_band_order() {
         let block = run(week(), Vec::new(), &[]).unwrap();
         let labels: Vec<&str> = block.examples.iter().map(|e| e.label.as_str()).collect();
-        assert_eq!(labels, ["task2 6.5", "task2 7"]);
-        assert_eq!(block.examples[0].link, PracticeLink::writing_result("s-c"));
-        assert_eq!(block.examples[0].detail.as_deref(), Some("语法、词汇资源"));
-        assert_eq!(block.examples[1].link, PracticeLink::writing_result("s-b"));
+        assert_eq!(labels, ["task2 6", "task2 6.5", "task2 7"]);
+        assert_eq!(block.examples[0].link, PracticeLink::writing_result("att-a"));
+        assert_eq!(block.examples[1].detail.as_deref(), Some("语法、词汇资源"));
+        assert_eq!(block.examples[2].link, PracticeLink::writing_result("att-b"));
     }
 
     #[test]

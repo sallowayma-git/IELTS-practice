@@ -36,7 +36,7 @@ class ReadingResourceTests(unittest.TestCase):
         upsert = re.search(r'"(INSERT INTO practice_assets[\s\S]+?updated_at = excluded.updated_at)"', source).group(1)
         with sqlite3.connect(':memory:') as db, tempfile.TemporaryDirectory() as temporary:
             db.execute('PRAGMA foreign_keys=ON')
-            db.executescript((ROOT / 'crates/ielts-db/migrations/0001_v2_core.sql').read_text(encoding='utf-8'))
+            db.executescript((ROOT / 'crates/ielts-db/migrations/0001_baseline.sql').read_text(encoding='utf-8'))
 
             def seed(asset_id, title, content_ref, fingerprint):
                 db.execute(upsert, (asset_id, 'reading', 'builtin', f"{manifest['packId']}:{asset_id}",

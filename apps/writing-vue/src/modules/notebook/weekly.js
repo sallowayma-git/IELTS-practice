@@ -40,19 +40,6 @@ const MEMORY_ACTIONS = {
   ARCHIVE: '收起了'
 }
 
-// Legacy local v2 digests named facts by their source path; v3 facts carry a
-// Chinese label of their own, so this table is only a fallback.
-const FACT_LABELS = {
-  count: '记录数', attemptsCount: '练习次数', correctCount: '答对题数', questionCount: '题目数',
-  attemptOrdinal: '练习序次', todayCorrect: '本次答对', todayTotal: '本次题数',
-  baselineCorrect: '基线答对', baselineTotal: '基线题数', missedAssetCount: '失分题集数',
-  wrong: '错题数', total: '题目数', overall: '总分', taskResponse: '任务回应',
-  coherence: '连贯与衔接', lexical: '词汇', grammar: '语法', averageBand: '平均分',
-  previousAverageBand: '上一篇平均分', bandDelta: '分数变化', today: '本篇分数',
-  previous: '上一篇分数', delta: '分数变化', dueReviewCount: '到期复习数',
-  mastery: '掌握度', recentErrorRate: '近期错误率', essayCount: '涉及作文数', value: '练习结果'
-}
-
 function count(value) {
   const number = Number(value)
   return Number.isFinite(number) ? number : 0
@@ -131,12 +118,12 @@ function styledToken(tag, inner, facts) {
 
 export const weeklyText = (value, facts) => weeklyTokens(value, facts).map((token) => token.text).join('')
 
-/** The Chinese name of a fact's source, for citation notes and legacy rows. */
+/** The Chinese name of a fact's source, for citation notes. */
 export function weeklyFactLabel(fact = {}) {
   if (text(fact.label)) return text(fact.label)
   if (text(fact.provenance?.label)) return text(fact.provenance.label)
   const key = String(fact.source || '').split('/').at(-1)
-  return FACT_LABELS[key] || BLOCK_HEADINGS[key] || (key === 'soul' ? '个人情况' : '练习记录')
+  return BLOCK_HEADINGS[key] || (key === 'soul' ? '个人情况' : '练习记录')
 }
 
 export function weeklyTarget(target) {
@@ -167,43 +154,6 @@ function libraryKind(key) {
     short_answer: 'completion'
   }
   return aliases[skill] || (skill.endsWith('_completion') ? 'completion' : skill)
-}
-
-/**
- * A legacy local v2 digest (title, body, one facts map) as display data.
- * Read-only history: the integration never writes this shape again.
- */
-export function weeklyV2(digest) {
-  const facts = digest?.facts || {}
-  const render = (value) => weeklyText(value, facts)
-  const body = (digest?.body || []).map(render)
-  const groups = ['changes', 'nextSteps', 'strengths', 'weaknesses'].map((key) => ({
-    key,
-    title: { changes: '变化', nextSteps: '下一步', strengths: '优势', weaknesses: '劣势' }[key],
-    items: (digest?.[key] || []).map((item) => ({
-      text: typeof item === 'string' ? item : item?.text,
-      route: weeklyTarget(item?.target)
-    }))
-  })).filter((group) => group.items.length)
-  const numeric = Object.entries(facts).filter(([, fact]) => typeof fact?.value === 'number')
-  const points = groups.flatMap((group) => group.items).filter((item) => /\{\{f:/.test(item.text)).map((item) => render(item.text)).slice(0, 2)
-  for (const [, fact] of numeric) {
-    if (points.length < 2) points.push(`${weeklyFactLabel(fact)}：${weeklyFactValue(fact)}`)
-  }
-  return {
-    schemaVersion: 2,
-    digest,
-    facts,
-    body,
-    groups,
-    observations: body,
-    changes: [],
-    nextPractice: [],
-    title: render(digest?.title),
-    firstSentence: body[0]?.split(/[。！？]/)[0] || '',
-    points,
-    practiceCount: digest?.practiceCount || 0
-  }
 }
 
 /** "10/5" and its weekday "一" for a "YYYY-MM-DD" day. */
@@ -375,7 +325,7 @@ function redoBlock(data) {
   }
 }
 
-function writingBlock(data) {
+function writingBlock(data, examples) {
   const previous = data.previous || null
   const essays = list(data.essays)
   const points = essays.map((essay, index) => ({
@@ -392,6 +342,7 @@ function writingBlock(data) {
   const weakest = data.weakest
   return {
     stats,
+    examples,
     rows: weakest ? [{ key: `weakest:${weakest.criterion}`, text: `最常落在最低两项里的是${text(weakest.label)}（${count(weakest.timesLowest)} 次）` }] : [],
     chart: points.length ? {
       kind: 'bandLine',
@@ -445,10 +396,9 @@ function readExamples(value) {
 
 /**
  * One block as the page lays it out, or null for a kind this page does not
- * know. `options.legacy` keeps the v2 per-block sentence; a v3 report never
- * shows one (the narrative is the only prose).
+ * know. A block carries no prose of its own (the narrative is the only prose).
  */
-export function buildBlock(block, options = {}) {
+export function buildBlock(block) {
   const build = BUILDERS[block?.kind]
   if (!build) return null
   const examples = readExamples(block.examples)
@@ -457,7 +407,6 @@ export function buildBlock(block, options = {}) {
     id: String(block.id || block.kind),
     kind: block.kind,
     heading: BLOCK_HEADINGS[block.kind],
-    lead: options.legacy === false ? '' : text(block.narrative),
     stats: [],
     rows: [],
     tags: [],
@@ -511,13 +460,9 @@ function narrativePoints(groups, facts) {
   return points
 }
 
-function reportPracticeCount(report, facts, legacy) {
-  const fact = facts['volume.total']
-  const countValue = Number(fact?.value)
-  if (Number.isFinite(countValue)) return countValue
-  if (!legacy) return null
-  const legacyValue = Number(report?.practiceCount)
-  return Number.isFinite(legacyValue) ? legacyValue : null
+function reportPracticeCount(facts) {
+  const countValue = Number(facts['volume.total']?.value)
+  return Number.isFinite(countValue) ? countValue : null
 }
 
 /**
@@ -529,22 +474,20 @@ function reportPracticeCount(report, facts, legacy) {
  * rendered plain for summaries, and `groups` are the actionable lines with
  * their routes. `blocks` are the typed data appendix. A state other than a
  * complete `final` (or a final without a body) carries no narrative at all.
- *
- * v1/v2: read-only blocks and the stored `title`.
+ * Anything that is not a schema v3 report is not a report: null.
  */
 export function buildWeeklyReport(report) {
   const window = text(report?.window)
   const { startDay, endDay } = windowDays(report?.windowStart, report?.windowEnd)
   if (!window || !startDay || !endDay) return null
-  const schemaVersion = Number(report?.schemaVersion) || 0
-  const legacy = schemaVersion < 3
+  if (report?.schemaVersion !== 3) return null
   const state = String(report?.state || '')
-  const blocks = list(report?.blocks).map((block) => buildBlock(block, { legacy })).filter(Boolean)
-  const narrative = !legacy && state === 'final' && report?.narrative && typeof report.narrative === 'object'
+  const blocks = list(report?.blocks).map(buildBlock).filter(Boolean)
+  const narrative = state === 'final' && report?.narrative && typeof report.narrative === 'object'
     ? report.narrative
     : null
   const paragraphs = narrative ? list(narrative.body).map(text).filter(Boolean) : []
-  const facts = !legacy && report?.facts && typeof report.facts === 'object' ? report.facts : {}
+  const facts = report?.facts && typeof report.facts === 'object' ? report.facts : {}
   const body = paragraphs.map((line) => weeklyText(line, facts))
   const hasNarrative = body.length > 0
   const groups = hasNarrative ? narrativeGroups(narrative) : []
@@ -553,19 +496,18 @@ export function buildWeeklyReport(report) {
     key: `${state === 'live' ? 'live' : 'week'}:${window}`,
     window,
     state,
-    schemaVersion,
     startDay,
     endDay,
     dateLabel: formatWindowRange(startDay, endDay),
-    title: legacy ? text(report?.title) || '这一周' : String(report?.displayTitle ?? ''),
+    title: String(report?.displayTitle ?? ''),
     facts,
     paragraphs,
     body,
     groups,
     askUser: hasNarrative && narrative.askUser && typeof narrative.askUser === 'object' ? narrative.askUser : null,
-    firstSentence: hasNarrative ? plainFirstSentence(body[0]) : legacy ? text(blocks[0]?.lead) : '',
+    firstSentence: hasNarrative ? plainFirstSentence(body[0]) : '',
     points: hasNarrative ? narrativePoints(groups, facts) : [],
-    practiceCount: reportPracticeCount(report, facts, legacy),
+    practiceCount: reportPracticeCount(facts),
     stateLine: STATE_LINES[state] || null,
     blocks,
     memoryChanges: memoryChanges(report?.memoryChanges)
@@ -574,20 +516,11 @@ export function buildWeeklyReport(report) {
 
 /**
  * The weekly entries in page order: this week's live report first, then the
- * finished weeks newest first. A v3 report is the final word for its week, so a
- * legacy v1/v2 digest of the same week is dropped; legacy weeks fill the older
- * history the report list no longer covers.
+ * finished weeks newest first.
  */
-export function weeklyEntries(current, persisted, legacy = []) {
+export function weeklyEntries(current, persisted) {
   const finished = list(persisted).map(buildWeeklyReport).filter(Boolean)
-  const weeks = new Set(finished.map((entry) => entry.window))
-  const older = []
-  for (const entry of list(legacy)) {
-    if (!entry?.window || weeks.has(entry.window)) continue
-    weeks.add(entry.window)
-    older.push(entry)
-  }
-  const ordered = [...finished, ...older]
+  const ordered = [...finished]
     .sort((left, right) => right.endDay.localeCompare(left.endDay) || right.window.localeCompare(left.window))
   const live = current ? buildWeeklyReport(current) : null
   const fresh = live && !ordered.some((entry) => entry.window === live.window)

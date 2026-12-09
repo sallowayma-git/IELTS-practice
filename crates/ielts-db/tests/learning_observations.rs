@@ -6,7 +6,6 @@ use ielts_db::{
 };
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 
 fn open_db() -> (tempfile::TempDir, Connection) {
@@ -14,6 +13,20 @@ fn open_db() -> (tempfile::TempDir, Connection) {
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
     migrate(&mut conn).unwrap();
     (dir, conn)
+}
+
+#[test]
+fn ledger_load_order_is_served_by_the_time_index() {
+    let (_dir, conn) = open_db();
+    let plan = conn
+        .prepare("EXPLAIN QUERY PLAN SELECT id FROM learning_events ORDER BY occurred_at ASC, id ASC")
+        .unwrap()
+        .query_map([], |row| row.get::<_, String>(3))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert!(plan.iter().any(|step| step.contains("idx_learning_events_time")), "{plan:?}");
+    assert!(!plan.iter().any(|step| step.contains("TEMP B-TREE")), "{plan:?}");
 }
 
 #[test]
@@ -79,10 +92,8 @@ fn replay_is_idempotent_and_reading_transitions_are_golden() {
 
     let first = learning_observations_rebuild(&conn).unwrap();
     let first_ids = observation_ids(&conn);
-    assert_eq!(
-        first.output_hash,
-        "d438a3e16ab5b58d4d8198ebc42a0b8876370c42886780043d0cbc6d65ef9bb1"
-    );
+    let first_rows = observation_dump(&conn);
+    assert_eq!(first_rows.len() as u64, first.output_count);
     let repeat_types = observation_types(&conn, "reading.repeat.%");
     assert_eq!(
         repeat_types,
@@ -98,8 +109,9 @@ fn replay_is_idempotent_and_reading_transitions_are_golden() {
     assert!(first.output_count > 0);
 
     let second = learning_observations_rebuild(&conn).unwrap();
-    assert_eq!(first.input_hash, second.input_hash);
-    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(first.input_count, second.input_count);
+    assert_eq!(first.output_count, second.output_count);
+    assert_eq!(first_rows, observation_dump(&conn));
     assert_eq!(first_ids, observation_ids(&conn));
     assert!(learning_observations_verify(&conn).unwrap().consistent);
 }
@@ -213,6 +225,7 @@ fn event_insert_order_does_not_change_projection_hash() {
         insert_reading_question(&conn, event.0, event.1, event.2, event.3);
     }
     let first = learning_observations_rebuild(&conn).unwrap();
+    let first_rows = observation_dump(&conn);
     conn.execute("DELETE FROM learner_observations", [])
         .unwrap();
     conn.execute("DELETE FROM learning_events", []).unwrap();
@@ -220,8 +233,9 @@ fn event_insert_order_does_not_change_projection_hash() {
         insert_reading_question(&conn, event.0, event.1, event.2, event.3);
     }
     let second = learning_observations_rebuild(&conn).unwrap();
-    assert_eq!(first.input_hash, second.input_hash);
-    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(first.input_count, second.input_count);
+    assert_eq!(first.output_count, second.output_count);
+    assert_eq!(first_rows, observation_dump(&conn));
 }
 
 #[test]
@@ -273,8 +287,8 @@ fn chronological_repeat_order_survives_legacy_ordinal_regression() {
     assert_eq!(payload["currentEventId"], "a4-correct");
     assert_eq!(payload["gapHours"], 1.0);
     let second = learning_observations_rebuild(&conn).unwrap();
-    assert_eq!(first.input_hash, second.input_hash);
-    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(first.input_count, second.input_count);
+    assert_eq!(first.output_count, second.output_count);
     assert_eq!(ids, observation_ids(&conn));
     assert!(learning_observations_verify(&conn).unwrap().consistent);
 }
@@ -414,7 +428,7 @@ fn corrupted_and_sensitive_events_are_reported_without_inference() {
         Some(true),
     );
     conn.execute(
-        "UPDATE learning_events SET content_hash = 'not-the-payload-hash' WHERE id = 'hash-corrupt'",
+        "UPDATE learning_events SET payload_json = '[1,2' WHERE id = 'hash-corrupt'",
         [],
     )
     .unwrap();
@@ -652,7 +666,7 @@ fn verify_detects_derived_row_loss() {
 }
 
 #[test]
-fn failed_rebuild_is_audited_and_error_retention_is_bounded() {
+fn failed_rebuild_leaves_no_marker_and_a_later_rebuild_keeps_exactly_one() {
     let (_dir, conn) = open_db();
     insert_reading_attempt(&conn, "failure-fixture", "2026-08-12T04:00:00Z", 0.75);
     conn.execute_batch(
@@ -664,30 +678,50 @@ fn failed_rebuild_is_audited_and_error_retention_is_bounded() {
     )
     .unwrap();
 
-    for _ in 0..7 {
+    for _ in 0..3 {
         assert!(learning_observations_rebuild(&conn).is_err());
     }
+    assert_eq!(marker_count(&conn), 0);
+    assert!(observation_ids(&conn).is_empty());
 
-    let count: i64 = conn
+    conn.execute_batch("DROP TRIGGER force_projection_failure;")
+        .unwrap();
+    learning_observations_rebuild(&conn).unwrap();
+    learning_observations_rebuild(&conn).unwrap();
+    assert_eq!(marker_count(&conn), 1);
+    let (epoch, ledger_epoch): (i64, i64) = conn
         .query_row(
-            "SELECT COUNT(*) FROM learning_projection_runs
-             WHERE projector_key='learning_observation_v1' AND status='failed'",
+            "SELECT source_epoch, (SELECT epoch FROM learning_ledger_epoch) FROM learning_projection_runs
+             WHERE projector_key='learning_observation_v1'",
             [],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .unwrap();
-    assert_eq!(count, 5);
-    let error: String = conn
-        .query_row(
-            "SELECT error_json FROM learning_projection_runs
-             WHERE projector_key='learning_observation_v1' AND status='failed'
-             ORDER BY finished_at DESC,id DESC LIMIT 1",
-            [],
-            |row| row.get(0),
+    assert_eq!(epoch, ledger_epoch, "marker is read after the rebuild's own writes");
+}
+
+fn marker_count(conn: &Connection) -> i64 {
+    conn.query_row("SELECT COUNT(*) FROM learning_projection_runs", [], |row| row.get(0))
+        .unwrap()
+}
+
+/// Every observation column plus its evidence, in id order.
+fn observation_dump(conn: &Connection) -> Vec<String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT o.id || '|' || o.observation_type || '|' || o.scope_key || '|' ||
+                    COALESCE(o.value_num, '') || '|' || o.payload_json || '|' ||
+                    o.observed_at || '|' || o.source_fingerprint || '|' ||
+                    COALESCE((SELECT group_concat(e.event_id || ':' || e.evidence_role || ':' || e.ordinal)
+                              FROM learner_observation_evidence e WHERE e.observation_id = o.id), '')
+             FROM learner_observations o ORDER BY o.id",
         )
         .unwrap();
-    assert!(error.contains("projection.rebuild_failed"));
-    assert!(error.contains("forced projection failure"));
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<Vec<String>, _>>()
+        .unwrap()
 }
 
 fn insert_reading_question(
@@ -956,10 +990,10 @@ fn insert_raw_event_with_attempt(
     conn.execute(
         "INSERT INTO learning_events
          (id, user_id, event_type, source_kind, source_id, idempotency_key, activity, asset_id,
-          attempt_id, question_id, skill_key, occurred_at, payload_json, content_hash,
+          attempt_id, question_id, skill_key, occurred_at, payload_json,
           schema_version, consolidation_state, sensitivity, created_at, updated_at)
-         VALUES (?1, 'local', ?2, 'test', ?1, ?1, ?3, ?4, ?5, ?6, NULL, ?7, ?8, ?9, 1,
-                 'pending', ?10, ?7, ?7)",
+         VALUES (?1, 'local', ?2, 'test', ?1, ?1, ?3, ?4, ?5, ?6, NULL, ?7, ?8, 1,
+                 'pending', ?9, ?7, ?7)",
         params![
             id,
             event_type,
@@ -969,17 +1003,10 @@ fn insert_raw_event_with_attempt(
             question_id,
             occurred_at,
             payload_json,
-            sha256_hex(payload_json),
             sensitivity,
         ],
     )
     .unwrap();
-}
-
-fn sha256_hex(value: &str) -> String {
-    let mut digest = Sha256::new();
-    digest.update(value.as_bytes());
-    hex::encode(digest.finalize())
 }
 
 fn test_attempt_ordinal(occurred_at: &str) -> u64 {

@@ -706,9 +706,9 @@ function buildNotebookSeed(now) {
     { window: '2026-W41', windowStart: '2026-10-05', windowEnd: '2026-10-11', observations: ['判断题的证据定位已经能给出原文句子', '阅读整体节奏偏慢，后半部分容易赶时间'], changes: ['判断题的错误与未提及开始分开判断', '写作任务回应的分数持续上升'], nextPractice: ['阅读计时：每篇控制在二十分钟内', '继续练习段落大意配对'] },
   ]
   const catalog = [
-    { id: 'mem-tfng', canonicalKey: 'reading.tfng', statement: '判断题中，你常把“未提及”误判为“错误”。', sourceClass: 'observed', namespace: 'skill', status: 'active', version: 2, scope: 'activity:reading', confidenceBand: 'medium', supportCount: 4, contradictionCount: 0, firstSeen: '2026-09-14T09:00:00Z', pendingVerification: false, evidenceObservationIds: ['obs-tfng-0'], lastSeen: '2026-10-02T09:00:00Z' },
-    { id: 'mem-pref', canonicalKey: 'pref.examples', statement: '你更喜欢先看例句，再看规则讲解。', sourceClass: 'user_explicit', namespace: 'preference', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'high', supportCount: 3, contradictionCount: 0, firstSeen: '2026-09-14T09:00:00Z', pendingVerification: false, evidenceObservationIds: [], lastSeen: '2026-09-28T09:00:00Z' },
-    { id: 'mem-time', canonicalKey: 'pace.reading', statement: '阅读时，后半部分的节奏往往比前半部分慢一半。', sourceClass: 'observed', namespace: 'skill', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'medium', supportCount: 2, contradictionCount: 0, firstSeen: '2026-10-01T09:00:00Z', pendingVerification: false, evidenceObservationIds: [], lastSeen: '2026-10-05T09:00:00Z' },
+    { id: 'mem-tfng', canonicalKey: 'reading.tfng', statement: '判断题中，你常把“未提及”误判为“错误”。', sourceClass: 'observed', namespace: 'skill', status: 'active', version: 2, scope: 'activity:reading', confidenceBand: 'medium', supportCount: 4, contradictionCount: 0, firstSeen: '2026-09-14T09:00:00Z', evidenceObservationIds: ['obs-tfng-0'], lastSeen: '2026-10-02T09:00:00Z' },
+    { id: 'mem-pref', canonicalKey: 'pref.examples', statement: '你更喜欢先看例句，再看规则讲解。', sourceClass: 'user_explicit', namespace: 'preference', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'high', supportCount: 3, contradictionCount: 0, firstSeen: '2026-09-14T09:00:00Z', evidenceObservationIds: [], lastSeen: '2026-09-28T09:00:00Z' },
+    { id: 'mem-time', canonicalKey: 'pace.reading', statement: '阅读时，后半部分的节奏往往比前半部分慢一半。', sourceClass: 'observed', namespace: 'skill', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'medium', supportCount: 2, contradictionCount: 0, firstSeen: '2026-10-01T09:00:00Z', evidenceObservationIds: [], lastSeen: '2026-10-05T09:00:00Z' },
   ]
   const skills = [
     ['reading.tfng', 'high', 'declining', 1, 2], ['reading.matching_headings', 'high', 'stable', 2, 2],
@@ -806,8 +806,17 @@ export function createSeedState(now = Date.now(), { jiufenCatalogDemo = false } 
     prompts: buildWritingPrompts(now),
     writing: { drafts: {}, attempts: {}, evaluations: {}, events: {}, timers: {} },
     settings: buildSettings(now),
+    // Per-list vocabulary stores (tables in the real app), keyed by list+word or request id.
+    vocabLists: { reviews: {}, metadata: {}, receipts: {} },
     soul: buildSoulSeed(now),
     aiConfigs: buildAiConfigs(),
+    subscriptions: {
+      accounts: [],
+      tickets: {},
+      riskConfirmed: false,
+      seeded: false,
+      scenario: new URLSearchParams(globalThis.location?.search).get('mockSubscription')
+    },
     secretRefs: [{ name: 'ai.deepseek.api_key', refId: 'secret-ref-1', updatedAt: new Date(now - 3 * DAY_MS).toISOString() }],
     backups: buildBackups(now),
     notebook: buildNotebookSeed(now),

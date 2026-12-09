@@ -6,40 +6,15 @@ use serde_json::json;
 use tempfile::tempdir;
 
 use ielts_db::{
-    clear_history, delete_attempt, delete_history_attempts, get_history_retention_policy,
-    import_asset_payload_file, migrate, open_connection,
-    set_history_retention_policy, submit_reading_attempt, upsert_attempt, DbOpenOptions,
-    ReadingSubmitCommand,
+    clear_history, delete_attempt, delete_history_attempts,
+    import_asset_payload_file, migrate, open_connection, submit_reading_attempt, upsert_attempt,
+    DbOpenOptions, ReadingSubmitCommand,
 };
 
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
     migrate(&mut conn).unwrap();
-    (dir, conn)
-}
-
-fn open_v7() -> (tempfile::TempDir, rusqlite::Connection) {
-    let dir = tempdir().unwrap();
-    let conn = open_connection(&DbOpenOptions::create(dir.path().join("v7.db"))).unwrap();
-    ielts_db::current_version(&conn).unwrap();
-    let migrations = [
-        include_str!("../migrations/0001_v2_core.sql"),
-        include_str!("../migrations/0002_writing_eval_sessions.sql"),
-        include_str!("../migrations/0003_eval_lineage_multi.sql"),
-        include_str!("../migrations/0004_modes_timer.sql"),
-        include_str!("../migrations/0005_annotations_vocab_coach.sql"),
-        include_str!("../migrations/0006_writing_topics.sql"),
-        include_str!("../migrations/0007_attempt_writing_task_type.sql"),
-    ];
-    for (index, sql) in migrations.iter().enumerate() {
-        conn.execute_batch(sql).unwrap();
-        conn.execute(
-            "INSERT INTO schema_migrations VALUES (?1, 'fixture', '2026-01-01T00:00:00Z')",
-            [(index + 1) as i64],
-        )
-        .unwrap();
-    }
     (dir, conn)
 }
 
@@ -130,7 +105,7 @@ fn submit_terminal_reading(conn: &rusqlite::Connection, attempt_id: &str, key: &
 }
 
 #[test]
-fn an_existing_finite_policy_keeps_all_history_after_submission() {
+fn submission_never_prunes_history() {
     let (dir, conn) = open_db();
     insert_answerable_asset(&dir, &conn);
     for index in 0..500 {
@@ -138,9 +113,6 @@ fn an_existing_finite_policy_keeps_all_history_after_submission() {
     }
     upsert_attempt(&conn, &open_attempt("draft-kept", AttemptStatus::Draft)).unwrap();
     upsert_attempt(&conn, &open_attempt("active-kept", AttemptStatus::Active)).unwrap();
-
-    conn.execute("UPDATE history_retention_policy SET max_terminal_attempts = 50", [])
-        .unwrap();
 
     submit_terminal_reading(&conn, "reading-501", "retention-submit-501");
 
@@ -152,109 +124,69 @@ fn an_existing_finite_policy_keeps_all_history_after_submission() {
 }
 
 #[test]
-fn unlimited_policy_disables_automatic_cleanup_and_rejects_invalid_finite_limits() {
+fn deleting_an_attempt_cascades_only_its_mode_replays() {
     let (_dir, conn) = open_db();
-    let unlimited = set_history_retention_policy(&conn, None).unwrap();
-    assert_eq!(unlimited.policy.max_terminal_attempts, None);
-    assert!(serde_json::to_value(&unlimited.policy)
-        .unwrap()
-        .get("maxTerminalAttempts")
-        .is_some_and(serde_json::Value::is_null));
-    assert_eq!(
-        get_history_retention_policy(&conn)
-            .unwrap()
-            .max_terminal_attempts,
-        None
-    );
-    for invalid in [Some(50), Some(51), Some(500)] {
-        assert!(set_history_retention_policy(&conn, invalid).is_err());
-    }
-}
-
-#[test]
-fn a_migrated_legacy_limit_cannot_enable_retention() {
-    let (_dir, mut conn) = open_v7();
-    // A real historical schema, not the latest database with its version erased.
-    conn.execute_batch(
-        "INSERT INTO settings(namespace, key, value_json, updated_at)
-         VALUES ('app', 'history_limit', '\"150\"', '2026-01-01T00:00:00Z');",
-    )
-    .unwrap();
-
-    migrate(&mut conn).unwrap();
-
-    assert_eq!(
-        get_history_retention_policy(&conn)
-            .unwrap()
-            .max_terminal_attempts,
-        None
-    );
-    let legacy_rows: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM settings WHERE namespace = 'app' AND key = 'history_limit'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(legacy_rows, 0);
-}
-
-#[test]
-fn deleting_an_attempt_only_invalidates_exact_mode_replays() {
-    let (_dir, conn) = open_db();
-    let attempt_id = "a1";
-    upsert_attempt(&conn, &terminal_attempt(attempt_id)).unwrap();
+    upsert_attempt(&conn, &terminal_attempt("a1")).unwrap();
+    upsert_attempt(&conn, &terminal_attempt("a100")).unwrap();
 
     conn.execute(
-        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
+        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
          VALUES
-           ('suite.submit', 'exact-attempt', 'suite-1', ?1, '2026-01-01T00:00:00Z'),
-           ('suite.submit', 'unrelated-substring', 'suite-2', ?2, '2026-01-01T00:00:00Z'),
-           ('timer.pause', 'unknown-scope-session', 'timer-1', ?3, '2026-01-01T00:00:00Z'),
-           ('memorize.create', 'memorize-exact-entity', ?4, '{\"message\":\"unrelated\"}', '2026-01-01T00:00:00Z')",
-        [
-            json!({
-                "suiteSession": {
-                    "sequence": [{ "attemptId": attempt_id, "sessionId": attempt_id }]
-                },
-                "submission": { "attempt": { "id": attempt_id } }
-            })
-            .to_string(),
-            json!({
-                "message": "a1 occurs in ordinary text",
-                "suiteSession": {
-                    "sequence": [{ "attemptId": "a100", "sessionId": "a100" }]
-                },
-                "submission": { "attempt": { "id": "a100" } }
-            })
-            .to_string(),
-            json!({ "sequence": [{ "sessionId": attempt_id }] }).to_string(),
-            attempt_id.to_string(),
-        ],
+           ('suite.submit', 'exact-attempt', 'suite-1', '{}', '2026-01-01T00:00:00Z', 'a1'),
+           ('suite.submit', 'similar-id', 'suite-2', '{}', '2026-01-01T00:00:00Z', 'a100'),
+           ('timer.pause', 'unlinked-row', 'timer-1', '{}', '2026-01-01T00:00:00Z', NULL),
+           ('memorize.create', 'memorize-exact-entity', 'a1', '{}', '2026-01-01T00:00:00Z', 'a1')",
+        [],
     )
     .unwrap();
 
-    assert!(delete_attempt(&conn, attempt_id).unwrap());
-    assert!(!mode_idempotency_exists(
-        &conn,
-        "suite.submit",
-        "exact-attempt"
-    ));
-    assert!(!mode_idempotency_exists(
-        &conn,
-        "memorize.create",
-        "memorize-exact-entity"
-    ));
-    assert!(mode_idempotency_exists(
-        &conn,
-        "suite.submit",
-        "unrelated-substring"
-    ));
-    assert!(mode_idempotency_exists(
-        &conn,
-        "timer.pause",
-        "unknown-scope-session"
-    ));
+    assert!(delete_attempt(&conn, "a1").unwrap());
+    assert!(!mode_idempotency_exists(&conn, "suite.submit", "exact-attempt"));
+    assert!(!mode_idempotency_exists(&conn, "memorize.create", "memorize-exact-entity"));
+    assert!(mode_idempotency_exists(&conn, "suite.submit", "similar-id"));
+    assert!(mode_idempotency_exists(&conn, "timer.pause", "unlinked-row"));
+}
+
+#[test]
+fn deleting_a_suite_attempt_leaves_unrelated_suites_alone() {
+    let (_dir, conn) = open_db();
+    ielts_db::ensure_asset_stub(&conn, "asset", Activity::Reading, "Asset", None).unwrap();
+    for suite in ["s1", "s2", "s3"] {
+        conn.execute(
+            "INSERT INTO reading_suites (id, flow_mode, status, created_at, updated_at)
+             VALUES (?1, 'classic', 'completed', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [suite],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO reading_suite_items (suite_id, item_index, asset_id, status)
+             VALUES (?1, 0, 'asset', 'submitted')",
+            [suite],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
+             VALUES ('suite.create', ?1, ?1, '{}', '2026-01-01T00:00:00Z')",
+            [suite],
+        )
+        .unwrap();
+    }
+    for (attempt, suite) in [("s1-a", "s1"), ("s2-a", "s2")] {
+        let mut record = terminal_attempt(attempt);
+        record.mode = AttemptMode::Suite;
+        record.suite_id = Some(suite.into());
+        upsert_attempt(&conn, &record).unwrap();
+    }
+
+    assert!(delete_attempt(&conn, "s1-a").unwrap());
+
+    let count = |sql: &str| -> i64 { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!(count("SELECT COUNT(*) FROM reading_suites WHERE id = 's1'"), 0);
+    assert_eq!(count("SELECT COUNT(*) FROM mode_idempotency WHERE entity_id = 's1'"), 0);
+    // s2 still has its attempt; s3 never had one and is not this deletion's business.
+    assert_eq!(count("SELECT COUNT(*) FROM reading_suites WHERE id IN ('s2', 's3')"), 2);
+    assert_eq!(count("SELECT COUNT(*) FROM reading_suite_items WHERE suite_id IN ('s2', 's3')"), 2);
+    assert_eq!(count("SELECT COUNT(*) FROM mode_idempotency WHERE entity_id IN ('s2', 's3')"), 2);
 }
 
 fn insert_coach_request(conn: &rusqlite::Connection, attempt_id: &str, suffix: &str) {
@@ -296,14 +228,6 @@ fn insert_coach_request(conn: &rusqlite::Connection, attempt_id: &str, suffix: &
     )
     .unwrap();
     conn.execute(
-        "INSERT INTO agent_context_items
-         (snapshot_id, item_type, item_id, rank, score, estimated_tokens, inclusion_reason, provenance_json)
-         VALUES (?1, 'CURRENT_TASK', ?2, 0, 1, 10, ?3, ?4)",
-        rusqlite::params![snapshot, message, format!("request {secret}"),
-            json!({"sourceId":message, "contentHash":"original-hash", "answer":secret}).to_string()],
-    )
-    .unwrap();
-    conn.execute(
         "INSERT INTO llm_invocations (id, run_id, kind, request_hash, created_at)
          VALUES (?1, ?2, 'completion', 'original-hash', '2026-01-01')",
         rusqlite::params![format!("invocation-{suffix}"), run],
@@ -324,19 +248,10 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
         .unwrap();
     assert_eq!(transcript, format!("transcript {suffix}"));
     assert_eq!(attempt_id.is_none(), redacted);
-    let (rendered, hash, plan, reason, provenance, request_hash): (
-        String,
-        String,
-        String,
-        String,
-        String,
-        String,
-    ) = conn
+    let (rendered, hash, plan, request_hash): (String, String, String, String) = conn
         .query_row(
-            "SELECT s.rendered_context, s.content_hash, s.query_plan_json,
-                    i.inclusion_reason, i.provenance_json, v.request_hash
+            "SELECT s.rendered_context, s.content_hash, s.query_plan_json, v.request_hash
              FROM agent_context_snapshots s
-             JOIN agent_context_items i ON i.snapshot_id = s.id
              JOIN llm_invocations v ON v.run_id = s.run_id
              WHERE s.id = ?1",
             [&snapshot],
@@ -346,8 +261,6 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
                     row.get(1)?,
                     row.get(2)?,
                     row.get(3)?,
-                    row.get(4)?,
-                    row.get(5)?,
                 ))
             },
         )
@@ -356,8 +269,6 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
         assert_eq!(rendered, "[redacted: deleted attempt]");
         assert_eq!(hash, "redacted");
         assert_eq!(request_hash, "redacted");
-        assert_eq!(reason, "redacted");
-        assert_eq!(json!({"redacted":true}).to_string(), provenance);
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&plan).unwrap()["redacted"],
             true
@@ -366,8 +277,6 @@ fn assert_coach_request(conn: &rusqlite::Connection, suffix: &str, redacted: boo
         assert_eq!(rendered, format!("ANSWER-SECRET-{suffix}"));
         assert_eq!(hash, "original-hash");
         assert_eq!(request_hash, "original-hash");
-        assert!(reason.contains(&rendered));
-        assert!(provenance.contains(&rendered));
     }
 }
 
@@ -402,30 +311,17 @@ fn deleted_run_set_null_snapshot_is_still_redacted_by_thread_scope() {
         .unwrap();
     assert_eq!(run_id, None);
     assert!(delete_attempt(&conn, "orphan").unwrap());
-    let (rendered, hash, plan, reason, provenance): (String, String, String, String, String) = conn
+    let (rendered, hash, plan): (String, String, String) = conn
         .query_row(
-            "SELECT s.rendered_context, s.content_hash, s.query_plan_json,
-                    i.inclusion_reason, i.provenance_json
-             FROM agent_context_snapshots s
-             JOIN agent_context_items i ON i.snapshot_id = s.id
-             WHERE s.id = 'snapshot-orphan'",
+            "SELECT rendered_context, content_hash, query_plan_json
+             FROM agent_context_snapshots WHERE id = 'snapshot-orphan'",
             [],
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
-            },
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .unwrap();
     assert_eq!(rendered, "[redacted: deleted attempt]");
     assert_eq!(hash, "redacted");
     assert_eq!(plan, "{\"redacted\":true}");
-    assert_eq!(reason, "redacted");
-    assert_eq!(provenance, "{\"redacted\":true}");
 }
 
 #[test]
@@ -507,4 +403,128 @@ fn attempt_exists(conn: &rusqlite::Connection, attempt_id: &str) -> bool {
     )
     .unwrap()
         == 1
+}
+
+#[test]
+fn delete_removes_jiufen_provider_records_of_that_attempt_only() {
+    let (_dir, conn) = open_db();
+    for id in ["gone", "kept"] {
+        upsert_attempt(&conn, &terminal_attempt(id)).unwrap();
+        for prefix in ["receipt-v2", "submit-v1", "suite-submit-v1"] {
+            conn.execute(
+                "INSERT INTO settings(namespace, key, value_json, updated_at) VALUES ('jiufen.online', ?1, '{}', '0')",
+                [format!("{prefix}-{id}")],
+            )
+            .unwrap();
+        }
+    }
+    assert!(delete_attempt(&conn, "gone").unwrap());
+    let keys: Vec<String> = conn
+        .prepare("SELECT key FROM settings WHERE namespace='jiufen.online'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(keys.len(), 3);
+    assert!(keys.iter().all(|k| k.ends_with("-kept")));
+}
+
+#[test]
+fn deleting_an_attempt_nulls_vocabulary_source_via_foreign_key() {
+    let (_dir, conn) = open_db();
+    upsert_attempt(&conn, &terminal_attempt("a1")).unwrap();
+    conn.execute(
+        "INSERT INTO vocabulary_items (id, term, normalized_term, source_attempt_id, created_at, updated_at)
+         VALUES ('v1', 'term', 'term', 'a1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    assert!(delete_attempt(&conn, "a1").unwrap());
+    let source: Option<String> = conn
+        .query_row("SELECT source_attempt_id FROM vocabulary_items WHERE id = 'v1'", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(source, None);
+}
+
+#[test]
+fn activity_days_count_completed_practices_per_local_day() {
+    let (_dir, conn) = open_db();
+    let mut noon = terminal_attempt("a1");
+    noon.submitted_at = Some("2025-03-10T12:00:00Z".into());
+    let mut same_day = terminal_attempt("a2");
+    same_day.submitted_at = Some("2025-03-10T12:30:00Z".into());
+    let mut other_day = terminal_attempt("a3");
+    other_day.submitted_at = Some("2025-03-20T12:00:00Z".into());
+    for attempt in [&noon, &same_day, &other_day, &open_attempt("a4", AttemptStatus::Active)] {
+        upsert_attempt(&conn, attempt).unwrap();
+    }
+    let all = ielts_db::history_activity_days(&conn, None, None).unwrap();
+    assert_eq!(all.iter().map(|row| row.count).sum::<u32>(), 3);
+    assert!(all.iter().all(|row| row.activity == "reading"));
+    let march_10 = ielts_db::history_activity_days(&conn, Some("2025-03-10"), Some("2025-03-10")).unwrap();
+    assert_eq!(march_10.len(), 1);
+    assert_eq!(march_10[0].count, 2);
+}
+
+fn insert_finished_suite(conn: &rusqlite::Connection, id: &str, status: &str) {
+    conn.execute(
+        "INSERT INTO reading_suites (id, flow_mode, status, created_at, updated_at)
+         VALUES (?1, 'classic', ?2, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        rusqlite::params![id, status],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at)
+         VALUES ('suite.create', ?1, ?1, '{}', '2026-01-01T00:00:00Z')",
+        [id],
+    )
+    .unwrap();
+}
+
+fn suite_ids(conn: &rusqlite::Connection) -> Vec<String> {
+    conn.prepare("SELECT id FROM reading_suites ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn zero_attempt_finished_suite_can_be_deleted_by_id() {
+    let (_dir, conn) = open_db();
+    insert_finished_suite(&conn, "cancelled-suite", "cancelled");
+    insert_finished_suite(&conn, "other-suite", "cancelled");
+    let ids = vec!["cancelled-suite".to_string()];
+
+    assert_eq!(ielts_db::count_deletable_history_attempts(&conn, &ids).unwrap(), 1);
+    assert_eq!(delete_history_attempts(&conn, &ids).unwrap(), 1);
+
+    assert_eq!(suite_ids(&conn), vec!["other-suite".to_string()]);
+    assert!(!mode_idempotency_exists(&conn, "suite.create", "cancelled-suite"));
+}
+
+#[test]
+fn clear_history_removes_zero_attempt_suites_but_not_active_ones() {
+    let (_dir, conn) = open_db();
+    insert_finished_suite(&conn, "failed-suite", "failed");
+    insert_finished_suite(&conn, "live-suite", "active");
+
+    assert_eq!(ielts_db::count_clearable_history(&conn, Some(Activity::Writing)).unwrap(), 0);
+    assert_eq!(ielts_db::count_clearable_history(&conn, None).unwrap(), 1);
+    assert_eq!(clear_history(&conn, None).unwrap(), 1);
+
+    assert_eq!(suite_ids(&conn), vec!["live-suite".to_string()]);
+}
+
+#[test]
+fn malformed_suite_json_does_not_abort_the_grouped_history_list() {
+    let (_dir, conn) = open_db();
+    insert_finished_suite(&conn, "broken-suite", "completed");
+    conn.execute("UPDATE reading_suites SET workflow_json = 'nope' WHERE id = 'broken-suite'", []).unwrap();
+
+    let query = serde_json::from_value(json!({})).unwrap();
+    let page = ielts_db::list_history_records(&conn, &query).unwrap();
+    assert!(page.items.iter().any(|item| item.id == "broken-suite"));
 }

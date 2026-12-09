@@ -48,21 +48,6 @@ Directory: `tests/fixtures/writing/`
 
 Each completed fixture intentionally contains **legacy aliases** (`score`/`scorecard`/`total_score`, `feedback`/`overall_feedback`, nested `analysis.task_analysis`, etc.) so Phase 1 adapters can prove old → v4 equivalence.
 
-## 3. Legacy migration samples
-
-| path | kind | notes |
-|---|---|---|
-| `tests/fixtures/legacy-data/browser-export/legacy-browser-export-v1.json` | browser localStorage export | practice records + settings + vocab + notes |
-| `tests/fixtures/legacy-data/reading-archive/reading-archive-v1-sample.json` | reading archive v1 | duplicated scoreInfo / metadata fields for adapter deletion rules |
-| `tests/fixtures/legacy-data/sqlite-samples/schema-snapshot.json` | SQLite schema inventory | points at `electron/db/schema.sql`; no production binary in-repo |
-| `developer/tests/e2e/fixtures/data-integrity-import-sample.json` | existing E2E import sample | retained as secondary import shape |
-
-SQLite binary note:
-
-- Repository does not ship a real user `ielts-writing.db`.
-- Phase 3 will synthesize DBs from `electron/db/schema.sql` + essay/history fixtures.
-- If a local app-data DB is available on a developer machine, drop a redacted copy under `tests/fixtures/legacy-data/sqlite-samples/` and update this manifest.
-
 ## 4. Existing in-repo fixtures retained as evidence
 
 | path | use |
@@ -91,13 +76,3 @@ python developer/tests/e2e/capture_visual_baseline.py
 ```
 
 Placeholder tracker: `tests/visual/baseline/README.md`.
-
-## 6. Generator
-
-Regenerate synthetic fixtures:
-
-```bash
-python developer/tests/ci/generate_phase0_rewrite_fixtures.py
-```
-
-Do not hand-edit generated JSON unless also updating the generator.

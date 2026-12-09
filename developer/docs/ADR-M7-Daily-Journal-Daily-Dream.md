@@ -25,7 +25,7 @@ TechSpar 用 `F:\workspace\TechSpa\backend\runtime.py` 的 process-local `_task_
 LLM 只总结主题/组织语言/指出待验证假设/生成标题。`JournalFacts.facts_json()` 是 canonical sorted JSON，Python `JournalEnricher` 在 enrichment 前后 assert 逐字节不变。LLM 只产 title/summary/openHypotheses，不改 attempts/evals/skill_deltas/memory_changes 数字。
 
 ### D5. Dream 只产 candidate，no active-memory write bypass（M7-07）
-Dream proposals（REINFORCE/REFINE/IMPROVE/REGRESS/CONTRADICT/NOOP，固定 6 种，跨领域高阶 pattern 留 M8）落 `dream_candidates.disposition='pending'`。promotion 仍走 M3 `promote_memory_candidate`。Dream 从不直接写 active memory。
+Dream proposals（REINFORCE/REFINE/IMPROVE/REGRESS/CONTRADICT/NOOP）原落 `dream_candidates` 待晋升；候选表与 `promote_memory_candidate` 已于 2026-12 D 轮删除，改为周报事务内直接 apply，见 data-layer-round-d-memory-pipeline.md。
 
 ### D6. capacity bounded + fail-closed（M7-08）
 常量：MAX_INPUT_OBSERVATIONS=64、MAX_ACTIVE_CANDIDATES=16、MAX_OUTPUT_CANDIDATES=6、MAX_TOKEN_BUDGET=4000、MAX_LLM_RETRIES=2。失败时 journal deterministic 版仍完成、dream 标 failed、不阻塞练习、可 retry。Python orchestrator 全程 try/except，host 失败 → fallback_result，不抛 fatal。
@@ -44,11 +44,11 @@ Dream proposals（REINFORCE/REFINE/IMPROVE/REGRESS/CONTRADICT/NOOP，固定 6 �
 ## 当前限制
 - 无 OS scheduler：dream 不在关机后自动跑；仅启动 catch-up + 手动 + idle。
 - shadow / canary 未跑（M6 PythonPersonalizedCoach shadow 也未 canary）；dream enrichment 是 Python overlay，未做 live model E2E（与 M3/M5/M6 一致：验 contract/protocol/persistence 边界 + 确定性测试，不验 live model 输出）。
-- `journal_list_versions` 当前返回空（JournalStore port 只暴露 latest；version 历史是 future diagnostic，不伪造单行）。
+- `journal_get_daily` 返回当天最新版本，历史版本保留在 SQLite。
 - preference promotion 仍需人工/M10 自动化（M6 遗留）。
 
-## Feature gate
-`daily-dream-v1 = ["context-compiler-v1"]`（M7 依赖 M3 memory + M4 learner + M5 context + M6 coach feedback）。加入 src-tauri default feature set。
+## 构建与依赖
+Daily Journal 与上下文编译均直接编入桌面端。M7 依赖 M3 memory、M4 learner、M5 context 和 M6 coach feedback。
 
 ## Capabilities（供 Python 对齐）
 - `journal.build_daily` v1 — 入参 `{query: DailyJournalQuery{userId, journalDate}}`，出参 `JournalFacts`。

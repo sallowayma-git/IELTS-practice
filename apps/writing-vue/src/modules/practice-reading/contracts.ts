@@ -1,12 +1,6 @@
 export const READING_ACTIVITY = 'reading'
 export const READING_COACH_ENABLED_SETTING_KEY = 'practice.readingCoach.enabled'
 
-export const READING_LIBRARY_SOURCE = Object.freeze({
-  BUILTIN: 'builtin',
-  NAS_SQLITE: 'nas-sqlite',
-  NAS_JS: 'nas-js'
-})
-
 export interface ReadingSuitePayload {
   flowMode?: string
   frequencyScope?: string

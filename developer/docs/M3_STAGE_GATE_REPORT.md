@@ -9,9 +9,8 @@ M3 vertical slice 阶段契约验证完成（历史 gate），覆盖 M3-00A 到 
 
 - M3-00A cognitive runtime：4 字节大端 framed JSON-RPC + 握手 + reverse RPC（`model.invoke`/`tool.invoke`）+ sidecar SHA-256 校验 + `externalBin` 打包；
 - M3-01 proposal validator 合同不变（7 namespace、9 action、activity scope、source class 规则、5 种 disposition）；
-- `0014_memory_profile_core.sql` 落地（`memory_items`/`memory_candidate_batches`/`memory_candidates`/`memory_evidence`/`memory_mutations`/`explicit_user_preferences`）；
-- persistence（`persist_memory_candidate_batch`，含幂等重放）、promotion（`promote_memory_candidate`，CAS + 容量上限）、audit（`memory_mutations`）、forget（redacted tombstone + 语义标签擦除）、context preview、explicit preference 全部落地；
-- Tauri commands 已接通且 feature-gated（`memory-core-v1`）：`memory_generate_candidates`、`cognitive_runtime_status/health/cancel/restart`、`memory_promote_candidate`、`memory_put_explicit_preference`、`memory_context_preview`、`memory_forget`；
+- 候选表、`persist_memory_candidate_batch`/`promote_memory_candidate` 与 Python extractor 已于 2026-12 D 轮删除，记忆写入改为周报事务内直接 apply，见 data-layer-round-d-memory-pipeline.md；
+- Tauri commands 已接通且 feature-gated（`memory-core-v1`）：`cognitive_runtime_status/health/cancel/restart`、`memory_put_explicit_preference`、`memory_context_preview`、`memory_forget`；
 - Python 只通过 reverse RPC 调 model/tool，无 sqlite/keyring/DB 路径（静态门禁强制）。
 
 ## M3 直接验证（本次会话实测）
@@ -35,14 +34,14 @@ M3 vertical slice 阶段契约验证完成（历史 gate），覆盖 M3-00A 到 
 
 - benchmark 为 baseline 数据，无任务书规定的硬性 pass/fail 阈值：每次冻结生成的 `target/agent-runtime-sidecar/smoke-report.json`（CI 证据上传，不再提交仓库）只记录单次实测（coldStart/idleRss/unpackedSize/compressedSize/installerDelta），是观测值而非逐 task 的判定标准。
 - sidecar 冷启动 / RSS / 体积阈值目前只在 `smoke_agent_runtime_sidecar.py` 内以常量断言（`MAX_IDLE_RSS_BYTES=150MB`、`MAX_WINDOWS_COLD_START_MS=1500ms`、`MAX_UNPACKED_BYTES=60MB`），未跨平台、未做多轮统计稳定性验证。
-- `memory_generate_candidates` 的端到端路径依赖真实 AI provider 配置；本会话验证的是合同/协议/持久化边界，未对真实模型输出做端到端断言。
+- 候选生成路径（D 轮已删除）当时依赖真实 AI provider 配置；本会话验证的是合同/协议/持久化边界，未对真实模型输出做端到端断言。
 
 ## 遗留项收尾（2026-08-14）
 
 交接说明列出的 5 个低危遗留项逐条处置如下：
 
 1. **RuntimeManager 懒启动** — 保留懒启动，与任务书「按需启动」一致。已在 `ADR-M3-00A` 增补 Lifecycle 段落说明，不设开机预热。
-2. **读网关未暴露为 Python host capability** — 判定为**推迟到 M5**。当前 Python 经 `tool.invoke(memory.candidate_input)` 取有界输入已满足「不直连 SQLite」，M3 DoD 不要求 Python 直读 `learning.observations.*`。M5-01 定义的是另一份合同（`retrieval.corpus_manifest`/`export_chunks`/`fetch_chunks`），届时按真实消费需求暴露，不在 M3 制造无消费者的死代码。
+2. **读网关未暴露为 Python host capability** — 判定为**推迟到 M5**。`tool.invoke(memory.candidate_input)` 已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md。
 3. **forget 保留语义标签** — 已修复。`forget_memory` 现同时擦除 `canonical_key='redacted'`、`normalized_label='redacted'`、`subject_key=NULL`；`content_hash` 按任务书 10.10 作为不可反推的 tombstone/hash 保留。回归 `memory_profile_core` 新增三处断言。
 4. **quarantine 残留 `issues_json` + candidate `content_hash`** — 接受为可保留。`issues_json` 是校验失败原因（如「prompt injection detected」），`content_hash` 是摘要，二者都不是原始模型文本，且已随 forget 清空 `proposed_statement/proposal_json/evidence`。见 `memory.rs` candidate 落库路径。
 5. **基准无硬阈值** — 接受为基线数据。任务书未定义 M2.1 projection 的 pass/fail 阈值；`m2_1_projection.json` 是观测值。sidecar 的冷启动/RSS/体积阈值已由 `smoke_agent_runtime_sidecar.py` 常量断言固定，见本报告「诚实的限制」。

@@ -122,6 +122,7 @@ export interface EvaluationDegradation {
   stage: EvaluationStage;
   reason: string;
   missing: string[];
+  suggestApiKey?: boolean;
 }
 
 /** Canonical evaluation result. Schema 5 retains the original type name. */
@@ -259,14 +260,6 @@ export const LEGACY_EVALUATION_ALIAS_KEYS = [
   'improvement_plan',
   'sentence_errors',
 ] as const;
-
-export function assertNoLegacyEvaluationAliases(payload: Record<string, unknown>): void {
-  for (const key of LEGACY_EVALUATION_ALIAS_KEYS) {
-    if (Object.prototype.hasOwnProperty.call(payload, key)) {
-      throw new Error(`legacy evaluation alias "${key}" is forbidden in new writes`);
-    }
-  }
-}
 
 /** Phase 4 — unified history / settings / backup */
 

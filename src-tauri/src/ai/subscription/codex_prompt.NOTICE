@@ -1,0 +1,4 @@
+SPDX-License-Identifier: Apache-2.0
+Source: https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/models-manager/prompt.md
+Identical to internal/codexcat/codex_prompt.md in yetone/magpie at fc8eb2d2.
+See THIRD_PARTY_NOTICES.md for the license.

@@ -9,7 +9,6 @@ import {
   markStudyPlanItemDone
 } from '@/api/agent-thread-repository.js'
 import {
-  archiveStaleMemories,
   archiveMemory,
   forgetMemory,
   getBackgroundJobStatus,
@@ -55,13 +54,9 @@ function classifySource(entry) {
   ).toLowerCase()
   if (sourceClass === 'user_explicit') return 'user_explicit'
   if (sourceClass === 'observed') return 'observed'
-  if (sourceClass === 'predicted') return 'predicted'
   if (sourceClass === 'consolidated') return 'consolidated'
-  if (sourceClass === 'inferred') return 'predicted'
-  if (sourceClass === 'system_policy') return 'system_policy'
   const ctxSource = String(entry && entry.source || '').toLowerCase()
   if (ctxSource === 'explicit_preference') return 'user_explicit'
-  if (ctxSource === 'predicted_hypothesis' || ctxSource === 'inferred_candidate') return 'predicted'
   if (ctxSource === 'active_memory') return 'observed'
   return 'observed'
 }
@@ -188,16 +183,13 @@ const activeTab = ref('changes')
 
 const sourceMeta = {
   observed: { label: '系统观察', hint: '已在行为中发生' },
-  predicted: { label: '系统假设', hint: '待验证假设，未自动采纳' },
   consolidated: { label: '高阶归纳', hint: '多条证据的高阶归纳' },
-  user_explicit: { label: '用户设定', hint: '你自己设定的偏好' },
-  system_policy: { label: '系统策略', hint: '系统保留策略' }
+  user_explicit: { label: '用户设定', hint: '你自己设定的偏好' }
 }
 
 const bandLabel = { low: '低置信', medium: '中置信', high: '高置信' }
 const statusLabel = {
-  candidate: '候选', pending_review: '待复核', active: '生效中', superseded: '已被取代',
-  archived: '已归档', quarantined: '已隔离', rejected: '已拒绝', deleted: '已删除'
+  active: '生效中', superseded: '已被取代', archived: '已归档', deleted: '已删除'
 }
 
 const tabs = [
@@ -274,13 +266,10 @@ const deltaGroups = computed(() => ([
 ]).filter((group) => group.items.length))
 
 const jobSummaries = computed(() => jobs.value.map(summarizeBackgroundJob))
-const dreamJobs = computed(() => jobSummaries.value.filter((job) => job.kind === 'daily_dream'))
-const runningDreams = computed(() => dreamJobs.value.filter((job) => job.status === 'running'))
 
 const heartbeat = computed(() => ({
   memories: entries.value.filter((e) => memoryStatus(e) !== 'archived').length,
   jobs: jobs.value.length,
-  dreams: dreamJobs.value.length,
   planOpen: planItems.value.filter((item) => !planDoneIds.value.has(item.id)).length
 }))
 
@@ -299,7 +288,6 @@ function catalogToEntry(row) {
     id,
     source: 'active_memory',
     key: row.canonicalKey || '',
-    pendingVerification: Boolean(row.pendingVerification),
     value: {
       id,
       memoryId: id,
@@ -416,20 +404,6 @@ async function runDailyDream() {
   } finally {
     await readBackgroundJobs()
     await loadJournal()
-  }
-}
-
-async function runArchiveStale() {
-  actionMessage.value = ''
-  actionError.value = ''
-  try {
-    invalidateMemoryCatalog()
-    await archiveStaleMemories()
-    if (!await refreshAfterMemoryMutation()) return
-    actionMessage.value = '已运行过期归档。过期记忆会收进「已归档」，不会删除。'
-    await loadConsole()
-  } catch (error) {
-    actionError.value = error?.message || '归档扫描失败'
   }
 }
 
@@ -917,10 +891,6 @@ onMounted(() => {
           <div class="agent-heartbeat-card">
             <strong>{{ jobsReading ? '读取中' : jobsReadError ? '不可用' : heartbeat.jobs }}</strong>
             <span>后台任务</span>
-          </div>
-          <div class="agent-heartbeat-card" :class="{ 'is-dreaming': runningDreams.length > 0 }">
-            <strong>{{ jobsReading ? '读取中' : jobsReadError ? '不可用' : runningDreams.length }}</strong>
-            <span>运行中的整理任务</span>
           </div>
         </div>
         <div aria-label="后台任务状态" :aria-busy="jobsReading">

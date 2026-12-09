@@ -208,7 +208,6 @@ fn append_learning_event_with_status(
     }
     let payload_json = serde_json::to_string(&event.payload)
         .map_err(|error| DbError::Message(error.to_string()))?;
-    let content_hash = sha256_hex(&payload_json);
     let idempotency_key = event_key(
         event.event_type,
         event.source_id.as_deref(),
@@ -217,17 +216,17 @@ fn append_learning_event_with_status(
     let id = format!("lev-{}", uuid::Uuid::new_v4());
     let now = Utc::now().to_rfc3339();
     let inserted = conn.execute(
-        "INSERT INTO learning_events (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?18)
+        "INSERT INTO learning_events (id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?17)
          ON CONFLICT(idempotency_key) DO NOTHING",
-        params![id, DEFAULT_USER_ID, event.event_type.as_str(), event.source_kind, event.source_id, idempotency_key, event.activity, event.asset_id, event.attempt_id, event.question_id, event.skill_key, event.occurred_at, payload_json, content_hash, event.schema_version, DEFAULT_STATE, event.sensitivity, now],
+        params![id, DEFAULT_USER_ID, event.event_type.as_str(), event.source_kind, event.source_id, idempotency_key, event.activity, event.asset_id, event.attempt_id, event.question_id, event.skill_key, event.occurred_at, payload_json, event.schema_version, DEFAULT_STATE, event.sensitivity, now],
     )? == 1;
     let stored = load_by_key(conn, &idempotency_key)?
         .ok_or_else(|| DbError::Message("learning event insert did not hydrate".into()))?;
     if stored.event_type != event.event_type
         || stored.source_kind != event.source_kind
         || stored.source_id != event.source_id
-        || stored.content_hash != content_hash
+        || stored.payload != event.payload
         || stored.schema_version != event.schema_version
     {
         return Err(DbError::Validation(format!(
@@ -238,30 +237,6 @@ fn append_learning_event_with_status(
         event: stored,
         inserted,
     })
-}
-
-pub const fn learning_event_generation_enabled() -> bool {
-    cfg!(feature = "learning-event-ledger-v1")
-}
-
-pub fn append_learning_event_if_enabled(
-    conn: &Connection,
-    event: NewLearningEvent,
-) -> DbResult<Option<LearningEvent>> {
-    if !learning_event_generation_enabled() {
-        return Ok(None);
-    }
-    append_learning_event(conn, event).map(Some)
-}
-
-pub fn project_reading_attempt_events_if_enabled(
-    conn: &Connection,
-    attempt: &AttemptRecord,
-) -> DbResult<LearningEventProjectionReport> {
-    if !learning_event_generation_enabled() {
-        return Ok(LearningEventProjectionReport::default());
-    }
-    project_reading_attempt_events(conn, attempt)
 }
 
 pub fn project_reading_attempt_events(
@@ -282,16 +257,6 @@ pub fn project_reading_attempt_events(
         }
     }
     Ok(report)
-}
-
-pub fn project_listening_attempt_events_if_enabled(
-    conn: &Connection,
-    attempt: &AttemptRecord,
-) -> DbResult<LearningEventProjectionReport> {
-    if !learning_event_generation_enabled() {
-        return Ok(LearningEventProjectionReport::default());
-    }
-    project_listening_attempt_events(conn, attempt)
 }
 
 pub fn project_listening_attempt_events(
@@ -322,41 +287,13 @@ pub struct LearningEventProjectionReport {
     pub existing: u32,
 }
 
-pub fn list_learning_events(
-    conn: &Connection,
-    asset_id: Option<&str>,
-    attempt_id: Option<&str>,
-    limit: u32,
-) -> DbResult<Vec<LearningEvent>> {
-    let limit = i64::from(limit.clamp(1, 200));
-    let mut sql = String::from("SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at FROM learning_events WHERE 1=1");
-    let mut values: Vec<String> = Vec::new();
-    if let Some(asset_id) = asset_id {
-        sql.push_str(" AND asset_id = ?");
-        values.push(asset_id.into());
-    }
-    if let Some(attempt_id) = attempt_id {
-        sql.push_str(" AND attempt_id = ?");
-        values.push(attempt_id.into());
-    }
-    sql.push_str(" ORDER BY occurred_at ASC, id ASC LIMIT ?");
-    let mut params: Vec<&dyn rusqlite::ToSql> = values
-        .iter()
-        .map(|value| value as &dyn rusqlite::ToSql)
-        .collect();
-    params.push(&limit);
-    let mut statement = conn.prepare(&sql)?;
-    let rows = statement.query_map(rusqlite::params_from_iter(params), map_event)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
-}
-
 pub fn list_learning_events_filtered(
     conn: &Connection,
     query: &SearchLearningEventsQuery,
 ) -> DbResult<Vec<LearningEvent>> {
     let limit = i64::from(query.limit.clamp(1, 101));
     let mut statement = conn.prepare(
-        "SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at
+        "SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at
          FROM learning_events
          WHERE (?1 IS NULL OR event_type = ?1)
            AND (?2 IS NULL OR skill_key = ?2)
@@ -384,65 +321,59 @@ pub fn list_learning_events_filtered(
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
 }
 
+/// Diagnostic only: compares the ledger with what the retained attempts would
+/// produce. Not on any read path.
 pub fn learning_events_verify(conn: &Connection) -> DbResult<LearningEventsVerifyReport> {
     let total: u32 = conn
         .query_row("SELECT COUNT(*) FROM learning_events", [], |row| {
             row.get::<_, i64>(0)
         })
         .map(|v| v as u32)?;
-    let mut bad_hashes = 0_u32;
+    let mut bad_payloads = 0_u32;
     let mut keys = BTreeSet::new();
-    let mut stmt =
-        conn.prepare("SELECT id,idempotency_key,payload_json,content_hash FROM learning_events")?;
+    let mut actual = BTreeMap::new();
+    let mut stmt = conn.prepare(
+        "SELECT id,idempotency_key,payload_json,activity,event_type FROM learning_events",
+    )?;
     let rows = stmt.query_map([], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
             row.get::<_, String>(2)?,
-            row.get::<_, String>(3)?,
+            row.get::<_, Option<String>>(3)?,
+            row.get::<_, String>(4)?,
         ))
     })?;
     for row in rows {
-        let (id, key, payload, hash) = row?;
-        if sha256_hex(&payload) != hash {
-            bad_hashes += 1;
+        let (id, key, payload, activity, event_type) = row?;
+        let parsed = serde_json::from_str::<Value>(&payload).ok();
+        if parsed.is_none() {
+            bad_payloads += 1;
         }
-        if !keys.insert(key) {
+        if !keys.insert(key.clone()) {
             return Err(DbError::Validation(format!(
                 "duplicate learning event idempotency key: {id}"
             )));
         }
+        if is_projected_event(activity.as_deref(), &event_type) {
+            actual.insert(key, parsed);
+        }
     }
     let expected = expected_events(conn, u32::MAX)?;
     let expected_keys = expected.keys().cloned().collect::<BTreeSet<_>>();
-    let mut actual = BTreeMap::new();
-    let mut statement = conn.prepare(
-        "SELECT idempotency_key,content_hash FROM learning_events
-         WHERE (activity = 'reading'
-                AND event_type IN ('attempt_completed','reading_question_outcome'))
-            OR (activity = 'listening'
-                AND event_type IN ('attempt_completed','listening_question_outcome'))",
-    )?;
-    let rows = statement.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })?;
-    for row in rows {
-        let (key, hash) = row?;
-        actual.insert(key, hash);
-    }
     let missing = expected
         .keys()
         .filter(|key| !actual.contains_key(*key))
         .count() as u32;
     let mismatched = expected
         .iter()
-        .filter(|(key, hash)| {
-            let Some(expected_hash) = hash else {
+        .filter(|(key, payload)| {
+            let Some(expected_payload) = payload else {
                 return false;
             };
             actual
                 .get(*key)
-                .is_some_and(|actual| actual != expected_hash)
+                .is_some_and(|actual| actual.as_ref() != Some(expected_payload))
         })
         .count() as u32;
     let orphaned = actual
@@ -451,20 +382,32 @@ pub fn learning_events_verify(conn: &Connection) -> DbResult<LearningEventsVerif
         .count() as u32;
     Ok(LearningEventsVerifyReport {
         total,
-        bad_hashes,
+        bad_payloads,
         expected: expected.len() as u32,
         missing,
         mismatched,
         orphaned,
-        consistent: bad_hashes == 0 && missing == 0 && mismatched == 0 && orphaned == 0,
+        consistent: bad_payloads == 0 && missing == 0 && mismatched == 0 && orphaned == 0,
     })
+}
+
+/// Reading and listening completion and per-question events are the ones the
+/// attempt tables can regenerate.
+fn is_projected_event(activity: Option<&str>, event_type: &str) -> bool {
+    match activity {
+        Some("reading") => matches!(event_type, "attempt_completed" | "reading_question_outcome"),
+        Some("listening") => {
+            matches!(event_type, "attempt_completed" | "listening_question_outcome")
+        }
+        _ => false,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LearningEventsVerifyReport {
     pub total: u32,
-    pub bad_hashes: u32,
+    pub bad_payloads: u32,
     pub expected: u32,
     pub missing: u32,
     pub mismatched: u32,
@@ -743,63 +686,60 @@ fn completed_listening_attempt_ids(conn: &Connection, limit: u32) -> DbResult<Ve
 /// Everything the ledger should contain, keyed by idempotency key.
 ///
 /// `None` means the payload cannot be derived from retained data; the key must
-/// still exist, but its stored hash is accepted as written.
+/// still exist, but its stored payload is accepted as written.
 fn expected_events(
     conn: &Connection,
     limit: u32,
-) -> DbResult<BTreeMap<String, Option<String>>> {
+) -> DbResult<BTreeMap<String, Option<Value>>> {
     let mut expected = BTreeMap::new();
-    for (key, hash) in expected_reading_events(conn, limit)? {
-        expected.insert(key, Some(hash));
+    for (key, payload) in expected_reading_events(conn, limit)? {
+        expected.insert(key, Some(payload));
     }
-    for (key, hash) in expected_listening_events(conn, limit)? {
-        expected.insert(key, hash);
+    for (key, payload) in expected_listening_events(conn, limit)? {
+        expected.insert(key, payload);
     }
     Ok(expected)
 }
 
-fn expected_reading_events(conn: &Connection, limit: u32) -> DbResult<BTreeMap<String, String>> {
+fn expected_reading_events(conn: &Connection, limit: u32) -> DbResult<BTreeMap<String, Value>> {
     let mut expected = BTreeMap::new();
     for attempt_id in completed_reading_attempt_ids(conn, limit)? {
         let attempt = crate::history::load_attempt(conn, &attempt_id)?;
-        expected.extend(projection_hashes(reading_projection_events(conn, &attempt)?)?);
+        expected.extend(projection_payloads(reading_projection_events(conn, &attempt)?));
     }
     Ok(expected)
 }
 
-/// Idempotency key -> content hash for one projection.
-fn projection_hashes(events: Vec<NewLearningEvent>) -> DbResult<BTreeMap<String, String>> {
-    let mut hashes = BTreeMap::new();
-    for event in events {
-        let payload_json = serde_json::to_string(&event.payload)
-            .map_err(|error| DbError::Message(error.to_string()))?;
-        hashes.insert(
-            event_key(
+/// Idempotency key -> payload for one projection.
+fn projection_payloads(events: Vec<NewLearningEvent>) -> BTreeMap<String, Value> {
+    events
+        .into_iter()
+        .map(|event| {
+            let key = event_key(
                 event.event_type,
                 event.source_id.as_deref(),
                 event.schema_version,
-            ),
-            sha256_hex(&payload_json),
-        );
-    }
-    Ok(hashes)
+            );
+            (key, event.payload)
+        })
+        .collect()
 }
 
 /// Listening payloads embed the section and question kind, which only exist in
 /// the indexed pack. When the pack can no longer be read, the payload must not
 /// be invented: compare the stable keys derived from the retained attempt rows
-/// and accept the hashes already stored.
+/// and accept the payloads already stored.
 fn expected_listening_events(
     conn: &Connection,
     limit: u32,
-) -> DbResult<BTreeMap<String, Option<String>>> {
+) -> DbResult<BTreeMap<String, Option<Value>>> {
     let mut expected = BTreeMap::new();
     for attempt_id in completed_listening_attempt_ids(conn, limit)? {
         let attempt = crate::history::load_attempt(conn, &attempt_id)?;
         match listening_projection_events(conn, &attempt) {
             Ok(events) => {
-                for (key, hash) in projection_hashes(events)? {
-                    expected.insert(key, Some(hash));
+                for (key, payload) in projection_payloads(events) {
+                    expected.insert(key, Some(payload));
                 }
             }
             Err(_) => {
@@ -921,7 +861,7 @@ fn reading_mode(attempt: &AttemptRecord) -> &'static str {
 }
 
 fn load_by_key(conn: &Connection, key: &str) -> DbResult<Option<LearningEvent>> {
-    conn.query_row("SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,content_hash,schema_version,consolidation_state,sensitivity,created_at,updated_at FROM learning_events WHERE idempotency_key = ?1", params![key], map_event).optional().map_err(Into::into)
+    conn.query_row("SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at FROM learning_events WHERE idempotency_key = ?1", params![key], map_event).optional().map_err(Into::into)
 }
 
 fn map_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<LearningEvent> {
@@ -942,12 +882,11 @@ fn map_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<LearningEvent> {
         occurred_at: row.get(11)?,
         payload: serde_json::from_str(&payload)
             .map_err(|error| to_sql_error(DbError::Message(error.to_string())))?,
-        content_hash: row.get(13)?,
-        schema_version: row.get(14)?,
-        consolidation_state: row.get(15)?,
-        sensitivity: row.get(16)?,
-        created_at: row.get(17)?,
-        updated_at: row.get(18)?,
+        schema_version: row.get(13)?,
+        consolidation_state: row.get(14)?,
+        sensitivity: row.get(15)?,
+        created_at: row.get(16)?,
+        updated_at: row.get(17)?,
     })
 }
 

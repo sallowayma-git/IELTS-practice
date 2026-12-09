@@ -370,13 +370,21 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
             "repeatCount",
             "distinctAssets",
             "the learner messages the coach was answering, citable",
-            "namespace preference",
             "namespace strategy",
             "at least two DIFFERENT assets",
-            "one remark is not a trait",
+            "signal is a coach observation and cannot support a memory",
+            "pack.learnerDimensions contains measured learning behaviour",
             "feedback-only coach lines",
         ):
             self.assertIn(needed, system)
+        # The weekly pass writes knowledge, language and strategy only; a strategy is never "the learner prefers".
+        self.assertIn("Allowed namespaces are knowledge, language and strategy only", system)
+        self.assertIn("a learner's preferences are never recorded as strategy", system)
+        self.assertNotIn("worded as the preference it supports", system)
+        self.assertNotIn("该学习者偏好", system)
+        self.assertIn("never as what the learner prefers", system)
+        contract = json.loads(system[system.index('{"memoryMutationContract"'):])["memoryMutationContract"]
+        self.assertEqual(contract["namespaces"], ["knowledge", "language", "strategy"])
         # Coach feedback is an interaction fact: it is never offered as a way to write a preference.
         self.assertIn("never preferences by themselves", system)
         # A signal is the coach's reading of sessions, not the learner's quote.
@@ -401,7 +409,7 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
             "appeared once and was not asked to be remembered yields NO mutation at all",
             "prefer no mutation to an uncertain claim",
             "must cite at least one qualifying signal's ids, or it is dropped",
-            "strategy_outcome signal with distinctAssets at least 2",
+            "signal is a coach observation and cannot support a memory",
         ):
             self.assertIn(needed, system)
 
@@ -416,7 +424,7 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
             "REFINE a memory whose rule is right but its wording or scope needs sharpening",
             "IMPROVE a memory about a difficulty or confusion when this week's pack shows clear improvement",
             "forgets it about three weeks later",
-            "never for a trait or a wish",
+            "never for a stable pattern",
             "REGRESS a memory whose improvementState is improved",
             "CONTRADICT a memory that this week's evidence speaks against",
             "SUPERSEDE a memory that new evidence replaces",
@@ -438,7 +446,7 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         for needed in (
             "optional horizon: 'recent'",
             "expires after 30 days",
-            "'durable' for a stable trait or wish, the default when horizon is omitted",
+            "'durable' for a stable pattern, the default when horizon is omitted",
             "ADD it with horizon recent",
         ):
             self.assertIn(needed, system)
@@ -537,9 +545,8 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         pack = _pack()
         pack["signals"] = [_signal(ids=["obs-msg1", "obs-msg2"], repeatCount=3, distinctAssets=2)]
         mutation = _add(
-            namespace="preference",
-            canonicalKey="preference.reading.short_examples_first",
-            statement="学习者希望讲解先给简短例子。",
+            canonicalKey="strategy.reading.short_examples_first",
+            statement="对该学习者，先给简短例子再讲规则的讲法有效。",
             evidenceObservationIds=["obs-msg1", "obs-a1"],
         )
         bridge = FakeHostBridge(pack=pack, content=_answer(mutations=[mutation]))
@@ -721,26 +728,38 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
     def test_a_mutation_may_not_take_the_place_of_a_memory_the_learner_confirmed(self) -> None:
         pack = _pack()
         pack["confirmed"] = [
-            {"namespace": "preference", "scope": "activity:reading",
-             "canonicalKey": "preference.reading.card_ab12", "statement": "判断题上先给例子再讲证据。"},
+            {"namespace": "strategy", "scope": "activity:reading",
+             "canonicalKey": "strategy.reading.card_ab12", "statement": "判断题上先给例子再讲证据的讲法有效。"},
             "not a memory",
         ]
         mutations = [
             # The same identity as the confirmed memory: refused whatever the wording.
-            _add(namespace="preference", canonicalKey="preference.reading.card_ab12", statement="换一种说法。"),
+            _add(canonicalKey="strategy.reading.card_ab12", statement="换一种说法。"),
             # A broader inferred memory beside it is welcome.
-            _add(namespace="preference", canonicalKey="preference.reading.examples_for_tfng"),
+            _add(canonicalKey="strategy.reading.examples_for_tfng"),
             # The same key in the other activity is another identity.
-            _add(namespace="preference", canonicalKey="preference.writing.card_ab12",
-                 scope={"type": "activity", "key": "writing"}),
+            _add(canonicalKey="strategy.writing.card_ab12", scope={"type": "activity", "key": "writing"}),
         ]
         bridge = FakeHostBridge(pack=pack, content=_answer(mutations=mutations))
         _run(bridge)
         kept = [m["canonicalKey"] for m in bridge.submitted()["mutations"]]
-        self.assertEqual(kept, ["preference.reading.examples_for_tfng", "preference.writing.card_ab12"])
+        self.assertEqual(kept, ["strategy.reading.examples_for_tfng", "strategy.writing.card_ab12"])
         self.assertEqual(bridge.submitted()["droppedMutations"], 1)
         # A confirmed memory has no id in the pack, so no mutation can target it.
         self.assertEqual(weekly_module._memory_ids(pack["confirmed"]), [])
+
+    def test_the_weekly_pass_may_only_write_knowledge_language_and_strategy(self) -> None:
+        for namespace in ("behavior", "metacognition", "preference", "goal"):
+            mutation = _add(namespace=namespace, canonicalKey=f"{namespace}.reading.anything")
+            bridge = FakeHostBridge(content=_answer(mutations=[mutation]))
+            _run(bridge)
+            self.assertEqual(bridge.submitted()["mutations"], [], namespace)
+            self.assertEqual(bridge.submitted()["droppedMutations"], 1, namespace)
+        for namespace in ("knowledge", "language", "strategy"):
+            mutation = _add(namespace=namespace, canonicalKey=f"{namespace}.reading.anything")
+            bridge = FakeHostBridge(content=_answer(mutations=[mutation]))
+            _run(bridge)
+            self.assertEqual(bridge.submitted()["mutations"], [mutation], namespace)
 
     def test_a_mutation_may_only_target_memories_of_the_pack(self) -> None:
         mutations = [
@@ -869,7 +888,7 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         ]
 
         def add(key: str, ids: list[str]) -> dict:
-            return _add(canonicalKey=f"preference.reading.{key}", namespace="preference", evidenceObservationIds=ids)
+            return _add(canonicalKey=f"strategy.reading.{key}", evidenceObservationIds=ids)
 
         mutations = [
             add("once", ["obs-once"]),  # one remark: no
@@ -891,8 +910,8 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         kept = [m.get("canonicalKey", m["action"]) for m in bridge.submitted()["mutations"]]
         self.assertEqual(
             kept,
-            ["preference.reading.asked", "preference.reading.repeated", "preference.reading.beside_weak",
-             "preference.reading.practice_only", "ARCHIVE", "IMPROVE"],
+            ["strategy.reading.asked", "strategy.reading.repeated", "strategy.reading.beside_weak",
+             "strategy.reading.practice_only", "ARCHIVE", "IMPROVE"],
         )
         self.assertEqual(bridge.submitted()["droppedMutations"], 7)
 

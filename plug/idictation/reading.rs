@@ -132,7 +132,9 @@ pub async fn idictation_reading_open(
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("{asset_id}.json"));
     let bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
-    if !path.exists() {
+    // The id hashes the source exam, not the converter: an app upgrade can
+    // convert the same exam differently, so keep the file only if it is this payload.
+    if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
         let staged = dir.join(format!("{}.tmp", uuid::Uuid::new_v4()));
         std::fs::write(&staged, bytes).map_err(|e| e.to_string())?;
         std::fs::rename(&staged, &path).map_err(|e| e.to_string())?;

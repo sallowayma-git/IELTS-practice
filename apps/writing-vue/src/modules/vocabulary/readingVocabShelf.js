@@ -38,25 +38,17 @@ export function removeReadingShelfOccurrence(source, record) {
 
 export function detachReadingShelfRecord(source, itemIds, removeVisit) {
   const ids = new Set(itemIds)
-  const pending = source.legacyPending || []
   const occurrences = source.occurrences || []
-  for (const group of [source.manual || [], source.legacyManual || [], pending.map(row => row.itemId), occurrences.map(row => row.itemId)]) {
-    if (removeVisit) group.forEach(id => ids.add(id))
+  if (removeVisit) {
+    for (const id of [...(source.manual || []), ...occurrences.map(row => row.itemId)]) ids.add(id)
   }
-  const matches = row => ids.has(row.itemId)
-  const removedOccurrences = new Set(occurrences.filter(matches).map(row => row.id))
-  const removedLegacy = Object.entries(source.legacyFound || {})
-    .filter(([, id]) => removedOccurrences.has(id)).map(([id]) => id)
   return {
     ...source,
-    occurrences: occurrences.filter(row => !matches(row)),
+    occurrences: occurrences.filter(row => !ids.has(row.itemId)),
     manual: (source.manual || []).filter(id => !ids.has(id)),
-    legacyManual: (source.legacyManual || []).filter(id => !ids.has(id)),
-    legacyPending: pending.filter(row => !matches(row)),
-    legacyRemoved: [...new Set([...(source.legacyRemoved || []), ...removedLegacy, ...pending.filter(matches).map(row => row.anchor.id)])],
     excluded: [...new Set([...(source.excluded || []), ...ids])],
     // The prior in-reader undo cannot resurrect an explicitly removed association.
     removed: {},
-    ...(removeVisit ? { lastVisitedAt: null, legacyVisit: null, shelfRemoved: true } : {})
+    ...(removeVisit ? { lastVisitedAt: null, shelfRemoved: true } : {})
   }
 }

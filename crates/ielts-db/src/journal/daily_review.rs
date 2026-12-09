@@ -130,15 +130,7 @@ struct Attempt {
 }
 
 fn timestamp(value: &str) -> Option<DateTime<Utc>> {
-    // Legacy SQLite rows can carry a space-separated UTC timestamp.
-    DateTime::parse_from_rfc3339(value)
-        .map(|date| date.to_utc())
-        .ok()
-        .or_else(|| {
-            chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
-                .ok()
-                .map(|date| date.and_utc())
-        })
+    DateTime::parse_from_rfc3339(value).map(|date| date.to_utc()).ok()
 }
 
 fn bounded_title(title: Option<String>, fallback: &str) -> String {
@@ -168,7 +160,7 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
     let mut st = conn.prepare(
         "SELECT a.id, a.activity, a.asset_id, a.submitted_asset_fingerprint,
                 COALESCE(a.submitted_at, a.completed_at), a.title_snapshot,
-                COALESCE(i.category, p.category), a.task_type,
+                CASE WHEN i.item_index IS NOT NULL THEN 'P' || (i.item_index + 1) ELSE p.category END, a.task_type,
                 i.suite_id, i.item_index, CASE WHEN s.status = 'completed' THEN s.completed_at END,
                 CASE WHEN e.status IN ('completed', 'degraded') THEN e.result_json END,
                 e.rubric_version, e.prompt_version, e.provider_id, e.model

@@ -1,15 +1,16 @@
 //! Listening asset index, resource pack seeding and audio serving.
 //!
 //! `practice_assets` is the queryable index; the exam payload stays in the
-//! immutable resource pack and is verified against its indexed sha256 on every
-//! load. Audio never reaches the webview as a path: it is resolved inside the
-//! pack root and returned as a data URL, exactly like the reading PDF path.
+//! immutable resource pack. Its sha256 is verified once, when the pack is
+//! seeded (or an OTA pack is installed); runtime loads trust the indexed
+//! fingerprint instead of re-hashing the file on every call. Audio never
+//! reaches the webview as a path: it is resolved inside the pack root and
+//! streamed by the host's `ielts-audio` protocol.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -97,10 +98,10 @@ pub struct ListeningQuestionGroup {
 /// Register every asset of a built-in listening pack.
 ///
 /// Returns the number of assets the manifest declares and that were validated.
-/// Every run rewrites the indexed row from the pack, exactly like the reading
-/// seeder: `content_ref` is an absolute path, so a restored database or a moved
-/// install directory must re-point it even when the bytes are unchanged, and the
-/// derived `question_kinds_json`/`metadata_json` must follow the current code.
+/// A row already derived from this manifest sha256 at this `content_ref` and
+/// derivation version is skipped without reading the file. `content_ref` is an
+/// absolute path, so a restored database or moved install directory fails the
+/// match and is re-pointed; a derivation bump re-derives every row.
 pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbResult<usize> {
     let manifest_path = pack_root.join("manifest.json");
     let manifest_raw = fs::read_to_string(&manifest_path)?;
@@ -117,6 +118,9 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
     for entry in &manifest.assets {
         validate_relative_path(&entry.file, "listening exam")?;
         let exam_path = pack_root.join(&entry.file);
+        if listening_row_is_current(&tx, entry, pack_root, &exam_path)? {
+            continue;
+        }
         let raw = fs::read_to_string(&exam_path)?;
         let sha256 = hex::encode(Sha256::digest(raw.as_bytes()));
         if sha256 != entry.sha256 {
@@ -177,6 +181,7 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
                     .and_then(|name| name.to_str())
                     .unwrap_or(LISTENING_ACTIVITY),
                 "sha256": sha256,
+                "derivation": crate::reading::assets::INDEX_DERIVATION_VERSION,
                 "audio": payload.meta.audio,
                 "durationSeconds": payload.meta.duration_seconds,
                 "parts": payload.question_groups.iter().map(|g|format!("P{}",g.section)).collect::<std::collections::BTreeSet<_>>(),
@@ -192,6 +197,34 @@ pub fn seed_builtin_listening_pack(conn: &Connection, pack_root: &Path) -> DbRes
     tx.commit()?;
 
     Ok(manifest.assets.len())
+}
+
+/// True when the indexed row was already derived from this manifest entry at
+/// this location (see `reading_row_is_current`): skip reading and hashing it.
+/// The recording is only stat-ed (`is_file`, no hashing): a missing file falls
+/// through to the full path, which reports it.
+fn listening_row_is_current(
+    conn: &Connection,
+    entry: &ListeningResourceAsset,
+    pack_root: &Path,
+    exam_path: &Path,
+) -> DbResult<bool> {
+    let audio: Option<Option<String>> = conn.query_row(
+        "SELECT json_extract(metadata_json, '$.audio') FROM practice_assets
+         WHERE id = ?1 AND activity = 'listening' AND content_ref = ?2
+           AND fingerprint = ?3
+           AND json_extract(metadata_json, '$.derivation') = ?4",
+        params![
+            entry.id,
+            exam_path.display().to_string(),
+            entry.sha256,
+            crate::reading::assets::INDEX_DERIVATION_VERSION,
+        ],
+        |row| row.get(0),
+    ).optional()?;
+    Ok(audio
+        .flatten()
+        .is_some_and(|audio| validate_relative_path(&audio, "listening audio").is_ok() && pack_root.join(audio).is_file()))
 }
 
 /// Validate the payload's paper structure before it can become an asset.
@@ -435,7 +468,8 @@ pub fn list_listening_assets(conn: &Connection) -> DbResult<Vec<AssetIndexEntry>
     list_assets(conn, Some(Activity::Listening))
 }
 
-/// Load the verified listening payload (answer material included).
+/// Load the listening payload (answer material included). The pack bytes were
+/// verified against the fingerprint at seed time and are not re-hashed here.
 pub fn load_listening_payload(
     conn: &Connection,
     asset_id: &str,
@@ -448,12 +482,6 @@ pub fn load_listening_payload(
         DbError::Validation(format!("listening asset has no content_ref: {asset_id}"))
     })?;
     let raw = fs::read_to_string(content_ref)?;
-    let actual = hex::encode(Sha256::digest(raw.as_bytes()));
-    if actual != asset.fingerprint {
-        return Err(DbError::Validation(format!(
-            "listening asset fingerprint mismatch: {asset_id}"
-        )));
-    }
     let payload: Value = serde_json::from_str(&raw)
         .map_err(|err| DbError::Validation(format!("listening asset json: {err}")))?;
     Ok(PracticeAssetV2Payload { asset, payload })
@@ -462,7 +490,7 @@ pub fn load_listening_payload(
 /// The payload the practice webview may see.
 ///
 /// Same contract as [`crate::reading::assets::load_practice_asset_payload_for_view`]:
-/// the indexed fingerprint is verified and inline `data-answer` attributes are
+/// inline `data-answer` attributes are
 /// removed. `answerKey` is left in place because the reading view contract
 /// leaves it in place; scoring never trusts the caller's copy.
 pub fn load_listening_payload_for_view(
@@ -493,23 +521,22 @@ pub fn load_listening_sections(
     Ok(load_sections(&payload))
 }
 
-/// Resolve `meta.audio` inside the pack root and return it as a data URL.
-pub fn load_listening_audio_data_url(
+/// Resolve `meta.audio` inside the pack root to a playable file.
+///
+/// Only the asset row and the payload JSON are read; the audio bytes are never
+/// touched, so the caller can drop the database lock and stream the file. The
+/// pack-root containment and the size cap are enforced here. Returns the file
+/// path and its MIME type.
+pub fn resolve_listening_audio(
     conn: &Connection,
     asset_id: &str,
     pack_root: &Path,
-) -> DbResult<String> {
+) -> DbResult<(PathBuf, &'static str)> {
     let asset = load_listening_asset(conn, asset_id)?;
     let content_ref = asset.content_ref.as_deref().ok_or_else(|| {
         DbError::Validation(format!("listening asset has no content_ref: {asset_id}"))
     })?;
-    let raw = fs::read_to_string(content_ref)?;
-    if hex::encode(Sha256::digest(raw.as_bytes())) != asset.fingerprint {
-        return Err(DbError::Validation(format!(
-            "listening asset fingerprint mismatch: {asset_id}"
-        )));
-    }
-    let payload: Value = serde_json::from_str(&raw)
+    let payload: Value = serde_json::from_str(&fs::read_to_string(content_ref)?)
         .map_err(|err| DbError::Validation(format!("listening asset json: {err}")))?;
     let audio = payload
         .pointer("/meta/audio")
@@ -518,25 +545,17 @@ pub fn load_listening_audio_data_url(
             DbError::Validation(format!("listening asset has no meta.audio: {asset_id}"))
         })?;
     let resolved = resolve_pack_audio(pack_root, audio)?;
-    if fs::metadata(&resolved)?.len() > MAX_AUDIO_BYTES {
-        return Err(DbError::Validation(format!(
-            "listening audio exceeds {MAX_AUDIO_BYTES} bytes: {audio}"
-        )));
-    }
-    let bytes = fs::read(&resolved)?;
-    if bytes.is_empty() || bytes.len() as u64 > MAX_AUDIO_BYTES {
+    let len = fs::metadata(&resolved)?.len();
+    if len == 0 || len > MAX_AUDIO_BYTES {
         return Err(DbError::Validation(format!(
             "listening audio is empty or exceeds {MAX_AUDIO_BYTES} bytes: {audio}"
         )));
     }
-    Ok(format!(
-        "data:{};base64,{}",
-        audio_mime(&resolved)?,
-        STANDARD.encode(bytes)
-    ))
+    let mime = audio_mime(&resolved)?;
+    Ok((resolved, mime))
 }
 
-fn load_listening_asset(conn: &Connection, asset_id: &str) -> DbResult<PracticeAssetV2> {
+pub(crate) fn load_listening_asset(conn: &Connection, asset_id: &str) -> DbResult<PracticeAssetV2> {
     let asset = conn
         .query_row(
             "SELECT id, activity, source_kind, source_key, title, category, difficulty,

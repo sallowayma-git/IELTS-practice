@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-sub-list-plugins"
+description = "Enables the ai_sub_list_plugins command without any pre-configured scope."
+commands.allow = ["ai_sub_list_plugins"]
+
+[[permission]]
+identifier = "deny-ai-sub-list-plugins"
+description = "Denies the ai_sub_list_plugins command without any pre-configured scope."
+commands.deny = ["ai_sub_list_plugins"]

@@ -4,12 +4,11 @@ mod listening_fixture;
 
 use std::fs;
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Value};
 
 use ielts_db::{
-    list_assets, list_listening_assets, load_listening_audio_data_url, load_listening_payload,
-    load_listening_payload_for_view, seed_builtin_listening_pack,
+    list_assets, list_listening_assets, load_listening_payload,
+    load_listening_payload_for_view, resolve_listening_audio, seed_builtin_listening_pack,
 };
 use ielts_domain::domain::Activity;
 use listening_fixture::{insert_listening_asset, open_db, sample_payload, wav_bytes, write_manifest, write_pack};
@@ -103,7 +102,7 @@ fn reseeding_unchanged_bytes_repoints_a_moved_pack() {
         Some(moved.join("exam.json").to_str().unwrap())
     );
     load_listening_payload(&conn, "l1-test").unwrap();
-    load_listening_audio_data_url(&conn, "l1-test", &moved).unwrap();
+    resolve_listening_audio(&conn, "l1-test", &moved).unwrap();
 }
 
 #[test]
@@ -267,6 +266,19 @@ fn missing_audio_file_is_rejected_at_seed() {
 }
 
 #[test]
+fn reseeding_an_indexed_pack_notices_deleted_audio() {
+    let (dir, conn) = open_db();
+    let pack = dir.path().join("listening");
+    let payload = sample_payload();
+    write_pack(&pack, &payload, &wav_bytes());
+    seed(&conn, &pack).unwrap();
+    let audio = pack.join(payload["meta"]["audio"].as_str().unwrap());
+    fs::remove_file(audio).unwrap();
+    let err = seed(&conn, &pack).unwrap_err().to_string();
+    assert!(err.contains("not accessible"), "{err}");
+}
+
+#[test]
 fn audio_directory_is_rejected_at_seed() {
     let (dir, conn) = open_db();
     let pack = dir.path().join("listening");
@@ -412,17 +424,15 @@ fn view_fingerprint(conn: &rusqlite::Connection) -> String {
 }
 
 #[test]
-fn audio_is_served_as_a_wav_data_url() {
+fn audio_resolves_to_a_wav_file_inside_the_pack() {
     let (dir, conn) = open_db();
     let pack = dir.path().join("listening");
     write_pack(&pack, &sample_payload(), &wav_bytes());
     seed(&conn, &pack).unwrap();
 
-    let url = load_listening_audio_data_url(&conn, "l1-test", &pack).unwrap();
-    let encoded = url
-        .strip_prefix("data:audio/wav;base64,")
-        .unwrap_or_else(|| panic!("unexpected data url: {url}"));
-    assert_eq!(STANDARD.decode(encoded).unwrap(), wav_bytes());
+    let (path, mime) = resolve_listening_audio(&conn, "l1-test", &pack).unwrap();
+    assert_eq!(mime, "audio/wav");
+    assert_eq!(fs::read(path).unwrap(), wav_bytes());
 }
 
 #[test]
@@ -435,7 +445,7 @@ fn audio_outside_the_pack_root_is_rejected() {
     insert_listening_asset(&conn, &pack, &payload);
     fs::write(dir.path().join("outside.wav"), wav_bytes()).unwrap();
 
-    let err = load_listening_audio_data_url(&conn, "l1-test", &pack).unwrap_err();
+    let err = resolve_listening_audio(&conn, "l1-test", &pack).unwrap_err();
     assert!(
         err.to_string().contains("invalid listening audio path"),
         "{err}"
@@ -461,7 +471,7 @@ fn audio_link_escaping_the_pack_root_is_rejected() {
     let mut payload = sample_payload();
     payload["meta"]["audio"] = json!("linked/escape.wav");
     insert_listening_asset(&conn, &pack, &payload);
-    let err = load_listening_audio_data_url(&conn, "l1-test", &pack).unwrap_err();
+    let err = resolve_listening_audio(&conn, "l1-test", &pack).unwrap_err();
     assert!(err.to_string().contains("escapes the pack root"), "{err}");
 }
 
@@ -511,20 +521,7 @@ fn audio_over_32_mib_is_rejected() {
     let huge = fs::File::create(pack.join("audio/huge.wav")).unwrap();
     huge.set_len(32 * 1024 * 1024 + 1).unwrap();
 
-    let err = load_listening_audio_data_url(&conn, "l1-test", &pack).unwrap_err();
+    let err = resolve_listening_audio(&conn, "l1-test", &pack).unwrap_err();
     assert!(err.to_string().contains("exceeds"), "{err}");
 }
 
-#[test]
-fn tampered_exam_bytes_fail_the_view_load() {
-    let (dir, conn) = open_db();
-    let pack = dir.path().join("listening");
-    write_pack(&pack, &sample_payload(), &wav_bytes());
-    seed(&conn, &pack).unwrap();
-    let mut tampered: Value = sample_payload();
-    tampered["meta"]["title"] = json!("tampered");
-    fs::write(pack.join("exam.json"), tampered.to_string()).unwrap();
-
-    let err = load_listening_payload_for_view(&conn, "l1-test").unwrap_err();
-    assert!(err.to_string().contains("fingerprint mismatch"), "{err}");
-}

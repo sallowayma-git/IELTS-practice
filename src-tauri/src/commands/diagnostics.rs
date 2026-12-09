@@ -32,16 +32,6 @@ pub struct AppInfo {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct StartupDiagnostics {
-    pub boot_id: String,
-    pub started_at: String,
-    pub app_data: String,
-    pub logs_dir: String,
-    pub notes: Vec<String>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct UpdaterStatus {
     pub configured: bool,
     pub update_available: bool,
@@ -289,70 +279,6 @@ fn installer_candidates(paths: &AppPaths, ota: &OtaState, canonical: &tauri::Url
     urls
 }
 
-#[tauri::command]
-pub async fn check_for_updates(
-    app: tauri::AppHandle,
-    paths: State<'_, AppPaths>,
-    ota: State<'_, OtaState>,
-    runtime: State<'_, UpdaterRuntimeState>,
-) -> Result<UpdaterStatus, String> {
-    let configured = updater_is_configured(&app);
-    if !configured {
-        return Ok(updater_status(
-            &app,
-            false,
-            false,
-            false,
-            None,
-            None,
-            "unconfigured",
-            "此构建未配置签名更新通道。",
-        ));
-    }
-
-    let mut pending = runtime.pending.lock().await;
-    let status = refresh_policy(&app, &paths, &ota, &mut pending).await?;
-    let policy = status.app.as_ref().ok_or("无法验证更新策略，请重新检查更新。")?;
-    if let Some(prepared) = pending.as_ref() {
-        return Ok(prepared_status(&app, &prepared.update));
-    }
-    match policy.tier {
-        AppTier::Ota => {
-            let (update, _) = matching_installer(&app, &paths, &ota, policy, &status).await?;
-            Ok(updater_status(
-                &app,
-                true,
-                true,
-                false,
-                Some(update.version),
-                status.notes,
-                "available",
-                "发现已签名的新版本。",
-            ))
-        }
-        AppTier::Reinstall => Ok(updater_status(
-            &app,
-            true,
-            false,
-            false,
-            Some(policy.latest_version.clone()),
-            status.notes,
-            "reinstall",
-            status.message,
-        )),
-        AppTier::UpToDate => Ok(updater_status(
-            &app,
-            true,
-            false,
-            false,
-            None,
-            None,
-            "upToDate",
-            "当前已是最新版本。",
-        )),
-    }
-}
-
 fn require_install_target(
     policy: &AppDecision,
     signatures: &[String],
@@ -554,20 +480,6 @@ pub fn get_app_info() -> AppInfo {
     }
 }
 
-#[tauri::command]
-pub fn get_startup_diagnostics(paths: State<'_, AppPaths>) -> StartupDiagnostics {
-    StartupDiagnostics {
-        boot_id: uuid::Uuid::new_v4().to_string(),
-        started_at: chrono::Utc::now().to_rfc3339(),
-        app_data: paths.app_data.display().to_string(),
-        logs_dir: paths.logs.display().to_string(),
-        notes: vec![
-            "Updater is fail-closed; release builds inject a signed endpoint and public key."
-                .into(),
-        ],
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
@@ -679,34 +591,4 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../developer/tests/rust/ota_app_channel.rs"
     ));
-}
-
-#[tauri::command]
-pub fn get_performance_budgets() -> ielts_domain::dto::CommandResponse<serde_json::Value> {
-    let b = ielts_db::DEFAULT_BUDGETS;
-    ielts_domain::dto::CommandResponse::success(serde_json::json!({
-        "coldStartInteractiveMs": b.cold_start_interactive_ms,
-        "warmStartInteractiveMs": b.warm_start_interactive_ms,
-        "libraryFirstPaintMs": b.library_first_paint_ms,
-        "answerLocalSaveMs": b.answer_local_save_ms,
-        "historyFirstPageMs": b.history_first_page_ms,
-        "resultOpenMs": b.result_open_ms,
-        "evaluationUiLatencyMs": b.evaluation_ui_latency_ms
-    }))
-}
-
-#[tauri::command]
-pub fn get_query_plan_baselines(
-    db: tauri::State<'_, crate::app::state::AppDb>,
-) -> ielts_domain::dto::CommandResponse<Vec<ielts_db::QueryPlanBaseline>> {
-    match db.with_conn(|conn| ielts_db::collect_query_plan_baselines(conn)) {
-        Ok(v) => ielts_domain::dto::CommandResponse::success(v),
-        Err(e) => ielts_domain::dto::CommandResponse::failure(ielts_domain::ErrorEnvelope {
-            code: "perf.query_plan".into(),
-            message: e.to_string(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }),
-    }
 }

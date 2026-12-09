@@ -30,10 +30,7 @@ test('length counts characters after trimming, like the host', () => {
   assert.equal(preferenceLength('😀'), 1)
   assert.equal(preferenceDraftProblem('   '), '请先写下你的偏好。')
   assert.equal(preferenceDraftProblem('例'.repeat(MAX_PREFERENCE_CHARS)), '')
-  assert.equal(
-    preferenceDraftProblem('例'.repeat(MAX_PREFERENCE_CHARS + 1)),
-    `偏好请控制在 ${MAX_PREFERENCE_CHARS} 个字以内。`
-  )
+  assert.match(preferenceDraftProblem('例'.repeat(MAX_PREFERENCE_CHARS + 1)), /120 个字以内/)
 })
 
 test('only the learner\'s own active text notes are listed', () => {
@@ -92,7 +89,7 @@ test('the write path is wired end to end', () => {
     assert.match(repository, new RegExp(`invokeCommand\\('${command}'`), command)
     assert.match(host, new RegExp(`commands::memory::${command},`), command)
   }
-  assert.match(notebook, /<LearnerPreferences(?:\s+ref="learnerPreferences")?\s*\/>/)
+  assert.match(notebook, /<LearnerPreferences\b[^>]*\/>/)
   for (const hook of ['data-notebook-preferences', 'data-preference-input', 'data-preference-add', 'data-preference-edit',
     'data-preference-save', 'data-preference-delete', 'data-preference-key']) {
     assert.ok(component.includes(hook), hook)

@@ -9,31 +9,6 @@ pub const MAX_LEARNER_LIMIT: u32 = 200;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SkillCatalogEntry {
-    pub skill_key: String,
-    pub activity: String,
-    pub parent_key: Option<String>,
-    pub label: String,
-    pub description: String,
-    pub taxonomy_version: i64,
-    pub mapping_source: String,
-    pub active: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct QuestionSkillMapping {
-    pub asset_id: String,
-    pub question_id: String,
-    pub skill_key: String,
-    pub weight: f64,
-    pub mapping_source: String,
-    pub mapping_version: i64,
-    pub active: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SkillObservation {
     pub id: String,
     pub user_id: String,
@@ -190,7 +165,6 @@ pub struct LearnerStateSnapshot {
     pub taxonomy_version: i64,
     pub model_version: String,
     pub generated_at: String,
-    pub state_hash: String,
     pub states: Vec<SkillStateView>,
     pub truncated: bool,
     pub continuation: Option<String>,
@@ -228,8 +202,6 @@ pub struct LearnerRebuildReport {
     pub observation_count: u64,
     pub state_count: u64,
     pub schedule_count: u64,
-    pub input_hash: String,
-    pub state_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -243,9 +215,6 @@ pub struct LearnerVerifyReport {
     pub expected_state_count: u64,
     pub stored_schedule_count: u64,
     pub expected_schedule_count: u64,
-    pub input_hash: String,
-    pub stored_state_hash: String,
-    pub expected_state_hash: String,
     pub mismatches: Vec<String>,
 }
 
@@ -387,7 +356,7 @@ pub const MIN_PRIORITY_EVIDENCE_COUNT: u64 = 3;
 pub const MIN_PRIORITY_DISTINCT_ASSETS: u64 = 2;
 /// Reason code reported for skills below the evidence threshold. Their
 /// priority is 0, so they land in the lowest band ("watch") — the persisted
-/// band vocabulary (CHECK constraint on skill_review_schedule) is unchanged.
+/// band vocabulary exposed by review needs is unchanged.
 pub const INSUFFICIENT_EVIDENCE_REASON: &str = "insufficient_evidence";
 
 pub fn has_priority_evidence(state: &SkillState) -> bool {

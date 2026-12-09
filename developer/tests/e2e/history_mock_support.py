@@ -56,11 +56,6 @@ def install_history_mock(page, items, statistics=None):
         if (command === 'history_writing_statistics') {
           return { ok: true, data: window.__historyStatistics };
         }
-        if (command === 'delete_history_attempt') {
-          const before = window.__historyItems.length;
-          window.__historyItems = window.__historyItems.filter((item) => item.id !== args.attemptId);
-          return { ok: true, data: window.__historyItems.length < before };
-        }
         if (command === 'delete_history_attempts') {
           const ids = new Set(args.cmd?.attemptIds || []);
           const before = window.__historyItems.length;

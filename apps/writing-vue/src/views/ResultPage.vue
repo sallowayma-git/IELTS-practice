@@ -17,6 +17,7 @@ import SynonymCard from '@/modules/writing/components/SynonymCard.vue'
 import UpgradeCard from '@/modules/writing/components/UpgradeCard.vue'
 import TopicGroupCard from '@/modules/writing/components/TopicGroupCard.vue'
 import WritingCoachPanel from '@/modules/writing/components/WritingCoachPanel.vue'
+import { apiKeySettingsRoute } from '@/utils/api-key-recovery.js'
 import WritingInsightTabs from '@/modules/writing/components/WritingInsightTabs.vue'
 import {
   BAND_RATIONALE_LABELS,
@@ -295,7 +296,7 @@ const writeNew = () => router.push({ name: 'Compose' })
       <section class="card score-panel" aria-labelledby="writing-score-heading" data-writing-score>
         <div class="score-heading">
           <h2 id="writing-score-heading">总分 Band</h2>
-          <strong class="t-display t-num">{{ view.score.total_score ?? '—' }}</strong>
+          <strong class="t-display t-num score-total">{{ view.score.total_score ?? '—' }}</strong>
         </div>
         <p v-if="offlineScore" class="inline-message inline-message-info">离线估分，仅供参考。</p>
         <p v-if="task1 && !chartFacts" class="inline-message inline-message-warning">本题没有图表数据，数据准确性未核对</p>
@@ -326,7 +327,10 @@ const writeNew = () => router.push({ name: 'Compose' })
             </template>
           </dl>
         </details>
-        <p v-if="view.reviewDegraded" class="inline-message inline-message-warning">本次详解未完整生成，评分仍可查看。</p>
+        <div v-if="view.reviewDegraded" class="inline-message inline-message-warning degraded-note">
+          <p>本次详解未完整生成，评分仍可查看。</p>
+          <router-link v-if="view.reviewSuggestApiKey" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">改用 API Key 配置 →</router-link>
+        </div>
         <div v-if="strengths || priority || plan.length || practice" class="summary-grid">
           <section v-if="strengths"><h3>优点</h3><p>{{ strengths }}</p></section>
           <section v-if="priority"><h3>改进重点</h3><p>{{ priority }}</p></section>

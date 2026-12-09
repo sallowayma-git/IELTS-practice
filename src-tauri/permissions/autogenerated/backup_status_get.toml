@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-status-get"
+description = "Enables the backup_status_get command without any pre-configured scope."
+commands.allow = ["backup_status_get"]
+
+[[permission]]
+identifier = "deny-backup-status-get"
+description = "Denies the backup_status_get command without any pre-configured scope."
+commands.deny = ["backup_status_get"]

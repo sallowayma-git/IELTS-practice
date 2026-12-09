@@ -456,7 +456,14 @@ fn thread_rebinding_and_canonical_resource_drift_are_rejected() {
         [&thread.id],
     )
     .unwrap();
+    // A replaced resource reaches the index through reseeding, which rewrites the
+    // indexed fingerprint; review must then refuse the attempt's old revision.
     std::fs::write(dir.path().join("asset.json"), br#"{"examId":"asset-p2"}"#).unwrap();
+    conn.execute(
+        "UPDATE practice_assets SET fingerprint='replaced-revision' WHERE id='asset-p2'",
+        [],
+    )
+    .unwrap();
     assert!(resolve_reading_coach_context(&conn, &thread.id, None)
         .unwrap_err()
         .to_string()
@@ -660,10 +667,8 @@ async fn failed_automatic_review_is_not_reused_and_can_be_retried() {
 
 fn add_memory(store: &Store, id: &str, content: &str) {
     store.0.lock().unwrap().execute(
-        "INSERT INTO memory_items (id,namespace,scope,memory_type,canonical_key,normalized_label,content,status,
-           source_class,confidence,importance,sensitivity,created_by,content_hash,created_at,updated_at)
-         VALUES (?1,'strategy','activity:reading','semantic',?1,?1,?2,'active','inferred',0.8,0.8,'normal','test',?1,
-           '2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
+        "INSERT INTO memory_items (id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,created_by,content_hash,created_at,updated_at)
+         VALUES (?1,'strategy','activity:reading',?1,?1,?2,'active','consolidated',0.8,'test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
         rusqlite::params![id, content],
     ).unwrap();
 }

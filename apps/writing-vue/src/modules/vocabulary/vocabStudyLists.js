@@ -105,9 +105,9 @@ export async function loadStudyVocabulary(listId, allItems) {
   return defaultVocabulary(allItems)
 }
 
-export function withStudyReviews(items, listId, states, contentRows = [], notes = {}) {
+export function withStudyReviews(items, listId, reviews, contentRows = [], notes = {}) {
   if (listId === 'all') return items
-  const progress = scopedVocabularySettings(states, listId)
+  const progress = new Map(reviews.filter(row => row.listId === listId).map(row => [row.itemId, row.review]))
   const content = contentRows.find(row => row.key === listId)?.value || {}
   return items.map(item => {
     const patch = Object.hasOwn(content, item.id) ? content[item.id] : null
@@ -121,17 +121,9 @@ export function withStudyReviews(items, listId, states, contentRows = [], notes 
   })
 }
 
-export function scopedVocabularySettings(states, listId) {
-  const entries = new Map()
-  for (const entry of states) {
-    try {
-      const key = JSON.parse(entry.key)
-      if (Array.isArray(key) && key[0] === listId) entries.set(key[1], entry.value)
-    } catch {
-      // Ignore settings keys from older vocabulary clients.
-    }
-  }
-  return entries
+/** `vocab_list_metadata` rows of one list, as a Map of word id to its metadata. */
+export function scopedVocabularyMetadata(rows, listId) {
+  return new Map(rows.filter(row => row.listId === listId).map(row => [row.itemId, row.metadata]))
 }
 
 export function orderRestoredVocabulary(items, rows, listId) {

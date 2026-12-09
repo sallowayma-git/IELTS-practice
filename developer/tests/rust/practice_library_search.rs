@@ -288,8 +288,10 @@ fn current_local_revisions_and_scope_control_matches() {
     .unwrap();
     let verified = search_practice_library(&conn, &text("Crane study")).unwrap();
     assert_eq!(verified.hits.len(), 1);
-    std::fs::write(&path, payload.to_string().replace("Sandhill", "Damaged")).unwrap();
-    let damaged = search_practice_library(&conn, &text("damaged")).unwrap();
+    // Payload integrity is verified at install; at runtime a missing file is
+    // what drops a material from full-text search.
+    std::fs::remove_file(&path).unwrap();
+    let damaged = search_practice_library(&conn, &text("sandhill")).unwrap();
     assert_eq!(damaged.coverage[0].materials, 1);
     assert_eq!(damaged.coverage[0].searchable_materials, 0);
     assert!(damaged.hits.is_empty());

@@ -11,7 +11,6 @@ MAX_FRAME_BYTES = 1024 * 1024
 SUPPORTED_CAPABILITIES = {
     "runtime.health": "1",
     "runtime.shutdown": "1",
-    "memory.candidates.generate": "1",
     # Weekly consolidation entry: ONE model call over the host-built pack of the
     # learner's practice records; the weekly narrative and memory mutations go back through
     # dream.run_weekly for host validation.
@@ -20,7 +19,7 @@ SUPPORTED_CAPABILITIES = {
     # submitted back via the study_plan.create host capability.
     "planner.study_plan": "1",
 }
-REQUIRED_HOST_CAPABILITIES = {"model.invoke": "1", "tool.invoke": "1"}
+REQUIRED_HOST_CAPABILITIES = {"model.invoke": "1"}
 
 
 class ProtocolError(ValueError):

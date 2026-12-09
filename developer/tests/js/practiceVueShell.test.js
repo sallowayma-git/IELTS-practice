@@ -13,7 +13,6 @@ import { unwrapCommandResponse } from '../../../apps/writing-vue/src/api/tauri-b
 import {
   formatPreferenceValue,
   summarizeApproval,
-  summarizeEvidence,
   summarizeJournal
 } from '../../../apps/writing-vue/src/modules/agent-console/format.js'
 
@@ -177,18 +176,10 @@ function testReadingActionOwnership() {
   has(read('apps/writing-vue/src/modules/reading-unified/components/UnifiedExamHeader.vue'), 'aria-controls="settings-panel"', 'Reading settings trigger relationship')
   has(preferences, 'function handleSettingsDialogKeydown', 'Reading settings keyboard controller')
   has(preferences, 'function focusFirstPanelControl', 'Reading settings initial focus')
-  has(preferenceStore, 'async function setDurable', 'awaitable SQLite preference migration write')
-  has(preferenceStore, 'async function hydrateStrict', 'fail-closed preference migration hydration')
-  has(preferences, 'await preferences.setDurable(key, legacy)', 'durable legacy preference migration')
-  lacks(preferences, 'function takeLocal', 'delete-before-persist legacy migration')
-  const migrationSource = preferences.slice(
-    preferences.indexOf('async function migrateLocalIfMissing'),
-    preferences.indexOf('async function initializeReadingPreferences')
-  )
-  assert.ok(
-    migrationSource.indexOf('await preferences.setDurable') < migrationSource.indexOf('removeLocal(key)'),
-    'legacy storage must be removed only after SQLite confirms the write'
-  )
+  has(preferenceStore, 'async function setDurable', 'awaitable SQLite preference write')
+  has(preferenceStore, 'async function hydrateStrict', 'fail-closed preference hydration')
+  has(preferences, 'await preferences.hydrateStrict()', 'reading preferences hydrate fail-closed')
+  lacks(preferences, 'localStorage', 'reading preferences live only in SQLite')
   for (const copy of ["return '提交作答'", '<h3 class="settings-title">AI 教练</h3>']) {
     has(page, copy, 'Chinese Reading product copy')
   }
@@ -329,12 +320,12 @@ function testMemoryMutationContract() {
   has(host, 'commands::memory::memory_archive,', 'archive registered in real command table')
 }
 
-function testDashboardReadsEveryHistoryPage() {
+function testDashboardReadsDayAggregate() {
   const dashboard = read('apps/writing-vue/src/modules/dashboard/useDashboard.js')
-  // Streak and this-week counts span the whole history; a single 100/200-record
-  // page silently truncates them.
-  has(dashboard, 'listHistoryAll({})', 'dashboard reads every history page')
-  lacks(dashboard, 'listHistory(', 'dashboard must not cap at one history page')
+  // Streak and this-week counts span the whole history, so they come from the
+  // per-day aggregate, never from paging records.
+  has(dashboard, 'listHistoryActivityDays()', 'dashboard reads the whole-history day aggregate')
+  lacks(dashboard, 'listHistoryAll', 'dashboard must not page every record')
   lacks(dashboard, 'LOAD_LIMIT', 'dashboard has no single-page record cap')
 }
 
@@ -387,15 +378,6 @@ function testAgentConsoleCopy() {
   })
   assert.equal(approval.title, '固定一条偏好')
   assert.ok(!approval.detail.includes('{'))
-  const evidence = summarizeEvidence({
-    observationIds: ['obs-1', 'obs-2'],
-    assetIds: ['asset-1'],
-    supportIds: [],
-    links: []
-  })
-  assert.equal(evidence.empty, false)
-  assert.ok(evidence.lines[0].includes('2 次练习观察'))
-  assert.ok(!evidence.lines.join('').includes('obs-1'))
 }
 
 testVueRoutesAndShell()
@@ -408,5 +390,5 @@ testNoRetiredHostBoundary()
 testAgentWorkspaceFailureContract()
 testMemoryMutationContract()
 testAgentConsoleCopy()
-testDashboardReadsEveryHistoryPage()
+testDashboardReadsDayAggregate()
 console.log('Tauri Vue shell contract: ok')

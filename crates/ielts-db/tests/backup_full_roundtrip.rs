@@ -1,8 +1,13 @@
 use ielts_db::{
     create_backup_package, import_backup, list_ai_configs,
-    list_ai_configs_with_secret_availability, migrate, open_connection, put_secret_ref,
+    list_ai_configs_with_secret_availability, latest_version, migrate, open_connection, put_secret_ref,
     reconcile_default_ai_config_with_secret_availability, set_default_ai_config, upsert_ai_config,
-    upsert_setting, validate_backup, DbOpenOptions,
+    validate_backup, DbOpenOptions,
+};
+use ielts_db::backup::BACKUP_SCHEMA_VERSION;
+use ielts_db::modes::endless::{
+    create_endless_session, save_endless_passage_draft, CreateEndlessCommand,
+    SaveEndlessPassageDraftCommand,
 };
 use ielts_domain::dto::{AiConfigDto, BackupPackage, BackupSqlValue};
 use rusqlite::Connection;
@@ -14,76 +19,6 @@ fn open_v2(path: impl Into<std::path::PathBuf>) -> Connection {
     let mut conn = open_connection(&DbOpenOptions::create(path.into())).unwrap();
     migrate(&mut conn).unwrap();
     conn
-}
-
-const MEMORY_TABLES: &[&str] = &[
-    "explicit_user_preferences",
-    "memory_items",
-    "memory_candidate_batches",
-    "memory_candidates",
-    "memory_evidence",
-    "memory_mutations",
-];
-
-const COACH_FEEDBACK_TABLES: &[&str] = &[
-    "coach_feedback",
-    "coach_reask_links",
-    "coach_strategy_assignments_v0",
-];
-
-const M7_TABLES: &[&str] = &[
-    "daily_journals",
-    "daily_journal_sources",
-    "background_jobs",
-    "dream_runs",
-];
-
-const M8_TABLES: &[&str] = &[
-    "memory_relations",
-    "memory_feedback",
-    "memory_capacity_state",
-];
-
-const M12_TABLES: &[&str] = &[
-    "agent_threads",
-    "agent_messages",
-    "agent_checkpoints",
-    "study_plans",
-    "study_plan_items",
-    "agent_action_approvals",
-];
-
-fn is_memory_table(name: &str) -> bool {
-    MEMORY_TABLES.contains(&name)
-}
-
-fn is_coach_feedback_table(name: &str) -> bool {
-    COACH_FEEDBACK_TABLES.contains(&name)
-}
-
-fn is_m7_table(name: &str) -> bool {
-    M7_TABLES.contains(&name)
-}
-
-fn is_m8_table(name: &str) -> bool {
-    M8_TABLES.contains(&name)
-}
-
-fn is_m12_table(name: &str) -> bool {
-    M12_TABLES.contains(&name)
-}
-
-fn is_newer_than_legacy(name: &str) -> bool {
-    name == "soul_revisions" || name == "weekly_digests"
-        || name.starts_with("remote_reading_suite")
-        || matches!(name, "vocabulary_books" | "vocabulary_book_units" | "vocabulary_book_entries")
-        || name == "agent_context_snapshots"
-        || name == "agent_context_items"
-        || is_memory_table(name)
-        || is_coach_feedback_table(name)
-        || is_m7_table(name)
-        || is_m8_table(name)
-        || is_m12_table(name)
 }
 
 fn seed_complete_user_state(conn: &Connection) {
@@ -105,14 +40,12 @@ fn seed_complete_user_state(conn: &Connection) {
           NULL, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
         );
 
-        INSERT INTO reading_suites (
-          id, mode, flow_mode, status, current_index, timer_policy_json, created_at, updated_at,
-          frequency_scope, seed, aggregate_json, completed_at, timer_state_json
-        ) VALUES (
-          'suite-1', 'suite', 'linear', 'active', 0, '{"limitMs":3600000}',
-          '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z', 'all', 'seed-1',
-          '{"correct":1}', NULL, '{"elapsedMs":1234,"running":true}'
-        );
+        INSERT INTO reading_suites (id, flow_mode, status, created_at, updated_at)
+        VALUES ('suite-1', 'linear', 'active', '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z');
+
+        INSERT INTO reading_timer_states (suite_id, state_json, updated_at)
+        VALUES ('suite-1', '{"source":"suite","anchorMs":1000,"effectiveStartTimeMs":1024,"mode":"elapsed","pausedOffsetMs":0,"running":true}',
+                '2026-01-01T00:00:01Z');
 
         INSERT INTO attempts (
           id, activity, asset_id, mode, suite_id, status, started_at, submitted_at, completed_at,
@@ -152,9 +85,17 @@ fn seed_complete_user_state(conn: &Connection) {
           '2026-01-02T00:40:00Z', '2026-01-02T00:41:00Z', '2026-01-02T00:41:00Z'
         );
 
+        INSERT INTO writing_evaluations (
+          id, attempt_id, status, stage, rubric_version, prompt_version, retry_of,
+          started_at, completed_at, updated_at
+        ) VALUES (
+          'eval-0-retry', 'w1', 'completed', 'finalizing', 'rubric-4', 'prompt-2', 'eval-1',
+          '2026-01-02T00:42:00Z', '2026-01-02T00:43:00Z', '2026-01-02T00:43:00Z'
+        );
+
         INSERT INTO writing_drafts (
-          attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
-        ) VALUES ('w1', 'Essay body', 'Discuss both views', 'task2', 2, 'draft-key-1', '2026-01-02T00:39:00Z');
+          attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
+        ) VALUES ('w1', 'Essay body', 'Discuss both views', 2, 'draft-key-1', '2026-01-02T00:39:00Z');
 
         INSERT INTO attempt_idempotency (
           scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at
@@ -162,31 +103,12 @@ fn seed_complete_user_state(conn: &Connection) {
           'writing.submit', 'submit-key-1', 'w1', 'eval-1', '{"evaluationId":"eval-1"}', '2026-01-02T00:40:00Z'
         );
 
-        INSERT INTO evaluation_sessions (
-          id, attempt_id, evaluation_id, status, stage, revision, sequence, retry_of,
-          cancel_requested, provider_id, model, started_at, updated_at, completed_at
-        ) VALUES (
-          'session-1', 'w1', 'eval-1', 'completed', 'done', 1, 2, NULL, 0,
-          'openai', 'gpt-test', '2026-01-02T00:40:00Z', '2026-01-02T00:41:00Z', '2026-01-02T00:41:00Z'
-        );
-
-        INSERT INTO evaluation_checkpoints (evaluation_id, stage, revision, payload_json, created_at)
-        VALUES ('eval-1', 'scored', 1, '{"band":7}', '2026-01-02T00:40:30Z');
-
         INSERT INTO evaluation_events (
           evaluation_id, sequence, revision, event_type, stage, payload_json, created_at
         ) VALUES ('eval-1', 1, 1, 'progress', 'scored', '{"percent":80}', '2026-01-02T00:40:30Z');
 
-        INSERT INTO evaluation_lineage (
-          evaluation_id, attempt_id, retry_of, root_evaluation_id, created_at
-        ) VALUES ('eval-1', 'w1', NULL, 'eval-1', '2026-01-02T00:40:00Z');
-
-        INSERT INTO reading_suite_items (
-          suite_id, item_index, asset_id, attempt_id, status, title, category, submitted_at, score_json
-        ) VALUES (
-          'suite-1', 0, 'asset-reading', 'r1', 'completed', 'Reading One', 'P1',
-          '2026-01-01T00:10:00Z', '{"correct":1,"total":1}'
-        );
+        INSERT INTO reading_suite_items (suite_id, item_index, asset_id, attempt_id, status)
+        VALUES ('suite-1', 0, 'asset-reading', 'r1', 'submitted');
 
         INSERT INTO endless_sessions (
           id, status, pool_policy_json, pool_json, current_asset_id, current_attempt_id,
@@ -239,44 +161,7 @@ fn seed_complete_user_state(conn: &Connection) {
           'active', 'user', '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z'
         );
 
-        INSERT INTO memory_items (
-          id, user_id, namespace, scope, memory_type, canonical_key, normalized_label,
-          content, status, source_class, confidence, importance, source_trust,
-          sensitivity, improvement_state, first_observed_at, last_observed_at,
-          version, created_by, created_run_id, content_hash, created_at, updated_at
-        ) VALUES (
-          'mem-fixture-1', 'local', 'strategy', 'activity:reading', 'procedural',
-          'strategy.reading.local_evidence', 'local evidence',
-          'Check local evidence before committing.', 'active', 'observed', 0.8, 0.7, 1.0,
-          'normal', 'baseline', '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z',
-          1, 'system', 'agent-run-1', 'memory-hash-1',
-          '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z'
-        );
-
-        INSERT INTO memory_candidate_batches (
-          id, request_id, user_id, schema_version, source_class,
-          observation_projector_key, observation_projector_version, payload_hash,
-          proposal_count, status, run_id, created_at, updated_at
-        ) VALUES (
-          'mcbat-fixture-1', 'request-fixture-1', 'local', 1, 'inferred',
-          'learning-observations-v1', 2, 'batch-hash-1', 1, 'accepted',
-          'agent-run-1', '2026-01-05T02:00:00Z', '2026-01-05T02:00:00Z'
-        );
-
-        INSERT INTO memory_candidates (
-          id, batch_id, proposal_index, action, target_memory_id,
-          expected_target_version, namespace, canonical_key, normalized_label, scope,
-          proposed_statement, source_class, disposition, evidence_observation_ids_json,
-          evidence_snapshot_json, issues_json, proposal_json, payload_hash, version,
-          resolved_memory_id, created_at, updated_at
-        ) VALUES (
-          'mcand-fixture-1', 'mcbat-fixture-1', 0, 'ADD', NULL, NULL, 'strategy',
-          'strategy.reading.local_evidence', 'local evidence', 'activity:reading',
-          'Check local evidence before committing.', 'inferred', 'promoted', '["obs-fixture-1"]',
-          '[{"id":"obs-fixture-1","fingerprint":"obs-fingerprint-1"}]', '[]',
-          '{"action":"ADD"}', 'candidate-hash-1', 2, 'mem-fixture-1',
-          '2026-01-05T02:00:00Z', '2026-01-05T02:01:00Z'
-        );
+        INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,improvement_state,first_observed_at,last_observed_at,version,created_by,content_hash,created_at,updated_at) VALUES ('mem-fixture-1','local','strategy','activity:reading','strategy.reading.local_evidence','local evidence','Check local evidence before committing.','active','consolidated',0.8,'baseline','2026-01-05T02:00:00Z','2026-01-05T02:00:00Z',1,'system','memory-hash-1','2026-01-05T02:00:00Z','2026-01-05T02:00:00Z');
 
         INSERT INTO memory_evidence (
           memory_id, observation_id, source_fingerprint, projector_key, projector_version,
@@ -285,15 +170,6 @@ fn seed_complete_user_state(conn: &Connection) {
           'mem-fixture-1', 'obs-fixture-1', 'obs-fingerprint-1',
           'learning-observations-v1', 2, 'support', '["event-fixture-1"]',
           'evidence-hash-1', '2026-01-05T02:01:00Z'
-        );
-
-        INSERT INTO memory_mutations (
-          id, memory_id, candidate_id, operation, actor_type, actor_id, run_id,
-          before_json, after_json, reason, created_at
-        ) VALUES (
-          'mmut-fixture-1', 'mem-fixture-1', 'mcand-fixture-1', 'promote',
-          'agent', 'memory-resolver', 'agent-run-1', NULL,
-          '{"status":"active","version":1}', 'fixture promotion', '2026-01-05T02:01:00Z'
         );
 
         INSERT INTO background_jobs (
@@ -316,12 +192,6 @@ fn seed_complete_user_state(conn: &Connection) {
           '2026-01-05T00:00:30Z', '2026-01-05T00:00:30Z'
         );
 
-        INSERT INTO daily_journal_sources (
-          journal_id, source_kind, source_id, range_hash
-        ) VALUES
-          ('djnl-fixture-1', 'attempt', 'r1', 'range-hash-1'),
-          ('djnl-fixture-1', 'event', 'event-fixture-1', 'range-hash-2');
-
         INSERT INTO dream_runs (
           id, user_id, journal_id, status, input_hash, output_hash, started_at,
           finished_at, error_json, attempts, created_at, updated_at
@@ -333,6 +203,15 @@ fn seed_complete_user_state(conn: &Connection) {
         );
 
 
+        INSERT INTO memory_mutations (
+          id, memory_id, operation, actor_type, actor_id, run_id,
+          before_json, after_json, reason, created_at
+        ) VALUES (
+          'mmut-fixture-1', 'mem-fixture-1', 'promote',
+          'dream', 'weekly_dream', 'drmrun-fixture-1', NULL,
+          '{"status":"active","version":1}', 'fixture promotion', '2026-01-05T02:01:00Z'
+        );
+
         INSERT INTO memory_relations (
           id, source_memory_id, target_memory_id, relation_kind, created_at
         ) VALUES (
@@ -343,14 +222,10 @@ fn seed_complete_user_state(conn: &Connection) {
         INSERT INTO memory_feedback (
           id, memory_id, feedback_kind, user_id, payload_json, created_at
         ) VALUES (
-          'mfb-fixture-1', 'mem-fixture-1', 'acknowledged', 'local', '{"note":"seen"}',
+          'mfb-fixture-1', 'mem-fixture-1', 'accurate', 'local', '{"note":"seen"}',
           '2026-01-05T00:03:00Z'
         );
 
-        INSERT INTO memory_capacity_state (memory_kind, state_json, updated_at) VALUES
-          ('strategy', '{"policy":"medium","archiveAfterDays":60}', '2026-01-05T00:04:00Z'),
-          ('behavior', '{"policy":"fast","archiveAfterDays":21}', '2026-01-05T00:04:00Z')
-        ON CONFLICT(memory_kind) DO UPDATE SET state_json=excluded.state_json, updated_at=excluded.updated_at;
 
 
 
@@ -373,6 +248,17 @@ fn seed_complete_user_state(conn: &Connection) {
           item_id, ease_factor, interval_days, repetitions, due_at, last_reviewed_at, lapses
         ) VALUES ('vocab-1', 2.6, 3, 2, '2026-01-09T00:00:00Z', '2026-01-06T00:00:00Z', 1);
 
+        INSERT INTO vocabulary_review_state (
+          item_id, list_id, ease_factor, interval_days, repetitions, due_at, last_reviewed_at, lapses, legacy_box
+        ) VALUES ('vocab-1', 'reading-highlights', 2.3, 4, 1, '2026-01-10T00:00:00Z', '2026-01-06T00:00:00Z', 2, 3);
+
+        INSERT INTO vocabulary_list_metadata (list_id, item_id, metadata_json, updated_at)
+        VALUES ('reading-highlights', 'vocab-1', '{"source":"Passage 1"}', '2026-01-06T00:00:00Z');
+
+        INSERT INTO vocabulary_review_receipts (request_id, item_id, signature_json, review_json, created_at)
+        VALUES ('3c614767-f1f6-498b-8b47-8728f9024d28', 'vocab-1', '["vocab-1","reading-highlights",3,[]]',
+                '{"ease":2.3,"intervalDays":4,"repetitions":1,"lapses":2,"box":3}', '2026-01-06T00:00:00Z');
+
         INSERT INTO dictionary_entries (
           term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license, payload_json
         ) VALUES ('atlas', 'atlas', 'a book of maps', '/atlas/', 'noun', 'Open the atlas.', 'fixture', 'CC0', '{"rank":1}');
@@ -382,8 +268,6 @@ fn seed_complete_user_state(conn: &Connection) {
           ('ui', 'theme', '"dark"', '2026-01-07T00:00:00Z'),
           ('ai', 'secretName', '"ai.config.primary"', '2026-01-07T00:00:01Z'),
           ('ai', 'config:primary', '{"id":"primary","hasSecret":false}', '2026-01-07T00:00:02Z');
-
-        INSERT INTO migration_meta (key, value) VALUES ('legacy_import_complete', 'true');
 
         INSERT INTO agent_threads (
           id, user_id, thread_kind, title, summary, sequence, last_message_at,
@@ -427,50 +311,14 @@ fn rechecksum(package: &mut BackupPackage) {
 }
 
 #[test]
-fn schema35_backup_restores_reviewed_and_new_words_with_the_sm2_conversion() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("source-v35.db"));
-    seed_complete_user_state(&source);
-    source.execute_batch("INSERT INTO vocabulary_items(id,term,normalized_term,created_at,updated_at)
-        VALUES ('fresh','Fresh','fresh','created','updated');
-        INSERT INTO vocabulary_review_state(item_id,interval_days,due_at)
-        VALUES ('fresh',0,'2026-01-06T00:00:00Z');").unwrap();
-    let modern = create_backup_package(&source,"v35-fixture").unwrap();
-    let mut legacy = modern.clone();
-    legacy.manifest.database_schema_version = 35;
-    let state = legacy.database.iter_mut().find(|t| t.name == "vocabulary_review_state").unwrap();
-    state.columns = ["item_id","ease","interval_days","repetitions","due_at","last_reviewed_at","lapses"]
-        .map(String::from).to_vec();
-    state.rows = state.rows.iter().map(|row| vec![row[0].clone(),
-        if matches!(row[1], BackupSqlValue::Null) {BackupSqlValue::Real(2.5)} else {row[1].clone()},
-        row[2].clone(),row[3].clone(),row[7].clone(),row[8].clone(),row[6].clone()]).collect();
-    rechecksum(&mut legacy);
-    let target = open_v2(dir.path().join("restore-v35.db"));
-    assert!(import_backup(&target,&legacy,true).unwrap().ok);
-    let report = import_backup(&target,&legacy,false).unwrap();
-    assert!(report.ok,"{:?}",report.errors);
-    assert_eq!(create_backup_package(&target,"restored").unwrap().database,modern.database);
-    assert!(target.execute("DELETE FROM vocabulary_review_state WHERE item_id='fresh'",[]).is_err());
-
-    // A modern snapshot carrying old columns is malformed, rather than a legacy exception.
-    legacy.manifest.database_schema_version = 36;
-    rechecksum(&mut legacy);
-    assert!(import_backup(&target, &legacy, false).unwrap().ok);
-    legacy.manifest.database_schema_version = 37;
-    rechecksum(&mut legacy);
-    assert!(!import_backup(&target,&legacy,false).unwrap().ok);
-    assert_eq!(create_backup_package(&target,"unchanged").unwrap().database,modern.database);
-}
-
-#[test]
 fn full_backup_roundtrip_preserves_every_user_truth_table() {
     let dir = tempdir().unwrap();
     let source = open_v2(dir.path().join("source.db"));
     seed_complete_user_state(&source);
     source
         .execute(
-            "INSERT INTO reading_timer_states(scope, owner_id, state_json, updated_at)
-             VALUES ('attempt', 'r1', ?1, '2026-07-17T00:00:00Z')",
+            "INSERT INTO reading_timer_states(attempt_id, state_json, updated_at)
+             VALUES ('r1', ?1, '2026-07-17T00:00:00Z')",
             [json!({
                 "source": "single",
                 "anchorMs": 1_000,
@@ -486,17 +334,12 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
 
     let package = create_backup_package(&source, "roundtrip-test").unwrap();
     assert_eq!(package.manifest.schema_version, ielts_db::backup::BACKUP_SCHEMA_VERSION);
-    assert!(package.attempts.is_empty(), "format 18 carries attempts once");
+    assert!(package.attempts.is_empty(), "attempts are carried once, in the database payload");
     assert_eq!(
         package.manifest.table_count as usize,
         package.database.len()
     );
     assert_eq!(package.manifest.secret_ref_count, 1);
-    assert!(ielts_db::format17_attempt_summaries(&source)
-        .unwrap()
-        .iter()
-        .find(|attempt| attempt.id == "r1")
-        .is_some_and(|attempt| attempt.answers.len() == 1 && attempt.annotations.len() == 1));
     let serialized = serde_json::to_string(&package).unwrap();
     assert!(!serialized.contains("sk-plaintext-must-never-appear"));
 
@@ -528,7 +371,7 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
     assert_eq!(
         target
             .query_row(
-                "SELECT COUNT(*) FROM reading_timer_states WHERE scope='attempt' AND owner_id='r1'",
+                "SELECT COUNT(*) FROM reading_timer_states WHERE attempt_id='r1'",
                 [],
                 |row| row.get::<_, i64>(0),
             )
@@ -665,268 +508,133 @@ fn failed_full_restore_rolls_back_without_polluting_target() {
 }
 
 #[test]
-fn legacy_v1_package_is_read_explicitly_as_partial_compatibility_import() {
+fn backup_roundtrip_preserves_endless_attempt_owner() {
     let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("source.db"));
-    seed_complete_user_state(&source);
-    let current = create_backup_package(&source, "legacy-source").unwrap();
-    let mut legacy_attempt = ielts_db::format17_attempt_summaries(&source)
-        .unwrap()
-        .into_iter()
-        .find(|attempt| attempt.id == "w1")
-        .unwrap()
-        .clone();
-    legacy_attempt.asset_id = None;
-    legacy_attempt.annotations.clear();
-
-    let legacy_json = json!({
-        "manifest": {
-            "schemaVersion": 1,
-            "createdAt": "2025-01-01T00:00:00Z",
-            "appVersion": "legacy",
-            "includesSecrets": false,
-            "attemptCount": 1,
-            "settingsCount": 1,
-            "secretRefCount": 0,
-            "checksumSha256": ""
-        },
-        "attempts": [legacy_attempt],
-        "settings": [current.settings[0].clone()],
-        "secretRefs": []
-    });
-    let legacy: BackupPackage = serde_json::from_value(legacy_json).unwrap();
-    assert!(legacy.database.is_empty());
-
-    let target = open_v2(dir.path().join("target.db"));
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert!(report
-        .warnings
-        .iter()
-        .any(|warning| warning.contains("incomplete")));
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM attempts WHERE id='w1'", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap(),
-        1
-    );
-}
-
-#[test]
-fn legacy_v2_snapshot_without_writing_topics_remains_restorable() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "v2-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-
-    legacy.manifest.schema_version = 2;
-    legacy.manifest.database_schema_version = 5;
-    legacy.database.retain(|table| {
-        table.name != "writing_topics"
-            && table.name != "writing_prompts"
-            && table.name != "history_retention_policy"
-            && table.name != "reading_timer_states"
-            && table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("target.db"));
-    seed_complete_user_state(&target);
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(report.tables_imported, legacy.manifest.table_count);
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM writing_topics", [], |row| row
-                .get::<_, i64>(0))
-            .unwrap(),
-        0,
-        "a v2 backup has no topic projection and must not retain target-only rows"
-    );
-    assert_eq!(
-        target
-            .query_row(
-                "SELECT COUNT(*) FROM practice_assets WHERE id = 'asset-writing'",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-            .unwrap(),
-        1
-    );
-}
-
-#[test]
-fn legacy_v4_snapshot_projects_prompt_settings_inside_restore_transaction() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("prompt-v4-source.db"));
-    upsert_setting(
-        &source,
-        "prompts",
-        "legacy-task2",
-        &json!({
-            "id": "legacy-task2",
-            "taskType": "task2",
-            "version": "legacy-v4",
-            "body": "RESTORED PROMPT POLICY",
-            "isActive": true,
-        }),
+    let source = open_v2(dir.path().join("endless-source.db"));
+    let path = dir.path().join("endless-passage.json");
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&json!({
+            "examId": "endless-passage",
+            "category": "P1",
+            "frequency": "high",
+            "answerKey": { "q1": "TRUE" },
+            "interactionModel": {},
+            "questionGroups": []
+        }))
+        .unwrap(),
     )
     .unwrap();
-    let mut legacy = create_backup_package(&source, "v4-prompt-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 4;
-    legacy.database.retain(|table| {
-        table.name != "writing_prompts"
-            && table.name != "reading_timer_states"
-            && table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
+    ielts_db::import_asset_payload_file(&source, &path).unwrap();
+    let create = CreateEndlessCommand {
+        pool_policy: None,
+        seed: Some("backup-endless".into()),
+        idempotency_key: Some("create-endless".into()),
+    };
+    let session = create_endless_session(&source, &create).unwrap();
+    let asset_id = session.current_asset_id.clone().unwrap();
+    let draft = save_endless_passage_draft(
+        &source,
+        &serde_json::from_value::<SaveEndlessPassageDraftCommand>(json!({
+            "sessionId": session.id,
+            "assetId": asset_id,
+            "answers": { "q1": "TRUE" },
+            "idempotencyKey": "save-endless"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(draft.attempt.suite_id.as_deref(), Some(session.id.as_str()));
 
-    let target = open_v2(dir.path().join("prompt-v4-target.db"));
-    let report = import_backup(&target, &legacy, false).unwrap();
+    let package = create_backup_package(&source, "endless-roundtrip").unwrap();
+    let target = open_v2(dir.path().join("endless-target.db"));
+    let report = import_backup(&target, &package, false).unwrap();
     assert!(report.ok, "{:?}", report.errors);
     assert_eq!(
-        target
-            .query_row(
-                "SELECT body FROM writing_prompts WHERE id = 'legacy-task2' AND is_active = 1",
-                [],
-                |row| row.get::<_, String>(0),
+        create_endless_session(&target, &create).unwrap().id,
+        session.id
+    );
+    let restored = ielts_db::get_open_reading_draft_with_timer(
+        &target,
+        &asset_id,
+        None,
+        Some(&session.id),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(restored.attempt, draft.attempt);
+}
+
+#[test]
+fn backup_rejects_attempt_owner_from_the_wrong_mode() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("wrong-owner.db"));
+    seed_complete_user_state(&source);
+    for (mode, owner) in [
+        ("endless", "suite-1"),
+        ("suite", "endless-1"),
+        ("endless", "missing-session"),
+        ("single", "suite-1"),
+    ] {
+        source
+            .execute(
+                "UPDATE attempts SET mode = ?1, suite_id = ?2 WHERE id = 'r1'",
+                [mode, owner],
             )
-            .unwrap(),
-        "RESTORED PROMPT POLICY"
-    );
-}
-
-#[test]
-fn legacy_v5_snapshot_without_reading_timers_remains_restorable() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("timer-v5-source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "timer-v5-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 5;
-    legacy.manifest.database_schema_version = 9;
-    legacy.database.retain(|table| {
-        table.name != "reading_timer_states"
-            && table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("timer-v5-target.db"));
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM reading_timer_states", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap(),
-        0
-    );
-}
-
-#[test]
-fn legacy_v6_snapshot_without_agent_tables_remains_restorable() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("agent-v6-source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "agent-v6-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 6;
-    legacy.manifest.database_schema_version = 10;
-    legacy.database.retain(|table| {
-        table.name != "agent_runs"
-            && table.name != "agent_tool_calls"
-            && table.name != "learning_events"
-            && !is_newer_than_legacy(&table.name)
-    });
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("agent-v6-target.db"));
-    seed_complete_user_state(&target);
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    assert_eq!(
-        target
-            .query_row("SELECT COUNT(*) FROM agent_runs", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap(),
-        0,
-        "a v6 backup has no Agent audit rows and must not retain target-only rows"
-    );
-}
-
-#[test]
-fn legacy_v8_snapshot_remains_restorable_and_clears_target_memory() {
-    let dir = tempdir().unwrap();
-    let source = open_v2(dir.path().join("memory-v8-source.db"));
-    seed_complete_user_state(&source);
-    let mut legacy = create_backup_package(&source, "memory-v8-source").unwrap();
-    legacy.attempts = ielts_db::format17_attempt_summaries(&source).unwrap();
-    legacy.manifest.schema_version = 8;
-    legacy.manifest.database_schema_version = 13;
-    legacy.database.retain(|table| !is_newer_than_legacy(&table.name));
-    legacy.manifest.table_count = legacy.database.len() as u32;
-    legacy.manifest.row_count = legacy
-        .database
-        .iter()
-        .map(|table| table.rows.len() as u64)
-        .sum::<u64>()
-        + legacy.secret_refs.len() as u64;
-    rechecksum(&mut legacy);
-
-    let target = open_v2(dir.path().join("memory-v8-target.db"));
-    seed_complete_user_state(&target);
-    let report = import_backup(&target, &legacy, false).unwrap();
-    assert!(report.ok, "{:?}", report.errors);
-    for table in MEMORY_TABLES.iter().chain(M7_TABLES.iter()) {
-        let count = target
-            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
-                row.get::<_, i64>(0)
-            })
             .unwrap();
-        assert_eq!(count, 0, "legacy v8 restore must clear target-only {table}");
+        let error = create_backup_package(&source, "wrong-owner").err();
+        assert!(
+            matches!(error, Some(ref error) if error.to_string().contains("attempts.suite_id")),
+            "expected rejection of {mode}/{owner}, got {error:?}"
+        );
+    }
+}
+
+#[test]
+fn backup_validates_mode_idempotency_entity_by_scope() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("mode-receipts.db"));
+    seed_complete_user_state(&source);
+    for (scope, entity, attempt_id, wrong_entity) in [
+        ("suite.create", "suite-1", None, "endless-1"),
+        ("suite.submit", "suite-1", Some("r1"), "r1"),
+        ("endless.create", "endless-1", None, "suite-1"),
+        ("endless.submit", "endless-1", Some("r1"), "r1"),
+        ("memorize.create", "m1", Some("m1"), "suite-1"),
+    ] {
+        source
+            .execute(
+                "INSERT INTO mode_idempotency
+                 (scope, idempotency_key, entity_id, attempt_id, created_at)
+                 VALUES (?1, 'replay', ?2, ?3, '2026-01-01T00:00:00Z')",
+                (scope, entity, attempt_id),
+            )
+            .unwrap();
+        let mut package = create_backup_package(&source, "mode-receipts").unwrap();
+        let receipts = package
+            .database
+            .iter_mut()
+            .find(|table| table.name == "mode_idempotency")
+            .unwrap();
+        let scope_index = receipts.columns.iter().position(|column| column == "scope").unwrap();
+        let entity_index = receipts
+            .columns
+            .iter()
+            .position(|column| column == "entity_id")
+            .unwrap();
+        let row = receipts
+            .rows
+            .iter_mut()
+            .find(|row| matches!(&row[scope_index], BackupSqlValue::Text(value) if value == scope))
+            .unwrap();
+        row[entity_index] = BackupSqlValue::Text(wrong_entity.into());
+        rechecksum(&mut package);
+
+        let error = validate_backup(&package).unwrap_err();
+        assert!(
+            error.to_string().contains("mode_idempotency.entity_id"),
+            "{scope}: {error}"
+        );
     }
 }
 
@@ -980,6 +688,8 @@ fn cross_device_restore_keeps_ai_reference_unavailable_until_key_is_reentered() 
         id: "portable-openai".into(),
         config_name: "Portable OpenAI".into(),
         provider: "openai".into(),
+        protocol: Default::default(),
+        credential: Default::default(),
         base_url: "https://api.openai.com/v1".into(),
         default_model: "gpt-4o-mini".into(),
         is_default: false,
@@ -1019,4 +729,58 @@ fn cross_device_restore_keeps_ai_reference_unavailable_until_key_is_reentered() 
     assert_eq!(configs.len(), 1);
     assert!(!configs[0].has_secret);
     assert!(!configs[0].is_default);
+}
+
+#[test]
+fn old_format_package_is_rejected_without_touching_the_database() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let target = open_v2(dir.path().join("target.db"));
+    let before = create_backup_package(&target, "before").unwrap().database;
+    for format in [0, 1, 22, BACKUP_SCHEMA_VERSION - 1, BACKUP_SCHEMA_VERSION + 1] {
+        let mut package = create_backup_package(&source, "old-format").unwrap();
+        package.manifest.schema_version = format;
+        rechecksum(&mut package);
+        assert!(validate_backup(&package).is_err());
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(!report.ok, "format {format} must be rejected");
+        assert!(report.errors[0].contains(&format!("unsupported backup format {format}")));
+        assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
+    }
+}
+
+#[test]
+fn mismatched_database_schema_is_rejected_without_touching_the_database() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let target = open_v2(dir.path().join("target.db"));
+    let before = create_backup_package(&target, "before").unwrap().database;
+    for (version, expected_error) in [
+        (0, "unsupported backup database schema"),
+        (1, "columns do not match target schema"),
+        (latest_version() as u32 + 1, "unsupported backup database schema"),
+    ] {
+        let mut package = create_backup_package(&source, "schema").unwrap();
+        package.manifest.database_schema_version = version;
+        rechecksum(&mut package);
+        let report = import_backup(&target, &package, false).unwrap();
+        assert!(!report.ok, "database schema {version} must be rejected");
+        assert!(report.errors[0].contains(expected_error));
+        assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
+    }
+}
+
+#[test]
+fn every_canonical_table_is_exported_and_restored() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let package = create_backup_package(&source, "tables").unwrap();
+    let names: Vec<&str> = package.database.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ielts_db::backup::CANONICAL_TABLES);
+    let target = open_v2(dir.path().join("target.db"));
+    assert!(import_backup(&target, &package, false).unwrap().ok);
+    assert_eq!(create_backup_package(&target, "again").unwrap().database, package.database);
 }

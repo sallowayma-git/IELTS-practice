@@ -6,13 +6,14 @@
 use rusqlite::{params, Connection};
 use serde_json::Value;
 
-use ielts_domain::dto::{AiConfigDto, SecretRef, SettingEntry};
+use ielts_domain::dto::{AiConfigDto, CredentialSource, SecretRef, SettingEntry};
 
 use crate::sqlite::{DbError, DbResult};
 
 pub const NS_UI: &str = "ui";
 pub const NS_PRACTICE: &str = "practice";
 pub const NS_AI: &str = "ai";
+pub const NS_AI_SUB: &str = "ai_sub";
 pub const NS_SYSTEM: &str = "system";
 pub const NS_SECRET_REFS: &str = "secret_refs";
 const AI_CONFIG_PREFIX: &str = "config:";
@@ -63,6 +64,23 @@ pub fn list_settings(conn: &Connection, namespace: Option<&str>) -> DbResult<Vec
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod corrupt_json_tests {
+    use super::*;
+
+    #[test]
+    fn a_corrupt_stored_value_fails_the_list_instead_of_reading_as_null() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let insert = "INSERT INTO settings (namespace, key, value_json, updated_at) VALUES ('ui','bad','{oops','now')";
+        assert!(conn.execute(insert, []).is_err(), "the schema must refuse non-JSON values");
+        conn.pragma_update(None, "ignore_check_constraints", true).unwrap();
+        conn.execute(insert, []).unwrap();
+        assert!(list_settings(&conn, Some("ui")).is_err());
+        assert!(get_setting(&conn, "ui", "bad").is_err());
+    }
 }
 
 pub fn upsert_setting(
@@ -147,16 +165,36 @@ where
         let mut config: AiConfigDto = serde_json::from_value(entry.value)
             .map_err(|e| DbError::Validation(format!("AI config json: {e}")))?;
         config.is_default = default_id.as_deref() == Some(config.id.as_str());
-        config.has_secret =
-            ai_secret_ref_from_refs(&refs, &config.id).is_some_and(&mut secret_is_available);
+        config.has_secret = match &config.credential {
+            CredentialSource::ApiKey => {
+                ai_secret_ref_from_refs(&refs, &config.id).is_some_and(&mut secret_is_available)
+            }
+            CredentialSource::Subscription { plugin_id, account_id } => {
+                subscription_account_exists(conn, plugin_id, account_id)?
+            }
+        };
         configs.push(config);
     }
     configs.sort_by(|a, b| a.config_name.cmp(&b.config_name).then(a.id.cmp(&b.id)));
     Ok(configs)
 }
 
-/// Resolve the persisted secret reference for an AI configuration. Canonical
-/// names win over the pre-migration name when both records exist.
+pub fn get_ai_config(conn: &Connection, id: &str) -> DbResult<Option<AiConfigDto>> {
+    get_setting(conn, NS_AI, &format!("{AI_CONFIG_PREFIX}{id}"))?
+        .map(|entry| serde_json::from_value(entry.value)
+            .map_err(|_| DbError::Validation("invalid AI configuration".into())))
+        .transpose()
+}
+
+fn subscription_account_exists(conn: &Connection, plugin_id: &str, account_id: &str) -> DbResult<bool> {
+    let entry = get_setting(conn, NS_AI_SUB, &format!("account:{account_id}"))?;
+    Ok(entry.is_some_and(|entry| {
+        entry.value["id"].as_str() == Some(account_id)
+            && entry.value["plugin_id"].as_str() == Some(plugin_id)
+    }))
+}
+
+/// Resolve the persisted secret reference for an AI configuration.
 pub fn ai_secret_ref_for_config(conn: &Connection, id: &str) -> DbResult<Option<SecretRef>> {
     let refs = list_secret_refs(conn)?;
     Ok(ai_secret_ref_from_refs(&refs, id).cloned())
@@ -164,10 +202,7 @@ pub fn ai_secret_ref_for_config(conn: &Connection, id: &str) -> DbResult<Option<
 
 fn ai_secret_ref_from_refs<'a>(refs: &'a [SecretRef], id: &str) -> Option<&'a SecretRef> {
     let canonical = ai_secret_name(id);
-    let legacy = legacy_ai_secret_name(id);
-    refs.iter()
-        .find(|item| item.name == canonical)
-        .or_else(|| refs.iter().find(|item| item.name == legacy))
+    refs.iter().find(|item| item.name == canonical)
 }
 
 pub fn upsert_ai_config(conn: &Connection, config: &AiConfigDto) -> DbResult<()> {
@@ -244,9 +279,17 @@ pub fn set_default_ai_config(conn: &Connection, config: Option<&AiConfigDto>) ->
                     "AI config without an API key cannot be the default".into(),
                 ));
             }
-            let secret_name = ai_secret_ref_for_config(conn, &config.id)?
-                .map(|reference| reference.name)
-                .ok_or_else(|| DbError::Validation("AI config has no API key reference".into()))?;
+            let secret_name = match &config.credential {
+                CredentialSource::ApiKey => Some(ai_secret_ref_for_config(conn, &config.id)?
+                    .map(|reference| reference.name)
+                    .ok_or_else(|| DbError::Validation("AI config has no API key reference".into()))?),
+                CredentialSource::Subscription { plugin_id, account_id } => {
+                    if !subscription_account_exists(conn, plugin_id, account_id)? {
+                        return Err(DbError::Validation("AI config has no subscription account".into()));
+                    }
+                    None
+                }
+            };
             // This id goes through `write_ai_runtime_value`, NOT the public
             // `upsert_setting`, and that distinction is load-bearing.
             //
@@ -270,13 +313,18 @@ pub fn set_default_ai_config(conn: &Connection, config: Option<&AiConfigDto>) ->
             // a persisted, enabled config whose secret reference resolves — a
             // semantic proof that it is an id and not credential material.
             write_ai_runtime_value(conn, AI_DEFAULT_ID, &Value::String(config.id.clone()))?;
-            write_ai_runtime_value(conn, "provider", &Value::String("openai-compatible".into()))?;
+            let provider = if secret_name.is_some() { "openai-compatible" } else { "subscription" };
+            write_ai_runtime_value(conn, "provider", &Value::String(provider.into()))?;
             write_ai_runtime_value(conn, "baseUrl", &Value::String(config.base_url.clone()))?;
             write_ai_runtime_value(conn, "model", &Value::String(config.default_model.clone()))?;
             if get_setting(conn, NS_AI, "timeoutSeconds")?.is_none() {
                 write_ai_runtime_value(conn, "timeoutSeconds", &Value::from(45))?;
             }
-            write_ai_runtime_value(conn, "secretName", &Value::String(secret_name))?;
+            if let Some(secret_name) = secret_name {
+                write_ai_runtime_value(conn, "secretName", &Value::String(secret_name))?;
+            } else {
+                delete_setting(conn, NS_AI, "secretName")?;
+            }
         }
         None => {
             delete_setting(conn, NS_AI, AI_DEFAULT_ID)?;
@@ -292,11 +340,6 @@ pub fn set_default_ai_config(conn: &Connection, config: Option<&AiConfigDto>) ->
 
 pub fn ai_secret_name(id: &str) -> String {
     format!("ai.config.{id}.api_key")
-}
-
-/// Compatibility for configs created before secret names became explicit.
-pub fn legacy_ai_secret_name(id: &str) -> String {
-    format!("ai.config.{id}")
 }
 
 fn write_ai_runtime_value(conn: &Connection, key: &str, value: &Value) -> DbResult<()> {
@@ -372,7 +415,11 @@ pub fn delete_secret_ref(conn: &Connection, name: &str) -> DbResult<bool> {
 
 fn map_setting_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SettingEntry> {
     let value_json: String = row.get(2)?;
-    let value = serde_json::from_str(&value_json).unwrap_or(Value::Null);
+    // Corrupt JSON must fail the read: a caller that sees `null` would write a
+    // merged blob back over the other keys it could not see.
+    let value = serde_json::from_str(&value_json).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(2, rusqlite::types::Type::Text, Box::new(error))
+    })?;
     Ok(SettingEntry {
         namespace: row.get(0)?,
         key: row.get(1)?,
@@ -390,7 +437,10 @@ fn key_looks_like_secret(key: &str) -> bool {
         || k.contains("password")
 }
 
-fn looks_like_secret_payload(namespace: &str, key: &str, value: &Value) -> bool {
+pub(crate) fn looks_like_secret_payload(namespace: &str, key: &str, value: &Value) -> bool {
+    if namespace == NS_AI_SUB {
+        return key_looks_like_secret(key) || subscription_secret(value);
+    }
     if key_looks_like_secret(key) {
         return contains_secret_material(value);
     }
@@ -413,6 +463,21 @@ fn looks_like_secret_payload(namespace: &str, key: &str, value: &Value) -> bool 
         });
     }
     false
+}
+
+fn subscription_secret(value: &Value) -> bool {
+    match value {
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            key_looks_like_secret(key) || key.eq_ignore_ascii_case("authorization") || subscription_secret(value)
+        }),
+        Value::Array(items) => items.iter().any(subscription_secret),
+        Value::String(text) => {
+            let text = text.trim();
+            (text.starts_with("eyJ") && text.split('.').count() == 3 && !text.contains(char::is_whitespace))
+                || text.get(..7).is_some_and(|prefix| prefix.eq_ignore_ascii_case("bearer "))
+        }
+        _ => false,
+    }
 }
 
 fn looks_like_nested_secret_payload(value: &Value) -> bool {
@@ -462,6 +527,8 @@ mod ai_config_tests {
             id: id.into(),
             config_name: "OpenRouter".into(),
             provider: "openrouter".into(),
+            protocol: Default::default(),
+            credential: Default::default(),
             base_url: "https://openrouter.ai/api/v1".into(),
             default_model: "openai/gpt-4.1-mini".into(),
             is_default: false,

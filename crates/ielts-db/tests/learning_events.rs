@@ -1,11 +1,12 @@
 mod listening_fixture;
 
+use ielts_domain::SearchLearningEventsQuery;
 use serde_json::json;
 use tempfile::tempdir;
 
 use ielts_db::{
     append_learning_event, event_key, import_asset_payload_file, learning_events_rebuild,
-    learning_events_verify, list_learning_events, migrate, open_connection,
+    learning_events_verify, list_learning_events_filtered, migrate, open_connection,
     seed_builtin_listening_pack, submit_listening_attempt, submit_reading_attempt, DbOpenOptions,
     ListeningSubmitCommand, NewLearningEvent, ReadingQuestionProgress, ReadingSubmitCommand,
 };
@@ -36,12 +37,12 @@ fn append_is_deterministic_and_idempotent() {
 }
 
 #[test]
-fn rebuild_is_idempotent_and_hashes_payload() {
+fn rebuild_is_idempotent_and_payloads_parse() {
     let (_dir, conn) = open_db();
     let report = learning_events_rebuild(&conn, 100).unwrap();
     assert_eq!(report.inserted_events, 0);
     let verify = learning_events_verify(&conn).unwrap();
-    assert_eq!(verify.bad_hashes, 0);
+    assert_eq!(verify.bad_payloads, 0);
 }
 
 #[test]
@@ -54,65 +55,6 @@ fn event_append_rolls_back_with_failed_business_transaction() {
         .query_row("SELECT COUNT(*) FROM learning_events", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 0);
-}
-
-#[test]
-fn migration_is_forward_only_from_v11_fixture() {
-    let dir = tempdir().unwrap();
-    let path = dir.path().join("v11.db");
-    let mut conn = open_connection(&DbOpenOptions::create(path)).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, applied_at TEXT NOT NULL);",
-    )
-    .unwrap();
-    for version in 1..=11 {
-        let name = match version {
-            1 => "v2_core",
-            2 => "writing_eval_sessions",
-            3 => "eval_lineage_multi",
-            4 => "modes_timer",
-            5 => "annotations_vocab_coach",
-            6 => "writing_topics",
-            7 => "attempt_writing_task_type",
-            8 => "history_retention_policy",
-            9 => "writing_prompt_policy",
-            10 => "reading_timer_states",
-            11 => "agent_runs_tool_calls",
-            _ => unreachable!(),
-        };
-        let sql = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("migrations")
-                .join(format!("{version:04}_{name}.sql")),
-        )
-        .unwrap();
-        conn.execute_batch(&sql).unwrap();
-        conn.execute(
-            "INSERT INTO schema_migrations(version,name,applied_at) VALUES (?1,?2,?3)",
-            rusqlite::params![version, name, "2026-08-12T00:00:00Z"],
-        )
-        .unwrap();
-    }
-    let applied = migrate(&mut conn).unwrap();
-    assert_eq!(
-        applied,
-        vec![12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44]
-    );
-    let version: i64 = conn
-        .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
-            row.get(0)
-        })
-        .unwrap();
-    assert_eq!(version, ielts_db::migrate::latest_version(), "latest migration was not applied");
-    let exists: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'learning_events'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(exists, 1);
-    assert!(version >= 23, "migration 0023 was not applied, got {version}");
 }
 
 #[test]
@@ -141,7 +83,12 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     };
     let first = submit_reading_attempt(&conn, &command).unwrap();
     assert!(!first.idempotent_replay);
-    let events = list_learning_events(&conn, None, Some("attempt-ledger-1"), 20).unwrap();
+    let query = SearchLearningEventsQuery {
+        attempt_id: Some("attempt-ledger-1".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let events = list_learning_events_filtered(&conn, &query).unwrap();
     assert_eq!(events.len(), 3);
     assert_eq!(
         events
@@ -155,15 +102,15 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     let replay = submit_reading_attempt(&conn, &command).unwrap();
     assert!(replay.idempotent_replay);
     assert_eq!(
-        list_learning_events(&conn, None, Some("attempt-ledger-1"), 20)
+        list_learning_events_filtered(&conn, &query)
             .unwrap()
             .len(),
         3
     );
 
-    let hashes = events
+    let payloads = events
         .iter()
-        .map(|event| (event.idempotency_key.clone(), event.content_hash.clone()))
+        .map(|event| (event.idempotency_key.clone(), event.payload.clone()))
         .collect::<std::collections::BTreeMap<_, _>>();
     conn.execute(
         "DELETE FROM learning_events WHERE attempt_id = 'attempt-ledger-1'",
@@ -173,19 +120,19 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     let rebuild = learning_events_rebuild(&conn, 100).unwrap();
     assert_eq!(rebuild.inserted_events, 3);
     assert_eq!(
-        list_learning_events(&conn, None, Some("attempt-ledger-1"), 20)
+        list_learning_events_filtered(&conn, &query)
             .unwrap()
             .iter()
-            .map(|event| (event.idempotency_key.clone(), event.content_hash.clone()))
+            .map(|event| (event.idempotency_key.clone(), event.payload.clone()))
             .collect::<std::collections::BTreeMap<_, _>>(),
-        hashes
+        payloads
     );
 
     // An attempt is erased only through the explicit path, which removes its
     // ledger rows deliberately (migration 0028 made the foreign key RESTRICT).
     ielts_db::delete_attempt(&conn, "attempt-ledger-1").unwrap();
     assert!(
-        list_learning_events(&conn, None, Some("attempt-ledger-1"), 20)
+        list_learning_events_filtered(&conn, &query)
             .unwrap()
             .is_empty()
     );
@@ -259,25 +206,35 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     for id in ["a1", "a2", "a3"] {
         submit(id, false);
     }
-    let old_events = list_learning_events(&conn, None, Some("a3"), 20).unwrap();
+    let old_query = SearchLearningEventsQuery {
+        attempt_id: Some("a3".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let old_events = list_learning_events_filtered(&conn, &old_query).unwrap();
     assert!(old_events.iter().all(|event| event.payload["attemptOrdinal"] == 3));
     assert!(ielts_db::delete_attempt(&conn, "a1").unwrap());
     assert!(ielts_db::delete_attempt(&conn, "a2").unwrap());
     submit("a4", true);
-    let new_events = list_learning_events(&conn, None, Some("a4"), 20).unwrap();
+    let new_query = SearchLearningEventsQuery {
+        attempt_id: Some("a4".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let new_events = list_learning_events_filtered(&conn, &new_query).unwrap();
     assert!(new_events.iter().all(|event| event.payload["attemptOrdinal"] == 4));
     for _ in 0..2 {
         let ledger = learning_events_rebuild(&conn, 100).unwrap();
         assert_eq!(ledger.inserted_events, 0);
         assert_eq!(ledger.existing_events, 6);
         assert!(learning_events_verify(&conn).unwrap().consistent);
-        assert_eq!(list_learning_events(&conn, None, Some("a3"), 20).unwrap(), old_events);
-        assert_eq!(list_learning_events(&conn, None, Some("a4"), 20).unwrap(), new_events);
+        assert_eq!(list_learning_events_filtered(&conn, &old_query).unwrap(), old_events);
+        assert_eq!(list_learning_events_filtered(&conn, &new_query).unwrap(), new_events);
     }
     let first = ielts_db::learning_observations_rebuild(&conn).unwrap();
     let second = ielts_db::learning_observations_rebuild(&conn).unwrap();
-    assert_eq!(first.input_hash, second.input_hash);
-    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(first.input_count, second.input_count);
+    assert_eq!(first.output_count, second.output_count);
     let payload: String = conn.query_row(
         "SELECT payload_json FROM learner_observations
          WHERE observation_type = 'reading.repeat.corrected' AND scope_key = 'ledger-asset:q1'",
@@ -296,7 +253,7 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     conn.execute("DELETE FROM learning_events WHERE attempt_id='a3' AND event_type='attempt_completed'", []).unwrap();
     let repaired = learning_events_rebuild(&conn, 100).unwrap();
     assert_eq!(repaired.inserted_events, 1);
-    let repaired_events = list_learning_events(&conn, None, Some("a3"), 20).unwrap();
+    let repaired_events = list_learning_events_filtered(&conn, &old_query).unwrap();
     assert!(repaired_events.iter().all(|event| event.payload["attemptOrdinal"] == 3));
     assert!(learning_events_verify(&conn).unwrap().consistent);
     assert_eq!(learning_events_rebuild(&conn, 100).unwrap().inserted_events, 0);
@@ -308,8 +265,8 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     conn.execute("UPDATE attempt_answers SET change_count = 1 WHERE attempt_id = 'a3' AND question_id = 'q1'", []).unwrap();
     assert!(!learning_events_verify(&conn).unwrap().consistent);
     assert!(learning_events_rebuild(&conn, 100).is_err());
-    conn.execute("UPDATE learning_events SET content_hash = 'bad' WHERE attempt_id = 'a3'", []).unwrap();
-    assert!(learning_events_verify(&conn).unwrap().bad_hashes > 0);
+    conn.execute("UPDATE learning_events SET payload_json = json_set(payload_json,'$.forged',1) WHERE attempt_id = 'a3'", []).unwrap();
+    assert!(learning_events_verify(&conn).unwrap().mismatched > 0);
 }
 
 #[test]
@@ -363,17 +320,26 @@ fn listening_attempt_event_delete_is_reported_and_rebuilt() {
 }
 
 #[test]
-fn listening_rows_participate_in_the_hash_check() {
+fn listening_rows_participate_in_the_payload_check() {
     let (dir, conn) = open_db();
     submit_listening_ledger_attempt(dir.path(), &conn, "l-ledger-3");
     conn.execute(
-        "UPDATE learning_events SET content_hash = 'bad'
+        "UPDATE learning_events SET payload_json = json_set(payload_json, '$.isCorrect', json('null'), '$.forged', 1)
          WHERE attempt_id = 'l-ledger-3' AND event_type = 'listening_question_outcome'",
         [],
     )
     .unwrap();
     let verify = learning_events_verify(&conn).unwrap();
-    assert_eq!(verify.bad_hashes, 6);
+    assert_eq!(verify.mismatched, 6);
+    assert!(!verify.consistent);
+    conn.execute(
+        "UPDATE learning_events SET payload_json = '{bad'
+         WHERE attempt_id = 'l-ledger-3' AND event_type = 'listening_question_outcome'",
+        [],
+    )
+    .unwrap();
+    let verify = learning_events_verify(&conn).unwrap();
+    assert_eq!(verify.bad_payloads, 6);
     assert!(!verify.consistent);
 }
 
@@ -383,7 +349,12 @@ fn listening_rows_participate_in_the_hash_check() {
 fn listening_rebuild_leaves_reading_events_untouched() {
     let (dir, conn) = open_db();
     submit_reading_ledger_attempt(dir.path(), &conn, "r-ledger-1");
-    let reading_events = list_learning_events(&conn, None, Some("r-ledger-1"), 20).unwrap();
+    let query = SearchLearningEventsQuery {
+        attempt_id: Some("r-ledger-1".to_owned()),
+        limit: 20,
+        ..Default::default()
+    };
+    let reading_events = list_learning_events_filtered(&conn, &query).unwrap();
     assert_eq!(reading_events.len(), 3);
 
     submit_listening_ledger_attempt(dir.path(), &conn, "l-ledger-4");
@@ -397,7 +368,8 @@ fn listening_rebuild_leaves_reading_events_untouched() {
     assert_eq!(learning_events_rebuild(&conn, 100).unwrap().inserted_events, 1);
 
     assert_eq!(
-        list_learning_events(&conn, None, Some("r-ledger-1"), 20).unwrap(),
+        list_learning_events_filtered(&conn, &query)
+        .unwrap(),
         reading_events
     );
     assert!(learning_events_verify(&conn).unwrap().consistent);

@@ -101,8 +101,6 @@ pub fn insert_journal(
         "coachFeedbackCount": facts.coach_feedback_count,
         "coachReaskCount": facts.coach_reask_count,
         "timeSpentMs": facts.time_spent_ms,
-        "sourceHash": facts.source_hash,
-        "journalDate": facts.journal_date,
         "todayObservationIds": facts.today_observation_ids,
         "memoryEvents": facts.memory_events,
         "dailyReview": facts.daily_review,
@@ -203,34 +201,6 @@ pub fn load_latest_journal(
     Ok(row)
 }
 
-/// Record a source range for a journal (provenance).
-pub fn insert_journal_source(
-    conn: &Connection,
-    journal_id: &str,
-    source_kind: &str,
-    source_id: &str,
-    range_hash: &str,
-) -> DbResult<()> {
-    require_text(journal_id, "journalId")?;
-    require_text(source_kind, "sourceKind")?;
-    require_text(source_id, "sourceId")?;
-    require_text(range_hash, "rangeHash")?;
-    if !matches!(
-        source_kind,
-        "event" | "observation" | "attempt" | "coach_feedback" | "memory_mutation" | "learner_delta"
-    ) {
-        return Err(DbError::Validation(format!(
-            "invalid source_kind: {source_kind}"
-        )));
-    }
-    conn.execute(
-        "INSERT OR IGNORE INTO daily_journal_sources (journal_id, source_kind, source_id, range_hash)
-         VALUES (?1, ?2, ?3, ?4)",
-        params![journal_id, source_kind, source_id, range_hash],
-    )?;
-    Ok(())
-}
-
 /// Build the day's facts from up-to-date derived rows. Practice submits only
 /// append to the ledger; the observation/skill projections are repaired on
 /// read, so the journal refreshes them first (the same API learner reads use)
@@ -258,31 +228,9 @@ pub fn ensure_journal(conn: &Connection, user_id: &str, day: &str) -> DbResult<D
     }
 }
 
-/// Every stored version of a day's journal, newest first (superseded history
-/// included).
-pub fn list_journal_versions(
-    conn: &Connection,
-    user_id: &str,
-    day: &str,
-) -> DbResult<Vec<DailyJournal>> {
-    let user_id = normalize_user_id(user_id);
-    require_text(day, "journalDate")?;
-    let mut statement = conn.prepare(
-        "SELECT id, user_id, journal_date, version, status, facts_json, source_hash,
-                rendered_markdown, superseded_by, created_at, updated_at
-         FROM daily_journals
-         WHERE user_id = ?1 AND journal_date = ?2
-         ORDER BY version DESC",
-    )?;
-    let rows = statement
-        .query_map(params![user_id, day], map_journal)?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(rows)
-}
-
 fn map_journal(row: &rusqlite::Row<'_>) -> rusqlite::Result<DailyJournal> {
     let facts_json: String = row.get(5)?;
-    let facts: JournalFacts =
+    let mut facts: JournalFacts =
         serde_json::from_str(&facts_json).map_err(|error| {
             rusqlite::Error::FromSqlConversionFailure(
                 5,
@@ -290,6 +238,10 @@ fn map_journal(row: &rusqlite::Row<'_>) -> rusqlite::Result<DailyJournal> {
                 Box::new(error),
             )
         })?;
+    let journal_date: String = row.get(2)?;
+    let source_hash: String = row.get(6)?;
+    facts.journal_date.clone_from(&journal_date);
+    facts.source_hash.clone_from(&source_hash);
     let status_str: String = row.get(4)?;
     let status = DailyJournalStatus::parse(&status_str).ok_or_else(|| {
         rusqlite::Error::FromSqlConversionFailure(
@@ -304,11 +256,11 @@ fn map_journal(row: &rusqlite::Row<'_>) -> rusqlite::Result<DailyJournal> {
     Ok(DailyJournal {
         id: row.get(0)?,
         user_id: row.get(1)?,
-        journal_date: row.get(2)?,
+        journal_date,
         version: row.get::<_, i64>(3)? as u32,
         status,
         facts,
-        source_hash: row.get(6)?,
+        source_hash,
         rendered_markdown: row.get(7)?,
         superseded_by: row.get(8)?,
         created_at: row.get(9)?,
@@ -495,9 +447,8 @@ fn today_observation_ids(
     Ok(ids)
 }
 
-/// Per-memory mutation events for Dream proposals (M7-06). Private/restricted
-/// memories are excluded so their canonical keys never leave the projection;
-/// only the identity-bearing view (id, namespace, canonical_key, change_kind)
+/// Per-memory mutation events for Dream proposals (M7-06). Only the
+/// identity-bearing view (id, namespace, canonical_key, change_kind)
 /// is exposed, never memory content. `change_kind` uses the past-tense form the
 /// Python dream kind_map consumes.
 fn memory_events(
@@ -512,7 +463,7 @@ fn memory_events(
         "SELECT COUNT(*) FROM memory_mutations m
          JOIN memory_items mi ON mi.id = m.memory_id
          WHERE julianday(m.created_at) >= julianday(?1) AND julianday(m.created_at) < julianday(?2)
-           AND mi.sensitivity = 'normal' AND mi.user_id = ?3",
+           AND mi.user_id = ?3",
         params![day_start, day_end, user_id],
         |row| row.get(0),
     )?;
@@ -524,7 +475,6 @@ fn memory_events(
          FROM memory_mutations m
          JOIN memory_items mi ON mi.id = m.memory_id
          WHERE julianday(m.created_at) >= julianday(?1) AND julianday(m.created_at) < julianday(?2)
-           AND mi.sensitivity = 'normal'
            AND mi.user_id = ?4
          ORDER BY m.created_at ASC, m.id ASC
          LIMIT ?3",
@@ -582,17 +532,11 @@ fn memory_evidence_for_event(
              WHEN 'promote' THEN 'support'
              WHEN 'create' THEN 'support'
              ELSE '' END
-           AND (
-             (m.candidate_id IS NOT NULL AND EXISTS (
-               SELECT 1 FROM memory_candidates c, json_each(c.evidence_observation_ids_json) ids
-               WHERE c.id = m.candidate_id AND ids.value = e.observation_id
-             )) OR
-             (m.candidate_id IS NULL AND e.created_at = m.created_at
-              AND NOT EXISTS (
-                SELECT 1 FROM memory_mutations sibling
-                WHERE sibling.id != m.id AND sibling.memory_id = m.memory_id
-                  AND sibling.created_at = m.created_at
-              ))
+           AND e.created_at = m.created_at
+           AND NOT EXISTS (
+             SELECT 1 FROM memory_mutations sibling
+             WHERE sibling.id != m.id AND sibling.memory_id = m.memory_id
+               AND sibling.created_at = m.created_at
            )
          ORDER BY julianday(o.observed_at) DESC, o.id ASC LIMIT 32",
     )?;
@@ -624,7 +568,7 @@ fn memory_mutations(
         let (operation, count) = row?;
         let count = count as u64;
         match operation.as_str() {
-            "propose" | "create" => summary.new_candidates += count,
+            "create" => summary.new_candidates += count,
             "promote" => summary.promoted += count,
             "reinforce" => summary.reinforced += count,
             "refine" => summary.refined += count,

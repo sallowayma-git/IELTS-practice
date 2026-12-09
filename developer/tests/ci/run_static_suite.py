@@ -123,8 +123,10 @@ def check_tauri_contract() -> dict[str, Any]:
 
     cargo_toml = (ROOT / "src-tauri/Cargo.toml").read_text(encoding="utf-8")
     rust_shell = (ROOT / "src-tauri/src/lib.rs").read_text(encoding="utf-8")
-    content_seed = rust_shell + (ROOT / "src-tauri/src/commands/ota.rs").read_text(encoding="utf-8")
-    if "seed_content_at_startup" not in rust_shell:
+    # Startup DB writers live in app/startup.rs (skipped when the DB is damaged).
+    startup_writes = (ROOT / "src-tauri/src/app/startup.rs").read_text(encoding="utf-8")
+    content_seed = rust_shell + startup_writes + (ROOT / "src-tauri/src/commands/ota.rs").read_text(encoding="utf-8")
+    if "seed_content_at_startup" not in startup_writes or "startup::setup_writes" not in rust_shell:
         failures.append("native startup does not seed bundled/OTA content packs")
     for needle in ("seed_builtin_writing_catalog", "seed_builtin_reading_pack", "bc-task2-2024-12_2025-01.catalog.json"):
         if needle not in content_seed:
@@ -285,6 +287,9 @@ def main() -> int:
         run_command("Idictation vocabulary online lifecycle", ["node", "--test", "developer/tests/js/idictationTraining.test.mjs"]),
         run_command("Idictation article playback and lifecycle", ["node", "--test", "developer/tests/js/idictationArticleAudio.test.mjs", "developer/tests/js/idictationArticleLifecycle.test.mjs"]),
         run_command("Vocabulary session queue core", ["node", "developer/tests/js/vocabSessionCore.test.mjs"]),
+        run_command("Notebook preference contract", ["node", "--test", "developer/tests/js/notebookPreferences.test.mjs"]),
+        run_command("Vocabulary file import/export and list switching", ["node", "--test", "developer/tests/js/vocabFileIO.test.mjs", "developer/tests/js/vocabListSwitch.test.mjs", "developer/tests/js/reading_vocab_shelf.test.mjs"]),
+        run_command("Listening spelling and writing subscription recovery", ["node", "--test", "developer/tests/js/listeningSpelling.test.mjs", "developer/tests/js/writingSubscriptionRecovery.test.mjs"]),
         run_command("Rust vocabulary book membership and backup", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::books", "--locked", "--offline"]),
         run_command("Rust remote provider cache isolation", ["cargo", "test", "-p", "ielts-db", "--lib", "transient_assets", "--locked", "--offline"]),
         run_command("Vue production build", [NPM, "--prefix", "apps/writing-vue", "run", "build"]),
@@ -389,7 +394,7 @@ def main() -> int:
         ),
         run_command(
             "Rust M7–M12 phase repairs",
-            ["cargo", "test", "-p", "ielts-db", "--test", "journal", "--test", "journal_lifecycle", "--test", "agent_thread", "--test", "backup_release_history", "--test", "reading_asset_revision", "--locked", "--offline"],
+            ["cargo", "test", "-p", "ielts-db", "--test", "journal", "--test", "journal_lifecycle", "--test", "agent_thread", "--test", "reading_asset_revision", "--locked", "--offline"],
         ),
         run_command(
             "Rust canonical Coach evidence",

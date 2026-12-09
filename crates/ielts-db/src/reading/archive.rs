@@ -1,8 +1,6 @@
 //! Canonical Reading history archive snapshot/import.
 //!
-//! This is a product path, not a browser compatibility shim: SQLite owns the
-//! snapshot and import is validate-then-commit. Legacy browser archives are
-//! accepted only at the conversion boundary.
+//! SQLite owns the snapshot and import is validate-then-commit.
 
 use std::collections::HashSet;
 
@@ -15,7 +13,6 @@ use serde_json::Value;
 
 use crate::attempts::{ensure_asset_stub, upsert_attempt};
 use crate::history::load_attempt;
-use super::legacy_archive::reading_submission_to_attempt;
 use crate::sqlite::DbResult;
 
 /// The first archive schema that is a direct serialization of the canonical
@@ -148,6 +145,7 @@ pub fn import_reading_archive_value(
 
     let attempt_ids = attempts.iter().map(|attempt| attempt.id.clone()).collect();
     let tx = conn.unchecked_transaction()?;
+    tx.execute_batch("PRAGMA defer_foreign_keys = ON")?;
     for attempt in &attempts {
         if let Err(error) = import_attempt(&tx, attempt) {
             drop(tx);
@@ -200,17 +198,14 @@ fn validate_archive(
             )],
         ));
     };
-    let Some(records) = root
-        .get("submissions")
-        .or_else(|| root.get("records"))
-        .and_then(Value::as_array)
+    let Some(records) = root.get("submissions").and_then(Value::as_array)
     else {
         return Err(ReadingArchiveImportResult::rejected(
             1,
             vec![report_entry(
                 None,
                 "archive_missing_records",
-                "阅读归档缺少 submissions[] 或 records[]",
+                "阅读归档缺少 submissions[]",
             )],
         ));
     };
@@ -219,7 +214,7 @@ fn validate_archive(
     let canonical = schema_version
         .and_then(Value::as_str)
         .is_some_and(|version| version == READING_ARCHIVE_SCHEMA_VERSION || version == "practice-history-archive.v3");
-    if !canonical && !is_supported_legacy_schema(schema_version) {
+    if !canonical {
         return Err(ReadingArchiveImportResult::rejected(
             records.len(),
             vec![report_entry(
@@ -231,20 +226,14 @@ fn validate_archive(
     }
     let mut report = Vec::new();
 
-    if canonical {
-        validate_canonical_header(root, records.len(), &mut report);
-    }
+    validate_canonical_header(root, records.len(), &mut report);
 
     let mut attempts = Vec::with_capacity(records.len());
     let mut seen_ids = HashSet::new();
     let mut seen_annotation_ids = HashSet::new();
     for (index, raw) in records.iter().enumerate() {
-        let converted = if canonical {
-            serde_json::from_value::<AttemptRecord>(raw.clone())
-                .map_err(|error| format!("规范记录格式无效：{error}"))
-        } else {
-            reading_submission_to_attempt(raw).map_err(|error| error.to_string())
-        };
+        let converted = serde_json::from_value::<AttemptRecord>(raw.clone())
+            .map_err(|error| format!("规范记录格式无效：{error}"));
         let mut attempt = match converted {
             Ok(attempt) => attempt,
             Err(message) => {
@@ -286,15 +275,6 @@ fn validate_archive(
                 .len()
         };
         Err(ReadingArchiveImportResult::rejected(failed, report))
-    }
-}
-
-fn is_supported_legacy_schema(value: Option<&Value>) -> bool {
-    match value {
-        None => true,
-        Some(Value::Number(number)) => number.as_u64() == Some(1),
-        Some(Value::String(version)) => version == "practice-history-archive.v1",
-        _ => false,
     }
 }
 

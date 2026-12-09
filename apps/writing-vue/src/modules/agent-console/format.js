@@ -93,7 +93,7 @@ export function summarizeBackgroundJob(job) {
   return {
     id: job?.id,
     kind,
-    title: ({ daily_dream: '每日整理', daily_journal: '学习日记' })[kind] || kind || '后台任务',
+    title: ({ daily_journal: '学习日记' })[kind] || kind || '后台任务',
     status,
     statusLabel: labels[status] || `未知状态（${rawStatus || '未返回'}）`,
     attemptsLabel: `执行次数 ${attempts ?? '未返回'} / ${maxAttempts ?? '未返回'}`,
@@ -271,28 +271,9 @@ export function summarizeApproval(approval) {
   return { title, detail }
 }
 
-export function summarizeEvidence(bundle) {
-  const observationCount = asArray(bundle?.observationIds).length
-  const assetCount = asArray(bundle?.assetIds).length
-  const supportCount = asArray(bundle?.supportIds).length
-  const linkCount = asArray(bundle?.links).length
-  const lines = []
-  if (observationCount) lines.push(`关联 ${observationCount} 次练习观察`)
-  if (assetCount) lines.push(`关联 ${assetCount} 份学习材料`)
-  if (supportCount && !observationCount) lines.push(`有 ${supportCount} 条支持证据`)
-  if (linkCount && !observationCount && !assetCount) lines.push(`有 ${linkCount} 条关联`)
-  return {
-    empty: lines.length === 0,
-    lines,
-    hint: lines.length
-      ? '证据来自你做过的练习，不展示模型内部推理。'
-      : '这条记忆还没有挂上具体练习证据。'
-  }
-}
-
 export function formatFeedbackKind(kind) {
-  return ({ accurate: '准确', inaccurate: '不准确', partially_accurate: '部分准确',
-    outdated: '已过时', not_about_me: '不属于我', acknowledged: '已知悉' })[kind] || '已记录'
+  return ({ accurate: '准确', inaccurate: '不准确',
+    outdated: '已过时', not_about_me: '不属于我' })[kind] || '已记录'
 }
 
 export const MEMORY_EVIDENCE_LIMITS = Object.freeze({ observations: 20, events: 50 })

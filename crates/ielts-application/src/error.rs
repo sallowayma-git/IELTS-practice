@@ -6,6 +6,8 @@ pub struct ApplicationError {
     pub code: String,
     pub message: String,
     pub retryable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<serde_json::Value>,
 }
 
 impl ApplicationError {
@@ -14,7 +16,26 @@ impl ApplicationError {
             code: code.into(),
             message: message.into(),
             retryable,
+            context: None,
         }
+    }
+
+    pub fn from_model(code: &str, error: crate::ModelError) -> Self {
+        match error.recovery {
+            Some(recovery) => Self {
+                code: recovery.code,
+                message: recovery.message,
+                retryable: recovery.retryable,
+                context: recovery.context,
+            },
+            None => Self::new(code, error.message, error.retryable),
+        }
+    }
+
+    pub fn into_envelope(self) -> ielts_domain::ErrorEnvelope {
+        let mut envelope = ielts_domain::ErrorEnvelope::new(self.code, self.message, self.retryable);
+        envelope.context = self.context;
+        envelope
     }
 }
 

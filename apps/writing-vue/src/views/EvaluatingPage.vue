@@ -30,6 +30,9 @@
           <h2>{{ error ? '评分未完成' : '正在评分' }}</h2>
           <div v-if="error" class="evaluation-error" role="alert">
             <p>{{ error.message }}</p>
+            <router-link v-if="suggestsApiKey(error)" v-slot="{ href }" :to="apiKeySettingsRoute" custom>
+              <a class="btn btn-link btn-sm" :href="href" @click.exact.left.prevent="openApiKeySettings">改用 API Key 配置 →</a>
+            </router-link>
             <p class="status-meta">作文已保存在本机；可直接重试，或取消后返回写作页继续修改。</p>
           </div>
           <p v-else class="subtitle">依据 IELTS 写作评分标准逐项分析。</p>
@@ -70,10 +73,11 @@
 
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, useRouter, useRoute } from 'vue-router'
 import { evaluate, getErrorMessage, resolveApiErrorMessage } from '@/api/client.js'
 import { getDraft } from '@/api/writing-repository.js'
 import { normalizeMap } from '@/utils/evaluation-result.js'
+import { apiKeySettingsRoute, suggestsApiKey } from '@/utils/api-key-recovery.js'
 
 const props = defineProps({
   sessionId: {
@@ -84,6 +88,8 @@ const props = defineProps({
 
 const router = useRouter()
 const route = useRoute()
+let isMounted = false
+let apiKeyNavigationPending = false
 
 const progress = ref(0)
 const statusMessage = ref('正在准备评测...')
@@ -111,6 +117,7 @@ const fullResult = ref({
 })
 
 onMounted(() => {
+  isMounted = true
   eventListenerId = evaluate.onEvent(handleEvent)
   if (route.query.startError) {
     error.value = { code: String(route.query.startError), message: getErrorMessage(String(route.query.startError)) }
@@ -122,6 +129,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  isMounted = false
   evaluate.removeEventListener(eventListenerId)
   eventListenerId = null
 })
@@ -199,7 +207,7 @@ const displayWordCount = computed(() => {
 
 function handleEvent(event) {
   if (!event || typeof event !== 'object') return
-  if (event.sessionId !== props.sessionId) return
+  if (!isCurrentSession(event.sessionId)) return
   if (
     currentEvaluationId.value
     && event.evaluationId
@@ -248,7 +256,8 @@ function handleEvent(event) {
       appendLog('error', event.data?.message || getErrorMessage(event.data?.code), event)
       error.value = {
         code: event.data.code,
-        message: event.data.message || getErrorMessage(event.data.code)
+        message: event.data.message || getErrorMessage(event.data.code),
+        context: event.data.context
       }
       currentStage.value = 'failed'
       stageMessage.value = error.value.message
@@ -266,9 +275,16 @@ function handleEvent(event) {
   }
 }
 
+function isCurrentSession(sessionId) {
+  return isMounted && route.name === 'Evaluating' && !!sessionId
+    && sessionId === props.sessionId && sessionId === route.params.sessionId
+}
+
 async function hydrateSessionState() {
+  const sessionId = props.sessionId
   try {
-    const { draft } = await getDraft(props.sessionId)
+    const { draft } = await getDraft(sessionId)
+    if (!isCurrentSession(sessionId)) return
     if (draft) {
       tempDraft.value = {
         task_type: draft.taskType || draft.task_type || '',
@@ -279,7 +295,8 @@ async function hydrateSessionState() {
         word_count: draft.wordCount ?? draft.word_count ?? 0
       }
     }
-    const state = await evaluate.getSessionState(props.sessionId)
+    const state = await evaluate.getSessionState(sessionId)
+    if (!isCurrentSession(sessionId)) return
     currentEvaluationId.value = state.evaluationId
     if (tempDraft.value && !tempDraft.value.task_type) {
       tempDraft.value.task_type = state.evaluation?.taskType || ''
@@ -372,7 +389,7 @@ async function handleRetry() {
     console.error('重试失败:', retryError)
     const code = String(retryError?.code || 'unknown_error')
     const message = resolveApiErrorMessage(retryError, code)
-    error.value = { code, message }
+    error.value = { code, message, context: retryError?.context }
     appendLog('error', `重试失败：${message}`)
   } finally {
     isRetrying.value = false
@@ -383,8 +400,24 @@ async function handleBack() {
   if (!isComplete.value) await handleCancel()
 }
 
+async function openApiKeySettings() {
+  if (apiKeyNavigationPending) return
+  apiKeyNavigationPending = true
+
+  try {
+    const failure = await router.push(apiKeySettingsRoute)
+    if (!isNavigationFailure(failure, NavigationFailureType.aborted)) return
+  } catch (err) {
+    console.error('跳转 API Key 配置失败:', err)
+  } finally {
+    apiKeyNavigationPending = false
+  }
+
+  if (isComplete.value) void navigateToResult()
+}
+
 async function navigateToResult() {
-  if (hasNavigatedToResult.value) return
+  if (apiKeyNavigationPending || hasNavigatedToResult.value || !isCurrentSession(props.sessionId)) return
   hasNavigatedToResult.value = true
 
   try {

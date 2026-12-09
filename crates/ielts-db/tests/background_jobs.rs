@@ -344,10 +344,10 @@ fn startup_catch_up_discovers_canonical_activity_dates_and_dedupes() {
         "INSERT INTO learning_events
            (id, user_id, event_type, source_kind, source_id, idempotency_key, activity,
             asset_id, attempt_id, question_id, skill_key, occurred_at, payload_json,
-            content_hash, schema_version, consolidation_state, sensitivity, created_at, updated_at)
+            schema_version, consolidation_state, sensitivity, created_at, updated_at)
          VALUES ('lev-catchup', 'u2', 'reading.question.outcome', 'reading_question',
                  'source-catchup', 'idem-catchup', 'reading', NULL, NULL, NULL, NULL,
-                 '2026-08-16T11:00:00Z', '{}', 'hash-catchup', 1, 'pending', 'normal',
+                 '2026-08-16T11:00:00Z', '{}', 1, 'pending', 'normal',
                  '2026-08-16T11:00:00Z', '2026-08-16T11:00:00Z')",
         [],
     )
@@ -410,19 +410,6 @@ fn startup_catch_up_skips_dates_with_an_up_to_date_journal() {
     assert!(list_recent_jobs(&conn, 20).unwrap().is_empty());
 }
 
-/// A `daily_dream` row can only come from an older database: nothing enqueues one
-/// any more (the migration 0018 CHECK still allows the kind).
-fn legacy_daily_dream_job(conn: &Connection, day: &str) -> String {
-    let id = format!("job-legacy-{day}");
-    conn.execute(
-        "INSERT INTO background_jobs (id, job_kind, user_id, status, priority, scheduled_at, attempts,
-           max_attempts, dedupe_key, created_at, updated_at)
-         VALUES (?1, 'daily_dream', 'local', 'queued', 4, ?2, 0, 3, ?3, ?2, ?2)",
-        rusqlite::params![id, NOW, format!("daily_dream:local:{day}")],
-    ).unwrap();
-    id
-}
-
 fn journal_binding(conn: &Connection, id: &str, day: &str) -> serde_json::Value {
     let facts = ielts_db::build_daily_facts(conn, "local", day).unwrap();
     let journal = ielts_db::insert_journal(conn, "local", &facts, None).unwrap();
@@ -459,21 +446,6 @@ fn automatic_claim_only_closed_local_windows_and_preserves_retry_identity() {
 }
 
 #[test]
-fn a_legacy_daily_dream_job_is_claimed_and_completed_like_a_journal_job() {
-    let (_dir, conn) = open_db();
-    let id = legacy_daily_dream_job(&conn, "2026-08-15");
-    let claimed = ielts_db::claim_closed_daily_job(&conn, "2026-08-17T00:00:00Z", WORKER_A).unwrap().unwrap();
-    assert_eq!(claimed.id, id);
-    assert_eq!(claimed.job_kind, "daily_dream");
-    journal_binding(&conn, &id, "2026-08-15");
-    // No dream run is needed or created: the journal version is the whole result.
-    assert!(ielts_db::finish_bound_daily_job(&conn, &id, WORKER_A, "2026-08-17T00:00:05Z").unwrap());
-    assert_eq!(load_job(&conn, &id).unwrap().unwrap().status, "completed");
-    assert_eq!(conn.query_row("SELECT COUNT(*) FROM dream_runs", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
-    assert_eq!(conn.query_row("SELECT COUNT(*) FROM agent_runs", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
-}
-
-#[test]
 fn open_day_is_not_scheduled_and_closed_day_checkpoint_is_authoritative() {
     let (_dir,conn) = open_db();
     seed_recovery_activity(&conn);
@@ -487,14 +459,10 @@ fn open_day_is_not_scheduled_and_closed_day_checkpoint_is_authoritative() {
 
 #[test]
 fn exhausted_attempt_recovers_completed_business_receipt_without_reexecution() {
-    for legacy in [false, true] {
+    {
         let (_dir,conn) = open_db();
         let day = "2026-08-15";
-        let id = if legacy {
-            legacy_daily_dream_job(&conn, day)
-        } else {
-            enqueue_job(&conn,"daily_journal","local",NOW,4,Some(&format!("daily_journal:local:{day}")),None).unwrap()
-        };
+        let id = enqueue_job(&conn,"daily_journal","local",NOW,4,Some(&format!("daily_journal:local:{day}")),None).unwrap();
         ielts_db::claim_closed_daily_job(&conn,"2026-08-17T00:00:00Z",WORKER_A).unwrap().unwrap();
         journal_binding(&conn, &id, day);
         conn.execute("UPDATE background_jobs SET attempts=max_attempts WHERE id=?1",[&id]).unwrap();

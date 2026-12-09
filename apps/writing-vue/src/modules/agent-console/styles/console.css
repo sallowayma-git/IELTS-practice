@@ -170,10 +170,6 @@
   font-size: var(--anth-text-xs);
 }
 
-.agent-heartbeat-card.is-dreaming strong {
-  color: var(--anth-accent-strong);
-}
-
 .agent-journal-card,
 .agent-plan-zone,
 .agent-evolution-zone {
@@ -423,7 +419,6 @@
 }
 
 .agent-delta-item__dot.is-consolidated { background: var(--anth-success); }
-.agent-delta-item__dot.is-predicted { background: var(--anth-warning); }
 .agent-delta-item__dot.is-user_explicit { background: var(--anth-accent); }
 
 .agent-delta-item__copy {
@@ -484,11 +479,6 @@
 .agent-memory-card__source.is-consolidated {
   background: var(--anth-success-soft);
   color: var(--anth-success);
-}
-
-.agent-memory-card__source.is-predicted {
-  background: var(--anth-warning-soft);
-  color: var(--anth-warning);
 }
 
 .agent-memory-card__band {

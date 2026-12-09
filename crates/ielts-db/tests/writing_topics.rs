@@ -1,6 +1,6 @@
 use ielts_db::{
-    ensure_asset_stub, list_writing_topics, migrate, open_connection, seed_builtin_writing_catalog,
-    upsert_setting, upsert_writing_topic, DbOpenOptions,
+    list_writing_topics, migrate, open_connection, seed_builtin_writing_catalog,
+    upsert_writing_topic, DbOpenOptions,
 };
 use ielts_domain::domain::{Activity, WritingTaskType};
 use ielts_domain::dto::{ListWritingTopicsQuery, UpsertWritingTopicCommand};
@@ -51,68 +51,6 @@ fn command(id: &str) -> UpsertWritingTopicCommand {
 }
 
 #[test]
-fn legacy_catalog_reimports_only_when_the_source_changes() {
-    let db = open_db();
-    let conn = &db.conn;
-    upsert_setting(
-        &conn,
-        "topics",
-        "bc-task2",
-        &json!({
-            "topics": [{
-                "source_id": "bc-task2-education-1",
-                "type": "task2",
-                "category": "Education",
-                "difficulty": 3,
-                "prompt": "Schools should teach practical skills. Discuss."
-            }]
-        }),
-    )
-    .unwrap();
-
-    let first = list_all(&conn);
-    assert_eq!(first.total, 1);
-    assert_eq!(first.items[0].id, "bc-task2-education-1");
-    assert_eq!(
-        list_all(&conn).total,
-        1,
-        "unchanged settings must not duplicate topics"
-    );
-
-    upsert_setting(
-        &conn,
-        "topics",
-        "bc-task2",
-        &json!({
-            "topics": [
-                {
-                    "source_id": "bc-task2-education-1",
-                    "type": "task2",
-                    "category": "Education",
-                    "difficulty": 3,
-                    "prompt": "Schools should teach practical skills. Discuss."
-                },
-                {
-                    "source_id": "bc-task2-environment-1",
-                    "type": "task2",
-                    "category": "Environment",
-                    "difficulty": 4,
-                    "prompt": "Governments should prioritise the environment. Discuss."
-                }
-            ]
-        }),
-    )
-    .unwrap();
-
-    let changed = list_all(&conn);
-    assert_eq!(changed.total, 2);
-    assert!(changed
-        .items
-        .iter()
-        .any(|topic| topic.id == "bc-task2-environment-1"));
-}
-
-#[test]
 fn topic_upsert_never_overwrites_an_unrelated_writing_asset() {
     let db = open_db();
     let conn = &db.conn;
@@ -133,24 +71,6 @@ fn topic_upsert_never_overwrites_an_unrelated_writing_asset() {
     assert!(error
         .to_string()
         .contains("collides with an existing writing asset"));
-}
-
-#[test]
-fn legacy_essay_stub_can_be_promoted_to_a_topic_without_losing_history_identity() {
-    let db = open_db();
-    let conn = &db.conn;
-    ensure_asset_stub(
-        &conn,
-        "topic-9",
-        Activity::Writing,
-        "Legacy topic",
-        Some("topic-9"),
-    )
-    .unwrap();
-
-    let topic = upsert_writing_topic(&conn, &command("topic-9")).unwrap();
-    assert_eq!(topic.id, "topic-9");
-    assert_eq!(list_all(&conn).total, 1);
 }
 
 #[test]
@@ -250,6 +170,61 @@ fn shipped_official_catalog_seeds_a_fresh_database() {
     let topics = list_all(&db.conn);
     assert_eq!(topics.total as usize, report.declared);
     assert!(topics.items.iter().all(|topic| topic.is_official));
+}
+
+#[test]
+fn user_topics_are_gated_and_official_topics_are_not() {
+    let db = open_db();
+    let conn = &db.conn;
+    conn.execute_batch("PRAGMA foreign_keys = ON").unwrap();
+    upsert_writing_topic(conn, &command("user-topic")).unwrap();
+    let mut official = command("official-topic");
+    official.is_official = Some(true);
+    // The user path can never mint an official topic: the flag is ignored.
+    upsert_writing_topic(conn, &official).unwrap();
+    let flag = |id: &str| -> i64 {
+        conn.query_row("SELECT is_official FROM writing_topics WHERE asset_id = ?1", [id], |r| r.get(0))
+            .unwrap()
+    };
+    assert_eq!(flag("official-topic"), 0);
+    let mut flip = command("user-topic");
+    flip.is_official = Some(true);
+    upsert_writing_topic(conn, &flip).unwrap();
+    assert_eq!(flag("user-topic"), 0, "a user topic cannot be flipped official");
+    // Official rows come from the catalog seed; simulate one directly.
+    conn.execute("UPDATE writing_topics SET is_official = 1 WHERE asset_id = 'official-topic'", [])
+        .unwrap();
+
+    // Direct delete of a user topic is refused.
+    let err = conn
+        .execute("DELETE FROM writing_topics WHERE asset_id = 'user-topic'", [])
+        .unwrap_err();
+    assert!(err.to_string().contains("delete_gate"), "{err}");
+
+    // So is a practice_assets delete that would cascade it (FK cascades fire
+    // the child's trigger), and nothing is partially removed.
+    let err = conn
+        .execute("DELETE FROM practice_assets WHERE id = 'user-topic'", [])
+        .unwrap_err();
+    assert!(err.to_string().contains("delete_gate"), "{err}");
+    let count = |id: &str| -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM writing_topics WHERE asset_id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(count("user-topic"), 1);
+
+    // Official rows (reseed/prune) stay deletable without the gate.
+    conn.execute("DELETE FROM practice_assets WHERE id = 'official-topic'", [])
+        .unwrap();
+    assert_eq!(count("official-topic"), 0);
+
+    // The real user delete path goes through the gate.
+    assert!(ielts_db::delete_writing_topic(conn, "user-topic").unwrap());
+    assert_eq!(count("user-topic"), 0);
 }
 
 include!("../../../developer/tests/rust/writing_task1_chart_topics.rs");

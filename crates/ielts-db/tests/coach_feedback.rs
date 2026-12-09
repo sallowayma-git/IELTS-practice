@@ -88,7 +88,6 @@ fn feedback_enum_check_rejects_unknown_kind() {
 }
 
 #[test]
-#[cfg(feature = "learning-event-ledger-v1")]
 fn feedback_event_trigger_failure_rolls_back_and_retry_is_exactly_once() {
     let (_dir, conn) = open_db();
     let command = feedback_command("cmsg-parent", CoachFeedbackKind::ThumbsUp);

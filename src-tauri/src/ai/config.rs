@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use ielts_db::{get_setting, list_secret_refs, DbError, DbResult, NS_AI};
-use ielts_domain::dto::{AiConfigDto, SecretRef};
+use ielts_domain::dto::{AiConfigDto, CredentialSource, SecretRef, WireProtocol};
 
 use crate::app::state::{AppDb, AppVault};
 
@@ -19,70 +19,58 @@ fn provider_defaults(provider: &str) -> (&'static str, &'static str) {
         "openrouter" => ("https://openrouter.ai/api/v1", "openai-compatible"),
         "deepseek" => ("https://api.deepseek.com/v1", "openai-compatible"),
         "openai" => (DEFAULT_BASE_URL, "openai-compatible"),
+        "anthropic" => ("https://api.anthropic.com", "anthropic"),
+        "custom" => ("", "openai-compatible"),
         _ => (DEFAULT_BASE_URL, "openai-compatible"),
     }
 }
 
-/// Repair a user-entered provider base URL into the form the request builder
-/// expects: a scheme-qualified origin plus the API path prefix, with no
-/// trailing slash and no `/chat/completions` suffix.
-///
-/// The request builder appends `/chat/completions` verbatim
-/// (`super::runtime`), so every deviation below used to produce a 404 that the
-/// UI reported only as "连接失败", with no hint that the URL was the problem:
-///
-/// - `https://api.deepseek.com` (the provider's marketing URL, and the natural
-///   thing to type) had no `/v1`, giving `…/chat/completions`.
-/// - `https://api.openai.com/v1/chat/completions`, pasted straight out of
-///   provider docs, gave `…/chat/completions/chat/completions`.
-/// - `api.openai.com/v1` with no scheme failed inside reqwest as an opaque
-///   builder error.
-///
-/// Appending `/v1` to a bare host is a deliberate trade: all three supported
-/// providers serve under `/v1`, and a bare host is far more likely a user who
-/// omitted it than a gateway serving completions at the root. A gateway that
-/// does serve at the root must be entered with an explicit path.
-fn normalize_base_url(raw: &str, default_url: &str) -> String {
+/// Accept either a base URL or a pasted endpoint. Anthropic's adapter owns
+/// the entire `/v1/messages` suffix, including the version.
+fn normalize_base_url(raw: &str, default_url: &str, protocol: WireProtocol) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return default_url.to_string();
     }
 
     // Add a scheme before any parsing, or the host reads as a path segment.
-    let mut url = if trimmed.contains("://") {
+    let url = if trimmed.contains("://") {
         trimmed.to_string()
     } else {
         format!("https://{trimmed}")
     };
 
-    while url.ends_with('/') {
-        url.pop();
-    }
-
-    // Users paste the full endpoint from provider docs. Strip it rather than
-    // doubling it.
-    if let Some(stripped) = url.strip_suffix("/chat/completions") {
-        url = stripped.to_string();
-        while url.ends_with('/') {
-            url.pop();
-        }
-    }
+    let suffix = match protocol {
+        WireProtocol::OpenAiChat => "/chat/completions",
+        WireProtocol::OpenAiResponses => "/responses",
+        WireProtocol::AnthropicMessages => "/v1/messages",
+    };
+    let trimmed_url = url.trim_end_matches('/');
+    let mut url = trimmed_url
+        .strip_suffix(suffix)
+        .unwrap_or(trimmed_url)
+        .trim_end_matches('/')
+        .to_owned();
 
     // A bare origin (scheme + host, no path) is missing the API prefix.
     let has_path = url
         .split_once("://")
         .map(|(_, rest)| rest.contains('/'))
         .unwrap_or(false);
-    if !has_path {
+    if !has_path && protocol != WireProtocol::AnthropicMessages {
         url.push_str("/v1");
     }
 
     url
 }
 
-pub(crate) fn normalize_provider(provider: &str, base_url: Option<&str>) -> (String, String) {
+pub(crate) fn normalize_provider(
+    provider: &str,
+    base_url: Option<&str>,
+    protocol: WireProtocol,
+) -> (String, String) {
     let (default_url, normalized) = provider_defaults(provider);
-    let url = normalize_base_url(base_url.unwrap_or(""), default_url);
+    let url = normalize_base_url(base_url.unwrap_or(default_url), default_url, protocol);
     (normalized.to_string(), url)
 }
 
@@ -176,16 +164,26 @@ fn provider_config_for_config(
     if !config.has_secret {
         return Err(DbError::Validation(API_KEY_REQUIRED_ON_THIS_DEVICE.into()));
     }
-    let (provider, base_url) = normalize_provider(&config.provider, Some(&config.base_url));
-    let secret_name = ielts_db::ai_secret_ref_for_config(conn, &config.id)?
-        .map(|reference| reference.name)
-        .ok_or_else(|| DbError::Validation(API_KEY_REQUIRED_ON_THIS_DEVICE.into()))?;
+    let (provider, base_url, secret_name) = match &config.credential {
+        CredentialSource::ApiKey => {
+            let (provider, url) = normalize_provider(&config.provider, Some(&config.base_url), config.protocol);
+            let secret = ielts_db::ai_secret_ref_for_config(conn, &config.id)?
+                .map(|reference| reference.name)
+                .ok_or_else(|| DbError::Validation(API_KEY_REQUIRED_ON_THIS_DEVICE.into()))?;
+            (provider, url, secret)
+        }
+        CredentialSource::Subscription { .. } => (
+            config.provider.clone(), config.base_url.clone(), String::new(),
+        ),
+    };
     let timeout_seconds = get_setting(conn, NS_AI, "timeoutSeconds")?
         .and_then(|entry| entry.value.as_u64())
         .unwrap_or(DEFAULT_TIMEOUT_SECONDS)
         .clamp(5, 300);
     Ok(AiProviderConfig {
         provider,
+        protocol: config.protocol,
+        credential: config.credential.clone(),
         base_url,
         model: config.default_model.clone(),
         secret_name,
@@ -264,15 +262,19 @@ pub(crate) fn load_runtime_from_provider_config(
     vault: &AppVault,
     config: AiProviderConfig,
 ) -> DbResult<AiRuntime> {
-    if config.provider != "openai-compatible" {
-        return Err(DbError::Validation(format!(
-            "provider does not support network AI requests: {}",
-            config.provider
-        )));
-    }
-    let secret_ref = db.with_conn(|conn| resolve_secret_ref(conn, &config.secret_name))?;
-    let api_key = resolve_api_key(vault, &secret_ref)?;
-    Ok(AiRuntime::new(config, api_key)?.with_ledger(usage_ledger(db.shared_connection())))
+    let runtime = match config.credential.clone() {
+        CredentialSource::ApiKey => {
+            let secret_ref = db.with_conn(|conn| resolve_secret_ref(conn, &config.secret_name))?;
+            AiRuntime::new(config, resolve_api_key(vault, &secret_ref)?)?
+        }
+        CredentialSource::Subscription { plugin_id, account_id } => {
+            let plugin = db.subscriptions.plugin(&plugin_id)
+                .map_err(|error| DbError::Validation(error.message))?;
+            let account = super::subscription::AccountRef { id: account_id };
+            AiRuntime::new_subscription(config, plugin, account)?
+        }
+    };
+    Ok(runtime.with_ledger(usage_ledger(db.shared_connection())))
 }
 
 #[cfg(test)]
@@ -293,7 +295,7 @@ mod tests {
             ("openrouter", "https://openrouter.ai/api/v1"),
             ("deepseek", "https://api.deepseek.com/v1"),
         ] {
-            let (runtime_provider, base_url) = normalize_provider(provider, None);
+            let (runtime_provider, base_url) = normalize_provider(provider, None, WireProtocol::OpenAiChat);
             assert_eq!(runtime_provider, "openai-compatible");
             assert_eq!(base_url, expected);
         }
@@ -329,7 +331,7 @@ mod tests {
             ("http://localhost:11434/v1", "http://localhost:11434/v1"),
             ("https://gw.example.com/openai/v1", "https://gw.example.com/openai/v1"),
         ] {
-            let (_, base_url) = normalize_provider("openai", Some(entered));
+            let (_, base_url) = normalize_provider("openai", Some(entered), WireProtocol::OpenAiChat);
             assert_eq!(base_url, expected, "input {entered:?}");
         }
     }
@@ -337,9 +339,25 @@ mod tests {
     #[test]
     fn a_blank_base_url_falls_back_to_the_provider_default() {
         for entered in ["", "   "] {
-            let (_, base_url) = normalize_provider("deepseek", Some(entered));
+            let (_, base_url) = normalize_provider("deepseek", Some(entered), WireProtocol::OpenAiChat);
             assert_eq!(base_url, "https://api.deepseek.com/v1");
         }
+    }
+
+    #[test]
+    fn protocol_determines_base_url_suffix() {
+        assert_eq!(
+            normalize_provider("anthropic", None, WireProtocol::AnthropicMessages).1,
+            "https://api.anthropic.com"
+        );
+        assert_eq!(
+            normalize_provider("custom", Some("gw.example.com/proxy/v1/messages/"), WireProtocol::AnthropicMessages).1,
+            "https://gw.example.com/proxy"
+        );
+        assert_eq!(
+            normalize_provider("custom", Some("http://127.0.0.1:3000/v1/responses"), WireProtocol::OpenAiResponses).1,
+            "http://127.0.0.1:3000/v1"
+        );
     }
 
     #[test]
@@ -348,6 +366,8 @@ mod tests {
             id: "selected".into(),
             config_name: "Selected".into(),
             provider: "openrouter".into(),
+            protocol: Default::default(),
+            credential: Default::default(),
             base_url: "https://openrouter.ai/api/v1".into(),
             default_model: "gpt-selected".into(),
             is_default: false,

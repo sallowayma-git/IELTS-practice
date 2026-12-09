@@ -4,7 +4,6 @@ pub mod analysis;
 pub mod archive;
 pub mod assets;
 pub mod attempt;
-mod legacy_archive;
 pub mod question_kinds;
 pub mod scoring;
 

@@ -2,13 +2,13 @@
  * Listening audio loader.
  *
  * Audio never crosses IPC as a filesystem path: the Rust host resolves
- * `meta.audio` inside the pack root and returns a data URL. This composable
+ * `meta.audio` inside the pack root and streams it, and this composable builds the `ielts-audio` protocol URL. It
  * owns the recoverable error state. ListeningAudioBar controls the native
  * audio element and the learner starts playback.
  */
 
 import { ref } from 'vue'
-import { getListeningAudioDataUrl as listeningGetAudioDataUrl } from '@/api/listening-repository.js'
+import { getListeningAudioUrl } from '@/api/listening-repository.js'
 
 export function useListeningAudio() {
   const audioUrl = ref('')
@@ -26,8 +26,7 @@ export function useListeningAudio() {
     error.value = ''
     audioUrl.value = ''
     try {
-      const dataUrl = await listeningGetAudioDataUrl(normalizedAssetId)
-      const normalizedUrl = String(dataUrl || '')
+      const normalizedUrl = String(getListeningAudioUrl(normalizedAssetId) || '')
       if (!normalizedUrl) {
         error.value = '音频资源为空，暂时无法播放'
         return ''

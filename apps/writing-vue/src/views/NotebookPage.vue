@@ -51,7 +51,7 @@
                 v-if="slot.week"
                 type="button"
                 class="notebook-week-card"
-                :class="[`notebook-fill--${weekFill(index)}`, { 'notebook-week-card--dense': slot.week.schemaVersion >= 2 }]"
+                :class="[`notebook-fill--${weekFill(index)}`, 'notebook-week-card--dense']"
                 :style="weekCardStyle(index)"
                 :data-notebook-week="slot.week.window"
                 :data-week-state="slot.week.state"
@@ -192,20 +192,9 @@
           </details>
         </div>
       </template>
-      <template v-if="showReading" #reading>
-        <ul class="notebook-notes">
-          <li v-for="line in sheet.entry.reading.lines" :key="line.kind"><span>{{ line.text }}</span></li>
-          <li v-if="sheet.entry.reading.topMiss"><span>{{ sheet.entry.reading.topMiss }}</span></li>
-        </ul>
-      </template>
       <template v-if="sheet.entry?.writing?.lines.length" #writing>
         <ul class="notebook-notes">
           <li v-for="line in sheet.entry.writing.lines" :key="line"><span>{{ line }}</span></li>
-        </ul>
-      </template>
-      <template v-if="sheet.entry?.model?.lines.length" #model>
-        <ul class="notebook-notes">
-          <li v-for="line in sheet.entry.model.lines" :key="line"><span>{{ line }}</span></li>
         </ul>
       </template>
       <template v-if="sheet.entry?.tomorrow?.line" #tomorrow>
@@ -263,7 +252,6 @@ import {
   getCurrentWeeklyReport,
   getDailyJournal,
   getMemoryCatalog,
-  getAllWeeklyHistory,
   getAllWeeklyReports,
   recordMemoryFeedback,
   triggerDailyDream
@@ -285,7 +273,6 @@ import {
 import { localDay } from '@/modules/agent-console/format.js'
 import LearnerPreferences from '@/modules/notebook/LearnerPreferences.vue'
 import { weeklyEntries, weeklyMonth, weeklyMonthSlots, weeklySequence } from '@/modules/notebook/weekly.js'
-import { legacyWeeklyEntry } from '@/modules/notebook/legacy.js'
 import { pickIcon, pickObject } from '@/modules/notebook/doodles.js'
 import Doodle from '@/modules/notebook/components/Doodle.vue'
 import NotebookSheet from '@/modules/notebook/components/NotebookSheet.vue'
@@ -390,23 +377,16 @@ async function readEntries(memoriesById, plan) {
 }
 
 // Weekly reports are an addition: a host without them (or a failed read)
-// simply shows the daily pages. The live week, the finished v3 weeks and the
-// read-only legacy digests are read apart, so one failing does not hide the
-// others; a legacy week only fills a window no v3 report already covers.
+// simply shows the daily pages. The live week and the finished weeks are read
+// apart, so one failing does not hide the other.
 // Finish every archive page before numbering: the month shelf and its global
 // sequence both need the oldest generated week, not a recent-page cutoff.
 async function readWeeks() {
-  const [current, persisted, legacy] = await Promise.allSettled([
+  const [current, persisted] = await Promise.allSettled([
     getCurrentWeeklyReport(),
-    getAllWeeklyReports(),
-    getAllWeeklyHistory()
+    getAllWeeklyReports()
   ])
-  const older = listRows(settledValue(legacy)).map(legacyWeeklyEntry).filter(Boolean)
-  return weeklySequence(weeklyEntries(settledValue(current), settledValue(persisted), older))
-}
-
-function listRows(value) {
-  return Array.isArray(value) ? value : []
+  return weeklySequence(weeklyEntries(settledValue(current), settledValue(persisted)))
 }
 
 async function load() {
@@ -617,8 +597,6 @@ function dayMoodLabel(entry) {
 }
 
 // ----------------------------------------------------------------- sheet ---
-
-const showReading = computed(() => sheetKind.value === 'day' && Boolean(sheet.value.entry?.reading?.lines.length || sheet.value.entry?.reading?.topMiss))
 
 const sheetOpen = ref(false)
 const sheetKind = ref('week')

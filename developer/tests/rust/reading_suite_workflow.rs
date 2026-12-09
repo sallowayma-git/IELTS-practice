@@ -13,7 +13,7 @@ fn start(conn: &rusqlite::Connection, mode: &str, key: &str) -> ielts_db::Readin
     // Fixed elapsed snapshots must be in the past relative to the real clock.
     session.timer.anchor_ms -= 60_000;
     session.timer.effective_start_time_ms = session.timer.anchor_ms;
-    conn.execute("UPDATE reading_suites SET timer_state_json=?1 WHERE id=?2", rusqlite::params![serde_json::to_string(&session.timer).unwrap(),session.session_id]).unwrap();
+    conn.execute("UPDATE reading_timer_states SET state_json=?1 WHERE suite_id=?2", rusqlite::params![serde_json::to_string(&session.timer).unwrap(),session.session_id]).unwrap();
     session
 }
 
@@ -61,6 +61,45 @@ fn simulation_cross_passage_atomic_submit_history_and_archive() {
     assert_eq!(ielts_db::count_deletable_history_attempts(&conn, &[completed.session_id.clone()]).unwrap(), 3);
     assert_eq!(ielts_db::delete_history_attempts(&conn, &[completed.session_id]).unwrap(), 3);
     assert_eq!(ielts_db::list_history_records(&conn, &q).unwrap().total, 0);
+}
+
+#[test]
+fn saving_progress_after_a_draft_does_not_delete_suite_items() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1", "p2", "p3"]);
+    let session = start(&conn, "simulation", "save-progress");
+    let session = save(&conn, &session, "p1", 10);
+    conn.execute_batch(
+        "CREATE TEMP TRIGGER reject_suite_item_delete BEFORE DELETE ON reading_suite_items
+         BEGIN SELECT RAISE(ABORT, 'progress must preserve suite items'); END;",
+    )
+    .unwrap();
+
+    let mut timer = session.timer.clone();
+    timer.paused_at_ms = Some(timer.anchor_ms + 12_000);
+    let position = json!({ "passage": 120, "questions": 45 });
+    let updated = ielts_db::save_suite_progress(
+        &conn,
+        &ielts_db::SuiteProgressCommand {
+            suite_id: session.session_id.clone(),
+            asset_id: "p1".into(),
+            timer_snapshot: timer,
+            next_index: Some(1),
+            position: position.clone(),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(updated.current_index, 1);
+    assert_eq!(updated.sequence, session.sequence);
+    let workflow = updated.workflow.as_ref().unwrap();
+    assert_eq!(workflow.elapsed_ms, 12_000);
+    assert_eq!(workflow.passages[0].duration_ms, 12_000);
+    assert_eq!(workflow.passages[0].position, position);
+    assert_eq!(
+        get_suite_session(&conn, &session.session_id).unwrap(),
+        updated
+    );
 }
 
 #[test]
@@ -136,7 +175,7 @@ fn restarting_a_running_suite_recovers_only_the_last_durable_checkpoint() {
     let mut stored_timer = session.timer.clone();
     stored_timer.running = true;
     stored_timer.paused_at_ms = None;
-    conn.execute("UPDATE reading_suites SET timer_state_json=?1 WHERE id=?2", rusqlite::params![serde_json::to_string(&stored_timer).unwrap(),session.session_id]).unwrap();
+    conn.execute("UPDATE reading_timer_states SET state_json=?1 WHERE suite_id=?2", rusqlite::params![serde_json::to_string(&stored_timer).unwrap(),session.session_id]).unwrap();
     let recovered = get_suite_session(&conn, &session.session_id).unwrap();
     assert!(!recovered.timer.running);
     assert_eq!(recovered.timer.elapsed_ms(chrono::Utc::now().timestamp_millis()+86_400_000),12_000);

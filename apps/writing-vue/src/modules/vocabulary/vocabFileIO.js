@@ -1,5 +1,3 @@
-import { migrateLegacyVocabShortcuts } from './vocabReviewShortcuts.js'
-
 // Source word lists use JSON or delimited word/meaning columns.
 function textField(value) {
   return typeof value === 'string' ? value.trim() || null : null
@@ -134,10 +132,7 @@ export function parseVocabularyImport(filename, text) {
   if (!/\.json$/i.test(filename)) return { entries: parseVocabularyFile(filename, text) }
   const payload = JSON.parse(text.replace(/^\uFEFF/, ''))
   rejectV1Progress(payload)
-  const envelopes = legacyBackupEnvelopes(payload)
-  if (envelopes || isProgressEnvelope(payload)) {
-    return { progress: progressFromPayload(payload), backup: envelopes ? payload : null }
-  }
+  if (isProgressEnvelope(payload)) return { progress: normalizeVocabularyProgress(payload) }
   return { entries: parseWordList(payload) }
 }
 
@@ -189,18 +184,9 @@ function rejectV1Progress(payload) {
 }
 
 export function parseVocabularyProgress(text) {
-  return progressFromPayload(JSON.parse(text.replace(/^\uFEFF/, '')))
-}
-
-function progressFromPayload(payload) {
+  const payload = JSON.parse(text.replace(/^\uFEFF/, ''))
   rejectV1Progress(payload)
-  const envelopes = legacyBackupEnvelopes(payload)
-  if (envelopes && typeof envelopes === 'object') return legacyVocabularyProgress(envelopes)
   return normalizeVocabularyProgress(payload)
-}
-
-export function legacyBackupEnvelopes(payload) {
-  return payload?.data?.format === 'ielts-atlas-data-v2' ? payload.data.envelopes : payload?.envelopes
 }
 
 function normalizeVocabularyProgress(payload) {
@@ -229,51 +215,11 @@ function normalizeVocabularyProgress(payload) {
       intraCycles: count(word.intraCycles),
       correctCount: count(Number(word.correctCount)),
       lapses: count(word.lapses),
-      box: count(word.box, 1),
       lastReviewed: date(word.lastReviewed),
       nextReview: date(word.nextReview)
     }
   })
   return { ...payload, type, listId: payload.listId.trim(), words }
-}
-
-const SOURCE_LIST_IDS = new Set(['default', 'spelling-errors-p1', 'spelling-errors-p4', 'spelling-errors-master', 'custom', 'reading-highlights'])
-
-function legacyVocabularyProgress(envelopes) {
-  const envelope = key => Object.hasOwn(envelopes, key) ? envelopes[key] : null
-  const defaults = envelope('vocab.words')
-  const collections = envelope('vocab.lists')
-  const config = { ...envelope('vocab.userConfig')?.data }
-  const shortcuts = migrateLegacyVocabShortcuts(envelope('preferences.values')?.data?.vocabShortcuts)
-  if (shortcuts && !config.shortcuts) config.shortcuts = shortcuts
-  const lists = []
-  const ids = new Map()
-  const add = (id, words, name, cleared = false) => {
-    if (!Array.isArray(words)) throw new Error('原版备份的词表结构无效。')
-    const legacyId = [...new TextEncoder().encode(id)].map(byte => byte.toString(16).padStart(2, '0')).join('')
-    const listId = SOURCE_LIST_IDS.has(id) ? id : `list:legacy-${legacyId}`
-    if (listId.length > 160) throw new Error('原版备份包含过长的词表标识。')
-    ids.set(id, listId)
-    lists.push(normalizeVocabularyProgress({
-      type: 'progress', version: '0.6.2-fix', listId, name: textField(name) || id, config, words, cleared
-    }))
-  }
-  if (defaults) {
-    const words = defaults.state === 'cleared' ? [] : defaults.data
-    add('default', words, 'IELTS 核心词表', Array.isArray(words) && words.length === 0)
-  }
-  const collectionRows = collections?.data
-  if (collectionRows && (typeof collectionRows !== 'object' || Array.isArray(collectionRows))) {
-    throw new Error('原版备份的词表集合无效。')
-  }
-  for (const [id, record] of Object.entries(collectionRows || {})) {
-    if (id === 'default' && defaults) continue
-    const words = Array.isArray(record) ? record : record?.words
-    add(id, words, record?.name || record?.title, id === 'default' && Array.isArray(words) && words.length === 0)
-  }
-  if (!lists.length) throw new Error('此备份未包含原版词表和学习进度。')
-  const includesReading = ['vocab.readingState', 'vocab.readingVocabWords', 'vocab.readingBookshelfExams'].some(key => Object.hasOwn(envelopes, key))
-  return { lists, activeListId: ids.get(config.activeListId) ?? lists[0].listId, updateExisting: !includesReading }
 }
 
 export function buildVocabularyProgress({ items, listId, title, plan = {}, notes = {}, metadata = {} }) {
@@ -305,7 +251,6 @@ export function buildVocabularyProgress({ items, listId, title, plan = {}, notes
         ...(Number.isFinite(item.freq) && { freq: item.freq }),
         note: notes[item.id] || '',
         easeFactor: (item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)) ? item.review.ease : null,
-        box: item.review?.box ?? 1,
         interval: item.review?.intervalDays ?? 1,
         repetitions: item.review?.repetitions ?? 0,
         intraCycles: item.review?.intraCycles ?? 0,

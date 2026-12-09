@@ -11,7 +11,6 @@ import {
   APP_DATA_PATHS,
   APP_INFO,
   EVAL_EVENT_TEMPLATE,
-  LISTENING_AUDIO_DATA_URL,
   buildWritingEvaluation,
   writingDetail,
 } from './seed.js'
@@ -44,6 +43,42 @@ function writingChartFacts(value) {
 
 const clone = (value) => JSON.parse(JSON.stringify(value ?? null))
 const idFrom = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+const SUBSCRIPTION_PLUGIN = {
+  id: 'codex', display_name: 'ChatGPT（Codex 订阅）', protocol: 'responses',
+  login_methods: ['browser', 'device_code'], experimental: true
+}
+
+function subscriptionFailure(code, message) {
+  const error = fail("ai.subscription." + code, message + "。可以在 设置 → API 配置 中改用 API Key")
+  error.envelope.context = { suggest_api_key: true }
+  return error
+}
+
+function mockSubscriptionAccount(state, status = 'active') {
+  const previous = state.subscriptions.accounts[0]
+  if (previous) return previous
+  const id = idFrom('sub')
+  const account = {
+    id, plugin_id: SUBSCRIPTION_PLUGIN.id, email: 'learner@example.test', plan: 'plus',
+    status, quota_exhausted: state.subscriptions.scenario === 'quota_exhausted'
+  }
+  state.subscriptions.accounts.push(account)
+  state.aiConfigs.push({
+    id, configName: SUBSCRIPTION_PLUGIN.display_name, provider: SUBSCRIPTION_PLUGIN.id,
+    protocol: 'responses', credential: { kind: 'subscription', pluginId: SUBSCRIPTION_PLUGIN.id, accountId: id },
+    baseUrl: 'https://chatgpt.com/backend-api/codex', defaultModel: 'gpt-5.4',
+    isDefault: false, isEnabled: true, hasSecret: true
+  })
+  return account
+}
+
+function mockLogin(store, ticket) {
+  const login = ownOf(store.tickets, ticket)
+  if (!login) throw subscriptionFailure('login_failed', '登录已失效，请重试')
+  return login
+}
+
 const dateOf = (iso) => String(iso || '').slice(0, 10)
 
 /** Lowercase trimmed comparison for reading answers; both sides are strings. */
@@ -703,10 +738,6 @@ export function createHandlers(state, host) {
       if (!entry) throw fail('listening.error', `listening asset not found: ${assetId}`)
       return clone(entry.payload)
     },
-    listening_get_audio_data_url: ({ assetId }) => {
-      if (!ownOf(state.listening.payloads, assetId)) throw fail('listening.error', `listening asset not found: ${assetId}`)
-      return LISTENING_AUDIO_DATA_URL
-    },
     listening_save_draft: ({ cmd }) => {
       const attempt = listeningDraftRecord(state, cmd)
       state.listening.drafts[cmd.attemptId] = attempt
@@ -760,22 +791,37 @@ export function createHandlers(state, host) {
       const offset = Number(query.offset ?? 0)
       return { items: clone(matches.slice(offset, offset + limit)), total: matches.length, limit, offset, nextCursor: null }
     },
+    history_activity_days: ({ startDay = null, endDay = null } = {}) => {
+      const pad = (value) => String(value).padStart(2, '0')
+      const counts = new Map()
+      for (const item of state.history.items) {
+        const at = new Date(item.submittedAt || '')
+        if (item.status !== 'completed' || Number.isNaN(at.getTime())) continue
+        const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+        if ((startDay && day < startDay) || (endDay && day > endDay)) continue
+        const key = `${day}|${item.activity}`
+        counts.set(key, (counts.get(key) || 0) + 1)
+      }
+      return [...counts].map(([key, count]) => ({ day: key.split('|')[0], activity: key.split('|')[1], count }))
+        .sort((a, b) => a.day.localeCompare(b.day))
+    },
     get_history_detail: ({ attemptId }) => {
       const detail = ownOf(state.history.details, attemptId)
       if (!detail) throw fail('history.not_found', `attempt not found: ${attemptId}`)
-      return clone(detail)
+      const result = clone(detail)
+      if (state.subscriptions.scenario === 'degraded_writing' && result.evaluation) {
+        result.evaluation.status = 'degraded'
+        delete result.evaluation.feedback
+        result.evaluation.degradation = { stage: 'reviewing', reason: '详解未生成', missing: ['feedback'] }
+        if (attemptId === 'writing-attempt-02') result.evaluation.degradation.suggestApiKey = true
+      }
+      return result
     },
     history_writing_statistics: () => writingStatistics(state),
     history_question_statistics: () => questionStatistics(state),
     export_history: ({ cmd }) => {
       const items = sortNewestFirst(filterHistory(state.history.items, cmd?.query))
       return { format: cmd?.format || 'csv', body: historyCsv(items), recordCount: items.length }
-    },
-    delete_history_attempt: ({ attemptId }) => {
-      const before = state.history.items.length
-      state.history.items = state.history.items.filter((item) => item.id !== attemptId)
-      localSuites.remove(attemptId)
-      return state.history.items.length < before
     },
     delete_history_attempts: ({ cmd }) => {
       const ids = new Set(cmd?.attemptIds || [])
@@ -798,11 +844,6 @@ export function createHandlers(state, host) {
       }
       state.history.items = state.history.items.filter((item) => item.mode === 'memorize' || (activity && item.activity !== activity))
       return before - state.history.items.length
-    },
-    history_get_retention_policy: () => ({ maxTerminalAttempts: null }),
-    history_set_retention_policy: ({ cmd }) => {
-      if (cmd?.maxTerminalAttempts != null) throw fail('history.validation', 'history retention is unlimited')
-      return { policy: { maxTerminalAttempts: null }, prunedAttemptCount: 0 }
     },
     writing_topic_list: ({ query = {} }) => {
       const search = String(query.search || '').toLowerCase()
@@ -982,9 +1023,6 @@ export function createHandlers(state, host) {
     upsert_setting: ({ cmd }) => {
       const entry = { namespace: cmd.namespace, key: cmd.key, value: cmd.value, updatedAt: new Date().toISOString() }
       const index = state.settings.findIndex((row) => row.namespace === cmd.namespace && row.key === cmd.key)
-      if (cmd.namespace === 'vocabulary-reading-import-inbox' && (cmd.value !== null || index < 0)) {
-        throw fail('settings.forbidden', '无效的阅读导入确认')
-      }
       if (index >= 0) state.settings[index] = entry
       else state.settings.push(entry)
       return clone(entry)
@@ -1030,16 +1068,13 @@ export function createHandlers(state, host) {
       return clone(ref)
     },
     list_secret_refs: () => clone(state.secretRefs),
-    delete_secret: ({ name }) => {
-      state.secretRefs = state.secretRefs.filter((row) => row.name !== name)
-      return true
-    },
     ai_list_configs: () => clone(state.aiConfigs),
     ai_upsert_config: ({ cmd }) => {
       const now = cmd.id ? state.aiConfigs.find((row) => row.id === cmd.id) : null
       const row = now || { id: idFrom('ai-cfg'), isDefault: state.aiConfigs.length === 0, hasSecret: false }
       Object.assign(row, {
         configName: cmd.configName, provider: cmd.provider, baseUrl: cmd.baseUrl || '', defaultModel: cmd.defaultModel,
+        protocol: cmd.protocol ?? 'chat', credential: cmd.credential ?? { kind: 'api_key' },
         isEnabled: cmd.isEnabled !== false, hasSecret: row.hasSecret || Boolean(cmd.apiKey),
       })
       if (!now) state.aiConfigs.push(row)
@@ -1054,6 +1089,119 @@ export function createHandlers(state, host) {
       return clone(state.aiConfigs.find((row) => row.id === id) || null)
     },
     ai_test_provider: ({ configId }) => ({ ok: true, configId, latencyMs: 420, message: 'dev-mock: provider reachable' }),
+
+    ai_sub_list_plugins: () => [{
+      ...SUBSCRIPTION_PLUGIN,
+      risk_confirmed: state.subscriptions.riskConfirmed || state.subscriptions.scenario === 'relogin_refresh_failure'
+    }],
+    ai_sub_begin_login: async ({ pluginId, method, riskConfirmed, accountId }) => {
+      const store = state.subscriptions
+      if (pluginId !== SUBSCRIPTION_PLUGIN.id || (!store.riskConfirmed && !riskConfirmed)) {
+        throw subscriptionFailure('login_failed', '请先确认实验性登录的风险')
+      }
+      if (store.scenario === 'relogin_refresh_failure') {
+        if (accountId !== store.accounts[0]?.id) {
+          throw subscriptionFailure('login_failed', '请使用所选 ChatGPT 账号重新登录')
+        }
+        await new Promise((resolve) => setTimeout(resolve, 750))
+      }
+      store.riskConfirmed = true
+      const device = method === 'device_code'
+      const ticket = {
+        id: idFrom('mock-login'),
+        url: device ? 'https://auth.openai.com/codex/device' : 'https://auth.openai.com/oauth/authorize?mock=1',
+        user_code: device ? 'DEMO-7419' : null,
+        callback_blocked: !device && (store.scenario === 'paste' || (
+          store.scenario === 'quick_cancel' && Object.values(store.tickets).some((login) => login.status === 'waiting')
+        )) ? 'busy' : null,
+        expires_at: Math.floor(Date.now() / 1000) + (device ? 900 : 600),
+      }
+      store.tickets[ticket.id] = { ticket, status: 'waiting', polls: 0, accountId }
+      return clone(ticket)
+    },
+    ai_sub_login_status: ({ ticket, openVerification }) => {
+      const store = state.subscriptions
+      const login = mockLogin(store, ticket)
+      if (login.status === 'waiting' && !openVerification && !login.ticket.callback_blocked) {
+        login.polls += 1
+        if (login.polls >= (store.scenario === 'slow' ? 40 : 3)) {
+          login.status = store.scenario === 'login_failed' ? 'failed' : 'done'
+        }
+      }
+      const result = { status: login.status }
+      if (login.status === 'done') {
+        result.account = login.accountId == null
+          ? mockSubscriptionAccount(state)
+          : store.accounts.find((account) => account.id === login.accountId)
+        if (!result.account) {
+          login.status = 'failed'
+          login.error = subscriptionFailure('login_failed', '账号已退出，请重新发起登录').envelope
+          return { status: login.status, error: login.error }
+        }
+        result.account.status = 'active'
+        if (store.scenario === 'relogin_refresh_failure') {
+          store.failNextAccountList = true
+        }
+      }
+      if (login.status === 'failed') result.error = login.error ?? subscriptionFailure('login_failed', '授权服务器拒绝了登录请求').envelope
+      return clone(result)
+    },
+    ai_sub_submit_callback: ({ ticket, url }) => {
+      const login = mockLogin(state.subscriptions, ticket)
+      if (!String(url).startsWith('http://localhost:1455/auth/callback?')) {
+        throw subscriptionFailure('login_failed', '回调地址无效')
+      }
+      login.status = 'done'
+      return null
+    },
+    ai_sub_cancel_login: async ({ ticket }) => {
+      const store = state.subscriptions
+      if (['quick_cancel', 'relogin_refresh_failure'].includes(store.scenario)) {
+        await new Promise((resolve) => setTimeout(resolve, 750))
+      }
+      const login = ownOf(store.tickets, ticket)
+      if (login?.status === 'waiting') login.status = 'canceled'
+      return null
+    },
+    ai_sub_list_accounts: () => {
+      const store = state.subscriptions
+      if (store.failNextAccountList) {
+        store.failNextAccountList = false
+        throw subscriptionFailure('account_unavailable', '无法读取订阅账号')
+      }
+      if (!store.seeded && store.scenario === 'relogin_refresh_failure') {
+        store.riskConfirmed = true
+        mockSubscriptionAccount(state, 'needs_relogin')
+      }
+      if (!store.seeded && ['needs_relogin', 'quota_exhausted', 'backend_rejected'].includes(store.scenario)) {
+        mockSubscriptionAccount(state, store.scenario === 'needs_relogin' ? 'needs_relogin' : 'active')
+      }
+      store.seeded = true
+      return clone(store.accounts)
+    },
+    ai_sub_remove_account: ({ accountId }) => {
+      state.subscriptions.accounts = state.subscriptions.accounts.filter((account) => account.id !== accountId)
+      state.aiConfigs = state.aiConfigs.filter((config) => config.id !== accountId)
+      return true
+    },
+    ai_sub_list_models: ({ accountId }) => {
+      if (!state.subscriptions.accounts.some((account) => account.id === accountId)) {
+        throw subscriptionFailure('needs_relogin', '订阅账号不可用，请重新登录')
+      }
+      return [
+        { id: 'gpt-5.4', display_name: 'GPT-5.4', context_window: 272000 },
+        { id: 'gpt-5.3-codex', display_name: 'GPT-5.3-Codex', context_window: 272000 },
+      ]
+    },
+    ai_sub_test: ({ accountId }) => {
+      const store = state.subscriptions
+      if (!store.accounts.some((account) => account.id === accountId && account.status !== 'needs_relogin')) {
+        throw subscriptionFailure('needs_relogin', '订阅需要重新登录')
+      }
+      if (store.scenario === 'quota_exhausted') throw subscriptionFailure('quota_exhausted', 'ChatGPT 额度已用完，约 2 分钟后重置')
+      if (store.scenario === 'backend_rejected') throw subscriptionFailure('backend_rejected', '订阅后端拒绝了请求')
+      return { provider: SUBSCRIPTION_PLUGIN.id, model: 'gpt-5.4', reachable: true, authenticated: true, latencyMs: 42 }
+    },
     create_backup: ({ appVersion }) => {
       const createdAt = new Date().toISOString()
       const name = `ielts-backup-${createdAt.slice(0, 10)}.zip`
@@ -1078,15 +1226,11 @@ export function createHandlers(state, host) {
     import_backup_path: ({ dryRun }) => ({ dryRun: dryRun !== false, valid: true, attemptCount: 0, settingsCount: 0, secretRefCount: 0, warnings: [] }),
     get_app_info: () => clone(APP_INFO),
     get_app_data_paths: () => clone(APP_DATA_PATHS),
-    check_for_updates: () => ({ configured: false, updateAvailable: false, installed: false, requiresRestart: false, currentVersion: APP_INFO.version, latestVersion: null, body: null, stage: 'unconfigured', message: '此构建未配置签名更新通道。' }),
     install_update: () => null,
     restart_after_update: () => null,
     ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
     ota_install_content: () => [],
     ota_open_download_page: () => null,
-    get_startup_diagnostics: () => ({ bootId: 'dev-mock', startedAt: new Date().toISOString(), appData: APP_DATA_PATHS.appData, logsDir: APP_DATA_PATHS.logs, legacyDataDirs: [], notes: ['dev-mock: no native host'] }),
-    get_performance_budgets: () => ({}),
-    get_query_plan_baselines: () => [],
     cognitive_runtime_status: () => ({ status: 'stopped' }),
     cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
     cognitive_runtime_cancel: () => null,
@@ -1100,7 +1244,6 @@ export function createHandlers(state, host) {
     agent_get_run: ({ runId }) => ({ runId, status: 'completed', steps: [], output: null }),
     agent_cancel_run: ({ runId }) => ({ runId, status: 'cancelled' }),
     study_plan_run: () => ({ planId: notebook.plan.plan.id, status: 'completed' }),
-    study_plan_create: () => ({ planId: notebook.plan.plan.id }),
     study_plan_get_latest: () => clone(notebook.plan),
     study_plan_list_items: () => clone(notebook.plan.items),
     study_plan_mark_done: ({ itemId }) => {
@@ -1113,15 +1256,10 @@ export function createHandlers(state, host) {
     agent_thread_list_messages: () => [],
     agent_thread_append_message: ({ threadId, text }) => ({ id: idFrom('msg'), threadId, role: 'user', text, createdAt: new Date().toISOString() }),
     agent_thread_archive: () => true,
-    agent_thread_save_checkpoint: () => null,
-    agent_thread_load_latest_checkpoint: () => null,
-    agent_thread_request_cancel: () => null,
     agent_approval_list: () => [],
     agent_approval_decide: () => true,
     memory_context_preview: () => ({ items: [], tokenBudget: 0 }),
     memory_catalog_list: ({ input = {} }) => ({ userId: 'local', entries: clone(notebook.catalog), truncated: false, includeArchived: Boolean(input.includeArchived) }),
-    memory_generate_candidates: () => [],
-    memory_promote_candidate: ({ input }) => ({ memoryId: input?.memoryId || null, status: 'promoted' }),
     memory_list_explicit_preferences: () => clone(preferences),
     memory_put_explicit_preference: ({ input }) => {
       const row = { userId: 'local', preferenceKey: input.preferenceKey, scope: input.scope || 'global', value: input.value,
@@ -1186,7 +1324,7 @@ export function createHandlers(state, host) {
         const at = new Date().toISOString()
         notebook.catalog.unshift({ id: card.memoryId, canonicalKey: `preference.reading.card_${notebook.catalog.length}`, statement: clean,
           sourceClass: 'user_explicit', namespace: 'preference', status: 'active', version: 1, scope: 'activity:reading', confidenceBand: 'high',
-          supportCount: 1, contradictionCount: 0, firstSeen: at, pendingVerification: false, evidenceObservationIds: [], lastSeen: at })
+          supportCount: 1, contradictionCount: 0, firstSeen: at, evidenceObservationIds: [], lastSeen: at })
       }
       memoryCards[key] = { ...card, state: 'confirmed' }
       return { memoryId: card.memoryId }
@@ -1199,7 +1337,6 @@ export function createHandlers(state, host) {
       return null
     },
     coach_record_reask_link: () => null,
-    coach_record_strategy_assignment: () => null,
     coach_ensure_thread: ({ cmd }) => {
       coachThreadId = `coach-${cmd?.attemptId || 'thread'}`
       return { id: coachThreadId, attemptId: cmd?.attemptId || null, status: 'open' }
@@ -1217,8 +1354,6 @@ export function createHandlers(state, host) {
       facts: { journalDate: query.journalDate, timeSpentMs: 0, writingEvalSummary: { completed: 0, degraded: 0, averageBand: null }, skillDeltas: [], memoryChanges: ZERO_MEMORY_CHANGES, coachFeedbackCount: 0, coachReaskCount: 0, sourceHash: 'mock', todayObservationIds: [], memoryEvents: [] },
       sourceHash: 'mock', renderedMarkdown: null, supersededBy: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     }),
-    journal_rerun: () => null,
-    journal_list_versions: () => [],
     dream_run_daily: () => ({ status: 'completed', journalDate: dateOf(new Date().toISOString()) }),
     background_job_status: () => notebook.dayList.map((day) => ({
       id: `job-${day}`, jobKind: 'daily_journal', userId: 'local', status: 'completed', priority: 0,
@@ -1227,22 +1362,13 @@ export function createHandlers(state, host) {
     })),
     weekly_report_current: () => clone(reports.current),
     weekly_report_list: ({ limit = 8, offset = 0 } = {}) => clone(reports.list.slice(offset, offset + Math.max(1, Math.min(limit, 52)))),
-    weekly_history_list: ({ limit = 52, offset = 0 } = {}) => notebook.weeks.map((digest, index) => ({ runId: `legacy-${index}`, window: digest.window,
-      start: `${digest.windowStart}T00:00:00Z`, end: `${digest.windowEnd}T23:59:59Z`, digest: clone(digest) }))
-      .slice(offset, offset + Math.max(1, Math.min(limit, 52))),
-    consolidation_archive_stale: () => ({ archived: 0 }),
     learner_model_get_state: () => ({ states: clone(notebook.states) }),
     learner_model_get_review_needs: () => ({ needs: clone(notebook.needs) }),
     learner_model_rebuild: () => ({ status: 'completed' }),
     learner_model_verify: () => ({ status: 'verified' }),
     learning_compare_attempts: ({ query }) => ({ assetId: query?.assetId || null, comparisons: [], gapHours: query?.minimumGapHours ?? 12 }),
-    learning_get_attempt_detail: () => null,
-    learning_get_question_history: () => [],
-    learning_search_events: () => [],
-    learning_observations_snapshot: () => null,
     learning_observations_get_by_ids: ({ ids = [] }) => ({
-      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, ledgerInputHash: 'ledger', observationOutputHash: 'obs',
-      generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
+      schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1, generatedAt: '2026-10-02T23:00:00Z', freshness: 'fresh', missingIds: [],
       observations: ids.map((id) => ({
         id, userId: 'local', observationType: 'question_outcome', namespace: 'reading', scopeKind: 'skill', scopeKey: 'reading.tfng',
         polarity: null, valueNum: null, valueText: '第 9 题改答后仍错误：原文没有提到价格变化。', payload: {}, confidence: 0.8, evidenceStrength: 0.7,
@@ -1255,7 +1381,7 @@ export function createHandlers(state, host) {
       events: ids.map((id) => ({
         id: `ev-${id}`, userId: 'local', activity: 'reading', assetId: 'p1-high-01', attemptId: 'attempt-9', questionId: 'q9',
         skillKey: 'reading.tfng', eventType: 'reading_question_outcome', sourceKind: 'attempt', sourceId: 'attempt-9',
-        occurredAt: '2026-10-02', payload: {}, contentHash: `hash-${id}`, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
+        occurredAt: '2026-10-02', payload: {}, schemaVersion: 1, sensitivity: 'normal', trust: 'canonical_learning_truth',
       })),
     }),
     learning_events_rebuild: () => null,
@@ -1267,7 +1393,6 @@ export function createHandlers(state, host) {
     annotation_delete: () => true,
     annotation_revalidate: () => [],
     dictionary_lookup: ({ term }) => ({ term, phonetic: null, definitions: [{ partOfSpeech: 'n.', meaning: `${term}（dev-mock 释义）` }] }),
-    dictionary_import: () => 0,
     vocab_record_listening_spelling: ({ attemptId, entries = [] }) => {
       if (state.settings.some(row => row.namespace === 'vocabulary-spelling-attempts' && row.key === attemptId)) return bare(0)
       const attempt = state.history.details[attemptId]?.attempt
@@ -1304,50 +1429,6 @@ export function createHandlers(state, host) {
       return bare(entries.length)
     },
     vocab_restore_progress: function restoreProgress({ progress, merge = false, updateExisting = false, validateOnly = false }) {
-      if (Array.isArray(progress?.lists)) {
-        const ids = new Set(progress.lists.map(list => list.listId))
-        if (ids.size !== progress.lists.length || !ids.has(progress.activeListId)) throw fail('vocab.progress', '备份词表无效')
-        const readingImport = progress.readingImport
-        let importValue
-        if (readingImport !== undefined) {
-          const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-          const document = readingImport?.document
-          const ownerHints = readingImport?.ownerHints
-          if (!isObject(readingImport) || typeof readingImport.id !== 'string'
-            || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(readingImport.id)
-            || !isObject(document) || document.schemaVersion !== 1 || typeof document.generation !== 'string' || !document.generation.trim()
-            || !isObject(document.reading) || (Object.hasOwn(document, 'tombstones') && !isObject(document.tombstones))
-            || !isObject(ownerHints)) throw fail('vocab.progress', '阅读来源备份无效')
-          importValue = { document, ownerHints }
-          if (new TextEncoder().encode(JSON.stringify(importValue)).length > 32_000_000) throw fail('vocab.progress', '阅读来源备份太大')
-        }
-        for (const list of progress.lists) restoreProgress({ progress: list, validateOnly: true })
-        const active = state.settings.find(row => row.namespace === 'frontend-preferences' && row.key === 'vocabulary-active-list')
-        const listId = active?.value || progress.activeListId
-        const previousSettings = clone(state.settings)
-        const previousVocabulary = clone([...vocabulary.entries()])
-        const previousInitialization = state.coreVocabularyInitialized
-        try {
-          for (const list of progress.lists) restoreProgress({ progress: list, merge: true, updateExisting: progress.updateExisting === true })
-          const now = new Date().toISOString()
-          if (!active) state.settings.push({ namespace: 'frontend-preferences', key: 'vocabulary-active-list', value: listId, updatedAt: now })
-          if (importValue) {
-            const namespace = 'vocabulary-reading-import-inbox'
-            const key = readingImport.id.toLowerCase()
-            const index = state.settings.findIndex(row => row.namespace === namespace && row.key === key)
-            const entry = { namespace, key, value: clone(importValue), updatedAt: now }
-            if (index < 0) state.settings.push(entry)
-          }
-        } catch (error) {
-          state.settings = previousSettings
-          vocabulary.clear()
-          for (const [key, value] of previousVocabulary) vocabulary.set(key, value)
-          state.coreVocabularyInitialized = previousInitialization
-          throw error
-        }
-        return bare(listId)
-      }
-      if (progress && Object.hasOwn(progress, 'readingImport')) throw fail('vocab.progress', '阅读来源需要随词表备份恢复')
       const { listId, words, config, name } = progress || {}
       const tags = {
         default: 'ielts-core', 'spelling-errors-p1': 'listening-spelling-p1',
@@ -1378,8 +1459,10 @@ export function createHandlers(state, host) {
         else state.settings[idx] = entry
       }
       const preference = key => setting('frontend-preferences', key)
-      if (!preserveMembership) state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) ||
-        !row.key.startsWith(JSON.stringify([listId]).slice(0, -1) + ','))
+      if (!preserveMembership) {
+        dropListEntries(state.vocabLists.reviews, listId)
+        dropListEntries(state.vocabLists.metadata, listId)
+      }
       const known = new Map()
       for (const item of vocabulary.values()) {
         known.set(item.normalizedTerm, item)
@@ -1407,33 +1490,33 @@ export function createHandlers(state, host) {
         const term = word.word.trim()
         const normalizedTerm = term.toLowerCase()
         const prior = known.get(normalizedTerm)
-        const priorKey = JSON.stringify([listId, prior?.id])
+        const priorKey = listKey(listId, prior?.id)
         const priorReview = prior?.review
         const globalProgress = priorReview && (priorReview.initialized || priorReview.lastReviewedAt
           || priorReview.dueAt || priorReview.correctCount || priorReview.lapses)
         if (merge && !updateExisting && prior && memberSet.has(prior.id) && (listId !== 'default' || globalProgress
-          || content[prior.id] || notes[prior.id] || setting('vocabulary-review', priorKey))) continue
+          || content[prior.id] || notes[prior.id] || state.vocabLists.reviews[priorKey])) continue
         const item = { ...prior, id: prior?.id || idFrom('vocab'), term: prior?.term || term, normalizedTerm, definition: prior?.definition || word.meaning,
           phonetic: prior?.phonetic || word.phonetic, example: prior?.example || word.example,
           tags: [...new Set([...(prior?.tags || []), ...(tag ? [tag] : [])])] }
         vocabulary.set(item.id, item)
-        const key = JSON.stringify([listId, item.id])
+        const key = listKey(listId, item.id)
         const existingMember = memberSet.has(item.id)
         const phonetic = word.phonetic ?? previousContent[item.id]?.phonetic
         content[item.id] = { definition: word.meaning, ...(word.example && { example: word.example }),
           ...(phonetic != null && { phonetic }), ...(Number.isFinite(word.freq) && { freq: word.freq }) }
-        put('vocabulary-review', key, {
+        state.vocabLists.reviews[key] = { listId, itemId: item.id, review: {
           ease: word.easeFactor ?? 2.5, initialized: word.easeFactor != null,
           intervalDays: word.interval ?? 0, repetitions: word.repetitions ?? 0,
-          box: word.box ?? 1,
+          box: Math.min(5, Math.max(1, word.box ?? 1)),
           intraCycles: word.intraCycles ?? 0, correctCount: word.correctCount ?? 0, lapses: word.lapses ?? 0,
           dueAt: word.nextReview ? new Date(word.nextReview).toISOString() : null,
           lastReviewedAt: word.lastReviewed ? new Date(word.lastReviewed).toISOString() : null
-        })
+        } }
         const metadata = Object.fromEntries(['freq', 'source', 'createdAt', 'examId', 'questionId', 'userInput', 'errorCount', 'spellingNote', 'reviewHistory']
           .filter(key => Object.hasOwn(word, key)).map(key => [key, word[key]]))
-        if (Object.keys(metadata).length) put('vocabulary-progress-metadata', key, metadata)
-        else if (updateExisting) state.settings = state.settings.filter(row => row.namespace !== 'vocabulary-progress-metadata' || row.key !== key)
+        if (Object.keys(metadata).length) state.vocabLists.metadata[key] = { listId, itemId: item.id, metadata }
+        else if (updateExisting) delete state.vocabLists.metadata[key]
         if (updateExisting) delete notes[item.id]
         if (typeof word.note === 'string' && word.note.trim()) notes[item.id] = word.note.trim()
         if (!existingMember) members.push(item.id)
@@ -1499,17 +1582,33 @@ export function createHandlers(state, host) {
         'spelling-errors-master': ['listening-spelling', 'count'],
         'reading-highlights': ['reading']
       }
-      if (!Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
-      const [tag, spellingField] = lists[listId]
+      const preference = state.settings.find(row =>
+        row.namespace === 'frontend-preferences' && row.key === 'vocabulary-custom-lists')
+      const named = listId.startsWith('list:') && Array.isArray(preference?.value)
+        ? preference.value.find(list => list?.id === listId && Array.isArray(list.members))
+        : null
+      if (!named && !Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
+      const [tag, spellingField] = lists[listId] || []
       const ids = new Set()
-      for (const item of vocabulary.values()) {
-        if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
-          item.tags = item.tags.filter(value => value !== tag)
-          ids.add(item.id)
+      if (named) {
+        for (const id of named.members) {
+          if (itemId == null || id === itemId) ids.add(id)
+        }
+        if (ids.size) {
+          named.members = named.members.filter(id => !ids.has(id))
+          preference.updatedAt = new Date().toISOString()
+        }
+      } else {
+        for (const item of vocabulary.values()) {
+          if ((!itemId || itemId === item.id) && item.tags?.includes(tag)) {
+            item.tags = item.tags.filter(value => value !== tag)
+            ids.add(item.id)
+          }
         }
       }
-      const reviewKeys = new Set([...ids].map(id => JSON.stringify([listId, id])))
-      state.settings = state.settings.filter(row => !['vocabulary-review', 'vocabulary-progress-metadata'].includes(row.namespace) || !reviewKeys.has(row.key))
+      dropListEntries(state.vocabLists.reviews, listId, itemId == null ? null : ids)
+      dropListEntries(state.vocabLists.metadata, listId, itemId == null ? null : ids)
+      if (named) return bare(ids.size)
       for (const row of state.settings) {
         if (spellingField && row.namespace === 'vocabulary-spelling' && ids.has(row.key)) delete row.value[spellingField]
         if (row.key === listId && row.namespace === 'vocabulary-list-content' && row.value) {
@@ -1522,7 +1621,7 @@ export function createHandlers(state, host) {
         if (row.key === 'vocabulary-notes' && row.value?.[listId]) {
           for (const id of ids) delete row.value[listId][id]
         }
-        if (!spellingField && row.key === 'reading-vocabulary-occurrences') {
+        if (listId === 'reading-highlights' && row.key === 'reading-vocabulary-occurrences') {
           for (const [key, source] of Object.entries(row.value || {})) {
             if (!key.startsWith('["reading",')) continue
             const occurrences = source.occurrences || []
@@ -1605,19 +1704,20 @@ export function createHandlers(state, host) {
     vocab_list: ({ limit = 100, offset = 0 }) => [...vocabulary.values()]
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
       .slice(offset, offset + limit),
+    vocab_list_reviews: () => bare(clone(Object.values(state.vocabLists.reviews))),
+    vocab_list_metadata: () => bare(clone(Object.values(state.vocabLists.metadata))),
     vocab_review: ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
       const item = vocabulary.get(cmd.itemId)
       if (!item) return null
       const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
-      const receipt = requestId && state.settings.find(row =>
-        row.namespace === 'vocabulary-review-receipts' && row.key === requestId)
+      const receipt = requestId && state.vocabLists.receipts[requestId]
       if (receipt) {
-        if (receipt.value.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
-        return { ...item, review: receipt.value.review }
+        if (receipt.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
+        return { ...item, review: receipt.review }
       }
-      const key = listId == null ? null : JSON.stringify([listId, item.id])
-      const stored = key && state.settings.find(row => row.namespace === 'vocabulary-review' && row.key === key)
-      const previous = (key ? stored?.value ?? (listId === 'default' ? item.review : null) : item.review) || {}
+      const key = listId == null ? null : listKey(listId, item.id)
+      const stored = key && state.vocabLists.reviews[key]
+      const previous = (key ? stored?.review ?? (listId === 'default' ? item.review : null) : item.review) || {}
       const review = {
         ...previous,
         initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
@@ -1626,7 +1726,7 @@ export function createHandlers(state, host) {
         intervalDays: previous.intervalDays || 1,
         intraCycles: previous.intraCycles || 0,
         correctCount: previous.correctCount || 0,
-        lapses: previous.lapses || 0,
+        lapses: listId === null || stored ? previous.lapses || 0 : 0,
       }
       const now = new Date()
       const initialize = rating => {
@@ -1693,18 +1793,35 @@ export function createHandlers(state, host) {
         if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
       }
       review.lastReviewedAt = now.toISOString()
-      if (requestId) state.settings.push({ namespace: 'vocabulary-review-receipts', key: requestId,
-        updatedAt: review.lastReviewedAt, value: { signature, review } })
+      if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
       if (key) {
-        const next = { namespace: 'vocabulary-review', key, value: review, updatedAt: review.lastReviewedAt }
-        if (stored) Object.assign(stored, next)
-        else state.settings.push(next)
+        state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
         return { ...item, review }
       }
       item.review = review
       return item
     },
-    vocab_delete: ({ id }) => vocabulary.delete(id)
+    vocab_delete: ({ id }) => {
+      if (!vocabulary.delete(id)) return false
+      for (const store of [state.vocabLists.reviews, state.vocabLists.metadata]) {
+        for (const [key, row] of Object.entries(store)) {
+          if (row.itemId === id) delete store[key]
+        }
+      }
+      for (const [key, receipt] of Object.entries(state.vocabLists.receipts)) {
+        if (receipt.itemId === id) delete state.vocabLists.receipts[key]
+      }
+      return true
+    }
+  }
+}
+
+const listKey = (listId, itemId) => `${listId}\u0000${itemId}`
+
+// Drop a list's per-word rows (all of them, or only the given word ids).
+function dropListEntries(store, listId, itemIds = null) {
+  for (const [key, entry] of Object.entries(store)) {
+    if (entry.listId === listId && (!itemIds || itemIds.has(entry.itemId))) delete store[key]
   }
 }
 

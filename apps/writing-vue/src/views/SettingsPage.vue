@@ -35,6 +35,7 @@
             </div>
             <div class="setting-row__control">
               <button class="btn btn-secondary" type="button" data-settings-open="api" @click="openSettingsDetail('api')">API 配置</button>
+              <button class="btn btn-secondary" type="button" data-settings-open="subscription" @click="openSubscriptions">供应商登录</button>
             </div>
           </div>
           <div class="setting-row">
@@ -106,6 +107,52 @@
                 {{ backupBusy ? '处理中…' : '立即备份' }}
               </button>
               <button class="btn btn-secondary" type="button" @click="showNativeBackupList">管理</button>
+            </div>
+          </div>
+          <div id="settings-data-safety" class="data-safety" data-backup-status>
+            <div v-if="isDamaged(backupStatus)" class="inline-message inline-message-error" role="alert">
+              <strong>{{ CORRUPT_WARNING }}</strong>
+              <span class="settings-path" :title="backupStatus.backupsDir">备份目录：{{ backupStatus.backupsDir }}</span>
+              <span v-if="backupStatus.integrityDetail">{{ backupStatus.integrityDetail }}</span>
+              <span>数据库损坏期间无法在应用内恢复。请按以下步骤手动恢复：</span>
+              <ol class="restore-steps">
+                <li>关闭应用</li>
+                <li>打开上面的备份目录</li>
+                <li>选最新的 pre-daily-*.db</li>
+                <li>复制并覆盖 db 目录下的 ielts-practice-v2.db</li>
+                <li>删除同目录的 -wal 和 -shm 文件</li>
+                <li>重新打开应用</li>
+              </ol>
+            </div>
+            <div v-if="backupStatusError" class="inline-message inline-message-error" role="alert">{{ backupStatusError }}</div>
+            <div class="setting-row">
+              <div class="setting-row__copy">
+                <strong>数据安全</strong>
+                <span>数据库完整性：{{ backupStatus ? (backupStatus.integrity === 'ok' ? '正常' : '已损坏') : '检测中…' }}</span>
+                <span>最近每日快照：{{ formatSnapshotTime(backupStatus?.latestDaily) }}</span>
+                <span>最近每周快照：{{ formatSnapshotTime(backupStatus?.latestWeekly) }}</span>
+              </div>
+            </div>
+            <div v-if="backupStatus" class="setting-row">
+              <div class="setting-row__copy">
+                <strong>快照目录</strong>
+                <span class="settings-path" :title="backupStatus.backupsDir">{{ backupStatus.backupsDir }}</span>
+              </div>
+            </div>
+            <div v-if="backupStatus" class="setting-row">
+              <div class="setting-row__copy">
+                <strong>镜像目录</strong>
+                <span>每日与每周快照会额外复制到此目录（可选，建议放在另一块磁盘或云盘同步目录）</span>
+                <span v-if="backupStatus.mirrorDir" class="settings-path" :title="backupStatus.mirrorDir">{{ backupStatus.mirrorDir }}</span>
+                <span v-else>未设置</span>
+                <span v-if="backupStatus.mirrorDir">镜像最近快照：{{ formatSnapshotTime(backupStatus.mirrorLatest) }}</span>
+                <span v-if="backupStatus.mirrorReachable === false" class="inline-message inline-message-error" role="alert">镜像目录当前不可用（可能是移动硬盘未连接），本地快照不受影响</span>
+                <span v-if="mirrorError" class="inline-message inline-message-error" role="alert">{{ mirrorError }}</span>
+              </div>
+              <div class="setting-row__control">
+                <button class="btn btn-secondary" type="button" :disabled="mirrorBusy || backupStatus.readOnly" @click="pickMirror">选择文件夹…</button>
+                <button class="btn btn-ghost" type="button" :disabled="mirrorBusy || backupStatus.readOnly || !backupStatus.mirrorDir" @click="disableMirror">停用</button>
+              </div>
             </div>
           </div>
           <div id="settings-reading" class="setting-row" data-reading-settings>
@@ -264,7 +311,7 @@
                   <span :class="['tag', item.is_enabled ? 'tag-success' : 'tag-neutral']">
                     {{ item.is_enabled ? '启用' : '禁用' }}
                   </span>
-                  <span v-if="!item.has_secret" class="tag tag-neutral">需重新填写 Key</span>
+                  <span v-if="!item.has_secret" class="tag tag-neutral">{{ item.credential?.kind === 'subscription' ? '需要重新登录' : '需重新填写 Key' }}</span>
                 </div>
                 <div class="list-row-meta">
                   <span>{{ item.provider }}</span>
@@ -272,7 +319,8 @@
                 </div>
               </div>
               <div class="list-row-trail">
-                <button class="btn btn-ghost btn-sm" type="button" @click="editConfig(item)">编辑</button>
+                <button v-if="item.credential?.kind === 'subscription'" class="btn btn-ghost btn-sm" type="button" @click="openSubscriptions">管理订阅</button>
+                <button v-else class="btn btn-ghost btn-sm" type="button" @click="editConfig(item)">编辑</button>
                 <button
                   class="btn btn-ghost btn-sm"
                   type="button"
@@ -314,7 +362,7 @@
           </div>
         </section>
 
-        <section v-if="activeTab === 'api'" class="settings-panel">
+        <section v-if="activeTab === 'api'" ref="apiKeyForm" class="settings-panel">
           <div class="panel-header settings-panel__head">
             <div>
               <h3>{{ apiForm.id ? '编辑配置' : '新建配置' }}</h3>
@@ -328,10 +376,20 @@
             </label>
             <label class="field">
               <span class="field-label">供应商</span>
-              <select class="select" v-model="apiForm.provider">
+              <select class="select" v-model="apiForm.provider" @change="onApiProviderChange($event.target.value)">
                 <option value="openai">OpenAI</option>
                 <option value="openrouter">OpenRouter</option>
                 <option value="deepseek">DeepSeek</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="custom">自定义</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">协议</span>
+              <select class="select" v-model="apiForm.protocol">
+                <option value="chat">Chat Completions</option>
+                <option value="responses">Responses</option>
+                <option value="anthropic">Anthropic Messages</option>
               </select>
             </label>
             <label class="field field--wide">
@@ -419,13 +477,14 @@
               <h3>温度模式</h3>
               <p>温度值影响 AI 评分的严格程度和反馈详细度。</p>
             </div>
-            <span class="tag tag-accent">{{ currentTemperatureSummary }}</span>
+            <span v-if="!usesSubscription" class="tag tag-accent">{{ currentTemperatureSummary }}</span>
           </div>
           <div v-if="sectionMessages.model.message" :class="['inline-message', `inline-message-${sectionMessages.model.type}`]">
             {{ sectionMessages.model.message }}
           </div>
 
-          <div class="list temperature-modes">
+          <p v-if="usesSubscription" class="inline-message inline-message-info">该订阅不支持温度，已忽略。</p>
+          <div v-else class="list temperature-modes">
             <button
               v-for="mode in temperatureModes"
               :key="mode.value"
@@ -441,7 +500,7 @@
             </button>
           </div>
 
-          <div v-if="modelSettings.temperature_mode === 'custom'" class="custom-temperature-panel">
+          <div v-if="!usesSubscription && modelSettings.temperature_mode === 'custom'" class="custom-temperature-panel">
             <div class="panel-header settings-panel__head">
               <div>
                 <h4>自定义任务温度</h4>
@@ -864,14 +923,22 @@
         </div>
       </div>
     </div>
+    <SubscriptionDialog
+      v-if="subscriptionsOpen"
+      :configs="apiConfigs"
+      @close="subscriptionsOpen = false"
+      @api-key="openApiKeySetup"
+      @changed="loadApiConfigs"
+    />
   </div>
 </template>
 
 <script setup>
 import SoulSettings from '@/modules/notebook/components/SoulSettings.vue'
 import { notebookPreferenceQueue } from '@/api/memory-repository.js'
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import SubscriptionDialog from '@/components/SubscriptionDialog.vue'
 import { useAppUpdates, AUTO_CHECK_KEY } from '@/composables/useAppUpdates.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { settings, essays, configs, prompts, topics } from '@/api/client.js'
@@ -882,11 +949,13 @@ import {
   importBackupPath
 } from '@/api/settings-repository.js'
 import { invokeCommand } from '@/api/tauri-bridge.js'
+import { useBackupStatus, isDamaged, formatSnapshotTime, CORRUPT_WARNING } from '@/composables/useBackupStatus.js'
 import { useReadingDataTools } from '@/modules/practice-reading/useReadingDataTools.js'
 import JiufenAccountPanel from '../../../../plug/jiufen/JiufenAccountPanel.vue'
 import IdictationAccountPanel from '../../../../plug/idictation/IdictationAccountPanel.vue'
 import { createRequestGate } from '@/utils/request-gate.js'
 import {
+  PROVIDER_DEFAULTS,
   isProviderDefaultUrl,
   resolveProviderBaseUrlOnChange
 } from '@/utils/provider-form.js'
@@ -1057,13 +1126,18 @@ const modelSettings = ref({
 })
 
 const apiConfigs = ref([])
+const subscriptionsOpen = ref(false)
+const apiKeyForm = ref(null)
+const usesSubscription = computed(() => apiConfigs.value.some(
+  (config) => config.is_default && config.credential?.kind === 'subscription'
+))
 const testingConfigId = ref(null)
 const isApiFormUrlLinked = ref(true)
-const isApplyingProviderDefault = ref(false)
 const apiForm = ref({
   id: null,
   config_name: '',
   provider: 'openai',
+  protocol: 'chat',
   base_url: 'https://api.openai.com/v1',
   api_key: '',
   default_model: 'gpt-4o-mini'
@@ -1095,6 +1169,15 @@ const userDataPath = ref('')
 const backupsPath = ref('')
 const pathsResolved = ref(false)
 const backupBusy = ref(false)
+const {
+  status: backupStatus,
+  loadError: backupStatusError,
+  mirrorError,
+  mirrorBusy,
+  reload: reloadBackupStatus,
+  pickMirror,
+  disableMirror
+} = useBackupStatus()
 const nativeBackups = ref([])
 const backupListError = ref('')
 const pathsLoadingLabel = computed(() => (pathsResolved.value ? '未获取' : '加载中...'))
@@ -1323,6 +1406,7 @@ function resetApiForm() {
     id: null,
     config_name: '',
     provider: 'openai',
+    protocol: 'chat',
     base_url: 'https://api.openai.com/v1',
     api_key: '',
     default_model: 'gpt-4o-mini'
@@ -1335,6 +1419,7 @@ function editConfig(item) {
     id: item.id,
     config_name: item.config_name,
     provider: item.provider,
+    protocol: item.protocol,
     base_url: item.base_url,
     api_key: '',
     default_model: item.default_model
@@ -1352,6 +1437,7 @@ async function saveApiConfig() {
     const payload = {
       config_name: apiForm.value.config_name,
       provider: apiForm.value.provider,
+      protocol: apiForm.value.protocol,
       base_url: apiForm.value.base_url,
       default_model: apiForm.value.default_model
     }
@@ -1385,16 +1471,13 @@ async function saveApiConfig() {
   }
 }
 
-function applyProviderBaseUrl(provider) {
-  const defaultUrl = resolveProviderBaseUrlOnChange({
+function onApiProviderChange(provider) {
+  apiForm.value.protocol = PROVIDER_DEFAULTS[provider].protocol
+  apiForm.value.base_url = resolveProviderBaseUrlOnChange({
     provider,
     currentBaseUrl: apiForm.value.base_url,
-    isLinked: true
+    isLinked: isApiFormUrlLinked.value
   })
-  if (!defaultUrl) return
-  isApplyingProviderDefault.value = true
-  apiForm.value.base_url = defaultUrl
-  isApplyingProviderDefault.value = false
 }
 
 function requestRemoveConfig(id) {
@@ -1608,14 +1691,7 @@ async function saveModelSettings() {
   }
 }
 
-watch(() => apiForm.value.provider, (nextProvider, prevProvider) => {
-  if (!nextProvider || nextProvider === prevProvider) return
-  if (!isApiFormUrlLinked.value) return
-  applyProviderBaseUrl(nextProvider)
-})
-
 watch(() => apiForm.value.base_url, (nextBaseUrl) => {
-  if (isApplyingProviderDefault.value) return
   isApiFormUrlLinked.value = isProviderDefaultUrl(apiForm.value.provider, nextBaseUrl)
 })
 
@@ -1743,6 +1819,27 @@ function openSettingsDetail(tabKey = activeTab.value) {
     activeTab.value = tabKey
   }
   settingsDetailOpen.value = true
+}
+
+function openSubscriptions() {
+  hideSettingsDetail()
+  subscriptionsOpen.value = true
+}
+
+async function openApiKeySetup() {
+  subscriptionsOpen.value = false
+  resetApiForm()
+  openSettingsDetail('api')
+  await nextTick()
+  apiKeyForm.value?.scrollIntoView({ block: 'nearest' })
+}
+
+function consumeApiKeySetup() {
+  if (route.query.setup !== 'api-key') return
+  const query = { ...route.query }
+  delete query.setup
+  void router.replace({ path: route.path, query, hash: route.hash })
+  void openApiKeySetup()
 }
 
 function hideSettingsDetail() {
@@ -1918,6 +2015,7 @@ onMounted(async () => {
   getUserDataPath()
   loadTopicLibraryStats()
   refreshNativeBackupList()
+  reloadBackupStatus()
   loadApiConfigs()
   loadPromptList()
   readingData.reload()
@@ -1926,11 +2024,14 @@ onMounted(async () => {
   if (route.hash) jumpToSection(route.hash.slice(1))
   // The startup update prompt links here with ?updates=1.
   if (route.query.updates) openUpdateManager()
+  consumeApiKeySetup()
 })
 
 watch(() => route.query.updates, (value) => {
   if (value && !updateDialogOpen.value) openUpdateManager()
 })
+
+watch(() => route.query.setup, consumeApiKeySetup)
 
 onBeforeUnmount(() => {
   apiRequestGate.invalidate()
@@ -2021,6 +2122,11 @@ function jumpToSection(id) {
 }
 
 /* Long paths: mono, one line, ellipsis; the full value sits in the title tooltip. */
+.restore-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 .settings-path {
   display: block;
   min-width: 0;

@@ -1,15 +1,16 @@
 //! Phase 8: annotations, dictionary, vocabulary, coach threads.
 
+use ielts_domain::SearchLearningEventsQuery;
 use serde_json::json;
 use tempfile::tempdir;
 
 use ielts_db::{
     append_coach_message, attempt_score_snapshot, delete_annotation, ensure_coach_thread,
-    import_asset_payload_file, import_dictionary, list_annotations, list_coach_messages,
-    list_learning_events, list_vocab, lookup_term, migrate, open_connection, record_coach_failure,
+    import_asset_payload_file, list_annotations, list_coach_messages,
+    list_learning_events_filtered, list_vocab, lookup_term, migrate, open_connection, record_coach_failure,
     resolve_anchor, revalidate_annotations, review_vocab, submit_reading_attempt,
-    upsert_annotation, upsert_vocab, AppendCoachMessageCommand, DbOpenOptions, DictionaryEntry,
-    EnsureCoachThreadCommand, ImportDictionaryCommand, ReadingSubmitCommand,
+    upsert_annotation, upsert_vocab, AppendCoachMessageCommand, DbOpenOptions,
+    EnsureCoachThreadCommand, ReadingSubmitCommand,
     RecordCoachFailureCommand, ReviewVocabCommand, TextAnchor, UpsertAnnotationCommand,
     UpsertVocabCommand,
 };
@@ -204,22 +205,12 @@ fn annotation_attempt_scope_isolates_highlights_without_hiding_global_notes() {
 #[test]
 fn dictionary_and_vocab_review() {
     let (_dir, conn) = open_db();
-    import_dictionary(
-        &conn,
-        &ImportDictionaryCommand {
-            entries: vec![DictionaryEntry {
-                term: "ephemeral".into(),
-                normalized_term: "ephemeral".into(),
-                definition: "lasting a very short time".into(),
-                phonetic: Some("/ɪˈfem.ər.əl/".into()),
-                part_of_speech: Some("adj".into()),
-                example: Some("Fame can be ephemeral.".into()),
-                source_label: Some("builtin".into()),
-                license: Some("CC".into()),
-                payload: None,
-                found: true,
-            }],
-        },
+    conn.execute(
+        "INSERT INTO dictionary_entries
+         (term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license)
+         VALUES ('ephemeral', 'ephemeral', 'lasting a very short time',
+                 '/ɪˈfem.ər.əl/', 'adj', 'Fame can be ephemeral.', 'builtin', 'CC')",
+        [],
     )
     .unwrap();
     let hit = lookup_term(&conn, "Ephemeral").unwrap();
@@ -331,7 +322,16 @@ fn coach_incremental_messages_failure_preserves_score() {
     assert_eq!(msgs.len(), 2);
     assert_eq!(msgs[0].sequence, 1);
     assert_eq!(msgs[1].sequence, 2);
-    let learning = list_learning_events(&conn, Some("asset-c"), Some("att-coach-1"), 20).unwrap();
+    let learning = list_learning_events_filtered(
+        &conn,
+        &SearchLearningEventsQuery {
+            asset_id: Some("asset-c".to_owned()),
+            attempt_id: Some("att-coach-1".to_owned()),
+            limit: 20,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     assert_eq!(learning.len(), 4); // reading completion + outcome + coach question + response
     assert!(learning
         .iter()

@@ -14,8 +14,7 @@ def read(relative: str) -> str:
 
 def main() -> int:
     failures: list[str] = []
-    migration = read("crates/ielts-db/migrations/0015_learner_model_v1.sql")
-    registry = read("crates/ielts-db/src/migrate/mod.rs")
+    migration = read("crates/ielts-db/migrations/0001_baseline.sql")
     domain = read("crates/ielts-domain/src/learner.rs")
     db = read("crates/ielts-db/src/learner.rs")
     application = read("crates/ielts-application/src/learner.rs")
@@ -29,15 +28,12 @@ def main() -> int:
         "question_skill_map",
         "learner_skill_observations",
         "learner_skill_state",
-        "skill_review_schedule",
     ):
-        if f"CREATE TABLE IF NOT EXISTS {table}" not in migration:
+        if f"CREATE TABLE {table} (" not in migration:
             failures.append(f"M4 migration is missing table {table}")
     for source in ("builtin", "content_pack", "manual", "model_proposed"):
         if source not in migration:
             failures.append(f"M4 migration is missing mapping source {source}")
-    if "version: 15" not in registry or "0015_learner_model_v1.sql" not in registry:
-        failures.append("migration registry does not apply M4 version 15 after M3 version 14")
     if "active = 0 OR mapping_source <> 'model_proposed'" not in migration:
         failures.append("model proposals are not prevented from entering active taxonomy")
 
@@ -73,8 +69,6 @@ def main() -> int:
     ):
         if command not in tauri:
             failures.append(f"Tauri learner command is missing {command}")
-    if 'feature = "learner-model-v1"' not in tauri:
-        failures.append("Tauri learner commands are not feature gated")
     if "learnerModelV1" not in flags or "VITE_FEATURE_LEARNER_MODEL_V1" not in flags:
         failures.append("frontend learner-model feature flag is missing")
     if "VITE_FEATURE_LEARNER_MODEL_V1,\n    false" not in flags:

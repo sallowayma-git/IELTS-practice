@@ -27,6 +27,8 @@ pub const MAX_JOURNAL_SOURCES: usize = 500;
     ts(export, export_to = "../../apps/writing-vue/src/types/generated/")
 )]
 pub struct JournalFacts {
+    // Persisted journal facts take their identity from the enclosing row.
+    #[serde(default)]
     pub journal_date: String,
     pub attempts_count: u64,
     pub writing_eval_summary: WritingEvalSummary,
@@ -35,6 +37,7 @@ pub struct JournalFacts {
     pub coach_feedback_count: u64,
     pub coach_reask_count: u64,
     pub time_spent_ms: u64,
+    #[serde(default)]
     pub source_hash: String,
     /// Today-scoped observation IDs for Dream evidence (M7-06). Empty on
     /// journals persisted before this field existed.
@@ -207,8 +210,8 @@ impl DailyJournalStatus {
     }
 }
 
-/// Canonical daily journal row (M7-05). The `facts_json` column is the
-/// authoritative derived projection; `rendered_markdown` is an export view.
+/// Canonical daily journal row (M7-05). The row stores the date and source hash
+/// alongside the derived `facts_json`. `rendered_markdown` is an export view.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(

@@ -14,14 +14,14 @@
 use ielts_db::{
     append_message, archive_thread, create_study_plan, create_thread, decide_approval,
     list_messages, list_pending_approvals, list_study_plan_items, list_threads,
-    load_latest_checkpoint, load_latest_study_plan, mark_plan_item_done, migrate, open_connection,
+    load_latest_study_plan, mark_plan_item_done, migrate, open_connection,
     record_action_approval,
-    request_thread_cancel, restart_recovery, save_checkpoint, DbOpenOptions,
+    restart_recovery, DbOpenOptions,
 };
 use ielts_domain::{
-    ActionKind, ApprovalStatus, CheckpointStage, CreateStudyPlanCommand, CreateStudyPlanItemCommand,
+    ActionKind, ApprovalStatus, CreateStudyPlanCommand, CreateStudyPlanItemCommand,
     CreateThreadCommand, DecideApprovalCommand, MarkPlanItemDoneCommand, MessageRole,
-    RecordApprovalCommand, RequestCancelCommand, SaveCheckpointCommand, ThreadKind,
+    RecordApprovalCommand, ThreadKind,
 };
 use rusqlite::params;
 use serde_json::json;
@@ -48,7 +48,7 @@ fn seed_thread(conn: &rusqlite::Connection, user_id: &str, kind: ThreadKind, tit
 }
 
 #[test]
-fn migration_0022_creates_six_m12_tables() {
+fn baseline_creates_the_six_agent_thread_tables() {
     let (_dir, conn) = open_db();
     for table in [
         "agent_threads",
@@ -67,14 +67,6 @@ fn migration_0022_creates_six_m12_tables() {
             .unwrap();
         assert_eq!(count, 1, "M12 table {table} was not created");
     }
-    let version: i64 = conn
-        .query_row(
-            "SELECT MAX(version) FROM schema_migrations",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert!(version >= 22, "migration 0022 was not applied");
 }
 
 #[test]
@@ -174,100 +166,13 @@ fn list_threads_filters_by_user_and_excludes_archived() {
     assert_eq!(threads[0].id, t1);
 }
 
-#[test]
-fn save_and_load_latest_checkpoint_round_trips() {
-    let (_dir, conn) = open_db();
-    let thread_id = seed_thread(&conn, "local", ThreadKind::Workspace, "t1");
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: Some("run-1".into()),
-            stage: CheckpointStage::ContextBuilt,
-            payload: Some(json!({"ctx": "built"})),
-        },
+fn seed_checkpoint(conn: &rusqlite::Connection, thread_id: &str, run_id: Option<&str>, stage: &str) {
+    conn.execute(
+        "INSERT INTO agent_checkpoints (id, thread_id, run_id, stage, created_at)
+         VALUES (?1, ?2, ?3, ?4, '2026-08-16T00:00:00Z')",
+        params![format!("checkpoint-{thread_id}"), thread_id, run_id, stage],
     )
     .unwrap();
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: Some("run-1".into()),
-            stage: CheckpointStage::ModelResponse,
-            payload: Some(json!({"model": "gpt"})),
-        },
-    )
-    .unwrap();
-    let latest = load_latest_checkpoint(&conn, &thread_id).unwrap().unwrap();
-    assert_eq!(latest.stage, CheckpointStage::ModelResponse);
-    assert_eq!(latest.payload.unwrap()["model"], "gpt");
-    let count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM agent_checkpoints WHERE thread_id = ?1",
-            params![thread_id],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(count, 2, "checkpoints are append-only");
-}
-
-#[test]
-fn request_cancel_writes_final_interrupted_checkpoint() {
-    let (_dir, conn) = open_db();
-    let thread_id = seed_thread(&conn, "local", ThreadKind::Workspace, "t1");
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: Some("run-1".into()),
-            stage: CheckpointStage::ToolBefore,
-            payload: None,
-        },
-    )
-    .unwrap();
-    let outcome = request_thread_cancel(
-        &conn,
-        &RequestCancelCommand {
-            thread_id: thread_id.clone(),
-        },
-    )
-    .unwrap();
-    assert!(outcome.cancelled);
-    let latest = load_latest_checkpoint(&conn, &thread_id).unwrap().unwrap();
-    assert_eq!(latest.stage, CheckpointStage::Final);
-    assert_eq!(latest.payload.unwrap()["interrupted"], true);
-}
-
-#[test]
-fn request_cancel_is_noop_for_terminal_checkpoint() {
-    let (_dir, conn) = open_db();
-    let thread_id = seed_thread(&conn, "local", ThreadKind::Workspace, "t1");
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: None,
-            stage: CheckpointStage::Final,
-            payload: None,
-        },
-    )
-    .unwrap();
-    let outcome = request_thread_cancel(
-        &conn,
-        &RequestCancelCommand {
-            thread_id: thread_id.clone(),
-        },
-    )
-    .unwrap();
-    assert!(!outcome.cancelled);
-    let count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM agent_checkpoints WHERE thread_id = ?1",
-            params![thread_id],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(count, 1, "no new checkpoint written for terminal thread");
 }
 
 #[test]
@@ -276,32 +181,20 @@ fn restart_recovery_marks_non_terminal_threads_interrupted() {
     let t1 = seed_thread(&conn, "local", ThreadKind::Workspace, "t1");
     let t2 = seed_thread(&conn, "local", ThreadKind::Workspace, "t2");
     // t1 has a non-terminal checkpoint (interrupted on restart).
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: t1.clone(),
-            run_id: Some("run-1".into()),
-            stage: CheckpointStage::ModelResponse,
-            payload: None,
-        },
-    )
-    .unwrap();
+    seed_checkpoint(&conn, &t1, Some("run-1"), "model_response");
     // t2 has a terminal checkpoint (already finished).
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: t2.clone(),
-            run_id: Some("run-2".into()),
-            stage: CheckpointStage::Final,
-            payload: None,
-        },
-    )
-    .unwrap();
+    seed_checkpoint(&conn, &t2, Some("run-2"), "final");
     let report = restart_recovery(&conn).unwrap();
     assert_eq!(report.interrupted_threads, 1, "only t1 should be interrupted");
-    let latest_t1 = load_latest_checkpoint(&conn, &t1).unwrap().unwrap();
-    assert_eq!(latest_t1.stage, CheckpointStage::Final);
-    assert_eq!(latest_t1.payload.unwrap()["reason"], "process_restart");
+    let reason: String = conn
+        .query_row(
+            "SELECT json_extract(payload_json, '$.reason')
+             FROM agent_checkpoints WHERE thread_id = ?1 AND stage = 'final'",
+            [&t1],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(reason, "process_restart");
     // t2 already terminal: no new checkpoint.
     let count_t2: i64 = conn
         .query_row(
@@ -320,16 +213,7 @@ fn restart_recovery_never_replays_write_tools() {
     // exactly as it was — no duplicate items are inserted.
     let (_dir, conn) = open_db();
     let thread_id = seed_thread(&conn, "local", ThreadKind::StudyPlan, "t1");
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: Some("run-1".into()),
-            stage: CheckpointStage::ToolAfter,
-            payload: Some(json!({"tool": "create_study_plan_draft"})),
-        },
-    )
-    .unwrap();
+    seed_checkpoint(&conn, &thread_id, Some("run-1"), "tool_after");
     let plan = create_study_plan(
         &conn,
         &CreateStudyPlanCommand {
@@ -399,37 +283,6 @@ fn load_latest_study_plan_returns_newest_plan_with_items() {
     assert_eq!(snapshot.items.len(), 2);
     // User isolation: another user sees nothing.
     assert!(load_latest_study_plan(&conn, "other").unwrap().is_none());
-}
-
-#[test]
-fn retry_lineage_child_checkpoint_references_parent_run() {
-    let (_dir, conn) = open_db();
-    let thread_id = seed_thread(&conn, "local", ThreadKind::Workspace, "t1");
-    // parent run
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: Some("run-parent".into()),
-            stage: CheckpointStage::ModelResponse,
-            payload: None,
-        },
-    )
-    .unwrap();
-    // child retry run references the same thread; run_id is the child.
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: Some("run-child".into()),
-            stage: CheckpointStage::ContextBuilt,
-            payload: Some(json!({"retryOf": "run-parent"})),
-        },
-    )
-    .unwrap();
-    let latest = load_latest_checkpoint(&conn, &thread_id).unwrap().unwrap();
-    assert_eq!(latest.run_id.as_deref(), Some("run-child"));
-    assert_eq!(latest.payload.unwrap()["retryOf"], "run-parent");
 }
 
 #[test]
@@ -719,23 +572,13 @@ fn archive_thread_cascades_to_messages_and_checkpoints() {
         },
     )
     .unwrap();
-    save_checkpoint(
-        &conn,
-        &SaveCheckpointCommand {
-            thread_id: thread_id.clone(),
-            run_id: None,
-            stage: CheckpointStage::ContextBuilt,
-            payload: None,
-        },
-    )
-    .unwrap();
+    seed_checkpoint(&conn, &thread_id, None, "context_built");
     // We cannot easily drop the thread row while FK is on; archive is a soft
     // delete (status flip), not a row delete. Verify the cascade FK is wired
     // by confirming a raw delete clears children.
-    conn.execute(
-        "DELETE FROM agent_threads WHERE id = ?1",
-        params![thread_id],
-    )
+    ielts_db::with_delete_gate(&conn, || {
+        Ok(conn.execute("DELETE FROM agent_threads WHERE id = ?1", params![thread_id])?)
+    })
     .unwrap();
     let msg_count: i64 = conn
         .query_row(

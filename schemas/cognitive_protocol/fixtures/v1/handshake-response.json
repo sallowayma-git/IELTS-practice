@@ -5,11 +5,10 @@
   "capabilities": {
     "runtime.health": "1",
     "runtime.shutdown": "1",
-    "memory.candidates.generate": "1"
+    "dream.weekly": "1"
   },
   "requiredHostCapabilities": {
-    "model.invoke": "1",
-    "tool.invoke": "1"
+    "model.invoke": "1"
   },
   "maxFrameBytes": 1048576
 }

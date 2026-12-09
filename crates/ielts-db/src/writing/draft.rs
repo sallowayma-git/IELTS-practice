@@ -10,7 +10,7 @@ use ielts_domain::dto::{
 };
 use uuid::Uuid;
 
-use crate::attempts::{parse_writing_task_type, upsert_attempt, writing_task_type_str};
+use crate::attempts::{parse_writing_task_type, upsert_attempt};
 use crate::sqlite::{DbError, DbResult};
 
 use super::topics::{normalize_chart_facts, validate_inline_chart_image};
@@ -142,12 +142,11 @@ pub fn save_writing_draft_with_chart_selection(
 
     tx.execute(
         "INSERT INTO writing_drafts (
-            attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT(attempt_id) DO UPDATE SET
             content_text = excluded.content_text,
             prompt_snapshot = excluded.prompt_snapshot,
-            task_type = excluded.task_type,
             word_count = excluded.word_count,
             idempotency_key = excluded.idempotency_key,
             updated_at = excluded.updated_at",
@@ -155,21 +154,10 @@ pub fn save_writing_draft_with_chart_selection(
             cmd.attempt_id,
             content,
             prompt_snapshot,
-            writing_task_type_str(task_type),
             word_count as i64,
             cmd.idempotency_key,
             now,
         ],
-    )?;
-
-    // Record draft idempotency (latest wins for same key scope).
-    tx.execute(
-        "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
-         VALUES ('writing.draft', ?1, ?2, NULL, NULL, ?3)
-         ON CONFLICT(scope, idempotency_key) DO UPDATE SET
-            attempt_id = excluded.attempt_id,
-            created_at = excluded.created_at",
-        params![cmd.idempotency_key, cmd.attempt_id, now],
     )?;
 
     tx.commit()?;
@@ -191,7 +179,7 @@ pub fn save_writing_draft_with_chart_selection(
 pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingDraft>> {
     let mut stmt = conn.prepare(
         "SELECT d.attempt_id, a.asset_id, a.mode, d.content_text, d.prompt_snapshot,
-                a.task_type, d.task_type, d.word_count, d.idempotency_key, d.updated_at,
+                a.task_type, d.word_count, d.idempotency_key, d.updated_at,
                 a.chart_facts_snapshot
          FROM writing_drafts d
          LEFT JOIN attempts a ON a.id = d.attempt_id
@@ -200,7 +188,6 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
     let mut rows = stmt.query(params![attempt_id])?;
     if let Some(row) = rows.next()? {
         let persisted_task_type: Option<String> = row.get(5)?;
-        let legacy_task_type: Option<String> = row.get(6)?;
         Ok(Some(WritingDraft {
             attempt_id: row.get(0)?,
             asset_id: row.get(1)?,
@@ -210,12 +197,11 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
                 .map(parse_attempt_mode),
             content_text: row.get(3)?,
             prompt_snapshot: row.get(4)?,
-            chart_facts: row.get(10)?,
-            task_type: parse_writing_task_type(persisted_task_type)
-                .or_else(|| parse_writing_task_type(legacy_task_type)),
-            word_count: row.get::<_, i64>(7)? as u32,
-            idempotency_key: row.get(8)?,
-            updated_at: row.get(9)?,
+            chart_facts: row.get(9)?,
+            task_type: parse_writing_task_type(persisted_task_type),
+            word_count: row.get::<_, i64>(6)? as u32,
+            idempotency_key: row.get(7)?,
+            updated_at: row.get(8)?,
         }))
     } else {
         Ok(None)
@@ -319,13 +305,12 @@ pub fn clone_writing_draft(
     }
     tx.execute(
         "INSERT INTO writing_drafts (
-            attempt_id, content_text, prompt_snapshot, task_type, word_count, idempotency_key, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             attempt_id,
             source_draft.content_text,
             source_draft.prompt_snapshot,
-            writing_task_type_str(task_type),
             source_draft.word_count as i64,
             cmd.idempotency_key,
             now,

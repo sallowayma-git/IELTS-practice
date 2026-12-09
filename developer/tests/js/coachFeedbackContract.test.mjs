@@ -71,11 +71,11 @@ test('reading coach panel only offers Rust feedback kinds', () => {
   for (const kind of kinds) assert.ok(rust.has(kind), `${kind} is not a CoachFeedbackKind`)
 })
 
-test('every teaching-note mapping has a production input', () => {
-  const profile = readRepo('crates/ielts-db/src/coach/profile.rs')
-  const map = profile.match(/TEACHING_NOTE_MAP:[^=]*=\s*\[([^\]]*)\]/)
-  assert.ok(map, 'TEACHING_NOTE_MAP not found')
-  const mapped = [...map[1].matchAll(/\("([a-z_]+)"/g)].map((match) => match[1])
+test('every coach feedback dimension kind has a production input', () => {
+  const source = readRepo('crates/ielts-db/src/learner_dimensions.rs')
+  const pattern = source.match(/fn coach_feedback_pattern\([\s\S]*?let description = match kind\.as_str\(\) \{([^}]+)\}/)
+  assert.ok(pattern, 'feedback dimension kind labels not found')
+  const mapped = [...pattern[1].matchAll(/"([a-z_]+)"\s*=>/g)].map((match) => match[1])
   assert.ok(mapped.length >= 8)
 
   const coachSource = readApp('modules/practice-reading/useReadingCoach.ts')
@@ -83,9 +83,9 @@ test('every teaching-note mapping has a production input', () => {
   assert.equal(blocks.length, 2)
   const offered = new Set(blocks.flatMap(block => [...block[1].matchAll(/kind: '([a-z_]+)'/g)].map(match => match[1])))
 
-  // The re-ask button writes coach_reask_links; the profile must read it.
-  assert.ok(profile.includes("'reask_same_question' AS kind"))
-  assert.ok(profile.includes('FROM coach_reask_links'))
+  // The re-ask button writes coach_reask_links; the dimension must read it.
+  assert.ok(mapped.includes("reask_same_question"))
+  assert.ok(pattern[0].includes('FROM coach_reask_links'))
   const missing = mapped
     .filter((kind) => kind !== 'reask_same_question')
     .filter((kind) => !offered.has(kind))

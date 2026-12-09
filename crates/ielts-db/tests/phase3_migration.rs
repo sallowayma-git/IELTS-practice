@@ -1,4 +1,7 @@
-use ielts_db::migrate::{migrate, open_and_migrate, verify_idempotent};
+use ielts_db::migrate::{
+    current_version, has_pending_migrations, latest_version, migrate, open_and_migrate,
+    verify_idempotent,
+};
 use ielts_db::sqlite::{checkpoint_wal, open_connection, DbOpenOptions};
 use tempfile::tempdir;
 
@@ -9,27 +12,28 @@ fn migration_applies_and_is_idempotent() {
     let mut conn = open_and_migrate(&db_path).expect("migrate");
     verify_idempotent(&mut conn).expect("idempotent");
     checkpoint_wal(&conn).expect("checkpoint");
-    let version: i64 = conn
-        .query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
-            r.get(0)
-        })
-        .unwrap();
-    assert!(version >= 23, "migration 0023 was not applied, got {version}");
+    assert_eq!(current_version(&conn).unwrap(), latest_version());
+    assert!(!has_pending_migrations(&conn).unwrap());
 }
 
 #[test]
-fn migrate_function_transactional_versions() {
+fn a_fresh_database_applies_every_version_once() {
     let dir = tempdir().unwrap();
-    let path = dir.path().join("m.db");
-    let mut conn = open_connection(&DbOpenOptions::create(path)).unwrap();
+    let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("m.db"))).unwrap();
     let applied = migrate(&mut conn).unwrap();
-    assert_eq!(
-        applied,
-        vec![
-            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-            24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44
-        ]
-    );
-    let applied_again = migrate(&mut conn).unwrap();
-    assert!(applied_again.is_empty());
+    assert_eq!(applied, (1..=latest_version()).collect::<Vec<_>>());
+    assert!(migrate(&mut conn).unwrap().is_empty());
+}
+
+#[test]
+fn a_database_from_a_newer_build_is_refused() {
+    let dir = tempdir().unwrap();
+    let mut conn = open_and_migrate(&dir.path().join("future.db")).unwrap();
+    conn.execute(
+        "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?1, 'future', 'now')",
+        [latest_version() + 1],
+    )
+    .unwrap();
+    let error = migrate(&mut conn).unwrap_err().to_string();
+    assert!(error.contains("newer than this build"), "{error}");
 }

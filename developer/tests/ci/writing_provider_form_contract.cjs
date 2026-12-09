@@ -16,16 +16,21 @@ async function main() {
   );
 
   assert.strictEqual(
-    providerForm.getProviderDefaultBaseUrl('openrouter'),
-    'https://openrouter.ai/api/v1',
-    'openrouter default base URL must stay stable'
-  );
-
-  assert.strictEqual(
     providerForm.isProviderDefaultUrl('deepseek', 'https://api.deepseek.com/v1/'),
     true,
     'default URL detection should ignore trailing slash'
   );
+
+  assert.deepStrictEqual(providerForm.PROVIDER_DEFAULTS.anthropic, {
+    base_url: 'https://api.anthropic.com',
+    protocol: 'anthropic'
+  });
+  assert.strictEqual(providerForm.PROVIDER_DEFAULTS.openai.protocol, 'chat');
+  assert.strictEqual(providerForm.resolveProviderBaseUrlOnChange({
+    provider: 'custom',
+    currentBaseUrl: 'https://api.openai.com/v1',
+    isLinked: true
+  }), '');
 
   assert.strictEqual(
     providerForm.resolveProviderBaseUrlOnChange({
@@ -52,7 +57,6 @@ async function main() {
     defaults: providerForm.PROVIDER_DEFAULTS,
     checked: [
       'normalizeProviderUrl',
-      'getProviderDefaultBaseUrl',
       'isProviderDefaultUrl',
       'resolveProviderBaseUrlOnChange'
     ]

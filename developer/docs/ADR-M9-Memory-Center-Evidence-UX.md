@@ -48,5 +48,5 @@ M3-M8 建立了完整的长期记忆 + learner model + dream + consolidation 能
 
 ## 当前限制
 - shadow/canary 未跑：Memory Center 是只读 UI + feedback 路径，未做 live model E2E（与 M3-M8 一致：验 contract/protocol/persistence 边界 + 确定性测试）。
-- `memory.candidate_pool` reverse-RPC 当前 sample reading activity slice（M8 遗留）；Memory Center 的「系统观察」tab 当前依赖 `memory_context_preview`（bounded）。
+- `memory.candidate_pool` 已于 2026-12 D 轮删除，见 data-layer-round-d-memory-pipeline.md；Memory Center 的「系统观察」tab 当前依赖 `memory_context_preview`（bounded）。
 - Evidence Drawer 的 memory→observation→event→attempt 跳转复用 M2.1 read tools，但 UI 跳转深度受限于已有 command 返回的字段。

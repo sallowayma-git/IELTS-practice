@@ -1,4 +1,4 @@
-use crate::app::state::AppDb;
+use crate::app::state::{AppDb, AppPaths};
 use ielts_db::vocab::books;
 use tauri::State;
 
@@ -50,12 +50,35 @@ pub fn vocab_initialize_core(db: State<'_, AppDb>) -> Result<(), String> {
         .map_err(|err| err.to_string())
 }
 
+/// Importing a progress file replaces the target list's state, so the pre-import
+/// snapshot must succeed before anything is written.
 #[tauri::command]
 pub fn vocab_restore_progress(
     db: State<'_, AppDb>,
+    paths: State<'_, AppPaths>,
     progress: serde_json::Value,
 ) -> Result<String, String> {
+    db.snapshot_before(&paths, "vocab-progress-import")
+        .map_err(|error| error.message)?;
     db.with_conn(|conn| ielts_db::vocab::progress::restore_payload(conn, progress))
+        .map_err(|error| error.to_string())
+}
+
+/// Every list's review state of every word.
+#[tauri::command]
+pub fn vocab_list_reviews(
+    db: State<'_, AppDb>,
+) -> Result<Vec<ielts_db::vocab::ScopedVocabularyReview>, String> {
+    db.with_conn(ielts_db::vocab::list_vocab_reviews)
+        .map_err(|error| error.to_string())
+}
+
+/// Imported source details of every word in every list.
+#[tauri::command]
+pub fn vocab_list_metadata(
+    db: State<'_, AppDb>,
+) -> Result<Vec<ielts_db::vocab::list_metadata::ListMetadata>, String> {
+    db.with_conn(ielts_db::vocab::list_metadata::list_all)
         .map_err(|error| error.to_string())
 }
 

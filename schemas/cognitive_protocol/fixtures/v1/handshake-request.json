@@ -6,10 +6,9 @@
   "method": "runtime.handshake",
   "params": {
     "hostProtocolVersion": 1,
-    "requestedCapabilities": ["runtime.health", "runtime.shutdown", "memory.candidates.generate"],
+    "requestedCapabilities": ["runtime.health", "runtime.shutdown", "dream.weekly"],
     "hostCapabilities": {
-      "model.invoke": "1",
-      "tool.invoke": "1"
+      "model.invoke": "1"
     }
   }
 }

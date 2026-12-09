@@ -17,6 +17,7 @@ pub enum TimerMode {
 pub enum TimerOwnerScope {
     Attempt,
     Endless,
+    Suite,
 }
 
 impl TimerOwnerScope {
@@ -24,6 +25,15 @@ impl TimerOwnerScope {
         match self {
             Self::Attempt => "attempt",
             Self::Endless => "endless",
+            Self::Suite => "suite",
+        }
+    }
+
+    fn owner_column(self) -> &'static str {
+        match self {
+            Self::Attempt => "attempt_id",
+            Self::Endless => "endless_id",
+            Self::Suite => "suite_id",
         }
     }
 
@@ -31,6 +41,7 @@ impl TimerOwnerScope {
         match self {
             Self::Attempt => "single",
             Self::Endless => "endless",
+            Self::Suite => "suite",
         }
     }
 }
@@ -168,23 +179,28 @@ pub fn save_reading_timer_state(
         return Err(DbError::Validation("invalid reading timer owner".into()));
     }
     ensure_timer_owner(conn, scope, owner_id)?;
-    let fallback = chrono::Utc::now().timestamp_millis();
-    let mut state = snapshot.clone().normalize(fallback);
-    state.source = scope.source().into();
+    let state = if scope == TimerOwnerScope::Suite {
+        snapshot.clone()
+    } else {
+        let mut state = snapshot
+            .clone()
+            .normalize(chrono::Utc::now().timestamp_millis());
+        state.source = scope.source().into();
+        state
+    };
     let json =
         serde_json::to_string(&state).map_err(|error| DbError::Message(error.to_string()))?;
+    let column = scope.owner_column();
     conn.execute(
-        "INSERT INTO reading_timer_states(scope, owner_id, state_json, updated_at)
-         VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT(scope, owner_id) DO UPDATE SET
-           state_json = excluded.state_json,
-           updated_at = excluded.updated_at",
-        params![
-            scope.as_str(),
-            owner_id,
-            json,
-            chrono::Utc::now().to_rfc3339()
-        ],
+        &format!(
+            "INSERT INTO reading_timer_states({column}, state_json, updated_at)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT({column}) DO UPDATE SET
+               state_json = excluded.state_json,
+               updated_at = excluded.updated_at
+             WHERE reading_timer_states.state_json IS NOT excluded.state_json"
+        ),
+        params![owner_id, json, chrono::Utc::now().to_rfc3339()],
     )?;
     Ok(state)
 }
@@ -196,13 +212,21 @@ pub fn load_reading_timer_state(
 ) -> DbResult<Option<TimerState>> {
     let json: Option<String> = conn
         .query_row(
-            "SELECT state_json FROM reading_timer_states WHERE scope = ?1 AND owner_id = ?2",
-            params![scope.as_str(), owner_id],
+            &format!(
+                "SELECT state_json FROM reading_timer_states WHERE {} = ?1",
+                scope.owner_column()
+            ),
+            [owner_id],
             |row| row.get(0),
         )
         .optional()?;
     json.map(|raw| {
         serde_json::from_str::<TimerState>(&raw).map_err(|error| {
+            if scope == TimerOwnerScope::Suite {
+                return DbError::Message(format!(
+                    "suite timer state is invalid for {owner_id}: {error}"
+                ));
+            }
             DbError::Message(format!(
                 "reading timer state is invalid for {}:{owner_id}: {error}",
                 scope.as_str()
@@ -218,14 +242,18 @@ pub fn delete_reading_timer_state(
     owner_id: &str,
 ) -> DbResult<()> {
     conn.execute(
-        "DELETE FROM reading_timer_states WHERE scope = ?1 AND owner_id = ?2",
-        params![scope.as_str(), owner_id],
+        &format!(
+            "DELETE FROM reading_timer_states WHERE {} = ?1",
+            scope.owner_column()
+        ),
+        [owner_id],
     )?;
     Ok(())
 }
 
 fn ensure_timer_owner(conn: &Connection, scope: TimerOwnerScope, owner_id: &str) -> DbResult<()> {
     let valid = match scope {
+        TimerOwnerScope::Suite => return Ok(()),
         TimerOwnerScope::Attempt => conn
             .query_row(
                 "SELECT 1 FROM attempts

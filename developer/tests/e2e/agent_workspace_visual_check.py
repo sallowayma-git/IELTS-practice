@@ -90,10 +90,14 @@ TAURI_AGENT_MOCK = """
     scope: 'activity:reading', status: 'active', version: 1,
     confidenceBand: 'medium', supportCount: 2, contradictionCount: 0,
     evidenceObservationIds: ['obs-evidence'], firstSeen: '2026-08-11T08:00:00Z',
-    lastSeen: '2026-08-11T08:00:00Z', pendingVerification: false
+    lastSeen: '2026-08-11T08:00:00Z'
   }));
   window.__agentShouldFail = false;
   const invokeMock = async (command, args = {}) => {
+    if (command === 'backup_status_get') {
+      if (Object.keys(args).length) throw new Error('unexpected backup status arguments');
+      return { ok: true, data: { integrity: 'ok', readOnly: false }, error: null };
+    }
     window.__agentCommandLog.push({ command, args });
     if (command === 'jiufen_restore' || command === 'jiufen_is_connected') {
       if (Object.keys(args).length) throw new Error('unexpected account startup arguments');
@@ -105,7 +109,6 @@ TAURI_AGENT_MOCK = """
     if (command === 'learning_observations_get_by_ids') {
       if (JSON.stringify(args.ids) !== '["obs-evidence"]') throw new Error('unexpected observation IDs');
       return { ok: true, data: { schemaVersion: 1, projectorKey: 'learning_observations', projectorVersion: 1,
-        ledgerInputHash: 'ledger-hash-m0', observationOutputHash: 'observation-hash-m0',
         generatedAt: '2026-08-11T08:00:00Z', freshness: 'fresh', observations: [{
         id: 'obs-evidence', userId: 'local', observationType: 'reading_error', namespace: 'reading',
         scopeKind: 'activity', scopeKey: 'activity:reading', polarity: null, valueNum: null,
@@ -122,7 +125,7 @@ TAURI_AGENT_MOCK = """
         occurredAt: '2026-08-11T08:00:00Z', sourceKind: 'attempt', sourceId: 'attempt-evidence',
         activity: 'reading', assetId: 'asset-evidence', attemptId: 'attempt-evidence',
         questionId: 'question-evidence', skillKey: null, payload: { answer: 'TRUE', correct: false },
-        contentHash: 'content-hash-event-evidence', schemaVersion: 1, sensitivity: 'normal',
+        schemaVersion: 1, sensitivity: 'normal',
         trust: 'canonical_learning_truth'
       }], missingIds: [] }, error: null };
     }
@@ -259,7 +262,7 @@ def run_checks(base_url):
                         f"{geometry['documentScrollWidth']}/{geometry['bodyScrollWidth']} > {width}"
                     )
                 if name == "mobile":
-                    if geometry["heartbeatCards"] < 4 or not geometry["planZone"] or geometry["evoTabs"] < 6:
+                    if geometry["heartbeatCards"] < 3 or not geometry["planZone"] or geometry["evoTabs"] < 6:
                         raise AssertionError(
                             f"mobile: console zones incomplete (cards={geometry['heartbeatCards']}, "
                             f"plan={geometry['planZone']}, tabs={geometry['evoTabs']})"

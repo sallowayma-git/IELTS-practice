@@ -192,16 +192,8 @@
 
     <dialog ref="progressDialog" class="card remove-dialog" aria-labelledby="vocab-restore-title" @cancel="cancelProgressRestore">
       <h3 id="vocab-restore-title">恢复学习进度</h3>
-      <template v-if="pendingProgress?.lists">
-        <p>从原版备份合并 {{ pendingProgress.lists.length }} 个词表、{{ progressWordCount }} 条记录。</p>
-        <p v-if="pendingProgress.updateExisting">备份中的词条会更新对应的资料和学习进度。备份列出的其他词表会按备份恢复。</p>
-        <p v-else>已有学习进度会保留。</p>
-        <p v-if="pendingProgress.readingImport">同时恢复 {{ pendingProgress.readingImport.document.reading.articles.length }} 篇阅读来源。未匹配的记录会保留，供之后重新匹配。</p>
-      </template>
-      <template v-else>
-        <p>将用备份恢复「{{ progressTitle }}」的 {{ progressWordCount }} 条词汇和学习计划。</p>
-        <p>该词表中与备份重合的单词会采用备份中的复习进度。</p>
-      </template>
+      <p>将用备份恢复「{{ progressTitle }}」的 {{ progressWordCount }} 条词汇和学习计划。</p>
+      <p>该词表中与备份重合的单词会采用备份中的复习进度。</p>
       <div class="management-controls">
         <button class="btn btn-secondary" type="button" @click="cancelProgressRestore">取消</button>
         <button class="btn btn-primary" type="button" @click="applyProgressRestore">确认恢复</button>
@@ -210,9 +202,8 @@
 
     <dialog ref="removeDialog" class="card remove-dialog" aria-labelledby="vocab-remove-title">
       <h3 id="vocab-remove-title">{{ removing?.clear ? '清空「' + removing.title + '」？' : '移除 ' + (removing?.term || '') + '？' }}</h3>
-      <p v-if="removing?.captured">这会清除该词表内的学习进度。其他词表和原单词会保留。</p>
-      <p v-else-if="removing?.clear">清空后，原单词和进度仍保存在全部生词里。</p>
-      <p v-else-if="removing?.listId">此单词将从当前词表移除，仍可在全部生词中找到。</p>
+      <p v-if="removing?.listId?.startsWith('list:')">这会删除当前词表内相关单词的复习进度。原单词、笔记和自定义释义会保留。</p>
+      <p v-else-if="removing?.listId">这会删除当前词表内相关单词的复习进度、笔记和自定义释义。原单词和其他词表的进度会保留。</p>
       <p v-else>此单词和它的复习进度会从本地词库移除。</p>
       <div class="management-controls">
         <button class="btn btn-secondary" type="button" @click="removeDialog?.close()">取消</button>
@@ -227,16 +218,15 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
-import { listBooks, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
+import { listBooks, listVocabularyMetadata, listVocabularyReviews, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
-import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
-import { hasReadingVocabBackup, prepareReadingVocabImport } from '../readingVocabBackup.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { vocabStudyPlanForList } from '../vocabStudyPlan.js'
-import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
+import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
 import WordPronunciation from './WordPronunciation.vue'
@@ -302,8 +292,7 @@ const wordEdit = ref(null)
 const editError = ref('')
 const progressDialog = ref(null)
 const pendingProgress = ref(null)
-const progressWordCount = computed(() => pendingProgress.value?.lists?.reduce((count, list) => count + list.words.length, 0)
-  ?? pendingProgress.value?.words?.length ?? 0)
+const progressWordCount = computed(() => pendingProgress.value?.words?.length ?? 0)
 const progressTitle = computed(() => {
   const progress = pendingProgress.value
   if (!progress) return ''
@@ -337,7 +326,7 @@ const scopedItems = computed(() => {
   const items = listId === 'default' ? orderCoreVocabulary(listItems.value, coreOrder.value) : listItems.value
   return orderRestoredVocabulary(withStudyReviews(items, listId, reviewStates.value, listContent.value, notes.value), restoredOrder.value, listId)
 })
-const scopedMetadata = computed(() => scopedVocabularySettings(progressMetadata.value, studyListId.value))
+const scopedMetadata = computed(() => scopedVocabularyMetadata(progressMetadata.value, studyListId.value))
 const rows = computed(() => {
   const ordered = scope.value === 'all' || bookId.value
     ? sortVocabRows(scopedItems.value, now.value)
@@ -397,18 +386,18 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewSettings, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
+    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewRows, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
       listBooks(),
       loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items),
       book ? listBookUnits(book) : [],
       book ? loadVocabulary((limit, offset) => listBookWords(book, unit, limit, offset)) : [],
       loadCustomVocabLists(),
       readVocabNotes(),
-      listSettings('vocabulary-review'),
+      listVocabularyReviews(),
       listSettings('vocabulary-list-content'),
       listSettings('vocabulary-list-order'),
       listSettings('vocabulary-spelling'),
-      listSettings('vocabulary-progress-metadata'),
+      listVocabularyMetadata(),
       readPreferenceStrict('vocabulary-study-plan', {}),
       loadCoreVocabularyIndex()
     ])
@@ -418,11 +407,11 @@ async function load() {
       scope.value = 'default'
     }
     notes.value = savedNotes
-    reviewStates.value = reviewSettings.items
+    reviewStates.value = reviewRows
     listContent.value = contentSettings.items
     restoredOrder.value = orderSettings.items
     spellingEvidence.value = new Map(spellingSettings.items.map(entry => [entry.key, entry.value]))
-    progressMetadata.value = savedMetadata.items
+    progressMetadata.value = savedMetadata
     plan.value = savedPlan || {}
     books.value = catalogue || []
     units.value = sections || []
@@ -523,15 +512,10 @@ async function persistLists(next) {
   emit('changed')
 }
 
-function setListMembership(listId, itemIds, included) {
-  const selected = new Set(itemIds)
-  const next = namedLists.value.map(list => {
-    if (list.id !== listId) return list
-    return {
-      ...list,
-      members: included ? [...new Set([...list.members, ...selected])] : list.members.filter(id => !selected.has(id))
-    }
-  })
+function addListMember(listId, itemId) {
+  const next = namedLists.value.map(list => list.id === listId
+    ? { ...list, members: [...new Set([...list.members, itemId])] }
+    : list)
   return persistLists(next)
 }
 
@@ -562,7 +546,7 @@ async function assignWord(item, event) {
   event.target.value = ''
   if (!list || !startMutation('assign')) return
   try {
-    await setListMembership(list.id, [item.id], true)
+    await addListMember(list.id, item.id)
     notice.value = `已将 ${item.term} 加入「${list.title}」。`
   } catch {
     actionError.value = '暂时无法加入词表，请重试。'
@@ -584,7 +568,7 @@ async function addWord() {
       tags: target ? [] : ['custom']
     })).item
     if (definition) await saveListContent(listId, { [item.id]: { definition } })
-    if (target) await setListMembership(listId, [item.id], true)
+    if (target) await addListMember(listId, item.id)
     scope.value = listId
     unitId.value = ''
     resetFilters()
@@ -600,7 +584,7 @@ async function addWord() {
 }
 
 function askRemove(item) {
-  removing.value = { ...item, listId: canEditScope.value ? studyListId.value : null, captured: Boolean(builtInList.value?.editable) }
+  removing.value = { ...item, listId: canEditScope.value ? studyListId.value : null }
   removeDialog.value?.showModal()
 }
 
@@ -609,9 +593,7 @@ function askClearList() {
   removing.value = {
     clear: true,
     listId: studyListId.value,
-    title: scopeTitle.value,
-    members: namedList.value?.members,
-    captured: Boolean(builtInList.value?.editable)
+    title: scopeTitle.value
   }
   removeDialog.value?.showModal()
 }
@@ -622,15 +604,15 @@ async function removeWord() {
   removeDialog.value?.close()
   removing.value = null
   try {
-    if (item.captured) {
-      if (!await removeCapturedVocabItems(item.listId, item.clear ? null : item.id)) throw new Error('Vocabulary item absent')
-      await notifyChanged()
-    } else if (item.listId) {
-      await setListMembership(item.listId, item.clear ? item.members : [item.id], false)
+    if (item.listId) {
+      const named = item.listId.startsWith('list:')
+      const removed = await removeCapturedVocabItems(item.listId, item.clear ? null : item.id)
+      if (!removed && !named) throw new Error('Vocabulary item absent')
+      if (named) await reloadTauriPreferences()
     } else {
       if (!await deleteVocab(item.id)) throw new Error('Vocabulary item absent')
-      await notifyChanged()
     }
+    await notifyChanged()
     notice.value = item.clear ? `已清空「${item.title}」。` : `已移除 ${item.term}。`
   } catch {
     actionError.value = '移除失败，请重试。'
@@ -650,10 +632,10 @@ async function stagePickedFile(file) {
   if (!canPickImport.value || !startMutation('file')) return
   try {
     if (file.size > 16_000_000) throw new Error('文件超出 16 MB。')
-    const { entries, progress, backup } = parseVocabularyImport(file.name, await file.text())
+    const { entries, progress } = parseVocabularyImport(file.name, await file.text())
     if (!mounted) return
     if (progress) {
-      showProgressRestore(progress, backup)
+      showProgressRestore(progress)
       return
     }
     if (!canEditWordDetails.value) throw new Error('请选择要导入的本地词表。')
@@ -672,7 +654,11 @@ async function stagePickedFile(file) {
 async function saveListContent(listId, patches) {
   if (!Object.keys(patches).length) return
   const { items } = await listSettings('vocabulary-list-content')
-  const saved = items.find(entry => entry.key === listId)?.value || {}
+  const stored = items.find(entry => entry.key === listId)
+  if (stored && (!stored.value || typeof stored.value !== 'object' || Array.isArray(stored.value))) {
+    throw new Error('List content is unreadable; refusing to overwrite it.')
+  }
+  const saved = stored?.value || {}
   const next = { ...saved }
   for (const [id, patch] of Object.entries(patches)) {
     Object.defineProperty(next, id, { value: { ...saved[id], ...patch }, enumerable: true, configurable: true })
@@ -739,7 +725,7 @@ async function prepareProgressRestore(event) {
     if (file.size > 16_000_000) throw new Error('进度备份超出 16 MB。')
     const text = await file.text()
     const progress = parseVocabularyProgress(text)
-    if (mounted) showProgressRestore(progress, progress.lists ? JSON.parse(text.replace(/^\uFEFF/, '')) : null)
+    if (mounted) showProgressRestore(progress)
   } catch (failure) {
     actionError.value = failure instanceof SyntaxError ? '进度备份 JSON 无效。' : (failure.message || '无法读取进度备份。')
   } finally {
@@ -747,10 +733,7 @@ async function prepareProgressRestore(event) {
   }
 }
 
-function showProgressRestore(progress, backup) {
-  if (backup && hasReadingVocabBackup(backup)) {
-    progress.readingImport = { id: crypto.randomUUID(), ...prepareReadingVocabImport(backup) }
-  }
+function showProgressRestore(progress) {
   pendingProgress.value = progress
   progressDialog.value?.showModal()
 }

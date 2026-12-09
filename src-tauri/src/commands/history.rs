@@ -7,9 +7,8 @@ use std::time::{Duration, Instant};
 use ielts_domain::domain::Activity;
 use ielts_domain::dto::{
     ClearHistoryCommand, CommandResponse, DeleteHistoryAttemptsCommand, ExportHistoryCommand,
-    ExportHistoryResult, HistoryDetailResponse, HistoryRetentionPolicyDto, IssuedClearHistoryToken,
-    ListHistoryPage, ListHistoryQuery, SetHistoryRetentionPolicyCommand,
-    SetHistoryRetentionPolicyResult, WritingHistoryStatistics, WritingHistoryStatisticsQuery,
+    ExportHistoryResult, HistoryDetailResponse, IssuedClearHistoryToken, ListHistoryPage, ListHistoryQuery,
+    WritingHistoryStatistics, WritingHistoryStatisticsQuery,
 };
 use ielts_domain::ErrorEnvelope;
 use tauri::State;
@@ -134,6 +133,18 @@ pub fn list_history(
 }
 
 #[tauri::command]
+pub fn history_activity_days(
+    db: State<'_, AppDb>,
+    start_day: Option<String>,
+    end_day: Option<String>,
+) -> CommandResponse<Vec<ielts_db::HistoryActivityDay>> {
+    match db.with_conn(|conn| ielts_db::history_activity_days(conn, start_day.as_deref(), end_day.as_deref())) {
+        Ok(days) => CommandResponse::success(days),
+        Err(e) => CommandResponse::failure(map_db_err(e)),
+    }
+}
+
+#[tauri::command]
 pub fn list_history_attempts(db: State<'_, AppDb>, query: ListHistoryQuery) -> CommandResponse<ListHistoryPage> {
     match db.with_conn(|conn| ielts_db::list_history(conn, &query)) {
         Ok(page) => CommandResponse::success(page), Err(e) => CommandResponse::failure(map_db_err(e)),
@@ -195,7 +206,10 @@ pub fn delete_history_attempts(
         return CommandResponse::failure(error);
     }
     match db.with_conn(|conn| ielts_db::delete_history_attempts(conn, &cmd.attempt_ids)) {
-        Ok(deleted) => CommandResponse::success(deleted),
+        Ok(deleted) => {
+            crate::app::request_daily_rescan();
+            CommandResponse::success(deleted)
+        }
         Err(error) => CommandResponse::failure(map_db_err(error)),
     }
 }
@@ -222,7 +236,10 @@ pub fn clear_history(
         return CommandResponse::failure(error);
     }
     match db.with_conn(|conn| ielts_db::clear_history(conn, cmd.activity)) {
-        Ok(deleted) => CommandResponse::success(deleted),
+        Ok(deleted) => {
+            crate::app::request_daily_rescan();
+            CommandResponse::success(deleted)
+        }
         Err(error) => CommandResponse::failure(map_db_err(error)),
     }
 }
@@ -253,39 +270,6 @@ pub fn export_history(
             CommandResponse::success(result)
         }
         Err(e) => CommandResponse::failure(map_db_err(e)),
-    }
-}
-
-#[tauri::command]
-pub fn delete_history_attempt(db: State<'_, AppDb>, attempt_id: String) -> CommandResponse<bool> {
-    match db.with_conn(|conn| ielts_db::delete_attempt(conn, &attempt_id)) {
-        Ok(ok) => CommandResponse::success(ok),
-        Err(e) => CommandResponse::failure(map_db_err(e)),
-    }
-}
-
-/// Compatibility command for clients that still read the former policy.
-#[tauri::command]
-pub fn history_get_retention_policy(
-    db: State<'_, AppDb>,
-) -> CommandResponse<HistoryRetentionPolicyDto> {
-    match db.with_conn(ielts_db::get_history_retention_policy) {
-        Ok(policy) => CommandResponse::success(policy),
-        Err(error) => CommandResponse::failure(map_db_err(error)),
-    }
-}
-
-/// Compatibility command. A finite limit can no longer be enabled.
-#[tauri::command]
-pub fn history_set_retention_policy(
-    db: State<'_, AppDb>,
-    cmd: SetHistoryRetentionPolicyCommand,
-) -> CommandResponse<SetHistoryRetentionPolicyResult> {
-    match db
-        .with_conn(|conn| ielts_db::set_history_retention_policy(conn, cmd.max_terminal_attempts))
-    {
-        Ok(result) => CommandResponse::success(result),
-        Err(error) => CommandResponse::failure(map_db_err(error)),
     }
 }
 

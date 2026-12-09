@@ -10,7 +10,7 @@
 use ielts_application::{AgentMessage, AgentToolDefinition, ChatMessage, ModelError};
 use ielts_domain::estimate_tokens;
 
-use super::runtime::output_floor;
+use super::wire::chat::output_floor;
 
 /// Framing cost per message (role and separators). Small on purpose: the
 /// estimator is a chars/4 approximation and already covers the text itself.
@@ -173,6 +173,19 @@ pub(crate) fn model_window(model_id: &str) -> ModelWindow {
         )
 }
 
+pub(crate) fn model_window_with_cache(model: &str, context_window: Option<u32>) -> ModelWindow {
+    let known = model_window(model);
+    let Some(window) = context_window.filter(|window| *window > 0) else {
+        return known;
+    };
+    ModelWindow {
+        window,
+        max_output: known.max_output.min(window),
+        matched: true,
+        confident: true,
+    }
+}
+
 /// What the pre-send guard decided for one call.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Admission {
@@ -247,8 +260,13 @@ impl Budget {
 }
 
 /// Budget for an already-estimated input size.
+#[cfg(test)]
 pub(crate) fn budget_for(model: &str, estimated_input: u32, max_tokens: u32) -> Budget {
-    let known = model_window(model);
+    budget_for_window(model, estimated_input, max_tokens, None)
+}
+
+pub(crate) fn budget_for_window(model: &str, estimated_input: u32, max_tokens: u32, cache: Option<u32>) -> Budget {
+    let known = model_window_with_cache(model, cache);
     Budget {
         window: known.window,
         max_output: known.max_output,
@@ -263,13 +281,18 @@ pub(crate) fn budget_for(model: &str, estimated_input: u32, max_tokens: u32) -> 
 
 /// Budget for a plain completion: `estimate_tokens` over every message's
 /// content, plus a fixed overhead per message.
+#[cfg(test)]
 pub(crate) fn context_budget(model: &str, messages: &[ChatMessage], max_tokens: u32) -> Budget {
+    context_budget_for_window(model, messages, max_tokens, None)
+}
+
+pub(crate) fn context_budget_for_window(model: &str, messages: &[ChatMessage], max_tokens: u32, cache: Option<u32>) -> Budget {
     let estimated_input = messages.iter().fold(0u32, |total, message| {
         total
             .saturating_add(PER_MESSAGE_OVERHEAD)
             .saturating_add(estimate_tokens(&message.content))
     });
-    budget_for(model, estimated_input, max_tokens)
+    budget_for_window(model, estimated_input, max_tokens, cache)
 }
 
 /// Input estimate for an agent request: every message (text, tool-call names and

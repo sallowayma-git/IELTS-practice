@@ -491,7 +491,6 @@ fn parse_run_kind(value: &str) -> DbResult<AgentRunKind> {
     match value {
         "workspace" => Ok(AgentRunKind::Workspace),
         "attempt_review" => Ok(AgentRunKind::AttemptReview),
-        "memory_manager" => Ok(AgentRunKind::MemoryManager),
         "dream" => Ok(AgentRunKind::Dream),
         "study_plan" => Ok(AgentRunKind::StudyPlan),
         "coach" => Ok(AgentRunKind::Coach),

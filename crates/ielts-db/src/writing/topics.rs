@@ -21,10 +21,9 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
 
-const LEGACY_MIGRATION_KEY: &str = "writing_topics.settings_v1_imported";
-const LEGACY_TOPICS_NAMESPACE: &str = "topics";
 const MAX_TOPIC_ID_LEN: usize = 160;
 const MAX_CATEGORY_LEN: usize = 120;
 const MAX_TITLE_JSON_LEN: usize = 64 * 1024;
@@ -82,7 +81,8 @@ struct RawTopic {
 enum TopicSource {
     User,
     Import,
-    LegacySettings,
+    /// The bundled catalog seed: the only source allowed to set `is_official`.
+    Catalog,
 }
 
 impl TopicSource {
@@ -92,104 +92,10 @@ impl TopicSource {
         } else {
             match self {
                 Self::User => "freeform",
-                Self::Import | Self::LegacySettings => "imported",
+                Self::Import | Self::Catalog => "imported",
             }
         }
     }
-}
-
-/// Lazily import old UI-owned settings records. The marker is a digest of the
-/// source rows, not a one-way boolean: a restored old backup or a previously
-/// malformed row must get another chance, while an unchanged source never
-/// overwrites the first-class projection.
-pub fn ensure_legacy_writing_topics_imported(conn: &Connection) -> DbResult<()> {
-    let previous_marker: Option<String> = conn
-        .query_row(
-            "SELECT value FROM migration_meta WHERE key = ?1",
-            params![LEGACY_MIGRATION_KEY],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let mut stmt =
-        conn.prepare("SELECT key, value_json FROM settings WHERE namespace = ?1 ORDER BY key ASC")?;
-    let legacy_rows = stmt
-        .query_map(params![LEGACY_TOPICS_NAMESPACE], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    drop(stmt);
-
-    if legacy_rows.is_empty() {
-        return Ok(());
-    }
-    let source_digest = legacy_settings_digest(&legacy_rows);
-    if previous_marker
-        .as_deref()
-        .is_some_and(|marker| legacy_marker_is_current(marker, &source_digest))
-    {
-        return Ok(());
-    }
-    // The first checkpoint used an `{ imported, skipped }` marker with random
-    // fallback IDs. Replaying it in-place would duplicate user topics. A v2
-    // backup restore explicitly clears that marker before this function runs.
-    if previous_marker
-        .as_deref()
-        .is_some_and(legacy_marker_is_pre_digest)
-    {
-        return Ok(());
-    }
-
-    let tx = conn.unchecked_transaction()?;
-    let mut imported = 0u32;
-    let mut skipped = 0u32;
-    for (key, raw_json) in legacy_rows {
-        let Ok(value) = serde_json::from_str::<Value>(&raw_json) else {
-            skipped += 1;
-            continue;
-        };
-        for (fallback_id, candidate) in legacy_topic_candidates(&key, value) {
-            let Some(command) = legacy_topic_command(fallback_id.as_deref(), &candidate) else {
-                skipped += 1;
-                continue;
-            };
-            let id = command.id.as_deref().unwrap_or_default();
-            if topic_exists(&tx, id)? {
-                // A post-migration topic is newer truth than the legacy shadow.
-                continue;
-            }
-            match upsert_writing_topic_inner(&tx, &command, TopicSource::LegacySettings) {
-                Ok((_, true)) => imported += 1,
-                Ok((_, false)) => {}
-                Err(_) => skipped += 1,
-            }
-        }
-    }
-
-    let marker = json!({
-        "version": 2,
-        "sourceDigest": source_digest,
-        "imported": imported,
-        "skipped": skipped,
-    })
-    .to_string();
-    tx.execute(
-        "INSERT INTO migration_meta(key, value) VALUES (?1, ?2)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        params![LEGACY_MIGRATION_KEY, marker],
-    )?;
-    tx.commit()?;
-    Ok(())
-}
-
-/// A schema-v2 backup predates `writing_topics`, so its restored settings need
-/// to seed the new projection again. This is intentionally narrow: a schema-v3
-/// restore already contains canonical topic rows and must not replay settings.
-pub fn reset_legacy_writing_topics_import_marker(conn: &Connection) -> DbResult<()> {
-    conn.execute(
-        "DELETE FROM migration_meta WHERE key = ?1",
-        params![LEGACY_MIGRATION_KEY],
-    )?;
-    Ok(())
 }
 
 /// Index the official catalog bundled with the desktop application.
@@ -235,7 +141,6 @@ pub fn seed_builtin_writing_catalog(
 
     // A pre-Rust UI may still have an old settings projection. Import it first
     // so a user-owned collision is visible and can be preserved below.
-    ensure_legacy_writing_topics_imported(conn)?;
 
     let tx = conn.unchecked_transaction()?;
     let mut report = BuiltinWritingCatalogSeedReport {
@@ -248,11 +153,11 @@ pub fn seed_builtin_writing_catalog(
     for command in &commands {
         match builtin_catalog_seed_action(&tx, command)? {
             BuiltinCatalogSeedAction::Create => {
-                upsert_writing_topic_inner(&tx, command, TopicSource::Import)?;
+                upsert_writing_topic_inner(&tx, command, TopicSource::Catalog)?;
                 report.created += 1;
             }
             BuiltinCatalogSeedAction::Update => {
-                upsert_writing_topic_inner(&tx, command, TopicSource::Import)?;
+                upsert_writing_topic_inner(&tx, command, TopicSource::Catalog)?;
                 report.updated += 1;
             }
             BuiltinCatalogSeedAction::Unchanged => report.unchanged += 1,
@@ -339,7 +244,6 @@ pub fn list_writing_topics(
     conn: &Connection,
     query: &ListWritingTopicsQuery,
 ) -> DbResult<WritingTopicPage> {
-    ensure_legacy_writing_topics_imported(conn)?;
 
     let limit = query.limit.clamp(1, MAX_IMPORT_TOPICS as u32);
     let offset = query.offset;
@@ -419,7 +323,6 @@ pub fn list_writing_topics(
 }
 
 pub fn get_writing_topic(conn: &Connection, id: &str) -> DbResult<Option<WritingTopicDto>> {
-    ensure_legacy_writing_topics_imported(conn)?;
     load_writing_topic(conn, id)
 }
 
@@ -427,7 +330,6 @@ pub fn upsert_writing_topic(
     conn: &Connection,
     command: &UpsertWritingTopicCommand,
 ) -> DbResult<WritingTopicDto> {
-    ensure_legacy_writing_topics_imported(conn)?;
     let tx = conn.unchecked_transaction()?;
     let (topic, _) = upsert_writing_topic_inner(&tx, command, TopicSource::User)?;
     tx.commit()?;
@@ -438,7 +340,6 @@ pub fn import_writing_topics(
     conn: &Connection,
     command: &ImportWritingTopicsCommand,
 ) -> DbResult<WritingTopicImportReport> {
-    ensure_legacy_writing_topics_imported(conn)?;
     if command.topics.len() > MAX_IMPORT_TOPICS {
         return Err(DbError::Validation(format!(
             "at most {MAX_IMPORT_TOPICS} writing topics may be imported at once"
@@ -476,7 +377,6 @@ pub fn import_writing_topics(
 }
 
 pub fn delete_writing_topic(conn: &Connection, id: &str) -> DbResult<bool> {
-    ensure_legacy_writing_topics_imported(conn)?;
     let id = validate_topic_id(id)?;
     let tx = conn.unchecked_transaction()?;
     let is_official: Option<i64> = tx
@@ -498,16 +398,17 @@ pub fn delete_writing_topic(conn: &Connection, id: &str) -> DbResult<bool> {
 
     // Keep the generic asset row so existing attempts retain their stable
     // asset_id and historical links. Only the topic-bank projection disappears.
-    let deleted = tx.execute(
-        "DELETE FROM writing_topics WHERE asset_id = ?1",
-        params![id],
-    )?;
+    let deleted = with_delete_gate(&tx, || {
+        Ok(tx.execute(
+            "DELETE FROM writing_topics WHERE asset_id = ?1",
+            params![id],
+        )?)
+    })?;
     tx.commit()?;
     Ok(deleted > 0)
 }
 
 pub fn writing_topic_statistics(conn: &Connection) -> DbResult<WritingTopicStatistics> {
-    ensure_legacy_writing_topics_imported(conn)?;
     let mut task1 = 0u32;
     let mut task2 = 0u32;
     let mut stmt = conn.prepare(
@@ -550,18 +451,14 @@ fn upsert_writing_topic_inner(
 ) -> DbResult<(WritingTopicDto, bool)> {
     let id = resolve_topic_id(command.id.as_deref())?;
     let normalized = normalize_writing_topic_command(command)?;
-    let existing_asset: Option<(String, String, Option<String>, String)> = conn
+    let existing_activity: Option<String> = conn
         .query_row(
-            "SELECT activity, source_kind, source_key, fingerprint
-             FROM practice_assets WHERE id = ?1",
+            "SELECT activity FROM practice_assets WHERE id = ?1",
             params![id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| row.get(0),
         )
         .optional()?;
-    if existing_asset
-        .as_ref()
-        .is_some_and(|asset| asset.0 != "writing")
-    {
+    if existing_activity.as_deref().is_some_and(|activity| activity != "writing") {
         return Err(DbError::Validation(format!(
             "writing topic id collides with non-writing asset: {id}"
         )));
@@ -574,20 +471,20 @@ fn upsert_writing_topic_inner(
             |row| row.get(0),
         )
         .optional()?;
-    if existing_asset.is_some()
-        && existing_official.is_none()
-        && !existing_asset.as_ref().is_some_and(|asset| {
-            is_legacy_writing_stub(&id, &asset.1, asset.2.as_deref(), &asset.3)
-        })
-    {
+    if existing_activity.is_some() && existing_official.is_none() {
         return Err(DbError::Validation(format!(
             "writing topic id collides with an existing writing asset: {id}"
         )));
     }
     let created = existing_official.is_none();
-    let is_official = command
-        .is_official
-        .unwrap_or_else(|| existing_official.unwrap_or(0) != 0);
+    // `is_official` is what the delete gate keys on, so only the catalog seed
+    // may change it; user and import paths keep the stored value (new rows are
+    // never official).
+    let kept_official = existing_official.unwrap_or(0) != 0;
+    let is_official = match source {
+        TopicSource::Catalog => command.is_official.unwrap_or(kept_official),
+        TopicSource::User | TopicSource::Import => kept_official,
+    };
     let now = chrono::Utc::now().to_rfc3339();
     let task_type = task_type_name(command.task_type);
     let metadata_json = json!({ "kind": "writing_topic", "taskType": task_type }).to_string();
@@ -827,35 +724,11 @@ fn raw_topic_into_dto(raw: RawTopic) -> DbResult<WritingTopicDto> {
         updated_at: raw.updated_at,
     })
 }
-
-fn topic_exists(conn: &Connection, id: &str) -> DbResult<bool> {
-    let exists: Option<i64> = conn
-        .query_row(
-            "SELECT 1 FROM writing_topics WHERE asset_id = ?1",
-            params![id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(exists.is_some())
-}
-
 fn resolve_topic_id(id: Option<&str>) -> DbResult<String> {
     match id {
         Some(id) => validate_topic_id(id),
         None => Ok(format!("topic-{}", Uuid::new_v4())),
     }
-}
-
-fn is_legacy_writing_stub(
-    id: &str,
-    source_kind: &str,
-    source_key: Option<&str>,
-    fingerprint: &str,
-) -> bool {
-    source_kind == "imported"
-        && id.starts_with("topic-")
-        && source_key == Some(id)
-        && fingerprint == format!("import:{id}")
 }
 
 fn validate_topic_id(id: &str) -> DbResult<String> {
@@ -971,142 +844,4 @@ pub(crate) fn extract_text_from_json(value: &Value) -> String {
         }
         _ => String::new(),
     }
-}
-
-fn legacy_topic_candidates(key: &str, value: Value) -> Vec<(Option<String>, Value)> {
-    let value = match value {
-        Value::String(raw) => serde_json::from_str::<Value>(&raw).unwrap_or(Value::String(raw)),
-        other => other,
-    };
-    match value {
-        Value::Array(values) => values
-            .into_iter()
-            .enumerate()
-            .map(|(index, value)| (Some(legacy_fallback_id(key, index, &value)), value))
-            .collect(),
-        Value::Object(mut object) if object.get("topics").is_some_and(Value::is_array) => object
-            .remove("topics")
-            .and_then(|value| value.as_array().cloned())
-            .unwrap_or_default()
-            .into_iter()
-            .enumerate()
-            .map(|(index, value)| (Some(legacy_fallback_id(key, index, &value)), value))
-            .collect(),
-        other => vec![(Some(key.to_string()), other)],
-    }
-}
-
-fn legacy_topic_command(
-    fallback_id: Option<&str>,
-    value: &Value,
-) -> Option<UpsertWritingTopicCommand> {
-    let object = value.as_object()?;
-    let id = object
-        .get("id")
-        .or_else(|| object.get("source_id"))
-        .or_else(|| object.get("sourceId"))
-        .and_then(value_text)
-        .or_else(|| fallback_id.map(str::to_string))?;
-    let task_type = ["type", "task_type", "taskType"]
-        .iter()
-        .find_map(|key| object.get(*key).and_then(value_text))
-        .and_then(|value| WritingTaskType::parse_loose(&value))?;
-    let title_raw = ["title_json", "titleJson", "title", "prompt"]
-        .iter()
-        .find_map(|key| object.get(*key).map(value_to_title_raw))?;
-    let category = ["category", "topic", "topicType"]
-        .iter()
-        .find_map(|key| object.get(*key).and_then(value_text))
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "uncategorized".into());
-    let difficulty = object
-        .get("difficulty")
-        .and_then(value_to_u8)
-        .filter(|value| (1..=5).contains(value))
-        .unwrap_or(3);
-    let image_path = ["image_path", "imagePath"]
-        .iter()
-        .find_map(|key| object.get(*key).and_then(value_text));
-    let chart_facts = ["chart_facts", "chartFacts"]
-        .iter()
-        .find_map(|key| object.get(*key).and_then(Value::as_str))
-        .map(str::to_owned);
-    let is_official = ["is_official", "isOfficial"]
-        .iter()
-        .find_map(|key| object.get(*key).and_then(Value::as_bool));
-    Some(UpsertWritingTopicCommand {
-        id: Some(id),
-        task_type,
-        category,
-        difficulty,
-        title_json: title_raw,
-        image_path,
-        chart_facts,
-        is_official,
-    })
-}
-
-fn legacy_fallback_id(key: &str, index: usize, value: &Value) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(key.as_bytes());
-    hasher.update([0]);
-    hasher.update(index.to_string().as_bytes());
-    hasher.update([0]);
-    hasher.update(serde_json::to_vec(value).unwrap_or_default());
-    let digest = hex::encode(hasher.finalize());
-    format!("legacy-topic-{}", &digest[..24])
-}
-
-fn legacy_settings_digest(rows: &[(String, String)]) -> String {
-    let mut hasher = Sha256::new();
-    for (key, value) in rows {
-        hasher.update(key.as_bytes());
-        hasher.update([0]);
-        hasher.update(value.as_bytes());
-        hasher.update([0]);
-    }
-    hex::encode(hasher.finalize())
-}
-
-fn legacy_marker_is_current(marker: &str, source_digest: &str) -> bool {
-    let Ok(value) = serde_json::from_str::<Value>(marker) else {
-        return false;
-    };
-    value.get("version").and_then(Value::as_u64) == Some(2)
-        && value
-            .get("sourceDigest")
-            .and_then(Value::as_str)
-            .is_some_and(|digest| digest == source_digest)
-        && value.get("skipped").and_then(Value::as_u64) == Some(0)
-}
-
-fn legacy_marker_is_pre_digest(marker: &str) -> bool {
-    let Ok(value) = serde_json::from_str::<Value>(marker) else {
-        return false;
-    };
-    value.get("imported").is_some()
-        && value.get("sourceDigest").is_none()
-        && value.get("version").is_none()
-}
-
-fn value_text(value: &Value) -> Option<String> {
-    match value {
-        Value::String(value) => Some(value.trim().to_string()).filter(|value| !value.is_empty()),
-        Value::Number(value) => Some(value.to_string()),
-        _ => None,
-    }
-}
-
-fn value_to_title_raw(value: &Value) -> String {
-    match value {
-        Value::String(value) => value.to_string(),
-        other => serde_json::to_string(other).unwrap_or_default(),
-    }
-}
-
-fn value_to_u8(value: &Value) -> Option<u8> {
-    value
-        .as_u64()
-        .and_then(|value| u8::try_from(value).ok())
-        .or_else(|| value.as_str().and_then(|value| value.trim().parse().ok()))
 }

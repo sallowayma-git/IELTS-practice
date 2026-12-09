@@ -139,9 +139,22 @@
       @note="applySelectionNote"
       @remove="removeSelectionHighlight"
       :can-ask-coach="canAskCoachFromSelection"
+      :can-analyze-sentence="sentenceAnalysisEnabled && canAnalyzeSelection"
       @highlight="applySelectionHighlight('highlight')"
       @lookup="lookupSelectionWord"
       @ask-coach="askCoachFromSelection"
+      @sentence-analysis="openSentenceAnalysis()"
+    />
+
+    <SentenceAnalysisDrawer
+      v-if="sentenceSelection && sentenceAnalysisEnabled"
+      :exam-id="payload?.examId || asset?.id || props.assetId"
+      :selection="sentenceSelection"
+      :lookup-word="lookupTermInDictionary"
+      :save-word="saveSentenceWord"
+      :can-ask-coach="canAskCoachFromSelection"
+      @close="sentenceSelection = null"
+      @ask-coach="askCoachAboutSentence"
     />
 
     <ReadingDictionaryBubble
@@ -402,6 +415,7 @@ import UnifiedExamHeader from '@/modules/reading-unified/components/UnifiedExamH
 import UnifiedNotes from '@/modules/reading-unified/components/UnifiedNotes.vue'
 import UnifiedOptionsPanel from '@/modules/reading-unified/components/UnifiedOptionsPanel.vue'
 import UnifiedSelectionBar from '@/modules/reading-unified/components/UnifiedSelectionBar.vue'
+import SentenceAnalysisDrawer from '@/modules/practice-reading/components/SentenceAnalysisDrawer.vue'
 import { historyReturnPath, returnToHistory } from '@/modules/history/return.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { listVocab } from '@/api/enrichment-repository.js'
@@ -1028,7 +1042,14 @@ const {
 })
 // Same gate as the coach panel/FAB: a submitted attempt with the coach enabled.
 const canAskCoachFromSelection = computed(() => Boolean(submission.value) && readingCoachEnabled.value)
+const sentenceAnalysisEnabled = computed(() => reviewMode.value && !materialMode.value && !vocabularySourceMode.value)
+const sentenceSelection = ref(null)
+watch([() => asset.value?.id, sentenceAnalysisEnabled], () => { sentenceSelection.value = null })
 const {
+  canAnalyzeSelection,
+  openSentenceAnalysis,
+  lookupTermInDictionary,
+  saveTermToVocab,
   selectionToolbarVisible,
   selectionVocabTerm,
   selectionToolbarStyle,
@@ -1058,6 +1079,8 @@ const {
   vocabularySourceTitle: () => pageTitle.value,
   vocabularyOccurrenceId: () => typeof route.query.vocabularyOccurrence === 'string' ? route.query.vocabularyOccurrence : null,
   reviewModeSource: () => reviewMode.value || materialMode.value,
+  sentenceAnalysisEnabled: () => sentenceAnalysisEnabled.value,
+  onSentenceAnalysis: selection => { sentenceSelection.value = selection },
   getAttemptId: () => tauriAttemptId,
   ensureAttemptId: () => {
     if (materialMode.value || !examReady.value) return ''
@@ -1074,6 +1097,26 @@ const {
   toggleNotesPanel,
   contextMenuEnabledSource: () => canAskCoachFromSelection.value
 })
+
+function saveSentenceWord(entry) {
+  return saveTermToVocab(entry, asset.value?.id || props.assetId, tauriAttemptId || null)
+}
+
+function askCoachAboutSentence({ text, analysis }) {
+  if (!canAskCoachFromSelection.value || !sentenceSelection.value) return
+  const paragraphText = sentenceSelection.value.paragraphText
+  sentenceSelection.value = null
+  setReadingCoachOpen(true)
+  void runCoachSelectionAction('sentence_analysis', {
+    text: Array.from(text).slice(0, 500).join(''),
+    scope: 'passage',
+    paragraphLabels: [],
+    questionNumbers: [],
+    sentenceText: text,
+    paragraphText,
+    analysis
+  }, 'selection_bar')
+}
 
 // Capture the selection first: it is lost once focus moves to the coach panel.
 function askCoachFromSelection() {

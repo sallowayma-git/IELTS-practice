@@ -8,7 +8,7 @@ import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
  * already registered in src-tauri/src/lib.rs invoke_handler.
  */
 
-// --- M3 memory-core-v1 ---
+// --- M3 memory core ---
 
 export async function getMemoryContextPreview(query = {}) {
   const response = await invokeCommand('memory_context_preview', { input: query })
@@ -26,11 +26,6 @@ export async function getMemoryCatalog(query = {}) {
     }
   })
   return unwrapCommandResponse(response, 'memory_catalog_list')
-}
-
-export async function promoteMemoryCandidate(command) {
-  const response = await invokeCommand('memory_promote_candidate', { input: command })
-  return unwrapCommandResponse(response, 'memory_promote_candidate')
 }
 
 export async function putExplicitPreference(command) {
@@ -198,12 +193,6 @@ export async function getBackgroundJobStatus() {
   return unwrapCommandResponse(response, 'background_job_status')
 }
 
-/** Finished weekly reports (read-only), newest first. */
-export async function getWeeklyHistory(limit = 52, offset = 0) {
-  const response = await invokeCommand('weekly_history_list', { limit, offset })
-  return unwrapCommandResponse(response, 'weekly_history_list')
-}
-
 export async function getWeeklyReports(limit = 8, offset = 0) {
   const response = await invokeCommand('weekly_report_list', { limit, offset })
   return unwrapCommandResponse(response, 'weekly_report_list')
@@ -221,10 +210,6 @@ async function readWeeklyArchive(readPage) {
   }
 }
 
-export async function getAllWeeklyHistory() {
-  return readWeeklyArchive(getWeeklyHistory)
-}
-
 export async function getAllWeeklyReports() {
   return readWeeklyArchive(getWeeklyReports)
 }
@@ -235,16 +220,8 @@ export async function getCurrentWeeklyReport() {
   return unwrapCommandResponse(response, 'weekly_report_current')
 }
 
-// --- M8 consolidation ---
-
-export async function archiveStaleMemories() {
-  const response = await invokeCommand('consolidation_archive_stale', {})
-  return unwrapCommandResponse(response, 'consolidation_archive_stale')
-}
-
 export const memoryRepository = {
   getMemoryContextPreview,
-  promoteMemoryCandidate,
   putExplicitPreference,
   listExplicitPreferences,
   deleteExplicitPreference,
@@ -260,11 +237,8 @@ export const memoryRepository = {
   getDailyJournal,
   getBackgroundJobStatus,
   getWeeklyReports,
-  getWeeklyHistory,
   getAllWeeklyReports,
-  getAllWeeklyHistory,
-  getCurrentWeeklyReport,
-  archiveStaleMemories
+  getCurrentWeeklyReport
 }
 
 export default memoryRepository

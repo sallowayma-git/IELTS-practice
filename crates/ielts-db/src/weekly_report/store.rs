@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, FixedOffset, Utc};
 use ielts_domain::{
-    display_title, WeeklyMemoryChange, WeeklyReport, LEGACY_WEEKLY_REPORT_SCHEMA_VERSION,
+    display_title, WeeklyMemoryChange, WeeklyReport,
     WEEKLY_REPORT_SCHEMA_VERSION,
 };
 use rusqlite::{params, Connection};
@@ -22,93 +22,41 @@ use crate::weekly_report::project_weekly_facts;
 
 const MAX_PAGE_SIZE: u32 = 52;
 
-/// Original prose retained for read-only history. New runs never write it.
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LegacyWeeklyDigest {
-    pub run_id: String,
-    pub window: String,
-    pub start: String,
-    pub end: String,
-    pub digest: serde_json::Value,
-}
-
-pub fn list_legacy_weekly_digests(conn: &Connection, user_id: &str, limit: u32) -> DbResult<Vec<LegacyWeeklyDigest>> {
-    list_legacy_weekly_digests_page(conn, user_id, limit, 0)
-}
-
-/// A page of readable legacy digests. The offset counts legacy rows only;
-/// modern reports sharing the table must not consume the page's positions.
-pub fn list_legacy_weekly_digests_page(
-    conn: &Connection,
-    user_id: &str,
-    limit: u32,
-    offset: u32,
-) -> DbResult<Vec<LegacyWeeklyDigest>> {
+/// What one weekly run changed in memory, oldest first: the changes its report
+/// owes. Read from the run's `memory_mutations`, which the run wrote in the same
+/// transaction as the report, so a run that did not complete left none behind.
+pub fn weekly_memory_changes(conn: &Connection, run_id: &str) -> DbResult<Vec<WeeklyMemoryChange>> {
     let mut statement = conn.prepare(
-        "SELECT r.id, r.input_hash, d.digest_json FROM dream_runs r
-           JOIN weekly_digests d ON d.run_id = r.id
-          WHERE r.user_id = ?1 AND r.status IN ('completed', 'failed')
-            AND r.input_hash LIKE 'weekly:%'
-          ORDER BY d.updated_at DESC, r.id DESC",
+        "SELECT m.operation, m.memory_id, COALESCE(i.content, '')
+           FROM memory_mutations m
+           LEFT JOIN memory_items i ON i.id = m.memory_id
+          WHERE m.run_id = ?1 AND m.memory_id IS NOT NULL
+          ORDER BY m.created_at, m.rowid",
     )?;
-    let rows = statement.query_map(params![normalize_user_id(user_id)], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
-    })?;
-    let mut out = Vec::new();
-    let mut skipped = 0;
-    for row in rows {
-        let (run_id, marker, raw) = row?;
-        let digest: serde_json::Value = serde_json::from_str(&raw).map_err(|error| DbError::Validation(error.to_string()))?;
-        let prose = digest.get("body").is_some_and(|v| v.is_array())
-            || digest.get("observations").is_some_and(|v| v.is_array());
-        if !prose || digest.get("blocks").is_some() { continue; }
-        let Some(window) = crate::dream::window_of_marker(&marker) else { continue };
-        if skipped < offset {
-            skipped += 1;
-            continue;
-        }
-        out.push(LegacyWeeklyDigest {
-            run_id, window: window.key, start: window.start.to_rfc3339(),
-            end: window.end.to_rfc3339(), digest,
-        });
-        if out.len() >= limit.clamp(1, MAX_PAGE_SIZE) as usize { break; }
-    }
-    Ok(out)
-}
-
-const MUTATION_BATCH_PREFIX: &str = "weekly-mutations-";
-
-/// The memory batch a weekly run submits its mutations under.
-pub fn weekly_mutation_request_id(run_id: &str) -> String {
-    format!("{MUTATION_BATCH_PREFIX}{run_id}")
-}
-
-/// What weekly runs changed in memory since the last completed weekly run,
-/// oldest first: the changes the next completed report owes. Read from the
-/// promotion records of each run's batch, so a change an earlier, failed
-/// attempt already made (of this weekend or of one the closing run folds in)
-/// still reaches the report, though no later run makes it again. Each change
-/// lands in exactly one completed report: the first one after it.
-pub fn weekly_memory_changes(conn: &Connection, user_id: &str) -> DbResult<Vec<WeeklyMemoryChange>> {
-    let mut statement = conn.prepare(
-        "SELECT c.action, c.resolved_memory_id, COALESCE(m.content, '')
-           FROM dream_runs r
-           JOIN memory_candidate_batches b ON b.request_id = ?2 || r.id
-           JOIN memory_candidates c ON c.batch_id = b.id
-           LEFT JOIN memory_items m ON m.id = c.resolved_memory_id
-          WHERE r.user_id = ?1 AND r.input_hash LIKE 'weekly:%'
-            AND julianday(r.created_at) > COALESCE(
-                  (SELECT MAX(julianday(done.created_at)) FROM dream_runs done
-                    WHERE done.user_id = ?1 AND done.status = 'completed' AND done.input_hash LIKE 'weekly:%'),
-                  0)
-            AND c.disposition = 'promoted' AND c.resolved_memory_id IS NOT NULL
-          ORDER BY c.updated_at, c.id",
-    )?;
-    let rows = statement.query_map(params![normalize_user_id(user_id), MUTATION_BATCH_PREFIX], |row| {
-        Ok(WeeklyMemoryChange { action: row.get(0)?, memory_id: row.get(1)?, statement: row.get(2)? })
+    let rows = statement.query_map([run_id], |row| {
+        let operation: String = row.get(0)?;
+        Ok(WeeklyMemoryChange {
+            action: change_action(&operation).to_owned(),
+            memory_id: row.get(1)?,
+            statement: row.get(2)?,
+        })
     })?;
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+}
+
+/// The proposal action a stored mutation operation came from (the report's wording).
+fn change_action(operation: &str) -> &'static str {
+    match operation {
+        "promote" => "ADD",
+        "reinforce" => "REINFORCE",
+        "refine" => "REFINE",
+        "improve" => "IMPROVE",
+        "regress" => "REGRESS",
+        "contradict" => "CONTRADICT",
+        "supersede" => "SUPERSEDE",
+        "archive" => "ARCHIVE",
+        _ => "REFINE",
+    }
 }
 
 /// Store the report of a weekly run. Idempotent per run.
@@ -218,15 +166,21 @@ struct Candidate {
     report: WeeklyReport,
 }
 
-fn parse_report(raw: &str) -> Option<WeeklyReport> {
-    // v1 prose rows do not parse as a report; they are skipped, not errors.
-    // v2 rows are historical display only: they parse and never get rewritten.
-    let report: WeeklyReport = serde_json::from_str(raw).ok()?;
-    let usable = matches!(
-        report.schema_version,
-        WEEKLY_REPORT_SCHEMA_VERSION | LEGACY_WEEKLY_REPORT_SCHEMA_VERSION
-    ) && !report.is_empty();
-    usable.then_some(report)
+/// Only v3 rows are reports. Anything else is logged and skipped: one bad row
+/// must not take the whole archive down with it.
+fn parse_report(run_id: &str, raw: &str) -> Option<WeeklyReport> {
+    let report = match serde_json::from_str::<WeeklyReport>(raw) {
+        Ok(report) if report.schema_version == WEEKLY_REPORT_SCHEMA_VERSION => report,
+        Ok(report) => {
+            tracing::error!(run_id, schema_version = report.schema_version, "weekly report is not schema v3; skipped");
+            return None;
+        }
+        Err(error) => {
+            tracing::error!(run_id, %error, "weekly digest does not parse as a report; skipped");
+            return None;
+        }
+    };
+    (!report.is_empty()).then_some(report)
 }
 
 type Row = (String, String, String, String, String);
@@ -246,7 +200,7 @@ fn candidates(conn: &Connection, user_id: &str) -> DbResult<Vec<Candidate>> {
     Ok(rows
         .into_iter()
         .filter_map(|(id, status, finished_at, updated_at, raw)| {
-            let report = parse_report(&raw)?;
+            let report = parse_report(&id, &raw)?;
             Some(Candidate { rank: (status == "completed", finished_at, updated_at, id), report })
         })
         .collect())
@@ -261,7 +215,7 @@ fn window_order(report: &WeeklyReport) -> (Option<DateTime<Utc>>, String) {
 }
 
 /// Newest persisted weekly reports (window end descending), one per window.
-/// Rows that are not v2 reports, reports without blocks, and failed reports
+/// Rows that are not v3 reports, reports without blocks, and failed reports
 /// that end at or before the latest completed report are skipped.
 pub fn list_weekly_reports(conn: &Connection, user_id: &str, limit: u32) -> DbResult<Vec<WeeklyReport>> {
     list_weekly_reports_page(conn, user_id, limit, 0)

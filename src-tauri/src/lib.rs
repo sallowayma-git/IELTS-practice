@@ -42,36 +42,8 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    // M7-02/R3: on startup, recover abandoned leases and enqueue missing daily
-    // journal windows discovered from canonical activity dates. This does
-    // not execute business logic here; the in-app consumer starts after setup
-    // has recovered business runs. No OS
-    // scheduler is implied, so the app makes no promise about work while closed.
-    #[cfg(feature = "daily-dream-v1")]
-    {
-        let now = chrono::Utc::now().to_rfc3339();
-        if let Err(err) = db.with_conn(|conn| {
-            let report = ielts_db::background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
-            if report.journal_jobs_enqueued > 0 {
-                tracing::info!(
-                    requeued = report.requeued_jobs,
-                    journal_jobs = report.journal_jobs_enqueued,
-                    "background job startup recovery enqueued canonical catch-up windows"
-                );
-            }
-            Ok::<(), ielts_db::DbError>(())
-        }) {
-            tracing::warn!(error = %err, "background job startup recovery failed");
-        }
-    }
-    // M12-02: on startup, mark threads whose latest checkpoint is non-terminal
-    // as interrupted. Write tools are never auto-replayed; the user must retry
-    // explicitly. This only records the interrupted state for the UI.
-    #[cfg(feature = "agent-threads-v1")]
-    {
-        if let Err(err) = db.with_conn(ielts_db::restart_recovery) {
-            tracing::warn!(error = %err, "agent thread startup recovery failed");
-        }
+    if db.writable() {
+        app::startup::pre_setup_writes(&db);
     }
     let vault = match app::state::AppVault::open(&paths) {
         Ok(v) => v,
@@ -101,6 +73,7 @@ pub fn run() {
         })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_focus();
@@ -108,6 +81,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol(app::audio_protocol::SCHEME, app::audio_protocol::handle)
         .manage(paths)
         .manage(db)
         .manage(vault)
@@ -124,6 +98,15 @@ pub fn run() {
         .manage(cognitive_runtime::RuntimeManager::default())
         .invoke_handler(tauri::generate_handler![
             commands::ai::ai_test_provider,
+            ai::subscription::commands::ai_sub_list_plugins,
+            ai::subscription::commands::ai_sub_begin_login,
+            ai::subscription::commands::ai_sub_login_status,
+            ai::subscription::commands::ai_sub_submit_callback,
+            ai::subscription::commands::ai_sub_cancel_login,
+            ai::subscription::commands::ai_sub_list_accounts,
+            ai::subscription::commands::ai_sub_remove_account,
+            ai::subscription::commands::ai_sub_list_models,
+            ai::subscription::commands::ai_sub_test,
             commands::ai::ai_list_configs,
             commands::ai::ai_upsert_config,
             commands::ai::ai_delete_config,
@@ -133,134 +116,74 @@ pub fn run() {
             commands::agent::agent_run_attempt_review,
             commands::agent::agent_get_run,
             commands::agent::agent_cancel_run,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent::study_plan_run,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_thread_create,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_thread_append_message,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_thread_list,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_thread_list_messages,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_thread_archive,
-            #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::agent_thread_save_checkpoint,
-            #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::agent_thread_load_latest_checkpoint,
-            #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::agent_thread_request_cancel,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_approval_list,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::agent_approval_decide,
-            #[cfg(feature = "agent-threads-v1")]
-            commands::agent_thread::study_plan_create,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::study_plan_list_items,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::study_plan_get_latest,
-            #[cfg(feature = "agent-threads-v1")]
             commands::agent_thread::study_plan_mark_done,
             commands::diagnostics::get_app_info,
-            commands::diagnostics::check_for_updates,
             commands::diagnostics::install_update,
             commands::diagnostics::restart_after_update,
             commands::ota::ota_check,
             commands::ota::ota_install_content,
             commands::ota::ota_open_download_page,
-            commands::diagnostics::get_startup_diagnostics,
-            commands::diagnostics::get_performance_budgets,
-            commands::diagnostics::get_query_plan_baselines,
             commands::paths::get_app_data_paths,
             commands::history::list_history,
             commands::history::list_history_attempts,
+            commands::history::history_activity_days,
             commands::history::get_history_detail,
             commands::history::history_writing_statistics,
             commands::history::history_question_statistics,
             commands::history::export_history,
-            commands::history::delete_history_attempt,
             commands::history::delete_history_attempts,
             commands::history::history_issue_clear_token,
             commands::history::clear_history,
-            commands::history::history_get_retention_policy,
-            commands::history::history_set_retention_policy,
-            commands::learning::learning_get_attempt_detail,
             commands::learning::learning_compare_attempts,
-            commands::learning::learning_get_question_history,
-            commands::learning::learning_search_events,
-            #[cfg(feature = "learning-observation-v1")]
-            commands::learning::learning_observations_snapshot,
-            #[cfg(feature = "learning-observation-v1")]
             commands::learning::learning_observations_get_by_ids,
-            #[cfg(feature = "learning-observation-v1")]
             commands::learning::learning_events_get_evidence_by_ids,
-            #[cfg(all(feature = "memory-core-v1", feature = "developer-tools"))]
-            commands::memory::memory_generate_candidates,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::cognitive_runtime_status,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::cognitive_runtime_health,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::cognitive_runtime_cancel,
-            #[cfg(all(feature = "memory-core-v1", feature = "developer-tools"))]
+            #[cfg(feature = "developer-tools")]
             commands::memory::cognitive_runtime_restart,
-            #[cfg(feature = "memory-core-v1")]
-            commands::memory::memory_promote_candidate,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::memory_put_explicit_preference,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::memory_list_explicit_preferences,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::memory_delete_explicit_preference,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::memory_context_preview,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::memory_catalog_list,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory::memory_forget,
             commands::memory::memory_archive,
             #[cfg(feature = "developer-tools")]
             commands::learning::learning_events_rebuild,
             #[cfg(feature = "developer-tools")]
             commands::learning::learning_events_verify,
-            #[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+            #[cfg(feature = "developer-tools")]
             commands::learning::learning_observations_rebuild,
-            #[cfg(all(feature = "developer-tools", feature = "learning-observation-v1"))]
+            #[cfg(feature = "developer-tools")]
             commands::learning::learning_observations_verify,
-            #[cfg(feature = "learner-model-v1")]
             commands::learner::learner_model_get_state,
-            #[cfg(feature = "learner-model-v1")]
             commands::learner::learner_model_get_review_needs,
-            #[cfg(all(feature = "developer-tools", feature = "learner-model-v1"))]
+            #[cfg(feature = "developer-tools")]
             commands::learner::learner_model_rebuild,
-            #[cfg(all(feature = "developer-tools", feature = "learner-model-v1"))]
+            #[cfg(feature = "developer-tools")]
             commands::learner::learner_model_verify,
-            #[cfg(feature = "daily-dream-v1")]
             commands::journal::journal_get_daily,
-            #[cfg(feature = "daily-dream-v1")]
-            commands::journal::journal_rerun,
-            #[cfg(feature = "daily-dream-v1")]
-            commands::journal::journal_list_versions,
-            #[cfg(feature = "daily-dream-v1")]
             commands::journal::dream_run_daily,
-            #[cfg(feature = "daily-dream-v1")]
             commands::journal::background_job_status,
-            #[cfg(feature = "daily-dream-v1")]
             commands::journal::weekly_report_list,
-            commands::journal::weekly_history_list,
-            #[cfg(feature = "daily-dream-v1")]
             commands::journal::weekly_report_current,
             // Round-3 audit (A3): `dream_run_weekly` is deliberately NOT
             // registered here. Weekly consolidation writes active memory and
             // supersedes supports, so it must never accept webview-supplied
             // patterns. The only entry is the host-gated sidecar reverse-RPC
             // handler, which calls `commands::journal::run_weekly_consolidation`.
-            #[cfg(feature = "daily-dream-v1")]
             commands::journal::memory_record_feedback,
-            #[cfg(feature = "daily-dream-v1")]
-            commands::journal::consolidation_archive_stale,
             // Soul preferences: reads and audited writes only, all through
             // `ielts_db::soul`; availability does not depend on the dream features.
             commands::soul::soul_get,
@@ -270,8 +193,10 @@ pub fn run() {
             commands::settings::upsert_setting,
             commands::settings::set_secret,
             commands::settings::list_secret_refs,
-            commands::settings::delete_secret,
             commands::backup::create_backup,
+            commands::backup_status::backup_status_get,
+            commands::backup_status::backup_mirror_dir_set,
+            commands::backup_status::backup_mirror_dir_pick,
             commands::backup::list_backups,
             commands::backup::pick_backup_import_path,
             commands::backup::import_backup_path,
@@ -368,7 +293,6 @@ pub fn run() {
             commands::reading::reading_submit_attempt,
             commands::listening::listening_list_assets,
             commands::listening::listening_get_asset_payload,
-            commands::listening::listening_get_audio_data_url,
             commands::listening::listening_save_draft,
             commands::listening::listening_get_open_draft,
             commands::listening::listening_submit_attempt,
@@ -410,7 +334,7 @@ pub fn run() {
             commands::enrichment::annotation_delete,
             commands::enrichment::annotation_revalidate,
             commands::enrichment::dictionary_lookup,
-            commands::enrichment::dictionary_import,
+            commands::sentence_analysis::sentence_analysis_lookup,
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
             commands::enrichment::vocab_review,
@@ -419,6 +343,8 @@ pub fn run() {
             commands::vocabulary_books::vocab_remove_list_items,
             commands::vocabulary_books::vocab_initialize_core,
             commands::vocabulary_books::vocab_restore_progress,
+            commands::vocabulary_books::vocab_list_reviews,
+            commands::vocabulary_books::vocab_list_metadata,
             commands::vocabulary_books::vocab_merge_wordlist,
             commands::vocabulary_books::vocab_record_listening_spelling,
             commands::vocabulary_books::vocab_book_units,
@@ -428,19 +354,12 @@ pub fn run() {
             commands::enrichment::coach_run,
             commands::enrichment::suite_run_ai_review,
             commands::enrichment::coach_forget_preference,
-            #[cfg(feature = "learning-observation-v1")]
             commands::coach_feedback::coach_record_feedback,
-            #[cfg(feature = "learning-observation-v1")]
             commands::coach_feedback::coach_list_feedback,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory_card::coach_confirm_memory_card,
             commands::memory_card::coach_notebook_preference_queue,
-            #[cfg(feature = "memory-core-v1")]
             commands::memory_card::coach_dismiss_memory_card,
-            #[cfg(feature = "learning-observation-v1")]
             commands::coach_feedback::coach_record_reask_link,
-            #[cfg(feature = "learning-observation-v1")]
-            commands::coach_feedback::coach_record_strategy_assignment,
         ])
         .setup(|app| {
             // Register now, parse off the main thread: startup never waits on the 5 MB file.
@@ -450,6 +369,9 @@ pub fn run() {
                 .join("wordlists")
                 .join("ecdict_reading.bundle.js");
             app.manage(commands::enrichment::BundledDictionaryState::new(ecdict));
+            app.manage(commands::sentence_analysis::SentenceAnalysisState::new(
+                app.path().resource_dir()?.join("sentence-analysis"),
+            ));
             let warm = app.handle().clone();
             std::thread::spawn(move || {
                 warm.state::<commands::enrichment::BundledDictionaryState>()
@@ -457,54 +379,8 @@ pub fn run() {
             });
             let paths = app.state::<app::state::AppPaths>();
             let db = app.state::<app::state::AppDb>();
-            if let Err(error) = jiufen::practice::migrate_local_records(&db) {
-                tracing::error!(%error, "jiufen local record migration failed");
-            }
-            // Bundled packs, or a newer signed content pack installed by OTA.
-            commands::ota::seed_content_at_startup(app.handle(), &paths, &db)?;
-            // The listening pack is optional: a build without it stays usable,
-            // and a bad pack is logged instead of aborting startup.
-            let listening_pack = app.path().resource_dir()?.join("listening");
-            if listening_pack.join("manifest.json").is_file() {
-                match db
-                    .with_conn(|conn| ielts_db::seed_builtin_listening_pack(conn, &listening_pack))
-                {
-                    Ok(assets) => tracing::info!(
-                        assets,
-                        "validated and indexed bundled listening resources"
-                    ),
-                    Err(err) => {
-                        tracing::error!(error = %err, "failed to seed bundled listening resources")
-                    }
-                }
-            } else {
-                tracing::info!(
-                    path = %listening_pack.display(),
-                    "listening resource pack absent; skipping seed"
-                );
-            }
-            match db.with_conn(|conn| ielts_db::recover_interrupted_sessions(conn)) {
-                Ok(n) if n > 0 => {
-                    tracing::warn!(count = n, "marked interrupted evaluation sessions")
-                }
-                Ok(_) => {}
-                Err(err) => tracing::error!(error = %err, "failed to recover evaluation sessions"),
-            }
-            match db.with_conn(ielts_db::recover_interrupted_dream_runs) {
-                Ok(n) if n > 0 => {
-                    tracing::warn!(count = n, "marked interrupted dream runs")
-                }
-                Ok(_) => {}
-                Err(err) => tracing::error!(error = %err, "failed to recover dream runs"),
-            }
-            match db.with_conn(ielts_db::recover_interrupted_agent_runs) {
-                Ok(report) if report.runs > 0 || report.tool_calls > 0 => tracing::warn!(
-                    runs = report.runs,
-                    tool_calls = report.tool_calls,
-                    "marked interrupted Agent work"
-                ),
-                Ok(_) => {}
-                Err(err) => tracing::error!(error = %err, "failed to recover Agent work"),
+            if db.writable() {
+                app::startup::setup_writes(app.handle(), &paths, &db)?;
             }
             tracing::info!(
                 app_data = %paths.app_data.display(),
@@ -517,17 +393,17 @@ pub fn run() {
     let app = builder
         .build(tauri::generate_context!())
         .expect("error while building IELTS Practice Tauri application");
-    #[cfg(feature = "daily-dream-v1")]
     let mut daily_worker: Option<tauri::async_runtime::JoinHandle<()>> = None;
     app.run(move |app, event| {
         // Tauri runs setup at Ready, not at build. Starting earlier races
         // startup recovery, which can interrupt this process's own Dream.
-        #[cfg(feature = "daily-dream-v1")]
-        if matches!(event, tauri::RunEvent::Ready) && daily_worker.is_none() {
+        if matches!(event, tauri::RunEvent::Ready)
+            && daily_worker.is_none()
+            && app.state::<app::state::AppDb>().writable()
+        {
             daily_worker = Some(app::daily_worker::start(app.clone()));
         }
         if matches!(event, tauri::RunEvent::Exit) {
-            #[cfg(feature = "daily-dream-v1")]
             if let Some(worker) = daily_worker.take() {
                 worker.abort();
             }

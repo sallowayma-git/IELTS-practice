@@ -490,11 +490,7 @@ impl AgentService {
             let response = match result {
                 Ok(response) => response,
                 Err(failure) => {
-                    let error = ApplicationError::new(
-                        "agent.provider_failed",
-                        failure.error.message,
-                        failure.error.retryable,
-                    );
+                    let error = ApplicationError::from_model("agent.provider_failed", failure.error);
                     finish_failed_run_best_effort(
                         store,
                         &command.run_id,

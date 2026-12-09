@@ -171,19 +171,18 @@ fn type_quota(conn: &Connection, user_id: &str, question_type: &str) -> DbResult
     })
 }
 
-/// Active, unexpired, normal-sensitivity memories of one type. Learner-stated
+/// Active, unexpired memories of one type. Learner-stated
 /// ones come first, then the same order as the profile's memory rows.
 fn type_memory_rows(conn: &Connection, user_id: &str, scope: &str, question_type: &str, now: &str) -> DbResult<Vec<ProfileStatement>> {
     let mut query = conn.prepare(
         "SELECT id,content FROM memory_items
          WHERE user_id=?1 AND scope=?2 AND subject_key=?3 AND status='active'
-           AND sensitivity='normal' AND source_class != 'predicted'
            AND (valid_to IS NULL OR valid_to>?4)
          ORDER BY (source_class='user_explicit') DESC,
                   CASE namespace
                     WHEN 'preference' THEN 0 WHEN 'goal' THEN 0 WHEN 'strategy' THEN 1
                     WHEN 'metacognition' THEN 2 WHEN 'behavior' THEN 2 ELSE 3 END,
-                  importance DESC, confidence DESC,
+                  confidence DESC,
                   julianday(COALESCE(last_observed_at,updated_at)) DESC, id",
     )?;
     let rows = query.query_map(params![user_id, scope, question_type, now], |row| {

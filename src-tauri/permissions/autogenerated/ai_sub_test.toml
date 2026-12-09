@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-sub-test"
+description = "Enables the ai_sub_test command without any pre-configured scope."
+commands.allow = ["ai_sub_test"]
+
+[[permission]]
+identifier = "deny-ai-sub-test"
+description = "Denies the ai_sub_test command without any pre-configured scope."
+commands.deny = ["ai_sub_test"]

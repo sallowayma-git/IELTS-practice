@@ -8,7 +8,6 @@ import {
   getHistoryDetail,
   getWritingHistoryStatistics,
   exportHistory,
-  deleteHistoryAttempt,
   deleteHistoryAttempts,
   clearHistory
 } from '@/api/history-repository.js'
@@ -49,6 +48,10 @@ const ERROR_MESSAGES = {
   invalid_response_format: '评分数据解析失败，请点击"重试"按钮',
   start_failed: '启动评测失败，请重试',
   'ai.not_configured': '未配置 AI：请先在设置中添加并启用默认模型与 API Key。',
+  'ai.subscription.needs_relogin': '订阅需要重新登录。可以在设置中改用 API Key。',
+  'ai.subscription.quota_exhausted': '订阅额度已用完。可以在设置中改用 API Key。',
+  'ai.subscription.login_failed': '订阅登录失败。可以在设置中改用 API Key。',
+  'ai.subscription.backend_rejected': '订阅后端拒绝了请求。可以在设置中改用 API Key。',
   tauri_required: '需要 Tauri 运行时（Electron/Fastify 已移除）',
   unknown_error: '未知错误，请重试'
 }
@@ -90,6 +93,8 @@ function normalizeAiConfig(item) {
     id: item.id,
     config_name: item.configName,
     provider: item.provider,
+    protocol: item.protocol ?? 'chat',
+    credential: item.credential ?? { kind: 'api_key' },
     base_url: item.baseUrl,
     default_model: item.defaultModel,
     is_default: !!item.isDefault,
@@ -102,6 +107,8 @@ function toAiConfigCommand(data, id = null) {
   const cmd = {
     configName: data.config_name,
     provider: data.provider,
+    protocol: data.protocol ?? 'chat',
+    credential: data.credential ?? { kind: 'api_key' },
     baseUrl: data.base_url,
     defaultModel: data.default_model,
     isEnabled: data.is_enabled ?? data.enabled ?? true
@@ -419,11 +426,6 @@ export const essays = {
       id: adapted.id || id,
       source: 'tauri'
     }
-  },
-
-  async delete(id) {
-    await deleteHistoryAttempt(id)
-    return true
   },
 
   async batchDelete(ids) {

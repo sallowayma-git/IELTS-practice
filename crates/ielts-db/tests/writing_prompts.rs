@@ -1,12 +1,11 @@
 use ielts_db::{
-    activate_writing_prompt, active_writing_prompt, delete_writing_prompt, import_writing_prompts,
-    list_writing_prompts, migrate, open_connection, upsert_setting, upsert_writing_prompt,
+    activate_writing_prompt, active_writing_prompt, import_writing_prompts,
+    list_writing_prompts, migrate, open_connection, upsert_writing_prompt,
     DbOpenOptions,
 };
 use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{ImportWritingPromptsCommand, UpsertWritingPromptCommand};
 use rusqlite::Connection;
-use serde_json::json;
 use tempfile::tempdir;
 
 fn open_db() -> (tempfile::TempDir, Connection) {
@@ -122,104 +121,4 @@ fn invalid_multi_active_import_rolls_back_without_partial_prompt_bank() {
     );
     assert!(result.is_err());
     assert!(list_writing_prompts(&conn, None).unwrap().is_empty());
-}
-
-#[test]
-fn legacy_settings_are_projected_once_without_erasing_or_resurrecting_data() {
-    let (_dir, conn) = open_db();
-    // Model a v8 database upgraded in place: settings existed before the v9
-    // projection checkpoint was written.
-    conn.execute(
-        "DELETE FROM migration_meta WHERE key = 'writing_prompts.settings_v1_imported'",
-        [],
-    )
-    .unwrap();
-    upsert_setting(
-        &conn,
-        "prompts",
-        "legacy-settings-key",
-        &json!({
-            "id": "legacy-task1-id",
-            "taskType": "t1",
-            "version": "legacy-task1",
-            "body": "LEGACY TASK 1",
-            "isActive": true,
-        }),
-    )
-    .unwrap();
-    upsert_setting(
-        &conn,
-        "prompts",
-        "legacy-task2-key",
-        &json!({
-            "task_type": "task2",
-            "version": "legacy-task2",
-            "content": "LEGACY TASK 2",
-            "active": true,
-        }),
-    )
-    .unwrap();
-    upsert_setting(
-        &conn,
-        "prompts",
-        "unparseable",
-        &json!("this old payload must remain recoverable"),
-    )
-    .unwrap();
-
-    let prompts = list_writing_prompts(&conn, None).unwrap();
-    assert_eq!(prompts.len(), 2);
-    assert!(prompts.iter().any(|item| item.id == "legacy-task1-id"));
-    assert!(prompts.iter().any(|item| item.id == "legacy-task2-key"));
-    assert_eq!(
-        prompts
-            .iter()
-            .filter(|item| item.task_type == WritingTaskType::Task1 && item.is_active)
-            .count(),
-        1
-    );
-    assert_eq!(
-        prompts
-            .iter()
-            .filter(|item| item.task_type == WritingTaskType::Task2 && item.is_active)
-            .count(),
-        1
-    );
-    assert_eq!(
-        conn.query_row(
-            "SELECT COUNT(*) FROM settings WHERE namespace = 'prompts'",
-            [],
-            |row| row.get::<_, i64>(0),
-        )
-        .unwrap(),
-        3,
-        "legacy settings are preserved instead of silently deleted"
-    );
-
-    assert!(delete_writing_prompt(&conn, "legacy-task1-id").unwrap());
-    upsert_setting(
-        &conn,
-        "prompts",
-        "late-legacy-row",
-        &json!({
-            "id": "late-legacy-row",
-            "task_type": "task1",
-            "body": "MUST NOT RESURRECT",
-            "is_active": true,
-        }),
-    )
-    .unwrap();
-    let after_delete = list_writing_prompts(&conn, None).unwrap();
-    assert!(!after_delete.iter().any(|item| item.id == "legacy-task1-id"));
-    assert!(!after_delete.iter().any(|item| item.id == "late-legacy-row"));
-    assert_eq!(
-        conn.query_row(
-            "SELECT COUNT(*) FROM settings WHERE namespace = 'prompts'",
-            [],
-            |row| row.get::<_, i64>(0),
-        )
-        .unwrap(),
-        4,
-        "the migration marker prevents replay, but never discards legacy bytes"
-    );
 }

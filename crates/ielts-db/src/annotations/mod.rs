@@ -3,10 +3,8 @@
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 use uuid::Uuid;
 
-use ielts_domain::dto::AttemptAnnotationDto;
 
 use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
@@ -154,7 +152,7 @@ pub fn upsert_annotation(
     let anchor_json =
         serde_json::to_string(&anchor).map_err(|e| DbError::Message(e.to_string()))?;
 
-    conn.execute(
+    let changed = conn.execute(
         "INSERT INTO attempt_annotations (
             id, attempt_id, asset_id, scope, question_id, kind, anchor_json, note_text, created_at, updated_at
          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
@@ -166,7 +164,9 @@ pub fn upsert_annotation(
             kind = excluded.kind,
             anchor_json = excluded.anchor_json,
             note_text = excluded.note_text,
-            updated_at = excluded.updated_at",
+            updated_at = excluded.updated_at
+         WHERE attempt_annotations.attempt_id IS excluded.attempt_id
+           AND attempt_annotations.asset_id = excluded.asset_id",
         params![
             id,
             cmd.attempt_id,
@@ -179,6 +179,11 @@ pub fn upsert_annotation(
             now,
         ],
     )?;
+    if changed == 0 {
+        return Err(DbError::Validation(format!(
+            "annotation id belongs to another attempt or asset: {id}"
+        )));
+    }
 
     Ok(AnnotationRecord {
         id,
@@ -289,19 +294,6 @@ pub fn revalidate_annotations(
     Ok(list)
 }
 
-pub fn annotation_to_dto(ann: &AnnotationRecord) -> AttemptAnnotationDto {
-    AttemptAnnotationDto {
-        id: ann.id.clone(),
-        attempt_id: ann.attempt_id.clone(),
-        asset_id: ann.asset_id.clone(),
-        scope: ann.scope.clone(),
-        question_id: ann.question_id.clone(),
-        kind: ann.kind.clone(),
-        anchor: serde_json::to_value(&ann.anchor).unwrap_or(json!({})),
-        note_text: ann.note_text.clone(),
-    }
-}
-
 fn normalize_scope(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
         "passage" | "questions" | "note" => raw.trim().to_ascii_lowercase(),
@@ -333,11 +325,6 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AnnotationRecord> {
         updated_at: row.get(9)?,
         mismatch: None,
     })
-}
-
-#[allow(dead_code)]
-fn _value_link() -> Value {
-    json!({})
 }
 
 #[cfg(test)]

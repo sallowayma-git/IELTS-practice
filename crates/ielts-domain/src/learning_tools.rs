@@ -38,7 +38,6 @@ pub enum AgentRunKind {
     #[default]
     Workspace,
     AttemptReview,
-    MemoryManager,
     Dream,
     StudyPlan,
     Coach,
@@ -49,7 +48,6 @@ impl AgentRunKind {
         match self {
             Self::Workspace => "workspace",
             Self::AttemptReview => "attempt_review",
-            Self::MemoryManager => "memory_manager",
             Self::Dream => "dream",
             Self::StudyPlan => "study_plan",
             Self::Coach => "coach",

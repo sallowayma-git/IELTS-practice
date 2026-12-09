@@ -105,6 +105,7 @@ pub struct ModelError {
     /// `timeout`, `transport`, `stream_error`, `invalid_response`, `truncated`,
     /// `context_exceeded`, `provider_error`, `interrupted`). Never carries provider text.
     pub class: &'static str,
+    pub recovery: Option<ielts_domain::ErrorEnvelope>,
 }
 
 impl ModelError {
@@ -121,6 +122,7 @@ impl ModelError {
             context_exceeded: false,
             status: None,
             class,
+            recovery: None,
         }
     }
 
@@ -128,6 +130,14 @@ impl ModelError {
     pub fn http_status(message: impl Into<String>, retryable: bool, status: u16) -> Self {
         let class = if status >= 500 { "http_5xx" } else { "http_4xx" };
         Self { status: Some(status), ..Self::classed(message, retryable, class) }
+    }
+
+    pub fn recoverable_with_api_key(error: ielts_domain::ErrorEnvelope, status: Option<u16>) -> Self {
+        Self {
+            status,
+            recovery: Some(error.clone()),
+            ..Self::classed(error.message, error.retryable, "subscription")
+        }
     }
 
     /// The typed error for a reply cut off at its output ceiling.
@@ -184,6 +194,7 @@ impl From<ModelError> for ProviderError {
         Self {
             message: error.message,
             retryable: error.retryable,
+            recovery: error.recovery,
         }
     }
 }

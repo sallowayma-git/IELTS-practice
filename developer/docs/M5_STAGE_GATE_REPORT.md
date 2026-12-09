@@ -14,7 +14,7 @@ M5 Python-first Retrieval/RAG + Context Planning + Invocation Trace 阶段契约
 - **M5-05 Query Rewrite / Fusion / Rerank**：`rewrite_query` + `reciprocal_rank_fusion` + `apply_time_decay` + `apply_diversity` + 可选 `rerank_candidates`（默认 off）。
 - **M5-07 Typed Context Plan**：`ContextPlan` 只 emit stable IDs + inclusion reasons，绝不 emit prompt text。
 - **M5-08 Rust Context Materializer / Fail-closed Gate**：九步 materialization（schema 验证 → ID 存在 → sensitivity re-auth → canonical re-fetch → Soul 注入 → token ceiling → hash → snapshot 持久化）。
-- **M5-10 Invocation/Retrieval Trace**：`0016_context_retrieval_trace.sql` 含 `llm_invocations`（kind ∈ completion/embedding）/ `agent_context_snapshots` / `agent_context_items` / `retrieval_runs` / `retrieval_index_registry`。
+- **M5-10 Invocation/Retrieval Trace**：`0016_context_retrieval_trace`（已并入 `0001_baseline.sql`） 含 `llm_invocations`（kind ∈ completion/embedding）/ `agent_context_snapshots` / `agent_context_items` / `retrieval_runs` / `retrieval_index_registry`。
 - **M5-11 Retrieval Evaluation Gate**（Slice 4）：`developer/tests/retrieval_eval/` 9 条 frozen query + 20 chunk 合成语料；Recall@k / MRR / source hit rate / unsupported citation rate / p50/p95 latency / index size 指标。
 
 ## M5 直接验证

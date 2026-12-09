@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{Activity, AttemptMode, ScoreScale, WritingTaskType};
-use crate::dto::{AttemptRecord, PracticeAssetV2, WritingEvaluationV4};
+use crate::dto::{AttemptRecord, WritingEvaluationV4};
 use crate::error::ErrorEnvelope;
 
 #[cfg(feature = "ts-export")]
@@ -289,50 +289,6 @@ pub struct ExportHistoryResult {
     pub record_count: u32,
 }
 
-/// Canonical SQLite-owned retention policy for durable practice history.
-/// `None` means unlimited retention: terminal attempts are never pruned
-/// automatically. Draft/active/reviewing work is never part of this policy.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct HistoryRetentionPolicyDto {
-    // Keep `null` on the wire for unlimited. Omitting it would make the UI
-    // unable to distinguish a real unlimited policy from a malformed reply.
-    #[serde(default)]
-    pub max_terminal_attempts: Option<u32>,
-}
-
-/// Update the one and only history-retention policy. `null` explicitly means
-/// unlimited retention; finite values are validated by the Rust repository.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct SetHistoryRetentionPolicyCommand {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_terminal_attempts: Option<u32>,
-}
-
-/// Returned only after the setting write and any immediate pruning commit.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct SetHistoryRetentionPolicyResult {
-    pub policy: HistoryRetentionPolicyDto,
-    pub pruned_attempt_count: u32,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -387,12 +343,45 @@ pub struct SetSecretCommand {
     pub secret: String,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireProtocol {
+    #[default]
+    #[serde(rename = "chat")]
+    OpenAiChat,
+    #[serde(rename = "responses")]
+    OpenAiResponses,
+    #[serde(rename = "anthropic")]
+    AnthropicMessages,
+}
+
+impl WireProtocol {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenAiChat => "chat",
+            Self::OpenAiResponses => "responses",
+            Self::AnthropicMessages => "anthropic",
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+pub enum CredentialSource {
+    #[default]
+    ApiKey,
+    Subscription { plugin_id: String, account_id: String },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiConfigDto {
     pub id: String,
     pub config_name: String,
     pub provider: String,
+    #[serde(default)]
+    pub protocol: WireProtocol,
+    #[serde(default)]
+    pub credential: CredentialSource,
     pub base_url: String,
     pub default_model: String,
     pub is_default: bool,
@@ -407,6 +396,10 @@ pub struct AiUpsertConfigCommand {
     pub id: Option<String>,
     pub config_name: String,
     pub provider: String,
+    #[serde(default)]
+    pub protocol: WireProtocol,
+    #[serde(default)]
+    pub credential: CredentialSource,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
     pub default_model: String,
@@ -614,19 +607,4 @@ pub struct SubmitAttemptCommand {
 pub struct CloneWritingDraftCommand {
     pub source_attempt_id: String,
     pub idempotency_key: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    feature = "ts-export",
-    derive(TS),
-    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
-)]
-pub struct GetAttemptResponse {
-    pub attempt: AttemptRecord,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub evaluation: Option<WritingEvaluationV4>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asset: Option<PracticeAssetV2>,
 }

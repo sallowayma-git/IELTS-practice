@@ -203,7 +203,11 @@ impl CoachStore for ApplicationStore<'_> {
     ) -> Result<ielts_db::LearnerProfileSnapshot, ApplicationError> {
         self.db
             .with_conn(|conn| {
-                ielts_db::learner_projections_refresh(conn)?;
+                // Weak skills need fresh projections only to freeze; a frozen
+                // thread reuses its stored profile.
+                if !ielts_db::coach_profile_is_frozen(conn, thread_id)? {
+                    ielts_db::learner_projections_refresh(conn)?;
+                }
                 ielts_db::freeze_coach_learner_profile_for_activity(conn, thread_id, activity)
             })
             .map_err(enrichment_error)
@@ -249,15 +253,6 @@ impl CoachFeedbackStore for ApplicationStore<'_> {
     ) -> Result<ielts_domain::CoachReaskLinkRecord, ApplicationError> {
         self.db
             .with_conn(|conn| ielts_db::record_reask_link(conn, command))
-            .map_err(coach_feedback_error)
-    }
-
-    fn record_coach_strategy_assignment(
-        &self,
-        command: &ielts_domain::RecordCoachStrategyAssignmentCommand,
-    ) -> Result<ielts_domain::CoachStrategyAssignmentRecord, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::record_coach_strategy_assignment(conn, command))
             .map_err(coach_feedback_error)
     }
 }
@@ -330,41 +325,6 @@ impl AgentThreadStore for ApplicationStore<'_> {
     ) -> Result<Vec<ielts_domain::AgentMessageRecord>, ApplicationError> {
         self.db
             .with_conn(|conn| ielts_db::list_messages(conn, thread_id, limit))
-            .map_err(agent_thread_error)
-    }
-
-    fn save_checkpoint(
-        &self,
-        command: &ielts_domain::SaveCheckpointCommand,
-    ) -> Result<ielts_domain::AgentCheckpointRecord, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::save_checkpoint(conn, command))
-            .map_err(agent_thread_error)
-    }
-
-    fn load_latest_checkpoint(
-        &self,
-        thread_id: &str,
-    ) -> Result<Option<ielts_domain::AgentCheckpointRecord>, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::load_latest_checkpoint(conn, thread_id))
-            .map_err(agent_thread_error)
-    }
-
-    fn request_cancel(
-        &self,
-        command: &ielts_domain::RequestCancelCommand,
-    ) -> Result<ielts_domain::CancelOutcome, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::request_thread_cancel(conn, command))
-            .map_err(agent_thread_error)
-    }
-
-    fn restart_recovery(
-        &self,
-    ) -> Result<ielts_domain::ThreadRecoveryReport, ApplicationError> {
-        self.db
-            .with_conn(ielts_db::restart_recovery)
             .map_err(agent_thread_error)
     }
 
@@ -451,15 +411,6 @@ impl LearningObservationStore for ApplicationStore<'_> {
 }
 
 impl CognitiveReadStore for ApplicationStore<'_> {
-    fn observation_snapshot(
-        &self,
-        query: &ielts_domain::ObservationSnapshotQuery,
-    ) -> Result<ielts_domain::ObservationSnapshot, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::observation_snapshot(conn, query))
-            .map_err(cognitive_read_error)
-    }
-
     fn observations_by_ids(
         &self,
         ids: &[String],
@@ -480,26 +431,6 @@ impl CognitiveReadStore for ApplicationStore<'_> {
 }
 
 impl MemoryStore for ApplicationStore<'_> {
-    fn prepare_candidate_input(
-        &self,
-        user_id: &str,
-        activity: ielts_domain::Activity,
-        since: Option<String>,
-        max_candidates: usize,
-    ) -> Result<ielts_domain::MemoryCandidateInput, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::prepare_memory_candidate_input(
-                    conn,
-                    user_id,
-                    activity,
-                    since,
-                    max_candidates,
-                )
-            })
-            .map_err(memory_error)
-    }
-
     fn validation_snapshot(
         &self,
         user_id: &str,
@@ -509,30 +440,6 @@ impl MemoryStore for ApplicationStore<'_> {
             .with_conn(|conn| {
                 ielts_db::load_memory_validation_snapshot(conn, user_id, observation_ids)
             })
-            .map_err(memory_error)
-    }
-
-    fn persist_candidate_batch(
-        &self,
-        input: &ielts_domain::MemoryCandidatePersistenceInput,
-    ) -> Result<ielts_domain::MemoryCandidateBatchReceipt, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::persist_memory_candidate_batch(conn, input))
-            .map_err(memory_error)
-    }
-
-    fn promote_candidate(
-        &self,
-        command: &ielts_domain::MemoryPromotionCommand,
-    ) -> Result<ielts_domain::MemoryMutationReceipt, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::promote_memory_candidate(conn, command))
-            .map_err(memory_error)
-    }
-
-    fn reject_candidate(&self, candidate_id: &str) -> Result<(), ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::reject_pending_candidate(conn, candidate_id))
             .map_err(memory_error)
     }
 
@@ -601,7 +508,7 @@ impl MemoryStore for ApplicationStore<'_> {
 
     fn create_learner_memory(
         &self,
-        input: &ielts_domain::MemoryCandidatePersistenceInput,
+        input: &ielts_domain::MemoryWriteInput,
         actor_id: &str,
         reason: &str,
     ) -> Result<ielts_domain::MemoryMutationReceipt, ApplicationError> {
@@ -649,40 +556,7 @@ impl LearnerModelAdminStore for ApplicationStore<'_> {
     }
 }
 
-#[cfg(feature = "daily-dream-v1")]
 impl JournalStore for ApplicationStore<'_> {
-    fn build_facts(
-        &self,
-        query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<ielts_domain::JournalFacts, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::build_fresh_daily_facts(conn, &query.user_id, &query.journal_date))
-            .map_err(journal_error)
-    }
-
-    fn insert_journal(
-        &self,
-        facts: &ielts_domain::JournalFacts,
-        rendered_markdown: Option<&str>,
-    ) -> Result<ielts_domain::DailyJournal, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::insert_journal(conn, "local", facts, rendered_markdown)
-            })
-            .map_err(journal_error)
-    }
-
-    fn load_latest_journal(
-        &self,
-        query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<Option<ielts_domain::DailyJournal>, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::load_latest_journal(conn, &query.user_id, &query.journal_date)
-            })
-            .map_err(journal_error)
-    }
-
     fn ensure_journal(
         &self,
         query: &ielts_domain::DailyJournalQuery,
@@ -691,20 +565,8 @@ impl JournalStore for ApplicationStore<'_> {
             .with_conn(|conn| ielts_db::ensure_journal(conn, &query.user_id, &query.journal_date))
             .map_err(journal_error)
     }
-
-    fn list_journal_versions(
-        &self,
-        query: &ielts_domain::DailyJournalQuery,
-    ) -> Result<Vec<ielts_domain::DailyJournal>, ApplicationError> {
-        self.db
-            .with_conn(|conn| {
-                ielts_db::list_journal_versions(conn, &query.user_id, &query.journal_date)
-            })
-            .map_err(journal_error)
-    }
 }
 
-#[cfg(feature = "daily-dream-v1")]
 impl DreamStore for ApplicationStore<'_> {
     fn insert_dream_run(
         &self,
@@ -751,17 +613,7 @@ impl DreamStore for ApplicationStore<'_> {
     }
 }
 
-#[cfg(feature = "daily-dream-v1")]
 impl ConsolidationStore for ApplicationStore<'_> {
-    fn archive_stale(
-        &self,
-        now: &str,
-    ) -> Result<ielts_domain::StaleArchiveReport, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::archive_stale(conn, now))
-            .map_err(dream_error)
-    }
-
     fn record_memory_feedback(
         &self,
         memory_id: &str,
@@ -844,12 +696,69 @@ fn learner_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("learning.learner_model_failed", error.to_string(), false)
 }
 
-#[cfg(feature = "daily-dream-v1")]
 fn journal_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("journal.build_failed", error.to_string(), false)
 }
 
-#[cfg(feature = "daily-dream-v1")]
 fn dream_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("dream.run_failed", error.to_string(), false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ielts_application::CoachStore;
+
+    fn marker_finished_at(db: &AppDb) -> Option<String> {
+        db.with_conn(|conn| {
+            conn.query_row(
+                "SELECT finished_at FROM learning_projection_runs WHERE projector_key='learning_observation_v1'",
+                [],
+                |row| row.get(0),
+            )
+            .map(Some)
+            .or_else(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                other => Err(other.into()),
+            })
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn a_frozen_thread_does_not_refresh_projections_on_later_turns() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("frozen.db");
+        let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(&path)).unwrap();
+        ielts_db::migrate(&mut conn).unwrap();
+        let db = AppDb::from_test_connection(conn, path);
+        let thread = db
+            .with_conn(|conn| {
+                ielts_db::ensure_coach_thread(
+                    conn,
+                    &ielts_db::EnsureCoachThreadCommand {
+                        thread_id: None,
+                        attempt_id: None,
+                        asset_id: None,
+                        kind: "chat".into(),
+                    },
+                )
+            })
+            .unwrap();
+        let store = ApplicationStore::new(&db);
+        assert_eq!(marker_finished_at(&db), None);
+
+        store.learner_profile(&thread.id, ielts_domain::Activity::Reading).unwrap();
+        let after_freeze = marker_finished_at(&db);
+        assert!(after_freeze.is_some(), "the first turn refreshes before freezing");
+
+        // A ledger change would make any refresh rebuild and move the marker.
+        db.with_conn(|conn| {
+            conn.execute("UPDATE learning_ledger_epoch SET epoch = epoch + 1", [])?;
+            Ok(())
+        })
+        .unwrap();
+        store.learner_profile(&thread.id, ielts_domain::Activity::Reading).unwrap();
+        assert_eq!(marker_finished_at(&db), after_freeze);
+    }
 }

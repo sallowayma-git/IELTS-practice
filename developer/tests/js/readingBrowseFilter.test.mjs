@@ -57,7 +57,6 @@ async function browseState(t, {
       get: (key, fallback) => key === 'browse_view_preferences_v2' ? savedPreferences : fallback
     }),
     useReadingLibrary: () => ({ loadReadingAssets: async () => ({ data: assets }) }),
-    useReadingSuite: () => ({}),
     suiteWorkflow: { active: async () => [] },
     isTauriRuntime: () => true, listActiveEndless: async () => [],
     onlineReadingSuite: { list: async () => [] },

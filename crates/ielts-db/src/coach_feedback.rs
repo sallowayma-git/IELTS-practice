@@ -23,7 +23,7 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::learning_events::{append_learning_event_if_enabled, NewLearningEvent};
+use crate::learning_events::{append_learning_event, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 
 const MAX_PAYLOAD_BYTES: usize = 8 * 1024;
@@ -92,7 +92,7 @@ pub(crate) fn record_coach_feedback_in_transaction(
         )?
         == 1;
     if inserted {
-        append_learning_event_if_enabled(
+        append_learning_event(
             conn,
             NewLearningEvent {
                 event_type: ielts_domain::LearningEventType::CoachFeedbackProvided,

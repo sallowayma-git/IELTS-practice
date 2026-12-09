@@ -989,7 +989,7 @@ Electron release 继续可用；此阶段不迁移用户数据库。
 ### 交付物
 
 - `crates/ielts-db/` ✅
-- `crates/ielts-db/migrations/0001_v2_core.sql` ✅
+- `crates/ielts-db/migrations/0001_baseline.sql` ✅
 - `docs/rewrite/phase3-sqlite-v2.md` ✅
 - `cargo test -p ielts-db`：5 passed ✅
 
@@ -1112,7 +1112,7 @@ checkpoint + boot recovery 覆盖中断；草稿与评分不因 cancel/crash 丢
 
 ### 交付物
 
-- `crates/ielts-db/src/modes/` + migration `0004_modes_timer.sql` ✅
+- `crates/ielts-db/src/modes/` + migration `0004_modes_timer`（已并入 `0001_baseline.sql`） ✅
 - `src-tauri/src/commands/modes.rs` + `modes-repository.js` ✅
 - `docs/rewrite/phase7-modes-timer.md`；phase7 tests 4 passed ✅
 
@@ -1325,7 +1325,7 @@ checkpoint + boot recovery 覆盖中断；草稿与评分不因 cancel/crash 丢
 - [x] updater 强制签名验证。  
   ⚠️ **接受风险**：`plugins.updater.active: false`、`pubkey: ""`、endpoints 空；启用更新通道前必须配置签名密钥（见 phase10-cutover 已知限制）。未启用时不构成开放下载面。
 - [x] 数据删除明确区分“删除历史”“清理缓存”“清除全部用户数据”。  
-  证据：历史单删 `delete_history_attempt` / UI 清空历史二次确认；设置页 `clearAppCache` 仅清缓存键；尚未提供“一键抹除 vault+DB+全部用户数据”超级按钮——该能力刻意未做成默认入口（防误触）；若产品需要可后续加显式 `wipe_user_data` 命令。
+  证据：删除选中历史记录用 `delete_history_attempts` / UI 清空历史二次确认；设置页 `clearAppCache` 仅清缓存键；尚未提供“一键抹除 vault+DB+全部用户数据”超级按钮——该能力刻意未做成默认入口（防误触）；若产品需要可后续加显式 `wipe_user_data` 命令。
 - [x] 备份加密作为可选能力，导出前明确内容范围。  
   ⚠️ **接受风险**：普通备份明文 JSON 且明确 `includes_secrets=false` + secret 扫描；可选加密备份未实现，发布说明已写“备份前确认范围/先备份”。
 - [x] Rust command 即使有 capability 仍校验参数、路径和对象归属。  

@@ -19,7 +19,7 @@ fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
 }
 
 #[test]
-fn complete_asset_payload_is_loaded_and_verified() {
+fn complete_asset_payload_is_loaded_with_indexed_fingerprint() {
     let (dir, conn) = open_db();
     let path = dir.path().join("p1-demo.json");
     std::fs::write(&path, serde_json::to_vec(&sample_payload()).unwrap()).unwrap();
@@ -31,8 +31,9 @@ fn complete_asset_payload_is_loaded_and_verified() {
     assert_eq!(loaded.payload["questionCount"], 4);
 
     std::fs::write(&path, br#"{"examId":"p1-demo","questionCount":99}"#).unwrap();
-    let err = load_practice_asset_payload(&conn, "p1-demo").unwrap_err();
-    assert!(err.to_string().contains("fingerprint mismatch"));
+    // Integrity is checked at import; loads trust the indexed fingerprint.
+    let again = load_practice_asset_payload(&conn, "p1-demo").unwrap();
+    assert_eq!(again.asset.fingerprint, loaded.asset.fingerprint);
 }
 
 #[test]

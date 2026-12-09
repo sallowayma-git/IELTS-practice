@@ -246,8 +246,9 @@ fn resolve_practice_selector(
             return Err(invalid("canonical payload identity mismatch"));
         }
         let focus = resolve_focus(&selector, &source.payload)?;
-        // The fingerprint-verified payload is the exact revision the attempt was
-        // scored against, so its answerKey is the key the review page shows.
+        // Resources are verified when indexed and the index fingerprint matches
+        // the attempt's, so this is the revision the attempt was scored against
+        // and its answerKey is the key the review page shows.
         (
             json!({"passage": source.payload.get("passage"),
             "questionGroups": source.payload.get("questionGroups"),

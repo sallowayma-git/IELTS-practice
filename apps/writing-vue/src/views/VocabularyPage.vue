@@ -125,14 +125,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { initializeCoreVocabulary } from '@/api/vocabulary-books.js'
+import { initializeCoreVocabulary, listVocabularyMetadata, listVocabularyReviews } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
-import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularySettings, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
+import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
 import { listVocab } from '@/api/enrichment-repository.js'
 import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
-import { resumeReadingVocabImports } from '@/modules/vocabulary/readingVocabImport.js'
 import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
 import { buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
 import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
@@ -143,7 +142,6 @@ import VocabularyManagementPanel from '@/modules/vocabulary/components/Vocabular
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
 
 const DAILY_STUDY = '今日学习'
-const READING_RESTORE_PENDING = '暂时无法处理待恢复的阅读来源。可在阅读生词来源中重试。'
 const ACTIVE_LIST_KEY = 'vocabulary-active-list'
 const PLAN_KEY = 'vocabulary-study-plan'
 const preferences = useTauriPreferences()
@@ -249,12 +247,12 @@ function beginSession(rows, title = DAILY_STUDY, newOnly = false) {
 async function loadStudyList(listId, rows) {
   const selected = await loadStudyVocabulary(listId, rows)
   if (selected.listId === 'all') return selected
-  const [{ items: states }, { items: content }, { items: order }, { items: metadataRows }, notes] = await Promise.all([
-    listSettings('vocabulary-review'), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
-    listSettings('vocabulary-progress-metadata'),
+  const [states, { items: content }, { items: order }, metadataRows, notes] = await Promise.all([
+    listVocabularyReviews(), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
+    listVocabularyMetadata(),
     selected.listId === 'reading-highlights' ? readVocabNotes() : {}
   ])
-  const metadata = scopedVocabularySettings(metadataRows, selected.listId)
+  const metadata = scopedVocabularyMetadata(metadataRows, selected.listId)
   const reviewed = orderRestoredVocabulary(withStudyReviews(selected.items, selected.listId, states, content, notes), order, selected.listId)
     .map(item => {
       const source = metadata.get(item.id)?.source
@@ -283,10 +281,6 @@ async function initialize() {
   error.value = ''
   try {
     await initializeCoreVocabulary()
-    if (actionError.value === READING_RESTORE_PENDING) actionError.value = ''
-    await resumeReadingVocabImports().catch(() => {
-      if (alive) actionError.value = READING_RESTORE_PENDING
-    })
     const [rows, savedPlan, savedList, lists] = await Promise.all([
       refreshItems(), readPreferenceStrict(PLAN_KEY, defaultPlan),
       readPreferenceStrict(ACTIVE_LIST_KEY, 'default'), loadCustomVocabLists()

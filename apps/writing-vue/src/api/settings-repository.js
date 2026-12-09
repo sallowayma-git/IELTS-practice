@@ -16,19 +16,6 @@ export async function upsertSetting(namespace, key, value) {
   return { source: 'tauri', entry: unwrapCommandResponse(response, 'upsert_setting') }
 }
 
-/** SQLite-owned policy; intentionally separate from generic settings KV. */
-export async function getHistoryRetentionPolicy() {
-  const response = await invokeCommand('history_get_retention_policy')
-  return unwrapCommandResponse(response, 'history_get_retention_policy')
-}
-
-export async function setHistoryRetentionPolicy(maxTerminalAttempts) {
-  const response = await invokeCommand('history_set_retention_policy', {
-    cmd: { maxTerminalAttempts }
-  })
-  return unwrapCommandResponse(response, 'history_set_retention_policy')
-}
-
 export async function setSecret(name, secret) {
   const response = await invokeCommand('set_secret', { cmd: { name, secret } })
   return unwrapCommandResponse(response, 'set_secret')
@@ -64,6 +51,24 @@ export async function testAiProvider(configId) {
   return unwrapCommandResponse(response, 'ai_test_provider')
 }
 
+async function subscriptionCommand(command, args) {
+  return unwrapCommandResponse(await invokeCommand(command, args), command)
+}
+
+export const subscriptions = {
+  listPlugins: () => subscriptionCommand('ai_sub_list_plugins'),
+  beginLogin: (pluginId, method, riskConfirmed, accountId) =>
+    subscriptionCommand('ai_sub_begin_login', { pluginId, method, riskConfirmed, accountId }),
+  loginStatus: (ticket, openVerification = false) =>
+    subscriptionCommand('ai_sub_login_status', { ticket, openVerification }),
+  submitCallback: (ticket, url) => subscriptionCommand('ai_sub_submit_callback', { ticket, url }),
+  cancelLogin: (ticket) => subscriptionCommand('ai_sub_cancel_login', { ticket }),
+  listAccounts: () => subscriptionCommand('ai_sub_list_accounts'),
+  removeAccount: (accountId) => subscriptionCommand('ai_sub_remove_account', { accountId }),
+  listModels: (accountId, refresh) => subscriptionCommand('ai_sub_list_models', { accountId, refresh }),
+  test: (accountId) => subscriptionCommand('ai_sub_test', { accountId })
+}
+
 export async function createBackup(appVersion) {
   const response = await invokeCommand('create_backup', { appVersion: appVersion || null })
   const data = unwrapCommandResponse(response, 'create_backup')
@@ -92,8 +97,6 @@ export async function importBackupPath(grantId, dryRun = true) {
 export const settingsRepository = {
   listSettings,
   upsertSetting,
-  getHistoryRetentionPolicy,
-  setHistoryRetentionPolicy,
   setSecret,
   listSecretRefs,
   listAiConfigs,
@@ -109,3 +112,21 @@ export const settingsRepository = {
 }
 
 export default settingsRepository
+
+/** Data-safety status: integrity, read-only flag, snapshot dirs and latest snapshots. */
+export async function getBackupStatus() {
+  const response = await invokeCommand('backup_status_get')
+  return unwrapCommandResponse(response, 'backup_status_get')
+}
+
+/** Native folder picker (Rust side); cancel resolves with the unchanged status. */
+export async function pickBackupMirrorDir() {
+  const response = await invokeCommand('backup_mirror_dir_pick')
+  return unwrapCommandResponse(response, 'backup_mirror_dir_pick')
+}
+
+/** The UI only uses `null`, which disables the mirror directory. */
+export async function setBackupMirrorDir(path) {
+  const response = await invokeCommand('backup_mirror_dir_set', { path })
+  return unwrapCommandResponse(response, 'backup_mirror_dir_set')
+}
