@@ -356,6 +356,17 @@ pub trait CoachStore: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// The learner's weak/learning words found in `passage_text` (at most
+    /// `limit`) and the passage topics. Volatile like question-type memories:
+    /// never frozen with the thread profile. The default knows no vocabulary.
+    fn passage_vocabulary(
+        &self,
+        _passage_text: &str,
+        _limit: usize,
+    ) -> Result<Option<ielts_db::vocab::PassageVocabulary>, ApplicationError> {
+        Ok(None)
+    }
+
     /// Persist a long-term teaching preference the learner stated explicitly
     /// and clear the thread's frozen profile so the next turn re-freezes with it.
     fn remember_teaching_preference(

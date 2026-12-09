@@ -22,6 +22,7 @@ mod evidence_agent;
 mod library;
 mod practice_scope;
 mod review;
+mod vocabulary;
 
 /// How many recent coach turns are loaded as candidate history. The store
 /// returns the NEWEST `n`; the history budget below decides how many survive.
@@ -248,9 +249,12 @@ impl CoachService {
         let compact = tools.as_ref().map(|tools| tools.project(&context, &command.content)).transpose()?;
         let recent = tools.as_ref().map(|_| evidence::recent_history(&history));
         let effective = compact.as_ref().unwrap_or(&context);
+        let mut vocabulary = tools.as_ref().and_then(|tools| vocabulary::lookup_block(store, &tools.passage_text()));
         let mut request = loop {
-            match build_request_with(recent.as_deref().unwrap_or(&history), Some(effective), &profile, &type_memory, &command.content) {
+            match build_request_with(recent.as_deref().unwrap_or(&history), Some(effective), &profile, &type_memory, vocabulary.as_deref(), &command.content) {
                 Ok(request) => break request,
+                // Shed the newest, least proven context first: vocabulary, then memories.
+                Err(error) if error.code == "coach.input_budget_exceeded" && vocabulary.take().is_some() => {}
                 Err(error) if error.code == "coach.input_budget_exceeded" && !type_memory.is_empty() => {
                     type_memory.pop();
                 }
@@ -388,7 +392,7 @@ fn build_request(
     profile: &ielts_db::LearnerProfileSnapshot,
     current_question: &str,
 ) -> Result<CompletionRequest, ApplicationError> {
-    build_request_with(history, context, profile, &[], current_question)
+    build_request_with(history, context, profile, &[], None, current_question)
 }
 
 /// Lead-in of the per-turn question-type block; the JSON array follows it.
@@ -436,10 +440,11 @@ fn build_request_with(
     context: Option<&ielts_db::ResolvedCoachContext>,
     profile: &ielts_db::LearnerProfileSnapshot,
     type_memory: &[ielts_db::ProfileStatement],
+    vocabulary: Option<&str>,
     current_question: &str,
 ) -> Result<CompletionRequest, ApplicationError> {
     let mut messages = vec![ChatMessage::new("system", coach_prompt_for_activity(context.map(|c| c.activity).unwrap_or(Activity::Reading)))];
-    let block = question_type_block(type_memory);
+    let block = format!("{}{}", question_type_block(type_memory), vocabulary.map(|line| format!("{line}\n\n")).unwrap_or_default());
     let final_turn = match context {
         Some(context) => {
             messages.push(ChatMessage::new(
@@ -818,6 +823,8 @@ mod tests {
         type_memory_asks: Vec<Vec<String>>,
         recorded_turn_memories: Vec<(String, Vec<String>)>,
         record_turn_fails: bool,
+        vocabulary: Option<ielts_db::vocab::PassageVocabulary>,
+        vocabulary_fails: bool,
     }
 
     #[derive(Clone, Default)]
@@ -945,6 +952,18 @@ mod tests {
                 return Err(ApplicationError::new("memory.failed", "question-type read failed", false));
             }
             Ok(state.type_memory.clone())
+        }
+
+        fn passage_vocabulary(
+            &self,
+            _passage_text: &str,
+            _limit: usize,
+        ) -> Result<Option<ielts_db::vocab::PassageVocabulary>, ApplicationError> {
+            let state = self.state.lock().unwrap();
+            if state.vocabulary_fails {
+                return Err(ApplicationError::new("vocab.failed", "vocabulary read failed", false));
+            }
+            Ok(state.vocabulary.clone())
         }
 
         /// Mirrors the store's dedupe: the key is the hash of the text, so the
@@ -2185,7 +2204,7 @@ Why?"));
         let ctx = context("quote");
         let history = turns(4, "turn");
         let plain = build_request(&history, Some(&ctx), &some_profile(), "Why?").unwrap();
-        let with = build_request_with(&history, Some(&ctx), &some_profile(), &tfng_memory(), "Why?").unwrap();
+        let with = build_request_with(&history, Some(&ctx), &some_profile(), &tfng_memory(), None, "Why?").unwrap();
         let (last, earlier) = with.messages.split_last().unwrap();
         assert_eq!(earlier, &plain.messages[..plain.messages.len() - 1]);
         assert!(last.content.contains(QUESTION_TYPE_LABEL));
@@ -2200,7 +2219,7 @@ Why?"));
     fn question_type_memory_also_lands_in_the_final_message_without_context() {
         let history = turns(2, "turn");
         let plain = build_request(&history, None, &no_profile(), "Why?").unwrap();
-        let with = build_request_with(&history, None, &no_profile(), &tfng_memory(), "Why?").unwrap();
+        let with = build_request_with(&history, None, &no_profile(), &tfng_memory(), None, "Why?").unwrap();
         let (last, earlier) = with.messages.split_last().unwrap();
         assert_eq!(earlier, &plain.messages[..plain.messages.len() - 1]);
         assert!(last.content.starts_with(QUESTION_TYPE_LABEL));
@@ -2214,7 +2233,7 @@ Why?"));
         let ctx = context("quote");
         let history = turns(2, "turn");
         let plain = build_request(&history, Some(&ctx), &some_profile(), "Why?").unwrap();
-        let empty = build_request_with(&history, Some(&ctx), &some_profile(), &[], "Why?").unwrap();
+        let empty = build_request_with(&history, Some(&ctx), &some_profile(), &[], None, "Why?").unwrap();
         assert_eq!(plain, empty);
     }
 
@@ -2277,6 +2296,45 @@ Why?"));
         let sent = ask(&store, "thread-1", "Why?", r#"{"answer":"A"}"#).await;
         assert!(sent.messages.last().unwrap().content.contains("mem-tfng"));
         assert_eq!(store.state.lock().unwrap().recorded_turn_memories.len(), 1);
+    }
+
+    fn weak_word_vocabulary() -> ielts_db::vocab::PassageVocabulary {
+        ielts_db::vocab::PassageVocabulary {
+            topics: vec![("环境生态".into(), 3)],
+            user_words: vec![ielts_db::vocab::TermState {
+                term: "mitigate".into(),
+                status: "weak".into(),
+                labels: vec!["L3 雅思核心".into()],
+                lapses: 2,
+                interval_days: 1.0,
+                last_answer: None,
+                sources: Vec::new(),
+            }],
+            weak_topic_match: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn vocabulary_lookup_renders_a_block_and_a_failed_lookup_omits_it() {
+        let store = FakeCoachStore::default();
+        assert_eq!(vocabulary::lookup_block(&store, "passage"), None);
+        store.state.lock().unwrap().vocabulary = Some(weak_word_vocabulary());
+        let block = vocabulary::lookup_block(&store, "passage").unwrap();
+        assert!(block.contains("mitigate(难词·L3)"));
+        store.state.lock().unwrap().vocabulary_fails = true;
+        assert_eq!(vocabulary::lookup_block(&store, "passage"), None);
+    }
+
+    #[test]
+    fn vocabulary_block_rides_in_the_final_turn_only() {
+        let history = turns(2, "t");
+        let ctx = context("");
+        let plain = build_request_with(&history, Some(&ctx), &no_profile(), &[], None, "Why?").unwrap();
+        let line = vocabulary::render(&weak_word_vocabulary()).unwrap();
+        let with = build_request_with(&history, Some(&ctx), &no_profile(), &[], Some(&line), "Why?").unwrap();
+        assert_eq!(plain.messages.len(), with.messages.len());
+        assert_eq!(plain.messages[..plain.messages.len() - 1], with.messages[..with.messages.len() - 1]);
+        assert!(with.messages.last().unwrap().content.contains("学员词汇"));
     }
 
     fn message(

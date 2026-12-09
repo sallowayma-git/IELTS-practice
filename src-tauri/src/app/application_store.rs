@@ -226,6 +226,18 @@ impl CoachStore for ApplicationStore<'_> {
             .map_err(enrichment_error)
     }
 
+    fn passage_vocabulary(
+        &self,
+        passage_text: &str,
+        limit: usize,
+    ) -> Result<Option<ielts_db::vocab::PassageVocabulary>, ApplicationError> {
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        self.db
+            .with_conn(|conn| ielts_db::vocab::passage_vocabulary_overlap(conn, passage_text, now_ms, limit))
+            .map(Some)
+            .map_err(enrichment_error)
+    }
+
     fn remember_teaching_preference(
         &self,
         thread_id: &str,

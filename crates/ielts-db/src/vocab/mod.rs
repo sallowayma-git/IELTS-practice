@@ -8,9 +8,11 @@ mod answer_log;
 mod list_review;
 pub mod listening_spelling;
 pub mod progress;
+pub mod projection;
 pub mod wordlist;
 
 pub use answer_log::{list_vocab_answers, record_vocab_answer, RecordVocabAnswerResult};
+pub use projection::*;
 
 use ielts_domain::{
     vocab_sm2::{

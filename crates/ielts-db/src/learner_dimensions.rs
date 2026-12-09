@@ -20,6 +20,7 @@ use ielts_domain::{answer_value_is_given, is_safe_for_prompt, Activity};
 use crate::coach::ProfileStatement;
 use crate::local_day::local_day_of;
 use crate::practice_facts::practice_times;
+use crate::vocab::projection::{vocabulary_projection, TermState, VocabularyProjection};
 use crate::sqlite::DbResult;
 use crate::writing::evaluation::LATEST_EVALUATION_ORDER;
 
@@ -70,6 +71,7 @@ pub const DIMENSION_CATALOG: &[DimensionSpec] = &[
     DimensionSpec { key: "coach.feedback_pattern", activity: None, reference: 0.0, scale: 0.5, min_n: 3, measure: coach_feedback_pattern },
     DimensionSpec { key: "reading.redo_fix_share", activity: Some(Activity::Reading), reference: 0.0, scale: 0.6, min_n: 5, measure: reading_redo_share },
     DimensionSpec { key: "vocabulary.chronic_misses", activity: Some(Activity::Vocabulary), reference: 0.0, scale: 0.3, min_n: 20, measure: chronic_vocabulary_misses },
+    DimensionSpec { key: "vocabulary.profile", activity: None, reference: 0.0, scale: 0.2, min_n: 20, measure: vocabulary_profile },
 ];
 
 /// Every catalog dimension with enough evidence, by key. No salience filter.
@@ -423,4 +425,84 @@ fn chronic_vocabulary_misses(conn: &Connection, now: DateTime<Utc>) -> DbResult<
         statement.push_str(&format!(" Examples: {examples}."));
     }
     Ok(measured(share, rows.len(), statement))
+}
+
+// ---- vocabulary profile ----------------------------------------------------
+
+const PROFILE_WORDS: usize = 5;
+const PROFILE_SOURCE_CHARS: usize = 14;
+const PROFILE_TERM_CHARS: usize = 40;
+
+/// The learner's vocabulary in one line: counts, weakest dimensions, hard words.
+/// `n` is the learned words; the value is the share of them that are weak.
+fn vocabulary_profile(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
+    let projection = vocabulary_projection(conn, now.timestamp_millis())?;
+    if projection.learned == 0 {
+        return Ok(None);
+    }
+    let share = f64::from(projection.weak) / f64::from(projection.learned);
+    Ok(measured(share, projection.learned as usize, profile_statement(&projection)))
+}
+
+fn profile_statement(p: &VocabularyProjection) -> String {
+    let mut statement = format!("词汇：已学 {}·掌握 {}·难词 {}", p.learned, p.mastered, p.weak);
+    let weakest = weakest_dimensions(p);
+    if !weakest.is_empty() {
+        statement.push_str(&format!("；薄弱维度：{}", weakest.join("、")));
+    }
+    let mut separator = "；难词：";
+    for note in p.weak_words.iter().filter_map(word_note).take(PROFILE_WORDS) {
+        if statement.chars().count() + separator.chars().count() + note.chars().count() >= MAX_STATEMENT_CHARS {
+            break;
+        }
+        statement.push_str(separator);
+        statement.push_str(&note);
+        separator = "、";
+    }
+    statement
+}
+
+fn weakest_dimensions(p: &VocabularyProjection) -> Vec<String> {
+    let listed = p.dimensions.iter().filter(|stat| p.weakest.contains(&stat.label));
+    listed
+        .map(|stat| {
+            if stat.error_rate > 0.0 {
+                format!("{}(错误率 {}%)", stat.label, percent(stat.error_rate))
+            } else {
+                stat.label.clone()
+            }
+        })
+        .collect()
+}
+
+/// `term(topic·level·source)`, or `None` when the term may not enter a prompt.
+fn word_note(word: &TermState) -> Option<String> {
+    let term = word.term.as_str();
+    if term.chars().count() > PROFILE_TERM_CHARS || !is_safe_for_prompt(term) {
+        return None;
+    }
+    let details: Vec<String> = word_details(word).into_iter().filter(|part| is_safe_for_prompt(part)).collect();
+    if details.is_empty() {
+        return Some(term.to_owned());
+    }
+    Some(format!("{term}({})", details.join("·")))
+}
+
+fn word_details(word: &TermState) -> Vec<String> {
+    let topic = word.labels.iter().find_map(|label| label.strip_prefix("话题·"));
+    let level = word.labels.iter().find(|label| label.starts_with('L')).and_then(|label| label.split(' ').next());
+    let source = word.sources.first().map(|hit| match &hit.label {
+        Some(label) => label.chars().take(PROFILE_SOURCE_CHARS).collect::<String>(),
+        None => source_kind_name(&hit.kind).to_owned(),
+    });
+    [topic.map(str::to_owned), level.map(str::to_owned), source].into_iter().flatten().collect()
+}
+
+fn source_kind_name(kind: &str) -> &'static str {
+    match kind {
+        "reading" => "阅读",
+        "listening" => "听力",
+        "writing" => "写作",
+        _ => "练习",
+    }
 }

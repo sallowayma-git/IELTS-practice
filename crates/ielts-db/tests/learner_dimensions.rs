@@ -149,7 +149,7 @@ fn is_injected(conn: &Connection, activity: Activity, key: &str) -> bool {
 
 #[test]
 fn the_catalog_is_small_and_unique() {
-    assert_eq!(DIMENSION_CATALOG.len(), 9);
+    assert_eq!(DIMENSION_CATALOG.len(), 10);
     assert!(DIMENSION_CATALOG.len() <= DIMENSION_CATALOG_MAX);
     let mut keys: Vec<&str> = DIMENSION_CATALOG.iter().map(|d| d.key).collect();
     keys.sort();
@@ -651,4 +651,30 @@ fn chronic_vocabulary_combines_lapses_from_production_reviews_across_lists() {
     assert_eq!(measured.n, 20);
     assert_eq!(measured.value, 0.15);
     assert!(is_injected(&conn, Activity::Vocabulary, "vocabulary.chronic_misses"));
+}
+
+#[test]
+fn vocabulary_profile_renders_a_short_line_and_needs_twenty_learned_words() {
+    let (_dir, conn) = open();
+    for index in 0..19 {
+        review_unscoped(&conn, &word(&conn, index), 1);
+    }
+    assert!(find(&conn, "vocabulary.profile").is_none());
+    for term in ["aeration", "aridity", "biodiversity"] {
+        let cmd = UpsertVocabCommand {
+            id: Some(term.into()), term: term.into(), definition: None, phonetic: None,
+            part_of_speech: None, example: None, source_asset_id: None, source_attempt_id: None, tags: vec![],
+        };
+        upsert_vocab(&conn, &cmd).unwrap();
+        review_unscoped(&conn, term, 1);
+        conn.execute("UPDATE vocabulary_review_state SET lapses=4 WHERE item_id=?1", [term]).unwrap();
+    }
+    let profile = find(&conn, "vocabulary.profile").unwrap();
+    assert_eq!(profile.n, 22);
+    assert!(profile.statement.starts_with("词汇：已学 22"));
+    assert!(profile.statement.contains("难词 3"));
+    assert!(profile.statement.contains("话题·环境生态"));
+    assert!(profile.statement.contains("aeration(环境生态"));
+    assert!(profile.statement.chars().count() < 600);
+    assert!(profile.statement.chars().count() <= 300);
 }
