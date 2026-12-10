@@ -207,7 +207,13 @@ pub fn recent_for_companion(
 ) -> DbResult<Vec<MistakeOccurrence>> {
     let mut statement = conn.prepare(&format!(
         "SELECT * FROM ({OCCURRENCES}) WHERE (?5 IS NULL OR activity=?5)
-         AND (?6 IS NULL OR question_kind=?6) ORDER BY completed_at DESC,attempt_id DESC,question_id LIMIT ?7"
+         AND (?6 IS NULL OR CASE
+           WHEN lower(?6) IN ('tfng','true_false_not_given')
+             THEN lower(question_kind) IN ('tfng','true_false_not_given')
+           WHEN lower(?6) IN ('ynng','yes_no_not_given')
+             THEN lower(question_kind) IN ('ynng','yes_no_not_given')
+           ELSE lower(question_kind)=lower(?6)
+         END) ORDER BY completed_at DESC,attempt_id DESC,question_id LIMIT ?7"
     ))?;
     let rows = statement.query_map(
         params![Option::<String>::None,Option::<String>::None,Option::<String>::None,false,activity,question_kind,limit.clamp(1,20)],

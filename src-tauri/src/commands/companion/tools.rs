@@ -65,7 +65,7 @@ const TOOLS: &[Tool] = &[
     Tool { name:"get_conversation", label:"查看历史对话", done:"查看了历史对话", description:"按 threadId 读会话，可用 aroundSequence 查看某条消息附近。" },
     Tool { name:"list_recent_practice", label:"翻看最近的练习", done:"翻看了最近的练习", description:"发现近期完成的练习与分数。activity 可选 reading/listening/writing/vocabulary。" },
     Tool { name:"list_recent_mistakes", label:"查找最近的错题", done:"查找了最近的错题", description:"查找真实错题及学生答案。可按 reading 或 listening 和题型筛选，例如 tfng（TRUE/FALSE/NOT GIVEN）或 ynng。先从这里定位练习和题号。" },
-    Tool { name:"get_reading_question", label:"核对题目和原文", done:"核对了题目和原文", description:"按已完成的阅读 attemptId 和 questionId 核对官方答案、解析、原文。可传原文关键词 query 选取相关段落。" },
+    Tool { name:"get_reading_question", label:"核对题目和原文", done:"核对了题目和原文", description:"按已完成的阅读 attemptId 和 questionId 核对学生答案、判分、官方答案、解析和原文。可传原文关键词 query 选取相关段落。" },
     Tool { name:"get_writing_feedback", label:"查看写作反馈", done:"查看了写作反馈", description:"按写作 attemptId 查看四项评分、官方保存的反馈与笔记。" },
     Tool { name:"get_weekly_digest", label:"翻看最近的周记", done:"翻看了最近的周记", description:"查看最近一份已完成周整理的真实建议。" },
     Tool { name:"get_study_plan", label:"查看学习计划", done:"查看了学习计划", description:"查看最近的学习计划与待完成项目。" },
@@ -495,7 +495,9 @@ fn mistakes(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
     .into_iter()
     .map(|row| {
         let reference = store::attempt_ref(conn, &row.attempt_id)?;
-        Ok((json!(row), reference))
+        let mut mistake = json!(row);
+        mistake["isCorrect"] = json!(false);
+        Ok((mistake, reference))
     })
     .collect()
 }
@@ -516,12 +518,19 @@ fn reading_question(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
     let answer = data["answerKey"]
         .get(&question)
         .ok_or_else(|| DbError::Validation("题目不存在".into()))?;
+    let submission = record
+        .attempt
+        .answers
+        .iter()
+        .find(|response| response.question_id == question);
     let evidence = ielts_db::search_practice_library(conn, &ielts_domain::SearchPracticeLibraryQuery {
         query: None, activity: Some(Activity::Reading), asset_id: Some(asset_id.into()),
         question_id: Some(question.clone()), exclude_asset_id: None, limit: Some(3),
     })?;
     let mut rows = vec![(
         json!({"questionId":question,"answer":answer,
+            "studentAnswer":submission.map(|response| &response.answer),
+            "isCorrect":submission.and_then(|response| response.is_correct),
             "questionEvidence":evidence.hits,"explanation":store::official_explanation(&data,&question)}),
         Some(reference.clone()),
     )];

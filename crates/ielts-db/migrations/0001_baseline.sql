@@ -1608,8 +1608,11 @@ CREATE VIRTUAL TABLE recall_fts USING fts5(
   title, body, tokenize='trigram'
 );
 CREATE VIEW recall_sources(source,ref_id,thread_id,occurred_at,title,body) AS
-  SELECT 'thread',id,NULL,last_message_at,title,coalesce(title,'') FROM coach_threads
-  WHERE title IS NOT NULL
+  SELECT 'thread',t.id,NULL,t.last_message_at,coalesce(t.title,a.title_snapshot,p.title),
+    coalesce(t.title,a.title_snapshot,p.title) FROM coach_threads t
+  LEFT JOIN attempts a ON a.id=t.attempt_id
+  LEFT JOIN practice_assets p ON p.id=coalesce(a.asset_id,t.asset_id)
+  WHERE coalesce(t.title,a.title_snapshot,p.title) IS NOT NULL
   UNION ALL
   SELECT 'message',id,thread_id,created_at,'',coalesce(content,'') FROM coach_messages
   WHERE status='completed' AND role IN ('user','assistant')

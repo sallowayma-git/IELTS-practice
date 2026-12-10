@@ -169,7 +169,18 @@ mod tests {
     fn startup_recovery_and_retry_keep_the_same_assistant_and_replay_the_request() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
-        let turn = start_request(&conn, None, "一轮", None, Some("first")).unwrap();
+        let turn = start_request(
+            &conn,
+            None,
+            "一轮",
+            None,
+            Some(TurnRequest {
+                client_request_id: "first",
+                run_id: "first-run",
+                soul_version: "nina-v1",
+            }),
+        )
+        .unwrap();
         let (thread, user, assistant) = (turn.thread.id, turn.user.id, turn.assistant_id);
         assert_eq!(
             get_detail(&conn, &thread, None, None)
@@ -179,13 +190,28 @@ mod tests {
             1
         );
         assert_eq!(recover_interrupted(&conn).unwrap(), 1);
+        let stamp: (String,String) = conn.query_row(
+            "SELECT structured_payload->>'$.runId',structured_payload->>'$.soulVersion' FROM coach_messages WHERE id=?1",
+            [&assistant],|row|Ok((row.get(0)?,row.get(1)?))
+        ).unwrap();
+        assert_eq!(stamp, ("first-run".into(), "nina-v1".into()));
         let failed = replay_request(&conn, "first")
             .unwrap()
             .unwrap()
             .assistant_message;
         assert_eq!(failed.error.unwrap().code, "companion.interrupted");
-        let retry =
-            start_request(&conn, Some(&thread), "一轮", Some(&user), Some("second")).unwrap();
+        let retry = start_request(
+            &conn,
+            Some(&thread),
+            "一轮",
+            Some(&user),
+            Some(TurnRequest {
+                client_request_id: "second",
+                run_id: "second-run",
+                soul_version: "nina-v1",
+            }),
+        )
+        .unwrap();
         assert_eq!(retry.assistant_id, assistant);
         let done = finish_turn(&conn, retry, "完成", "completed", json!({})).unwrap();
         assert_eq!(done.assistant_message.id, assistant);
@@ -256,7 +282,31 @@ mod tests {
             .unwrap();
         assert_eq!(source.activity, Some(Activity::Listening));
         assert_eq!(source.asset_id.as_deref(), Some("p1"));
+        let matching = list_threads(
+            &conn,
+            ThreadQuery {
+                query: Some("听力样本".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(matching.items[0].id, practice.id);
 
+        for (id, scope, subject, statement) in [
+            ("mem-global", "global", None, "优先用例子讲题"),
+            (
+                "mem-specific",
+                "activity:reading",
+                Some("reading.tfng"),
+                "只给判断题的规则",
+            ),
+        ] {
+            conn.execute(
+              "INSERT INTO memory_items(id,namespace,scope,subject_key,canonical_key,normalized_label,content,source_class,created_by,content_hash,created_at,updated_at)
+               VALUES(?1,'strategy',?2,?3,?1,?4,?4,'user_explicit','local',?1,?5,?5)",
+              params![id,scope,subject,statement,at],
+            ).unwrap();
+        }
         crate::soul::soul_update(&conn, "local", &json!({"soul.nickname":"老称呼"})).unwrap();
         let turn = start_turn(&conn, None, "独立对话", None).unwrap();
         let id = turn.thread.id.clone();
@@ -272,6 +322,9 @@ mod tests {
             load_frozen_profile(&conn, &id).unwrap()["soul_snapshot"]["soul.nickname"],
             "老称呼"
         );
+        let frozen = load_frozen_profile(&conn, &id).unwrap().to_string();
+        assert!(frozen.contains("优先用例子讲题"));
+        assert!(!frozen.contains("只给判断题的规则"));
         let next = start_turn(&conn, None, "再建一段", None).unwrap();
         assert_eq!(
             load_frozen_profile(&conn, &next.thread.id).unwrap()["soul_snapshot"]["soul.nickname"],
@@ -288,7 +341,14 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
         let turn = start_turn(&conn, None, "我想先看例子", None).unwrap();
-        finish_turn(&conn, turn, "助手编写的回复", "completed", json!({})).unwrap();
+        finish_turn(
+            &conn,
+            turn,
+            "助手编写的回复",
+            "completed",
+            card_payload("助手编写的偏好"),
+        )
+        .unwrap();
         let now = chrono::Utc::now();
         let pack = crate::weekly_pack::weekly_pack(
             &conn,
@@ -306,5 +366,26 @@ mod tests {
             .iter()
             .any(|line| line.text.contains("助手编写的回复")));
         assert_eq!(pack.observation_count, 0);
+        assert!(pack.signals.is_empty());
+    }
+
+    #[test]
+    fn companion_mistake_tool_resolves_canonical_judgement_kind_aliases() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        conn.execute("INSERT INTO practice_assets(id,activity,source_kind,title,schema_version,fingerprint,created_at,updated_at)
+        VALUES('p1','reading','imported','Reading',1,'fp','2026-12-10','2026-12-10')",[]).unwrap();
+        conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,completed_at,schema_version,created_at,updated_at)
+        VALUES('a1','reading','p1','practice','completed','2026-12-10','2026-12-10',1,'2026-12-10','2026-12-10')",[]).unwrap();
+        conn.execute("INSERT INTO attempt_answers(attempt_id,question_id,answer_json,is_correct,question_kind)
+        VALUES('a1','q1',json_quote('FALSE'),0,'true_false_not_given'),
+              ('a1','q2',json_quote('NO'),0,'yes_no_not_given')",[]).unwrap();
+        for (kind, id) in [("tfng", "q1"), ("ynng", "q2")] {
+            let results =
+                crate::mistake_book::recent_for_companion(&conn, Some("reading"), Some(kind), 4)
+                    .unwrap();
+            assert_eq!(results.len(), 1);
+            assert_eq!(results[0].question_id, id);
+        }
     }
 }

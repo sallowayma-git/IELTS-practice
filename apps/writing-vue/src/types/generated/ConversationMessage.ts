@@ -3,4 +3,4 @@ import type { MemoryCard } from "./MemoryCard";
 import type { Reference } from "./Reference";
 import type { ToolStep } from "./ToolStep";
 
-export type ConversationMessage = { id: string, threadId: string, role: 'user' | 'assistant', content: string, status: 'completed' | 'failed' | 'cancelled', sequence: number, createdAt: string, toolTrail?: Array<ToolStep>, citations?: Array<Reference>, memoryCard?: MemoryCard, feedback?: 'thumbs_up' | 'thumbs_down', error?: import('./ErrorEnvelope').ErrorEnvelope, };
+export type ConversationMessage = { id: string, threadId: string, role: 'user' | 'assistant', content: string, status: 'completed' | 'failed' | 'cancelled', sequence: number, createdAt: string, toolTrail?: Array<ToolStep>, citations?: Array<Reference>, memoryCard?: MemoryCard, feedback?: 'thumbs_up' | 'thumbs_down', error?: { code: string; message: string; retryable: boolean; context?: unknown; causeId?: string }, };

@@ -448,7 +448,7 @@ pub fn remember_teaching_preference(
     )?;
     stamp_remembered_key(&tx, thread_id, text, &key)?;
     tx.execute(
-        "UPDATE coach_threads SET learner_profile_json=NULL WHERE id=?1",
+        "UPDATE coach_threads SET learner_profile_json=NULL WHERE kind!='companion' AND id=?1",
         [thread_id],
     )?;
     tx.commit()?;
@@ -537,7 +537,7 @@ pub fn forget_coach_preference(
         },
     )?;
     tx.execute(
-        "UPDATE coach_threads SET learner_profile_json=NULL WHERE id=?1",
+        "UPDATE coach_threads SET learner_profile_json=NULL WHERE kind!='companion' AND id=?1",
         [thread_id],
     )?;
     tx.commit()?;
