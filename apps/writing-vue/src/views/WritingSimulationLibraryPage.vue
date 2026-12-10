@@ -115,7 +115,7 @@ onBeforeUnmount(() => { active = false; topicScope.invalidate() })
       </div>
     </header>
 
-    <section class="card simulation-setup" aria-labelledby="simulation-setup-title">
+    <section class="card simulation-setup" aria-labelledby="simulation-setup-title" data-tour="writing-simulation-setup">
       <h2 id="simulation-setup-title">{{ t('writing.choose-a-question') }}</h2>
       <div class="simulation-topics">
         <div v-for="task in tasks" :key="task">

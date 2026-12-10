@@ -16,7 +16,8 @@ import {
   resolveNativeQuestionIds as resolveNativeIds
 } from '../checkboxCore.js'
 
-const CHECKBOX_SELECTOR = '#question-groups input[type="checkbox"][name]'
+const TEXT_INPUT_SELECTOR = '#question-groups input[type="text"], #question-groups textarea'
+const CHECKBOX_SELECTOR ='#question-groups input[type="checkbox"][name]'
 
 export function useNativeAnswerControls(options) {
   const {
@@ -111,8 +112,18 @@ export function useNativeAnswerControls(options) {
     })
   }
 
+  function disableInputMemory() {
+    document.querySelectorAll(TEXT_INPUT_SELECTOR).forEach((input) => {
+      input.setAttribute('autocomplete', 'off')
+      input.setAttribute('autocapitalize', 'off')
+      input.setAttribute('autocorrect', 'off')
+      input.spellcheck = false
+    })
+  }
+
   function syncDomAnswers() {
     if (typeof document === 'undefined') return
+    disableInputMemory()
     getAnswerEntries().forEach(([questionId, value]) => syncNativeControl(questionId, value))
     const ticksByName = new Map()
     document.querySelectorAll(CHECKBOX_SELECTOR).forEach((input) => {

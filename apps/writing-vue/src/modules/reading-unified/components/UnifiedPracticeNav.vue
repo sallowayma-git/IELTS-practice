@@ -2,7 +2,7 @@
   <!-- Bottom practice nav: mirrors .practice-nav of the unified page. Single
        practice fills the section matching the asset category; the other two
        keep their placeholder totals and render as inactive strips. -->
-  <div class="practice-nav" :class="{ 'suite-part-nav': partSummaries }" data-unified-practice-nav>
+  <div class="practice-nav" :class="{ 'suite-part-nav': partSummaries }" data-unified-practice-nav data-tour="reading-nav">
     <component
       :is="partSummaries ? 'div' : PassageSections"
       :ref="partSummaries ? 'sectionsEl' : undefined"

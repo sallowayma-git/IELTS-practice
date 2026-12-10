@@ -292,7 +292,8 @@ test('listening hotlist filter composes with source, Part and frequency', async 
     {id:'plain',title:'Online high',provider:'jiufen',parts:['P4'],category:'P4',frequency:'high'}
   ])
   const listeningExamCards = ref([{id:'academic',title:'剑雅21 Test 1',provider:'idictation-exam',parts:['P1','P2','P3','P4']}])
-  const deps = { computed,ref,onMounted:()=>{},useRouter:()=>({}),useRoute:()=>({}),remoteCards:()=>remote,articleCards:ref([]),listeningExamCards }
+  const useIncrementalList = items => ({ visibleItems: items, hasMore: ref(false), sentinel: ref(null) })
+  const deps = { computed,ref,onMounted:()=>{},useRouter:()=>({}),useRoute:()=>({}),remoteCards:()=>remote,articleCards:ref([]),listeningExamCards,useIncrementalList }
   const state = new Function(...Object.keys(deps), `${source}; return {assets,hotlistOnly,sourceFilter,partFilter,frequencyFilter,filteredAssets}`)(...Object.values(deps))
   state.assets.value = [{id:'local',title:'Local',category:'P4',frequency:'high'}]
   const ids = () => state.filteredAssets.value.map(item => item.id)

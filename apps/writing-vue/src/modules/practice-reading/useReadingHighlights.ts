@@ -148,7 +148,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   const selectionVocabTerm = ref('')
   const canAnalyzeSelection = ref(false)
   // isAbove flips the bar over a bottom-edge selection; the arrow mirrors it.
-  const selectionToolbarStyle = reactive({ top: '0px', left: '0px', isAbove: false })
+  const selectionToolbarStyle = reactive({ top: '0px', left: '0px', centerX: 0, isAbove: false })
   // True while the active selection sits inside an existing .hl mark; drives
   // the Remove button on the selection bar (fresh text has nothing to remove).
   const selectionHasMark = ref(false)
@@ -825,14 +825,18 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   // would clip, so flip it above the selection instead.
   const SELECTION_TOOLBAR_HEIGHT = 61
   function positionSelectionToolbar(rect: Pick<DOMRect, 'top' | 'bottom' | 'left' | 'width'>) {
-    const left = window.scrollX + rect.left + (rect.width / 2) - 110
+    // #selbar is position: fixed, so everything here is viewport coordinates.
+    // The bar width varies with its button set; UnifiedSelectionBar measures it
+    // and derives left + arrow offset from centerX.
+    const centerX = rect.left + (rect.width / 2)
     const flipAbove = rect.bottom + SELECTION_TOOLBAR_HEIGHT + 8 > window.innerHeight
       && rect.top - SELECTION_TOOLBAR_HEIGHT - 8 >= 0
     selectionToolbarStyle.isAbove = flipAbove
     selectionToolbarStyle.top = `${Math.max(8, Math.round(flipAbove
-      ? window.scrollY + rect.top - SELECTION_TOOLBAR_HEIGHT - 8
-      : window.scrollY + rect.bottom + 8))}px`
-    selectionToolbarStyle.left = `${Math.max(8, Math.round(left))}px`
+      ? rect.top - SELECTION_TOOLBAR_HEIGHT - 8
+      : rect.bottom + 8))}px`
+    selectionToolbarStyle.centerX = centerX
+    selectionToolbarStyle.left = `${Math.max(8, Math.round(centerX - 110))}px`
     selectionToolbarVisible.value = true
   }
 

@@ -1,45 +1,96 @@
 <template>
-  <p v-if="parent === null" class="tree-root">{{ gist }}</p>
-  <ul v-if="branches.length" class="branches">
-    <li v-for="node in branches" :key="node.id" :class="{ modifier: !isMainBranch(node) }">
-      <div class="relation">{{ node.rel }}</div>
-      <div
-        class="tree-card" :class="{ active: activeNodeId === node.id }" :data-node-id="node.id"
-        tabindex="0"
-        @pointerenter="$emit('activate', node.id)" @pointerleave="$emit('activate', null)"
-        @focus="$emit('activate', node.id)" @blur="$emit('activate', null)"
-      >
-        <strong>{{ roleLabel(node.role) }}</strong> · {{ text.slice(node.start, node.end) }} → {{ node.zh }}
-        <span v-for="tag in node.tags" :key="tag" class="tag">{{ tagLabel(tag) }}</span>
-      </div>
-      <SentenceTree :text="text" :children="children" :parent="node.id" :active-node-id="activeNodeId" @activate="$emit('activate', $event)" />
-    </li>
-  </ul>
+  <div ref="viewport" class="viewport">
+    <div ref="canvas" class="canvas">
+      <SentenceDiagramItem
+        :item="diagram" :text="text" :gist="gist" :active-node-id="activeNodeId" @activate="$emit('activate', $event)"
+      />
+      <svg class="edges" :width="size.width" :height="size.height" aria-hidden="true">
+        <defs>
+          <marker id="tree-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="head" /></marker>
+          <marker id="tree-arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="head on" /></marker>
+        </defs>
+        <g v-for="edge in edges" :key="edge.to" :class="{ on: edge.to === activeNodeId }">
+          <path :d="edge.d" :stroke-dasharray="edge.dashed ? '5 4' : null" :marker-end="`url(#tree-arrow${edge.to === activeNodeId ? '-active' : ''})`" />
+          <rect :x="edge.lx - edge.lw / 2" :y="edge.ly - 9" :width="edge.lw" height="18" rx="9" />
+          <text :x="edge.lx" :y="edge.ly + 4" text-anchor="middle">{{ edge.label }}</text>
+        </g>
+      </svg>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { isMainBranch, roleLabel, tagLabel } from '../sentenceAnalysis'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import SentenceDiagramItem from './SentenceDiagramItem.vue'
+import { buildDiagram } from '../sentenceAnalysis'
 
 const props = defineProps({
   text: { type: String, required: true },
   gist: { type: String, default: '' },
   children: { type: Map, required: true },
-  parent: { type: String, default: null },
   activeNodeId: { type: String, default: null }
 })
 defineEmits(['activate'])
-const branches = computed(() => props.children.get(props.parent) || [])
+
+const canvas = ref(null)
+const edges = ref([])
+const size = reactive({ width: 0, height: 0 })
+const diagram = computed(() => buildDiagram(props.children))
+let observer = null
+
+function relativeRect(element, origin) {
+  const rect = element.getBoundingClientRect()
+  return { left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top }
+}
+
+// Horizontal when the target sits beside the source (spine), vertical when it hangs below.
+function edgePath(from, to) {
+  const sideways = to.top < from.bottom - 2
+  const [sx, sy, tx, ty] = sideways
+    ? [from.right, (from.top + from.bottom) / 2, to.left, (to.top + to.bottom) / 2]
+    : [(from.left + from.right) / 2, from.bottom, (to.left + to.right) / 2, to.top]
+  const bend = Math.max(12, (sideways ? tx - sx : ty - sy) / 2)
+  const d = sideways ? `M${sx} ${sy}C${sx + bend} ${sy} ${tx - bend} ${ty} ${tx} ${ty}` : `M${sx} ${sy}C${sx} ${sy + bend} ${tx} ${ty - bend} ${tx} ${ty}`
+  return { d, lx: (sx + tx) / 2, ly: (sy + ty) / 2 }
+}
+
+function measure() {
+  const root = canvas.value
+  if (!root) return
+  const origin = root.getBoundingClientRect()
+  size.width = root.scrollWidth
+  size.height = root.scrollHeight
+  edges.value = [...root.querySelectorAll('[data-edge-from]')].flatMap(target => {
+    const source = root.querySelector(`[data-node-id="${CSS.escape(target.dataset.edgeFrom)}"]`)
+    if (!source) return []
+    const label = target.dataset.edgeLabel
+    return [{
+      ...edgePath(relativeRect(source, origin), relativeRect(target, origin)),
+      to: target.dataset.nodeId, label, lw: label.length * 12 + 14, dashed: !!target.dataset.edgeDashed
+    }]
+  })
+}
+
+onMounted(() => {
+  observer = new ResizeObserver(measure)
+  observer.observe(canvas.value)
+  measure()
+  document.fonts?.ready.then(measure)
+})
+onBeforeUnmount(() => observer?.disconnect())
+watch(diagram, () => nextTick(measure))
 </script>
 
 <style scoped>
-.tree-root, .tree-card { padding: .55rem .75rem; border: 1px solid var(--anth-rule); border-radius: var(--anth-radius-md); background: var(--anth-surface-raised); }
-.tree-root { margin: 0; font-weight: 600; }
-.branches { margin: 0; padding-left: .55rem; list-style: none; }
-.branches > li { position: relative; padding: .35rem 0 .4rem .85rem; border-inline-start: 1px solid var(--anth-rule-strong); }
-.branches > li::before { content: ''; position: absolute; top: 1rem; left: 0; width: .65rem; border-top: 1px solid var(--anth-rule-strong); }
-.branches > .modifier, .branches > .modifier::before { border-style: dashed; }
-.relation { font-size: var(--anth-text-xs); color: var(--anth-ink-faint); margin-bottom: .2rem; }
-.active { background: var(--anth-accent-soft); outline: 1px solid var(--anth-accent); }
-.tag { display: inline-block; margin-inline-start: .35em; padding: .1em .5em; border-radius: 999px; background: var(--anth-surface-sunken); font-size: var(--anth-text-xs); }
+.viewport { overflow-x: auto; padding-bottom: .5rem; }
+.canvas { position: relative; display: inline-block; min-width: 100%; padding: .4rem .2rem 1rem; box-sizing: border-box; }
+.edges { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.edges path { fill: none; stroke: var(--anth-ink-faint); stroke-width: 1.4; }
+.edges .head { fill: var(--anth-ink-faint); }
+.edges .head.on { fill: var(--anth-accent); }
+.edges rect { fill: var(--anth-surface); stroke: var(--anth-rule); }
+.edges text { fill: var(--anth-ink-faint); font-size: 11px; }
+.edges .on path { stroke: var(--anth-accent); stroke-width: 2; }
+.edges .on rect { stroke: var(--anth-accent); fill: var(--anth-accent-soft); }
+.edges .on text { fill: var(--anth-ink); }
 </style>

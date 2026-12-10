@@ -3,6 +3,7 @@
        Highlight). mousedown is swallowed so the text selection survives. -->
   <div
     id="selbar"
+    ref="barEl"
     :class="{ 'is-open': visible, 'is-above': Boolean(position.isAbove) }"
     :style="barStyle"
     @mousedown.prevent="$emit('hold', true)"
@@ -26,7 +27,7 @@
 
 <script setup>
 import { t } from '../../../i18n/index.js'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -37,11 +38,49 @@ const props = defineProps({
   canAnalyzeSentence: { type: Boolean, default: false }
 })
 
-// position carries the isAbove flag for the class binding; only top/left are CSS.
+const barEl = ref(null)
+const measured = ref(null) // { left, arrowX } in viewport px, derived from the real bar width
+
+// position carries isAbove (class binding) and centerX (selection centre, viewport px);
+// only top/left are CSS. Once measured, left/arrow follow centerX; before that the
+// composable's rough left is used.
 const barStyle = computed(() => {
-  const { isAbove: _isAbove, ...style } = props.position
-  return style
+  const { isAbove: _isAbove, centerX: _centerX, ...style } = props.position
+  if (!measured.value) return style
+  return {
+    ...style,
+    left: `${measured.value.left}px`,
+    '--selbar-arrow-x': `${measured.value.arrowX}px`
+  }
 })
+
+const ARROW_EDGE_INSET = 10
+const VIEWPORT_MARGIN = 8
+
+function measureBar() {
+  const el = barEl.value
+  const centerX = props.position.centerX
+  if (!el || !props.visible || !Number.isFinite(centerX)) return
+  // Width can be squeezed by the current left (fixed + shrink-to-fit); measure from 0.
+  const prevLeft = el.style.left
+  el.style.left = '0px'
+  const width = el.offsetWidth
+  el.style.left = prevLeft
+  if (!width) return
+  const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN)
+  const left = Math.min(Math.max(centerX - width / 2, VIEWPORT_MARGIN), maxLeft)
+  const arrowX = Math.min(Math.max(centerX - left, ARROW_EDGE_INSET), Math.max(ARROW_EDGE_INSET, width - ARROW_EDGE_INSET))
+  measured.value = { left: Math.round(left), arrowX: Math.round(arrowX) }
+}
+
+watch(
+  () => [
+    props.visible, props.position.centerX, props.position.top, props.position.isAbove,
+    props.canRemove, props.canLookup, props.canAskCoach, props.canAnalyzeSentence
+  ],
+  measureBar,
+  { flush: 'post', immediate: true }
+)
 
 defineEmits(['hold', 'note', 'remove', 'highlight', 'lookup', 'ask-coach', 'sentence-analysis'])
 </script>

@@ -1,5 +1,5 @@
 <template>
-  <section class="card history-trends" aria-labelledby="history-trends-title">
+  <section class="card history-trends" data-tour="history-widgets" aria-labelledby="history-trends-title">
     <div class="panel-header history-trends__head">
       <div class="history-trends__title">
         <h2 id="history-trends-title">{{ t('history.practice-widgets') }}</h2>
@@ -70,7 +70,7 @@
     </div>
     <p v-else class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
 
-    <Teleport to="body">
+    <Teleport to="#atlas-overlays" defer>
       <dialog ref="dialog" class="atlas-paper history-widget-settings" aria-labelledby="history-widget-settings-title" @cancel="cancelDialog">
         <form class="history-widget-settings__form" @submit.prevent="save">
           <header class="history-widget-settings__head">

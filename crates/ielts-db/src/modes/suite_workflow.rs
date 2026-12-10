@@ -319,7 +319,7 @@ pub(crate) fn checkpoint(
         session.timer = session.timer.merge_snapshot(snapshot);
         return Ok(());
     };
-    if session.flow_mode != SuiteFlowMode::Simulation
+    if session.flow_mode == SuiteFlowMode::Stationary
         && passage_index as u32 != session.current_index
     {
         return Err(DbError::Validation("请先完成当前篇".into()));
@@ -374,7 +374,7 @@ pub fn save_suite_progress(
     }
     if let Some(next) = cmd.next_index {
         if next as usize >= session.sequence.len()
-            || (session.flow_mode != SuiteFlowMode::Simulation && next != session.current_index)
+            || (session.flow_mode == SuiteFlowMode::Stationary && next != session.current_index)
         {
             return Err(DbError::Validation("当前模式不能跳到该篇".into()));
         }

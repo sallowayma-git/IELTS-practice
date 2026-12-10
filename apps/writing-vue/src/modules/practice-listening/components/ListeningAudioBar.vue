@@ -1,5 +1,5 @@
 <template>
-  <section class="listening-audio" data-listening-audio>
+  <section class="listening-audio" data-listening-audio data-tour="listening-audio">
     <audio
       ref="audio"
       :key="audioUrl"

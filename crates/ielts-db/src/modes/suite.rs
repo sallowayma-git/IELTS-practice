@@ -328,9 +328,10 @@ pub(crate) fn recompute_aggregate(sequence: &[SuitePassageEntry]) -> SuiteAggreg
     }
 }
 
-/// Classic: free navigation after create (all pending except first active).
-/// Simulation: sequential only (enforced on submit).
-/// Stationary: same sequential submit; UI may freeze navigation (policy flag only).
+/// Classic and simulation: any unsubmitted passage may be entered, saved and
+/// (classic only) submitted in any order; simulation requires whole-suite submit
+/// when a workflow is attached.
+/// Stationary: strictly sequential, only `current_index` may be saved/submitted.
 pub fn create_suite_session(
     conn: &Connection,
     cmd: &CreateSuiteCommand,
@@ -769,8 +770,7 @@ pub fn save_suite_passage_draft(
     if session.sequence[passage_index].status == PassageStatus::Submitted {
         return Err(DbError::Validation("passage already submitted".into()));
     }
-    if session.workflow.is_none()
-        && session.flow_mode != SuiteFlowMode::Classic
+    if session.flow_mode == SuiteFlowMode::Stationary
         && passage_index as u32 != session.current_index
     {
         return Err(DbError::Validation(
@@ -892,19 +892,14 @@ pub(crate) fn submit_suite_passage_in_transaction(
         return Err(DbError::Validation("模拟模式需要整套交卷".into()));
     }
     if !whole_suite
-        && (session.workflow.is_some() || session.flow_mode != SuiteFlowMode::Classic)
+        && session.flow_mode == SuiteFlowMode::Stationary
         && passage_index as u32 != session.current_index
     {
         return Err(DbError::Validation(
             "submit the active suite passage before moving on".into(),
         ));
     }
-    if session.flow_mode == SuiteFlowMode::Classic {
-        // allow any pending/active that is not yet submitted
-        if session.sequence[passage_index].status == PassageStatus::Submitted {
-            return Err(DbError::Validation("passage already submitted".into()));
-        }
-    } else if session.sequence[passage_index].status == PassageStatus::Submitted {
+    if session.sequence[passage_index].status == PassageStatus::Submitted {
         return Err(DbError::Validation("passage already submitted".into()));
     }
 
@@ -955,11 +950,20 @@ pub(crate) fn submit_suite_passage_in_transaction(
         ));
     }
 
-    if let Some(next) = session
+    let current = session.current_index as usize;
+    let current_open = session
         .sequence
-        .iter()
-        .position(|entry| entry.status != PassageStatus::Submitted)
-    {
+        .get(current)
+        .is_some_and(|entry| entry.status != PassageStatus::Submitted);
+    let next_open = if current_open {
+        Some(current)
+    } else {
+        session
+            .sequence
+            .iter()
+            .position(|entry| entry.status != PassageStatus::Submitted)
+    };
+    if let Some(next) = next_open {
         session.sequence[next].status = PassageStatus::Active;
         session.current_index = next as u32;
     } else {

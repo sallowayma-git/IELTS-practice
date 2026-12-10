@@ -7,7 +7,7 @@
           <h1 class="heading-serif">{{ t('notebook.notebook-2') }}</h1>
         </div>
         <div class="page-header-actions">
-          <button class="btn notebook-btn-tidy" type="button" :disabled="tidying || loading" data-notebook-tidy @click="tidyToday">
+          <button class="btn notebook-btn-tidy" type="button" :disabled="tidying || loading" data-notebook-tidy data-tour="notebook-tidy"@click="tidyToday">
             {{ tidying ? t('notebook.preparing') : t('notebook.generate-today-s-entry') }}
           </button>
         </div>
@@ -36,7 +36,7 @@
       </MascotState>
 
       <template v-else>
-        <section v-if="weeks.length" class="notebook-section-block">
+        <section v-if="weeks.length" class="notebook-section-block" data-tour="notebook-weekly">
           <div class="notebook-month-nav">
             <h2 class="notebook-block-title heading-serif">{{ t('notebook.weekly-review') }}</h2>
             <nav :aria-label="t('notebook.week-month')">
@@ -75,7 +75,7 @@
           </div>
         </section>
 
-        <section v-if="entries.length" class="notebook-section-block">
+        <section v-if="entries.length" class="notebook-section-block" data-tour="notebook-daily">
           <h2 class="notebook-block-title heading-serif">{{ t('notebook.daily-notebook') }}</h2>
           <div class="notebook-board-scroll">
             <div class="notebook-board">
@@ -119,7 +119,7 @@
         </section>
       </template>
 
-      <section class="section has-rule notebook-memory" aria-labelledby="notebook-memory-title" data-notebook-memory>
+      <section class="section has-rule notebook-memory" aria-labelledby="notebook-memory-title" data-notebook-memory data-tour="notebook-memory">
         <header class="section-head">
           <h2 id="notebook-memory-title" class="heading-serif">{{ t('notebook.what-we-remember') }}</h2>
         </header>

@@ -142,29 +142,115 @@ fn resolve_reading_selector(
 ) -> DbResult<ResolvedCoachContext> {
     let thread = get_thread(conn, thread_id)?;
     if thread.kind.starts_with("suite_review.") {
-        let attempt = thread.attempt_id.as_ref().ok_or_else(||invalid("suite thread has no evidence"))?;
-        let id = crate::suite_for_attempt(conn,attempt)?.ok_or_else(||invalid("suite owner is missing"))?;
-        let review = crate::get_suite_review(conn,&id)?;
-        if review["suite"]["status"] != "completed" || review["passages"].as_array().is_none_or(|p|p.len()!=3||p.iter().any(|p|p["detail"].is_null())) { return Err(invalid("complete suite evidence required")); }
-        if selector.session_id.as_ref().is_some_and(|requested| requested!=&id) { return Err(invalid("suite identity conflict")); }
-        let mut passages=Vec::new();
-        for p in review["passages"].as_array().unwrap() {
-            let child=load_attempt(conn,p["entry"]["attemptId"].as_str().ok_or_else(||invalid("child missing"))?)?;
-            let correct=retained_correct_answers(conn,&child.id)?;
-            passages.push(json!({"identity":p["entry"],"displayMap":p["displayMap"],
-                "result":{"attemptId":child.id,"correctCount":child.correct_count,"questionCount":child.question_count,"durationMs":child.duration_ms,
-                    "answers":evidence_answers(&child.answers,correct.as_ref())?},
-                "analysis":p["detail"]["singleAttemptAnalysis"],"resourceAvailable":p["resourceAvailable"]}));
-        }
-        let metadata=json!({"activity":"reading","suiteId":id,"mode":"suite","surface":"suite_review","action":"review_set"});
-        let comparison=crate::compare_suites(conn,&id)?;
-        let recent=comparison["attempts"].as_array().map(|a|a.iter().take(5).cloned().collect::<Vec<_>>()).unwrap_or_default();
-        let evidence=json!({"identity":{"suiteId":id,"mode":"suite"},"result":review["suite"]["aggregate"],"passages":passages,"comparison":{"attempts":recent,"repeatFamiliarityWarning":true}});
-        let request=json!({"controls":metadata,"selectionIsEvidence":false,"selectionQuote":""});
-        ensure_context_bounded(&evidence,&request)?;
-        return Ok(ResolvedCoachContext{activity:Activity::Reading,evidence,request,message_metadata:metadata,task_instructions:clip_instructions(selector.task_instructions.as_deref().unwrap_or_default()),isolated:selector.isolated.unwrap_or(false)});
+        return resolve_suite_selector(conn, thread.attempt_id.as_deref(), selector);
     }
     resolve_practice_selector(conn, thread_id, selector, None)
+}
+
+/// Evidence key carrying each part's verified passage/question source for the
+/// suite review tools. It is added after the prompt-size check and never reaches
+/// the prompt: the application projects the compact view and loads tools from it.
+const SUITE_TOOL_SOURCES: &str = "toolSources";
+
+/// One part of a suite: its retained answers (prompt evidence) and, when the
+/// submitted asset revision still verifies, the source the tools read. A part
+/// whose resource changed keeps its answers and gets a `null` source.
+fn suite_part(conn: &Connection, part: &Value) -> DbResult<(Value, Value)> {
+    let attempt_id = part["entry"]["attemptId"].as_str().ok_or_else(|| invalid("child missing"))?;
+    let child = load_attempt(conn, attempt_id)?;
+    let verified = verified_suite_source(conn, &child, &part["displayMap"]);
+    let key = verified.as_ref().map(|(_, key)| key.clone()).filter(|key| !key.is_empty());
+    let correct = match key {
+        Some(key) => Some(key),
+        None => retained_correct_answers(conn, &child.id)?,
+    };
+    let passage = json!({"identity": part["entry"], "displayMap": part["displayMap"],
+        "result": {"attemptId": child.id, "correctCount": child.correct_count, "questionCount": child.question_count,
+            "durationMs": child.duration_ms, "answers": evidence_answers(&child.answers, correct.as_ref())?},
+        "analysis": part["detail"]["singleAttemptAnalysis"], "resourceAvailable": part["resourceAvailable"]});
+    Ok((passage, verified.map_or(Value::Null, |(source, _)| source)))
+}
+
+/// The child's submitted revision, with the suite-wide display numbers so every
+/// label a tool shows matches the one the learner saw in the whole suite.
+fn verified_suite_source(
+    conn: &Connection,
+    child: &AttemptRecord,
+    display: &Value,
+) -> Option<(Value, serde_json::Map<String, Value>)> {
+    let asset_id = child.asset_id.as_deref()?;
+    let fingerprint: Option<String> = conn
+        .query_row(
+            "SELECT submitted_asset_fingerprint FROM attempts WHERE id=?1",
+            params![child.id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .ok()?;
+    let payload = verified_payload(conn, asset_id, fingerprint.as_deref()?).ok()?;
+    let mut source = practice_source(&payload);
+    source["questionDisplayMap"] = display.clone();
+    Some((source, load_answer_key(&payload)))
+}
+
+fn resolve_suite_selector(
+    conn: &Connection,
+    attempt_id: Option<&str>,
+    selector: Selector,
+) -> DbResult<ResolvedCoachContext> {
+    let attempt = attempt_id.ok_or_else(|| invalid("suite thread has no evidence"))?;
+    let id = crate::suite_for_attempt(conn, attempt)?.ok_or_else(|| invalid("suite owner is missing"))?;
+    let review = crate::get_suite_review(conn, &id)?;
+    let complete = review["suite"]["status"] == "completed"
+        && review["passages"]
+            .as_array()
+            .is_some_and(|p| p.len() == 3 && p.iter().all(|p| !p["detail"].is_null()));
+    if !complete {
+        return Err(invalid("complete suite evidence required"));
+    }
+    if selector.session_id.as_ref().is_some_and(|requested| requested != &id) {
+        return Err(invalid("suite identity conflict"));
+    }
+    let (mut passages, mut sources) = (Vec::new(), Vec::new());
+    for part in review["passages"].as_array().into_iter().flatten() {
+        let (passage, source) = suite_part(conn, part)?;
+        passages.push(passage);
+        sources.push(source);
+    }
+    let metadata = json!({"activity": "reading", "suiteId": id, "mode": "suite", "surface": "suite_review", "action": "review_set"});
+    let comparison = crate::compare_suites(conn, &id)?;
+    let recent: Vec<Value> = comparison["attempts"].as_array().map(|a| a.iter().take(5).cloned().collect()).unwrap_or_default();
+    let mut evidence = json!({"identity": {"suiteId": id, "mode": "suite"}, "result": review["suite"]["aggregate"],
+        "passages": passages, "comparison": {"attempts": recent, "repeatFamiliarityWarning": true}});
+    let request = json!({"controls": metadata, "selectionIsEvidence": false, "selectionQuote": ""});
+    ensure_context_bounded(&evidence, &request)?;
+    evidence[SUITE_TOOL_SOURCES] = json!(sources);
+    Ok(ResolvedCoachContext {
+        activity: Activity::Reading,
+        evidence,
+        request,
+        message_metadata: metadata,
+        task_instructions: clip_instructions(selector.task_instructions.as_deref().unwrap_or_default()),
+        isolated: selector.isolated.unwrap_or(false),
+    })
+}
+
+/// The submitted revision of an asset: its payload, proven to be the very file
+/// the attempt was scored against.
+fn verified_payload(conn: &Connection, asset_id: &str, fingerprint: &str) -> DbResult<Value> {
+    let source = load_practice_asset_payload(conn, asset_id)?;
+    if source.asset.fingerprint != fingerprint {
+        return Err(invalid("submitted asset fingerprint mismatch: resource was replaced after submission"));
+    }
+    if source.payload.get("examId").and_then(Value::as_str) != Some(asset_id) {
+        return Err(invalid("canonical payload identity mismatch"));
+    }
+    Ok(source.payload)
+}
+
+fn practice_source(payload: &Value) -> Value {
+    json!({"passage": payload.get("passage"),
+        "questionGroups": payload.get("questionGroups"),
+        "questionDisplayMap": payload.get("questionDisplayMap")})
 }
 
 /// Host-only provider adapter. The caller authenticates and verifies the remote receipt.
@@ -256,18 +342,10 @@ fn resolve_practice_selector(
             Vec::new(),
         )
     } else if let Some(fingerprint) = fingerprint.as_deref() {
-        let source = load_practice_asset_payload(&tx, asset_id)?;
-        if source.asset.fingerprint != fingerprint {
-            return Err(invalid(
-                "submitted asset fingerprint mismatch: resource was replaced after submission",
-            ));
-        }
-        if source.payload.get("examId").and_then(Value::as_str) != Some(asset_id) {
-            return Err(invalid("canonical payload identity mismatch"));
-        }
-        let focus = resolve_focus(&selector, &source.payload)?;
+        let payload = verified_payload(&tx, asset_id, fingerprint)?;
+        let focus = resolve_focus(&selector, &payload)?;
         let focus_detail = if action_sees_explanations(selector.action.as_deref()) {
-            focus_explanations(&source.payload, &focus)
+            focus_explanations(&payload, &focus)
         } else {
             Vec::new()
         };
@@ -275,16 +353,14 @@ fn resolve_practice_selector(
         // the attempt's, so this is the revision the attempt was scored against
         // and its answerKey is the key the review page shows.
         (
-            json!({"passage": source.payload.get("passage"),
-            "questionGroups": source.payload.get("questionGroups"),
-            "questionDisplayMap": source.payload.get("questionDisplayMap")}),
+            practice_source(&payload),
             focus,
-            if source.payload["idictation"]["subject"] == "reading" {
+            if payload["idictation"]["subject"] == "reading" {
                 json!(["Imported official answers may lack per-question interaction history. Do not infer first-try correctness or speed for questions without recorded interactions."])
             } else {
                 json!([])
             },
-            Some(load_answer_key(&source.payload)),
+            Some(load_answer_key(&payload)),
             focus_detail,
         )
     } else {

@@ -14,6 +14,7 @@
     </button>
     <section
       id="reading-coach-panel"
+      data-tour="reading-coach"
       ref="panel"
       class="reading-coach-panel"
       :class="{ 'is-open': readingCoachOpen, 'is-floating': coachWindow.active.value }"
@@ -279,29 +280,15 @@
       <div v-if="showJump" class="reading-coach-panel__jump" data-reading-coach-jump>
         <button class="reading-coach-chip" type="button" @click="scrollToLatest">↓ 查看最新</button>
       </div>
-      <div v-if="coachQuickActions.length" id="reading-coach-actions" class="reading-coach-panel__actions" data-reading-coach-actions>
+      <div v-if="visibleActions.length" id="reading-coach-actions" class="reading-coach-panel__actions" data-reading-coach-actions>
         <button
-          v-for="action in coachQuickActions"
+          v-for="action in visibleActions"
           :key="action.id"
           class="reading-coach-chip"
           type="button"
           :disabled="coachLoading"
-          :data-coach-action="action.id"
-          :data-reading-coach-action="action.id"
-          @click="$emit('quick-action', action.id)"
-        >
-          {{ action.label }}
-        </button>
-      </div>
-      <div v-if="selectedContext" class="reading-coach-panel__actions" data-reading-coach-selection-tools>
-        <button
-          v-for="action in coachSelectionActions"
-          :key="action.id"
-          class="reading-coach-chip"
-          type="button"
-          :disabled="coachLoading"
-          :data-reading-coach-selection-action="action.id"
-          @click="$emit('selection-action', action.id)"
+          v-bind="action.attrs"
+          @click="$emit(action.event, action.id)"
         >
           {{ action.label }}
         </button>
@@ -419,6 +406,22 @@ const feedbackMenuId = ref('')
 const cardActionId = ref('')
 
 // The failure note is only actionable while it is still the newest row.
+// One row: a captured selection swaps the generic chips for selection chips.
+const visibleActions = computed(() => {
+  if (props.selectedContext && props.coachSelectionActions.length) {
+    return props.coachSelectionActions.map((action) => ({
+      ...action,
+      event: 'selection-action',
+      attrs: { 'data-reading-coach-selection-action': action.id }
+    }))
+  }
+  return props.coachQuickActions.map((action) => ({
+    ...action,
+    event: 'quick-action',
+    attrs: { 'data-coach-action': action.id, 'data-reading-coach-action': action.id }
+  }))
+})
+
 const retryEntryId = computed(() => {
   const last = props.coachTranscript[props.coachTranscript.length - 1]
   return props.coachRetryKind && last && last.isError && !last.persisted ? last.id : ''

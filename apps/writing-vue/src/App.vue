@@ -11,7 +11,7 @@
       tabindex="-1"
     >
       <router-view v-slot="{ Component }">
-        <transition v-if="showRouteTransition" name="page" mode="out-in">
+        <transition v-if="showRouteTransition" name="page">
           <component :is="Component" :key="routeViewKey" />
         </transition>
         <component v-else :is="Component" :key="routeViewKey" />
@@ -26,6 +26,8 @@
       <span>{{ CORRUPT_WARNING }}</span>
       <router-link class="btn btn-link btn-sm" to="/settings">{{ t('shell.go-to-settings-data') }}</router-link>
     </div>
+    <div id="atlas-overlays" class="atlas-overlays"></div>
+    <GuidedTour />
     <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>
 </template>
@@ -34,14 +36,18 @@
 import { t } from '@/i18n/index.js'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { syncLibrary } from '../../../plug/jiufen/library.js'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import NavBar from './components/NavBar.vue'
 import ShuiBackground from './components/ShuiBackground.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
+import GuidedTour from './modules/onboarding/GuidedTour.vue'
+import { startTourOnFirstRun } from './modules/onboarding/useGuidedTour.js'
 import CrayonDefs from './modules/notebook/components/CrayonDefs.vue'
 import { apiKeyRecoveryEvent, apiKeySettingsRoute } from './utils/api-key-recovery.js'
 import { getBackupStatus } from './api/settings-repository.js'
 import { CORRUPT_WARNING, isDamaged } from './composables/useBackupStatus.js'
+import { supportsViewTransitions } from './composables/usePageTransition.js'
+import { framelessRouteNames } from './config/frameless-routes.js'
 
 let renewTimer
 const apiKeyRecovery = ref('')
@@ -49,6 +55,7 @@ const dbDamage = ref(false)
 const showApiKeyRecovery = (event) => { apiKeyRecovery.value = event.detail }
 onMounted(() => {
   void syncLibrary()
+  void startTourOnFirstRun(router)
   getBackupStatus().then((status) => { dbDamage.value = isDamaged(status) }).catch(() => {})
   renewTimer = window.setInterval(syncLibrary, 30 * 60 * 1000)
   window.addEventListener(apiKeyRecoveryEvent, showApiKeyRecovery)
@@ -58,15 +65,7 @@ onUnmounted(() => {
   window.removeEventListener(apiKeyRecoveryEvent, showApiKeyRecovery)
 })
 const route = useRoute()
-const framelessRouteNames = new Set([
-  'PracticeReading',
-  'OnlineReadingSuite',
-  'PracticeReadingSuite',
-  'PracticeReadingSuiteReview',
-  'PracticeReadingReview',
-  'PracticeListening',
-  'PracticeListeningReview'
-])
+const router = useRouter()
 // The reading exam routes own their whole viewport under the unified IELTS
 // skin; neither shell skin applies, so they run under a neutral root class.
 const unifiedExamRouteNames = new Set(['PracticeReading', 'OnlineReadingSuite', 'PracticeReadingReview', 'PracticeReadingSuiteReview', 'PracticeListening', 'PracticeListeningReview'])
@@ -79,7 +78,8 @@ const prefersReducedMotion = computed(() => {
   if (typeof window === 'undefined' || !window.matchMedia) return false
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 })
-const showRouteTransition = computed(() => showShellNav.value && !prefersReducedMotion.value)
+// With View Transitions the router drives the motion; <transition> is the fallback.
+const showRouteTransition = computed(() => !supportsViewTransitions && showShellNav.value && !prefersReducedMotion.value)
 const routeViewKey = computed(() => route.path || String(route.name || route.fullPath))
 </script>
 
@@ -151,13 +151,17 @@ const routeViewKey = computed(() => route.path || String(route.name || route.ful
   }
 }
 
-.page-enter-active,
-.page-leave-active {
-  transition: opacity var(--duration-normal) var(--ease-smooth);
+.page-enter-active {
+  transition: opacity var(--anth-duration-slow) var(--anth-ease-out);
 }
 
-.page-enter-from,
-.page-leave-to {
+/* The leaving page drops out of flow at once so the new page never stacks
+   below it (no blank gap, no jump). */
+.page-leave-active {
+  display: none;
+}
+
+.page-enter-from {
   opacity: 0;
 }
 </style>

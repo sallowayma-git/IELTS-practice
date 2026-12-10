@@ -1,5 +1,5 @@
 <template>
-  <section id="settings-data" class="card settings-card data-management-panel" aria-labelledby="settings-data-title">
+  <section id="settings-data" data-tour="settings-data" class="card settings-card data-management-panel" aria-labelledby="settings-data-title">
     <div class="panel-header">
       <div class="settings-card__head">
         <h2 id="settings-data-title">{{ t('settings.data') }}</h2>

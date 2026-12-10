@@ -11,15 +11,29 @@
 /* ───────────────────────────── Library ───────────────────────────── */
 
 .listening-library {
+  min-width: 0;
+}
+
+/* Same header box as the reading library: kicker + title, no top padding. */
+.atlas-paper .listening-library__header {
+  gap: var(--anth-space-1);
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: var(--anth-space-6);
+  border-bottom: 0;
+}
+
+.listening-library__body {
   display: flex;
   flex-direction: column;
   gap: var(--anth-space-5);
   min-width: 0;
+  padding-bottom: var(--anth-space-5);
 }
 
-.listening-library__header {
-  display: grid;
-  gap: var(--anth-space-2);
+.listening-library__sentinel {
+  flex: 0 0 auto;
+  height: var(--anth-space-6);
 }
 
 .listening-library__title {
@@ -72,6 +86,9 @@
 }
 
 .listening-card {
+  /* Off-screen cards skip layout and paint; 96px is a typical row height. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
   display: flex;
   align-items: center;
   justify-content: space-between;

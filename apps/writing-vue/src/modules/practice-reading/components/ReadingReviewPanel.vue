@@ -154,8 +154,8 @@
           <ul class="analysis-list">
             <li
               v-for="item in (singleAttemptAnalysis.nextActions || [])"
-              :key="item.type + item.target"
-              :data-analysis-action-type="item.type"
+              :key="item.kind + item.target"
+              :data-analysis-action-type="item.kind"
             >
               <strong>{{ item.target }}</strong>
               <span>{{ item.instruction }}</span>

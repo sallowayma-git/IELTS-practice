@@ -40,6 +40,72 @@ const tagLabels = {
 export const roleLabel = role => roleLabels[role] || role
 export const tagLabel = tag => tagLabels[tag] || tag
 
+const spineRoles = new Set([...mainRoles, 'main_clause'])
+const frameFamilies = {
+  clause: 'sub', coordination: 'sub', relative_clause: 'clause', noun_clause: 'clause', adverbial_clause: 'clause', nonfinite: 'nonfinite'
+}
+const frameTitles = {
+  main: () => t('reading.diagram-main-clause'), sub: () => t('reading.diagram-sub-clause'), nonfinite: () => t('reading.diagram-nonfinite')
+}
+const clauseKinds = {
+  relative_clause: () => t('reading.diagram-relative-clause'), adverbial_clause: () => t('reading.diagram-adverbial-clause'),
+  noun_clause: node => ({
+    subject: t('reading.diagram-subject-clause'), object: t('reading.diagram-object-clause'),
+    complement: t('reading.diagram-predicative-clause'), appositive: t('reading.diagram-appositive-clause')
+  })[node.role] || t('reading.diagram-noun-clause')
+}
+// "anchorRole>childRole" wins over "*>childRole".
+const edgeLabels = {
+  'subject>predicate': () => t('reading.edge-agent'), 'predicate>object': () => t('reading.edge-patient'),
+  'predicate>complement': () => t('reading.edge-linking'), '*>object': () => t('reading.edge-patient'), '*>complement': () => t('reading.edge-linking'),
+  '*>attribute': () => t('reading.edge-modifies'), '*>appositive': () => t('reading.edge-apposition'),
+  '*>parenthetical': () => t('reading.edge-parenthetical'), '*>conjunction': () => t('reading.edge-connects'),
+  '*>adverbial': () => t('reading.edge-adverbial'), '*>main_clause': () => t('reading.edge-coordinate'),
+  '*>head': () => t('reading.edge-head')
+}
+
+function ownRel(node) {
+  const generic = !node.rel || node.rel === roleLabel(node.role) || node.rel.includes('句子')
+  return node.role === 'adverbial' && !generic ? node.rel : ''
+}
+
+export function edgeLabel(anchor, node) {
+  const pick = edgeLabels[`${anchor.role}>${node.role}`] || edgeLabels[`*>${node.role}`]
+  return ownRel(node) || (pick ? pick() : t('reading.edge-clause'))
+}
+
+export function frameTitle(item) {
+  if (item.family === 'clause') return `${t('reading.diagram-subordinate-clause')} · ${clauseKinds[item.node.form](item.node)}`
+  return frameTitles[item.family]()
+}
+
+function diagramItem(children, node, anchor, dashed) {
+  const kids = children.get(node.id) || []
+  const family = kids.length ? frameFamilies[node.form] || null : null
+  const item = {
+    node, family, from: anchor?.id ?? null, dashed, label: anchor ? edgeLabel(anchor, node) : '', columns: [], below: []
+  }
+  if (family) item.columns = diagramRow(children, kids)
+  else item.below = kids.map(kid => diagramItem(children, kid, node, false))
+  return item
+}
+
+// Spine (subject -> predicate -> object/complement) is a row; everything else hangs under the predicate.
+function diagramRow(children, nodes) {
+  const spine = nodes.filter(node => spineRoles.has(node.role))
+  if (!spine.length) return nodes.map(node => diagramItem(children, node, null, false))
+  const columns = spine.map((node, index) => diagramItem(children, node, spine[index - 1] || null, false))
+  const anchorIndex = Math.max(0, spine.findIndex(node => node.role === 'predicate'))
+  for (const node of nodes) {
+    if (!spineRoles.has(node.role)) columns[anchorIndex].below.push(diagramItem(children, node, spine[anchorIndex], true))
+  }
+  return columns
+}
+
+export function buildDiagram(children) {
+  return { node: null, family: 'main', columns: diagramRow(children, children.get(null) || []), below: [] }
+}
+
 export function groupNodes(nodes) {
   const children = new Map()
   for (const node of [...nodes].sort((a, b) => a.start - b.start)) {

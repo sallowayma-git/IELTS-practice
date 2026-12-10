@@ -6,7 +6,7 @@
           <p class="page-header-kicker">{{ t('writing.question-bank-writing') }}</p>
           <h1>{{ t('writing.writing-question-bank') }}</h1>
         </div>
-        <div class="page-header-actions header-actions">
+        <div class="page-header-actions header-actions" data-tour="library-topic-actions">
           <WritingTopicPicker @choose="openImportedTopic" />
           <button class="btn btn-secondary btn-warm-sand" type="button" @click="showImportDialog = true">
             {{ t('writing.bulk-import') }}
@@ -16,7 +16,6 @@
           </button>
         </div>
       </div>
-      <p class="page-header-desc">{{ t('writing.organise-questions-by-task-category-and-difficulty') }}</p>
     </header>
 
     <section class="topic-main">
@@ -77,29 +76,6 @@
 
         <div class="topic-toolbar-row">
           <span class="section-meta">{{ t('writing.total') }} <span class="t-num">{{ displayCount }}</span> {{ t('writing.questions') }}</span>
-          <nav v-if="total > pagination.limit" class="topic-pager" :aria-label="t('writing.pagination')">
-            <button
-              class="btn btn-secondary btn-sm"
-              type="button"
-              :disabled="pagination.page === 1"
-              @click="pagination.page--"
-            >
-              <DoodleIcon name="left" tone="sky" /> {{ t('writing.previous') }}
-            </button>
-            <span class="topic-pager__info t-num">
-              <span class="current">{{ pagination.page }}</span>
-              <span class="sep">/</span>
-              <span class="total">{{ totalPages }}</span>
-            </span>
-            <button
-              class="btn btn-secondary btn-sm"
-              type="button"
-              :disabled="pagination.page >= totalPages"
-              @click="pagination.page++"
-            >
-              {{ t('writing.next') }} <DoodleIcon name="right" />
-            </button>
-          </nav>
         </div>
         <div v-if="pageMessage.message" :class="['inline-message', `inline-message-${pageMessage.type}`]">
           {{ pageMessage.message }}
@@ -123,7 +99,8 @@
           </button>
         </MascotState>
 
-        <div v-else class="topic-grid">
+        <template v-else>
+        <div class="topic-grid">
           <article v-for="topic in filteredTopics" :key="topic.id" :class="['topic-card', { 'has-thumb': hasThumb(topic) }]">
             <div class="topic-card__main">
             <div v-if="hasThumb(topic)" class="topic-thumb">
@@ -171,6 +148,9 @@
             </footer>
           </article>
         </div>
+        <div v-if="hasMore" ref="sentinel" class="topic-list-foot" role="status">{{ t('writing.loading-more') }}</div>
+        <p v-else-if="total > PAGE_SIZE" class="topic-list-foot">{{ t('writing.all-questions-loaded') }}</p>
+        </template>
       </div>
     </section>
 
@@ -353,10 +333,10 @@
 
 <script setup>
 import { t } from '../i18n/index.js'
-import DoodleIcon from '@/components/DoodleIcon.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import WritingTopicPicker from '../../../../plug/idictation/WritingTopicPicker.vue'
-import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, watch, onBeforeUnmount } from 'vue'
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js'
 import { useRoute, useRouter } from 'vue-router'
 import { topics as topicsApi } from '@/api/client.js'
 import { debounce } from '@/utils/debounce.js'
@@ -369,7 +349,11 @@ const loading = ref(false)
 const topicsList = ref([])
 const total = ref(0)
 const pageMessage = ref({ type: 'info', message: '' })
-const pagination = ref({ page: 1, limit: 12 })
+// Continuous scrolling: batches come from the SQLite pager, appended on demand.
+const PAGE_SIZE = 24
+const loadingMore = ref(false)
+const sentinel = ref(null)
+let nextPage = 1
 const route = useRoute()
 // Dashboard "浏览" links arrive as ?type=task1|task2; read it before the first load.
 function taskTypeFromRoute() {
@@ -427,11 +411,11 @@ const EDITOR_GROUP_LABELS = Object.freeze({
 })
 
 // 计算属性
-// Search/filter/pagination are SQLite queries. Filtering only the current Vue
+// Search/filter/paging are SQLite queries. Filtering only the current Vue
 // page was both incomplete and a second topic-bank implementation.
 const filteredTopics = computed(() => topicsList.value)
 const displayCount = computed(() => total.value)
-const totalPages = computed(() => Math.ceil(total.value / pagination.value.limit))
+const hasMore = computed(() => !loading.value && topicsList.value.length > 0 && topicsList.value.length < total.value)
 const hasActiveFilters = computed(() => (
   Boolean(filters.value.type)
   || Boolean(filters.value.category)
@@ -462,33 +446,41 @@ const isEditorValid = computed(() => {
          editorForm.value.title.trim().length > 0
 })
 
-// 加载题目列表
+function activeFilterQuery() {
+  const activeFilters = {}
+  if (filters.value.type) activeFilters.type = filters.value.type
+  if (filters.value.category) activeFilters.category = filters.value.category
+  if (filters.value.difficulty > 0) activeFilters.difficulty = filters.value.difficulty
+  if (searchKeyword.value) activeFilters.search = searchKeyword.value
+  return activeFilters
+}
+
+async function fetchTopicPage(page) {
+  const result = await topicsApi.list(activeFilterQuery(), { page, limit: PAGE_SIZE })
+  if (!Array.isArray(result?.data)) {
+    throw new Error(t('writing.the-question-bank-returned-an-invalid-response'))
+  }
+  return {
+    items: result.data.map((topic) => ({
+      ...topic,
+      image_url: safeTopicImageUrl(topic.image_url || topic.image_path)
+    })),
+    total: Number.isFinite(Number(result?.total)) ? Number(result.total) : result.data.length
+  }
+}
+
+// 从头加载（首次、筛选变化、新建/删除/导入后）。begin() 作废所有在途请求。
 async function loadTopics() {
   const requestId = topicsRequestGate.begin()
   loading.value = true
+  loadingMore.value = false
   pageMessage.value = { type: 'info', message: '' }
   try {
-    const activeFilters = {}
-    if (filters.value.type) activeFilters.type = filters.value.type
-    if (filters.value.category) activeFilters.category = filters.value.category
-    if (filters.value.difficulty > 0) activeFilters.difficulty = filters.value.difficulty
-    if (searchKeyword.value) activeFilters.search = searchKeyword.value
-
-    const result = await topicsApi.list(activeFilters, pagination.value)
+    const first = await fetchTopicPage(1)
     if (!topicsRequestGate.isCurrent(requestId)) return
-    if (!Array.isArray(result?.data)) {
-      throw new Error(t('writing.the-question-bank-returned-an-invalid-response'))
-    }
-    const rawTopics = result.data
-    
-    const topicsWithUrls = rawTopics.map((topic) => ({
-      ...topic,
-      image_url: safeTopicImageUrl(topic.image_url || topic.image_path)
-    }))
-    if (!topicsRequestGate.isCurrent(requestId)) return
-    
-    topicsList.value = topicsWithUrls
-    total.value = Number.isFinite(Number(result?.total)) ? Number(result.total) : topicsWithUrls.length
+    nextPage = 2
+    topicsList.value = first.items
+    total.value = first.total
   } catch (error) {
     if (!topicsRequestGate.isCurrent(requestId)) return
     console.error(t('writing.could-not-load-questions'), error)
@@ -501,9 +493,38 @@ async function loadTopics() {
   } finally {
     if (topicsRequestGate.isCurrent(requestId)) {
       loading.value = false
+      await nextTick()
+      recheck()
     }
   }
 }
+
+async function loadMore() {
+  if (loading.value || loadingMore.value || !hasMore.value) return
+  const requestId = topicsRequestGate.begin()
+  loadingMore.value = true
+  try {
+    const batch = await fetchTopicPage(nextPage)
+    if (!topicsRequestGate.isCurrent(requestId)) return
+    const seen = new Set(topicsList.value.map((topic) => topic.id))
+    topicsList.value = [...topicsList.value, ...batch.items.filter((topic) => !seen.has(topic.id))]
+    total.value = batch.total
+    nextPage += 1
+    await nextTick()
+    recheck()
+  } catch (error) {
+    if (!topicsRequestGate.isCurrent(requestId)) return
+    console.error(t('writing.could-not-load-questions'), error)
+    pageMessage.value = {
+      type: 'error',
+      message: t('writing.could-not-load-questions-2', { p0: (error.message) })
+    }
+  } finally {
+    if (topicsRequestGate.isCurrent(requestId)) loadingMore.value = false
+  }
+}
+
+const { recheck } = useInfiniteScroll(sentinel, loadMore)
 
 // 防抖版本的 loadTopics
 const debouncedLoadTopics = debounce(loadTopics, 300)
@@ -511,7 +532,6 @@ const debouncedLoadTopics = debounce(loadTopics, 300)
 // 重置筛选
 function resetFilters() {
   filters.value = { type: '', category: '', difficulty: 0 }
-  pagination.value.page = 1
 }
 
 function hasThumb(topic) {
@@ -757,20 +777,15 @@ function safeTopicImageUrl(value) {
   return /^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(image) ? image : null
 }
 
-// 监听筛选和分页变化（防抖）
-watch(filters, () => {
-  pagination.value.page = 1 // 重置到第一页
+// 筛选/搜索变化：立即作废在途分页请求，防抖后从头重载。
+function reloadFromStart() {
+  topicsRequestGate.invalidate()
+  loadingMore.value = false
   debouncedLoadTopics()
-}, { deep: true })
+}
 
-watch(searchKeyword, () => {
-  pagination.value.page = 1
-  debouncedLoadTopics()
-})
-
-watch(() => pagination.value.page, () => {
-  loadTopics() // 分页立即加载
-})
+watch(filters, reloadFromStart, { deep: true })
+watch(searchKeyword, reloadFromStart)
 
 // 初始化
 onMounted(() => {
@@ -789,7 +804,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Workspace layout only; look and frame come from styles/design-system/components. */
-.topic-header.page-header { grid-column: 1 / -1; padding-top: 0; margin-bottom: var(--anth-space-4); }
+.topic-header.page-header { grid-column: 1 / -1; padding-top: 0; margin-bottom: var(--anth-space-6); }
 .topic-header__copy { display: grid; gap: var(--anth-space-1); }
 
 .topic-main {
@@ -845,8 +860,13 @@ onBeforeUnmount(() => {
   min-height: 28px;
 }
 
-.topic-pager { display: inline-flex; align-items: center; gap: var(--anth-space-2); }
-.topic-pager__info { min-width: 4ch; text-align: center; }
+.topic-list-foot {
+  margin: 0;
+  padding: var(--anth-space-5) 0 var(--anth-space-2);
+  color: var(--anth-ink-muted);
+  font-size: var(--anth-text-small-size);
+  text-align: center;
+}
 
 /* Practice cards: [thumbnail, task 1 only] [head + prompt] [footer: meta, actions]. */
 .topic-grid {
@@ -856,6 +876,9 @@ onBeforeUnmount(() => {
 }
 
 .topic-card {
+  /* Off-screen cards skip layout and paint; 190px is a typical card height. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 190px;
   display: flex;
   flex-direction: column;
   min-width: 0;

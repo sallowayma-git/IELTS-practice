@@ -280,6 +280,24 @@
   padding: 0;
 }
 
+/* Safety net: a raw <button> with no component styling must never fall back
+ * to the browser's square, outset grey box. Zero specificity (:where), so any
+ * class rule, .btn included, wins without needing to undo it. */
+:where(.atlas-paper) :where(button) {
+  border: 1px solid var(--anth-rule-strong);
+  border-radius: var(--anth-radius-control);
+  background: var(--anth-surface-raised);
+}
+
+:where(.atlas-paper) :where(button:hover:not(:disabled)) {
+  background: var(--anth-surface);
+}
+
+:where(.atlas-paper) :where(button:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Touch contexts: 44px hit targets on coarse pointers and phone widths.
  * Desktop keeps the 28 / 36 / 44 sizes above, with the WCAG 2.5.8 24px floor.
  * min-height beats each size's fixed height, so no variant needs repeating. */

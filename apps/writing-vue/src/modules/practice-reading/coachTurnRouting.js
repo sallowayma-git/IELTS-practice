@@ -18,7 +18,6 @@ export const COMPACT_WINDOW_MS = 30 * 60 * 1000
 /** Quick and selection actions: one self-contained request, answered in a set shape. */
 export const STRUCTURED_ACTIONS = Object.freeze([
   'hint',
-  'explain',
   'similar',
   'recommend_drills',
   'explain_selection',

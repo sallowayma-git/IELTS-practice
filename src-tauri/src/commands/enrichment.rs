@@ -363,7 +363,7 @@ pub async fn suite_run_ai_review(
     let thread_id=data["thread"]["id"].as_str().unwrap_or_default().to_owned();
     // CoachService owns the per-thread turn gate and replays completed
     // review_set results after acquiring it, including concurrent page opens.
-    let cmd=RunCoachCommand{thread_id,content:"请复盘这份完整阅读套题".into(),question_context:Some(serde_json::json!({"activity":"reading","sessionId":suite_id,"mode":"suite","surface":"suite_review","action":"review_set","isolated":true,"taskInstructions":"请像老师一样复盘这份完整阅读套题：依据三篇作答证据，把错题按共同原因归成 1-3 类，每类挑 1 道代表题（注明 Part 和整套显示题号，不要用原始 questionId），讲清错在哪、下次怎么做，最后给一个最该先练的方向。不要逐题罗列，不要把分数、用时等统计数字当重点；有同套历次记录时只在对判断原因有帮助时简短提一句变化和重复练习熟悉度。不要推测缺失证据。控制在 500 字以内。"}))};
+    let cmd=RunCoachCommand{thread_id,content:"请复盘这份完整阅读套题".into(),question_context:Some(serde_json::json!({"activity":"reading","sessionId":suite_id,"mode":"suite","surface":"suite_review","action":"review_set","isolated":true}))};
     let result=coach_run(account,db.clone(),vault,cmd,OptionalChannel(None)).await;
     match result {
         Ok(response) if response.ok => match db.with_conn(|conn|ielts_db::suite_ai_review(conn,&suite_id)) {Ok(v)=>Ok(CommandResponse::success(v)),Err(e)=>Ok(CommandResponse::failure(map_err(e)))},

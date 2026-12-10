@@ -188,24 +188,6 @@ const COACH_TURNS: Record<string, CoachTurnSpec> = {
     verb: '继续给提示',
     data: ({ focusNumbers }) => focusHint(focusNumbers)
   },
-  explain: {
-    display: ({ focusNumbers }) => `请你讲解这道题${focusLabel(focusNumbers)}`,
-    task: [
-      '请像老师在书桌旁一样带我走一遍这道题（口语，300–450 字）：不要开头报答案，不要列统计数字，不要逐词翻译，不要复述官方解析里的“答案：”行。',
-      '按这个顺序讲：',
-      '① 如果我答错了，用“你可能是……”推测原因；答对了就简短说明为什么这样选是对的；没作答就跳过，不要推测。',
-      '② 这题在考什么；',
-      '③ 定位句：从证据里的官方解析（focusExplanations / officialExplanations）、answerLocations 或 initialEvidence 的原文块逐字引用；没有就先用工具读原文，仍然没有才明说“没拿到原文”，不编。',
-      '④ 这句话的大白话意思；',
-      '⑤ 哪个词对应哪个选项（同义替换），以及干扰项错在哪；',
-      '⑥ 一条可复用的做题技巧。',
-      '没有官方解析就只依据原文。',
-      '语气示范（只学语气和节奏，示例里的词句都是虚构的，绝不能出现在你的回答里）：“你选的 [选项]，多半是被 [题干里某个醒目词] 吸引了。其实这题问的是……原文说……意思是……”'
-    ].join('\n'),
-    compact: '沿用上一轮的讲解方式，只讲下面这道题：不要开头报答案，不要逐词翻译，不要复述官方解析里的“答案：”行；依次说错因（答对则说为什么对）、这题考什么、逐字引用定位句、大白话意思、同义替换与干扰项错因、一条技巧，不要重复上一轮已讲过的内容。',
-    verb: '继续讲解',
-    data: ({ focusNumbers }) => focusHint(focusNumbers)
-  },
   recommend_drills: {
     display: () => '推荐类似的训练方向',
     task: '请像老师一样推荐接下来的训练方向：每个方向都要说明为什么适合我——对应我这次错题里反复出现的哪种出错原因，再给一个具体的练法。不要只列题型名称，不要把统计数字当重点。',
@@ -1453,7 +1435,8 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     })
   }
 
-  // An explicit selection (captured before focus moved) wins over the live DOM read.
+  // The selection was captured earlier (live watcher or the selection bar). A
+  // click never re-reads the DOM: the click itself disturbs the selection.
   async function runCoachSelectionAction(
     actionId: unknown,
     explicitSelection: AnyRecord | null = null,
@@ -1464,8 +1447,6 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     }
     if (explicitSelection) {
       selectedContext.value = explicitSelection
-    } else {
-      refreshSelectedContext()
     }
     if (!selectedContext.value?.text) {
       coachError.value = '请先选中题干或原文片段。'
@@ -1478,7 +1459,7 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     const action = requested === 'sentence_analysis' && !explicitSelection
       ? 'explain_selection'
       : (Object.prototype.hasOwnProperty.call(COACH_TURNS, requested) ? requested : 'explain_selection')
-    let selectionContext: AnyRecord | null | undefined = explicitSelection ? selectedContext.value : undefined
+    let selectionContext: AnyRecord | null = selectedContext.value
     let input: CoachTurnInput = {
       target: String(selectedContext.value?.text || ''),
       focusNumbers: resolveCoachFocusQuestionNumbers().map(String),

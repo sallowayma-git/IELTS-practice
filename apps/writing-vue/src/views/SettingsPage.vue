@@ -17,12 +17,11 @@
         <AiCard :reload-token="restoreCount" />
         <AppearanceCard />
         <DataCard :app-version="appVersion" @restored="restoreCount += 1" />
-        <GeneralCard @onboarding="onboardingOpen = true" @updates="updateDialogOpen = true" />
+        <GeneralCard @onboarding="startTour()" @updates="updateDialogOpen = true" />
         <AboutCard @version="appVersion = $event" />
       </div>
     </div>
 
-    <OnboardingDialog v-if="onboardingOpen" @close="onboardingOpen = false" />
     <UpdateManagerDialog v-if="updateDialogOpen" :app-version="appVersion" @close="updateDialogOpen = false" />
     <ConfirmDialog v-if="confirm.visible" :state="confirm" :ready="confirmReady" :close="closeConfirm" :execute="executeConfirm" />
   </div>
@@ -39,7 +38,7 @@ import AppearanceCard from '@/modules/settings/AppearanceCard.vue'
 import ConfirmDialog from '@/modules/settings/ConfirmDialog.vue'
 import DataCard from '@/modules/settings/DataCard.vue'
 import GeneralCard from '@/modules/settings/GeneralCard.vue'
-import OnboardingDialog from '@/modules/settings/OnboardingDialog.vue'
+import { startTour } from '@/modules/onboarding/useGuidedTour.js'
 import UpdateManagerDialog from '@/modules/settings/UpdateManagerDialog.vue'
 import { provideSettingsConfirm } from '@/modules/settings/useSettingsConfirm.js'
 import '@/modules/settings/styles/settings.css'
@@ -57,7 +56,6 @@ const RAIL = [
 const route = useRoute()
 const { state: confirm, ready: confirmReady, close: closeConfirm, execute: executeConfirm } = provideSettingsConfirm()
 const appVersion = ref('')
-const onboardingOpen = ref(false)
 const updateDialogOpen = ref(false)
 // Bumped after a restore replaced stored data, so cards re-read it.
 const restoreCount = ref(0)

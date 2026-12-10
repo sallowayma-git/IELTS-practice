@@ -8,6 +8,7 @@ import { notebookMessages } from './messages/notebook.js'
 import { providerMessages } from './messages/providers.js'
 import { idictationMessages } from './messages/idictation.js'
 import { shellPageMessages } from './messages/shell-pages.js'
+import { onboardingMessages } from './messages/onboarding.js'
 import { nativeMessages } from './messages/native.js'
 import { promptCatalogMessages } from './messages/prompt-catalog.js'
 
@@ -27,6 +28,7 @@ export const messageModules = {
   providerMessages,
   idictationMessages,
   shellPageMessages,
+  onboardingMessages,
   nativeMessages,
   promptCatalogMessages
 }

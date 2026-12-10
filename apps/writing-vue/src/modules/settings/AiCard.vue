@@ -12,7 +12,7 @@
         <span>{{ t('settings.provider-default-model-api-key-and-temperature') }}</span>
       </div>
       <div class="setting-row__control">
-        <button class="btn btn-secondary" type="button" data-settings-open="api" @click="openConfigDialog('api')">{{ t('settings.configure') }}</button>
+        <button class="btn btn-secondary" type="button" data-tour="settings-ai-config" data-settings-open="api" @click="openConfigDialog('api')">{{ t('settings.configure') }}</button>
       </div>
     </div>
     <div class="setting-row">
@@ -21,7 +21,7 @@
         <span>{{ t('settings.sign-in-with-a-subscription-account-without') }}</span>
       </div>
       <div class="setting-row__control">
-        <button class="btn btn-secondary" type="button" data-settings-open="subscription" @click="openSubscriptions">{{ t('subscriptions.sign-in') }}</button>
+        <button class="btn btn-secondary" type="button" data-tour="settings-subscription" data-settings-open="subscription" @click="openSubscriptions">{{ t('subscriptions.sign-in') }}</button>
       </div>
     </div>
     <div class="setting-row">
@@ -47,7 +47,7 @@
         <span>{{ t('settings.add-ai-instructions-for-individual-features-atlas') }}</span>
       </div>
       <div class="setting-row__control">
-        <button class="btn btn-secondary" type="button" data-settings-open="prompts" @click="promptsOpen = true">{{ t('settings.manage') }}</button>
+        <button class="btn btn-secondary" type="button" data-tour="settings-prompts" data-settings-open="prompts" @click="promptsOpen = true">{{ t('settings.manage') }}</button>
       </div>
     </div>
     <div class="settings-stats">

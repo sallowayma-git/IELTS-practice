@@ -26,6 +26,8 @@ pub struct LibraryProgress {
     pub average_duration_ms: Option<u64>,
     pub timed_attempt_count: u32,
     pub total_duration_ms: u64,
+    /// Mean of per-attempt correct/total (0..1); attempts without a total are skipped.
+    pub average_accuracy: Option<f64>,
     #[serde(flatten)]
     pub flags: LibraryFlags,
 }
@@ -38,6 +40,7 @@ impl LibraryProgress {
             average_duration_ms: None,
             timed_attempt_count: 0,
             total_duration_ms: 0,
+            average_accuracy: None,
             flags: LibraryFlags::default(),
         }
     }
@@ -88,19 +91,21 @@ pub fn get_progress(
 ) -> DbResult<Vec<LibraryProgress>> {
     let scope = activity_key(activity)?;
     let mut stmt = conn.prepare("
-        WITH library_attempts(asset_id, duration_ms) AS (
+        WITH library_attempts(asset_id, duration_ms, accuracy) AS (
             SELECT CASE
                 WHEN json_extract(asset.metadata_json, '$.jiufenOwner') = ?3 AND asset.source_key IS NOT NULL
                     THEN 'jiufen:' || a.activity || ':' || asset.source_key
                 WHEN a.activity = 'reading' AND json_type(asset.metadata_json, '$.idictationTestId') = 'text'
                     THEN 'idictation:reading:' || json_extract(asset.metadata_json, '$.idictationTestId')
                 ELSE a.asset_id
-            END, a.duration_ms
+            END, a.duration_ms,
+            CASE WHEN a.question_count > 0 THEN a.correct_count / a.question_count END
             FROM attempts a LEFT JOIN practice_assets asset ON asset.id = a.asset_id
             WHERE a.activity = ?1 AND a.status = 'completed' AND a.asset_id IS NOT NULL AND a.mode <> 'memorize'
             UNION ALL
             SELECT CASE WHEN slot.provider = 'jiufen' THEN 'jiufen:reading:' || slot.unit_id
-                ELSE snapshot.asset_id END, slot.duration_ms
+                ELSE snapshot.asset_id END, slot.duration_ms,
+            CASE WHEN slot.total_count > 0 THEN 1.0 * slot.correct_count / slot.total_count END
             FROM remote_reading_suites suite
             JOIN remote_reading_suite_parts slot ON slot.suite_id = suite.id
             JOIN remote_reading_suite_snapshots snapshot ON snapshot.id = slot.snapshot_id
@@ -108,7 +113,8 @@ pub fn get_progress(
         )
         SELECT asset_id, COUNT(*), CAST(ROUND(AVG(CASE WHEN duration_ms > 0 THEN duration_ms END)) AS INTEGER),
                COUNT(CASE WHEN duration_ms > 0 THEN 1 END),
-               SUM(CASE WHEN duration_ms > 0 THEN duration_ms ELSE 0 END)
+               SUM(CASE WHEN duration_ms > 0 THEN duration_ms ELSE 0 END),
+               AVG(accuracy)
         FROM library_attempts GROUP BY asset_id
     ")?;
     let mut rows = stmt
@@ -118,6 +124,7 @@ pub fn get_progress(
             let average_duration_ms = row.get(2)?;
             let timed_attempt_count = row.get(3)?;
             let total_duration_ms = row.get(4)?;
+            let average_accuracy = row.get(5)?;
             Ok((
                 asset_id.clone(),
                 LibraryProgress {
@@ -126,6 +133,7 @@ pub fn get_progress(
                     average_duration_ms,
                     timed_attempt_count,
                     total_duration_ms,
+                    average_accuracy,
                     flags: LibraryFlags::default(),
                 },
             ))

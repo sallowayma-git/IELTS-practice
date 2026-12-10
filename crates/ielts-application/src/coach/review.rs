@@ -1,18 +1,32 @@
 //! Whole-attempt review: the host computes facts (what was answered, how long it
 //! took, how often it was edited) and the model turns them into cause guesses.
-//! The host never writes a hypothesis; it only says which facts are recorded.
+//! The host never writes a hypothesis. The facts are private reasoning inputs for
+//! the model; the learner-facing reply must never expose them (see `CONTRACT`).
 use serde_json::{json, Value};
+
+/// The rule every review shares: signals are private reasoning inputs, never
+/// learner-facing facts. One definition, so the single-attempt and suite
+/// contracts cannot drift apart.
+macro_rules! signal_privacy {
+    () => {
+        "The signals (seconds, visits, changes, marked, flags, behaviorRecorded, and every count or matrix the host supplies) are private inputs for your own reasoning. Never quote a number of seconds, visits, edits or counts, never name a field or flag, never write \"记录显示\" or \"the record shows\", and never say what the data can or cannot prove. Only when a signal genuinely supports a guess, turn it into one plain tutor phrase without numbers (e.g. 这题你几乎没停留就作答了 / 这题你来回看了好几次); otherwise leave behaviour out entirely. If behaviorRecorded is false, diagnose from answers and passage only. `changes` counts edits, not their direction. "
+    };
+}
+pub(super) use signal_privacy;
 
 /// Appended to the review request controls (the volatile final turn), never to
 /// the system prompt, so the cacheable prefix stays byte-stable.
-pub(super) const CONTRACT: &str = "Whole-attempt review. Reply with the JSON object at once: the first character must be `{`, with no planning or analysis text before or after it. The \"answer\" value is plain text in the learner's language, at most 450 Chinese characters or 220 English words, no tables. \
-(1) One line on what kind of attempt it was (pace, blanks); you may mention the score in half a sentence, but do not lead with it. \
-(2) Make 1-3 cause guesses, strongest first. Each guess names its question labels, starts with 我猜/My guess, and cites its evidence: the learner's answer against the official answer, a passage quote for focus questions, and the recorded reviewSignals flags, seconds and changes. \
-Confidence 高/中/低: 高 only when a recorded signal and the answer pattern agree; a guess from the answer pattern alone is 中 at most; never guess from the score alone. \
+pub(super) const CONTRACT: &str = concat!(
+    "Whole-attempt review. Reply with the JSON object at once: the first character must be `{`, with no planning or analysis text before or after it. The \"answer\" value is plain text in the learner's language, at most 450 Chinese characters or 220 English words, no tables. \
+Speak like a human tutor: diagnose, locate, explain the meaning, give a takeaway. Never recite data. ",
+    signal_privacy!(),
+    "(1) One line on what kind of attempt it was (pace, blanks); you may mention the score in half a sentence, but do not lead with it. \
+(2) Make 1-3 cause guesses, strongest first; use the signals silently to decide which guess is strongest, and never guess from the score alone. Output no confidence label of any kind (no 高/中/低, no 信心, no \"confidence\"); hedge through wording such as 我猜/可能/maybe. Each guess names its question labels, starts with 我猜/My guess, and its evidence is the learner's answer against the official answer plus a short passage quote for focus questions. \
 (3) Add one 10-second yes/no self-check the learner can answer from memory, for the top guess only. \
 (4) End with ONE concrete training action for the top guess and invite the learner to say if the guess was wrong. \
-Each focus question's best passage chunk is already in source.initialEvidence: write from it and call no tool unless a focus question has no usable chunk. \
-Never state a behaviour that is not in reviewSignals: `changes` counts edits, not their direction. If behaviorRecorded is false, diagnose from answers and passage only. Blank answers are not a weakness: mention their count once. No teachingNotes.";
+Each focus question's best passage chunk is already in source.initialEvidence: write from it and call no tool unless a focus question has no usable chunk. If there is still no passage text for a focus question, never mention missing material or the limits of what is available; just tell the learner briefly where in the passage to look and what to check, as a tutor would. \
+Blank answers are not a weakness: mention their count once. No teachingNotes."
+);
 
 /// Seconds a question must take to count as slow / rushed, relative to the
 /// learner's own median on this attempt, never an absolute pace.
@@ -53,23 +67,47 @@ fn median(mut values: Vec<u64>) -> u64 {
     values.get(values.len() / 2).copied().unwrap_or(0)
 }
 
-fn flags(row: &Row, recorded: bool, median: u64) -> Vec<&'static str> {
+/// The learner's own pace on one attempt: the median seconds of answered
+/// questions, and whether timing was recorded at all.
+pub(super) struct Pace {
+    pub median: u64,
+    pub recorded: bool,
+}
+
+/// Sub-second medians are timer noise, not a pace worth reasoning about.
+pub(super) fn pace(answers: &[Value], answered: impl Fn(&Value) -> bool) -> Pace {
+    let timed: Vec<u64> = answers
+        .iter()
+        .filter(|a| answered(&a["answer"]) && a["elapsedMs"].as_u64().unwrap_or(0) > 0)
+        .map(seconds_of)
+        .collect();
+    let median = median(timed);
+    Pace { median, recorded: median >= 1 }
+}
+
+fn seconds_of(a: &Value) -> u64 {
+    a["elapsedMs"].as_u64().unwrap_or(0) / 1000
+}
+
+/// Behaviour flags of one answer, relative to the learner's own median.
+pub(super) fn answer_flags(a: &Value, pace: &Pace) -> Vec<&'static str> {
+    let seconds = seconds_of(a);
     let mut flags = Vec::new();
-    if recorded && median > 0 {
-        if row.seconds >= SLOW_FLOOR_SECONDS && row.seconds >= median * 2 {
+    if pace.recorded {
+        if seconds >= SLOW_FLOOR_SECONDS && seconds >= pace.median * 2 {
             flags.push("slow");
         }
-        if median >= 5 && row.seconds * 5 <= median * 2 {
+        if pace.median >= 5 && seconds * 5 <= pace.median * 2 {
             flags.push("rushed");
         }
     }
-    if row.changes >= 1 {
+    if a["changeCount"].as_u64().unwrap_or(0) >= 1 {
         flags.push("changed");
     }
-    if row.visits >= 3 {
+    if a["visitCount"].as_u64().unwrap_or(0) >= 3 {
         flags.push("revisited");
     }
-    if row.marked {
+    if a["marked"].as_bool().unwrap_or(false) {
         flags.push("marked");
     }
     flags
@@ -95,21 +133,14 @@ fn pick_focus(rows: &[Row]) -> Vec<String> {
 }
 
 pub(super) fn analyse(answers: &[Value], display: &Value, answered: impl Fn(&Value) -> bool) -> Review {
-    let seconds_of = |a: &Value| a["elapsedMs"].as_u64().unwrap_or(0) / 1000;
-    let timed: Vec<u64> = answers
-        .iter()
-        .filter(|a| answered(&a["answer"]) && a["elapsedMs"].as_u64().unwrap_or(0) > 0)
-        .map(seconds_of)
-        .collect();
-    let median = median(timed);
-    // Sub-second medians are timer noise, not a pace worth reasoning about.
-    let recorded = median >= 1;
+    let pace = pace(answers, &answered);
+    let (median, recorded) = (pace.median, pace.recorded);
     let mut rows: Vec<Row> = answers
         .iter()
         .filter(|a| answered(&a["answer"]) && a["isCorrect"] == false)
         .map(|a| {
             let id = a["questionId"].as_str().unwrap_or("").to_owned();
-            let mut row = Row {
+            Row {
                 label: display[id.as_str()].clone(),
                 kind: a["questionKind"].as_str().unwrap_or("unknown").to_owned(),
                 answer: clip(&a["answer"]),
@@ -118,11 +149,9 @@ pub(super) fn analyse(answers: &[Value], display: &Value, answered: impl Fn(&Val
                 changes: a["changeCount"].as_u64().unwrap_or(0),
                 visits: a["visitCount"].as_u64().unwrap_or(0),
                 marked: a["marked"].as_bool().unwrap_or(false),
-                flags: Vec::new(),
+                flags: answer_flags(a, &pace),
                 id,
-            };
-            row.flags = flags(&row, recorded, median);
-            row
+            }
         })
         .collect();
     let focus = pick_focus(&rows);

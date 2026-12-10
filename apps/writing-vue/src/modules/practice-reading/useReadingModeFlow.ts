@@ -248,9 +248,11 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
   }
 
   function findNextSuitePassage() {
+    const session = resolveSource(options.suiteSession)
     return findNextActiveSuitePassage(
-      resolveSource(options.suiteSession)?.sequence,
-      asset()?.id
+      session?.sequence,
+      asset()?.id,
+      Number(session?.currentIndex ?? -1)
     )
   }
 

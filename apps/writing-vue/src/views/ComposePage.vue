@@ -11,7 +11,7 @@
             <span>{{ topicMode === 'free' ? t('writing.free-writing') : t('writing.question-bank-2') }}</span>
           </p>
         </div>
-        <router-link :to="{ name: 'WritingSimulationLibrary' }" class="btn btn-secondary">{{ t('writing.full-writing-simulation') }}</router-link>
+        <router-link :to="{ name: 'WritingSimulationLibrary' }" class="btn btn-secondary" data-tour="writing-simulation-link">{{ t('writing.full-writing-simulation') }}</router-link>
       </div>
     </header>
 
@@ -33,7 +33,7 @@
 
     <div class="practice-shell">
       <aside class="practice-left">
-        <div class="config-toolbar">
+        <div class="config-toolbar" data-tour="writing-config">
           <div class="config-section">
             <span class="field-label">{{ t('writing.writing-task') }}</span>
             <div class="segmented">
@@ -71,7 +71,7 @@
           </div>
         </div>
 
-        <section class="card prompt-card">
+        <section class="card prompt-card" data-tour="writing-prompt">
           <div v-if="topicMode === 'free'">
             <textarea
               id="custom-topic-text"
@@ -143,7 +143,7 @@
           </div>
         </div>
 
-        <div class="editor-card">
+        <div class="editor-card" data-tour="writing-editor">
           <textarea
             v-model="content"
             class="textarea essay-input t-body-lg"
@@ -166,7 +166,7 @@
                 {{ t('writing.save-draft') }}
               </button>
               <button
-                class="btn btn-primary btn-lg submit-btn"
+                class="btn btn-primary btn-lg submit-btn" data-tour="writing-submit"
                 :disabled="!canSubmit"
                 @click="handleSubmit"
               >

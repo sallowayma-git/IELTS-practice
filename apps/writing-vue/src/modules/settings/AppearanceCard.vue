@@ -1,5 +1,5 @@
 <template>
-  <section id="settings-appearance" class="card settings-card" aria-labelledby="settings-appearance-title">
+  <section id="settings-appearance" data-tour="settings-appearance" class="card settings-card" aria-labelledby="settings-appearance-title">
     <div class="settings-card__head">
       <h2 id="settings-appearance-title">{{ t('appearance.section') }}</h2>
       <p class="field-help">{{ t('appearance.navHelp') }}</p>

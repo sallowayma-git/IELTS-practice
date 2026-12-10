@@ -10,13 +10,13 @@
             </p>
           </div>
           <div v-if="!managing" class="page-header-actions">
-            <div role="group" :aria-label="t('vocabulary.vocabulary-learning-mode')" class="vocabulary-mode">
+            <div role="group" :aria-label="t('vocabulary.vocabulary-learning-mode')" class="vocabulary-mode" data-tour="vocabulary-modes">
               <button v-for="[mode, label] in learningModes" :key="mode"
                 :class="['btn', learningMode === mode ? 'btn-primary' : 'btn-secondary']"
                 type="button" :aria-pressed="learningMode === mode" :disabled="modeChangeDisabled"
                 @click="changeLearningMode(mode)">{{ label }}</button>
             </div>
-            <button ref="settingsButton" class="btn btn-secondary" type="button" aria-haspopup="dialog"
+            <button data-tour="vocabulary-settings" ref="settingsButton" class="btn btn-secondary" type="button" aria-haspopup="dialog"
               aria-controls="vocabulary-settings-dialog" :disabled="modeChangeDisabled"
               @click="openSettings">{{ t('vocabulary.settings') }}</button>
           </div>
@@ -88,7 +88,7 @@
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       </div>
     </section>
-    <Teleport to="body">
+    <Teleport to="#atlas-overlays" defer>
       <dialog id="vocabulary-settings-dialog" ref="settingsDialog" class="atlas-paper vocabulary-study-dialog"
         aria-labelledby="vocabulary-settings-title">
         <header class="vocabulary-study-dialog__head">

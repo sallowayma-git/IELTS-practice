@@ -1,5 +1,6 @@
 //! A disposable, attempt-bound view of already verified evidence, with an
 //! optional, separately scoped practice library for examples.
+use super::evidence_agent::Budget;
 use super::library::{self, Library};
 use crate::{
     AgentToolCall, AgentToolDefinition, AgentToolExecution, AgentToolExecutor, ApplicationError,
@@ -12,6 +13,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{LazyLock, Mutex};
+
+mod suite;
 
 const RESULT_TOKENS: u32 = 1000;
 static TAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").unwrap());
@@ -113,6 +116,9 @@ pub(super) struct EvidenceTools<'a> {
     delivered: Mutex<BTreeSet<String>>,
     round_used: Mutex<bool>,
     pub(super) library: Option<Library<'a>>,
+    /// A whole-suite review: one single-attempt tool set per part, in part order.
+    /// Empty for every ordinary attempt. See `suite`.
+    parts: Vec<EvidenceTools<'a>>,
 }
 
 #[derive(Deserialize)]
@@ -139,8 +145,15 @@ struct Read {
 
 impl EvidenceTools<'_> {
     pub(super) fn new(context: &ResolvedCoachContext) -> Self {
-        let source = context.evidence["source"].clone();
-        let revision = rendered_hash(&context.evidence["identity"].to_string());
+        if context.evidence["identity"]["suiteId"].is_string() {
+            return Self::for_suite(context);
+        }
+        let answers = context.evidence["result"]["answers"].as_array().cloned().unwrap_or_default();
+        Self::from_source(context.evidence["identity"].clone(), context.evidence["source"].clone(), answers)
+    }
+
+    fn from_source(identity: Value, source: Value, answers: Vec<Value>) -> Self {
+        let revision = rendered_hash(&identity.to_string());
         let mut chunks = Vec::new();
         for (i, block) in source["passage"]["blocks"]
             .as_array()
@@ -167,17 +180,24 @@ impl EvidenceTools<'_> {
             }
         }
         Self {
-            identity: context.evidence["identity"].clone(),
+            identity,
             source,
-            answers: context.evidence["result"]["answers"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default(),
+            answers,
             chunks,
             delivered: Mutex::new(BTreeSet::new()),
             round_used: Mutex::new(false),
             library: None,
+            parts: Vec::new(),
         }
+    }
+
+    pub(super) fn is_suite(&self) -> bool {
+        !self.parts.is_empty()
+    }
+
+    /// The agent loop's limits for this tool set.
+    pub(super) fn budget(&self) -> Budget {
+        if self.is_suite() { Budget::SUITE } else { Budget::SINGLE }
     }
 
     /// The passage as plain text, one chunk per line.
@@ -187,6 +207,7 @@ impl EvidenceTools<'_> {
 
     pub(super) fn begin_round(&self) {
         *self.round_used.lock().unwrap_or_else(|p| p.into_inner()) = false;
+        self.parts.iter().for_each(Self::begin_round);
     }
 
     fn blocks(&self) -> Vec<Value> {
@@ -378,6 +399,9 @@ impl EvidenceTools<'_> {
         context: &ResolvedCoachContext,
         query: &str,
     ) -> Result<ResolvedCoachContext, ApplicationError> {
+        if self.is_suite() {
+            return self.project_suite(context, query);
+        }
         let mut next = context.clone();
         let is_review = context.message_metadata["action"] == "review_set";
         let explicit: BTreeSet<String> = if context.message_metadata["action"] == "chat" {
@@ -485,6 +509,9 @@ impl AgentToolExecutor for EvidenceTools<'_> {
          ("search_passage_evidence","Search only this attempt's source using English keywords/paraphrases. Returns up to three exact chunks; search misses never prove Not Given.",json!({"query":{"type":"string","minLength":1,"maxLength":240},"blockId":{"type":"string"}}),vec!["query"]),
          ("read_passage_blocks","Read up to three consecutive chunks of a listed block. Use offset/nextOffset to inspect context or check claims of absence.",json!({"blockId":{"type":"string"},"offset":{"type":"integer","minimum":0}}),vec!["blockId"])]
             .into_iter().map(|(n,d,p,r)|AgentToolDefinition{name:n.into(),description:d.into(),parameters:json!({"type":"object","properties":p,"required":r,"additionalProperties":false})}).collect();
+        if self.is_suite() {
+            suite::require_part(&mut definitions, self.parts.len());
+        }
         if let Some(library) = &self.library {
             definitions.push(library.definition());
         }
@@ -509,6 +536,9 @@ impl AgentToolExecutor for EvidenceTools<'_> {
                 return AgentToolExecution::rejected("coach.evidence_round_limit", "Use one tool per round; additional retrieval was not performed.", json!({"roundLimited":true}));
             }
             *used = true;
+        }
+        if self.is_suite() {
+            return self.execute_suite(call).await;
         }
         if let Some(library) = library {
             return library.execute(&call.arguments_json, RESULT_TOKENS).await;
