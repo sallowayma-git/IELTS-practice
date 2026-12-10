@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-dictation-stats"
+description = "Enables the vocab_dictation_stats command without any pre-configured scope."
+commands.allow = ["vocab_dictation_stats"]
+
+[[permission]]
+identifier = "deny-vocab-dictation-stats"
+description = "Denies the vocab_dictation_stats command without any pre-configured scope."
+commands.deny = ["vocab_dictation_stats"]

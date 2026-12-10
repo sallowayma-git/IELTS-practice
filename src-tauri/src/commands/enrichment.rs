@@ -3,7 +3,7 @@
 use ielts_application::{ApplicationError, CoachService};
 use ielts_domain::dto::{
     CommandResponse, RecordVocabAnswerCommand, RecordVocabDictationAnswerCommand,
-    RecordVocabDictationAnswerResult, VocabAnswerRecord, VocabDictationMistake,
+    RecordVocabDictationAnswerResult, VocabAnswerRecord, VocabDictationMistake, VocabDictationMistakeFacets, VocabDictationStats,
 };
 use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
@@ -16,7 +16,9 @@ use crate::app::state::{AppDb, AppVault};
 use ielts_db::{
     delete_annotation, delete_vocab, ensure_coach_thread, forget_coach_preference,
     list_annotations,
-    list_coach_messages, list_vocab, list_vocab_answers, list_vocab_dictation_mistakes,
+    list_coach_messages, list_vocab, list_vocab_answers, list_vocab_dictation_known_ids,
+    list_vocab_dictation_mistakes, set_vocab_dictation_known,
+    dismiss_vocab_dictation_mistakes, load_vocab_dictation_mistake_facets, load_vocab_dictation_stats,
     lookup_term_with_bundled, record_vocab_answer, record_vocab_dictation_answer,
     revalidate_annotations, DictationWrite, RecordVocabAnswerResult,
     upsert_annotation, upsert_vocab, AnnotationRecord, BundledDictionary,
@@ -212,6 +214,62 @@ pub fn vocab_dictation_mistakes(
     db: State<'_, AppDb>,
 ) -> CommandResponse<Vec<VocabDictationMistake>> {
     match db.with_conn(list_vocab_dictation_mistakes) {
+        Ok(value) => CommandResponse::success(value),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_dictation_set_known(
+    db: State<'_, AppDb>,
+    item_ids: Vec<String>,
+    known: bool,
+) -> CommandResponse<()> {
+    match db.with_conn(|conn| set_vocab_dictation_known(conn, &item_ids, known)) {
+        Ok(()) => CommandResponse::success(()),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_dictation_known_ids(db: State<'_, AppDb>) -> CommandResponse<Vec<String>> {
+    match db.with_conn(list_vocab_dictation_known_ids) {
+        Ok(value) => CommandResponse::success(value),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_dictation_dismiss_mistakes(
+    db: State<'_, AppDb>,
+    item_ids: Vec<String>,
+    also_remove_from_review: Option<bool>,
+) -> CommandResponse<()> {
+    let remove = also_remove_from_review.unwrap_or(false);
+    match db.with_conn(|conn| dismiss_vocab_dictation_mistakes(conn, &item_ids, remove)) {
+        Ok(()) => CommandResponse::success(()),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_dictation_stats(
+    db: State<'_, AppDb>,
+    days: Option<u32>,
+    utc_offset_minutes: i32,
+) -> CommandResponse<VocabDictationStats> {
+    match db.with_conn(|conn| load_vocab_dictation_stats(conn, days.unwrap_or(7), utc_offset_minutes)) {
+        Ok(value) => CommandResponse::success(value),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_dictation_mistake_facets(
+    db: State<'_, AppDb>,
+    utc_offset_minutes: i32,
+) -> CommandResponse<VocabDictationMistakeFacets> {
+    match db.with_conn(|conn| load_vocab_dictation_mistake_facets(conn, utc_offset_minutes)) {
         Ok(value) => CommandResponse::success(value),
         Err(error) => CommandResponse::failure(map_err(error)),
     }

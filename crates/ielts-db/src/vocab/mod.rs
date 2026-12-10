@@ -5,6 +5,8 @@ pub mod list_membership;
 pub mod core_lexicon;
 pub mod list_metadata;
 mod answer_log;
+mod dictation_known;
+mod dictation_stats;
 mod list_review;
 pub mod listening_spelling;
 pub mod progress;
@@ -15,6 +17,10 @@ pub use answer_log::{
     list_vocab_answers, list_vocab_dictation_mistakes, record_vocab_answer,
     record_vocab_dictation_answer, DictationWrite, RecordVocabAnswerResult,
 };
+pub use dictation_known::{
+    dismiss_vocab_dictation_mistakes, list_vocab_dictation_known_ids, set_vocab_dictation_known,
+};
+pub use dictation_stats::{load_vocab_dictation_mistake_facets, load_vocab_dictation_stats};
 pub use projection::*;
 
 use ielts_domain::{

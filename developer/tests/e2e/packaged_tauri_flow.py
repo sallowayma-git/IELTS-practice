@@ -1390,7 +1390,7 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
         })
         element_id = element.get("value", element)["element-6066-11e4-a52e-4f735466cecf"]
         driver.call("POST", f"/session/{driver.sid}/element/{element_id}/click", {})
-        deadline = time.monotonic() + 4
+        deadline = time.monotonic() + 9  # the online voice may take its 4s load timeout before the local fallback
         while time.monotonic() < deadline and not driver.script("""
                 return window.__packagedVoiceEvents.some(event => event !== 'requested' && event !== 'cancel')
                     || Boolean(document.querySelector('[data-dictation-prompt] [role=status]'));

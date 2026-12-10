@@ -1,0 +1,232 @@
+[
+ {
+  "expected": "abandon",
+  "input": "abandon",
+  "correct": true
+ },
+ {
+  "expected": "abandon",
+  "input": "ABANDON",
+  "correct": true
+ },
+ {
+  "expected": "abandon",
+  "input": "  abandon  ",
+  "correct": true
+ },
+ {
+  "expected": "abandon",
+  "input": "abandun",
+  "correct": false
+ },
+ {
+  "expected": "abandon",
+  "input": "abandons",
+  "correct": false
+ },
+ {
+  "expected": "abandon",
+  "input": "",
+  "correct": false
+ },
+ {
+  "expected": "abandon",
+  "input": "   ",
+  "correct": false
+ },
+ {
+  "expected": "well-being",
+  "input": "well-being",
+  "correct": true
+ },
+ {
+  "expected": "well-being",
+  "input": "well being",
+  "correct": true
+ },
+ {
+  "expected": "well-being",
+  "input": "wellbeing",
+  "correct": true
+ },
+ {
+  "expected": "well-being",
+  "input": "Well‑Being",
+  "correct": true
+ },
+ {
+  "expected": "well-being",
+  "input": "well-bein",
+  "correct": false
+ },
+ {
+  "expected": "ice cream",
+  "input": "ice cream",
+  "correct": true
+ },
+ {
+  "expected": "ice cream",
+  "input": "icecream",
+  "correct": true
+ },
+ {
+  "expected": "ice cream",
+  "input": "ice-cream",
+  "correct": true
+ },
+ {
+  "expected": "ice cream",
+  "input": "ice  cream",
+  "correct": true
+ },
+ {
+  "expected": "ice cream",
+  "input": "ice creem",
+  "correct": false
+ },
+ {
+  "expected": "café",
+  "input": "cafe",
+  "correct": true
+ },
+ {
+  "expected": "café",
+  "input": "café",
+  "correct": true
+ },
+ {
+  "expected": "cafe",
+  "input": "café",
+  "correct": true
+ },
+ {
+  "expected": "naïve",
+  "input": "naive",
+  "correct": true
+ },
+ {
+  "expected": "straße",
+  "input": "strasse",
+  "correct": true
+ },
+ {
+  "expected": "encyclopædia",
+  "input": "encyclopaedia",
+  "correct": true
+ },
+ {
+  "expected": "cœur",
+  "input": "coeur",
+  "correct": true
+ },
+ {
+  "expected": "don't",
+  "input": "don’t",
+  "correct": true
+ },
+ {
+  "expected": "don't",
+  "input": "DON'T",
+  "correct": true
+ },
+ {
+  "expected": "don't",
+  "input": "dont",
+  "correct": false
+ },
+ {
+  "expected": "colour/color",
+  "input": "colour",
+  "correct": true
+ },
+ {
+  "expected": "colour/color",
+  "input": "color",
+  "correct": true
+ },
+ {
+  "expected": "colour/color",
+  "input": "colour/color",
+  "correct": false
+ },
+ {
+  "expected": "colour/color",
+  "input": "colur",
+  "correct": false
+ },
+ {
+  "expected": "grey / gray",
+  "input": "gray",
+  "correct": true
+ },
+ {
+  "expected": "grey / gray",
+  "input": "grey",
+  "correct": true
+ },
+ {
+  "expected": "a.m.",
+  "input": "a m",
+  "correct": true
+ },
+ {
+  "expected": "x-ray",
+  "input": "xray",
+  "correct": true
+ },
+ {
+  "expected": "x-ray",
+  "input": "x ray",
+  "correct": true
+ },
+ {
+  "expected": "abandon",
+  "input": "abandon!",
+  "correct": true
+ },
+ {
+  "expected": "abandon",
+  "input": "aband0n",
+  "correct": false
+ },
+ {
+  "expected": "room 101",
+  "input": "room101",
+  "correct": true
+ },
+ {
+  "expected": "İstanbul",
+  "input": "istanbul",
+  "correct": true
+ },
+ {
+  "expected": "Việt",
+  "input": "viet",
+  "correct": true
+ },
+ {
+  "expected": "ﬁnance",
+  "input": "finance",
+  "correct": true
+ },
+ {
+  "expected": "ＡＢＣ",
+  "input": "abc",
+  "correct": true
+ },
+ {
+  "expected": "his/her",
+  "input": "hisher",
+  "correct": false
+ },
+ {
+  "expected": "his/her",
+  "input": "her",
+  "correct": true
+ },
+ {
+  "expected": "his/her",
+  "input": "his",
+  "correct": true
+ }
+]

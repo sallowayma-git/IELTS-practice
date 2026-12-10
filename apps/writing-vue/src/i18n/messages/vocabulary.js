@@ -331,10 +331,6 @@ export const vocabularyMessages = {
     "本地听写",
     "Local dictation"
   ],
-  "vocabulary.change-word-pool": [
-    "换词池",
-    "Change word pool"
-  ],
   "vocabulary.loading-dictation-progress": [
     "正在读取听写进度…",
     "Loading dictation progress…"
@@ -379,29 +375,9 @@ export const vocabularyMessages = {
     "开始听写",
     "Start dictation"
   ],
-  "vocabulary.resume-last-round": [
-    "继续上轮",
-    "Resume last round"
-  ],
-  "vocabulary.saving-answer": [
-    "正在保存作答…",
-    "Saving answer…"
-  ],
-  "vocabulary.this-answer-is-waiting-to-be-saved": [
-    "这次作答等待保存。",
-    "This answer is waiting to be saved."
-  ],
   "vocabulary.retry-save": [
     "重试保存",
     "Retry save"
-  ],
-  "vocabulary.saved": [
-    "已收藏",
-    "Saved"
-  ],
-  "vocabulary.save-word": [
-    "收藏词",
-    "Save word"
   ],
   "vocabulary.your-spelling": [
     "你的拼写：",
@@ -410,42 +386,6 @@ export const vocabularyMessages = {
   "vocabulary.next-word": [
     "下一词",
     "Next word"
-  ],
-  "vocabulary.round-results": [
-    "查看本轮结果",
-    "Round results"
-  ],
-  "vocabulary.type-the-word-you-heard": [
-    "输入听到的单词",
-    "Type the word you heard"
-  ],
-  "vocabulary.submit-spelling": [
-    "提交拼写",
-    "Submit spelling"
-  ],
-  "vocabulary.skip": [
-    "跳过",
-    "Skip"
-  ],
-  "vocabulary.round-complete": [
-    "本轮已完成",
-    "Round complete"
-  ],
-  "vocabulary.correct": [
-    "答对",
-    "Correct"
-  ],
-  "vocabulary.incorrect": [
-    "· 错误",
-    "· Incorrect"
-  ],
-  "vocabulary.skipped": [
-    "· 跳过",
-    "· Skipped"
-  ],
-  "vocabulary.retry-this-round-s-missed-words": [
-    "重试本轮错词（",
-    "Retry this round's missed words ("
   ],
   "vocabulary.all-listening-mistakes": [
     "听力综合错词",
@@ -462,10 +402,6 @@ export const vocabularyMessages = {
   "vocabulary.selected-word-lists": [
     "指定词表",
     "Selected word lists"
-  ],
-  "vocabulary.skipped-2": [
-    "已跳过",
-    "Skipped"
   ],
   "vocabulary.correct-spelling": [
     "拼写正确",
@@ -490,14 +426,6 @@ export const vocabularyMessages = {
   "vocabulary.could-not-save-dictation-progress": [
     "听写进度暂时无法保存。",
     "Could not save dictation progress."
-  ],
-  "vocabulary.the-word-was-removed-dictation-has-continued": [
-    "该词已移除，听写已继续。",
-    "The word was removed. Dictation has continued."
-  ],
-  "vocabulary.this-spelling-was-not-saved-edit-it": [
-    "这次拼写未保存，请修改后再提交。",
-    "This spelling was not saved. Edit it and submit again."
   ],
   "vocabulary.retry-missed-words": [
     "本轮错词重试",
@@ -1398,14 +1326,6 @@ export const vocabularyMessages = {
   "vocabulary.last-review-2": [
     "上次：{p0} · {p1}",
     "Last review: {p0} · {p1}"
-  ],
-  "vocabulary.the-spelling-is-too-long-shorten-it": [
-    "拼写太长，请缩短后重试。",
-    "The spelling is too long. Shorten it and try again."
-  ],
-  "vocabulary.the-dictation-result-does-not-match-the": [
-    "听写结果与当前词条不一致，请重试保存。",
-    "The dictation result does not match the current word. Retry saving."
   ],
   "vocabulary.the-word-list-has-an-unclosed-quotation": [
     "词表包含未闭合的引号。",

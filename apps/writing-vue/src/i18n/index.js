@@ -12,6 +12,10 @@ import { onboardingMessages } from './messages/onboarding.js'
 import { nativeMessages } from './messages/native.js'
 import { promptCatalogMessages } from './messages/prompt-catalog.js'
 import { companionMessages } from './messages/companion.js'
+import { dictationMessages } from './messages/dictation.js'
+import { dictationSettingsMessages } from './messages/dictation-settings.js'
+import { dictationMistakesMessages } from './messages/dictation-mistakes.js'
+import { dictationStatsMessages } from './messages/dictation-stats.js'
 
 export const UI_LOCALES = ['zh-CN', 'en-US']
 const locale = ref(UI_LOCALES[0])
@@ -32,7 +36,11 @@ export const messageModules = {
   onboardingMessages,
   nativeMessages,
   promptCatalogMessages,
-  companionMessages
+  companionMessages,
+  dictationMessages,
+  dictationSettingsMessages,
+  dictationMistakesMessages,
+  dictationStatsMessages
 }
 const messages = Object.assign(Object.create(null), ...Object.values(messageModules))
 

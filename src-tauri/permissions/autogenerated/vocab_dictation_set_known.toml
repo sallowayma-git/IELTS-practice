@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-dictation-set-known"
+description = "Enables the vocab_dictation_set_known command without any pre-configured scope."
+commands.allow = ["vocab_dictation_set_known"]
+
+[[permission]]
+identifier = "deny-vocab-dictation-set-known"
+description = "Denies the vocab_dictation_set_known command without any pre-configured scope."
+commands.deny = ["vocab_dictation_set_known"]

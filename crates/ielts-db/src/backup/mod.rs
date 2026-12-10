@@ -110,6 +110,8 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "vocabulary_list_metadata",
     "vocabulary_review_receipts",
     "vocabulary_answer_log",
+    "vocabulary_dictation_known",
+    "vocabulary_dictation_dismissals",
     "vocabulary_books",
     "vocabulary_book_units",
     "vocabulary_book_entries",
@@ -834,6 +836,8 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_refs(tables["vocabulary_list_metadata"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_review_receipts"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_answer_log"], "item_id", &vocab)?;
+    require_refs(tables["vocabulary_dictation_known"], "item_id", &vocab)?;
+    require_refs(tables["vocabulary_dictation_dismissals"], "item_id", &vocab)?;
     let units = text_set(tables["vocabulary_book_units"], "id")?;
     require_refs(
         tables["vocabulary_book_units"],

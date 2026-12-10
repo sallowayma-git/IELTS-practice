@@ -28,6 +28,7 @@ pub mod memory;
 pub mod preference;
 pub mod prompt_profile;
 pub mod reading_similarity;
+pub mod spelling_match;
 pub mod teaching_note;
 pub mod text_guard;
 pub mod view;

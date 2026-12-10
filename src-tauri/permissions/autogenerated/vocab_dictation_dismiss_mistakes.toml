@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-dictation-dismiss-mistakes"
+description = "Enables the vocab_dictation_dismiss_mistakes command without any pre-configured scope."
+commands.allow = ["vocab_dictation_dismiss_mistakes"]
+
+[[permission]]
+identifier = "deny-vocab-dictation-dismiss-mistakes"
+description = "Denies the vocab_dictation_dismiss_mistakes command without any pre-configured scope."
+commands.deny = ["vocab_dictation_dismiss_mistakes"]

@@ -965,7 +965,22 @@ CREATE TABLE vocabulary_answer_log (
   intra_cycles INTEGER NOT NULL DEFAULT 0,
   final INTEGER NOT NULL DEFAULT 0 CHECK (final IN (0, 1)),
   answer_mode TEXT NOT NULL DEFAULT 'review' CHECK (answer_mode IN ('review', 'dictation')),
+  -- dictation rows only; NULL for review rows.
+  practice_mode TEXT CHECK (practice_mode IS NULL OR practice_mode IN ('dictation', 'recall', 'listen_choice', 'word_choice')),
   FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
+-- Words the learner marked as known; they leave the dictation mistake book.
+CREATE TABLE vocabulary_dictation_known (
+  item_id TEXT PRIMARY KEY NOT NULL REFERENCES vocabulary_items(id) ON DELETE CASCADE,
+  marked_at TEXT NOT NULL
+);
+
+-- Deleted from the dictation mistake book: misses at or before dismissed_at no
+-- longer count; a later miss reopens the word.
+CREATE TABLE vocabulary_dictation_dismissals (
+  item_id TEXT PRIMARY KEY NOT NULL REFERENCES vocabulary_items(id) ON DELETE CASCADE,
+  dismissed_at TEXT NOT NULL
 );
 
 CREATE TABLE writing_feedback_entries (
@@ -1152,8 +1167,12 @@ CREATE INDEX idx_vocabulary_answer_log_item
   ON vocabulary_answer_log(item_id, list_id, answered_at);
 
 CREATE INDEX idx_vocabulary_dictation_mistakes
-  ON vocabulary_answer_log(item_id)
-  WHERE answer_mode = 'dictation' AND skipped = 0 AND spelling_misses = 1;
+  ON vocabulary_answer_log(item_id, answered_at)
+  WHERE answer_mode = 'dictation';
+
+CREATE INDEX idx_vocabulary_dictation_session
+  ON vocabulary_answer_log(item_id, session_id)
+  WHERE answer_mode = 'dictation';
 
 -- Mistake notes use the existing backup-compatible settings store.
 CREATE INDEX idx_mistake_entries_attempt

@@ -1862,6 +1862,67 @@ export function createHandlers(state, host) {
       const item = applyVocabReview({ cmd: { itemId: cmd.itemId, grade: cmd.grade }, intraGrades, listId: cmd.listId ?? null, requestId })
       return { answerId: requestId, item }
     },
+    // Dictation: a deliberately small in-memory model. The Rust rule
+    // (spelling_match.rs) is authoritative; this only folds case and spaces.
+    vocab_record_dictation_answer: ({ cmd }) => {
+      const log = (state.dictationAnswers ||= [])
+      const fold = text => String(text || '').toLowerCase().replace(/[^a-z0-9']+/g, '')
+      const item = vocabulary.get(cmd.itemId)
+      if (!item) throw fail('vocab.dictation_item_missing', '单词不存在')
+      const typed = cmd.skipped ? '' : fold(cmd.spellingAnswer)
+      const correct = typed ? item.term.split('/').some(part => fold(part) === typed) : null
+      if (!log.some(row => row.requestId === cmd.requestId)) {
+        log.push({ ...cmd, correct, answeredAt: cmd.answeredAt || new Date().toISOString() })
+      }
+      return { answerId: cmd.requestId, correct }
+    },
+    vocab_dictation_mistakes: () => {
+      const known = new Set(state.dictationKnown || [])
+      const byItem = new Map()
+      for (const row of state.dictationAnswers || []) {
+        if (known.has(row.itemId)) continue
+        const entry = byItem.get(row.itemId) || { wrong: 0, streak: 0, last: null }
+        const missed = row.skipped || row.correct === false
+        if (missed) Object.assign(entry, { wrong: entry.wrong + 1, streak: 0, last: row })
+        else if (row.correct) entry.streak += 1
+        byItem.set(row.itemId, entry)
+      }
+      return bare([...byItem.entries()]
+        .filter(([, entry]) => entry.wrong && entry.streak < 2)
+        .map(([itemId, { wrong, last }]) => ({
+          itemId, wrongCount: wrong, lastWrongAnswer: last.skipped ? null : last.spellingAnswer ?? null,
+          lastWrongAt: last.answeredAt, listId: last.listId ?? null, practiceMode: last.practiceMode ?? null
+        }))
+        .sort((a, b) => b.lastWrongAt.localeCompare(a.lastWrongAt)))
+    },
+    vocab_dictation_known_ids: () => bare([...(state.dictationKnown || [])]),
+    vocab_dictation_set_known: ({ itemIds = [], known }) => {
+      const set = new Set(state.dictationKnown || [])
+      for (const id of itemIds) known ? set.add(id) : set.delete(id)
+      state.dictationKnown = [...set]
+      return null
+    },
+    vocab_dictation_dismiss_mistakes: ({ itemIds = [] }) => {
+      const drop = new Set(itemIds)
+      state.dictationAnswers = (state.dictationAnswers || []).filter(row => !drop.has(row.itemId))
+      return null
+    },
+    vocab_dictation_stats: ({ days = 7 }) => {
+      const today = new Date().toISOString().slice(0, 10)
+      const daily = Array.from({ length: days }, (_, back) => {
+        const date = new Date(Date.now() - (days - 1 - back) * 86400000).toISOString().slice(0, 10)
+        const rows = (state.dictationAnswers || []).filter(row => row.answeredAt.slice(0, 10) === date)
+        return { date, learned: new Set(rows.map(row => row.itemId)).size, reviewed: 0,
+          answers: rows.length, correct: rows.filter(row => row.correct).length, minutes: Math.ceil(rows.length / 4) }
+      })
+      const todayRow = daily[daily.length - 1]
+      return { today: { ...todayRow }, daily,
+        totals: { learned: new Set((state.dictationAnswers || []).map(row => row.itemId)).size,
+          minutes: daily.reduce((sum, row) => sum + row.minutes, 0), openMistakes: 0, known: (state.dictationKnown || []).length },
+        due: [0, 1, 2, 3].map(ahead => ({ date: new Date(Date.parse(today) + ahead * 86400000).toISOString().slice(0, 10), count: 0 })),
+        byMode: [] }
+    },
+    vocab_dictation_word_audio: () => null,
     vocab_answer_history: ({ itemId, listId = null, limit = 20 }) => (state.vocabAnswers || [])
       .filter(answer => answer.itemId === itemId && (answer.listId ?? null) === listId)
       .reverse()

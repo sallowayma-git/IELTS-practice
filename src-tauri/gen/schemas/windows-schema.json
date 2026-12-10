@@ -2031,10 +2031,40 @@
           "markdownDescription": "Enables the vocab_delete command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_dictation_dismiss_mistakes command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-dismiss-mistakes",
+          "markdownDescription": "Enables the vocab_dictation_dismiss_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_known_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-known-ids",
+          "markdownDescription": "Enables the vocab_dictation_known_ids command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_mistake_facets command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-mistake-facets",
+          "markdownDescription": "Enables the vocab_dictation_mistake_facets command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_dictation_mistakes command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-dictation-mistakes",
           "markdownDescription": "Enables the vocab_dictation_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_set_known command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-set-known",
+          "markdownDescription": "Enables the vocab_dictation_set_known command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_stats command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-stats",
+          "markdownDescription": "Enables the vocab_dictation_stats command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_dictation_word_audio command without any pre-configured scope.",
@@ -3735,10 +3765,40 @@
           "markdownDescription": "Denies the vocab_delete command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_dictation_dismiss_mistakes command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-dismiss-mistakes",
+          "markdownDescription": "Denies the vocab_dictation_dismiss_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_known_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-known-ids",
+          "markdownDescription": "Denies the vocab_dictation_known_ids command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_mistake_facets command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-mistake-facets",
+          "markdownDescription": "Denies the vocab_dictation_mistake_facets command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_dictation_mistakes command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-dictation-mistakes",
           "markdownDescription": "Denies the vocab_dictation_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_set_known command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-set-known",
+          "markdownDescription": "Denies the vocab_dictation_set_known command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_stats command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-stats",
+          "markdownDescription": "Denies the vocab_dictation_stats command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_dictation_word_audio command without any pre-configured scope.",
