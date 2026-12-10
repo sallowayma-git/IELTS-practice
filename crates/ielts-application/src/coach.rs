@@ -162,6 +162,10 @@ impl ThreadGates {
 
 static THREAD_GATES: LazyLock<ThreadGates> = LazyLock::new(ThreadGates::default);
 
+pub async fn lock_coach_thread(thread_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    THREAD_GATES.lock(thread_id).await
+}
+
 /// The output ceiling the resolved context's action earns. The selector's
 /// action is mirrored in `message_metadata` and the request controls; metadata
 /// is the one the persisted message keeps, so it is the authority here.
@@ -309,6 +313,11 @@ impl CoachService {
                 Err(error) => return Err(error),
             }
         };
+        if let Some(name) = store.coach_name()? {
+            request.messages[0].content.push_str(&format!(
+                "\n你的名字是 {name}。\n按学习者档案的称呼和语气说话。讲题时先接住困惑，再用证据和具体步骤解释。"
+            ));
+        }
         request.cache_key = Some(coach_cache_key(&command.thread_id));
         let user_message = store.append_message(&AppendCoachMessageCommand {
             thread_id: command.thread_id.clone(),
@@ -775,12 +784,6 @@ fn json_object_after_prose(raw: &str) -> Option<&str> {
     let start = ["{\"strategy\"", "{\"answer\""].iter().filter_map(|key| raw.find(key)).min()?;
     let end = raw.rfind('}')?;
     (end > start).then(|| &raw[start..=end])
-}
-
-pub fn parse_companion_answer(raw: &str) -> Result<(String, Option<String>), ApplicationError> {
-    let (answer, payload) = parse_answer(raw)?;
-    let preference = payload["remember"].as_str().map(str::to_owned);
-    Ok((answer, preference))
 }
 
 fn parse_answer(raw: &str) -> Result<(String, Value), ApplicationError> {

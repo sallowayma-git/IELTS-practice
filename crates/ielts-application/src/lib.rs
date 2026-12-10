@@ -9,6 +9,7 @@ pub mod agent_thread;
 pub mod coach;
 pub mod coach_strategies;
 mod coach_stream;
+pub mod companion;
 pub mod coach_feedback;
 pub mod cognitive_read;
 pub mod consolidation;
@@ -29,8 +30,7 @@ mod writing_topic_bank;
 
 pub use agent::*;
 pub use agent_thread::{AgentThreadService, AgentThreadStore};
-pub use coach::{parse_companion_answer, CoachService};
-pub use coach_stream::AnswerStream;
+pub use coach::{lock_coach_thread, CoachService};
 pub use coach_feedback::{CoachFeedbackService, CoachFeedbackStore};
 pub use cognitive_read::{CognitiveReadService, CognitiveReadStore};
 pub use consolidation::{ConsolidationService, ConsolidationStore};

@@ -205,4 +205,106 @@ mod tests {
             2
         );
     }
+
+    #[test]
+    fn filters_preserve_the_practice_source_and_companion_snapshot_is_frozen() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let at = "2026-12-10";
+        conn.execute("INSERT INTO practice_assets(id,activity,source_kind,title,schema_version,fingerprint,created_at,updated_at)
+        VALUES('p1','listening','imported','听力样本',1,'fp',?1,?1)",[at]).unwrap();
+        conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,schema_version,created_at,updated_at)
+        VALUES('a1','listening','p1','practice','completed',?1,1,?1,?1)",[at]).unwrap();
+        let practice = ensure_coach_thread(
+            &conn,
+            &EnsureCoachThreadCommand {
+                thread_id: None,
+                attempt_id: Some("a1".into()),
+                asset_id: Some("p1".into()),
+                kind: "chat".into(),
+            },
+        )
+        .unwrap();
+        super::super::append_coach_message(
+            &conn,
+            &AppendCoachMessageCommand {
+                thread_id: practice.id.clone(),
+                role: "user".into(),
+                content: "练习".into(),
+                structured_payload: None,
+                status: "completed".into(),
+            },
+        )
+        .unwrap();
+        let new_user = |kind| {
+            list_threads(
+                &conn,
+                ThreadQuery {
+                    filter: Some(kind),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        };
+        let response = new_user(ThreadFilter::Practice);
+        let source = response.items[0]
+            .source
+            .as_ref()
+            .unwrap()
+            .reference
+            .as_ref()
+            .unwrap();
+        assert_eq!(source.activity, Some(Activity::Listening));
+        assert_eq!(source.asset_id.as_deref(), Some("p1"));
+
+        crate::soul::soul_update(&conn, "local", &json!({"soul.nickname":"老称呼"})).unwrap();
+        let turn = start_turn(&conn, None, "独立对话", None).unwrap();
+        let id = turn.thread.id.clone();
+        finish_turn(&conn, turn, "旧回答", "completed", json!({})).unwrap();
+        assert_eq!(new_user(ThreadFilter::All).items.len(), 2);
+        assert_eq!(new_user(ThreadFilter::Companion).items.len(), 1);
+        let error = start_turn(&conn, Some(&practice.id), "只读", None)
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("companion.read_only_thread"));
+        crate::soul::soul_update(&conn, "local", &json!({"soul.nickname":"新称呼"})).unwrap();
+        assert_eq!(
+            load_frozen_profile(&conn, &id).unwrap()["soul_snapshot"]["soul.nickname"],
+            "老称呼"
+        );
+        let next = start_turn(&conn, None, "再建一段", None).unwrap();
+        assert_eq!(
+            load_frozen_profile(&conn, &next.thread.id).unwrap()["soul_snapshot"]["soul.nickname"],
+            "新称呼"
+        );
+        assert!(set_name(&conn, "\nNina").is_err());
+        assert!(set_name(&conn, &"字".repeat(17)).is_err());
+        set_name(&conn, " 小林 ").unwrap();
+        assert_eq!(name(&conn).unwrap(), "小林");
+    }
+
+    #[test]
+    fn weekly_pack_reads_only_student_companion_words() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let turn = start_turn(&conn, None, "我想先看例子", None).unwrap();
+        finish_turn(&conn, turn, "助手编写的回复", "completed", json!({})).unwrap();
+        let now = chrono::Utc::now();
+        let pack = crate::weekly_pack::weekly_pack(
+            &conn,
+            "local",
+            now - chrono::Duration::days(7),
+            now + chrono::Duration::seconds(1),
+        )
+        .unwrap();
+        assert!(pack
+            .lines
+            .iter()
+            .any(|line| line.kind == "companion_learner" && line.text == "我想先看例子"));
+        assert!(!pack
+            .lines
+            .iter()
+            .any(|line| line.text.contains("助手编写的回复")));
+        assert_eq!(pack.observation_count, 0);
+    }
 }

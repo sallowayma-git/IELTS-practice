@@ -95,7 +95,6 @@ fn run_with_database(
         .register_asynchronous_uri_scheme_protocol(app::audio_protocol::SCHEME, app::audio_protocol::handle)
         .manage(paths)
         .manage(db)
-        .manage(commands::companion::Requests::default())
         .manage(vault)
         .manage(jiufen::service::Account::default())
         .manage(commands::online_suite::OnlineSuiteWork::default())

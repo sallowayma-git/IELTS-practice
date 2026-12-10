@@ -1,6 +1,7 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
 
-use ielts_application::TokenUsage;
+use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
+use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -73,11 +74,78 @@ impl WireAdapter for ChatAdapter {
     }
 
     fn decoder(&self) -> Box<dyn StreamDecoder> {
-        Box::new(Self)
+        Box::new(ChatDecoder::default())
+    }
+
+    fn decode_json(&self, body: &Value) -> Result<Vec<CanonicalEvent>, String> {
+        let mut frame = body.clone();
+        let choice = frame.pointer_mut("/choices/0").ok_or("AI agent response contained no choices")?;
+        choice["delta"] = choice["message"].take();
+        if let Some(calls) = choice["delta"]["tool_calls"].as_array_mut() {
+            for (index, call) in calls.iter_mut().enumerate() {
+                call["index"] = json!(index);
+            }
+        }
+        let mut decoder = ChatDecoder::default();
+        let mut events = decoder.decode_sse(None, &frame.to_string())?;
+        events.extend(decoder.decode_sse(None, "[DONE]")?);
+        Ok(events)
     }
 }
 
-impl StreamDecoder for ChatAdapter {
+#[derive(Default)]
+struct ChatDecoder {
+    calls: BTreeMap<u64, AgentToolCall>,
+    reasoning: ReasoningEcho,
+}
+
+impl ChatDecoder {
+    fn tools(&mut self, delta: &Value) -> Result<(), String> {
+        for entry in delta["tool_calls"].as_array().into_iter().flatten() {
+            let index = entry["index"].as_u64().filter(|index| *index < 128)
+                .ok_or("AI tool call fragment has no valid index")?;
+            let call = self.calls.entry(index).or_insert_with(|| AgentToolCall {
+                id: String::new(), name: String::new(), arguments_json: String::new(),
+            });
+            append_field(&mut call.id, &entry["id"], 512)?;
+            append_field(&mut call.name, &entry["function"]["name"], 256)?;
+            append_field(&mut call.arguments_json, &entry["function"]["arguments"], 65536)?;
+        }
+        for key in ["reasoning_content", "reasoning", "reasoning_details"] {
+            if let Some(text) = delta[key].as_str() {
+                let previous = self.reasoning.0.entry(key).or_insert_with(|| json!(""));
+                let mut value = previous.as_str().unwrap_or_default().to_owned();
+                append_field(&mut value, &json!(text), 65536)?;
+                *previous = json!(value);
+            } else if let Some(parts) = delta[key].as_array() {
+                let previous = self.reasoning.0.entry(key).or_insert_with(|| json!([]));
+                if let Some(items) = previous.as_array_mut() {
+                    if items.len() + parts.len() > 1024 { return Err("AI reasoning echo is too large".into()); }
+                    items.extend(parts.iter().cloned());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn finish_calls(&mut self) -> Vec<CanonicalEvent> {
+        let mut events = std::mem::take(&mut self.calls).into_values().map(CanonicalEvent::ToolCall).collect::<Vec<_>>();
+        if !events.is_empty() && !self.reasoning.is_empty() {
+            events.push(CanonicalEvent::ReasoningEcho(std::mem::take(&mut self.reasoning)));
+        }
+        events
+    }
+}
+
+fn append_field(target: &mut String, value: &Value, limit: usize) -> Result<(), String> {
+    if let Some(fragment) = value.as_str() {
+        if target.len() + fragment.len() > limit { return Err("AI stream fragment is too large".into()); }
+        target.push_str(fragment);
+    }
+    Ok(())
+}
+
+impl StreamDecoder for ChatDecoder {
     fn decode_sse(
         &mut self,
         event: Option<&str>,
@@ -87,7 +155,9 @@ impl StreamDecoder for ChatAdapter {
             return Err(stream_failure(data));
         }
         if data.trim() == "[DONE]" {
-            return Ok(vec![CanonicalEvent::Done]);
+            let mut events = self.finish_calls();
+            events.push(CanonicalEvent::Done);
+            return Ok(events);
         }
         let value: Value =
             serde_json::from_str(data).map_err(|_| "AI stream chunk invalid".to_string())?;
@@ -107,6 +177,7 @@ impl StreamDecoder for ChatAdapter {
         let Some(choice) = value.pointer("/choices/0") else {
             return Ok(events);
         };
+        self.tools(&choice["delta"])?;
         if let Some(text) = choice
             .pointer("/delta/content")
             .and_then(Value::as_str)
@@ -117,6 +188,7 @@ impl StreamDecoder for ChatAdapter {
         if let Some(reason) =
             finish_reason_of(choice.get("finish_reason"), value.get("stop_reason"))
         {
+            events.extend(self.finish_calls());
             events.push(CanonicalEvent::Finish(reason));
         }
         Ok(events)
@@ -248,15 +320,17 @@ fn message_json(message: &Message) -> Value {
             let mut message = json!({
                 "role": "assistant",
                 "content": content,
-                "tool_calls": tool_calls.iter().map(|call| json!({
+            });
+            if !tool_calls.is_empty() {
+                message["tool_calls"] = json!(tool_calls.iter().map(|call| json!({
                     "id": call.id,
                     "type": "function",
                     "function": {
                         "name": call.name,
                         "arguments": call.arguments_json,
                     }
-                })).collect::<Vec<_>>(),
-            });
+                })).collect::<Vec<_>>());
+            }
             // Provider-required echo, within this tool loop only.
             for (name, value) in reasoning.iter().flat_map(|echo| echo.0.iter()) {
                 message[name] = value.clone();
@@ -361,3 +435,6 @@ mod tests {
         assert_eq!(messages.len(), 3);
     }
 }
+
+#[cfg(test)]
+include!("../../../../developer/tests/rust/companion_chat_wire.rs");

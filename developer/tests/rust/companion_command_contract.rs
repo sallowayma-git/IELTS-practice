@@ -1,5 +1,6 @@
 mod tests {
     use super::*;
+    use std::{sync::Mutex, time::Duration};
 
     #[tokio::test]
     async fn cancellation_before_thread_event_persists_the_target_turn_only() {
@@ -7,9 +8,9 @@ mod tests {
         let db = crate::app::state::test_support::test_db(dir.path());
         let paths = crate::app::state::test_support::test_paths(dir.path());
         let vault = AppVault::open(&paths).unwrap();
-        let requests = Requests::default();
-        let unrelated = requests.begin("other-request", None).unwrap();
-        assert!(requests.cancel("first-request".into()));
+        let requests = AgentCancelRegistry::default();
+        let unrelated = CancellableRun::new(&requests, request_key("other-request")).unwrap();
+        assert!(requests.cancel_early(&request_key("first-request")));
         let events = Mutex::new(Vec::new());
         let result = send(
             &db,
@@ -28,7 +29,7 @@ mod tests {
         assert_eq!(result.assistant_message.status, "cancelled");
         assert_eq!(events.lock().unwrap()[0]["event"], "thread");
         assert!(
-            tokio::time::timeout(Duration::from_millis(5), unrelated.stop.notified())
+            tokio::time::timeout(Duration::from_millis(5), unrelated.token().cancelled())
                 .await
                 .is_err()
         );
@@ -48,7 +49,7 @@ mod tests {
         let result = send(
             &db,
             &vault,
-            &Requests::default(),
+            &AgentCancelRegistry::default(),
             SendRequest {
                 thread_id: None,
                 content: "下一步该怎么复习？".into(),
@@ -71,42 +72,345 @@ mod tests {
     }
 
     #[test]
-    fn tool_events_and_reopened_trail_use_the_same_completed_summary() {
-        let dir = tempfile::tempdir().unwrap();
-        let db = crate::app::state::test_support::test_db(dir.path());
-        let mut events = Vec::new();
-        let events = Mutex::new(&mut events);
-        let mut trail = Vec::new();
-        read_recent_attempts(
+    fn send_errors_and_profile_are_deterministic() {
+        assert_eq!(
+            validate_send("", "req").unwrap_err().code,
+            "companion.empty_content"
+        );
+        assert_eq!(
+            validate_send(&"字".repeat(4001), "req").unwrap_err().code,
+            "companion.content_too_long"
+        );
+        assert!(validate_send(&"字".repeat(4000), "req").is_ok());
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 10).unwrap();
+        let profile = ProfileFacts {
+            nickname: Some("小林".into()),
+            exam_date: today.succ_opt(),
+            hints: (true, true),
+        };
+        assert_eq!(
+            profile.suggestions(today),
+            [
+                "帮我复盘最近的阅读错题",
+                "离考试还有 1 天，接下来怎么练？",
+                "我的写作最该先改哪一项？"
+            ]
+        );
+        let time = today.and_hms_opt(9, 0, 0).unwrap();
+        assert!(profile
+            .greeting("新名字", time)
+            .starts_with("早上好，小林，我是 新名字。"));
+        assert_eq!(
+            profile.greeting("新名字", time),
+            profile.greeting("新名字", time)
+        );
+    }
+}
+mod model_tests {
+    use super::*;
+    use ielts_application::{
+        AgentMessage, AgentModel, AgentModelFailure, AgentModelRequest, AgentModelResponse,
+        AgentToolCall,
+    };
+    use rusqlite::params;
+    use std::sync::Mutex;
+
+    struct Model {
+        batches: Vec<Vec<AgentToolCall>>,
+        requests: Mutex<Vec<AgentModelRequest>>,
+    }
+
+    #[async_trait::async_trait]
+    impl AgentModel for Model {
+        async fn respond(
+            &self,
+            request: AgentModelRequest,
+        ) -> std::result::Result<AgentModelResponse, AgentModelFailure> {
+            let mut requests = self.requests.lock().unwrap();
+            let round = requests.len();
+            requests.push(request);
+            let tool_calls = self.batches.get(round).cloned().unwrap_or_default();
+            Ok(AgentModelResponse {
+                content: Some(
+                    if tool_calls.is_empty() {
+                        "这是证据支持的建议。"
+                    } else {
+                        "我先查一下。"
+                    }
+                    .into(),
+                ),
+                tool_calls,
+                model: "fixture".into(),
+                latency_ms: 0,
+                usage: None,
+                provider_request_id: None,
+                retry_count: 0,
+                reasoning: None,
+            })
+        }
+    }
+
+    fn call(id: &str, name: &str, args: Value) -> AgentToolCall {
+        AgentToolCall {
+            id: id.into(),
+            name: name.into(),
+            arguments_json: args.to_string(),
+        }
+    }
+
+    fn command(id: &str, prompt: &str) -> RunAgentCommand {
+        RunAgentCommand {
+            run_id: id.into(),
+            provider_id: "fixture".into(),
+            model: "fixture".into(),
+            run_kind: AgentRunKind::Coach,
+            system_prompt: "test system".into(),
+            user_prompt: prompt.into(),
+            temperature: 0.0,
+            limits: AgentLimits {
+                max_rounds: 6,
+                max_tool_calls: 12,
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn model_calls_real_tool_without_keyword_and_returns_only_grounded_refs() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        db.with_conn(|conn| {
+            conn.execute("INSERT INTO practice_assets(id,activity,source_kind,title,schema_version,fingerprint,created_at,updated_at)
+                VALUES('p1','reading','imported','样本练习',1,'fp','2026-12-10','2026-12-10')",[])?;
+            conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,completed_at,schema_version,created_at,updated_at)
+                VALUES('a1','reading','p1','practice','completed','2026-12-10','2026-12-10',1,'2026-12-10','2026-12-10')",[])?;
+            Ok(())
+        }).unwrap();
+        let prompt = "我为什么总错，记住我喜欢先看例子";
+        let model = Model {
+            batches: vec![vec![
+                call("c1", "list_recent_practice", json!({"activity":"reading"})),
+                call(
+                    "c2",
+                    "remember_preference",
+                    json!({"text":"我喜欢先看例子"}),
+                ),
+            ]],
+            requests: Mutex::default(),
+        };
+        let events = Mutex::new(Vec::new());
+        let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
+        let tools = tools::CompanionTools::new(&db, prompt, "assistant1", &emit);
+        let mut draft = String::new();
+        run_model(
             &db,
-            Activity::Reading,
-            &|event| events.lock().unwrap().push(json!(event)),
-            &mut trail,
+            &model,
+            &tools,
+            command("fixture-tool", prompt),
+            &AgentCancelToken::new(),
+            vec![],
+            &mut draft,
+            &emit,
         )
-        .unwrap();
+        .await
+        .unwrap_or_else(|error| panic!("{error:?}"));
+        let trace = tools.into_trace();
+        assert_eq!(trace.citations.len(), 1);
+        let reference = &trace.citations[0];
+        assert_eq!(
+            (&*reference.id, reference.asset_id.as_deref()),
+            ("a1", Some("p1"))
+        );
+        assert_eq!(trace.preference.as_deref(), Some("我喜欢先看例子"));
+        assert_eq!(trace.trail[0].label, "翻看了最近的阅读练习");
         let events = events.into_inner().unwrap();
-        assert_eq!(events[0]["event"], "toolStart");
-        assert_eq!(events[0]["data"]["label"], "翻看最近的阅读练习");
-        assert_eq!(events[1]["event"], "toolEnd");
-        assert_eq!(events[1]["data"]["callId"], events[0]["data"]["callId"]);
-        let result = db
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| event["event"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            [
+                "delta",
+                "toolStart",
+                "toolEnd",
+                "toolStart",
+                "toolEnd",
+                "memoryProposal",
+                "delta"
+            ]
+        );
+        assert_eq!(events[1]["data"]["callId"], "c1");
+        assert_eq!(events[5]["data"]["card"]["state"], "pending");
+        assert_eq!(
+            db.with_conn(|conn| Ok(conn.query_row(
+                "SELECT count(*) FROM memory_items",
+                [],
+                |r| r.get::<_, u32>(0)
+            )?))
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            db.with_conn(|conn| Ok(conn.query_row(
+                "SELECT count(*) FROM agent_tool_calls WHERE run_id=?1",
+                ["fixture-tool"],
+                |r| r.get::<_, u32>(0)
+            )?))
+            .unwrap(),
+            2
+        );
+        let requests = model.requests.lock().unwrap();
+        assert_eq!(requests.len(), 2);
+        assert!(requests[1]
+            .messages
+            .iter()
+            .any(|m| matches!(m,AgentMessage::ToolResult{content,..} if content.contains("p1"))));
+    }
+
+    #[tokio::test]
+    async fn companion_loop_enforces_round_tool_and_output_budgets() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let thread = db
             .with_conn(|conn| {
-                let turn = store::start_turn(conn, None, "帮我看看最近阅读", None)?;
-                store::finish_turn(
-                    conn,
-                    turn,
-                    "还没有阅读记录。",
-                    "completed",
-                    json!({"toolTrail": trail}),
-                )
+                let start = store::start_turn(conn, None, "测试", None)?;
+                let id = start.thread.id.clone();
+                store::finish_turn(conn, start, &"长".repeat(800), "completed", json!({}))?;
+                for i in 0..7 {
+                    let turn = store::start_turn(conn, Some(&id), &"问".repeat(800), None)?;
+                    store::finish_turn(conn, turn, &"答".repeat(800), "completed", json!({"i":i}))?;
+                }
+                Ok(id)
             })
             .unwrap();
-        let reopened = db
-            .with_conn(|conn| store::get_detail(conn, &result.thread.id, None, None))
+        let cases = [
+            (
+                "round-budget",
+                (0..6)
+                    .map(|n| vec![call(&n.to_string(), "get_learner_profile", json!({}))])
+                    .collect(),
+                Some("agent.max_rounds_exceeded"),
+            ),
+            (
+                "tool-budget",
+                vec![(0..13)
+                    .map(|n| call(&n.to_string(), "get_learner_profile", json!({})))
+                    .collect()],
+                Some("agent.max_tool_calls_exceeded"),
+            ),
+            (
+                "byte-budget",
+                vec![vec![call(
+                    "many",
+                    "get_conversation",
+                    json!({"threadId":thread,"limit":12}),
+                )]],
+                None,
+            ),
+        ];
+        for (run, batches, code) in cases {
+            let model = Model {
+                batches,
+                requests: Mutex::default(),
+            };
+            let emit = |_: Event<'_>| {};
+            let tools = tools::CompanionTools::new(&db, "测试问题", "m", &emit);
+            let outcome = run_model(
+                &db,
+                &model,
+                &tools,
+                command(run, "测试问题"),
+                &AgentCancelToken::new(),
+                vec![],
+                &mut String::new(),
+                &emit,
+            )
+            .await;
+            assert_eq!(outcome.as_ref().err().map(|e| e.code.as_str()), code);
+            for message in model
+                .requests
+                .into_inner()
+                .unwrap()
+                .last()
+                .unwrap()
+                .messages
+                .iter()
+            {
+                if let AgentMessage::ToolResult { content, .. } = message {
+                    assert!(content.len() <= 8192);
+                    assert!(serde_json::from_str::<Value>(content).is_ok());
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn duplicate_send_replays_and_same_thread_has_one_turn_at_a_time() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let vault =
+            AppVault::open(&crate::app::state::test_support::test_paths(temp.path())).unwrap();
+        let cancels = AgentCancelRegistry::default();
+        let events = Mutex::new(Vec::new());
+        let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
+        let draft = |id: &str, thread_id: Option<String>| SendRequest {
+            thread_id,
+            content: "测试一轮".into(),
+            retry_user_message_id: None,
+            client_request_id: id.into(),
+        };
+        let (first, retry) = tokio::join!(
+            send(&db, &vault, &cancels, draft("same", None), &emit),
+            send(&db, &vault, &cancels, draft("same", None), &emit)
+        );
+        assert_eq!(first.err().unwrap().code, "companion.ai_not_configured");
+        assert_eq!(retry.err().unwrap().code, "companion.ai_not_configured");
+        let thread = db
+            .with_conn(|conn| {
+                let list = store::list_threads(conn, ThreadQuery::default())?;
+                assert_eq!(list.items.len(), 1);
+                assert_eq!(list.items[0].message_count, 2);
+                Ok(list.items[0].id.clone())
+            })
             .unwrap();
-        let persisted = &reopened.messages[1].tool_trail.as_ref().unwrap()[0];
-        assert_eq!(persisted["label"], "翻看了最近的阅读练习");
-        assert_eq!(persisted["summary"], "翻看了最近的阅读练习 · 找到 0 次练习");
-        assert_eq!(persisted["summary"], events[1]["data"]["summary"]);
+        assert!(events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| event["event"] == "title"));
+        let hold = lock_coach_thread(&thread).await;
+        let send_again = send(
+            &db,
+            &vault,
+            &cancels,
+            draft("later", Some(thread.clone())),
+            &emit,
+        );
+        tokio::pin!(send_again);
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(5), &mut send_again)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            db.with_conn(|conn| Ok(conn.query_row(
+                "SELECT count(*) FROM coach_messages WHERE thread_id=?1",
+                params![thread],
+                |r| r.get::<_, u32>(0)
+            )?))
+            .unwrap(),
+            2
+        );
+        drop(hold);
+        assert_eq!(
+            send_again.await.err().unwrap().code,
+            "companion.ai_not_configured"
+        );
+        assert_eq!(
+            db.with_conn(|conn| store::get_detail(conn, &thread, None, None))
+                .unwrap()
+                .messages
+                .len(),
+            4
+        );
     }
 }

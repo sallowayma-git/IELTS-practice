@@ -1,143 +1,30 @@
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, PoisonError},
-    time::{Duration, Instant},
-};
-
+use chrono::{Datelike, Timelike};
 use ielts_application::{
-    parse_companion_answer, AnswerStream, ApplicationError, ChatMessage, CompletionRequest,
+    companion::{context, SOUL_VERSION},
+    lock_coach_thread, AgentCancelToken, AgentLimits, AgentService, RunAgentCommand,
 };
 use ielts_db::coach::companion::{
-    self as store, MemoryCard, RecentAttempt, SendResult, ThreadDetail, ThreadPage, ThreadQuery,
-    ThreadSummary, ToolStep,
+    self as store, CompanionEvent as Event, CompanionProfile as Profile,
+    CompanionSendRequest as SendRequest, SendResult, ThreadDetail, ThreadPage, ThreadQuery,
+    ThreadSummary,
 };
-use ielts_domain::{Activity, CommandResponse, ErrorEnvelope};
-use serde::{Deserialize, Serialize};
+use ielts_domain::{AgentRunKind, CommandResponse, ErrorEnvelope, COACH_COMPANION};
 use serde_json::{json, Value};
-use tauri::{ipc::Channel, State};
-use tokio::sync::Notify;
+use tauri::State;
 
+use super::{agent::CancellableRun, enrichment::OptionalChannel};
 use crate::{
+    agent::AgentCancelRegistry,
     ai::{is_provider_missing, load_provider_config, load_runtime},
-    app::state::{AppDb, AppPaths, AppVault},
+    app::{
+        application_store::ApplicationStore,
+        state::{AppDb, AppPaths, AppVault},
+    },
 };
+
+mod tools;
 
 type Result<T> = std::result::Result<T, ErrorEnvelope>;
-
-#[derive(Default)]
-pub struct Requests(Mutex<RequestState>);
-
-#[derive(Default)]
-struct RequestState {
-    active: HashMap<String, ActiveRequest>,
-    early_cancel: HashMap<String, Instant>,
-}
-
-struct ActiveRequest {
-    thread_id: Option<String>,
-    stop: Arc<Notify>,
-}
-
-struct Running<'a> {
-    requests: &'a Requests,
-    id: String,
-    stop: Arc<Notify>,
-}
-
-impl Requests {
-    fn lock(&self) -> std::sync::MutexGuard<'_, RequestState> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn begin(&self, id: &str, thread: Option<String>) -> Result<Running<'_>> {
-        let mut state = self.lock();
-        if state.active.contains_key(id) {
-            return Err(ErrorEnvelope::new(
-                "companion.request_active",
-                "这轮请求正在处理",
-                false,
-            ));
-        }
-        if let Some(thread) = thread.as_deref() {
-            reject_busy(&state, thread)?;
-        }
-        let stop = Arc::new(Notify::new());
-        if state
-            .early_cancel
-            .remove(id)
-            .is_some_and(|at| at.elapsed() < Duration::from_secs(30))
-        {
-            stop.notify_one();
-        }
-        state.active.insert(
-            id.into(),
-            ActiveRequest {
-                thread_id: thread,
-                stop: stop.clone(),
-            },
-        );
-        Ok(Running {
-            requests: self,
-            id: id.into(),
-            stop,
-        })
-    }
-
-    fn cancel(&self, id: String) -> bool {
-        let mut state = self.lock();
-        if let Some(request) = state.active.get(&id) {
-            request.stop.notify_one();
-            return true;
-        }
-        // An IPC stop can be dispatched before the async send command is polled.
-        state
-            .early_cancel
-            .retain(|_, at| at.elapsed() < Duration::from_secs(30));
-        if state.early_cancel.len() >= 128 {
-            return false;
-        }
-        state.early_cancel.insert(id, Instant::now());
-        true
-    }
-}
-
-impl Running<'_> {
-    fn bind(&self, thread_id: &str) {
-        if let Some(request) = self.requests.lock().active.get_mut(&self.id) {
-            request.thread_id = Some(thread_id.into());
-        }
-    }
-}
-
-impl Drop for Running<'_> {
-    fn drop(&mut self) {
-        self.requests.lock().active.remove(&self.id);
-    }
-}
-
-fn reject_busy(state: &RequestState, thread_id: &str) -> Result<()> {
-    if state
-        .active
-        .values()
-        .any(|run| run.thread_id.as_deref() == Some(thread_id))
-    {
-        return Err(ErrorEnvelope::new(
-            "companion.thread_busy",
-            "这段对话正在生成回复",
-            true,
-        ));
-    }
-    Ok(())
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Profile {
-    name: String,
-    greeting: String,
-    suggestions: [&'static str; 3],
-    ai_configured: bool,
-}
 
 fn profile(db: &AppDb, vault: &AppVault, new_name: Option<&str>) -> Result<Profile> {
     let ai_configured = match load_provider_config(db, vault) {
@@ -145,24 +32,89 @@ fn profile(db: &AppDb, vault: &AppVault, new_name: Option<&str>) -> Result<Profi
         Err(error) if is_provider_missing(&error) => false,
         Err(error) => return Err(db_error(error)),
     };
-    let name = db
+    let (name, facts) = db
         .with_conn(|conn| {
             if let Some(name) = new_name {
                 store::set_name(conn, name)?;
             }
-            store::name(conn)
+            let data = ProfileFacts {
+                nickname: ielts_db::soul::soul_profile(conn, "local")?["soul.nickname"]
+                    .as_str()
+                    .map(str::to_owned),
+                exam_date: ielts_db::soul::soul_exam_date(conn, "local")?,
+                hints: store::profile_hints(conn)?,
+            };
+            Ok((store::name(conn)?, data))
         })
         .map_err(db_error)?;
+    let now = chrono::Local::now();
+    let suggestions = facts.suggestions(now.date_naive());
+    let greeting = facts.greeting(&name, now.naive_local());
     Ok(Profile {
-        greeting: format!("嗨，我是 {name}。最近练习里有什么卡住的地方，直接问我。"),
         name,
-        suggestions: [
-            "帮我看看最近阅读的错题",
-            "写作 Task 2 最近的问题在哪",
-            "这周该怎么安排复习",
-        ],
+        greeting,
+        suggestions,
         ai_configured,
     })
+}
+
+struct ProfileFacts {
+    nickname: Option<String>,
+    exam_date: Option<chrono::NaiveDate>,
+    hints: (bool, bool),
+}
+
+impl ProfileFacts {
+    fn suggestions(&self, today: chrono::NaiveDate) -> Vec<String> {
+        let mut suggestions = Vec::new();
+        if self.hints.0 {
+            suggestions.push("帮我复盘最近的阅读错题".into());
+        }
+        if let Some(date) = self.exam_date.filter(|date| *date >= today) {
+            suggestions.push(format!(
+                "离考试还有 {} 天，接下来怎么练？",
+                (date - today).num_days()
+            ));
+        }
+        if self.hints.1 {
+            suggestions.push("我的写作最该先改哪一项？".into());
+        }
+        if suggestions.is_empty() {
+            suggestions = [
+                "阅读判断题该怎么定位？",
+                "写作 Task 2 怎么展开论证？",
+                "这周该怎么安排复习？",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        }
+        suggestions
+    }
+
+    fn greeting(&self, name: &str, now: chrono::NaiveDateTime) -> String {
+        const PHRASES: &[&str] = &[
+            "最近哪道题卡住了？我们一起看。",
+            "今天想从哪项练习开始？",
+            "想复盘一道题，还是安排接下来的练习？",
+            "练习里有什么困惑，直接问我。",
+        ];
+        let period = match now.hour() {
+            5..=10 => "早上好",
+            11..=13 => "中午好",
+            14..=17 => "下午好",
+            _ => "晚上好",
+        };
+        let nickname = self
+            .nickname
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map_or_else(String::new, |name| format!("，{name}"));
+        let day = now.date().num_days_from_ce().unsigned_abs();
+        let index = ((day ^ (day >> 3)).wrapping_mul(2654435761) as usize) % PHRASES.len();
+        format!("{period}{nickname}，我是 {name}。{}", PHRASES[index])
+    }
 }
 
 #[tauri::command]
@@ -231,295 +183,298 @@ pub fn companion_thread_pin(
 }
 
 #[tauri::command]
-pub fn companion_thread_delete(
+pub async fn companion_thread_delete(
     db: State<'_, AppDb>,
     paths: State<'_, AppPaths>,
-    requests: State<'_, Requests>,
     thread_id: String,
-) -> CommandResponse<bool> {
-    let state = requests.lock();
-    respond(reject_busy(&state, &thread_id).and_then(|()| {
-        db.snapshot_before(&paths, "companion-thread-delete")?;
+) -> std::result::Result<CommandResponse<bool>, ErrorEnvelope> {
+    let _turn = lock_coach_thread(&thread_id).await;
+    db.snapshot_before(&paths, "companion-thread-delete")?;
+    Ok(respond(
         db.with_conn(|conn| store::delete_thread(conn, &thread_id))
-            .map_err(db_error)
-    }))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SendRequest {
-    thread_id: Option<String>,
-    content: String,
-    retry_user_message_id: Option<String>,
-    client_request_id: String,
-}
-
-#[derive(Serialize)]
-#[serde(
-    tag = "event",
-    content = "data",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-pub enum Event<'a> {
-    Thread {
-        thread: &'a ThreadSummary,
-    },
-    Delta {
-        text: String,
-    },
-    ToolStart {
-        call_id: &'a str,
-        tool: &'static str,
-        label: &'static str,
-    },
-    ToolEnd {
-        call_id: &'a str,
-        ok: bool,
-        summary: &'a str,
-    },
-    MemoryProposal {
-        card: &'a MemoryCard,
-    },
+            .map_err(db_error),
+    ))
 }
 
 #[tauri::command]
-pub fn companion_cancel(
-    requests: State<'_, Requests>,
+pub(crate) fn companion_cancel(
+    cancels: State<'_, AgentCancelRegistry>,
     client_request_id: String,
 ) -> CommandResponse<bool> {
-    CommandResponse::success(valid_id(&client_request_id) && requests.cancel(client_request_id))
+    CommandResponse::success(
+        valid_id(&client_request_id) && cancels.cancel_early(&request_key(&client_request_id)),
+    )
 }
 
 #[tauri::command]
-pub async fn companion_send(
+pub(crate) async fn companion_send(
     db: State<'_, AppDb>,
     vault: State<'_, AppVault>,
-    requests: State<'_, Requests>,
+    cancels: State<'_, AgentCancelRegistry>,
     request: SendRequest,
-    on_event: Channel<Value>,
+    on_event: OptionalChannel<Value>,
 ) -> std::result::Result<CommandResponse<SendResult>, ErrorEnvelope> {
     let emit = |event: Event<'_>| {
-        if let Ok(value) = serde_json::to_value(event) {
-            let _ = on_event.send(value);
+        if let (Some(channel), Ok(value)) = (&on_event.0, serde_json::to_value(event)) {
+            let _ = channel.send(value);
         }
     };
-    Ok(respond(send(&db, &vault, &requests, request, &emit).await))
+    Ok(respond(send(&db, &vault, &cancels, request, &emit).await))
+}
+
+fn request_key(id: &str) -> String {
+    format!("companion:request:{id}")
+}
+
+fn validate_send(content: &str, request_id: &str) -> Result<()> {
+    if content.is_empty() {
+        return Err(ErrorEnvelope::new(
+            "companion.empty_content",
+            "请输入要发送的内容",
+            false,
+        ));
+    }
+    if content.chars().count() > 4000 {
+        return Err(ErrorEnvelope::new(
+            "companion.content_too_long",
+            "一条消息最多 4000 个字符",
+            false,
+        ));
+    }
+    if !valid_id(request_id) {
+        return Err(ErrorEnvelope::new(
+            "companion.invalid_request_id",
+            "无效的请求 ID",
+            false,
+        ));
+    }
+    Ok(())
 }
 
 async fn send(
     db: &AppDb,
     vault: &AppVault,
-    requests: &Requests,
+    cancels: &AgentCancelRegistry,
     request: SendRequest,
     emit: &(dyn Fn(Event<'_>) + Sync),
 ) -> Result<SendResult> {
     let content = request.content.trim();
-    if !valid_id(&request.client_request_id) || content.is_empty() || content.chars().count() > 6000
+    validate_send(content, &request.client_request_id)?;
+    let registry_key = request_key(&request.client_request_id);
+    let _request = lock_coach_thread(&registry_key).await;
+    if let Some(saved) = db
+        .with_conn(|conn| store::replay_request(conn, &request.client_request_id))
+        .map_err(db_error)?
     {
-        return Err(ErrorEnvelope::new(
-            "companion.invalid_request",
-            "请输入 1–6000 个字符",
-            false,
-        ));
+        emit(Event::Thread {
+            thread: &saved.thread,
+        });
+        return replay(saved);
     }
-    let running = requests.begin(&request.client_request_id, request.thread_id.clone())?;
+    let running = CancellableRun::new(cancels, registry_key)
+        .ok_or_else(|| ErrorEnvelope::new("companion.request_active", "请求正在处理", true))?;
+    let mut gate = match &request.thread_id {
+        Some(id) => Some(lock_coach_thread(id).await),
+        None => None,
+    };
     let turn = db
         .with_conn(|conn| {
-            store::start_turn(
+            store::start_request(
                 conn,
                 request.thread_id.as_deref(),
                 content,
                 request.retry_user_message_id.as_deref(),
+                Some(&request.client_request_id),
             )
         })
         .map_err(db_error)?;
-    running.bind(&turn.thread.id);
+    if gate.is_none() {
+        gate = Some(lock_coach_thread(&turn.thread.id).await);
+    }
+    let _turn_gate = gate;
     emit(Event::Thread {
         thread: &turn.thread,
     });
-
-    let mut draft = String::new();
-    let mut tool_trail = Vec::new();
-    let reply = tokio::select! {
-        biased;
-        _ = running.stop.notified() => None,
-        reply = generate(db, vault, &turn, emit, &mut draft, &mut tool_trail) => Some(reply),
-    };
-    let (content, status, mut payload, failure) = match reply {
-        Some(Ok(reply)) => {
-            let mut payload = reply
-                .preference
-                .as_deref()
-                .map_or_else(|| json!({}), store::card_payload);
-            payload["citations"] = json!(reply.citations);
-            (reply.answer, "completed", payload, None)
-        }
-        Some(Err(error)) => (draft, "failed", json!({ "error": error }), Some(error)),
-        None => (draft, "cancelled", json!({}), None),
-    };
-    if !tool_trail.is_empty() {
-        payload["toolTrail"] = json!(tool_trail);
+    if turn.is_new {
+        emit(Event::Title {
+            thread_id: &turn.thread.id,
+            title: &turn.thread.title,
+        });
     }
+    let run_id = uuid::Uuid::new_v4().to_string();
+    let tools = tools::CompanionTools::new(db, &turn.user.content, &turn.assistant_id, emit);
+    let mut draft = String::new();
+    let reply = if running.token().is_cancelled() {
+        Err(cancelled_error())
+    } else {
+        generate(
+            db,
+            vault,
+            &turn,
+            &run_id,
+            &tools,
+            running.token(),
+            &mut draft,
+            emit,
+        )
+        .await
+    };
+    let trace = tools.into_trace();
+    let (text, status, error) = match reply {
+        Ok(answer) => (
+            if draft.is_empty() { answer } else { draft },
+            "completed",
+            None,
+        ),
+        Err(_) if running.token().is_cancelled() => (draft, "cancelled", Some(cancelled_error())),
+        Err(error) => (draft, "failed", Some(error)),
+    };
+    let mut payload = if status == "completed" {
+        trace
+            .preference
+            .as_deref()
+            .map_or_else(|| json!({}), store::card_payload)
+    } else {
+        json!({})
+    };
+    payload["error"] = json!(error);
+    payload["soulVersion"] = json!(SOUL_VERSION);
+    payload["runId"] = json!(run_id);
+    payload["toolTrail"] = json!(trace.trail);
+    payload["citations"] = json!(trace.citations);
     let result = db
-        .with_conn(|conn| store::finish_turn(conn, turn, &content, status, payload))
+        .with_conn(|conn| store::finish_turn(conn, turn, &text, status, payload))
         .map_err(db_error)?;
-    if let Some(error) = failure {
+    if status == "failed" {
         emit(Event::Thread {
             thread: &result.thread,
         });
-        return Err(error);
     }
-    if let Some(card) = &result.assistant_message.memory_card {
-        emit(Event::MemoryProposal { card });
-    }
-    Ok(result)
+    replay(result)
 }
 
-struct Reply {
-    answer: String,
-    preference: Option<String>,
-    citations: Vec<store::Reference>,
+fn replay(saved: SendResult) -> Result<SendResult> {
+    if saved.assistant_message.status == "failed" {
+        Err(saved.assistant_message.error.unwrap_or_else(|| {
+            ErrorEnvelope::new("companion.interrupted", "上次回复中断，可以重试。", true)
+        }))
+    } else {
+        Ok(saved)
+    }
+}
+
+fn cancelled_error() -> ErrorEnvelope {
+    ErrorEnvelope::new("companion.cancelled", "已停止回复", true)
 }
 
 async fn generate(
     db: &AppDb,
     vault: &AppVault,
     turn: &store::Turn,
-    emit: &(dyn Fn(Event<'_>) + Sync),
+    run_id: &str,
+    tools: &tools::CompanionTools<'_>,
+    cancel: &AgentCancelToken,
     draft: &mut String,
-    tool_trail: &mut Vec<ToolStep>,
-) -> Result<Reply> {
+    emit: &(dyn Fn(Event<'_>) + Sync),
+) -> Result<String> {
     let model = load_runtime(db, vault).map_err(|error| {
         if is_provider_missing(&error) {
-            ErrorEnvelope::new("companion.ai_not_configured", "还没有配置 AI", false)
+            ErrorEnvelope::new(
+                "companion.ai_not_configured",
+                "请先到设置 → AI 配置模型",
+                false,
+            )
         } else {
             db_error(error)
         }
     })?;
-    let recent = requested_activity(&turn.user.content)
-        .map(|activity| read_recent_attempts(db, activity, emit, tool_trail))
-        .transpose()?;
-    let (history, name) = db
+    let context = db
         .with_conn(|conn| {
-            let detail =
-                store::get_detail(conn, &turn.thread.id, Some(turn.user.sequence), Some(12))?;
-            Ok((detail.messages, store::name(conn)?))
+            let name = store::name(conn)?;
+            let custom =
+                ielts_db::active_prompt_override(conn, COACH_COMPANION)?.map(|(body, _, _)| body);
+            let frozen = store::load_frozen_profile(conn, &turn.thread.id)?;
+            let recent = store::recent_thread_index(conn, &turn.thread.id)?;
+            let (history, count) =
+                store::prompt_history(conn, &turn.thread.id, turn.user.sequence)?;
+            Ok(context(
+                &name,
+                custom.as_deref(),
+                &frozen,
+                &recent,
+                history,
+                count,
+                &turn.user.content,
+            ))
         })
         .map_err(db_error)?;
-
-    let mut messages = vec![ChatMessage::new("system", format!(
-        "You are {name}, an IELTS study coach. Answer in the learner's language. Use the practice data only as factual context and never invent outcomes or question details. Return a JSON object with answer (a Markdown string) and optionally remember (a brief reading teaching preference only if the learner explicitly asked you to remember it)."
-    ))];
-    if let Some(recent) = &recent {
-        messages.push(ChatMessage::new(
-            "system",
-            format!("Recent practice records (data): {}", json!(recent)),
-        ));
-    }
-    messages.extend(
-        history
-            .into_iter()
-            .filter(|message| message.status == "completed")
-            .map(|message| {
-                ChatMessage::new(
-                    message.role,
-                    message.content.chars().take(1200).collect::<String>(),
-                )
-            }),
-    );
-    messages.push(ChatMessage::new("user", &turn.user.content));
-    let request = CompletionRequest {
-        messages,
+    let command = RunAgentCommand {
+        run_id: run_id.into(),
+        provider_id: model.config.provider.clone(),
+        model: model.config.model.clone(),
+        run_kind: AgentRunKind::Coach,
+        system_prompt: context.system,
+        user_prompt: turn.user.content.clone(),
         temperature: 0.3,
-        max_tokens: 3000,
-        cache_key: None,
+        limits: AgentLimits {
+            max_rounds: 6,
+            max_tool_calls: 12,
+        },
     };
-    let mut decoder = AnswerStream::default();
-    let response = model
-        .complete_streaming(request, &mut |raw: &str| {
-            let text = decoder.push(raw.as_bytes());
-            if !text.is_empty() {
-                draft.push_str(&text);
-                emit(Event::Delta { text });
-            }
-        })
-        .await
-        .map_err(|error| {
-            ApplicationError::from_model("companion.provider_failed", error).into_envelope()
-        })?;
-    let (answer, preference) =
-        parse_companion_answer(&response.content).map_err(ApplicationError::into_envelope)?;
-    if draft.is_empty() {
-        emit(Event::Delta {
-            text: answer.clone(),
-        });
-    }
-    let citations = recent
-        .unwrap_or_default()
-        .into_iter()
-        .map(|item| item.reference)
-        .collect();
-    Ok(Reply {
-        answer,
-        preference,
-        citations,
-    })
+    run_model(
+        db,
+        &model,
+        tools,
+        command,
+        cancel,
+        context.history,
+        draft,
+        emit,
+    )
+    .await
 }
 
-fn requested_activity(content: &str) -> Option<Activity> {
-    let text = content.to_lowercase();
-    [
-        (Activity::Reading, ["阅读", "reading"]),
-        (Activity::Listening, ["听力", "listening"]),
-        (Activity::Writing, ["写作", "writing"]),
-        (Activity::Vocabulary, ["词汇", "vocabulary"]),
-    ]
-    .into_iter()
-    .find(|(_, keywords)| keywords.iter().any(|keyword| text.contains(keyword)))
-    .map(|(activity, _)| activity)
-}
-
-fn read_recent_attempts(
+async fn run_model(
     db: &AppDb,
-    activity: Activity,
+    model: &impl ielts_application::AgentModel,
+    tools: &tools::CompanionTools<'_>,
+    command: RunAgentCommand,
+    cancel: &AgentCancelToken,
+    history: Vec<ielts_application::AgentMessage>,
+    draft: &mut String,
     emit: &(dyn Fn(Event<'_>) + Sync),
-    tool_trail: &mut Vec<ToolStep>,
-) -> Result<Vec<RecentAttempt>> {
-    let (start, end) = match activity {
-        Activity::Reading => ("翻看最近的阅读练习", "翻看了最近的阅读练习"),
-        Activity::Listening => ("翻看最近的听力练习", "翻看了最近的听力练习"),
-        Activity::Writing => ("翻看最近的写作练习", "翻看了最近的写作练习"),
-        Activity::Vocabulary => ("翻看最近的词汇练习", "翻看了最近的词汇练习"),
-    };
-    let call_id = uuid::Uuid::new_v4().to_string();
-    let tool = "recent_attempts";
-    emit(Event::ToolStart {
-        call_id: &call_id,
-        tool,
-        label: start,
-    });
-    let result = db
-        .with_conn(|conn| store::recent_attempts(conn, activity))
-        .map_err(db_error);
-    let (label, summary) = match &result {
-        Ok(attempts) => (end, format!("{end} · 找到 {} 次练习", attempts.len())),
-        Err(_) => ("读取练习失败", "读取最近的练习失败".into()),
-    };
-    let ok = result.is_ok();
-    emit(Event::ToolEnd {
-        call_id: &call_id,
-        ok,
-        summary: &summary,
-    });
-    tool_trail.push(ToolStep {
-        call_id,
-        tool,
-        label,
-        summary,
-        ok,
-    });
-    result
+) -> Result<String> {
+    let mut last_round = 0;
+    let outcome = AgentService::run_streaming(
+        &ApplicationStore::new(db),
+        model,
+        tools,
+        command,
+        cancel,
+        history,
+        &mut |round, text| {
+            if text.is_empty() {
+                return;
+            }
+            let delta = if last_round != round && !draft.is_empty() {
+                format!("\n\n{text}")
+            } else {
+                text.to_owned()
+            };
+            last_round = round;
+            draft.push_str(&delta);
+            emit(Event::Delta { text: delta });
+        },
+    )
+    .await
+    .map_err(|error| {
+        let mut error = error.into_envelope();
+        if error.code == "agent.provider_failed" {
+            error.code = "companion.provider_failed".into();
+        }
+        error
+    })?;
+    Ok(outcome.content)
 }
 
 fn valid_id(id: &str) -> bool {
@@ -528,6 +483,9 @@ fn valid_id(id: &str) -> bool {
 
 fn db_error(error: ielts_db::DbError) -> ErrorEnvelope {
     match error {
+        ielts_db::DbError::Validation(message) if message == "companion.read_only_thread" => {
+            ErrorEnvelope::new(message, "练习对话只读", false)
+        }
         ielts_db::DbError::Validation(message) => {
             ErrorEnvelope::new("companion.invalid_request", message, false)
         }

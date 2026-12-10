@@ -469,7 +469,7 @@ fn explanation_text(entry: &Value) -> Option<&str> {
 
 /// The explanation of `id` in any shape a pack ships: a `questionExplanations`
 /// section list (reading), a flat item list, or a `{questionId: text}` map.
-fn find_explanation<'a>(explanations: &'a Value, id: &str) -> Option<&'a str> {
+pub(super) fn find_explanation<'a>(explanations: &'a Value, id: &str) -> Option<&'a str> {
     let wanted = normalize_question_id(id);
     let is_it = |item: &Value| item["questionId"].as_str().is_some_and(|got| normalize_question_id(got) == wanted);
     let from_items = |items: &'a Value| {

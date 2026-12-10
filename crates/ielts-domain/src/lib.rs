@@ -8,6 +8,7 @@ pub const TEACHER_IDENTITY: &str = "You are IELTS Atlas, a local-first IELTS stu
 
 pub mod cognitive_read;
 pub mod coach_feedback;
+pub mod companion;
 pub mod consolidation;
 pub mod context;
 pub mod domain;

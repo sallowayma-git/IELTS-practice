@@ -104,6 +104,7 @@ enum Facet {
     Redo { fixed: u32, still: u32, newly: u32 },
     Writing { lowest: Vec<String>, issue_counts: WritingIssueCounts },
     Coach { kinds: BTreeMap<String, u32>, reasks: u32 },
+    Companion,
     Review,
 }
 
@@ -909,6 +910,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
                 reasks += r;
                 kinds.iter().for_each(|(kind, count)| *feedback.entry(kind).or_default() += count);
             }
+            Facet::Companion => {}
             Facet::Review => reviews += 1,
         }
     }
@@ -1081,9 +1083,14 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     let (signals, signals_omitted) = coach_signals(conn, user_id, start, end, WEEKLY_SIGNAL_TOKEN_BUDGET)?;
     let signal_cost: u32 = signals.iter().map(item_tokens).sum();
     let line_budget = WEEKLY_COACH_TOKEN_BUDGET.saturating_sub(signal_cost);
-    let (coach, lines_omitted) = coach_lines(conn, user_id, &facts, line_budget, &mut assets)?;
-    let coach_omitted = signals_omitted + lines_omitted;
+    let companion = companion_learner_lines(conn, user_id, &from, &to)?;
+    let companion_count = companion.len();
+    let (dialogue, remaining) = take_fitting(companion, line_budget / 2);
+    let spent = line_budget / 2 - remaining;
+    let (coach, lines_omitted) = coach_lines(conn, user_id, &facts, line_budget - spent, &mut assets)?;
+    let coach_omitted = signals_omitted + lines_omitted + companion_count - dialogue.len();
     lines.extend(coach);
+    lines.extend(dialogue);
     lines.extend(review_lines(conn, user_id, &from, &to, &mut assets)?);
     lines.sort_by(|left, right| line_order(left).cmp(&line_order(right)));
 
@@ -1117,6 +1124,32 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     pack.learner_dimensions = take_fitting(dimensions, spare.saturating_sub(10)).0;
     while pack.estimated_tokens() > WEEKLY_PACK_TOKEN_CAP && pack.learner_dimensions.pop().is_some() {}
     Ok(pack)
+}
+
+fn companion_learner_lines(
+    conn: &Connection, user_id: &str, from: &str, to: &str,
+) -> DbResult<Vec<WeeklyLine>> {
+    let mut stmt = conn.prepare(
+        "SELECT m.created_at,m.content,
+            (SELECT o.id FROM learner_observations o
+            WHERE o.user_id=?1 AND o.projector_key=?4 AND o.projector_version=?5
+              AND o.observation_type='coach.question.asked' AND o.payload_json->>'$.messageId'=m.id
+            ORDER BY o.id LIMIT 1)
+         FROM coach_messages m JOIN coach_threads t ON t.id=m.thread_id
+         WHERE ?1='local' AND t.kind='companion' AND m.role='user'
+           AND julianday(m.created_at)>julianday(?2) AND julianday(m.created_at)<=julianday(?3)
+         ORDER BY m.created_at DESC,m.id DESC LIMIT 40"
+    )?;
+    let rows = stmt.query_map(params![user_id,from,to,LEARNING_OBSERVATION_PROJECTOR_KEY,LEARNING_OBSERVATION_PROJECTOR_VERSION], |row| {
+        let date: String = row.get(0)?;
+        let content: String = row.get(1)?;
+        Ok(WeeklyLine {
+            ids: row.get::<_, Option<String>>(2)?.into_iter().collect(),
+            date: date.chars().take(10).collect(), kind: "companion_learner",
+            text: untrusted(&content, 240), facet: Facet::Companion,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 /// Evidence-backed dimensions in descending salience, with ties sorted by key.

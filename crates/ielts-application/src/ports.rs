@@ -403,6 +403,10 @@ pub trait CoachStore: Send + Sync {
 
     /// The learner's guidance for a prompt-customization point, from the active
     /// prompt profile. The default offers none.
+    fn coach_name(&self) -> Result<Option<String>, ApplicationError> {
+        Ok(None)
+    }
+
     fn prompt_override(&self, _point_id: &str) -> Result<Option<String>, ApplicationError> {
         Ok(None)
     }

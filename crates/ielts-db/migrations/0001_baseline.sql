@@ -1618,7 +1618,7 @@ CREATE VIEW recall_sources(source,ref_id,thread_id,occurred_at,title,body) AS
   WHERE status='active' AND user_id='local'
   UNION ALL
   SELECT 'journal',id,NULL,updated_at,journal_date,coalesce(rendered_markdown,'') FROM daily_journals
-  WHERE user_id='local' AND status='published'
+  WHERE user_id='local' AND rendered_markdown IS NOT NULL
   UNION ALL
   SELECT 'weekly',run_id,NULL,updated_at,'周记',coalesce(digest_json,'') FROM weekly_digests
   WHERE 1
@@ -1634,7 +1634,7 @@ BEGIN
   INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='thread' AND ref_id=new.id;
 END;
 
-CREATE TRIGGER recall_thread_update AFTER UPDATE OF title ON coach_threads
+CREATE TRIGGER recall_thread_update AFTER UPDATE OF title,last_message_at ON coach_threads
 BEGIN
   DELETE FROM recall_fts WHERE source='thread' AND ref_id=old.id;
   INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='thread' AND ref_id=new.id;

@@ -1904,6 +1904,7 @@ const PROMPT_POINTS = [
   ['coach', 'reading'],
   ['coach', 'listening'],
   ['coach', 'writing'],
+  ['coach', 'companion'],
   ['agent', 'reading_review'],
   ['agent', 'workspace'],
 ].map(([group, key]) => ({ pointId: `${group}.${key}`, group, maxChars: group === 'writing' ? 8000 : 2000 }))

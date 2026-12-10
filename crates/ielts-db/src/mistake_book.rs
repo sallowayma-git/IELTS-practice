@@ -202,6 +202,20 @@ pub fn get(conn: &Connection, online_owner: Option<&str>) -> DbResult<MistakeBoo
     book(conn, list_occurrences(conn, online_owner, false)?)
 }
 
+pub fn recent_for_companion(
+    conn: &Connection, activity: Option<&str>, question_kind: Option<&str>, limit: usize,
+) -> DbResult<Vec<MistakeOccurrence>> {
+    let mut statement = conn.prepare(&format!(
+        "SELECT * FROM ({OCCURRENCES}) WHERE (?5 IS NULL OR activity=?5)
+         AND (?6 IS NULL OR question_kind=?6) ORDER BY completed_at DESC,attempt_id DESC,question_id LIMIT ?7"
+    ))?;
+    let rows = statement.query_map(
+        params![Option::<String>::None,Option::<String>::None,Option::<String>::None,false,activity,question_kind,limit.clamp(1,20)],
+        occurrence,
+    )?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 #[derive(Default)]
 struct ListeningFillPaper {
     controls: HashMap<String, bool>,

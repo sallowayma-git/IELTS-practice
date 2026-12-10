@@ -11,120 +11,17 @@ use crate::{
 use ielts_domain::{Activity, ErrorEnvelope};
 use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension, Row};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::LazyLock;
 
 const NAMESPACE: &str = "companion";
 
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Reference {
-    pub kind: String,
-    pub id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub activity: Option<Activity>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub asset_id: Option<String>,
-}
+pub use ielts_domain::companion::*;
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThreadSource {
-    activity: Activity,
-    label: String,
-    #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
-    reference: Option<Reference>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThreadSummary {
-    pub id: String,
-    pub title: String,
-    pub kind: &'static str,
-    pub pinned: bool,
-    pub preview: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub match_snippet: Option<String>,
-    pub message_count: u32,
-    pub last_message_at: String,
-    pub created_at: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    source: Option<ThreadSource>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolStep {
-    pub call_id: String,
-    pub tool: &'static str,
-    pub label: &'static str,
-    pub summary: String,
-    pub ok: bool,
-}
-
-#[derive(Clone, Serialize)]
-pub struct MemoryCard {
-    pub id: String,
-    pub text: String,
-    pub state: String,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConversationMessage {
-    pub id: String,
-    pub thread_id: String,
-    pub role: String,
-    pub content: String,
-    pub status: String,
-    pub sequence: u32,
-    pub created_at: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tool_trail: Option<Value>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub citations: Vec<Reference>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub memory_card: Option<MemoryCard>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub feedback: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<ErrorEnvelope>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct ThreadQuery {
-    query: Option<String>,
-    filter: Option<String>,
-    cursor: Option<String>,
-    limit: Option<usize>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThreadPage {
-    pub items: Vec<ThreadSummary>,
-    pub next_cursor: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThreadDetail {
-    pub thread: ThreadSummary,
-    pub messages: Vec<ConversationMessage>,
-    pub has_more: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SendResult {
-    pub thread: ThreadSummary,
-    pub user_message: ConversationMessage,
-    pub assistant_message: ConversationMessage,
+pub fn official_explanation(payload: &Value, question_id: &str) -> Option<String> {
+    super::context::find_explanation(&payload["reviewExplanations"],question_id)
+        .map(|text|text.chars().take(1300).collect())
 }
 
 pub(crate) fn plain_text(raw: &str) -> String {
@@ -238,7 +135,7 @@ pub fn list_threads(conn: &Connection, request: ThreadQuery) -> DbResult<ThreadP
         .map(|raw| serde_json::from_str::<(bool, String, String)>(&raw))
         .transpose()
         .map_err(|_| DbError::Validation("无效的会话分页游标".into()))?;
-    let filter = request.filter.as_deref().unwrap_or("all");
+    let filter = request.filter.map_or("all", ThreadFilter::as_str);
     let limit = request.limit.unwrap_or(40).clamp(1, 100);
     let (pin, date, id) = cursor.map_or((None, String::new(), String::new()), |(pin, date, id)| {
         (Some(pin), date, id)
@@ -355,8 +252,11 @@ pub fn name(conn: &Connection) -> DbResult<String> {
 }
 
 pub fn set_name(conn: &Connection, name: &str) -> DbResult<()> {
+    if name.contains(['\r', '\n']) {
+        return Err(DbError::Validation("教练名称不能包含换行".into()));
+    }
     let name = name.trim();
-    if name.is_empty() || name.chars().count() > 16 || name.contains(['\r', '\n']) {
+    if name.is_empty() || name.chars().count() > 16 {
         return Err(DbError::Validation("教练名称须为 1–16 个字符".into()));
     }
     upsert_setting(conn, NAMESPACE, "name", &json!(name))?;
@@ -376,7 +276,7 @@ fn message_view(message: CoachMessage, feedback: Option<String>) -> Conversation
                 .unwrap_or("pending")
                 .into(),
         });
-    let citations = payload["citations"]
+    let citations: Vec<_> = payload["citations"]
         .as_array()
         .into_iter()
         .flatten()
@@ -395,8 +295,8 @@ fn message_view(message: CoachMessage, feedback: Option<String>) -> Conversation
         status: message.status,
         sequence: message.sequence,
         created_at: message.created_at,
-        tool_trail: payload.get("toolTrail").cloned(),
-        citations,
+        tool_trail: serde_json::from_value(payload["toolTrail"].clone()).ok(),
+        citations: (!citations.is_empty()).then_some(citations),
         memory_card,
         feedback,
         error: serde_json::from_value(payload["error"].clone()).ok(),
@@ -519,7 +419,7 @@ pub fn start_request(
 
 fn frozen_profile(conn: &Connection) -> DbResult<Value> {
     Ok(json!({
-        "soul_snapshot": crate::soul::soul_snapshot(conn, "local")?,
+        "soul_snapshot": crate::soul::soul_snapshot(conn, "local")?["profile"],
         "global_memories": crate::system_context::companion_global_memories(conn)?,
     }))
 }
@@ -680,18 +580,23 @@ pub struct RecentAttempt {
     score_scale: Option<String>,
 }
 
-pub fn recent_attempts(conn: &Connection, activity: Activity) -> DbResult<Vec<RecentAttempt>> {
+pub fn list_recent_practice(
+    conn: &Connection,
+    activity: Option<Activity>,
+    limit: usize,
+) -> DbResult<Vec<RecentAttempt>> {
     let activity_key =
         serde_json::to_value(activity).map_err(|error| DbError::Message(error.to_string()))?;
     let mut stmt = conn.prepare(
         "SELECT a.id, a.asset_id, COALESCE(a.title_snapshot, p.title), a.correct_count, a.question_count,
-                a.score_value, a.score_scale
+                a.score_value, a.score_scale, a.activity
          FROM attempts a LEFT JOIN practice_assets p ON p.id=a.asset_id
-         WHERE a.activity=?1 AND a.asset_id IS NOT NULL AND a.asset_id!=''
+         WHERE (?1 IS NULL OR a.activity=?1) AND a.asset_id IS NOT NULL AND a.asset_id!=''
            AND (a.completed_at IS NOT NULL OR a.submitted_at IS NOT NULL)
-         ORDER BY COALESCE(a.completed_at,a.submitted_at) DESC, a.id DESC LIMIT 3",
+         ORDER BY COALESCE(a.completed_at,a.submitted_at) DESC, a.id DESC LIMIT ?2",
     )?;
-    let rows = stmt.query_map([activity_key.as_str()], |row| {
+    let rows = stmt.query_map(params![activity_key.as_str(), limit.clamp(1, 12)], |row| {
+        let activity = parse_activity(row.get::<_, String>(6)?)?;
         let label = row
             .get::<_, Option<String>>(2)?
             .unwrap_or_else(|| activity_name(activity).into());
@@ -704,6 +609,97 @@ pub fn recent_attempts(conn: &Connection, activity: Activity) -> DbResult<Vec<Re
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+fn parse_activity(raw: String) -> rusqlite::Result<Activity> {
+    serde_json::from_value(json!(raw)).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(error))
+    })
+}
+
+pub fn attempt_ref(conn: &Connection, id: &str) -> DbResult<Option<Reference>> {
+    Ok(conn
+        .query_row(
+            "SELECT a.activity,a.asset_id,COALESCE(a.title_snapshot,p.title,a.id) FROM attempts a
+         LEFT JOIN practice_assets p ON p.id=a.asset_id WHERE a.id=?1 AND length(a.asset_id)>0",
+            [id],
+            |row| {
+                Ok(attempt_reference(
+                    id.into(),
+                    row.get(2)?,
+                    parse_activity(row.get(0)?)?,
+                    row.get(1)?,
+                ))
+            },
+        )
+        .optional()?)
+}
+
+pub fn recent_thread_index(conn: &Connection, current: &str) -> DbResult<Value> {
+    let mut stmt = conn.prepare(
+        "SELECT id,title FROM coach_threads
+        WHERE id!=?1 AND last_message_at IS NOT NULL ORDER BY last_message_at DESC,id DESC LIMIT 5",
+    )?;
+    let rows = stmt.query_map([current], |row| Ok(json!({
+        "id": row.get::<_,String>(0)?, "title": row.get::<_,Option<String>>(1)?.unwrap_or_else(||"练习对话".into())
+    })))?;
+    Ok(json!(rows.collect::<rusqlite::Result<Vec<_>>>()?))
+}
+
+pub fn prompt_history(
+    conn: &Connection,
+    thread_id: &str,
+    before: u32,
+) -> DbResult<(Vec<(String, String)>, usize)> {
+    let mut stmt = conn.prepare(
+        "SELECT role,content,count(*) OVER () FROM coach_messages
+        WHERE thread_id=?1 AND sequence<?2 AND role IN ('user','assistant') AND status='completed'
+        ORDER BY sequence DESC LIMIT 16",
+    )?;
+    let rows = stmt
+        .query_map(params![thread_id, before], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, usize>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let count = rows.first().map_or(0, |row| row.2);
+    Ok((
+        rows.into_iter()
+            .rev()
+            .map(|(role, content, _)| (role, content))
+            .collect(),
+        count,
+    ))
+}
+
+pub fn conversation_for_tool(
+    conn: &Connection,
+    id: &str,
+    around: Option<u32>,
+    limit: usize,
+) -> DbResult<ThreadDetail> {
+    let limit = limit.clamp(1, 12);
+    let before = around.map(|sequence| {
+        sequence
+            .saturating_add((limit / 2) as u32)
+            .saturating_add(1)
+    });
+    get_detail(conn, id, before, Some(limit))
+}
+
+pub fn profile_hints(conn: &Connection) -> DbResult<(bool, bool)> {
+    Ok(conn.query_row("SELECT EXISTS(
+        SELECT 1 FROM attempts a JOIN attempt_answers q ON q.attempt_id=a.id
+        WHERE a.activity='reading' AND a.status='completed' AND a.mode!='memorize' AND q.is_correct=0
+          AND julianday(COALESCE(a.completed_at,a.submitted_at))>=julianday('now','-30 days')
+    ), EXISTS(
+        SELECT 1 FROM writing_evaluations WHERE result_json IS NOT NULL
+         AND json_type(result_json,'$.feedback')='object'
+    ) OR EXISTS(SELECT 1 FROM writing_feedback_entries)", [],
+        |row| Ok((row.get(0)?,row.get(1)?)))?)
 }
 
 #[cfg(test)]

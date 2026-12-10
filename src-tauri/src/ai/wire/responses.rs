@@ -2,6 +2,7 @@
 
 use ielts_application::{AgentToolCall, TokenUsage};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 use super::chat::{output_floor, read_string, stream_failure};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
@@ -95,11 +96,16 @@ impl WireAdapter for ResponsesAdapter {
     }
 
     fn decoder(&self) -> Box<dyn StreamDecoder> {
-        Box::new(Self)
+        Box::new(ResponsesDecoder::default())
     }
 }
 
-impl StreamDecoder for ResponsesAdapter {
+#[derive(Default)]
+struct ResponsesDecoder {
+    arguments: HashMap<String, String>,
+}
+
+impl StreamDecoder for ResponsesDecoder {
     fn decode_sse(
         &mut self,
         event: Option<&str>,
@@ -119,8 +125,28 @@ impl StreamDecoder for ResponsesAdapter {
                 .map(CanonicalEvent::TextDelta)
                 .into_iter()
                 .collect()),
+            Some("response.function_call_arguments.delta") => {
+                let id = value["item_id"].as_str().ok_or("AI Responses argument fragment has no item ID")?;
+                let fragment = value["delta"].as_str().ok_or("AI Responses argument fragment is invalid")?;
+                if !self.arguments.contains_key(id) && self.arguments.len() >= 128 {
+                    return Err("AI Responses returned too many tool calls".into());
+                }
+                let arguments = self.arguments.entry(id.to_owned()).or_default();
+                if arguments.len()+fragment.len()>65536 {
+                    return Err("AI Responses tool arguments are too large".into());
+                }
+                arguments.push_str(fragment);
+                Ok(Vec::new())
+            }
             Some("response.output_item.done") if value["item"]["type"] == "function_call" => {
-                Ok(vec![tool_call(&value["item"])?])
+                let mut item = value["item"].clone();
+                let buffered = item["id"].as_str().and_then(|id|self.arguments.remove(id));
+                if item["arguments"].as_str().is_none_or(str::is_empty) {
+                    if let Some(arguments) = buffered {
+                        item["arguments"] = json!(arguments);
+                    }
+                }
+                Ok(vec![tool_call(&item)?])
             }
             Some("response.completed" | "response.incomplete" | "response.failed" | "response.cancelled") => {
                 let response = &value["response"];
@@ -328,7 +354,7 @@ mod tests {
 
     #[test]
     fn responses_sse_decodes_text_tool_usage_and_error() {
-        let mut decoder = ResponsesAdapter;
+        let mut decoder = ResponsesAdapter.decoder();
         let text = decoder
             .decode_sse(
                 None,
@@ -379,3 +405,6 @@ mod tests {
         ] if text == "answer" && reason == "length"));
     }
 }
+
+#[cfg(test)]
+include!("../../../../developer/tests/rust/companion_responses_wire.rs");
