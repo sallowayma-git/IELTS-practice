@@ -748,13 +748,13 @@ fn cross_device_restore_keeps_ai_reference_unavailable_until_key_is_reentered() 
 }
 
 #[test]
-fn old_format_package_is_rejected_without_touching_the_database() {
+fn unsupported_format_package_is_rejected_without_touching_the_database() {
     let dir = tempdir().unwrap();
     let source = open_v2(dir.path().join("source.db"));
     seed_complete_user_state(&source);
     let target = open_v2(dir.path().join("target.db"));
     let before = create_backup_package(&target, "before").unwrap().database;
-    for format in [0, 1, 22, BACKUP_SCHEMA_VERSION - 1, BACKUP_SCHEMA_VERSION + 1] {
+    for format in [0, 1, 22, 27, BACKUP_SCHEMA_VERSION + 1] {
         let mut package = create_backup_package(&source, "old-format").unwrap();
         package.manifest.schema_version = format;
         rechecksum(&mut package);
@@ -764,6 +764,14 @@ fn old_format_package_is_rejected_without_touching_the_database() {
         assert!(report.errors[0].contains(&format!("unsupported backup format {format}")));
         assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
     }
+
+    let mut mislabeled = create_backup_package(&source, "mislabeled").unwrap();
+    mislabeled.manifest.schema_version = 28;
+    rechecksum(&mut mislabeled);
+    let report = import_backup(&target, &mislabeled, false).unwrap();
+    assert!(!report.ok);
+    assert!(report.errors[0].contains("unsupported backup database schema"));
+    assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
 }
 
 #[test]
