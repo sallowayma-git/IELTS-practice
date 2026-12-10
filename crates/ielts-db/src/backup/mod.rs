@@ -112,11 +112,12 @@ pub const CANONICAL_TABLES: &[&str] = &[
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
+    let database_schema_version = current_version(conn)?;
+    require_current_schema(database_schema_version)?;
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
     let mut settings = list_settings(conn, None)?;
     settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
-    let database_schema_version = current_version(conn)? as u32;
     let database = snapshot_database(conn)?;
     let database_rows = database
         .iter()
@@ -126,7 +127,7 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     let mut package = BackupPackage {
         manifest: BackupManifest {
             schema_version: BACKUP_SCHEMA_VERSION,
-            database_schema_version,
+            database_schema_version: database_schema_version as u32,
             created_at: chrono::Utc::now().to_rfc3339(),
             app_version: app_version.to_string(),
             includes_secrets: false,
@@ -185,6 +186,16 @@ pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
     serde_json::from_str(&raw).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
 }
 
+fn require_current_schema(version: i64) -> DbResult<()> {
+    if version != latest_version() {
+        return Err(DbError::Validation(format!(
+            "unsupported backup database schema {version}; this build reads schema {}",
+            latest_version()
+        )));
+    }
+    Ok(())
+}
+
 /// Validate format, counts, checksum, JSON payloads, secret policy and logical
 /// references without touching the target database.
 pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
@@ -194,13 +205,7 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
             package.manifest.schema_version
         )));
     }
-    if i64::from(package.manifest.database_schema_version) != latest_version() {
-        return Err(DbError::Validation(format!(
-            "unsupported backup database schema {}; this build reads schema {}",
-            package.manifest.database_schema_version,
-            latest_version()
-        )));
-    }
+    require_current_schema(i64::from(package.manifest.database_schema_version))?;
     if package.manifest.includes_secrets {
         return Err(DbError::Validation(
             "backup claims includes_secrets=true; refuse ordinary import".into(),

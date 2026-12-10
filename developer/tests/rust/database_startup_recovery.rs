@@ -74,6 +74,32 @@ fn a_current_sqlite_snapshot_is_accepted_and_a_failed_switch_leaves_the_original
 }
 
 #[test]
+fn selecting_an_unsupported_sqlite_schema_reports_the_version_before_staging() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = crate::app::state::test_support::test_paths(dir.path());
+    let source = dir.path().join("old.db");
+    let conn = rusqlite::Connection::open(&source).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY);
+         INSERT INTO schema_migrations VALUES (2);",
+    )
+    .unwrap();
+    drop(conn);
+    let original = fs::read(&source).unwrap();
+
+    let error = stage_backup(&paths, &source).err().unwrap();
+    assert!(
+        error.to_string().contains(&format!(
+            "unsupported backup database schema 2; this build reads schema {}",
+            ielts_db::latest_version()
+        )),
+        "{error}"
+    );
+    assert_eq!(fs::read(&source).unwrap(), original);
+    assert!(!paths.db_dir.exists());
+}
+
+#[test]
 fn invalid_backup_and_missing_active_database_never_initialize_a_replacement() {
     let dir = tempfile::tempdir().unwrap();
     let paths = crate::app::state::test_support::test_paths(dir.path());
