@@ -6,7 +6,7 @@
     </header>
     <div class="dialog-body subscription-body">
       <p v-if="error" class="inline-message inline-message-error" role="alert">
-        {{ error.message }}
+        {{ resolveApiErrorMessage(error) }}
         <button v-if="suggestsApiKey(error)" type="button" class="btn btn-link btn-sm" @click="$emit('api-key')">{{ t('shell.use-api-key-configuration') }}</button>
       </p>
       <p v-if="pending && !plugins.length" class="section-meta" role="status">{{ t('subscriptions.loading-providers') }}</p>
@@ -66,7 +66,7 @@
           <span v-if="configFor(account)?.is_default" class="subscription-chip tag tag-accent">{{ t('settings.default') }}</span>
         </div>
         <p class="t-small"><span v-if="configFor(account)">{{ configFor(account).default_model }} · </span>{{ t('subscriptions.this-subscription-does-not-support-temperature') }}</p>
-        <p v-if="accountError[account.id]" class="inline-message inline-message-error" role="alert">{{ accountError[account.id].message }}</p>
+        <p v-if="accountError[account.id]" class="inline-message inline-message-error" role="alert">{{ resolveApiErrorMessage(accountError[account.id]) }}</p>
         <p v-if="testedAccount === account.id" class="t-small" role="status">{{ t('subscriptions.connection-test-passed') }}</p>
         <div class="subscription-actions">
           <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket || configFor(account)?.is_default || !configFor(account)?.is_enabled" @click="setDefault(account)">{{ t('subscriptions.set-as-default') }}</button>
@@ -109,7 +109,7 @@ function runLoginTransition(operation) {
 <script setup>
 import { t } from '@/i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { configs } from '@/api/client.js'
+import { configs, resolveApiErrorMessage } from '@/api/client.js'
 import { subscriptions } from '@/api/settings-repository.js'
 import { suggestsApiKey } from '@/utils/api-key-recovery.js'
 import { createRequestGate } from '@/utils/request-gate.js'
@@ -381,7 +381,7 @@ onBeforeUnmount(() => {
   transition: none;
   background: var(--anth-surface-raised);
 }
-.subscription-dialog::backdrop { background: var(--anth-overlay, rgba(31, 29, 26, .32)); }
+.subscription-dialog::backdrop { background: var(--anth-scrim); }
 .subscription-header, .subscription-card-title, .subscription-actions {
   display: flex;
   align-items: center;

@@ -178,14 +178,14 @@ watch(() => [props.reviewQuestion, reviewing.value], scrollToReviewQuestion, { f
 }
 
 .online-suite-passage :deep(.pane) { min-width: 0; overflow-y: auto; }
-.online-suite-passage :deep(.question-panel) { border-inline-start: 1px solid var(--line, #d7d7d7); }
+.online-suite-passage :deep(.question-panel) { border-inline-start: 1px solid var(--anth-border); }
 .online-suite-comparison { margin-top: 20px; }
 .online-suite-comparison table { width: 100%; border-collapse: collapse; }
-.online-suite-comparison :is(td, th) { padding: 6px; border-bottom: 1px solid var(--line, #d7d7d7); text-align: start; overflow-wrap: anywhere; }
+.online-suite-comparison :is(td, th) { padding: 6px; border-bottom: 1px solid var(--anth-border); text-align: start; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   .online-suite-passage { grid-template-columns: minmax(0, 1fr); }
   .online-suite-passage :deep(.pane) { max-height: 55vh; }
-  .online-suite-passage :deep(.question-panel) { border-inline-start: 0; border-top: 1px solid var(--line, #d7d7d7); }
+  .online-suite-passage :deep(.question-panel) { border-inline-start: 0; border-top: 1px solid var(--anth-border); }
 }
 </style>

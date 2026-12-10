@@ -1,6 +1,6 @@
 <template>
   <main id="left" ref="pane" class="pane reading-pane passage-panel">
-    <p v-if="materialError" data-study-extra role="alert">{{ materialError }} <button type="button" class="btn-text" @click="$emit('retry-material')">{{ t('history.retry') }}</button></p>
+    <p v-if="materialError" class="inline-message inline-message-error" data-study-extra role="alert">{{ materialError }} <button type="button" class="btn-text" @click="$emit('retry-material')">{{ t('history.retry') }}</button></p>
     <article class="reading-html passage-html" ref="original">
       <section v-for="(block, index) in safeBlocks" :key="block.blockId" :data-block-id="block.blockId"
         :data-reading-search-block-id="readingSearchId(block.blockId, index)" class="passage-block" v-html="block.html" />
@@ -141,6 +141,6 @@ watch([original, safeBlocks, () => props.officialPassageNotes], () => {
 .study-translations { margin-top: 24px; }
 .study-translations summary { cursor: pointer; }
 .study-translation { display: block; margin: 4px 0 12px; color: var(--muted-ink); font-size: 0.92em; }
-.study-sentence:is(.is-located,.is-annotated), :deep([data-study-sentence]:is(.is-located,.is-annotated)) { background: var(--highlight, #fff0a8); }
+.study-sentence:is(.is-located,.is-annotated), :deep([data-study-sentence]:is(.is-located,.is-annotated)) { background: #fff0a8; color: #1F1D1A; }
 .study-sentence.has-actions { display: block; margin: .75rem 0; }
 </style>

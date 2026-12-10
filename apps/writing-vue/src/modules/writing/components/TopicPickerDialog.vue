@@ -276,8 +276,6 @@ onBeforeUnmount(() => {
   grid-template-columns: minmax(0, 1fr) minmax(0, 200px) auto;
   gap: var(--anth-space-2);
 }
-.picker-draw { white-space: nowrap; }
-
 .picker-count { margin: 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 .picker-status { margin: 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 

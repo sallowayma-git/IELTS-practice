@@ -415,7 +415,7 @@ function randomWriting(type) {
   border: var(--border-width-thin) solid var(--border-ink);
   border-radius: var(--radius-pill);
   background: var(--accent-cobalt);
-  color: #FFF;
+  color: var(--anth-ink-inverse);
   font-size: var(--anth-text-caption-size);
   font-weight: 700;
   white-space: nowrap;

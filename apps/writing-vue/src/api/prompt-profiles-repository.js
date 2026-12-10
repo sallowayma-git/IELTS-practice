@@ -10,7 +10,7 @@ async function call(command, args) {
   return unwrapCommandResponse(await invokeCommand(command, args), command)
 }
 
-/** [{ pointId, group, groupLabel, label, description }] */
+/** [{ pointId, group, maxChars }] (labels live in the i18n catalog) */
 export const listPromptPoints = () => call('prompt_points_list').then((rows) => rows || [])
 
 /** { activeId, profiles: [{ id, name, isActive, updatedAt, customizedPoints }] } */

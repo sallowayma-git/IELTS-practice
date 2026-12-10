@@ -1891,16 +1891,16 @@ function dropListEntries(store, listId, itemIds = null) {
 }
 
 const PROMPT_POINTS = [
-  ['writing', '写作评测', 'task1_scoring', '小作文评分', '调整小作文（Task 1）评分时的额外指引'],
-  ['writing', '写作评测', 'task2_scoring', '大作文评分', '调整大作文（Task 2）评分时的额外指引'],
-  ['writing', '写作评测', 'review', '作文点评', '调整逐句点评与改写建议的风格'],
-  ['writing', '写作评测', 'lexical', '词汇卡片', '调整从作文中提取词汇卡片的偏好'],
-  ['coach', 'AI 教练', 'reading', '阅读教练', '调整阅读答疑与讲解的方式'],
-  ['coach', 'AI 教练', 'listening', '听力教练', '调整听力答疑与讲解的方式'],
-  ['coach', 'AI 教练', 'writing', '写作教练', '调整写作辅导的方式'],
-  ['agent', '智能体', 'reading_review', '阅读复盘', '调整阅读复盘报告的关注点'],
-  ['agent', '智能体', 'workspace', '工作台助手', '调整工作台助手的语气与优先级'],
-].map(([group, groupLabel, key, label, description]) => ({ pointId: `${group}.${key}`, group, groupLabel, label, description, maxChars: group === 'writing' ? 8000 : 2000 }))
+  ['writing', 'task1_scoring'],
+  ['writing', 'task2_scoring'],
+  ['writing', 'review'],
+  ['writing', 'lexical'],
+  ['coach', 'reading'],
+  ['coach', 'listening'],
+  ['coach', 'writing'],
+  ['agent', 'reading_review'],
+  ['agent', 'workspace'],
+].map(([group, key]) => ({ pointId: `${group}.${key}`, group, maxChars: group === 'writing' ? 8000 : 2000 }))
 
 function activePromptProfile(state) {
   const store = state.promptProfiles

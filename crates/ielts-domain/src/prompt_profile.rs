@@ -34,9 +34,6 @@ pub const AGENT_WORKSPACE: &str = "agent.workspace";
 pub struct PromptPoint {
     pub point_id: &'static str,
     pub group: &'static str,
-    pub group_label: &'static str,
-    pub label: &'static str,
-    pub description: &'static str,
     /// Longest accepted guidance body, in characters.
     pub max_chars: u32,
 }
@@ -59,12 +56,9 @@ const fn is_writing_group(group: &str) -> bool {
 const fn point(
     point_id: &'static str,
     group: &'static str,
-    group_label: &'static str,
-    label: &'static str,
-    description: &'static str,
 ) -> PromptPoint {
     let max_chars = if is_writing_group(group) { WRITING_BODY_MAX_CHARS } else { COACH_AGENT_BODY_MAX_CHARS };
-    PromptPoint { point_id, group, group_label, label, description, max_chars }
+    PromptPoint { point_id, group, max_chars }
 }
 
 pub fn prompt_point(point_id: &str) -> Option<&'static PromptPoint> {
@@ -72,15 +66,15 @@ pub fn prompt_point(point_id: &str) -> Option<&'static PromptPoint> {
 }
 
 pub const PROMPT_POINTS: &[PromptPoint] = &[
-    point(WRITING_TASK1_SCORING, "writing", "写作评测", "小作文评分", "影响小作文的评分尺度与评分侧重。"),
-    point(WRITING_TASK2_SCORING, "writing", "写作评测", "大作文评分", "影响大作文的评分尺度与评分侧重。"),
-    point(WRITING_REVIEW, "writing", "写作评测", "作文点评", "影响作文点评的角度、详略与语气。"),
-    point(WRITING_LEXICAL, "writing", "写作评测", "词汇卡片", "影响词汇替换与升级建议的取向。"),
-    point(COACH_READING, "coach", "AI 教练", "阅读教练", "影响阅读教练的讲解方式与回答风格。"),
-    point(COACH_LISTENING, "coach", "AI 教练", "听力教练", "影响听力教练的讲解方式与回答风格。"),
-    point(COACH_WRITING, "coach", "AI 教练", "写作教练", "影响写作教练的讲解方式与回答风格。"),
-    point(AGENT_READING_REVIEW, "agent", "智能体", "阅读复盘", "影响阅读做题后复盘的内容与深度。"),
-    point(AGENT_WORKSPACE, "agent", "智能体", "工作台助手", "影响工作台助手的行为与回答风格。"),
+    point(WRITING_TASK1_SCORING, "writing"),
+    point(WRITING_TASK2_SCORING, "writing"),
+    point(WRITING_REVIEW, "writing"),
+    point(WRITING_LEXICAL, "writing"),
+    point(COACH_READING, "coach"),
+    point(COACH_LISTENING, "coach"),
+    point(COACH_WRITING, "coach"),
+    point(AGENT_READING_REVIEW, "agent"),
+    point(AGENT_WORKSPACE, "agent"),
 ];
 
 /// The system-prompt suffix that carries a learner's guidance. One wording, so

@@ -1615,6 +1615,10 @@ export const shellPageMessages = {
     "清除这条自定义指令？",
     "Clear this custom instruction?"
   ],
+  "settings.clear-custom-confirm-message": [
+    "清除后将恢复内置默认行为，此操作无法撤销。",
+    "Clearing restores the built-in default behavior and cannot be undone."
+  ],
   "settings.keep": [
     "保留",
     "Keep"

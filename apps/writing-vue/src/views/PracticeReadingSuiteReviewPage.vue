@@ -176,9 +176,9 @@ onMounted(load);watch(()=>props.sessionId,load);watch(()=>[route.query.part,rout
 onBeforeUnmount(()=>{alive=false;generation++;void 0})
 </script>
 <style scoped>
-.suite-review{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,#f7f6f2)}
-.suite-review-notice{margin:8px 16px;padding:8px 12px;border:1px solid var(--line,#ddd);border-radius:8px;background:#fff;color:var(--ink,#333);font-size:14px;line-height:1.5}
-.suite-review-notice.is-error{border-color:var(--incorrect,#b3261e);background:var(--incorrect-bg,#fdecea);color:var(--incorrect,#b3261e)}
+.suite-review{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--anth-canvas)}
+.suite-review-notice{margin:8px 16px;padding:8px 12px;border:1px solid var(--anth-border);border-radius:8px;background:var(--anth-surface-raised);color:var(--anth-ink);font-size:14px;line-height:1.5}
+.suite-review-notice.is-error{border-color:var(--anth-danger);background:var(--anth-danger-soft);color:var(--anth-danger)}
 .suite-review .btn-text{padding:2px 8px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .suite-review .btn-text:disabled{opacity:.5;cursor:not-allowed}
 .suite-review-title{margin:0;font-size:16px;white-space:nowrap}

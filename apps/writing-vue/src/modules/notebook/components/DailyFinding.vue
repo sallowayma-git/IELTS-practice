@@ -44,7 +44,7 @@ const nextStep = computed(() => dailyNextStep(props.finding))
 .daily-chart ul { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
 .daily-chart li {
   display: grid;
-  grid-template-columns: minmax(5rem, 1fr) minmax(3rem, 1.2fr) minmax(5rem, auto);
+  grid-template-columns: minmax(0, 1fr) minmax(3rem, 1.2fr) minmax(5rem, auto);
   align-items: center;
   column-gap: 10px;
   padding-block: 4px;

@@ -40,7 +40,7 @@
         <DiscardBar
           v-else-if="clearing"
           :label="t('settings.clear-custom-confirm')"
-          :message="t('settings.clear-custom-confirm')"
+          :message="t('settings.clear-custom-confirm-message')"
           :keep-label="t('settings.keep')"
           :confirm-label="t('settings.clear')"
           :return-focus="() => clearBtn"

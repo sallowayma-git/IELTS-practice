@@ -56,7 +56,8 @@ function sourceLabel(fact) {
   display: block;
   margin: 8px 0;
   padding: 8px 12px;
-  background: #eee4d3;
+  background: var(--anth-surface-sunken);
+  color: var(--anth-ink);
   font-family: var(--anth-font-sans);
   font-size: 13px;
   overflow-wrap: anywhere;

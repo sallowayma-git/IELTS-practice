@@ -28,6 +28,13 @@ export const STRUCTURED_ACTIONS = Object.freeze([
 ])
 
 // The learner is talking, not pressing a button: whatever was said before stays in play.
+/**
+ * The host sends only a bounded tail of the thread as history. A structured turn
+ * older than this many rows is no longer in what the model sees, so "same way as
+ * last time" would point at a reply it cannot read.
+ */
+export const HISTORY_WINDOW_ROWS = 12
+
 const CONTINUING_PROMPT_KINDS = Object.freeze(['freeform', 'followup', 'reask'])
 
 const CONTINUE = Object.freeze({ isolated: false, compact: false })
@@ -59,12 +66,13 @@ export function routeCoachTurn(turn, last, now = Date.now()) {
 /**
  * The last structured turn of a stored thread, read back from the host's rows
  * (user rows carry the request's `action` in `structuredPayload`). It counts as
- * completed when a later assistant row finished. Null when there is none or its
- * time is unknown.
+ * completed when a later assistant row finished. Null when there is none within
+ * the last HISTORY_WINDOW_ROWS rows or its time is unknown.
  */
 export function lastStructuredTurnFromRows(rows) {
   const list = Array.isArray(rows) ? rows : []
-  for (let index = list.length - 1; index >= 0; index -= 1) {
+  const oldest = Math.max(0, list.length - HISTORY_WINDOW_ROWS)
+  for (let index = list.length - 1; index >= oldest; index -= 1) {
     const row = list[index]
     const action = String((row?.structuredPayload || row?.snapshot || {}).action || '')
     if (row?.role !== 'user' || !isStructuredAction(action)) continue

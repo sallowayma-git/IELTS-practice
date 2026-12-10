@@ -69,6 +69,9 @@ defineEmits(['clear'])
   color: var(--anth-ink-muted);
   font-size: var(--anth-text-small-size);
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .history-toolbar__actions [aria-expanded='true'] {

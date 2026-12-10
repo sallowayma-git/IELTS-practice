@@ -43,7 +43,7 @@
         {{ bubble.saving ? t('reading.saving-2') : bubble.occurrenceSaved ? t('reading.remove-highlight') : bubble.occurrenceUndo ? t('reading.undo-removal') : bubble.saved ? t('reading.added') : t('reading.add-to-vocabulary') }}
       </button>
     </div>
-    <p v-if="bubble.saveError" role="status">{{ bubble.saveError }}</p>
+    <p v-if="bubble.saveError" class="inline-message inline-message-error" role="alert">{{ bubble.saveError }}</p>
   </div>
 </template>
 

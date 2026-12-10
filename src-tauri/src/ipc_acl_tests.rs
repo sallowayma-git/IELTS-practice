@@ -186,7 +186,7 @@ fn prompt_profile_commands_round_trip_through_the_local_ipc() {
     let points = call("prompt_points_list", json!({}));
     assert_eq!(points["data"].as_array().unwrap().len(), 9);
     assert_eq!(points["data"][0]["pointId"], "writing.task1_scoring");
-    assert_eq!(points["data"][0]["groupLabel"], "写作评测");
+    assert_eq!(points["data"][0]["group"], "writing");
     let text = points.to_string();
     assert!(!text.contains("examiner") && !text.contains("You are"), "catalog must not leak built-in prompts");
 

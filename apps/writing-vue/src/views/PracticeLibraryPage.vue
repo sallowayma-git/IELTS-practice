@@ -1209,7 +1209,7 @@ function updateSegmentedIndicators() {
   pointer-events: none;
 }
 .atlas-paper [data-practice-reading-home] .search-clear-btn { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); }
-.atlas-paper [data-practice-reading-home] .browse-sort-wrapper { flex: 0 0 180px; min-width: 130px; }
+.atlas-paper [data-practice-reading-home] .browse-sort-wrapper { flex: 0 1 180px; min-width: 130px; }
 /* The native select draws its own chevron in the design system. */
 .atlas-paper [data-practice-reading-home] .browse-sort-icon { display: none; }
 

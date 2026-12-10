@@ -100,7 +100,7 @@ async function load() {
 }
 
 .similar-practice__hint.is-error {
-  color: var(--incorrect, #b3261e);
+  color: var(--anth-danger);
   opacity: 1;
 }
 

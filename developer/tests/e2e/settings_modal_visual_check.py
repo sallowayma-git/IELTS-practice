@@ -25,10 +25,10 @@ def install_tauri_mock(page):
             isEnabled: true, isDefault: true, hasSecret: true,
           }] };
           if (command === 'prompt_points_list') return { ok: true, data: [
-            { pointId: 'writing.task1_scoring', group: 'writing', groupLabel: '写作评测', label: '小作文评分', description: '调整小作文评分时的额外指引', maxChars: 8000 },
-            { pointId: 'writing.task2_scoring', group: 'writing', groupLabel: '写作评测', label: '大作文评分', description: '调整大作文评分时的额外指引', maxChars: 8000 },
-            { pointId: 'coach.reading', group: 'coach', groupLabel: 'AI 教练', label: '阅读教练', description: '调整阅读答疑的方式', maxChars: 2000 },
-            { pointId: 'agent.workspace', group: 'agent', groupLabel: '智能体', label: '工作台助手', description: '调整工作台助手的语气', maxChars: 2000 },
+            { pointId: 'writing.task1_scoring', group: 'writing', maxChars: 8000 },
+            { pointId: 'writing.task2_scoring', group: 'writing', maxChars: 8000 },
+            { pointId: 'coach.reading', group: 'coach', maxChars: 2000 },
+            { pointId: 'agent.workspace', group: 'agent', maxChars: 2000 },
           ] };
           if (command === 'prompt_profiles_state') return { ok: true, data: { activeId: 'profile-1', profiles: [
             { id: 'profile-1', name: null, isActive: true, updatedAt: '2026-01-01T00:00:00Z', customizedPoints: ['writing.task2_scoring'] },

@@ -1,9 +1,9 @@
 import { computed, shallowRef, watch } from 'vue'
 import { preferencesRevision, useTauriPreferences } from './useTauriPreferences.js'
 import { NAV_ITEMS } from '../config/nav-items.js'
-import { NAV_LAYOUT_KEY, orderNavItems, resolveNavLayout, toNavPref } from '../config/nav-layout.js'
+import { NAV_LAYOUT_KEY, orderNavItems, toNavPref } from '../config/nav-layout.js'
 
-export { resolveNavLayout, orderNavItems, toNavPref, NAV_LAYOUT_KEY }
+export { orderNavItems, toNavPref, NAV_LAYOUT_KEY }
 
 // Shared across every mounted user so NavBar follows edits made in 设置.
 const layoutPref = shallowRef(null)

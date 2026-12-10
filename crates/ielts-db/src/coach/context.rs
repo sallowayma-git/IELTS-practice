@@ -328,13 +328,12 @@ fn resolve_practice_selector(
     let answers = evidence_answers(&attempt.answers, correct_answers.as_ref())?;
     let selection = selector.selected_context.as_ref();
     let quote = selection_quote(&selector)?;
-    let mut metadata = json!({
+    let metadata = json!({
         "activity": activity, "sessionId": attempt.id, "assetId": asset_id,
         "mode": mode, "locale": selector.locale, "surface": selector.surface,
         "action": selector.action, "promptKind": selector.prompt_kind,
         "focusQuestionIds": focus,
     });
-    mark_isolated(&mut metadata, &selector);
     // Explicit fields only: no annotations/private notes, raw client evidence
     // or arbitrary root payload attributes. Each answer carries the official
     // `correctAnswer` the attempt was scored against (coach only runs on
@@ -437,14 +436,6 @@ fn focus_explanations(payload: &Value, focus: &[String]) -> Vec<Value> {
         .collect()
 }
 
-/// The one flag a stored user message keeps about its ephemeral turn. The
-/// instructions themselves are never part of metadata.
-fn mark_isolated(metadata: &mut Value, selector: &Selector) {
-    if selector.isolated == Some(true) {
-        metadata["isolated"] = json!(true);
-    }
-}
-
 fn provider_transcript(payload: &Value, activity: &str) -> Value {
     if activity != "listening" {
         return Value::Null;
@@ -538,12 +529,11 @@ fn resolve_writing_selector(
         "evidenceLimitations": limitations,
     });
     let quote = selection_quote(&selector)?;
-    let mut metadata = json!({
+    let metadata = json!({
         "activity": "writing", "sessionId": attempt.id, "assetId": attempt.asset_id,
         "mode": mode, "locale": selector.locale, "surface": selector.surface,
         "action": selector.action, "promptKind": selector.prompt_kind,
     });
-    mark_isolated(&mut metadata, &selector);
     let request =
         json!({"controls": metadata, "selectionQuote": quote, "selectionIsEvidence": false});
     ensure_context_bounded(&evidence, &request)?;
@@ -933,18 +923,6 @@ mod turn_fields_tests {
         assert!(text.starts_with(&clipped));
         assert_eq!(clip_instructions("  短  "), "短");
         assert_eq!(clip_instructions(""), "");
-    }
-
-    #[test]
-    fn only_an_isolated_selector_stamps_its_metadata() {
-        let mut stamped = json!({"action": "explain_selection"});
-        mark_isolated(&mut stamped, &parse_selector(Some(&json!({"isolated": true}))).unwrap());
-        assert_eq!(stamped, json!({"action": "explain_selection", "isolated": true}));
-        for raw in [json!({"isolated": false}), json!({"isolated": null}), json!({})] {
-            let mut plain = json!({"action": "chat"});
-            mark_isolated(&mut plain, &parse_selector(Some(&raw)).unwrap());
-            assert_eq!(plain, json!({"action": "chat"}), "{raw}");
-        }
     }
 
     #[test]

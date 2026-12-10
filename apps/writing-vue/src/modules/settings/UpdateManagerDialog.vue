@@ -2,7 +2,7 @@
   <div ref="root" class="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="update-dialog-title" v-on="scrim">
     <div class="dialog dialog-sm update-dialog">
       <h3 id="update-dialog-title">{{ t('settings.app-updates') }}</h3>
-      <p aria-live="polite">{{ updates.state.message }}</p>
+      <p class="section-meta" aria-live="polite">{{ updates.state.message }}</p>
       <p class="update-meta">
         {{ t('settings.current-version') }} {{ updates.state.status?.currentVersion || appVersion }}
         <template v-if="updates.state.status?.source"> {{ t('settings.source') }}{{ updates.state.status.source }}</template>

@@ -133,7 +133,7 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
   border: var(--border-width-thin) solid var(--border-ink);
   border-radius: 12px;
   background: var(--accent-cobalt);
-  color: #FFF;
+  color: var(--anth-ink-inverse);
   font-size: 15px;
   font-weight: 800;
   line-height: 1;

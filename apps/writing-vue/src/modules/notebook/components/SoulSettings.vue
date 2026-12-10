@@ -156,7 +156,7 @@ onMounted(() => action(getSoul, ''))
 
 .soul-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(160px,100%),1fr));
   gap: var(--anth-space-4);
   margin: var(--anth-space-5) 0;
 }

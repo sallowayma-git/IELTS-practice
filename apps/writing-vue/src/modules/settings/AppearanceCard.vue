@@ -50,7 +50,7 @@
             <DoodleIcon :name="row.key" :tone="row.key === 'settings' ? 'pink' : 'plain'" />
           </span>
           <span class="list-row-main appearance-nav__label">
-            {{ row.label }}
+            <span class="appearance-nav__name">{{ row.label }}</span>
             <span v-if="row.pinned" class="tag tag-neutral">{{ t('appearance.pinned') }}</span>
           </span>
           <span class="list-row-trail appearance-nav__actions">
@@ -225,6 +225,14 @@ function restore() {
   display: inline-flex;
   align-items: center;
   gap: var(--anth-space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.appearance-nav__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   COMPACT_WINDOW_MS,
+  HISTORY_WINDOW_ROWS,
   STRUCTURED_ACTIONS,
   lastStructuredTurnFromRows,
   routeCoachTurn
@@ -83,4 +84,11 @@ test('a turn counts as completed only through the replies before the next user r
     { id: 'a2', role: 'assistant', status: 'completed', content: 'answers u2 only' }
   ]
   assert.equal(lastStructuredTurnFromRows(failedThenNext).completed, false, 'a later user turn\'s answer is not this turn\'s')
+})
+
+test('a structured turn trimmed out of the history window is not eligible', () => {
+  const structured = { id: 'u0', role: 'user', createdAt: '2026-12-10T09:00:00Z', structuredPayload: { action: 'hint' } }
+  const filler = (count) => Array.from({ length: count }, (_, i) => ({ id: `f${i}`, role: i % 2 ? 'assistant' : 'user', status: 'completed', createdAt: '2026-12-10T09:30:00Z', structuredPayload: { action: 'chat' } }))
+  assert.ok(lastStructuredTurnFromRows([structured, ...filler(HISTORY_WINDOW_ROWS - 1)]), 'oldest row still inside the window')
+  assert.equal(lastStructuredTurnFromRows([structured, ...filler(HISTORY_WINDOW_ROWS)]), null, 'one row further and it is gone')
 })

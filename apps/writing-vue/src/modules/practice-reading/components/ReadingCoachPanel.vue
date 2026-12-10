@@ -279,7 +279,7 @@
       <div v-if="showJump" class="reading-coach-panel__jump" data-reading-coach-jump>
         <button class="reading-coach-chip" type="button" @click="scrollToLatest">↓ 查看最新</button>
       </div>
-      <div id="reading-coach-actions" class="reading-coach-panel__actions" data-reading-coach-actions>
+      <div v-if="coachQuickActions.length" id="reading-coach-actions" class="reading-coach-panel__actions" data-reading-coach-actions>
         <button
           v-for="action in coachQuickActions"
           :key="action.id"
