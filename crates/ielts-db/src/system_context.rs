@@ -270,6 +270,14 @@ fn remember(seen: &mut HashSet<String>, kept: &[ProfileStatement]) {
 
 /// Active, unexpired reading memories. `explicit` selects
 /// the learner-stated ones (preferences) or the learned ones.
+pub(crate) fn companion_global_memories(conn: &Connection) -> DbResult<Vec<ProfileStatement>> {
+    let now = Utc::now();
+    let mut memories = memory_rows(conn, "local", "global", true, now)?;
+    memories.extend(memory_rows(conn, "local", "global", false, now)?);
+    memories.truncate(24);
+    Ok(memories)
+}
+
 fn memory_rows(conn: &Connection, user_id: &str, scope: &str, explicit: bool, now: DateTime<Utc>) -> DbResult<Vec<ProfileStatement>> {
     let now = now.to_rfc3339();
     let mut query = conn.prepare(

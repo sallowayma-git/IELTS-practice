@@ -1,7 +1,8 @@
 use super::{
-    append_coach_message_in_transaction, ensure_coach_thread, message_from_row,
-    AppendCoachMessageCommand, CoachMessage, EnsureCoachThreadCommand,
+    append_coach_message_in_transaction, ensure_coach_thread, get_thread, message_from_row,
+    record_coach_message_event, AppendCoachMessageCommand, CoachMessage, EnsureCoachThreadCommand,
 };
+use crate::recall::{RecallQuery, RANK, SNIPPET};
 use crate::{
     safety::with_delete_gate,
     settings::{get_setting, upsert_setting},
@@ -9,7 +10,7 @@ use crate::{
 };
 use ielts_domain::{Activity, ErrorEnvelope};
 use regex::Regex;
-use rusqlite::{params, Connection, Row};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::LazyLock;
@@ -53,13 +54,6 @@ pub struct ThreadSummary {
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     source: Option<ThreadSource>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ThreadSettings {
-    title: Option<String>,
-    pinned: bool,
 }
 
 #[derive(Serialize)]
@@ -133,7 +127,7 @@ pub struct SendResult {
     pub assistant_message: ConversationMessage,
 }
 
-fn plain_text(raw: &str) -> String {
+pub(crate) fn plain_text(raw: &str) -> String {
     static LINKS: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"!?\[([^\]\n]*)\]\([^\)\n]*\)").unwrap());
     LINKS
@@ -168,24 +162,18 @@ fn attempt_reference(id: String, label: String, activity: Activity, asset_id: St
 }
 
 const SUMMARY_SQL: &str = "
-    SELECT t.id, t.kind, t.created_at, t.updated_at, meta.value_json,
-        (SELECT COUNT(*) FROM coach_messages m WHERE m.thread_id=t.id AND m.role IN ('user','assistant')),
-        (SELECT content FROM coach_messages m WHERE m.thread_id=t.id AND m.role IN ('user','assistant')
+    SELECT t.id, t.kind, t.created_at, COALESCE(t.last_message_at,t.created_at), t.pinned,
+        (SELECT COUNT(*) FROM coach_messages m WHERE m.thread_id=t.id AND m.role IN ('user','assistant') AND m.status!='streaming'),
+        (SELECT content FROM coach_messages m WHERE m.thread_id=t.id AND m.role IN ('user','assistant') AND m.status!='streaming'
          AND length(trim(content))>0 ORDER BY sequence DESC LIMIT 1),
-        (SELECT content FROM coach_messages m WHERE m.thread_id=t.id AND m.role='user'
-         ORDER BY sequence LIMIT 1),
+        t.title,
         a.id, COALESCE(a.asset_id, t.asset_id), COALESCE(a.activity,p.activity),
         COALESCE(a.title_snapshot,p.title)
     FROM coach_threads t
-    LEFT JOIN settings meta ON meta.namespace='companion' AND meta.key='thread:' || t.id
     LEFT JOIN attempts a ON a.id=t.attempt_id
     LEFT JOIN practice_assets p ON p.id=COALESCE(a.asset_id,t.asset_id)";
 
 fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ThreadSummary> {
-    let settings = row
-        .get::<_, Option<String>>(4)?
-        .and_then(|raw| serde_json::from_str::<ThreadSettings>(&raw).ok())
-        .unwrap_or_default();
     let is_companion = row.get::<_, String>(1)? == "companion";
     let activity = row
         .get::<_, Option<String>>(10)?
@@ -207,14 +195,10 @@ fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ThreadSummary> {
             reference,
         }
     });
-    let first_question = plain_text(&row.get::<_, Option<String>>(7)?.unwrap_or_default());
-    let title = settings.title.unwrap_or_else(|| {
-        if first_question.is_empty() {
-            practice_title.unwrap_or_else(|| "新对话".into())
-        } else {
-            clip(&first_question, 32)
-        }
-    });
+    let title = row
+        .get::<_, Option<String>>(7)?
+        .or(practice_title)
+        .unwrap_or_else(|| "新对话".into());
     Ok(ThreadSummary {
         id: row.get(0)?,
         title,
@@ -223,7 +207,7 @@ fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ThreadSummary> {
         } else {
             "practice"
         },
-        pinned: settings.pinned,
+        pinned: row.get(4)?,
         preview: clip(
             &plain_text(&row.get::<_, Option<String>>(6)?.unwrap_or_default()),
             120,
@@ -244,30 +228,6 @@ pub fn thread_summary(conn: &Connection, id: &str) -> DbResult<ThreadSummary> {
     )?)
 }
 
-fn find_snippet(
-    conn: &Connection,
-    thread: &ThreadSummary,
-    query: &str,
-) -> DbResult<Option<String>> {
-    if thread.title.to_lowercase().contains(query) {
-        return Ok(Some(clip(&plain_text(&thread.title), 120)));
-    }
-    let mut stmt = conn.prepare(
-        "SELECT content FROM coach_messages WHERE thread_id=?1 AND role IN ('user','assistant')
-         ORDER BY sequence DESC",
-    )?;
-    let rows = stmt.query_map([&thread.id], |row| row.get::<_, String>(0))?;
-    for row in rows {
-        let text = plain_text(&row?);
-        let lower = text.to_lowercase();
-        if let Some(index) = lower.find(query) {
-            let start = lower[..index].chars().count().saturating_sub(32);
-            return Ok(Some(text.chars().skip(start).take(120).collect()));
-        }
-    }
-    Ok(None)
-}
-
 fn sort_key(thread: &ThreadSummary) -> (bool, &str, &str) {
     (thread.pinned, &thread.last_message_at, &thread.id)
 }
@@ -278,38 +238,24 @@ pub fn list_threads(conn: &Connection, request: ThreadQuery) -> DbResult<ThreadP
         .map(|raw| serde_json::from_str::<(bool, String, String)>(&raw))
         .transpose()
         .map_err(|_| DbError::Validation("无效的会话分页游标".into()))?;
-    let query = request.query.unwrap_or_default().trim().to_lowercase();
+    let filter = request.filter.as_deref().unwrap_or("all");
     let limit = request.limit.unwrap_or(40).clamp(1, 100);
-    let mut stmt = conn.prepare(&format!(
-        "{SUMMARY_SQL}
-         WHERE (t.kind='companion' OR EXISTS(SELECT 1 FROM coach_messages m WHERE m.thread_id=t.id AND m.role IN ('user','assistant')))
-            AND (?1='all' OR (?1='companion' AND t.kind='companion') OR (?1='practice' AND t.kind!='companion'))
-         ORDER BY COALESCE(json_extract(meta.value_json,'$.pinned'),0) DESC, t.updated_at DESC, t.id DESC"
-    ))?;
-    let rows = stmt.query_map(
-        [request.filter.as_deref().unwrap_or("all")],
-        summary_from_row,
-    )?;
-    let mut items = Vec::new();
-    for row in rows {
-        let mut thread = row?;
-        if cursor
-            .as_ref()
-            .is_some_and(|(pin, date, id)| sort_key(&thread) >= (*pin, date.as_str(), id.as_str()))
-        {
-            continue;
+    let (pin, date, id) = cursor.map_or((None, String::new(), String::new()), |(pin, date, id)| {
+        (Some(pin), date, id)
+    });
+    let query = RecallQuery::parse(request.query.as_deref().unwrap_or(""));
+    let mut items = match query {
+        Some(query) => search_threads(conn, &query, filter, pin, &date, &id, limit + 1)?,
+        None => {
+            let mut stmt = conn.prepare(&format!(
+                "{SUMMARY_SQL} {PAGE_WHERE}
+                ORDER BY t.pinned DESC,t.last_message_at DESC,t.id DESC LIMIT ?5"
+            ))?;
+            let rows =
+                stmt.query_map(params![filter, pin, date, id, limit + 1], summary_from_row)?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
         }
-        if !query.is_empty() {
-            thread.match_snippet = find_snippet(conn, &thread, &query)?;
-            if thread.match_snippet.is_none() {
-                continue;
-            }
-        }
-        items.push(thread);
-        if items.len() > limit {
-            break;
-        }
-    }
+    };
     let next_cursor = if items.len() > limit {
         items.pop();
         items
@@ -321,8 +267,54 @@ pub fn list_threads(conn: &Connection, request: ThreadQuery) -> DbResult<ThreadP
     Ok(ThreadPage { items, next_cursor })
 }
 
-fn thread_setting_key(thread_id: &str) -> String {
-    format!("thread:{thread_id}")
+const PAGE_WHERE: &str = "WHERE t.last_message_at IS NOT NULL
+    AND (?1='all' OR (?1='companion' AND t.kind='companion') OR (?1='practice' AND t.kind!='companion'))
+    AND (?2 IS NULL OR (t.pinned,t.last_message_at,t.id)<(?2,?3,?4))";
+
+fn search_threads(
+    conn: &Connection,
+    query: &RecallQuery,
+    filter: &str,
+    pin: Option<bool>,
+    date: &str,
+    id: &str,
+    limit: usize,
+) -> DbResult<Vec<ThreadSummary>> {
+    let matches = query.matches_sql();
+    // Parameter names keep recall matching and the cursor independent.
+    let page = PAGE_WHERE
+        .replace("?1", "?5")
+        .replace("?2", "?6")
+        .replace("?3", "?7")
+        .replace("?4", "?8");
+    let (columns, from) = SUMMARY_SQL.split_once("FROM coach_threads").unwrap();
+    let mut statement = conn.prepare(&format!(
+        "WITH hits AS MATERIALIZED ({matches}),
+         ranked AS (SELECT COALESCE(thread_id,ref_id) AS tid,{SNIPPET} AS excerpt,
+            row_number() OVER (PARTITION BY COALESCE(thread_id,ref_id) ORDER BY {RANK},occurred_at DESC,ref_id DESC) AS choice
+            FROM hits)
+         {columns}, ranked.excerpt FROM coach_threads{from}
+         JOIN ranked ON ranked.tid=t.id AND ranked.choice=1
+         {page} ORDER BY t.pinned DESC,t.last_message_at DESC,t.id DESC LIMIT ?9"))?;
+    let rows = statement.query_map(
+        params![
+            query.phrase,
+            query.short_terms,
+            "[\"thread\",\"message\"]",
+            query.first,
+            filter,
+            pin,
+            date,
+            id,
+            limit
+        ],
+        |row| {
+            let mut thread = summary_from_row(row)?;
+            thread.match_snippet = Some(plain_text(&row.get::<_, String>(12)?));
+            Ok(thread)
+        },
+    )?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn update_thread(
@@ -331,20 +323,19 @@ pub fn update_thread(
     title: Option<String>,
     pinned: Option<bool>,
 ) -> DbResult<ThreadSummary> {
-    let tx = conn.unchecked_transaction()?;
-    let current = thread_summary(&tx, id)?;
-    let title = title.unwrap_or(current.title).trim().to_owned();
-    if title.is_empty() || title.chars().count() > 80 {
+    let title = title.map(|title| title.trim().to_owned());
+    if title
+        .as_ref()
+        .is_some_and(|title| title.is_empty() || title.chars().count() > 80)
+    {
         return Err(DbError::Validation("标题须为 1–80 个字符".into()));
     }
-    upsert_setting(
-        &tx,
-        NAMESPACE,
-        &thread_setting_key(id),
-        &json!({
-            "title": title,
-            "pinned": pinned.unwrap_or(current.pinned),
-        }),
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE coach_threads SET title=COALESCE(?2,title),
+        title_source=CASE WHEN ?2 IS NULL THEN title_source ELSE 'user' END,
+        pinned=COALESCE(?3,pinned) WHERE id=?1",
+        params![id, title, pinned],
     )?;
     let result = thread_summary(&tx, id)?;
     tx.commit()?;
@@ -352,16 +343,9 @@ pub fn update_thread(
 }
 
 pub fn delete_thread(conn: &Connection, id: &str) -> DbResult<bool> {
-    let tx = conn.unchecked_transaction()?;
-    let deleted = with_delete_gate(&tx, || {
-        Ok(tx.execute("DELETE FROM coach_threads WHERE id=?1", [id])? > 0)
-    })?;
-    tx.execute(
-        "DELETE FROM settings WHERE namespace=?1 AND key=?2",
-        params![NAMESPACE, thread_setting_key(id)],
-    )?;
-    tx.commit()?;
-    Ok(deleted)
+    with_delete_gate(conn, || {
+        Ok(conn.execute("DELETE FROM coach_threads WHERE id=?1", [id])? > 0)
+    })
 }
 
 pub fn name(conn: &Connection) -> DbResult<String> {
@@ -372,7 +356,7 @@ pub fn name(conn: &Connection) -> DbResult<String> {
 
 pub fn set_name(conn: &Connection, name: &str) -> DbResult<()> {
     let name = name.trim();
-    if name.is_empty() || name.chars().count() > 16 {
+    if name.is_empty() || name.chars().count() > 16 || name.contains(['\r', '\n']) {
         return Err(DbError::Validation("教练名称须为 1–16 个字符".into()));
     }
     upsert_setting(conn, NAMESPACE, "name", &json!(name))?;
@@ -432,7 +416,7 @@ pub fn get_detail(
                 (SELECT f.feedback_kind FROM coach_feedback f WHERE f.coach_message_id=m.id AND f.user_id='local'
                  AND f.feedback_kind IN ('thumbs_up','thumbs_down')
                  ORDER BY f.created_at, f.id LIMIT 1)
-         FROM coach_messages m WHERE m.thread_id=?1 AND m.sequence < ?2 AND m.role IN ('user','assistant')
+         FROM coach_messages m WHERE m.thread_id=?1 AND m.sequence < ?2 AND m.role IN ('user','assistant') AND m.status!='streaming'
          ORDER BY m.sequence DESC LIMIT ?3",
     )?;
     let rows = stmt.query_map(
@@ -453,7 +437,9 @@ pub fn get_detail(
 pub struct Turn {
     pub thread: ThreadSummary,
     pub user: CoachMessage,
-    replaced_answer: Option<String>,
+    pub assistant_id: String,
+    pub is_new: bool,
+    request_ids: Vec<String>,
 }
 
 pub fn start_turn(
@@ -462,11 +448,22 @@ pub fn start_turn(
     content: &str,
     retry_user: Option<&str>,
 ) -> DbResult<Turn> {
+    start_request(conn, id, content, retry_user, None)
+}
+
+pub fn start_request(
+    conn: &Connection,
+    id: Option<&str>,
+    content: &str,
+    retry_user: Option<&str>,
+    request_id: Option<&str>,
+) -> DbResult<Turn> {
     let tx = conn.unchecked_transaction()?;
+    let is_new = id.is_none();
     let id = match id {
         Some(id) => id.to_owned(),
         None if retry_user.is_none() => {
-            ensure_coach_thread(
+            let id = ensure_coach_thread(
                 &tx,
                 &EnsureCoachThreadCommand {
                     thread_id: None,
@@ -475,63 +472,141 @@ pub fn start_turn(
                     kind: "companion".into(),
                 },
             )?
-            .id
+            .id;
+            let title: String = content
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .filter(|ch| ch.is_alphanumeric())
+                .take(24)
+                .collect();
+            let title = if title.is_empty() {
+                "新对话"
+            } else {
+                &title
+            };
+            let profile = frozen_profile(&tx)?;
+            tx.execute("UPDATE coach_threads SET title=?2,title_source='auto',learner_profile_json=?3 WHERE id=?1",
+                params![id,title,profile.to_string()])?;
+            id
         }
         None => return Err(DbError::Validation("重试须指定原会话".into())),
     };
-    if thread_summary(&tx, &id)?.kind != "companion" {
-        return Err(DbError::Validation("练习对话只读".into()));
+    if get_thread(&tx, &id)?.kind != "companion" {
+        return Err(DbError::Validation("companion.read_only_thread".into()));
     }
-    let (user, replaced_answer) = match retry_user {
+    let (user, assistant, mut request_ids) = match retry_user {
         Some(retry_id) => retry_turn(&tx, &id, retry_id)?,
-        None => (
-            append_coach_message_in_transaction(
-                &tx,
-                &AppendCoachMessageCommand {
-                    thread_id: id.clone(),
-                    role: "user".into(),
-                    content: content.into(),
-                    structured_payload: Some(json!({ "promptKind": "freeform" })),
-                    status: "completed".into(),
-                },
-            )?,
-            None,
-        ),
+        None => new_turn(&tx, &id, content)?,
     };
+    request_ids.extend(request_id.map(str::to_owned));
+    let metadata = json!({"userMessageId":user.id, "clientRequestIds":request_ids});
+    tx.execute(
+        "UPDATE coach_messages SET status='streaming',content='',structured_payload=?2 WHERE id=?1",
+        params![assistant.id, metadata.to_string()],
+    )?;
     let thread = thread_summary(&tx, &id)?;
     tx.commit()?;
     Ok(Turn {
         thread,
         user,
-        replaced_answer,
+        assistant_id: assistant.id,
+        is_new,
+        request_ids,
     })
 }
+
+fn frozen_profile(conn: &Connection) -> DbResult<Value> {
+    Ok(json!({
+        "soul_snapshot": crate::soul::soul_snapshot(conn, "local")?,
+        "global_memories": crate::system_context::companion_global_memories(conn)?,
+    }))
+}
+
+pub fn load_frozen_profile(conn: &Connection, id: &str) -> DbResult<Value> {
+    let raw: String = conn.query_row(
+        "SELECT learner_profile_json FROM coach_threads WHERE id=?1",
+        [id],
+        |row| row.get(0),
+    )?;
+    serde_json::from_str(&raw).map_err(|error| DbError::Message(error.to_string()))
+}
+
+fn new_turn(
+    conn: &rusqlite::Transaction<'_>,
+    id: &str,
+    content: &str,
+) -> DbResult<(CoachMessage, CoachMessage, Vec<String>)> {
+    let user = append_coach_message_in_transaction(
+        conn,
+        &AppendCoachMessageCommand {
+            thread_id: id.into(),
+            role: "user".into(),
+            content: content.into(),
+            structured_payload: Some(json!({"promptKind":"freeform"})),
+            status: "completed".into(),
+        },
+    )?;
+    let assistant = append_coach_message_in_transaction(
+        conn,
+        &AppendCoachMessageCommand {
+            thread_id: id.into(),
+            role: "assistant".into(),
+            content: String::new(),
+            structured_payload: None,
+            status: "streaming".into(),
+        },
+    )?;
+    Ok((user, assistant, Vec::new()))
+}
+
+const MESSAGE_COLUMNS: &str =
+    "id,thread_id,role,content,structured_payload,status,created_at,sequence";
 
 fn retry_turn(
     conn: &Connection,
     id: &str,
     retry_id: &str,
-) -> DbResult<(CoachMessage, Option<String>)> {
+) -> DbResult<(CoachMessage, CoachMessage, Vec<String>)> {
     let user = conn.query_row(
-        "SELECT id, thread_id, role, content, structured_payload, status, created_at, sequence
-         FROM coach_messages WHERE id=?1 AND thread_id=?2 AND role='user'",
-        params![retry_id, id],
-        |row| message_from_row(row, 0),
+        &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE id=?1 AND thread_id=?2 AND role='user'"),
+        params![retry_id, id], |row| message_from_row(row, 0),
     )?;
     let last = conn.query_row(
-        "SELECT id, role, status, sequence FROM coach_messages WHERE thread_id=?1 ORDER BY sequence DESC LIMIT 1",
-        [id], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, u32>(3)?)),
+        &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE thread_id=?1 ORDER BY sequence DESC LIMIT 1"),
+        [id], |row| message_from_row(row, 0),
     )?;
-    if last.0 == user.id {
-        return Ok((user, None));
-    }
-    if last.1 == "assistant"
-        && matches!(last.2.as_str(), "failed" | "cancelled")
-        && last.3 == user.sequence + 1
+    if last.role != "assistant"
+        || !matches!(last.status.as_str(), "failed" | "cancelled")
+        || last.sequence != user.sequence + 1
     {
-        return Ok((user, Some(last.0)));
+        return Err(DbError::Validation("只能重试会话最后一轮".into()));
     }
-    Err(DbError::Validation("只能重试会话最后一轮".into()))
+    let ids = last
+        .structured_payload
+        .as_ref()
+        .and_then(|payload| payload.get("clientRequestIds"))
+        .and_then(|ids| serde_json::from_value::<Vec<String>>(ids.clone()).ok())
+        .unwrap_or_default();
+    Ok((user, last, ids))
+}
+
+pub fn replay_request(conn: &Connection, request_id: &str) -> DbResult<Option<SendResult>> {
+    let assistant = conn.query_row(
+        &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages
+          WHERE role='assistant' AND status!='streaming'
+            AND EXISTS(SELECT 1 FROM json_each(structured_payload,'$.clientRequestIds') WHERE value=?1)"),
+        [request_id], |row| message_from_row(row, 0),
+    ).optional()?;
+    let Some(assistant) = assistant else {
+        return Ok(None);
+    };
+    let user = conn.query_row(
+        &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE thread_id=?1 AND sequence=?2 AND role='user'"),
+        params![assistant.thread_id, assistant.sequence - 1], |row| message_from_row(row, 0),
+    )?;
+    Ok(Some(send_result(conn, user, assistant)?))
 }
 
 pub fn finish_turn(
@@ -542,30 +617,50 @@ pub fn finish_turn(
     mut payload: Value,
 ) -> DbResult<SendResult> {
     let tx = conn.unchecked_transaction()?;
-    if let Some(id) = turn.replaced_answer {
-        with_delete_gate(&tx, || {
-            tx.execute("DELETE FROM coach_messages WHERE id=?1", [id])?;
-            Ok(())
-        })?;
-    }
     payload["userMessageId"] = json!(turn.user.id);
-    let assistant = append_coach_message_in_transaction(
-        &tx,
-        &AppendCoachMessageCommand {
-            thread_id: turn.thread.id.clone(),
-            role: "assistant".into(),
-            content: content.into(),
-            status: status.into(),
-            structured_payload: Some(payload),
-        },
+    payload["clientRequestIds"] = json!(turn.request_ids);
+    let assistant = tx.query_row(
+        &format!(
+            "UPDATE coach_messages SET content=?2,status=?3,structured_payload=?4
+         WHERE id=?1 AND status='streaming' RETURNING {MESSAGE_COLUMNS}"
+        ),
+        params![
+            turn.assistant_id,
+            content.trim(),
+            status,
+            payload.to_string()
+        ],
+        |row| message_from_row(row, 0),
     )?;
-    let result = SendResult {
-        thread: thread_summary(&tx, &turn.thread.id)?,
-        user_message: message_view(turn.user, None),
-        assistant_message: message_view(assistant, None),
-    };
+    if status == "completed" {
+        record_coach_message_event(&tx, &get_thread(&tx, &assistant.thread_id)?, &assistant)?;
+    }
+    let result = send_result(&tx, turn.user, assistant)?;
     tx.commit()?;
     Ok(result)
+}
+
+fn send_result(
+    conn: &Connection,
+    user: CoachMessage,
+    assistant: CoachMessage,
+) -> DbResult<SendResult> {
+    Ok(SendResult {
+        thread: thread_summary(conn, &user.thread_id)?,
+        user_message: message_view(user, None),
+        assistant_message: message_view(assistant, None),
+    })
+}
+
+pub fn recover_interrupted(conn: &Connection) -> DbResult<usize> {
+    let error = ErrorEnvelope::new("companion.interrupted", "上次回复中断，可以重试。", true);
+    Ok(conn.execute(
+        "UPDATE coach_messages SET status='failed',
+        structured_payload=json_set(coalesce(structured_payload,'{}'),'$.error',json(?1))
+        WHERE role='assistant' AND status='streaming'
+          AND thread_id IN (SELECT id FROM coach_threads WHERE kind='companion')",
+        [json!(error).to_string()],
+    )?)
 }
 
 pub fn card_payload(text: &str) -> Value {

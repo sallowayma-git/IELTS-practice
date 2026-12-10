@@ -123,7 +123,7 @@ pub(crate) fn record_coach_feedback_in_transaction(
         if command.feedback_kind != CoachFeedbackKind::ThumbsUp {
             conn.execute(
                 "UPDATE coach_threads SET learner_profile_json=NULL
-                 WHERE id=(SELECT thread_id FROM coach_messages WHERE id=?1)",
+                 WHERE kind!='companion' AND id=(SELECT thread_id FROM coach_messages WHERE id=?1)",
                 params![command.coach_message_id],
             )?;
         }

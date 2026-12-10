@@ -43,6 +43,12 @@ const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("learner_skill_observations", "class C, learner_model_rebuild"),
     ("learner_skill_state", "class C, learner_model_rebuild"),
     ("llm_invocations", "class D operational log, pruned by age"),
+    ("recall_fts", "class C search projection rebuilt by source-table triggers"),
+    ("recall_fts_data", "SQLite shadow table owned by recall_fts"),
+    ("recall_fts_idx", "SQLite shadow table owned by recall_fts"),
+    ("recall_fts_content", "SQLite shadow table owned by recall_fts"),
+    ("recall_fts_docsize", "SQLite shadow table owned by recall_fts"),
+    ("recall_fts_config", "SQLite shadow table owned by recall_fts"),
 ];
 
 // Parent tables precede their children, as a convention. Restore inserts in this

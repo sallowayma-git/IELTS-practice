@@ -235,7 +235,7 @@ fn append_coach_message_in_transaction(
     if cmd.content.trim().is_empty()
         && !(thread.kind == "companion"
             && cmd.role == "assistant"
-            && matches!(cmd.status.as_str(), "failed" | "cancelled"))
+            && matches!(cmd.status.as_str(), "streaming" | "failed" | "cancelled"))
     {
         return Err(DbError::Validation("content required".into()));
     }
@@ -279,6 +279,13 @@ fn append_coach_message_in_transaction(
         sequence: next as u32,
         created_at: now,
     };
+    record_coach_message_event(conn, &thread, &message)?;
+    Ok(message)
+}
+
+fn record_coach_message_event(
+    conn: &Connection, thread: &CoachThread, message: &CoachMessage,
+) -> DbResult<()> {
     let event_type = match message.role.as_str() {
         "user" => Some(LearningEventType::CoachQuestionAsked),
         "assistant" if thread.kind != "companion" || message.status == "completed" => {
@@ -294,8 +301,8 @@ fn append_coach_message_in_transaction(
                 source_kind: "coach_message".into(),
                 source_id: Some(message.id.clone()),
                 activity: Some(coach_thread_activity(conn, &thread.id)?),
-                asset_id: thread.asset_id,
-                attempt_id: thread.attempt_id,
+                asset_id: thread.asset_id.clone(),
+                attempt_id: thread.attempt_id.clone(),
                 question_id: None,
                 skill_key: None,
                 occurred_at: message.created_at.clone(),
@@ -311,7 +318,7 @@ fn append_coach_message_in_transaction(
             },
         )?;
     }
-    Ok(message)
+    Ok(())
 }
 
 pub fn coach_thread_activity(conn: &Connection, thread_id: &str) -> DbResult<String> {

@@ -115,6 +115,7 @@ impl AppDb {
         let (mut conn, integrity) = open_checked(&path, allow_create)?;
         if integrity == IntegrityStatus::Ok {
             initialize_schema(&mut conn)?;
+            ielts_db::coach::companion::recover_interrupted(&conn)?;
         }
         let mut db = Self::with_connection(conn, path);
         db.integrity = integrity;
