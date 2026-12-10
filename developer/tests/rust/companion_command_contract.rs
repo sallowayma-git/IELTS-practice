@@ -27,7 +27,12 @@ mod tests {
         .await;
         let result = result.unwrap_or_else(|error| panic!("{}", error.message));
         assert_eq!(result.assistant_message.status, "cancelled");
-        assert_eq!(events.lock().unwrap()[0]["event"], "thread");
+        let events = events.into_inner().unwrap();
+        assert_eq!(events[0]["event"], "thread");
+        assert_eq!(
+            events[1],
+            json!({"event":"title","data":{"threadId":result.thread.id,"title":"你好"}})
+        );
         assert!(
             tokio::time::timeout(Duration::from_millis(5), unrelated.token().cancelled())
                 .await
@@ -36,6 +41,8 @@ mod tests {
         let saved = db
             .with_conn(|conn| store::get_detail(conn, &result.thread.id, None, None))
             .unwrap();
+        assert_eq!(saved.messages.len(), 2);
+        assert_eq!(saved.messages[0].role, "user");
         assert_eq!(saved.messages[1].status, "cancelled");
     }
 
@@ -104,6 +111,29 @@ mod tests {
             profile.greeting("新名字", time),
             profile.greeting("新名字", time)
         );
+    }
+
+    #[test]
+    fn setting_name_updates_profile_and_soul_prompt() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(dir.path());
+        let vault =
+            AppVault::open(&crate::app::state::test_support::test_paths(dir.path())).unwrap();
+        assert!(profile(&db, &vault, Some("名字\n换行")).is_err());
+        let renamed = profile(&db, &vault, Some(" 小林 "))
+            .unwrap_or_else(|error| panic!("{}", error.message));
+        assert_eq!(renamed.name, "小林");
+        let saved = profile(&db, &vault, None).unwrap_or_else(|error| panic!("{}", error.message));
+        assert_eq!(saved.name, renamed.name);
+        assert!(saved.greeting.contains("小林"));
+        let prompt = db
+            .with_conn(|conn| {
+                let name = store::name(conn)?;
+                Ok(context(&name, None, &json!({}), &json!([]), vec![], 0, "你好").system)
+            })
+            .unwrap();
+        assert_eq!(prompt.lines().next(), Some("# 小林"));
+        assert!(prompt.contains("你是 小林，IELTS Atlas"));
     }
 }
 mod model_tests {
