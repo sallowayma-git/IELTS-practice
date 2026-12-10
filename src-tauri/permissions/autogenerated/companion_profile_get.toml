@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companion-profile-get"
+description = "Enables the companion_profile_get command without any pre-configured scope."
+commands.allow = ["companion_profile_get"]
+
+[[permission]]
+identifier = "deny-companion-profile-get"
+description = "Denies the companion_profile_get command without any pre-configured scope."
+commands.deny = ["companion_profile_get"]

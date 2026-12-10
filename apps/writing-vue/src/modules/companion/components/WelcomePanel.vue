@@ -1,0 +1,36 @@
+<template>
+  <section class="co-welcome">
+    <div class="co-welcome__badge">
+      <NinaSeal :name="name" :size="64" />
+      <span class="co-welcome__mascot" aria-hidden="true" inert><MoodMascot mood="joyful" :size="44" /></span>
+    </div>
+    <h2 class="co-welcome__title">{{ t('companion.welcome-title', { name }) }}</h2>
+    <p class="co-welcome__greeting">{{ profile?.greeting || t('companion.default-greeting', { name }) }}</p>
+    <p v-if="loadError" class="co-error" role="alert">
+      {{ loadError }}
+      <button class="btn btn-link btn-sm" type="button" @click="$emit('reload')">{{ t('companion.retry') }}</button>
+    </p>
+    <ul v-if="suggestions.length" class="co-suggest" :aria-label="t('companion.suggestions')">
+      <li v-for="text in suggestions" :key="text">
+        <button class="co-chip co-chip--suggest" type="button" :disabled="disabled" @click="$emit('pick', text)">{{ text }}</button>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { t } from '@/i18n/index.js'
+import MoodMascot from '@/components/mascot/MoodMascot.vue'
+import NinaSeal from './NinaSeal.vue'
+
+const props = defineProps({
+  profile: { type: Object, default: null },
+  name: { type: String, default: '' },
+  loadError: { type: String, default: '' },
+  disabled: { type: Boolean, default: false }
+})
+defineEmits(['pick', 'reload'])
+
+const suggestions = computed(() => props.profile?.suggestions ?? [])
+</script>

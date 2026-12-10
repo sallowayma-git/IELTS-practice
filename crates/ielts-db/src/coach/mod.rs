@@ -12,6 +12,7 @@ use crate::learning_events::{append_learning_event, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 
 mod cards;
+pub mod companion;
 mod context;
 mod profile;
 mod trace;
@@ -229,11 +230,15 @@ fn append_coach_message_in_transaction(
     conn: &Transaction<'_>,
     cmd: &AppendCoachMessageCommand,
 ) -> DbResult<CoachMessage> {
-    if cmd.content.trim().is_empty() {
-        return Err(DbError::Validation("content required".into()));
-    }
     // ensure thread exists
     let thread = get_thread(conn, &cmd.thread_id)?;
+    if cmd.content.trim().is_empty()
+        && !(thread.kind == "companion"
+            && cmd.role == "assistant"
+            && matches!(cmd.status.as_str(), "failed" | "cancelled"))
+    {
+        return Err(DbError::Validation("content required".into()));
+    }
     let next: i64 = conn.query_row(
         "SELECT COALESCE(MAX(sequence), 0) + 1 FROM coach_messages WHERE thread_id = ?1",
         params![cmd.thread_id],
@@ -276,7 +281,9 @@ fn append_coach_message_in_transaction(
     };
     let event_type = match message.role.as_str() {
         "user" => Some(LearningEventType::CoachQuestionAsked),
-        "assistant" => Some(LearningEventType::CoachResponseGenerated),
+        "assistant" if thread.kind != "companion" || message.status == "completed" => {
+            Some(LearningEventType::CoachResponseGenerated)
+        }
         _ => None,
     };
     if let Some(event_type) = event_type {

@@ -849,6 +849,60 @@
           "markdownDescription": "Enables the cognitive_runtime_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the companion_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-cancel",
+          "markdownDescription": "Enables the companion_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_profile_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-profile-get",
+          "markdownDescription": "Enables the companion_profile_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_profile_set_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-profile-set-name",
+          "markdownDescription": "Enables the companion_profile_set_name command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-send",
+          "markdownDescription": "Enables the companion_send command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-delete",
+          "markdownDescription": "Enables the companion_thread_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-get",
+          "markdownDescription": "Enables the companion_thread_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_pin command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-pin",
+          "markdownDescription": "Enables the companion_thread_pin command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-rename",
+          "markdownDescription": "Enables the companion_thread_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_threads_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-threads-list",
+          "markdownDescription": "Enables the companion_threads_list command without any pre-configured scope."
+        },
+        {
           "description": "Enables the create_backup command without any pre-configured scope.",
           "type": "string",
           "const": "allow-create-backup",
@@ -2497,6 +2551,60 @@
           "type": "string",
           "const": "deny-cognitive-runtime-status",
           "markdownDescription": "Denies the cognitive_runtime_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-cancel",
+          "markdownDescription": "Denies the companion_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_profile_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-profile-get",
+          "markdownDescription": "Denies the companion_profile_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_profile_set_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-profile-set-name",
+          "markdownDescription": "Denies the companion_profile_set_name command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-send",
+          "markdownDescription": "Denies the companion_send command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-delete",
+          "markdownDescription": "Denies the companion_thread_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-get",
+          "markdownDescription": "Denies the companion_thread_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_pin command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-pin",
+          "markdownDescription": "Denies the companion_thread_pin command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-rename",
+          "markdownDescription": "Denies the companion_thread_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_threads_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-threads-list",
+          "markdownDescription": "Denies the companion_threads_list command without any pre-configured scope."
         },
         {
           "description": "Denies the create_backup command without any pre-configured scope.",

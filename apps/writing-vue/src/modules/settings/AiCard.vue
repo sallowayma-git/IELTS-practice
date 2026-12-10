@@ -41,6 +41,7 @@
           @click="saveCoachAutoSave()">{{ t('settings.try-again') }}</button>
       </div>
     </div>
+    <CoachNameRow />
     <div class="setting-row">
       <div class="setting-row__copy">
         <strong>{{ t('settings.custom-instructions') }}</strong>
@@ -91,6 +92,7 @@ import { useRoute, useRouter } from 'vue-router'
 import SubscriptionDialog from '@/components/SubscriptionDialog.vue'
 import { notebookPreferenceQueue } from '@/api/memory-repository.js'
 import AiConfigDialog from './AiConfigDialog.vue'
+import CoachNameRow from './CoachNameRow.vue'
 import PromptManagerDialog from './PromptManagerDialog.vue'
 import SettingSwitch from './SettingSwitch.vue'
 import { useAiConfigs } from './useAiConfigs.js'

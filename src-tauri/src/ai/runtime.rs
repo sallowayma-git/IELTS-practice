@@ -419,7 +419,7 @@ impl LanguageModel for AiRuntime {
         request: CompletionRequest,
         minimum: Duration,
     ) -> Result<CompletionResponse, ModelError> {
-        self.complete_ledgered(request, minimum, None).await
+        self.complete_ledgered(request, minimum, None, None).await
     }
 
     async fn complete_with_activity(
@@ -428,7 +428,7 @@ impl LanguageModel for AiRuntime {
         minimum: Duration,
         on_activity: &mut (dyn FnMut() + Send),
     ) -> Result<CompletionResponse, ModelError> {
-        self.complete_ledgered(request, minimum, Some(on_activity)).await
+        self.complete_ledgered(request, minimum, Some(on_activity), None).await
     }
 
     fn identity(&self) -> (&str, &str) { (self.config.protocol.as_str(), &self.config.model) }
@@ -610,11 +610,20 @@ fn is_truncated(finish_reason: Option<&str>) -> bool {
 }
 
 impl AiRuntime {
+    pub(crate) async fn complete_streaming(
+        &self,
+        request: CompletionRequest,
+        on_delta: &mut (dyn FnMut(&str) + Send),
+    ) -> Result<CompletionResponse, ModelError> {
+        self.complete_ledgered(request, self.config.timeout, None, Some(on_delta)).await
+    }
+
     async fn complete_ledgered(
         &self,
         mut request: CompletionRequest,
         minimum: Duration,
         on_activity: Option<&mut (dyn FnMut() + Send)>,
+        on_delta: Option<&mut (dyn FnMut(&str) + Send)>,
     ) -> Result<CompletionResponse, ModelError> {
         let timeout = self.config.timeout.max(minimum);
         let admission = self.admit_completion(&mut request);
@@ -622,11 +631,11 @@ impl AiRuntime {
         let (admission, reply) = match admission {
             Ok(admission) => {
                 let reply = self.send_ledgered(async {
-                    match on_activity {
-                        Some(on_activity) => self.send_completion_streaming(
-                            &body, timeout, &mut |_: &str| {}, Some(on_activity),
+                    match (on_activity, on_delta) {
+                        (None, None) => self.send_completion(&body, timeout).await,
+                        (activity, delta) => self.send_completion_streaming(
+                            &body, timeout, delta.unwrap_or(&mut |_: &str| {}), activity,
                         ).await,
-                        None => self.send_completion(&body, timeout).await,
                     }
                 }).await;
                 (admission, reply)

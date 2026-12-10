@@ -26,6 +26,7 @@ const paths = {
   close: 'm7 7 10 10M17 7 7 17',
   overview: 'M6 6h4v4H6zm8 0h4v4h-4zm-8 8h4v4H6zm8 0h4v4h-4z',
   browse: 'M5 7c3-1 5-1 7 1 2-2 4-2 7-1v10c-3-1-5-1-7 1-2-2-4-2-7-1Zm7 1v10',
+  coach: 'M5 6h14v9H11l-4 3v-3H5zm4 4h6',
   learner: 'M6 17v-4m6 4V9m6 8V6',
   notebook: 'M7 5h11v14H7zm-2 4h4m-4 6h4m3-6h3m-3 6h3',
   vocabulary: 'm5 17 5-10 5 10m-8-3h6m5-4v7',

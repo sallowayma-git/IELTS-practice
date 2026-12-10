@@ -95,6 +95,7 @@ fn run_with_database(
         .register_asynchronous_uri_scheme_protocol(app::audio_protocol::SCHEME, app::audio_protocol::handle)
         .manage(paths)
         .manage(db)
+        .manage(commands::companion::Requests::default())
         .manage(vault)
         .manage(jiufen::service::Account::default())
         .manage(commands::online_suite::OnlineSuiteWork::default())
@@ -390,6 +391,15 @@ fn run_with_database(
             commands::enrichment::coach_ensure_thread,
             commands::enrichment::coach_list_messages,
             commands::enrichment::coach_run,
+            commands::companion::companion_profile_get,
+            commands::companion::companion_profile_set_name,
+            commands::companion::companion_threads_list,
+            commands::companion::companion_thread_get,
+            commands::companion::companion_thread_rename,
+            commands::companion::companion_thread_pin,
+            commands::companion::companion_thread_delete,
+            commands::companion::companion_send,
+            commands::companion::companion_cancel,
             commands::enrichment::suite_run_ai_review,
             commands::enrichment::coach_forget_preference,
             commands::coach_feedback::coach_record_feedback,

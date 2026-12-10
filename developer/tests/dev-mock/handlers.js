@@ -7,6 +7,7 @@
  * Command names are the ones registered in src-tauri/src/lib.rs. Anything the
  * UI calls that is not in this table is reported as `[dev-mock] unhandled`.
  */
+import { createCompanionHandlers } from './companion-mock.js'
 import {
   APP_DATA_PATHS,
   APP_INFO,
@@ -1878,6 +1879,11 @@ export function createHandlers(state, host) {
       return true
     }
   }
+  Object.assign(handlers, createCompanionHandlers(host, {
+    feedbackFor: (id) => coachFeedback.find(({ record }) => record.coachMessageId === id
+      && ['thumbs_up', 'thumbs_down'].includes(record.feedbackKind))?.record.feedbackKind,
+    cardStateFor: (id) => ownOf(memoryCards, `${id}:0`)?.state
+  }))
   return handlers
 }
 

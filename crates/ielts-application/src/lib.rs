@@ -29,7 +29,8 @@ mod writing_topic_bank;
 
 pub use agent::*;
 pub use agent_thread::{AgentThreadService, AgentThreadStore};
-pub use coach::CoachService;
+pub use coach::{parse_companion_answer, CoachService};
+pub use coach_stream::AnswerStream;
 pub use coach_feedback::{CoachFeedbackService, CoachFeedbackStore};
 pub use cognitive_read::{CognitiveReadService, CognitiveReadStore};
 pub use consolidation::{ConsolidationService, ConsolidationStore};

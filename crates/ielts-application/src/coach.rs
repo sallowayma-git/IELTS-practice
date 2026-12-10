@@ -777,6 +777,12 @@ fn json_object_after_prose(raw: &str) -> Option<&str> {
     (end > start).then(|| &raw[start..=end])
 }
 
+pub fn parse_companion_answer(raw: &str) -> Result<(String, Option<String>), ApplicationError> {
+    let (answer, payload) = parse_answer(raw)?;
+    let preference = payload["remember"].as_str().map(str::to_owned);
+    Ok((answer, preference))
+}
+
 fn parse_answer(raw: &str) -> Result<(String, Value), ApplicationError> {
     let mut payload: Value = serde_json::from_str(raw)
         .or_else(|first| serde_json::from_str(&escape_control_chars_in_strings(raw)).map_err(|_| first))

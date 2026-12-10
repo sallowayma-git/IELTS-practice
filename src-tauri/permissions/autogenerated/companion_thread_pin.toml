@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companion-thread-pin"
+description = "Enables the companion_thread_pin command without any pre-configured scope."
+commands.allow = ["companion_thread_pin"]
+
+[[permission]]
+identifier = "deny-companion-thread-pin"
+description = "Denies the companion_thread_pin command without any pre-configured scope."
+commands.deny = ["companion_thread_pin"]

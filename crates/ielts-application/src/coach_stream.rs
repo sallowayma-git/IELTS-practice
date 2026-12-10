@@ -12,7 +12,7 @@
 
 /// Incremental extractor for the top-level `"answer"` string of a JSON reply.
 #[derive(Default)]
-pub(crate) struct AnswerStream {
+pub struct AnswerStream {
     /// Nesting of `{` and `[` outside strings.
     depth: usize,
     /// The next string token is an object key at the top level.
@@ -51,7 +51,7 @@ enum Escape {
 
 impl AnswerStream {
     /// Feeds the next raw content bytes and returns the newly visible answer text.
-    pub(crate) fn push(&mut self, chunk: &[u8]) -> String {
+    pub fn push(&mut self, chunk: &[u8]) -> String {
         for &byte in chunk {
             if self.finished {
                 break;
