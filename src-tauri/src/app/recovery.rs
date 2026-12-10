@@ -8,7 +8,7 @@ use std::{
 };
 
 use ielts_db::{
-    create_backup_package, import_backup, initialize_schema, open_connection, quick_check,
+    create_recovery_backup_package, import_backup, initialize_schema, open_connection, quick_check,
     read_backup_file, DbError, DbOpenOptions, DbResult,
 };
 use serde::Serialize;
@@ -53,9 +53,12 @@ fn stage_backup(paths: &AppPaths, source: &Path) -> DbResult<StagedBackup> {
     {
         read_backup_file(source)?
     } else {
-        let conn = open_connection(&DbOpenOptions::read_only(source))?;
-        check_integrity(&conn)?;
-        create_backup_package(&conn, "local SQLite snapshot")?
+        let mut conn = open_connection(&DbOpenOptions::read_only(source))?;
+        let snapshot = conn.transaction()?;
+        check_integrity(&snapshot)?;
+        let package = create_recovery_backup_package(&snapshot, "local SQLite snapshot")?;
+        snapshot.commit()?;
+        package
     };
 
     fs::create_dir_all(&paths.db_dir)?;

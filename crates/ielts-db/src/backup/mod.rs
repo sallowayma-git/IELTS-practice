@@ -1,6 +1,7 @@
 //! Versioned, lossless backup / restore for the canonical SQLite store.
 //! Ordinary backups contain opaque keychain references, never secret bytes.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -18,9 +19,10 @@ use crate::safety::with_delete_gate;
 use crate::settings::{list_secret_refs, list_settings, NS_AI, NS_AI_SUB, NS_SECRET_REFS};
 use crate::sqlite::{DbError, DbResult};
 
-/// The only backup format this build reads and writes. Attempts are carried
-/// once, in `database`; the top-level `attempts` array is always empty. A
-/// package of any other format, or of another database schema, is rejected.
+mod legacy_v28;
+
+/// Current export format. Attempts are carried once, in `database`; the
+/// top-level `attempts` array is always empty.
 pub const BACKUP_SCHEMA_VERSION: u32 = 29;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
@@ -112,12 +114,41 @@ pub const CANONICAL_TABLES: &[&str] = &[
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
+    let package = build_backup_package(conn, app_version, BACKUP_SCHEMA_VERSION, CANONICAL_TABLES)?;
+    // Creating a file is already an export boundary. Refuse to return a
+    // package that would fail the same integrity or secret-policy checks on import.
+    validate_backup(&package)?;
+    Ok(package)
+}
+
+/// Read a user-selected SQLite file for explicit startup recovery. An older
+/// database is projected onto the current baseline without writing to it.
+pub fn create_recovery_backup_package(
+    conn: &Connection,
+    app_version: &str,
+) -> DbResult<BackupPackage> {
+    match current_version(conn)? {
+        version if version == latest_version() => create_backup_package(conn, app_version),
+        1 | 2 => legacy_v28::from_sqlite(conn, app_version),
+        version => Err(DbError::Validation(format!(
+            "unsupported recovery database schema {version}"
+        ))),
+    }
+}
+
+fn build_backup_package(
+    conn: &Connection,
+    app_version: &str,
+    format: u32,
+    table_names: &[&str],
+) -> DbResult<BackupPackage> {
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
     let mut settings = list_settings(conn, None)?;
     settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
-    let database_schema_version = current_version(conn)? as u32;
-    let database = snapshot_database(conn)?;
+    let database_schema_version = u32::try_from(current_version(conn)?)
+        .map_err(|_| DbError::Validation("unsupported backup database schema".into()))?;
+    let database = snapshot_database(conn, table_names)?;
     let database_rows = database
         .iter()
         .map(|table| table.rows.len() as u64)
@@ -125,7 +156,7 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
 
     let mut package = BackupPackage {
         manifest: BackupManifest {
-            schema_version: BACKUP_SCHEMA_VERSION,
+            schema_version: format,
             database_schema_version,
             created_at: chrono::Utc::now().to_rfc3339(),
             app_version: app_version.to_string(),
@@ -143,10 +174,6 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
         database,
     };
     package.manifest.checksum_sha256 = checksum_package(&package)?;
-    // Creating a file is already an export boundary. Refuse to return a
-    // package that would fail the same integrity or secret-policy checks on
-    // import.
-    validate_backup(&package)?;
     Ok(package)
 }
 
@@ -188,10 +215,18 @@ pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
 /// Validate format, counts, checksum, JSON payloads, secret policy and logical
 /// references without touching the target database.
 pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
+    prepare_backup(package)?;
+    Ok(Vec::new())
+}
+
+fn prepare_backup(package: &BackupPackage) -> DbResult<Cow<'_, BackupPackage>> {
+    if package.manifest.schema_version == legacy_v28::FORMAT {
+        return legacy_v28::upgrade(package).map(Cow::Owned);
+    }
     if package.manifest.schema_version != BACKUP_SCHEMA_VERSION {
         return Err(DbError::Validation(format!(
-            "unsupported backup format {}; this build reads format {BACKUP_SCHEMA_VERSION}",
-            package.manifest.schema_version
+            "unsupported backup format {}; this build reads formats {} and {BACKUP_SCHEMA_VERSION}",
+            package.manifest.schema_version, legacy_v28::FORMAT
         )));
     }
     if i64::from(package.manifest.database_schema_version) != latest_version() {
@@ -201,21 +236,29 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
             latest_version()
         )));
     }
+    let tables = validate_payload(package, CANONICAL_TABLES)?;
+    validate_current_references(&tables)?;
+    Ok(Cow::Borrowed(package))
+}
+
+fn validate_payload<'a>(
+    package: &'a BackupPackage,
+    table_names: &[&str],
+) -> DbResult<HashMap<&'a str, &'a BackupTable>> {
     if package.manifest.includes_secrets {
         return Err(DbError::Validation(
             "backup claims includes_secrets=true; refuse ordinary import".into(),
         ));
     }
     verify_checksum(package)?;
-    validate_secret_policy(package)?;
-
     validate_snapshot_counts(package)?;
-    let tables = table_map(&package.database)?;
+    let tables = table_map(&package.database, table_names)?;
+    validate_secret_policy(package)?;
     validate_json_cells(&tables)?;
     validate_chart_image_snapshots(tables["attempts"])?;
     validate_logical_references(&tables)?;
     validate_redundant_views(package, &tables)?;
-    Ok(Vec::new())
+    Ok(tables)
 }
 
 pub fn import_backup(
@@ -224,14 +267,15 @@ pub fn import_backup(
     dry_run: bool,
 ) -> DbResult<ImportBackupReport> {
     let mut report = empty_report(dry_run);
-    match validate_backup(package) {
-        Ok(warnings) => report.warnings = warnings,
+    let prepared = match prepare_backup(package) {
+        Ok(prepared) => prepared,
         Err(error) => {
             report.ok = false;
             report.errors.push(error.to_string());
             return Ok(report);
         }
-    }
+    };
+    let package = prepared.as_ref();
 
     if let Err(error) = validate_target_schema(conn, package) {
         report.ok = false;
@@ -247,7 +291,7 @@ pub fn import_backup(
     // the transaction. This verifies CHECK/UNIQUE/FK constraints without
     // leaving any persistent mutation.
     let tx = conn.unchecked_transaction()?;
-    match restore_snapshot(&tx, package) {
+    match restore_snapshot(&tx, package, CANONICAL_TABLES) {
         Ok(()) => {
             // Report the package payload, including rows skipped for local settings.
             report.attempt_imported = package.manifest.attempt_count;
@@ -318,9 +362,9 @@ fn empty_report(dry_run: bool) -> ImportBackupReport {
     }
 }
 
-fn snapshot_database(conn: &Connection) -> DbResult<Vec<BackupTable>> {
-    let mut out = Vec::with_capacity(CANONICAL_TABLES.len());
-    for &table in CANONICAL_TABLES {
+fn snapshot_database(conn: &Connection, table_names: &[&str]) -> DbResult<Vec<BackupTable>> {
+    let mut out = Vec::with_capacity(table_names.len());
+    for &table in table_names {
         let columns = table_columns(conn, table)?;
         let projection = columns
             .iter()
@@ -407,8 +451,29 @@ fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResul
             package.manifest.database_schema_version, target_version
         )));
     }
+    validate_columns(conn, package, None)
+}
+
+fn validate_columns(
+    conn: &Connection,
+    package: &BackupPackage,
+    legacy_schema: Option<u32>,
+) -> DbResult<()> {
     for table in &package.database {
-        let expected = table_columns(conn, &table.name)?;
+        let mut expected = table_columns(conn, &table.name)?;
+        match (legacy_schema, table.name.as_str()) {
+            (Some(1), "attempts") => expected.retain(|column| {
+                !matches!(column.as_str(), "chart_facts_snapshot" | "chart_image_snapshot")
+            }),
+            (Some(1), "writing_topics") => expected.retain(|column| column != "chart_facts"),
+            // Early schema-2 exports omit the nullable chart image column.
+            (Some(2), "attempts")
+                if !table.columns.iter().any(|column| column == "chart_image_snapshot") =>
+            {
+                expected.retain(|column| column != "chart_image_snapshot");
+            }
+            _ => {}
+        }
         if table.columns != expected {
             return Err(DbError::Validation(format!(
                 "backup table {} columns do not match target schema",
@@ -419,7 +484,7 @@ fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResul
     Ok(())
 }
 
-fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<()> {
+fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage, table_names: &[&str]) -> DbResult<()> {
     // Defer foreign keys for the duration of this restore: the check happens
     // once, in `assert_no_foreign_key_violations` at the end, when the
     // transaction is internally consistent, instead of mid-load.
@@ -430,11 +495,11 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // this connection.
     tx.execute_batch("PRAGMA defer_foreign_keys = ON;")?;
 
-    let tables = table_map(&package.database)?;
+    let tables = table_map(&package.database, table_names)?;
     // A restore replaces the user's raw data: the only place these deletes run,
     // and it is an explicit user action (Settings -> restore).
     with_delete_gate(tx, || {
-        for table in CANONICAL_TABLES.iter().rev() {
+        for table in table_names.iter().rev() {
             if *table == "settings" {
                 clear_restored_settings(tx)?;
             } else {
@@ -443,7 +508,7 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         }
         Ok(())
     })?;
-    for table_name in CANONICAL_TABLES {
+    for table_name in table_names {
         // table_map guarantees every canonical table is present.
         let table = tables[table_name];
         if *table_name == "settings" {
@@ -594,10 +659,13 @@ fn assert_no_foreign_key_violations(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
-fn table_map(tables: &[BackupTable]) -> DbResult<HashMap<&str, &BackupTable>> {
+fn table_map<'a>(
+    tables: &'a [BackupTable],
+    table_names: &[&str],
+) -> DbResult<HashMap<&'a str, &'a BackupTable>> {
     let mut out = HashMap::new();
     for table in tables {
-        if !CANONICAL_TABLES.contains(&table.name.as_str()) {
+        if !table_names.contains(&table.name.as_str()) {
             return Err(DbError::Validation(format!(
                 "backup contains unsupported table: {}",
                 table.name
@@ -633,7 +701,7 @@ fn table_map(tables: &[BackupTable]) -> DbResult<HashMap<&str, &BackupTable>> {
             )));
         }
     }
-    for required in CANONICAL_TABLES {
+    for required in table_names {
         if !out.contains_key(required) {
             return Err(DbError::Validation(format!(
                 "backup is incomplete; missing canonical table: {required}"
@@ -775,14 +843,6 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     ] {
         require_refs(tables[table], "attempt_id", &attempts)?;
     }
-    let entries = tables["writing_feedback_entries"];
-    require_refs(entries, "attempt_id", &attempts)?;
-    validate_writing_feedback_entries(entries, tables["attempts"])?;
-    validate_writing_simulations(
-        tables["writing_simulations"],
-        tables["attempts"],
-        tables["writing_drafts"],
-    )?;
     require_optional_refs(tables["attempt_idempotency"], "evaluation_id", &evaluations)?;
     require_refs(tables["evaluation_events"], "evaluation_id", &evaluations)?;
     require_optional_refs(tables["writing_evaluations"], "retry_of", &evaluations)?;
@@ -822,7 +882,6 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_refs(tables["vocabulary_review_state"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_list_metadata"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_review_receipts"], "item_id", &vocab)?;
-    require_refs(tables["vocabulary_answer_log"], "item_id", &vocab)?;
     let units = text_set(tables["vocabulary_book_units"], "id")?;
     require_refs(
         tables["vocabulary_book_units"],
@@ -849,6 +908,16 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     let journals = tables["daily_journals"];
     require_optional_refs(journals, "superseded_by", &journal_ids)?;
     require_refs(tables["dream_runs"], "journal_id", &journal_ids)?;
+    Ok(())
+}
+
+fn validate_current_references(tables: &HashMap<&str, &BackupTable>) -> DbResult<()> {
+    let attempts = tables["attempts"];
+    let entries = tables["writing_feedback_entries"];
+    require_refs(entries, "attempt_id", &text_set(attempts, "id")?)?;
+    validate_writing_feedback_entries(entries, attempts)?;
+    validate_writing_simulations(tables["writing_simulations"], attempts, tables["writing_drafts"])?;
+    require_refs(tables["vocabulary_answer_log"], "item_id", &text_set(tables["vocabulary_items"], "id")?)?;
     validate_prompt_profiles(tables["prompt_profiles"], tables["prompt_profile_items"])
 }
 
@@ -873,7 +942,15 @@ fn validate_prompt_profiles(profiles: &BackupTable, items: &BackupTable) -> DbRe
         };
         let point = ielts_domain::prompt_point(point_id)
             .ok_or_else(|| DbError::Validation(format!("unknown prompt point {point_id}")))?;
-        if body.chars().count() > point.max_chars as usize {
+        // Legacy writing guidance has a larger limit. Preserve valid migrated
+        // bodies on every export, including when learners copy their profile.
+        let max_chars = match point_id.as_str() {
+            ielts_domain::WRITING_TASK1_SCORING | ielts_domain::WRITING_TASK2_SCORING => {
+                legacy_v28::WRITING_PROMPT_MAX_CHARS
+            }
+            _ => point.max_chars as usize,
+        };
+        if body.chars().count() > max_chars {
             return Err(DbError::Validation(format!("prompt profile item {point_id} exceeds its length limit")));
         }
     }
