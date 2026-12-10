@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
 
 #[cfg(test)]
@@ -283,6 +284,47 @@ pub fn list(conn: &Connection, owner: &str) -> DbResult<Vec<RemoteSuiteSummary>>
         });
     }
     Ok(summaries)
+}
+
+pub(crate) fn count_completed(conn: &Connection, owner: &str) -> DbResult<u32> {
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM remote_reading_suites WHERE owner = ?1 AND completed_at IS NOT NULL",
+        [owner],
+        |row| row.get(0),
+    )?)
+}
+
+pub(crate) fn clear_completed_in_transaction(tx: &Transaction<'_>, owner: &str) -> DbResult<u32> {
+    let mut query = tx.prepare(
+        "SELECT DISTINCT slot.snapshot_id FROM remote_reading_suite_parts slot
+         JOIN remote_reading_suites suite ON suite.id = slot.suite_id
+         WHERE suite.owner = ?1 AND suite.completed_at IS NOT NULL AND slot.snapshot_id IS NOT NULL",
+    )?;
+    let snapshots = query.query_map([owner], |row| row.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    tx.execute(
+        "DELETE FROM settings WHERE namespace = 'jiufen.online' AND key IN (
+             SELECT 'suite-submit-v1-' || slot.submission_id FROM remote_reading_suite_parts slot
+             JOIN remote_reading_suites suite ON suite.id = slot.suite_id
+             WHERE suite.owner = ?1 AND suite.completed_at IS NOT NULL AND slot.provider = 'jiufen'
+         )",
+        [owner],
+    )?;
+    with_delete_gate(tx, || {
+        let deleted = tx.execute(
+            "DELETE FROM remote_reading_suites WHERE owner = ?1 AND completed_at IS NOT NULL",
+            [owner],
+        )?;
+        let mut remove_snapshot = tx.prepare(
+            "DELETE FROM remote_reading_suite_snapshots WHERE id = ?1 AND NOT EXISTS (
+                 SELECT 1 FROM remote_reading_suite_parts WHERE snapshot_id = ?1
+             )",
+        )?;
+        for snapshot in snapshots {
+            remove_snapshot.execute([snapshot])?;
+        }
+        Ok(deleted as u32)
+    })
 }
 
 fn existing_request(

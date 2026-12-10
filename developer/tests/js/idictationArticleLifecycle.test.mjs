@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
+import {applyUiLocale,formatUiError,t,uiLocale} from '../../../apps/writing-vue/src/i18n/index.js'
 const source=readFileSync(new URL('../../../plug/idictation/useArticlePlayback.js',import.meta.url),'utf8').replace(/^import[^\n]+\r?\n/gm,'').replace('export function','function')
 function harness(api){let unmount,timer,hidden;const document={hidden:false,addEventListener:(_,fn)=>hidden=fn,removeEventListener:()=>{}}
-  const playback=new Function('ref','onBeforeUnmount','idictation','setTimeout','clearTimeout','document',`${source};return useArticlePlayback()`)(value=>({value}),fn=>unmount=fn,api,fn=>{timer=fn;return 1},()=>{timer=null},document)
+  const deps={ref:value=>({value}),computed:read=>({get value(){return read()}}),onBeforeUnmount:fn=>unmount=fn,
+    idictation:api,t,formatUiError,document,setTimeout:fn=>{timer=fn;return 1},clearTimeout:()=>{timer=null}}
+  const playback=new Function(...Object.keys(deps),`${source};return useArticlePlayback()`)(...Object.values(deps))
   return {...playback,unmount:()=>unmount(),poll:()=>timer?.(),hide:()=>{document.hidden=true;hidden()}}
 }
 test('late play completion cannot restore a closed playback session',async()=>{
@@ -27,4 +30,18 @@ test('hidden view discards late play response and does not renew playback lease'
   let release;const h=harness({articleAudio:async(_id,action)=>action==='play'?new Promise(resolve=>release=resolve):null})
   await h.attach('a');const pending=h.play('m');h.hide();release({playing:true,mediaId:'m'});await pending
   assert.equal(h.state.value,null);assert.equal(h.poll(),undefined);assert.equal(h.busy.value,false)
+})
+test('cached playback state localizes the bridge error without an extra remote call',async()=>{
+  let requests=0
+  const h=harness({articleAudio:async()=>{requests++;return {error:'audio',mediaId:'m'}}})
+  const previous=uiLocale.value
+  try {
+    await h.attach('a');await h.play('m')
+    applyUiLocale('en-US')
+    assert.equal(h.state.value.error,'Could not load audio from iDictation')
+    applyUiLocale('zh-CN')
+    assert.equal(h.state.value.error,'原站音频加载失败')
+    assert.equal(h.state.value.mediaId,'m')
+    assert.equal(requests,1)
+  } finally {applyUiLocale(previous)}
 })

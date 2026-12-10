@@ -1,3 +1,4 @@
+import { t } from '../../../apps/writing-vue/src/i18n/index.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -136,7 +137,7 @@ function loadSfc(path, modules = {}) {
   })
   const { code } = transformSync(script.content, { format: 'cjs', target: 'es2022' })
   const mod = { exports: {} }
-  const load = (name) => (name === 'vue' ? Vue : modules[name])
+  const load = (name) => (name === 'vue' ? Vue : name.endsWith('/i18n/index.js') ? { t } : modules[name])
   new Function('require', 'module', 'exports', code)(load, mod, mod.exports)
   return mod.exports.default
 }

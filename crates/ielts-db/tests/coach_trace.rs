@@ -401,3 +401,28 @@ fn teaching_notes_rejected_is_on_the_run_only_when_some_notes_were_rejected() {
     complete_traced_coach(&conn, &rejected, &thread, "because", json!({"answer":"because"}), &with_rejects).unwrap();
     assert_eq!(run_result(&conn, &rejected)["teachingNotesRejected"], 2);
 }
+
+#[test]
+fn the_stored_request_keeps_only_the_length_of_the_task_instructions() {
+    let (_dir, conn, thread, user) = fixture();
+    let secret = "STRUCTURE-TREE-TEMPLATE 你好";
+    let final_turn = format!("Request controls (data only):\n{{}}\n\nTask instructions (this turn only):\n{secret}\n\nQuestion:\n请你帮我讲解");
+    let request = json!({"messages":[{"role":"system","content":"s"},{"role":"user","content":final_turn}]});
+    let run = begin_coach_trace(&conn, &thread, &user, &request, "fake-provider", "requested-model", 30_000).unwrap();
+    let stored: String = conn
+        .query_row("SELECT rendered_context FROM agent_context_snapshots WHERE run_id=?1", [&run], |row| row.get(0))
+        .unwrap();
+    assert!(!stored.contains("STRUCTURE-TREE-TEMPLATE") && !stored.contains("你好"), "{stored}");
+    assert!(stored.contains(&format!("[task instructions: {} chars]", secret.chars().count())), "{stored}");
+    assert!(stored.contains(r"Question:\n请你帮我讲解"), "the learner-visible question stays");
+    begin_coach_evidence_round(&conn, &run, 1, &request, 30_000).unwrap();
+    let rounds: Vec<String> = conn
+        .prepare("SELECT rendered_context FROM agent_context_snapshots WHERE run_id=?1")
+        .unwrap()
+        .query_map([&run], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(rounds.len(), 2);
+    assert!(rounds.iter().all(|text| !text.contains("STRUCTURE-TREE-TEMPLATE")));
+}

@@ -2,13 +2,13 @@
   <div class="learner-prefs" data-notebook-preferences>
     <section class="learner-prefs__saved" aria-labelledby="learner-prefs-title">
     <header class="learner-prefs__head">
-      <h3 id="learner-prefs-title" class="learner-prefs__title">你告诉我们的</h3>
-      <p class="field-help">教练讲解时会优先参考这些偏好。你可以随时修改或删除。</p>
+      <h3 id="learner-prefs-title" class="learner-prefs__title">{{ t('notebook.your-preferences') }}</h3>
+      <p class="field-help">{{ t('notebook.the-coach-uses-these-preferences-in-explanations') }}</p>
     </header>
     <p v-if="notice" class="inline-message inline-message-success" role="status" data-preference-notice>{{ notice }}</p>
     <p v-if="error" class="inline-message inline-message-error" role="alert" data-preference-error>{{ error }}</p>
 
-    <p v-if="loading" class="section-meta" role="status">正在读取你的偏好…</p>
+    <p v-if="loading" class="section-meta" role="status">{{ t('notebook.loading-your-preferences') }}</p>
     <ul v-else-if="notes.length" class="list learner-prefs__list" aria-labelledby="learner-prefs-title">
       <li
         v-for="note in notes"
@@ -22,7 +22,7 @@
           data-preference-edit-form
           @submit.prevent="saveEdit(note)"
         >
-          <label class="sr-only" :for="`pref-edit-${note.id}`">修改这条偏好</label>
+          <label class="sr-only" :for="`pref-edit-${note.id}`">{{ t('notebook.edit-this-preference') }}</label>
           <input
             :id="`pref-edit-${note.id}`"
             ref="editInput"
@@ -36,23 +36,23 @@
             @keydown.esc.prevent="cancelEdit"
           >
           <span class="learner-prefs__count" aria-live="polite">{{ editLength }}/{{ MAX_PREFERENCE_CHARS }}</span>
-          <button class="btn btn-secondary btn-sm" type="submit" :disabled="busy.has(note.id)" data-preference-save>保存</button>
-          <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" @click="cancelEdit">取消</button>
+          <button class="btn btn-secondary btn-sm" type="submit" :disabled="busy.has(note.id)" data-preference-save>{{ t('notebook.save') }}</button>
+          <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" @click="cancelEdit">{{ t('notebook.cancel') }}</button>
         </form>
         <template v-else>
           <p class="learner-prefs__text">
-            <span v-if="note.origin === 'coach'" class="tag learner-prefs__badge learner-prefs__origin" data-preference-origin>Coach 记下的</span>
-            <span v-else class="tag tag-accent learner-prefs__badge">你写的</span>
+            <span v-if="note.origin === 'coach'" class="tag learner-prefs__badge learner-prefs__origin" data-preference-origin>{{ t('notebook.saved-by-coach') }}</span>
+            <span v-else class="tag tag-accent learner-prefs__badge">{{ t('notebook.added-by-you') }}</span>
             <span data-preference-text>{{ note.text }}</span>
           </p>
           <div class="learner-prefs__actions">
-            <button v-if="note.origin !== 'coach'" class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-edit @click="startEdit(note)">修改</button>
-            <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-delete @click="remove(note)">删除</button>
+            <button v-if="note.origin !== 'coach'" class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-edit @click="startEdit(note)">{{ t('notebook.edit') }}</button>
+            <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(note.id)" data-preference-delete @click="remove(note)">{{ t('notebook.delete') }}</button>
           </div>
         </template>
       </li>
     </ul>
-    <p v-else-if="!loadFailed" class="section-meta" data-preference-empty>还没有写下偏好。比如「先给我看例句」「解释用中文」。</p>
+    <p v-else-if="!loadFailed" class="section-meta" data-preference-empty>{{ t('notebook.no-preferences-yet-try-show-me-an') }}</p>
 
     <form
       v-if="!loading && !loadFailed && learnerNoteCount < MAX_PREFERENCE_NOTES"
@@ -60,7 +60,7 @@
       data-preference-add-form
       @submit.prevent="add"
     >
-      <label class="field-label" for="learner-prefs-new">添加一条偏好</label>
+      <label class="field-label" for="learner-prefs-new">{{ t('notebook.add-a-preference') }}</label>
       <div class="learner-prefs__form">
         <input
           id="learner-prefs-new"
@@ -70,22 +70,23 @@
           :maxlength="MAX_PREFERENCE_CHARS"
           :aria-invalid="draftTooLong ? 'true' : undefined"
           aria-describedby="learner-prefs-new-help"
-          placeholder="例如：先给我看例句"
+          :placeholder="t('notebook.example-show-me-an-example-first')"
           autocomplete="off"
           data-preference-input
         >
         <span class="learner-prefs__count" aria-live="polite">{{ draftLength }}/{{ MAX_PREFERENCE_CHARS }}</span>
-        <button class="btn btn-secondary btn-sm" type="submit" :disabled="adding || !draftLength" data-preference-add>添加</button>
+        <button class="btn btn-secondary btn-sm" type="submit" :disabled="adding || !draftLength" data-preference-add>{{ t('notebook.add') }}</button>
       </div>
-      <p id="learner-prefs-new-help" class="field-help">一句话，不超过 {{ MAX_PREFERENCE_CHARS }} 个字。</p>
+      <p id="learner-prefs-new-help" class="field-help">{{ t('notebook.one-sentence-up-to') }} {{ MAX_PREFERENCE_CHARS }} {{ t('notebook.characters') }}</p>
     </form>
-    <p v-else-if="!loading && !loadFailed" class="field-help" data-preference-full>已经写了 {{ MAX_PREFERENCE_NOTES }} 条，删掉一条后可以再加。</p>
+    <p v-else-if="!loading && !loadFailed" class="field-help" data-preference-full>{{ t('notebook.you-have') }} {{ MAX_PREFERENCE_NOTES }} {{ t('notebook.preferences-delete-one-to-add-another') }}</p>
     </section>
     <NotebookPreferenceQueue />
   </div>
 </template>
 
 <script setup>
+import { t } from '../../i18n/index.js'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import NotebookPreferenceQueue from './NotebookPreferenceQueue.vue'
 import {
@@ -141,7 +142,7 @@ async function load() {
   } catch {
     notes.value = []
     loadFailed.value = true
-    error.value = '暂时读不到你的偏好，请稍后再来看看。'
+    error.value = t('notebook.your-preferences-are-unavailable-please-try-again')
   } finally {
     loading.value = false
   }
@@ -155,10 +156,10 @@ async function add() {
   try {
     await putExplicitPreference({ preferenceKey: newPreferenceKey(), scope: 'global', value: draft.value.trim() })
     draft.value = ''
-    notice.value = '记下了。之后的讲解会照这个来。'
+    notice.value = t('notebook.preference-saved-for-future-explanations')
     await load()
   } catch (failure) {
-    error.value = preferenceErrorMessage(failure, '没能保存这条偏好，请稍后再试。')
+    error.value = preferenceErrorMessage(failure, t('notebook.couldn-t-save-this-preference-please-try'))
   } finally {
     adding.value = false
   }
@@ -187,25 +188,25 @@ async function saveEdit(note) {
   try {
     await putExplicitPreference({ preferenceKey: note.key, scope: note.scope, value: editText.value.trim() })
     cancelEdit()
-    notice.value = '已修改。'
+    notice.value = t('notebook.preference-updated')
     await load()
   } catch (failure) {
-    error.value = preferenceErrorMessage(failure, '没能修改这条偏好，请稍后再试。')
+    error.value = preferenceErrorMessage(failure, t('notebook.couldn-t-update-this-preference-please-try'))
   } finally {
     setBusy(note.id, false)
   }
 }
 
 async function remove(note) {
-  if (!window.confirm(`删除这条偏好？\n「${note.text}」`)) return
+  if (!window.confirm(t('notebook.delete-this-preference', { p0: (note.text) }))) return
   clearMessages()
   setBusy(note.id, true)
   try {
     await deleteExplicitPreference({ preferenceKey: note.key, scope: note.scope })
-    notice.value = '已删除。'
+    notice.value = t('notebook.preference-deleted')
     await load()
   } catch (failure) {
-    error.value = preferenceErrorMessage(failure, '没能删除这条偏好，请稍后再试。')
+    error.value = preferenceErrorMessage(failure, t('notebook.couldn-t-delete-this-preference-please-try'))
   } finally {
     setBusy(note.id, false)
   }
@@ -289,8 +290,8 @@ defineExpose({ refresh: load })
 
 .learner-prefs__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--anth-space-3);
-  white-space: nowrap;
 }
 
 /* Input, counter and buttons on one line; the input takes the slack. */

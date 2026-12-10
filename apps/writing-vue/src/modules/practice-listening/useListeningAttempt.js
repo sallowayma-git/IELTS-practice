@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * Listening attempt surface: draft persistence, idempotent submit and the
  * review mapping used by the practice page.
@@ -82,11 +83,11 @@ function normalizeAnswerRow(entry) {
 export function mapHistoryDetailToListeningReview(detail) {
   const attempt = detail?.attempt
   if (!attempt) {
-    throw new Error('未找到这条听力记录')
+    throw new Error(t('listening.this-listening-record-was-not-found'))
   }
   const activity = text(attempt.activity).toLowerCase()
   if (activity && activity !== 'listening') {
-    throw new Error('这条记录不是听力练习')
+    throw new Error(t('listening.this-record-is-for-another-subject'))
   }
   const rows = answerRows(attempt).map(normalizeAnswerRow).filter(Boolean)
   const answers = {}

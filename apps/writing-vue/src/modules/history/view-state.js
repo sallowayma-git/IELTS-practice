@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * The History page's view state — activity tab, filters, page — lives in the
  * URL query, so a deep link, a reload and "← 返回历史" all restore the same
@@ -138,7 +139,7 @@ export function toListQuery(view, { limit, offset = 0 } = {}) {
 /** Error message for an unusable filter combination, '' when fine. */
 export function validateView(view) {
   if (view.startDate && view.endDate && view.startDate > view.endDate) {
-    return '开始日期不能晚于结束日期'
+    return t('history.the-start-date-cannot-be-after')
   }
   return validateScoreRange(ACTIVITIES[view.activity]?.score ?? null, view.minScore, view.maxScore)
 }
@@ -150,5 +151,5 @@ export function statisticsRange(view) {
 
 /** What the summary sentence calls the records it counted. */
 export function summaryScopeLabel(view) {
-  return hasFilters(view) ? '当前筛选' : '全部记录'
+  return hasFilters(view) ? t('history.current-filters') : t('history.all-records')
 }

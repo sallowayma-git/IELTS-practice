@@ -10,17 +10,17 @@
          per-question table, then host-only analysis sections. -->
     <div class="results-header-bar">
       <div class="results-header-summary">
-        <h4>答题结果</h4>
-        <p class="results-score-text">得分 {{ submission.scoreInfo.correct }} / {{ submission.scoreInfo.totalQuestions }} · {{ submission.scoreInfo.percentage }}% · 用时 {{ formatDuration(submission.duration) }}</p>
+        <h4>{{ t('reading.results') }}</h4>
+        <p class="results-score-text">{{ t('reading.score') }} {{ submission.scoreInfo.correct }} / {{ submission.scoreInfo.totalQuestions }} · {{ submission.scoreInfo.percentage }}{{ t('reading.time-spent') }} {{ formatDuration(submission.duration) }}</p>
       </div>
     </div>
     <table class="review-table results-table">
       <thead>
         <tr>
-          <th>题号</th>
-          <th>你的答案</th>
-          <th>正确答案</th>
-          <th>结果</th>
+          <th>{{ t('reading.question-number') }}</th>
+          <th>{{ t('reading.your-answer') }}</th>
+          <th>{{ t('reading.correct-answer') }}</th>
+          <th>{{ t('reading.result') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -31,7 +31,7 @@
           :data-review-question-id="questionId"
         >
           <td><button type="button" class="question-jump-btn" @click="$emit('jump', questionId)">{{ getDisplayLabel(questionId) }}</button></td>
-          <td>{{ formatReviewAnswer(submission.answerComparison[questionId]?.userAnswer) || '未作答' }}</td>
+          <td>{{ formatReviewAnswer(submission.answerComparison[questionId]?.userAnswer) || t('reading.unanswered') }}</td>
           <td>{{ formatReviewAnswer(submission.answerComparison[questionId]?.correctAnswer) }}</td>
           <td :class="getLegacyResultClass(questionId)">{{ getReviewLabel(questionId) }}</td>
         </tr>
@@ -45,7 +45,7 @@
       <div class="attempt-review-heading">
         <div>
           <span class="panel-kicker">Learning evidence</span>
-          <h3>历次练习对比</h3>
+          <h3>{{ t('reading.previous-attempts') }}</h3>
         </div>
         <button
           class="btn-text"
@@ -54,21 +54,21 @@
           data-reading-attempt-review-run
           @click="$emit('run-attempt-review')"
         >
-          {{ attemptReviewStatus === 'loading' ? '分析中…' : 'AI 对比解读' }}
+          {{ attemptReviewStatus === 'loading' ? t('reading.analysing') : t('reading.ai-comparison') }}
         </button>
       </div>
       <p v-if="attemptReviewStatus === 'error'" class="settings-help settings-help-error" role="alert">
-        {{ attemptReviewError || '历次练习数据暂时不可用。' }}
+        {{ attemptReviewError || t('reading.previous-practice-data-is-temporarily-unavailable') }}
       </p>
-      <p v-else-if="attemptReviewLoading" class="settings-help" role="status">正在读取历次练习…</p>
-      <p v-else-if="!attemptReviewAvailable" class="settings-help">完成至少一次阅读提交后才会生成对比证据。</p>
+      <p v-else-if="attemptReviewLoading" class="settings-help" role="status">{{ t('reading.loading-previous-attempts') }}</p>
+      <p v-else-if="!attemptReviewAvailable" class="settings-help">{{ t('reading.submit-at-least-one-reading-attempt') }}</p>
       <template v-else>
         <p v-if="attemptReviewComparison?.repeatFamiliarityWarning" class="settings-help">
-          间隔较短的重复练习可能反映熟悉度，不等同于迁移能力提升。
+          {{ t('reading.repetition-over-a-short-period-can') }}
         </p>
         <table v-if="attemptReviewComparison.attempts?.length" class="review-table attempt-review-table">
           <thead>
-            <tr><th>次序</th><th>完成时间</th><th>正确数</th><th>用时</th><th>改答</th></tr>
+            <tr><th>{{ t('reading.attempt') }}</th><th>{{ t('reading.completed-at') }}</th><th>{{ t('reading.correct-answers') }}</th><th>{{ t('listening.time-spent') }}</th><th>{{ t('reading.answers-changed') }}</th></tr>
           </thead>
           <tbody>
             <tr v-for="attempt in attemptReviewComparison.attempts" :key="attempt.attemptId">
@@ -80,13 +80,13 @@
             </tr>
           </tbody>
         </table>
-        <p v-else class="settings-help">暂无其他已完成的同题练习。</p>
+        <p v-else class="settings-help">{{ t('reading.no-other-completed-attempts-on-this') }}</p>
         <div v-if="attemptReviewContent" class="attempt-review-explanation" data-reading-attempt-review-explanation>
-          <h4>AI 对比解读</h4>
+          <h4>{{ t('reading.ai-comparison') }}</h4>
           <p>{{ attemptReviewContent }}</p>
         </div>
         <details v-if="attemptReviewToolCalls?.length" class="attempt-review-trace" data-reading-attempt-review-trace>
-          <summary>查看工具读取记录（{{ attemptReviewToolCalls.length }}）</summary>
+          <summary>{{ t('reading.view-tool-activity') }}{{ attemptReviewToolCalls.length }}）</summary>
           <ul>
             <li v-for="call in attemptReviewToolCalls" :key="call.callId || call.sequence">
               <strong>{{ call.toolName }}</strong><span>{{ call.status }}</span>
@@ -119,25 +119,25 @@
       </div>
       <div v-if="analysisSignals" class="analysis-strip" data-reading-analysis-signals>
         <div v-if="analysisSignals.unansweredCount != null">
-          <span>未作答</span>
+          <span>{{ t('reading.unanswered') }}</span>
           <strong>{{ analysisSignals.unansweredCount }}</strong>
         </div>
         <div v-if="analysisSignals.changedAnswerCount != null">
-          <span>改答</span>
+          <span>{{ t('reading.answers-changed') }}</span>
           <strong>{{ analysisSignals.changedAnswerCount }}</strong>
         </div>
         <div v-if="analysisSignals.markedQuestionCount != null">
-          <span>标记</span>
+          <span>{{ t('reading.flagged') }}</span>
           <strong>{{ analysisSignals.markedQuestionCount }}</strong>
         </div>
         <div v-if="analysisSignals.interactionDensity != null">
-          <span>交互密度</span>
+          <span>{{ t('reading.interaction-rate') }}</span>
           <strong>{{ formatDensity(analysisSignals.interactionDensity) }}</strong>
         </div>
       </div>
       <div v-if="singleAttemptAnalysis" class="analysis-body">
         <div>
-          <h3>复盘判断</h3>
+          <h3>{{ t('reading.review-decision') }}</h3>
           <ul class="analysis-list">
             <li
               v-for="item in (singleAttemptAnalysis.diagnosis || [])"
@@ -150,7 +150,7 @@
           </ul>
         </div>
         <div>
-          <h3>下一步</h3>
+          <h3>{{ t('reading.next-steps') }}</h3>
           <ul class="analysis-list">
             <li
               v-for="item in (singleAttemptAnalysis.nextActions || [])"
@@ -195,7 +195,7 @@
           class="llm-question-analysis-list"
           data-reading-llm-question-analyses
         >
-          <h3>逐题复盘</h3>
+          <h3>{{ t('reading.review-by-question') }}</h3>
           <article
             v-for="item in singleAttemptLlmQuestionAnalyses"
             :key="item.questionLabel + item.likelyMistake + item.nextRule"
@@ -205,23 +205,23 @@
             <strong>{{ item.questionLabel }}</strong>
             <dl>
               <template v-if="item.likelyMistake">
-                <dt>错因</dt>
+                <dt>{{ t('reading.reason') }}</dt>
                 <dd>{{ item.likelyMistake }}</dd>
               </template>
               <template v-if="item.whyUserChoseWrong">
-                <dt>误选原因</dt>
+                <dt>{{ t('reading.why-this-answer-was-incorrect') }}</dt>
                 <dd>{{ item.whyUserChoseWrong }}</dd>
               </template>
               <template v-if="item.whyCorrectAnswerWorks">
-                <dt>正确依据</dt>
+                <dt>{{ t('reading.evidence-for-the-correct-answer') }}</dt>
                 <dd>{{ item.whyCorrectAnswerWorks }}</dd>
               </template>
               <template v-if="item.whyWrongAnswerFails">
-                <dt>排除理由</dt>
+                <dt>{{ t('reading.why-the-alternative-is-incorrect') }}</dt>
                 <dd>{{ item.whyWrongAnswerFails }}</dd>
               </template>
               <template v-if="item.nextRule">
-                <dt>下次规则</dt>
+                <dt>{{ t('reading.rule-to-use-next-time') }}</dt>
                 <dd>{{ item.nextRule }}</dd>
               </template>
             </dl>
@@ -247,6 +247,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 defineProps({
   submission: { type: Object, default: null },
   payload: { type: Object, required: true },

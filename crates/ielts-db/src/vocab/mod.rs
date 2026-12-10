@@ -11,7 +11,10 @@ pub mod progress;
 pub mod projection;
 pub mod wordlist;
 
-pub use answer_log::{list_vocab_answers, record_vocab_answer, RecordVocabAnswerResult};
+pub use answer_log::{
+    list_vocab_answers, list_vocab_dictation_mistakes, record_vocab_answer,
+    record_vocab_dictation_answer, DictationWrite, RecordVocabAnswerResult,
+};
 pub use projection::*;
 
 use ielts_domain::{

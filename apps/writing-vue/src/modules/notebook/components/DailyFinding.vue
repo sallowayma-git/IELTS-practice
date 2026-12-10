@@ -15,12 +15,13 @@
 
     <p v-if="nextStep" class="daily-finding__next">{{ nextStep }}</p>
     <RouterLink v-if="finding.review" class="daily-finding__review" :to="finding.review" @click="$emit('navigate')">
-      {{ finding.activity === 'writing' ? '查看这篇作文' : '回看这次练习' }}
+      {{ finding.activity === 'writing' ? t('notebook.view-essay') : t('notebook.review-this-practice') }}
     </RouterLink>
   </section>
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import { dailyChart, dailyFindingText, dailyNextStep, dailySubject } from '../daily.js'
 

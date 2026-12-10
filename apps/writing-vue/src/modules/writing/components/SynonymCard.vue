@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../i18n/index.js'
 defineProps({
   item: { type: Object, required: true },
   cardId: { type: String, required: true },
@@ -24,7 +25,7 @@ const emit = defineEmits(['select', 'save'])
       <li v-for="alternative in item.alternatives" :key="alternative" class="tag tag-neutral">{{ alternative }}</li>
     </ul>
     <button type="button" class="btn btn-sm btn-secondary" :disabled="saved || saving" @click="emit('save', item)">
-      {{ saved ? '已加入' : saving ? '正在加入…' : '加入生词本' }}
+      {{ saved ? t('writing.added') : saving ? t('writing.adding') : t('writing.add-to-vocabulary') }}
     </button>
   </article>
 </template>

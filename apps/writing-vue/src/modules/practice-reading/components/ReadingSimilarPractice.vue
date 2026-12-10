@@ -6,18 +6,18 @@
       :aria-expanded="open"
       @click="toggle"
     >
-      找一篇相似练习
+      {{ t('reading.find-a-similar-passage') }}
     </button>
     <div v-if="open" class="similar-practice__content">
-      <p v-if="state === 'loading'" role="status">正在查找本地练习…</p>
-      <p v-else-if="state === 'error'" role="alert">
-        相似练习暂时无法加载。
-        <button class="btn-text" type="button" @click="load">重试</button>
+      <p v-if="state === 'loading'" class="similar-practice__hint" role="status">{{ t('reading.finding-local-passages') }}</p>
+      <p v-else-if="state === 'error'" class="similar-practice__hint is-error" role="alert">
+        {{ t('reading.similar-passages-are-temporarily-unavailable') }}
+        <button class="btn-text" type="button" @click="load">{{ t('history.retry') }}</button>
       </p>
-      <p v-else-if="state === 'stale'" role="status">这份材料的版本已变更，暂无匹配的相似练习。</p>
-      <p v-else-if="state === 'unavailable' || state === 'no_match'" role="status">本地题库暂时没有可推荐的相似练习。</p>
+      <p v-else-if="state === 'stale'" class="similar-practice__hint" role="status">{{ t('reading.the-version-has-changed-no-matching') }}</p>
+      <p v-else-if="state === 'unavailable' || state === 'no_match'" class="similar-practice__hint" role="status">{{ t('reading.the-local-library-has-no-similar') }}</p>
       <template v-else-if="state === 'ready'">
-        <p>根据两篇文章的原文用词匹配，选一篇继续练习。</p>
+        <p class="similar-practice__hint">{{ t('reading.suggestions-use-shared-wording-from-the') }}</p>
         <ul>
           <li v-for="item in recommendations" :key="item.assetId">
             <router-link
@@ -31,10 +31,10 @@
               {{ item.title }}
             </router-link>
             <details>
-              <summary>对照原文片段</summary>
-              <p v-if="item.sharedTerms.length">共同用词 {{ item.sharedTerms.join(' · ') }}</p>
-              <blockquote><strong>本篇</strong> {{ item.sourceExcerpt }}</blockquote>
-              <blockquote><strong>推荐篇</strong> {{ item.excerpt }}</blockquote>
+              <summary>{{ t('reading.compare-excerpts') }}</summary>
+              <p v-if="item.sharedTerms.length">{{ t('reading.shared-words') }} {{ item.sharedTerms.join(' · ') }}</p>
+              <blockquote><strong>{{ t('reading.this-passage') }}</strong> {{ item.sourceExcerpt }}</blockquote>
+              <blockquote><strong>{{ t('reading.suggested-passage') }}</strong> {{ item.excerpt }}</blockquote>
             </details>
           </li>
         </ul>
@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { ref } from 'vue'
 import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
 
@@ -90,6 +91,17 @@ async function load() {
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 0.22rem;
+}
+
+.similar-practice__hint {
+  margin: 0.4rem 0;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.similar-practice__hint.is-error {
+  color: var(--incorrect, #b3261e);
+  opacity: 1;
 }
 
 .similar-practice__content ul {

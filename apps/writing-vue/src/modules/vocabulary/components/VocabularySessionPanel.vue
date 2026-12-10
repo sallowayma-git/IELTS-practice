@@ -4,31 +4,31 @@
       <header class="vocab-session__header">
         <div class="vocab-session__heading">
           <h2 id="vocab-session-title">{{ title }}</h2>
-          <span v-if="stage !== 'complete' && stage !== 'batch-finished'" class="section-meta">第 {{ session.batchNumber }} 批 · 已完成 {{ progress.done }}/{{ progress.total }} · 重测中 {{ progress.retesting }}</span>
+          <span v-if="stage !== 'complete' && stage !== 'batch-finished'" class="section-meta">{{ t('vocabulary.batch') }} {{ session.batchNumber }} {{ t('vocabulary.completed') }} {{ progress.done }}/{{ progress.total }} {{ t('vocabulary.retesting') }} {{ progress.retesting }}</span>
         </div>
         <button v-if="showClose" class="btn btn-ghost btn-sm" type="button" :disabled="hasPendingSaves" @click="close">
-          关闭
+          {{ t('vocabulary.close') }}
         </button>
       </header>
 
-      <div v-if="!finished && progress.total" class="vocab-session__progress" role="progressbar" aria-label="本批复习进度"
+      <div v-if="!finished && progress.total" class="vocab-session__progress" role="progressbar" :aria-label="t('vocabulary.batch-review-progress')"
         aria-valuemin="0" :aria-valuemax="progress.total" :aria-valuenow="progress.done"
-        :aria-valuetext="`已完成 ${progress.done}，重测中 ${progress.retesting}，共 ${progress.total}`">
+        :aria-valuetext="t('vocabulary.completed-retesting-total', { p0: (progress.done), p1: (progress.retesting), p2: (progress.total) })">
         <span class="vocab-session__progress-done" :style="{ flexGrow: progress.done }" />
         <span class="vocab-session__progress-retest" :style="{ flexGrow: progress.retesting }" />
         <span class="vocab-session__progress-rest" :style="{ flexGrow: progress.untouched }" />
       </div>
 
-      <div v-if="roundTotal" class="vocab-session__chips" aria-label="本轮学习统计">
-        <span class="tag tag-neutral">本轮 {{ reviewedCount }}/{{ roundTotal }}</span>
-        <span class="tag tag-neutral">新词 {{ session.freshTotal }}</span>
-        <span class="tag tag-neutral">复习 {{ session.dueTotal }}</span>
-        <span class="tag tag-neutral">正确率 {{ accuracy }}%</span>
+      <div v-if="roundTotal" class="vocab-session__chips" :aria-label="t('vocabulary.study-round-statistics')">
+        <span class="tag tag-neutral">{{ t('vocabulary.this-round') }} {{ reviewedCount }}/{{ roundTotal }}</span>
+        <span class="tag tag-neutral">{{ t('vocabulary.new') }} {{ session.freshTotal }}</span>
+        <span class="tag tag-neutral">{{ t('vocabulary.review') }} {{ session.dueTotal }}</span>
+        <span class="tag tag-neutral">{{ t('vocabulary.accuracy') }} {{ accuracy }}%</span>
       </div>
 
       <p v-if="saveError" class="inline-message inline-message-error vocab-session__save-error" role="alert">
         <span>{{ saveError }}</span>
-        <button class="btn btn-secondary btn-sm" type="button" :disabled="saving" @click="drainSaves">重试保存</button>
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="saving" @click="drainSaves">{{ t('vocabulary.retry-save') }}</button>
       </p>
 
       <div class="vocab-session__content">
@@ -39,15 +39,15 @@
               <WordPronunciation :key="current.id" :term="current.term" />
             </div>
             <p v-if="phonetic(current) || current.partOfSpeech" class="vocab-session__meta">
-              <span v-if="phonetic(current)"><span class="sr-only">音标</span>/{{ phonetic(current) }}/</span>
+              <span v-if="phonetic(current)"><span class="sr-only">{{ t('vocabulary.pronunciation') }}</span>/{{ phonetic(current) }}/</span>
               <span v-if="current.partOfSpeech">{{ current.partOfSpeech }}</span>
             </p>
             <button class="btn btn-ghost btn-sm vocab-session__reveal" type="button" aria-keyshortcuts="F"
               :aria-expanded="detailsOpen" aria-controls="vocab-word-details" @click="toggleMeaning">
-              {{ detailsOpen ? '隐藏释义' : '看释义' }} <kbd>F</kbd>
+              {{ detailsOpen ? t('vocabulary.hide-definition') : t('vocabulary.show-definition') }} <kbd>F</kbd>
             </button>
           </div>
-          <div class="vocab-session__ratings" role="group" aria-label="回忆评分">
+          <div class="vocab-session__ratings" role="group" :aria-label="t('vocabulary.recall-rating')">
             <button v-for="rating in RATINGS" :key="rating.value" class="btn btn-secondary" type="button"
               :aria-keyshortcuts="bindings[rating.value]" @click="rate(rating.value)">
               {{ rating.label }} <kbd>{{ bindings[rating.value] }}</kbd>
@@ -57,19 +57,19 @@
 
         <template v-else-if="stage === 'spelling' && current">
           <div class="vocab-session__prompt">
-            <p class="vocab-session__definition">{{ meaning(current) || '回想刚才看到的单词' }}</p>
+            <p class="vocab-session__definition">{{ meaning(current) || t('vocabulary.recall-the-word-you-just-saw') }}</p>
             <p v-if="spellingExample" class="vocab-session__example" lang="en">{{ spellingExample }}</p>
           </div>
           <form class="vocab-session__form" @submit.prevent="submit">
             <input ref="inputEl" v-model="typed" class="input vocab-session__input" type="text"
-              autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="拼写单词" placeholder="拼写这个单词" />
-            <button class="btn btn-primary btn-lg" type="submit" :disabled="!typed.trim()">确认</button>
+              autocomplete="off" autocapitalize="off" spellcheck="false" :aria-label="t('vocabulary.spell-the-word')" :placeholder="t('vocabulary.spell-this-word')" />
+            <button class="btn btn-primary btn-lg" type="submit" :disabled="!typed.trim()">{{ t('vocabulary.confirm') }}</button>
           </form>
           <p v-if="spellingMisses > 0" class="inline-message inline-message-warning" role="status">
-            拼写不对，再试一次（还剩 {{ remainingTries }} 次）
+            {{ t('vocabulary.incorrect-spelling-try-again') }} {{ remainingTries }} {{ t('vocabulary.attempts-left') }}
           </p>
           <div class="vocab-session__footer">
-            <button class="btn btn-ghost" type="button" @click="skipCurrent">跳过拼写</button>
+            <button class="btn btn-ghost" type="button" @click="skipCurrent">{{ t('vocabulary.skip-spelling') }}</button>
           </div>
         </template>
 
@@ -81,93 +81,93 @@
               <WordPronunciation :term="detailWord.term" />
             </div>
             <p v-if="phonetic(detailWord) || detailWord.partOfSpeech" class="vocab-session__meta">
-              <span v-if="phonetic(detailWord)"><span class="sr-only">音标</span>/{{ phonetic(detailWord) }}/</span>
+              <span v-if="phonetic(detailWord)"><span class="sr-only">{{ t('vocabulary.pronunciation') }}</span>/{{ phonetic(detailWord) }}/</span>
               <span v-if="detailWord.partOfSpeech">{{ detailWord.partOfSpeech }}</span>
             </p>
-            <p class="vocab-session__meta">回忆评分 · {{ feedback.recognition }}</p>
-            <p v-if="feedback.answer" class="vocab-session__meta">你的拼写：{{ feedback.answer }}</p>
-            <p v-if="feedback.spellingMisses" class="vocab-session__meta">拼写错误 {{ feedback.spellingMisses }} 次</p>
+            <p class="vocab-session__meta">{{ t('vocabulary.recall-rating-2') }} {{ feedback.recognition }}</p>
+            <p v-if="feedback.answer" class="vocab-session__meta">{{ t('vocabulary.your-spelling') }}{{ feedback.answer }}</p>
+            <p v-if="feedback.spellingMisses" class="vocab-session__meta">{{ t('vocabulary.incorrect-spelling') }} {{ feedback.spellingMisses }} {{ t('vocabulary.times') }}</p>
             <button class="btn btn-ghost btn-sm vocab-session__reveal" type="button" aria-keyshortcuts="F"
               :aria-expanded="detailsOpen" aria-controls="vocab-word-details" @click="toggleMeaning">
-              {{ detailsOpen ? '隐藏释义' : '看释义' }} <kbd>F</kbd>
+              {{ detailsOpen ? t('vocabulary.hide-definition') : t('vocabulary.show-definition') }} <kbd>F</kbd>
             </button>
             <p v-if="cycleFeedback" class="section-meta">{{ cycleFeedback }}</p>
             <p v-if="previousLine" class="section-meta">{{ previousLine }}</p>
-            <p v-if="feedback.dueAt" class="section-meta">下次复习 · {{ feedback.dueAt }}</p>
-            <p v-else-if="feedback.recorded" class="section-meta">复习结果已保存。</p>
+            <p v-if="feedback.dueAt" class="section-meta">{{ t('vocabulary.next-review-2') }} {{ feedback.dueAt }}</p>
+            <p v-else-if="feedback.recorded" class="section-meta">{{ t('vocabulary.review-saved') }}</p>
             <dl v-if="feedback.review" class="vocab-session__review-metrics">
-              <div><dt>间隔</dt><dd>{{ feedback.review.intervalDays }} 天</dd></div>
-              <div><dt>难度因子</dt><dd>{{ Number(feedback.review.ease).toFixed(2) }}</dd></div>
-              <div><dt>连续正确</dt><dd>{{ feedback.review.repetitions }} 次</dd></div>
+              <div><dt>{{ t('vocabulary.interval') }}</dt><dd>{{ feedback.review.intervalDays }} {{ t('vocabulary.days') }}</dd></div>
+              <div><dt>{{ t('vocabulary.ease-factor') }}</dt><dd>{{ Number(feedback.review.ease).toFixed(2) }}</dd></div>
+              <div><dt>{{ t('vocabulary.consecutive-correct-answers') }}</dt><dd>{{ feedback.review.repetitions }} {{ t('vocabulary.times') }}</dd></div>
             </dl>
             <dl v-else-if="feedback.result.provisionalEase !== null" class="vocab-session__review-metrics">
-              <div><dt>本轮难度因子</dt><dd>{{ feedback.result.provisionalEase.toFixed(2) }}</dd></div>
+              <div><dt>{{ t('vocabulary.ease-factor-for-this-round') }}</dt><dd>{{ feedback.result.provisionalEase.toFixed(2) }}</dd></div>
             </dl>
           </div>
           <button ref="nextEl" class="btn btn-primary vocab-session__next" type="button" @click="continueAfterFeedback">
-            {{ session.stage === 'recall' ? '下一词' : '查看小结' }} <kbd>↵</kbd>
+            {{ session.stage === 'recall' ? t('vocabulary.next-word') : t('vocabulary.view-summary') }} <kbd>↵</kbd>
           </button>
         </template>
 
         <div v-else class="vocab-session__complete">
-          <p class="vocab-session__complete-count">{{ stage === 'batch-finished' ? `本批已复习 ${session.batchCompleted}` : `本轮已复习 ${reviewedCount}` }} 个单词</p>
+          <p class="vocab-session__complete-count">{{ stage === 'batch-finished' ? t('vocabulary.reviewed-in-this-batch', { p0: (session.batchCompleted) }) : t('vocabulary.reviewed-in-this-round', { p0: (reviewedCount) }) }} {{ t('vocabulary.words-4') }}</p>
           <div class="vocab-session__stats">
-            <span class="tag tag-success">正确 {{ summaryOutcomes.correct }}</span>
-            <span class="tag tag-warning">近似 {{ summaryOutcomes.near }}</span>
-            <span class="tag tag-danger">错误 {{ summaryOutcomes.wrong }}</span>
+            <span class="tag tag-success">{{ t('vocabulary.correct-2') }} {{ summaryOutcomes.correct }}</span>
+            <span class="tag tag-warning">{{ t('vocabulary.close-2') }} {{ summaryOutcomes.near }}</span>
+            <span class="tag tag-danger">{{ t('vocabulary.incorrect-2') }} {{ summaryOutcomes.wrong }}</span>
           </div>
-          <p v-if="hasPendingSaves && !saveError" class="section-meta" role="status">正在保存复习进度…</p>
-          <p v-else-if="stage === 'batch-finished'" class="section-meta">还有 {{ session.backlog.length }} 个单词待练习</p>
+          <p v-if="hasPendingSaves && !saveError" class="section-meta" role="status">{{ t('vocabulary.saving-review-progress') }}</p>
+          <p v-else-if="stage === 'batch-finished'" class="section-meta">{{ t('vocabulary.remaining') }} {{ session.backlog.length }} {{ t('vocabulary.words-to-practise') }}</p>
           <div class="vocab-session__summary-actions">
-            <button v-if="stage === 'batch-finished'" class="btn btn-primary" type="button" @click="startNextBatch">下一批</button>
+            <button v-if="stage === 'batch-finished'" class="btn btn-primary" type="button" @click="startNextBatch">{{ t('vocabulary.next-batch') }}</button>
             <button v-if="!finished" :class="['btn', stage === 'batch-finished' ? 'btn-secondary' : 'btn-primary']"
               type="button" :disabled="hasPendingSaves" @click="finish">
-              {{ stage === 'batch-finished' ? '结束本轮' : '完成' }}
+              {{ stage === 'batch-finished' ? t('vocabulary.end-round') : t('vocabulary.done') }}
             </button>
           </div>
         </div>
       </div>
     </section>
-    <aside v-if="detailsVisible" id="vocab-word-details" class="card vocab-session__details" aria-label="词汇详情">
+    <aside v-if="detailsVisible" id="vocab-word-details" class="card vocab-session__details" :aria-label="t('vocabulary.word-details')">
         <div id="vocab-recall-meaning">
-          <h3>释义</h3>
-          <p class="vocab-session__detail-text">{{ meaning(detailWord) || '暂无释义' }}</p>
+          <h3>{{ t('vocabulary.definition') }}</h3>
+          <p class="vocab-session__detail-text">{{ meaning(detailWord) || t('vocabulary.no-definition-available') }}</p>
         </div>
         <div v-if="detailWord.example">
-          <h3>例句</h3>
+          <h3>{{ t('vocabulary.example') }}</h3>
           <p class="vocab-session__detail-text vocab-session__detail-example" lang="en">{{ detailWord.example }}</p>
         </div>
         <div>
-          <h3>复习记录</h3>
-          <p v-if="answerLogFailed" class="section-meta">暂时无法读取作答记录</p>
-          <p v-else-if="!answerLog.length" class="section-meta">还没有作答记录</p>
+          <h3>{{ t('vocabulary.review-history') }}</h3>
+          <p v-if="answerLogFailed" class="section-meta">{{ t('vocabulary.could-not-load-answer-history') }}</p>
+          <p v-else-if="!answerLog.length" class="section-meta">{{ t('vocabulary.no-answers-recorded-yet') }}</p>
           <ol v-else class="vocab-session__answers">
             <li v-for="record in answerLog" :key="record.id">
               <span class="vocab-session__answer-time">{{ relativeTime(record.answeredAt) }}</span>
               {{ gradeLabel(record.recognition) }} → {{ gradeLabel(record.grade) }}
               <template v-if="spellingDetail(record)"> · {{ spellingDetail(record) }}</template>
-              <span v-if="record.final" class="tag tag-neutral">已排期</span>
+              <span v-if="record.final" class="tag tag-neutral">{{ t('vocabulary.scheduled') }}</span>
             </li>
           </ol>
         </div>
         <div v-if="detailWord.spelling?.userInput || detailWord.spelling?.count">
-          <h3>听力错拼</h3>
-          <p v-if="detailWord.spelling.userInput">最近拼写：<span lang="en">{{ detailWord.spelling.userInput }}</span></p>
-          <p v-if="detailWord.spelling.count">错拼 {{ detailWord.spelling.count }} 次<template v-if="detailWord.spelling.questionId"> · 题目 {{ detailWord.spelling.questionId }}</template></p>
+          <h3>{{ t('vocabulary.listening-spelling-mistakes') }}</h3>
+          <p v-if="detailWord.spelling.userInput">{{ t('vocabulary.last-spelling') }}<span lang="en">{{ detailWord.spelling.userInput }}</span></p>
+          <p v-if="detailWord.spelling.count">{{ t('vocabulary.spelling-mistakes') }} {{ detailWord.spelling.count }} {{ t('vocabulary.times') }}<template v-if="detailWord.spelling.questionId"> {{ t('vocabulary.question') }} {{ detailWord.spelling.questionId }}</template></p>
         </div>
         <div>
-          <h3>来源与标签</h3>
+          <h3>{{ t('vocabulary.source-and-tags') }}</h3>
           <p v-if="detailWord.spelling?.assetId">{{ detailWord.spelling.assetId }}</p>
           <p v-else-if="detailWord.restoredSource">{{ detailWord.restoredSource }}</p>
-          <p v-else-if="detailWord.sourceAssetId || detailWord.sourceAttemptId">练习记录</p>
-          <p v-else-if="detailWord.tags?.includes('ielts-core')">内置 IELTS 核心词表</p>
-          <p v-else>我的词库</p>
+          <p v-else-if="detailWord.sourceAssetId || detailWord.sourceAttemptId">{{ t('vocabulary.practice-history') }}</p>
+          <p v-else-if="detailWord.tags?.includes('ielts-core')">{{ t('vocabulary.built-in-core-ielts-list') }}</p>
+          <p v-else>{{ t('vocabulary.my-vocabulary') }}</p>
           <span v-for="tag in detailWord.tags" :key="tag" class="tag tag-neutral">{{ tag }}</span>
         </div>
         <form class="vocab-session__notes" @submit.prevent="saveNote">
-          <label for="vocab-word-note">笔记</label>
-          <textarea id="vocab-word-note" v-model="noteDraft" class="input" rows="3" :disabled="!notesReady" placeholder="记录你的记忆技巧" />
-          <button class="btn btn-secondary btn-sm" type="submit" :disabled="noteBusy || !notesReady">保存笔记</button>
+          <label for="vocab-word-note">{{ t('vocabulary.notes') }}</label>
+          <textarea id="vocab-word-note" v-model="noteDraft" class="input" rows="3" :disabled="!notesReady" :placeholder="t('vocabulary.add-a-memory-aid')" />
+          <button class="btn btn-secondary btn-sm" type="submit" :disabled="noteBusy || !notesReady">{{ t('vocabulary.save-note') }}</button>
           <span v-if="noteStatus" class="section-meta" role="status">{{ noteStatus }}</span>
         </form>
     </aside>
@@ -175,6 +175,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listVocabAnswers, recordVocabAnswer } from '@/api/enrichment-repository.js'
 import WordPronunciation from './WordPronunciation.vue'
@@ -201,10 +202,10 @@ const props = defineProps({
 const emit = defineEmits(['close', 'updated', 'finished', 'snapshot'])
 
 const RATINGS = [
-  { value: 'easy', label: '很熟' },
-  { value: 'good', label: '认识' },
-  { value: 'hard', label: '模糊' },
-  { value: 'wrong', label: '不认识' }
+  { value: 'easy', get label() { return t('vocabulary.easy') } },
+  { value: 'good', get label() { return t('vocabulary.good') } },
+  { value: 'hard', get label() { return t('vocabulary.hard') } },
+  { value: 'wrong', get label() { return t('vocabulary.again') } }
 ]
 
 const bindings = computed(() => normalizeVocabShortcuts(props.shortcuts) || DEFAULT_VOCAB_SHORTCUTS)
@@ -268,25 +269,25 @@ const hasPendingSaves = computed(() => pendingAnswers.value.length > 0)
 const queuedIds = computed(() => session.value.batch.concat(session.value.backlog).map(word => word.id))
 defineExpose({ hasPendingSaves, queuedIds })
 const title = computed(() => ({
-  recall: '回忆单词', spelling: '根据提示拼写', feedback: '本词反馈',
-  'batch-finished': '本批复习完成', complete: '本轮复习结束'
+  recall: t('vocabulary.recall-the-word'), spelling: t('vocabulary.spell-from-the-prompt'), feedback: t('vocabulary.word-feedback'),
+  'batch-finished': t('vocabulary.batch-review-complete'), complete: t('vocabulary.review-round-complete')
 })[stage.value])
 const feedbackLabel = computed(() => {
-  if (feedback.value.skipped) return '已跳过拼写 · 需要加强'
-  if (!feedback.value.correct) return '拼写有误 · 需要加强'
-  if (feedback.value.outcome === 'near') return '已拼对 · 建议再练'
-  return feedback.value.result.grade === 'wrong' ? '拼写正确 · 需要加强' : '拼写正确'
+  if (feedback.value.skipped) return t('vocabulary.spelling-skipped-needs-practice')
+  if (!feedback.value.correct) return t('vocabulary.misspelled-needs-practice')
+  if (feedback.value.outcome === 'near') return t('vocabulary.correct-practise-again')
+  return feedback.value.result.grade === 'wrong' ? t('vocabulary.correct-spelling-needs-practice') : t('vocabulary.correct-spelling')
 })
 const cycleFeedback = computed(() => {
   const result = feedback.value?.result
   if (!result) return ''
   if (result.previousCycleType === 'easy_verification') {
-    return result.needsReview ? '熟词验证通过，进入下次复习。' : '熟词验证未通过，重新进入轮内学习。'
+    return result.needsReview ? t('vocabulary.familiar-word-verified-next-review-scheduled') : t('vocabulary.familiar-word-check-failed-returned-to-this')
   }
-  if (result.cycleType === 'easy_verification') return '已安排熟词验证，稍后再拼一次。'
-  if (result.cycleType === 'normal') return `本轮重测 · 已循环 ${result.intraCycles}/${MAX_INTRA_CYCLES} 次，稍后再练。`
+  if (result.cycleType === 'easy_verification') return t('vocabulary.a-familiar-word-check-is-scheduled-spell')
+  if (result.cycleType === 'normal') return t('vocabulary.retesting-cycles-complete-practise-again-later', { p0: (result.intraCycles), p1: (MAX_INTRA_CYCLES) })
   return result.previousCycleType === 'normal' && result.intraCycles >= MAX_INTRA_CYCLES
-    ? `已达到 ${MAX_INTRA_CYCLES} 次轮内重测上限，结束本词的轮内学习。` : ''
+    ? t('vocabulary.reached-the-retest-limit-this-word-is', { p0: (MAX_INTRA_CYCLES) }) : ''
 })
 const spellingExample = computed(() => {
   if (!current.value?.example) return ''
@@ -314,10 +315,10 @@ async function loadNotes() {
     const latest = vocabNoteFor(loaded, props.listId, wordId)
     notes.value = loaded
     if (noteDraft.value === previous) syncNote()
-    else if (latest !== previous) noteStatus.value = '词库中的笔记已更新。当前仍显示你的草稿。'
+    else if (latest !== previous) noteStatus.value = t('vocabulary.the-saved-note-changed-your-draft-is')
     notesReady.value = true
   } catch {
-    if (!closed && request === notesRead) noteStatus.value = '暂时无法读取笔记。'
+    if (!closed && request === notesRead) noteStatus.value = t('vocabulary.could-not-load-the-note')
   }
 }
 
@@ -346,9 +347,9 @@ async function saveNote() {
   noteStatus.value = ''
   try {
     notes.value = await saveVocabNote(scope, id, noteDraft.value)
-    if (!closed && detailWord.value?.id === id && props.listId === scope) noteStatus.value = '笔记已保存。'
+    if (!closed && detailWord.value?.id === id && props.listId === scope) noteStatus.value = t('vocabulary.note-saved')
   } catch {
-    if (!closed && detailWord.value?.id === id && props.listId === scope) noteStatus.value = '笔记保存失败，请重试。'
+    if (!closed && detailWord.value?.id === id && props.listId === scope) noteStatus.value = t('vocabulary.could-not-save-the-note-try-again')
   } finally {
     noteBusy.value = false
   }
@@ -365,7 +366,7 @@ function focusWhenActive(target) {
 function meaning(word) {
   const definition = word.definition?.trim()
   if (definition && definition !== '待补充释义') return definition
-  return word.spelling ? '暂无中文释义' : ''
+  return word.spelling ? t('vocabulary.no-chinese-definition-available') : ''
 }
 
 function toggleMeaning() {
@@ -482,8 +483,8 @@ async function drainSaves() {
     }
   } catch (err) {
     if (!closed) {
-      console.error('保存复习记录失败:', err)
-      saveError.value = '复习记录保存失败，请重试。'
+      console.error(t('vocabulary.could-not-save-the-review'), err)
+      saveError.value = t('vocabulary.could-not-save-the-review-try-again')
     }
   } finally {
     saving.value = false

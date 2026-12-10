@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mistake-book-save-reason"
+description = "Enables the mistake_book_save_reason command without any pre-configured scope."
+commands.allow = ["mistake_book_save_reason"]
+
+[[permission]]
+identifier = "deny-mistake-book-save-reason"
+description = "Denies the mistake_book_save_reason command without any pre-configured scope."
+commands.deny = ["mistake_book_save_reason"]

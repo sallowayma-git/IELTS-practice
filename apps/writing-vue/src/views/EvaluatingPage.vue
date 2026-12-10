@@ -1,24 +1,24 @@
 <template>
   <div class="evaluating-page">
     <header class="page-header has-rule">
-      <p class="page-header-kicker">WRITING · 写作评测</p>
-      <h1>作文评测</h1>
-      <p class="page-header-desc word-count">IELTS 写作 · {{ displayWordCount }} 词</p>
+      <p class="page-header-kicker">{{ t('writing.writing-assessment') }}</p>
+      <h1>{{ t('writing.essay-assessment') }}</h1>
+      <p class="page-header-desc word-count">{{ t('writing.ielts-writing') }} {{ displayWordCount }} {{ t('writing.words') }}</p>
     </header>
 
     <div class="evaluating-layout">
       <section class="card evaluating-essay">
         <header class="essay-head">
-          <h2>作文</h2>
+          <h2>{{ t('writing.essay') }}</h2>
         </header>
 
         <div class="topic-block">
-          <p class="topic-block__label">评测题目</p>
+          <p class="topic-block__label">{{ t('writing.assessment-question') }}</p>
           <p class="topic-block__text">{{ displayTopicText }}</p>
         </div>
 
         <div class="essay-body">
-          <p v-if="!essayContentFull" class="essay-placeholder">正在读取作文内容…</p>
+          <p v-if="!essayContentFull" class="essay-placeholder">{{ t('writing.loading-essay') }}</p>
           <div v-else class="typewriter-content">
             {{ displayedEssayContent }}<span class="cursor-blink" v-if="progress < 100"></span>
           </div>
@@ -27,17 +27,19 @@
 
       <aside class="status-rail">
         <section class="card rail-progress">
-          <h2>{{ error ? '评分未完成' : '正在评分' }}</h2>
+          <h2>{{ error ? t('writing.assessment-incomplete') : t('writing.assessing') }}</h2>
           <div v-if="error" class="evaluation-error" role="alert">
             <p>{{ error.message }}</p>
             <router-link v-if="suggestsApiKey(error)" v-slot="{ href }" :to="apiKeySettingsRoute" custom>
-              <a class="btn btn-link btn-sm" :href="href" @click.exact.left.prevent="openApiKeySettings">改用 API Key 配置 →</a>
+              <a class="btn btn-link btn-sm" :href="href" @click.exact.left.prevent="openApiKeySettings">{{ t('writing.configure-an-api-key') }}</a>
             </router-link>
-            <p class="status-meta">作文已保存在本机；可直接重试，或取消后返回写作页继续修改。</p>
+            <p class="status-meta">
+              {{ simulationBack ? t('writing.your-response-was-saved-with-the-simulation') : t('writing.your-essay-is-saved-locally-retry-or') }}
+            </p>
           </div>
-          <p v-else class="subtitle">依据 IELTS 写作评分标准逐项分析。</p>
+          <p v-else class="subtitle">{{ t('writing.assessment-follows-the-ielts-writing-criteria') }}</p>
           <p class="progress-figure"><span>{{ progress }}</span>%</p>
-          <div class="progress-rail" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" :aria-label="`评测进度：${progress}%`">
+          <div class="progress-rail" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" :aria-label="t('writing.assessment-progress', { p0: (progress) })">
             <div class="progress-bar">
               <div class="progress-bar-fill" :style="{ width: `${progress}%` }"></div>
             </div>
@@ -46,24 +48,25 @@
 
           <div class="rail-actions">
             <button :class="['btn', error ? 'btn-primary' : 'btn-ghost']" :disabled="isRetrying || isComplete" @click="handleRetry">
-              {{ isRetrying ? '重试中...' : '重试评分' }}
+              {{ isRetrying ? t('writing.retrying') : t('writing.retry-assessment') }}
             </button>
-            <button class="btn btn-secondary" :disabled="isRetrying || isCancelling" @click="handleCancel">
-              {{ isCancelling ? '正在返回写作…' : '取消评分' }}
+            <router-link v-if="simulationBack" class="btn btn-secondary" :to="simulationBack">{{ t('writing.return-to-simulation') }}</router-link>
+            <button v-else class="btn btn-secondary" :disabled="isRetrying || isCancelling" @click="handleCancel">
+              {{ isCancelling ? t('writing.returning-to-writing') : t('writing.cancel-assessment') }}
             </button>
           </div>
         </section>
 
         <section class="card rail-section rail-log">
-          <h3>过程记录</h3>
-          <div v-if="recentLogs.length > 0" class="log-list scroll-region" role="log" aria-live="polite" aria-relevant="additions text" aria-label="评测动态日志">
+          <h3>{{ t('writing.progress-log') }}</h3>
+          <div v-if="recentLogs.length > 0" class="log-list scroll-region" role="log" aria-live="polite" aria-relevant="additions text" :aria-label="t('writing.assessment-progress-log')">
             <div v-for="item in recentLogs" :key="item.id" class="log-item">
               <span class="log-time">{{ item.time }}</span>
               <span class="log-message">{{ item.message }}</span>
             </div>
           </div>
-          <div v-else class="log-list empty-log" role="status" aria-live="polite">
-            <p class="rail-empty">准备进入评测流程…</p>
+          <div v-else class="log-list" role="status" aria-live="polite">
+            <p class="rail-empty">{{ t('writing.preparing-assessment') }}</p>
           </div>
         </section>
       </aside>
@@ -72,10 +75,12 @@
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter, useRoute } from 'vue-router'
 import { evaluate, getErrorMessage, resolveApiErrorMessage } from '@/api/client.js'
 import { getDraft } from '@/api/writing-repository.js'
+import { returnToWritingSimulation } from '@/modules/writing/writingSimulationRoutes.js'
 import { normalizeMap } from '@/utils/evaluation-result.js'
 import { apiKeySettingsRoute, suggestsApiKey } from '@/utils/api-key-recovery.js'
 
@@ -88,16 +93,17 @@ const props = defineProps({
 
 const router = useRouter()
 const route = useRoute()
+const simulationBack = computed(() => returnToWritingSimulation(route.query))
 let isMounted = false
 let apiKeyNavigationPending = false
 
 const progress = ref(0)
-const statusMessage = ref('正在准备评测...')
+const statusMessage = ref(t('writing.preparing-assessment-2'))
 const sentences = ref([])
 const feedback = ref('')
 const error = ref(null)
 const currentStage = ref('preparing')
-const stageMessage = ref('正在准备评测...')
+const stageMessage = ref(t('writing.preparing-assessment-2'))
 const isComplete = ref(false)
 const hasNavigatedToResult = ref(false)
 const timelineLogs = ref([])
@@ -195,7 +201,7 @@ watch(progress, (newVal) => {
 })
 
 const displayTopicText = computed(() => {
-  return tempDraft.value?.topic_text || '正在读取题目内容…'
+  return tempDraft.value?.topic_text || t('writing.loading-the-question')
 })
 
 const displayWordCount = computed(() => {
@@ -227,25 +233,25 @@ function handleEvent(event) {
       break
 
     case 'score':
-      appendLog('score', '评分结果已生成', event)
-      applyStage('scoring', '分数计算完成，正在准备详解...')
+      appendLog('score', t('writing.scores-are-ready'), event)
+      applyStage('scoring', t('writing.scores-are-ready-preparing-detailed-feedback'))
       fullResult.value.score = event.data
       break
 
     case 'review':
-      appendLog('review', '段落详解已生成', event)
-      applyStage('reviewing', '正在输出段落和句级详解...')
+      appendLog('review', t('writing.paragraph-feedback-is-ready'), event)
+      applyStage('reviewing', t('writing.preparing-feedback-for-paragraphs-and-sentences'))
       feedback.value = event.data?.overall || ''
       sentences.value = Array.isArray(event.data?.sentences) ? event.data.sentences : []
       fullResult.value.feedback = event.data
       break
 
     case 'complete':
-      appendLog('complete', '评测完成，正在跳转结果页', event)
+      appendLog('complete', t('writing.assessment-complete-opening-the-results'), event)
       isComplete.value = true
-      applyStage('completed', '评分完成！')
+      applyStage('completed', t('writing.assessment-complete'))
       progress.value = 100
-      statusMessage.value = '评分完成！'
+      statusMessage.value = t('writing.assessment-complete')
       if (event.data?.evaluation && typeof event.data.evaluation === 'object') {
         fullResult.value = { ...fullResult.value, ...event.data.evaluation }
       }
@@ -265,12 +271,12 @@ function handleEvent(event) {
       break
 
     case 'cancelled':
-      appendLog('cancelled', '评测已取消，作文草稿已保留', event)
+      appendLog('cancelled', t('writing.assessment-cancelled-the-essay-draft-is-saved'), event)
       error.value = null
       break
 
     case 'log':
-      appendLog('log', event.data?.message || '评测日志更新', event)
+      appendLog('log', event.data?.message || t('writing.assessment-log-updated'), event)
       break
   }
 }
@@ -306,7 +312,7 @@ async function hydrateSessionState() {
       handleEvent(event)
     }
   } catch (sessionError) {
-    console.warn('读取评测会话状态失败:', sessionError)
+    console.warn(t('writing.could-not-read-assessment-status'), sessionError)
   }
 }
 
@@ -318,14 +324,14 @@ async function handleCancel() {
       try {
         const cancelled = await evaluate.cancel(props.sessionId)
         if (!cancelled?.cancelled) {
-          appendLog('system', '原评测已结束或无法取消；将保留原记录并创建可编辑副本。')
+          appendLog('system', t('writing.the-original-assessment-ended-or-could-not'))
         }
       } catch (cancelError) {
         // Editing must not depend on best-effort cancellation. The clone command
         // snapshots immutable input, so a provider that finishes late can only
         // affect the original historical attempt.
-        console.warn('取消旧评测失败，继续创建可编辑副本:', cancelError)
-        appendLog('system', '原评测未确认取消；已继续创建独立可编辑副本。')
+        console.warn(t('writing.cancellation-failed-creating-an-editable-copy'), cancelError)
+        appendLog('system', t('writing.cancellation-could-not-be-confirmed-an-independent'))
       }
     }
     const draft = await evaluate.cloneDraft(props.sessionId)
@@ -335,10 +341,10 @@ async function handleCancel() {
       query: { resumeAttemptId: attemptId }
     })
   } catch (err) {
-    console.error('取消并创建可编辑副本失败:', err)
+    console.error(t('writing.could-not-cancel-and-create-an-editable'), err)
     const message = resolveApiErrorMessage(err, String(err?.code || 'cancel_failed'))
     error.value = { code: 'cancel_failed', message }
-    appendLog('error', `取消失败：${message}`)
+    appendLog('error', t('writing.cancellation-failed', { p0: (message) }))
   } finally {
     isCancelling.value = false
   }
@@ -357,20 +363,20 @@ async function handleRetry() {
   if (!taskType) {
     error.value = {
       code: 'start_failed',
-      message: '缺少可重试的写作任务类型，请返回写作页重新提交'
+      message: t('writing.the-writing-task-type-is-unavailable-return')
     }
     appendLog('error', error.value.message)
     return
   }
 
   isRetrying.value = true
-  appendLog('system', '正在重新发起评测请求...')
+  appendLog('system', t('writing.restarting-assessment'))
 
   try {
     try {
       await evaluate.cancel(props.sessionId)
     } catch (cancelError) {
-      console.warn('重试前取消旧会话失败，继续创建新会话', cancelError)
+      console.warn(t('writing.could-not-cancel-the-previous-assessment-opening'), cancelError)
     }
 
     const result = await evaluate.retry({
@@ -383,14 +389,14 @@ async function handleRetry() {
     seenEventSequences.clear()
     isComplete.value = false
     progress.value = 0
-    applyStage('preparing', '正在准备评测...')
-    appendLog('system', '新会话已创建，正在重启评分流程。')
+    applyStage('preparing', t('writing.preparing-assessment-2'))
+    appendLog('system', t('writing.a-new-assessment-is-starting'))
   } catch (retryError) {
-    console.error('重试失败:', retryError)
+    console.error(t('writing.retry-failed'), retryError)
     const code = String(retryError?.code || 'unknown_error')
     const message = resolveApiErrorMessage(retryError, code)
     error.value = { code, message, context: retryError?.context }
-    appendLog('error', `重试失败：${message}`)
+    appendLog('error', t('writing.retry-failed-2', { p0: (message) }))
   } finally {
     isRetrying.value = false
   }
@@ -408,7 +414,7 @@ async function openApiKeySettings() {
     const failure = await router.push(apiKeySettingsRoute)
     if (!isNavigationFailure(failure, NavigationFailureType.aborted)) return
   } catch (err) {
-    console.error('跳转 API Key 配置失败:', err)
+    console.error(t('writing.could-not-open-api-key-settings'), err)
   } finally {
     apiKeyNavigationPending = false
   }
@@ -424,22 +430,22 @@ async function navigateToResult() {
     await router.replace({
       name: 'Result',
       params: { sessionId: props.sessionId },
-      query: {}
+      query: simulationBack.value ? { writingSimulation: simulationBack.value.params.simulationId } : {}
     })
   } catch (err) {
     hasNavigatedToResult.value = false
-    console.error('跳转结果页失败:', err)
+    console.error(t('writing.could-not-open-the-results'), err)
   }
 }
 
 function stageLabel(key, fallbackMessage = '') {
-  if (key === 'preparing') return '准备中'
-  if (key === 'scoring') return '评分中'
-  if (key === 'reviewing') return '详解生成中'
-  if (key === 'completed') return '已完成'
-  if (key === 'failed') return '评测失败'
+  if (key === 'preparing') return t('writing.preparing')
+  if (key === 'scoring') return t('writing.scoring')
+  if (key === 'reviewing') return t('writing.preparing-detailed-feedback')
+  if (key === 'completed') return t('writing.completed')
+  if (key === 'failed') return t('writing.assessment-failed')
   if (typeof fallbackMessage === 'string' && fallbackMessage.trim()) return fallbackMessage.trim()
-  return '评测中'
+  return t('writing.assessing-2')
 }
 
 function applyStageFromPayload(data) {

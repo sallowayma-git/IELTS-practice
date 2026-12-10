@@ -7,45 +7,46 @@
       class="listening-audio__element"
       preload="metadata"
       :src="audioUrl"
-      aria-label="听力录音"
+      :aria-label="t('listening.listening-recording')"
       @timeupdate="updateTime"
       @seeking="handleSeeking"
       @loadedmetadata="readDuration"
       @durationchange="readDuration"
       @playing="setPlaying(true); buffering = false"
       @pause="setPlaying(false); buffering = false"
-      @ended="setPlaying(false); clearClip()"
+      @ended="finishPlayback"
       @waiting="buffering = true"
       @canplay="buffering = false; readDuration($event)"
       @volumechange="volume = audio.muted ? 0 : audio.volume"
-      @error="playError = '录音加载失败，请重试'; buffering = false; setPlaying(false)"
+      @error="playError = t('listening.could-not-load-the-recording-try'); buffering = false; setPlaying(false)"
     ></audio>
     <button class="listening-audio__play" type="button" :disabled="!available || loading || Boolean(error) || resumeSeconds != null"
-      :aria-label="isPlaying ? '暂停录音' : '播放录音'" :title="isPlaying ? '暂停录音' : '播放录音'" @click="togglePlayback">
+      :aria-label="isPlaying ? t('listening.pause-recording') : t('listening.play-recording')" :title="isPlaying ? t('listening.pause-recording') : t('listening.play-recording')" @click="togglePlayback">
       <span aria-hidden="true">{{ isPlaying ? 'Ⅱ' : '▶' }}</span>
     </button>
     <span class="listening-audio__time">{{ formatTime(position) }} <span>/ {{ formatTime(duration) }}</span></span>
     <input class="listening-audio__seek" type="range" min="0" :max="duration || 1" step="0.1" :value="position"
-      :disabled="!available || !duration || loading || resumeSeconds != null" aria-label="录音进度" :aria-valuetext="`${formatTime(position)} / ${formatTime(duration)}`"
+      :disabled="!available || !duration || loading || resumeSeconds != null" :aria-label="t('listening.recording-progress')" :aria-valuetext="`${formatTime(position)} / ${formatTime(duration)}`"
       @input="!sourcePlayback && seek($event)" @change="sourcePlayback?.seek(Number($event.target.value))">
-    <label class="listening-audio__volume">音量
+    <label class="listening-audio__volume">{{ t('listening.volume') }}
       <input type="range" min="0" max="1" step="0.05" :value="sourcePlayback?.state?.volume ?? volume"
-        :disabled="sourcePlayback ? !sourcePlayback.state : !audioUrl" aria-label="音量"
+        :disabled="sourcePlayback ? !sourcePlayback.state : !audioUrl" :aria-label="t('listening.volume')"
         @input="!sourcePlayback && setVolume($event)" @change="sourcePlayback?.volume(Number($event.target.value))">
     </label>
-    <p v-if="loading || buffering || sourcePlayback?.state?.buffering" class="listening-audio__status" role="status">{{ loading ? '正在加载录音…' : '正在缓冲…' }}</p>
+    <p v-if="loading || buffering || sourcePlayback?.state?.buffering" class="listening-audio__status" role="status">{{ loading ? t('listening.loading-recording') : t('listening.buffering') }}</p>
     <p v-if="error || playError" class="listening-audio__error" role="alert">{{ error || playError }}</p>
-    <p v-else-if="!available && !loading" class="listening-audio__status">暂无录音。</p>
+    <p v-else-if="!available && !loading" class="listening-audio__status">{{ t('listening.no-recording-available') }}</p>
     <button
       v-if="(error || playError) && !loading"
       class="btn btn-secondary btn-sm"
       type="button"
       @click="retryAudio"
-    >重试加载</button>
+    >{{ t('reading.retry-loading') }}</button>
   </section>
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -98,6 +99,7 @@ function readDuration(event) {
 }
 function pauseAtCurrentPosition() {
   const player = audio.value
+  clearClip()
   player?.pause()
   return props.resumeSeconds ?? player?.currentTime ?? currentTime.value
 }
@@ -134,7 +136,7 @@ async function togglePlayback() {
   try {
     await player.play()
   } catch {
-    if (url === props.audioUrl) playError.value = '录音播放失败，请重试'
+    if (url === props.audioUrl) playError.value = t('listening.could-not-play-the-recording-try')
   }
 }
 function clearClip() {
@@ -142,9 +144,19 @@ function clearClip() {
   clearTimeout(stopTimer)
   stopTimer = null
 }
-function updateTime() {
+function stopSegment() {
+  if (!clip) return
+  clearClip()
+  audio.value?.pause()
+}
+function finishPlayback(event) {
+  if (event.target !== audio.value) return
+  setPlaying(false)
+  clearClip()
+}
+function updateTime(event) {
   const player = audio.value
-  if (!player) return
+  if (!player || (event && event.target !== player)) return
   currentTime.value = player.currentTime
   emit('timeupdate', player.currentTime)
   if (clip && player.currentTime >= clip.end) {
@@ -155,9 +167,14 @@ function updateTime() {
 function handleSeeking() {
   if (clip && (audio.value.currentTime < clip.start - 0.2 || audio.value.currentTime > clip.end)) clearClip()
 }
-async function playSegment(start, end) {
+async function playSegment(start, end, expectedUrl = props.audioUrl) {
   const player = audio.value
-  if (!player || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) return
+  if (!player || !expectedUrl || expectedUrl !== props.audioUrl || player.getAttribute('src') !== expectedUrl
+    || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) return false
+  if (Number.isFinite(player.duration) && end > player.duration + 0.5) {
+    playError.value = t('listening.the-evidence-time-is-outside-the')
+    return false
+  }
   clearClip()
   playError.value = ''
   const segment = { start, end }
@@ -165,16 +182,18 @@ async function playSegment(start, end) {
   try {
     player.currentTime = start
     await player.play()
-    if (clip !== segment) return
+    if (clip !== segment || player !== audio.value || expectedUrl !== props.audioUrl) return false
     const check = () => {
       updateTime()
       if (clip) stopTimer = setTimeout(check, 40)
     }
     check()
+    return true
   } catch {
-    if (clip !== segment) return
+    if (clip !== segment) return false
     clearClip()
-    playError.value = '无法播放这一句，请等待录音加载后重试'
+    playError.value = t('listening.wait-for-the-recording-to-load')
+    return false
   }
 }
 watch(() => props.audioUrl, () => {
@@ -188,5 +207,5 @@ watch(() => props.audioUrl, () => {
 })
 watch(() => props.loading, loading => { if (!loading) readDuration() }, { flush: 'post' })
 onBeforeUnmount(clearClip)
-defineExpose({ playSegment, pauseAtCurrentPosition })
+defineExpose({ playSegment, stopSegment, pauseAtCurrentPosition })
 </script>

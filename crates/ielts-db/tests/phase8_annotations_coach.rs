@@ -1,5 +1,8 @@
 //! Phase 8: annotations, dictionary, vocabulary, coach threads.
 
+#[path = "../../../developer/tests/rust/annotation_unicode.rs"]
+mod annotation_unicode;
+
 use ielts_domain::SearchLearningEventsQuery;
 use serde_json::json;
 use tempfile::tempdir;

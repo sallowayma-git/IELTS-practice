@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 import cet4 from '../../../../../assets/wordlists/cet4.json'
 import { invokeCommand } from '@/api/tauri-bridge.js'
 
@@ -24,16 +25,16 @@ export function isMainBranch(node) {
 }
 
 const roleLabels = {
-  subject: '主语', predicate: '谓语', object: '宾语', complement: '补语',
-  main_clause: '主句', attribute: '定语', adverbial: '状语',
-  appositive: '同位语', parenthetical: '插入语', conjunction: '连接词', head: '中心词'
+  get subject() { return t('reading.subject') }, get predicate() { return t('reading.predicate') }, get object() { return t('reading.object') }, get complement() { return t('reading.complement') },
+  get main_clause() { return t('reading.main-clause') }, get attribute() { return t('reading.modifier') }, get adverbial() { return t('reading.adverbial') },
+  get appositive() { return t('reading.apposition') }, get parenthetical() { return t('reading.parenthetical') }, get conjunction() { return t('reading.conjunction') }, get head() { return t('reading.head') }
 }
 
 const tagLabels = {
-  modal: '情态', phrasal_verb: '动词短语',
-  negation: '否定', inversion: '倒装', ellipsis: '省略',
-  passive: '被动', comparison: '比较', emphasis: '强调',
-  there_be: '存在句', it_formal: '形式主语或宾语'
+  get modal() { return t('reading.modality') }, get phrasal_verb() { return t('reading.phrasal-verb') },
+  get negation() { return t('reading.negation') }, get inversion() { return t('reading.inversion') }, get ellipsis() { return t('reading.ellipsis') },
+  get passive() { return t('reading.passive') }, get comparison() { return t('reading.comparison') }, get emphasis() { return t('reading.emphasis') },
+  get there_be() { return t('reading.existential-clause') }, get it_formal() { return t('reading.dummy-subject-or-object') }
 }
 
 export const roleLabel = role => roleLabels[role] || role
@@ -75,10 +76,10 @@ export async function sentenceVocabulary(text, lookup) {
       const tags = entry.payload?.tags || []
       const rank = entry.payload?.frq
       const difficulty = tags.some(tag => ['cet4', 'zk', 'gk'].includes(tag)) || (rank > 0 && rank <= 2500)
-        ? '基础'
+        ? t('reading.basic')
         : tags.some(tag => ['gre', 'toefl'].includes(tag)) || rank > 8000
-          ? '进阶'
-          : '常见学术'
+          ? t('reading.advanced')
+          : t('reading.common-academic')
       entries.set(term, { ...entry, difficulty })
     }
   }

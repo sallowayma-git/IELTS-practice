@@ -1,7 +1,10 @@
 //! Annotations, dictionary, vocab, coach Tauri commands (Phase 8).
 
 use ielts_application::{ApplicationError, CoachService};
-use ielts_domain::dto::{CommandResponse, RecordVocabAnswerCommand, VocabAnswerRecord};
+use ielts_domain::dto::{
+    CommandResponse, RecordVocabAnswerCommand, RecordVocabDictationAnswerCommand,
+    RecordVocabDictationAnswerResult, VocabAnswerRecord, VocabDictationMistake,
+};
 use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
 use tauri::ipc::{Channel, CommandArg, CommandItem, InvokeBody, InvokeError};
@@ -13,8 +16,9 @@ use crate::app::state::{AppDb, AppVault};
 use ielts_db::{
     delete_annotation, delete_vocab, ensure_coach_thread, forget_coach_preference,
     list_annotations,
-    list_coach_messages, list_vocab, list_vocab_answers, lookup_term_with_bundled,
-    record_vocab_answer, revalidate_annotations, RecordVocabAnswerResult,
+    list_coach_messages, list_vocab, list_vocab_answers, list_vocab_dictation_mistakes,
+    lookup_term_with_bundled, record_vocab_answer, record_vocab_dictation_answer,
+    revalidate_annotations, DictationWrite, RecordVocabAnswerResult,
     upsert_annotation, upsert_vocab, AnnotationRecord, BundledDictionary,
     CoachMessage, CoachRunResult, CoachThread, DictionaryEntry, EnsureCoachThreadCommand,
     RunCoachCommand, UpsertAnnotationCommand,
@@ -179,6 +183,62 @@ pub fn vocab_record_answer(
 }
 
 #[tauri::command]
+pub fn vocab_record_dictation_answer(
+    db: State<'_, AppDb>,
+    cmd: RecordVocabDictationAnswerCommand,
+) -> CommandResponse<RecordVocabDictationAnswerResult> {
+    match db.with_conn(|conn| record_vocab_dictation_answer(conn, &cmd)) {
+        Ok(DictationWrite::Recorded(value)) => CommandResponse::success(value),
+        Ok(DictationWrite::MissingItem) => CommandResponse::failure(ErrorEnvelope {
+            code: "vocab.dictation_item_missing".into(),
+            message: "这个词已从词库移除".into(),
+            retryable: false,
+            context: None,
+            cause_id: None,
+        }),
+        Ok(DictationWrite::InvalidSpelling) => CommandResponse::failure(ErrorEnvelope {
+            code: "vocab.dictation_invalid_spelling".into(),
+            message: "拼写答案的 UTF-8 长度不能超过 512 字节".into(),
+            retryable: false,
+            context: None,
+            cause_id: None,
+        }),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_dictation_mistakes(
+    db: State<'_, AppDb>,
+) -> CommandResponse<Vec<VocabDictationMistake>> {
+    match db.with_conn(list_vocab_dictation_mistakes) {
+        Ok(value) => CommandResponse::success(value),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub async fn vocab_dictation_word_audio(term: String) -> CommandResponse<Option<String>> {
+    let term = match crate::local_dictation_audio::validate_term(&term) {
+        Ok(term) => term.to_owned(),
+        Err(message) => return CommandResponse::failure(ErrorEnvelope {
+            code: "vocab.dictation_invalid_term".into(),
+            message: message.into(),
+            retryable: false,
+            context: None,
+            cause_id: None,
+        }),
+    };
+    let wav = tauri::async_runtime::spawn_blocking(move || {
+        crate::local_dictation_audio::synthesize(&term)
+    }).await.unwrap_or_else(|error| {
+        tracing::debug!(%error, "dictation audio worker unavailable");
+        None
+    });
+    CommandResponse::success(wav)
+}
+
+#[tauri::command]
 pub fn vocab_answer_history(
     db: State<'_, AppDb>,
     item_id: String,
@@ -303,7 +363,7 @@ pub async fn suite_run_ai_review(
     let thread_id=data["thread"]["id"].as_str().unwrap_or_default().to_owned();
     // CoachService owns the per-thread turn gate and replays completed
     // review_set results after acquiring it, including concurrent page opens.
-    let cmd=RunCoachCommand{thread_id,content:"请复盘这份完整阅读套题。依据三篇作答证据，说明整体表现、P1/P2/P3 用时和得分、题型弱点、具体错题及下一步训练建议。有同套历次记录时比较变化，并提示重复练习熟悉度。引用题目时注明 Part、原始 questionId 和整套显示题号。不要推测缺失证据。".into(),question_context:Some(serde_json::json!({"activity":"reading","sessionId":suite_id,"mode":"suite","surface":"suite_review","action":"review_set"}))};
+    let cmd=RunCoachCommand{thread_id,content:"请复盘这份完整阅读套题".into(),question_context:Some(serde_json::json!({"activity":"reading","sessionId":suite_id,"mode":"suite","surface":"suite_review","action":"review_set","isolated":true,"taskInstructions":"请复盘这份完整阅读套题。依据三篇作答证据，说明整体表现、P1/P2/P3 用时和得分、题型弱点、具体错题及下一步训练建议。有同套历次记录时比较变化，并提示重复练习熟悉度。引用题目时注明 Part、原始 questionId 和整套显示题号。不要推测缺失证据。"}))};
     let result=coach_run(account,db.clone(),vault,cmd,OptionalChannel(None)).await;
     match result {
         Ok(response) if response.ok => match db.with_conn(|conn|ielts_db::suite_ai_review(conn,&suite_id)) {Ok(v)=>Ok(CommandResponse::success(v)),Err(e)=>Ok(CommandResponse::failure(map_err(e)))},

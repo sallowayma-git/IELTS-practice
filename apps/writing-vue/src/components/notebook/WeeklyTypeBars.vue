@@ -10,13 +10,14 @@
       </g>
     </svg>
     <figcaption class="weekly-chart__legend" aria-hidden="true">
-      <span class="is-accent">错题</span>
-      <span class="is-track">做过的题</span>
+      <span class="is-accent">{{ t('notebook.incorrect-answers') }}</span>
+      <span class="is-track">{{ t('notebook.questions-attempted') }}</span>
     </figcaption>
   </figure>
 </template>
 
 <script setup>
+import { t } from '../../i18n/index.js'
 import { computed } from 'vue'
 import './weekly-chart.css'
 

@@ -1,27 +1,32 @@
 <template>
   <div class="compose-page">
     <header class="page-header has-rule">
-      <p class="page-header-kicker">WRITING · 写作</p>
-      <h1>写作练习</h1>
-      <p class="page-header-desc compose-meta">
-        <span>Task {{ taskType === 'task1' ? '1' : '2' }}</span>
-        <span>建议 <span class="t-num">{{ minWordCount }}–{{ targetWordCount }}</span> 词</span>
-        <span>{{ topicMode === 'free' ? '自由写作' : '题库选题' }}</span>
-      </p>
+      <div class="page-header-top">
+        <div>
+          <p class="page-header-kicker">{{ t('writing.writing') }}</p>
+          <h1>{{ t('writing.writing-practice') }}</h1>
+          <p class="page-header-desc compose-meta">
+            <span>Task {{ taskType === 'task1' ? '1' : '2' }}</span>
+            <span>{{ t('writing.recommended') }} <span class="t-num">{{ minWordCount }}–{{ targetWordCount }}</span> {{ t('writing.words') }}</span>
+            <span>{{ topicMode === 'free' ? t('writing.free-writing') : t('writing.question-bank-2') }}</span>
+          </p>
+        </div>
+        <router-link :to="{ name: 'WritingSimulationLibrary' }" class="btn btn-secondary">{{ t('writing.full-writing-simulation') }}</router-link>
+      </div>
     </header>
 
     <section v-if="showDraftNotification" class="card draft-banner draft-notification">
       <div class="draft-banner__copy">
-        <span class="page-header-kicker">草稿恢复</span>
-        <strong>检测到未保存的草稿</strong>
-        <p>可以直接恢复继续写，也可以丢弃后从空白工作台开始。</p>
+        <span class="page-header-kicker">{{ t('writing.recover-draft') }}</span>
+        <strong>{{ t('writing.an-unsaved-draft-was-found') }}</strong>
+        <p>{{ t('writing.resume-writing-or-discard-the-draft-and') }}</p>
       </div>
       <div class="draft-banner__actions">
         <button class="btn btn-ghost" @click="handleDiscardDraft">
-          放弃
+          {{ t('writing.discard') }}
         </button>
         <button class="btn btn-secondary" @click="handleRecoverDraft">
-          恢复草稿
+          {{ t('writing.recover-draft-2') }}
         </button>
       </div>
     </section>
@@ -30,7 +35,7 @@
       <aside class="practice-left">
         <div class="config-toolbar">
           <div class="config-section">
-            <span class="field-label">写作任务</span>
+            <span class="field-label">{{ t('writing.writing-task') }}</span>
             <div class="segmented">
               <button
                 :class="['segmented-item', 'task-btn', { active: taskType === 'task1' }]"
@@ -48,19 +53,19 @@
           </div>
 
           <div class="config-section">
-            <span class="field-label">题目来源</span>
+            <span class="field-label">{{ t('writing.question-source') }}</span>
             <div class="segmented">
               <button
                 :class="['segmented-item', 'mode-btn', { active: topicMode === 'free' }]"
                 @click="selectTopicMode('free')"
               >
-                自由写作
+                {{ t('writing.free-writing') }}
               </button>
               <button
                 :class="['segmented-item', 'mode-btn', { active: topicMode === 'bank' }]"
                 @click="selectTopicMode('bank')"
               >
-                从题库选择
+                {{ t('writing.choose-from-the-bank') }}
               </button>
             </div>
           </div>
@@ -76,14 +81,14 @@
               rows="4"
             ></textarea>
             <div v-if="taskType === 'task1'" class="field">
-              <label for="custom-chart-facts">图表数据</label>
+              <label for="custom-chart-facts">{{ t('writing.chart-data') }}</label>
               <textarea
                 id="custom-chart-facts"
                 v-model="customChartFacts"
                 class="textarea topic-input"
                 rows="4"
                 maxlength="2000"
-                placeholder="用英文逐行填写图表中的数字和趋势"
+                :placeholder="t('writing.enter-the-figures-and-trends-from-the')"
               ></textarea>
             </div>
           </div>
@@ -105,19 +110,19 @@
                 </span>
                 <span class="topic-picker-field__title">{{ selectedTopicText }}</span>
               </span>
-              <span v-else class="topic-picker-field__placeholder">选择一道题目…</span>
-              <span class="topic-picker-field__action">{{ selectedTopic ? '更换' : '选择题目' }}</span>
+              <span v-else class="topic-picker-field__placeholder">{{ t('writing.choose-a-question-2') }}</span>
+              <span class="topic-picker-field__action">{{ selectedTopic ? t('writing.change') : t('writing.choose-a-question') }}</span>
             </button>
 
-            <div v-if="topicLoading" class="topic-status">数据同步中...</div>
+            <div v-if="topicLoading" class="topic-status">{{ t('writing.loading') }}</div>
             <div v-else-if="topicError" class="topic-status topic-status--error">{{ topicError }}</div>
             <div v-else-if="selectedTopicText" class="prompt-selected">
               <p class="prompt-text t-body-lg">{{ selectedTopicText }}</p>
               <figure v-if="selectedTopicImage" class="prompt-image">
-                <img :src="selectedTopicImage" :alt="`${currentTopicLabel} Task 1 图表`" />
+                <img :src="selectedTopicImage" :alt="t('writing.task-1-chart', { p0: (currentTopicLabel) })" />
               </figure>
             </div>
-            <div v-else-if="topicsList.length === 0" class="topic-status">当前分类下无记录</div>
+            <div v-else-if="topicsList.length === 0" class="topic-status">{{ t('writing.no-questions-in-this-category-2') }}</div>
           </div>
         </section>
 
@@ -125,8 +130,8 @@
 
       <section class="compose-editor">
         <div class="editor-head">
-          <h2>作文</h2>
-          <p class="word-meta">目标 <span class="t-num">{{ targetWordCount }}</span> 词</p>
+          <h2>{{ t('writing.essay') }}</h2>
+          <p class="word-meta">{{ t('writing.target') }} <span class="t-num">{{ targetWordCount }}</span> {{ t('writing.words') }}</p>
         </div>
 
         <div v-if="error || restoreNotice" class="editor-notices">
@@ -150,22 +155,22 @@
           <div class="editor-footer">
             <p class="word-status">
               <strong class="t-num" :class="{ 'is-warning': isWordCountLow }">{{ wordCount }}</strong>
-              <span>词 · </span>
+              <span>{{ t('writing.words-2') }} </span>
               <span :class="{ 'is-warning': isWordCountLow }">
-                {{ isWordCountLow ? `至少 ${minWordCount} 词` : '已达到字数要求' }}
+                {{ isWordCountLow ? t('writing.at-least-words', { p0: (minWordCount) }) : t('writing.word-count-target-met') }}
               </span>
             </p>
 
             <div class="editor-actions">
               <button class="btn btn-ghost" @click="scheduleSave()">
-                保存草稿
+                {{ t('writing.save-draft') }}
               </button>
               <button
                 class="btn btn-primary btn-lg submit-btn"
                 :disabled="!canSubmit"
                 @click="handleSubmit"
               >
-                {{ isSubmitting ? '提交中...' : '提交评分' }}
+                {{ isSubmitting ? t('writing.submitting') : t('writing.submit-for-assessment') }}
               </button>
             </div>
           </div>
@@ -189,19 +194,19 @@
 
     <div v-if="showConfirmDialog" class="dialog-overlay">
       <div class="dialog">
-        <h3>{{ isWordCountLow ? '字数不足提醒' : '图表数据提醒' }}</h3>
-        <p v-if="showChartFactsNotice">没有图表数据时，数据准确性无法核对</p>
+        <h3>{{ isWordCountLow ? t('writing.below-the-word-count-target') : t('writing.chart-data-reminder') }}</h3>
+        <p v-if="showChartFactsNotice" class="inline-message inline-message-warning">{{ t('writing.data-accuracy-cannot-be-checked-without-chart') }}</p>
         <p v-if="isWordCountLow">
-          作文字数不足，建议至少达到 <strong>{{ minWordCount }}</strong> 词后再提交评分。
-          <br>当前字数：<strong>{{ wordCount }}</strong> 词
+          {{ t('writing.the-essay-is-short-aim-for-at') }} <strong>{{ minWordCount }}</strong> {{ t('writing.words-before-submitting') }}
+          <br>{{ t('writing.current-word-count') }}<strong>{{ wordCount }}</strong> {{ t('writing.words') }}
         </p>
-        <p>是否仍要继续？</p>
+        <p>{{ t('writing.continue-anyway') }}</p>
         <div class="dialog-actions">
           <button class="btn btn-secondary" @click="showConfirmDialog = false">
-            取消
+            {{ t('writing.cancel') }}
           </button>
           <button class="btn btn-primary" @click="confirmSubmit">
-            继续提交
+            {{ t('writing.continue-submission') }}
           </button>
         </div>
       </div>
@@ -210,6 +215,7 @@
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { evaluate, resolveApiErrorMessage, topics as topicsApi } from '@/api/client.js'
@@ -231,6 +237,7 @@ const taskType = ref(route.query.taskType === 'task1' ? 'task1' : 'task2')
 const topicMode = ref('free')
 const selectedCategory = ref('')
 const selectedTopicId = ref(null)
+const selectedTopic = ref(null)
 const topicsList = ref([])
 const topicLoading = ref(false)
 const topicError = ref('')
@@ -277,16 +284,12 @@ const {
   topic_id: topicMode.value === 'bank' ? selectedTopicId.value : null,
   topic_text: topicMode.value === 'free' ? customTopicText.value : selectedTopicText.value,
   chart_facts: taskType.value === 'task1' && topicMode.value === 'free' ? customChartFacts.value : '',
-  category: selectedCategory.value,
+  category: selectedTopic.value?.category || selectedCategory.value,
   content: content.value,
   word_count: wordCount.value
 }), { attemptId: resumeAttemptId })
 
 const categoryOptions = computed(() => getWritingCategoryOptions(taskType.value))
-
-const selectedTopic = computed(() => (
-  topicsList.value.find((topic) => topic.id === selectedTopicId.value) || null
-))
 
 const selectedTopicText = computed(() => (
   selectedTopic.value ? extractTextFromTiptap(selectedTopic.value.title_json) : ''
@@ -315,45 +318,45 @@ const isWordCountLow = computed(() => wordCount.value < minWordCount.value)
 
 const placeholder = computed(() => {
   if (topicMode.value === 'bank' && selectedTopicText.value) {
-    return `当前题目：\n${selectedTopicText.value}\n\n请在这里写作...`
+    return t('writing.current-question-write-your-answer-here', { p0: (selectedTopicText.value) })
   }
 
   return taskType.value === 'task1'
-    ? '请输入您的 Task 1 作文...\n\n描述图表中的主要特征和趋势...'
-    : '请输入您的 Task 2 作文...\n\n介绍您的观点和论据...'
+    ? t('writing.enter-your-task-1-response-describe-the')
+    : t('writing.enter-your-task-2-response-explain-your')
 })
 
 const customTopicPlaceholder = computed(() => (
   taskType.value === 'task1'
-    ? '请输入 Task 1 图表题目或图示说明，例如：The chart below shows...'
-    : '请输入 Task 2 写作题目，例如：Some people think... To what extent do you agree or disagree?'
+    ? t('writing.enter-a-task-1-chart-question-or')
+    : t('writing.enter-a-task-2-question-for-example')
 ))
 
 function getSubmitBlockReason() {
   if (content.value.trim().length === 0) {
-    return '请先输入作文内容'
+    return t('writing.enter-an-essay-first')
   }
 
   if (topicMode.value === 'free') {
     return customTopicText.value.trim().length > 0
       ? ''
-      : '自由写作模式下必须先输入题目'
+      : t('writing.enter-a-question-for-free-writing')
   }
 
   if (topicLoading.value) {
-    return '题库还在加载中，请稍候再提交'
+    return t('writing.the-question-bank-is-still-loading-wait')
   }
 
   if (topicError.value) {
-    return topicError.value || '题库加载失败，请稍后重试'
+    return topicError.value || t('writing.could-not-load-the-question-bank-try')
   }
 
   if (selectedTopicId.value === null) {
-    return '题库模式下必须先选择题目'
+    return t('writing.choose-a-question-from-the-bank-first')
   }
 
   if (!selectedTopic.value) {
-    return '当前题目无效，请重新选择题目'
+    return t('writing.the-selected-question-is-no-longer-available')
   }
 
   return ''
@@ -372,12 +375,17 @@ function getRouteTopicId() {
   return topicId && topicId.length <= 160 ? topicId : null
 }
 
+function clearSelectedTopic() {
+  selectedTopic.value = null
+  selectedTopicId.value = null
+}
+
 function resetComposeWorkspace() {
   isRestoringDraft.value = true
   taskType.value = 'task2'
   topicMode.value = 'free'
   selectedCategory.value = ''
-  selectedTopicId.value = null
+  clearSelectedTopic()
   topicsList.value = []
   topicLoading.value = false
   topicError.value = ''
@@ -398,7 +406,7 @@ async function selectTaskType(nextTaskType) {
   const normalizedTaskType = nextTaskType === 'task1' ? 'task1' : 'task2'
   if (taskType.value === normalizedTaskType) return
   taskType.value = normalizedTaskType
-  selectedTopicId.value = null
+  clearSelectedTopic()
   const normalizedCategory = normalizeWritingCategory(normalizedTaskType, selectedCategory.value)
   if (normalizedCategory !== selectedCategory.value) {
     selectedCategory.value = normalizedCategory
@@ -412,7 +420,7 @@ async function selectTopicMode(nextMode) {
   const normalizedMode = nextMode === 'bank' ? 'bank' : 'free'
   if (topicMode.value === normalizedMode) return
   topicMode.value = normalizedMode
-  selectedTopicId.value = null
+  clearSelectedTopic()
   restoreNotice.value = ''
   if (normalizedMode === 'bank') {
     await loadTopics(taskType.value)
@@ -456,16 +464,12 @@ watch(() => [route.query.topicId, route.query.taskType], async ([nextTopicId], [
   }
 })
 
-watch([taskType, topicMode, selectedCategory], async ([nextTaskType, nextMode], [prevTaskType, prevMode, prevCategory]) => {
+watch([taskType, topicMode, selectedCategory], async ([nextTaskType, nextMode], [prevTaskType, prevMode]) => {
   if (isRestoringDraft.value) return
   restoreNotice.value = ''
 
-  if (
-    nextTaskType !== prevTaskType ||
-    nextMode !== prevMode ||
-    selectedCategory.value !== prevCategory
-  ) {
-    selectedTopicId.value = null
+  if (nextTaskType !== prevTaskType || nextMode !== prevMode) {
+    clearSelectedTopic()
   }
 
   const normalizedCategory = normalizeWritingCategory(nextTaskType, selectedCategory.value)
@@ -514,34 +518,27 @@ async function loadTopics(type = taskType.value) {
       return
     }
 
-    const pageItems = Array.isArray(result.data) ? result.data : []
+    topicsList.value = Array.isArray(result.data) ? result.data : []
     const requestedTopicId = selectedTopicId.value
-    let resolvedItems = pageItems
-    if (requestedTopicId && !pageItems.some((topic) => topic.id === requestedTopicId)) {
-      const topic = await topicsApi.get(requestedTopicId)
-      if (!topicsRequestGate.isCurrent(requestId)) {
-        return
-      }
-      if (topic && topic.type === type) {
-        resolvedItems = [topic, ...pageItems]
-      }
-    }
-    topicsList.value = resolvedItems
+    if (!requestedTopicId || selectedTopic.value?.id === requestedTopicId) return
 
-    const selectedStillExists = topicsList.value.some((topic) => topic.id === selectedTopicId.value)
-    if (!selectedStillExists) {
-      selectedTopicId.value = null
+    const topic = topicsList.value.find((item) => item.id === requestedTopicId) ?? await topicsApi.get(requestedTopicId)
+    if (!topicsRequestGate.isCurrent(requestId) || selectedTopicId.value !== requestedTopicId) return
+    if (topic?.type === type) {
+      selectedTopic.value = topic
+    } else {
+      clearSelectedTopic()
     }
   } catch (loadError) {
     if (!topicsRequestGate.isCurrent(requestId)) {
       return
     }
-    console.error('加载题库失败:', loadError)
+    console.error(t('writing.could-not-load-the-question-bank'), loadError)
     topicError.value = loadError?.message
-      ? `题库加载失败：${loadError.message}`
-      : '题库加载失败，请稍后重试'
+      ? t('writing.could-not-load-the-question-bank-2', { p0: (loadError.message) })
+      : t('writing.could-not-load-the-question-bank-try')
     topicsList.value = []
-    selectedTopicId.value = null
+    if (!selectedTopic.value) clearSelectedTopic()
   } finally {
     if (topicsRequestGate.isCurrent(requestId)) {
       topicLoading.value = false
@@ -564,6 +561,7 @@ async function hydrateFromPracticeAssetQuery(options = {}) {
     taskType.value = normalizedTaskType === 'task1' ? 'task1' : 'task2'
     topicMode.value = 'bank'
     selectedCategory.value = ''
+    selectedTopic.value = null
     selectedTopicId.value = topicId
     await loadTopics(taskType.value)
   } finally {
@@ -590,6 +588,7 @@ async function handleRecoverDraft() {
   customTopicText.value = draft.topic_text || ''
   customChartFacts.value = draft.chart_facts || ''
   content.value = draft.content || ''
+  selectedTopic.value = null
   selectedTopicId.value = draft.topic_id || null
 
   if (draft.topic_mode === 'bank') {
@@ -599,8 +598,8 @@ async function handleRecoverDraft() {
       selectedCategory.value = ''
       customTopicText.value = draft.topic_text || ''
       nextRestoreNotice = draft.topic_text
-        ? '草稿关联的题库题目已失效，已切换为自由写作并保留题目文本。'
-        : '草稿关联的题库题目已失效，请重新输入题目或重新选题。'
+        ? t('writing.the-question-linked-to-this-draft-is')
+        : t('writing.the-question-linked-to-this-draft-is-2')
     }
   }
 
@@ -618,6 +617,7 @@ async function handleDiscardDraft() {
 }
 
 function handlePickTopic(topic) {
+  selectedTopic.value = topic
   selectedTopicId.value = String(topic.id)
   restoreNotice.value = ''
   showTopicPicker.value = false
@@ -657,7 +657,7 @@ async function submitEssay() {
   const bankTopic = topicMode.value === 'bank' ? selectedTopic.value : null
   const bankTopicId = bankTopic?.id ?? null
   if (topicMode.value === 'bank' && bankTopicId === null) {
-    error.value = '当前题目无效，请重新选择题目'
+    error.value = t('writing.the-selected-question-is-no-longer-available')
     return
   }
 
@@ -702,14 +702,14 @@ async function submitEssay() {
       params: { sessionId: result.sessionId }
     })
   } catch (err) {
-    console.error('提交失败:', err)
+    console.error(t('writing.submission-failed'), err)
     if (err?.attemptId) {
       stopAutoSave()
       await router.push({ name: 'Evaluating', params: { sessionId: err.attemptId }, query: { startError: err.code || 'start_failed' } })
       return
     }
     if (err?.code === 'writing.topic_changed') {
-      selectedTopicId.value = null
+      clearSelectedTopic()
       await loadTopics()
     }
     // Prefer startEvaluation Chinese message over bare code mapping

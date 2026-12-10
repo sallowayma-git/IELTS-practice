@@ -1,13 +1,13 @@
 <template>
-  <div class="history-selection" role="region" aria-label="选择记录">
-    <span class="history-selection__count t-num" aria-live="polite">已选 {{ count }} 条</span>
-    <button type="button" class="btn btn-danger-ghost btn-sm" :disabled="count === 0" data-history-delete @click="$emit('delete')">删除</button>
-    <button type="button" class="btn btn-ghost btn-sm" :disabled="!hasRows" data-history-select-page @click="$emit('select-page')">全选本页</button>
-    <button type="button" class="btn btn-ghost btn-sm" data-history-cancel @click="$emit('cancel')">取消</button>
+  <div class="history-selection" role="region" :aria-label="t('history.select-records')">
+    <span class="history-selection__count t-num" aria-live="polite">{{ t('history.selected') }} {{ count }} {{ t('reading.records-2') }}</span>
+    <button type="button" class="btn btn-danger-ghost btn-sm" :disabled="count === 0" data-history-delete @click="$emit('delete')">{{ t('reading.delete') }}</button>
+    <button type="button" class="btn btn-ghost btn-sm" :disabled="!hasRows" data-history-select-page @click="$emit('select-page')">{{ t('history.select-this-page') }}</button>
+    <button type="button" class="btn btn-ghost btn-sm" data-history-cancel @click="$emit('cancel')">{{ t('reading.cancel') }}</button>
     <button
       type="button"
       class="btn btn-danger-ghost btn-sm history-selection__clear"
-      :disabled="!hasRows"
+      :disabled="!canClear"
       data-history-clear-all
       @click="$emit('clear-all')"
     >
@@ -17,9 +17,11 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 defineProps({
   count: { type: Number, default: 0 },
   hasRows: { type: Boolean, default: false },
+  canClear: { type: Boolean, default: false },
   clearLabel: { type: String, required: true }
 })
 defineEmits(['delete', 'select-page', 'cancel', 'clear-all'])

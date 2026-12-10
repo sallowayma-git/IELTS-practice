@@ -12,25 +12,25 @@
         <h4 class="vocab-term">{{ bubble.term }}</h4>
         <div v-if="bubble.meta" class="vocab-meta">{{ bubble.meta }}</div>
       </div>
-      <button class="vocab-close" type="button" aria-label="关闭" @click="$emit('close')">×</button>
+      <button class="vocab-close" type="button" :aria-label="t('history.close')" @click="$emit('close')">×</button>
     </div>
     <template v-if="bubble.parts.length">
       <div v-for="part in bubble.parts" :key="part.term + part.meaning" class="vocab-part">
         <div class="vocab-term vocab-part-term">{{ part.term }}</div>
         <div v-if="part.meta" class="vocab-meta">{{ part.meta }}</div>
         <div v-if="part.meaning" class="vocab-section">
-          <div class="vocab-label">中文释义</div>
+          <div class="vocab-label">{{ t('reading.chinese-definition') }}</div>
           <div class="vocab-text">{{ part.meaning }}</div>
         </div>
         <div v-if="part.definition" class="vocab-section">
-          <div class="vocab-label">英文释义</div>
+          <div class="vocab-label">{{ t('reading.english-definition') }}</div>
           <div class="vocab-text">{{ part.definition }}</div>
         </div>
       </div>
     </template>
     <div v-else class="vocab-section">
-      <div class="vocab-label">{{ bubble.found ? '释义' : '未收录' }}</div>
-      <div class="vocab-text">{{ bubble.meaning || '本地词典未收录。你仍可将它加入生词本。' }}</div>
+      <div class="vocab-label">{{ bubble.found ? t('reading.definition') : t('reading.no-definition-found') }}</div>
+      <div class="vocab-text">{{ bubble.meaning || t('reading.word-not-found-in-the-local') }}</div>
     </div>
     <div v-for="section in extraSections" :key="section.label" class="vocab-section">
       <div class="vocab-label">{{ section.label }}</div>
@@ -40,7 +40,7 @@
       <WordPronunciation :term="bubble.term" />
       <button class="vocab-add" type="button"
         :disabled="bubble.saving || (bubble.saved && !bubble.occurrenceSaved && !bubble.occurrenceUndo)" @click="$emit('save')">
-        {{ bubble.saving ? '保存中…' : bubble.occurrenceSaved ? '移除此处高亮' : bubble.occurrenceUndo ? '撤销移除' : bubble.saved ? '已加入' : '加入生词本' }}
+        {{ bubble.saving ? t('reading.saving-2') : bubble.occurrenceSaved ? t('reading.remove-highlight') : bubble.occurrenceUndo ? t('reading.undo-removal') : bubble.saved ? t('reading.added') : t('reading.add-to-vocabulary') }}
       </button>
     </div>
     <p v-if="bubble.saveError" role="status">{{ bubble.saveError }}</p>
@@ -48,6 +48,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import WordPronunciation from '@/modules/vocabulary/components/WordPronunciation.vue'
 
@@ -58,8 +59,8 @@ const props = defineProps({
 defineEmits(['close', 'save'])
 
 const extraSections = computed(() => [
-  { label: '英文释义', text: props.bubble.definition },
-  { label: '例句', text: props.bubble.example },
-  { label: '来源', text: props.bubble.sourceLine }
+  { label: t('reading.english-definition'), text: props.bubble.definition },
+  { label: t('reading.example-sentences'), text: props.bubble.example },
+  { label: t('reading.source-2'), text: props.bubble.sourceLine }
 ].filter((section) => section.text))
 </script>

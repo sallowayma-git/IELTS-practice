@@ -1,32 +1,32 @@
 <template>
   <section aria-labelledby="idictation-synonym-heading">
     <div class="vocabulary-toolbar">
-      <h2 id="idictation-synonym-heading">爱听写同义替换</h2>
-      <button class="btn btn-secondary" type="button" @click="$emit('close')">返回生词本</button>
+      <h2 id="idictation-synonym-heading">{{ t('providers.idictation.idictation-synonym-practice') }}</h2>
+      <button class="btn btn-secondary" type="button" @click="$emit('close')">{{ t('providers.idictation.back-to-vocabulary') }}</button>
     </div>
-    <div class="vocabulary-toolbar" role="group" aria-label="选择同义替换章节">
-      <select v-if="books.length" v-model="bookId" class="input" aria-label="同义替换词书" :disabled="busy" @change="loadChapters">
-        <option value="">选择词书</option>
-        <option v-for="book in books" :key="book.id" :value="book.id">{{ book.title }}（{{ book.pairCount }} 对）</option>
+    <div class="vocabulary-toolbar" role="group" :aria-label="t('providers.idictation.choose-a-synonym-chapter')">
+      <select v-if="books.length" v-model="bookId" class="input" :aria-label="t('providers.idictation.synonym-vocabulary-book')" :disabled="busy" @change="loadChapters">
+        <option value="">{{ t('providers.idictation.choose-a-book-2') }}</option>
+        <option v-for="book in books" :key="book.id" :value="book.id">{{ book.title }}（{{ book.pairCount }} {{ t('providers.idictation.pairs') }}</option>
       </select>
-      <select v-if="categories.length" v-model="chapterId" class="input" aria-label="同义替换章节" :disabled="busy" @change="loadChapter">
-        <option value="">选择章节</option>
+      <select v-if="categories.length" v-model="chapterId" class="input" :aria-label="t('providers.idictation.synonym-chapter')" :disabled="busy" @change="loadChapter">
+        <option value="">{{ t('providers.idictation.choose-a-chapter') }}</option>
         <optgroup v-for="category in categories" :key="category.id" :label="category.title">
-          <option v-for="chapter in category.chapters" :key="chapter.id" :value="chapter.id">{{ chapter.title }}（{{ chapter.pairCount }} 对）</option>
+          <option v-for="chapter in category.chapters" :key="chapter.id" :value="chapter.id">{{ chapter.title }}（{{ chapter.pairCount }} {{ t('providers.idictation.pairs') }}</option>
         </optgroup>
       </select>
-      <button v-if="error" class="btn btn-secondary" type="button" @click="retry">重试</button>
+      <button v-if="error" class="btn btn-secondary" type="button" @click="retry">{{ t('providers.idictation.retry') }}</button>
     </div>
-    <p v-if="busy" class="section-meta" role="status">正在加载同义替换…</p>
+    <p v-if="busy" class="section-meta" role="status">{{ t('providers.idictation.loading-synonyms') }}</p>
     <p v-else-if="error" class="section-meta" role="alert">{{ error }}</p>
-    <p v-else-if="!books.length" class="section-meta" role="status">当前账号没有可用的同义替换词书。</p>
-    <p v-else-if="bookId && !categories.some(category => category.chapters.length)" class="section-meta" role="status">此词书没有可用章节。</p>
-    <p v-else-if="chapterId && !groups.some(group => group.pairs.length)" class="section-meta" role="status">此章节没有可用词对。</p>
+    <p v-else-if="!books.length" class="section-meta" role="status">{{ t('providers.idictation.this-account-has-no-available-synonym-books') }}</p>
+    <p v-else-if="bookId && !categories.some(category => category.chapters.length)" class="section-meta" role="status">{{ t('providers.idictation.this-book-has-no-available-chapters') }}</p>
+    <p v-else-if="chapterId && !groups.some(group => group.pairs.length)" class="section-meta" role="status">{{ t('providers.idictation.this-chapter-has-no-word-pairs') }}</p>
 
-    <p v-if="groups.some(group => group.pairs.length)" class="section-meta">先想一想，再展开核对同义表达与释义。</p>
+    <p v-if="groups.some(group => group.pairs.length)" class="section-meta">{{ t('providers.idictation.try-to-recall-the-synonym-first-then') }}</p>
     <template v-for="(group, index) in groups" :key="group.id + ':' + group.version">
       <section v-if="group.pairs.length">
-        <h3>第 {{ index + 1 }} 组</h3>
+        <h3>{{ t('providers.idictation.page') }} {{ index + 1 }} {{ t('providers.idictation.sets') }}</h3>
         <div class="list">
           <details v-for="pair in group.pairs" :key="pair.id" class="list-row synonym-pair">
             <summary class="heading-serif">{{ pair.left }}</summary>
@@ -39,6 +39,7 @@
 </template>
 
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 

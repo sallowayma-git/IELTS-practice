@@ -1,96 +1,96 @@
 <template>
   <dialog ref="dialog" class="dialog dialog-lg subscription-dialog" aria-labelledby="subscription-title" @cancel.prevent="$emit('close')">
     <header class="dialog-header subscription-header">
-      <h3 id="subscription-title">供应商登录</h3>
-      <button type="button" class="btn btn-ghost btn-sm" aria-label="关闭供应商登录" @click="$emit('close')">关闭</button>
+      <h3 id="subscription-title">{{ t('settings.provider-sign-in') }}</h3>
+      <button type="button" class="btn btn-ghost btn-sm" :aria-label="t('subscriptions.close-provider-sign-in')" @click="$emit('close')">{{ t('settings.close') }}</button>
     </header>
     <div class="dialog-body subscription-body">
       <p v-if="error" class="inline-message inline-message-error" role="alert">
         {{ error.message }}
-        <button v-if="suggestsApiKey(error)" type="button" class="btn btn-link btn-sm" @click="$emit('api-key')">改用 API Key 配置 →</button>
+        <button v-if="suggestsApiKey(error)" type="button" class="btn btn-link btn-sm" @click="$emit('api-key')">{{ t('shell.use-api-key-configuration') }}</button>
       </p>
-      <p v-if="pending && !plugins.length" role="status">正在读取供应商…</p>
+      <p v-if="pending && !plugins.length" class="section-meta" role="status">{{ t('subscriptions.loading-providers') }}</p>
       <p v-if="accountListError" class="inline-message inline-message-error" role="alert">
         {{ accountListError }}
-        <button type="button" class="btn btn-link btn-sm" :disabled="pending || !!ticket" @click="retryAccounts">重新读取账号</button>
+        <button type="button" class="btn btn-link btn-sm" :disabled="pending || !!ticket" @click="retryAccounts">{{ t('subscriptions.reload-accounts') }}</button>
       </p>
 
       <section v-for="plugin in plugins" :key="plugin.id" class="card subscription-card">
         <div class="subscription-card-title">
           <strong>{{ plugin.display_name }}</strong>
-          <span v-if="plugin.experimental" class="subscription-chip tag tag-warning">实验性</span>
+          <span v-if="plugin.experimental" class="subscription-chip tag tag-warning">{{ t('subscriptions.experimental') }}</span>
         </div>
         <div v-if="risk?.id === plugin.id" class="subscription-flow">
-          <p class="inline-message inline-message-warning">这是非官方接入。账号可能被限制，继续即表示你愿意承担该风险。</p>
+          <p class="inline-message inline-message-warning">{{ t('subscriptions.this-integration-is-unofficial-the-provider-may') }}</p>
           <div class="subscription-actions">
-            <button type="button" class="btn btn-secondary" @click="risk = null">取消</button>
-            <button type="button" class="btn btn-primary" @click="acceptRisk(plugin)">接受风险并继续</button>
+            <button type="button" class="btn btn-secondary" @click="risk = null">{{ t('settings.cancel') }}</button>
+            <button type="button" class="btn btn-primary" @click="acceptRisk(plugin)">{{ t('subscriptions.accept-and-continue') }}</button>
           </div>
         </div>
         <div v-else-if="activePlugin?.id === plugin.id && !ticket" class="subscription-actions">
-          <button v-if="plugin.login_methods.includes('browser')" type="button" class="btn btn-primary" :disabled="pending" @click="begin('browser')">浏览器登录</button>
-          <button v-if="plugin.login_methods.includes('device_code')" type="button" class="btn btn-secondary" :disabled="pending" @click="begin('device_code')">设备码登录</button>
-          <button v-if="loginAccountId" type="button" class="btn btn-link" :disabled="pending" @click="resetLoginChoice">返回</button>
+          <button v-if="plugin.login_methods.includes('browser')" type="button" class="btn btn-primary" :disabled="pending" @click="begin('browser')">{{ t('subscriptions.sign-in-with-browser') }}</button>
+          <button v-if="plugin.login_methods.includes('device_code')" type="button" class="btn btn-secondary" :disabled="pending" @click="begin('device_code')">{{ t('subscriptions.sign-in-with-device-code') }}</button>
+          <button v-if="loginAccountId" type="button" class="btn btn-link" :disabled="pending" @click="resetLoginChoice">{{ t('subscriptions.back') }}</button>
         </div>
         <div v-else-if="ticket && activePlugin?.id === plugin.id" class="subscription-flow" aria-live="polite">
           <template v-if="ticket.user_code">
-            <p>输入以下设备码完成登录</p>
+            <p>{{ t('subscriptions.enter-this-device-code-to-sign-in') }}</p>
             <output class="subscription-device-code">{{ ticket.user_code }}</output>
-            <p class="t-small">剩余 {{ countdown }}</p>
+            <p class="t-small">{{ t('subscriptions.time-remaining') }} {{ countdown }}</p>
             <div class="subscription-actions">
-              <button type="button" class="btn btn-primary" :disabled="pending" @click="openVerification">打开验证页</button>
-              <button type="button" class="btn btn-secondary" @click="copy(ticket.user_code)">复制设备码</button>
+              <button type="button" class="btn btn-primary" :disabled="pending" @click="openVerification">{{ t('subscriptions.open-verification-page') }}</button>
+              <button type="button" class="btn btn-secondary" @click="copy(ticket.user_code)">{{ t('subscriptions.copy-device-code') }}</button>
             </div>
           </template>
           <template v-else>
-            <p>已在浏览器打开登录页…</p>
-            <button type="button" class="btn btn-secondary" @click="copy(ticket.url)">复制链接</button>
+            <p class="section-meta">{{ t('subscriptions.sign-in-page-opened-in-your-browser') }}</p>
+            <button type="button" class="btn btn-secondary" @click="copy(ticket.url)">{{ t('subscriptions.copy-link') }}</button>
             <form v-if="ticket.callback_blocked" class="subscription-flow" @submit.prevent="submitCallback">
               <label class="field">
-                <span class="field-label">粘贴回调地址</span>
+                <span class="field-label">{{ t('subscriptions.paste-the-callback-url') }}</span>
                 <input v-model="callback" class="input" type="text" autocomplete="off" placeholder="http://localhost:1455/auth/callback…" required />
               </label>
-              <button type="submit" class="btn btn-primary" :disabled="pending">提交回调</button>
+              <button type="submit" class="btn btn-primary" :disabled="pending">{{ t('subscriptions.submit-callback') }}</button>
             </form>
           </template>
-          <button type="button" class="btn btn-link btn-sm" @click="cancel">取消登录</button>
+          <button type="button" class="btn btn-link btn-sm" @click="cancel">{{ t('subscriptions.cancel-sign-in') }}</button>
         </div>
-        <button v-else type="button" class="btn btn-secondary" :disabled="pending || !!ticket" @click="choose(plugin)">登录</button>
+        <button v-else type="button" class="btn btn-secondary" :disabled="pending || !!ticket" @click="choose(plugin)">{{ t('subscriptions.sign-in') }}</button>
       </section>
 
       <section v-for="account in accounts" :key="account.id" class="card subscription-card" :data-subscription-account="account.status">
         <div class="subscription-card-title">
-          <strong>{{ account.email || 'ChatGPT 账号' }}</strong>
+          <strong>{{ account.email || t('subscriptions.chatgpt-account') }}</strong>
           <span v-if="account.plan" class="subscription-chip tag tag-info">{{ account.plan }}</span>
           <span class="subscription-chip tag" :class="accountWarning(account) ? 'tag-warning' : 'tag-success'">{{ accountStatus(account) }}</span>
-          <span v-if="configFor(account)?.is_default" class="subscription-chip tag tag-accent">默认</span>
+          <span v-if="configFor(account)?.is_default" class="subscription-chip tag tag-accent">{{ t('settings.default') }}</span>
         </div>
-        <p class="t-small"><span v-if="configFor(account)">{{ configFor(account).default_model }} · </span>该订阅不支持温度，已忽略</p>
+        <p class="t-small"><span v-if="configFor(account)">{{ configFor(account).default_model }} · </span>{{ t('subscriptions.this-subscription-does-not-support-temperature') }}</p>
         <p v-if="accountError[account.id]" class="inline-message inline-message-error" role="alert">{{ accountError[account.id].message }}</p>
-        <p v-if="testedAccount === account.id" class="t-small" role="status">连接测试通过</p>
+        <p v-if="testedAccount === account.id" class="t-small" role="status">{{ t('subscriptions.connection-test-passed') }}</p>
         <div class="subscription-actions">
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket || configFor(account)?.is_default || !configFor(account)?.is_enabled" @click="setDefault(account)">设为默认</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="showModels(account)">选择模型</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="test(account)">测试</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="relogin(account)">重新登录</button>
-          <button type="button" class="btn btn-danger-ghost btn-sm" :disabled="pending || !!ticket" @click="remove(account)">退出</button>
-          <button v-if="accountWarning(account) || suggestsApiKey(accountError[account.id])" type="button" class="btn btn-link btn-sm" @click="$emit('api-key')">改用 API Key 配置 →</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket || configFor(account)?.is_default || !configFor(account)?.is_enabled" @click="setDefault(account)">{{ t('subscriptions.set-as-default') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="showModels(account)">{{ t('subscriptions.choose-model') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="test(account)">{{ t('settings.test') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="relogin(account)">{{ t('subscriptions.sign-in-again') }}</button>
+          <button type="button" class="btn btn-danger-ghost btn-sm" :disabled="pending || !!ticket" @click="remove(account)">{{ t('subscriptions.sign-out') }}</button>
+          <button v-if="accountWarning(account) || suggestsApiKey(accountError[account.id])" type="button" class="btn btn-link btn-sm" @click="$emit('api-key')">{{ t('shell.use-api-key-configuration') }}</button>
         </div>
         <div v-if="modelAccount === account.id" class="subscription-actions">
           <label class="field subscription-model">
-            <span class="field-label">默认模型</span>
+            <span class="field-label">{{ t('settings.default-model') }}</span>
             <select v-model="selectedModel" class="select">
               <option v-for="model in models" :key="model.id" :value="model.id">{{ model.display_name }}</option>
             </select>
           </label>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="pending || !!ticket || !selectedModel" @click="saveModel(account)">保存模型</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="showModels(account, true)">刷新模型列表</button>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="pending || !!ticket || !selectedModel" @click="saveModel(account)">{{ t('subscriptions.save-model') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="pending || !!ticket" @click="showModels(account, true)">{{ t('subscriptions.refresh-models') }}</button>
         </div>
       </section>
       <p v-if="notice" class="t-small" role="status">{{ notice }}</p>
     </div>
     <footer class="dialog-footer">
-      <button type="button" class="btn btn-link" @click="$emit('api-key')">订阅不可用？改用 API Key 配置 →</button>
+      <button type="button" class="btn btn-link" @click="$emit('api-key')">{{ t('subscriptions.subscription-unavailable-use-api-key-configuration') }}</button>
     </footer>
   </dialog>
 </template>
@@ -107,6 +107,7 @@ function runLoginTransition(operation) {
 </script>
 
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { configs } from '@/api/client.js'
 import { subscriptions } from '@/api/settings-repository.js'
@@ -157,9 +158,9 @@ function accountWarning(account) {
 
 function accountStatus(account) {
   if (account.status === 'needs_relogin' || accountError.value[account.id]?.code === 'ai.subscription.needs_relogin') {
-    return '需要重新登录'
+    return t('settings.sign-in-again')
   }
-  return accountWarning(account) ? '额度已用完' : '已连接'
+  return accountWarning(account) ? t('subscriptions.quota-exhausted') : t('subscriptions.connected')
 }
 
 async function action(operation, account = null) {
@@ -185,7 +186,7 @@ async function refreshAccounts() {
     const saved = await subscriptions.listAccounts()
     if (accountRequestGate.isCurrent(requestId)) accounts.value = saved
   } catch (failure) {
-    if (accountRequestGate.isCurrent(requestId)) accountListError.value = failure?.message || '无法读取订阅账号。'
+    if (accountRequestGate.isCurrent(requestId)) accountListError.value = failure?.message || t('subscriptions.could-not-read-subscription-accounts')
   } finally {
     if (accountRequestGate.isCurrent(requestId)) emit('changed')
   }
@@ -301,9 +302,9 @@ function openVerification() {
 async function copy(text) {
   try {
     await navigator.clipboard.writeText(text)
-    notice.value = '已复制'
+    notice.value = t('subscriptions.copied')
   } catch {
-    notice.value = '复制失败，请手动复制。'
+    notice.value = t('subscriptions.copy-failed-copy-the-text-manually')
   }
 }
 

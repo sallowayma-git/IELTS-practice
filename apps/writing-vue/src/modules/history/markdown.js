@@ -1,25 +1,26 @@
+import { t, formatUiDate } from '../../i18n/index.js'
 import { formatDuration, formatOccurredAt } from './records.js'
 
 /**
  * Markdown export of normalized history records (any mix of activities).
  * Per-activity extras come from `record.meta`, never from the activity name.
  */
-export function buildHistoryMarkdown(records, { scopeLabel = '全部', now = new Date() } = {}) {
+export function buildHistoryMarkdown(records, { scopeLabel = t('history.all'), now = new Date() } = {}) {
   const lines = [
-    `# 练习记录（${scopeLabel}）`,
+    t('history.practice-records-2', { p0: (scopeLabel) }),
     '',
-    `导出时间: ${now.toLocaleString()}`,
-    `记录数量: ${records.length}`,
+    t('history.exported-at', { p0: (formatUiDate(now, { dateStyle: 'medium', timeStyle: 'medium' })) }),
+    t('history.record-count', { p0: (records.length) }),
     ''
   ]
   records.forEach((record, index) => {
     lines.push(
-      `## ${index + 1}. ${record.title || '无标题'}`,
+      `## ${index + 1}. ${record.title || t('history.untitled')}`,
       '',
-      `- 类型: ${record.subtitle}`,
-      `- 提交时间: ${formatOccurredAt(record.occurredAt) || '未知时间'}`,
-      `- 用时: ${formatDuration(record.durationSec)}`,
-      `- ${record.score.label || '成绩'}: ${record.score.display}`
+      t('history.type', { p0: (record.subtitle) }),
+      t('history.submitted', { p0: (formatOccurredAt(record.occurredAt) || t('history.unknown-time-2')) }),
+      t('history.time-spent', { p0: (formatDuration(record.durationSec)) }),
+      `- ${record.score.label || t('history.score')}: ${record.score.display}`
     )
     for (const [label, value] of record.meta) {
       if (value) lines.push(`- ${label}: ${value}`)

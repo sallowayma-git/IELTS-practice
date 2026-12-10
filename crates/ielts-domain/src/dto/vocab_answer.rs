@@ -72,3 +72,31 @@ pub struct VocabAnswerRecord {
     #[serde(rename = "final")]
     pub is_final: bool,
 }
+
+/// One optional-grade dictation answer, independent from SM-2 review.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordVocabDictationAnswerCommand {
+    pub request_id: String,
+    pub item_id: String,
+    pub session_id: String,
+    #[serde(default)]
+    pub spelling_answer: Option<String>,
+    pub skipped: bool,
+    #[serde(default)]
+    pub answered_at: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordVocabDictationAnswerResult {
+    pub answer_id: String,
+    pub correct: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VocabDictationMistake {
+    pub item_id: String,
+    pub wrong_count: u32,
+}

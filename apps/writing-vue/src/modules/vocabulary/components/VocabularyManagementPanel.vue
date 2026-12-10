@@ -2,7 +2,7 @@
   <section class="vocab-management" aria-labelledby="vocab-management-title" @keydown.esc="handleEscape">
     <header class="management-head">
       <h2 id="vocab-management-title" ref="managementTitle" tabindex="-1">{{ modeTitle }}</h2>
-      <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="exit">返回设置</button>
+      <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="exit">{{ t('vocabulary.back-to-settings') }}</button>
     </header>
 
     <CoreVocabularyCatalog v-if="tool === 'core'" :personal="allItems" @close="closeCore" />
@@ -13,112 +13,114 @@
     <SynonymStudy v-else-if="tool === 'synonym'" @close="tool = ''" />
     <ReadingVocabularySources v-else-if="tool === 'reading-sources' && !loading && !loadError"
       :items="allItems" @close="tool = ''" @changed="refreshSourceItems" />
-    <p v-else-if="tool === 'reading-sources' && loading" role="status">正在加载阅读生词…</p>
-    <p v-else-if="tool === 'reading-sources'" role="alert">{{ loadError }}</p>
+    <p v-else-if="tool === 'reading-sources' && loading" class="section-meta" role="status">{{ t('vocabulary.loading-reading-vocabulary') }}</p>
+    <p v-else-if="tool === 'reading-sources'" class="inline-message inline-message-error" role="alert">{{ loadError }}</p>
 
     <template v-else>
       <section v-if="mode !== 'browse'" class="card management-tools" :aria-label="modeTitle">
         <button v-if="mode === 'import'" class="btn btn-secondary" type="button" :disabled="mutating" @click="importMistakes">
-          {{ mutating === 'mistakes' ? '正在导入错词…' : '导入爱听写错词' }}
+          {{ mutating === 'mistakes' ? t('vocabulary.importing-missed-words') : t('vocabulary.import-idictation-mistakes') }}
         </button>
         <label v-if="mode === 'import'" class="btn btn-secondary file-import" :class="{ 'is-disabled': !canPickImport }">
           <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv,application/json,text/plain,text/csv"
-            aria-label="导入词表文件" :disabled="!canPickImport" @change="importFile">
-          导入词表文件
+            :aria-label="t('vocabulary.import-vocabulary-file')" :disabled="!canPickImport" @change="importFile">
+          {{ t('vocabulary.import-vocabulary-file') }}
         </label>
         <label v-if="mode === 'import'" class="btn btn-secondary file-import" :class="{ 'is-disabled': Boolean(mutating || loading) }">
-          <input class="sr-only" type="file" accept=".json,application/json" aria-label="恢复学习进度"
+          <input class="sr-only" type="file" accept=".json,application/json" :aria-label="t('vocabulary.restore-learning-progress')"
             :disabled="Boolean(mutating || loading)" @change="prepareProgressRestore">
-          恢复学习进度
+          {{ t('vocabulary.restore-learning-progress') }}
         </label>
         <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !canExportProgress"
-          :title="canExportProgress ? undefined : '请选择有词条的本地词表'" @click="exportProgress">导出学习进度</button>
-        <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !scopedItems.length" @click="exportWordList">分享当前词表</button>
-        <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !rows.length" @click="exportWords">导出筛选结果</button>
+          :title="canExportProgress ? undefined : t('vocabulary.choose-a-local-list-with-words')" @click="exportProgress">{{ t('vocabulary.export-learning-progress') }}</button>
+        <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !scopedItems.length" @click="exportWordList">{{ t('vocabulary.share-this-list') }}</button>
+        <button v-if="mode === 'export'" class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !rows.length" @click="exportWords">{{ t('vocabulary.export-filtered-results') }}</button>
       </section>
 
       <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       <p v-if="notice" class="inline-message inline-message-success" role="status">{{ notice }}</p>
 
       <details v-if="mode === 'import'" class="card manual-card">
-        <summary>新建自定义词表</summary>
+        <summary>{{ t('vocabulary.create-a-custom-word-list') }}</summary>
         <form class="manual-form" @submit.prevent="createList">
-          <label>词表名称<input v-model.trim="listName" class="input" required maxlength="40" autocomplete="off"></label>
-          <button class="btn btn-primary" type="submit" :disabled="Boolean(mutating || loading)">新建词表</button>
+          <label>{{ t('vocabulary.word-list-name') }}<input v-model.trim="listName" class="input" required maxlength="40" autocomplete="off"></label>
+          <button class="btn btn-primary" type="submit" :disabled="Boolean(mutating || loading)">{{ t('vocabulary.create-list') }}</button>
         </form>
       </details>
 
       <details v-if="mode === 'import'" class="card manual-card">
-        <summary>手动添加单词</summary>
+        <summary>{{ t('vocabulary.add-a-word-manually') }}</summary>
         <form class="manual-form" @submit.prevent="addWord">
-          <label>单词<input v-model.trim="manualTerm" class="input" required maxlength="120" autocomplete="off"></label>
-          <label>释义<input v-model.trim="manualMeaning" class="input" maxlength="800" autocomplete="off"></label>
-          <button class="btn btn-primary" type="submit" :disabled="Boolean(mutating || loading)">{{ mutating === 'manual' ? '保存中…' : '添加' }}</button>
+          <label>{{ t('vocabulary.word') }}<input v-model.trim="manualTerm" class="input" required maxlength="120" autocomplete="off"></label>
+          <label>{{ t('vocabulary.definition') }}<input v-model.trim="manualMeaning" class="input" maxlength="800" autocomplete="off"></label>
+          <button class="btn btn-primary" type="submit" :disabled="Boolean(mutating || loading)">{{ mutating === 'manual' ? t('vocabulary.saving') : t('vocabulary.add') }}</button>
         </form>
       </details>
 
-      <section class="card word-browser" aria-label="生词词表">
-        <p v-if="mode !== 'browse'" class="section-meta">{{ mode === 'export' ? '选择要导出进度的词表。' : '选择导入或添加单词的目标词表。' }}</p>
+      <section class="card word-browser" :aria-label="t('vocabulary.word-lists')">
+        <p v-if="mode !== 'browse'" class="section-meta">{{ mode === 'export' ? t('vocabulary.choose-a-list-to-export-progress-from') : t('vocabulary.choose-the-destination-list-for-imports-and') }}</p>
         <header class="list-head">
           <div>
-            <h3>{{ scopeTitle }} <span class="section-meta">{{ rows.length }} 词</span></h3>
-            <p class="section-meta">已学习 {{ listStats.learned }} · 已掌握 {{ listStats.mastered }} · 待复习 {{ listStats.due }}</p>
+            <h3>{{ scopeTitle }} <span class="section-meta">{{ rows.length }} {{ t('vocabulary.words-2') }}</span></h3>
+            <p class="section-meta">{{ t('vocabulary.studied') }} {{ listStats.learned }} {{ t('vocabulary.mastered') }} {{ listStats.mastered }} {{ t('vocabulary.due') }} {{ listStats.due }}</p>
           </div>
           <div v-if="mode === 'browse'" class="management-controls">
-            <button class="btn btn-secondary btn-sm" type="button" :disabled="loading" @click="tool = 'core'">查看核心词库</button>
-            <button class="btn btn-secondary btn-sm" type="button" @click="tool = 'synonym'">同义替换</button>
-            <button class="btn btn-secondary btn-sm" type="button" :disabled="loading" @click="tool = 'reading-sources'">阅读生词来源</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="loading" @click="tool = 'core'">{{ t('vocabulary.view-core-vocabulary') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" @click="tool = 'synonym'">{{ t('vocabulary.synonyms') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="loading" @click="tool = 'reading-sources'">{{ t('vocabulary.reading-vocabulary-sources') }}</button>
             <button v-if="canEditScope && scopedItems.length" class="btn btn-ghost btn-sm" type="button"
-              :disabled="Boolean(mutating)" @click="askClearList">清空当前词表</button>
-            <button class="btn btn-primary" type="button" :disabled="loading || Boolean(loadError || mutating) || !canStudy" @click="emit('study', scopedItems, scopeTitle, studyListId)">学习当前词表</button>
+              :disabled="Boolean(mutating)" @click="askClearList">{{ t('vocabulary.clear-this-list') }}</button>
+            <button class="btn btn-primary" type="button" :disabled="loading || Boolean(loadError || mutating) || !canStudy" @click="emit('study', scopedItems, scopeTitle, studyListId)">{{ t('vocabulary.study-this-list') }}</button>
+            <button class="btn btn-secondary" type="button" :disabled="loading || Boolean(loadError || mutating) || !scopedItems.length"
+              @click="emit('dictate', { id: studyListId, title: scopeTitle })">{{ t('vocabulary.dictate-this-list') }}</button>
           </div>
         </header>
         <div class="management-controls">
-          <select v-model="scope" class="input" aria-label="选择词书" :disabled="Boolean(mutating)" @change="changeScope">
-            <optgroup label="本地分类">
+          <select v-model="scope" class="input" :aria-label="t('vocabulary.choose-a-vocabulary-book-2')" :disabled="Boolean(mutating)" @change="changeScope">
+            <optgroup :label="t('vocabulary.local-categories')">
               <option v-for="entry in scopes" :key="entry.id" :value="entry.id">{{ entry.title }}（{{ listCounts[entry.id] }}）</option>
             </optgroup>
-            <optgroup v-if="namedLists.length" label="我的词表">
-              <option v-for="list in namedLists" :key="list.id" :value="list.id">{{ list.title }}（{{ listCounts[list.id] || 0 }}）</option>
+            <optgroup v-if="namedLists.length" :label="t('vocabulary.my-word-lists')">
+              <option v-for="list in namedLists" :key="list.id" :value="list.id">{{ dictationListTitle(list) }}（{{ listCounts[list.id] || 0 }}）</option>
             </optgroup>
-            <optgroup v-if="books.length" label="已同步词书">
+            <optgroup v-if="books.length" :label="t('vocabulary.synced-vocabulary-books')">
               <option v-for="book in books" :key="book.id" :value="'book:' + book.id">{{ book.title }}（{{ book.wordCount }}）</option>
             </optgroup>
           </select>
-          <select v-if="bookId" v-model="unitId" class="input" aria-label="选择章节" :disabled="Boolean(mutating)" @change="changeUnit">
-            <option value="">全部章节</option>
+          <select v-if="bookId" v-model="unitId" class="input" :aria-label="t('vocabulary.choose-chapters')" :disabled="Boolean(mutating)" @change="changeUnit">
+            <option value="">{{ t('vocabulary.all-chapters') }}</option>
             <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.title }}（{{ unit.wordCount }}）</option>
           </select>
-          <select v-if="mode !== 'import'" v-model="status" class="input" aria-label="复习状态" @change="page = 0">
-            <option value="all">全部状态</option>
-            <option value="due">待复习</option>
-            <option value="fresh">新词</option>
-            <option value="scheduled">学习中</option>
-            <option value="mastered">已掌握</option>
+          <select v-if="mode !== 'import'" v-model="status" class="input" :aria-label="t('vocabulary.review-status')" @change="page = 0">
+            <option value="all">{{ t('vocabulary.all-statuses') }}</option>
+            <option value="due">{{ t('vocabulary.due-2') }}</option>
+            <option value="fresh">{{ t('vocabulary.new') }}</option>
+            <option value="scheduled">{{ t('vocabulary.learning') }}</option>
+            <option value="mastered">{{ t('vocabulary.mastered-2') }}</option>
           </select>
-          <label v-if="mode !== 'import'" class="learned-toggle"><input v-model="learnedOnly" type="checkbox" @change="page = 0"> 只看已学</label>
-          <input v-if="mode !== 'import'" v-model.trim="keyword" class="input management-search" type="search" aria-label="搜索单词或释义"
-            placeholder="搜索单词或释义" @input="page = 0">
+          <label v-if="mode !== 'import'" class="learned-toggle"><input v-model="learnedOnly" type="checkbox" @change="page = 0"> {{ t('vocabulary.studied-only') }}</label>
+          <input v-if="mode !== 'import'" v-model.trim="keyword" class="input management-search" type="search" :aria-label="t('vocabulary.search-for-a-word-or-definition')"
+            :placeholder="t('vocabulary.search-for-a-word-or-definition')" @input="page = 0">
         </div>
-        <div v-if="mode === 'browse' && selectedBook?.provider === 'idictation'" class="management-controls online-tools" aria-label="爱听写原站练习">
-          <label>练习模式
+        <div v-if="mode === 'browse' && selectedBook?.provider === 'idictation'" class="management-controls online-tools" :aria-label="t('vocabulary.idictation-online-practice')">
+          <label>{{ t('vocabulary.practice-mode') }}
             <select v-model.number="onlineMode" class="input">
-              <option :value="1">听写</option><option :value="2">听音选义</option>
-              <option :value="3">默写</option><option :value="4">看词选义</option>
+              <option :value="1">{{ t('vocabulary.dictation') }}</option><option :value="2">{{ t('vocabulary.listen-and-choose-the-meaning') }}</option>
+              <option :value="3">{{ t('vocabulary.spell-from-memory') }}</option><option :value="4">{{ t('vocabulary.read-and-choose-the-meaning') }}</option>
             </select>
           </label>
-          <label><input v-model="onlineResume" type="checkbox"> 继续原站进度</label>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="loading || !unitId" @click="tool = 'training'">爱听写练习</button>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="loading || !unitId" @click="tool = 'walkman'">随身听</button>
+          <label><input v-model="onlineResume" type="checkbox"> {{ t('vocabulary.resume-online-progress') }}</label>
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="loading || !unitId" @click="tool = 'training'">{{ t('vocabulary.idictation-practice') }}</button>
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="loading || !unitId" @click="tool = 'walkman'">{{ t('vocabulary.audio-player') }}</button>
         </div>
 
-        <p v-if="loading" role="status">正在加载词表…</p>
+        <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.loading-word-list') }}</p>
         <div v-else-if="loadError" role="alert">
-          <p>{{ loadError }}</p>
-          <button class="btn btn-secondary" type="button" @click="load">重试</button>
+          <p class="inline-message inline-message-error">{{ loadError }}</p>
+          <button class="btn btn-secondary" type="button" @click="load">{{ t('vocabulary.retry') }}</button>
         </div>
-        <p v-else-if="mode !== 'browse'" class="section-meta">当前词表共 {{ scopedItems.length }} 个单词。</p>
-        <p v-else-if="!rows.length" role="status">{{ keyword ? '没有匹配的单词。' : '当前词表还没有生词。' }}</p>
+        <p v-else-if="mode !== 'browse'" class="section-meta">{{ t('vocabulary.this-list-has') }} {{ scopedItems.length }} {{ t('vocabulary.words-3') }}</p>
+        <p v-else-if="!rows.length" role="status">{{ keyword ? t('vocabulary.no-matching-words') : t('vocabulary.this-list-has-no-saved-words-yet') }}</p>
         <div v-else class="list management-list">
           <article v-for="item in visibleRows" :key="item.id" class="list-row management-row" data-vocab-row>
             <div class="list-row-main">
@@ -126,94 +128,98 @@
               <div class="list-row-meta">
                 <span v-if="item.phonetic">{{ item.phonetic }}</span>
                 <span v-if="item.partOfSpeech">{{ item.partOfSpeech }}</span>
-                <span v-if="item.review?.lapses">遗忘 {{ item.review.lapses }} 次</span>
-                <span v-if="spellingCount(item)">拼错 {{ spellingCount(item) }} 次</span>
+                <span v-if="item.review?.lapses">{{ t('vocabulary.forgotten') }} {{ item.review.lapses }} {{ t('vocabulary.times') }}</span>
+                <span v-if="spellingCount(item)">{{ t('vocabulary.misspellings') }} {{ spellingCount(item) }} {{ t('vocabulary.times') }}</span>
               </div>
               <p v-if="item.definition">{{ item.definition }}</p>
               <div v-if="item.review" class="list-row-meta">
-                <span>正确 {{ item.review.correctCount || 0 }} 次</span>
-                <span v-if="reviewDate(item.review.lastReviewedAt)">上次复习 {{ reviewDate(item.review.lastReviewedAt) }}</span>
-                <span v-if="reviewDate(item.review.dueAt)">下次复习 {{ reviewDate(item.review.dueAt) }}</span>
+                <span>{{ t('vocabulary.correct-2') }} {{ item.review.correctCount || 0 }} {{ t('vocabulary.times') }}</span>
+                <span v-if="reviewDate(item.review.lastReviewedAt)">{{ t('vocabulary.last-review') }} {{ reviewDate(item.review.lastReviewedAt) }}</span>
+                <span v-if="reviewDate(item.review.dueAt)">{{ t('vocabulary.next-review') }} {{ reviewDate(item.review.dueAt) }}</span>
               </div>
               <p v-if="vocabNoteFor(notes, studyListId, item.id)" class="section-meta">{{ vocabNoteFor(notes, studyListId, item.id) }}</p>
-              <p v-else-if="wordSource(item)" class="section-meta">来源 · {{ wordSource(item) }}</p>
+              <p v-else-if="wordSource(item)" class="section-meta">{{ t('vocabulary.source') }} {{ wordSource(item) }}</p>
             </div>
             <div class="list-row-trail">
               <WordPronunciation :term="item.term" />
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="Boolean(mutating)"
+                :aria-pressed="dictationFavorites.has(item.id)" :aria-label="t('vocabulary.save-for-dictation') + item.term"
+                @click="toggleDictationFavorite(item)">{{ dictationFavorites.has(item.id) ? t('vocabulary.saved-for-dictation') : t('vocabulary.save-for-dictation-2') }}</button>
               <button v-if="canEditWordDetails" class="btn btn-ghost btn-sm" type="button" :disabled="Boolean(mutating)"
-                :aria-label="'编辑 ' + item.term" @click="openWordEditor(item)">编辑</button>
+                :aria-label="t('vocabulary.edit') + item.term" @click="openWordEditor(item)">{{ t('vocabulary.edit-2') }}</button>
               <span class="tag" :class="studyWordStatus(item, masteryTarget, now) === 'due' ? 'tag-warning' : 'tag-neutral'">{{ statusLabel(item) }}</span>
               <select v-if="namedLists.some(list => !list.members.includes(item.id))" class="input list-assignment"
-                :aria-label="'将 ' + item.term + ' 加入词表'" :disabled="Boolean(mutating)"
+                :aria-label="t('vocabulary.add-2') + item.term + t('vocabulary.to-word-list')" :disabled="Boolean(mutating)"
                 @change="assignWord(item, $event)">
-                <option value="">加入词表…</option>
-                <option v-for="list in namedLists.filter(list => !list.members.includes(item.id))" :key="list.id" :value="list.id">{{ list.title }}</option>
+                <option value="">{{ t('vocabulary.add-to-list') }}</option>
+                <option v-for="list in namedLists.filter(list => !list.members.includes(item.id))" :key="list.id" :value="list.id">{{ dictationListTitle(list) }}</option>
               </select>
               <button v-if="canEditScope || scope === 'all'" class="btn btn-ghost btn-sm" type="button" :disabled="Boolean(mutating)"
-                :aria-label="'移除 ' + item.term" @click="askRemove(item)">移除</button>
+                :aria-label="t('vocabulary.remove') + item.term" @click="askRemove(item)">{{ t('vocabulary.remove-2') }}</button>
             </div>
           </article>
         </div>
-        <nav v-if="mode === 'browse' && pageCount > 1" class="list-head" aria-label="词表分页">
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="page === 0" @click="page--">上一页</button>
+        <nav v-if="mode === 'browse' && pageCount > 1" class="list-head" :aria-label="t('vocabulary.word-list-pagination')">
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="page === 0" @click="page--">{{ t('vocabulary.previous') }}</button>
           <span>{{ page + 1 }} / {{ pageCount }}</span>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="page + 1 >= pageCount" @click="page++">下一页</button>
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="page + 1 >= pageCount" @click="page++">{{ t('vocabulary.next') }}</button>
         </nav>
       </section>
     </template>
 
     <dialog ref="importDialog" class="card remove-dialog" aria-labelledby="vocab-import-title" @close="pendingImport = null"
       @cancel="mutating === 'apply-file' && $event.preventDefault()">
-      <h3 id="vocab-import-title">导入词表</h3>
-      <p>导入到「{{ pendingImport?.title }}」</p>
-      <p>新增 {{ importCounts.added }} 条 · 更新 {{ importCounts.updated }} 条 · 无变化 {{ importCounts.unchanged }} 条</p>
+      <h3 id="vocab-import-title">{{ t('vocabulary.import-word-list') }}</h3>
+      <p>{{ t('vocabulary.import-to') }}{{ pendingImport?.title }}」</p>
+      <p>{{ t('vocabulary.new-2') }} {{ importCounts.added }} {{ t('vocabulary.updated') }} {{ importCounts.updated }} {{ t('vocabulary.unchanged') }} {{ importCounts.unchanged }} {{ t('vocabulary.entries') }}</p>
       <p v-if="importError" class="inline-message inline-message-error" role="alert">{{ importError }}</p>
       <div class="management-controls">
-        <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="importDialog?.close()">取消</button>
-        <button class="btn btn-primary" type="button" :disabled="Boolean(mutating)" @click="applyVocabularyImport">确认导入</button>
+        <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="importDialog?.close()">{{ t('vocabulary.cancel') }}</button>
+        <button class="btn btn-primary" type="button" :disabled="Boolean(mutating)" @click="applyVocabularyImport">{{ t('vocabulary.confirm-import') }}</button>
       </div>
     </dialog>
 
     <dialog ref="editDialog" class="card remove-dialog" aria-labelledby="vocab-edit-title" @close="wordEdit = null">
       <form v-if="wordEdit" class="word-edit-form" @submit.prevent="saveWordEditor">
-        <h3 id="vocab-edit-title">编辑 {{ wordEdit.term }}</h3>
-        <p>词表「{{ wordEdit.title }}」</p>
-        <label>释义<textarea v-model.trim="wordEdit.definition" class="input" rows="3" maxlength="800"></textarea></label>
-        <label>例句<textarea v-model.trim="wordEdit.example" class="input" rows="2" maxlength="1200"></textarea></label>
-        <label>音标<input v-model.trim="wordEdit.phonetic" class="input" maxlength="120"></label>
-        <label>笔记<textarea v-model.trim="wordEdit.note" class="input" rows="3" maxlength="2000"></textarea></label>
+        <h3 id="vocab-edit-title">{{ t('vocabulary.edit-2') }} {{ wordEdit.term }}</h3>
+        <p>{{ t('vocabulary.word-list') }}{{ wordEdit.title }}」</p>
+        <label>{{ t('vocabulary.definition') }}<textarea v-model.trim="wordEdit.definition" class="input" rows="3" maxlength="800"></textarea></label>
+        <label>{{ t('vocabulary.example') }}<textarea v-model.trim="wordEdit.example" class="input" rows="2" maxlength="1200"></textarea></label>
+        <label>{{ t('vocabulary.pronunciation') }}<input v-model.trim="wordEdit.phonetic" class="input" maxlength="120"></label>
+        <label>{{ t('vocabulary.notes') }}<textarea v-model.trim="wordEdit.note" class="input" rows="3" maxlength="2000"></textarea></label>
         <p v-if="editError" class="inline-message inline-message-error" role="alert">{{ editError }}</p>
         <div class="management-controls">
-          <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="editDialog?.close()">取消</button>
-          <button class="btn btn-primary" type="submit" :disabled="Boolean(mutating)">保存</button>
+          <button class="btn btn-secondary" type="button" :disabled="Boolean(mutating)" @click="editDialog?.close()">{{ t('vocabulary.cancel') }}</button>
+          <button class="btn btn-primary" type="submit" :disabled="Boolean(mutating)">{{ t('vocabulary.save') }}</button>
         </div>
       </form>
     </dialog>
 
     <dialog ref="progressDialog" class="card remove-dialog" aria-labelledby="vocab-restore-title" @cancel="cancelProgressRestore">
-      <h3 id="vocab-restore-title">恢复学习进度</h3>
-      <p>将用备份恢复「{{ progressTitle }}」的 {{ progressWordCount }} 条词汇和学习计划。</p>
-      <p>该词表中与备份重合的单词会采用备份中的复习进度。</p>
+      <h3 id="vocab-restore-title">{{ t('vocabulary.restore-learning-progress') }}</h3>
+      <p>{{ t('vocabulary.restore') }}{{ progressTitle }}{{ t('vocabulary.from-backup-including') }} {{ progressWordCount }} {{ t('vocabulary.words-and-the-study-plan') }}</p>
+      <p>{{ t('vocabulary.words-included-in-the-backup-will-use') }}</p>
       <div class="management-controls">
-        <button class="btn btn-secondary" type="button" @click="cancelProgressRestore">取消</button>
-        <button class="btn btn-primary" type="button" @click="applyProgressRestore">确认恢复</button>
+        <button class="btn btn-secondary" type="button" @click="cancelProgressRestore">{{ t('vocabulary.cancel') }}</button>
+        <button class="btn btn-primary" type="button" @click="applyProgressRestore">{{ t('vocabulary.confirm-restore') }}</button>
       </div>
     </dialog>
 
     <dialog ref="removeDialog" class="card remove-dialog" aria-labelledby="vocab-remove-title">
-      <h3 id="vocab-remove-title">{{ removing?.clear ? '清空「' + removing.title + '」？' : '移除 ' + (removing?.term || '') + '？' }}</h3>
-      <p v-if="removing?.listId?.startsWith('list:')">这会删除当前词表内相关单词的复习进度。原单词、笔记和自定义释义会保留。</p>
-      <p v-else-if="removing?.listId">这会删除当前词表内相关单词的复习进度、笔记和自定义释义。原单词和其他词表的进度会保留。</p>
-      <p v-else>此单词和它的复习进度会从本地词库移除。</p>
+      <h3 id="vocab-remove-title">{{ removing?.clear ? t('vocabulary.clear') + removing.title + '」？' : t('vocabulary.remove') + (removing?.term || '') + '？' }}</h3>
+      <p v-if="removing?.listId?.startsWith('list:')">{{ t('vocabulary.this-removes-review-progress-for-the-affected') }}</p>
+      <p v-else-if="removing?.listId">{{ t('vocabulary.this-removes-review-progress-notes-and-custom') }}</p>
+      <p v-else>{{ t('vocabulary.this-removes-the-word-and-its-review') }}</p>
       <div class="management-controls">
-        <button class="btn btn-secondary" type="button" @click="removeDialog?.close()">取消</button>
-        <button class="btn btn-danger" type="button" @click="removeWord">{{ removing?.clear ? '确认清空' : '确认移除' }}</button>
+        <button class="btn btn-secondary" type="button" @click="removeDialog?.close()">{{ t('vocabulary.cancel') }}</button>
+        <button class="btn btn-danger" type="button" @click="removeWord">{{ removing?.clear ? t('vocabulary.confirm-clearing') : t('vocabulary.confirm-removal') }}</button>
       </div>
     </dialog>
   </section>
 </template>
 
 <script setup>
+import { t, formatUiDate, formatUiError } from '../../../i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
@@ -226,6 +232,7 @@ import { accumulatedSpellingCount } from '../listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { vocabStudyPlanForList } from '../vocabStudyPlan.js'
+import { changeDictationFavorite, dictationListTitle, DICTATION_FAVORITES_ID } from '../vocabDictationCore.js'
 import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
@@ -242,8 +249,8 @@ const props = defineProps({
   initialTool: { type: String, default: '' },
   initialImportFile: { type: File, default: null }
 })
-const modeTitle = computed(() => ({ browse: '查看词表', import: '导入词表', export: '导出进度' })[props.mode])
-const emit = defineEmits(['close', 'changed', 'study', 'restored'])
+const modeTitle = computed(() => ({ browse: t('vocabulary.view-word-lists'), import: t('vocabulary.import-word-list'), export: t('vocabulary.export-progress') })[props.mode])
+const emit = defineEmits(['close', 'changed', 'study', 'dictate', 'restored'])
 const preferences = useTauriPreferences()
 const managementTitle = ref(null)
 const scopes = VOCAB_STUDY_LISTS
@@ -309,11 +316,12 @@ const unitTitle = computed(() => units.value.find(unit => unit.id === unitId.val
 const studyListId = computed(() => bookId.value ? bookStudyListId(bookId.value, unitId.value) : scope.value)
 const builtInList = computed(() => scopes.find(entry => entry.id === scope.value))
 const namedList = computed(() => namedLists.value.find(list => list.id === scope.value))
+const dictationFavorites = computed(() => new Set(namedLists.value.find(list => list.id === DICTATION_FAVORITES_ID)?.members))
 const canEditScope = computed(() => Boolean(namedList.value || builtInList.value?.editable))
 const canEditWordDetails = computed(() => Boolean(builtInList.value?.tag || namedList.value))
 const canPickImport = computed(() => !mutating.value && !loading.value && !loadError.value)
 const masteryTarget = computed(() => vocabStudyPlanForList({ ...plan.value, masteryCount: props.masteryCount }, studyListId.value).masteryCount)
-const scopeTitle = computed(() => unitTitle.value || selectedBook.value?.title || namedList.value?.title || scopes.find(entry => entry.id === scope.value)?.title || '全部生词')
+const scopeTitle = computed(() => unitTitle.value || selectedBook.value?.title || dictationListTitle(namedList.value) || scopes.find(entry => entry.id === scope.value)?.title || t('vocabulary.all-saved-words'))
 const listCounts = computed(() => studyListCounts(allItems.value, namedLists.value))
 const listItems = computed(() => {
   if (bookId.value) return bookItems.value
@@ -347,7 +355,7 @@ const listStats = computed(() => scopedItems.value.reduce((stats, item) => {
 }, { learned: 0, mastered: 0, due: 0 }))
 
 function statusLabel(item) {
-  const labels = { due: '待复习', mastered: '已掌握', scheduled: '学习中', fresh: '未学习' }
+  const labels = { due: t('vocabulary.due-2'), mastered: t('vocabulary.mastered-2'), scheduled: t('vocabulary.learning'), fresh: t('vocabulary.not-studied') }
   return labels[studyWordStatus(item, masteryTarget.value, now.value)]
 }
 
@@ -355,10 +363,10 @@ function wordSource(item) {
   return scopedMetadata.value.get(item.id)?.source || item.sourceAssetId
 }
 
-const reviewDateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+const reviewDateFormat = (value) => formatUiDate(value, { dateStyle: 'medium', timeStyle: 'short' })
 function reviewDate(value) {
   const timestamp = Date.parse(value)
-  return Number.isFinite(timestamp) ? reviewDateFormat.format(timestamp) : ''
+  return Number.isFinite(timestamp) ? reviewDateFormat(timestamp) : ''
 }
 
 function spellingCount(item) {
@@ -420,7 +428,7 @@ async function load() {
     bookItems.value = scoped
     now.value = Date.now()
   } catch {
-    if (generation === loadGeneration) loadError.value = '加载词表失败，请重试。'
+    if (generation === loadGeneration) loadError.value = t('vocabulary.could-not-load-the-word-list-try')
   } finally {
     if (generation === loadGeneration) loading.value = false
   }
@@ -481,7 +489,7 @@ async function refreshSourceItems() {
     const items = await loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items)
     if (mounted) allItems.value = items
   } catch {
-    if (mounted) actionError.value = '暂时无法刷新词表。'
+    if (mounted) actionError.value = t('vocabulary.could-not-refresh-the-word-list')
   }
 }
 
@@ -491,16 +499,16 @@ async function importMistakes() {
     const result = await idictation.importMistakes()
     if (!mounted) return
     if (!result) {
-      notice.value = '原站没有可导入的错词。'
+      notice.value = t('vocabulary.there-are-no-missed-words-to-import')
       return
     }
     scope.value = 'book:' + result.bookId
     unitId.value = result.unitId
     resetFilters()
-    notice.value = `已导入 ${result.imported} 条错词记录。`
+    notice.value = t('vocabulary.imported-mistake-records', { p0: (result.imported) })
     await notifyChanged()
   } catch (failure) {
-    actionError.value = failure?.message || '错词导入失败，请重试。'
+    actionError.value = formatUiError(failure, 'vocabulary.could-not-import-missed-words-try-again')
   } finally {
     mutating.value = ''
   }
@@ -510,6 +518,19 @@ async function persistLists(next) {
   await preferences.setDurable(VOCAB_CUSTOM_LISTS_KEY, next)
   namedLists.value = next
   emit('changed')
+}
+
+async function toggleDictationFavorite(item) {
+  if (!startMutation('dictation-favorite')) return
+  try {
+    const added = !dictationFavorites.value.has(item.id)
+    await persistLists(changeDictationFavorite(namedLists.value, item.id, added))
+    notice.value = added ? t('vocabulary.saved-2', { p0: (item.term) }) : t('vocabulary.removed-from-favourites', { p0: (item.term) })
+  } catch {
+    actionError.value = t('vocabulary.could-not-save-dictation-favourites-try-again')
+  } finally {
+    mutating.value = ''
+  }
 }
 
 function addListMember(listId, itemId) {
@@ -524,7 +545,7 @@ async function createList() {
   if (!title || !startMutation('new-list')) return
   try {
     if (namedLists.value.some(list => list.title.toLowerCase() === title.toLowerCase())) {
-      actionError.value = '已有同名词表。'
+      actionError.value = t('vocabulary.a-word-list-with-this-name-already')
       return
     }
     const id = `list:${crypto.randomUUID()}`
@@ -533,9 +554,9 @@ async function createList() {
     unitId.value = ''
     resetFilters()
     listName.value = ''
-    notice.value = `已新建「${title}」。`
+    notice.value = t('vocabulary.created', { p0: (title) })
   } catch {
-    actionError.value = '暂时无法新建词表，请重试。'
+    actionError.value = t('vocabulary.could-not-create-the-word-list-try')
   } finally {
     mutating.value = ''
   }
@@ -547,9 +568,9 @@ async function assignWord(item, event) {
   if (!list || !startMutation('assign')) return
   try {
     await addListMember(list.id, item.id)
-    notice.value = `已将 ${item.term} 加入「${list.title}」。`
+    notice.value = t('vocabulary.added-to', { p0: (item.term), p1: (list.title) })
   } catch {
-    actionError.value = '暂时无法加入词表，请重试。'
+    actionError.value = t('vocabulary.could-not-add-the-word-to-the')
   } finally {
     mutating.value = ''
   }
@@ -572,12 +593,12 @@ async function addWord() {
     scope.value = listId
     unitId.value = ''
     resetFilters()
-    notice.value = `已保存 ${term}。`
+    notice.value = t('vocabulary.saved-3', { p0: (term) })
     manualTerm.value = ''
     manualMeaning.value = ''
     await notifyChanged()
   } catch {
-    actionError.value = '保存失败，请重试。'
+    actionError.value = t('vocabulary.could-not-save-try-again')
   } finally {
     mutating.value = ''
   }
@@ -613,9 +634,9 @@ async function removeWord() {
       if (!await deleteVocab(item.id)) throw new Error('Vocabulary item absent')
     }
     await notifyChanged()
-    notice.value = item.clear ? `已清空「${item.title}」。` : `已移除 ${item.term}。`
+    notice.value = item.clear ? t('vocabulary.cleared', { p0: (item.title) }) : t('vocabulary.removed', { p0: (item.term) })
   } catch {
-    actionError.value = '移除失败，请重试。'
+    actionError.value = t('vocabulary.could-not-remove-try-again')
   } finally {
     mutating.value = ''
   }
@@ -631,21 +652,21 @@ async function importFile(event) {
 async function stagePickedFile(file) {
   if (!canPickImport.value || !startMutation('file')) return
   try {
-    if (file.size > 16_000_000) throw new Error('文件超出 16 MB。')
+    if (file.size > 16_000_000) throw new Error(t('vocabulary.the-file-exceeds-16-mb'))
     const { entries, progress } = parseVocabularyImport(file.name, await file.text())
     if (!mounted) return
     if (progress) {
       showProgressRestore(progress)
       return
     }
-    if (!canEditWordDetails.value) throw new Error('请选择要导入的本地词表。')
-    if (file.size > 2_000_000) throw new Error('词表文件超出 2 MB。')
+    if (!canEditWordDetails.value) throw new Error(t('vocabulary.choose-a-local-word-list-to-import'))
+    if (file.size > 2_000_000) throw new Error(t('vocabulary.the-word-list-file-exceeds-2-mb'))
     const batch = stageVocabularyImport(entries, allItems.value, scopedItems.value)
     importError.value = ''
     pendingImport.value = { listId: studyListId.value, title: scopeTitle.value, batch, entries: [...entries.values()] }
     importDialog.value?.showModal()
   } catch (failure) {
-    actionError.value = failure instanceof SyntaxError ? 'JSON 词表格式无效。' : (failure?.message || '导入失败，请重试。')
+    actionError.value = failure instanceof SyntaxError ? t('vocabulary.the-json-word-list-is-invalid') : (formatUiError(failure, 'vocabulary.could-not-import-try-again'))
   } finally {
     mutating.value = ''
   }
@@ -675,10 +696,10 @@ async function applyVocabularyImport() {
     const counts = await mergeVocabularyWordList(listId, entries)
     importDialog.value?.close()
     resetFilters()
-    notice.value = `已导入到「${title}」：新增 ${counts.added} 条，更新 ${counts.updated} 条。`
+    notice.value = t('vocabulary.imported-to-new-updated', { p0: (title), p1: (counts.added), p2: (counts.updated) })
     await notifyChanged()
   } catch (failure) {
-    importError.value = failure?.message || '未能导入词表，请重试。'
+    importError.value = formatUiError(failure, 'vocabulary.could-not-import-the-list-try-again')
   } finally {
     mutating.value = ''
   }
@@ -707,10 +728,10 @@ async function saveWordEditor() {
     if (Object.keys(patch).length) await saveListContent(listId, { [id]: patch })
     if (note !== vocabNoteFor(notes.value, listId, id)) notes.value = await saveVocabNote(listId, id, note)
     editDialog.value?.close()
-    notice.value = `已保存 ${term}。`
+    notice.value = t('vocabulary.saved-3', { p0: (term) })
     await notifyChanged()
   } catch {
-    editError.value = '暂时无法保存词条，请重试。'
+    editError.value = t('vocabulary.could-not-save-the-entry-try-again')
   } finally {
     mutating.value = ''
   }
@@ -722,12 +743,12 @@ async function prepareProgressRestore(event) {
   input.value = ''
   if (!file || !startMutation('read-progress')) return
   try {
-    if (file.size > 16_000_000) throw new Error('进度备份超出 16 MB。')
+    if (file.size > 16_000_000) throw new Error(t('vocabulary.the-progress-backup-exceeds-16-mb'))
     const text = await file.text()
     const progress = parseVocabularyProgress(text)
     if (mounted) showProgressRestore(progress)
   } catch (failure) {
-    actionError.value = failure instanceof SyntaxError ? '进度备份 JSON 无效。' : (failure.message || '无法读取进度备份。')
+    actionError.value = failure instanceof SyntaxError ? t('vocabulary.the-progress-backup-json-is-invalid') : (formatUiError(failure, 'vocabulary.could-not-read-the-progress-backup'))
   } finally {
     mutating.value = ''
   }
@@ -751,7 +772,7 @@ async function applyProgressRestore() {
     const listId = await restoreVocabularyProgress(progress)
     if (mounted) emit('restored', listId)
   } catch (failure) {
-    actionError.value = failure?.message || '恢复失败，请重试。'
+    actionError.value = formatUiError(failure, 'vocabulary.could-not-restore-try-again')
   } finally {
     mutating.value = ''
   }
@@ -761,7 +782,7 @@ async function exportProgress() {
   if (!startMutation('export-progress')) return
   try {
     const isSpelling = Boolean(builtInList.value?.spellingField)
-    const items = isSpelling ? scopedItems.value.map(item => ({ ...item, definition: item.definition || '暂无中文释义' })) : scopedItems.value
+    const items = isSpelling ? scopedItems.value.map(item => ({ ...item, definition: item.definition || t('vocabulary.no-chinese-definition-available') })) : scopedItems.value
     const listId = studyListId.value
     const title = scopeTitle.value
     const plan = vocabStudyPlanForList(await readPreferenceStrict('vocabulary-study-plan', {}), listId)
@@ -777,9 +798,9 @@ async function exportProgress() {
     }))
     const progress = buildVocabularyProgress({ items, listId, title, plan, notes, metadata })
     downloadTextFile('ielts-vocabulary-progress.json', JSON.stringify(progress, null, 2), 'application/json')
-    notice.value = '学习进度已导出。'
+    notice.value = t('vocabulary.learning-progress-exported')
   } catch {
-    actionError.value = '暂时无法导出学习进度，请重试。'
+    actionError.value = t('vocabulary.could-not-export-learning-progress-try-again')
   } finally {
     mutating.value = ''
   }
@@ -794,7 +815,7 @@ function exportWordList() {
   const items = scopedItems.value.map(item => ({ ...item, freq: item.freq ?? scopedMetadata.value.get(item.id)?.freq }))
   const payload = buildShareableWordList(items, studyListId.value, scopeTitle.value)
   downloadTextFile('ielts-shareable-wordlist.json', JSON.stringify(payload, null, 2), 'application/json')
-  notice.value = '可分享词表已导出。'
+  notice.value = t('vocabulary.shareable-word-list-exported')
 }
 </script>
 

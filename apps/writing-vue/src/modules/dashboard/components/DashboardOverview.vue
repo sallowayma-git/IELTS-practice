@@ -319,6 +319,11 @@ function randomWriting(type) {
   font-weight: 800;
 }
 
+.dash-empty-state {
+  margin: 0 auto;
+  padding: var(--anth-space-5) 0;
+}
+
 .dash-empty {
   display: grid;
   justify-items: start;

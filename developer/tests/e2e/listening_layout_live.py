@@ -13,6 +13,243 @@ from packaged_tauri_flow import (
 from jiufen_material_live import invoke
 
 
+def blind_fixture(base_url):
+    """Exercise the Jiufen review contract with deterministic IPC and clock."""
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as playwright, playwright.chromium.launch() as browser:
+        page = browser.new_page()
+        page.add_init_script('''
+            const assetId = 'jiufen-native-listening-blind-fixture';
+            const queueNativeId = 'jiufen-native-listening-queue-single-part';
+            const queueAssets = [
+                {id:'queue-local-a', title:'A Local P1', parts:['P1'], category:'P1'},
+                {id:'queue-local-excluded', title:'B Local P2', parts:['P2'], category:'P2'},
+                {id:'queue-local-final', title:'D Local P1', parts:['P1'], category:'P1'}
+            ];
+            const attemptId = 'blind-fixture-attempt';
+            const questions = [1, 2, 3, 4].map(n => `q${n}`);
+            const answerKey = Object.fromEntries(questions.map(id => [id, `REAL-KEY-${id}`]));
+            const groups = questions.map((id, i) => ({groupId:id, kind:'sentence_completion',
+                section:i < 2 ? 1 : i, questionIds:[id], leadHtml:`Question ${i+1}`,
+                bodyHtml:`<p>Fixture question ${i+1} <input type="text" name="${id}" value="DRAFT-${id}"
+                    aria-label="REAL-KEY-${id}" placeholder="${i+1}"><span class="option-correct" aria-label="REAL-KEY-${id}">Option label</span></p>`}));
+            const part = (section, sentences) => ({id:`p${section}`, section, paragraphs:[{id:`p${section}-a`, sentences}]});
+            const sentence = (id, startSeconds, endSeconds) => ({id, startSeconds, endSeconds, text:`Transcript secret ${id}`});
+            const studyMaterial = {
+                parts:[part(1,[sentence('p1-s1',12,16),sentence('p1-s2',null,null),sentence('p1-extra',50,53)]),
+                       part(2,[sentence('p2-s1',23,26)]),part(3,[sentence('p3-s1',37,40)])],
+                questions:{q1:{partId:'p1',sentenceIds:['p1-s1']},q2:{partId:'p1',sentenceIds:['p1-s2']},
+                           q3:{partId:'p2',sentenceIds:['p2-s1']},q4:{partId:'p3',sentenceIds:['p3-s1']}}
+            };
+            const payload = {meta:{title:'Blind fixture'},questionOrder:questions,questionGroups:groups,
+                questionDisplayMap:{q1:'1',q2:'2',q3:'11',q4:'21'}};
+            const attempt = {id:attemptId, assetId, titleSnapshot:'Blind fixture', status:'completed',
+                activity:'listening', questionCount:4, correctCount:0,
+                answers:questions.map(questionId => ({questionId,answer:`USER-ANSWER-${questionId}`,isCorrect:false}))};
+            window.fixtureSubmitCalls = 0;
+            window.fixtureSharedTrack = new URLSearchParams(location.search).get('fixture') === 'shared';
+            window.fixtureIpc = [];
+            window.fixtureOpens = [];
+            window.fixtureFlags = [];
+            const savedAttempts = new Map();
+            const flags = new Map();
+            const assetTitle = id => id === queueNativeId ? 'C Online P1' : queueAssets.find(entry => entry.id === id)?.title;
+            const singlePart = id => ({...payload, meta:{title:assetTitle(id)}, questionOrder:['q1'], questionGroups:groups.slice(0,1)});
+            const submit = ({attemptId,assetId}) => {
+                window.fixtureSubmitCalls++;
+                const title = assetTitle(assetId);
+                const record = {...attempt,id:attemptId,assetId,titleSnapshot:title || attempt.titleSnapshot};
+                if (title) {record.answers = record.answers.slice(0,1);record.questionCount=1;}
+                savedAttempts.set(attemptId,record);
+                return {attempt:record,review:{answerKey}};
+            };
+            const invoke = async (command,args) => {
+                window.fixtureIpc.push(command);
+                switch (command) {
+                    case 'get_history_detail': return {ok:true, data:{attempt:savedAttempts.get(args.attemptId) || {...attempt,id:args.attemptId},
+                        submittedAssetFingerprint:args.attemptId === 'version-mismatch' ? 'original-fingerprint' : null}};
+                    case 'jiufen_asset_payload': return {payload:args.assetId === queueNativeId ? singlePart(queueNativeId) : payload,
+                        asset:{id:args.assetId, fingerprint:'current-fingerprint', schemaVersion:2}};
+                    case 'jiufen_review': return {answerKey, studyMaterial, reviewExplanations:{q1:'Official analysis secret'}};
+                    case 'jiufen_listening_audio': return {1:'data:audio/wav;base64,AA==#fixture-p1',2:window.fixtureSharedTrack
+                        ? 'data:audio/wav;base64,AA==#fixture-p1' : 'data:audio/wav;base64,AA==#fixture-p2'};
+                    case 'jiufen_study_material': return studyMaterial;
+                    case 'jiufen_submit': return submit(args.cmd);
+                    case 'jiufen_library': return [{id:'queue-part', title:'C Online P1', channel:'listening', parts:['P1'], available:true}];
+                    case 'jiufen_open_unit': window.fixtureOpens.push(args);return queueNativeId;
+                    case 'jiufen_draft_assets': return [];
+                    case 'jiufen_is_connected': case 'jiufen_restore': return true;
+                    case 'listening_list_assets': return {ok:true,data:queueAssets};
+                    case 'listening_get_asset_payload': return {ok:true,data:singlePart(args.assetId)};
+                    case 'listening_submit_attempt': return {ok:true,data:submit(args.cmd)};
+                    case 'practice_library_progress': return {ok:true,data:[...flags].map(([assetId,value]) => ({assetId,...value}))};
+                    case 'practice_library_update_flags': {
+                        const {activity, assetId, ...fields}=args.cmd;
+                        const patch=Object.fromEntries(Object.entries(fields).filter(([,value])=>typeof value==='boolean'));
+                        const value={isFavorite:false,isManuallyDone:false,...flags.get(assetId),...patch};
+                        flags.set(assetId,value);window.fixtureFlags.push({activity,assetId,...patch});
+                        return {ok:true,data:value};
+                    }
+                    case 'list_settings': return {ok:true, data:[]};
+                    default: return {ok:true,data:null};
+                }
+            };
+            window.__TAURI_INTERNALS__ = {invoke,convertFileSrc:id=>`data:audio/wav;base64,AA==#${id}`};
+            window.__TAURI__ = {core:{invoke}};
+            const clock = new WeakMap();
+            const get = audio => clock.get(audio) || {paused:true, time:0};
+            const set = (audio, value) => clock.set(audio, {...get(audio), ...value});
+            const media = HTMLMediaElement.prototype;
+            window.fixturePlays = [];
+            window.fixturePauses = [];
+            Object.defineProperties(media, {
+                duration:{configurable:true,get:()=>120},
+                paused:{configurable:true,get(){return get(this).paused}},
+                currentTime:{configurable:true,get(){return get(this).time},set(value){set(this,{time:value})}}
+            });
+            media.play = function() {
+                set(this,{paused:false});
+                window.fixturePlays.push([this.getAttribute('src').split('#').at(-1),this.currentTime]);
+                this.dispatchEvent(new Event('playing'));
+                if (window.fixtureHoldPlay) return new Promise(resolve => { window.fixtureResolvePlay = resolve });
+                return Promise.resolve();
+            };
+            media.pause = function() {
+                set(this,{paused:true});
+                window.fixturePauses.push(this.getAttribute('src').split('#').at(-1));
+                this.dispatchEvent(new Event('pause'));
+            };
+        ''')
+        page.goto(f'{base_url.rstrip("/")}/#/listening/jiufen-native-listening-blind-fixture/review/blind-fixture-attempt?question=q1')
+        answer = page.locator('[data-review-question-id=q1]')
+        expect(answer).to_have_class('listening-review__row is-wrong is-active')
+        expect(answer).to_contain_text('REAL-KEY-q1')
+        page.locator('[data-listening-review-view=questions]').click()
+        expect(page.locator('[data-listening-blind-review]')).to_be_visible()
+        expect(page.locator('[data-listening-review], [data-transcript-english], .option-correct, .reading-coach-panel')).to_have_count(0)
+        expect(page.locator('[data-unified-practice-nav] .q-item:is(.correct,.incorrect,.answered)')).to_have_count(0)
+        expect(page.locator('#question-groups input[name=q1]')).to_have_value('')
+        expect(page.locator('#question-groups input[name=q1]')).to_be_disabled()
+        require(not page.locator('[data-listening-practice]').evaluate("root => /REAL-KEY|USER-ANSWER|DRAFT-|Official analysis secret/.test(root.innerHTML)"),
+                'blind review exposed answer, previous entry or explanation')
+
+        clip = page.locator('[data-play-question-location]')
+        clip.click()
+        assert page.evaluate('window.fixturePlays.at(-1)') == ['fixture-p1', 12]
+        page.locator('audio').evaluate("a => {a.currentTime=15.99; a.dispatchEvent(new Event('timeupdate'))}")
+        assert not page.locator('audio').evaluate('a => a.paused')
+        page.locator('audio').evaluate("a => {a.currentTime=16; a.dispatchEvent(new Event('timeupdate'))}")
+        assert page.locator('audio').evaluate('a => a.paused')
+        expect(clip).to_have_text('重播定位片段')
+        expect(page.locator('[data-transcript-english]')).to_have_count(0)
+        page.locator('[data-reveal-listening-transcript]').click()
+        expect(page.locator('[data-transcript-english]')).to_have_text('Transcript secret p1-s1')
+        expect(page.get_by_text('逐句翻译')).to_have_count(0)
+
+        page.locator('[data-blind-wrong-question=q2]').click()
+        expect(page.locator('[data-transcript-english]')).to_have_count(0)
+        expect(clip).to_be_disabled()
+        expect(page.get_by_text('本题有定位原文，暂无片段时间轴。')).to_be_visible()
+        assert page.evaluate('window.fixturePlays.length') == 1
+
+        page.locator('[data-blind-wrong-question=q1]').click()
+        assert page.evaluate('window.fixturePlays.at(-1)') == ['fixture-p1', 12]
+        page.get_by_role('button', name='Part 2，1 题', exact=True).click()
+        assert page.evaluate('window.fixturePauses.at(-1)') == 'fixture-p1'
+        expect(page.locator('[data-transcript-english]')).to_have_count(0)
+        clip.click()
+        assert page.evaluate('window.fixturePlays.at(-1)') == ['fixture-p2', 23]
+        page.get_by_role('button', name='Part 3，1 题', exact=True).click()
+        assert page.evaluate('window.fixturePauses.at(-1)') == 'fixture-p2'
+        expect(clip).to_be_disabled()
+        expect(page.get_by_text('本 Part 录音暂不可用。')).to_be_visible()
+        page.locator('[data-reveal-listening-transcript]').click()
+        expect(page.locator('[data-transcript-english]')).to_have_text('Transcript secret p3-s1')
+
+        page.locator('[data-listening-review-view=answers]').click()
+        expect(page.locator('[data-review-question-id=q4]')).to_contain_text('REAL-KEY-q4')
+
+        page.evaluate("window.fixtureIpc.length=0; location.hash='#/listening/jiufen-native-listening-blind-fixture/review/version-mismatch'")
+        expect(page.locator('[data-listening-version-mismatch]')).to_be_visible()
+        expect(page.locator('[data-local-practice-record]')).to_contain_text('USER-ANSWER-q1')
+        expect(page.locator('[data-listening-review], [data-study-transcript], #question-groups')).to_have_count(0)
+        assert page.evaluate("window.fixtureIpc.filter(cmd => cmd === 'jiufen_asset_payload').length") == 1
+        assert not page.evaluate("window.fixtureIpc.some(cmd => ['jiufen_review','jiufen_study_material','jiufen_listening_audio'].includes(cmd))")
+
+        page.evaluate("location.hash='#/listening/jiufen-native-listening-blind-fixture'")
+        expect(page.locator('audio')).to_have_attribute('src', 'data:audio/wav;base64,AA==#fixture-p1')
+        page.evaluate('window.fixtureHoldPlay=true')
+        page.locator('.listening-audio__play').click()
+        assert not page.locator('audio').evaluate('a => a.paused')
+        page.get_by_role('button', name='Part 2，1 题', exact=True).click()
+        page.evaluate('window.fixtureHoldPlay=false; window.fixtureResolvePlay()')
+        expect(page.locator('audio')).to_have_attribute('src', 'data:audio/wav;base64,AA==#fixture-p2')
+        assert page.evaluate('window.fixturePauses.at(-1)') == 'fixture-p1'
+        assert page.locator('audio').evaluate('a => a.paused')
+
+        page.goto(f'{base_url.rstrip("/")}/?fixture=shared#/listening/jiufen-native-listening-blind-fixture')
+        expect(page.locator('audio')).to_have_attribute('src', 'data:audio/wav;base64,AA==#fixture-p1')
+        page.locator('.listening-audio__play').click()
+        page.get_by_role('button', name='Part 2，1 题', exact=True).click()
+        assert not page.locator('audio').evaluate('a => a.paused')
+
+        page.evaluate("""() => {
+            window.allowFixtureReview = false;
+            document.querySelector('#app').__vue_app__.config.globalProperties.$router.beforeEach(to =>
+                to.name !== 'PracticeListeningReview' || window.allowFixtureReview);
+        }""")
+        page.locator('#submit-btn').click()
+        expect(page.locator('[data-listening-submitted]')).to_contain_text('作答已交卷，复盘暂未打开。')
+        expect(page.locator('#question-groups input[name=q3]')).to_be_disabled()
+        expect(page.locator('#submit-btn')).to_be_disabled()
+        page.locator('#submit-btn').evaluate('button => button.click()')
+        assert page.evaluate('window.fixtureSubmitCalls') == 1
+        page.evaluate('window.allowFixtureReview=true')
+        page.get_by_role('button', name='打开复盘', exact=True).click()
+        expect(page.locator('[data-listening-review]')).to_be_visible()
+        assert page.evaluate('window.fixtureSubmitCalls') == 1
+
+        print('Listening fixture passed: concealed DOM, seek/stop, reveal, missing timing/audio, track switching, mismatched version and blocked review navigation')
+
+        page.goto(f'{base_url.rstrip("/")}/?fixture=queue#/listening')
+        cards = page.locator('[data-listening-asset-id]')
+        expect(cards).to_have_count(4)
+        local = cards.filter(has_text='A Local P1')
+        online = cards.filter(has_text='C Online P1')
+        local.locator('[data-listening-favorite]').click()
+        local.locator('[data-listening-manually-done]').click()
+        expect(local.locator('[data-listening-favorite]')).to_have_attribute('aria-pressed', 'true')
+        expect(local.locator('[data-listening-manually-done]')).to_have_attribute('aria-pressed', 'true')
+        online.locator('[data-listening-favorite]').click()
+        expect(online.locator('[data-listening-favorite]')).to_have_attribute('aria-pressed', 'true')
+        flags = page.evaluate('window.fixtureFlags')
+        assert flags == [
+            {'activity': 'listening', 'assetId': 'queue-local-a', 'isFavorite': True},
+            {'activity': 'listening', 'assetId': 'queue-local-a', 'isManuallyDone': True},
+            {'activity': 'listening', 'assetId': 'jiufen:listening:queue-part', 'isFavorite': True},
+        ], flags
+        page.locator('[data-listening-favorites-filter]').click()
+        expect(cards).to_have_count(2)
+        page.locator('[data-library-part=P1]').click()
+        local.get_by_role('link', name='开始练习').click()
+        page.locator('#submit-btn').click()
+        next_listening = page.locator('[data-listening-next-practice]')
+        expect(next_listening).to_be_visible()
+        deep_link = page.url.split('?practiceQueue')[0]
+        next_listening.click()
+        expect(page.get_by_role('heading', name='C Online P1')).to_be_visible()
+        assert page.evaluate('window.fixtureOpens') == [{'unitId': 'queue-part', 'channel': 'listening'}]
+        expect(page.locator('#question-groups input')).to_have_count(1)
+        page.locator('#submit-btn').click()
+        expect(page.locator('[data-listening-review]')).to_be_visible()
+        expect(next_listening).to_have_count(0)
+        page.goto(deep_link)
+        expect(page.locator('[data-listening-review]')).to_be_visible()
+        expect(next_listening).to_have_count(0)
+        print('Listening library fixture passed: independent flags, favorite cohort, local-to-provider continuation, single Part, and history deep link')
+
+
 def main(binary):
     reports = ROOT / 'developer/tests/e2e/reports'
     case = json.loads((reports / 'jiufen-material-live.json').read_text(encoding='utf-8'))['listening']
@@ -94,9 +331,9 @@ def main(binary):
             require(padding >= 16, 'shared exam reset removed listening pane padding')
             driver.script("document.querySelector('[data-review-question-id=q1] .listening-review__question').click()")
             wait_for_value(driver, "return document.querySelector('#listening-question-content').getBoundingClientRect().height > 0", 10)
-            require(driver.script("return [...document.querySelectorAll('#question-groups input')].every(i => i.disabled || i.readOnly)"), 'review answer controls are editable')
+            require(driver.script("return [...document.querySelectorAll('#question-groups input')].every(i => i.matches(':disabled') || i.readOnly)"), 'review answer controls are editable')
             driver.screenshot(reports / 'listening-layout-review-questions.png')
-            driver.script("document.querySelector('[aria-controls=listening-answer-content]').click()")
+            driver.script("document.querySelector('[data-listening-review-view=answers]').click()")
             driver.script("document.querySelectorAll('.q-item')[1].click()")
             wait_for_value(driver, "return document.querySelector('[data-review-question-id=q2]').classList.contains('is-active')", 10)
             driver.script("document.querySelectorAll('.q-item')[0].click()")
@@ -130,5 +367,12 @@ def main(binary):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('binary', type=Path)
-    main(parser.parse_args().binary.resolve())
+    parser.add_argument('binary', nargs='?', type=Path)
+    parser.add_argument('--fixture-base-url', help='Run isolated listening review fixtures against a running Vue server')
+    args = parser.parse_args()
+    if args.fixture_base_url:
+        blind_fixture(args.fixture_base_url)
+    elif args.binary:
+        main(args.binary.resolve())
+    else:
+        parser.error('provide a Tauri binary or --fixture-base-url')

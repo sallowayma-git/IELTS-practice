@@ -447,10 +447,10 @@ test('the source of the daily path has no model call, no network and no host cal
   assert.deepEqual(calls, [])
 
   const allowed = {
-    'compose.js': new Set(['./daily.js', './phrasing.js', './insight.js', '../agent-console/format.js']),
-    'daily.js': new Set(['../learner/labels.js', '../practice-listening/listeningTags.js']),
+    'compose.js': new Set(['./daily.js', './phrasing.js', './insight.js', '../agent-console/format.js', '../../i18n/index.js']),
+    'daily.js': new Set(['../learner/labels.js', '../practice-listening/listeningTags.js', '../../i18n/index.js']),
     'insight.js': new Set(['../agent-console/format.js']),
-    'phrasing.js': new Set()
+    'phrasing.js': new Set(['../../i18n/index.js'])
   }
   for (const [file, imports] of Object.entries(allowed)) {
     const source = readFileSync(new URL(`../../../apps/writing-vue/src/modules/notebook/${file}`, import.meta.url), 'utf8')

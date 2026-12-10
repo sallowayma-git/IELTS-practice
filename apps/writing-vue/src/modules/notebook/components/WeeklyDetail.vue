@@ -10,7 +10,7 @@
         <ul>
           <li v-for="(item, index) in group.items" :key="index">
             <WeeklyText :text="item.text" :facts="entry.facts" />
-            <router-link v-if="item.route" :to="item.route" class="text-link" @click="$emit('navigate')">去练习</router-link>
+            <router-link v-if="item.route" :to="item.route" class="text-link" @click="$emit('navigate')">{{ t('notebook.start-practice') }}</router-link>
           </li>
         </ul>
       </section>
@@ -28,20 +28,20 @@
             required
           >
         </label>
-        <button class="btn btn-secondary btn-sm" type="submit" :disabled="saving">保存到个人情况</button>
+        <button class="btn btn-secondary btn-sm" type="submit" :disabled="saving">{{ t('notebook.save-to-profile') }}</button>
       </form>
-      <p v-if="answered" role="status">已保存到个人情况。</p>
+      <p v-if="answered" role="status">{{ t('notebook.saved-to-your-profile') }}</p>
       <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
 
-      <section v-if="entry.blocks.length" class="weekly-data" data-weekly-data aria-label="本周数据">
-        <h3><span class="notebook-mark" aria-hidden="true">§</span>本周数据</h3>
+      <section v-if="entry.blocks.length" class="weekly-data" data-weekly-data :aria-label="t('notebook.this-week-s-data')">
+        <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ t('notebook.this-week-s-data') }}</h3>
         <WeeklyReportBody :week="entry" />
       </section>
     </template>
 
     <template v-else>
       <p v-if="entry.stateLine" class="section-meta weekly-state-line" data-week-state-line>
-        {{ entry.stateLine.text }}<template v-if="entry.stateLine.settings">。<router-link class="text-link" :to="{ name: 'Settings' }">去设置</router-link></template>
+        {{ entry.stateLine.text }}<template v-if="entry.stateLine.settings">。<router-link class="text-link" :to="{ name: 'Settings' }">{{ t('notebook.open-settings') }}</router-link></template>
       </p>
       <section class="weekly-data" data-weekly-data>
         <WeeklyReportBody :week="entry" />
@@ -49,7 +49,7 @@
     </template>
 
     <section v-if="entry.memoryChanges.length" class="weekly-memory" data-week-memory-changes>
-      <h3><span class="notebook-mark" aria-hidden="true">§</span>这一周记忆的变化</h3>
+      <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ t('notebook.memory-changes-this-week') }}</h3>
       <ul class="notebook-notes">
         <li v-for="change in entry.memoryChanges" :key="change.key">
           <span><span class="tag">{{ change.action }}</span> {{ change.statement }}。</span>
@@ -60,6 +60,7 @@
 </template>
 
 <script setup>
+import { t, formatUiError } from '../../../i18n/index.js'
 import { computed, onMounted, ref } from 'vue'
 import { getSoul, tomorrowDate, updateSoul } from '@/api/soul-repository.js'
 import WeeklyReportBody from './WeeklyReportBody.vue'
@@ -93,7 +94,7 @@ onMounted(async () => {
       ? Boolean(current) && String(current) >= tomorrowDate()
       : current !== null && current !== undefined && current !== ''
   } catch (failure) {
-    error.value = failure?.message || '个人情况暂时读不出来。'
+    error.value = formatUiError(failure, 'notebook.couldn-t-load-your-profile')
   }
 })
 
@@ -106,7 +107,7 @@ async function answer() {
     await updateSoul({ [key]: key === 'soul.targetBand' ? Number(value.value) : value.value })
     answered.value = true
   } catch (failure) {
-    error.value = failure?.message || '个人情况暂时未能保存，请稍后重试。'
+    error.value = formatUiError(failure, 'notebook.couldn-t-save-your-profile-please-try')
   } finally {
     saving.value = false
   }

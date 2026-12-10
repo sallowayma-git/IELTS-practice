@@ -1,13 +1,13 @@
 <template>
-  <section class="practice-heatmap" aria-label="每月练习次数">
+  <section class="practice-heatmap" :aria-label="t('history.monthly-practice-counts')">
     <header class="practice-heatmap__bar">
       <div class="practice-heatmap__month">
-        <button type="button" class="btn btn-ghost btn-sm" aria-label="上个月" @click="changeMonth(-1)"><DoodleIcon name="left" tone="sky" /></button>
+        <button type="button" class="btn btn-ghost btn-sm" :aria-label="t('history.previous-month')" @click="changeMonth(-1)"><DoodleIcon name="left" tone="sky" /></button>
         <strong data-practice-month>{{ monthTitle }}</strong>
-        <button type="button" class="btn btn-ghost btn-sm" aria-label="下个月" :disabled="month >= currentMonth" @click="changeMonth(1)"><DoodleIcon name="right" /></button>
+        <button type="button" class="btn btn-ghost btn-sm" :aria-label="t('history.next-month')" :disabled="month >= currentMonth" @click="changeMonth(1)"><DoodleIcon name="right" /></button>
       </div>
       <p class="section-meta" role="status">
-        {{ loading ? '正在统计练习…' : error || ('完成 ' + total + ' 次练习') }}
+        {{ loading ? t('history.counting-practice-sessions') : error || (t('history.completed') + " " + total + " " + t('history.practice-sessions')) }}
       </p>
     </header>
     <template v-if="!loading && !error">
@@ -23,7 +23,7 @@
           <span class="sr-only">{{ dayLabel(day) }}</span>
         </li>
       </ol>
-      <ul class="practice-heatmap__legend" aria-label="每天练习次数图例">
+      <ul class="practice-heatmap__legend" :aria-label="t('history.daily-practice-count-legend')">
         <li v-for="(label, level) in legend" :key="label"><span :data-heat="level" aria-hidden="true" />{{ label }}</li>
       </ul>
     </template>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import { t, formatUiDate } from '../../../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { listHistoryActivityDays } from '@/api/history-repository.js'
@@ -45,7 +46,7 @@ const month = ref(currentMonth)
 const range = computed(() => practiceMonth(month.value))
 const dayCount = computed(() => new Date(range.value.end.getFullYear(), range.value.end.getMonth(), 0).getDate())
 const firstColumn = computed(() => ((range.value.start.getDay() + 6) % 7) + 1)
-const monthTitle = computed(() => `${month.value.getFullYear()}年${month.value.getMonth() + 1}月`)
+const monthTitle = computed(() => formatUiDate(month.value, { month: 'long', year: 'numeric' }))
 const activityDays = ref([])
 const counts = computed(() => {
   const merged = activityDayCounts(activityDays.value)
@@ -59,15 +60,16 @@ const counts = computed(() => {
 const total = computed(() => [...counts.value.values()].reduce((sum, count) => sum + count, 0))
 const loading = ref(false)
 const error = ref('')
-const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-const legend = ['0 次', '1 次', '2–3 次', '4–6 次', '7+ 次']
+const weekdays = computed(() => [t('history.mon'), t('history.tue'), t('history.wed'), t('history.thu'), t('history.fri'), t('history.sat'), t('history.sun')])
+const legend = computed(() => [t('history.none'), t('history.1-session'), t('history.2-3-sessions'), t('history.4-6-sessions'), t('history.7-sessions')])
 
 function heat(count) {
   return [1, 2, 4, 7].filter(minimum => count >= minimum).length
 }
 
 function dayLabel(day) {
-  return `${monthTitle.value}${day}日 · ${counts.value.get(day) || 0} 次练习`
+  const date = new Date(month.value.getFullYear(), month.value.getMonth(), day)
+  return t('history.practice-date', { date: formatUiDate(date, { dateStyle: 'long' }), count: counts.value.get(day) || 0 })
 }
 
 function changeMonth(delta) {
@@ -83,7 +85,7 @@ watch([range, () => props.revision], async ([monthRange], _, onCleanup) => {
     const rows = await listHistoryActivityDays(practiceDayRange(monthRange))
     if (current) activityDays.value = rows
   } catch {
-    if (current) error.value = '暂时无法读取练习次数。'
+    if (current) error.value = t('history.practice-counts-are-temporarily-unavailable')
   } finally {
     if (current) loading.value = false
   }

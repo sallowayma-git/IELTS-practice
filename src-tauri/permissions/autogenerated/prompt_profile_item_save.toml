@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prompt-profile-item-save"
+description = "Enables the prompt_profile_item_save command without any pre-configured scope."
+commands.allow = ["prompt_profile_item_save"]
+
+[[permission]]
+identifier = "deny-prompt-profile-item-save"
+description = "Denies the prompt_profile_item_save command without any pre-configured scope."
+commands.deny = ["prompt_profile_item_save"]

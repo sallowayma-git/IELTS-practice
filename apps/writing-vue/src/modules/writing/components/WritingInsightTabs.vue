@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { nextTick, useId } from 'vue'
 
 const props = defineProps({
@@ -8,10 +9,10 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 const id = useId()
 const tabs = [
-  { key: 'annotations', label: '批改' },
-  { key: 'synonyms', label: '近义词' },
-  { key: 'upgrades', label: '高分词' },
-  { key: 'topics', label: '话题词伙' }
+  { key: 'annotations', get label() { return t('writing.corrections') } },
+  { key: 'synonyms', get label() { return t('writing.synonyms') } },
+  { key: 'upgrades', get label() { return t('writing.vocabulary-upgrades') } },
+  { key: 'topics', get label() { return t('writing.topic-collocations') } }
 ]
 const buttons = new Map()
 
@@ -39,7 +40,7 @@ async function onTabKeydown(event, index) {
 
 <template>
   <div class="writing-insights">
-    <div class="insight-tabs" role="tablist" aria-label="写作反馈">
+    <div class="insight-tabs" role="tablist" :aria-label="t('writing.writing-feedback')">
       <button
         v-for="(tab, index) in tabs"
         :id="`${id}-tab-${tab.key}`"

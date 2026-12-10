@@ -1,10 +1,12 @@
 import { computed, ref, unref } from 'vue'
 import { readingCoachApi, readingSessionApi } from './api'
+import { lastStructuredTurnFromRows, routeCoachTurn } from './coachTurnRouting.js'
 
 // The whole-attempt AI review is opt-in: nothing in this module starts it on
 // submit or replay. It runs only from the review chip / retry button, and the
 // host returns the stored answer when one already exists.
-const AUTOMATIC_REVIEW_QUERY = '请复盘我本次错题，按优先级给出训练建议'
+const AUTOMATIC_REVIEW_DISPLAY = '请复盘我本次错题'
+const AUTOMATIC_REVIEW_TASK = '请复盘我本次错题，按优先级给出训练建议'
 
 type AnyRecord = Record<string, any>
 type StreamMode = 'coach' | 'review'
@@ -133,6 +135,130 @@ type CoachRetry = {
 }
 
 export const COACH_SHORT_ANSWER_SUFFIX = '（请用不超过 5 句话简要回答）'
+// Mirrors the host's cap on per-turn task instructions.
+const TASK_INSTRUCTION_LIMIT = 12000
+const DISPLAY_TARGET_LIMIT = 60
+
+// Task instructions are ephemeral: they ride along with one request and are
+// never shown, stored or replayed. What the learner sees (and what history keeps)
+// is the display text. One row per quick/selection action; `task` is the full
+// template, `data` the bulky or variable part that follows it in either mode.
+type CoachTurnInput = {
+  /** The selected text or sentence; '' for actions about the current question. */
+  target: string
+  /** Question numbers the request is about. */
+  focusNumbers: string[]
+  paragraph: string
+  analysis: unknown
+}
+
+type CoachTurnSpec = {
+  display: (input: CoachTurnInput) => string
+  task: string
+  /** Replaces `task` when the same action repeats: same way as before, plus the action's own invariant. */
+  compact: string
+  /** The verb of the compact display text ("继续…"), followed by the target or focus. */
+  verb: string
+  data: (input: CoachTurnInput) => string
+}
+
+const clipChars = (text: string, limit: number): string => [...text].slice(0, Math.max(0, limit)).join('')
+
+function clipTarget(text: string): string {
+  const flat = [...text.replace(/\s+/g, ' ').trim()]
+  return flat.length > DISPLAY_TARGET_LIMIT ? `${flat.slice(0, DISPLAY_TARGET_LIMIT).join('')}…` : flat.join('')
+}
+
+const focusLabel = (numbers: string[]) => (numbers.length ? `（Q${numbers.join(', Q')}）` : '')
+const focusHint = (numbers: string[]) => (numbers.length ? `（重点看 Q${numbers.join(', Q')}）` : '')
+const quotedTarget = ({ target }: CoachTurnInput) => `「${clipTarget(target)}」`
+const selectedData = ({ target }: CoachTurnInput) => `选中的原文：${target}`
+
+const COACH_TURNS: Record<string, CoachTurnSpec> = {
+  hint: {
+    display: ({ focusNumbers }) => `给我一点提示${focusLabel(focusNumbers)}`,
+    task: '给我当前题目的提示，不要直接给答案',
+    compact: '沿用上一轮的提示方式，不要直接给答案，只针对下面这道题给提示，不要重复上一轮已讲过的内容。',
+    verb: '继续给提示',
+    data: ({ focusNumbers }) => focusHint(focusNumbers)
+  },
+  explain: {
+    display: ({ focusNumbers }) => `请你讲解这道题${focusLabel(focusNumbers)}`,
+    task: '解释当前题该如何定位证据并排除干扰项',
+    compact: '沿用上一轮的讲解方式，只讲解下面这道题如何定位证据并排除干扰项，不要重复上一轮已讲过的内容。',
+    verb: '继续讲解',
+    data: ({ focusNumbers }) => focusHint(focusNumbers)
+  },
+  recommend_drills: {
+    display: () => '推荐类似的训练方向',
+    task: '推荐与我薄弱题型类似的训练方向',
+    compact: '沿用上一轮的推荐方式与格式，只推荐新的训练方向，不要重复上一轮已推荐的内容。',
+    verb: '继续推荐训练方向',
+    data: ({ focusNumbers }) => focusHint(focusNumbers)
+  },
+  explain_selection: {
+    display: (input) => `请你帮我讲解：${quotedTarget(input)}`,
+    task: [
+      '请像老师一样给我讲解我选中的这段原文：说明它的意思，解释关键词和难词的中文意思，然后给出自然的中文翻译；如果它和某道题的题干或选项构成同义替换，请指出对应关系。',
+      '这是普通的老师式讲解：不要输出句子结构树或结构标注（用 [ ] / ( ) 标出主干和从句），除非学生明确要求。'
+    ].join('\n'),
+    compact: '沿用上一轮讲解方式，不要输出结构树，只讲解下面的新内容，不要重复上一轮已讲过的内容。',
+    verb: '继续讲解',
+    data: selectedData
+  },
+  locate_evidence: {
+    display: (input) => `帮我定位这段的相关证据：${quotedTarget(input)}`,
+    task: '根据我选中的内容定位相关证据',
+    compact: '沿用上一轮定位证据的方式与输出格式，只定位下面新内容的相关证据，不要重复上一轮已讲过的内容。',
+    verb: '继续定位证据',
+    data: selectedData
+  },
+  find_paraphrases: {
+    display: (input) => `找出这段里的同义替换：${quotedTarget(input)}`,
+    task: '找出我选中内容里的同义替换和关键词',
+    compact: '沿用上一轮找同义替换的方式与输出格式，只处理下面的新内容，不要重复上一轮已找出的内容。',
+    verb: '继续找同义替换',
+    data: selectedData
+  },
+  sentence_analysis: {
+    display: (input) => `请帮我深度解析这句：${quotedTarget(input)}`,
+    task: [
+      '你是雅思阅读金牌讲师。学生在复盘时选中了下面这个长难句。如果给出了本地结构树 JSON，以它为准，不要另起一套分析；没有给出时，先自行做结构分析。',
+      '用 Markdown 按以下顺序输出：',
+      '1. 结构标注：写出原句，用 [ ] 标主干、( ) 标从句；然后分别列出：复合结构、情态链、动词短语。',
+      '2. 简化版本：主干句，加一句中文直译。',
+      '3. 逐层拆解：从外到内说明每个从句和非谓语修饰谁、起什么作用。',
+      '4. 理解陷阱 Δ：2–4 条，指出最容易误读的位置（指代、省略、倒装、否定范围、修饰对象歧义）以及正确的理解。',
+      '5. 难词深析：最多 5 个对理解有障碍的学术词，每个给出：音标和重音、近义词辨析（结合雅思同义替换考点）、常见搭配。不要编造真题出处。',
+      '6. 写作迁移：给 1 个可以迁移到雅思写作的句型模板。',
+      '不要输出 Mermaid 图，客户端已经渲染了结构树。'
+    ].join('\n'),
+    compact: '沿用上一轮长难句解析的分段输出格式，只解析下面的新句子，不要重复上一轮已讲过的内容。不要输出 Mermaid 图。',
+    verb: '继续深度解析',
+    // The bulky part goes last, so a clipped template loses the tree, not the task.
+    data: ({ target, paragraph, analysis }) => [
+      `原句：${target}`,
+      `所在段落：${paragraph}`,
+      ...(analysis ? [`本地结构树 JSON（偏移为 UTF-16）：${JSON.stringify(analysis)}`] : [])
+    ].join('\n')
+  }
+}
+
+type CoachTurnPlan = { display: string; taskInstructions: string; isolated: boolean }
+
+/** The instructions of one turn: the full template, or "same way as before" when the route says compact. */
+function composeInstructions(spec: CoachTurnSpec, input: CoachTurnInput, compact: boolean): string {
+  const data = spec.data(input)
+  const head = compact ? spec.compact : spec.task
+  return clipChars(`${head}\n${data}`.trim(), TASK_INSTRUCTION_LIMIT)
+}
+
+function withShortAnswer(instructions: unknown): string {
+  const stripped = String(instructions || '').split(COACH_SHORT_ANSWER_SUFFIX).join('').trim()
+  // The ask for brevity sits last and must survive: clip what comes before it.
+  const base = clipChars(stripped, TASK_INSTRUCTION_LIMIT - [...COACH_SHORT_ANSWER_SUFFIX].length - 1).trim()
+  return `${base}${base ? '\n' : ''}${COACH_SHORT_ANSWER_SUFFIX}`
+}
 const COMPACT_SELECTION_LIMIT = 200
 const DRAFT_LIMIT = 20
 // Every transcript row the host never stored (pending question, streamed text,
@@ -154,7 +280,15 @@ type PayloadOptions = {
   reaskParentId?: string
   /** Selection captured by the caller; when set, the live DOM selection is not re-read. */
   selectionContext?: AnyRecord | null
+  /** Hidden template for this one call; the host never stores or replays it. */
+  taskInstructions?: string
+  /** The host sends no earlier history for this call. */
+  isolated?: boolean
+  /** A structured request that, once answered, becomes the thread's last structured turn. */
+  track?: { action: string; targetText: string }
 }
+
+type StructuredTurn = { action: string; targetText: string; at: number; completed: boolean }
 
 type HydrateOptions = {
   open?: boolean
@@ -432,6 +566,8 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
   const coachHistoryFailed = ref(false)
   const coachRetry = ref<CoachRetry | null>(null)
   let draftSessionId = ''
+  // The newest structured request that was answered; routes the next one.
+  let lastStructuredTurn: StructuredTurn | null = null
   let localEntrySequence = 0
   let coachRequestSequence = 0
   let coachHydrationSequence = 0
@@ -541,6 +677,7 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     coachFeedback.value = {}
     coachAdjustments.value = {}
     memoryCardLocal.value = {}
+    lastStructuredTurn = null
   }
 
   function setReadingCoachOpen(value: unknown) {
@@ -554,6 +691,7 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     if (!sessionId) {
       coachTranscriptState.value = []
       coachThreadId.value = ''
+      lastStructuredTurn = null
       return
     }
     try {
@@ -564,6 +702,7 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       )) || {}
       if (!isCurrentSubmission(sessionId) || hydrationId !== coachHydrationSequence) return
       coachThreadId.value = String(result.threadId || '')
+      lastStructuredTurn = lastStructuredTurnFromRows(result.messages)
       const entries = normalizeCoachTranscript(result.messages, Array.isArray(result.messages) ? result.messages.length : 40)
       // A question sent while the history was loading keeps its pending bubble;
       // its reply replaces the whole list anyway.
@@ -766,7 +905,10 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       examId: submission.value?.examId || readSource(options.assetIdSource),
       sessionId: submission.value?.sessionId || '',
       mode: resolveCoachMode(),
+      // The display text: what the learner sees and what the host stores.
       content: String(query || '').trim(),
+      taskInstructions: clipChars(String(payloadOptions.taskInstructions || ''), TASK_INSTRUCTION_LIMIT),
+      isolated: Boolean(payloadOptions.isolated),
       locale: 'zh',
       surface,
       action,
@@ -800,24 +942,6 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       questionTimelineLite: !compact && Array.isArray(current?.questionTimelineLite) ? current.questionTimelineLite : [],
       questionTypePerformance: compact ? {} : (current?.questionTypePerformance || {})
     }
-  }
-
-  function resolveCoachPresetQuery(action: string) {
-    const focusNumbers = resolveCoachFocusQuestionNumbers()
-    const focusText = focusNumbers.length ? `（重点看 Q${focusNumbers.join(', Q')}）` : ''
-    if (action === 'hint') {
-      return `给我当前题目的提示，不要直接给答案${focusText}`.trim()
-    }
-    if (action === 'explain') {
-      return `解释当前题该如何定位证据并排除干扰项${focusText}`.trim()
-    }
-    if (action === 'review') {
-      return `${AUTOMATIC_REVIEW_QUERY}${focusText}`.trim()
-    }
-    if (action === 'similar') {
-      return `推荐与我薄弱题型类似的训练方向${focusText}`.trim()
-    }
-    return ''
   }
 
   function localCoachEntry(
@@ -950,6 +1074,9 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       }
       applyCoachResponse(response)
       coachRemembered.value = readRememberedPreference(response)
+      if (queryOptions.track) {
+        lastStructuredTurn = { ...queryOptions.track, at: Date.now(), completed: true }
+      }
       const reaskParentId = String(queryOptions.reaskParentId || '').trim()
       const newUserMessageId = String(asRecord(asRecord(response)?.userMessage)?.id || '').trim()
       if (reaskParentId && newUserMessageId) {
@@ -968,9 +1095,14 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
         : failureMessage
           ? `阅读教练请求失败：${failureMessage}`
           : '阅读教练请求失败，请稍后重试'
-      offerCoachRetry(coachFailure, normalizedQuery.replace(COACH_SHORT_ANSWER_SUFFIX, ''), (mode) => sendCoachQuery(
-        mode === 'short' ? `${normalizedQuery.replace(COACH_SHORT_ANSWER_SUFFIX, '')}${COACH_SHORT_ANSWER_SUFFIX}` : normalizedQuery,
-        { ...queryOptions, compact: mode === 'compact' }
+      // "short" adds its ask to the hidden instructions; the learner's own words stay as typed.
+      offerCoachRetry(coachFailure, normalizedQuery, (mode) => sendCoachQuery(
+        normalizedQuery,
+        {
+          ...queryOptions,
+          taskInstructions: mode === 'short' ? withShortAnswer(queryOptions.taskInstructions) : queryOptions.taskInstructions,
+          compact: mode === 'compact'
+        }
       ), compactWouldShrink(requestPayload))
       appendLocalCoachError(coachError.value)
       return null
@@ -1029,6 +1161,9 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     }
 
     const requestId = ++coachRequestSequence
+    const provisionalId = `${LOCAL_ENTRY_PREFIX}stream-${requestId}`
+    const streamToken = ++coachStreamToken
+    const streamIsOpen = () => streamToken === coachStreamToken
     const epoch = coachEpoch
     const isLive = () => epoch === coachEpoch && isCurrentSubmission(expectedSessionId)
     llmReviewStatus.value = 'running'
@@ -1036,18 +1171,24 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     // The same two retry transformations an ordinary question gets (sendCoachQuery):
     // "short" asks for a brief answer, "compact" sends the slim attempt context.
     const retryMode: CoachRetryMode = reviewOptions.mode || 'same'
-    const reviewQuery = retryMode === 'short' ? `${AUTOMATIC_REVIEW_QUERY}${COACH_SHORT_ANSWER_SUFFIX}` : AUTOMATIC_REVIEW_QUERY
-    beginCoachRequest(reviewQuery)
+    const review = { action: 'review_set', promptKind: 'preset', targetText: '' }
+    const route = routeCoachTurn(review, lastStructuredTurn, Date.now())
+    beginCoachRequest(AUTOMATIC_REVIEW_DISPLAY)
     let requestPayload: AnyRecord | null = null
     try {
-      requestPayload = buildCoachPayload(reviewQuery, {
+      requestPayload = buildCoachPayload(AUTOMATIC_REVIEW_DISPLAY, {
         surface: 'review_workspace',
-        action: 'review_set',
-        promptKind: 'preset',
+        action: review.action,
+        promptKind: review.promptKind,
+        taskInstructions: retryMode === 'short' ? withShortAnswer(AUTOMATIC_REVIEW_TASK) : AUTOMATIC_REVIEW_TASK,
+        isolated: route.isolated,
         compact: retryMode === 'compact'
       })
       const response = await readingCoachApi.query(requestPayload, expectedSessionId, {
-        onEvent: (event) => handleCoachStreamEvent(event, { expectedSessionId, mode: 'review' })
+        onEvent: (event) => handleCoachStreamEvent(event, { expectedSessionId, mode: 'review' }),
+        onDelta: (text) => {
+          if (streamIsOpen() && isLive()) appendProvisionalCoachText(provisionalId, text)
+        }
       })
       if (!isReadingCoachEnabled()) {
         llmReviewStatus.value = 'idle'
@@ -1086,6 +1227,8 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       offerCoachRetry(reviewFailure, '', (mode) => runAutomaticReviewCoach({ expectedSessionId, mode }), compactWouldShrink(requestPayload))
       appendLocalCoachError(llmReviewMessage.value)
     } finally {
+      if (streamIsOpen()) closeCoachStream()
+      dropProvisionalCoachText(provisionalId)
       finishCoachRequest(requestId, isLive)
     }
   }
@@ -1250,21 +1393,41 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
     })
   }
 
+  // One structured request, planned in one place: what the learner sees, the
+  // hidden instructions, and whether earlier history may reach the model.
+  function planStructuredTurn(action: string, input: CoachTurnInput): CoachTurnPlan {
+    const spec = COACH_TURNS[action]
+    const route = routeCoachTurn({ action, promptKind: 'preset', targetText: input.target }, lastStructuredTurn, Date.now())
+    const display = route.compact
+      ? `${spec.verb}${input.target ? `：${quotedTarget(input)}` : focusLabel(input.focusNumbers)}`
+      : spec.display(input)
+    return { display, taskInstructions: composeInstructions(spec, input, route.compact), isolated: route.isolated }
+  }
+
   async function runCoachQuickAction(actionId: unknown) {
     if (!isReadingCoachEnabled()) {
       return
     }
-    const action = String(actionId || '').trim()
-    if (action === 'review') {
+    const quick = String(actionId || '').trim()
+    if (quick === 'review') {
       await runAutomaticReviewCoach()
       return
     }
-    const query = resolveCoachPresetQuery(action)
-    if (!query) return
-    await sendCoachQuery(query, {
+    const action = quick === 'similar' ? 'recommend_drills' : quick
+    if (action === 'sentence_analysis' || !Object.prototype.hasOwnProperty.call(COACH_TURNS, action)) return
+    const plan = planStructuredTurn(action, {
+      target: '',
+      focusNumbers: resolveCoachFocusQuestionNumbers().map(String),
+      paragraph: '',
+      analysis: null
+    })
+    await sendCoachQuery(plan.display, {
       surface: 'chat_widget',
-      action: action === 'similar' ? 'recommend_drills' : 'chat',
-      promptKind: 'preset'
+      action,
+      promptKind: 'preset',
+      taskInstructions: plan.taskInstructions,
+      isolated: plan.isolated,
+      track: { action, targetText: '' }
     })
   }
 
@@ -1287,38 +1450,34 @@ export function useReadingCoach(options: ReadingCoachOptions = {}) {
       coachNotice.value = coachError.value
       return
     }
-    const action = String(actionId || 'explain_selection').trim()
-    if (action === 'sentence_analysis' && explicitSelection) {
-      const { sentenceText, paragraphText, analysis, ...selectionContext } = explicitSelection
-      selectedContext.value = selectionContext
-      const query = [
-        '你是雅思阅读金牌讲师。学生在复盘时选中了下面这个长难句。如果给出了本地结构树 JSON，以它为准，不要另起一套分析；没有给出时，先自行做结构分析。',
-        '用 Markdown 按以下顺序输出：',
-        '1. 结构标注：写出原句，用 [ ] 标主干、( ) 标从句；然后分别列出：复合结构、情态链、动词短语。',
-        '2. 简化版本：主干句，加一句中文直译。',
-        '3. 逐层拆解：从外到内说明每个从句和非谓语修饰谁、起什么作用。',
-        '4. 理解陷阱 Δ：2–4 条，指出最容易误读的位置（指代、省略、倒装、否定范围、修饰对象歧义）以及正确的理解。',
-        '5. 难词深析：最多 5 个对理解有障碍的学术词，每个给出：音标和重音、近义词辨析（结合雅思同义替换考点）、常见搭配。不要编造真题出处。',
-        '6. 写作迁移：给 1 个可以迁移到雅思写作的句型模板。',
-        '不要输出 Mermaid 图，客户端已经渲染了结构树。',
-        '',
-        `原句：${sentenceText}`,
-        `所在段落：${paragraphText}`,
-        ...(analysis ? [`本地结构树 JSON（偏移为 UTF-16）：${JSON.stringify(analysis)}`] : [])
-      ].join('\n')
-      await sendCoachQuery(query, { surface, action, promptKind: 'preset', selectionContext })
-      return
+    const requested = String(actionId || 'explain_selection').trim()
+    // A sentence analysis needs the sentence the page captured; anything the
+    // table does not know is a plain explanation.
+    const action = requested === 'sentence_analysis' && !explicitSelection
+      ? 'explain_selection'
+      : (Object.prototype.hasOwnProperty.call(COACH_TURNS, requested) ? requested : 'explain_selection')
+    let selectionContext: AnyRecord | null | undefined = explicitSelection ? selectedContext.value : undefined
+    let input: CoachTurnInput = {
+      target: String(selectedContext.value?.text || ''),
+      focusNumbers: resolveCoachFocusQuestionNumbers().map(String),
+      paragraph: '',
+      analysis: null
     }
-    const queryMap: Record<string, string> = {
-      explain_selection: '请像老师一样给我讲这句话：先拆出句子主干和从句结构，再解释关键词和难词的中文意思，然后给出自然的中文翻译；如果它和某道题的题干或选项构成同义替换，请指出对应关系。',
-      locate_evidence: '根据我选中的内容定位相关证据',
-      find_paraphrases: '找出我选中内容里的同义替换和关键词'
+    if (action === 'sentence_analysis') {
+      const { sentenceText, paragraphText, analysis, ...rest } = explicitSelection as AnyRecord
+      selectedContext.value = rest
+      selectionContext = rest
+      input = { ...input, target: String(sentenceText || ''), paragraph: String(paragraphText || ''), analysis }
     }
-    await sendCoachQuery(queryMap[action] || queryMap.explain_selection, {
+    const plan = planStructuredTurn(action, input)
+    await sendCoachQuery(plan.display, {
       surface,
       action,
       promptKind: 'preset',
-      selectionContext: explicitSelection ? selectedContext.value : undefined
+      selectionContext,
+      taskInstructions: plan.taskInstructions,
+      isolated: plan.isolated,
+      track: { action, targetText: input.target }
     })
   }
 

@@ -1,3 +1,4 @@
+import { t } from '../../../apps/writing-vue/src/i18n/index.js'
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -43,7 +44,7 @@ const settle = async () => { await new Promise(setImmediate); await vue.nextTick
 
 function mountFragment(template, setup) {
   const root = node('root')
-  const app = renderer.createApp({ template, setup })
+  const app = renderer.createApp({ template, setup: () => ({ t, ...setup() }) })
   app.component('RouterLink', { props: ['to'], setup: ({ to }, { slots }) => () => vue.h('a', { to }, slots.default?.()) })
   app.mount(root)
   return root
@@ -56,7 +57,7 @@ test('endless list and per-session cancellation use separate retry actions', asy
   const states = source.slice(source.indexOf('const activeEndless ='), source.indexOf('\n', source.indexOf('const endingEndless =')))
   const actions = source.slice(source.indexOf('async function loadActiveEndless()'), source.indexOf('function openClockTool('))
   const createState = new Function(
-    'ref', 'isTauriRuntime', 'listActiveEndless', 'cancelEndless', 'libraryFailureMessage',
+    'ref', 'isTauriRuntime', 'listActiveEndless', 'cancelEndless', 'libraryFailureMessage', 't',
     states + '\n' + actions + '\nreturn { activeEndless, endlessLoadError, loadingActiveEndless, endlessCancelErrors, endingEndless, loadActiveEndless, endSavedEndless }'
   )
   const cancelled = []
@@ -67,7 +68,7 @@ test('endless list and per-session cancellation use separate retry actions', asy
   }, async id => {
     cancelled.push(id)
     if (cancelled.length === 1) throw new Error('busy')
-  }, (message, error) => [message, error.message].join(' '))
+  }, (message, error) => [message, error.message].join(' '), t)
   const root = mountFragment(source.slice(sectionStart, sectionEnd), () => ({ ...state, readingAssets: [] }))
   await state.loadActiveEndless()
   await settle()
@@ -100,7 +101,7 @@ function loadReadingModeFlow(cancelEndless) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText
   const exports = {}
-  new Function('require', 'exports', compiled)(name => mocks[name], exports)
+  new Function('require', 'exports', compiled)(name => name.endsWith('/i18n/index.js') ? { t } : mocks[name], exports)
   return exports.useReadingModeFlow
 }
 
@@ -129,7 +130,7 @@ test('an outdated reading still shows an exit failure and can retry its session'
     flushDraft: async () => true
   })
   const root = mountFragment(source.slice(start, end), () => ({
-    ...flow, leaving, submitError, endlessNextAssetId, isEndlessMode: true, endlessStatusText: '无尽练习',
+    ...flow, leaving, submitError, endlessNextAssetId, isEndlessMode: true, pendingSingleReview: false, pendingCompletedSuiteReview: false, endlessStatusText: '无尽练习',
     unavailableVersion: true, activeSuiteSessionId: '', asset: {}, error: '', loading: false,
     loadAsset() {}, requestedDraftAttemptId: '', highlightRestoreWarning: '', snapshotMessage: ''
   }))
@@ -145,7 +146,7 @@ test('an outdated reading still shows an exit failure and can retry its session'
 })
 
 test('update dialog links the exact draft, suite and endless sessions by title', () => {
-  const source = read('views/SettingsPage.vue')
+  const source = read('modules/settings/UpdateManagerDialog.vue')
   const start = source.indexOf('<div v-if="readingUpdateBlockers.length"')
   const end = source.indexOf('</div>', start) + '</div>'.length
   const helperStart = source.indexOf('const readingUpdateBlockers =')
@@ -155,9 +156,9 @@ test('update dialog links the exact draft, suite and endless sessions by title',
     { title: 'Suite passage', assetId: 'b', mode: 'suite', sessionId: 'suite-9' },
     { title: 'Endless passage', assetId: 'c', mode: 'endless', sessionId: 'endless-7' }
   ] }] } } }
-  const createState = new Function('computed', 'updates',
+  const createState = new Function('computed', 'updates', 't',
     source.slice(helperStart, helperEnd) + '\nreturn {readingUpdateBlockers, readingUpdateBlockerHint, readingUpdateBlockerRoute}')
-  const root = mountFragment(source.slice(start, end), () => createState(vue.computed, updates))
+  const root = mountFragment(source.slice(start, end), () => createState(vue.computed, updates, t))
   assert.match(nodeText(root), /Regular passage · a.*清空作答/)
   assert.match(nodeText(root), /Suite passage · b.*放弃本套/)
   assert.match(nodeText(root), /Endless passage · c.*退出无尽/)
@@ -183,12 +184,12 @@ test('a still-readable suite can be ended after confirming its own session', asy
   const route = vue.reactive({ query: {} })
   const cancelled = []
   let confirmed = false
-  const createHandler = new Function('suite', 'unavailableVersion', 'closing', 'loading', 'error', 'window', 'practiceReadingSuite',
+  const createHandler = new Function('suite', 'unavailableVersion', 'closing', 'loading', 'error', 'window', 'practiceReadingSuite', 't',
     source.slice(handlerStart, handlerEnd) + '\nreturn closeSuite')
   const closeSuite = createHandler(suite, unavailableVersion, closing, loading, error,
     { confirm: () => confirmed }, {
       async cancel(id) { cancelled.push(id); return { sessionId: id, status: 'cancelled' } }
-    })
+    }, t)
   const root = mountFragment(source.slice(start, end), () => ({ suite, unavailableVersion, closing, loading, route, closeSuite }))
   assert.equal(buttons(root, '结束这套练习').length, 0)
   route.query.resolveReadingUpdate = '1'

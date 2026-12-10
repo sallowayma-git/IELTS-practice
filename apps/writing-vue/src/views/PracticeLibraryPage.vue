@@ -12,13 +12,13 @@
               class="overview-mood"
               :mood="overviewMood"
               :size="48"
-              :label="`最近状态：${moodLabel(overviewMood)}`"
+              :label="t('reading.recent-status', { p0: (moodLabel(overviewMood)) })"
             />
           </div>
         </div>
         <div v-if="activeView === 'overview'" class="page-header-actions">
           <button class="btn btn-secondary" type="button" data-action="write-essay" @click="startCompose">
-            写一篇
+            {{ t('reading.write-an-essay') }}
           </button>
           <button
             class="btn btn-secondary"
@@ -28,7 +28,7 @@
             data-overview-action="endless"
             @click="startEndlessMode"
           >
-            无尽模式
+            {{ t('reading.endless-mode') }}
           </button>
           <button
             class="btn btn-primary"
@@ -39,36 +39,36 @@
             :disabled="creatingSuite"
             @click="openSuiteModeSelector"
           >
-            {{ creatingSuite ? '创建中' : '阅读组卷' }}
+            {{ creatingSuite ? t('reading.creating') : t('reading.build-a-reading-set') }}
           </button>
         </div>
       </div>
-      <p v-if="activeView === 'overview'" class="page-header-desc">最近的练习、成绩走势和下一步。</p>
+      <p v-if="activeView === 'overview'" class="page-header-desc">{{ t('reading.see-recent-practice-score-trends-and') }}</p>
     </header>
 
     </div>
 
     <div class="library-body">
     <JiufenDrafts channel="reading" />
-    <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" aria-label="未完成无尽练习">
-      <strong>未完成的无尽练习</strong>
-      <p v-if="endlessLoadError" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">重试读取</button></p>
+    <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" :aria-label="t('reading.unfinished-endless-sessions')">
+      <strong>{{ t('reading.unfinished-endless-sessions-2') }}</strong>
+      <p v-if="endlessLoadError" class="inline-message inline-message-error" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">{{ t('reading.retry-loading-2') }}</button></p>
       <div v-for="session in activeEndless" :key="session.id">
         <router-link class="btn btn-secondary btn-sm"
           :to="{ name: 'PracticeReading', params: { assetId: session.currentAssetId }, query: { mode: 'endless', endlessSessionId: session.id } }">
-          继续{{ readingAssets.find(asset => asset.id === session.currentAssetId)?.title || session.currentAssetId }}
+          {{ t('reading.continue') }}{{ readingAssets.find(asset => asset.id === session.currentAssetId)?.title || session.currentAssetId }}
         </router-link>
-        <button class="btn btn-secondary btn-sm" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">结束</button>
-        <p v-if="endlessCancelErrors[session.id]" role="alert">
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">{{ t('reading.end') }}</button>
+        <p v-if="endlessCancelErrors[session.id]" class="inline-message inline-message-error" role="alert">
           {{ endlessCancelErrors[session.id] }}
-          <button class="btn-text" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">重试结束</button>
+          <button class="btn-text" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">{{ t('reading.retry-ending') }}</button>
         </p>
       </div>
     </section>
-    <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" aria-label="未完成在线套题">
-      <strong>继续在线套题</strong>
+    <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" :aria-label="t('reading.unfinished-online-sets')">
+      <strong>{{ t('reading.resume-an-online-set') }}</strong>
       <router-link v-for="session in activeOnlineSuites" :key="session.id" class="btn btn-secondary btn-sm"
-        :to="{ name: 'OnlineReadingSuite', params: { suiteId: session.id } }">{{ session.titles.find(Boolean) || '阅读整套' }}</router-link>
+        :to="{ name: 'OnlineReadingSuite', params: { suiteId: session.id } }">{{ session.titles.find(Boolean) || t('history.full-reading-set') }}</router-link>
     </section>
     <DashboardOverview
       v-if="activeView === 'overview'"
@@ -107,6 +107,8 @@
       :search-pending="searchPending"
       :search-unavailable="searchUnavailable"
       :filtered-reading-assets="filteredReadingAssets"
+      :library-progress="libraryProgress"
+      :flag-writes="flagWrites"
       :custom-suite-draft="customSuiteDraft"
       :custom-suite-current-category="customSuiteCurrentCategory"
       :custom-suite-categories="customSuiteCategories"
@@ -123,6 +125,7 @@
       @toggle-frequency-filter="toggleFrequencyFilter"
       @retry-load="loadAssets"
       @browse-primary-action="handleBrowsePrimaryAction"
+      @set-library-flag="setLibraryFlag"
       @view-pdf="viewPdf"
       @confirm-custom-suite-selection="confirmCustomSuiteSelection"
       @cancel-custom-suite-selection="cancelCustomSuiteSelection"
@@ -130,22 +133,34 @@
       @focus-custom-suite="selectedCategory = $event"
     >
       <LibraryFilters v-if="!customSuiteDraft" v-model:part="selectedCategory" v-model:source="sourceFilter" :parts="customSuiteCategories" :extra-sources="readingSources" />
+      <template v-if="!customSuiteDraft && libraryProgress">
+        <label>
+          <select v-model="readingCompletionFilter" class="select" :aria-label="t('reading.practice-progress-filters')" data-reading-completion-filter>
+            <option value="all">{{ t('reading.all-progress') }}</option>
+            <option value="done">{{ t('reading.practised') }}</option>
+            <option value="new">{{ t('reading.not-practised') }}</option>
+          </select>
+        </label>
+        <button class="btn btn-ghost btn-sm" type="button" :aria-pressed="favoriteOnly" data-reading-favorite-filter
+          @click="favoriteOnly = !favoriteOnly">{{ t('reading.favourites-only') }}</button>
+      </template>
+      <button v-else-if="!customSuiteDraft && libraryProgressError" class="btn btn-ghost btn-sm" type="button" @click="loadLibraryProgress">{{ t('reading.retry-loading-practice-progress') }}</button>
       <div v-if="customSuiteDraft" class="suite-library-filters">
-        <label>题源 <select v-model="customSuiteSource">
-          <option value="all">全部本地</option><option value="builtin">内置题库</option><option value="imported">已导入题库</option>
-          <option value="zjia-reading">Z家阅读（已匹配）</option><option value="mixed">本地与九分学长</option><option value="jiufen">九分学长（在线题）</option>
+        <label>{{ t('reading.source') }} <select v-model="customSuiteSource">
+          <option value="all">{{ t('reading.all-local') }}</option><option value="builtin">{{ t('reading.built-in-library') }}</option><option value="imported">{{ t('reading.imported-library') }}</option>
+          <option value="zjia-reading">{{ t('reading.zyz-reading-matched') }}</option><option value="mixed">{{ t('reading.local-and-jiufen') }}</option><option value="jiufen">{{ t('reading.jiufen-online') }}</option>
         </select></label>
         <router-link v-if="['mixed', 'jiufen'].includes(customSuiteSource) && !jiufenConnected"
-          class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">连接九分学长</router-link>
-        <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? '全部' : part }}</button>
+          class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">{{ t('reading.connect-jiufen') }}</router-link>
+        <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? t('history.all') : part }}</button>
       </div>
-      <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" @click="openSuiteModeSelector">组卷</button>
+      <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" @click="openSuiteModeSelector">{{ t('reading.build-a-set-2') }}</button>
       <ReaderFilters v-if="!customSuiteDraft && sourceFilter === 'idictation'" />
       <div v-if="!customSuiteDraft && sourceFilter === 'idictation-exam'">
         <button type="button" class="btn btn-secondary" :disabled="readingBusy" @click="loadReadingCatalog">
-          {{ readingBusy ? '正在加载…' : '加载剑雅 A 类阅读' }}
+          {{ readingBusy ? t('reading.loading-2') : t('reading.load-cambridge-ielts-academic-reading') }}
         </button>
-        <p v-if="readingError" role="alert">{{ readingError }}</p>
+        <p v-if="readingError" class="inline-message inline-message-error" role="alert">{{ readingError }}</p>
       </div>
     </ReadingBrowsePanel>
 
@@ -169,13 +184,13 @@
       :class="['clock-overlay', { 'is-hidden': !clockOpen }]"
       role="dialog"
       aria-modal="true"
-      aria-label="全屏时钟"
+      :aria-label="t('reading.full-screen-clock')"
     >
       <div class="clock-overlay-inner" data-clock-role="overlay-inner">
         <button
           class="btn btn-icon clock-close-btn"
           type="button"
-          aria-label="关闭时钟"
+          :aria-label="t('reading.close-clock')"
           @click="closeClockTool"
         >
           <svg class="fullscreen-icon icon-close" viewBox="0 0 24 24" focusable="false" aria-hidden="true">
@@ -193,7 +208,7 @@
       <section class="dialog pdf-viewer-dialog" role="dialog" aria-modal="true" :aria-label="pdfViewer.title">
         <div class="dialog-header pdf-viewer-header">
           <strong>{{ pdfViewer.title }}</strong>
-          <button class="btn btn-ghost btn-sm btn-text" type="button" aria-label="关闭 PDF" @click="closePdfViewer">关闭</button>
+          <button class="btn btn-ghost btn-sm btn-text" type="button" :aria-label="t('reading.close-pdf')" @click="closePdfViewer">{{ t('history.close') }}</button>
         </div>
         <iframe class="pdf-viewer-frame" :src="pdfViewer.dataUrl" :title="pdfViewer.title"></iframe>
       </section>
@@ -204,6 +219,7 @@
 </template>
 
 <script setup>
+import { t, formatUiDate } from '../i18n/index.js'
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
 import { connected as jiufenConnected, remoteCards, openNativeUnit } from '../../../../plug/jiufen/library.js'
@@ -229,6 +245,7 @@ import {
   normalizeFrequency
 } from '@/modules/practice-reading/browseFilters'
 import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAssetCore'
+import { beginReadingLibraryQueue, supportsReadingLibraryProgress } from '@/modules/practice-reading/readingLibraryQueue.js'
 import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
 import { LIBRARY_LOAD_FAILURE, libraryFailureMessage } from '@/modules/practice-reading/libraryFailure'
 import { useReadingLibrary } from '@/modules/practice-reading/useReadingLibrary'
@@ -236,6 +253,7 @@ import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { cancelEndless, createEndless, createMemorize, listActiveEndless } from '@/api/modes-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { getReadingPdfDataUrl, pickReadingPracticeAsset, searchReadingLibrary } from '@/api/reading-repository.js'
+import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -263,28 +281,28 @@ const onlineReading = remoteCards('reading')
 const activeOnlineSuites = ref([])
 const sourceFilter = ref('all')
 const readingSources = [
-  { value: 'zjia-reading', label: 'Z家阅读' },
-  { value: 'idictation', label: '爱听写精读' },
-  { value: 'idictation-exam', label: '爱听写真题' }
+  { value: 'zjia-reading', get label() { return t('reading.zyz-reading') } },
+  { value: 'idictation', get label() { return t('reading.idictation-intensive-reading') } },
+  { value: 'idictation-exam', get label() { return t('listening.idictation-past-papers') } }
 ]
 
 const frequencyFilters = [
-  { value: 'high', label: '高频' },
-  { value: 'medium', label: '次高频' },
-  { value: 'low', label: '低频' }
+  { value: 'high', get label() { return t('reading.high-frequency') } },
+  { value: 'medium', get label() { return t('reading.next-highest-frequency') } },
+  { value: 'low', get label() { return t('reading.low-frequency') } }
 ]
 
 const suiteFlowOptions = [
-  { value: 'simulation', label: '模拟模式', description: '60 分钟 · 自由切篇 · 整套交卷' },
-  { value: 'classic', label: '经典模式', description: '正计时 · 逐篇提交 · 自动继续' },
-  { value: 'stationary', label: '驻足模式', description: '正计时 · 提交后回顾 · 手动继续' }
+  { value: 'simulation', get label() { return t('reading.exam-mode') }, get description() { return t('reading.60-minutes-switch-passages-freely-submit') } },
+  { value: 'classic', get label() { return t('reading.classic-mode') }, get description() { return t('reading.count-up-timer-submit-each-passage') } },
+  { value: 'stationary', get label() { return t('reading.review-mode') }, get description() { return t('reading.count-up-timer-review-after-submission') } }
 ]
 
 const suiteFrequencyOptions = [
-  { value: 'high_medium', label: '高频 + 次高频' },
-  { value: 'high', label: '仅高频' },
-  { value: 'all', label: '全部频率（默认）' },
-  { value: 'custom', label: '自由组卷' }
+  { value: 'high_medium', get label() { return t('reading.high-and-next-highest-frequency-2') } },
+  { value: 'high', get label() { return t('reading.high-frequency-only') } },
+  { value: 'all', get label() { return t('reading.all-frequencies-default') } },
+  { value: 'custom', get label() { return t('reading.build-a-set') } }
 ]
 
 const customSuiteCategories = ['P1', 'P2', 'P3']
@@ -325,6 +343,12 @@ const endlessCancelErrors = ref({})
 const endingEndless = ref(false)
 let pendingSuiteStart = null
 const readingAssets = ref([])
+const storedLibraryProgress = ref(null)
+const libraryProgressError = ref(false)
+const flagWrites = ref(new Set())
+const readingCompletionFilter = ref('all')
+const favoriteOnly = ref(false)
+let libraryProgressRequest = null
 // Counts are only real once the index has been read; until then they are unknown, not zero.
 const libraryLoaded = ref(false)
 const loading = ref(false)
@@ -352,6 +376,24 @@ const questionKindLabel = computed(() => QUESTION_KIND_LABELS[questionKind.value
 const localBrowseAssets = computed(() => readingAssets.value.filter(asset =>
   !asset.id.startsWith('jiufen-reading-') && !asset.id.startsWith('idictation-reading-')))
 const mergedBrowseAssets = computed(() => combineJiufenReading(localBrowseAssets.value, onlineReading.value))
+const libraryProgress = computed(() => {
+  if (!storedLibraryProgress.value) return null
+  const progress = new Map(storedLibraryProgress.value)
+  for (const { id, verifiedJiufenUnitId } of mergedBrowseAssets.value) {
+    if (!verifiedJiufenUnitId) continue
+    const online = progress.get(`jiufen:reading:${verifiedJiufenUnitId}`)
+    if (!online?.attemptCount) continue
+    const local = progress.get(id)
+    const timedAttemptCount = (local?.timedAttemptCount ?? 0) + online.timedAttemptCount
+    const totalDurationMs = (local?.totalDurationMs ?? 0) + online.totalDurationMs
+    progress.set(id, {
+      ...local,
+      attemptCount: (local?.attemptCount ?? 0) + online.attemptCount,
+      averageDurationMs: timedAttemptCount > 0 ? totalDurationMs / timedAttemptCount : null
+    })
+  }
+  return progress
+})
 const isSuiteCandidate = asset => customSuiteCategories.includes(asset.category)
   && (asset.provider === 'jiufen' ? asset.available && asset.unitId && asset.parts?.length === 1 : hasReadingPracticePayload(asset))
 
@@ -394,7 +436,16 @@ watch([activeView, searchQuery, canSearchOffline], ([view, query, offline], _, o
 })
 
 const filteredReadingAssets = computed(() => {
-  const eligible = filterReadingAssets(browseCards.value, {
+  const cards = customSuiteDraft.value || !libraryProgress.value || (!favoriteOnly.value && readingCompletionFilter.value === 'all')
+    ? browseCards.value
+    : browseCards.value.filter(asset => {
+      if (!supportsReadingLibraryProgress(asset)) return false
+      const item = libraryProgress.value.get(asset.id)
+      const done = item?.attemptCount > 0 || Boolean(item?.isManuallyDone)
+      return (!favoriteOnly.value || item?.isFavorite)
+        && (readingCompletionFilter.value === 'all' || (readingCompletionFilter.value === 'done') === done)
+    })
+  const eligible = filterReadingAssets(cards, {
     questionKind: questionKind.value,
     selectedType: selectedType.value,
     selectedCategory: selectedCategory.value,
@@ -415,7 +466,7 @@ const filteredReadingAssets = computed(() => {
 
 const htmlAssetCount = computed(() => readingAssets.value.filter(hasReadingPracticePayload).length)
 const pdfAssetCount = computed(() => readingAssets.value.filter((asset) => Boolean(asset?.pdfOnly)).length)
-const latestAssetReadLabel = computed(() => latestAssetReadAt.value ? latestAssetReadAt.value.toLocaleString() : '尚未读取')
+const latestAssetReadLabel = computed(() => latestAssetReadAt.value ? formatUiDate(latestAssetReadAt.value, { dateStyle: 'medium', timeStyle: 'short' }) : t('reading.not-loaded'))
 const customSuitePickedByCategory = computed(() => customSuiteDraft.value?.pickedByCategory || {})
 const customSuiteCurrentCategory = computed(() => customSuiteCategories.find(part => !customSuitePickedByCategory.value[part]) || 'P1')
 const customSuiteReady = computed(() => customSuiteCategories.every((category) => Boolean(customSuitePickedByCategory.value[category]?.id)))
@@ -423,12 +474,12 @@ const customSuiteOnline = computed(() => Object.values(customSuitePickedByCatego
 
 const todayLabel = formatTodayLabel()
 const LIBRARY_HEADERS = Object.freeze({
-  browse: Object.freeze({ kicker: '题库 · 阅读', title: '阅读题库' }),
-  more: Object.freeze({ kicker: '', title: '更多工具' })
+  browse: Object.freeze({ get kicker() { return t('reading.library-reading') }, get title() { return t('reading.reading-library') } }),
+  more: Object.freeze({ kicker: '', get title() { return t('reading.more-tools') } })
 })
 const libraryHeader = computed(() => LIBRARY_HEADERS[activeView.value] || LIBRARY_HEADERS.more)
 const headerKicker = computed(() => (activeView.value === 'overview' ? todayLabel : libraryHeader.value.kicker))
-const headerTitle = computed(() => (activeView.value === 'overview' ? '总览' : libraryHeader.value.title))
+const headerTitle = computed(() => (activeView.value === 'overview' ? t('reading.overview') : libraryHeader.value.title))
 const overviewMood = ref('')
 
 onMounted(async () => {
@@ -443,6 +494,7 @@ onMounted(async () => {
     activeOnlineSuites.value = items.filter(item => item.status !== 'completed')
   }).catch(failure => { console.warn('读取在线套题失败:', failure) })
   syncViewFromRoute()
+  if (activeView.value === 'browse') void loadLibraryProgress()
   loadAssets()
   updateSegmentedIndicators()
   scheduleBrowsePositionRestore()
@@ -457,7 +509,10 @@ watch(() => route.query.view, () => {
 })
 
 watch(activeView, (value) => {
-  if (value === 'browse') browsePositionRestored = false
+  if (value === 'browse') {
+    browsePositionRestored = false
+    if (!libraryProgress.value) void loadLibraryProgress()
+  }
   updateRouteView(value)
   nextTick(() => {
     updateSegmentedIndicators()
@@ -492,6 +547,31 @@ async function loadAssets() {
     return false
   } finally {
     loading.value = false
+  }
+}
+
+function loadLibraryProgress() {
+  if (!isTauriRuntime() || libraryProgressRequest) return libraryProgressRequest
+  libraryProgressError.value = false
+  libraryProgressRequest = getPracticeLibraryProgress('reading').then(rows => {
+    storedLibraryProgress.value = new Map(rows.map(row => [row.assetId, row]))
+  }).catch(failure => {
+    console.warn('读取阅读练习进度失败:', failure)
+    libraryProgressError.value = true
+  }).finally(() => { libraryProgressRequest = null })
+  return libraryProgressRequest
+}
+
+async function setLibraryFlag(assetId, patch) {
+  if (!storedLibraryProgress.value || flagWrites.value.has(assetId)) return
+  flagWrites.value.add(assetId)
+  try {
+    const saved = await updatePracticeLibraryFlags('reading', assetId, patch)
+    storedLibraryProgress.value.set(assetId, { ...storedLibraryProgress.value.get(assetId), ...saved })
+  } catch (failure) {
+    showLocalMessage(failure?.message || t('reading.could-not-save-your-library-mark'))
+  } finally {
+    flagWrites.value.delete(assetId)
   }
 }
 
@@ -552,8 +632,8 @@ function persistBrowsePreference() {
   writeBrowsePreferences({ autoScrollEnabled: Boolean(browseRememberPosition.value) })
   browsePreferencePanelOpen.value = false
   showLocalMessage(browseRememberPosition.value
-    ? '已开启列表位置记录，将自动恢复到上次答题的位置'
-    : '已关闭列表位置记录')
+    ? t('reading.the-library-list-will-return-to')
+    : t('reading.the-library-will-no-longer-restore'))
 }
 
 function toggleBrowsePreference(event) {
@@ -643,7 +723,7 @@ function scheduleBrowsePositionRestore() {
   })
 }
 
-function startReading(asset) {
+function startReading(asset, orderedAssets = []) {
   if (!asset?.id) return
   if (asset.pdfOnly) {
     void viewPdf(asset)
@@ -651,16 +731,17 @@ function startReading(asset) {
   }
   saveBrowsePosition(asset)
   const hit = asset.librarySearchHit
-  const query = hit && hit.locator !== 'title' ? {
+  const focusQuery = hit && hit.locator !== 'title' ? {
     focusSearch: hit.locator,
     focusText: hit.matchText,
     focusExcerpt: hit.excerpt,
     focusRevision: hit.revision
-  } : undefined
+  } : {}
+  const query = { ...focusQuery, ...beginReadingLibraryQueue(orderedAssets, asset, asset.id) }
   router.push({
     name: 'PracticeReading',
     params: { assetId: asset.id },
-    ...(query ? { query } : {})
+    query
   })
 }
 
@@ -674,10 +755,14 @@ async function handleBrowsePrimaryAction(asset) {
     if (openingRemote) return
     openingRemote = true
     const origin = route.fullPath
+    const orderedAssets = filteredReadingAssets.value
     try {
       const open = asset.provider === 'idictation-exam' ? openReading : asset.provider === 'idictation' ? openReader : openNativeUnit
       const target = await open(asset)
-      if (route.fullPath === origin) await router.push(target)
+      if (route.fullPath === origin) {
+        const queueQuery = beginReadingLibraryQueue(orderedAssets, asset, target.params?.assetId)
+        await router.push({ ...target, query: { ...target.query, ...queueQuery } })
+      }
     } catch (failure) {
       showLocalMessage(failure?.message || String(failure))
     } finally {
@@ -685,7 +770,7 @@ async function handleBrowsePrimaryAction(asset) {
     }
     return
   }
-  startReading(asset)
+  startReading(asset, filteredReadingAssets.value)
 }
 
 async function startRandomPractice(category = 'all') {
@@ -693,19 +778,19 @@ async function startRandomPractice(category = 'all') {
   try {
     const picked = await pickReadingPracticeAsset(normalizedCategory)
     const assetId = String(picked?.assetId || '').trim()
-    if (!assetId) throw new Error('阅读题库未返回可练习题目')
+    if (!assetId) throw new Error(t('reading.no-reading-passages-are-available-to'))
     const selected = readingAssets.value.find((asset) => String(asset?.id || '') === assetId)
     startReading(selected || { id: assetId })
   } catch (error) {
     console.error('随机阅读选题失败:', error)
     browseCategory(normalizedCategory, 'reading')
-    showLocalMessage(libraryFailureMessage('随机练习启动失败', error))
+    showLocalMessage(libraryFailureMessage(t('reading.could-not-start-random-practice'), error))
   }
 }
 
 async function startEndlessMode() {
   if (!htmlAssetCount.value) {
-    showLocalMessage('无尽模式：题库为空，请先加载题库')
+    showLocalMessage(t('reading.load-the-library-before-starting-endless'))
     return
   }
   try {
@@ -718,10 +803,10 @@ async function startEndlessMode() {
     const sessionId = String(session?.id || '').trim()
     const assetId = String(session?.currentAssetId || '').trim()
     if (!sessionId || !assetId) {
-      throw new Error('无尽模式未返回有效会话')
+      throw new Error(t('reading.endless-mode-did-not-return-a'))
     }
     const title = readingAssets.value.find((asset) => String(asset.id) === assetId)?.title || assetId
-    showLocalMessage(`无尽模式已启动，正在打开：${title}`)
+    showLocalMessage(t('reading.endless-mode-started-opening', { p0: (title) }))
     router.push({
       name: 'PracticeReading',
       params: { assetId },
@@ -729,7 +814,7 @@ async function startEndlessMode() {
     })
   } catch (error) {
     console.error('创建无尽模式失败:', error)
-    showLocalMessage(libraryFailureMessage('无尽模式启动失败', error))
+    showLocalMessage(libraryFailureMessage(t('reading.could-not-start-endless-mode'), error))
   }
 }
 
@@ -740,7 +825,7 @@ async function loadActiveEndless() {
     activeEndless.value = await listActiveEndless()
     endlessLoadError.value = ''
   } catch (failure) {
-    endlessLoadError.value = libraryFailureMessage('读取无尽练习失败', failure)
+    endlessLoadError.value = libraryFailureMessage(t('reading.could-not-load-endless-practice'), failure)
   } finally {
     loadingActiveEndless.value = false
   }
@@ -754,7 +839,7 @@ async function endSavedEndless(sessionId) {
     activeEndless.value = activeEndless.value.filter(session => session.id !== sessionId)
     delete endlessCancelErrors.value[sessionId]
   } catch (failure) {
-    endlessCancelErrors.value[sessionId] = libraryFailureMessage('结束无尽练习失败', failure)
+    endlessCancelErrors.value[sessionId] = libraryFailureMessage(t('reading.could-not-end-endless-practice'), failure)
   } finally {
     endingEndless.value = false
   }
@@ -781,7 +866,7 @@ async function openReadingMemorize() {
   const asset = filteredReadingAssets.value.find((entry) => entry?.id && hasReadingPracticePayload(entry))
     || readingAssets.value.find((entry) => entry?.id && hasReadingPracticePayload(entry))
   if (!asset) {
-    showLocalMessage('阅读背题：没有可用于背题的阅读题，请先加载题库。')
+    showLocalMessage(t('reading.load-the-reading-library-before-starting'))
     return
   }
   try {
@@ -790,7 +875,7 @@ async function openReadingMemorize() {
       titleSnapshot: asset.title || null
     })
     const attemptId = String(session?.attempt?.id || '').trim()
-    if (!attemptId) throw new Error('背题会话未返回有效编号')
+    if (!attemptId) throw new Error(t('reading.memorisation-did-not-return-a-valid'))
     router.push({
       name: 'PracticeReading',
       params: { assetId: asset.id },
@@ -802,7 +887,7 @@ async function openReadingMemorize() {
     })
   } catch (error) {
     console.error('创建背题会话失败:', error)
-    showLocalMessage(libraryFailureMessage('阅读背题启动失败', error))
+    showLocalMessage(libraryFailureMessage(t('reading.could-not-start-reading-memorisation'), error))
   }
 }
 
@@ -979,19 +1064,19 @@ async function startReadingSuite(sequence = []) {
 
 async function viewPdf(asset) {
   if (!asset?.pdfOnly || !asset?.id) {
-    showLocalMessage('此题不是 PDF 阅读资源。')
+    showLocalMessage(t('reading.this-reading-resource-is-not-a'))
     return
   }
   try {
     const dataUrl = await getReadingPdfDataUrl(asset.id)
     pdfViewer.value = {
       open: true,
-      title: asset.title || 'PDF 阅读资料',
+      title: asset.title || t('reading.reading-pdf'),
       dataUrl: String(dataUrl || '')
     }
   } catch (error) {
     console.error('打开 PDF 失败:', error)
-    showLocalMessage(libraryFailureMessage('PDF 打开失败', error, '资源不可用'))
+    showLocalMessage(libraryFailureMessage(t('reading.could-not-open-pdf-2'), error, t('reading.resource-unavailable')))
   }
 }
 

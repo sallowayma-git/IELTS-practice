@@ -7,28 +7,28 @@
 
       <div class="dialog-body">
         <p class="history-dialog__message">{{ message }}</p>
-        <p>套题按整套删除；进行中的套题会保留。</p>
+        <p>{{ t('history.full-sets-are-deleted-as-a') }}</p>
         <input
           v-if="mode === 'all'"
           v-model="typed"
           type="text"
-          placeholder="请输入 &quot;确认删除&quot; 以继续"
+          :placeholder="t('history.type-confirmation', { word: confirmWord })"
           class="input delete-confirm-input"
         />
       </div>
 
       <div class="dialog-footer">
-        <button type="button" class="btn btn-secondary" @click="$emit('cancel')">取消</button>
-        <button type="button" class="btn btn-danger" :disabled="!confirmed" @click="$emit('confirm')">确认删除</button>
+        <button type="button" class="btn btn-secondary" @click="$emit('cancel')">{{ t('reading.cancel') }}</button>
+        <button type="button" class="btn btn-danger" :disabled="!confirmed" @click="$emit('confirm')">{{ t('history.confirm-deletion') }}</button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, ref } from 'vue'
 
-const CONFIRM_WORD = '确认删除'
 
 const props = defineProps({
   /** 'batch' (the selected records) | 'all' (everything in the tab) */
@@ -40,20 +40,21 @@ const props = defineProps({
 defineEmits(['cancel', 'confirm'])
 
 const typed = ref('')
-const confirmed = computed(() => props.mode !== 'all' || typed.value === CONFIRM_WORD)
+const confirmWord = computed(() => t('history.confirm-deletion'))
+const confirmed = computed(() => props.mode !== 'all' || typed.value === confirmWord.value)
 
 const title = computed(() => {
-  if (props.mode === 'all') return props.scopeLabel ? `清空${props.scopeLabel}记录` : '清空所有历史记录'
-  return props.mode === 'batch' ? `删除 ${props.count} 条记录` : '删除记录'
+  if (props.mode === 'all') return props.scopeLabel ? t('history.clear-records', { p0: (props.scopeLabel) }) : t('history.clear-all-practice-history')
+  return props.mode === 'batch' ? t('history.delete-records', { p0: (props.count) }) : t('history.delete-record')
 })
 
 const message = computed(() => {
   if (props.mode === 'all') {
-    const scope = props.scopeLabel ? `全部${props.scopeLabel}记录（不受当前筛选影响）` : '所有历史记录'
-    return `此操作将删除${scope}，且不可恢复。请输入"${CONFIRM_WORD}"以继续。`
+    const scope = props.scopeLabel ? t('history.all-records-including-those-outside-the', { p0: (props.scopeLabel) }) : t('history.all-practice-history')
+    return t('history.this-permanently-deletes-type-to-continue', { p0: (scope), p1: (confirmWord.value) })
   }
-  if (props.mode === 'batch') return `确定删除选中的 ${props.count} 条记录？此操作不可恢复。`
-  return '确定删除该记录？此操作不可恢复。'
+  if (props.mode === 'batch') return t('history.permanently-delete-the-selected-records', { p0: (props.count) })
+  return t('history.permanently-delete-this-record')
 })
 </script>
 

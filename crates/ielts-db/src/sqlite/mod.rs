@@ -17,6 +17,10 @@ pub enum DbError {
     ReadingPackBlocked(Vec<crate::reading::ReadingPackBlocker>),
     #[error("题库题目或图表已更新，请重新选择题目后提交。")]
     WritingTopicChanged,
+    #[error("这条笔记或修订已更新或删除，请重新读取后再试。")]
+    WritingFeedbackConflict,
+    #[error("草稿已由另一份更新保存，请重读再编辑。")]
+    WritingSimulationRevisionConflict,
     #[error("validation error: {0}")]
     Validation(String),
     #[error("{0}")]

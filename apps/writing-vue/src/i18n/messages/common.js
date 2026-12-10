@@ -1,0 +1,23 @@
+export const commonMessages = {
+  'common.cancel': ['取消', 'Cancel'],
+  'common.close': ['关闭', 'Close'],
+  'common.retry': ['重试', 'Try again'],
+  'common.save': ['保存', 'Save'],
+  'shell.skipLink': ['跳到主要内容', 'Skip to main content'],
+  'shell.settings': ['设置', 'Settings'],
+  'appearance.theme': ['主题', 'Theme'],
+  'appearance.light': ['浅色', 'Light'],
+  'appearance.dark': ['深色', 'Dark'],
+  'appearance.language': ['界面语言', 'Display language'],
+  'appearance.saveError': ['无法保存外观与语言设置，请重试。', 'Could not save appearance and language settings. Try again.'],
+  'appearance.section': ['外观', 'Appearance'],
+  'appearance.navHelp': ['调整顶部导航的顺序，或隐藏不常用的入口。', 'Reorder navigation links or hide the links you rarely use.'],
+  'appearance.nav': ['顶部导航栏', 'Top navigation'],
+  'appearance.pinned': ['固定', 'Pinned'],
+  'appearance.moveUp': ['上移 {label}', 'Move {label} up'],
+  'appearance.moveDown': ['下移 {label}', 'Move {label} down'],
+  'appearance.show': ['显示 {label}', 'Show {label}'],
+  'appearance.resetNav': ['恢复默认', 'Reset navigation'],
+  'appearance.saving': ['正在保存…', 'Saving…'],
+  'appearance.saved': ['已保存', 'Saved.']
+}

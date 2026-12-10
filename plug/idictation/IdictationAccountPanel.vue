@@ -1,22 +1,22 @@
 <template>
   <div class="setting-row" data-idictation-account>
-    <div class="setting-row__copy"><strong>爱听写</strong><span>连接原站账号，将词书章节加入生词本。</span></div>
-    <button class="btn btn-secondary" type="button" @click="dialog.showModal()">连接与同步</button>
+    <div class="setting-row__copy"><strong>{{ t('providers.idictation.idictation') }}</strong><span>{{ t('providers.idictation.connect-your-idictation-account-to-add-book') }}</span></div>
+    <button class="btn btn-secondary" type="button" @click="dialog.showModal()">{{ t('providers.idictation.connect-and-sync') }}</button>
     <dialog ref="dialog" class="idictation-dialog" aria-labelledby="idictation-title">
-      <header><h2 id="idictation-title">爱听写词书</h2><button class="btn btn-ghost" type="button" aria-label="关闭爱听写同步" @click="dialog.close()">×</button></header>
-      <p class="field-help">连接后会在后台加载题源。首次使用或登录过期时，在原站窗口登录后回来确认。同步的章节可在生词本中选择和复习。</p>
+      <header><h2 id="idictation-title">{{ t('providers.idictation.idictation-vocabulary-books') }}</h2><button class="btn btn-ghost" type="button" :aria-label="t('providers.idictation.close-idictation-sync')" @click="dialog.close()">×</button></header>
+      <p class="field-help">{{ t('providers.idictation.connecting-loads-resources-in-the-background-the') }}</p>
       <div class="actions">
-        <button class="btn btn-secondary" type="button" :disabled="busy" @click="openLogin">打开原站登录</button>
-        <button class="btn btn-primary" type="button" :disabled="busy" @click="connect">{{ checking ? '正在验证账号…' : '已登录，连接账号' }}</button>
+        <button class="btn btn-secondary" type="button" :disabled="busy" @click="openLogin">{{ t('providers.idictation.open-idictation-sign-in') }}</button>
+        <button class="btn btn-primary" type="button" :disabled="busy" @click="connect">{{ checking ? t('providers.idictation.verifying-account') : t('providers.idictation.i-signed-in-connect-account') }}</button>
       </div>
       <template v-if="connected">
-        <p>已连接 · {{ memberStatus || '以原站权限为准' }}</p>
-        <label>词书范围<select v-model="scope" class="input" :disabled="busy" @change="loadBooks"><option value="mine">我的词书</option><option value="ielts">雅思词书</option></select></label>
-        <label>词书<select v-model="bookId" class="input" :disabled="busy" @change="loadChapters"><option value="">选择词书</option><option v-for="book in books" :key="book.id" :value="book.id" :disabled="!book.available">{{ book.title }} · {{ book.wordCount }}词{{ book.available ? '' : '（需原站授权）' }}</option></select></label>
-        <label v-if="bookId">章节<select v-model="chapterId" class="input" :disabled="busy"><option value="">选择章节</option><option v-for="chapter in chapters" :key="chapter.id" :value="chapter.id">{{ chapter.title }}</option></select></label>
+        <p>{{ t('providers.idictation.connected') }} {{ memberStatus || t('providers.idictation.subject-to-idictation-access') }}</p>
+        <label>{{ t('providers.idictation.book-scope') }}<select v-model="scope" class="input" :disabled="busy" @change="loadBooks"><option value="mine">{{ t('providers.idictation.my-books') }}</option><option value="ielts">{{ t('providers.idictation.ielts-books') }}</option></select></label>
+        <label>{{ t('providers.idictation.book') }}<select v-model="bookId" class="input" :disabled="busy" @change="loadChapters"><option value="">{{ t('providers.idictation.choose-a-book-2') }}</option><option v-for="book in books" :key="book.id" :value="book.id" :disabled="!book.available">{{ book.title }} · {{ book.wordCount }}{{ t('providers.idictation.words') }}{{ book.available ? '' : t('providers.idictation.idictation-access-required') }}</option></select></label>
+        <label v-if="bookId">{{ t('providers.idictation.chapter') }}<select v-model="chapterId" class="input" :disabled="busy"><option value="">{{ t('providers.idictation.choose-a-chapter') }}</option><option v-for="chapter in chapters" :key="chapter.id" :value="chapter.id">{{ chapter.title }}</option></select></label>
         <div class="actions">
-          <button class="btn btn-primary" type="button" :disabled="busy || !bookId || !chapterId" @click="sync">{{ busy ? '处理中…' : '同步此章节' }}</button>
-          <button class="btn btn-secondary" type="button" :disabled="busy" @click="disconnect">断开连接</button>
+          <button class="btn btn-primary" type="button" :disabled="busy || !bookId || !chapterId" @click="sync">{{ busy ? t('providers.idictation.working') : t('providers.idictation.sync-this-chapter') }}</button>
+          <button class="btn btn-secondary" type="button" :disabled="busy" @click="disconnect">{{ t('providers.idictation.disconnect') }}</button>
         </div>
       </template>
       <p v-if="error" role="alert">{{ error }}</p><p v-else-if="notice" role="status">{{ notice }}</p>
@@ -24,6 +24,7 @@
   </div>
 </template>
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { resetReaderLibrary } from './readerLibrary.js'
@@ -58,12 +59,12 @@ function connect(){return run(async()=>{
     checking.value=false
   }
   try {await refreshBooks()}
-  catch(e){error.value=`账号已验证，词书目录加载失败：${e?.message||String(e)}`}
+  catch(e){error.value=t('providers.idictation.account-verified-could-not-load-the-book', { p0: (e?.message||String(e)) })}
 })}
 function loadBooks(){return run(refreshBooks)}
 function loadChapters(){return run(async()=>{chapters.value=[];chapterId.value='';if(bookId.value)chapters.value=await idictation.chapters(bookId.value)})}
-function sync(){return run(async()=>{const result=await idictation.syncChapter(bookId.value,chapterId.value);notice.value=`已同步 ${result.imported} 个词条。打开生词本，选择这本词书即可复习。`})}
-function disconnect(){return run(async()=>{await idictation.disconnect();resetLibraries();connected.value=false;books.value=[];chapters.value=[];bookId.value='';chapterId.value='';notice.value='已断开同步连接，已同步的词书仍保留。原站登录由登录窗口管理；需要退出账号时请在原站操作。'})}
+function sync(){return run(async()=>{const result=await idictation.syncChapter(bookId.value,chapterId.value);notice.value=t('providers.idictation.synced-entries-open-vocabulary-and-choose-this', { p0: (result.imported) })})}
+function disconnect(){return run(async()=>{await idictation.disconnect();resetLibraries();connected.value=false;books.value=[];chapters.value=[];bookId.value='';chapterId.value='';notice.value=t('providers.idictation.sync-is-disconnected-synced-books-are-kept')})}
 </script>
 <style scoped>
 .idictation-dialog{width:min(36rem,90vw);margin:auto;border:1px solid var(--anth-rule);border-radius:var(--anth-radius-card);background:var(--anth-surface);color:var(--anth-ink);padding:1.5rem;box-shadow:var(--anth-shadow-2)}

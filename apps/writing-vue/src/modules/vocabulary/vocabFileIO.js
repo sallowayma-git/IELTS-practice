@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 // Source word lists use JSON or delimited word/meaning columns.
 function textField(value) {
   return typeof value === 'string' ? value.trim() || null : null
@@ -75,10 +76,11 @@ function parseDelimited(source, delimiter) {
       cell += char
     }
   }
-  if (quoted) throw new Error('词表包含未闭合的引号。')
+  if (quoted) throw new Error(t('vocabulary.the-word-list-has-an-unclosed-quotation'))
   finishRow()
 
   const header = rows[0]?.map(value => value.trim().toLowerCase()) || []
+  // Released word-list files may use either language, independently of the UI.
   const wordIndex = header.findIndex(value => ['word', 'term', '单词'].includes(value))
   const meaningIndex = header.findIndex(value => ['meaning', 'definition', '释义'].includes(value))
   const exampleIndex = header.indexOf('example')
@@ -102,10 +104,10 @@ export function parseVocabularyFile(filename, text) {
 
 function parseWordList(payload) {
   rejectV1Progress(payload)
-  if (isProgressEnvelope(payload)) throw new Error('请使用「恢复学习进度」打开此备份。')
+  if (isProgressEnvelope(payload)) throw new Error(t('vocabulary.open-this-backup-using-restore-learning-progress'))
   const entries = Array.isArray(payload) ? payload : payload?.words ?? payload?.entries
-  if (!Array.isArray(entries) || !entries.length) throw new Error('文件中没有找到词条。')
-  if (entries.length > 5000) throw new Error('每次最多导入 5000 行。')
+  if (!Array.isArray(entries) || !entries.length) throw new Error(t('vocabulary.the-file-contains-no-vocabulary-entries'))
+  if (entries.length > 5000) throw new Error(t('vocabulary.you-can-import-up-to-5-000'))
   const terms = new Map()
   for (const entry of entries) {
     const term = textField(entry?.word ?? entry?.term)
@@ -124,7 +126,7 @@ function parseWordList(payload) {
       ? { ...previous, ...Object.fromEntries(Object.entries(fields).filter(([field, value]) => field !== 'term' && value !== null)) }
       : fields)
   }
-  if (!terms.size) throw new Error('文件中没有找到有效词条。')
+  if (!terms.size) throw new Error(t('vocabulary.the-file-contains-no-valid-vocabulary-entries'))
   return terms
 }
 
@@ -179,7 +181,7 @@ function rejectV1Progress(payload) {
   if (!textField(payload?.type) && typeof payload?.version === 'string' && !textField(payload.listId)
       && payload.config && typeof payload.config === 'object' && !Array.isArray(payload.config)
       && Array.isArray(payload.words) && Array.isArray(payload.reviewQueue)) {
-    throw new Error('不支持 v1 进度备份，请使用 v2 格式重新导出。')
+    throw new Error(t('vocabulary.version-1-progress-backups-are-unsupported-export'))
   }
 }
 
@@ -194,11 +196,11 @@ function normalizeVocabularyProgress(payload) {
       || !payload.version.trim() || typeof payload.listId !== 'string' || !payload.listId.trim()
       || !payload.config || typeof payload.config !== 'object' || Array.isArray(payload.config)
       || !Array.isArray(payload.words)) {
-    throw new Error('请选择包含词表和学习配置的 v2 进度备份。')
+    throw new Error(t('vocabulary.choose-a-version-2-progress-backup-with'))
   }
   const type = String(payload.type ?? '').trim().toLowerCase() || 'progress'
   const words = payload.words.map(word => {
-    if (!textField(word?.word) || !textField(word?.meaning)) throw new Error('进度备份包含无效词汇数据。')
+    if (!textField(word?.word) || !textField(word?.meaning)) throw new Error(t('vocabulary.the-progress-backup-contains-invalid-vocabulary-data'))
     const count = (value, fallback = 0) => typeof value === 'number' && Number.isFinite(value) && value >= 0
       ? Math.min(Math.floor(value), 0xffff_ffff) : fallback
     const date = value => value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toISOString() : null

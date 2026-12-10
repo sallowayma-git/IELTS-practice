@@ -81,9 +81,9 @@ pub fn normalize_ws(value: &str) -> String {
 pub fn resolve_anchor(document: &str, anchor: &TextAnchor) -> Result<(usize, usize), String> {
     let hay = normalize_ws(document);
     let needle = normalize_ws(&anchor.text);
-    if needle.is_empty() {
+    let Some(first) = needle.chars().next() else {
         return Err("empty_anchor_text".into());
-    }
+    };
     let mut search_from = 0usize;
     let mut found = 0u32;
     loop {
@@ -95,7 +95,10 @@ pub fn resolve_anchor(document: &str, anchor: &TextAnchor) -> Result<(usize, usi
                 if let Some(before) = anchor.before.as_deref() {
                     let b = normalize_ws(before);
                     if !b.is_empty() {
-                        let ctx_start = start.saturating_sub(b.len() + 8);
+                        let mut ctx_start = start.saturating_sub(b.len() + 8);
+                        while !hay.is_char_boundary(ctx_start) {
+                            ctx_start -= 1;
+                        }
                         let window = &hay[ctx_start..start];
                         if !window.contains(&b) && !hay[..start].ends_with(&b) {
                             return Err("before_context_mismatch".into());
@@ -105,7 +108,10 @@ pub fn resolve_anchor(document: &str, anchor: &TextAnchor) -> Result<(usize, usi
                 if let Some(after) = anchor.after.as_deref() {
                     let a = normalize_ws(after);
                     if !a.is_empty() {
-                        let ctx_end = (end + a.len() + 8).min(hay.len());
+                        let mut ctx_end = (end + a.len() + 8).min(hay.len());
+                        while !hay.is_char_boundary(ctx_end) {
+                            ctx_end += 1;
+                        }
                         let window = &hay[end..ctx_end];
                         if !window.contains(&a) && !hay[end..].starts_with(&a) {
                             return Err("after_context_mismatch".into());
@@ -115,7 +121,7 @@ pub fn resolve_anchor(document: &str, anchor: &TextAnchor) -> Result<(usize, usi
                 return Ok((start, end));
             }
             found += 1;
-            search_from = start + 1;
+            search_from = start + first.len_utf8();
         } else {
             return Err("text_not_found".into());
         }

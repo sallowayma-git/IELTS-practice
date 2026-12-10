@@ -1,3 +1,4 @@
+import { t } from '../../../apps/writing-vue/src/i18n/index.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ function moduleFrom(path, replacements) {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
   }).outputText
   const module = {exports:{}}
-  new Function('require','module','exports',compiled)(name => replacements[name] || appRequire(name), module, module.exports)
+  new Function('require','module','exports',compiled)(name => name.endsWith('/i18n/index.js') ? { t } : replacements[name] || appRequire(name), module, module.exports)
   return module.exports
 }
 
@@ -71,13 +72,13 @@ test('material reading takes the early branch before exam initialization', async
   const restored = []
   const unexpected=()=>{throw new Error('material reached exam side effect')}
   const noop=()=>{}
-  const context={assetLoadGeneration:0,pageAlive:ref(true),examReady:ref(true),draftQueue:{reset:noop},tauriAttemptId:'old',
+  const context={t,assetLoadGeneration:0,pageAlive:ref(true),examReady:ref(true),draftQueue:{reset:noop},tauriAttemptId:'old',
     unavailableVersion:ref(false),previousVersionRecord:ref(null),isTauriRuntime:()=>true,
     props:{assetId:'idictation-material-test'},route:{params:{},query:{}},error:ref(''),submitError:ref(''),submission:ref(null),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),isJiufenAsset:()=>false,locatedSentences:ref([]),suiteSession:ref(null),endlessNextAssetId:ref(''),materialMode:ref(true),vocabularySourceMode:ref(false),
     readerProgressError:ref(''),readerProgressMessage:ref(''),readerState:ref({position}),
     nextTick:async()=>{},readingPassagePane:ref({restoreReadingPosition:value=>restored.push(value)}),
-    detachHighlightDocumentListeners:noop,normalizeLegacyMemorizeQuery:()=>false,clearReadingAssetError:noop,
+    flushReadingEdits:async()=>true,detachHighlightDocumentListeners:noop,normalizeLegacyMemorizeQuery:()=>false,clearReadingAssetError:noop,
     clearSnapshotMessage:noop,resetAttemptReviewState:noop,resetAttemptMetadata:noop,resetReadingCoachState:noop,
     closeFloatingPanels:noop,resetHighlightUiStateFromComposable:noop,clearReadingNotesDraft:noop,clearEndlessTimer:noop,
     resetPracticeTimerClock:noop,loadReadingAsset:async()=>({payload:{practiceKind:'material'}}),

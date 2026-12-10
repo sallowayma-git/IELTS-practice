@@ -1,67 +1,67 @@
 <template>
   <div class="runified listening-exam article-material" data-idictation-material>
-    <UnifiedExamHeader :title="title" subtitle="爱听写 · 精听材料" :show-timer="false" instruction="逐句播放与翻译">
+    <UnifiedExamHeader :title="title" :subtitle="t('providers.idictation.intensive-listening-material')" :show-timer="false" :instruction="t('providers.idictation.sentence-playback-and-translation')">
       <template #heading><h1 class="listening-exam__title">{{ title }}</h1></template>
-      <template #controls><router-link class="listening-exam__back" :to="{name:'ListeningLibrary'}">返回听力题库</router-link></template>
+      <template #controls><router-link class="listening-exam__back" :to="{name:'ListeningLibrary'}">{{ t('providers.idictation.back-to-the-listening-bank') }}</router-link></template>
     </UnifiedExamHeader>
     <main class="listening-exam__workspace">
-      <p v-if="loading" role="status">正在读取精听材料…</p>
-      <section v-else-if="loadError" class="listening-state" role="alert"><p>{{ loadError }}</p><button type="button" class="btn btn-secondary" @click="load">重试</button></section>
+      <p v-if="loading" role="status">{{ t('providers.idictation.loading-intensive-listening-material') }}</p>
+      <section v-else-if="loadError" class="listening-state" role="alert"><p>{{ loadError }}</p><button type="button" class="btn btn-secondary" @click="load">{{ t('providers.idictation.retry') }}</button></section>
       <template v-else-if="payload">
-        <nav v-if="collection" class="listening-audio" aria-label="精听收藏分页">
-          <button class="btn btn-secondary" type="button" :disabled="changingPage || collection.page <= 1" @click="changePage(collection.page - 1)">上一页</button>
-          <span>第 {{ collection.page }} / {{ collection.pages }} 页 · {{ collection.total }} 条收藏</span>
-          <button class="btn btn-secondary" type="button" :disabled="changingPage || collection.page >= collection.pages" @click="changePage(collection.page + 1)">下一页</button>
+        <nav v-if="collection" class="listening-audio" :aria-label="t('providers.idictation.listening-favourites-pagination')">
+          <button class="btn btn-secondary" type="button" :disabled="changingPage || collection.page <= 1" @click="changePage(collection.page - 1)">{{ t('providers.idictation.previous') }}</button>
+          <span>{{ t('providers.idictation.page') }} {{ collection.page }} / {{ collection.pages }} {{ t('providers.idictation.message') }} {{ collection.total }} {{ t('providers.idictation.favourites') }}</span>
+          <button class="btn btn-secondary" type="button" :disabled="changingPage || collection.page >= collection.pages" @click="changePage(collection.page + 1)">{{ t('providers.idictation.next') }}</button>
           <p v-if="pageError" role="alert">{{ pageError }}</p>
         </nav>
-        <section class="listening-audio" aria-label="精听播放控制">
-          <button class="listening-audio__play" type="button" :disabled="busy||!state" :aria-label="state?.playing?'暂停录音':'继续播放'" @click="toggleCurrent">{{ state?.playing?'Ⅱ':'▶' }}</button>
+        <section class="listening-audio" :aria-label="t('providers.idictation.intensive-listening-playback-controls')">
+          <button class="listening-audio__play" type="button" :disabled="busy||!state" :aria-label="state?.playing?t('providers.idictation.pause-recording'):t('providers.idictation.resume-playback')" @click="toggleCurrent">{{ state?.playing?'Ⅱ':'▶' }}</button>
           <span class="listening-audio__time">{{ formatTime(state?.currentTime) }} / {{ formatTime(state?.duration) }}</span>
-          <input class="listening-audio__seek" type="range" :min="state?.start||0" :max="state?.end||state?.duration||1" step="0.1" :value="state?.currentTime||0" :disabled="busy||!state?.duration" aria-label="精听播放进度" @change="seek($event.target.value)">
-          <label>速度 <select class="select" :value="rate" :disabled="busy" aria-label="精听速度" @change="changeRate($event.target.value)"><option v-for="speed in [.6,.8,1,1.2,1.5,2]" :key="speed" :value="speed">{{ speed }}×</option></select></label>
-          <label v-if="!collection">练习模式
-            <select v-model="mode" class="select" aria-label="精听练习模式" :disabled="busy || Boolean(markingSentence)" @change="changeMode">
-              <option value="transcript">浏览原文</option>
-              <option value="continuous">连续播放</option>
-              <option value="sentence">整句听写</option>
-              <option value="cloze">挖空听写</option>
-              <option v-if="payload.articleMarking" value="mark">标记精听</option>
+          <input class="listening-audio__seek" type="range" :min="state?.start||0" :max="state?.end||state?.duration||1" step="0.1" :value="state?.currentTime||0" :disabled="busy||!state?.duration" :aria-label="t('providers.idictation.intensive-listening-playback-progress')" @change="seek($event.target.value)">
+          <label>{{ t('providers.idictation.speed') }} <select class="select" :value="rate" :disabled="busy" :aria-label="t('providers.idictation.intensive-listening-playback-speed')" @change="changeRate($event.target.value)"><option v-for="speed in [.6,.8,1,1.2,1.5,2]" :key="speed" :value="speed">{{ speed }}×</option></select></label>
+          <label v-if="!collection">{{ t('providers.idictation.practice-mode') }}
+            <select v-model="mode" class="select" :aria-label="t('providers.idictation.intensive-listening-practice-mode')" :disabled="busy || Boolean(markingSentence)" @change="changeMode">
+              <option value="transcript">{{ t('providers.idictation.browse-transcript') }}</option>
+              <option value="continuous">{{ t('providers.idictation.continuous-playback') }}</option>
+              <option value="sentence">{{ t('providers.idictation.full-sentence-dictation') }}</option>
+              <option value="cloze">{{ t('providers.idictation.gap-dictation') }}</option>
+              <option v-if="payload.articleMarking" value="mark">{{ t('providers.idictation.listen-and-mark') }}</option>
             </select>
           </label>
-          <label v-if="mode === 'transcript' || mode === 'continuous'" class="listening-transcript__toggle"><input v-model="showTranslation" type="checkbox">逐句翻译</label>
+          <label v-if="mode === 'transcript' || mode === 'continuous'" class="listening-transcript__toggle"><input v-model="showTranslation" type="checkbox">{{ t('providers.idictation.sentence-translations') }}</label>
           <template v-if="mode === 'continuous'">
-            <label>播放轮数
+            <label>{{ t('providers.idictation.repetitions') }}
               <select v-model.number="repetitions" class="select" :disabled="Boolean(sequence)">
-                <option :value="1">1 轮</option><option :value="2">2 轮</option><option :value="3">3 轮</option><option :value="0">循环</option>
+                <option :value="1">{{ t('providers.idictation.once') }}</option><option :value="2">{{ t('providers.idictation.twice') }}</option><option :value="3">{{ t('providers.idictation.three-times') }}</option><option :value="0">{{ t('providers.idictation.loop') }}</option>
               </select>
             </label>
-            <button v-if="sequence" class="btn btn-secondary" type="button" :disabled="busy" @click="stopSequence">结束连续播放</button>
-            <p v-else-if="sequenceFinished" role="status">连续播放已结束。</p>
+            <button v-if="sequence" class="btn btn-secondary" type="button" :disabled="busy" @click="stopSequence">{{ t('providers.idictation.stop-continuous-playback') }}</button>
+            <p v-else-if="sequenceFinished" role="status">{{ t('providers.idictation.continuous-playback-complete') }}</p>
           </template>
-          <p v-if="busy||state?.buffering" role="status">正在加载原站音频…</p>
+          <p v-if="busy||state?.buffering" role="status">{{ t('providers.idictation.loading-audio-from-idictation') }}</p>
           <p v-if="error||state?.error" role="alert">{{ error||state.error }}</p>
         </section>
         <ArticleDictation v-if="(mode === 'sentence' || mode === 'cloze') && playbackId" :mode="mode" :sentences="sentences"
           :session-id="playbackId" :audio-busy="busy" :saved="savedDictation"
           @play="play" @change-sentence="pausePlaying" @saved="(id, result) => savedDictation.states[id] = result" />
-        <section v-else id="left" class="listening-exam__pane listening-transcript" data-study-transcript :aria-label="mode === 'mark' ? '标记精听' : '精听原文'">
+        <section v-else id="left" class="listening-exam__pane listening-transcript" data-study-transcript :aria-label="mode === 'mark' ? t('providers.idictation.listen-and-mark') : t('providers.idictation.intensive-listening-transcript')">
           <div class="listening-exam__pane-body" tabindex="0">
             <p v-if="collection && !sentences.length" class="article-material__notice" role="status">
-              {{ collection.total ? '本页没有可用的收藏句。' : '原站尚无精听收藏。' }}
+              {{ collection.total ? t('providers.idictation.there-are-no-available-favourite-sentences-on') : t('providers.idictation.there-are-no-listening-favourites-in-idictation') }}
             </p>
-            <p v-else class="article-material__notice">{{ sentences.length }} 句 · {{ mode === 'continuous' ? '选择一句，开始连续播放。' : '点击句子旁的播放按钮开始。' }}</p>
-            <p v-if="collection?.unavailable" class="article-material__notice">本页有 {{ collection.unavailable }} 条收藏的原文已不可用。</p>
+            <p v-else class="article-material__notice">{{ sentences.length }} {{ t('providers.idictation.sentences') }} {{ mode === 'continuous' ? t('providers.idictation.choose-a-sentence-to-start-continuous-playback') : t('providers.idictation.click-play-next-to-a-sentence-to') }}</p>
+            <p v-if="collection?.unavailable" class="article-material__notice">{{ t('providers.idictation.there-are') }} {{ collection.unavailable }} {{ t('providers.idictation.saved-sentences-on-this-page-whose-transcripts') }}</p>
             <div v-for="(sentence,index) in sentences" :key="sentence.id" :data-study-sentence="sentence.id" class="listening-transcript__sentence" :class="{'is-playing':state?.playing&&state.mediaId===sentence.audio?.mediaId}">
-              <button class="listening-transcript__play" type="button" :disabled="busy||!sentence.audio" :aria-label="`播放第 ${index+1} 句`" @click="playSentence(sentence.audio.mediaId)"><span aria-hidden="true">▶</span>{{ index+1 }}</button>
+              <button class="listening-transcript__play" type="button" :disabled="busy||!sentence.audio" :aria-label="t('providers.idictation.play-sentence-2', { p0: (index+1) })" @click="playSentence(sentence.audio.mediaId)"><span aria-hidden="true">▶</span>{{ index+1 }}</button>
               <div class="listening-transcript__text">
                 <template v-if="mode === 'mark'">
-                  <div class="article-mark-controls" role="group" :aria-label="`第 ${index + 1} 句的听懂程度`">
+                  <div class="article-mark-controls" role="group" :aria-label="t('providers.idictation.comprehension-rating-for-sentence', { p0: (index + 1) })">
                     <button v-for="(label, choiceIndex) in markLabels" :key="label" class="btn btn-secondary"
                       type="button" :disabled="!sentence.audio || busy || Boolean(markingSentence)"
                       :aria-pressed="markStates[sentence.id]?.choice === choiceIndex + 1"
                       @click="mark(sentence.id, choiceIndex + 1)">{{ label }}</button>
-                    <span v-if="markingSentence === sentence.id" role="status">正在保存…</span>
-                    <span v-else-if="markStates[sentence.id]?.collected">已收藏</span>
+                    <span v-if="markingSentence === sentence.id" role="status">{{ t('providers.idictation.saving') }}</span>
+                    <span v-else-if="markStates[sentence.id]?.collected">{{ t('providers.idictation.saved') }}</span>
                   </div>
                   <p v-if="markError?.id === sentence.id" role="alert">{{ markError.message }}</p>
                   <template v-if="markStates[sentence.id]?.choice">
@@ -82,6 +82,7 @@
   </div>
 </template>
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import '@/modules/reading-unified/styles/unified.css'
 import '@/modules/practice-reading/styles/host-extras.css'
 import {computed,ref,watch,onMounted,onBeforeUnmount} from 'vue'
@@ -95,7 +96,7 @@ const router = useRouter()
 const payload=ref(null),loading=ref(true),loadError=ref(''),showTranslation=ref(false)
 const mode = ref('transcript'), playbackId = ref('')
 const repetitions = ref(1), sequence = ref(null), sequenceFinished = ref(false)
-const markLabels = ['听懂', '模糊', '茫然']
+const markLabels = computed(() => [t('providers.idictation.understood'), t('providers.idictation.partly-understood'), t('providers.idictation.did-not-understand')])
 const markStates = ref({}), markingSentence = ref(''), markError = ref(null)
 const savedDictation = ref(null)
 const changingPage = ref(false)
@@ -103,7 +104,7 @@ const pageError = ref('')
 const collection = computed(() => payload.value?.collectionPage)
 const {state,error,busy,rate,attach,close,play,toggle,seek,changeRate}=useArticlePlayback()
 const pausePlaying = () => { if (state.value?.playing) void toggle() }
-const title=computed(()=>payload.value?.meta?.title||'爱听写精听')
+const title=computed(()=>payload.value?.meta?.title||t('providers.idictation.idictation-intensive-listening'))
 const sentences=computed(()=>payload.value?.studyMaterial?.parts?.flatMap(part=>part.paragraphs.flatMap(p=>p.sentences))||[])
 const mediaIds = computed(() => sentences.value.flatMap(row => row.audio ? [row.audio.mediaId] : []))
 
@@ -159,7 +160,7 @@ async function load(){const current=++generation;loading.value=true;loadError.va
   try{const result=await idictation.articlePayload(props.assetId)
     if(!alive||current!==generation){await idictation.articleAudio(result.sessionId,'close');return}
     if(result.payload?.practiceKind!=='material'||result.payload?.materialKind!=='article'){
-      await idictation.articleAudio(result.sessionId,'close');throw new Error('精听材料类型不匹配')
+      await idictation.articleAudio(result.sessionId,'close');throw new Error(t('providers.idictation.this-is-the-wrong-type-of-intensive'))
     }
     await attach(result.sessionId)
     if(alive&&current===generation){

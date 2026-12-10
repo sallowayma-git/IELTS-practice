@@ -5,19 +5,19 @@
     @dragover="interactions.handleDragOver" @dragleave="interactions.handleDragLeave" @drop="interactions.handleDrop">
     <p class="sr-only" role="status">{{ interactions.dragInteractionStatus.value }}</p>
     <ReadingPassagePane :passage-blocks="passageBlocks"
-      :material="review?.studyMaterial || null" :located-sentences="locatedSentences" aria-label="阅读原文" />
+      :material="review?.studyMaterial || null" :located-sentences="locatedSentences" :aria-label="t('reading.reading-passage')" />
     <ReadingQuestionPane :payload="displayPayload" :get-group-official-explanations="explanationsForGroup"
       :get-group-range="groupRange" :normalize-question-id="normalizeQuestionId"
       :get-display-label="interactions.getDisplayLabel" :format-review-answer="formatAnswer"
-      aria-label="阅读题目" @question-input="controls.handleQuestionInput" @locate-answer="locateAnswer">
-      <section v-if="reviewing" class="online-suite-comparison" aria-label="逐题复盘">
-        <h3>逐题复盘</h3>
+      :aria-label="t('reading.reading-questions')" @question-input="controls.handleQuestionInput" @locate-answer="locateAnswer">
+      <section v-if="reviewing" ref="comparisonPanel" class="online-suite-comparison" :aria-label="t('reading.review-by-question')">
+        <h3>{{ t('reading.review-by-question') }}</h3>
         <table>
-          <thead><tr><th scope="col">题号</th><th scope="col">你的答案</th><th scope="col">参考答案</th><th scope="col">结果</th></tr></thead>
+          <thead><tr><th scope="col">{{ t('reading.question-number') }}</th><th scope="col">{{ t('reading.your-answer') }}</th><th scope="col">{{ t('reading.reference-answer') }}</th><th scope="col">{{ t('reading.result') }}</th></tr></thead>
           <tbody>
-            <tr v-for="id in payload.questionOrder" :key="id">
+            <tr v-for="id in payload.questionOrder" :key="id" :data-review-question-id="id">
               <th scope="row">{{ interactions.getDisplayLabel(id) }}</th>
-              <td>{{ formatAnswer(answers.getRawAnswer(id)) || '未作答' }}</td>
+              <td>{{ formatAnswer(answers.getRawAnswer(id)) || t('reading.unanswered') }}</td>
               <td>{{ formatAnswer(correctAnswers[id]) || '—' }}</td>
               <td>{{ scoreLabel(comparison[id]?.isCorrect) }}</td>
             </tr>
@@ -29,6 +29,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import ReadingPassagePane from './ReadingPassagePane.vue'
 import ReadingQuestionPane from './ReadingQuestionPane.vue'
@@ -43,11 +44,13 @@ const props = defineProps({
   payload: { type: Object, required: true },
   initialAnswers: { type: Object, default: () => ({}) },
   review: { type: Object, default: null },
+  reviewQuestion: { type: String, default: '' },
   questionOffset: { type: Number, default: 0 },
   readOnly: Boolean
 })
 const emit = defineEmits(['edit'])
 const reviewing = computed(() => Boolean(props.review))
+const comparisonPanel = ref(null)
 const locatedSentences = ref([])
 const displayMap = computed(() => {
   let offset = props.questionOffset
@@ -113,13 +116,21 @@ async function syncControls() {
   applyResultsToQuestionArea(reviewing.value ? comparison.value : null, props.payload.questionDisplayMap, controls.resolveNativeQuestionIds)
 }
 
+function scrollToReviewQuestion() {
+  const id = normalizeQuestionId(props.reviewQuestion)
+  if (!id) return
+  const row = [...(comparisonPanel.value?.querySelectorAll('[data-review-question-id]') || [])]
+    .find(node => node.dataset.reviewQuestionId === id)
+  row?.scrollIntoView({ block: 'center' })
+}
+
 function explanationsForGroup(group) {
   if (!reviewing.value) return []
   const ids = new Set(group.questionIds || [])
   const labels = new Set([...ids].map(id => String(props.payload.questionDisplayMap?.[id] || id.replace(/^q/, ''))))
   const explanation = props.review?.reviewExplanations || props.payload.reviewExplanations
   return (explanation?.questionExplanations || []).map((section, index) => ({
-    sectionTitle: section.sectionTitle || `解析 ${index + 1}`,
+    sectionTitle: section.sectionTitle || t('reading.explanation', { p0: (index + 1) }),
     text: '',
     items: (section.items || []).filter(item => item.questionId
       ? ids.has(normalizeQuestionId(item.questionId)) : labels.has(String(item.questionNumber)))
@@ -136,8 +147,8 @@ function formatAnswer(value) {
 }
 
 function scoreLabel(value) {
-  if (value === true) return '正确'
-  if (value === false) return '错误'
+  if (value === true) return t('reading.correct')
+  if (value === false) return t('reading.incorrect')
   return '—'
 }
 
@@ -151,8 +162,12 @@ async function locateAnswer(questionId) {
 }
 
 hydrate()
-onMounted(syncControls)
+onMounted(async () => {
+  await syncControls()
+  scrollToReviewQuestion()
+})
 watch(() => [props.readOnly, reviewing.value], syncControls, { flush: 'post' })
+watch(() => [props.reviewQuestion, reviewing.value], scrollToReviewQuestion, { flush: 'post' })
 </script>
 
 <style scoped>

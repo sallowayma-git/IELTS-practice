@@ -38,6 +38,36 @@ static MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0003_vocabulary_answer_log.sql"),
         rebuilds: None,
     },
+    Migration {
+        version: 4,
+        name: "mistake_book_retention",
+        sql: include_str!("../../migrations/0004_mistake_book_retention.sql"),
+        rebuilds: None,
+    },
+    Migration {
+        version: 5,
+        name: "vocabulary_dictation_answers",
+        sql: include_str!("../../migrations/0005_vocabulary_dictation_answers.sql"),
+        rebuilds: None,
+    },
+    Migration {
+        version: 6,
+        name: "writing_feedback_entries",
+        sql: include_str!("../../migrations/0006_writing_feedback_entries.sql"),
+        rebuilds: None,
+    },
+    Migration {
+        version: 7,
+        name: "prompt_profiles",
+        sql: include_str!("../../migrations/0007_prompt_profiles.sql"),
+        rebuilds: None,
+    },
+    Migration {
+        version: 8,
+        name: "writing_simulations",
+        sql: include_str!("../../migrations/0008_writing_simulations.sql"),
+        rebuilds: None,
+    },
 ];
 
 pub fn current_version(conn: &Connection) -> DbResult<i64> {

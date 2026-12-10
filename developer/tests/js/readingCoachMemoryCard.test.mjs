@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
 
 // Coach preference cards ("要记住这个学习偏好吗？") and the feedback entry points
 // under an answer: when a card shows, what confirm/dismiss do with each host
@@ -64,7 +65,7 @@ function harness({ messages, savedFeedback = [], confirm, dismiss, feedbackFails
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
     module, module.exports
   )
   const submission = { sessionId: 'attempt-1', examId: 'exam-1' }

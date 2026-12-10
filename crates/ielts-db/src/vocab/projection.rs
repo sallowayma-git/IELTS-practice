@@ -389,7 +389,7 @@ fn answer_stats(conn: &Connection, now: DateTime<Utc>) -> DbResult<HashMap<Strin
         "SELECT item_id, COUNT(*), COALESCE(SUM(grade = 0), 0),
                 MAX(recognition = 0), MAX(spelling_misses > 0 OR skipped = 1)
            FROM vocabulary_answer_log
-          WHERE julianday(answered_at) >= julianday(?1)
+          WHERE answer_mode = 'review' AND julianday(answered_at) >= julianday(?1)
           GROUP BY item_id",
     )?;
     let rows = query.query_map([from], |row| {
@@ -426,7 +426,8 @@ fn last_answer(conn: &Connection, item_id: &str) -> DbResult<Option<LastAnswer>>
     Ok(conn
         .query_row(
             "SELECT answered_at, grade FROM vocabulary_answer_log
-              WHERE item_id = ?1 ORDER BY answered_at DESC, id DESC LIMIT 1",
+              WHERE item_id = ?1 AND answer_mode = 'review'
+              ORDER BY answered_at DESC, id DESC LIMIT 1",
             [item_id],
             |row| Ok(LastAnswer { answered_at: row.get(0)?, grade: row.get(1)? }),
         )

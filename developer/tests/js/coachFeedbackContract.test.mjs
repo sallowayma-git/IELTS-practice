@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
 
 // Coach feedback / re-ask contract: the TS wire values and command shapes must
 // match crates/ielts-domain/src/coach_feedback.rs exactly (serde snake_case
@@ -179,7 +180,7 @@ function harness({ messages, feedbackFails = false, reaskFails = false, savedFee
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
     module, module.exports
   )
   const submission = { sessionId: 'attempt-1', examId: 'exam-1' }

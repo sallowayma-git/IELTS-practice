@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mistake-book-get"
+description = "Enables the mistake_book_get command without any pre-configured scope."
+commands.allow = ["mistake_book_get"]
+
+[[permission]]
+identifier = "deny-mistake-book-get"
+description = "Denies the mistake_book_get command without any pre-configured scope."
+commands.deny = ["mistake_book_get"]

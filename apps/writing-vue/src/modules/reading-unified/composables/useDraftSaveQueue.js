@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/index.js'
 import { ref } from 'vue'
 
 export function useDraftSaveQueue(write, delay = 800) {
@@ -27,7 +28,7 @@ export function useDraftSaveQueue(write, delay = 800) {
           await write()
         } catch (failure) {
           if (current !== generation) continue
-          error.value = failure?.message || String(failure) || '请稍后重试'
+          error.value = failure?.message || String(failure) || t('reading.try-again-later')
           return false
         }
         if (current === generation) {

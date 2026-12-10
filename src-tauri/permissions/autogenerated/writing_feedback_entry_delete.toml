@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-writing-feedback-entry-delete"
+description = "Enables the writing_feedback_entry_delete command without any pre-configured scope."
+commands.allow = ["writing_feedback_entry_delete"]
+
+[[permission]]
+identifier = "deny-writing-feedback-entry-delete"
+description = "Denies the writing_feedback_entry_delete command without any pre-configured scope."
+commands.deny = ["writing_feedback_entry_delete"]

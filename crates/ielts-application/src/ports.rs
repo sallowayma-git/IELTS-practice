@@ -367,6 +367,12 @@ pub trait CoachStore: Send + Sync {
         Ok(None)
     }
 
+    /// The learner's guidance for a prompt-customization point, from the active
+    /// prompt profile. The default offers none.
+    fn prompt_override(&self, _point_id: &str) -> Result<Option<String>, ApplicationError> {
+        Ok(None)
+    }
+
     /// Persist a long-term teaching preference the learner stated explicitly
     /// and clear the thread's frozen profile so the next turn re-freezes with it.
     fn remember_teaching_preference(

@@ -1,43 +1,44 @@
 <template>
-  <button class="btn btn-secondary" type="button" :disabled="Boolean(busy)" @click="open">打开精读收藏</button>
+  <button class="btn btn-secondary" type="button" :disabled="Boolean(busy)" @click="open">{{ t('providers.idictation.open-reading-favourites') }}</button>
   <dialog ref="dialog" class="reader-collections" aria-labelledby="reader-collections-title">
     <header>
-      <h2 id="reader-collections-title">爱听写精读收藏</h2>
-      <button class="btn btn-ghost" type="button" aria-label="关闭精读收藏" @click="dialog.close()">×</button>
+      <h2 id="reader-collections-title">{{ t('providers.idictation.idictation-reading-favourites') }}</h2>
+      <button class="btn btn-ghost" type="button" :aria-label="t('providers.idictation.close-reading-favourites')" @click="dialog.close()">×</button>
     </header>
-    <label>收藏类型
+    <label>{{ t('providers.idictation.favourite-type') }}
       <select v-model="kind" class="select" :disabled="Boolean(busy)" @change="load(1)">
-        <option value="all">全部</option>
-        <option value="bookmark">书签</option>
-        <option value="highlight">高亮</option>
-        <option value="note">笔记</option>
+        <option value="all">{{ t('providers.idictation.all') }}</option>
+        <option value="bookmark">{{ t('providers.idictation.bookmarks') }}</option>
+        <option value="highlight">{{ t('providers.idictation.highlights') }}</option>
+        <option value="note">{{ t('providers.idictation.notes') }}</option>
       </select>
     </label>
     <p v-if="busy" role="status">{{ busy }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <button v-if="error && !result" class="btn btn-secondary" type="button" :disabled="Boolean(busy)" @click="load(1)">重试</button>
-    <p v-if="result && !result.items.length" role="status">此类型暂无精读收藏。</p>
+    <button v-if="error && !result" class="btn btn-secondary" type="button" :disabled="Boolean(busy)" @click="load(1)">{{ t('providers.idictation.retry') }}</button>
+    <p v-if="result && !result.items.length" role="status">{{ t('providers.idictation.there-are-no-reading-favourites-of-this') }}</p>
     <div v-if="result?.items.length" class="list">
       <article v-for="entry in result.items" :key="entry.key" class="list-row reader-collections__entry">
         <div>
-          <strong>{{ entry.title || '精读收藏句' }}</strong>
-          <p>{{ entry.text || '原文已不可用' }}</p>
+          <strong>{{ entry.title || t('providers.idictation.saved-reading-sentence') }}</strong>
+          <p>{{ entry.text || t('providers.idictation.the-original-passage-is-unavailable') }}</p>
           <p v-if="entry.translation" class="section-meta">{{ entry.translation }}</p>
         </div>
         <button class="btn btn-secondary btn-sm" type="button" :disabled="Boolean(busy) || !entry.available" @click="show(entry.key)">
-          {{ entry.available ? '在原文中定位' : '原文不可用' }}
+          {{ entry.available ? t('providers.idictation.find-in-passage') : t('providers.idictation.passage-unavailable') }}
         </button>
       </article>
     </div>
-    <nav v-if="result && (result.page > 1 || result.total > result.pageSize)" aria-label="精读收藏分页">
-      <button class="btn btn-secondary btn-sm" type="button" :disabled="Boolean(busy) || result.page <= 1" @click="load(result.page - 1)">上一页</button>
-      <span>第 {{ result.page }} 页</span>
-      <button class="btn btn-secondary btn-sm" type="button" :disabled="Boolean(busy) || result.page * result.pageSize >= result.total" @click="load(result.page + 1)">下一页</button>
+    <nav v-if="result && (result.page > 1 || result.total > result.pageSize)" :aria-label="t('providers.idictation.reading-favourites-pagination')">
+      <button class="btn btn-secondary btn-sm" type="button" :disabled="Boolean(busy) || result.page <= 1" @click="load(result.page - 1)">{{ t('providers.idictation.previous') }}</button>
+      <span>{{ t('providers.idictation.page') }} {{ result.page }} {{ t('providers.idictation.in-favourites') }}</span>
+      <button class="btn btn-secondary btn-sm" type="button" :disabled="Boolean(busy) || result.page * result.pageSize >= result.total" @click="load(result.page + 1)">{{ t('providers.idictation.next') }}</button>
     </nav>
   </dialog>
 </template>
 
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { idictation } from '@/api/idictation.js'
@@ -61,7 +62,7 @@ async function run(message, action) {
 
 function load(page) {
   result.value = null
-  return run('正在读取收藏…', async () => {
+  return run(t('providers.idictation.loading-favourites'), async () => {
     const response = await idictation.readerCollections(kind.value, page)
     if (active) result.value = response
   })
@@ -73,7 +74,7 @@ function open() {
 }
 
 function show(key) {
-  return run('正在核对原文版本…', async () => {
+  return run(t('providers.idictation.checking-the-passage-version'), async () => {
     const { assetId, sentenceId } = await idictation.openReaderCollection(key)
     if (!active || !dialog.value?.open) return
     await router.push({ name: 'PracticeReading', params: { assetId }, query: { sentenceId } })

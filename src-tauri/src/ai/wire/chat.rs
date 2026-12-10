@@ -17,7 +17,19 @@ impl WireAdapter for ChatAdapter {
 
     fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value {
         let model = &request.model;
-        let messages: Vec<_> = request.messages.iter().map(message_json).collect();
+        // One system message, however many the request carries: some chat
+        // gateways reject or drop all but one.
+        let system = request.system().map(|content| json!({"role": "system", "content": content}));
+        let messages: Vec<_> = system
+            .into_iter()
+            .chain(
+                request
+                    .messages
+                    .iter()
+                    .filter(|message| !matches!(message, Message::Text { role, .. } if role == "system"))
+                    .map(message_json),
+            )
+            .collect();
         let mut body = if request.json_output {
             json!({
                 "model": model,

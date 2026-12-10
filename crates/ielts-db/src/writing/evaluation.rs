@@ -20,7 +20,10 @@ use crate::attempts::writing_task_type_str;
 use crate::learning_events::{append_learning_event, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 use crate::writing::draft::get_writing_draft;
-use crate::writing::eval_resolve::{default_system_prompt, resolve_writing_eval_policy};
+use crate::writing::eval_resolve::{
+    resolve_lexical_override, restamp_lexical_version, resolve_writing_eval_policy,
+    WritingPromptOverrides,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -96,10 +99,11 @@ pub struct PreparedEvaluation {
     pub chart_facts: Option<String>,
     pub topic_category: Option<String>,
     pub task_type: Option<WritingTaskType>,
-    /// Active system prompt body (Settings prompt bank or default schema instruction).
-    pub system_prompt: String,
+    /// The learner's guidance for each model call, appended after the built-in prompt.
+    pub overrides: WritingPromptOverrides,
     /// Sampling temperature resolved from model settings for this task.
     pub temperature: f32,
+    /// Active prompt profile that supplied guidance, if any.
     pub prompt_id: Option<String>,
     pub prompt_version: String,
     pub handle: EvaluationHandle,
@@ -266,6 +270,7 @@ pub fn prepare_evaluation(
 
     // Hold the autosave and submit write lock until all evaluation inputs are queued.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let frozen_topic = super::simulation::evaluation_topic_category(&tx, &cmd.attempt_id)?;
     if let Some(retry_of) = cmd.retry_of.as_deref() {
         let valid: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM writing_evaluations WHERE id = ?1 AND attempt_id = ?2)",
@@ -310,7 +315,7 @@ pub fn prepare_evaluation(
                 chart_facts: None,
                 topic_category: None,
                 task_type: None,
-                system_prompt: default_system_prompt(None),
+                overrides: WritingPromptOverrides::default(),
                 temperature: 0.2,
                 prompt_id: None,
                 prompt_version: crate::writing::BUILTIN_PROMPT_VERSION.into(),
@@ -330,15 +335,18 @@ pub fn prepare_evaluation(
         return Err(DbError::Validation("empty essay".into()));
     }
 
-    let topic_category = tx
-        .query_row(
-            "SELECT NULLIF(TRIM(pa.category), '') FROM writing_topics wt
-             JOIN practice_assets pa ON pa.id = wt.asset_id WHERE wt.asset_id = ?1",
-            [draft.asset_id.as_deref()],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .optional()?
-        .flatten();
+    let topic_category = match frozen_topic {
+        Some(category) => Some(category).filter(|value| !value.trim().is_empty()),
+        None => tx
+            .query_row(
+                "SELECT NULLIF(TRIM(pa.category), '') FROM writing_topics wt
+                 JOIN practice_assets pa ON pa.id = wt.asset_id WHERE wt.asset_id = ?1",
+                [draft.asset_id.as_deref()],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten(),
+    };
     let requested_task_type = parse_task(cmd.task_type.as_deref())?;
     let task_type = reconcile_attempt_task_type(draft.task_type, requested_task_type)?;
     let policy = resolve_writing_eval_policy(&tx, task_type)?;
@@ -427,7 +435,7 @@ pub fn prepare_evaluation(
         chart_facts,
         topic_category,
         task_type,
-        system_prompt: policy.system_prompt,
+        overrides: policy.overrides,
         temperature: policy.temperature,
         prompt_id: policy.prompt_id,
         prompt_version: policy.prompt_version,
@@ -1316,6 +1324,10 @@ pub struct PreparedLexicalReplacement {
     pub topic_category: Option<String>,
     pub task_type: Option<WritingTaskType>,
     pub feedback: Option<WritingFeedbackV4>,
+    /// The learner's guidance for the lexical call, appended after the built-in prompt.
+    pub lexical_override: Option<String>,
+    /// Profile and item revision behind `lexical_override`, recorded on commit.
+    lexical_stamp: Option<crate::PromptOverride>,
 }
 
 pub fn prepare_lexical_replacement(
@@ -1373,9 +1385,14 @@ pub fn prepare_lexical_replacement(
             ))
         },
     )?;
+    let topic_category = match super::simulation::evaluation_topic_category(&tx, attempt_id)? {
+        Some(category) => Some(category).filter(|value| !value.trim().is_empty()),
+        None => topic_category,
+    };
     let essay = essay
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| DbError::Validation("writing attempt has no retained essay".into()))?;
+    let lexical_stamp = resolve_lexical_override(&tx)?;
     tx.commit()?;
 
     Ok(LexicalPreparation::Pending(PreparedLexicalReplacement {
@@ -1390,6 +1407,8 @@ pub fn prepare_lexical_replacement(
             .task_type
             .or_else(|| crate::attempts::parse_writing_task_type(task_type)),
         feedback: evaluation.feedback,
+        lexical_override: lexical_stamp.as_ref().map(|(body, _, _)| body.clone()),
+        lexical_stamp,
     }))
 }
 
@@ -1430,14 +1449,22 @@ pub fn replace_lexical_for_attempt(
     let degradation = old_degradation.and_then(patch_stored_degradation);
     let updated_json =
         serde_json::to_string(&result).map_err(|error| DbError::Message(error.to_string()))?;
+    // Newer guidance must not hide behind the version the evaluation ran with.
+    let old_version: String = tx.query_row(
+        "SELECT prompt_version FROM writing_evaluations WHERE id = ?1",
+        [&prepared.evaluation_id],
+        |row| row.get(0),
+    )?;
+    let prompt_version = restamp_lexical_version(&old_version, prepared.lexical_stamp.as_ref());
     let count = tx.execute(
-        "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2
+        "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2, prompt_version = ?5
          WHERE id = ?3 AND result_json = ?4",
         params![
             updated_json,
             degradation,
             prepared.evaluation_id,
             prepared.expected_result_json,
+            prompt_version,
         ],
     )?;
     tx.commit()?;

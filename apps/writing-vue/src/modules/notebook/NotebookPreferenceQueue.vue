@@ -1,22 +1,22 @@
 <template>
   <section class="learner-prefs__queue" aria-labelledby="pending-coach-preferences">
-    <h4 id="pending-coach-preferences">待确认偏好</h4>
+    <h4 id="pending-coach-preferences">{{ t('notebook.pending-preferences') }}</h4>
     <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
-    <p v-else-if="loaded && !queue.cards.length" class="section-meta">没有待确认的偏好。</p>
+    <p v-else-if="loaded && !queue.cards.length" class="section-meta">{{ t('notebook.no-preferences-need-confirmation') }}</p>
     <ul v-if="queue.cards.length" class="list">
       <li v-for="card in queue.cards" :key="card.messageId" class="list-row" :data-coach-card-id="card.messageId">
         <div>
           <p>{{ activityLabels[card.activity] ?? card.activity }} · {{ card.text }}</p>
           <p class="field-help">
-            {{ card.savedVersion ? '已自动保存' : card.dueAt ? `将在 ${formatDue(card.dueAt)} 自动保存` :
-              queue.enabled && card.autoEligible ? '看到后开始计时' : '需手动确认' }}
+            {{ card.savedVersion ? t('notebook.saved-automatically') : card.dueAt ? t('notebook.saves-automatically-at', { p0: (formatDue(card.dueAt)) }) :
+              queue.enabled && card.autoEligible ? t('notebook.timer-starts-when-viewed') : t('notebook.needs-confirmation') }}
           </p>
         </div>
         <button v-if="card.savedVersion" class="btn btn-text btn-sm" :disabled="busy"
-          @click="update({ kind: 'undo', messageId: card.messageId, noteIndex: card.noteIndex })">撤销</button>
+          @click="update({ kind: 'undo', messageId: card.messageId, noteIndex: card.noteIndex })">{{ t('notebook.undo') }}</button>
         <div v-else>
-          <button class="btn btn-secondary btn-sm" :disabled="busy" @click="decide(card, true)">现在保存</button>
-          <button class="btn btn-text btn-sm" :disabled="busy" @click="decide(card, false)">忽略</button>
+          <button class="btn btn-secondary btn-sm" :disabled="busy" @click="decide(card, true)">{{ t('notebook.save-now') }}</button>
+          <button class="btn btn-text btn-sm" :disabled="busy" @click="decide(card, false)">{{ t('notebook.ignore') }}</button>
         </div>
       </li>
     </ul>
@@ -24,11 +24,12 @@
 </template>
 
 <script setup>
+import { t, formatUiDate, formatUiError } from '../../i18n/index.js'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { confirmCoachMemoryCard, dismissCoachMemoryCard, notebookPreferenceQueue } from '@/api/memory-repository.js'
 
-const activityLabels = { reading: '阅读', writing: '写作', listening: '听力', speaking: '口语' }
-const formatDue = (date) => new Date(date).toLocaleString()
+const activityLabels = { get reading() { return t('notebook.reading') }, get writing() { return t('notebook.writing') }, get listening() { return t('notebook.listening') }, get speaking() { return t('notebook.speaking') } }
+const formatDue = (date) => formatUiDate(date, { dateStyle: 'medium', timeStyle: 'short' })
 const queue = ref({ enabled: false, cards: [] })
 const busy = ref(false)
 const error = ref('')
@@ -53,7 +54,7 @@ async function run(task) {
   try {
     await task()
   } catch (failure) {
-    error.value = failure?.message || '暂时无法更新偏好，请稍后重试。'
+    error.value = formatUiError(failure, 'notebook.couldn-t-update-this-preference-please-try-2')
   } finally {
     busy.value = false
   }

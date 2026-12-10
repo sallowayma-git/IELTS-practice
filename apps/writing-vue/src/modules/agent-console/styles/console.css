@@ -601,6 +601,7 @@
 .agent-approval-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
@@ -635,7 +636,7 @@
 
 .agent-workbench {
   display: grid;
-  grid-template-columns: minmax(210px, 0.82fr) minmax(340px, 1.5fr) minmax(250px, 0.92fr);
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.5fr) minmax(0, 0.92fr);
   gap: 14px;
   align-items: stretch;
 }
@@ -922,6 +923,7 @@
 
 .agent-prompt-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1160,9 +1162,9 @@
   white-space: nowrap;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1100px) {
   .agent-workbench {
-    grid-template-columns: minmax(210px, 0.82fr) minmax(0, 1.45fr);
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.45fr);
   }
 
   .agent-run-panel {

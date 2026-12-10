@@ -1,3 +1,4 @@
+import { t, formatUiDate } from '../../i18n/index.js'
 import { computed, ref } from 'vue'
 import { hasReadingPracticePayload } from './readingAssetCore'
 import { libraryFailureMessage } from './libraryFailure'
@@ -6,7 +7,7 @@ import { useReadingLibrary } from './useReadingLibrary'
 
 /**
  * Reading library status plus the native archive export/import, for the
- * 设置 → 阅读题库 section. The library index and archives are owned by
+ * 设置 → 数据 → 题库与练习记录 dialog. The library index and archives are owned by
  * Rust/SQLite; this only reads them and reports what happened.
  */
 export function useReadingDataTools() {
@@ -20,10 +21,10 @@ export function useReadingDataTools() {
   const message = ref({ type: '', text: '' })
 
   const summary = computed(() => {
-    if (!loadedAt.value) return loading.value ? '读取中…' : '尚未读取'
+    if (!loadedAt.value) return loading.value ? t('reading.loading-3') : t('reading.not-loaded')
     const html = assets.value.filter(hasReadingPracticePayload).length
     const pdf = assets.value.filter((asset) => Boolean(asset?.pdfOnly)).length
-    return `共 ${assets.value.length} 篇 · HTML ${html} · PDF ${pdf} · 最近读取 ${loadedAt.value.toLocaleString()}`
+    return t('reading.passages-html-pdf-last-loaded', { p0: (assets.value.length), p1: (html), p2: (pdf), p3: (formatUiDate(loadedAt.value, { dateStyle: 'medium', timeStyle: 'short' })) })
   })
 
   function report(type, text) {
@@ -40,7 +41,7 @@ export function useReadingDataTools() {
       return true
     } catch (error) {
       console.error('读取阅读题库失败:', error)
-      report('error', libraryFailureMessage('阅读题库读取失败', error))
+      report('error', libraryFailureMessage(t('reading.could-not-load-the-reading-library-3'), error))
       return false
     } finally {
       loading.value = false
@@ -48,7 +49,7 @@ export function useReadingDataTools() {
   }
 
   async function reloadWithNotice() {
-    if (await reload()) report('success', '已重新读取本机题库索引')
+    if (await reload()) report('success', t('reading.reloaded-the-local-library-index'))
   }
 
   async function exportArchive() {
@@ -57,10 +58,10 @@ export function useReadingDataTools() {
     try {
       const archive = requireReadingArchiveExport(await exportReadingHistoryArchive())
       downloadJsonFile(`ielts-reading-practice-export-${new Date().toISOString().slice(0, 10)}.json`, archive)
-      report('success', `阅读记录已导出：${archive.count} 条`)
+      report('success', t('reading.exported-reading-records', { p0: (archive.count) }))
     } catch (error) {
       console.error('导出阅读记录失败:', error)
-      report('error', libraryFailureMessage('导出失败', error))
+      report('error', libraryFailureMessage(t('reading.export-failed'), error))
     } finally {
       busy.value = false
     }
@@ -74,10 +75,10 @@ export function useReadingDataTools() {
     try {
       const payload = JSON.parse(await file.text())
       const result = requireCommittedReadingArchiveImport(await importReadingHistoryArchive(payload))
-      report('success', `阅读记录导入完成：${result?.imported || result?.importedCount || 0} 条`)
+      report('success', t('reading.imported-reading-records', { p0: (result?.imported || result?.importedCount || 0) }))
     } catch (error) {
       console.error('导入阅读记录失败:', error)
-      report('error', libraryFailureMessage('导入失败', error, '请检查 JSON 文件'))
+      report('error', libraryFailureMessage(t('reading.import-failed'), error, t('reading.check-the-json-file')))
     } finally {
       busy.value = false
       if (input) input.value = ''
@@ -105,7 +106,7 @@ function requireReadingArchiveExport(value) {
   if (archive?.activity === 'reading' && Array.isArray(archive.submissions) && Number.isInteger(count) && count === archive.submissions.length) {
     return archive
   }
-  const error = new Error('阅读归档导出未返回完整的 Rust 快照')
+  const error = new Error(t('reading.reading-export-returned-an-incomplete-local'))
   error.code = 'reading.archive_export_failed'
   throw error
 }
@@ -114,7 +115,7 @@ function requireCommittedReadingArchiveImport(result) {
   const failed = Number(result?.failed ?? result?.failedCount ?? 0)
   if (result?.committed === true && failed === 0) return result
   const report = Array.isArray(result?.report) ? result.report : []
-  const error = new Error(report[0]?.message || '阅读记录导入未提交，原有数据未修改')
+  const error = new Error(report[0]?.message || t('reading.import-was-not-submitted-your-existing'))
   error.code = 'reading.archive_import_failed'
   error.importResult = result
   throw error

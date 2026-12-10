@@ -24,14 +24,22 @@ def install_tauri_mock(page):
             baseUrl: 'https://api.openai.com/v1', defaultModel: 'fixture-model',
             isEnabled: true, isDefault: true, hasSecret: true,
           }] };
-          if (command === 'writing_prompt_list') return { ok: true, data: [{
-            id: 'prompt-visual-1', taskType: 'task2', version: 'visual-fixture', body: 'Visual fixture prompt.',
-            isActive: true, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
-          }] };
+          if (command === 'prompt_points_list') return { ok: true, data: [
+            { pointId: 'writing.task1_scoring', group: 'writing', groupLabel: '写作评测', label: '小作文评分', description: '调整小作文评分时的额外指引' },
+            { pointId: 'writing.task2_scoring', group: 'writing', groupLabel: '写作评测', label: '大作文评分', description: '调整大作文评分时的额外指引' },
+            { pointId: 'coach.reading', group: 'coach', groupLabel: 'AI 教练', label: '阅读教练', description: '调整阅读答疑的方式' },
+            { pointId: 'agent.workspace', group: 'agent', groupLabel: '智能体', label: '工作台助手', description: '调整工作台助手的语气' },
+          ] };
+          if (command === 'prompt_profiles_state') return { ok: true, data: { activeId: 'profile-1', profiles: [
+            { id: 'profile-1', name: null, isActive: true, updatedAt: '2026-01-01T00:00:00Z', customizedPoints: ['writing.task2_scoring'] },
+          ] } };
+          if (command === 'prompt_profile_item_get') return { ok: true, data: { body: 'Visual fixture prompt.' } };
           if (command === 'writing_topic_statistics') return { ok: true, data: { total: 0, byTaskType: [] } };
           if (command === 'get_app_info') return { name: 'ielts-practice', version: '0.1.0', tauriVersion: '2', productName: 'IELTS Practice', host: 'tauri' };
           if (command === 'get_app_data_paths') return { appData: 'C:/atlas/data', logs: 'C:/atlas/logs', backups: 'C:/atlas/backups', imports: 'C:/atlas/imports', exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/atlas/data/db' };
-          if (command === 'list_backups') return { ok: true, data: [] };
+          if (command === 'list_backups') return { ok: true, data: [
+            { name: 'ielts-backup-1.json', grantId: 'grant-1', displayPath: 'C:/atlas/backups/ielts-backup-1.json', createdAt: '2026-01-01T09:30:00Z', modifiedAt: '2026-01-01T09:30:00Z', sizeBytes: 2048 },
+          ] };
           if (command === 'ota_check') return { configured: false, currentVersion: '0.1.0', app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' };
           return { ok: true, data: null };
         }
@@ -156,6 +164,52 @@ def assert_geometry(name, geometry):
         raise AssertionError(f"{name}: app shell remains scrollable while dialog is open")
 
 
+def open_prompt_manager(page, name):
+    page.locator('[data-settings-open="prompts"]').click()
+    page.wait_for_selector(".prompt-manager-dialog")
+    page.wait_for_selector(".prompt-manager-dialog [data-prompt-point]")
+    geometry = page.evaluate(
+        """
+        () => ({
+          groups: document.querySelectorAll('.prompt-manager-dialog [data-prompt-group]').length,
+          rules: document.querySelectorAll('.prompt-manager-dialog .prompt-groups__rule').length,
+          pills: [...document.querySelectorAll('.prompt-manager-dialog [data-prompt-point]')].map(node => node.textContent.trim()),
+          customized: document.querySelectorAll('.prompt-manager-dialog .prompt-pill.is-customized').length,
+          snapshot: document.querySelector('.prompt-manager-dialog select')?.selectedOptions[0]?.textContent.trim() || '',
+        })
+        """
+    )
+    if geometry["groups"] < 2 or geometry["rules"] != geometry["groups"] - 1:
+        raise AssertionError(f"{name}: prompt groups are not divided by rules: {geometry}")
+    if geometry["customized"] != 1 or geometry["snapshot"] != "未命名快照":
+        raise AssertionError(f"{name}: prompt snapshot state is wrong: {geometry}")
+    page.locator('.prompt-manager-dialog [data-prompt-point="writing.task1_scoring"]').click()
+    page.wait_for_selector(".prompt-editor-dialog textarea")
+    page.get_by_role("button", name="关闭小作文评分").click()
+    page.wait_for_selector(".prompt-editor-dialog", state="detached")
+    page.get_by_role("button", name="关闭自定义提示词").click()
+    page.wait_for_selector(".prompt-manager-dialog", state="detached")
+    return geometry
+
+
+def open_time_machine(page, name):
+    page.locator('[data-settings-open="time-machine"]').click()
+    page.wait_for_selector(".time-machine-dialog .settings-list__row")
+    geometry = page.evaluate(
+        """
+        () => ({
+          points: document.querySelectorAll('.time-machine-dialog .settings-list__row').length,
+          autoRows: document.querySelectorAll('.time-machine-dialog [data-time-machine-auto] .setting-row').length,
+        })
+        """
+    )
+    if geometry["points"] < 1 or geometry["autoRows"] < 2:
+        raise AssertionError(f"{name}: time machine lost its restore points or snapshot times: {geometry}")
+    page.get_by_role("button", name="关闭时光机").click()
+    page.wait_for_selector(".time-machine-dialog", state="detached")
+    return geometry
+
+
 def main():
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     report = []
@@ -187,17 +241,17 @@ def main():
                 page.locator('[data-settings-open="api"]').click()
                 page.wait_for_selector(".settings-detail-modal")
                 detail_surfaces = {}
-                for tab_name in ("模型参数", "提示词管理", "API 配置"):
+                for tab_name in ("模型参数", "API 配置"):
                     page.locator(".settings-detail-modal .settings-tab").filter(has_text=tab_name).click()
                     page.wait_for_timeout(30)
                     if tab_name == '模型参数':
                         page.locator('.settings-detail-modal .mode-card').filter(has_text='自定义模式').click()
                         page.wait_for_selector('.custom-temperature-panel')
-                    if tab_name in ('提示词管理', 'API 配置'):
+                    if tab_name == 'API 配置':
                         page.wait_for_selector('.settings-detail-panel .settings-list__row')
                     detail_surfaces[tab_name] = read_detail_surface_geometry(page)
                     assert_detail_surfaces(f"{name}: {tab_name}", detail_surfaces[tab_name])
-                    expected_tabs = ["API 配置", "提示词管理", "模型参数"]
+                    expected_tabs = ["API 配置", "模型参数"]
                     if detail_surfaces[tab_name]['tabs'] != expected_tabs:
                         raise AssertionError(f"{name}: settings dialog tabs changed: {detail_surfaces[tab_name]['tabs']}")
                     assert_flat_surfaces(
@@ -205,23 +259,28 @@ def main():
                         f'{name}: {tab_name}',
                     )
 
-                page.get_by_role("button", name="关闭写作设置").click()
+                page.get_by_role("button", name="关闭 AI 配置").click()
                 page.wait_for_selector(".settings-detail-modal", state="detached")
+                prompt_surfaces = open_prompt_manager(page, name)
+                time_machine = open_time_machine(page, name)
+
                 page.locator("#settings-reading button").click()
-                page.wait_for_selector(".data-dialog")
+                page.wait_for_selector(".library-data-dialog")
                 data_surfaces = read_detail_surface_geometry(page)
-                assert_detail_surfaces(f"{name}: data", data_surfaces)
+                assert_detail_surfaces(f"{name}: library", data_surfaces)
+                if data_surfaces["sectionCount"] < 3:
+                    raise AssertionError(f"{name}: library dialog lost its divided sections: {data_surfaces}")
                 assert_flat_surfaces(
-                    page, '.data-dialog > .settings-panel, .data-dialog :is(.settings-list__row, .mode-card, .custom-temperature-panel)',
-                    f'{name}: data',
+                    page, '.library-data-dialog > .settings-panel, .library-data-dialog :is(.settings-list__row, .mode-card, .custom-temperature-panel)',
+                    f'{name}: library',
                 )
 
-                page.locator(".data-dialog .danger-zone .btn-danger").first.click()
+                page.locator(".library-data-dialog .danger-zone .btn-danger").first.click()
                 page.wait_for_selector(".settings-page > .dialog-overlay")
                 confirm = read_geometry(page)
                 assert_geometry(f"{name}: confirmation", confirm)
                 page.screenshot(path=str(REPORT_DIR / f"settings-{name}-current.png"), full_page=True)
-                report.append({"name": name, "about": about, "onboarding": onboarding, "update": update, "detailSurfaces": detail_surfaces, "dataSurfaces": data_surfaces, "confirmation": confirm})
+                report.append({"name": name, "about": about, "onboarding": onboarding, "update": update, "detailSurfaces": detail_surfaces, "promptSurfaces": prompt_surfaces, "timeMachine": time_machine, "dataSurfaces": data_surfaces, "confirmation": confirm})
                 page.close()
         finally:
             browser.close()

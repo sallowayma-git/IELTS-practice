@@ -497,9 +497,17 @@ pub fn load_listening_payload_for_view(
     conn: &Connection,
     asset_id: &str,
 ) -> DbResult<Value> {
+    Ok(load_listening_asset_for_view(conn, asset_id)?.payload)
+}
+
+/// The same sanitized view payload, with the indexed asset used to load it.
+pub fn load_listening_asset_for_view(
+    conn: &Connection,
+    asset_id: &str,
+) -> DbResult<PracticeAssetV2Payload> {
     let mut loaded = load_listening_payload(conn, asset_id)?;
     strip_answer_attributes(&mut loaded.payload);
-    Ok(loaded.payload)
+    Ok(loaded)
 }
 
 /// questionId (normalized) -> section, read from a payload value.

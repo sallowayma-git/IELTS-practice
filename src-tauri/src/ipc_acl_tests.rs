@@ -46,6 +46,14 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::vocabulary_books::vocab_restore_progress,
             commands::vocabulary_books::vocab_merge_wordlist,
             commands::writing::writing_generate_lexical,
+            commands::prompt_profiles::prompt_points_list,
+            commands::prompt_profiles::prompt_profiles_state,
+            commands::prompt_profiles::prompt_profile_item_get,
+            commands::prompt_profiles::prompt_profile_item_save,
+            commands::prompt_profiles::prompt_profile_create,
+            commands::prompt_profiles::prompt_profile_activate,
+            commands::prompt_profiles::prompt_profile_rename,
+            commands::prompt_profiles::prompt_profile_delete,
         ])
         .build(tauri::generate_context!())
         .expect("mock app builds with the real context");
@@ -164,6 +172,38 @@ fn vocabulary_wordlist_is_merged_through_the_local_ipc() {
         ielts_db::get_vocab(&conn, id.as_str().unwrap()).unwrap().term
     }).collect();
     assert_eq!(terms, ["orchard", "vineyard"]);
+}
+
+#[test]
+fn prompt_profile_commands_round_trip_through_the_local_ipc() {
+    use serde_json::json;
+    let directory = tempfile::tempdir().unwrap();
+    let call = |cmd: &str, body: serde_json::Value| {
+        invoke_with_db(cmd, InvokeBody::Json(body), "main", LOCAL_ORIGIN, test_db(directory.path()))
+            .unwrap_or_else(|error| panic!("{cmd} passes the ACL: {error}"))
+    };
+
+    let points = call("prompt_points_list", json!({}));
+    assert_eq!(points["data"].as_array().unwrap().len(), 9);
+    assert_eq!(points["data"][0]["pointId"], "writing.task1_scoring");
+    assert_eq!(points["data"][0]["groupLabel"], "写作评测");
+    let text = points.to_string();
+    assert!(!text.contains("examiner") && !text.contains("You are"), "catalog must not leak built-in prompts");
+
+    let state = call("prompt_profiles_state", json!({}));
+    assert_eq!(state["data"], json!({ "activeId": null, "profiles": [] }));
+
+    let saved = call("prompt_profile_item_save", json!({ "pointId": "coach.reading", "body": "多用比喻" }));
+    let profile = &saved["data"]["profiles"][0];
+    assert_eq!(profile["name"], json!(null));
+    assert_eq!(profile["isActive"], json!(true));
+    assert_eq!(profile["customizedPoints"], json!(["coach.reading"]));
+    assert_eq!(saved["data"]["activeId"], profile["id"]);
+    let item = call("prompt_profile_item_get", json!({ "pointId": "coach.reading" }));
+    assert_eq!(item["data"], json!({ "body": "多用比喻" }));
+
+    let rejected = call("prompt_profile_item_save", json!({ "pointId": "coach.unknown", "body": "x" }));
+    assert_eq!(rejected["ok"], json!(false));
 }
 
 #[test]

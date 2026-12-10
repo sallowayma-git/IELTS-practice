@@ -1,3 +1,4 @@
+import { t, formatUiError, uiLocale } from '@/i18n/index.js'
 /**
  * Tiered OTA state shared by the settings dialog and the startup prompt.
  *
@@ -5,7 +6,7 @@
  * - app: signed in-place update (Rust core + frontend + sidecar), restart;
  * - reinstall: the release cannot be applied in place, open a download page.
  */
-import { computed, reactive } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { Channel } from '@tauri-apps/api/core'
 import { invokeCommand, isTauriRuntime } from '@/api/tauri-bridge.js'
 
@@ -20,7 +21,7 @@ export const AUTO_CHECK_KEY = 'otaAutoCheck'
 const state = reactive({
   checking: false,
   status: null,
-  message: '尚未检查更新。',
+  message: t('updates.no-update-check-yet'),
   app: { installing: false, restarting: false, preparedVersion: null, downloadedBytes: 0, contentLength: null },
   content: { installing: false, downloadedBytes: 0, totalBytes: 0, results: [] },
   promptVisible: false
@@ -42,7 +43,7 @@ function percent(done, total) {
 }
 
 function errorText(error) {
-  return error?.message || String(error)
+  return formatUiError(error)
 }
 
 let pendingCheck = null
@@ -50,11 +51,22 @@ let pendingCheck = null
 function fetchStatus() {
   if (!pendingCheck) {
     pendingCheck = invokeCommand('ota_check').then((status) => {
-      if (typeof status?.configured !== 'boolean') throw new Error('更新服务返回了无法识别的结果')
+      if (typeof status?.configured !== 'boolean') throw new Error(t('updates.the-update-service-returned-an-unrecognized-response'))
       return status
     }).finally(() => { pendingCheck = null })
   }
   return pendingCheck
+}
+
+function statusCopy(status) {
+  if (uiLocale.value !== 'en-US') return status.message || ''
+  if (!status.configured) return t('native.ota-unconfigured')
+  if (status.app?.tier === 'ota' || status.app?.tier === 'reinstall') {
+    const key = status.app.tier === 'ota' ? 'updates.version-is-available' : 'updates.version-requires-a-reinstall'
+    return t(key, { p0: status.app.latestVersion })
+  }
+  const available = (status.content || []).filter(item => item.state === 'available').length
+  return t(available ? 'native.ota-new-content' : 'native.ota-current')
 }
 
 function showStatus(status) {
@@ -65,8 +77,13 @@ function showStatus(status) {
     state.app.downloadedBytes = 0
     state.app.contentLength = null
   }
-  state.message = `${retired ? '已移除失效的安装包。' : ''}${status.message || ''}`
+  state.message = `${retired ? t('updates.removed-an-invalid-installer') : ''}${statusCopy(status)}`
 }
+
+watch(uiLocale, () => {
+  if (state.app.installing || state.app.restarting || state.content.installing) return
+  state.message = state.status ? statusCopy(state.status) : t('updates.no-update-check-yet')
+})
 
 async function check() {
   if (state.app.restarting) return state.status
@@ -75,7 +92,7 @@ async function check() {
     showStatus(await fetchStatus())
   } catch (error) {
     state.status = null
-    state.message = `更新检查失败：${errorText(error)}`
+    state.message = t('updates.update-check-failed', { p0: (errorText(error)) })
   } finally {
     state.checking = false
   }
@@ -92,23 +109,23 @@ async function installContent() {
   onEvent.onmessage = (event) => {
     state.content.downloadedBytes = Number(event?.downloadedBytes || 0)
     state.content.totalBytes = Number(event?.totalBytes || 0)
-    if (event?.message) state.message = event.message
+    if (event?.message) state.message = formatUiError(event.message, 'native.ota-downloading')
   }
   try {
     const results = await invokeCommand('ota_install_content', { onEvent })
     state.content.results = results || []
     const failed = state.content.results.filter((item) => !item.ok)
     state.message = failed.length
-      ? failed.map((item) => item.message).join('；')
-      : '题库已更新，无需重启。'
+      ? [...new Set(failed.map(item => formatUiError(item.message, 'native.ota-bank-install-failed')))].join(' · ')
+      : t('updates.question-bank-updated-no-restart-needed')
     if (state.content.results.some((item) => item.ok) && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('ielts:content-updated', { detail: state.content.results }))
     }
     await check()
     // Availability is separate from the outcome of the install we just ran.
-    if (failed.length) state.message = failed.map((item) => item.message).join('；')
+    if (failed.length) state.message = [...new Set(failed.map(item => formatUiError(item.message, 'native.ota-bank-install-failed')))].join(' · ')
   } catch (error) {
-    state.message = `题库更新失败，已保留当前题库：${errorText(error)}`
+    state.message = t('updates.question-bank-update-failed-the-current-bank', { p0: (errorText(error)) })
   } finally {
     state.content.installing = false
   }
@@ -125,14 +142,14 @@ async function installApp() {
   onEvent.onmessage = (event) => {
     state.app.downloadedBytes = Number(event?.downloadedBytes || 0)
     state.app.contentLength = event?.contentLength == null ? null : Number(event.contentLength)
-    if (event?.message) state.message = event.message
+    if (event?.message) state.message = formatUiError(event.message, 'native.ota-downloading')
   }
   try {
     const result = await invokeCommand('install_update', { onEvent, expectedVersion })
     state.app.preparedVersion = result?.requiresRestart ? result.latestVersion : null
-    state.message = result?.message || state.message
+    state.message = result?.message ? formatUiError(result.message, 'native.ota-ready') : state.message
   } catch (error) {
-    state.message = `下载更新失败：${errorText(error)}`
+    state.message = t('updates.update-download-failed', { p0: (errorText(error)) })
   } finally {
     state.app.installing = false
   }
@@ -141,7 +158,7 @@ async function installApp() {
 async function restart() {
   if (state.checking || state.content.installing || state.app.installing || state.app.restarting || !state.app.preparedVersion) return
   state.app.restarting = true
-  state.message = '正在重新验证安装包的更新策略。'
+  state.message = t('updates.verifying-the-installer-again')
   try {
     const refreshedStatus = await invokeCommand('restart_after_update')
     if (refreshedStatus) {
@@ -149,7 +166,7 @@ async function restart() {
       state.app.restarting = false
     }
   } catch (error) {
-    state.message = `安装或重启失败：${errorText(error)}`
+    state.message = t('updates.installation-or-restart-failed', { p0: (errorText(error)) })
     state.app.restarting = false
   }
 }
@@ -160,7 +177,7 @@ async function openDownloadPage(index = 0) {
   try {
     await invokeCommand('ota_open_download_page', { index, expectedVersion })
   } catch (error) {
-    state.message = `无法打开下载页：${errorText(error)}`
+    state.message = t('updates.could-not-open-the-download-page', { p0: (errorText(error)) })
   }
 }
 

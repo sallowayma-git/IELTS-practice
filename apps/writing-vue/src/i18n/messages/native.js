@@ -1,0 +1,20 @@
+export const nativeMessages = {
+  'native.runtime-required': ['此操作需要桌面应用。', 'This action requires the desktop app.'],
+  'native.empty': ['应用没有返回结果，请重试。', 'The app returned no result. Try again.'],
+  'native.backup-permission': ['请重新选择备份文件。', 'Choose the backup file again.'],
+  'native.feedback-conflict': ['笔记或修订已经更新或删除。重新读取后再试。', 'This note or revision was changed or deleted. Reload and try again.'],
+  'native.invalid-spelling': ['拼写内容无效，请修改后重试。', 'Edit the spelling and try again.'],
+  'native.missing-word': ['这个词已被删除。', 'This word was deleted.'],
+  'native.operation-failed': ['操作未完成，请重试。', 'The operation did not complete. Try again.'],
+  'native.api-key-recovery': ['此功能需要 API Key。请打开 API 配置。', 'This feature needs an API key. Open API configuration.'],
+  'native.ota-unconfigured': ['此构建未配置签名更新通道。', 'This build has no signed update channel.'],
+  'native.ota-new-version': ['有新的应用版本。', 'An app update is available.'],
+  'native.ota-new-content': ['题库有更新。', 'Question bank updates are available.'],
+  'native.ota-current': ['应用和题库已是最新版本。', 'The app and question banks are up to date.'],
+  'native.ota-downloading': ['正在下载更新…', 'Downloading the update…'],
+  'native.ota-ready': ['安装包下载完成。', 'The update is ready to install.'],
+  'native.ota-bank-needs-review': ['请先处理正在进行的阅读练习。', 'Complete or leave the current reading practice first.'],
+  'native.ota-bank-install-failed': ['未能安装题库更新。', 'Could not install the question bank update.'],
+  'native.restore-warning': ['备份恢复只能恢复 API Key 的引用。无法读取的 Key 需要重新填写。', 'Backup restoration restores API key references. Re-enter any keys unavailable on this device.'],
+  'native.restore-missing-keys': ['有 {count} 个 AI 配置需重新填写 Key 后才能评测。', '{count} AI configurations need API keys before you can use them.']
+}

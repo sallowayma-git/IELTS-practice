@@ -1,9 +1,12 @@
-//! Answer trace of vocabulary reviews: one row per answer, final or not.
+//! Answer traces for vocabulary reviews and standalone dictation.
 //!
-//! Only a final answer schedules the word, through the same review core as
-//! the review core, inside the same transaction as its log row.
+//! Only a final review answer schedules the word, inside the same transaction
+//! as its log row. Dictation uses the authoritative word and never schedules it.
 
-use ielts_domain::dto::{RecordVocabAnswerCommand, VocabAnswerRecord};
+use ielts_domain::dto::{
+    RecordVocabAnswerCommand, RecordVocabDictationAnswerCommand, RecordVocabDictationAnswerResult,
+    VocabAnswerRecord, VocabDictationMistake,
+};
 use ielts_domain::vocab_sm2::MAX_INTRA_CYCLES;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::Serialize;
@@ -19,6 +22,8 @@ const MAX_INTRA_GRADES: usize = 256;
 const MAX_CLOCK_SKEW_SECS: i64 = 5 * 60;
 const MAX_ANSWER_AGE_DAYS: i64 = 30;
 const CYCLE_TYPES: [&str; 2] = ["normal", "easy_verification"];
+const REVIEW_MODE: &str = "review";
+const DICTATION_MODE: &str = "dictation";
 
 const COLUMNS: &str = "id, item_id, list_id, session_id, answered_at, recognition, grade, \
     spelling_answer, spelling_misses, skipped, cycle_type, intra_cycles, final";
@@ -29,6 +34,13 @@ const COLUMNS: &str = "id, item_id, list_id, session_id, answered_at, recognitio
 pub struct RecordVocabAnswerResult {
     pub answer_id: String,
     pub item: Option<VocabularyItem>,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum DictationWrite {
+    Recorded(RecordVocabDictationAnswerResult),
+    MissingItem,
+    InvalidSpelling,
 }
 
 fn invalid(what: &str) -> DbError {
@@ -114,34 +126,42 @@ fn map_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<VocabAnswerRecord> {
     })
 }
 
-fn find_answer(conn: &Connection, id: &str) -> DbResult<Option<VocabAnswerRecord>> {
+fn find_answer(conn: &Connection, id: &str) -> DbResult<Option<(VocabAnswerRecord, String)>> {
     Ok(conn
-        .query_row(&format!("SELECT {COLUMNS} FROM vocabulary_answer_log WHERE id=?1"), [id], map_record)
+        .query_row(
+            &format!("SELECT {COLUMNS}, answer_mode FROM vocabulary_answer_log WHERE id=?1"),
+            [id],
+            |row| Ok((map_record(row)?, row.get(13)?)),
+        )
         .optional()?)
 }
 
-fn insert_answer(conn: &Connection, row: &VocabAnswerRecord) -> DbResult<()> {
+fn insert_answer(conn: &Connection, row: &VocabAnswerRecord, mode: &str) -> DbResult<()> {
     conn.execute(
-        &format!("INSERT INTO vocabulary_answer_log ({COLUMNS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)"),
+        &format!("INSERT INTO vocabulary_answer_log ({COLUMNS},answer_mode) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)"),
         params![
             row.id, row.item_id, row.list_id.as_deref().unwrap_or_default(), row.session_id,
             row.answered_at, row.recognition, row.grade, row.spelling_answer, row.spelling_misses,
-            row.skipped, row.cycle_type, row.intra_cycles, row.is_final
+            row.skipped, row.cycle_type, row.intra_cycles, row.is_final, mode
         ],
     )?;
     Ok(())
+}
+
+fn request_conflict() -> DbError {
+    DbError::Validation("vocabulary answer request ID already used".into())
 }
 
 /// Store the answer once; a replay must carry the identical payload.
 fn store_answer(conn: &Connection, cmd: &RecordVocabAnswerCommand) -> DbResult<()> {
     let answered_at = resolve_answered_at(cmd.answered_at.as_deref(), chrono::Utc::now());
     let mut fresh = candidate(cmd, answered_at);
-    let Some(stored) = find_answer(conn, &cmd.request_id)? else {
-        return insert_answer(conn, &fresh);
+    let Some((stored, mode)) = find_answer(conn, &cmd.request_id)? else {
+        return insert_answer(conn, &fresh, REVIEW_MODE);
     };
     fresh.answered_at.clone_from(&stored.answered_at);
-    if stored != fresh {
-        return Err(DbError::Validation("vocabulary answer request ID already used".into()));
+    if mode != REVIEW_MODE || stored != fresh {
+        return Err(request_conflict());
     }
     Ok(())
 }
@@ -173,6 +193,87 @@ pub fn record_vocab_answer(
     Ok(RecordVocabAnswerResult { answer_id: cmd.request_id.clone(), item })
 }
 
+fn normalize_dictation_spelling(text: &str) -> String {
+    text.trim()
+        .replace(['\u{2018}', '\u{2019}'], "'")
+        .replace(['\u{2010}', '\u{2011}'], "-")
+        .to_lowercase()
+}
+
+fn typed_answer(spelling: Option<&str>, skipped: bool) -> Option<&str> {
+    spelling.map(str::trim).filter(|value| !skipped && !value.is_empty())
+}
+
+/// Keep the receipt from the first grading even if the word is later edited.
+/// Missing words and editable input failures do not write a receipt.
+pub fn record_vocab_dictation_answer(
+    conn: &Connection,
+    cmd: &RecordVocabDictationAnswerCommand,
+) -> DbResult<DictationWrite> {
+    check(Uuid::parse_str(&cmd.request_id).is_ok(), "request ID")?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let correct = if let Some((stored, mode)) = find_answer(&tx, &cmd.request_id)? {
+        if mode != DICTATION_MODE
+            || stored.item_id != cmd.item_id
+            || stored.session_id.as_deref() != Some(cmd.session_id.as_str())
+            || stored.spelling_answer != cmd.spelling_answer
+            || stored.skipped != cmd.skipped
+        {
+            return Err(request_conflict());
+        }
+        typed_answer(stored.spelling_answer.as_deref(), stored.skipped).map(|_| stored.grade > 0)
+    } else {
+        check(!cmd.session_id.trim().is_empty() && cmd.session_id.len() <= MAX_TEXT, "session ID")?;
+        if too_long(&cmd.spelling_answer) {
+            return Ok(DictationWrite::InvalidSpelling);
+        }
+        let term: Option<String> = tx.query_row(
+            "SELECT term FROM vocabulary_items WHERE id = ?1",
+            [&cmd.item_id],
+            |row| row.get(0),
+        ).optional()?;
+        let Some(term) = term else { return Ok(DictationWrite::MissingItem) };
+        let correct = typed_answer(cmd.spelling_answer.as_deref(), cmd.skipped)
+            .map(|answer| normalize_dictation_spelling(answer) == normalize_dictation_spelling(&term));
+        let row = VocabAnswerRecord {
+            id: cmd.request_id.clone(),
+            item_id: cmd.item_id.clone(),
+            list_id: None,
+            session_id: Some(cmd.session_id.clone()),
+            answered_at: resolve_answered_at(cmd.answered_at.as_deref(), chrono::Utc::now()),
+            recognition: 0,
+            grade: if correct == Some(true) { 3 } else { 0 },
+            spelling_answer: cmd.spelling_answer.clone(),
+            // Unlike grade, this column distinguishes a mistake from a blank
+            // or skipped answer, neither of which has a correctness value.
+            spelling_misses: u32::from(correct == Some(false)),
+            skipped: cmd.skipped,
+            cycle_type: None,
+            intra_cycles: 0,
+            is_final: false,
+        };
+        insert_answer(&tx, &row, DICTATION_MODE)?;
+        correct
+    };
+    tx.commit()?;
+    Ok(DictationWrite::Recorded(RecordVocabDictationAnswerResult {
+        answer_id: cmd.request_id.clone(), correct,
+    }))
+}
+
+pub fn list_vocab_dictation_mistakes(conn: &Connection) -> DbResult<Vec<VocabDictationMistake>> {
+    let mut query = conn.prepare(
+        "SELECT item_id, COUNT(*) AS wrong_count FROM vocabulary_answer_log
+         WHERE answer_mode = 'dictation' AND skipped = 0 AND spelling_misses = 1
+         GROUP BY item_id ORDER BY wrong_count DESC, item_id",
+    )?;
+    let mistakes = query.query_map([], |row| Ok(VocabDictationMistake {
+        item_id: row.get(0)?,
+        wrong_count: row.get(1)?,
+    }))?;
+    Ok(mistakes.collect::<Result<_, _>>()?)
+}
+
 /// Newest first. `list_id` `None` is the global scope, like the review state.
 pub fn list_vocab_answers(
     conn: &Connection,
@@ -181,13 +282,17 @@ pub fn list_vocab_answers(
     limit: u32,
 ) -> DbResult<Vec<VocabAnswerRecord>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {COLUMNS} FROM vocabulary_answer_log WHERE item_id=?1 AND list_id=?2
+        "SELECT {COLUMNS} FROM vocabulary_answer_log WHERE item_id=?1 AND list_id=?2 AND answer_mode='review'
          ORDER BY answered_at DESC, rowid DESC LIMIT ?3"
     ))?;
     let limit = limit.clamp(1, MAX_HISTORY);
     let rows = stmt.query_map(params![item_id, list_id.unwrap_or_default(), limit], map_record)?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/dictation_answer_log.rs"]
+mod dictation_tests;
 
 #[cfg(test)]
 mod tests {

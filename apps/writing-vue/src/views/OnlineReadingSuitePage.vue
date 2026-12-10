@@ -2,55 +2,56 @@
   <div class="runified online-suite" data-online-reading-suite>
     <header class="online-suite__header">
       <div>
-        <p>Atlas · 阅读组卷</p>
-        <h1>{{ selected?.title || '在线自由组卷' }}</h1>
+        <p>{{ t('reading.reading-sets') }}</p>
+        <h1>{{ selected?.title || t('reading.build-an-online-set') }}</h1>
       </div>
       <div class="online-suite__actions">
-        <button v-if="complete" type="button" :disabled="busy" @click="restart">重做整套</button>
-        <HistoryExitLink :fallback="{ name: 'PracticeLibrary', query: { view: 'browse' } }">{{ complete ? '返回题库' : '保存并返回题库' }}</HistoryExitLink>
+        <button v-if="complete" type="button" :disabled="busy" @click="restart">{{ t('reading.redo-full-set') }}</button>
+        <HistoryExitLink :fallback="{ name: 'PracticeLibrary', query: { view: 'browse' } }">{{ complete ? t('reading.back-to-library') : t('reading.save-and-return-to-library') }}</HistoryExitLink>
       </div>
     </header>
 
     <div class="online-suite__part-bar">
-      <nav v-if="suite" aria-label="套题篇目">
+      <nav v-if="suite" :aria-label="t('reading.passages-in-this-set')">
         <button v-for="slot in suite.slots" :key="slot.part" type="button" :disabled="busy"
           :aria-current="selectedPart === slot.part ? 'true' : undefined" :data-online-suite-part="slot.part"
           @click="selectPart(slot.part)">{{ slot.part }} <span>{{ slotLabel(slot) }}</span></button>
       </nav>
-      <p v-if="complete" role="status" data-online-suite-score>整套正确率 {{ percentage }}% · {{ suite.correct }}/{{ suite.total }}</p>
+      <p v-if="complete" role="status" data-online-suite-score>{{ t('reading.overall-accuracy') }} {{ percentage }}% · {{ suite.correct }}/{{ suite.total }}</p>
       <p v-else-if="message" role="status">{{ message }}</p>
     </div>
 
     <OnlineSuitePassage v-if="selected?.payload" :key="selected.part" :payload="selected.payload"
       :initial-answers="answersFor(selected)" :review="selected.review" :read-only="busy || isLocked(selected)"
-      :question-offset="questionOffset"
+      :question-offset="questionOffset" :review-question="reviewQuestion"
       @edit="edit(selected.part, $event)" />
     <section v-else class="online-suite__placeholder" aria-live="polite">
       <p v-if="selected?.error">{{ selected.error }}</p>
-      <p v-else-if="selected">{{ selected.part !== 'P1' && selected.status === 'pending' ? '等待前一篇就绪。' : '正在读取这篇题目…' }}</p>
-      <p v-else-if="!error">正在读取套题…</p>
-      <button v-if="selected?.error" type="button" :disabled="busy" @click="retry">重试加载</button>
-      <button v-else-if="!suite && error" type="button" :disabled="busy" @click="reload">重试</button>
+      <p v-else-if="selected">{{ selected.part !== 'P1' && selected.status === 'pending' ? t('reading.waiting-for-the-previous-passage') : t('reading.loading-this-passage') }}</p>
+      <p v-else-if="!error">{{ t('reading.loading-the-set') }}</p>
+      <button v-if="selected?.error" type="button" :disabled="busy" @click="retry">{{ t('reading.retry-loading') }}</button>
+      <button v-else-if="!suite && error" type="button" :disabled="busy" @click="reload">{{ t('history.retry') }}</button>
     </section>
 
     <footer class="online-suite__footer">
       <p v-if="error" role="alert" data-online-suite-error>{{ error }}</p>
-      <p v-else-if="selected?.status === 'completed'">本篇 {{ selected.correct }}/{{ selected.total }} 题正确</p>
+      <p v-else-if="selected?.status === 'completed'">{{ t('reading.this-passage') }} {{ selected.correct }}/{{ selected.total }} {{ t('reading.correct-2') }}</p>
       <p v-else-if="selected?.error && selected.payload" role="status">{{ selected.error }}</p>
       <span v-else></span>
       <div v-if="suite && !complete" class="online-suite__actions">
         <button v-if="selected?.payload && selected.status !== 'completed'" type="button" :disabled="busy"
-          @click="submit(selected.part)">{{ selected.status === 'submitting' ? '继续核对本篇回执' : '提交本篇' }}</button>
-        <button type="button" :disabled="busy || !canSubmitAll" @click="submit(null)">{{ busy ? '处理中…' : '提交整套' }}</button>
+          @click="submit(selected.part)">{{ selected.status === 'submitting' ? t('reading.recheck-submission-receipt') : t('reading.submit-this-passage') }}</button>
+        <button type="button" :disabled="busy || !canSubmitAll" @click="submit(null)">{{ busy ? t('reading.working') : t('reading.submit-full-set-2') }}</button>
       </div>
     </footer>
   </div>
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { onlineReadingSuite as api } from '@/api/online-reading-suite.js'
 import OnlineSuitePassage from '@/modules/practice-reading/components/OnlineSuitePassage.vue'
 import { suiteDisplayQuestionCount } from '@/modules/practice-reading/suiteNumbering.js'
@@ -58,13 +59,17 @@ import '@/modules/reading-unified/styles/unified.css'
 
 const props = defineProps({ suiteId: { type: String, required: true } })
 const router = useRouter()
+const route = useRoute()
 const suite = ref(null)
-const selectedPart = ref('P1')
+const requestedPart = typeof route.query.part === 'string' && /^P[1-3]$/.test(route.query.part) ? route.query.part : 'P1'
+const selectedPart = ref(requestedPart)
 const error = ref('')
 const message = ref('')
 const busy = ref(false)
 const complete = computed(() => suite.value?.status === 'completed')
 const selected = computed(() => suite.value?.slots.find(slot => slot.part === selectedPart.value))
+const reviewQuestion = computed(() => selectedPart.value === requestedPart && selected.value?.review
+  && typeof route.query.question === 'string' ? route.query.question : '')
 const canSubmitAll = computed(() => suite.value?.slots.every(slot => slot.payload))
 const percentage = computed(() => suite.value?.total > 0 ? Math.round(1000 * suite.value.correct / suite.value.total) / 10 : 0)
 const questionOffset = computed(() => {
@@ -89,11 +94,11 @@ const isLocked = slot => ['submitting', 'completed'].includes(slot.status)
 const answersFor = slot => drafts.get(slot.part)?.answers || savedDrafts.get(slot.part)?.answers || slot.answers || {}
 
 function slotLabel(slot) {
-  if (slot.status === 'completed') return '已判分'
-  if (slot.status === 'submitting') return '待核对回执'
-  if (slot.payload) return '可作答'
-  if (slot.error) return '加载失败'
-  return slot.status === 'pending' ? '等待加载' : '加载中'
+  if (slot.status === 'completed') return t('reading.graded')
+  if (slot.status === 'submitting') return t('reading.awaiting-submission-receipt')
+  if (slot.payload) return t('reading.ready-to-answer')
+  if (slot.error) return t('history.could-not-load-history')
+  return slot.status === 'pending' ? t('reading.waiting-to-load') : t('reading.loading')
 }
 
 function updateSuite(next) {
@@ -139,7 +144,7 @@ function edit(part, answers) {
   const slot = selected.value
   if (slot?.part !== part || isLocked(slot)) return
   rememberDraft(slot, answers)
-  message.value = '正在保存作答…'
+  message.value = t('reading.saving-answers')
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => void flush(), 450)
 }
@@ -153,7 +158,7 @@ function flush() {
         savedDrafts.set(part, draft)
         if (drafts.get(part) === draft) drafts.delete(part)
       }
-      message.value = '作答已保存在本机。'
+      message.value = t('reading.answers-saved-on-this-device')
       return true
     } catch (failure) {
       error.value = failure.message

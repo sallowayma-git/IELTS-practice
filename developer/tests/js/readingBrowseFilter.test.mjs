@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import * as browseFilters from '../../../apps/writing-vue/src/modules/practice-reading/browseFilters.js'
 import * as jiufenReading from '../../../plug/jiufen/readingCatalog.js'
 import { QUESTION_KIND_LABELS } from '../../../apps/writing-vue/src/modules/practice-reading/readingTags.js'
+import { beginReadingLibraryQueue, supportsReadingLibraryProgress } from '../../../apps/writing-vue/src/modules/practice-reading/readingLibraryQueue.js'
 
 const view = readFileSync(new URL('../../../apps/writing-vue/src/views/PracticeLibraryPage.vue', import.meta.url), 'utf8')
 const script = view.split('<script setup>')[1].split('</script>')[0]
@@ -57,6 +58,8 @@ async function browseState(t, {
       get: (key, fallback) => key === 'browse_view_preferences_v2' ? savedPreferences : fallback
     }),
     useReadingLibrary: () => ({ loadReadingAssets: async () => ({ data: assets }) }),
+    beginReadingLibraryQueue, supportsReadingLibraryProgress,
+    getPracticeLibraryProgress: async () => [],
     suiteWorkflow: { active: async () => [] },
     isTauriRuntime: () => true, listActiveEndless: async () => [],
     onlineReadingSuite: { list: async () => [] },
@@ -250,10 +253,11 @@ test('a Z家 or hotlist match is one built-in card whose primary action opens th
   state.hotlistOnly.value = true
   const card = state.filteredReadingAssets.value[0]
   assert.equal(card.jiufenUnitId, 'animal')
+  assert.equal(card.verifiedJiufenUnitId, undefined)
   assert.equal(card.available, undefined, 'remote access does not disable the local resource')
   assert.equal(jiufenReading.readingAverageAccuracy(card, 'P1'), '72%')
   await state.handleBrowsePrimaryAction(card)
-  assert.deepEqual(state.navigations, [{ name: 'PracticeReading', params: { assetId: 'judgement-1' } }])
+  assert.deepEqual(state.navigations, [{ name: 'PracticeReading', params: { assetId: 'judgement-1' }, query: {} }])
 })
 
 test('a collision, Part mismatch, imported copy, or multi-Part item never redirects automatically', () => {
@@ -280,6 +284,7 @@ test('a verified unit ID selects its audited local version despite title ambigui
   const remote = [jiufenCard('2017137445860642818', title, 'P1', { averageAccuracy: 0.7385 })]
   const cards = jiufenReading.combineJiufenReading(local, remote)
   assert.deepEqual(cards.map(card => card.id), ['p1-medium-63', 'different-version'])
+  assert.equal(cards[0].verifiedJiufenUnitId, '2017137445860642818')
   assert.equal(jiufenReading.readingAverageAccuracy(cards[0], 'all'), '73.85%')
   assert.equal(jiufenReading.readingAverageAccuracy(cards[1], 'all'), '')
   assert.equal(jiufenReading.readingAverageAccuracy({ ...cards[0], averageAccuracy: 0 }, 'all'), '0%')

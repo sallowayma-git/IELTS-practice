@@ -1,26 +1,26 @@
 <template>
   <template v-if="kind === 'practice-rhythm'">
-    <p class="review-caption"><strong>{{ rhythm.active }} / 7 天</strong>有练习 · {{ rhythm.count }} 次 · {{ rhythm.minutes }} 分钟</p>
-    <ol class="rhythm-days" aria-label="最近七天练习次数">
+    <p class="review-caption"><strong>{{ rhythm.active }} {{ t('history.7-days') }}</strong>{{ t('history.with-practice') }} {{ rhythm.count }} {{ t('history.sessions') }} {{ rhythm.minutes }} {{ t('reading.minutes') }}</p>
+    <ol class="rhythm-days" :aria-label="t('history.practice-sessions-over-the-past-seven')">
       <li v-for="day in rhythm.days" :key="day.label" :class="{ 'is-active': day.count }">
         <span>{{ day.label }}</span><strong>{{ day.count }}</strong>
       </li>
     </ol>
   </template>
   <template v-else-if="kind === 'recent-performance'">
-    <p class="review-caption">最近 5 次与前 5 次的平均成绩</p>
+    <p class="review-caption">{{ t('history.average-scores-for-the-last-5') }}</p>
     <ul v-if="performance.length" class="review-rows">
       <li v-for="row in performance" :key="row.key">
         <span>{{ row.label }}</span>
         <strong>{{ row.average }}</strong>
         <span v-if="row.change" :class="row.direction">{{ row.change }}</span>
-        <span v-else class="review-caption">{{ row.count < 5 ? `仅 ${row.count} 次` : `${row.count} 次 · 暂无对照` }}</span>
+        <span v-else class="review-caption">{{ row.count < 5 ? t('history.only-attempts', { p0: (row.count) }) : t('history.attempts-no-comparison-yet', { p0: (row.count) }) }}</span>
       </li>
     </ul>
-    <p v-else class="review-caption">当前范围暂无已评分练习。</p>
+    <p v-else class="review-caption">{{ t('history.no-graded-practice-in-this-range') }}</p>
   </template>
   <template v-else>
-    <p class="review-caption">每科最近 5 次中，优先回看得分最低的一次。</p>
+    <p class="review-caption">{{ t('history.review-the-lowest-scoring-attempt-among') }}</p>
     <ul v-if="reviews.length" class="review-rows">
       <li v-for="row in reviews" :key="row.id">
         <RouterLink :to="row.detailRoute" class="review-link">
@@ -30,11 +30,12 @@
         </RouterLink>
       </li>
     </ul>
-    <p v-else class="review-caption">当前范围暂无可打开的已评分练习。</p>
+    <p v-else class="review-caption">{{ t('history.no-graded-practice-in-this-range-2') }}</p>
   </template>
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import { ACTIVITIES, activityLabel, sortNewestFirst } from '../records.js'
 
@@ -96,11 +97,11 @@ const performance = computed(() => [...scoredBySubject.value].map(([key, entries
 
   const diff = mean(recent) - mean(entries.slice(5))
   const delta = Math.round((key === 'writing' ? 10 : 100) * Math.abs(diff))
-  const magnitude = key === 'writing' ? `${(delta / 10).toFixed(1)} Band` : `${delta} 个百分点`
+  const magnitude = key === 'writing' ? `${(delta / 10).toFixed(1)} Band` : t('history.percentage-points', { p0: (delta) })
   return {
     ...row,
     direction: delta ? (diff > 0 ? 'is-up' : 'is-down') : '',
-    change: delta ? `${diff > 0 ? '+' : '−'}${magnitude}` : '持平'
+    change: delta ? `${diff > 0 ? '+' : '−'}${magnitude}` : t('history.no-change')
   }
 }))
 

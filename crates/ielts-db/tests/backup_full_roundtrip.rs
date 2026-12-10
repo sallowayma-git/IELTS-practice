@@ -775,7 +775,7 @@ fn mismatched_database_schema_is_rejected_without_touching_the_database() {
         rechecksum(&mut package);
         let report = import_backup(&target, &package, false).unwrap();
         assert!(!report.ok, "database schema {version} must be rejected");
-        assert!(report.errors[0].contains(expected_error));
+        assert!(report.errors[0].contains(expected_error), "{:?}", report.errors);
         assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
     }
 }

@@ -11,22 +11,26 @@
     </UnifiedExamHeader>
     <UnifiedOptionsPanel v-if="optionsOpen" :reading-controls="false" @close="toggleOptions">
       <template #actions>
-        <HistoryExitLink class="settings-option listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">返回听力题库</HistoryExitLink>
+        <HistoryExitLink class="settings-option listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">{{ t('listening.back-to-the-listening-library') }}</HistoryExitLink>
       </template>
     </UnifiedOptionsPanel>
 
     <main class="listening-exam__workspace">
       <LocalPracticeRecord v-if="localRecord && (loading || !payload)" :record="localRecord" />
-      <p v-if="loading" class="listening-practice__status" role="status" aria-live="polite">正在加载听力内容…</p>
+      <p v-if="reviewVersionMismatch" class="listening-practice__notice" role="status" data-listening-version-mismatch>
+        {{ t('listening.this-version-could-not-be-matched') }}
+        <HistoryExitLink class="btn btn-secondary btn-sm" :fallback="{ name: 'ListeningLibrary' }">{{ t('listening.return-to-history-or-the-library') }}</HistoryExitLink>
+      </p>
+      <p v-else-if="loading" class="listening-practice__status" role="status" aria-live="polite">{{ t('listening.loading-listening-material') }}</p>
       <section v-else-if="error" class="listening-state" role="alert">
-        <h2 class="listening-state__title">无法打开这套听力</h2>
+        <h2 class="listening-state__title">{{ t('listening.could-not-open-this-listening-set') }}</h2>
         <p class="listening-state__desc">{{ error }}</p>
-        <button class="btn btn-primary" type="button" @click="initialize">重试</button>
+        <button class="btn btn-primary" type="button" @click="initialize">{{ t('history.retry') }}</button>
       </section>
       <template v-else-if="payload">
         <ListeningAudioBar
           ref="audioBar"
-          :audio-url="onlineAudio ? onlineAudio[activeSection] : audioUrl"
+          :audio-url="activeAudioUrl"
           :source-playback="sourcePlayback"
           :loading="audioLoading || (isPreview && previewPlayback.busy.value)"
           :error="audioError || (isPreview ? previewAudioError : '')" :duration-seconds="durationSeconds"
@@ -37,49 +41,78 @@
           @position-restored="completeAudioRestore"
           @user-seek="scheduleDraftSave"
         />
-        <DraftSaveNotice v-if="!reviewMode && !isPreview" :error="draftError" :saving="draftSaving" @retry="draftQueue.flush()" />
-        <p v-if="isPreview" class="listening-practice__notice">
-          {{ previewPartTracks ? '按 Part 播放，切换后可播放该 Part 的录音。' : '整卷播放，换 Part 不会重置音轨。' }}
-          作答仅保留在本页。
+        <DraftSaveNotice v-if="!reviewMode && !isPreview && !submitted" :error="draftError" :saving="draftSaving" @retry="draftQueue.flush()" />
+        <p v-if="submitted && !reviewMode" class="listening-practice__notice" role="status" data-listening-submitted>
+          {{ reviewNavigationFailed ? t('listening.your-answers-were-submitted-review-is') : t('listening.your-answers-were-submitted') }}
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="openingReview" @click="openCommittedReview">{{ t('listening.open-review') }}</button>
         </p>
-        <div v-if="reviewMode && review" class="listening-score" data-listening-score aria-label="听力成绩">
-          <p class="listening-score__value">答对 <strong>{{ review.correctCount }}</strong><span>/ {{ review.questionCount }}</span></p>
+        <p v-if="isPreview" class="listening-practice__notice">
+          {{ previewPartTracks ? t('listening.audio-is-available-by-part-switch') : t('listening.the-full-recording-keeps-playing-when') }}
+          {{ t('listening.answers-are-kept-on-this-page') }}
+        </p>
+        <div v-if="reviewMode && review && !blindReview" class="listening-score" data-listening-score :aria-label="t('listening.listening-score')">
+          <p class="listening-score__value">{{ t('listening.correct') }} <strong>{{ review.correctCount }}</strong><span>/ {{ review.questionCount }}</span></p>
           <p class="listening-score__percent">{{ review.percentage }}%</p>
-          <p v-if="review.durationMs" class="listening-score__time">用时 {{ formatDurationMs(review.durationMs) }}</p>
+          <p v-if="review.durationMs" class="listening-score__time">{{ t('listening.time-spent') }} {{ formatDurationMs(review.durationMs) }}</p>
           <p v-if="replayNotice" class="listening-score__note">{{ replayNotice }}</p>
+          <button v-if="nextQueuedPractice" class="btn btn-secondary btn-sm" type="button" :disabled="openingNext"
+            data-listening-next-practice @click="openNextQueuedPractice">{{ t('listening.next-listening-set') }}</button>
+          <p v-if="nextPracticeError" class="listening-score__note" role="alert">{{ nextPracticeError }}</p>
         </div>
-        <p v-if="reviewLoading" class="listening-practice__status" role="status">正在加载复盘材料…</p>
+        <p v-if="reviewLoading" class="listening-practice__status" role="status">{{ t('listening.loading-review-material') }}</p>
         <p v-if="review && reviewError" class="listening-practice__error" role="alert">
-          {{ reviewError }} <button type="button" :disabled="reviewLoading" @click="loadReview()">重试复盘材料</button>
+          {{ reviewError }} <button type="button" :disabled="reviewLoading" @click="loadReview()">{{ t('listening.retry-loading-review-material') }}</button>
         </p>
         <section v-if="reviewMode && !review" class="listening-state" role="alert">
-          <p>{{ reviewError || '这条听力记录不存在或已被删除。' }}</p>
-          <button type="button" @click="loadReview()">重试</button>
+          <p>{{ reviewError || t('listening.this-listening-record-is-missing-or') }}</p>
+          <button type="button" @click="loadReview()">{{ t('history.retry') }}</button>
         </section>
         <div v-else ref="shellRef" class="listening-exam__content" :class="{ shell: reviewMode }">
           <section v-if="reviewMode" id="left" class="listening-exam__pane listening-transcript" data-study-transcript aria-labelledby="listening-transcript-heading">
             <header class="listening-exam__pane-header">
-              <h2 id="listening-transcript-heading">听力原文</h2>
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="!transcriptWord"
-                title="选中原文中的英文单词后查词" @mousedown.prevent @click="lookupTranscriptWord">查词</button>
-              <label v-if="hasTranslation" class="listening-transcript__toggle"><input v-model="showTranslation" type="checkbox"> 逐句翻译</label>
+              <h2 id="listening-transcript-heading">{{ t('listening.transcript') }}</h2>
+              <button v-if="transcriptVisible" type="button" class="btn btn-secondary btn-sm" :disabled="!transcriptWord"
+                :title="t('listening.select-an-english-word-in-the')" @mousedown.prevent @click="lookupTranscriptWord">{{ t('listening.look-up-words') }}</button>
+              <label v-if="transcriptVisible && hasTranslation" class="listening-transcript__toggle"><input v-model="showTranslation" type="checkbox"> {{ t('listening.sentence-translations') }}</label>
             </header>
-            <div class="listening-exam__pane-body" tabindex="0" aria-label="听力原文与逐句翻译"
+            <div class="listening-exam__pane-body" tabindex="0" :aria-label="blindReview ? t('listening.listening-evidence-and-incorrect-answers') : t('listening.transcript-and-sentence-translations')"
               @mouseup="captureTranscriptWord" @keyup="captureTranscriptWord">
+              <div v-if="blindReview" class="listening-blind" data-listening-blind-review>
+                <p v-if="activeQuestionId">{{ t('listening.question') }} {{ displayMap[activeQuestionId] || activeQuestionId.replace(/^q/i, '') }} {{ t('listening.questions') }}</p>
+                <div class="listening-blind__actions">
+                  <button v-if="supportsClipReview" type="button" class="btn btn-secondary btn-sm" data-play-question-location
+                    :disabled="!canPlayLocation" @click="playQuestionLocation">
+                    {{ playedQuestionId === activeQuestionId ? t('listening.replay-the-evidence-clip') : t('listening.play-the-evidence-clip') }}
+                  </button>
+                  <button v-if="activeMaterial?.paragraphs?.length" type="button" class="btn btn-secondary btn-sm"
+                    data-reveal-listening-transcript :aria-expanded="blindTranscriptOpen" @click="toggleBlindTranscript">
+                    {{ blindTranscriptOpen ? t('listening.hide-transcript') : activeLocation ? t('listening.show-the-evidence-excerpt') : t('listening.show-this-part-s-transcript') }}
+                  </button>
+                </div>
+                <p v-if="blindMaterialNotice" class="listening-practice__status" role="status">{{ blindMaterialNotice }}</p>
+                <button v-if="materialError && !activeLocation" class="btn btn-secondary btn-sm" type="button" :disabled="materialLoading"
+                  @click="loadStudyMaterial(true)">{{ t('listening.retry-loading-evidence') }}</button>
+                <div v-if="wrongQuestionIds.length" class="listening-blind__wrong" role="group" :aria-label="t('listening.incorrect-answers-in-this-part')">
+                  <span>{{ t('listening.incorrect-answers-in-this-part') }}</span>
+                  <button v-for="id in wrongQuestionIds" :key="id" type="button" class="btn btn-secondary btn-sm" :data-blind-wrong-question="id"
+                    :aria-pressed="id === activeQuestionId" @click="selectBlindWrongQuestion(id)">{{ displayMap[id] || id.replace(/^q/i, '') }}</button>
+                </div>
+              </div>
+              <template v-if="transcriptVisible">
               <p v-if="materialError || (missingMaterial && !materialLoading)" class="listening-practice__error" role="status" data-listening-material-warning>
                 {{ materialError || missingMaterial }}
-                <button type="button" :disabled="materialLoading" @click="loadStudyMaterial(true)">重试缺失材料</button>
+                <button type="button" :disabled="materialLoading" @click="loadStudyMaterial(true)">{{ t('listening.retry-missing-material') }}</button>
               </p>
-              <p v-if="materialLoading" class="listening-practice__status" role="status">正在加载复盘材料…</p>
-              <p v-if="!materialLoading && !activeMaterial?.paragraphs?.length" class="listening-practice__status">本节暂无原文。</p>
+              <p v-if="materialLoading" class="listening-practice__status" role="status">{{ t('listening.loading-review-material') }}</p>
+              <p v-if="!materialLoading && !visibleParagraphs.length" class="listening-practice__status">{{ t('listening.no-transcript-is-available-for-this') }}</p>
               <template v-else>
-                <div v-for="(paragraph, index) in activeMaterial.paragraphs" :key="paragraph.id" class="listening-transcript__paragraph">
-                  <p v-if="paragraph.speaker && paragraph.speaker !== activeMaterial.paragraphs[index - 1]?.speaker" class="listening-transcript__speaker">{{ paragraph.speaker }}</p>
+                <div v-for="(paragraph, index) in visibleParagraphs" :key="paragraph.id" class="listening-transcript__paragraph">
+                  <p v-if="paragraph.speaker && paragraph.speaker !== visibleParagraphs[index - 1]?.speaker" class="listening-transcript__speaker">{{ paragraph.speaker }}</p>
                   <div v-for="sentence in paragraph.sentences" :key="sentence.id" :data-study-sentence="sentence.id"
-                    class="listening-transcript__sentence" :class="{ 'is-located': locatedSentences.includes(sentence.id), 'is-playing': isPlaying(sentence) }">
+                    class="listening-transcript__sentence" :class="{ 'is-located': visibleLocations.includes(sentence.id), 'is-playing': isPlaying(sentence) }">
                     <button v-if="sentence.startSeconds != null && sentence.endSeconds != null" type="button"
                       class="listening-transcript__play" :data-play-sentence="sentence.id"
-                      :aria-label="`播放本句 ${formatAudioTime(sentence.startSeconds)}`" :title="`播放本句 ${formatAudioTime(sentence.startSeconds)}`"
+                      :aria-label="t('listening.play-sentence', { p0: (formatAudioTime(sentence.startSeconds)) })" :title="t('listening.play-sentence', { p0: (formatAudioTime(sentence.startSeconds)) })"
                       @click="playSentence(sentence)">
                       <span aria-hidden="true">▶</span><time>{{ formatAudioTime(sentence.startSeconds) }}</time>
                     </button>
@@ -90,28 +123,29 @@
                   </div>
                 </div>
               </template>
+              </template>
             </div>
           </section>
           <div v-if="reviewMode" id="divider" ref="dividerRef" role="separator" tabindex="0"
-            aria-label="调整原文与题目宽度" aria-orientation="vertical" aria-controls="left right"
+            :aria-label="t('listening.adjust-the-transcript-and-question-pane')" aria-orientation="vertical" aria-controls="left right"
             :aria-valuenow="valueNow" aria-valuemin="0" aria-valuemax="100" :class="{ 'is-dragging': dragging }"
             @pointerdown="startDrag" @keydown="handleKeydown"></div>
-          <section id="right" class="listening-exam__pane" aria-label="听力题目与解析">
-            <div v-if="reviewMode" class="listening-exam__pane-header listening-exam__view-switch" role="group" aria-label="复盘内容">
-              <button type="button" :aria-pressed="reviewView === 'questions'" aria-controls="listening-question-content"
-                @click="reviewView = 'questions'">题目</button>
-              <button type="button" :aria-pressed="reviewView === 'answers'" aria-controls="listening-answer-content"
-                @click="reviewView = 'answers'">答案与解析</button>
+          <section id="right" class="listening-exam__pane" :aria-label="t('listening.listening-questions-and-explanations')">
+            <div v-if="reviewMode" class="listening-exam__pane-header listening-exam__view-switch" role="group" :aria-label="t('listening.review-sections')">
+              <button type="button" data-listening-review-view="questions" :aria-pressed="reviewView === 'questions'" :aria-controls="blindReview ? 'listening-question-content' : undefined"
+                @click="setReviewView('questions')">{{ t('listening.questions-2') }}</button>
+              <button type="button" data-listening-review-view="answers" :aria-pressed="reviewView === 'answers'" :aria-controls="!blindReview ? 'listening-answer-content' : undefined"
+                @click="setReviewView('answers')">{{ t('listening.answers-and-explanations') }}</button>
             </div>
-            <div class="listening-exam__pane-body" tabindex="0" aria-label="听力题目与解析内容">
-              <p v-if="draftRestored && !reviewMode" class="listening-practice__notice" role="status">已恢复未提交草稿。</p>
+            <div class="listening-exam__pane-body" tabindex="0" :aria-label="t('listening.listening-question-and-explanation-content')">
+              <p v-if="draftRestored && !reviewMode" class="listening-practice__notice" role="status">{{ t('listening.unsubmitted-draft-restored') }}</p>
               <p v-if="submitError" class="listening-practice__error" role="alert">{{ submitError }}</p>
-              <div id="listening-question-content" v-show="!reviewMode || reviewView === 'questions'">
+              <div v-if="!reviewMode || blindReview" id="listening-question-content">
                 <ListeningQuestionPane v-if="activeGroups.length" :groups="activeGroups" :display-map="displayMap"
-                  @question-input="handleQuestionInput" />
-                <p v-else role="status">本节暂无题目。</p>
+                  :question-only="blindReview" :locked="submitted" @question-input="handleQuestionInput" />
+                <p v-else role="status">{{ t('listening.no-questions-are-available-for-this') }}</p>
               </div>
-              <div v-if="reviewMode && review" id="listening-answer-content" v-show="reviewView === 'answers'">
+              <div v-else-if="reviewMode && review" id="listening-answer-content">
                 <ListeningReviewPanel :groups="activeGroups" :rows="review.rows"
                   :answer-key="payload.answerKey || {}" :explanations="explanationMap" :display-map="displayMap"
                   :material="payload.studyMaterial" :active-question-id="activeQuestionId"
@@ -120,13 +154,13 @@
             </div>
           </section>
         </div>
-        <p v-if="!reviewMode" class="listening-practice__progress sr-only" role="status">已作答 {{ answeredCount }} / {{ questionCount }} 题</p>
+        <p v-if="!reviewMode" class="listening-practice__progress sr-only" role="status">{{ t('listening.answered') }} {{ answeredCount }} / {{ questionCount }} {{ t('listening.questions') }}</p>
       </template>
     </main>
-    <ReadingDictionaryBubble v-if="dictionaryBubble.visible" :bubble="dictionaryBubble"
+    <ReadingDictionaryBubble v-if="transcriptVisible && dictionaryBubble.visible" :bubble="dictionaryBubble"
       @close="closeDictionaryBubble" @save="saveDictionaryBubbleWord" />
     <ReadingCoachPanel
-      v-if="reviewMode && isJiufenAsset(props.assetId)"
+      v-if="reviewMode && !blindReview && review && !reviewVersionMismatch && isJiufenAsset(props.assetId)"
       :submission="coachSubmission"
       :reading-coach-open="readingCoachOpen"
       :coach-notice="coachNotice"
@@ -167,16 +201,17 @@
 
     <UnifiedPracticeNav
       :sections="navSections" :question-order="activeQuestionOrder" :display-map="displayMap"
-      :category="`P${activeSection}`" :has-answer="hasAnswer" :active-question-id="activeQuestionId"
-      :review-mode="reviewMode" :answer-comparison="answerComparison"
-      :submit-disabled="loading || !payload || submitting || isPreview"
-      :submit-label="isPreview ? '暂不支持交卷' : submitting ? '提交中…' : '提交作答'"
+      :category="`P${activeSection}`" :has-answer="blindReview ? noAnswer : hasAnswer" :active-question-id="activeQuestionId"
+      :review-mode="reviewMode" :answer-comparison="blindReview ? null : answerComparison" :flags-read-only="blindReview || submitted"
+      :submit-disabled="loading || !payload || submitting || isPreview || submitted"
+      :submit-label="submitted ? t('listening.answers-submitted') : isPreview ? t('listening.submission-unavailable') : submitting ? t('listening.submitting') : t('listening.submit-answers')"
       @open-part="selectSection" @scroll-to-question="focusQuestion" @submit="submitAnswers" @leave="exitReview"
     />
   </div>
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import '@/modules/reading-unified/styles/unified.css'
 import '@/modules/practice-reading/styles/host-extras.css'
 import ReadingCoachPanel from '@/modules/practice-reading/components/ReadingCoachPanel.vue'
@@ -185,12 +220,13 @@ import { useReadingHighlights } from '@/modules/practice-reading/useReadingHighl
 import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import { useReadingCoach } from '@/modules/practice-reading/useReadingCoach'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
+import { openNativeUnit } from '../../../../plug/jiufen/library.js'
 import { loadLocalCompletedDetail } from '@/api/local-practice-record.js'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import { isIdictationListeningPreview } from '@/api/idictation.js'
 import { useArticlePlayback } from '../../../../plug/idictation/useArticlePlayback.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { isNavigationFailure, useRoute, useRouter } from 'vue-router'
 import DraftSaveNotice from '@/components/DraftSaveNotice.vue'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
@@ -206,6 +242,12 @@ import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPrac
 import { useListeningAsset } from '@/modules/practice-listening/useListeningAsset.js'
 import { useListeningAudio } from '@/modules/practice-listening/useListeningAudio.js'
 import { mergeListeningStudyMaterial } from '@/modules/practice-listening/listeningStudyMaterial.js'
+import { listeningQuestionLocation } from '@/modules/practice-listening/listeningBlindReview.js'
+import {
+  advancePracticeLibraryQueue,
+  nextPracticeLibraryEntry,
+  practiceLibraryQueueQuery
+} from '@/modules/practice-library/practiceLibraryQueue.js'
 import {
   buildListeningExplanationMap,
   isDraftForAsset,
@@ -219,7 +261,6 @@ import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
 import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import { useUnifiedDivider } from '@/modules/reading-unified/composables/useUnifiedDivider.js'
-import { applyResultsToQuestionArea } from '@/modules/reading-unified/reviewMarks.js'
 
 const props = defineProps({
   assetId: { type: String, required: true },
@@ -239,10 +280,37 @@ function exitReview() {
 const isPreview = computed(() => isIdictationListeningPreview(props.assetId))
 
 const reviewMode = computed(() => Boolean(props.attemptId) || route.name === 'PracticeListeningReview')
+const nextQueuedPractice = computed(() => reviewMode.value
+  ? nextPracticeLibraryEntry('listening', route.query, props.assetId)
+  : null)
+const openingNext = ref(false)
+const nextPracticeError = ref('')
 const reviewReplay = computed(() => String(route.query?.replay || '') === '1')
 const replayNotice = computed(() => route.query?.recovered === '1'
-  ? '已核对首次提交。等待期间修改的答案另存为未提交草稿，再次打开本题可继续。'
-  : reviewReplay.value ? '重复提交已按原结果返回。' : '')
+  ? t('listening.the-first-submission-was-recorded-edits')
+  : reviewReplay.value ? t('listening.the-repeated-submission-returned-the-original') : '')
+
+async function openNextQueuedPractice() {
+  const entry = nextQueuedPractice.value
+  if (!entry || openingNext.value) return
+  openingNext.value = true
+  nextPracticeError.value = ''
+  const origin = route.fullPath
+  try {
+    const target = entry.provider === 'jiufen'
+      ? await openNativeUnit(entry)
+      : { name: 'PracticeListening', params: { assetId: entry.assetId || entry.id } }
+    if (route.fullPath !== origin) return
+    const query = advancePracticeLibraryQueue('listening', route.query, entry, target.params.assetId)
+    if (isNavigationFailure(await router.push({ ...target, query: { ...target.query, ...query } }))) {
+      nextPracticeError.value = t('listening.could-not-open-the-next-listening')
+    }
+  } catch (failure) {
+    nextPracticeError.value = failure?.message || t('listening.could-not-open-the-next-listening')
+  } finally {
+    openingNext.value = false
+  }
+}
 
 const loading = ref(true)
 const error = ref('')
@@ -263,6 +331,7 @@ watch([activeSection, () => props.assetId, () => props.attemptId], () => {
 })
 
 function captureTranscriptWord(event) {
+  if (!transcriptVisible.value) return
   const selection = window.getSelection()
   transcriptWord.value = null
   if (!selection?.rangeCount || selection.isCollapsed) return
@@ -278,7 +347,7 @@ function captureTranscriptWord(event) {
 
 function lookupTranscriptWord() {
   const selected = transcriptWord.value
-  if (selected) void lookupVocabularyAt(selected.term, selected.rect, selected.context)
+  if (transcriptVisible.value && selected) void lookupVocabularyAt(selected.term, selected.rect, selected.context)
 }
 const activeQuestionId = ref('')
 const onlineAudio = ref(null)
@@ -289,10 +358,15 @@ const audioPlaying = ref(false)
 const materialLoading = ref(false)
 const materialError = ref('')
 const reviewView = ref('answers')
+const blindReview = computed(() => reviewMode.value && reviewView.value === 'questions')
+const blindTranscriptOpen = ref(false)
+const transcriptVisible = computed(() => reviewMode.value && (!blindReview.value || blindTranscriptOpen.value))
+const playedQuestionId = ref('')
 const showTranslation = ref(false)
 const locatedSentences = ref([])
 const review = ref(null)
 const localRecord = ref(null)
+const reviewVersionMismatch = ref(false)
 const reviewLoading = ref(false)
 const reviewError = ref('')
 const coachSubmission = ref(null)
@@ -314,7 +388,7 @@ const {
   setSubmission: value => { coachSubmission.value = value },
   resolveCoachMode: () => 'review',
   readSelectedContext: () => activeQuestionId.value ? {
-    scope: 'question', text: `第 ${payload.value?.questionDisplayMap?.[activeQuestionId.value] || activeQuestionId.value} 题`,
+    scope: 'question', text: t('listening.question-2', { p0: (payload.value?.questionDisplayMap?.[activeQuestionId.value] || activeQuestionId.value) }),
     questionIds: [activeQuestionId.value],
     questionNumbers: [payload.value?.questionDisplayMap?.[activeQuestionId.value] || activeQuestionId.value.replace('q', '')]
   } : null,
@@ -322,14 +396,19 @@ const {
   formatReviewAnswer: value => Array.isArray(value) ? value.join(', ') : String(value ?? '')
 })
 const draftClock = createListeningDraftClock()
-const submitted = ref(false)
+const committedReview = ref(null)
+const submitted = computed(() => Boolean(committedReview.value))
+const openingReview = ref(false)
+const reviewNavigationFailed = ref(false)
+const readOnlyAnswers = computed(() => reviewMode.value || submitted.value)
 const { shellRef, dividerRef, dragging, valueNow, startDrag, handleKeydown } = useUnifiedDivider()
 
 const {
   asset,
   payload,
   error: assetError,
-  loadListeningAsset
+  loadListeningAsset,
+  clearListeningAsset
 } = useListeningAsset()
 const {
   audioUrl,
@@ -337,6 +416,9 @@ const {
   error: audioError,
   loadAudio
 } = useListeningAudio()
+const activeAudioUrl = computed(() => isJiufenAsset(props.assetId)
+  ? onlineAudio.value?.[activeSection.value] || ''
+  : audioUrl.value)
 const listeningAttempt = useListeningAttempt()
 const previewPlayback = useArticlePlayback()
 const previewSource = ref(null)
@@ -344,7 +426,7 @@ const previewPartTracks = computed(() => previewSource.value?.trackIds)
 const previewTrack = computed(() => previewPartTracks.value?.[activeSection.value] || previewSource.value?.trackId || '')
 const previewAudioError = computed(() => previewTrack.value
   ? previewPlayback.error.value || previewPlayback.state.value?.error || ''
-  : '当前试题没有可播放音轨')
+  : t('listening.this-test-has-no-playable-recording'))
 const sourcePlayback = computed(() => {
   if (!isPreview.value || !previewTrack.value) return null
   const state = previewPlayback.state.value?.mediaId === previewTrack.value ? previewPlayback.state.value : null
@@ -370,7 +452,7 @@ const { error: draftError, saving: draftSaving } = draftQueue
 // same tracker the reading page uses owns this state here too.
 const timeline = useQuestionTimeline({
   payloadSource: () => payload.value,
-  readOnlySource: () => reviewMode.value,
+  readOnlySource: () => readOnlyAnswers.value,
   getRawAnswer: (questionId) => getRawAnswer(questionId),
   getDisplayLabel: (questionId) => String(
     payload.value?.questionDisplayMap?.[questionId] || String(questionId || '').replace(/^q/i, '')
@@ -389,7 +471,7 @@ const {
   snapshotAnswers
 } = useReadingAnswers({
   payloadSource: () => payload.value,
-  readOnlySource: () => reviewMode.value,
+  readOnlySource: () => readOnlyAnswers.value,
   onTrack: timeline.recordAnswerTimeline,
   onMutate: (_questionId, _value, metadata) => {
     if (!hydrating && metadata?.changed) {
@@ -400,7 +482,7 @@ const {
 
 const nativeControls = useNativeAnswerControls({
   payloadSource: () => payload.value,
-  readOnlySource: () => reviewMode.value,
+  readOnlySource: () => readOnlyAnswers.value,
   getInteraction: (questionId) => payload.value?.interactionModel?.[questionId] || null,
   getRawAnswer,
   getAnswerEntries,
@@ -413,19 +495,35 @@ const nativeControls = useNativeAnswerControls({
   }
 })
 
-const pageTitle = computed(() => review.value?.title || asset.value?.title || '听力练习')
+const pageTitle = computed(() => review.value?.title || asset.value?.title || t('listening.listening-practice'))
 const questionCount = computed(() => Number(payload.value?.questionCount) || questionOrder.value.length || 0)
 const displayMap = computed(() => payload.value?.questionDisplayMap || {})
 const durationSeconds = computed(() => Number(asset.value?.durationSeconds) || 0)
 const explanationMap = computed(() => buildListeningExplanationMap(payload.value?.reviewExplanations))
 const activeMaterial = computed(() => payload.value?.studyMaterial?.parts?.find(part => Number(part.section) === activeSection.value))
-const hasTranslation = computed(() => activeMaterial.value?.paragraphs?.some(paragraph => paragraph.sentences.some(sentence => sentence.translation)))
+const activeLocation = computed(() => listeningQuestionLocation(payload.value?.studyMaterial, activeQuestionId.value, activeSection.value))
+const visibleParagraphs = computed(() => (blindReview.value ? activeLocation.value?.paragraphs : null) || activeMaterial.value?.paragraphs || [])
+const visibleLocations = computed(() => blindReview.value ? activeLocation.value?.sentenceIds || [] : locatedSentences.value)
+const hasTranslation = computed(() => visibleParagraphs.value.some(paragraph => paragraph.sentences.some(sentence => sentence.translation)))
+const supportsClipReview = computed(() => isJiufenAsset(props.assetId)
+  || Object.values(payload.value?.studyMaterial?.questions || {}).some(location => location?.sentenceIds?.length))
+const canPlayLocation = computed(() => Boolean(activeLocation.value?.range && activeAudioUrl.value && !audioLoading.value && !audioError.value))
+const blindMaterialNotice = computed(() => {
+  if (materialLoading.value || reviewLoading.value) return t('listening.loading-evidence')
+  if (materialError.value && !activeLocation.value) return t('listening.could-not-load-the-evidence')
+  if (!supportsClipReview.value) return t('listening.no-transcript-evidence-is-available-for')
+  if (!activeLocation.value) return activeAudioUrl.value ? t('listening.no-evidence-location-is-available-you') : t('listening.no-evidence-location-is-available-for')
+  if (!activeLocation.value.range) return t('listening.an-excerpt-is-available-without-clip')
+  if (audioLoading.value) return t('listening.loading-this-part-s-recording')
+  if (!activeAudioUrl.value || audioError.value) return t('listening.this-part-s-recording-is-temporarily')
+  return ''
+})
 const missingMaterial = computed(() => {
   const missing = payload.value?.studyMaterial?.missing
   const labels = []
-  if (missing?.translationParts?.length) labels.push(`${missing.translationParts.length} 个 Part 的译文`)
-  if (missing?.analysisQuestions?.length) labels.push(`${missing.analysisQuestions.length} 题的解析`)
-  return labels.length ? `暂未加载完整：${labels.join('、')}。` : ''
+  if (missing?.translationParts?.length) labels.push(t('listening.translations-for-parts', { p0: (missing.translationParts.length) }))
+  if (missing?.analysisQuestions?.length) labels.push(t('listening.explanations-for-questions', { p0: (missing.analysisQuestions.length) }))
+  return labels.length ? t('listening.still-missing', { p0: (labels.join(t('listening.material-separator'))) }) : ''
 })
 
 async function loadStudyMaterial(retryMissing = false) {
@@ -457,7 +555,39 @@ function formatAudioTime(value) {
 }
 
 function playSentence(sentence) {
-  return audioBar.value?.playSegment(sentence.startSeconds, sentence.endSeconds)
+  return audioBar.value?.playSegment(sentence.startSeconds, sentence.endSeconds, activeAudioUrl.value)
+}
+
+function hideBlindTranscript() {
+  blindTranscriptOpen.value = false
+  showTranslation.value = false
+  transcriptWord.value = null
+  closeDictionaryBubble()
+}
+
+function setReviewView(view) {
+  if (reviewView.value === view) return
+  audioBar.value?.stopSegment()
+  playedQuestionId.value = ''
+  hideBlindTranscript()
+  if (view === 'questions') setReadingCoachOpen(false)
+  reviewView.value = view
+}
+
+function toggleBlindTranscript() {
+  if (blindTranscriptOpen.value) hideBlindTranscript()
+  else blindTranscriptOpen.value = true
+}
+
+async function playQuestionLocation() {
+  if (!blindReview.value || !canPlayLocation.value) return
+  const questionId = activeQuestionId.value
+  const section = activeSection.value
+  const url = activeAudioUrl.value
+  const { start, end } = activeLocation.value.range
+  const played = await audioBar.value?.playSegment(start, end, url)
+  if (played && blindReview.value && activeQuestionId.value === questionId && activeSection.value === section
+    && activeAudioUrl.value === url) playedQuestionId.value = questionId
 }
 
 async function locateAnswer(questionId) {
@@ -476,7 +606,7 @@ const headerMeta = computed(() => {
   const labels = activeQuestionOrder.value.map(id => displayMap.value[id] || id.replace(/^q/i, ''))
   if (!labels.length) return ''
   const range = labels.length > 1 ? `${labels[0]}–${labels.at(-1)}` : labels[0]
-  return reviewMode.value ? `Questions ${range} · 听力复盘` : `Listen and answer questions ${range}.`
+  return reviewMode.value ? t('listening.questions-listening-review', { p0: (range) }) : `Listen and answer questions ${range}.`
 })
 
 const sectionCounts = computed(() => {
@@ -507,10 +637,19 @@ const navSections = computed(() => sectionNav.value.map(item => ({
 const answerComparison = computed(() => Object.fromEntries(
   (review.value?.rows || []).map(row => [row.questionId, { ...row, correctAnswer: payload.value?.answerKey?.[row.questionId] }])
 ))
+const wrongQuestionIds = computed(() => activeQuestionOrder.value.filter(id => answerComparison.value[id]?.isCorrect === false))
+const noAnswer = () => false
+
+watch([activeQuestionId, activeSection], () => {
+  if (!blindReview.value) return
+  audioBar.value?.stopSegment()
+  playedQuestionId.value = ''
+  hideBlindTranscript()
+}, { flush: 'sync' })
 
 async function focusQuestion(questionId) {
   activeQuestionId.value = questionId
-  if (!reviewMode.value) {
+  if (!readOnlyAnswers.value) {
     timeline.recordQuestionVisit(questionId)
     scheduleDraftSave()
   }
@@ -530,9 +669,26 @@ function scrollToPracticeQuestion(questionId, focus = false) {
 }
 
 async function showReviewQuestion(questionId) {
-  reviewView.value = 'questions'
+  setReviewView('questions')
   await focusQuestion(questionId)
 }
+
+function selectBlindWrongQuestion(questionId) {
+  if (!blindReview.value || !wrongQuestionIds.value.includes(questionId)) return
+  void focusQuestion(questionId)
+  void playQuestionLocation()
+}
+
+async function focusReviewRouteQuestion() {
+  if (loading.value || error.value || !reviewMode.value || typeof route.query.question !== 'string') return
+  const id = route.query.question
+  const section = navSections.value.find(item => item.questionIds.includes(id))
+  if (!section) return
+  selectSection(section.section)
+  await focusQuestion(id)
+}
+
+watch(() => route.query.question, focusReviewRouteQuestion)
 
 function firstPresentSection() {
   const count = sectionCounts.value.get(1) || 0
@@ -551,10 +707,7 @@ function sectionFirstQuestion(section) {
 }
 
 function syncDomAnswers() {
-  nativeControls.syncDomAnswers()
-  if (reviewMode.value) {
-    applyResultsToQuestionArea(answerComparison.value, displayMap.value, nativeControls.resolveNativeQuestionIds)
-  }
+  if (!reviewMode.value) nativeControls.syncDomAnswers()
 }
 
 function selectSection(section) {
@@ -565,18 +718,20 @@ function selectSection(section) {
   // question on the reading page.
   const firstQuestion = sectionFirstQuestion(section)
   activeQuestionId.value = firstQuestion
-  if (firstQuestion && !reviewMode.value) timeline.recordQuestionVisit(firstQuestion)
+  if (firstQuestion && !readOnlyAnswers.value) timeline.recordQuestionVisit(firstQuestion)
   if (section === activeSection.value) {
     scheduleDraftSave()
     return
   }
-  if (previewPartTracks.value) previewPlayback.suspend()
-  if (isJiufenAsset(props.assetId) && (!onlineAudio.value?.[section]
-    || onlineAudio.value[section] !== onlineAudio.value[activeSection.value])) {
+  if (previewPartTracks.value && (previewPartTracks.value[section] || previewSource.value?.trackId || '') !== previewTrack.value) {
+    previewPlayback.suspend()
+  }
+  if (isJiufenAsset(props.assetId) && (onlineAudio.value?.[section] || '') !== activeAudioUrl.value) {
+    audioBar.value?.pauseAtCurrentPosition()
     pendingAudioPosition.value = null
     audioTime.value = 0
     audioCheckpoint = 0
-  }
+  } else audioBar.value?.stopSegment()
   activeSection.value = section
   scheduleDraftSave()
   locatedSentences.value = []
@@ -587,7 +742,7 @@ function selectSection(section) {
 }
 
 function handleQuestionInput(event) {
-  if (reviewMode.value) return
+  if (readOnlyAnswers.value) return
   activeQuestionId.value = nativeControls.resolveNativeQuestionIds(event.target)[0] || activeQuestionId.value
   nativeControls.handleQuestionInput(event)
 }
@@ -697,7 +852,7 @@ async function loadReview(savedDetail = null) {
     const detail = savedDetail || await listeningAttempt.fetchReviewDetail(props.attemptId)
     const mapped = mapHistoryDetailToListeningReview(detail)
     if (mapped.assetId && mapped.assetId !== props.assetId) {
-      throw new Error('复盘记录与当前听力资源不匹配')
+      throw new Error(t('listening.the-review-does-not-match-this'))
     }
     review.value = mapped
     Object.entries(mapped.answers).forEach(([id, answer]) => assignAnswer(id, answer))
@@ -720,8 +875,8 @@ async function loadReview(savedDetail = null) {
     console.warn('加载听力复盘记录失败:', loadError)
     const message = loadError?.message || String(loadError)
     reviewError.value = review.value
-      ? `官方复盘材料暂未加载，已保留本地作答：${message}`
-      : `复盘记录加载失败：${message}`
+      ? t('listening.official-review-material-is-unavailable-local', { p0: (message) })
+      : t('listening.could-not-load-the-review', { p0: (message) })
   } finally {
     reviewLoading.value = false
   }
@@ -734,7 +889,7 @@ async function collectSpellingWords(submission, gradedPayload = payload.value) {
 }
 
 async function submitAnswers() {
-  if (isPreview.value || submitting.value || reviewMode.value || !payload.value) return
+  if (isPreview.value || submitting.value || readOnlyAnswers.value || !payload.value) return
   submitting.value = true
   submitError.value = ''
   draftClock.pause()
@@ -758,25 +913,41 @@ async function submitAnswers() {
       idempotencyKey: submitKey
     })
     if (!submission.attemptId) {
-      throw new Error('提交结果缺少作答编号')
+      throw new Error(t('listening.no-attempt-id-was-returned-with'))
     }
-    submitted.value = true
-    const gradedPayload = spellingPayloadFromReceipt(payload.value, raw)
-    if (gradedPayload) void collectSpellingWords(submission, gradedPayload)
-      .catch(error => console.warn('收集听力错词失败:', error))
-    await router.replace({
+    committedReview.value = {
       name: 'PracticeListeningReview',
       params: { assetId: asset.value.id, attemptId: submission.attemptId },
-      query: { ...(submission.idempotentReplay ? { replay: '1' } : {}), ...(submission.recoveredDraftId ? { recovered: '1' } : {}) }
+      query: { ...practiceLibraryQueueQuery(route.query), ...(submission.idempotentReplay ? { replay: '1' } : {}), ...(submission.recoveredDraftId ? { recovered: '1' } : {}) }
+    }
+    void Promise.resolve().then(() => {
+      const gradedPayload = spellingPayloadFromReceipt(payload.value, raw)
+      if (gradedPayload) return collectSpellingWords(submission, gradedPayload)
     })
+      .catch(error => console.warn('收集听力错词失败:', error))
   } catch (submitFailure) {
     console.warn('提交听力作答失败:', submitFailure)
     submitError.value = submitFailure?.message
-      ? `提交失败：${submitFailure.message}`
-      : '提交失败，请稍后重试'
+      ? t('listening.submission-failed', { p0: (submitFailure.message) })
+      : t('listening.submission-failed-try-again-later')
   } finally {
     submitting.value = false
     if (!submitted.value) draftClock.start()
+  }
+  if (committedReview.value) await openCommittedReview()
+}
+
+async function openCommittedReview() {
+  if (!committedReview.value || openingReview.value) return
+  openingReview.value = true
+  reviewNavigationFailed.value = false
+  try {
+    reviewNavigationFailed.value = isNavigationFailure(await router.replace(committedReview.value))
+  } catch (navigationError) {
+    console.warn('打开已交卷的听力复盘失败:', navigationError)
+    reviewNavigationFailed.value = true
+  } finally {
+    openingReview.value = false
   }
 }
 
@@ -784,7 +955,7 @@ function formatDurationMs(value) {
   const totalSeconds = Math.max(0, Math.round((Number(value) || 0) / 1000))
   const minutes = Math.floor(totalSeconds / 60)
   const rest = totalSeconds % 60
-  return minutes > 0 ? `${minutes} 分 ${rest} 秒` : `${rest} 秒`
+  return minutes > 0 ? t('listening.m-s', { p0: (minutes), p1: (rest) }) : t('listening.s', { p0: (rest) })
 }
 
 function retryPracticeAudio(seconds) {
@@ -802,7 +973,7 @@ async function loadPracticeAudio() {
   audioError.value = ''
   try {
     onlineAudio.value = await jiufen.listeningAudio(props.assetId)
-    if (!Object.keys(onlineAudio.value).length) audioError.value = '当前试题没有可播放音轨'
+    if (!Object.keys(onlineAudio.value).length) audioError.value = t('listening.this-test-has-no-playable-recording')
   } catch (failure) {
     audioError.value = failure?.message || String(failure)
   } finally {
@@ -815,11 +986,16 @@ async function initialize() {
   error.value = ''
   submitError.value = ''
   review.value = null
+  reviewView.value = 'answers'
+  blindTranscriptOpen.value = false
+  playedQuestionId.value = ''
   reviewError.value = ''
+  reviewVersionMismatch.value = false
   materialError.value = ''
   materialLoading.value = false
   draftRestored.value = false
-  submitted.value = false
+  committedReview.value = null
+  reviewNavigationFailed.value = false
   draftQueue.reset()
   draftClock.restore(0)
   pendingAudioPosition.value = null
@@ -827,23 +1003,27 @@ async function initialize() {
   audioCheckpoint = 0
   timeline.reset()
   try {
-    if (isPreview.value && reviewMode.value) throw new Error('此试卷没有可复盘的交卷记录')
+    if (isPreview.value && reviewMode.value) throw new Error(t('listening.this-test-has-no-submitted-attempt'))
     let savedDraft = null
     let savedDetail = null
-    if (isJiufenAsset(props.assetId)) {
-      if (reviewMode.value) {
-        savedDetail = await loadLocalCompletedDetail('listening', props.assetId, props.attemptId).catch(failure => {
-          localRecord.value = null
-          throw failure
-        })
-        localRecord.value = savedDetail.attempt
-      } else if (route.query.resume === '1') {
-        savedDraft = await listeningAttempt.fetchOpenDraft(props.assetId)
-        localRecord.value = savedDraft
-        if (!savedDraft) throw new Error('这份草稿已不存在，请返回题库。')
-      }
+    if (reviewMode.value) {
+      savedDetail = await loadLocalCompletedDetail('listening', props.assetId, props.attemptId).catch(failure => {
+        localRecord.value = null
+        throw failure
+      })
+      localRecord.value = savedDetail.attempt
+    } else if (isJiufenAsset(props.assetId) && route.query.resume === '1') {
+      savedDraft = await listeningAttempt.fetchOpenDraft(props.assetId)
+      localRecord.value = savedDraft
+      if (!savedDraft) throw new Error(t('listening.this-draft-no-longer-exists-return'))
     }
-    await loadListeningAsset(props.assetId)
+    const fingerprint = savedDetail?.submittedAssetFingerprint
+    const loaded = await loadListeningAsset(props.assetId, { includeIndex: Boolean(fingerprint) })
+    if (fingerprint && loaded?.fingerprint !== fingerprint) {
+      clearListeningAsset()
+      reviewVersionMismatch.value = true
+      return
+    }
     initializeAnswers(payload.value)
     activeSection.value = firstPresentSection()
     activeQuestionId.value = sectionFirstQuestion(activeSection.value)
@@ -865,11 +1045,12 @@ async function initialize() {
   } catch (loadError) {
     console.error('加载听力练习失败:', loadError)
     const message = assetError.value || loadError?.message || String(loadError)
-    error.value = localRecord.value ? `九分题面暂不可用，已保留本地作答：${message}` : message
+    error.value = localRecord.value ? t('listening.the-listening-questions-are-unavailable-your', { p0: (message) }) : message
   } finally {
     loading.value = false
     await nextTick()
     syncDomAnswers()
+    await focusReviewRouteQuestion()
     if (!error.value && draftRestored.value && activeQuestionId.value) {
       scrollToPracticeQuestion(activeQuestionId.value)
     }

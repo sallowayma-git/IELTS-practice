@@ -1,0 +1,170 @@
+<template>
+  <section id="settings-data" class="card settings-card data-management-panel" aria-labelledby="settings-data-title">
+    <div class="panel-header">
+      <div class="settings-card__head">
+        <h2 id="settings-data-title">{{ t('settings.data') }}</h2>
+        <p class="field-help">{{ t('settings.export-and-import-data-restore-a-point') }}</p>
+      </div>
+    </div>
+
+    <div v-if="transfer.message.value.text" :class="['inline-message', `inline-message-${transfer.message.value.type}`]" role="status">
+      {{ transfer.message.value.text }}
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-row__copy">
+        <strong>{{ t('settings.export-data') }}</strong>
+        <span>{{ t('settings.export-all-practices-essays-and-coaching-records') }}</span>
+        <span v-if="transfer.lastExportPath.value" class="settings-path" :title="transfer.lastExportPath.value">{{ transfer.lastExportPath.value }}</span>
+      </div>
+      <div class="setting-row__control">
+        <button class="btn btn-secondary" id="create-backup-btn" type="button" :disabled="transfer.busy.value" @click="transfer.exportData">
+          {{ transfer.busy.value ? t('settings.working') : t('settings.export') }}
+        </button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-row__copy">
+        <strong>{{ t('settings.import-data') }}</strong>
+        <span>{{ t('settings.restore-an-export-to-replace-all-current') }}</span>
+      </div>
+      <div class="setting-row__control">
+        <button class="btn btn-secondary" id="restore-backup-btn" type="button" :disabled="transfer.busy.value" @click="transfer.importFromFile">{{ t('settings.choose-a-file') }}</button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-row__copy">
+        <strong>{{ t('settings.restore-points') }}</strong>
+        <span>{{ t('settings.restore-your-data-to-a-previous-point') }}</span>
+      </div>
+      <div class="setting-row__control">
+        <button class="btn btn-secondary" type="button" data-settings-open="time-machine" @click="timeMachineOpen = true">{{ t('updates.view') }}</button>
+      </div>
+    </div>
+
+    <div id="settings-data-safety" class="data-safety" data-backup-status>
+      <div v-if="damaged" class="inline-message inline-message-error" role="alert">
+        <strong>{{ CORRUPT_WARNING }}</strong>
+        <span class="settings-path" :title="backupStatus.backupsDir">{{ t('settings.snapshot-folder-4') }}{{ backupStatus.backupsDir }}</span>
+        <span v-if="backupStatus.integrityDetail">{{ backupStatus.integrityDetail }}</span>
+        <span>{{ t('settings.the-app-cannot-restore-a-damaged-database') }}</span>
+        <ol class="restore-steps">
+          <li>{{ t('settings.close-the-app') }}</li>
+          <li>{{ t('settings.open-the-snapshot-folder-above-2') }}</li>
+          <li>{{ t('settings.choose-the-most-recent-pre-daily-db') }}</li>
+          <li>{{ t('settings.copy-it-over-ielts-practice-v2-db') }}</li>
+          <li>{{ t('settings.delete-the-wal-and-shm-files-from') }}</li>
+          <li>{{ t('settings.reopen-the-app') }}</li>
+        </ol>
+      </div>
+      <div v-if="backupStatusError" class="inline-message inline-message-error" role="alert">{{ backupStatusError }}</div>
+      <div class="setting-row">
+        <div class="setting-row__copy">
+          <strong>{{ t('settings.automatic-protection') }}</strong>
+          <span>{{ protectionLine }}</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row__copy">
+          <strong>{{ t('settings.mirror-folder-3') }}</strong>
+          <span v-if="backupStatus?.mirrorDir" class="settings-path" :title="backupStatus.mirrorDir">{{ backupStatus.mirrorDir }}</span>
+          <span v-else>{{ t('settings.optionally-save-a-second-copy-of-automatic') }}</span>
+          <span v-if="backupStatus?.mirrorDir">{{ t('settings.latest-mirrored-snapshot-2') }}{{ formatSnapshotTime(backupStatus.mirrorLatest) }}</span>
+          <span v-if="backupStatus?.mirrorReachable === false" class="inline-message inline-message-error" role="alert">{{ t('settings.the-mirror-folder-is-currently-unavailable-local-2') }}</span>
+          <span v-if="mirrorError" class="inline-message inline-message-error" role="alert">{{ mirrorError }}</span>
+        </div>
+        <div v-if="backupStatus" class="setting-row__control">
+          <button class="btn btn-secondary" type="button" :disabled="mirrorBusy || backupStatus.readOnly" @click="pickMirror">{{ t('settings.choose-folder') }}</button>
+          <button v-if="backupStatus.mirrorDir" class="btn btn-link btn-sm" type="button" :disabled="mirrorBusy || backupStatus.readOnly" @click="disableMirror">{{ t('settings.disable') }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="settings-reading" class="setting-row" data-reading-settings>
+      <div class="setting-row__copy">
+        <strong>{{ t('settings.question-banks-and-practice-records') }}</strong>
+        <span>{{ readingData.summary.value }}</span>
+        <span>{{ writingSummary }}</span>
+      </div>
+      <div class="setting-row__control">
+        <button class="btn btn-secondary" type="button" @click="libraryOpen = true">{{ t('settings.manage') }}</button>
+      </div>
+    </div>
+  </section>
+
+  <TimeMachineDialog
+    v-if="timeMachineOpen"
+    :points="transfer.points.value"
+    :error="transfer.pointsError.value"
+    :busy="transfer.busy.value"
+    :status="backupStatus"
+    @close="timeMachineOpen = false"
+    @restore="transfer.restoreToPoint"
+  />
+  <LibraryDataDialog v-if="libraryOpen" :reading="readingData" @close="libraryOpen = false" />
+</template>
+
+<script setup>
+import { t } from '@/i18n/index.js'
+import { computed, onMounted, ref } from 'vue'
+import { useBackupStatus, isDamaged, formatSnapshotTime, CORRUPT_WARNING } from '@/composables/useBackupStatus.js'
+import { useReadingDataTools } from '@/modules/practice-reading/useReadingDataTools.js'
+import LibraryDataDialog from './LibraryDataDialog.vue'
+import TimeMachineDialog from './TimeMachineDialog.vue'
+import { useDataTransfer } from './useDataTransfer.js'
+import { useWritingLibraryStats } from './useWritingLibraryStats.js'
+
+const props = defineProps({
+  appVersion: { type: String, default: '' }
+})
+const emit = defineEmits(['restored'])
+
+const timeMachineOpen = ref(false)
+const libraryOpen = ref(false)
+const readingData = useReadingDataTools()
+const { summary: writingSummary, load: loadWritingStats } = useWritingLibraryStats()
+const {
+  status: backupStatus,
+  loadError: backupStatusError,
+  mirrorError,
+  mirrorBusy,
+  reload: reloadBackupStatus,
+  pickMirror,
+  disableMirror
+} = useBackupStatus()
+const transfer = useDataTransfer({
+  appVersion: () => props.appVersion,
+  onRestored: () => {
+    emit('restored')
+    reloadBackupStatus()
+    readingData.reload()
+    loadWritingStats()
+  }
+})
+
+const damaged = computed(() => isDamaged(backupStatus.value))
+
+// "数据库完整 · 最近自动保存点 …" — the later of the daily and weekly snapshot.
+const protectionLine = computed(() => {
+  const status = backupStatus.value
+  if (!status) return t('settings.checking')
+  const latest = [status.latestDaily, status.latestWeekly]
+    .filter((snapshot) => snapshot?.createdAt)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0]
+  const integrity = status.integrity === 'ok' ? t('settings.database-healthy') : t('settings.database-damaged')
+  return t('settings.latest-automatic-snapshot-2', { p0: (integrity), p1: (formatSnapshotTime(latest)) })
+})
+
+onMounted(() => {
+  transfer.refreshPoints()
+  reloadBackupStatus()
+  readingData.reload()
+  loadWritingStats()
+})
+</script>
+
+<style scoped>
+.restore-steps { margin: 0; padding-left: 1.25rem; }
+</style>

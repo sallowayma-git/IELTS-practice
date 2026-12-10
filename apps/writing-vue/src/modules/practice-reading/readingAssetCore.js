@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 export function createReadingAssetController(api, normalizeReadingRecordId) {
   let generation = 0
   const state = {
@@ -11,7 +12,7 @@ export function createReadingAssetController(api, normalizeReadingRecordId) {
     const normalizedAssetId = normalizeReadingRecordId(assetId)
     if (!normalizedAssetId) {
       state.asset = null
-      state.error = '缺少阅读资源编号'
+      state.error = t('reading.the-reading-material-id-is-missing')
       state.loading = false
       return null
     }
@@ -31,8 +32,8 @@ export function createReadingAssetController(api, normalizeReadingRecordId) {
       if (current !== generation) return null
       state.asset = null
       state.error = loadError?.message
-        ? `阅读资源加载失败：${loadError.message}`
-        : '阅读资源加载失败，请稍后重试'
+        ? t('reading.could-not-load-reading-material-2', { p0: (loadError.message) })
+        : t('reading.could-not-load-reading-material-try')
       throw loadError
     } finally {
       if (current === generation) state.loading = false

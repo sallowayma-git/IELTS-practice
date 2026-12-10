@@ -52,12 +52,15 @@ const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
 pub const CANONICAL_TABLES: &[&str] = &[
     "practice_assets",
     "writing_topics",
-    "writing_prompts",
+    "prompt_profiles",
+    "prompt_profile_items",
     "reading_suites",
     "attempts",
+    "writing_simulations",
     "attempt_answers",
     "attempt_annotations",
     "writing_evaluations",
+    "writing_feedback_entries",
     "writing_drafts",
     "attempt_idempotency",
     "evaluation_events",
@@ -785,6 +788,14 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     ] {
         require_refs(tables[table], "attempt_id", &attempts)?;
     }
+    let entries = tables["writing_feedback_entries"];
+    require_refs(entries, "attempt_id", &attempts)?;
+    validate_writing_feedback_entries(entries, tables["attempts"])?;
+    validate_writing_simulations(
+        tables["writing_simulations"],
+        tables["attempts"],
+        tables["writing_drafts"],
+    )?;
     require_optional_refs(tables["attempt_idempotency"], "evaluation_id", &evaluations)?;
     require_refs(tables["evaluation_events"], "evaluation_id", &evaluations)?;
     require_optional_refs(tables["writing_evaluations"], "retry_of", &evaluations)?;
@@ -852,6 +863,168 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_optional_refs(journals, "superseded_by", &journal_ids)?;
     require_refs(tables["dream_runs"], "journal_id", &journal_ids)?;
     Ok(())
+}
+
+fn validate_writing_feedback_entries(entries: &BackupTable, attempts: &BackupTable) -> DbResult<()> {
+    let attempt_id = column_index(attempts, "id")?;
+    let activity = column_index(attempts, "activity")?;
+    let content = column_index(attempts, "content_text")?;
+    let originals: HashMap<&str, &str> = attempts.rows.iter().filter_map(|row| {
+        match (&row[attempt_id], &row[activity], &row[content]) {
+            (BackupSqlValue::Text(id), BackupSqlValue::Text(activity), BackupSqlValue::Text(content))
+                if activity == "writing" && !content.trim().is_empty() => Some((id.as_str(), content.as_str())),
+            _ => None,
+        }
+    }).collect();
+    let id = column_index(entries, "id")?;
+    let attempt_id = column_index(entries, "attempt_id")?;
+    let kind = column_index(entries, "kind")?;
+    let body = column_index(entries, "body")?;
+    let start = column_index(entries, "anchor_start")?;
+    let end = column_index(entries, "anchor_end")?;
+    let revision = column_index(entries, "revision")?;
+    for row in &entries.rows {
+        let (BackupSqlValue::Text(id), BackupSqlValue::Text(attempt_id), BackupSqlValue::Text(kind),
+            BackupSqlValue::Text(body)) = (&row[id], &row[attempt_id], &row[kind], &row[body])
+        else {
+            return Err(DbError::Validation("invalid writing feedback entry fields".into()));
+        };
+        let original = originals.get(attempt_id.as_str())
+            .ok_or_else(|| DbError::Validation("writing feedback entry has no original essay".into()))?;
+        if !matches!(&row[revision], BackupSqlValue::Integer(value) if (1..=i64::from(u32::MAX)).contains(value)) {
+            return Err(DbError::Validation("invalid writing feedback entry revision".into()));
+        }
+        let offsets = match (&row[start], &row[end]) {
+            (BackupSqlValue::Integer(start), BackupSqlValue::Integer(end)) => {
+                Some((u32::try_from(*start), u32::try_from(*end)))
+            }
+            (BackupSqlValue::Null, BackupSqlValue::Null) => None,
+            _ => return Err(DbError::Validation("invalid writing feedback anchor".into())),
+        };
+        let offsets = offsets.map(|(start, end)| {
+            start.and_then(|start| end.map(|end| (start, end)))
+        }).transpose().map_err(|_| DbError::Validation("invalid writing feedback offsets".into()))?;
+        crate::writing::feedback_entries::validate_saved_feedback_entry(original, id, kind, body, offsets)?;
+    }
+    Ok(())
+}
+
+fn validate_writing_simulations(
+    simulations: &BackupTable,
+    attempts: &BackupTable,
+    drafts: &BackupTable,
+) -> DbResult<()> {
+    let attempt_id = column_index(attempts, "id")?;
+    let activity = column_index(attempts, "activity")?;
+    let attempt_mode = column_index(attempts, "mode")?;
+    let task_type = column_index(attempts, "task_type")?;
+    let asset_id = column_index(attempts, "asset_id")?;
+    let attempt_submitted = column_index(attempts, "submitted_at")?;
+    let attempt_status = column_index(attempts, "status")?;
+    let attempt_content = column_index(attempts, "content_text")?;
+    let attempt_rows: HashMap<&str, &[BackupSqlValue]> = attempts
+        .rows
+        .iter()
+        .filter_map(|row| match &row[attempt_id] {
+            BackupSqlValue::Text(id) => Some((id.as_str(), row.as_slice())),
+            _ => None,
+        })
+        .collect();
+    let draft_attempt_id = column_index(drafts, "attempt_id")?;
+    let draft_content = column_index(drafts, "content_text")?;
+    let draft_rows: HashMap<&str, &BackupSqlValue> = drafts
+        .rows
+        .iter()
+        .filter_map(|row| match &row[draft_attempt_id] {
+            BackupSqlValue::Text(id) => Some((id.as_str(), &row[draft_content])),
+            _ => None,
+        })
+        .collect();
+    let started = column_index(simulations, "started_at")?;
+    let deadline = column_index(simulations, "deadline_at")?;
+    let submitted = column_index(simulations, "submitted_at")?;
+    let submitted_by = column_index(simulations, "submitted_by")?;
+    let slots = [
+        (
+            "task1",
+            column_index(simulations, "task1_attempt_id")?,
+            column_index(simulations, "task1_topic_id")?,
+        ),
+        (
+            "task2",
+            column_index(simulations, "task2_attempt_id")?,
+            column_index(simulations, "task2_topic_id")?,
+        ),
+    ];
+    let invalid = || {
+        DbError::Validation(
+            "backup writing simulation has invalid time or attempt ownership".into(),
+        )
+    };
+    let mut seen = HashSet::new();
+    for row in &simulations.rows {
+        let (BackupSqlValue::Text(start_text), BackupSqlValue::Text(deadline_text)) =
+            (&row[started], &row[deadline])
+        else {
+            return Err(invalid());
+        };
+        let start = parse_simulation_backup_timestamp(start_text)?;
+        let finish = parse_simulation_backup_timestamp(deadline_text)?;
+        if start.checked_add_signed(chrono::Duration::hours(1)) != Some(finish) {
+            return Err(invalid());
+        }
+        let frozen = match (&row[submitted], &row[submitted_by]) {
+            (BackupSqlValue::Null, BackupSqlValue::Null) => false,
+            (BackupSqlValue::Text(end_text), BackupSqlValue::Text(reason)) => {
+                let end = parse_simulation_backup_timestamp(end_text)?;
+                if !(reason == "timeout" && end == finish
+                    || reason == "manual" && end >= start && end < finish)
+                {
+                    return Err(invalid());
+                }
+                true
+            }
+            _ => return Err(invalid()),
+        };
+        let mut present = 0;
+        for (task, child, topic) in slots {
+            let id = match &row[child] {
+                BackupSqlValue::Text(id) => id,
+                BackupSqlValue::Null if frozen => continue,
+                _ => return Err(invalid()),
+            };
+            let attempt = attempt_rows.get(id.as_str()).ok_or_else(invalid)?;
+            let draft_body = draft_rows.get(id.as_str()).ok_or_else(invalid)?;
+            let is_open = matches!(&attempt[attempt_status], BackupSqlValue::Text(status)
+                if status == "draft" || status == "active");
+            if !seen.insert(id.as_str())
+                || !matches!(&attempt[activity], BackupSqlValue::Text(value) if value == "writing")
+                || !matches!(&attempt[attempt_mode], BackupSqlValue::Text(value) if value == "bank")
+                || !matches!(&attempt[task_type], BackupSqlValue::Text(value) if value == task)
+                || !matches!(&row[topic], BackupSqlValue::Text(value) if !value.is_empty())
+                || (!matches!(&attempt[asset_id], BackupSqlValue::Null)
+                    && attempt[asset_id] != row[topic])
+                || attempt[attempt_submitted] != row[submitted]
+                || &attempt[attempt_content] != *draft_body
+                || is_open == frozen
+            {
+                return Err(invalid());
+            }
+            present += 1;
+        }
+        if present == 0 {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
+fn parse_simulation_backup_timestamp(text: &str) -> DbResult<chrono::DateTime<chrono::Utc>> {
+    let utc = chrono::DateTime::parse_from_rfc3339(text)
+        .ok()
+        .map(|time| time.with_timezone(&chrono::Utc))
+        .filter(|time| time.to_rfc3339_opts(chrono::SecondsFormat::Millis, true) == text);
+    utc.ok_or_else(|| DbError::Validation("backup writing simulation timestamp is invalid".into()))
 }
 
 fn validate_memory_references(

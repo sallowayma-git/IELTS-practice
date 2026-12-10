@@ -1,6 +1,8 @@
-import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { t } from '../../i18n/index.js'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { upsertAnnotation, listAnnotations, deleteAnnotation } from '@/api/enrichment-repository.js'
+import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 
 const SUITE_AUTO_ADVANCE_STORAGE_KEY = 'suite_auto_advance_after_submit'
 type AssetLike = { id?: string | null } | null | undefined
@@ -8,6 +10,16 @@ type AssetLike = { id?: string | null } | null | undefined
 type ReadingUiPreferencesOptions = {
   assetSource: () => AssetLike
   persistenceEnabled?: () => boolean
+}
+
+type ReadingNoteScope = {
+  assetId: string
+  annotationId: string | null
+  text: string
+  edited: boolean
+  loaded: boolean
+  loading: Promise<void> | null
+  queue: ReturnType<typeof useDraftSaveQueue>
 }
 
 /**
@@ -21,12 +33,13 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
   const notesPanel = ref<HTMLElement | null>(null)
   const notesTextarea = ref<HTMLTextAreaElement | null>(null)
   const notesText = ref('')
-  const notesError = ref('')
+  const notesLoadError = ref('')
+  const noteScope = shallowRef<ReadingNoteScope | null>(null)
+  const notesError = computed(() => noteScope.value?.queue.error.value
+    ? t('reading.could-not-save-your-reading-notes')
+    : notesLoadError.value)
   const suiteAutoAdvance = ref(true)
   let suppressNotesPersist = false
-  let notesLoadSequence = 0
-  let notesPersistTimer: ReturnType<typeof setTimeout> | null = null
-  let noteAnnotationId: string | null = null
   let floatingPanelReturnFocus: HTMLElement | null = null
 
   async function initializeReadingPreferences() {
@@ -124,89 +137,85 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
     preferences.set(SUITE_AUTO_ADVANCE_STORAGE_KEY, String(suiteAutoAdvance.value))
   }
 
-  function loadReadingNotes() {
-    if (options.persistenceEnabled?.() === false) return
-    const loadSequence = ++notesLoadSequence
+  function showReadingNote(text: string) {
     suppressNotesPersist = true
-    notesError.value = ''
-    const assetId = options.assetSource()?.id
-    if (!assetId) {
-      notesText.value = ''
-      noteAnnotationId = null
-      suppressNotesPersist = false
-      return
-    }
-    notesText.value = ''
-    void (async () => {
-      try {
-        const existing = await listAnnotations(String(assetId), null)
-        if (loadSequence !== notesLoadSequence) return
-        const notes = (existing.items || []).filter((item: any) => (
-          item.kind === 'note' && !item.attemptId
-        ))
-        const current = notes.at(-1) || null
-        noteAnnotationId = current?.id ? String(current.id) : null
-        if (loadSequence !== notesLoadSequence) return
-        notesText.value = String(current?.noteText || '').trim()
-      } catch (error) {
-        if (loadSequence !== notesLoadSequence) return
-        notesError.value = '阅读笔记加载失败。'
-        console.warn('load reading notes failed', error)
-      } finally {
-        if (loadSequence === notesLoadSequence) suppressNotesPersist = false
-      }
-    })()
-  }
-
-  function clearReadingNotesDraft() {
-    notesLoadSequence += 1
-    if (notesPersistTimer) clearTimeout(notesPersistTimer)
-    suppressNotesPersist = true
-    notesText.value = ''
-    notesError.value = ''
-    noteAnnotationId = null
+    notesText.value = text
     suppressNotesPersist = false
   }
 
-  watch(notesText, (value) => {
-    if (suppressNotesPersist || options.persistenceEnabled?.() === false) return
-    const assetId = options.assetSource()?.id
-    if (!assetId) return
-    if (notesPersistTimer) clearTimeout(notesPersistTimer)
-    const sequence = notesLoadSequence
-    notesPersistTimer = setTimeout(() => {
-      if (sequence !== notesLoadSequence || options.persistenceEnabled?.() === false || options.assetSource()?.id !== assetId) return
-      void (async () => {
-        try {
-          notesError.value = ''
-          const normalized = String(value || '').trim()
-          if (!normalized) {
-            if (noteAnnotationId) await deleteAnnotation(noteAnnotationId, String(assetId), null)
-            noteAnnotationId = null
-            return
-          }
-          const result = await upsertAnnotation({
-            id: noteAnnotationId,
-            assetId: String(assetId),
-            attemptId: null,
-            scope: 'note',
-            kind: 'note',
-            noteText: value,
-            anchor: { text: 'reading-note', occurrence: 0 }
-          })
-          noteAnnotationId = result.annotation?.id || noteAnnotationId
-        } catch (error) {
-          notesError.value = '阅读笔记保存失败，请保留页面并重试。'
-          console.warn('persist reading note failed', error)
+  function ensureReadingNoteLoaded(scope: ReadingNoteScope) {
+    if (scope.loaded) return Promise.resolve()
+    if (!scope.loading) {
+      scope.loading = listAnnotations(scope.assetId, null).then(({ items }) => {
+        const current = (items || []).filter(item => item.kind === 'note' && !item.attemptId).at(-1)
+        scope.annotationId = current?.id ? String(current.id) : null
+        scope.loaded = true
+        if (noteScope.value === scope) {
+          notesLoadError.value = ''
+          if (!scope.edited) showReadingNote(String(current?.noteText || '').trim())
         }
-      })()
-    }, 300)
+      }).finally(() => { scope.loading = null })
+    }
+    return scope.loading
+  }
+
+  async function saveReadingNote(scope: ReadingNoteScope) {
+    const text = scope.text
+    await ensureReadingNoteLoaded(scope)
+    if (!text.trim()) {
+      if (scope.annotationId) await deleteAnnotation(scope.annotationId, scope.assetId, null)
+      scope.annotationId = null
+      return
+    }
+    scope.annotationId ??= `reading-note-${crypto.randomUUID()}`
+    const { annotation } = await upsertAnnotation({
+      id: scope.annotationId,
+      assetId: scope.assetId,
+      attemptId: null,
+      scope: 'note',
+      kind: 'note',
+      noteText: text,
+      anchor: { text: 'reading-note', occurrence: 0 }
+    })
+    scope.annotationId = annotation?.id || scope.annotationId
+  }
+
+  function loadReadingNotes() {
+    const assetId = String(options.assetSource()?.id || '')
+    if (!assetId || options.persistenceEnabled?.() === false || noteScope.value?.assetId === assetId) return
+    const scope: ReadingNoteScope = {
+      assetId, annotationId: null, text: '', edited: false, loaded: false, loading: null,
+      queue: useDraftSaveQueue(() => saveReadingNote(scope), 300)
+    }
+    noteScope.value = scope
+    notesLoadError.value = ''
+    showReadingNote('')
+    void ensureReadingNoteLoaded(scope).catch(error => {
+      if (noteScope.value === scope) notesLoadError.value = t('reading.could-not-load-reading-notes')
+      console.warn('load reading notes failed', error)
+    })
+  }
+
+  function flushReadingNotes() {
+    return noteScope.value?.queue.flush() ?? Promise.resolve(true)
+  }
+
+  function clearReadingNotesDraft() {
+    void flushReadingNotes()
+    noteScope.value = null
+    showReadingNote('')
+    notesLoadError.value = ''
+  }
+
+  watch(notesText, (text) => {
+    const scope = noteScope.value
+    if (!scope || suppressNotesPersist || options.persistenceEnabled?.() === false) return
+    scope.text = text
+    scope.edited = true
+    scope.queue.schedule()
   }, { flush: 'sync' })
 
-  onBeforeUnmount(() => {
-    notesLoadSequence++
-    if (notesPersistTimer) clearTimeout(notesPersistTimer)
-  })
+  onBeforeUnmount(clearReadingNotesDraft)
 
   return {
     settingsPanelOpen,
@@ -225,6 +234,7 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
     closeFloatingPanels,
     setSuiteAutoAdvance,
     loadReadingNotes,
+    flushReadingNotes,
     clearReadingNotesDraft
   }
 }

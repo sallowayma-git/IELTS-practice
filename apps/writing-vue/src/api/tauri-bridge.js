@@ -4,10 +4,15 @@
  */
 
 import { apiKeyRecoveryEvent, suggestsApiKey } from '../utils/api-key-recovery.js'
+import { formatUiError } from '../i18n/index.js'
 
 function publishRecovery(error, label) {
-  if (typeof window !== 'undefined' && !label.startsWith('ai_sub_') && suggestsApiKey(error)) {
-    window.dispatchEvent(new CustomEvent(apiKeyRecoveryEvent, { detail: error.message }))
+  const rawMessage = error.message
+  const apiKeyRecovery = typeof window !== 'undefined' && !label.startsWith('ai_sub_') && suggestsApiKey(error)
+  const localized = (fallback) => formatUiError({ code: error.code, message: rawMessage }, fallback)
+  Object.defineProperty(error, 'message', { configurable: true, get: () => localized() })
+  if (apiKeyRecovery) {
+    window.dispatchEvent(new CustomEvent(apiKeyRecoveryEvent, { detail: localized('native.api-key-recovery') }))
   }
   return error
 }
@@ -22,7 +27,7 @@ export function assertTauriRuntime(label = 'command') {
       `${label}: requires Tauri runtime (Electron/Fastify removed; use cargo tauri dev)`
     )
     err.code = 'tauri.required'
-    throw err
+    throw publishRecovery(err, label)
   }
 }
 
@@ -68,7 +73,7 @@ export function unwrapCommandResponse(response, label = 'command') {
   if (response == null) {
     const err = new Error(`${label}: empty response`)
     err.code = 'tauri.empty'
-    throw err
+    throw publishRecovery(err, label)
   }
   if (typeof response === 'object' && 'ok' in response) {
     if (response.ok) return response.data

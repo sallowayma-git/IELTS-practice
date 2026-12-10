@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 import { nextTick, unref, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { Router } from 'vue-router'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
@@ -30,6 +31,7 @@ function resolveSource<T>(source: MaybeRefOrGetter<T> | undefined): T | undefine
 export interface ReadingModeFlowOptions {
   router: Router
   routeQuerySource?: MaybeRefOrGetter<Record<string, unknown> | undefined>
+  reviewRouteQuery?: () => Record<string, string>
   assetSource: MaybeRefOrGetter<any>
   submission: Ref<any>
   suiteSession: Ref<any>
@@ -59,6 +61,7 @@ export interface ReadingModeFlowOptions {
   markedQuestions: MaybeRefOrGetter<string[]>
   interactionCount: MaybeRefOrGetter<number>
   snapshotHighlights: () => unknown[]
+  flushHighlightWrites?: () => Promise<boolean>
   highlightSnapshot: MaybeRefOrGetter<unknown[]>
   buildQuestionTimelineLite: () => any[]
   buildPersistedQuestionTimeline: (timeline?: any[]) => any[]
@@ -113,7 +116,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
   }
 
   function canSubmit() {
-    return Boolean(resolveSource(options.canSubmit))
+    return resolveSource(options.suiteSession)?.status !== 'completed' && Boolean(resolveSource(options.canSubmit))
   }
 
   function clearEndlessTimer() {
@@ -147,7 +150,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
             await tauriCancelEndless(sessionId)
           } catch (error) {
             console.warn('cancel endless session failed', error)
-            options.submitError.value = '无尽模式退出失败，当前练习仍保留；请重试。'
+            options.submitError.value = t('reading.could-not-exit-endless-mode-the')
             return false
           }
         }
@@ -157,7 +160,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       if (isMemorizeMode()) {
         const finished = await finishActiveMemorizeSession()
         if (!finished) {
-          options.submitError.value = '背题模式退出失败，当前学习仍保留；请重试。'
+          options.submitError.value = t('reading.could-not-exit-memorisation-your-current')
           return false
         }
       }
@@ -166,7 +169,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       return true
     } catch (error) {
       console.error('leave reading mode failed', error)
-      options.submitError.value = '退出阅读失败，请重试。'
+      options.submitError.value = t('reading.could-not-exit-reading-practice-try')
       return false
     } finally {
       options.leaving.value = false
@@ -184,7 +187,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     const sessionId = activeEndlessSessionId()
     const currentAssetId = String(asset()?.id || '').trim()
     if (!sessionId || !currentAssetId) {
-      options.submitError.value = '无尽模式会话或题目缺失，无法继续。'
+      options.submitError.value = t('reading.the-endless-session-or-passage-is')
       return false
     }
     const { session } = await tauriGetEndless(sessionId)
@@ -199,7 +202,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     }
     const route = buildEndlessNextRoute(authoritativeAssetId, sessionId)
     if (!route) {
-      options.submitError.value = '无尽模式下一题无效，无法继续。'
+      options.submitError.value = t('reading.the-next-passage-in-endless-mode')
       return false
     }
     await options.router.replace(route)
@@ -223,7 +226,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       if (!nextId) {
         const stopped = await stopEndlessMode()
         if (stopped) {
-          options.submitError.value = '无尽模式：题库已刷完或为空，已退出。'
+          options.submitError.value = t('reading.endless-mode-finished-because-no-more')
         }
         return
       }
@@ -239,8 +242,8 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     } catch (error: any) {
       console.error('无尽模式续题失败:', error)
       options.submitError.value = error?.message
-        ? `无尽模式续题失败：${error.message}`
-        : '无尽模式续题失败，请返回总览重试'
+        ? t('reading.could-not-continue-endless-mode-2', { p0: (error.message) })
+        : t('reading.could-not-continue-endless-mode-return')
     }
   }
 
@@ -267,12 +270,24 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     }
   }
 
-  function replaceWithSuiteReview(sessionId: string) {
-    return options.router.replace({
-      name: 'PracticeReadingSuiteReview',
-      params: { sessionId },
-      query: { suiteSessionId: sessionId }
-    })
+  async function openCompletedSuiteReview() {
+    const sessionId = activeSuiteSessionId()
+    if (!sessionId || options.leaving.value || resolveSource(options.suiteSession)?.status !== 'completed') return
+    options.leaving.value = true
+    options.submitError.value = ''
+    try {
+      const failure = await options.router.replace({
+        name: 'PracticeReadingSuiteReview',
+        params: { sessionId },
+        query: { suiteSessionId: sessionId }
+      })
+      if (failure) throw failure
+    } catch (failure) {
+      console.warn('打开已提交套题复盘失败:', failure)
+      options.submitError.value = t('reading.full-set-answers-were-saved-review')
+    } finally {
+      options.leaving.value = false
+    }
   }
 
   async function maybeAdvanceSuitePassage() {
@@ -280,7 +295,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     if (!sessionId) return
     const session = resolveSource(options.suiteSession)
     if (session?.status === 'completed') {
-      await replaceWithSuiteReview(sessionId)
+      await openCompletedSuiteReview()
       return
     }
     const automatic = session?.flowMode === 'classic' || (!session?.workflow && session?.flowMode === 'simulation')
@@ -314,13 +329,40 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     options.submitting.value = false
     options.submitError.value = ''
     if (session.status === 'completed') {
-      await replaceWithSuiteReview(activeSuiteSessionId())
+      await openCompletedSuiteReview()
     } else {
       // The page's leave guard uses the authoritative submitted entry. Load a
       // real review DTO on the destination instead of fabricating one here.
       await options.router.replace({ name: 'PracticeReadingReview', params: { assetId: entry.assetId, sessionId: entry.attemptId }, query: { suiteSessionId: activeSuiteSessionId() } })
     }
     return true
+  }
+
+  async function openSubmittedReview() {
+    const completed = options.submission.value
+    const assetId = String(completed?.assetId || asset()?.id || '').trim()
+    const sessionId = String(completed?.attemptId || completed?.sessionId || '').trim()
+    if (!completed || options.leaving.value || activeSuiteSessionId() || isEndlessMode()) return
+
+    options.leaving.value = true
+    options.submitError.value = ''
+    try {
+      if (!assetId || !sessionId) throw new Error(t('reading.the-review-record-id-is-missing'))
+      const failure = await options.router.replace({
+        name: 'PracticeReadingReview',
+        params: { assetId, sessionId },
+        query: {
+          ...options.reviewRouteQuery?.(),
+          ...(completed.recoveredDraftId ? { recovered: '1' } : {})
+        }
+      })
+      if (failure) throw failure
+    } catch (failure) {
+      console.warn('打开已提交阅读复盘失败:', failure)
+      options.submitError.value = t('reading.your-answers-were-saved-review-is')
+    } finally {
+      options.leaving.value = false
+    }
   }
 
   async function submitAnswers() {
@@ -338,13 +380,17 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
         if (!activeSuiteSessionId()) options.startPracticeTimer()
         return
       }
+      const highlights = options.snapshotHighlights()
+      if (options.flushHighlightWrites && !await options.flushHighlightWrites()) {
+        throw new Error(t('reading.highlights-and-selection-notes-haven-t'))
+      }
       const suite = resolveSource(options.suiteSession)
       if (suite?.workflow && suite.flowMode === 'simulation') {
         const sessionId = activeSuiteSessionId()
         const completed = await suiteWorkflow.submit(sessionId)
-        if (completed?.status !== 'completed') throw new Error('整套提交尚未完成')
+        if (completed?.status !== 'completed') throw new Error(t('reading.full-set-submission-has-not-finished'))
         options.suiteSession.value = completed
-        await replaceWithSuiteReview(sessionId)
+        await openCompletedSuiteReview()
         return
       }
       const currentAsset = asset()
@@ -359,7 +405,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       const attempt = {
         answers,
         markedQuestions,
-        highlights: options.snapshotHighlights(),
+        highlights,
         questionTimelineLite,
         interactionCount: Number(resolveSource(options.interactionCount) || 0),
         startTime: new Date(timing.startTimeMs).toISOString(),
@@ -441,7 +487,9 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
           durationMs: Math.round((durationSec || 0) * 1000),
           titleSnapshot: currentAsset.title || currentAsset.name || null
         })
-        result = { submission: tauriResult.submission }
+        options.submission.value = tauriResult.submission
+        await openSubmittedReview()
+        return
       } else {
         throw new Error('reading submission requires the Tauri runtime')
       }
@@ -473,8 +521,8 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       console.error('提交阅读练习失败:', submitFailure)
       const message = typeof submitFailure === 'string' ? submitFailure : submitFailure?.message
       options.submitError.value = message
-        ? `阅读提交失败：${message}`
-        : '阅读提交失败，请稍后重试'
+        ? t('reading.reading-submission-failed', { p0: (message) })
+        : t('reading.reading-submission-failed-try-again-later')
       if (!reviewMode() && !activeSuiteSessionId()) {
         options.startPracticeTimer()
       }
@@ -528,7 +576,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     if (isMemorizeMode()) {
       const finished = await finishActiveMemorizeSession()
       if (!finished) {
-        options.submitError.value = '背题模式退出失败，当前学习仍保留；请重试。'
+        options.submitError.value = t('reading.could-not-exit-memorisation-your-current')
         return
       }
       options.router.push({
@@ -568,6 +616,8 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     snapshotSubmission,
     clearSubmissionSnapshot,
     submitAnswers,
+    openCompletedSuiteReview,
+    openSubmittedReview,
     ensureMemorizeSession,
     finishActiveMemorizeSession,
     handleResetButton,

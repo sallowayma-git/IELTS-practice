@@ -1,19 +1,19 @@
 <template>
-  <div class="history-toolbar" role="toolbar" aria-label="历史工具栏">
+  <div class="history-toolbar" role="toolbar" :aria-label="t('history.history-toolbar')">
     <input
       id="history-search"
       v-model="search"
       type="text"
       class="input history-toolbar__search"
-      placeholder="搜索题目或作文内容"
-      aria-label="搜索题目或作文内容"
+      :placeholder="t('history.search-by-question-or-essay-text')"
+      :aria-label="t('history.search-by-question-or-essay-text')"
       autocomplete="off"
     />
 
     <div class="history-toolbar__actions">
       <span v-if="filtered" class="history-toolbar__active">
-        已筛选 ·
-        <button type="button" class="btn btn-ghost btn-sm" data-history-clear-filters @click="$emit('clear')">清除</button>
+        {{ t('history.filtered') }}
+        <button type="button" class="btn btn-ghost btn-sm" data-history-clear-filters @click="$emit('clear')">{{ t('reading.clear') }}</button>
       </span>
       <button
         type="button"
@@ -23,7 +23,7 @@
         data-history-toggle="filters"
         @click="filtersOpen = !filtersOpen"
       >
-        筛选
+        {{ t('history.filters') }}
       </button>
       <slot />
     </div>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 const search = defineModel('search', { type: String, default: '' })
 const filtersOpen = defineModel('filtersOpen', { type: Boolean, default: false })
 

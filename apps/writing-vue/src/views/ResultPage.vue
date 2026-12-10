@@ -1,4 +1,5 @@
 <script setup>
+import { t, formatUiError } from '../i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { essays } from '@/api/client.js'
@@ -17,6 +18,8 @@ import SynonymCard from '@/modules/writing/components/SynonymCard.vue'
 import UpgradeCard from '@/modules/writing/components/UpgradeCard.vue'
 import TopicGroupCard from '@/modules/writing/components/TopicGroupCard.vue'
 import WritingCoachPanel from '@/modules/writing/components/WritingCoachPanel.vue'
+import WritingPersonalFeedback from '@/modules/writing/components/WritingPersonalFeedback.vue'
+import { returnToWritingSimulation } from '@/modules/writing/writingSimulationRoutes.js'
 import { apiKeySettingsRoute } from '@/utils/api-key-recovery.js'
 import WritingInsightTabs from '@/modules/writing/components/WritingInsightTabs.vue'
 import {
@@ -31,11 +34,13 @@ const props = defineProps({ sessionId: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 const historyBack = computed(() => historyReturnPath(route))
+const simulationBack = computed(() => returnToWritingSimulation(route.query))
 const detail = ref(null)
 const loading = ref(false)
 const loadError = ref('')
 const page = ref(null)
 const annotatedEssay = ref(null)
+const essaySelection = ref(null)
 const activeTab = ref('annotations')
 const activeMark = ref(null)
 const lexical = ref(null)
@@ -73,10 +78,10 @@ const priority = computed(() => view.value.raw.feedback?.priority)
 const practice = computed(() => view.value.raw.feedback?.practice)
 const plan = computed(() => view.value.improvementPlan)
 const criteriaRows = computed(() => [
-  ['task', 'task_achievement', task1.value ? '任务完成' : '任务回应', task1.value ? 'TA' : 'TR'],
-  ['coherence', 'coherence_cohesion', '连贯与衔接', 'CC'],
-  ['lexical', 'lexical_resource', '词汇丰富度', 'LR'],
-  ['grammar', 'grammatical_range', '语法范围与准确性', 'GRA']
+  ['task', 'task_achievement', task1.value ? t('writing.task-achievement-2') : t('writing.task-response'), task1.value ? 'TA' : 'TR'],
+  ['coherence', 'coherence_cohesion', t('writing.coherence-and-cohesion'), 'CC'],
+  ['lexical', 'lexical_resource', t('writing.lexical-resource'), 'LR'],
+  ['grammar', 'grammatical_range', t('writing.grammatical-range-and-accuracy'), 'GRA']
 ].map(([key, scoreKey, label, code]) => ({
   key, scoreKey, label, code,
   band: view.value.score[scoreKey],
@@ -93,7 +98,7 @@ function annotationTone(item) {
   return criterionForWritingIssue(item.kind) ?? 'other'
 }
 function annotationLabel(item) {
-  if (item.kind === 'data_accuracy') return item.polarity === 'good' ? '数据准确' : '数据错误'
+  if (item.kind === 'data_accuracy') return item.polarity === 'good' ? t('writing.accurate-data') : t('writing.data-error')
   return errorKindLabel(item.kind)
 }
 const annotations = computed(() => view.value.annotations.filter(item =>
@@ -138,6 +143,7 @@ async function loadResult() {
   loading.value = true
   loadError.value = ''
   detail.value = null
+  essaySelection.value = null
   lexical.value = null
   generating.value = false
   activeTab.value = 'annotations'
@@ -151,11 +157,11 @@ async function loadResult() {
   try {
     const result = await essays.getById(attemptId)
     if (sequence !== requestSequence) return
-    if (!result) throw new Error('找不到这篇作文的评测记录。')
+    if (!result) throw new Error(t('writing.could-not-find-the-assessment-record-for'))
     detail.value = result
     lexical.value = view.value.raw.lexical ?? null
   } catch (error) {
-    if (sequence === requestSequence) loadError.value = error?.message || '本地评测记录读取失败。'
+    if (sequence === requestSequence) loadError.value = formatUiError(error, 'writing.could-not-load-the-saved-assessment')
   } finally {
     if (sequence === requestSequence) loading.value = false
   }
@@ -193,7 +199,7 @@ async function runLexical() {
       activeMark.value = null
     }
   } catch (error) {
-    if (sequence === requestSequence) lexicalError.value = error?.message || '暂时无法生成词汇分析。'
+    if (sequence === requestSequence) lexicalError.value = formatUiError(error, 'writing.could-not-generate-vocabulary-analysis')
   } finally {
     if (sequence === requestSequence) generating.value = false
   }
@@ -248,8 +254,8 @@ async function saveEntries(entries) {
   if (sequence !== requestSequence) return
   const failures = outcomes.filter(outcome => outcome.status === 'rejected').length
   actionMessage.value = failures
-    ? `已加入 ${outcomes.length - failures} 项，${failures} 项未能加入。可以重试未加入的词条。`
-    : '已加入生词本。'
+    ? t('writing.added-entries-could-not-add-you-can', { p0: (outcomes.length - failures), p1: (failures) })
+    : t('writing.added-to-vocabulary')
 }
 const saveSynonym = item => saveEntries([{ term: item.term, definition: item.gloss, partOfSpeech: item.pos, example: item.example, tag: 'synonym' }])
 const saveUpgrade = item => saveEntries([{ term: item.target, example: item.example, tag: 'upgrade' }])
@@ -261,9 +267,9 @@ async function copyFix(text) {
   const sequence = requestSequence
   try {
     await navigator.clipboard.writeText(text)
-    if (sequence === requestSequence) actionMessage.value = '已复制改法。'
+    if (sequence === requestSequence) actionMessage.value = t('writing.correction-copied')
   } catch {
-    if (sequence === requestSequence) actionMessage.value = '无法访问剪贴板。可以选中改法手动复制。'
+    if (sequence === requestSequence) actionMessage.value = t('writing.could-not-access-the-clipboard-select-the')
   }
 }
 
@@ -275,32 +281,33 @@ const writeNew = () => router.push({ name: 'Compose' })
     <header class="page-header has-rule">
       <div class="page-header-top">
         <div>
-          <h1 class="display-heading">评测结果</h1>
-          <p v-if="detail" class="section-meta">IELTS 写作 · {{ detail.wordCount }} 词</p>
+          <h1 class="display-heading">{{ t('writing.assessment-results') }}</h1>
+          <p v-if="detail" class="section-meta">{{ t('writing.ielts-writing') }} {{ detail.wordCount }} {{ t('writing.words') }}</p>
         </div>
         <div class="page-header-actions">
-          <HistoryExitLink v-if="historyBack" class="btn btn-secondary" data-history-back>
-            <template #history><DoodleIcon name="left" tone="sky" /> 返回历史</template>
+          <router-link v-if="simulationBack" class="btn btn-secondary" :to="simulationBack">{{ t('writing.return-to-simulation') }}</router-link>
+          <HistoryExitLink v-else-if="historyBack" class="btn btn-secondary" data-history-back>
+            <template #history><DoodleIcon name="left" tone="sky" /> {{ t('writing.back-to-history') }}</template>
           </HistoryExitLink>
-          <button class="btn btn-primary" type="button" @click="writeNew">再写一篇</button>
+          <button class="btn btn-primary" type="button" @click="writeNew">{{ t('writing.write-another-essay') }}</button>
         </div>
       </div>
     </header>
-    <p v-if="loading" role="status">正在读取评测结果…</p>
+    <p v-if="loading" class="section-meta" role="status">{{ t('writing.loading-assessment-results') }}</p>
     <section v-else-if="loadError" class="card result-error" role="alert">
-      <h2>无法加载评测结果</h2>
+      <h2>{{ t('writing.could-not-load-the-results') }}</h2>
       <p>{{ loadError }}</p>
-      <button class="btn btn-secondary" type="button" @click="loadResult">重试加载</button>
+      <button class="btn btn-secondary" type="button" @click="loadResult">{{ t('writing.retry-loading-2') }}</button>
     </section>
     <div v-else-if="detail" class="result-grid">
       <section class="card score-panel" aria-labelledby="writing-score-heading" data-writing-score>
         <div class="score-heading">
-          <h2 id="writing-score-heading">总分 Band</h2>
+          <h2 id="writing-score-heading">{{ t('writing.overall-band-2') }}</h2>
           <strong class="t-display t-num score-total">{{ view.score.total_score ?? '—' }}</strong>
         </div>
-        <p v-if="offlineScore" class="inline-message inline-message-info">离线估分，仅供参考。</p>
-        <p v-if="task1 && !chartFacts" class="inline-message inline-message-warning">本题没有图表数据，数据准确性未核对</p>
-        <p v-else-if="task1 && offlineScore" class="inline-message inline-message-info">离线评测未核对数据准确性。</p>
+        <p v-if="offlineScore" class="inline-message inline-message-info">{{ t('writing.offline-estimate-for-guidance-only') }}</p>
+        <p v-if="task1 && !chartFacts" class="inline-message inline-message-warning">{{ t('writing.this-question-has-no-chart-data-data') }}</p>
+        <p v-else-if="task1 && offlineScore" class="inline-message inline-message-info">{{ t('writing.the-offline-assessment-did-not-check-data') }}</p>
         <p v-if="confidence" class="section-meta" :data-confidence-agreed="view.scoreConfidence.agreed">{{ confidence }}</p>
 
         <div class="criteria-grid">
@@ -310,17 +317,17 @@ const writeNew = () => router.push({ name: 'Compose' })
               <strong class="t-num">{{ row.band ?? '—' }}</strong>
             </summary>
             <div v-if="row.rationale || row.advice.length" class="criterion-body">
-              <h3 v-if="row.rationale">评分依据</h3>
+              <h3 v-if="row.rationale">{{ t('writing.why-this-score') }}</h3>
               <p v-if="row.rationale">{{ row.rationale }}</p>
-              <h3 v-if="row.advice.length">怎么提升</h3>
+              <h3 v-if="row.advice.length">{{ t('writing.how-to-improve') }}</h3>
               <ul v-if="row.advice.length"><li v-for="(text, i) in row.advice" :key="i">{{ text }}</li></ul>
             </div>
-            <p v-else class="section-meta">本次评测未提供该项详解。</p>
+            <p v-else class="section-meta">{{ t('writing.no-detailed-feedback-was-available-for-this') }}</p>
           </details>
         </div>
 
         <details v-if="supplementalRationale.length" class="criterion">
-          <summary>补充评分依据</summary>
+          <summary>{{ t('writing.additional-scoring-details') }}</summary>
           <dl class="criterion-body">
             <template v-for="entry in supplementalRationale" :key="entry.label">
               <dt>{{ entry.label }}</dt><dd>{{ entry.value }}</dd>
@@ -328,47 +335,48 @@ const writeNew = () => router.push({ name: 'Compose' })
           </dl>
         </details>
         <div v-if="view.reviewDegraded" class="inline-message inline-message-warning degraded-note">
-          <p>本次详解未完整生成，评分仍可查看。</p>
-          <router-link v-if="view.reviewSuggestApiKey" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">改用 API Key 配置 →</router-link>
+          <p>{{ t('writing.detailed-feedback-is-incomplete-the-scores-are') }}</p>
+          <router-link v-if="view.reviewSuggestApiKey" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">{{ t('writing.configure-an-api-key') }}</router-link>
         </div>
         <div v-if="strengths || priority || plan.length || practice" class="summary-grid">
-          <section v-if="strengths"><h3>优点</h3><p>{{ strengths }}</p></section>
-          <section v-if="priority"><h3>改进重点</h3><p>{{ priority }}</p></section>
-          <section v-if="plan.length"><h3>提分计划</h3><ol><li v-for="(item, i) in plan" :key="i">{{ item }}</li></ol></section>
-          <section v-if="practice"><h3>10 分钟练习</h3><p>{{ practice }}</p></section>
+          <section v-if="strengths"><h3>{{ t('writing.strengths') }}</h3><p>{{ strengths }}</p></section>
+          <section v-if="priority"><h3>{{ t('writing.priorities-for-improvement') }}</h3><p>{{ priority }}</p></section>
+          <section v-if="plan.length"><h3>{{ t('writing.improvement-plan') }}</h3><ol><li v-for="(item, i) in plan" :key="i">{{ item }}</li></ol></section>
+          <section v-if="practice"><h3>{{ t('writing.10-minute-practice') }}</h3><p>{{ practice }}</p></section>
         </div>
         <section v-if="view.ceilings.length" class="inline-message inline-message-warning ceiling-note">
-          <h3>评分封顶说明</h3>
+          <h3>{{ t('writing.score-cap-explanation') }}</h3>
           <ul><li v-for="item in view.ceilings" :key="item">{{ item }}</li></ul>
         </section>
       </section>
 
       <section class="card essay-panel" aria-labelledby="writing-essay-heading">
         <div v-if="topicText || (task1 && (chartImage || chartFacts))" class="topic-block">
-          <h2>题目</h2>
+          <h2>{{ t('writing.question') }}</h2>
           <p v-if="topicText" class="topic-text t-body-lg" lang="en">{{ topicText }}</p>
           <figure v-if="task1 && chartImage" data-writing-chart>
-            <img :src="chartImage" alt="Task 1 题目图表">
+            <img :src="chartImage" :alt="t('writing.task-1-question-chart')">
           </figure>
           <details v-if="task1 && chartFacts" data-writing-chart-facts>
-            <summary>图表数据</summary>
+            <summary>{{ t('writing.chart-data') }}</summary>
             <div class="chart-facts" lang="en">{{ chartFacts }}</div>
           </details>
         </div>
-        <h2 id="writing-essay-heading">作文原文</h2>
+        <h2 id="writing-essay-heading">{{ t('writing.original-essay') }}</h2>
         <AnnotatedEssay v-if="rawEssay" ref="annotatedEssay" :essay="rawEssay" :marks="marks"
-          :active-mark-id="activeMark?.id ?? null" @select="selectMark" />
-        <p v-else class="section-meta">没有找到作文正文。</p>
+          :active-mark-id="activeMark?.id ?? null" @select="selectMark" @selection="essaySelection = $event" />
+        <p v-else class="section-meta">{{ t('writing.the-original-essay-is-unavailable') }}</p>
+        <WritingPersonalFeedback :key="sessionId" :attempt-id="sessionId" :essay="rawEssay" :selection="essaySelection" />
       </section>
 
-      <section class="insights-panel" aria-label="写作反馈">
+      <section class="insights-panel" :aria-label="t('writing.writing-feedback')">
         <WritingInsightTabs v-model="activeTab" :counts="counts">
           <template #annotations>
             <div class="card-list">
               <AnnotationCard v-for="(item, i) in annotations" :key="cardId('annotations', i)"
                 :item="item" :card-id="cardId('annotations', i)" :kind-label="annotationLabel(item)"
                 :active="active('annotations', i)" @select="selectCard('annotations', i)" @copy="copyFix" />
-              <p v-if="!annotations.length" class="card empty-note">{{ view.reviewDegraded ? '本次详解未生成批注。' : '本篇没有定位到可展示的批注。' }}</p>
+              <p v-if="!annotations.length" class="card empty-note">{{ view.reviewDegraded ? t('writing.no-corrections-were-generated') : t('writing.no-corrections-could-be-attached-to-this') }}</p>
             </div>
           </template>
           <template #synonyms>
@@ -377,7 +385,7 @@ const writeNew = () => router.push({ name: 'Compose' })
                 :item="item" :card-id="cardId('synonyms', i)" :active="active('synonyms', i)"
                 :saved="isSaved(item.term)" :saving="isSaving(item.term)"
                 @select="selectCard('synonyms', i)" @save="saveSynonym" />
-              <p v-if="lexical && !synonyms.length" class="card empty-note">{{ bankOnly ? '需要连接 AI 才能生成近义词。' : '本次没有可展示的近义词。' }}</p>
+              <p v-if="lexical && !synonyms.length" class="card empty-note">{{ bankOnly ? t('writing.connect-an-ai-provider-to-generate-synonyms') : t('writing.no-synonyms-are-available') }}</p>
             </div>
           </template>
           <template #upgrades>
@@ -386,7 +394,7 @@ const writeNew = () => router.push({ name: 'Compose' })
                 :item="item" :card-id="cardId('upgrades', i)" :active="active('upgrades', i)"
                 :saved="isSaved(item.target)" :saving="isSaving(item.target)"
                 @select="selectCard('upgrades', i)" @save="saveUpgrade" />
-              <p v-if="lexical && !upgrades.length" class="card empty-note">{{ bankOnly ? '需要连接 AI 才能生成高分词。' : '本次没有可展示的高分词。' }}</p>
+              <p v-if="lexical && !upgrades.length" class="card empty-note">{{ bankOnly ? t('writing.connect-an-ai-provider-to-generate-vocabulary') : t('writing.no-vocabulary-upgrades-are-available') }}</p>
             </div>
           </template>
           <template #topics>
@@ -397,27 +405,27 @@ const writeNew = () => router.push({ name: 'Compose' })
                 :saved="item.chunks.length > 0 && item.chunks.every(chunk => isSaved(chunk.text))"
                 :saving="item.chunks.some(chunk => isSaving(chunk.text))"
                 @select="(_chunk, j) => selectCard('topics', i, j)" @save="saveGroup" />
-              <p v-if="lexical && !topics.length" class="card empty-note">本次没有可展示的话题词伙。</p>
+              <p v-if="lexical && !topics.length" class="card empty-note">{{ t('writing.no-topic-collocations-are-available') }}</p>
             </div>
           </template>
         </WritingInsightTabs>
         <div v-if="activeTab !== 'annotations'" class="lexical-tools">
-          <p v-if="!lexical && lexicalMissing" class="section-meta">词汇分析没有生成</p>
+          <p v-if="!lexical && lexicalMissing" class="section-meta">{{ t('writing.vocabulary-analysis-was-not-generated') }}</p>
           <button class="btn btn-secondary" type="button" :disabled="generating" @click="runLexical">
-            {{ generating ? '正在生成…' : lexical || lexicalMissing ? '重新生成' : '生成词汇分析' }}
+            {{ generating ? t('writing.generating') : lexical || lexicalMissing ? t('writing.regenerate') : t('writing.generate-vocabulary-analysis') }}
           </button>
           <p v-if="lexicalError" class="inline-message inline-message-error" role="alert">{{ lexicalError }}</p>
         </div>
         <p v-if="actionMessage" class="section-meta" role="status">{{ actionMessage }}</p>
       </section>
 
-      <aside class="result-extras" aria-label="写作辅导和详评">
+      <aside class="result-extras" :aria-label="t('writing.writing-coach-and-detailed-feedback')">
         <WritingCoachPanel :key="sessionId" :attempt-id="sessionId" :asset-id="detail.assetId ?? detail.asset_id ?? null" />
         <section v-if="view.reviewBlocks.length" class="card">
-          <h2>段落详评</h2>
+          <h2>{{ t('writing.paragraph-feedback') }}</h2>
           <dl>
             <div v-for="(item, i) in view.reviewBlocks" :key="i">
-              <dt>第 {{ (item.paragraph_index ?? i) + 1 }} 段</dt>
+              <dt>{{ t('writing.paragraph') }} {{ (item.paragraph_index ?? i) + 1 }} {{ t('writing.of-the-essay') }}</dt>
               <dd v-if="item.comment">{{ item.comment }}</dd>
               <dd v-if="item.analysis">{{ item.analysis }}</dd>
               <dd v-if="item.feedback">{{ item.feedback }}</dd>
@@ -425,7 +433,7 @@ const writeNew = () => router.push({ name: 'Compose' })
           </dl>
         </section>
         <section v-if="taskAnalysis.length" class="card">
-          <h2>任务诊断</h2>
+          <h2>{{ t('writing.task-analysis') }}</h2>
           <dl><div v-for="item in taskAnalysis" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div></dl>
         </section>
       </aside>

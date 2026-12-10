@@ -69,6 +69,7 @@ pub fn save_writing_draft_with_chart_selection(
     // autosave must either see the newer terminal state and fail, or lose the
     // write race; it must never overwrite that state with `draft`.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    super::simulation::reject_ordinary_write(&tx, &cmd.attempt_id)?;
     let cloned_source = if has_cloned_chart_source(&tx, &cmd.attempt_id)? {
         get_writing_draft(&tx, &cmd.attempt_id)?
     } else {
@@ -495,6 +496,7 @@ pub fn submit_writing_attempt_with_catalog_chart(
     }
 
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    super::simulation::reject_ordinary_write(&tx, &cmd.attempt_id)?;
     if let Some(existing) = lookup_idempotency(&tx, "writing.submit", &cmd.idempotency_key)? {
         let attempt = load_attempt_minimal(&tx, &existing.attempt_id)?;
         tx.commit()?;

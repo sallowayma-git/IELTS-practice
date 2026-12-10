@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prompt-profile-create"
+description = "Enables the prompt_profile_create command without any pre-configured scope."
+commands.allow = ["prompt_profile_create"]
+
+[[permission]]
+identifier = "deny-prompt-profile-create"
+description = "Denies the prompt_profile_create command without any pre-configured scope."
+commands.deny = ["prompt_profile_create"]

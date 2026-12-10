@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 import { ref, unref, type MaybeRefOrGetter } from 'vue'
 import {
   escapeCss,
@@ -193,7 +194,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
 
   function getSelectedOptionLabel(questionId: string): string {
     const option = getSelectedOption(questionId)
-    return option?.label || options.getAnswerValue(questionId) || '未作答'
+    return option?.label || options.getAnswerValue(questionId) || t('reading.unanswered')
   }
 
   function findQuestionUsingDragOption(questionId: string, optionValue: unknown): string {
@@ -241,7 +242,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
     }
     options.assignAnswer(questionId, '', { syncNative: true, track: true })
     syncDropzoneControl(questionId, '')
-    dragInteractionStatus.value = `已清除第 ${getDisplayLabel(questionId)} 题答案。`
+    dragInteractionStatus.value = t('reading.cleared-the-answer-to-question', { p0: (getDisplayLabel(questionId)) })
   }
 
   function dropOnAnswerSlot(questionId: string, event: DragEvent) {
@@ -301,7 +302,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
       if (!belongsToQuestionGroup(selected, questionId)) return false
       const usedBy = findQuestionUsingDragOption(questionId, selected.value)
       if (usedBy) {
-        dragInteractionStatus.value = `该选项已用于第 ${getDisplayLabel(usedBy)} 题。`
+        dragInteractionStatus.value = t('reading.this-option-is-already-used-for', { p0: (getDisplayLabel(usedBy)) })
         return false
       }
       setDragDropAnswer(questionId, selected.value, {
@@ -649,7 +650,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
       dropzone.setAttribute('aria-disabled', readOnly ? 'true' : 'false')
       dropzone.setAttribute(
         'aria-label',
-        `第 ${getDisplayLabel(questionId)} 题目标，当前${getSelectedOptionLabel(questionId)}`
+        t('reading.question-target-current-value', { p0: (getDisplayLabel(questionId)), p1: (getSelectedOptionLabel(questionId)) })
       )
     })
   }
@@ -742,7 +743,7 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
       dropzone.setAttribute('aria-disabled', readOnly ? 'true' : 'false')
       dropzone.tabIndex = readOnly ? -1 : 0
       dropzone.setAttribute('role', 'button')
-      dropzone.setAttribute('aria-label', `第 ${getDisplayLabel(questionId)} 题目标，当前${label || '未作答'}`)
+      dropzone.setAttribute('aria-label', t('reading.question-target-current-value', { p0: (getDisplayLabel(questionId)), p1: (label || t('reading.unanswered')) }))
       clearDropzoneInlineStyle(dropzone)
 
       const holder = ensureDropzoneHolder(dropzone)

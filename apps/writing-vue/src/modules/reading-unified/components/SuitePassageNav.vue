@@ -6,8 +6,8 @@
       id="float-prev-btn"
       class="float-nav-btn"
       type="button"
-      title="上一篇"
-      aria-label="上一篇"
+      :title="t('reading.previous-passage')"
+      :aria-label="t('reading.previous-passage')"
       data-review-dir="prev"
       :disabled="!canPrev"
       @click="$emit('navigate', 'prev')"
@@ -18,8 +18,8 @@
       id="float-next-btn"
       class="float-nav-btn"
       type="button"
-      title="下一篇"
-      aria-label="下一篇"
+      :title="t('reading.next-passage')"
+      :aria-label="t('reading.next-passage')"
       data-review-dir="next"
       :disabled="!canNext"
       @click="$emit('navigate', 'next')"
@@ -30,6 +30,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 defineProps({
   canPrev: { type: Boolean, default: false },
   canNext: { type: Boolean, default: false }

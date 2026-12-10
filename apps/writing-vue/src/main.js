@@ -1,11 +1,13 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
+import { initializeAppearance } from './composables/appearance.js'
 import { useAppUpdates } from './composables/useAppUpdates.js'
 import { installHistoryReturn } from './modules/history/return.js'
 import { featureFlags } from './config/feature-flags.js'
 import './styles/design-system/fonts.css'
 import './styles/main.css'
+import './styles/design-system/appearance-dark.css'
 import './styles/a11y-performance.css'
 
 const SESSION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,127}$/i
@@ -28,6 +30,17 @@ const router = createRouter({
             path: '/writing',
             name: 'Compose',
             component: () => import('./views/ComposePage.vue')
+        },
+        {
+            path: '/writing/simulation',
+            name: 'WritingSimulationLibrary',
+            component: () => import('./views/WritingSimulationLibraryPage.vue')
+        },
+        {
+            path: '/writing/simulation/:simulationId',
+            name: 'WritingSimulation',
+            component: () => import('./views/WritingSimulationPage.vue'),
+            props: true
         },
         {
             path: '/library',
@@ -180,6 +193,9 @@ router.beforeEach((to) => {
             return { name: 'Compose' }
         }
     }
+    if (to.name === 'WritingSimulation' && !isValidSessionId(to.params.simulationId)) {
+        return { name: 'WritingSimulationLibrary' }
+    }
     if (to.name === 'PracticeListeningReview') {
         const attemptId = String(to.params.attemptId || '').trim()
         if (!isValidSessionId(attemptId)) {
@@ -203,12 +219,13 @@ installHistoryReturn(router)
 
 const app = createApp(App)
 app.use(router)
-app.mount('#app')
-
-if (typeof window !== 'undefined') {
-    try {
-        window.dispatchEvent(new CustomEvent('app-runtime-ready'))
-    } catch (error) {
-        console.warn('[PracticeShell] app-runtime-ready dispatch failed:', error)
+void initializeAppearance().finally(() => {
+    app.mount('#app')
+    if (typeof window !== 'undefined') {
+        try {
+            window.dispatchEvent(new CustomEvent('app-runtime-ready'))
+        } catch (error) {
+            console.warn('[PracticeShell] app-runtime-ready dispatch failed:', error)
+        }
     }
-}
+})

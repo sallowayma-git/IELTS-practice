@@ -47,6 +47,8 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 tokio = { version = "1", features = ["macros", "rt", "time", "sync", "io-util", "net"] }
 
 [target.'cfg(windows)'.dependencies]
+base64 = "0.22"
+windows = { version = "0.61.3", features = ["Win32_Media_Audio", "Win32_Media_Speech", "Win32_System_Com", "Win32_System_Com_StructuredStorage"] }
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation", "Wdk_System_SystemServices"] }
 
 [dev-dependencies]

@@ -1,23 +1,64 @@
-//! Resolve active writing prompts + temperature for evaluation (product path).
+//! Resolve the learner's prompt guidance + temperature for evaluation (product path).
 
 use rusqlite::Connection;
 use serde_json::Value;
 
 use ielts_domain::domain::WritingTaskType;
+use ielts_domain::{WRITING_LEXICAL, WRITING_REVIEW, WRITING_TASK1_SCORING, WRITING_TASK2_SCORING};
 
+use crate::prompt_profiles::{active_prompt_override, PromptOverride};
 use crate::settings::get_setting;
 use crate::sqlite::DbResult;
-use super::prompts::active_writing_prompt;
 
 /// The Settings product facade writes user preferences to `app`.
 const NS_APP: &str = "app";
 
+/// The learner's guidance for each model call of one evaluation, appended
+/// after the built-in system prompt of that call. `None` means the built-in
+/// prompt runs unchanged.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WritingPromptOverrides {
+    pub scoring: Option<String>,
+    pub review: Option<String>,
+    pub lexical: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct ResolvedWritingEvalPolicy {
-    pub system_prompt: String,
+    pub overrides: WritingPromptOverrides,
     pub temperature: f32,
+    /// The active profile that supplied guidance, if any.
     pub prompt_id: Option<String>,
+    /// `BUILTIN_PROMPT_VERSION`, or with guidance
+    /// `"<builtin>+profile:<profileId>:<newestItemUpdatedAt>"`.
     pub prompt_version: String,
+}
+
+/// The catalog point whose guidance steers scoring of `task_type`.
+pub fn scoring_point(task_type: Option<WritingTaskType>) -> &'static str {
+    match task_type {
+        Some(WritingTaskType::Task1) => WRITING_TASK1_SCORING,
+        Some(WritingTaskType::Task2) | None => WRITING_TASK2_SCORING,
+    }
+}
+
+/// The guidance for the lexical call alone (used when lexical is regenerated).
+pub fn resolve_lexical_override(conn: &Connection) -> DbResult<Option<PromptOverride>> {
+    active_prompt_override(conn, WRITING_LEXICAL)
+}
+
+/// Marks the lexical guidance that produced a regenerated vocabulary result
+/// on an evaluation's `prompt_version`.
+pub const LEXICAL_STAMP: &str = "+lexical:";
+
+/// `version` re-stamped for a lexical result made with `lexical` guidance (none:
+/// without any). A stamp from an earlier regeneration is replaced.
+pub fn restamp_lexical_version(version: &str, lexical: Option<&PromptOverride>) -> String {
+    let base = version.rfind(LEXICAL_STAMP).map_or(version, |at| &version[..at]);
+    match lexical {
+        Some((_, profile, updated_at)) => format!("{base}{LEXICAL_STAMP}{profile}:{updated_at}"),
+        None => base.to_owned(),
+    }
 }
 
 /// Version label recorded on evaluations that use the built-in examiner rubric.
@@ -59,22 +100,26 @@ pub fn resolve_writing_eval_policy(
     conn: &Connection,
     task_type: Option<WritingTaskType>,
 ) -> DbResult<ResolvedWritingEvalPolicy> {
-    let prompt = task_type
-        .map(|task_type| active_writing_prompt(conn, task_type))
-        .transpose()?
-        .flatten();
-    let temperature = resolve_temperature(conn, task_type)?;
-    let (system_prompt, prompt_id, prompt_version) = match prompt {
-        Some(p) => (p.body, Some(p.id), p.version),
-        None => (
-            default_system_prompt(task_type),
-            None,
-            BUILTIN_PROMPT_VERSION.into(),
-        ),
+    let scoring = active_prompt_override(conn, scoring_point(task_type))?;
+    let review = active_prompt_override(conn, WRITING_REVIEW)?;
+    let lexical = active_prompt_override(conn, WRITING_LEXICAL)?;
+    // One active profile supplies every item, so the profile id is shared.
+    let applied: Vec<&PromptOverride> = [&scoring, &review, &lexical].into_iter().flatten().collect();
+    let prompt_id = applied.first().map(|(_, profile, _)| profile.clone());
+    let prompt_version = match (&prompt_id, applied.iter().map(|(_, _, at)| at).max()) {
+        (Some(profile), Some(updated_at)) => {
+            format!("{BUILTIN_PROMPT_VERSION}+profile:{profile}:{updated_at}")
+        }
+        _ => BUILTIN_PROMPT_VERSION.into(),
     };
+    let body = |item: Option<PromptOverride>| item.map(|(body, _, _)| body);
     Ok(ResolvedWritingEvalPolicy {
-        system_prompt,
-        temperature,
+        overrides: WritingPromptOverrides {
+            scoring: body(scoring),
+            review: body(review),
+            lexical: body(lexical),
+        },
+        temperature: resolve_temperature(conn, task_type)?,
         prompt_id,
         prompt_version,
     })
@@ -146,56 +191,49 @@ mod tests {
     }
 
     #[test]
-    fn resolves_custom_temperature_and_active_prompt() {
+    fn resolves_custom_temperature() {
         let conn = connection();
-        upsert_setting(
-            &conn,
-            NS_APP,
-            "temperature_mode",
-            &Value::String("custom".into()),
-        )
-        .unwrap();
+        upsert_setting(&conn, NS_APP, "temperature_mode", &Value::String("custom".into())).unwrap();
         upsert_setting(&conn, NS_APP, "temperature_task1", &Value::from(0.25)).unwrap();
         upsert_setting(&conn, NS_APP, "temperature_task2", &Value::from(0.75)).unwrap();
-        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("p1".into()), task_type: WritingTaskType::Task2, version: None, body: "You are a strict IELTS examiner.".into(), is_active: Some(true) }).unwrap();
-
         let policy = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task2)).unwrap();
         assert!((policy.temperature - 0.75).abs() < f32::EPSILON);
-        assert!(policy.system_prompt.contains("strict IELTS"));
-        assert_eq!(policy.prompt_id.as_deref(), Some("p1"));
+        assert_eq!(policy.prompt_version, BUILTIN_PROMPT_VERSION);
+        assert_eq!(policy.prompt_id, None);
+        assert_eq!(policy.overrides, WritingPromptOverrides::default());
     }
 
     #[test]
-    fn active_prompts_are_isolated_by_task_type() {
-        let conn = connection();
-        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task1-active".into()), task_type: WritingTaskType::Task1, version: None, body: "TASK 1 POLICY".into(), is_active: Some(true) }).unwrap();
-        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task2-active".into()), task_type: WritingTaskType::Task2, version: None, body: "TASK 2 POLICY".into(), is_active: Some(true) }).unwrap();
-
-        let task1 = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task1)).unwrap();
-        let task2 = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task2)).unwrap();
-
-        assert_eq!(task1.prompt_id.as_deref(), Some("task1-active"));
-        assert_eq!(task1.system_prompt, "TASK 1 POLICY");
-        assert_eq!(task2.prompt_id.as_deref(), Some("task2-active"));
-        assert_eq!(task2.system_prompt, "TASK 2 POLICY");
+    fn lexical_restamp_replaces_an_earlier_stamp_and_clears_it_without_guidance() {
+        let guided = ("body".to_string(), "p1".to_string(), "t1".to_string());
+        let stamped = restamp_lexical_version("v+review-v2+lexical-v1", Some(&guided));
+        assert_eq!(stamped, "v+review-v2+lexical-v1+lexical:p1:t1");
+        let newer = ("body".to_string(), "p1".to_string(), "t2".to_string());
+        assert_eq!(restamp_lexical_version(&stamped, Some(&newer)), "v+review-v2+lexical-v1+lexical:p1:t2");
+        assert_eq!(restamp_lexical_version(&stamped, None), "v+review-v2+lexical-v1");
     }
 
     #[test]
-    fn resolver_never_falls_back_to_another_tasks_active_prompt() {
+    fn guidance_is_isolated_by_task_and_versioned_by_profile() {
         let conn = connection();
-        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task1-inactive".into()), task_type: WritingTaskType::Task1, version: None, body: "INACTIVE TASK 1 POLICY".into(), is_active: Some(false) }).unwrap();
-        crate::writing::upsert_writing_prompt(&conn, &ielts_domain::dto::UpsertWritingPromptCommand { id: Some("task2-active".into()), task_type: WritingTaskType::Task2, version: None, body: "TASK 2 POLICY".into(), is_active: Some(true) }).unwrap();
+        crate::prompt_profile_item_save(&conn, WRITING_TASK1_SCORING, "TASK 1 GUIDANCE").unwrap();
+        crate::prompt_profile_item_save(&conn, WRITING_REVIEW, "REVIEW GUIDANCE").unwrap();
+        let profile = crate::prompt_profiles_state(&conn).unwrap().active_id.unwrap();
 
         let task1 = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task1)).unwrap();
-        assert_eq!(task1.prompt_id, None);
+        assert_eq!(task1.overrides.scoring.as_deref(), Some("TASK 1 GUIDANCE"));
+        assert_eq!(task1.overrides.review.as_deref(), Some("REVIEW GUIDANCE"));
+        assert_eq!(task1.overrides.lexical, None);
+        assert_eq!(task1.prompt_id.as_deref(), Some(profile.as_str()));
+        let (_, _, review_at) = active_prompt_override(&conn, WRITING_REVIEW).unwrap().unwrap();
         assert_eq!(
-            task1.system_prompt,
-            default_system_prompt(Some(WritingTaskType::Task1))
+            task1.prompt_version,
+            format!("{BUILTIN_PROMPT_VERSION}+profile:{profile}:{review_at}")
         );
-        assert!(task1.system_prompt.contains("Task Achievement"));
 
-        let unknown = resolve_writing_eval_policy(&conn, None).unwrap();
-        assert_eq!(unknown.prompt_id, None);
-        assert_eq!(unknown.system_prompt, default_system_prompt(None));
+        // Task 2 scoring has no guidance of its own, but the shared review item still applies.
+        let task2 = resolve_writing_eval_policy(&conn, Some(WritingTaskType::Task2)).unwrap();
+        assert_eq!(task2.overrides.scoring, None);
+        assert_eq!(task2.overrides.review.as_deref(), Some("REVIEW GUIDANCE"));
     }
 }

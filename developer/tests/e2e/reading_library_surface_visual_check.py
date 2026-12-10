@@ -62,7 +62,6 @@ def install_tauri_mock(page, list_response=REAL_LIST_RESPONSE):
           }
           if (command === 'list_settings') return { ok: true, data: [] };
           if (command === 'ai_list_configs') return { ok: true, data: [] };
-          if (command === 'writing_prompt_list') return { ok: true, data: [] };
           if (command === 'writing_topic_statistics') {
             return { ok: true, data: { total: 0, byTaskType: [] } };
           }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prompt-profiles-state"
+description = "Enables the prompt_profiles_state command without any pre-configured scope."
+commands.allow = ["prompt_profiles_state"]
+
+[[permission]]
+identifier = "deny-prompt-profiles-state"
+description = "Denies the prompt_profiles_state command without any pre-configured scope."
+commands.deny = ["prompt_profiles_state"]

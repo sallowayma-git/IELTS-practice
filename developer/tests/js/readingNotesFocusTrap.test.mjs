@@ -1,7 +1,9 @@
+import { applyUiLocale, t } from '../../../apps/writing-vue/src/i18n/index.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { useDraftSaveQueue } from '../../../apps/writing-vue/src/modules/reading-unified/composables/useDraftSaveQueue.js'
 
 // The notes editor is a modal dialog. Its Tab trap must stay inside the dialog:
 // the wrapper it sits in also holds the notes drawer, whose closed buttons are
@@ -16,20 +18,98 @@ const compiled = ts.transpileModule(readApp('modules/practice-reading/useReading
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
 
-function load() {
-  const vue = { ref: (value) => ({ value }), watch: () => {}, nextTick: async () => {}, onBeforeUnmount: () => {} }
+function load({ assetSource = () => ({ id: 'P1' }), ...annotationOps } = {}) {
+  const vue = { ...appRequire('vue'), onBeforeUnmount: () => {} }
+  const repository = {
+    upsertAnnotation: async () => ({}), listAnnotations: async () => ({ items: [] }), deleteAnnotation: async () => ({}),
+    ...annotationOps
+  }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
     (name) => {
       if (name === 'vue') return vue
+      if (name.endsWith('/i18n/index.js')) return { t }
       if (name.endsWith('useTauriPreferences.js')) return { useTauriPreferences: () => ({ get: () => '', set: () => {} }) }
-      if (name.endsWith('enrichment-repository.js')) return { upsertAnnotation: async () => ({}), listAnnotations: async () => ({ items: [] }), deleteAnnotation: async () => ({}) }
+      if (name.endsWith('enrichment-repository.js')) return repository
+      if (name.endsWith('useDraftSaveQueue.js')) return { useDraftSaveQueue }
       return appRequire(name)
     },
     module, module.exports
   )
-  return module.exports.useReadingUiPreferences({ assetSource: () => ({ id: 'P1' }) })
+  return module.exports.useReadingUiPreferences({ assetSource })
 }
+
+test('immediate note flush waits for the existing row without overwriting the typed text', async () => {
+  let finishRead
+  const saved = []
+  const prefs = load({
+    listAnnotations: () => new Promise(resolve => { finishRead = resolve }),
+    upsertAnnotation: async cmd => { saved.push(cmd); return { annotation: { id: cmd.id } } }
+  })
+  prefs.loadReadingNotes()
+  prefs.notesText.value = 'new text'
+  const flushing = prefs.flushReadingNotes()
+  finishRead({ items: [{ id: 'saved-note', kind: 'note', noteText: 'old text' }] })
+  assert.equal(await flushing, true)
+  assert.equal(prefs.notesText.value, 'new text')
+  assert.deepEqual(saved.map(({ id, assetId, attemptId, noteText }) => [id, assetId, attemptId, noteText]),
+    [['saved-note', 'P1', null, 'new text']])
+})
+
+test('a late save for another passage cannot replace the current annotation id', async () => {
+  let asset = 'P1'
+  let finishOldWrite
+  let oldWriteStarted
+  const started = new Promise(resolve => { oldWriteStarted = resolve })
+  const saved = []
+  const prefs = load({
+    assetSource: () => ({ id: asset }),
+    listAnnotations: async id => ({ items: [{ id: `${id}-note`, kind: 'note', noteText: `${id} text` }] }),
+    upsertAnnotation: async cmd => {
+      saved.push(cmd)
+      if (cmd.assetId === 'P1') return new Promise(resolve => { finishOldWrite = resolve; oldWriteStarted() })
+      return { annotation: { id: cmd.id } }
+    }
+  })
+  prefs.loadReadingNotes()
+  prefs.notesText.value = 'last edit on P1'
+  const oldFlush = prefs.flushReadingNotes()
+  await started
+  prefs.clearReadingNotesDraft()
+  asset = 'P2'
+  prefs.loadReadingNotes()
+  prefs.notesText.value = 'typed on P2'
+  finishOldWrite({ annotation: { id: 'late-P1-id' } })
+  assert.equal(await oldFlush, true)
+  assert.equal(await prefs.flushReadingNotes(), true)
+  assert.deepEqual(saved.map(({ id, assetId, noteText }) => [id, assetId, noteText]),
+    [['P1-note', 'P1', 'last edit on P1'], ['P2-note', 'P2', 'typed on P2']])
+})
+
+test('a failed write blocks the flush and the same note can be retried and cleared', async () => {
+  const writes = []
+  const deleted = []
+  const prefs = load({
+    upsertAnnotation: async cmd => {
+      writes.push(cmd)
+      if (writes.length === 1) throw new Error('temporary write failure')
+      return { annotation: { id: 'existing-note' } }
+    },
+    deleteAnnotation: async (...args) => { deleted.push(args) }
+  })
+  prefs.loadReadingNotes()
+  prefs.notesText.value = 'keep this edit'
+  assert.equal(await prefs.flushReadingNotes(), false)
+  assert.equal(prefs.notesText.value, 'keep this edit')
+  assert.match(prefs.notesError.value, /笔记保存失败/)
+  assert.equal(await prefs.flushReadingNotes(), true)
+  prefs.notesText.value = ''
+  assert.equal(await prefs.flushReadingNotes(), true)
+  assert.deepEqual(writes.map(cmd => cmd.noteText), ['keep this edit', 'keep this edit'])
+  assert.ok(writes[0].id)
+  assert.equal(writes[0].id, writes[1].id)
+  assert.deepEqual(deleted, [['existing-note', 'P1', null]])
+})
 
 // A button-ish element that records focus; `document.activeElement` follows it.
 function element(name) {
@@ -58,7 +138,7 @@ function tab(prefs, { shift = false } = {}) {
 test('Tab cycles inside the editor dialog and never reaches the drawer buttons', () => {
   const prefs = load()
   const { editor, wrapper } = scene()
-  globalThis.document = { activeElement: null }
+  globalThis.document = { activeElement: null, documentElement: {} }
   prefs.notesPanel.value = wrapper
   prefs.notesPanelOpen.value = true
 
@@ -76,7 +156,7 @@ test('Tab cycles inside the editor dialog and never reaches the drawer buttons',
 test('focus that is already in the drawer is pulled back into the dialog', () => {
   const prefs = load()
   const { drawer, wrapper } = scene()
-  globalThis.document = { activeElement: null }
+  globalThis.document = { activeElement: null, documentElement: {} }
   prefs.notesPanel.value = wrapper
   prefs.notesPanelOpen.value = true
 
@@ -88,7 +168,7 @@ test('focus that is already in the drawer is pulled back into the dialog', () =>
 test('with the editor closed the trap does nothing', () => {
   const prefs = load()
   const { drawer, wrapper } = scene()
-  globalThis.document = { activeElement: null }
+  globalThis.document = { activeElement: null, documentElement: {} }
   prefs.notesPanel.value = wrapper
   prefs.notesPanelOpen.value = false
   drawer[0].focus()
@@ -100,14 +180,25 @@ test('the closed drawer keeps its buttons out of the Tab order, the open drawer 
   const source = readApp('modules/reading-unified/components/UnifiedNotes.vue')
   // One computed decides it, and every drawer button uses it.
   assert.match(source, /const drawerTabindex = computed\(\(\) => \(props\.drawerOpen \? undefined : -1\)\)/)
-  for (const cls of ['reading-note-outline-add', 'reading-note-close" type="button" aria-label="关闭笔记列表', 'reading-note-open']) {
+  for (const cls of ['reading-note-outline-add', `:aria-label="t('reading.close-note-list')"`, 'reading-note-open']) {
     const at = source.indexOf(cls)
     assert.ok(at > 0, cls)
     const tag = source.slice(source.lastIndexOf('<button', at), source.indexOf('>', at))
     assert.ok(tag.includes(':tabindex="drawerTabindex"'), `${cls} follows the drawer state`)
   }
   // The editor's own close button is not part of the drawer.
-  const editorClose = source.slice(source.indexOf('aria-label="关闭笔记"') - 80, source.indexOf('aria-label="关闭笔记"') + 80)
+  const editorLabel = source.indexOf(":aria-label=\"t('reading.close-note')\"")
+  assert.ok(editorLabel > 0)
+  const editorClose = source.slice(source.lastIndexOf('<button', editorLabel), source.indexOf('>', editorLabel))
+  assert.equal(t('reading.close-note'), '关闭笔记')
+  assert.equal(t('reading.close-note-list'), '关闭笔记列表')
+  try {
+    applyUiLocale('en-US')
+    assert.equal(t('reading.close-note'), 'Close note')
+    assert.equal(t('reading.close-note-list'), 'Close note list')
+  } finally {
+    applyUiLocale('zh-CN')
+  }
   assert.ok(!editorClose.includes('drawerTabindex'))
   // No inert/visibility/display: those would move the exam-freeze computed styles.
   const template = source.slice(0, source.indexOf('</template>'))

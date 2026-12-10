@@ -3,21 +3,21 @@
     <section class="speaking-page scroll-region" aria-labelledby="speaking-title">
       <header class="page-header">
         <div class="page-header-top">
-          <h1 id="speaking-title" class="heading-serif">爱听写口语题库</h1>
-          <router-link class="btn btn-secondary" :to="{ name: 'PracticeLibrary', query: { view: 'more' } }">返回题库</router-link>
+          <h1 id="speaking-title" class="heading-serif">{{ t('providers.idictation.idictation-speaking-question-bank') }}</h1>
+          <router-link class="btn btn-secondary" :to="{ name: 'PracticeLibrary', query: { view: 'more' } }">{{ t('providers.idictation.back-to-question-bank') }}</router-link>
         </div>
       </header>
       <div v-if="topic" class="speaking-topic">
         <div class="speaking-toolbar">
           <h2 class="heading-serif">{{ topic.title }}</h2>
-          <button class="btn btn-secondary" type="button" @click="backToTopics">返回话题列表</button>
+          <button class="btn btn-secondary" type="button" @click="backToTopics">{{ t('providers.idictation.back-to-topics') }}</button>
         </div>
         <p v-if="audioError || state?.error" role="alert">{{ audioError || state.error }}</p>
         <article v-for="question in topic.questions" :key="question.id" class="card speaking-question">
           <div class="speaking-toolbar">
             <span class="section-meta">Part {{ question.part }}</span>
             <button v-if="question.mediaId" class="btn btn-secondary" type="button" :disabled="busy" @click="playQuestion(question.mediaId)">
-              {{ state?.mediaId === question.mediaId && state.playing ? '暂停题目录音' : '播放题目录音' }}
+              {{ state?.mediaId === question.mediaId && state.playing ? t('providers.idictation.pause-question-audio') : t('providers.idictation.play-question-audio') }}
             </button>
           </div>
           <h3>{{ question.title }}</h3>
@@ -25,14 +25,14 @@
             <li v-for="(cue, index) in question.cues" :key="index">{{ cue }}</li>
           </ul>
           <details v-if="question.ideas.length">
-            <summary>示例思路</summary>
+            <summary>{{ t('providers.idictation.example-ideas') }}</summary>
             <div v-for="(idea, index) in question.ideas" :key="index" class="speaking-idea">
               <h4>{{ [idea.title.en, idea.title.zh].filter(Boolean).join(' · ') }}</h4>
               <ul v-if="idea.points.length">
                 <li v-for="(point, number) in idea.points" :key="number">{{ [point.en, point.zh].filter(Boolean).join(' · ') }}</li>
               </ul>
               <template v-for="(sample, number) in idea.samples" :key="number">
-                <p v-if="sample.en || sample.zh"><strong>{{ number === 0 ? '6 分示例' : '7 分示例' }}</strong><br>{{ [sample.en, sample.zh].filter(Boolean).join('\n') }}</p>
+                <p v-if="sample.en || sample.zh"><strong>{{ number === 0 ? t('providers.idictation.band-6-example') : t('providers.idictation.band-7-example') }}</strong><br>{{ [sample.en, sample.zh].filter(Boolean).join('\n') }}</p>
               </template>
             </div>
           </details>
@@ -40,34 +40,34 @@
       </div>
       <template v-else>
         <div class="speaking-toolbar">
-          <label>题目分组
+          <label>{{ t('providers.idictation.topic-group') }}
             <select v-model.number="selection" class="input" :disabled="loading" @change="load">
               <option :value="1">Part 1</option>
               <option :value="2">Part 2 / 3</option>
             </select>
           </label>
-          <label>题库范围
+          <label>{{ t('providers.idictation.question-bank-scope') }}
             <select v-model.number="group" class="input" :disabled="loading">
-              <option :value="0">中国大陆</option>
-              <option :value="1">非中国大陆</option>
-              <option :value="2">原站已练话题</option>
+              <option :value="0">{{ t('providers.idictation.mainland-china') }}</option>
+              <option :value="1">{{ t('providers.idictation.outside-mainland-china') }}</option>
+              <option :value="2">{{ t('providers.idictation.practised-in-idictation') }}</option>
             </select>
           </label>
-          <label>搜索话题 <input v-model.trim="keyword" class="input" type="search"></label>
+          <label>{{ t('providers.idictation.search-topics') }} <input v-model.trim="keyword" class="input" type="search"></label>
         </div>
-        <p v-if="loading" role="status">{{ opening ? '正在打开原站话题…' : '正在加载原站口语目录…' }}</p>
+        <p v-if="loading" role="status">{{ opening ? t('providers.idictation.opening-the-idictation-topic') : t('providers.idictation.loading-the-idictation-speaking-catalogue') }}</p>
         <div v-else-if="catalogError" role="alert">
           <p>{{ catalogError }}</p>
-          <button class="btn btn-secondary" type="button" @click="load">重新加载</button>
+          <button class="btn btn-secondary" type="button" @click="load">{{ t('providers.idictation.reload') }}</button>
         </div>
         <template v-else>
           <p v-if="topicError" role="alert">{{ topicError }}</p>
-          <p v-if="!cards.length" role="status">当前范围没有匹配的话题。</p>
+          <p v-if="!cards.length" role="status">{{ t('providers.idictation.no-topics-match-this-scope') }}</p>
           <ul v-else class="speaking-list">
             <li v-for="card in cards" :key="card.id" class="card speaking-toolbar">
               <strong>{{ card.title }}</strong>
               <button class="btn btn-secondary" type="button" :disabled="!card.available" @click="open(card.id)">
-                {{ card.available ? '查看题目' : '原站暂不可用' }}
+                {{ card.available ? t('providers.idictation.view-questions') : t('providers.idictation.idictation-unavailable') }}
               </button>
             </li>
           </ul>
@@ -78,6 +78,7 @@
 </template>
 
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { useArticlePlayback } from './useArticlePlayback.js'

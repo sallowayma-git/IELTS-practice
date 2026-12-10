@@ -211,6 +211,10 @@ def main() -> int:
             ["node", "developer/tests/js/readingAssetPayloadShape.test.mjs"],
         ),
         run_command(
+            "Navigation layout preferences",
+            ["node", "--test", "developer/tests/js/navLayout.test.mjs"],
+        ),
+        run_command(
             "Reading explanation resource export",
             ["node", "--test", "developer/tests/js/readingExplanationExport.test.mjs"],
         ),
@@ -254,6 +258,7 @@ def main() -> int:
             "History view-model contract",
             ["node", "developer/tests/js/historyViewModel.test.mjs"],
         ),
+        run_command("Mistake book scope and Markdown", ["node", "--test", "developer/tests/js/mistakeBook.test.mjs"]),
         run_command(
             "Writing source-mode contract",
             ["node", "developer/tests/js/writingMode.test.mjs"],
@@ -291,6 +296,7 @@ def main() -> int:
         run_command("Vocabulary file import/export and list switching", ["node", "--test", "developer/tests/js/vocabFileIO.test.mjs", "developer/tests/js/vocabListSwitch.test.mjs", "developer/tests/js/reading_vocab_shelf.test.mjs"]),
         run_command("Listening spelling and writing subscription recovery", ["node", "--test", "developer/tests/js/listeningSpelling.test.mjs", "developer/tests/js/writingSubscriptionRecovery.test.mjs"]),
         run_command("Rust vocabulary book membership and backup", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::books", "--locked", "--offline"]),
+        run_command("Rust vocabulary dictation receipts and backup compatibility", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::answer_log::dictation_tests", "--locked", "--offline"]),
         run_command("Rust remote provider cache isolation", ["cargo", "test", "-p", "ielts-db", "--lib", "transient_assets", "--locked", "--offline"]),
         run_command("Vue production build", [NPM, "--prefix", "apps/writing-vue", "run", "build"]),
         run_command("Rust workspace check", ["cargo", "check", "--workspace", "--locked"]),
@@ -348,6 +354,8 @@ def main() -> int:
                 "history_retention",
                 "--test",
                 "reading_archive_transaction",
+                "--test",
+                "practice_library_progress",
                 "--test",
                 "learning_observations",
                 "--test",

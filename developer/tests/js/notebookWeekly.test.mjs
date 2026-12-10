@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
+import { applyUiLocale, uiLocale } from '../../../apps/writing-vue/src/i18n/index.js'
 import {
   BLOCK_HEADINGS,
   STATE_LINES,
   buildBlock,
   buildWeeklyReport,
+  formatWindowRange,
   weeklyEntries,
   weeklyFactLabel,
   weeklyFactValue,
@@ -402,6 +404,28 @@ test('question types, repeats, redo, writing and coach blocks keep the host orde
   assert.deepEqual(blocks.coach_signals.tags.map((tag) => tag.text), ['太长 × 2', '有帮助 × 1'])
 })
 
+test('weekly date ranges and chart narration use the UI language and preserve source labels', () => {
+  const previous = uiLocale.value
+  const timeZone = process.env.TZ
+  try {
+    process.env.TZ = 'America/Los_Angeles'
+    applyUiLocale('en-US')
+    assert.equal(formatWindowRange('2026-10-05', '2026-10-11'), 'Oct 5 – Oct 11, 2026')
+    assert.equal(formatWindowRange('2026-12-28', '2027-01-03'), 'Dec 28, 2026 – Jan 3, 2027')
+    assert.equal(formatWindowRange('2026-10-05', '2026-10-05'), 'Oct 5, 2026')
+    const blocks = Object.fromEntries(buildWeeklyReport(report()).blocks.map((block) => [block.kind, block]))
+    assert.ok(blocks.question_types.chart.ariaLabel.includes('判断题: 7 incorrect out of 18 questions'))
+    assert.equal(blocks.redo_progress.chart.ariaLabel,
+      'Retake results: Corrected 3 questions · Still incorrect 1 question · Newly incorrect 1 question')
+    applyUiLocale('zh-CN')
+    assert.equal(formatWindowRange('2026-10-05', '2026-10-11'), '2026年10月5日 – 10月11日')
+    assert.equal(formatWindowRange('2026-12-28', '2027-01-03'), '2026年12月28日 – 2027年1月3日')
+  } finally {
+    process.env.TZ = timeZone
+    applyUiLocale(previous)
+  }
+})
+
 test('the plan is the 下一步练习 list: label, probe, minutes, each item linked to where to practise', () => {
   const plan = buildWeeklyReport(report()).blocks.at(-1)
   assert.equal(plan.heading, '下一步练习')
@@ -508,15 +532,25 @@ function weeklyRepository(persisted) {
 function loadNotebookWeeks(repository) {
   const source = readFileSync(new URL('../../../apps/writing-vue/src/views/NotebookPage.vue', import.meta.url), 'utf8')
   const loader = source.match(/async function readWeeks\(\) \{[\s\S]*?\r?\n\}/)?.[0]
+  const projection = source.match(/^const weeks = computed\(.+\)$/m)?.[0]
   assert.ok(loader, 'NotebookPage weekly loading function is present')
+  assert.ok(projection, 'NotebookPage formats the fetched reports for the current language')
   const bindings = {
     ...repository,
     getCurrentWeeklyReport: async () => null,
     settledValue: (result) => result.status === 'fulfilled' ? result.value : null,
+    computed: (read) => ({ get value() { return read() } }),
     weeklyEntries,
     weeklySequence
   }
-  return new Function(...Object.keys(bindings), `${loader}\nreturn readWeeks()`)(...Object.values(bindings))
+  return new Function(...Object.keys(bindings), `
+    ${loader}
+    return readWeeks().then((value) => {
+      const weekReports = { value }
+      ${projection}
+      return weeks.value
+    })
+  `)(...Object.values(bindings))
 }
 
 function archiveReports(size) {

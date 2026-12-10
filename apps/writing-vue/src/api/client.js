@@ -31,7 +31,6 @@ import {
   testAiProvider
 } from '@/api/settings-repository.js'
 import { writingTopicsRepository } from '@/api/topics-repository.js'
-import { writingPromptsRepository } from '@/api/writing-prompts-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { adaptWritingHistoryDetail } from '@/utils/evaluation-result.js'
 import { requireWritingAttemptMode } from '@/api/writing-mode.js'
@@ -176,8 +175,6 @@ export const configs = {
   }
 }
 
-export const prompts = writingPromptsRepository
-
 function emitEvaluationEvent(event) {
   evaluationListeners.forEach((listener) => {
     try {
@@ -271,7 +268,7 @@ async function startSubmittedEvaluation(payload) {
   const { handle } = await startEvaluation({
     attemptId,
     taskType: payload.taskType || payload.task_type || null,
-    idempotencyKey: newIdempotencyKey('eval'),
+    idempotencyKey: payload.idempotencyKey || newIdempotencyKey('eval'),
     retryOf: payload.retryOf || null,
     onEvent: (event) => emitEvaluationEvent(mapEventToUi({ ...event, sessionId: attemptId }))
   })
@@ -493,7 +490,6 @@ export const settings = {
 
 export default {
   configs,
-  prompts,
   evaluate,
   topics,
   essays,

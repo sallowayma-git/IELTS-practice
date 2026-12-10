@@ -350,16 +350,6 @@ function buildTopics(now) {
   return topics
 }
 
-function buildWritingPrompts(now) {
-  const iso = (days) => new Date(now - days * DAY_MS).toISOString()
-  return [
-    { id: 'prompt-task1-v1', taskType: 'task1', version: '1', body: 'You are an IELTS Writing Task 1 examiner. Score the report on Task Achievement, Coherence and Cohesion, Lexical Resource and Grammatical Range and Accuracy.', isActive: false, createdAt: iso(90), updatedAt: iso(90) },
-    { id: 'prompt-task1-v2', taskType: 'task1', version: '2', body: 'You are an IELTS Writing Task 1 examiner. Check that the overview captures the main trends before the detail. Score on the four public criteria and explain each band briefly.', isActive: true, createdAt: iso(30), updatedAt: iso(30) },
-    { id: 'prompt-task2-v1', taskType: 'task2', version: '1', body: 'You are an IELTS Writing Task 2 examiner. Judge how fully both views are addressed and whether the position is clear.', isActive: false, createdAt: iso(90), updatedAt: iso(90) },
-    { id: 'prompt-task2-v2', taskType: 'task2', version: '2', body: 'You are an IELTS Writing Task 2 examiner. Judge argument development, paragraph logic and the precision of vocabulary. Give concrete rewrite suggestions for two sentences.', isActive: true, createdAt: iso(14), updatedAt: iso(14) },
-  ]
-}
-
 // ------------------------------------------------------- essay + evaluation ---
 
 export const ESSAY_TEXT = [
@@ -803,7 +793,7 @@ export function createSeedState(now = Date.now(), { jiufenCatalogDemo = false } 
       clearTokens: {}
     },
     topics: buildTopics(now),
-    prompts: buildWritingPrompts(now),
+    promptProfiles: { activeId: null, profiles: [] },
     writing: { drafts: {}, attempts: {}, evaluations: {}, events: {}, timers: {} },
     settings: buildSettings(now),
     // Per-list vocabulary stores (tables in the real app), keyed by list+word or request id.

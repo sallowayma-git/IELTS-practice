@@ -1,14 +1,14 @@
 <template>
   <dialog ref="dialog" class="sentence-drawer" aria-labelledby="sentence-drawer-title" @close="$emit('close')">
     <header>
-      <h2 id="sentence-drawer-title">句子解析</h2>
-      <button type="button" class="btn-text" @click="dialog.close()">关闭</button>
+      <h2 id="sentence-drawer-title">{{ t('reading.sentence-analysis') }}</h2>
+      <button type="button" class="btn-text" @click="dialog.close()">{{ t('history.close') }}</button>
     </header>
-    <p v-if="loading" role="status">正在查找本地解析…</p>
+    <p v-if="loading" class="hint" role="status">{{ t('reading.looking-for-an-analysis-locally') }}</p>
     <template v-else>
-      <nav v-if="hits.length > 1" aria-label="切换句子">
+      <nav v-if="hits.length > 1" :aria-label="t('reading.switch-sentence')">
         <button v-for="(item, index) in hits" :key="item.sentenceId" type="button" class="btn-text"
-          :aria-pressed="selected === index" @click="selected = index">第 {{ index + 1 }} 句</button>
+          :aria-pressed="selected === index" @click="selected = index">{{ t('listening.question') }} {{ index + 1 }} {{ t('reading.sentences') }}</button>
       </nav>
       <p v-if="analysis" class="gist">{{ analysis.gist }}</p>
       <p class="sentence" lang="en">
@@ -19,16 +19,16 @@
         <template v-else>{{ text }}</template>
       </p>
       <section v-if="analysis">
-        <h3>结构树</h3>
+        <h3>{{ t('reading.syntax-tree') }}</h3>
         <SentenceTree :text="text" :gist="analysis.gist" :children="children"
           :active-node-id="activeNodeId" @activate="activeNodeId = $event"
         />
       </section>
-      <p v-else>本地暂无这句的结构解析。</p>
+      <p v-else class="hint">{{ t('reading.this-sentence-has-no-local-syntax') }}</p>
       <section>
-        <h3>本地词汇</h3>
-        <p v-if="vocabularyLoading" role="status">正在查词…</p>
-        <p v-else-if="!words.length">暂无可展示的词条。</p>
+        <h3>{{ t('reading.local-vocabulary') }}</h3>
+        <p v-if="vocabularyLoading" class="hint" role="status">{{ t('reading.looking-up-words') }}</p>
+        <p v-else-if="!words.length" class="hint">{{ t('reading.no-dictionary-entries-are-available') }}</p>
         <ul v-else class="words">
           <li v-for="word in words" :key="word.term">
             <div>
@@ -39,7 +39,7 @@
             <p>{{ word.definition }}</p>
             <button type="button" class="btn-text" :disabled="['saving', 'saved'].includes(saveStatus[word.term])"
               @click="save(word)">
-              {{ { saved: '已加入生词本', saving: '正在保存…', failed: '保存失败，重试' }[saveStatus[word.term]] || '加入生词本' }}
+              {{ { saved: t('reading.added-to-vocabulary'), saving: t('reading.saving'), failed: t('reading.save-failed-retry') }[saveStatus[word.term]] || t('reading.add-to-vocabulary') }}
             </button>
           </li>
         </ul>
@@ -47,12 +47,13 @@
       <button type="button" class="ai-button" :disabled="!canAskCoach" @click="$emit('ask-coach', { text, analysis })">
         {{ analysis ? 'AI 深度讲解' : '用 AI 解析这句' }}
       </button>
-      <p v-if="!canAskCoach">阅读教练当前不可用。</p>
+      <p v-if="!canAskCoach" class="hint">阅读教练当前不可用。</p>
     </template>
   </dialog>
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import SentenceInlineAnnotation from './SentenceInlineAnnotation.vue'
 import SentenceTree from './SentenceTree.vue'
@@ -130,6 +131,7 @@ h3 { margin: 1.2rem 0 .5rem; }
 nav { display: flex; gap: .5rem; margin-top: .6rem; }
 nav [aria-pressed="true"] { color: var(--anth-accent-strong); text-decoration: underline; }
 .gist { color: var(--anth-ink-soft); }
+.hint { margin: .5rem 0; color: var(--anth-ink-muted); font-size: var(--anth-text-sm); }
 .sentence { padding: .85rem; border: 1px solid var(--anth-rule); background: var(--anth-surface-raised); font-size: var(--anth-text-md); }
 .words { list-style: none; margin: 0; padding: 0; }
 .words li { padding: .6rem 0; border-bottom: 1px solid var(--anth-rule); }

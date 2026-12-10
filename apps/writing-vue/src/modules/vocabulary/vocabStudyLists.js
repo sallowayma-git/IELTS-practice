@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 import { listSettings } from '@/api/settings-repository.js'
 import { listBooks, listBookUnits, listBookWords } from '@/api/vocabulary-books.js'
 import { loadVocabulary } from './loadVocabulary.js'
@@ -9,14 +10,14 @@ export { orderCoreVocabulary } from './vocabFileIO.js'
 export const VOCAB_CUSTOM_LISTS_KEY = 'vocabulary-custom-lists'
 
 export const VOCAB_STUDY_LISTS = Object.freeze([
-  { id: 'default', title: 'IELTS 核心词表', tag: 'ielts-core' },
-  { id: 'spelling-errors-p1', title: 'P1 拼写错误', tag: 'listening-spelling-p1', editable: true, spellingField: 'p1' },
-  { id: 'spelling-errors-p4', title: 'P4 拼写错误', tag: 'listening-spelling-p4', editable: true, spellingField: 'p4' },
-  { id: 'spelling-errors-master', title: '综合错误词表', tag: 'listening-spelling', editable: true, spellingField: 'count' },
-  { id: 'custom', title: '自定义词表', tag: 'custom' },
-  { id: 'reading-highlights', title: '阅读高亮生词', tag: 'reading', editable: true },
-  { id: 'listening', title: '听力收藏', tag: 'listening' },
-  { id: 'all', title: '全部生词' }
+  { id: 'default', get title() { return t('vocabulary.core-ielts-vocabulary-2') }, tag: 'ielts-core' },
+  { id: 'spelling-errors-p1', get title() { return t('vocabulary.part-1-spelling-mistakes') }, tag: 'listening-spelling-p1', editable: true, spellingField: 'p1' },
+  { id: 'spelling-errors-p4', get title() { return t('vocabulary.part-4-spelling-mistakes') }, tag: 'listening-spelling-p4', editable: true, spellingField: 'p4' },
+  { id: 'spelling-errors-master', get title() { return t('vocabulary.all-spelling-mistakes') }, tag: 'listening-spelling', editable: true, spellingField: 'count' },
+  { id: 'custom', get title() { return t('vocabulary.custom-word-lists') }, tag: 'custom' },
+  { id: 'reading-highlights', get title() { return t('vocabulary.reading-highlights') }, tag: 'reading', editable: true },
+  { id: 'listening', get title() { return t('vocabulary.listening-favourites') }, tag: 'listening' },
+  { id: 'all', get title() { return t('vocabulary.all-saved-words') } }
 ])
 
 export async function loadCustomVocabLists() {

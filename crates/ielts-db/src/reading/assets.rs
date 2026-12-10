@@ -869,11 +869,16 @@ fn parse_question_kinds(raw: Option<&str>) -> Vec<String> {
 }
 
 fn json_meta(payload: &Value) -> Value {
-    json!({
+    let mut metadata = json!({
         "questionCount": payload.get("questionCount").cloned().unwrap_or(Value::Null),
         "hasAnswerKey": payload.get("answerKey").is_some(),
         "answerable": reading_answerable(false, payload),
-    })
+    });
+    let is_idictation = payload["examId"].as_str().is_some_and(|id| id.starts_with("idictation-reading-"));
+    if let Some(test_id) = payload.pointer("/idictation/testId").and_then(Value::as_str).filter(|_| is_idictation) {
+        metadata["idictationTestId"] = json!(test_id);
+    }
+    metadata
 }
 
 /// "Payload is scorable": non-PDF with an answer key. Written into

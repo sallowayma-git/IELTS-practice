@@ -11,14 +11,14 @@
       tabindex="-1" @keydown.tab="trapTab">
       <div class="dialog-header theme-modal-header">
         <div>
-          <h3 id="suite-mode-selector-title">选择套题流程</h3>
-          <p class="suite-mode-selector-subtitle">本次会话将锁定所选流程，答题中不再切换。</p>
+          <h3 id="suite-mode-selector-title">{{ t('reading.choose-how-to-practise-this-set') }}</h3>
+          <p class="suite-mode-selector-subtitle">{{ t('reading.the-selected-mode-stays-fixed-for') }}</p>
         </div>
         <button
           class="btn btn-icon theme-modal-close"
           type="button"
           data-suite-flow-cancel="1"
-          aria-label="关闭组卷"
+          :aria-label="t('reading.close-set-builder')"
           :disabled="busy"
           @click="$emit('close-suite-mode-selector')"
         >
@@ -26,7 +26,7 @@
         </button>
       </div>
       <div class="dialog-body theme-modal-body suite-mode-selector-body">
-        <div class="suite-flow-options" aria-label="套题流程">
+        <div class="suite-flow-options" :aria-label="t('reading.set-practice-mode')">
           <button
             v-for="option in suiteFlowOptions"
             :key="option.value"
@@ -43,7 +43,7 @@
           </button>
         </div>
         <label class="suite-frequency-selector" for="suite-frequency-scope">
-          <span>抽题范围</span>
+          <span>{{ t('reading.passage-selection-scope') }}</span>
           <select
             id="suite-frequency-scope"
             :disabled="busy"
@@ -61,17 +61,17 @@
           </select>
         </label>
         <label class="suite-frequency-selector" for="suite-source-scope">
-          <span>题源</span>
+          <span>{{ t('reading.source') }}</span>
           <select id="suite-source-scope" :value="sourceScope" :disabled="busy" @change="$emit('update:sourceScope', $event.target.value)">
-            <option value="all">全部本地</option>
-            <option value="builtin">内置题库</option>
-            <option value="imported">已导入题库</option>
+            <option value="all">{{ t('reading.all-local') }}</option>
+            <option value="builtin">{{ t('reading.built-in-library') }}</option>
+            <option value="imported">{{ t('reading.imported-library') }}</option>
           </select>
         </label>
-        <p v-if="busy" role="status">正在组卷…</p>
-        <p v-if="error" class="inline-message-error" role="alert">{{ error }}</p>
+        <p v-if="busy" class="section-meta" role="status">{{ t('reading.building-the-set') }}</p>
+        <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
         <div class="suite-mode-selector-actions">
-          <button class="btn btn-secondary" type="button" data-suite-flow-cancel="1" :disabled="busy" @click="$emit('close-suite-mode-selector')">取消</button>
+          <button class="btn btn-secondary" type="button" data-suite-flow-cancel="1" :disabled="busy" @click="$emit('close-suite-mode-selector')">{{ t('reading.cancel') }}</button>
         </div>
       </div>
     </div>
@@ -79,6 +79,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { nextTick, ref, watch } from 'vue'
 
 const props = defineProps({

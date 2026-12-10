@@ -1,5 +1,5 @@
 <template>
-  <nav class="nav-shell" aria-label="主导航">
+  <nav class="nav-shell" :aria-label="t('shell.main-navigation')">
     <div class="nav-inner">
       <router-link to="/" class="brand-block">
         <DoodleIcon name="spark" tone="vermilion" />
@@ -21,7 +21,7 @@
       </div>
     </div>
 
-    <nav v-if="activeSubItems" class="nav-sub" aria-label="题库分类">
+    <nav v-if="activeSubItems" class="nav-sub" :aria-label="t('shell.question-bank-sections')">
       <div class="nav-sub-inner">
         <router-link
           v-for="sub in activeSubItems"
@@ -39,42 +39,15 @@
 </template>
 
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import DoodleIcon from './DoodleIcon.vue'
-import { featureFlags } from '../config/feature-flags.js'
+import { useNavLayout } from '../composables/useNavLayout.js'
 import { historyReturnPath } from '../modules/history/return.js'
 
 const route = useRoute()
-
-// Each entry owns the path prefixes it represents; the first match wins.
-// Library entries share route '/' and are told apart by their `view` query.
-// `sub` entries render as a second row while their parent is active.
-const libraryView = (view) => ({ path: '/', query: view === 'overview' ? {} : { view } })
-
-const navItems = [
-  { key: 'overview', to: libraryView('overview'), label: '总览', match: ['/'], view: 'overview' },
-  {
-    key: 'browse',
-    to: libraryView('browse'),
-    label: '题库',
-    match: ['/'],
-    view: 'browse',
-    sub: [
-      { key: 'reading', to: libraryView('browse'), label: '阅读', match: ['/'], view: 'browse' },
-      { key: 'writing', to: '/topics', label: '写作', match: ['/topics', '/writing', '/evaluating/', '/result/'] },
-      { key: 'listening', to: '/listening', label: '听力', match: ['/listening'] }
-    ]
-  },
-  ...(featureFlags.learnerModelV1
-    ? [{ key: 'learner', to: '/reading/learner', label: '技能', match: ['/reading/learner'] }]
-    : []),
-  { key: 'notebook', to: '/notebook', label: '札记', match: ['/notebook'] },
-  { key: 'vocabulary', to: '/vocabulary', label: '生词', match: ['/vocabulary'] },
-  { key: 'history', to: '/history', label: '历史', match: ['/history'] },
-  { key: 'more', to: libraryView('more'), label: '更多', match: ['/'], view: 'more' },
-  { key: 'settings', to: '/settings', label: '设置', match: ['/settings'] }
-]
+const { items: navItems } = useNavLayout()
 
 function matchesEntry(entry) {
   if (entry.view && entry.view !== (route.query.view || 'overview')) return false
@@ -87,7 +60,7 @@ function isNavActive(item) {
   return matchesEntry(item) || (item.sub ?? []).some(matchesEntry)
 }
 
-const activeEntry = computed(() => navItems.find(isNavActive) ?? null)
+const activeEntry = computed(() => navItems.value.find(isNavActive) ?? null)
 const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
 </script>
 

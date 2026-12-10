@@ -1,4 +1,5 @@
-import { reactive, ref, type Ref } from 'vue'
+import { t } from '../../i18n/index.js'
+import { reactive, ref, watch, type Ref } from 'vue'
 import { upsertAnnotation, listAnnotations, revalidateAnnotations, deleteAnnotation, lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
 import type { AnnotationRecord } from '@/api/enrichment-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
@@ -14,7 +15,6 @@ import { normalizeQuestionId } from './readingQuestionIds'
 import {
   collectHighlightAnnotationIds,
   escapeRegExp,
-  findSequentialTextMatch,
   normalizeComparableText,
   normalizeDictionaryLookupResult,
   normalizeHighlightSnapshot as normalizeHighlightSnapshotCore,
@@ -93,11 +93,12 @@ export interface DictionaryEntry {
 export interface ReadingHighlightControllerOptions {
   assetIdSource?: () => string | null | undefined
   reviewModeSource?: () => boolean | undefined
+  dictionaryLookupEnabled?: () => boolean
   sentenceAnalysisEnabled?: () => boolean
   onSentenceAnalysis?: (selection: SentenceSelection) => void
   getAttemptId?: () => string
   ensureAttemptId?: () => string
-  onAttemptEnsured?: () => void
+  onAttemptEnsured?: () => void | Promise<boolean>
   onInteraction?: () => void
   notesText?: Ref<string>
   toggleNotesPanel?: () => void
@@ -168,6 +169,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   let activeVocabularySelection: VocabularySelection | null = null
   let activeVocabularyOccurrence: VocabularyOccurrence | null = null
   let occurrenceUndo: { row: VocabularyOccurrence; token: string } | null = null
+  let highlightWrites = Promise.resolve(true)
+  let retryHighlightWrite: (() => Promise<boolean>) | null = null
+  const unsettledHighlightDeletes = new Set<string>()
 
   function assetId() {
     return String(options.assetIdSource?.() || '').trim()
@@ -176,6 +180,17 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   function reviewMode() {
     return Boolean(options.reviewModeSource?.())
   }
+
+  function canLookupDictionary() {
+    return options.dictionaryLookupEnabled?.() ?? true
+  }
+
+  watch(canLookupDictionary, (enabled) => {
+    if (!enabled) closeDictionaryBubble()
+    Object.values(getHighlightRoots()).forEach(root => {
+      root?.querySelectorAll<HTMLElement>('.hl').forEach(setHighlightInteraction)
+    })
+  }, { flush: 'sync' })
 
   function attemptId() {
     return String(options.getAttemptId?.() || '').trim()
@@ -238,7 +253,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   ) {
     if (!isTauriRuntime() || !id || !targetAssetId || !targetAttemptId) return false
     try {
-      return await deleteAnnotation(id, targetAssetId, targetAttemptId)
+      await deleteAnnotation(id, targetAssetId, targetAttemptId)
+      return true
     } catch (err) {
       console.warn('delete highlight failed', err)
       return false
@@ -289,7 +305,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   }
 
   async function lookupTermInDictionary(term: string) {
-    if (!isTauriRuntime()) return null
+    if (!canLookupDictionary() || !isTauriRuntime()) return null
     try {
       const { entry } = await lookupDictionary(term) as { entry?: DictionaryEntry | null }
       return entry || null
@@ -304,7 +320,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     targetAssetId: string | null = null,
     targetAttemptId: string | null = null
   ) {
-    if (!isTauriRuntime() || !entry?.term) return null
+    if (!canLookupDictionary() || !isTauriRuntime() || !entry?.term) return null
     try {
       const { item } = await upsertVocab({
         term: entry.term,
@@ -485,7 +501,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     nodes.some((node) => {
       const text = node.textContent || ''
       const nextOffset = offset + text.length
-      if (!startNode && start >= offset && start <= nextOffset) {
+      if (!startNode && start >= offset && start < nextOffset) {
         startNode = node
         startOffset = Math.max(0, start - offset)
       }
@@ -509,9 +525,21 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     node.classList.add('hl')
     node.classList.add('review-dictionary-highlight')
     node.dataset.hlType = kind === 'note' ? 'note' : 'highlight'
-    node.setAttribute('tabindex', '0')
-    node.setAttribute('role', 'button')
-    node.setAttribute('aria-label', `查看释义：${normalizeComparableText(node.textContent)}`)
+  }
+
+  function setHighlightInteraction(node: HTMLElement) {
+    if (canLookupDictionary()) {
+      node.tabIndex = 0
+      node.setAttribute('role', 'button')
+      node.setAttribute('aria-label', t('reading.view-annotation', { p0: (normalizeComparableText(node.textContent)) }))
+    } else {
+      for (const attribute of ['tabindex', 'role', 'aria-label']) node.removeAttribute(attribute)
+    }
+  }
+
+  function quoteMatches(documentText: string, quote: string) {
+    const pattern = new RegExp(`(?=(${quote.split(/\s+/).map(escapeRegExp).join('\\s+')}))`, 'gu')
+    return documentText.matchAll(pattern)
   }
 
   function resolveHighlightQuestionId(node: Element | null | undefined) {
@@ -533,36 +561,28 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     const candidates: Array<{ start: number; end: number }> = []
     const start = Number(record.startOffset)
     const end = Number(record.endOffset)
+    const quote = normalizeComparableText(record.text)
+    if (!quote) return false
+    let ordinal = 0
+    for (const matched of quoteMatches(fullText, quote)) {
+      if (ordinal++ === (Number(record.occurrence) || 0)) {
+        candidates.push({ start: matched.index, end: matched.index + matched[1].length })
+        break
+      }
+    }
     if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
       candidates.push({ start, end })
     }
-    let cursor = 0
-    let hit = -1
-    for (let index = 0; index <= (Number(record.occurrence) || 0); index += 1) {
-      hit = fullText.indexOf(String(record.text), cursor)
-      if (hit < 0) break
-      cursor = hit + String(record.text).length
-    }
-    if (hit >= 0) {
-      candidates.push({ start: hit, end: hit + String(record.text).length })
-    }
-    const normalizedNeedle = normalizeComparableText(record.text)
-    if (normalizedNeedle && hit < 0) {
-      const pattern = new RegExp(normalizedNeedle.split(/\s+/).map(escapeRegExp).join('\\s+'), 'g')
-      const matched = pattern.exec(fullText)
-      if (matched) {
-        candidates.push({ start: matched.index, end: matched.index + matched[0].length })
-      }
-    }
     for (const candidate of candidates) {
       const range = resolveRangeFromOffsets(root, candidate.start, candidate.end)
-      if (!range || range.collapsed) continue
+      if (!range || range.collapsed || normalizeComparableText(range.toString()) !== quote) continue
       const span = document.createElement('span')
       applyHighlightKind(span, record.kind === 'note' ? 'note' : 'highlight')
       span.dataset.createdAt = record.createdAt || new Date().toISOString()
       if (record.id) span.dataset.annotationId = String(record.id)
       try {
         range.surroundContents(span)
+        setHighlightInteraction(span)
         return true
       } catch (_) {
         // fall through to next candidate
@@ -573,38 +593,35 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   async function persistHighlightSnapshotToStore(
     records: HighlightRecord[],
-    previousIds: Set<string> | null = null,
-    generation = highlightPersistGeneration
+    previousIds: Set<string>,
+    generation: number,
+    currentAssetId: string,
+    currentAttemptId: string
   ) {
-    const currentAssetId = assetId()
-    if (!isTauriRuntime() || !currentAssetId || reviewMode()) return
-    let currentAttemptId = attemptId()
-    if (!currentAttemptId) {
-      currentAttemptId = ensureAttempt()
-      options.onAttemptEnsured?.()
-    }
-    if (!currentAttemptId) return
-    const list = Array.isArray(records) ? records : []
-    const keepIds = collectHighlightAnnotationIds(list)
-    const knownIds = previousIds instanceof Set
-      ? previousIds
-      : collectHighlightAnnotationIds(highlightSnapshot.value)
+    const keepIds = collectHighlightAnnotationIds(records)
     // Always apply set-diff deletes for this snapshot generation so a superseded
     // persist still removes ids that dropped out before a later snapshot ran.
-    for (const id of knownIds) {
-      if (!keepIds.has(id)) {
-        await deleteHighlightFromStore(id, currentAssetId, currentAttemptId)
+    let saved = true
+    for (const id of new Set([...previousIds, ...unsettledHighlightDeletes])) {
+      if (keepIds.has(id)) continue
+      if (await deleteHighlightFromStore(id, currentAssetId, currentAttemptId)) {
+        unsettledHighlightDeletes.delete(id)
+      } else {
+        unsettledHighlightDeletes.add(id)
+        saved = false
       }
     }
-    if (generation !== highlightPersistGeneration) return
-    for (const entry of list) {
+    if (generation !== highlightPersistGeneration) return saved
+    for (const entry of records) {
       // Skip nodes already unwrapped (e.g. rapid remove while upsert is in flight).
       if (entry?.node && entry.node.isConnected === false) {
         continue
       }
-      const previousId = entry.id ? String(entry.id) : null
+      const previousId = entry.node?.dataset.annotationId || (entry.id ? String(entry.id) : null)
+      entry.id = previousId || undefined
       const annotation = await persistHighlightToStore(currentAssetId, entry, currentAttemptId || null)
       const id = annotation?.id ? String(annotation.id) : null
+      saved &&= Boolean(id)
       const generationCurrent = generation === highlightPersistGeneration
       const nodeConnected = !entry.node || entry.node.isConnected
       const cleanupId = resolveSupersededAnnotationCleanup({
@@ -613,10 +630,11 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         generationCurrent,
         nodeConnected
       })
-      if (cleanupId) {
-        await deleteHighlightFromStore(cleanupId, currentAssetId, currentAttemptId)
+      if (cleanupId && !await deleteHighlightFromStore(cleanupId, currentAssetId, currentAttemptId)) {
+        unsettledHighlightDeletes.add(cleanupId)
+        saved = false
       }
-      if (!generationCurrent) return
+      if (!generationCurrent) return saved
       if (!nodeConnected) continue
       if (id) {
         entry.id = id
@@ -625,10 +643,51 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         }
       }
     }
-    if (generation !== highlightPersistGeneration) return
-    highlightSnapshot.value = list
+    if (generation !== highlightPersistGeneration) return saved
+    highlightSnapshot.value = records
       .filter((entry) => !entry?.node || entry.node.isConnected)
       .map(({ node: _node, ...rest }) => rest as NormalizedHighlight)
+    return saved
+  }
+
+  function queueHighlightWrite(records: HighlightRecord[], previousIds: Set<string>, generation: number) {
+    const targetAssetId = assetId()
+    if (!isTauriRuntime() || !targetAssetId || reviewMode()) return
+    let targetAttemptId = attemptId()
+    let draftReady: void | Promise<boolean> = undefined
+    if (!targetAttemptId) {
+      targetAttemptId = ensureAttempt()
+      if (!targetAttemptId) return
+      draftReady = options.onAttemptEnsured?.()
+    }
+    const write = async () => {
+      if ((await draftReady) === false) return false
+      if (assetId() !== targetAssetId || attemptId() !== targetAttemptId) return true
+      return persistHighlightSnapshotToStore(records, previousIds, generation, targetAssetId, targetAttemptId)
+    }
+    retryHighlightWrite = async () => {
+      if ((await draftReady) === false) draftReady = options.onAttemptEnsured?.()
+      return write()
+    }
+    highlightWrites = highlightWrites.then(write).catch(handleHighlightWriteError)
+  }
+
+  function handleHighlightWriteError(error: unknown) {
+    console.warn('persist highlight queue failed', error)
+    return false
+  }
+
+  async function flushHighlightWrites() {
+    let pending
+    let retried = false
+    do {
+      pending = highlightWrites
+      const saved = await pending
+      if (pending !== highlightWrites) continue
+      if (saved || retried || !retryHighlightWrite) return saved
+      retried = true
+      highlightWrites = retryHighlightWrite().catch(handleHighlightWriteError)
+    } while (true)
   }
 
   function snapshotHighlights() {
@@ -636,22 +695,26 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     const records: HighlightRecord[] = []
     Object.entries(roots).forEach(([scope, root]) => {
       if (!root) return
-      const fullText = getText(root)
-      const cursorByText = new Map<string, number>()
-      const seenByText = new Map<string, number>()
-      root.querySelectorAll('.hl').forEach((node) => {
-        if (isInsideExplanationNode(node)) return
-        const text = normalizeComparableText(node.textContent)
-        if (!text) return
-        const key = `${scope}::${text}`
-        const occurrence = seenByText.get(key) || 0
-        seenByText.set(key, occurrence + 1)
-        const match = findSequentialTextMatch(fullText, text, cursorByText.get(key) || 0)
-        if (!match) return
-        cursorByText.set(key, match.nextCursor)
-        const hit = match.start
-        const endOffset = match.end
-        const element = node as HTMLElement
+      const fragments = getTextNodes(root)
+      const fullText = fragments.map(node => node.data).join('')
+      const starts = new Map<HTMLElement, number>()
+      let offset = 0
+      for (const fragment of fragments) {
+        const highlight = fragment.parentElement?.closest<HTMLElement>('.hl')
+        if (highlight && !starts.has(highlight)) starts.set(highlight, offset)
+        offset += fragment.length
+      }
+      for (const [element, start] of starts) {
+        const raw = element.textContent || ''
+        const text = normalizeComparableText(raw)
+        if (!text) continue
+        const hit = start + raw.length - raw.trimStart().length
+        const endOffset = start + raw.trimEnd().length
+        let occurrence = 0
+        for (const match of quoteMatches(fullText, text)) {
+          if (match.index >= hit) break
+          occurrence++
+        }
         const annotationId = element.dataset.annotationId ? String(element.dataset.annotationId) : null
         records.push({
           id: annotationId || undefined,
@@ -667,12 +730,12 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
           createdAt: element.dataset.createdAt || new Date().toISOString(),
           node: element
         })
-      })
+      }
     })
     const previousIds = collectHighlightAnnotationIds(highlightSnapshot.value)
     highlightSnapshot.value = records.map(({ node: _node, ...rest }) => rest as NormalizedHighlight)
     const persistGeneration = ++highlightPersistGeneration
-    void persistHighlightSnapshotToStore(records, previousIds, persistGeneration)
+    queueHighlightWrite(records, previousIds, persistGeneration)
     if (vocabularyRows.length) paintVocabularyOccurrences()
     return highlightSnapshot.value
   }
@@ -800,7 +863,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       canAnalyzeSelection.value = isSentenceSelection(range)
       selectionVocabTerm.value = vocabularyTerm(range.toString())
       currentHighlightNode = highlightNode
-      selectionHasMark.value = Boolean(highlightNode)
+      selectionHasMark.value = Boolean(highlightNode || marksInSelection(range).length)
       positionSelectionToolbar(range.getBoundingClientRect())
     }, 10)
   }
@@ -821,26 +884,45 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     canAnalyzeSelection.value = isSentenceSelection(range)
     selectionVocabTerm.value = vocabularyTerm(range.toString())
     currentHighlightNode = container?.closest?.('.hl') as HTMLElement | null
-    selectionHasMark.value = Boolean(currentHighlightNode)
+    selectionHasMark.value = Boolean(currentHighlightNode || marksInSelection(range).length)
     positionSelectionToolbar({ top: event.clientY, bottom: event.clientY, left: event.clientX, width: 0 })
   }
 
+  function marksInSelection(range: Range) {
+    const root = Object.values(getHighlightRoots()).find(element => element?.contains(range.commonAncestorContainer))
+    return Array.from(root?.querySelectorAll<HTMLElement>('.hl') || [])
+      .filter(node => !isInsideExplanationNode(node) && range.intersectsNode(node))
+  }
+
   function applySelectionHighlight(kind = 'highlight') {
-    if (!lastSelectionRange || lastSelectionRange.collapsed || currentHighlightNode) {
-      return
-    }
-    const span = document.createElement('span')
-    applyHighlightKind(span, kind)
-    span.dataset.createdAt = new Date().toISOString()
-    try {
-      lastSelectionRange.surroundContents(span)
-    } catch (_) {
-      return
+    const selection = lastSelectionRange
+    if (!selection || selection.collapsed) return false
+    const root = Object.values(getHighlightRoots()).find(element => element?.contains(selection.commonAncestorContainer))
+    if (!root) return false
+    const slices = getTextNodes(root).flatMap(node => {
+      if (node.parentElement?.closest('.hl') || !selection.intersectsNode(node)) return []
+      const start = selection.startContainer === node ? selection.startOffset : 0
+      const end = selection.endContainer === node ? selection.endOffset : node.length
+      return node.data.slice(start, end).trim() ? [{ node, start, end }] : []
+    })
+    const createdAt = new Date().toISOString()
+    for (const { node, start, end } of slices) {
+      const fragment = document.createRange()
+      fragment.setStart(node, start)
+      fragment.setEnd(node, end)
+      const span = document.createElement('span')
+      applyHighlightKind(span, kind)
+      span.dataset.createdAt = createdAt
+      fragment.surroundContents(span)
+      setHighlightInteraction(span)
     }
     window.getSelection?.()?.removeAllRanges()
-    snapshotHighlights()
-    trackInteraction()
+    if (slices.length) {
+      snapshotHighlights()
+      trackInteraction()
+    }
     closeSelectionToolbar()
+    return slices.length > 0
   }
 
   function applySelectionNote() {
@@ -854,32 +936,31 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       return
     }
     const selectedText = normalizeComparableText(lastSelectionRange?.toString?.())
-    applySelectionHighlight('note')
-    if (selectedText) {
+    if (applySelectionHighlight('note') && selectedText) {
       appendNoteText(selectedText)
       options.toggleNotesPanel?.()
     }
   }
 
   function removeSelectionHighlight() {
-    let target = currentHighlightNode
-    if (!target && lastSelectionRange) {
-      const ancestor = lastSelectionRange.commonAncestorContainer
-      target = ((ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : ancestor as Element)?.closest?.('.hl') || null) as HTMLElement | null
-    }
-    if (target?.parentNode) {
+    const targets = currentHighlightNode ? [currentHighlightNode] : lastSelectionRange ? marksInSelection(lastSelectionRange) : []
+    for (const target of targets) {
+      const parent = target.parentNode
+      if (!parent) continue
       const annotationId = target.dataset?.annotationId
         ? String(target.dataset.annotationId)
         : null
-      const parent = target.parentNode
       while (target.firstChild) {
         parent.insertBefore(target.firstChild, target)
       }
       parent.removeChild(target)
       parent.normalize()
       if (annotationId) {
-        void deleteHighlightFromStore(annotationId)
+        if (reviewMode()) void deleteHighlightFromStore(annotationId)
+        else unsettledHighlightDeletes.add(annotationId)
       }
+    }
+    if (targets.length) {
       snapshotHighlights()
       trackInteraction()
     }
@@ -888,6 +969,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   }
 
   function lookupSelectionWord() {
+    if (!canLookupDictionary()) return
     const term = vocabularyTerm(lastSelectionRange?.toString())
     if (!term || !lastSelectionRange) return
     const rect = lastSelectionRange.getBoundingClientRect()
@@ -912,6 +994,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     selection: VocabularySelection | null = null,
     occurrence: VocabularyOccurrence | null = selectedOccurrence(selection)
   ) {
+    if (!canLookupDictionary()) return
     const request = ++dictionaryRequest
     activeVocabularySelection = selection
     activeVocabularyOccurrence = occurrence
@@ -921,10 +1004,10 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     dictionaryBubble.saving = false
     dictionaryBubble.saveError = ''
     dictionaryBubble.term = term
-    dictionaryBubble.meaning = '正在加载本地词典...'
+    dictionaryBubble.meaning = t('reading.loading-the-local-dictionary')
     dictionaryBubble.definition = ''
     dictionaryBubble.example = ''
-    dictionaryBubble.meta = '本地词典'
+    dictionaryBubble.meta = t('reading.local-dictionary')
     dictionaryBubble.sourceLine = ''
     dictionaryBubble.parts = []
     dictionaryBubble.phonetic = ''
@@ -960,7 +1043,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     dictionaryBubble.meaning = normalized.meaning || (normalized.parts.length ? '' : normalized.definition)
     dictionaryBubble.definition = normalized.parts.length ? '' : normalized.definition
     dictionaryBubble.example = normalized.example
-    dictionaryBubble.meta = normalized.meta || (normalized.found ? normalized.sourceLabel : '本地词典')
+    dictionaryBubble.meta = normalized.meta || (normalized.found ? normalized.sourceLabel : t('reading.local-dictionary'))
     dictionaryBubble.sourceLine = normalized.sourceLine
     dictionaryBubble.parts = normalized.parts
     dictionaryBubble.phonetic = normalized.phonetic
@@ -972,7 +1055,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   async function saveDictionaryBubbleWord() {
     const word = normalizeComparableText(dictionaryBubble.term)
-    if (!word || dictionaryBubble.saving) return
+    if (!canLookupDictionary() || !word || dictionaryBubble.saving) return
     const request = dictionaryRequest
     const target = assetId()
     const sourceAttempt = attemptId() || null
@@ -1019,7 +1102,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         dictionaryBubble.occurrenceUndo = Boolean(occurrenceUndo)
       }
     } catch {
-      if (request === dictionaryRequest) dictionaryBubble.saveError = '暂时无法更新这处生词，请重试。'
+      if (request === dictionaryRequest) dictionaryBubble.saveError = t('reading.could-not-update-this-vocabulary-entry')
     } finally {
       if (request === dictionaryRequest) dictionaryBubble.saving = false
     }
@@ -1027,7 +1110,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   function handleDocumentClick(event: Event) {
     const target = event.target as Element | null
-    if (event instanceof MouseEvent && Object.values(getHighlightRoots()).some(root => root?.contains(target))) {
+    if (canLookupDictionary() && event instanceof MouseEvent && Object.values(getHighlightRoots()).some(root => root?.contains(target))) {
       // Do not open a saved anchor while the learner is selecting a new range.
       if (window.getSelection()?.isCollapsed !== false) {
         const saved = vocabularyRanges.find(({ range }) => Array.from(range.getClientRects()).some(rect =>
@@ -1046,8 +1129,10 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       const range = document.createRange()
       range.selectNodeContents(highlight)
       if (openSentenceAnalysis(range)) return
-      void openDictionaryBubble(highlight)
-      return
+      if (canLookupDictionary()) {
+        void openDictionaryBubble(highlight)
+        return
+      }
     }
     if (target?.closest?.('#selbar, #review-highlight-dictionary-bubble, #settings-panel, #settings-btn')) {
       return
@@ -1070,6 +1155,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     document.addEventListener('selectionchange', handleSelectionChange)
     document.addEventListener('click', handleDocumentClick, true)
     document.addEventListener('contextmenu', handleSelectionContextMenu, true)
+    document.addEventListener('keydown', handleHighlightKeydown, true)
     listenersAttached = true
   }
 
@@ -1078,8 +1164,18 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     document.removeEventListener('selectionchange', handleSelectionChange)
     document.removeEventListener('click', handleDocumentClick, true)
     document.removeEventListener('contextmenu', handleSelectionContextMenu, true)
+    document.removeEventListener('keydown', handleHighlightKeydown, true)
     listenersAttached = false
     clearVocabularyHighlights()
+  }
+
+  function handleHighlightKeydown(event: KeyboardEvent) {
+    if (!canLookupDictionary() || (event.key !== 'Enter' && event.key !== ' ')) return
+    const target = event.target
+    if (!(target instanceof HTMLElement) || !target.matches('.hl[role="button"]')) return
+    if (!Object.values(getHighlightRoots()).some(root => root?.contains(target))) return
+    event.preventDefault()
+    target.click()
   }
 
   function clearVocabularyHighlights() {
@@ -1097,6 +1193,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   function resetHighlightUiState() {
     highlightSnapshot.value = []
     highlightRestoreWarning.value = ''
+    highlightWrites = Promise.resolve(true)
+    retryHighlightWrite = null
+    unsettledHighlightDeletes.clear()
     clearVocabularyHighlights()
     bumpHighlightPersistGeneration()
     closeSelectionToolbar()
@@ -1117,7 +1216,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     const valid = loaded.filter((entry) => !entry.mismatch)
     const mismatchCount = loaded.length - valid.length
     highlightRestoreWarning.value = mismatchCount
-      ? `${mismatchCount} 条高亮因原文变化无法准确恢复，已停止自动定位。`
+      ? t('reading.could-not-restore-highlights-because-the', { p0: (mismatchCount) })
       : ''
     if (valid.length || loaded.length) {
       highlightSnapshot.value = valid
@@ -1148,6 +1247,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     closeDictionaryBubble,
     resetHighlightUiState,
     snapshotHighlights,
+    flushHighlightWrites,
     restoreHighlightsFromRecords,
     applySelectionHighlight,
     applySelectionNote,

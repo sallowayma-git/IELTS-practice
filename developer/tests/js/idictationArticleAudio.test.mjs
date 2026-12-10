@@ -49,6 +49,14 @@ test('loss of host polling pauses without sending a remote request',async()=>{
   const h=harness();await h.start(input,new AbortController().signal,{keepAudio:true})
   h.advance(8100);h.tick();assert.equal(h.media[0].paused,true);assert.equal(h.timers.size,0)
 })
+test('classic script emits a stable playback error after media handoff',async()=>{
+  const h=harness()
+  await h.start(input,new AbortController().signal,{keepAudio:true})
+  h.media[0].onerror()
+  const snapshot=h.window.__atlasArticleAudio.snapshot()
+  assert.equal(snapshot.error,'audio')
+  assert.equal(snapshot.playing,false)
+})
 test('cancel before metadata rejects and cannot start later',async()=>{
   const h=harness(),controller=new AbortController();const pending=h.start(input,controller.signal,{})
   controller.abort();await assert.rejects(pending);assert.equal(h.media[0].paused,true);assert.equal(h.media[0].src,'')

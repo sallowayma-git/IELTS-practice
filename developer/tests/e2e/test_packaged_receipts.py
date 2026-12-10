@@ -45,11 +45,12 @@ class PackagedReceiptTests(unittest.TestCase):
             "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-            "historyWidgets", "readingView", "readingPerformance", "notesDialog",
+            "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
             "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
             "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
-            "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
+            "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
+            "vocabularyDictation",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
         self.assertEqual(len(set(flow.FLOW_CHECKS)), len(expected))

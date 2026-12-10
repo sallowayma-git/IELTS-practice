@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-writing-simulation-list"
+description = "Enables the writing_simulation_list command without any pre-configured scope."
+commands.allow = ["writing_simulation_list"]
+
+[[permission]]
+identifier = "deny-writing-simulation-list"
+description = "Denies the writing_simulation_list command without any pre-configured scope."
+commands.deny = ["writing_simulation_list"]

@@ -33,13 +33,16 @@
   align-items: center;
   justify-content: center;
   gap: var(--anth-space-2);
-  height: 36px;
   /* The app-wide 44px touch floor in a11y-performance.css would override the
-   * spec sizes (28 / 36 / 44). WCAG 2.5.8 needs 24px; the sizes below meet it. */
-  min-height: 0;
+   * spec sizes (28 / 36 / 44). WCAG 2.5.8 needs 24px; the sizes below meet it.
+   * Sizes are minimums: a single-line label keeps the exact control height
+   * (flex centring), a long label wraps instead of overflowing its card. */
+  min-height: 36px;
+  flex-shrink: 0;
   min-width: 0;
+  max-width: 100%;
   margin: 0;
-  padding: 0 14px;
+  padding: 6px 14px;
   border: 1px solid var(--btn-border);
   border-radius: var(--anth-radius-control);
   background: var(--btn-bg);
@@ -48,8 +51,10 @@
   font-family: var(--anth-font-sans);
   font-size: var(--anth-text-body-size);
   font-weight: var(--anth-weight-medium);
-  line-height: 1;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-decoration: none;
   cursor: pointer;
   user-select: none;
@@ -226,7 +231,7 @@
   --btn-fg-hover: var(--anth-accent-hover);
   --btn-border-hover: transparent;
   --btn-bg-active: transparent;
-  height: auto;
+  min-height: 0;
   padding: 0;
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -248,8 +253,8 @@
 
 /* ── Sizes ───────────────────────────────────────────────────────────── */
 .atlas-paper .btn-sm {
-  height: 28px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 4px 10px;
   font-size: var(--anth-text-small-size);
 }
 
@@ -258,8 +263,8 @@
 }
 
 .atlas-paper .btn-lg {
-  height: 44px;
-  padding: 0 20px;
+  min-height: 44px;
+  padding: 10px 20px;
   font-size: var(--anth-text-button-lg-size);
 }
 
@@ -270,7 +275,7 @@
 /* Link-style buttons keep their text height, not the control height. */
 .atlas-paper .btn-link.btn-sm,
 .atlas-paper .btn-link.btn-lg {
-  height: auto;
+  min-height: 0;
   padding: 0;
 }
 

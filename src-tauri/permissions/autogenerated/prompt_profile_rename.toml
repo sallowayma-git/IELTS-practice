@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prompt-profile-rename"
+description = "Enables the prompt_profile_rename command without any pre-configured scope."
+commands.allow = ["prompt_profile_rename"]
+
+[[permission]]
+identifier = "deny-prompt-profile-rename"
+description = "Denies the prompt_profile_rename command without any pre-configured scope."
+commands.deny = ["prompt_profile_rename"]

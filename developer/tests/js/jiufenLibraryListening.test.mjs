@@ -1,3 +1,4 @@
+import { t } from '../../../apps/writing-vue/src/i18n/index.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -341,11 +342,11 @@ test('matching selects restore saved answers and become read-only in review', ()
 function readingReviewHarness() {
   const source = read('apps/writing-vue/src/views/PracticeReadingPage.vue')
   const functionSource = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)))
-  const local = { assetId:'jiufen-native-fixture', attemptId:'completed-attempt', duration:61,
+  const local = { assetId:'jiufen-native-fixture', attemptId:'completed-attempt', status:'completed', duration:61,
     answers:{q1:'A',q2:''}, answerComparison:{q1:{isCorrect:false,correctAnswer:null}} }
   const answers = {}
   const noop = () => {}
-  const context = { suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
+  const context = { t, suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),locatedSentences:ref([]),
@@ -384,8 +385,10 @@ function readingReviewHarness() {
 
 test('reading history stays read-only, restores answers and retries remote review without starting a draft', async () => {
   const h=readingReviewHarness()
-  assert.equal(h.reviewMode.value,true,'the route is read-only before any remote response')
+  assert.equal(h.readOnlyMode.value,true,'the route is read-only before any remote response')
+  assert.equal(h.reviewMode.value,false,'review tools wait for a completed record')
   await h.loadAsset()
+  assert.equal(h.reviewMode.value,true)
   assert.equal(h.readOnlyMode.value,true)
   assert.equal(h.canSubmit.value,false)
   assert.equal(h.context.timerStarts,0)
@@ -400,6 +403,47 @@ test('reading history stays read-only, restores answers and retries remote revie
   assert.equal(h.context.submission.value.answerComparison.q1.correctAnswer,'B')
   assert.equal(h.canSubmit.value,false)
   assert.equal(h.context.timerStarts,0)
+})
+
+test('a draft requested on the reading review route cannot unlock review tools', async () => {
+  const h = readingReviewHarness()
+  h.context.isJiufenAsset = () => false
+  h.context.practiceSessions = { getState: async () => ({ submission: { ...h.local, status: 'draft' } }) }
+  await h.loadAsset()
+  assert.match(h.context.error.value, /未找到可回放/)
+  assert.equal(h.reviewMode.value, false)
+  assert.equal(h.readOnlyMode.value, true)
+  assert.equal(h.canSubmit.value, false)
+  assert.equal(h.context.submission.value, null)
+})
+
+test('an older completed reading keeps its saved answers when the asset has changed', async () => {
+  const h = readingReviewHarness()
+  h.context.asset.value.fingerprint = 'new-revision'
+  const attempt = { id: h.local.attemptId, assetId: h.local.assetId, status: 'completed', answers: [{ questionId: 'q1', answer: 'A' }] }
+  h.context.loadLocalCompletedDetail = async () => ({ attempt, submittedAssetFingerprint: 'old-revision' })
+  h.context.jiufen.review = async () => assert.fail('review must not fetch materials for a different revision')
+  await h.loadAsset()
+  assert.match(h.context.error.value, /题库版本已变更/)
+  assert.deepEqual(h.context.localRecord.value, attempt)
+  assert.deepEqual(h.answers, {})
+  assert.equal(h.reviewMode.value, false)
+  assert.equal(h.readOnlyMode.value, true)
+  assert.equal(h.canSubmit.value, false)
+})
+
+test('a slow provider does not delay the completed reading review', async () => {
+  const h = readingReviewHarness()
+  let release
+  h.context.jiufen.review = () => new Promise(resolve => { release = resolve })
+  await h.loadAsset()
+  assert.equal(h.context.examReady.value, true)
+  assert.equal(h.context.reviewLoading.value, true)
+  assert.deepEqual(h.answers, { q1: 'A', q2: '' })
+  release({ answerKey: { q1: 'B' } })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(h.context.submission.value.answerComparison.q1.correctAnswer, 'B')
+  assert.equal(h.context.reviewLoading.value, false)
 })
 
 test('missing local review fails visibly without enabling edit or submit', async () => {
@@ -487,9 +531,11 @@ test('cold listening replay retains local results through asset failure and offi
     answers:[{questionId:'q1',answer:'A'}] }
   const noop = () => {}
   const c = {
-    props:{ assetId:attempt.assetId, attemptId:attempt.id }, route:{query:{}},
+    t, props:{ assetId:attempt.assetId, attemptId:attempt.id }, route:{query:{}},
     loading:ref(false),error:ref(''),assetError:ref(''),submitError:ref(''),review:ref(null),localRecord:ref(null),
-    reviewError:ref(''),reviewLoading:ref(false),draftRestored:ref(false),submitted:ref(false),
+    reviewView:ref('answers'),blindTranscriptOpen:ref(false),playedQuestionId:ref(''),focusReviewRouteQuestion:noop,
+    reviewError:ref(''),reviewLoading:ref(false),reviewVersionMismatch:ref(false),draftRestored:ref(false),
+    committedReview:ref(null),reviewNavigationFailed:ref(false),
     materialError:ref(''),materialLoading:ref(false),mergeListeningStudyMaterial,
     draftQueue:{reset:noop},draftClock:{restore:noop},pendingAudioPosition:ref(null),audioTime:ref(0),audioCheckpoint:0,
     timeline:{reset:noop},isPreview:ref(false),reviewMode:ref(true),payload:ref(null),isJiufenAsset:()=>true,
@@ -532,7 +578,7 @@ test('partial listening material keeps the transcript and received analyses whil
   const complete = {parts:parts(translated),questions:{q1:oldAnalysis,q2:newAnalysis},missing:{translationParts:[],analysisQuestions:[]}}
   const calls = []
   const c = {
-    computed,props:{assetId:'jiufen-native-test',attemptId:'attempt'},reviewMode:ref(true),
+    t, computed,props:{assetId:'jiufen-native-test',attemptId:'attempt'},reviewMode:ref(true),
     payload:ref({studyMaterial:{parts:parts(original),questions:{}}}),materialError:ref(''),materialLoading:ref(false),
     isJiufenAsset:()=>true,mergeListeningStudyMaterial,
     jiufen:{studyMaterial:async (...args) => { calls.push(args); return partial }}

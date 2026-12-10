@@ -1,3 +1,4 @@
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { computed,ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 export const articleBooks=ref([]),articleBook=ref(''),articleRows=ref([]),articleBusy=ref(false),articleError=ref(''),articleMode=ref('short')
@@ -20,8 +21,8 @@ export function loadArticleChapters(){return load(async current=>{
 })}
 export const articleCards=computed(()=>articleRows.value.map(row=>({...row,chapterId:row.id,id:`idictation:article:${row.id}`,
   provider:'idictation',source:'爱听写',practiceKind:'material',activity:'listening',
-  sourceTags:[articleBooks.value.find(b=>b.id===row.bookId)?.title||'精听',row.shortCount?`${row.shortCount} 短句`:'文章']})))
+  sourceTags:[articleBooks.value.find(b=>b.id===row.bookId)?.title||t('providers.idictation.intensive-listening'),row.shortCount?t('providers.idictation.short-sentences-2', { p0: (row.shortCount) }):t('providers.idictation.article')]})))
 export async function openArticle(item){const current=generation;const assetId=await idictation.openArticle(item.chapterId,articleMode.value)
-  if(current!==generation)throw new Error('精听目录已改变，请重新选择章节')
+  if(current!==generation)throw new Error(t('providers.idictation.the-listening-catalogue-changed-choose-a-chapter'))
   return {name:'PracticeListening',params:{assetId}}
 }

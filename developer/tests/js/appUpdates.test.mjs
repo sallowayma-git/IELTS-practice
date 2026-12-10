@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { formatUiError, t, uiLocale } from '../../../apps/writing-vue/src/i18n/index.js'
 
 // Execute the production composable with only its external dependencies mocked.
 const source = readFileSync(new URL('../../../apps/writing-vue/src/composables/useAppUpdates.js', import.meta.url), 'utf8')
@@ -16,10 +17,14 @@ function harness(invokeCommand, storage = new Map()) {
     setTimeout(fn, delay) { timers.push(fn); delays.push(delay) },
     dispatchEvent: (event) => events.push(event)
   }
-  const updates = new Function('computed', 'reactive', 'Channel', 'invokeCommand', 'isTauriRuntime', 'window', 'CustomEvent', source + '\nreturn useAppUpdates()')(
+  const updates = new Function(
+    'computed', 'reactive', 'watch', 'Channel', 'invokeCommand', 'isTauriRuntime', 'window',
+    'CustomEvent', 't', 'formatUiError', 'uiLocale', source + '\nreturn useAppUpdates()'
+  )(
     (fn) => ({ get value() { return fn() } }),
-    (value) => value, class {}, invokeCommand, () => true, window,
-    class { constructor(type, options) { this.type = type; this.detail = options.detail } }
+    (value) => value, () => {}, class {}, invokeCommand, () => true, window,
+    class { constructor(type, options) { this.type = type; this.detail = options.detail } },
+    t, formatUiError, uiLocale
   )
   return { updates, timers, delays, events }
 }

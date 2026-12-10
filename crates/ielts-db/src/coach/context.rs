@@ -30,6 +30,20 @@ pub struct ResolvedCoachContext {
     pub request: Value,
     /// Only bounded request controls + host-resolved identity, never client scores.
     pub message_metadata: Value,
+    /// Hidden task template for this one model call (never stored, never
+    /// replayed), already clipped to `MAX_TASK_INSTRUCTION_CHARS`. Empty when the
+    /// request carried none.
+    pub task_instructions: String,
+    /// The learner's request stands alone: no earlier history reaches the model.
+    pub isolated: bool,
+}
+
+/// Most characters of per-turn task instructions the host accepts.
+pub const MAX_TASK_INSTRUCTION_CHARS: usize = 12_000;
+
+/// Clips on a char boundary; short text is returned unchanged.
+fn clip_instructions(text: &str) -> String {
+    text.trim().chars().take(MAX_TASK_INSTRUCTION_CHARS).collect()
 }
 
 // Legacy questionContext had arbitrary evidence fields. Deliberately ignore
@@ -45,6 +59,10 @@ struct Selector {
     surface: Option<String>,
     action: Option<String>,
     prompt_kind: Option<String>,
+    /// Ephemeral task template for this call; see `ResolvedCoachContext`.
+    /// Absent and JSON `null` both read as "none".
+    task_instructions: Option<String>,
+    isolated: Option<bool>,
     #[serde(default)]
     focus_question_ids: Vec<String>,
     #[serde(default)]
@@ -144,7 +162,7 @@ fn resolve_reading_selector(
         let evidence=json!({"identity":{"suiteId":id,"mode":"suite"},"result":review["suite"]["aggregate"],"passages":passages,"comparison":{"attempts":recent,"repeatFamiliarityWarning":true}});
         let request=json!({"controls":metadata,"selectionIsEvidence":false,"selectionQuote":""});
         ensure_context_bounded(&evidence,&request)?;
-        return Ok(ResolvedCoachContext{activity:Activity::Reading,evidence,request,message_metadata:metadata});
+        return Ok(ResolvedCoachContext{activity:Activity::Reading,evidence,request,message_metadata:metadata,task_instructions:clip_instructions(selector.task_instructions.as_deref().unwrap_or_default()),isolated:selector.isolated.unwrap_or(false)});
     }
     resolve_practice_selector(conn, thread_id, selector, None)
 }
@@ -302,12 +320,13 @@ fn resolve_practice_selector(
     let answers = evidence_answers(&attempt.answers, correct_answers.as_ref())?;
     let selection = selector.selected_context.as_ref();
     let quote = selection_quote(&selector)?;
-    let metadata = json!({
+    let mut metadata = json!({
         "activity": activity, "sessionId": attempt.id, "assetId": asset_id,
         "mode": mode, "locale": selector.locale, "surface": selector.surface,
         "action": selector.action, "promptKind": selector.prompt_kind,
         "focusQuestionIds": focus,
     });
+    mark_isolated(&mut metadata, &selector);
     // Explicit fields only: no annotations/private notes, raw client evidence
     // or arbitrary root payload attributes. Each answer carries the official
     // `correctAnswer` the attempt was scored against (coach only runs on
@@ -335,7 +354,17 @@ fn resolve_practice_selector(
         evidence,
         request,
         message_metadata: metadata,
+        task_instructions: clip_instructions(selector.task_instructions.as_deref().unwrap_or_default()),
+        isolated: selector.isolated.unwrap_or(false),
     })
+}
+
+/// The one flag a stored user message keeps about its ephemeral turn. The
+/// instructions themselves are never part of metadata.
+fn mark_isolated(metadata: &mut Value, selector: &Selector) {
+    if selector.isolated == Some(true) {
+        metadata["isolated"] = json!(true);
+    }
 }
 
 fn provider_transcript(payload: &Value, activity: &str) -> Value {
@@ -431,11 +460,12 @@ fn resolve_writing_selector(
         "evidenceLimitations": limitations,
     });
     let quote = selection_quote(&selector)?;
-    let metadata = json!({
+    let mut metadata = json!({
         "activity": "writing", "sessionId": attempt.id, "assetId": attempt.asset_id,
         "mode": mode, "locale": selector.locale, "surface": selector.surface,
         "action": selector.action, "promptKind": selector.prompt_kind,
     });
+    mark_isolated(&mut metadata, &selector);
     let request =
         json!({"controls": metadata, "selectionQuote": quote, "selectionIsEvidence": false});
     ensure_context_bounded(&evidence, &request)?;
@@ -445,6 +475,8 @@ fn resolve_writing_selector(
         evidence,
         request,
         message_metadata: metadata,
+        task_instructions: clip_instructions(selector.task_instructions.as_deref().unwrap_or_default()),
+        isolated: selector.isolated.unwrap_or(false),
     })
 }
 
@@ -779,5 +811,42 @@ mod paragraph_label_tests {
         let selection = selection_from(json!({"text": "q", "questionNumbers": ["3"]}));
         assert!(selection.paragraph_labels.is_empty());
         assert_eq!(selection.question_numbers, vec!["3".to_string()]);
+    }
+}
+
+#[cfg(test)]
+mod turn_fields_tests {
+    use super::*;
+
+    #[test]
+    fn instructions_are_clipped_on_a_char_boundary() {
+        let text = "你好𠮷".repeat(MAX_TASK_INSTRUCTION_CHARS);
+        let clipped = clip_instructions(&text);
+        assert_eq!(clipped.chars().count(), MAX_TASK_INSTRUCTION_CHARS);
+        assert!(text.starts_with(&clipped));
+        assert_eq!(clip_instructions("  短  "), "短");
+        assert_eq!(clip_instructions(""), "");
+    }
+
+    #[test]
+    fn only_an_isolated_selector_stamps_its_metadata() {
+        let mut stamped = json!({"action": "explain_selection"});
+        mark_isolated(&mut stamped, &parse_selector(Some(&json!({"isolated": true}))).unwrap());
+        assert_eq!(stamped, json!({"action": "explain_selection", "isolated": true}));
+        for raw in [json!({"isolated": false}), json!({"isolated": null}), json!({})] {
+            let mut plain = json!({"action": "chat"});
+            mark_isolated(&mut plain, &parse_selector(Some(&raw)).unwrap());
+            assert_eq!(plain, json!({"action": "chat"}), "{raw}");
+        }
+    }
+
+    #[test]
+    fn explicit_null_is_accepted_for_both_fields() {
+        let selector = parse_selector(Some(&json!({"taskInstructions": null, "isolated": null}))).unwrap();
+        assert_eq!(selector.task_instructions, None);
+        assert_eq!(selector.isolated, None);
+        let set = parse_selector(Some(&json!({"taskInstructions": "T", "isolated": true}))).unwrap();
+        assert_eq!(set.task_instructions.as_deref(), Some("T"));
+        assert_eq!(set.isolated, Some(true));
     }
 }

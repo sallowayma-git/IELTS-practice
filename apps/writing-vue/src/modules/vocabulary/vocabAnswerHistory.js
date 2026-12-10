@@ -1,9 +1,10 @@
+import { t } from '../../i18n/index.js'
 /** Pure helpers for presenting the vocabulary answer trace. */
 
-const RECOGNITION_LABELS = ['不认识', '模糊', '认识', '很熟']
+const recognitionLabels = () => [t('vocabulary.again'), t('vocabulary.hard'), t('vocabulary.good'), t('vocabulary.easy')]
 
 export function gradeLabel(grade) {
-  return RECOGNITION_LABELS[grade] ?? ''
+  return recognitionLabels()[grade] ?? ''
 }
 
 const pad = value => String(value).padStart(2, '0')
@@ -15,15 +16,15 @@ export function relativeTime(iso, now = new Date()) {
   const date = new Date(iso)
   if (!Number.isFinite(date.getTime())) return ''
   const days = Math.round((dayStart(now) - dayStart(date)) / 86400000)
-  if (days <= 0) return `今天 ${clock(date)}`
-  if (days === 1) return `昨天 ${clock(date)}`
-  if (days < 7) return `${days} 天前`
+  if (days <= 0) return t('vocabulary.today', { p0: (clock(date)) })
+  if (days === 1) return t('vocabulary.yesterday', { p0: (clock(date)) })
+  if (days < 7) return t('vocabulary.days-ago', { p0: (days) })
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 export function spellingDetail(record) {
-  const base = record.skipped ? '跳过拼写' : record.spellingAnswer || ''
-  const misses = record.spellingMisses > 0 ? `错 ${record.spellingMisses} 次` : ''
+  const base = record.skipped ? t('vocabulary.skip-spelling') : record.spellingAnswer || ''
+  const misses = record.spellingMisses > 0 ? t('vocabulary.mistakes', { p0: (record.spellingMisses) }) : ''
   return [base, misses].filter(Boolean).join(' · ')
 }
 
@@ -35,5 +36,5 @@ export function previousAnswer(records, currentId) {
 export function previousAnswerLine(records, currentId, now = new Date()) {
   const record = previousAnswer(records, currentId)
   if (!record) return ''
-  return `上次：${gradeLabel(record.recognition)} · ${relativeTime(record.answeredAt, now)}`
+  return t('vocabulary.last-review-2', { p0: (gradeLabel(record.recognition)), p1: (relativeTime(record.answeredAt, now)) })
 }

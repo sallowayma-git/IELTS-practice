@@ -1,5 +1,7 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { readEssaySelection } from '@/modules/writing/essaySelection.js'
+import { isUtf16Boundary } from '@/utils/evaluation-result.js'
 
 const props = defineProps({
   essay: { type: String, required: true },
@@ -7,14 +9,9 @@ const props = defineProps({
   activeMarkId: { type: [String, Number], default: null }
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'selection'])
+const essayRoot = ref(null)
 const buttons = new Map()
-
-function isBoundary(offset) {
-  const next = props.essay.charCodeAt(offset)
-  const previous = props.essay.charCodeAt(offset - 1)
-  return !(next >= 0xdc00 && next <= 0xdfff && previous >= 0xd800 && previous <= 0xdbff)
-}
 
 function isValidMark(mark) {
   return mark &&
@@ -22,7 +19,7 @@ function isValidMark(mark) {
     typeof mark.cardId === 'string' && mark.cardId.length > 0 && !/\s/.test(mark.cardId) &&
     Number.isInteger(mark.start) && Number.isInteger(mark.end) &&
     mark.start >= 0 && mark.start < mark.end && mark.end <= props.essay.length &&
-    isBoundary(mark.start) && isBoundary(mark.end)
+    isUtf16Boundary(props.essay, mark.start) && isUtf16Boundary(props.essay, mark.end)
 }
 
 const segments = computed(() => {
@@ -60,11 +57,23 @@ function focusMark(id) {
   return true
 }
 
+function syncSelection() {
+  emit('selection', readEssaySelection(essayRoot.value, props.essay))
+}
+
+function selectMark(mark, event) {
+  if (event.detail > 0 && readEssaySelection(essayRoot.value, props.essay)) return
+  emit('select', mark)
+}
+
+onMounted(() => document.addEventListener('selectionchange', syncSelection))
+onBeforeUnmount(() => document.removeEventListener('selectionchange', syncSelection))
+
 defineExpose({ focusMark })
 </script>
 
 <template>
-  <div class="annotated-essay t-body-lg" lang="en"><template v-for="segment in segments" :key="segment.key"><button
+  <div ref="essayRoot" class="annotated-essay t-body-lg" lang="en" @pointerup="syncSelection"><template v-for="segment in segments" :key="segment.key"><button
     v-if="segment.mark"
     :ref="element => setButton(segment.mark.id, element)"
     class="essay-mark"
@@ -72,7 +81,7 @@ defineExpose({ focusMark })
     :data-tone="segment.mark.tone"
     :aria-controls="segment.mark.cardId"
     type="button"
-    @click="emit('select', segment.mark)"
+    @click="selectMark(segment.mark, $event)"
   >{{ segment.text }}</button><template v-else>{{ segment.text }}</template></template></div>
 </template>
 
@@ -80,6 +89,7 @@ defineExpose({ focusMark })
 .annotated-essay {
   color: var(--anth-ink);
   overflow-wrap: anywhere;
+  user-select: text;
   white-space: pre-wrap;
 }
 
@@ -98,6 +108,7 @@ defineExpose({ focusMark })
   text-align: start;
   vertical-align: baseline;
   white-space: inherit;
+  user-select: text;
   cursor: pointer;
 }
 

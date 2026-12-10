@@ -993,35 +993,44 @@ export function createHandlers(state, host) {
       total: state.topics.length,
       byTaskType: ['task1', 'task2'].map((taskType) => ({ taskType, count: state.topics.filter((topic) => topic.taskType === taskType).length })),
     }),
-    writing_prompt_list: ({ taskType }) => clone(state.prompts.filter((prompt) => !taskType || prompt.taskType === taskType)),
-    writing_prompt_get: ({ id }) => clone(state.prompts.find((prompt) => prompt.id === id) || null),
-    writing_prompt_upsert: ({ cmd }) => {
-      const now = new Date().toISOString()
-      let row = cmd.id ? state.prompts.find((prompt) => prompt.id === cmd.id) : null
-      if (!row) {
-        row = { id: cmd.id || idFrom('prompt'), taskType: cmd.taskType, version: cmd.version || '1', body: cmd.body, isActive: false, createdAt: now, updatedAt: now }
-        state.prompts.push(row)
-      } else {
-        Object.assign(row, { taskType: cmd.taskType, version: cmd.version || row.version, body: cmd.body, updatedAt: now })
+    prompt_points_list: () => clone(PROMPT_POINTS),
+    prompt_profiles_state: () => promptProfilesState(state),
+    prompt_profile_item_get: ({ pointId }) => ({ body: activePromptProfile(state)?.items[pointId] || '' }),
+    prompt_profile_item_save: ({ pointId, body }) => {
+      if (!PROMPT_POINTS.some((point) => point.pointId === pointId)) throw fail('prompt.unknown_point', '未知的提示词位置')
+      const text = String(body ?? '').trim()
+      const maxChars = PROMPT_POINTS.find((point) => point.pointId === pointId).maxChars
+      if (text.length > maxChars) throw fail('prompt.too_long', `提示词不能超过 ${maxChars} 字`)
+      const profile = activePromptProfile(state) || createPromptProfile(state, null)
+      if (text) profile.items[pointId] = text
+      else delete profile.items[pointId]
+      profile.updatedAt = new Date().toISOString()
+      return promptProfilesState(state)
+    },
+    prompt_profile_create: ({ name }) => {
+      const trimmed = String(name ?? '').trim()
+      if (!trimmed) throw fail('prompt.invalid_name', '快照名称不能为空')
+      createPromptProfile(state, trimmed, activePromptProfile(state))
+      return promptProfilesState(state)
+    },
+    prompt_profile_activate: ({ id }) => {
+      requirePromptProfile(state, id)
+      state.promptProfiles.activeId = id
+      return promptProfilesState(state)
+    },
+    prompt_profile_rename: ({ id, name }) => {
+      requirePromptProfile(state, id).name = String(name || '').trim() || null
+      return promptProfilesState(state)
+    },
+    prompt_profile_delete: ({ id }) => {
+      requirePromptProfile(state, id)
+      const store = state.promptProfiles
+      store.profiles = store.profiles.filter((profile) => profile.id !== id)
+      if (store.activeId === id) {
+        const latest = [...store.profiles].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]
+        store.activeId = latest?.id ?? null
       }
-      if (cmd.isActive) activatePrompt(state, row.id)
-      return clone(row)
-    },
-    writing_prompt_import: ({ cmd }) => {
-      const prompts = cmd?.prompts || []
-      for (const prompt of prompts) {
-        state.prompts.push({ id: prompt.id || idFrom('prompt'), taskType: prompt.taskType, version: prompt.version || '1', body: prompt.body, isActive: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
-      }
-      return { created: prompts.length, updated: 0, failed: 0 }
-    },
-    writing_prompt_activate: ({ id }) => {
-      activatePrompt(state, id)
-      return clone(state.prompts.find((prompt) => prompt.id === id) || null)
-    },
-    writing_prompt_delete: ({ id }) => {
-      const before = state.prompts.length
-      state.prompts = state.prompts.filter((prompt) => prompt.id !== id)
-      return state.prompts.length < before
+      return promptProfilesState(state)
     },
     writing_save_draft: ({ cmd }) => {
       const chartFacts = writingChartFacts(cmd.chartFacts)
@@ -1442,8 +1451,10 @@ export function createHandlers(state, host) {
       host.coachScenario, threadId, afterSequence, (messageId, noteIndex) => ownOf(memoryCards, `${messageId}:${noteIndex}`)?.state
     ),
     // With ?mockCoach=... a question gets the canned answer (its messages come from coach_list_messages).
-    coach_run: () => (host.coachScenario
-      ? { status: 'completed', assistantMessage: { id: 'mock-coach-a1', role: 'assistant', content: '（模拟回答）' }, messages: [] }
+    // The user message echoes the display text (`cmd.content`); `taskInstructions` and
+    // `isolated` ride in `cmd.questionContext` and are never stored, as in the host.
+    coach_run: ({ cmd = {} } = {}) => (host.coachScenario
+      ? { status: 'completed', userMessage: { id: 'mock-coach-u-run', role: 'user', content: String(cmd.content || '') }, assistantMessage: { id: 'mock-coach-a1', role: 'assistant', content: '（模拟回答）' }, messages: [] }
       : { status: 'completed', messages: [] }),
     journal_get_daily: ({ query = {} }) => clone(ownOf(notebook.journals, query.journalDate) || {
       id: `journal-${query.journalDate}`, userId: 'local', journalDate: query.journalDate, version: 1, status: 'published',
@@ -1846,8 +1857,46 @@ function dropListEntries(store, listId, itemIds = null) {
   }
 }
 
-function activatePrompt(state, id) {
-  const target = state.prompts.find((prompt) => prompt.id === id)
-  if (!target) return
-  state.prompts = state.prompts.map((prompt) => (prompt.taskType === target.taskType ? { ...prompt, isActive: prompt.id === id } : prompt))
+const PROMPT_POINTS = [
+  ['writing', '写作评测', 'task1_scoring', '小作文评分', '调整小作文（Task 1）评分时的额外指引'],
+  ['writing', '写作评测', 'task2_scoring', '大作文评分', '调整大作文（Task 2）评分时的额外指引'],
+  ['writing', '写作评测', 'review', '作文点评', '调整逐句点评与改写建议的风格'],
+  ['writing', '写作评测', 'lexical', '词汇卡片', '调整从作文中提取词汇卡片的偏好'],
+  ['coach', 'AI 教练', 'reading', '阅读教练', '调整阅读答疑与讲解的方式'],
+  ['coach', 'AI 教练', 'listening', '听力教练', '调整听力答疑与讲解的方式'],
+  ['coach', 'AI 教练', 'writing', '写作教练', '调整写作辅导的方式'],
+  ['agent', '智能体', 'reading_review', '阅读复盘', '调整阅读复盘报告的关注点'],
+  ['agent', '智能体', 'workspace', '工作台助手', '调整工作台助手的语气与优先级'],
+].map(([group, groupLabel, key, label, description]) => ({ pointId: `${group}.${key}`, group, groupLabel, label, description, maxChars: group === 'writing' ? 8000 : 2000 }))
+
+function activePromptProfile(state) {
+  const store = state.promptProfiles
+  return store.profiles.find((profile) => profile.id === store.activeId) || null
+}
+
+function requirePromptProfile(state, id) {
+  const profile = state.promptProfiles.profiles.find((item) => item.id === id)
+  if (!profile) throw fail('prompt.profile_not_found', '快照不存在')
+  return profile
+}
+
+function createPromptProfile(state, name, source = null) {
+  const profile = { id: idFrom('profile'), name, items: { ...(source?.items || {}) }, updatedAt: new Date().toISOString() }
+  state.promptProfiles.profiles.push(profile)
+  state.promptProfiles.activeId = profile.id
+  return profile
+}
+
+function promptProfilesState(state) {
+  const { activeId, profiles } = state.promptProfiles
+  return {
+    activeId,
+    profiles: profiles.map((profile) => ({
+      id: profile.id,
+      name: profile.name,
+      isActive: profile.id === activeId,
+      updatedAt: profile.updatedAt,
+      customizedPoints: Object.keys(profile.items),
+    })),
+  }
 }

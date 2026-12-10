@@ -1,9 +1,13 @@
-import {ref,onBeforeUnmount} from 'vue'
+import {computed,ref,onBeforeUnmount} from 'vue'
 import {idictation} from '@/api/idictation.js'
+import { formatUiError, t } from '../../apps/writing-vue/src/i18n/index.js'
 export function useArticlePlayback(){
   const state=ref(null),error=ref(''),busy=ref(false),rate=ref(1)
+  const displayState = computed(() => state.value?.error === 'audio'
+    ? { ...state.value, error: t('providers.idictation.could-not-load-audio-from-idictation') }
+    : state.value)
   let session='',generation=0,timer=null,alive=true
-  const message=e=>e?.message||String(e)
+  const message = (failure) => formatUiError(failure, 'providers.idictation.idictation-unavailable')
   function schedule(current){clearTimeout(timer);if(alive&&session&&current===generation)timer=setTimeout(()=>poll(current),350)}
   async function poll(current){
     try{const result=await idictation.articleAudio(session,'state');if(alive&&current===generation){state.value=result;schedule(current)}}
@@ -33,5 +37,5 @@ export function useArticlePlayback(){
   function hidden(){if(document.hidden)suspend()}
   document.addEventListener('visibilitychange',hidden)
   onBeforeUnmount(()=>{alive=false;document.removeEventListener('visibilitychange',hidden);void close()})
-  return {state,error,busy,rate,attach,close,play,toggle,seek,changeRate,changeVolume,suspend}
+  return {state:displayState,error,busy,rate,attach,close,play,toggle,seek,changeRate,changeVolume,suspend}
 }

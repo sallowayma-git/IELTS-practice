@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reading-preview-zyz-import"
+description = "Enables the reading_preview_zyz_import command without any pre-configured scope."
+commands.allow = ["reading_preview_zyz_import"]
+
+[[permission]]
+identifier = "deny-reading-preview-zyz-import"
+description = "Denies the reading_preview_zyz_import command without any pre-configured scope."
+commands.deny = ["reading_preview_zyz_import"]

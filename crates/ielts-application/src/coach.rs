@@ -86,6 +86,15 @@ const REMEMBER_MAX_CHARS: usize = 120;
 const FOLLOW_UP_MAX_ITEMS: usize = 2;
 const FOLLOW_UP_MAX_CHARS: usize = 40;
 
+/// The prompt-customization point of the coach for `activity`.
+fn coach_point(activity: Activity) -> &'static str {
+    match activity {
+        Activity::Writing => ielts_domain::COACH_WRITING,
+        Activity::Listening => ielts_domain::COACH_LISTENING,
+        _ => ielts_domain::COACH_READING,
+    }
+}
+
 fn coach_prompt_for_activity(activity: Activity) -> String {
     let prompt = coach_system_prompt();
     match activity {
@@ -235,8 +244,15 @@ impl CoachService {
         }
         let learner_free_input = is_learner_free_input(&context.message_metadata);
         let profile = store.learner_profile(&command.thread_id, context.activity)?;
+        let mut custom = store.prompt_override(coach_point(context.activity))?;
         let mut type_memory = turn_type_memory(store, &command.thread_id, &context);
-        let history = store.load_history(&command.thread_id, COACH_HISTORY_MESSAGE_LIMIT)?;
+        // An isolated turn stands alone: the model sees no earlier exchange and no
+        // digest of one, whatever the thread holds.
+        let history = if context.isolated {
+            Vec::new()
+        } else {
+            store.load_history(&command.thread_id, COACH_HISTORY_MESSAGE_LIMIT)?
+        };
         // Passage tools index one asset's question IDs. A suite carries three
         // separately scoped answer sets in its already bounded host evidence.
         let tools = (context.activity == Activity::Reading && store.supports_evidence_tools()
@@ -250,13 +266,31 @@ impl CoachService {
         let recent = tools.as_ref().map(|_| evidence::recent_history(&history));
         let effective = compact.as_ref().unwrap_or(&context);
         let mut vocabulary = tools.as_ref().and_then(|tools| vocabulary::lookup_block(store, &tools.passage_text()));
+        let mut instructions = effective.task_instructions.clone();
         let mut request = loop {
-            match build_request_with(recent.as_deref().unwrap_or(&history), Some(effective), &profile, &type_memory, vocabulary.as_deref(), &command.content) {
+            let turn = Turn { question: &command.content, instructions: &instructions, isolated: effective.isolated, custom: custom.as_deref() };
+            match build_turn_request(recent.as_deref().unwrap_or(&history), Some(effective), &profile, &type_memory, vocabulary.as_deref(), turn) {
+                // The evidence agent's rounds are smaller than the plain budget:
+                // fit the instructions to them rather than fail the turn.
+                Ok(request) if tools.is_some() && !instructions.is_empty() && !evidence_agent::fits_round(&request) => {
+                    instructions = halve(&instructions);
+                }
+                // The learner's guidance is shed last: the task instructions go first.
+                Ok(request) if tools.is_some() && has_text(&custom) && !evidence_agent::fits_round(&request) => {
+                    custom = custom.map(|text| halve(&text));
+                }
                 Ok(request) => break request,
-                // Shed the newest, least proven context first: vocabulary, then memories.
+                // Shed the newest, least proven context first: vocabulary, then
+                // memories, and only then the task instructions, by halves.
                 Err(error) if error.code == "coach.input_budget_exceeded" && vocabulary.take().is_some() => {}
                 Err(error) if error.code == "coach.input_budget_exceeded" && !type_memory.is_empty() => {
                     type_memory.pop();
+                }
+                Err(error) if error.code == "coach.input_budget_exceeded" && !instructions.is_empty() => {
+                    instructions = halve(&instructions);
+                }
+                Err(error) if error.code == "coach.input_budget_exceeded" && has_text(&custom) => {
+                    custom = custom.map(|text| halve(&text));
                 }
                 Err(error) => return Err(error),
             }
@@ -435,6 +469,27 @@ fn turn_type_memory<S: CoachStore>(store: &S, thread_id: &str, context: &ielts_d
     })
 }
 
+fn has_text(text: &Option<String>) -> bool {
+    text.as_deref().is_some_and(|text| !text.trim().is_empty())
+}
+
+/// The first half of `text`, on a char boundary.
+fn halve(text: &str) -> String {
+    text.chars().take(text.chars().count() / 2).collect()
+}
+
+/// The learner's current turn. `question` is what the learner sees and what is
+/// stored; `instructions` is the hidden task template for this one call.
+struct Turn<'a> {
+    question: &'a str,
+    instructions: &'a str,
+    isolated: bool,
+    /// The learner's guidance for this coach, sent as a second system message
+    /// right after the built-in one. Stable for the thread until it is edited.
+    custom: Option<&'a str>,
+}
+
+#[cfg(test)]
 fn build_request_with(
     history: &[ielts_db::CoachMessage],
     context: Option<&ielts_db::ResolvedCoachContext>,
@@ -443,8 +498,25 @@ fn build_request_with(
     vocabulary: Option<&str>,
     current_question: &str,
 ) -> Result<CompletionRequest, ApplicationError> {
+    let turn = Turn { question: current_question, instructions: "", isolated: false, custom: None };
+    build_turn_request(history, context, profile, type_memory, vocabulary, turn)
+}
+
+fn build_turn_request(
+    history: &[ielts_db::CoachMessage],
+    context: Option<&ielts_db::ResolvedCoachContext>,
+    profile: &ielts_db::LearnerProfileSnapshot,
+    type_memory: &[ielts_db::ProfileStatement],
+    vocabulary: Option<&str>,
+    turn: Turn<'_>,
+) -> Result<CompletionRequest, ApplicationError> {
+    let Turn { question: current_question, instructions, isolated, custom } = turn;
+    let task = if instructions.is_empty() { String::new() } else { format!("Task instructions (this turn only):\n{instructions}\n\n") };
     let mut messages = vec![ChatMessage::new("system", coach_prompt_for_activity(context.map(|c| c.activity).unwrap_or(Activity::Reading)))];
-    let block = format!("{}{}", question_type_block(type_memory), vocabulary.map(|line| format!("{line}\n\n")).unwrap_or_default());
+    if let Some(body) = custom.map(str::trim).filter(|body| !body.is_empty()) {
+        messages.push(ChatMessage::new("system", ielts_domain::user_customization_block(body)));
+    }
+    let block = format!("{}{}{task}", question_type_block(type_memory), vocabulary.map(|line| format!("{line}\n\n")).unwrap_or_default());
     let final_turn = match context {
         Some(context) => {
             messages.push(ChatMessage::new(
@@ -481,7 +553,7 @@ fn build_request_with(
     let turns: Vec<&ielts_db::CoachMessage> = history
         .iter()
         .filter(|message| {
-            message.status == "completed" && matches!(message.role.as_str(), "user" | "assistant")
+            !isolated && message.status == "completed" && matches!(message.role.as_str(), "user" | "assistant")
         })
         .collect();
     let rounds = rounds(&turns);
@@ -825,6 +897,8 @@ mod tests {
         record_turn_fails: bool,
         vocabulary: Option<ielts_db::vocab::PassageVocabulary>,
         vocabulary_fails: bool,
+        task_instructions: String,
+        isolated: bool,
     }
 
     #[derive(Clone, Default)]
@@ -854,9 +928,9 @@ mod tests {
             _thread_id: &str,
             _selector: Option<&Value>,
         ) -> Result<ielts_db::ResolvedCoachContext, ApplicationError> {
-            let (metadata, focus) = {
+            let (metadata, focus, task_instructions, isolated) = {
                 let state = self.state.lock().unwrap();
-                (state.message_metadata.clone(), state.focus_question_ids.clone())
+                (state.message_metadata.clone(), state.focus_question_ids.clone(), state.task_instructions.clone(), state.isolated)
             };
             let mut metadata = metadata.unwrap_or_else(|| json!({"action": "chat", "assetId": "canonical-asset"}));
             metadata["focusQuestionIds"] = json!(focus);
@@ -865,6 +939,8 @@ mod tests {
                 evidence: json!({"questionId": "question-1", "source": "HOST_CANONICAL_BODY"}),
                 request: json!({"controls": metadata, "selectionQuote": "", "selectionIsEvidence": false}),
                 message_metadata: metadata,
+                task_instructions,
+                isolated,
             })
         }
         fn find_completed_review(
@@ -1707,6 +1783,8 @@ Why?"));
             evidence: json!({"identity": {"attemptId": "a1"}, "result": {"score": 0.5}, "source": "PASSAGE"}),
             request: json!({"controls": {"action": "chat"}, "selectionQuote": selection, "selectionIsEvidence": false}),
             message_metadata: json!({"action": "chat"}),
+            task_instructions: String::new(),
+            isolated: false,
         }
     }
 
@@ -1971,6 +2049,130 @@ Why?"));
         assert_eq!(replayed[0], ("user", "Why?"));
         assert_eq!(replayed[1], ("assistant", "Check the qualifier."));
         assert!(second.messages.iter().all(|message| !message.content.contains("NOT FOR HISTORY")));
+    }
+
+    fn with_turn(instructions: &str, isolated: bool) -> ielts_db::ResolvedCoachContext {
+        ielts_db::ResolvedCoachContext {
+            task_instructions: instructions.into(),
+            isolated,
+            ..context("")
+        }
+    }
+
+    fn turn_request(history: &[CoachMessage], ctx: &ielts_db::ResolvedCoachContext, profile: &ielts_db::LearnerProfileSnapshot, question: &str) -> CompletionRequest {
+        let turn = Turn { question, instructions: &ctx.task_instructions, isolated: ctx.isolated, custom: None };
+        build_turn_request(history, Some(ctx), profile, &[], None, turn).unwrap()
+    }
+
+    #[test]
+    fn learner_guidance_is_a_separate_system_message_after_the_untouched_built_in_prompt() {
+        let ctx = context("");
+        let turn = Turn { question: "Why?", instructions: "", isolated: false, custom: Some("  Answer in two sentences.  ") };
+        let custom = build_turn_request(&[], Some(&ctx), &no_profile(), &[], None, turn).unwrap();
+        let plain = build_request(&[], Some(&ctx), &no_profile(), "Why?").unwrap();
+        assert_eq!(custom.messages[0], plain.messages[0], "built-in system bytes never change");
+        assert_eq!(custom.messages[0].content, coach_system_prompt());
+        assert_eq!(custom.messages[1].role, "system");
+        assert!(custom.messages[1].content.starts_with("User customization for this feature"));
+        assert!(custom.messages[1].content.contains("\nAnswer in two sentences.\nEnd of user customization."));
+        assert_eq!(custom.messages[2..], plain.messages[1..]);
+    }
+
+    #[test]
+    fn blank_learner_guidance_adds_nothing() {
+        let ctx = context("");
+        let turn = Turn { question: "Why?", instructions: "", isolated: false, custom: Some(" \n ") };
+        let blank = build_turn_request(&[], Some(&ctx), &no_profile(), &[], None, turn).unwrap();
+        assert_eq!(blank, build_request(&[], Some(&ctx), &no_profile(), "Why?").unwrap());
+    }
+
+    #[test]
+    fn the_coach_point_follows_the_activity() {
+        assert_eq!(coach_point(Activity::Reading), "coach.reading");
+        assert_eq!(coach_point(Activity::Listening), "coach.listening");
+        assert_eq!(coach_point(Activity::Writing), "coach.writing");
+    }
+
+    #[test]
+    fn task_instructions_appear_only_in_the_final_turn() {
+        let ctx = with_turn("EXPLAIN-LIKE-A-TEACHER", false);
+        let request = turn_request(&turns(4, "t"), &ctx, &some_profile(), "请你帮我讲解：「abc」");
+        let (last, earlier) = request.messages.split_last().unwrap();
+        assert!(last.content.contains("Task instructions (this turn only):\nEXPLAIN-LIKE-A-TEACHER\n\nQuestion:\n请你帮我讲解：「abc」"));
+        assert!(earlier.iter().all(|message| !message.content.contains("EXPLAIN-LIKE-A-TEACHER")));
+        // No instructions, no block: the final turn is exactly the old shape.
+        let plain = turn_request(&turns(4, "t"), &with_turn("", false), &some_profile(), "q");
+        assert!(!plain.messages.last().unwrap().content.contains("Task instructions"));
+    }
+
+    #[tokio::test]
+    async fn instructions_reach_the_model_but_never_the_stored_user_message() {
+        let store = FakeCoachStore::default();
+        store.state.lock().unwrap().task_instructions = "HIDDEN-TEMPLATE".into();
+        let sent = ask(&store, "thread-1", "请你帮我讲解：「abc」", r#"{"answer":"A"}"#).await;
+        assert!(sent.messages.last().unwrap().content.contains("HIDDEN-TEMPLATE"));
+        let state = store.state.lock().unwrap();
+        assert_eq!(state.messages[0].content, "请你帮我讲解：「abc」");
+        assert!(state.messages.iter().all(|message| {
+            !message.content.contains("HIDDEN-TEMPLATE")
+                && !message.structured_payload.as_ref().is_some_and(|payload| payload.to_string().contains("HIDDEN-TEMPLATE"))
+        }));
+    }
+
+    #[test]
+    fn an_isolated_request_has_no_history_and_the_same_stable_prefix() {
+        let text = "x".repeat(2_400);
+        let history = turns(40, &text); // long enough that the plain request carries a digest
+        let plain = turn_request(&history, &with_turn("", false), &some_profile(), "now");
+        let isolated = turn_request(&history, &with_turn("TASK", true), &some_profile(), "now");
+        assert!(plain.messages.iter().any(|message| message.content.starts_with("Earlier in this thread")));
+        // system, evidence, profile, then the closing turn: nothing else.
+        assert_eq!(isolated.messages.len(), 4);
+        assert!(isolated.messages.iter().all(|message| !message.content.starts_with("Earlier in this thread")));
+        assert_eq!(isolated.messages[..3], plain.messages[..3]);
+        assert_eq!(isolated.cache_key, plain.cache_key);
+    }
+
+    #[tokio::test]
+    async fn an_isolated_run_replays_nothing_and_a_later_plain_turn_replays_no_instructions() {
+        let store = FakeCoachStore::default();
+        let first = ask(&store, "thread-1", "Why?", r#"{"answer":"Check the qualifier."}"#).await;
+        {
+            let mut state = store.state.lock().unwrap();
+            state.task_instructions = "OUTPUT-A-STRUCTURE-TREE".into();
+            state.isolated = true;
+            state.message_metadata = Some(json!({"action": "sentence_analysis", "isolated": true}));
+        }
+        let isolated = ask(&store, "thread-1", "请帮我深度解析这句：「abc」", r#"{"answer":"Tree."}"#).await;
+        assert_eq!(isolated.messages.len(), 3, "system, evidence, closing turn");
+        // Same thread: the stable prefix and the routing key are exactly the plain turn's.
+        assert_eq!(isolated.messages[..2], first.messages[..2]);
+        assert_eq!(isolated.cache_key, Some(coach_cache_key("thread-1")));
+        assert_eq!(isolated.cache_key, first.cache_key);
+        assert!(isolated.messages.last().unwrap().content.contains("OUTPUT-A-STRUCTURE-TREE"));
+        {
+            let mut state = store.state.lock().unwrap();
+            assert_eq!(state.messages[2].structured_payload.as_ref().unwrap()["isolated"], true);
+            state.task_instructions.clear();
+            state.isolated = false;
+            state.message_metadata = None;
+        }
+        let later = ask(&store, "thread-1", "And then?", r#"{"answer":"Fine."}"#).await;
+        let replayed: Vec<&str> = later.messages[2..later.messages.len() - 1].iter().map(|message| message.content.as_str()).collect();
+        assert_eq!(replayed, vec!["Why?", "Check the qualifier.", "请帮我深度解析这句：「abc」", "Tree."]);
+        assert!(later.messages.iter().all(|message| !message.content.contains("OUTPUT-A-STRUCTURE-TREE")));
+    }
+
+    #[tokio::test]
+    async fn oversized_instructions_are_clipped_after_memories_and_the_question_survives() {
+        let store = FakeCoachStore::default();
+        let huge = "w".repeat(4 * COACH_INPUT_TOKEN_BUDGET as usize);
+        store.state.lock().unwrap().task_instructions = huge.clone();
+        let sent = ask(&store, "thread-1", "Why?", r#"{"answer":"A"}"#).await;
+        let last = &sent.messages.last().unwrap().content;
+        assert!(last.contains("Task instructions (this turn only):") && last.ends_with("Question:\nWhy?"));
+        assert!(last.len() < huge.len());
+        assert!(estimate_tokens(&serde_json::to_string(&sent).unwrap()) <= COACH_INPUT_TOKEN_BUDGET);
     }
 
     fn user_turn(sequence: u32, question: &str, text: &str) -> CoachMessage {

@@ -196,6 +196,13 @@ impl CoachStore for ApplicationStore<'_> {
             .map_err(enrichment_error)
     }
 
+    fn prompt_override(&self, point_id: &str) -> Result<Option<String>, ApplicationError> {
+        self.db
+            .with_conn(|conn| ielts_db::active_prompt_override(conn, point_id))
+            .map(|found| found.map(|(body, _, _)| body))
+            .map_err(enrichment_error)
+    }
+
     fn learner_profile(
         &self,
         thread_id: &str,

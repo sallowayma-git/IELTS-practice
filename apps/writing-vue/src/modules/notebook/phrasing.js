@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * 札记 phrase bank — how a day's deterministic facts are put into words.
  *
@@ -42,457 +43,559 @@ const NOTE_KEYS = {
 export const BANK = {
   // ---- headings (used when a day has no reading movement to name)
   title: {
-    improved: [
-      '{type}有了起色',
-      '{type}做得比较顺',
-      '{type}往前挪了一步',
-      '{type}这次表现不错',
-      '{type}比之前更稳了一点',
-      '{type}看得出在变稳'
-    ],
-    recurring: [
-      '{type}仍需留意',
-      '{type}还有些不稳',
-      '回头再看{type}',
-      '{type}值得再看一遍',
-      '{type}还要多练几遍',
-      '{type}是接下来要盯的地方'
-    ],
-    quiet: [
-      '安静的一天',
-      '没有练习的一天',
-      '留白的一页',
-      '没有新记录的一天',
-      '这一页没有练习',
-      '暂时没有练习记录'
-    ],
-    noted: [
-      '一点新的了解',
-      '记下一点新的看法',
-      '这一页有一点新的观察',
-      '值得记下的一点',
-      '一条新的观察',
-      '新添一点观察'
-    ],
-    first: [
-      '札记的第一页',
-      '从这里开始',
-      '最初的一页',
-      '第一天的记录',
-      '札记的起点',
-      '先记下第一天'
-    ],
-    gap: [
-      '久违的一页',
-      '隔了一阵子的记录',
-      '重新拾起练习',
-      '回到练习',
-      '停了一阵之后的练习',
-      '暂停之后的重新开始'
-    ],
-    several: [
-      '一段扎实的练习',
-      '连着做了几次',
-      '一天里的几次练习',
-      '几次练习记在这里',
-      '练习做得比较密',
-      '一口气做了几组'
-    ],
-    single: [
-      '一次练习',
-      '做了一次练习',
-      '一次单独的练习',
-      '一次简短的练习',
-      '单独的一次练习',
-      '只做了一组练习'
-    ],
-    writing: [
-      '写作的一天',
-      '动笔的一天',
-      '写下来的一天',
-      '一天里的写作',
-      '落笔的一天',
-      '以写作为主的一天'
-    ],
+    get improved() {
+      return [
+        t('notebook.progress-on-type'),
+        t('notebook.a-solid-attempt-at-type'),
+        t('notebook.a-step-forward-on-type'),
+        t('notebook.a-strong-result-on-type'),
+        t('notebook.more-consistency-on-type'),
+        t('notebook.steadier-results-on-type')
+      ]
+    },
+    get recurring() {
+      return [
+        t('notebook.keep-working-on-type'),
+        t('notebook.type-results-are-still-uneven'),
+        t('notebook.revisit-type'),
+        t('notebook.take-another-look-at-type'),
+        t('notebook.more-practice-with-type'),
+        t('notebook.focus-on-type-next')
+      ]
+    },
+    get quiet() {
+      return [
+        t('notebook.a-quiet-day'),
+        t('notebook.a-day-without-practice'),
+        t('notebook.a-blank-page'),
+        t('notebook.no-new-practice-that-day'),
+        t('notebook.no-practice-on-this-page'),
+        t('notebook.no-practice-recorded')
+      ]
+    },
+    get noted() {
+      return [
+        t('notebook.a-new-insight'),
+        t('notebook.a-new-observation-to-keep'),
+        t('notebook.something-new-on-this-page'),
+        t('notebook.a-point-worth-noting'),
+        t('notebook.one-new-observation'),
+        t('notebook.an-observation-added')
+      ]
+    },
+    get first() {
+      return [
+        t('notebook.your-notebook-begins'),
+        t('notebook.the-starting-point'),
+        t('notebook.your-first-page'),
+        t('notebook.day-one'),
+        t('notebook.a-starting-point-for-your-notebook'),
+        t('notebook.first-day-of-practice')
+      ]
+    },
+    get gap() {
+      return [
+        t('notebook.back-after-a-break'),
+        t('notebook.picking-up-after-a-gap'),
+        t('notebook.practice-resumes'),
+        t('notebook.back-to-practice'),
+        t('notebook.practice-after-time-away'),
+        t('notebook.starting-again-after-a-pause')
+      ]
+    },
+    get several() {
+      return [
+        t('notebook.a-full-practice-day'),
+        t('notebook.practice-sessions-back-to-back'),
+        t('notebook.several-sessions-in-one-day'),
+        t('notebook.a-record-of-several-sessions'),
+        t('notebook.a-busy-practice-day'),
+        t('notebook.several-sets-in-one-sitting')
+      ]
+    },
+    get single() {
+      return [
+        t('notebook.one-practice-session'),
+        t('notebook.one-session-completed'),
+        t('notebook.one-session-on-its-own'),
+        t('notebook.a-short-practice-session'),
+        t('notebook.a-single-practice-session'),
+        t('notebook.one-practice-set')
+      ]
+    },
+    get writing() {
+      return [
+        t('notebook.a-day-of-writing'),
+        t('notebook.time-spent-writing'),
+        t('notebook.writing-practice'),
+        t('notebook.the-day-s-writing'),
+        t('notebook.writing-for-the-day'),
+        t('notebook.a-day-focused-on-writing')
+      ]
+    },
     // Integration-only fallback: a day with coach feedback but no attempt,
     // writing or skill movement still needs a heading (see RULES.title).
-    coach: [
-      '与教练讲解有关的一天',
-      '和教练的讲解打过交道的一天',
-      '在教练的讲解上停留的一天',
-      '与教练的一番交流',
-      '在教练讲解上花了一些时间的一天',
-      '留下教练讲解记录的一天'
-    ]
+    get coach() {
+      return [
+        t('notebook.a-day-with-coach-feedback'),
+        t('notebook.working-with-coach-explanations'),
+        t('notebook.a-closer-look-at-coach-feedback'),
+        t('notebook.a-conversation-with-coach'),
+        t('notebook.time-spent-reviewing-coach-explanations'),
+        t('notebook.a-record-of-coach-feedback')
+      ]
+    }
   },
 
   // ---- the daily headline (①): the one sentence a card leads with
   insightTitle: {
-    both: [
-      '{up}进步了，{down}还在丢分',
-      '{up}有起色，{down}仍需盯住',
-      '{up}在变好，{down}还没稳住',
-      '{up}往前走了，{down}还在丢分',
-      '{up}做得顺，{down}是下一步的重点',
-      '{up}有进展，{down}还要再练'
-    ],
-    readingUp: [
-      '{up}进步了',
-      '{up}有了起色',
-      '{up}这次明显更稳',
-      '{up}往前走了一步',
-      '{up}做得比之前顺',
-      '{up}在变稳'
-    ],
-    readingMiss: [
-      '{down}还在丢分',
-      '{down}仍需留意',
-      '{down}是这次的主要失分点',
-      '{down}还要多练几遍',
-      '{down}这次还不稳',
-      '{down}是接下来要盯的一类'
-    ]
+    get both() {
+      return [
+        t('notebook.you-improved-on-up-while-down-still'),
+        t('notebook.progress-on-up-with-more-work-to'),
+        t('notebook.up-improved-while-down-is-still-uneven'),
+        t('notebook.up-moved-forward-but-you-still-lost'),
+        t('notebook.up-went-well-focus-on-down-next'),
+        t('notebook.up-is-improving-keep-practising-down')
+      ]
+    },
+    get readingUp() {
+      return [
+        t('notebook.you-improved-on-up'),
+        t('notebook.progress-on-up'),
+        t('notebook.a-steadier-result-on-up'),
+        t('notebook.a-step-forward-on-up'),
+        t('notebook.up-went-better-than-before'),
+        t('notebook.up-is-becoming-more-consistent')
+      ]
+    },
+    get readingMiss() {
+      return [
+        t('notebook.you-still-lost-marks-on-down'),
+        t('notebook.keep-an-eye-on-down'),
+        t('notebook.down-accounted-for-most-of-the-lost'),
+        t('notebook.more-practice-with-down-will-help'),
+        t('notebook.the-down-result-is-still-uneven'),
+        t('notebook.focus-on-down-next')
+      ]
+    }
   },
 
   // ---- ③ writing
   writingLine: {
-    average: [
-      '写作交了 {count} 篇，约 Band {band}。',
-      '写作 {count} 篇，评分约为 Band {band}。',
-      '提交了 {count} 篇写作，均分约 Band {band}。',
-      '{count} 篇写作已经评完，约为 Band {band}。',
-      '写作方面，{count} 篇的评分约为 Band {band}。',
-      '写作交了 {count} 篇，平均约在 Band {band}。'
-    ]
+    get average() {
+      return [
+        t('notebook.you-submitted-count-essays-at-about-band'),
+        t('notebook.your-count-essays-scored-about-band-band'),
+        t('notebook.you-submitted-count-essays-averaging-band-band'),
+        t('notebook.count-essays-were-scored-at-about-band'),
+        t('notebook.your-count-writing-submissions-scored-around-band'),
+        t('notebook.you-submitted-count-essays-with-an-average')
+      ]
+    }
   },
 
   // ---- ⑤ the one thing for tomorrow
   tomorrow: {
-    readingDown: [
-      '明天只做一件事：做一组{name}，做完先对照错题的判断依据。',
-      '明天只做一件事：练一组{name}，错的题逐个回到原文核对。',
-      '明天只做一件事：做一组新的{name}，先不看答案。',
-      '明天只做一件事：把{name}的错题再过一遍，写下错在哪一步。',
-      '明天只做一件事：集中练{name}，每一题都说明为什么选它。',
-      '明天只做一件事：做一组{name}，做完只复盘错的那几题。'
-    ],
-    keep: [
-      '明天只做一件事：完整做完一套题，不必追求更多。',
-      '明天只做一件事：保持节奏，完整做一套题。',
-      '明天只做一件事：按计划做一套完整的题。',
-      '明天只做一件事：安排一套完整练习，按时间做完。',
-      '明天只做一件事：做一套题，做完再看结果。',
-      '明天只做一件事：保持现在的节奏，做一套完整的题。'
-    ]
+    get readingDown() {
+      return [
+        t('notebook.tomorrow-complete-one-name-set-and-review'),
+        t('notebook.tomorrow-complete-one-name-set-and-check'),
+        t('notebook.tomorrow-try-a-new-name-set-before'),
+        t('notebook.tomorrow-revisit-the-name-questions-you-missed'),
+        t('notebook.tomorrow-focus-on-name-and-explain-why'),
+        t('notebook.tomorrow-do-one-name-set-and-review')
+      ]
+    },
+    get keep() {
+      return [
+        t('notebook.tomorrow-finish-one-full-practice-set'),
+        t('notebook.tomorrow-keep-your-pace-steady-through-one'),
+        t('notebook.tomorrow-follow-your-plan-and-finish-one'),
+        t('notebook.tomorrow-set-aside-enough-time-for-one'),
+        t('notebook.tomorrow-complete-one-set-before-reviewing-the'),
+        t('notebook.tomorrow-keep-your-current-pace-and-finish')
+      ]
+    }
   },
 
   planLink: {
-    link: [
-      '计划里已有「{label}」，就从它开始。',
-      '计划里正好有「{label}」，可以直接做。',
-      '「{label}」已经在计划里，从它开始最顺。',
-      '计划中的「{label}」刚好对上，先做它。',
-      '可以直接从计划里的「{label}」开始。',
-      '计划里有「{label}」这一项，照着做就行。'
-    ]
+    get link() {
+      return [
+        t('notebook.start-with-label-from-your-plan'),
+        t('notebook.label-is-already-on-your-plan-and'),
+        t('notebook.your-plan-already-includes-label-start-there'),
+        t('notebook.label-matches-your-plan-so-do-it'),
+        t('notebook.begin-with-label-from-the-plan'),
+        t('notebook.follow-the-plan-and-do-label-first')
+      ]
+    }
   },
 
   // ---- opening line of the 观察 paragraph: the only place "这一天" may appear
   opening: {
-    first: [
-      '这是札记的第一页，从这一天开始记。',
-      '札记从这一天开始，先记下当天的情况。',
-      '第一页，先记下这一天做了什么。',
-      '这一天是札记的起点。',
-      '这一页从这一天开始写起。',
-      '先从这一天记下练习的情况。'
-    ],
-    gap: [
-      '距上一次练习已过去 {gap} 天，这一天算是重新开始。',
-      '隔了 {gap} 天，又回到了练习上来。',
-      '和上一次练习相隔 {gap} 天，这一页从回来的这一天记起。',
-      '上一次练习还是 {gap} 天前，先看看这一天的情况。',
-      '中断了 {gap} 天之后，这一天又有了练习记录。',
-      '停了 {gap} 天，这一天重新开始练习。'
-    ],
-    quiet: [
-      '这一天没有练习记录。',
-      '这一天没有新的练习记录，这一页留白。',
-      '这一天没有留下练习的痕迹。',
-      '这一页留白，没有练习可记。',
-      '这一天没有做题，也没有交作文。',
-      '这一天的记录是空的。'
-    ],
-    noted: [
-      '这一天没有练习，但记下了一点新的了解。',
-      '这一天没有新的练习，只有一点新的观察。',
-      '没有新的练习，只记下一点观察。',
-      '这一天没有练习，记下的是一点新的看法。',
-      '这一天没有做题，只留下一点新的观察。',
-      '这一天没有练习，但有一条新的了解被记下。'
-    ]
+    get first() {
+      return [
+        t('notebook.this-is-the-first-entry-in-your'),
+        t('notebook.your-notebook-starts-with-this-day-s'),
+        t('notebook.the-first-page-records-what-you-did'),
+        t('notebook.this-day-is-the-starting-point-for'),
+        t('notebook.this-page-begins-with-the-day-s'),
+        t('notebook.the-notebook-starts-with-this-practice-record')
+      ]
+    },
+    get gap() {
+      return [
+        t('notebook.you-resumed-practice-after-gap-days-away'),
+        t('notebook.you-got-back-to-practice-after-gap'),
+        t('notebook.after-gap-days-away-you-returned-to'),
+        t('notebook.your-previous-practice-was-gap-days-earlier'),
+        t('notebook.you-recorded-a-practice-session-after-a'),
+        t('notebook.you-started-practising-again-after-a-break')
+      ]
+    },
+    get quiet() {
+      return [
+        t('notebook.there-was-no-practice-that-day'),
+        t('notebook.no-new-practice-was-recorded-that-day'),
+        t('notebook.there-is-no-practice-record-for-that'),
+        t('notebook.there-was-nothing-to-record-on-this'),
+        t('notebook.no-questions-or-essays-were-submitted-that'),
+        t('notebook.this-day-has-no-practice-entries')
+      ]
+    },
+    get noted() {
+      return [
+        t('notebook.no-practice-that-day-and-one-new'),
+        t('notebook.no-new-practice-one-new-observation-was'),
+        t('notebook.this-entry-records-an-observation-from-a'),
+        t('notebook.no-practice-was-recorded-a-new-observation'),
+        t('notebook.you-answered-no-questions-that-day-the'),
+        t('notebook.this-day-has-no-practice-and-one')
+      ]
+    }
   },
 
   attempts: {
-    single_timed: [
-      '做了 {attempts} 次练习，约 {minutes} 分钟。',
-      '完成了 {attempts} 次练习，前后约 {minutes} 分钟。',
-      '练了 {attempts} 次，用时约 {minutes} 分钟。',
-      '完成 {attempts} 次练习，用时约 {minutes} 分钟。',
-      '这次做了 {attempts} 次练习，约 {minutes} 分钟。',
-      '练习一共 {attempts} 次，用了约 {minutes} 分钟。'
-    ],
-    single: [
-      '做了 {attempts} 次练习。',
-      '完成了 {attempts} 次练习。',
-      '练了 {attempts} 次。',
-      '这次完成的是 {attempts} 次练习。',
-      '做完了 {attempts} 次练习。',
-      '完成的练习是 {attempts} 次。'
-    ],
-    several_timed: [
-      '一共做了 {attempts} 次练习，加起来约 {minutes} 分钟。',
-      '前后练了 {attempts} 次，约 {minutes} 分钟。',
-      '练了 {attempts} 次，累计用时约 {minutes} 分钟。',
-      '完成的练习有 {attempts} 次，用时约 {minutes} 分钟。',
-      '共完成 {attempts} 次练习，约用 {minutes} 分钟。',
-      '{attempts} 次练习做下来，约 {minutes} 分钟。'
-    ],
-    several: [
-      '一共做了 {attempts} 次练习。',
-      '共完成 {attempts} 次练习。',
-      '一共练了 {attempts} 次。',
-      '完成的练习有 {attempts} 次。',
-      '前后做了 {attempts} 次练习。',
-      '练习总计 {attempts} 次。'
-    ]
+    get single_timed() {
+      return [
+        t('notebook.you-completed-attempts-practice-in-about-minutes'),
+        t('notebook.practice-sessions-completed-attempts-time-about-minutes'),
+        t('notebook.you-spent-about-minutes-minutes-on-attempts'),
+        t('notebook.practice-took-about-minutes-minutes-across-attempts'),
+        t('notebook.you-recorded-attempts-practice-session-in-about'),
+        t('notebook.time-spent-practising-about-minutes-minutes-over')
+      ]
+    },
+    get single() {
+      return [
+        t('notebook.practice-sessions-attempts'),
+        t('notebook.you-completed-attempts-practice-session'),
+        t('notebook.practice-completed-attempts-session'),
+        t('notebook.you-recorded-attempts-practice-session'),
+        t('notebook.you-finished-attempts-practice-session'),
+        t('notebook.sessions-completed-that-day-attempts')
+      ]
+    },
+    get several_timed() {
+      return [
+        t('notebook.you-completed-attempts-practice-sessions-in-about'),
+        t('notebook.you-practised-attempts-times-for-about-minutes'),
+        t('notebook.the-attempts-practice-sessions-took-about-minutes'),
+        t('notebook.you-logged-attempts-completed-sessions-and-about'),
+        t('notebook.practice-total-attempts-sessions-in-about-minutes'),
+        t('notebook.you-spent-about-minutes-minutes-across-attempts')
+      ]
+    },
+    get several() {
+      return [
+        t('notebook.you-completed-attempts-practice-sessions-that-day'),
+        t('notebook.completed-practice-sessions-attempts'),
+        t('notebook.you-practised-attempts-times-that-day'),
+        t('notebook.practice-sessions-recorded-attempts'),
+        t('notebook.you-finished-attempts-practice-sessions'),
+        t('notebook.total-practice-sessions-attempts')
+      ]
+    }
   },
 
   // Study-plan lead line above the open items.
   practice: {
-    single: [
-      '计划里还剩一项没做：{label}，下次练习可以从它开始。',
-      '下一次练习，从「{label}」开始就好。',
-      '计划里只剩「{label}」这一项，留给下一次。',
-      '「{label}」还没做，可以放在下一次。',
-      '还剩「{label}」一项，下次练习时做它。',
-      '计划里的最后一项是「{label}」，留到下次。'
-    ],
-    several: [
-      '计划里还有 {count} 项没做，可以从第一项开始。',
-      '还剩 {count} 项练习没做，先做排在最前面的那一项。',
-      '接下来排着 {count} 项练习，不必一次做完，从第一项开始。',
-      '{count} 项练习还在计划里，挑最前面的一项做起。',
-      '计划里还有 {count} 项，先从最前面的一项做起。',
-      '还有 {count} 项练习等着，按顺序来就好。'
-    ]
+    get single() {
+      return [
+        t('notebook.label-is-left-on-your-plan-start'),
+        t('notebook.start-your-next-practice-with-label'),
+        t('notebook.label-is-the-only-item-left-for'),
+        t('notebook.label-is-still-open-on-your-plan'),
+        t('notebook.you-have-label-left-make-it-your'),
+        t('notebook.finish-the-last-item-on-your-plan')
+      ]
+    },
+    get several() {
+      return [
+        t('notebook.you-have-count-items-left-start-with'),
+        t('notebook.there-are-count-practice-items-left-do'),
+        t('notebook.you-have-count-upcoming-practices-start-with'),
+        t('notebook.count-practices-remain-on-your-plan-begin'),
+        t('notebook.there-are-count-items-on-your-plan'),
+        t('notebook.there-are-count-practices-left-work-through')
+      ]
+    }
   },
 
   // ---- weekly headline, only when the digest has no observation to take a title from
   weekTitle: {
-    writing: [
-      '这周的写作有了轮廓',
-      '这周主要在写作上下功夫',
-      '这一周的写作练得多一些',
-      '写作是这段时间的重点',
-      '这段时间多在练写作',
-      '写作的节奏慢慢找到了'
-    ],
-    reading: [
-      '这周主要在阅读上',
-      '这段时间的阅读练习记在这里',
-      '阅读是这段时间的重点',
-      '这一周多在做阅读题',
-      '这段时间的题目以阅读为主',
-      '阅读的节奏在这段时间里慢慢稳下来'
-    ],
-    general: [
-      '这段时间的整理',
-      '这一段时间的小结',
-      '这段时间的一些观察',
-      '一段时间的练习记录',
-      '这段时间的回顾',
-      '这段时间的整理与观察'
-    ]
+    get writing() {
+      return [
+        t('notebook.this-week-s-writing-is-taking-shape'),
+        t('notebook.a-week-focused-on-writing'),
+        t('notebook.more-writing-practice-this-week'),
+        t('notebook.writing-was-your-main-focus'),
+        t('notebook.most-of-your-practice-was-writing'),
+        t('notebook.your-writing-routine-is-settling-in')
+      ]
+    },
+    get reading() {
+      return [
+        t('notebook.a-week-focused-on-reading'),
+        t('notebook.a-record-of-your-recent-reading-practice'),
+        t('notebook.reading-was-your-main-focus'),
+        t('notebook.more-reading-practice-this-week'),
+        t('notebook.most-of-your-recent-sets-were-reading'),
+        t('notebook.your-reading-routine-is-becoming-more-consistent')
+      ]
+    },
+    get general() {
+      return [
+        t('notebook.a-review-of-your-recent-work'),
+        t('notebook.a-summary-of-this-period'),
+        t('notebook.some-observations-from-recent-practice'),
+        t('notebook.recent-practice-records'),
+        t('notebook.looking-back-at-recent-practice'),
+        t('notebook.a-summary-and-observations-from-recent-practice')
+      ]
+    }
   },
 
   // ---- memory notes: each (bank, key, day) is one pick
   note: {
-    new: [
-      '这是新注意到的一点。',
-      '这一点是刚刚才看出来的。',
-      '以前没有留意到这一点，这次记下了。',
-      '这是新记下的一点。',
-      '这一点是最近才显现出来的。',
-      '这一点之前还没有足够的依据，现在有了。'
-    ],
-    reinforced: [
-      '这一点再次得到印证。',
-      '这一次的练习又印证了这一点。',
-      '又一次看到了同样的情形。',
-      '这一点和之前的观察吻合。',
-      '这次的表现又一次支持了这一点。',
-      '同样的情形又出现了一次。'
-    ],
-    promoted: [
-      '这一点已确认为长期了解。',
-      '这一点已经归入长期了解。',
-      '这一点被确认下来，成了长期了解。',
-      '这一点已经可以当作长期了解。',
-      '这一点经过多次印证，已转为长期了解。',
-      '这一点现在是长期了解的一部分了。'
-    ],
-    refined: [
-      '这一点的表述更准确了。',
-      '这一点现在说得更准确了。',
-      '对这一点的描述更贴近实际了。',
-      '这一点的措辞做了修正，更准确。',
-      '这一点换了更贴切的说法。',
-      '这一点的描述比之前更清楚了。'
-    ],
-    improved: [
-      '这一点正在改善。',
-      '这一点比之前有改善。',
-      '这一点在慢慢好转。',
-      '这方面在变好。',
-      '这一点的情况比之前好了一些。',
-      '这方面的表现有了起色。'
-    ],
-    regressed: [
-      '这一点出现了回退。',
-      '这一点比之前退了一些。',
-      '这一点有所反复。',
-      '这方面出现了回落。',
-      '这一点的表现比之前弱了一些。',
-      '这方面又有些反复，需要留意。'
-    ],
-    contradicted: [
-      '这一点出现了反例，会被重新审视。',
-      '出现了和这一点不符的情形，会再审视一遍。',
-      '这一点遇到了反例，之后会重新审视。',
-      '这一点和当天的表现对不上，会被重新审视。',
-      '这一点有了不一致的证据，之后再核对。',
-      '这一点与新的表现有出入，会重新核对。'
-    ],
-    superseded: [
-      '这一点已被新的判断取代。',
-      '这一点由新的判断接替了。',
-      '这一点有了更新的判断，取代了原来的说法。',
-      '原来的说法已被更新的判断取代。',
-      '这一点的旧说法已经由新的判断替换。',
-      '这一点现在以更新的判断为准。'
-    ],
-    other: [
-      '这一点有所更新。',
-      '这一点做了更新。',
-      '这一点的记录有所变动。',
-      '这一点有新的变化。',
-      '这一点的记录已经更新。',
-      '这一点的说法有了调整。'
-    ]
+    get new() {
+      return [
+        t('notebook.this-is-a-new-observation'),
+        t('notebook.this-pattern-only-just-appeared'),
+        t('notebook.this-observation-was-recorded-for-the-first'),
+        t('notebook.a-new-observation-was-added'),
+        t('notebook.this-pattern-emerged-recently'),
+        t('notebook.there-is-now-evidence-to-support-this')
+      ]
+    },
+    get reinforced() {
+      return [
+        t('notebook.this-observation-was-confirmed-again'),
+        t('notebook.the-latest-practice-supported-this-observation-again'),
+        t('notebook.the-same-pattern-appeared-again'),
+        t('notebook.this-matches-an-earlier-observation'),
+        t('notebook.the-latest-result-gives-more-evidence-for'),
+        t('notebook.the-same-situation-occurred-again')
+      ]
+    },
+    get promoted() {
+      return [
+        t('notebook.this-observation-is-now-confirmed-for-future'),
+        t('notebook.coach-has-added-this-observation-to-your'),
+        t('notebook.repeated-evidence-has-confirmed-this-observation'),
+        t('notebook.coach-can-now-use-this-observation-in'),
+        t('notebook.repeated-practice-has-confirmed-this-as-an'),
+        t('notebook.this-is-now-part-of-what-coach')
+      ]
+    },
+    get refined() {
+      return [
+        t('notebook.this-observation-is-now-more-precise'),
+        t('notebook.the-wording-is-more-accurate-now'),
+        t('notebook.this-description-now-better-reflects-your-practice'),
+        t('notebook.the-note-was-reworded-for-accuracy'),
+        t('notebook.this-observation-has-been-rephrased-to-fit'),
+        t('notebook.the-description-is-clearer-than-before')
+      ]
+    },
+    get improved() {
+      return [
+        t('notebook.this-area-is-improving'),
+        t('notebook.there-is-improvement-in-this-area'),
+        t('notebook.the-results-are-gradually-improving'),
+        t('notebook.this-area-is-getting-stronger'),
+        t('notebook.the-result-is-slightly-better-than-before'),
+        t('notebook.performance-in-this-area-has-improved')
+      ]
+    },
+    get regressed() {
+      return [
+        t('notebook.results-have-slipped-in-this-area'),
+        t('notebook.the-result-declined-slightly'),
+        t('notebook.results-became-uneven-again'),
+        t('notebook.this-area-showed-a-decline'),
+        t('notebook.performance-was-a-little-weaker-than-before'),
+        t('notebook.this-area-became-less-consistent-again')
+      ]
+    },
+    get contradicted() {
+      return [
+        t('notebook.new-evidence-contradicts-this-observation-it-will'),
+        t('notebook.a-new-result-does-not-fit-this'),
+        t('notebook.this-observation-has-a-counterexample-and-will'),
+        t('notebook.the-day-s-results-don-t-fit'),
+        t('notebook.there-is-conflicting-evidence-this-observation-will'),
+        t('notebook.the-new-results-differ-from-this-observation')
+      ]
+    },
+    get superseded() {
+      return [
+        t('notebook.a-newer-observation-has-replaced-this-one'),
+        t('notebook.this-observation-has-been-superseded'),
+        t('notebook.a-more-recent-finding-replaces-this-note'),
+        t('notebook.the-previous-description-has-been-replaced-by'),
+        t('notebook.an-updated-observation-has-replaced-the-earlier'),
+        t('notebook.the-latest-observation-now-takes-precedence')
+      ]
+    },
+    get other() {
+      return [
+        t('notebook.this-observation-was-updated'),
+        t('notebook.there-is-an-update-on-this-observation'),
+        t('notebook.the-record-for-this-observation-changed'),
+        t('notebook.this-observation-has-changed'),
+        t('notebook.the-record-for-this-observation-is-up'),
+        t('notebook.the-wording-of-this-observation-was-adjusted')
+      ]
+    }
   },
 
   // A second or later note of the same key on one day: its own verdict, never bare.
   noteAgain: {
-    new: [
-      '这一条同样是新注意到的。',
-      '这一条也是刚刚才看出来的。',
-      '这一条同样是新记下的。',
-      '这一条也是这次才留意到的。',
-      '这一条同样是最近才显现的。',
-      '这一条也是新添的依据。'
-    ],
-    reinforced: [
-      '这一条同样得到了印证。',
-      '这一条也和观察吻合。',
-      '这一条的情形同样又出现了。',
-      '这一条同样得到了练习的支持。',
-      '这一条也被这次的表现支持。',
-      '这一条同样又得到一次印证。'
-    ],
-    promoted: [
-      '这一条也已确认为长期了解。',
-      '这一条同样归入了长期了解。',
-      '这一条也被确认为长期了解。',
-      '这一条同样可以当作长期了解。',
-      '这一条也已经转为长期了解。',
-      '这一条同样成了长期了解的一部分。'
-    ],
-    refined: [
-      '这一条的表述也更准确了。',
-      '这一条同样说得更贴近实际了。',
-      '这一条的措辞也做了修正。',
-      '这一条同样修正得更准确。',
-      '这一条也换了更贴切的说法。',
-      '这一条的描述同样更清楚了。'
-    ],
-    improved: [
-      '这一条也在改善。',
-      '这一条同样在慢慢好转。',
-      '这一条也比之前有改善。',
-      '这一条同样在变好。',
-      '这一条的情况也比之前好了一些。',
-      '这一条同样有了起色。'
-    ],
-    regressed: [
-      '这一条也出现了回退。',
-      '这一条同样有所反复。',
-      '这一条也比之前退了一些。',
-      '这一条同样出现了回落。',
-      '这一条的表现也弱了一些。',
-      '这一条同样又有些反复。'
-    ],
-    contradicted: [
-      '这一条同样遇到了反例，会被重新审视。',
-      '这一条也出现了不符的情形，会再审视。',
-      '这一条的反例也记下了，之后会重新审视。',
-      '这一条同样会被重新审视。',
-      '这一条也有了不一致的证据，之后再核对。',
-      '这一条同样与新的表现有出入，会重新核对。'
-    ],
-    superseded: [
-      '这一条也已被新的判断取代。',
-      '这一条同样由新的判断接替了。',
-      '这一条的原说法也已被更新的判断取代。',
-      '这一条同样有了更新的判断。',
-      '这一条的旧说法也已经替换。',
-      '这一条同样以更新的判断为准。'
-    ],
-    other: [
-      '这一条同样有所更新。',
-      '这一条也做了更新。',
-      '这一条的记录同样有变动。',
-      '这一条也有了新的变化。',
-      '这一条的记录同样已经更新。',
-      '这一条的说法也有了调整。'
-    ]
+    get new() {
+      return [
+        t('notebook.this-is-another-new-observation'),
+        t('notebook.this-pattern-also-only-just-appeared'),
+        t('notebook.this-is-another-newly-recorded-observation'),
+        t('notebook.this-was-also-noticed-for-the-first'),
+        t('notebook.this-pattern-also-emerged-recently'),
+        t('notebook.this-adds-another-new-piece-of-evidence')
+      ]
+    },
+    get reinforced() {
+      return [
+        t('notebook.this-observation-was-also-confirmed'),
+        t('notebook.this-also-matches-earlier-observations'),
+        t('notebook.this-pattern-also-appeared-again'),
+        t('notebook.practice-results-support-this-observation-too'),
+        t('notebook.the-latest-result-supports-this-observation-as'),
+        t('notebook.this-observation-was-confirmed-again-too')
+      ]
+    },
+    get promoted() {
+      return [
+        t('notebook.this-observation-is-also-confirmed-for-future'),
+        t('notebook.this-was-also-added-to-your-ongoing'),
+        t('notebook.repeated-evidence-confirmed-this-observation-as-well'),
+        t('notebook.coach-can-also-use-this-observation-in'),
+        t('notebook.this-has-also-become-an-ongoing-observation'),
+        t('notebook.this-is-also-part-of-what-coach')
+      ]
+    },
+    get refined() {
+      return [
+        t('notebook.this-observation-is-also-more-precise'),
+        t('notebook.this-description-also-better-reflects-your-practice'),
+        t('notebook.the-wording-was-also-revised'),
+        t('notebook.this-observation-was-also-corrected-for-accuracy'),
+        t('notebook.this-observation-was-rephrased-as-well'),
+        t('notebook.this-description-is-also-clearer')
+      ]
+    },
+    get improved() {
+      return [
+        t('notebook.this-area-is-improving-too'),
+        t('notebook.results-in-this-area-are-also-getting'),
+        t('notebook.this-also-improved-compared-with-earlier-results'),
+        t('notebook.this-area-is-also-getting-stronger'),
+        t('notebook.this-result-is-slightly-better-as-well'),
+        t('notebook.results-in-this-area-have-also-improved')
+      ]
+    },
+    get regressed() {
+      return [
+        t('notebook.this-area-also-showed-a-decline'),
+        t('notebook.results-in-this-area-also-became-uneven'),
+        t('notebook.this-result-has-also-slipped'),
+        t('notebook.there-was-also-a-drop-in-this'),
+        t('notebook.performance-in-this-area-was-also-weaker'),
+        t('notebook.this-area-also-became-inconsistent-again')
+      ]
+    },
+    get contradicted() {
+      return [
+        t('notebook.this-observation-also-has-a-counterexample-and'),
+        t('notebook.a-new-result-doesn-t-fit-this'),
+        t('notebook.a-counterexample-was-recorded-for-this-observation'),
+        t('notebook.this-observation-will-also-be-reviewed'),
+        t('notebook.there-is-conflicting-evidence-for-this-observation'),
+        t('notebook.the-new-results-differ-from-this-observation-2')
+      ]
+    },
+    get superseded() {
+      return [
+        t('notebook.a-newer-observation-has-also-replaced-this'),
+        t('notebook.this-observation-has-been-superseded-as-well'),
+        t('notebook.the-earlier-wording-has-also-been-replaced'),
+        t('notebook.a-newer-finding-is-available-for-this'),
+        t('notebook.this-previous-wording-has-also-been-replaced'),
+        t('notebook.use-the-updated-finding-for-this-observation')
+      ]
+    },
+    get other() {
+      return [
+        t('notebook.this-observation-changed-as-well'),
+        t('notebook.this-one-was-also-updated'),
+        t('notebook.the-record-for-this-observation-also-changed'),
+        t('notebook.this-one-has-changed-too'),
+        t('notebook.this-observation-s-record-was-also-updated'),
+        t('notebook.this-wording-was-revised-as-well')
+      ]
+    }
   },
 
   changeLead: {
-    both: [
-      '{improvedNames}比较顺，{recurringNames}还不稳。',
-      '{improvedNames}有进展，{recurringNames}还需留意。',
-      '{improvedNames}做得顺，{recurringNames}还不太稳。',
-      '{improvedNames}在变稳，{recurringNames}还要再看。',
-      '有进展的是{improvedNames}；还不稳的是{recurringNames}。',
-      '{improvedNames}有起色，{recurringNames}仍要多练。'
-    ],
-    improved: [
-      '{improvedNames}做得比较顺。',
-      '{improvedNames}有了起色。',
-      '{improvedNames}这次比较顺。',
-      '{improvedNames}在变稳。',
-      '看得出{improvedNames}有进展。',
-      '{improvedNames}这次表现不错。'
-    ],
-    recurring: [
-      '{recurringNames}还不稳，需要留意。',
-      '{recurringNames}还需要再看一看。',
-      '要再留意的是{recurringNames}。',
-      '{recurringNames}这次还不太稳。',
-      '{recurringNames}仍然需要留意。',
-      '{recurringNames}还要多练几遍。'
-    ]
+    get both() {
+      return [
+        t('notebook.improvednames-went-well-results-for-recurringnames-were'),
+        t('notebook.you-improved-on-improvednames-keep-an-eye'),
+        t('notebook.improvednames-went-smoothly-recurringnames-was-less-consistent'),
+        t('notebook.improvednames-is-becoming-more-consistent-revisit-recurringnames'),
+        t('notebook.you-made-progress-on-improvednames-keep-practising'),
+        t('notebook.improvednames-improved-do-more-practice-on-recurringnames')
+      ]
+    },
+    get improved() {
+      return [
+        t('notebook.improvednames-went-well'),
+        t('notebook.you-improved-on-improvednames'),
+        t('notebook.improvednames-went-better-this-time'),
+        t('notebook.improvednames-is-becoming-more-consistent'),
+        t('notebook.your-results-show-progress-on-improvednames'),
+        t('notebook.you-did-well-on-improvednames-this-time')
+      ]
+    },
+    get recurring() {
+      return [
+        t('notebook.recurringnames-is-still-uneven-and-worth-reviewing'),
+        t('notebook.take-another-look-at-recurringnames'),
+        t('notebook.keep-an-eye-on-recurringnames'),
+        t('notebook.results-for-recurringnames-were-still-uneven-this'),
+        t('notebook.recurringnames-still-needs-attention'),
+        t('notebook.practise-recurringnames-again')
+      ]
+    }
   }
 }
 

@@ -227,14 +227,19 @@ pub(super) async fn open_unit(
 }
 
 pub(crate) async fn suite_owner_scope(account: &Account, db: &AppDb) -> Result<String, String> {
+    Ok(library_owner_scopes(account, db)?.0)
+}
+
+pub(crate) fn library_owner_scopes(account: &Account, db: &AppDb) -> Result<(String, String), String> {
     // Reading and saving local progress must not wait for a remote request
     // holding the session mutex. The credential is deleted on explicit logout.
     if let Ok(session) = account.0.try_lock() {
         if let Some(current) = session.as_ref() {
-            return Ok(owner_scope(&current.owner));
+            return Ok((owner_scope(&current.owner), current.owner.clone()));
         }
     }
-    Ok(owner_scope(&saved_suite_session(db)?.owner))
+    let owner = saved_suite_session(db)?.owner;
+    Ok((owner_scope(&owner), owner))
 }
 
 fn saved_suite_session(db: &AppDb) -> Result<super::service::Session, String> {

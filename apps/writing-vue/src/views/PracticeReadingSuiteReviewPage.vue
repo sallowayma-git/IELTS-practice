@@ -1,54 +1,55 @@
 <template>
   <section class="suite-review" data-suite-review-workspace>
     <header v-if="!readingPageProps" class="suite-review-fallback-header">
-      <h1 class="suite-review-title">整套复盘</h1>
-      <HistoryExitLink><template #history>练习记录</template>练习记录</HistoryExitLink>
+      <h1 class="suite-review-title">{{ t('history.review-full-set-2') }}</h1>
+      <HistoryExitLink><template #history>{{ t('history.practice-records') }}</template>{{ t('history.practice-records') }}</HistoryExitLink>
     </header>
-    <p v-if="error" role="alert">{{ error }} <button class="btn-text" @click="load">重试</button></p>
-    <p v-if="loading" role="status">正在读取整套作答…</p>
+    <p v-if="error" class="suite-review-notice is-error" role="alert">{{ error }} <button class="btn-text" type="button" @click="load">{{ t('history.retry') }}</button></p>
+    <p v-if="loading" class="suite-review-notice" role="status">{{ t('reading.loading-answers-for-the-full-set') }}</p>
     <template v-if="suite && !loading">
-      <p v-if="suite.status==='completed' && passages.some(p=>!p.detail)" role="status">部分作答记录已缺失；以下展示保留下来的成绩和详情。</p>
+      <p v-if="suite.status==='completed' && passages.some(p=>!p.detail)" class="suite-review-notice" role="status">{{ t('reading.some-attempts-are-missing-the-available') }}</p>
       <component :is="readingPageProps ? PracticeReadingPage : 'div'" v-bind="readingPageProps || {}"
         :key="current?.entry.attemptId"
         :class="readingPageProps ? undefined : 'suite-review-fallback'"
         @suite-review-part="selectPart" @suite-reset="restart">
-        <template #review-title><h1 class="suite-review-title">整套复盘</h1></template>
+        <template #review-title><h1 class="suite-review-title">{{ t('history.review-full-set-2') }}</h1></template>
         <template #review-controls>
-          <HistoryExitLink class="suite-review-history"><template #history>练习记录</template>练习记录</HistoryExitLink>
+          <HistoryExitLink class="suite-review-history"><template #history>{{ t('history.practice-records') }}</template>{{ t('history.practice-records') }}</HistoryExitLink>
         </template>
         <div class="suite-review-details">
           <details class="suite-review-analysis" :open="analysisOpen" @toggle="analysisOpen = $event.currentTarget.open">
             <summary>整套 AI 复盘</summary>
             <p v-if="suite.status!=='completed'">整套完成后生成 AI 诊断；当前可查看已交篇的成绩与解析。</p>
-            <p v-if="aiBusy" role="status">正在依据三篇作答生成整套诊断…</p>
-            <p v-if="aiError" role="alert">{{ aiError }} <button class="btn-text" :disabled="aiBusy" @click="runAi">重试整套复盘</button></p>
+            <p v-if="aiBusy" class="suite-review-notice" role="status">正在依据三篇作答生成整套诊断…</p>
+            <p v-if="aiError" class="suite-review-notice is-error" role="alert">{{ aiError }} <button class="btn-text" type="button" :disabled="aiBusy" @click="runAi">重试整套复盘</button></p>
             <p v-if="!aiEnabled">AI 教练已关闭；客观成绩和解析仍可查看。</p>
             <p v-for="message in aiMessages" :key="message.id" class="suite-ai-content">{{ message.content }}</p>
-            <div v-if="aiMessages.length" class="suite-ai-references"><span>作答证据：</span><button v-for="q in wrongQuestions" :key="q.key" class="btn-text" @click="jump(q)">{{ q.category }} · {{ q.label }}</button></div>
+            <div v-if="aiMessages.length" class="suite-ai-references"><span>{{ t('reading.evidence') }}</span><button v-for="q in wrongQuestions" :key="q.key" class="btn-text" @click="jump(q)">{{ q.category }} · {{ q.label }}</button></div>
           </details>
           <details class="suite-review-comparison" :open="comparisonOpen" @toggle="comparisonOpen = $event.currentTarget.open">
-            <summary>同套历次对比（{{ comparisons.length }} 次）</summary>
-            <p>重复练习可能受到熟悉度影响，不等同于陌生题迁移能力提升。</p>
-            <table v-if="comparisons.length"><thead><tr><th>完成时间</th><th>整套</th><th>用时</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody><tr v-for="row in comparisons" :key="row.suiteId"><td><router-link :to="{name:'PracticeReadingSuiteReview',params:{sessionId:row.suiteId}}">{{ row.completedAt?.slice(0,16).replace('T',' ') }}</router-link></td><td>{{ row.aggregate.correct }}/{{ row.aggregate.totalQuestions }} · {{ row.aggregate.percentage }}%</td><td>{{ duration(row.aggregate.duration) }}</td><td v-for="p in row.passages" :key="p.assetId">{{ p.scoreInfo?.correct }}/{{ p.scoreInfo?.totalQuestions }} · {{ duration(p.scoreInfo?.duration) }}</td></tr></tbody></table>
+            <summary>{{ t('reading.attempts-on-this-set') }}{{ comparisons.length }} {{ t('reading.attempts') }}</summary>
+            <p>{{ t('reading.repeating-a-set-can-improve-familiarity') }}</p>
+            <table v-if="comparisons.length"><thead><tr><th>{{ t('reading.completed-at') }}</th><th>{{ t('listening.full-set') }}</th><th>{{ t('listening.time-spent') }}</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody><tr v-for="row in comparisons" :key="row.suiteId"><td><router-link :to="{name:'PracticeReadingSuiteReview',params:{sessionId:row.suiteId}}">{{ row.completedAt?.slice(0,16).replace('T',' ') }}</router-link></td><td>{{ row.aggregate.correct }}/{{ row.aggregate.totalQuestions }} · {{ row.aggregate.percentage }}%</td><td>{{ duration(row.aggregate.duration) }}</td><td v-for="p in row.passages" :key="p.assetId">{{ p.scoreInfo?.correct }}/{{ p.scoreInfo?.totalQuestions }} · {{ duration(p.scoreInfo?.duration) }}</td></tr></tbody></table>
           </details>
-          <span v-if="restarting || restartError" :role="restartError ? 'alert' : 'status'">{{ restartError || '正在创建练习…' }}</span>
+          <span v-if="restarting || restartError" :role="restartError ? 'alert' : 'status'">{{ restartError || t('reading.creating-practice') }}</span>
         </div>
         <section v-if="!readingPageProps && current" class="suite-review-unavailable">
           <h2>{{ current.entry.category }} · {{ current.entry.title }}</h2>
-          <p>{{ current.resourceMessage || '本篇作答尚未提交或已缺失。' }}</p>
-          <table v-if="current.detail"><thead><tr><th>题号</th><th>保存的作答</th><th>结果</th></tr></thead><tbody><tr v-for="a in current.detail.attempt.answers" :key="a.questionId" :data-review-question-id="a.questionId"><td>{{ current.displayMap[a.questionId] || a.questionId }}</td><td>{{ Array.isArray(a.answer)?a.answer.join(', '):a.answer || '未作答' }}</td><td>{{ a.isCorrect?'正确':'错误' }}</td></tr></tbody></table>
-          <nav v-if="otherReviewParts.length" aria-label="其他作答记录">
-            <button v-for="entry in otherReviewParts" :key="entry.index" class="btn-text" @click="selectPart(entry.index)">回顾 {{ entry.category }}</button>
+          <p>{{ current.resourceMessage || t('reading.this-passage-s-answers-are-missing') }}</p>
+          <table v-if="current.detail"><thead><tr><th>{{ t('reading.question-number') }}</th><th>{{ t('reading.saved-answers') }}</th><th>{{ t('reading.result') }}</th></tr></thead><tbody><tr v-for="a in current.detail.attempt.answers" :key="a.questionId" :data-review-question-id="a.questionId"><td>{{ current.displayMap[a.questionId] || a.questionId }}</td><td>{{ Array.isArray(a.answer)?a.answer.join(', '):a.answer || t('reading.unanswered') }}</td><td>{{ a.isCorrect?t('reading.correct'):t('reading.incorrect') }}</td></tr></tbody></table>
+          <nav v-if="otherReviewParts.length" :aria-label="t('reading.other-attempts')">
+            <button v-for="entry in otherReviewParts" :key="entry.index" class="btn-text" @click="selectPart(entry.index)">{{ t('reading.review-2') }} {{ entry.category }}</button>
           </nav>
         </section>
         <footer v-if="!readingPageProps" class="suite-review-fallback-footer">
-          <button id="reset-btn" class="btn-text" type="button" aria-label="重做这套题" :disabled="resetDisabled" @click="restart">Reset</button>
+          <button id="reset-btn" class="btn-text" type="button" :aria-label="t('reading.redo-this-set')" :disabled="resetDisabled" @click="restart">Reset</button>
         </footer>
       </component>
     </template>
   </section>
 </template>
 <script setup>
+import { t } from '../i18n/index.js'
 import {computed,nextTick,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {suiteWorkflow} from '@/api/suite-workflow.js'
@@ -85,7 +86,7 @@ const readingPageProps=computed(()=>{
 })
 const allQuestions=computed(()=>passages.value.flatMap((p,i)=>(p.detail?.attempt.answers || []).map(a=>({key:`${i}:${a.questionId}`,part:i,category:p.entry.category,label:p.displayMap[a.questionId] || a.questionId,answer:a}))).sort((a,b)=>parseInt(a.label)-parseInt(b.label)))
 const wrongQuestions=computed(()=>allQuestions.value.filter(q=>q.answer.isCorrect===false))
-const duration=value=>{const n=Math.max(0,Math.floor(Number(value)||0));return `${Math.floor(n/60)}分${n%60}秒`}
+const duration=value=>{const n=Math.max(0,Math.floor(Number(value)||0));return t('reading.m-s', { p0: (Math.floor(n/60)), p1: (n%60) })}
 function selectPart(index, question){rememberPosition();return router.replace({query:{...route.query,part:String(index),suiteSessionId:props.sessionId,question}})}
 const positions=new Map()
 function rememberPosition(){positions.set(part.value,{left:document.querySelector('#left')?.scrollTop||0,right:document.querySelector('#right')?.scrollTop||0})}
@@ -176,6 +177,10 @@ onBeforeUnmount(()=>{alive=false;generation++;void 0})
 </script>
 <style scoped>
 .suite-review{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,#f7f6f2)}
+.suite-review-notice{margin:8px 16px;padding:8px 12px;border:1px solid var(--line,#ddd);border-radius:8px;background:#fff;color:var(--ink,#333);font-size:14px;line-height:1.5}
+.suite-review-notice.is-error{border-color:var(--incorrect,#b3261e);background:var(--incorrect-bg,#fdecea);color:var(--incorrect,#b3261e)}
+.suite-review .btn-text{padding:2px 8px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.suite-review .btn-text:disabled{opacity:.5;cursor:not-allowed}
 .suite-review-title{margin:0;font-size:16px;white-space:nowrap}
 .suite-review-history{color:inherit;padding:8px;white-space:nowrap}
 .suite-review-fallback-header,.suite-ai-references{display:flex;gap:12px;align-items:center;flex-wrap:wrap}

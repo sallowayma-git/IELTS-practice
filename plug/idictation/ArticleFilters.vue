@@ -1,17 +1,18 @@
 <template>
   <div class="article-filters" data-idictation-article>
-    <button class="btn btn-secondary" type="button" :disabled="articleBusy" @click="loadArticleBooks">{{ articleBusy ? '加载中…' : '加载雅思精听书目' }}</button>
+    <button class="btn btn-secondary" type="button" :disabled="articleBusy" @click="loadArticleBooks">{{ articleBusy ? t('providers.idictation.loading') : t('providers.idictation.load-ielts-intensive-listening-books') }}</button>
     <button class="btn btn-secondary" type="button" :disabled="collectionsBusy" @click="openCollections">
-      {{ collectionsBusy ? '正在读取收藏…' : '打开精听收藏' }}
+      {{ collectionsBusy ? t('providers.idictation.loading-favourites') : t('providers.idictation.open-listening-favourites') }}
     </button>
-    <label v-if="articleBooks.length">书目 <select v-model="articleBook" class="select" :disabled="articleBusy" @change="loadArticleChapters"><option value="">选择书目</option><option v-for="book in articleBooks" :key="book.id" :value="book.id" :disabled="!book.available">{{ book.title }}{{ book.available ? '' : '（需原站授权）' }}</option></select></label>
-    <label>分句 <select v-model="articleMode" class="select" :disabled="articleBusy"><option value="short">短句</option><option value="long">长句</option></select></label>
-    <p v-if="articleError" role="alert">{{ articleError }} <router-link :to="{name:'Settings'}">前往设置连接账号</router-link></p>
-    <p v-else role="status">连接爱听写后选择章节，播放原音并查看逐句翻译。</p>
+    <label v-if="articleBooks.length">{{ t('providers.idictation.book-list') }} <select v-model="articleBook" class="select" :disabled="articleBusy" @change="loadArticleChapters"><option value="">{{ t('providers.idictation.choose-a-book') }}</option><option v-for="book in articleBooks" :key="book.id" :value="book.id" :disabled="!book.available">{{ book.title }}{{ book.available ? '' : t('providers.idictation.idictation-access-required') }}</option></select></label>
+    <label>{{ t('providers.idictation.sentence-length') }} <select v-model="articleMode" class="select" :disabled="articleBusy"><option value="short">{{ t('providers.idictation.short-sentences') }}</option><option value="long">{{ t('providers.idictation.long-sentences') }}</option></select></label>
+    <p v-if="articleError" role="alert">{{ articleError }} <router-link :to="{name:'Settings'}">{{ t('providers.idictation.connect-your-account-in-settings') }}</router-link></p>
+    <p v-else role="status">{{ t('providers.idictation.connect-idictation-then-choose-a-chapter-to') }}</p>
     <p v-if="collectionsError" role="alert">{{ collectionsError }}</p>
   </div>
 </template>
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { idictation } from '@/api/idictation.js'

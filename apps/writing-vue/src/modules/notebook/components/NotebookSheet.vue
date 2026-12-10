@@ -13,7 +13,7 @@
         @keydown.esc="close"
         @keydown.tab="keepFocus"
       >
-        <button class="notebook-sheet__close" type="button" aria-label="关闭" @click="close"><DoodleIcon name="close" tone="paper" /></button>
+        <button class="notebook-sheet__close" type="button" :aria-label="t('notebook.close')" @click="close"><DoodleIcon name="close" tone="paper" /></button>
 
         <header class="notebook-sheet__head">
           <MoodMascot v-if="mood" class="notebook-sheet__doodle" :mood="mood" :size="56" :label="moodLabel" />
@@ -29,27 +29,27 @@
           <slot name="weekly" />
           <slot name="daily" />
           <section v-if="$slots.observations" class="notebook-sheet__section">
-            <h3><span class="notebook-mark" aria-hidden="true">§</span>观察</h3>
+            <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ t('notebook.observations') }}</h3>
             <slot name="observations" />
           </section>
 
           <section v-if="$slots.writing" class="notebook-sheet__section" data-notebook-writing>
-            <h3><span class="notebook-mark" aria-hidden="true">§</span>写作</h3>
+            <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ t('notebook.writing') }}</h3>
             <slot name="writing" />
           </section>
 
           <section v-if="changeLead || (changes && (changes.improved.length || changes.recurring.length))" class="notebook-sheet__section">
-            <h3><span class="notebook-mark" aria-hidden="true">§</span>变化</h3>
+            <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ t('notebook.changes') }}</h3>
             <p v-if="changeLead" class="notebook-prose notebook-lead">{{ changeLead }}</p>
             <dl v-if="changes" class="notebook-changes">
               <div v-if="changes.improved.length">
-                <dt>在变好</dt>
+                <dt>{{ t('notebook.improving') }}</dt>
                 <dd>
                   <span v-for="item in changes.improved" :key="item" class="notebook-pill notebook-pill--mint">{{ item }}</span>
                 </dd>
               </div>
               <div v-if="changes.recurring.length">
-                <dt>反复出现</dt>
+                <dt>{{ t('notebook.recurring') }}</dt>
                 <dd>
                   <span v-for="item in changes.recurring" :key="item" class="notebook-pill notebook-pill--mustard">{{ item }}</span>
                 </dd>
@@ -58,12 +58,12 @@
           </section>
 
           <section v-if="$slots.tomorrow" class="notebook-sheet__section" data-notebook-tomorrow>
-            <h3><span class="notebook-mark" aria-hidden="true">§</span>行动</h3>
+            <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ t('notebook.actions') }}</h3>
             <slot name="tomorrow" />
           </section>
 
           <section v-if="nextPractice.length || practiceItems.length" class="notebook-sheet__section" data-notebook-next>
-            <h3><span class="notebook-mark" aria-hidden="true">§</span>下一步练习</h3>
+            <h3><span class="notebook-mark" aria-hidden="true">§</span>{{ t('notebook.next-practice') }}</h3>
             <ul v-if="nextPractice.length" class="notebook-notes">
               <li v-for="line in nextPractice" :key="line"><span>{{ line }}。</span></li>
             </ul>
@@ -72,7 +72,7 @@
               <li v-for="item in practiceItems" :key="item.id">
                 <strong>{{ item.label }}</strong>
                 <span v-if="item.why">{{ item.why }}</span>
-                <span v-if="item.minutes" class="notebook-practice__time">约 {{ item.minutes }} 分钟</span>
+                <span v-if="item.minutes" class="notebook-practice__time">{{ t('notebook.about') }} {{ item.minutes }} {{ t('notebook.min') }}</span>
               </li>
             </ol>
           </section>
@@ -83,6 +83,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { nextTick, ref, watch } from 'vue'

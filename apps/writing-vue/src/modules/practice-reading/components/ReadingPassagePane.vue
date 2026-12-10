@@ -1,12 +1,12 @@
 <template>
   <main id="left" ref="pane" class="pane reading-pane passage-panel">
-    <p v-if="materialError" data-study-extra role="alert">{{ materialError }} <button type="button" class="btn-text" @click="$emit('retry-material')">重试</button></p>
+    <p v-if="materialError" data-study-extra role="alert">{{ materialError }} <button type="button" class="btn-text" @click="$emit('retry-material')">{{ t('history.retry') }}</button></p>
     <article class="reading-html passage-html" ref="original">
       <section v-for="(block, index) in safeBlocks" :key="block.blockId" :data-block-id="block.blockId"
         :data-reading-search-block-id="readingSearchId(block.blockId, index)" class="passage-block" v-html="block.html" />
     </article>
     <details v-if="material?.parts?.length" class="reading-html study-translations" data-study-transcript data-study-extra>
-      <summary>{{ $slots['sentence-actions'] ? '逐句翻译与收藏' : '逐句翻译' }}</summary>
+      <summary>{{ $slots['sentence-actions'] ? t('reading.sentence-translations-and-favourites') : t('listening.sentence-translations') }}</summary>
       <section v-for="part in material.parts" :key="part.id">
         <h2 v-if="part.title">{{ part.title }}</h2>
         <p v-for="paragraph in part.paragraphs" :key="paragraph.id">
@@ -27,7 +27,7 @@
       data-reading-official-passage-explanations
       data-study-extra
     >
-      <p role="status">以下译文的段落位置无法确认，暂列于此供对照。</p>
+      <p role="status">{{ t('reading.these-translations-could-not-be-matched') }}</p>
       <div
         v-for="note in unmatchedPassageNotes"
         :key="note.label + note.text"
@@ -41,6 +41,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, nextTick, ref, watch } from 'vue'
 import { mountPassageNotes } from '../passageNotes.js'
 import { readingSearchId } from '../readingSearchFocus.js'

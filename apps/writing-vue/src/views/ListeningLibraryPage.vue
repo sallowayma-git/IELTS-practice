@@ -1,35 +1,39 @@
 <template>
   <section class="listening-library" data-listening-library>
     <header class="page-header listening-library__header">
-      <p class="page-header-kicker">LISTENING · 听力</p>
-      <h1 class="heading-serif listening-library__title">听力题库</h1>
-      <p class="page-header-desc">按场景和频率挑选一套听力，逐节作答。</p>
+      <p class="page-header-kicker">{{ t('listening.listening') }}</p>
+      <h1 class="heading-serif listening-library__title">{{ t('listening.listening-library') }}</h1>
+      <p class="page-header-desc">{{ t('listening.choose-a-listening-set-by-scenario') }}</p>
       <JiufenDrafts channel="listening" />
       <LibraryFilters v-model:source="sourceFilter" v-model:part="partFilter" :parts="listeningParts"
-        :extra-sources="[{ value: 'idictation', label: '爱听写精听' }, { value: 'idictation-exam', label: '爱听写真题' }, { value: 'idictation-jijing', label: '爱听写机经' }]" />
+        :extra-sources="[{ value: 'idictation', label: t('listening.idictation-intensive-listening') }, { value: 'idictation-exam', label: t('listening.idictation-past-papers') }, { value: 'idictation-jijing', label: t('listening.idictation-recalled-questions') }]" />
       <ArticleFilters v-if="sourceFilter==='idictation'" />
       <template v-if="sourceFilter==='idictation-exam'">
         <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog()">
-          {{ listeningBusy ? '正在加载剑雅听力…' : '加载剑雅 A 类听力' }}
+          {{ listeningBusy ? t('listening.loading-cambridge-ielts-listening') : t('listening.load-cambridge-ielts-academic-listening') }}
         </button>
-        <p v-if="listeningError" role="alert">{{ listeningError }}</p>
+        <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
       </template>
       <template v-if="sourceFilter==='idictation-jijing'">
         <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog('jijing')">
-          {{ listeningBusy ? '正在加载机经听力…' : '加载机经听力' }}
+          {{ listeningBusy ? t('listening.loading-recalled-listening-questions') : t('listening.load-recalled-listening-questions') }}
         </button>
-        <label>练习范围
+        <label>{{ t('listening.practice-scope') }}
           <select v-model="jijingScope" class="input">
-            <option value="suite">整套</option>
-            <option value="part">单 Part</option>
+            <option value="suite">{{ t('listening.full-set') }}</option>
+            <option value="part">{{ t('listening.single-part') }}</option>
           </select>
         </label>
-        <p v-if="listeningError" role="alert">{{ listeningError }}</p>
+        <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
       </template>
     </header>
 
-    <p v-if="openError" role="alert">{{ openError }}</p>
-    <p v-if="loading" class="listening-library__status" role="status" aria-live="polite">正在加载听力题库…</p>
+    <p v-if="openError" class="inline-message inline-message-error" role="alert">{{ openError }}</p>
+    <p v-if="flagLoadError" class="inline-message inline-message-error" role="alert">
+      {{ flagLoadError }} <button class="btn btn-secondary btn-sm" type="button" @click="loadFlags">{{ t('history.retry') }}</button>
+    </p>
+    <p v-if="flagWriteError" class="inline-message inline-message-error" role="alert">{{ flagWriteError }}</p>
+    <p v-if="loading" class="listening-library__status" role="status" aria-live="polite">{{ t('listening.loading-the-listening-library') }}</p>
 
     <MascotState
       v-else-if="error"
@@ -38,44 +42,46 @@
       role="alert"
       :title="error"
     >
-      <button class="btn btn-secondary" type="button" @click="loadAssets">重试</button>
+      <button class="btn btn-secondary" type="button" @click="loadAssets">{{ t('history.retry') }}</button>
     </MascotState>
 
     <MascotState
       v-else-if="!allAssets.length"
       kind="empty"
       class="listening-library__state"
-      :title="sourceFilter==='idictation'?'请选择精听书目':'听力题库还是空的'"
-      :desc="sourceFilter==='idictation'?'在上方加载书目并选择，查看可用章节。':'连接题源账号后可加载在线听力内容。'"
+      :title="sourceFilter==='idictation'?t('listening.select-an-intensive-listening-book'):t('listening.the-listening-library-is-empty')"
+      :desc="sourceFilter==='idictation'?t('listening.load-and-select-a-book-above'):t('listening.connect-a-provider-account-to-load')"
     />
 
     <template v-else>
-      <div v-if="!sourceFilter.startsWith('idictation')" class="listening-library__toolbar" role="search" aria-label="听力筛选">
+      <div v-if="!sourceFilter.startsWith('idictation')" class="listening-library__toolbar" role="search" :aria-label="t('listening.listening-filters')">
         <label class="listening-library__filter">
-          <span>场景</span>
+          <span>{{ t('listening.scenario') }}</span>
           <select v-model="categoryFilter" class="input">
-            <option value="all">全部场景</option>
+            <option value="all">{{ t('listening.all-scenarios') }}</option>
             <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
           </select>
         </label>
         <label class="listening-library__filter">
-          <span>频率</span>
+          <span>{{ t('listening.frequency') }}</span>
           <select v-model="frequencyFilter" class="input">
-            <option value="all">全部频率</option>
+            <option value="all">{{ t('listening.all-frequencies') }}</option>
             <option v-for="frequency in frequencies" :key="frequency" :value="frequency">
               {{ frequencyLabel(frequency) }}
             </option>
           </select>
         </label>
-        <div class="segmented" aria-label="热榜筛选">
+        <div class="segmented" role="group" :aria-label="t('listening.library-filters')">
           <button type="button" class="segmented-item" :class="{ active: hotlistOnly }"
-            :aria-pressed="hotlistOnly" data-hotlist-filter @click="hotlistOnly = !hotlistOnly">热榜</button>
+            :aria-pressed="hotlistOnly" data-hotlist-filter @click="hotlistOnly = !hotlistOnly">{{ t('listening.trending') }}</button>
+          <button type="button" class="segmented-item" :aria-pressed="favoritesOnly" :disabled="!flagsReady"
+            data-listening-favorites-filter @click="favoritesOnly = !favoritesOnly">{{ t('listening.favourites-only') }}</button>
         </div>
-        <p class="listening-library__count" role="status">{{ filteredAssets.length }} 套</p>
+        <p class="listening-library__count" role="status">{{ filteredAssets.length }} {{ t('listening.sets') }}</p>
       </div>
 
       <p v-if="!filteredAssets.length" class="listening-library__status" role="status">
-        没有符合当前筛选的听力套题。
+        {{ t('listening.no-listening-sets-match-these-filters') }}
       </p>
 
       <div v-else class="listening-library__list">
@@ -86,15 +92,15 @@
           data-listening-asset-id
         >
           <div class="listening-card__main">
-            <h2 class="heading-serif listening-card__title">{{ item.title || '未命名听力' }}</h2>
+            <h2 class="heading-serif listening-card__title">{{ item.title || t('listening.untitled-listening-set') }}</h2>
             <p class="listening-card__meta">
-              <span v-if="item.provider">{{ item.provider.startsWith('idictation') ? '爱听写' : '九分学长' }}</span>
+              <span v-if="item.provider">{{ item.provider.startsWith('idictation') ? t('listening.idictation') : t('listening.jiufen') }}</span>
               <span v-if="item.category">{{ item.category }}</span>
               <span v-if="item.difficulty">{{ difficultyLabel(item.difficulty) }}</span>
               <span v-if="item.frequency">{{ frequencyLabel(item.frequency) }}</span>
             </p>
-            <div v-if="item.sourceTags?.length || item.hotlist?.length" class="listening-card__kinds" aria-label="题源标签">
-              <span v-if="item.hotlist?.length" class="tag tag-accent" title="九分学长7天热榜" data-hotlist-tag>热榜</span>
+            <div v-if="item.sourceTags?.length || item.hotlist?.length" class="listening-card__kinds" :aria-label="t('listening.source-labels')">
+              <span v-if="item.hotlist?.length" class="tag tag-accent" :title="t('listening.jiufen-trending-over-7-days')" data-hotlist-tag>{{ t('listening.trending') }}</span>
               <span v-for="tag in item.sourceTags" :key="tag" class="tag tag-neutral listening-card__source" data-source-tag>{{ tag }}</span>
             </div>
             <div v-if="listeningKindTags(item).length" class="listening-card__kinds">
@@ -103,14 +109,21 @@
               </span>
             </div>
           </div>
-          <span v-if="item.available === false">暂无权限</span>
-          <button v-else-if="item.provider" class="btn btn-primary listening-card__start" type="button" :disabled="openingRemote" @click="openRemote(item)">
-            {{ item.practiceKind === 'material' ? '打开精听' : item.provider.startsWith('idictation') ? '打开试卷' : '开始练习' }}
-          </button>
-          <router-link v-else
-            class="btn btn-primary listening-card__start"
-            :to="{ name: 'PracticeListening', params: { assetId: item.id } }"
-          >开始练习</router-link>
+          <div class="listening-card__actions">
+            <template v-if="supportsFlags(item)">
+              <button type="button" class="btn btn-secondary btn-sm" :aria-pressed="Boolean(flags.get(item.id)?.isFavorite)"
+                :disabled="!flagsReady || pendingFlags.has(item.id)" data-listening-favorite @click="toggleFlag(item.id, 'isFavorite')">{{ t('listening.favourite') }}</button>
+              <button type="button" class="btn btn-secondary btn-sm" :aria-pressed="Boolean(flags.get(item.id)?.isManuallyDone)"
+                :disabled="!flagsReady || pendingFlags.has(item.id)" data-listening-manually-done @click="toggleFlag(item.id, 'isManuallyDone')">{{ t('listening.done-manual') }}</button>
+            </template>
+            <span v-if="item.available === false">{{ t('listening.access-unavailable') }}</span>
+            <button v-else-if="item.provider" class="btn btn-primary listening-card__start" type="button" :disabled="openingRemote" @click="openRemote(item)">
+              {{ item.practiceKind === 'material' ? t('listening.open-intensive-listening') : item.provider.startsWith('idictation') ? t('listening.open-test') : t('listening.start-practice') }}
+            </button>
+            <router-link v-else v-slot="{ href }" custom :to="localTarget(item)">
+              <a class="btn btn-primary listening-card__start" :href="href" @click="openLocal(item, $event)">{{ t('listening.start-practice') }}</a>
+            </router-link>
+          </div>
         </article>
       </div>
     </template>
@@ -118,9 +131,12 @@
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, ref } from 'vue'
 import { listListeningAssets as listeningListAssets } from '@/api/listening-repository.js'
+import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
+import { beginPracticeLibraryQueue } from '@/modules/practice-library/practiceLibraryQueue.js'
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
 import ArticleFilters from '../../../../plug/idictation/ArticleFilters.vue'
@@ -140,6 +156,12 @@ const assets = ref([])
 const categoryFilter = ref('all')
 const frequencyFilter = ref('all')
 const hotlistOnly = ref(false)
+const favoritesOnly = ref(false)
+const flags = ref(new Map())
+const pendingFlags = ref(new Set())
+const flagsReady = ref(false)
+const flagLoadError = ref('')
+const flagWriteError = ref('')
 const jijingScope = ref('suite')
 
 const onlineListening = remoteCards('listening')
@@ -152,6 +174,7 @@ const frequencies = computed(() => uniqueValues(
 ))
 const filteredAssets = computed(() => allAssets.value.filter((asset) => {
   if (sourceFilter.value !== 'all' && sourceFilter.value !== (asset.provider || 'local')) return false
+  if (favoritesOnly.value && !sourceFilter.value.startsWith('idictation') && !flags.value.get(asset.id)?.isFavorite) return false
   if (sourceFilter.value === 'idictation-jijing' && Boolean(asset.paperId) !== (jijingScope.value === 'part')) return false
   if (sourceFilter.value === 'all' && asset.provider === 'idictation-jijing' && asset.paperId) return false
   if(asset.practiceKind==='material')return true
@@ -165,6 +188,38 @@ const filteredAssets = computed(() => allAssets.value.filter((asset) => {
   if (hotlistOnly.value && !asset.hotlist?.some(entry => partFilter.value === 'all' || entry.part === partFilter.value)) return false
   return true
 }))
+const practiceQueueEntries = computed(() => filteredAssets.value.filter(item => supportsFlags(item) && item.available !== false)
+  .map(item => ({ id: item.id, assetId: item.provider ? undefined : item.id, activity: 'listening', provider: item.provider, unitId: item.unitId })))
+
+function supportsFlags(item) {
+  return item.practiceKind !== 'material' && (!item.provider || item.provider === 'jiufen')
+}
+
+async function loadFlags() {
+  flagLoadError.value = ''
+  try {
+    const entries = await getPracticeLibraryProgress('listening')
+    flags.value = new Map(entries.map(entry => [entry.assetId, entry]))
+    flagsReady.value = true
+  } catch (failure) {
+    flagLoadError.value = failure?.message || t('listening.listening-favourites-and-completion-marks-are')
+  }
+}
+
+async function toggleFlag(assetId, key) {
+  if (!flagsReady.value || pendingFlags.value.has(assetId)) return
+  pendingFlags.value.add(assetId)
+  flagWriteError.value = ''
+  const current = flags.value.get(assetId)
+  try {
+    const saved = await updatePracticeLibraryFlags('listening', assetId, { [key]: !current?.[key] })
+    flags.value.set(assetId, { ...current, ...saved })
+  } catch (failure) {
+    flagWriteError.value = failure?.message || t('listening.could-not-save-the-mark-try')
+  } finally {
+    pendingFlags.value.delete(assetId)
+  }
+}
 
 function uniqueValues(values) {
   return [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))]
@@ -181,8 +236,8 @@ async function loadAssets() {
     console.warn('加载听力题库失败:', loadError)
     assets.value = []
     error.value = loadError?.message
-      ? `听力题库加载失败：${loadError.message}`
-      : '听力题库加载失败，请稍后重试'
+      ? t('listening.could-not-load-the-listening-library-2', { p0: (loadError.message) })
+      : t('listening.could-not-load-the-listening-library-3')
   } finally {
     loading.value = false
   }
@@ -192,22 +247,61 @@ const router = useRouter()
 const route = useRoute()
 const openingRemote = ref(false)
 const openError = ref('')
+
+function localTarget(item) {
+  return { name: 'PracticeListening', params: { assetId: item.id } }
+}
+
+function withPracticeQueue(target, item, entries) {
+  if (!supportsFlags(item) || typeof target?.params?.assetId !== 'string') return target
+  const queue = beginPracticeLibraryQueue('listening', entries, item.id, target.params.assetId)
+  return { ...target, query: { ...target.query, ...queue } }
+}
+
+function openLocal(item, event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  void router.push(withPracticeQueue(localTarget(item), item, practiceQueueEntries.value))
+}
+
 async function openRemote(item) {
   if (openingRemote.value) return
   openingRemote.value = true
   openError.value = ''
   const origin = route.fullPath
+  const entries = practiceQueueEntries.value
   try {
     const open = { idictation: openArticle, 'idictation-exam': openListening, 'idictation-jijing': openListening }[item.provider] || openNativeUnit
     const target = await open(item)
-    if (route.fullPath === origin) await router.push(target)
+    if (route.fullPath === origin) await router.push(withPracticeQueue(target, item, entries))
   } catch (failure) {
     openError.value = failure?.message || String(failure)
   } finally {
     openingRemote.value = false
   }
 }
-onMounted(loadAssets)
+onMounted(() => {
+  void loadAssets()
+  void loadFlags()
+})
 </script>
 
 <style src="../modules/practice-listening/styles/listening.css"></style>
+
+<style scoped>
+.listening-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--anth-space-2);
+}
+.listening-card__actions button[aria-pressed='true'] {
+  border-color: var(--anth-accent-ink);
+  background: var(--anth-accent-soft);
+  color: var(--anth-accent-ink);
+}
+@media (max-width: 700px) {
+  .listening-card__actions { justify-content: flex-start; }
+}
+</style>
