@@ -29,23 +29,33 @@ pub fn verify_bundled_sidecar() -> Result<(), String> {
 pub fn run() {
     app::logging::init();
 
-    let paths = app::state::AppPaths::discover();
-    if let Err(err) = paths.ensure_layout() {
-        tracing::error!(error = %err, "failed to ensure app data layout");
-    }
+    use app::state::{AppDb, AppPaths, IntegrityStatus};
 
-    let db = match app::state::AppDb::open(&paths) {
-        Ok(db) => db,
-        Err(err) => {
-            // Nothing was deleted or rewritten: a failed migration rolls back and
-            // a failed snapshot stops the migration before it starts.
-            app::fatal::report_startup_failure(&paths.logs, &paths.backups, &err.to_string());
-            std::process::exit(1);
-        }
+    let context = tauri::generate_context!();
+    let paths = AppPaths::discover();
+    let failure = match AppDb::open(&paths) {
+        Ok(db) => match db.integrity() {
+            IntegrityStatus::Ok => {
+                run_with_database(paths, db, context);
+                return;
+            }
+            IntegrityStatus::Corrupt { detail } => detail.clone(),
+        },
+        Err(error) => error.to_string(),
     };
-    if db.writable() {
-        app::startup::pre_setup_writes(&db);
+    tracing::error!(%failure, "opening database recovery instead of normal startup");
+    let logs = paths.logs.clone();
+    if let Err(error) = app::recovery::run(paths, failure, context) {
+        app::fatal::report_startup_failure(&logs, &error.to_string());
     }
+}
+
+fn run_with_database(
+    paths: app::state::AppPaths,
+    db: app::state::AppDb,
+    context: tauri::Context<tauri::Wry>,
+) {
+    app::startup::pre_setup_writes(&db);
     let vault = match app::state::AppVault::open(&paths) {
         Ok(v) => v,
         Err(err) => {
@@ -98,6 +108,11 @@ pub fn run() {
         .manage(commands::ota::OtaState::default())
         .manage(cognitive_runtime::RuntimeManager::default())
         .invoke_handler(tauri::generate_handler![
+            app::recovery::db_recovery_status,
+            app::recovery::db_recovery_open_directory,
+            app::recovery::db_recovery_retry,
+            app::recovery::db_recovery_verify_backup,
+            app::recovery::db_recovery_restore,
             commands::ai::ai_test_provider,
             ai::subscription::commands::ai_sub_list_plugins,
             ai::subscription::commands::ai_sub_begin_login,
@@ -407,14 +422,14 @@ pub fn run() {
             }
             tracing::info!(
                 app_data = %paths.app_data.display(),
-                db = %paths.v2_db_path().display(),
+                db = %db.path.display(),
                 "IELTS Practice Tauri shell ready"
             );
             Ok(())
         });
 
     let app = builder
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building IELTS Practice Tauri application");
     let mut daily_worker: Option<tauri::async_runtime::JoinHandle<()>> = None;
     app.run(move |app, event| {

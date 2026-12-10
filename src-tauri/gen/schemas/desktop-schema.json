@@ -855,6 +855,36 @@
           "markdownDescription": "Enables the create_backup command without any pre-configured scope."
         },
         {
+          "description": "Enables the db_recovery_open_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-open-directory",
+          "markdownDescription": "Enables the db_recovery_open_directory command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_restore command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-restore",
+          "markdownDescription": "Enables the db_recovery_restore command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-retry",
+          "markdownDescription": "Enables the db_recovery_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-status",
+          "markdownDescription": "Enables the db_recovery_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_verify_backup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-verify-backup",
+          "markdownDescription": "Enables the db_recovery_verify_backup command without any pre-configured scope."
+        },
+        {
           "description": "Enables the delete_history_attempts command without any pre-configured scope.",
           "type": "string",
           "const": "allow-delete-history-attempts",
@@ -2473,6 +2503,36 @@
           "type": "string",
           "const": "deny-create-backup",
           "markdownDescription": "Denies the create_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_open_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-open-directory",
+          "markdownDescription": "Denies the db_recovery_open_directory command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_restore command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-restore",
+          "markdownDescription": "Denies the db_recovery_restore command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-retry",
+          "markdownDescription": "Denies the db_recovery_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-status",
+          "markdownDescription": "Denies the db_recovery_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_verify_backup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-verify-backup",
+          "markdownDescription": "Denies the db_recovery_verify_backup command without any pre-configured scope."
         },
         {
           "description": "Denies the delete_history_attempts command without any pre-configured scope.",

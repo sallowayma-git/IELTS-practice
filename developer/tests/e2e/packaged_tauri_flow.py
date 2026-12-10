@@ -232,7 +232,7 @@ FLOW_CHECKS = (
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
-    "vocabularyDictation", "writingStreamingEvaluation",
+    "vocabularyDictation", "writingStreamingEvaluation", "databaseStartupRecovery",
 )
 
 
@@ -1638,6 +1638,49 @@ def close_native_app(driver: Driver, app: Path):
             return
         time.sleep(0.25)
     raise RuntimeError("staged native application did not exit before fixture/restart")
+
+
+def check_database_startup_recovery(driver: Driver, app: Path, app_data: Path) -> dict:
+    original = isolated_database(app_data)
+    close_native_app(driver, app)
+    original_digest = sha256_file(original)
+    locator = original.parent / "active-database"
+    require(not locator.exists(), "synthetic database unexpectedly already has a recovery locator")
+    fixture_id = str(uuid.uuid4())
+    corrupt = original.parent / f"restored-{fixture_id}.db"
+    corrupt_bytes = b"isolated packaged recovery fixture"
+    corrupt.write_bytes(corrupt_bytes)
+    locator.write_text(fixture_id, encoding="ascii")
+
+    driver.create(str(app))
+    wait_for_value(driver, """
+        return location.pathname.endsWith('/recovery.html')
+            && Boolean(document.querySelector('#detail')?.textContent)
+            && Boolean(document.querySelector('#data-directory')?.textContent)
+            && !document.querySelector('#retry')?.disabled;
+    """, label="recovery page without a working database")
+    require(driver.script("""
+        return Boolean(document.querySelector('#open-directory') && document.querySelector('#verify-backup')
+            && document.querySelector('#preview').hidden);
+    """), "recovery controls should be available with no confirmed backup")
+    refused = driver.script("""
+        return window.__TAURI_INTERNALS__.invoke('db_recovery_restore', {token: 'unverified'})
+            .then(() => false, () => true);
+    """)
+    require(refused, "recovery accepted a backup that was never verified")
+    blocked = driver.script("""
+        return window.__TAURI_INTERNALS__.invoke('get_app_info')
+            .then(() => false, () => true);
+    """)
+    require(blocked, "the recovery window started the normal application's command handler")
+    driver.script("document.querySelector('#retry').click()")
+    wait_for_value(driver, """
+        return !document.querySelector('#error').hidden && !document.querySelector('#retry').disabled;
+    """, label="failed retry keeps the recovery page available")
+    require(sha256_file(original) == original_digest and corrupt.read_bytes() == corrupt_bytes,
+            "recovery startup or retry changed an existing database")
+    require(locator.read_text(encoding="ascii") == fixture_id, "failed retry changed the active database")
+    return {"route": "recovery.html", "retryStayedOnPage": True, "originalPreserved": True}
 
 
 def seed_closed_daily_attempt(app_data: Path, day: str):
@@ -3309,6 +3352,8 @@ def main() -> int:
         checks["vocabularyDictation"] = "passed"
         metadata["writingStreamingEvaluation"] = check_writing_streaming_evaluation(driver)
         checks["writingStreamingEvaluation"] = "passed"
+        metadata["databaseStartupRecovery"] = check_database_startup_recovery(driver, runtime_app, app_data)
+        checks["databaseStartupRecovery"] = "passed"
         status = "passed" if all(v == "passed" for v in checks.values()) else "failed"
         report = {"schemaVersion": 2, "generatedAt": datetime.now(timezone.utc).isoformat(),
                   "status": status, "exitCode": 0 if status == "passed" else 1,

@@ -748,13 +748,13 @@ fn cross_device_restore_keeps_ai_reference_unavailable_until_key_is_reentered() 
 }
 
 #[test]
-fn unsupported_backup_formats_are_rejected_without_touching_the_database() {
+fn old_format_package_is_rejected_without_touching_the_database() {
     let dir = tempdir().unwrap();
     let source = open_v2(dir.path().join("source.db"));
     seed_complete_user_state(&source);
     let target = open_v2(dir.path().join("target.db"));
     let before = create_backup_package(&target, "before").unwrap().database;
-    for format in [0, 1, 22, 27, BACKUP_SCHEMA_VERSION + 1] {
+    for format in [0, 1, 22, BACKUP_SCHEMA_VERSION - 1, BACKUP_SCHEMA_VERSION + 1] {
         let mut package = create_backup_package(&source, "old-format").unwrap();
         package.manifest.schema_version = format;
         rechecksum(&mut package);

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-recovery-verify-backup"
+description = "Enables the db_recovery_verify_backup command without any pre-configured scope."
+commands.allow = ["db_recovery_verify_backup"]
+
+[[permission]]
+identifier = "deny-db-recovery-verify-backup"
+description = "Denies the db_recovery_verify_backup command without any pre-configured scope."
+commands.deny = ["db_recovery_verify_backup"]
