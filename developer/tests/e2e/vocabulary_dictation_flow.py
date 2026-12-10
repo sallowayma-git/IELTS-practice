@@ -1,4 +1,4 @@
-"""Exercise local dictation against deterministic IPC in a Vite browser."""
+"""Exercise local dictation and review recovery against deterministic IPC."""
 import argparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -289,6 +289,129 @@ def verify(base_url):
             assert page.evaluate('dictationTest.snapshot().remaining') == ['first']
             page.close()
             print(f'{scenario}: passed')
+        for scenario in ('list-switch', 'terminal-replay'):
+            verify_review_resume(browser, base_url, scenario)
+
+
+REVIEW_MOCK = '''
+    const scenario = new URLSearchParams(location.search).get('scenario');
+    const terminal = scenario === 'terminal-replay';
+    const word = (id, term) => ({id, term, normalizedTerm:term, definition:term, tags:[]});
+    const first = word('first', 'blueberry');
+    const second = word('second', 'cedar');
+    const other = word('other', 'hazelnut');
+    const listId = 'list:a';
+    const key = 'vocabulary-session:' + listId;
+    const store = new Map([
+        ['vocabulary-study-plan', {defaultMode:'review'}],
+        ['vocabulary-active-list', listId],
+        ['vocabulary-custom-lists', [
+            {id:listId, title:'词表 A', members:terminal ? ['first'] : ['first','second']},
+            {id:'list:b', title:'词表 B', members:['other']},
+        ]],
+    ]);
+    const reviews = new Map([['first', {lastReviewedAt:'2000-01-01', dueAt:'2000-01-02'}]]);
+    const finalAnswer = {requestId:'terminal-request', itemId:'first', listId,
+        sessionId:'saved-round', answeredAt:'2000-01-02T12:00:00Z', recognition:3, grade:3,
+        spellingAnswer:'blueberry', spellingMisses:0, skipped:false, cycleType:null,
+        intraCycles:0, final:true, intraGrades:[]};
+    if (terminal) store.set(key, {version:1, sessionId:'saved-round', batchSize:24, batchNumber:1,
+        batchTotal:1, batchCompleted:1, dueTotal:1, freshTotal:0, duePending:1, batchIds:['first'],
+        completedIds:['first'], batch:[], backlog:[], stats:{wrong:0,hard:0,good:0,easy:1},
+        outcomes:{correct:1,near:0,wrong:0}, batchOutcomes:{correct:1,near:0,wrong:0}, pending:[finalAnswer]});
+    const fixture = window.reviewTest = {requests:[], snapshot:() => store.get(key)};
+    const ok = data => ({ok:true, data});
+    const invoke = async (command, args) => {
+        switch (command) {
+        case 'list_settings':
+            return ok(args.namespace === 'frontend-preferences' ? [...store].map(([key,value]) => ({key,value})) : []);
+        case 'upsert_setting':
+            if (args.cmd.namespace === 'frontend-preferences') store.set(args.cmd.key, args.cmd.value);
+            return ok(args.cmd);
+        case 'vocab_list': return ok([first, second, other].slice(args.offset, args.offset + args.limit));
+        case 'vocab_list_reviews': return [...reviews].map(([itemId, review]) => ({listId, itemId, review}));
+        case 'vocab_list_metadata': case 'vocab_initialize_core': return [];
+        case 'vocab_record_answer': {
+            const cmd = args.cmd;
+            fixture.requests.push(cmd);
+            if (terminal && fixture.requests.length === 1) return {ok:false, error:{code:'test.lost_reply'}};
+            const accept = () => {
+                if (!cmd.final) return ok({answerId:cmd.requestId, item:null});
+                const review = {lastReviewedAt:'2000-01-02', dueAt:'2100-01-01', correctCount:1};
+                reviews.set(cmd.itemId, review);
+                return ok({answerId:cmd.requestId, item:{...first, review}});
+            };
+            if (terminal) return new Promise(resolve => { fixture.acknowledge = () => resolve(accept()); });
+            return accept();
+        }
+        default: return ok([]);
+        }
+    };
+    window.__TAURI_INTERNALS__ = {invoke};
+    window.__TAURI__ = {core:{invoke}};
+'''
+
+
+def verify_review_resume(browser, base_url, scenario):
+    page = browser.new_page(reduced_motion='reduce')
+    try:
+        page.add_init_script(REVIEW_MOCK)
+        page.goto(f'{base_url.rstrip("/")}/?scenario={scenario}#/vocabulary')
+        panel = page.locator('.vocab-session')
+        term = panel.locator('.vocab-session__term')
+        ratings = panel.locator('.vocab-session__ratings')
+
+        def switch_list(list_id, title):
+            page.get_by_role('button', name='设置', exact=True).click()
+            dialog = page.locator('#vocabulary-settings-dialog')
+            dialog.get_by_role('button', name='切换词表', exact=True).click()
+            dialog.get_by_label('切换学习词库').select_option(list_id)
+            expect(page.locator('.vocabulary-head .section-meta')).to_contain_text(title)
+            dialog.get_by_role('button', name='关闭', exact=True).click()
+
+        def answer(spelling, rating, next_label):
+            ratings.get_by_role('button', name=rating, exact=True).click()
+            panel.get_by_role('textbox', name='拼写单词').fill(spelling)
+            panel.locator('.vocab-session__form').get_by_role('button', name='确认').click()
+            panel.get_by_role('button', name=next_label).click()
+
+        if scenario == 'list-switch':
+            expect(term).to_have_text('blueberry')
+            answer('blueberry', '很熟 1', '下一词')
+            expect(term).to_have_text('cedar')
+            answer('cedar', '认识 2', '下一词')
+            page.wait_for_function("reviewTest.snapshot()?.batch[0]?.cycleType === 'normal' && !reviewTest.snapshot().pending.length")
+            saved = page.evaluate('reviewTest.snapshot()')
+            assert saved['stats']['easy'] == 1 and saved['batch'][0]['intraGrades'] == [2]
+            switch_list('list:b', '词表 B')
+            expect(term).to_have_text('hazelnut')
+            switch_list('list:a', '词表 A')
+            expect(term).to_have_text('cedar')
+            expect(panel.get_by_role('progressbar')).to_have_attribute('aria-valuenow', '1')
+            assert page.evaluate('reviewTest.snapshot()') == saved
+        else:
+            retry = panel.get_by_role('button', name='重试保存')
+            done = panel.get_by_role('button', name='完成', exact=True)
+            expect(retry).to_be_visible()
+            expect(panel.get_by_role('heading', name='本轮复习结束')).to_be_visible()
+            expect(ratings).to_have_count(0)
+            expect(done).to_be_disabled()
+            retry.click()
+            page.wait_for_function('!!reviewTest.acknowledge')
+            expect(ratings).to_have_count(0)
+            expect(done).to_be_disabled()
+            page.evaluate('reviewTest.acknowledge()')
+            expect(done).to_be_enabled()
+            done.click()
+            switch_list('list:b', '词表 B')
+            expect(term).to_have_text('hazelnut')
+            switch_list('list:a', '词表 A')
+            expect(panel).to_have_count(0)
+            assert page.evaluate('reviewTest.requests.map(entry => entry.requestId)') == ['terminal-request'] * 2
+            assert page.evaluate('reviewTest.snapshot()') is None
+        print(f'{scenario}: passed')
+    finally:
+        page.close()
 
 
 if __name__ == '__main__':

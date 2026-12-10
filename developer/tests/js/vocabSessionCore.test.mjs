@@ -497,6 +497,21 @@ test('restore returns null for an empty queue, a bad version or no snapshot', ()
   assert.equal(restoreSession(null, items), null)
 })
 
+test('a finished round with a pending answer restores the summary instead of another queue', () => {
+  const items = [fresh('a')]
+  const finished = answerCorrectly(createSession(items, { now: NOW, sessionId: 'round-1' }), 'easy')
+  const snapshot = { ...serializeSession(finished), pending: [{ itemId: 'a', requestId: 'final-answer' }] }
+
+  const recovered = restoreSession(snapshot, items, { pauseBetweenBatches: true })
+  assert.equal(recovered.stage, 'complete')
+  assert.equal(recovered.current, null)
+  assert.equal(recovered.sessionId, 'round-1')
+  assert.deepEqual(recovered.stats, finished.stats)
+  assert.deepEqual(recovered.completedIds, ['a'])
+  assert.deepEqual(batchProgress(recovered), { total: 1, done: 1, retesting: 0, untouched: 0 })
+  assert.equal(restoreSession({ ...snapshot, pending: [] }, items), null)
+})
+
 test('restore with an empty batch and a backlog resumes at batch-finished', () => {
   const items = ['a', 'b'].map(id => fresh(id))
   const finished = answerCorrectly(createSession(items, { now: NOW, batchSize: 1, pauseBetweenBatches: true }))

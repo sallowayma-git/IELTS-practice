@@ -211,7 +211,10 @@ const RATINGS = [
 const bindings = computed(() => normalizeVocabShortcuts(props.shortcuts) || DEFAULT_VOCAB_SHORTCUTS)
 const restored = restoreSession(props.snapshot, props.items, { pauseBetweenBatches: true })
 const resumed = restored ? props.snapshot : null
-const session = ref(restored ?? createSession(props.items, {
+// Unsaved answers outlive the round. Replay them using the original requestId
+// before another queue can be built from updated review state.
+const pendingAnswers = ref(Array.isArray(props.snapshot?.pending) ? props.snapshot.pending : [])
+const session = ref(restored ?? createSession(pendingAnswers.value.length ? [] : props.items, {
   batchSize: props.batchSize,
   newLimit: props.newLimit,
   reviewLimit: props.reviewLimit,
@@ -228,9 +231,6 @@ const notes = ref({})
 const noteDraft = ref('')
 const noteBusy = ref(false)
 const noteStatus = ref('')
-// Unsaved answers outlive the session itself: flush them even when the
-// snapshot has no batch left to resume (the backend is idempotent per requestId).
-const pendingAnswers = ref(Array.isArray(props.snapshot?.pending) ? props.snapshot.pending : [])
 const answerLog = ref([])
 const answerLogFailed = ref(false)
 const saving = ref(false)

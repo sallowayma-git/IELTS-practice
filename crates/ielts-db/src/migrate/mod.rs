@@ -123,6 +123,13 @@ pub fn migrate(conn: &mut Connection) -> DbResult<Vec<i64>> {
     apply_pending(conn, MIGRATIONS)
 }
 
+/// Build a historical schema when verifying a versioned backup in isolation.
+pub(crate) fn migrate_through(conn: &mut Connection, version: i64) -> DbResult<Vec<i64>> {
+    let end = MIGRATIONS.iter().position(|entry| entry.version == version)
+        .ok_or_else(|| DbError::Migration(format!("unknown database schema version {version}")))?;
+    apply_pending(conn, &MIGRATIONS[..=end])
+}
+
 fn apply_pending(conn: &mut Connection, migrations: &[Migration]) -> DbResult<Vec<i64>> {
     let start = known_version(conn, migrations)?;
     let mut version = start;
@@ -329,6 +336,7 @@ mod tests {
     }
 
     include!("../../../../developer/tests/rust/writing_task1_chart_migration.rs");
+    include!("../../../../developer/tests/rust/writing_prompt_profile_migration.rs");
 
     #[test]
     fn migration_versions_are_consecutive_from_one() {

@@ -180,8 +180,8 @@ function number(value, fallback) {
 
 /**
  * Rebuild a session from a snapshot and the current items. Ids that no longer
- * exist are dropped. Always resumes at "recall"; half-finished spelling or
- * feedback state is discarded. Returns null when there is nothing to resume.
+ * exist are dropped. Half-finished spelling or feedback is discarded. An
+ * empty round stays available while it has answers to save.
  */
 export function restoreSession(snapshot, items, { pauseBetweenBatches = false, random = null } = {}) {
   if (snapshot?.version !== SNAPSHOT_VERSION) return null
@@ -190,7 +190,8 @@ export function restoreSession(snapshot, items, { pauseBetweenBatches = false, r
   const batch = (Array.isArray(snapshot.batch) ? snapshot.batch : [])
     .map(entry => restoreBatchItem(entry, byId)).filter(Boolean)
   const backlog = known(snapshot.backlog).map(id => byId.get(id))
-  if (!batch.length && !backlog.length) return null
+  const hasPendingAnswers = Array.isArray(snapshot.pending) && snapshot.pending.length > 0
+  if (!batch.length && !backlog.length && !hasPendingAnswers) return null
 
   const batchIds = known(snapshot.batchIds)
   const completedIds = known(snapshot.completedIds)
@@ -198,7 +199,7 @@ export function restoreSession(snapshot, items, { pauseBetweenBatches = false, r
     batch,
     backlog,
     current: batch[0] || null,
-    stage: batch.length ? 'recall' : 'batch-finished',
+    stage: batch.length ? 'recall' : backlog.length ? 'batch-finished' : 'complete',
     recognition: null,
     spellingMisses: 0,
     stats: { ...emptyStats(), ...snapshot.stats },

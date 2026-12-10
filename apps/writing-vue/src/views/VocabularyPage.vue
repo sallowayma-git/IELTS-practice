@@ -42,7 +42,7 @@
         <div v-else v-show="learningMode === 'review'" class="vocabulary-study__review">
           <KeepAlive :max="1">
             <VocabularySessionPanel
-              v-if="learningMode === 'review' && sessionItems.length"
+              v-if="learningMode === 'review' && hasReviewSession"
               ref="sessionPanel"
               :key="sessionKey"
               :items="sessionItems"
@@ -59,7 +59,7 @@
               @finished="finishStudy"
             />
           </KeepAlive>
-          <section v-if="!sessionItems.length" class="card vocabulary-state">
+          <section v-if="!hasReviewSession" class="card vocabulary-state">
             <h2>{{ studyItems.length ? t('vocabulary.no-words-due-for-review') : t('vocabulary.there-are-no-words-to-study-yet') }}</h2>
             <p v-if="studyItems.length">{{ t('vocabulary.previously-studied-words-will-return-when-they') }}</p>
             <button v-if="counts.fresh" class="btn btn-primary" type="button" :disabled="adding" @click="continueLearning">
@@ -71,7 +71,7 @@
             </label>
           </section>
           <div v-if="finished && sessionItems.length && !loading && !error && (counts.due || counts.fresh)" class="vocabulary-next">
-            <button v-if="counts.due" class="btn btn-primary" type="button" :disabled="adding" @click="selectStudyList(studyListId)">
+            <button v-if="counts.due" class="btn btn-primary" type="button" :disabled="adding" @click="selectStudyList(studyListId, false)">
               {{ t('vocabulary.continue-review') }}{{ counts.due }}）
             </button>
             <button v-if="counts.fresh" :class="['btn', counts.due ? 'btn-secondary' : 'btn-primary']" type="button" :disabled="adding" @click="continueLearning">
@@ -192,6 +192,7 @@ const planNotice = ref('')
 const sessionItems = ref([])
 const sessionPanel = ref(null)
 const sessionSnapshot = shallowRef(null)
+const hasReviewSession = computed(() => Boolean(sessionItems.value.length || sessionSnapshot.value?.pending?.length))
 const settingsButton = ref(null)
 const settingsDialog = ref(null)
 const settingsSection = ref('')
@@ -294,8 +295,7 @@ async function readSnapshot(listId) {
   return saved && typeof saved === 'object' ? saved : null
 }
 
-// A new round (snapshot === null) overwrites whatever the list had saved.
-function beginSession(rows, title = '', newOnly = false, snapshot = null) {
+function beginSession({ items: rows, title }, snapshot = null, newOnly = snapshot?.preferNew === true) {
   studyItems.value = rows
   const { due, fresh } = buildQueue(rows, Date.now())
   const hasQueue = newOnly ? fresh.length : due.length || fresh.length
@@ -306,13 +306,12 @@ function beginSession(rows, title = '', newOnly = false, snapshot = null) {
   studyTitle.value = title
   finished.value = false
   sessionKey.value++
-  if (!snapshot) writeSnapshot(null)
 }
 
 async function resumeSession(selection) {
-  const snapshot = await readSnapshot(studyListId.value)
+  const snapshot = await readSnapshot(selection.listId)
   if (!alive) return
-  beginSession(selection.items, selection.title, snapshot?.preferNew === true, snapshot)
+  beginSession(selection, snapshot)
 }
 
 async function loadStudyList(listId, rows) {
@@ -403,7 +402,7 @@ async function startDictationFromManagement(list) {
   await returnToStudy()
 }
 
-async function selectStudyList(listId, newOnly = false) {
+async function selectStudyList(listId, newOnly) {
   if (loading.value || sessionPanel.value?.hasPendingSaves) return false
   pendingListSwitches++
   adding.value = true
@@ -418,7 +417,12 @@ async function selectStudyList(listId, newOnly = false) {
     studyListId.value = selection.listId
     customLists.value = selection.lists
     actionError.value = ''
-    beginSession(selection.items, selection.title, newOnly)
+    if (newOnly === undefined) {
+      beginSession(selection, selection.snapshot)
+    } else {
+      writeSnapshot(null, selection.listId)
+      beginSession(selection, null, newOnly)
+    }
     return true
   } catch {
     actionError.value = t('vocabulary.could-not-switch-vocabulary-lists-try-again')
@@ -432,8 +436,10 @@ const switchStudyList = createVocabularyListSwitch(async listId => {
   if (!alive) return null
   const rows = await refreshItems()
   if (!rows || !alive) return null
-  const [selection, lists] = await Promise.all([loadStudyList(listId, rows), loadCustomVocabLists()])
-  return alive ? { ...selection, lists } : null
+  const [selection, lists, snapshot] = await Promise.all([
+    loadStudyList(listId, rows), loadCustomVocabLists(), readSnapshot(listId)
+  ])
+  return alive ? { ...selection, lists, snapshot } : null
 }, listId => preferences.setDurable(ACTIVE_LIST_KEY, listId))
 
 async function changeStudyList(event) {
@@ -512,8 +518,8 @@ async function returnToStudy() {
       const refreshed = new Map(selection.items.map(row => [row.id, row]))
       const knownReviewIds = sessionPanel.value?.queuedIds ?? sessionItems.value.map(item => item.id)
       const removedFromQueue = knownReviewIds.some(id => !refreshed.has(id))
-      if (finished.value) {
-        beginSession(selection.items, selection.title)
+      if (finished.value && !changedList) {
+        beginSession(selection)
       } else if (changedList || !sessionItems.value.length || removedFromQueue) {
         await resumeSession(selection)
       } else {
