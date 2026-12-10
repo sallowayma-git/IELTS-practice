@@ -34,7 +34,7 @@
       />
       <header
         class="reading-coach-panel__header"
-        role="group"
+        :role="coachWindow.wide.value ? 'group' : undefined"
         :tabindex="coachWindow.wide.value ? 0 : -1"
         :aria-label="coachWindow.wide.value ? 'AI 教练窗口：方向键移动，Shift 加方向键调整大小，双击复位' : undefined"
         data-reading-coach-drag-handle
@@ -79,7 +79,7 @@
       <div
         id="reading-coach-status"
         class="reading-coach-panel__status"
-        :class="{ 'is-loading': coachLoading }"
+        :class="{ 'is-loading': coachLoading, 'is-announce-only': showThinking }"
         role="status"
         aria-live="polite"
         aria-atomic="true"

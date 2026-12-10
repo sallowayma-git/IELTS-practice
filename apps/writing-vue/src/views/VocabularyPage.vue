@@ -36,7 +36,7 @@
         <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.preparing-today-s-words') }}</p>
         <section v-else-if="error" class="card vocabulary-state" role="alert">
           <h2>{{ t('vocabulary.could-not-load-vocabulary') }}</h2>
-          <p class="section-meta">{{ error }}</p>
+          <p class="inline-message inline-message-error">{{ error }}</p>
           <button class="btn btn-secondary" type="button" @click="initialize">{{ t('vocabulary.retry') }}</button>
         </section>
         <div v-else v-show="learningMode === 'review'" class="vocabulary-study__review">

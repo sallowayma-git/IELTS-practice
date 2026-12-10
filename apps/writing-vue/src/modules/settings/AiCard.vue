@@ -32,9 +32,9 @@
       </div>
       <div class="setting-row__control">
         <label class="check-label">
-          <input type="checkbox" :checked="coachAutoSave ?? true" :disabled="coachAutoSaveBusy || coachAutoSave === null"
+          <SettingSwitch :model-value="coachAutoSave ?? true" :disabled="coachAutoSaveBusy || coachAutoSave === null"
             aria-labelledby="coach-auto-save-title" aria-describedby="coach-auto-save-help"
-            @change="saveCoachAutoSave($event.target.checked)">
+            @update:model-value="saveCoachAutoSave" />
           <span>{{ coachAutoSave === null ? t('settings.loading-setting') : coachAutoSave ? t('settings.on') : t('settings.off') }}</span>
         </label>
         <button v-if="coachAutoSave === null && coachAutoSaveError" class="btn btn-secondary btn-sm" type="button"
@@ -61,7 +61,7 @@
       </div>
       <div class="stat">
         <span class="stat-label">{{ t('settings.active-snapshot') }}</span>
-        <span class="stat-value">{{ activeProfile ? profileLabel(activeProfile) : t('settings.no-snapshot') }}</span>
+        <span class="stat-value stat-value--text">{{ activeProfile ? profileLabel(activeProfile) : t('settings.no-snapshot') }}</span>
       </div>
     </div>
   </section>
@@ -92,6 +92,7 @@ import SubscriptionDialog from '@/components/SubscriptionDialog.vue'
 import { notebookPreferenceQueue } from '@/api/memory-repository.js'
 import AiConfigDialog from './AiConfigDialog.vue'
 import PromptManagerDialog from './PromptManagerDialog.vue'
+import SettingSwitch from './SettingSwitch.vue'
 import { useAiConfigs } from './useAiConfigs.js'
 import { profileLabel, usePromptProfiles } from './usePromptProfiles.js'
 
@@ -153,12 +154,12 @@ function consumeApiKeySetup() {
 }
 
 function reload() {
+  void saveCoachAutoSave()
   loadApiConfigs()
   loadPromptProfiles()
 }
 
 onMounted(() => {
-  void saveCoachAutoSave()
   reload()
   consumeApiKeySetup()
 })

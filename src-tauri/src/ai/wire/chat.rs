@@ -326,3 +326,38 @@ pub(in crate::ai) fn finish_reason_of(
         .or_else(|| stop_reason.and_then(Value::as_str))
         .map(str::to_string)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(role: &str, content: &str) -> Message {
+        Message::Text { role: role.into(), content: content.into() }
+    }
+
+    #[test]
+    fn several_system_messages_become_one_joined_system_message_first() {
+        let request = CanonicalRequest {
+            model: "m".into(),
+            messages: vec![
+                text("user", "hello"),
+                text("system", "built-in"),
+                text("assistant", "hi"),
+                text("system", "guidance"),
+            ],
+            tools: Vec::new(),
+            json_output: false,
+            temperature: 0.5,
+            max_output_tokens: 100,
+            cache_key: None,
+            stream: false,
+        };
+        let body = ChatAdapter.build(&request, "https://example.test/v1");
+        let messages = body["messages"].as_array().unwrap();
+        let systems: Vec<_> = messages.iter().filter(|m| m["role"] == "system").collect();
+        assert_eq!(systems.len(), 1);
+        assert_eq!(messages[0]["role"], "system");
+        assert_eq!(messages[0]["content"], "built-in\n\nguidance");
+        assert_eq!(messages.len(), 3);
+    }
+}

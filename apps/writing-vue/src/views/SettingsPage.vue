@@ -13,7 +13,7 @@
       </nav>
 
       <div class="settings-sections">
-        <SoulSettings />
+        <SoulSettings :key="restoreCount" />
         <AiCard :reload-token="restoreCount" />
         <AppearanceCard />
         <DataCard :app-version="appVersion" @restored="restoreCount += 1" />

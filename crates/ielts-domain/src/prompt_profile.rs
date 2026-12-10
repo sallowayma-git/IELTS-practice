@@ -41,6 +41,21 @@ pub struct PromptPoint {
     pub max_chars: u32,
 }
 
+const fn is_writing_group(group: &str) -> bool {
+    let (group, writing) = (group.as_bytes(), b"writing");
+    if group.len() != writing.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < writing.len() {
+        if group[i] != writing[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 const fn point(
     point_id: &'static str,
     group: &'static str,
@@ -48,7 +63,7 @@ const fn point(
     label: &'static str,
     description: &'static str,
 ) -> PromptPoint {
-    let max_chars = if group.as_bytes()[0] == b'w' { WRITING_BODY_MAX_CHARS } else { COACH_AGENT_BODY_MAX_CHARS };
+    let max_chars = if is_writing_group(group) { WRITING_BODY_MAX_CHARS } else { COACH_AGENT_BODY_MAX_CHARS };
     PromptPoint { point_id, group, group_label, label, description, max_chars }
 }
 

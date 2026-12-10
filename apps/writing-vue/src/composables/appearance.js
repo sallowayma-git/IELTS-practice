@@ -35,11 +35,16 @@ export function initializeAppearance() {
   })
 }
 
-export function restoreAppearancePreferences(restore) {
+export function restoreAppearancePreferences(restore, onRestored) {
   return queuePreferenceUpdate(async () => {
     const report = await restore()
-    await reloadTauriPreferences()
-    apply(normalize(await readPreferenceStrict(KEY, null)))
+    // The import already replaced the data; a failed preference reload must not hide that from the caller.
+    try {
+      await reloadTauriPreferences()
+      apply(normalize(await readPreferenceStrict(KEY, null)))
+    } finally {
+      await onRestored?.(report)
+    }
     return report
   })
 }

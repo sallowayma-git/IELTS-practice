@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-detail-modal library-data-modal" role="dialog" aria-modal="true" :aria-label="t('settings.question-banks-and-practice-records')" @click.self="emit('close')">
+  <div ref="root" class="settings-detail-modal library-data-modal" role="dialog" aria-modal="true" :aria-label="t('settings.question-banks-and-practice-records')" v-on="scrim">
     <section class="dialog dialog-lg settings-detail-panel library-data-dialog">
       <div class="settings-detail-chrome">
         <header class="settings-detail-head">
@@ -57,7 +57,7 @@
         <div class="panel-header settings-panel__head">
           <div>
             <h3 id="library-writing-title">{{ t('settings.writing-topic-bank') }}</h3>
-            <p>{{ writingStatus }}。</p>
+            <p>{{ writingStatus }}</p>
           </div>
         </div>
         <div class="settings-stats">
@@ -74,7 +74,7 @@
             <span id="pdf-exams" class="stat-value">{{ writingStats.task2 }}</span>
           </div>
         </div>
-        <p class="field-help">{{ t('settings.last-updated') }}<span id="last-update">{{ writingStats.lastUpdate }}</span></p>
+        <p class="field-help">{{ t('settings.counted-at') }}<span id="last-update">{{ writingStats.countedAt }}</span></p>
         <div class="setting-row">
           <div class="setting-row__copy">
             <strong>{{ t('settings.open-the-writing-topic-bank') }}</strong>
@@ -113,6 +113,8 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { essays } from '@/api/client.js'
 import ZyzReadingImport from '@/modules/practice-reading/components/ZyzReadingImport.vue'
+import { useDialogFocus } from './useDialogFocus.js'
+import { useScrimDismiss } from './useScrimDismiss.js'
 import { useEscapeClose } from './useEscapeClose.js'
 import { useSettingsConfirm } from './useSettingsConfirm.js'
 import { useWritingLibraryStats } from './useWritingLibraryStats.js'
@@ -122,6 +124,9 @@ defineProps({
   reading: { type: Object, required: true }
 })
 const emit = defineEmits(['close'])
+const root = ref(null)
+const scrim = useScrimDismiss(() => emit('close'))
+useDialogFocus(root)
 useEscapeClose(() => emit('close'))
 
 const router = useRouter()

@@ -266,7 +266,7 @@
   color: var(--coach-accent);
 }
 
-/* Resize handles: 8px edges, 12px corners; they only exist on the wide layout.
+/* Resize handles: 10px edges, 16px corners; they only exist on the wide layout.
    Side handles start below the header so they never cover its buttons. */
 .runified .reading-coach-panel__handle {
   position: absolute;
@@ -277,17 +277,17 @@
 
 .runified .reading-coach-panel__handle.is-n,
 .runified .reading-coach-panel__handle.is-s {
-  right: 12px;
-  left: 12px;
-  height: 8px;
+  right: var(--coach-corner);
+  left: var(--coach-corner);
+  height: var(--coach-edge);
   cursor: ns-resize;
 }
 
 .runified .reading-coach-panel__handle.is-e,
 .runified .reading-coach-panel__handle.is-w {
   top: calc(44px + var(--coach-corner));
-  bottom: 12px;
-  width: 8px;
+  bottom: var(--coach-corner);
+  width: var(--coach-edge);
   cursor: ew-resize;
 }
 
@@ -300,8 +300,8 @@
 .runified .reading-coach-panel__handle.is-nw,
 .runified .reading-coach-panel__handle.is-se,
 .runified .reading-coach-panel__handle.is-sw {
-  width: 12px;
-  height: 12px;
+  width: var(--coach-corner);
+  height: var(--coach-corner);
 }
 
 .runified .reading-coach-panel__handle.is-ne { top: 0; right: 0; cursor: nesw-resize; }
@@ -311,8 +311,8 @@
 
 @media (min-width: 981px) {
   .runified .reading-coach-panel {
-    --coach-edge: 8px;
-    --coach-corner: 12px;
+    --coach-edge: 10px;
+    --coach-corner: 16px;
   }
 
   .runified .reading-coach-panel__handle { display: block; }
@@ -334,7 +334,7 @@
   border: 0;
   background: transparent;
   color: #333;
-  font-size: 20px;
+  font-size: calc(20 * var(--coach-px));
   line-height: 1;
 }
 
@@ -360,6 +360,19 @@
 
 .runified .reading-coach-panel__status:empty {
   display: none;
+}
+
+/* The thinking row is the visible indicator; this live region only announces. */
+.runified .reading-coach-panel__status.is-announce-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .runified .reading-coach-badge {
@@ -414,9 +427,10 @@
 .runified .reading-coach-dots i:nth-child(3)::after { animation-delay: 0.4s; }
 
 /* A light band sweeps across the label on its own layer (transform only). */
+/* Clip the band horizontally only: vertical slack keeps CJK descenders whole. */
 .runified .reading-coach-shimmer {
   position: relative;
-  overflow: hidden;
+  clip-path: inset(-0.4em 0);
   color: var(--muted-ink);
 }
 

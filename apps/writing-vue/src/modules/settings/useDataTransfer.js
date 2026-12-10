@@ -72,12 +72,8 @@ export function useDataTransfer({ appVersion, onRestored }) {
     }
   }
 
-  async function applyRestore(grantId) {
-    const report = await restoreAppearancePreferences(async () => {
-      const { report } = await importBackupPath(grantId, false)
-      if (!report?.ok) throw new Error((report?.errors || []).join('; ') || t('settings.import-failed-2'))
-      return report
-    })
+  // Runs even when the preference reload after the import fails: the data was replaced either way.
+  async function afterRestore(report) {
     await refreshPoints()
     onRestored?.()
     const attempts = report.attemptImported ?? report.attempt_imported ?? 0
@@ -85,7 +81,15 @@ export function useDataTransfer({ appVersion, onRestored }) {
     notify('success', t('settings.data-replaced-practices-settings-the-export-contains', { p0: (attempts), p1: (settings) }))
   }
 
-  async function previewAndConfirm({ grantId, label }) {
+  async function applyRestore(grantId) {
+    await restoreAppearancePreferences(async () => {
+      const { report } = await importBackupPath(grantId, false)
+      if (!report?.ok) throw new Error((report?.errors || []).join('; ') || t('settings.import-failed-2'))
+      return report
+    }, afterRestore)
+  }
+
+  async function previewAndConfirm({ grantId, label }, opener) {
     if (!grantId) throw new Error(t('settings.file-access-is-unavailable'))
     const { report } = await importBackupPath(grantId, true)
     if (!report?.ok && (report?.errors || []).length) throw new Error(report.errors.join('; ') || t('settings.file-validation-failed'))
@@ -104,16 +108,19 @@ export function useDataTransfer({ appVersion, onRestored }) {
       ].filter(Boolean).join('\n'),
       keyword: t('settings.confirm-import'),
       confirmLabel: t('settings.confirm-import'),
+      opener,
       onConfirm: () => applyRestore(grantId)
     })
   }
 
   async function guardedPreview(describe) {
     if (busy.value) return
+    // `busy` disables the trigger, and a disabled control drops focus; remember it now.
+    const opener = document.activeElement
     busy.value = true
     try {
       const target = await describe()
-      if (target) await previewAndConfirm(target)
+      if (target) await previewAndConfirm(target, opener)
       else notify('info', t('settings.file-selection-canceled'))
     } catch (error) {
       notify('error', t('settings.import-check-failed') + ' ' + formatUiError(error))

@@ -10,6 +10,7 @@ use ielts_domain::{
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+#[cfg(test)]
 use crate::coach_strategies::coach_system_prompt;
 use crate::coach_stream;
 use crate::teaching_notes::{reject_all_teaching_notes, review_teaching_notes};
@@ -96,10 +97,10 @@ fn coach_point(activity: Activity) -> &'static str {
 }
 
 fn coach_prompt_for_activity(activity: Activity) -> String {
-    let prompt = coach_system_prompt();
+    let prompt = crate::coach_strategies::coach_system_prompt_for(activity);
     match activity {
-        Activity::Writing => format!("{}\n\nUse the host-resolved task prompt, essay, criterion bands and feedback as canonical writing evidence. Never invent or change scores.", prompt.replacen("IELTS reading coach", "IELTS writing coach", 1)),
-        Activity::Listening => format!("{}\n\nUse the host-verified transcript, official answers, explanations and recorded grades. Cite sentence IDs and timestamps when available. Never invent audio details or answer locations.", prompt.replacen("IELTS reading coach", "IELTS listening coach", 1)),
+        Activity::Writing => format!("{prompt}\n\nUse the host-resolved task prompt, essay, criterion bands and feedback as canonical writing evidence. Never invent or change scores."),
+        Activity::Listening => format!("{prompt}\n\nUse the host-verified transcript, official answers, explanations and recorded grades. Cite sentence IDs and timestamps when available. Never invent audio details or answer locations."),
         _ => prompt.to_owned(),
     }
 }
@@ -244,7 +245,10 @@ impl CoachService {
         }
         let learner_free_input = is_learner_free_input(&context.message_metadata);
         let profile = store.learner_profile(&command.thread_id, context.activity)?;
-        let mut custom = store.prompt_override(coach_point(context.activity))?;
+        let mut custom = store.prompt_override(coach_point(context.activity)).unwrap_or_else(|error| {
+            tracing::warn!(%error, "prompt override read failed");
+            None
+        });
         let mut type_memory = turn_type_memory(store, &command.thread_id, &context);
         // An isolated turn stands alone: the model sees no earlier exchange and no
         // digest of one, whatever the thread holds.
@@ -267,30 +271,34 @@ impl CoachService {
         let effective = compact.as_ref().unwrap_or(&context);
         let mut vocabulary = tools.as_ref().and_then(|tools| vocabulary::lookup_block(store, &tools.passage_text()));
         let mut instructions = effective.task_instructions.clone();
+        // The turn's own copy of the context: the official explanations are shed
+        // from it (they are the newest, most optional evidence), never from the
+        // stored one.
+        let mut turn_context = effective.clone();
         let mut request = loop {
-            let turn = Turn { question: &command.content, instructions: &instructions, isolated: effective.isolated, custom: custom.as_deref() };
-            match build_turn_request(recent.as_deref().unwrap_or(&history), Some(effective), &profile, &type_memory, vocabulary.as_deref(), turn) {
+            let turn = Turn { question: &command.content, instructions: &instructions, isolated: turn_context.isolated, custom: custom.as_deref() };
+            match build_turn_request(recent.as_deref().unwrap_or(&history), Some(&turn_context), &profile, &type_memory, vocabulary.as_deref(), turn) {
                 // The evidence agent's rounds are smaller than the plain budget:
-                // fit the instructions to them rather than fail the turn.
-                Ok(request) if tools.is_some() && !instructions.is_empty() && !evidence_agent::fits_round(&request) => {
-                    instructions = halve(&instructions);
-                }
-                // The learner's guidance is shed last: the task instructions go first.
+                // fit the turn to them rather than fail it. Official explanations
+                // go before any instruction text.
+                Ok(request) if tools.is_some() && !evidence_agent::fits_round(&request) && shed_focus_explanations(&mut turn_context) => {}
+                Ok(request) if tools.is_some() && !evidence_agent::fits_round(&request) && shed_instructions(&mut instructions) => {}
+                // The learner's guidance is shed last, whole: half of it can invert its meaning.
                 Ok(request) if tools.is_some() && has_text(&custom) && !evidence_agent::fits_round(&request) => {
-                    custom = custom.map(|text| halve(&text));
+                    custom = None;
                 }
                 Ok(request) => break request,
                 // Shed the newest, least proven context first: vocabulary, then
-                // memories, and only then the task instructions, by halves.
+                // memories, then official explanations, then the task
+                // instructions down to their first line.
                 Err(error) if error.code == "coach.input_budget_exceeded" && vocabulary.take().is_some() => {}
                 Err(error) if error.code == "coach.input_budget_exceeded" && !type_memory.is_empty() => {
                     type_memory.pop();
                 }
-                Err(error) if error.code == "coach.input_budget_exceeded" && !instructions.is_empty() => {
-                    instructions = halve(&instructions);
-                }
+                Err(error) if error.code == "coach.input_budget_exceeded" && shed_focus_explanations(&mut turn_context) => {}
+                Err(error) if error.code == "coach.input_budget_exceeded" && shed_instructions(&mut instructions) => {}
                 Err(error) if error.code == "coach.input_budget_exceeded" && has_text(&custom) => {
-                    custom = custom.map(|text| halve(&text));
+                    custom = None;
                 }
                 Err(error) => return Err(error),
             }
@@ -473,9 +481,22 @@ fn has_text(text: &Option<String>) -> bool {
     text.as_deref().is_some_and(|text| !text.trim().is_empty())
 }
 
-/// The first half of `text`, on a char boundary.
-fn halve(text: &str) -> String {
-    text.chars().take(text.chars().count() / 2).collect()
+/// Removes the turn's official explanations; false when there were none.
+fn shed_focus_explanations(context: &mut ielts_db::ResolvedCoachContext) -> bool {
+    context.request.as_object_mut().is_some_and(|request| request.remove("focusExplanations").is_some())
+}
+
+/// Drops the second half of the instruction lines. A template's first line is
+/// its invariant and is never shed; false when only that line is left.
+fn shed_instructions(instructions: &mut String) -> bool {
+    let lines: Vec<&str> = instructions.lines().collect();
+    if lines.len() < 2 {
+        return false;
+    }
+    let kept = lines.len().div_ceil(2);
+    *instructions = lines[..kept].join("
+");
+    true
 }
 
 /// The learner's current turn. `question` is what the learner sees and what is
@@ -899,6 +920,7 @@ mod tests {
         vocabulary_fails: bool,
         task_instructions: String,
         isolated: bool,
+        focus_explanations: Option<Value>,
     }
 
     #[derive(Clone, Default)]
@@ -928,16 +950,22 @@ mod tests {
             _thread_id: &str,
             _selector: Option<&Value>,
         ) -> Result<ielts_db::ResolvedCoachContext, ApplicationError> {
-            let (metadata, focus, task_instructions, isolated) = {
+            let (metadata, focus, task_instructions, isolated, explanations) = {
                 let state = self.state.lock().unwrap();
-                (state.message_metadata.clone(), state.focus_question_ids.clone(), state.task_instructions.clone(), state.isolated)
+                (state.message_metadata.clone(), state.focus_question_ids.clone(), state.task_instructions.clone(), state.isolated, state.focus_explanations.clone())
             };
             let mut metadata = metadata.unwrap_or_else(|| json!({"action": "chat", "assetId": "canonical-asset"}));
             metadata["focusQuestionIds"] = json!(focus);
             Ok(ielts_db::ResolvedCoachContext {
                 activity: Activity::Reading,
                 evidence: json!({"questionId": "question-1", "source": "HOST_CANONICAL_BODY"}),
-                request: json!({"controls": metadata, "selectionQuote": "", "selectionIsEvidence": false}),
+                request: {
+                    let mut request = json!({"controls": metadata, "selectionQuote": "", "selectionIsEvidence": false});
+                    if let Some(explanations) = explanations {
+                        request["focusExplanations"] = explanations;
+                    }
+                    request
+                },
                 message_metadata: metadata,
                 task_instructions,
                 isolated,
@@ -2164,15 +2192,56 @@ Why?"));
     }
 
     #[tokio::test]
-    async fn oversized_instructions_are_clipped_after_memories_and_the_question_survives() {
+    async fn oversized_instructions_are_clipped_to_their_first_line_and_the_question_survives() {
         let store = FakeCoachStore::default();
-        let huge = "w".repeat(4 * COACH_INPUT_TOKEN_BUDGET as usize);
+        let body = format!("{}
+", "w".repeat(400)).repeat(COACH_INPUT_TOKEN_BUDGET as usize / 20);
+        let huge = format!("INVARIANT-FIRST-LINE
+{body}");
         store.state.lock().unwrap().task_instructions = huge.clone();
         let sent = ask(&store, "thread-1", "Why?", r#"{"answer":"A"}"#).await;
         let last = &sent.messages.last().unwrap().content;
-        assert!(last.contains("Task instructions (this turn only):") && last.ends_with("Question:\nWhy?"));
+        assert!(last.contains("Task instructions (this turn only):
+INVARIANT-FIRST-LINE") && last.ends_with("Question:
+Why?"));
         assert!(last.len() < huge.len());
         assert!(estimate_tokens(&serde_json::to_string(&sent).unwrap()) <= COACH_INPUT_TOKEN_BUDGET);
+    }
+
+    #[tokio::test]
+    async fn official_explanations_are_shed_before_any_instruction_text() {
+        let store = FakeCoachStore::default();
+        {
+            let mut state = store.state.lock().unwrap();
+            state.task_instructions = "FIRST-LINE
+SECOND-LINE".into();
+            state.focus_explanations = Some(json!([{"officialExplanation": "e".repeat(4 * COACH_INPUT_TOKEN_BUDGET as usize)}]));
+        }
+        let sent = ask(&store, "thread-1", "Why?", r#"{"answer":"A"}"#).await;
+        let last = &sent.messages.last().unwrap().content;
+        assert!(last.contains("FIRST-LINE
+SECOND-LINE"), "instructions intact");
+        assert!(!last.contains("focusExplanations"), "explanations went first");
+    }
+
+    #[test]
+    fn instruction_shedding_never_goes_below_the_first_line() {
+        let mut text = "one
+two
+three
+four
+five".to_owned();
+        assert!(shed_instructions(&mut text));
+        assert_eq!(text, "one
+two
+three");
+        assert!(shed_instructions(&mut text) && shed_instructions(&mut text));
+        assert_eq!(text, "one");
+        assert!(!shed_instructions(&mut text));
+        assert_eq!(text, "one");
+        let mut context = context("");
+        context.request["focusExplanations"] = json!([1]);
+        assert!(shed_focus_explanations(&mut context) && !shed_focus_explanations(&mut context));
     }
 
     fn user_turn(sequence: u32, question: &str, text: &str) -> CoachMessage {

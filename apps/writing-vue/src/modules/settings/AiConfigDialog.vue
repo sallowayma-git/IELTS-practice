@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-detail-modal" role="dialog" aria-modal="true" :aria-label="t('settings.ai-configuration')" @click.self="emit('close')">
+  <div ref="root" class="settings-detail-modal" role="dialog" aria-modal="true" :aria-label="t('settings.ai-configuration')" v-on="scrim">
     <section class="dialog dialog-lg settings-detail-panel">
       <div class="settings-detail-chrome">
         <header class="settings-detail-head">
@@ -7,8 +7,18 @@
             <h3>{{ activeTabMeta.title }}</h3>
             <p class="field-help">{{ activeTabMeta.description }}</p>
           </div>
-          <button class="btn btn-icon settings-detail-close" type="button" :aria-label="t('settings.close-ai-configuration')" @click="emit('close')">×</button>
+          <button class="btn btn-icon settings-detail-close" type="button" :aria-label="t('settings.close-ai-configuration')" @click="requestClose">×</button>
         </header>
+        <DiscardBar
+          v-if="discarding"
+          :label="t('settings.discard-unsaved-changes')"
+          :message="t('settings.discard-your-unsaved-changes')"
+          :keep-label="t('settings.keep-editing')"
+          :confirm-label="t('settings.discard-changes')"
+          :return-focus="firstField"
+          @keep="discarding = false"
+          @confirm="emit('close')"
+        />
 
         <nav class="tabs settings-tabs" :aria-label="t('settings.ai-configuration-sections')">
           <button
@@ -141,7 +151,7 @@
             </label>
             <label class="field">
               <span class="field-label">API Key</span>
-              <input class="input" v-model="apiForm.api_key" type="password" autocomplete="off" :placeholder="t('settings.leave-blank-to-keep-the-existing-key')" />
+              <input class="input" v-model="apiForm.api_key" :data-autofocus="focusForm || undefined" type="password" autocomplete="off" :placeholder="t('settings.leave-blank-to-keep-the-existing-key')" />
             </label>
           </div>
           <div class="form-actions">
@@ -233,6 +243,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { configs, settings } from '@/api/client.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import { useAiConfigs } from './useAiConfigs.js'
+import DiscardBar from './DiscardBar.vue'
+import { useDialogFocus } from './useDialogFocus.js'
+import { useScrimDismiss } from './useScrimDismiss.js'
 import { useEscapeClose } from './useEscapeClose.js'
 import { useSettingsConfirm } from './useSettingsConfirm.js'
 
@@ -241,7 +254,20 @@ const props = defineProps({
   focusForm: { type: Boolean, default: false }
 })
 const emit = defineEmits(['close', 'subscriptions'])
-useEscapeClose(() => emit('close'))
+const root = ref(null)
+const discarding = ref(false)
+
+// Typed form values are never dropped silently: the first dismissal asks, the next goes back to editing.
+function requestClose() {
+  if (discarding.value) discarding.value = false
+  else if (isApiFormDirty.value) discarding.value = true
+  else emit('close')
+}
+// "Keep editing" returns to the form, not to the close button that raised the bar.
+const firstField = () => root.value?.querySelector('.settings-panel :is(input, select, textarea):not([disabled]):not([type="hidden"])')
+const scrim = useScrimDismiss(requestClose)
+useDialogFocus(root)
+useEscapeClose(requestClose)
 const confirm = useSettingsConfirm()
 
 const TABS = [
@@ -250,7 +276,7 @@ const TABS = [
 ]
 
 const {
-  apiConfigs, apiLoading, apiForm, isApiFormUrlLinked, testingConfigId, enabledConfigCount, totalConfigCount,
+  apiConfigs, apiLoading, apiForm, isApiFormDirty, isApiFormUrlLinked, testingConfigId, enabledConfigCount, totalConfigCount,
   usesSubscription, editingConfigNeedsKey, loadApiConfigs, resetApiForm, editConfig, onApiProviderChange,
   isToggleBlocked, getToggleBlockedReason, isDeleteBlocked, getDeleteBlockedReason
 } = useAiConfigs()

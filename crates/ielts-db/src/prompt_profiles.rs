@@ -35,7 +35,7 @@ fn require_point(point_id: &str) -> DbResult<&'static PromptPoint> {
 fn clean_name(name: &str) -> DbResult<Option<String>> {
     let name = name.trim();
     if name.chars().count() > PROMPT_PROFILE_NAME_MAX_CHARS {
-        return Err(invalid("方案名称不能超过 40 个字。"));
+        return Err(invalid(&format!("快照名称不能超过 {PROMPT_PROFILE_NAME_MAX_CHARS} 个字。")));
     }
     Ok((!name.is_empty()).then(|| name.to_owned()))
 }
@@ -69,7 +69,7 @@ fn require_profile(conn: &Connection, id: &str) -> DbResult<()> {
     if exists {
         Ok(())
     } else {
-        Err(invalid("找不到这个方案。"))
+        Err(invalid("找不到这个快照。"))
     }
 }
 
@@ -134,7 +134,7 @@ pub fn active_prompt_override(conn: &Connection, point_id: &str) -> DbResult<Opt
             "SELECT i.body, i.profile_id, i.updated_at
              FROM prompt_profile_items i
              JOIN prompt_profiles p ON p.id = i.profile_id
-             WHERE p.is_active = 1 AND i.point_id = ?1 AND TRIM(i.body) <> ''",
+             WHERE p.is_active = 1 AND i.point_id = ?1 AND TRIM(i.body, ' ' || char(9, 10, 11, 12, 13)) <> ''",
             [point_id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
@@ -189,7 +189,7 @@ pub fn prompt_profile_item_save(
 
 /// A new named profile holding a copy of the active profile's items; it becomes active.
 pub fn prompt_profile_create(conn: &Connection, name: &str) -> DbResult<PromptProfilesStateDto> {
-    let name = clean_name(name)?.ok_or_else(|| invalid("请填写方案名称。"))?;
+    let name = clean_name(name)?.ok_or_else(|| invalid("请填写快照名称。"))?;
     let tx = begin(conn)?;
     let at = now();
     let source = active_id(&tx)?;

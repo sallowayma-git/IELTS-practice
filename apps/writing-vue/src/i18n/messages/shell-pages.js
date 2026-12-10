@@ -417,7 +417,7 @@ export const shellPageMessages = {
   ],
   "settings.restore-points": [
     "时光机",
-    "Restore points"
+    "Time Machine"
   ],
   "settings.restore": [
     "恢复",
@@ -471,9 +471,9 @@ export const shellPageMessages = {
     "题目总数",
     "Total topics"
   ],
-  "settings.last-updated": [
-    "最近更新：",
-    "Last updated:"
+  "settings.counted-at": [
+    "统计时间：",
+    "Counted at: "
   ],
   "settings.open-the-writing-topic-bank": [
     "打开写作题库",
@@ -517,7 +517,7 @@ export const shellPageMessages = {
   ],
   "settings.source": [
     "· 线路：",
-    "· Source:"
+    "· Source: "
   ],
   "settings.reading-practices-to-resolve": [
     "待处理的阅读练习",
@@ -1249,7 +1249,7 @@ export const shellPageMessages = {
   ],
   "settings.export-all-practices-essays-and-coaching-records": [
     "把全部练习、作文、教练记录导出为一个文件",
-    "Export all practices, essays and coaching records into one file"
+    "Export all your practice, essays and coach history to one file"
   ],
   "settings.export": [
     "导出",
@@ -1412,7 +1412,7 @@ export const shellPageMessages = {
     "Restore to"
   ],
   "settings.restore-to-this-point": [
-    "恢复到此时",
+    "恢复到此时间点",
     "Restore to this point"
   ],
   "settings.manual-export": [
@@ -1473,7 +1473,7 @@ export const shellPageMessages = {
   ],
   "settings.confirm-import": [
     "确认导入",
-    "CONFIRM IMPORT"
+    "Confirm import"
   ],
   "settings.file-selection-canceled": [
     "已取消选择文件。",
@@ -1525,7 +1525,7 @@ export const shellPageMessages = {
   ],
   "settings.snapshot-folder-3": [
     "保存点目录",
-    "Snapshot folder"
+    "Auto-save folder"
   ],
   "settings.provider-default-model-api-key-and-temperature": [
     "供应商、默认模型、API Key 与温度",
@@ -1553,11 +1553,11 @@ export const shellPageMessages = {
   ],
   "settings.snapshot-folder-4": [
     "保存点目录：",
-    "Snapshot folder:"
+    "Auto-save folder: "
   ],
   "settings.open-the-snapshot-folder-above-2": [
     "打开上面的保存点目录",
-    "Open the snapshot folder above"
+    "Open the auto-save folder above"
   ],
   "settings.mirror-folder-3": [
     "镜像文件夹",
@@ -1565,19 +1565,19 @@ export const shellPageMessages = {
   ],
   "settings.optionally-save-a-second-copy-of-automatic": [
     "自动保存点会额外复制到这里（可选，建议放在另一块磁盘或云盘同步目录）",
-    "Optionally save a second copy of automatic snapshots here. Choose another drive or a folder synced to cloud storage."
+    "Optionally save a second copy of auto-save points here. Choose another drive or a folder synced to cloud storage."
   ],
   "settings.latest-mirrored-snapshot-2": [
     "镜像最近保存点：",
-    "Latest mirrored snapshot:"
+    "Latest mirrored auto-save point: "
   ],
   "settings.the-mirror-folder-is-currently-unavailable-local-2": [
     "镜像文件夹当前不可用（可能是移动硬盘未连接），本地保存点不受影响",
-    "The mirror folder is currently unavailable. Local snapshots are still being saved."
+    "The mirror folder is currently unavailable. Local auto-save points are still being saved."
   ],
   "settings.latest-automatic-snapshot-2": [
     "{p0} · 最近自动保存点 {p1}",
-    "{p0} · Latest automatic snapshot {p1}"
+    "{p0} · Latest auto-save point {p1}"
   ],
   "settings.copy-all-instructions-from-the-active-snapshot": [
     "将复制当前快照的全部提示词",
@@ -1585,22 +1585,42 @@ export const shellPageMessages = {
   ],
   "settings.automatic-snapshots-2": [
     "自动保存点",
-    "Automatic snapshots"
+    "Auto-save points"
   ],
   "settings.atlas-creates-daily-and-weekly-database-snapshots": [
     "应用每天、每周会自动保存数据库保存点，用于数据库损坏时的手动恢复。保存点不会出现在上面的时间点里。",
-    "Atlas creates daily and weekly database snapshots for manual recovery. These snapshots are separate from the restore points above."
+    "Atlas creates daily and weekly database auto-save points for manual recovery. These are separate from the restore points above."
   ],
   "settings.latest-daily-snapshot-3": [
-    "最近每日保存点",
-    "Latest daily snapshot"
+    "最近每日自动保存点",
+    "Latest daily auto-save point"
   ],
   "settings.latest-weekly-snapshot-3": [
-    "最近每周保存点",
-    "Latest weekly snapshot"
+    "最近每周自动保存点",
+    "Latest weekly auto-save point"
   ],
   "settings.to-restore-manually-close-atlas-and-open-2": [
     "手动恢复：关闭应用，打开保存点目录，选最新的 pre-daily-*.db，复制并覆盖 db 目录下的 ielts-practice-v2.db，删除同目录的 -wal 和 -shm 文件，再重新打开应用。",
-    "To restore manually, close Atlas and open the snapshot folder. Copy the newest pre-daily-*.db over ielts-practice-v2.db in the db folder. Delete the matching -wal and -shm files there, then reopen Atlas."
+    "To restore manually, close Atlas and open the auto-save folder. Copy the newest pre-daily-*.db over ielts-practice-v2.db in the db folder. Delete the matching -wal and -shm files there, then reopen Atlas."
+  ],
+  "settings.close-named": [
+    "关闭{label}",
+    "Close {label}"
+  ],
+  "settings.type-to-continue": [
+    "请输入“{keyword}”以继续。",
+    "Type \"{keyword}\" to continue."
+  ],
+  "settings.clear-custom-confirm": [
+    "清除这条自定义指令？",
+    "Clear this custom instruction?"
+  ],
+  "settings.keep": [
+    "保留",
+    "Keep"
+  ],
+  "settings.clear": [
+    "清除",
+    "Clear"
   ]
 }

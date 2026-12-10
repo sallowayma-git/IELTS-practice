@@ -13,7 +13,7 @@
         <div class="segmented" role="group" aria-labelledby="appearance-theme-label">
           <button v-for="option in THEMES" :key="option.value" type="button" class="segmented-item"
             :aria-pressed="uiTheme === option.value ? 'true' : 'false'" :data-appearance-theme="option.value"
-            :disabled="savingAppearance" @click="change('theme', option.value)">
+            @click="change('theme', option.value)">
             {{ t(option.label) }}
           </button>
         </div>
@@ -28,7 +28,7 @@
         <div class="segmented" role="group" aria-labelledby="appearance-language-label">
           <button v-for="option in LOCALES" :key="option.value" type="button" class="segmented-item"
             :lang="option.value" :aria-pressed="uiLocale === option.value ? 'true' : 'false'"
-            :data-appearance-locale="option.value" :disabled="savingAppearance" @click="change('locale', option.value)">
+            :data-appearance-locale="option.value" @click="change('locale', option.value)">
             {{ option.label }}
           </button>
         </div>
@@ -43,8 +43,8 @@
         <span class="appearance-status" role="status" aria-live="polite">{{ statusText }}</span>
       </div>
 
-      <ul class="list appearance-nav" aria-labelledby="appearance-nav-title">
-        <li v-for="(row, index) in rows" :key="row.key" class="list-row appearance-nav__row"
+      <ul ref="navList" class="list appearance-nav" aria-labelledby="appearance-nav-title">
+        <li v-for="(row, index) in rows" :key="row.key" class="list-row appearance-nav__row" :data-nav-key="row.key"
           :class="{ 'is-hidden': row.hidden }">
           <span class="list-row-lead">
             <DoodleIcon :name="row.key" :tone="row.key === 'settings' ? 'pink' : 'plain'" />
@@ -54,19 +54,16 @@
             <span v-if="row.pinned" class="tag tag-neutral">{{ t('appearance.pinned') }}</span>
           </span>
           <span class="list-row-trail appearance-nav__actions">
-            <button type="button" class="btn btn-ghost btn-sm btn-icon"
+            <button type="button" class="btn btn-ghost btn-sm btn-icon" data-nav-move="-1"
               :aria-label="t('appearance.moveUp', { label: row.label })" :disabled="busy || index === 0" @click="move(index, -1)">
               <DoodleIcon name="up" tone="sky" />
             </button>
-            <button type="button" class="btn btn-ghost btn-sm btn-icon"
+            <button type="button" class="btn btn-ghost btn-sm btn-icon" data-nav-move="1"
               :aria-label="t('appearance.moveDown', { label: row.label })" :disabled="busy || index === rows.length - 1" @click="move(index, 1)">
               <DoodleIcon name="down" />
             </button>
-            <button type="button" class="appearance-switch" role="switch"
-              :aria-checked="row.hidden ? 'false' : 'true'" :aria-label="t('appearance.show', { label: row.label })"
-              :disabled="busy || row.pinned" @click="toggle(index)">
-              <span class="appearance-switch__knob" />
-            </button>
+            <SettingSwitch class="appearance-nav__switch" :model-value="!row.hidden" :aria-label="t('appearance.show', { label: row.label })"
+              :disabled="busy || row.pinned" @update:model-value="toggle(index)" />
           </span>
         </li>
       </ul>
@@ -81,8 +78,9 @@
 <script setup>
 import { t, uiLocale } from '@/i18n/index.js'
 import { saveAppearance, savingAppearance, uiTheme } from '@/composables/appearance.js'
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import DoodleIcon from '../../components/DoodleIcon.vue'
+import SettingSwitch from './SettingSwitch.vue'
 import { useNavLayout } from '../../composables/useNavLayout.js'
 import { NAV_ITEMS } from '../../config/nav-items.js'
 import { toNavPref } from '../../config/nav-layout.js'
@@ -97,7 +95,9 @@ const LOCALES = [
 ]
 const appearanceError = ref('')
 
+// Saves are queued; a click during one is ignored instead of disabling the control and dropping focus.
 async function change(key, value) {
+  if (savingAppearance.value) return
   appearanceError.value = ''
   try {
     await saveAppearance({ [key]: value })
@@ -121,22 +121,44 @@ const statusText = computed(() => ({
 const isDefault = computed(() => rows.value.every((row, index) =>
   row.key === NAV_ITEMS[index].key && !row.hidden))
 
+// "Saved" is a confirmation, not a state: it fades back to idle.
+let idleTimer = 0
+function setStatus(next) {
+  clearTimeout(idleTimer)
+  status.value = next
+  if (next === 'saved') idleTimer = setTimeout(() => { status.value = 'idle' }, 2000)
+}
+onBeforeUnmount(() => clearTimeout(idleTimer))
+
 async function commit(pref) {
-  status.value = 'saving'
+  setStatus('saving')
   try {
     await nav.save(pref)
-    status.value = 'saved'
+    setStatus('saved')
   } catch {
-    status.value = 'error'
+    setStatus('error')
   }
 }
 
-function move(index, offset) {
+const navList = ref(null)
+
+// Saving disables the buttons and the list re-orders, so focus is put back by item key:
+// the same button, or its opposite when the pressed one hit an edge and became disabled.
+function refocusMove(key, offset) {
+  const row = navList.value?.querySelector(`[data-nav-key="${key}"]`)
+  const buttons = [offset, -offset].map((dir) => row?.querySelector(`[data-nav-move="${dir}"]`))
+  buttons.find((button) => button && !button.disabled)?.focus()
+}
+
+async function move(index, offset) {
   const next = [...rows.value]
   const target = index + offset
   if (target < 0 || target >= next.length) return
+  const key = next[index].key
   ;[next[index], next[target]] = [next[target], next[index]]
-  void commit(toNavPref(next))
+  await commit(toNavPref(next))
+  await nextTick()
+  refocusMove(key, offset)
 }
 
 function toggle(index) {
@@ -145,17 +167,16 @@ function toggle(index) {
 }
 
 function restore() {
-  status.value = 'saving'
-  nav.reset().then(
-    () => { status.value = 'saved' },
-    () => { status.value = 'error' }
-  )
+  setStatus('saving')
+  nav.reset().then(() => setStatus('saved'), () => setStatus('error'))
 }
 </script>
 
 <style scoped>
 .appearance-row {
   display: grid;
+  /* A flex row elsewhere; the nav editor takes the card width, not its content width. */
+  flex: 1 1 100%;
   gap: var(--anth-space-2);
 }
 
@@ -183,6 +204,8 @@ function restore() {
 }
 
 .appearance-nav {
+  inline-size: 100%;
+  max-inline-size: 520px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -202,6 +225,12 @@ function restore() {
   display: inline-flex;
   align-items: center;
   gap: var(--anth-space-2);
+  white-space: nowrap;
+}
+
+.appearance-nav__label .tag {
+  flex: none;
+  white-space: nowrap;
 }
 
 .appearance-nav__actions {
@@ -210,40 +239,8 @@ function restore() {
   gap: 4px;
 }
 
-.appearance-switch {
-  position: relative;
-  inline-size: 36px;
-  block-size: 20px;
+.appearance-nav__switch {
   margin-inline-start: var(--anth-space-2);
-  padding: 0;
-  border: 1px solid var(--anth-card-border);
-  border-radius: var(--anth-radius-pill);
-  background: var(--anth-surface-sunken);
-  cursor: pointer;
-}
-
-.appearance-switch[aria-checked="true"] {
-  background: var(--anth-accent);
-}
-
-.appearance-switch:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.appearance-switch__knob {
-  position: absolute;
-  inset-block-start: 2px;
-  inset-inline-start: 2px;
-  inline-size: 14px;
-  block-size: 14px;
-  border-radius: 50%;
-  background: var(--anth-surface-raised);
-  transition: transform var(--anth-duration-fast) var(--anth-ease);
-}
-
-.appearance-switch[aria-checked="true"] .appearance-switch__knob {
-  transform: translateX(16px);
 }
 
 .appearance-row__foot {

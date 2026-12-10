@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-detail-modal time-machine-modal" role="dialog" aria-modal="true" :aria-label="t('settings.restore-points')" @click.self="emit('close')">
+  <div ref="root" class="settings-detail-modal time-machine-modal" role="dialog" aria-modal="true" :aria-label="t('settings.restore-points')" v-on="scrim">
     <section class="dialog dialog-lg settings-detail-panel time-machine-dialog">
       <div class="settings-detail-chrome">
         <header class="settings-detail-head">
@@ -10,6 +10,8 @@
           <button class="btn btn-icon settings-detail-close" type="button" :aria-label="t('settings.close-time-machine')" @click="emit('close')">×</button>
         </header>
       </div>
+
+      <div v-if="message?.text" :class="['inline-message', `inline-message-${message.type}`, 'time-machine__message']" role="status">{{ message.text }}</div>
 
       <section class="settings-panel" data-writing-settings-backup-list aria-labelledby="time-machine-points-title">
         <div class="panel-header settings-panel__head">
@@ -30,7 +32,7 @@
               </div>
             </div>
             <div class="list-row-trail">
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" :aria-label="t('settings.restore-to') + ' ' + formatPointTime(point)" @click="emit('restore', point)">{{ t('settings.restore-to-this-point') }}</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" :aria-label="t('settings.restore-to-this-point') + ' ' + formatPointTime(point)" @click="emit('restore', point)">{{ t('settings.restore-to-this-point') }}</button>
             </div>
           </div>
         </div>
@@ -70,6 +72,9 @@
 <script setup>
 import { t } from '@/i18n/index.js'
 import { formatSnapshotTime } from '@/composables/useBackupStatus.js'
+import { ref } from 'vue'
+import { useDialogFocus } from './useDialogFocus.js'
+import { useScrimDismiss } from './useScrimDismiss.js'
 import { useEscapeClose } from './useEscapeClose.js'
 import { formatBytes } from './format.js'
 import { formatPointTime, pointSource } from './useDataTransfer.js'
@@ -78,13 +83,19 @@ defineProps({
   points: { type: Array, required: true },
   error: { type: String, default: '' },
   busy: { type: Boolean, default: false },
+  /** useDataTransfer message: { type, text }; shown here because the card behind the scrim is hidden. */
+  message: { type: Object, default: null },
   /** backup_status_get payload; read-only here. */
   status: { type: Object, default: null }
 })
 const emit = defineEmits(['close', 'restore'])
+const root = ref(null)
+const scrim = useScrimDismiss(() => emit('close'))
+useDialogFocus(root)
 useEscapeClose(() => emit('close'))
 </script>
 
 <style scoped>
+.time-machine__message { margin: var(--anth-space-3) var(--anth-space-6) 0; }
 .time-machine__time { font-weight: var(--anth-weight-medium); font-variant-numeric: tabular-nums; }
 </style>

@@ -51,7 +51,7 @@ test('coach styles follow the Options font size and never use the 44px touch flo
   const block = css.slice(css.indexOf('/* ---- AI coach'), css.indexOf('/* ---- results and analysis'))
   assert.ok(block.includes('--coach-px: calc(var(--runified-rem) / 16)'))
   assert.ok(!/min-height:\s*44px/.test(block))
-  assert.ok(!/\bfont-size:\s*\d+px/.test(block.replace(/\.reading-coach-panel__close[^}]*\}/, '')),
+  assert.ok(!/\bfont-size:\s*\d+px/.test(block),
     'coach text sizes scale with --coach-px')
 })
 
@@ -86,7 +86,7 @@ test('the coach window has eight resize handles, a reset button and a keyboard-r
   for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
     assert.ok(css.includes(`.reading-coach-panel__handle.is-${dir}`), `handle ${dir} is styled`)
   }
-  assert.ok(css.includes('--coach-edge: 8px'), 'edge hit area is at least 8px')
+  assert.ok(css.includes('--coach-edge: 10px'), 'edge hit area is 10px')
 })
 
 test('a thinking placeholder and breathing indicators respect reduced motion', () => {

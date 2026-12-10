@@ -37,7 +37,7 @@ export function useCoachWindow(panelRef, { isOpen = () => true } = {}) {
 
   const rect = computed(() => {
     if (!desired.value || !vp.value.w) return null
-    return clampRect(desired.value, vp.value, NO_MIN)
+    return clampRect(desired.value, vp.value, scaledMin(scale.value))
   })
   // Mobile keeps the CSS sheet; the chosen rect simply sleeps there.
   const active = computed(() => wide.value && rect.value !== null)
@@ -81,8 +81,8 @@ export function useCoachWindow(panelRef, { isOpen = () => true } = {}) {
   }
 
   function commit(next) {
-    touched = true
     if (sameRect(next, desired.value)) return false
+    touched = true
     desired.value = next
     return true
   }
@@ -203,6 +203,7 @@ export function useCoachWindow(panelRef, { isOpen = () => true } = {}) {
     viewportFrame = window.requestAnimationFrame(() => {
       viewportFrame = 0
       vp.value = viewport()
+      measureScale()
     })
   }
 
@@ -217,6 +218,7 @@ export function useCoachWindow(panelRef, { isOpen = () => true } = {}) {
 
   onMounted(() => {
     vp.value = viewport()
+    measureScale()
     media = typeof window.matchMedia === 'function' ? window.matchMedia(COACH_WINDOW_WIDE_QUERY) : null
     syncWide()
     media?.addEventListener?.('change', syncWide)

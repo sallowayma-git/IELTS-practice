@@ -35,7 +35,7 @@ export function clampRect(rect, vp = viewport(), min = COACH_WINDOW_MIN) {
 export function parseRect(value) {
   if (!value || typeof value !== 'object') return null
   const rect = { x: Number(value.x), y: Number(value.y), w: Number(value.w), h: Number(value.h) }
-  return Object.values(rect).every(Number.isFinite) ? clampRect(rect, viewport(), NO_MIN) : null
+  return Object.values(rect).every(Number.isFinite) ? clampRect(rect, viewport(), COACH_WINDOW_MIN) : null
 }
 
 // One axis of a resize. The edge being dragged moves; the opposite edge is

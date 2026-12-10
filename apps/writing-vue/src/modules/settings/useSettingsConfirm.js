@@ -13,7 +13,10 @@ const IDLE = {
   danger: true,
   busy: false,
   error: '',
-  onConfirm: null
+  onConfirm: null,
+  // Focus goes back here on close: the control that opened the dialog, or whatever `returnFocus()` names.
+  opener: null,
+  returnFocus: null
 }
 
 /**
@@ -33,7 +36,7 @@ export function provideSettingsConfirm() {
   }
 
   function open(options) {
-    Object.assign(state, IDLE, options, { visible: true })
+    Object.assign(state, IDLE, { opener: document.activeElement }, options, { visible: true })
   }
 
   async function execute() {

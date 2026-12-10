@@ -6,7 +6,7 @@ const PENDING = 'pending'
 const OFFLINE = 'offline'
 
 // Shared by the 题库与练习记录 row and the library dialog.
-const stats = ref({ total: PENDING, task1: PENDING, task2: PENDING, lastUpdate: PENDING })
+const stats = ref({ total: PENDING, task1: PENDING, task2: PENDING, countedAt: PENDING })
 
 const status = computed(() => {
   if (stats.value.total === OFFLINE) return t('settings.writing-topic-statistics-are-waiting-to-sync')
@@ -33,7 +33,7 @@ function normalize(payload) {
     total: count(payload?.total),
     task1: count(byType.task1),
     task2: count(byType.task2),
-    lastUpdate: new Date().toISOString()
+    countedAt: new Date().toISOString()
   }
 }
 
@@ -42,21 +42,21 @@ async function load() {
     stats.value = normalize(await topics.getStatistics())
   } catch (error) {
     console.error(t('settings.could-not-load-writing-topic-statistics'), error)
-    stats.value = { total: OFFLINE, task1: OFFLINE, task2: OFFLINE, lastUpdate: OFFLINE }
+    stats.value = { total: OFFLINE, task1: OFFLINE, task2: OFFLINE, countedAt: OFFLINE }
   }
 }
 
 const displayStats = computed(() => {
-  const { total, task1, task2, lastUpdate } = stats.value
+  const { total, task1, task2, countedAt } = stats.value
   const count = value => typeof value === 'number' ? formatUiNumber(value)
     : t(value === PENDING ? 'settings.loading' : 'settings.not-connected')
   return {
     total: count(total),
     task1: count(task1),
     task2: count(task2),
-    lastUpdate: lastUpdate === PENDING ? t('settings.loading')
-      : lastUpdate === OFFLINE ? t('settings.waiting-for-the-local-service')
-        : formatUiDate(lastUpdate, { dateStyle: 'medium', timeStyle: 'short' })
+    countedAt: countedAt === PENDING ? t('settings.loading')
+      : countedAt === OFFLINE ? t('settings.waiting-for-the-local-service')
+        : formatUiDate(countedAt, { dateStyle: 'medium', timeStyle: 'short' })
   }
 })
 

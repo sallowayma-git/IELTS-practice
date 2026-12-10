@@ -44,6 +44,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import DoodleIcon from './DoodleIcon.vue'
 import { useNavLayout } from '../composables/useNavLayout.js'
+import { NAV_ITEMS } from '../config/nav-items.js'
 import { historyReturnPath } from '../modules/history/return.js'
 
 const route = useRoute()
@@ -60,7 +61,8 @@ function isNavActive(item) {
   return matchesEntry(item) || (item.sub ?? []).some(matchesEntry)
 }
 
-const activeEntry = computed(() => navItems.value.find(isNavActive) ?? null)
+// Looked up in the full catalog: hiding an entry from the bar must not drop its sub-nav on its own routes.
+const activeEntry = computed(() => NAV_ITEMS.find(isNavActive) ?? null)
 const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
 </script>
 

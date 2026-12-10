@@ -28,6 +28,24 @@ function fail(code, message) {
   return error
 }
 
+let mirrorDir = null
+
+function backupStatus() {
+  const at = new Date().toISOString()
+  const snapshot = (name) => ({ path: `C:/atlas/backups/${name}`, createdAt: at })
+  return {
+    integrity: 'ok',
+    integrityDetail: null,
+    readOnly: false,
+    backupsDir: 'C:/atlas/backups',
+    mirrorDir,
+    mirrorReachable: mirrorDir ? true : null,
+    mirrorLatest: mirrorDir ? snapshot('mirror-daily.db') : null,
+    latestDaily: snapshot('pre-daily.db'),
+    latestWeekly: snapshot('pre-weekly.db'),
+  }
+}
+
 /** Mark a handler payload as a bare command result (no CommandResponse envelope). */
 function bare(payload) {
   return { __bareInvoke: true, payload }
@@ -1330,7 +1348,20 @@ export function createHandlers(state, host) {
     },
     list_backups: () => clone(state.backups),
     pick_backup_import_path: () => null,
-    import_backup_path: ({ dryRun }) => ({ dryRun: dryRun !== false, valid: true, attemptCount: 0, settingsCount: 0, secretRefCount: 0, warnings: [] }),
+    // Same camelCase shape as src-tauri/src/app/backup_safety.rs BackupStatus.
+    backup_status_get: () => backupStatus(),
+    backup_mirror_dir_pick: () => { mirrorDir = 'C:/atlas/mirror'; return backupStatus() },
+    backup_mirror_dir_set: ({ path }) => { mirrorDir = path || null; return backupStatus() },
+    import_backup_path: ({ dryRun }) => ({
+      dryRun: dryRun !== false,
+      ok: true,
+      attemptImported: 0,
+      settingsImported: 0,
+      secretRefsImported: 0,
+      delta: { current: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 }, incoming: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 } },
+      errors: [],
+      warnings: []
+    }),
     get_app_info: () => clone(APP_INFO),
     get_app_data_paths: () => clone(APP_DATA_PATHS),
     install_update: () => null,

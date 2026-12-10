@@ -1,5 +1,5 @@
 <template>
-  <div class="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" @click.self="emit('close')">
+  <div ref="root" class="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" v-on="scrim">
     <div class="dialog dialog-sm onboarding-dialog">
       <p class="settings-detail-eyebrow">{{ t('settings.quick-guide') }} {{ step + 1 }} / {{ STEPS.length }}</p>
       <h3 id="onboarding-title">{{ STEPS[step].title }}</h3>
@@ -17,9 +17,14 @@
 <script setup>
 import { t } from '@/i18n/index.js'
 import { ref } from 'vue'
+import { useDialogFocus } from './useDialogFocus.js'
+import { useScrimDismiss } from './useScrimDismiss.js'
 import { useEscapeClose } from './useEscapeClose.js'
 
 const emit = defineEmits(['close'])
+const root = ref(null)
+const scrim = useScrimDismiss(() => emit('close'))
+useDialogFocus(root)
 useEscapeClose(() => emit('close'))
 
 const STEPS = [

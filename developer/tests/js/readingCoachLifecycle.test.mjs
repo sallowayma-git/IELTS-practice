@@ -441,6 +441,26 @@ test('a selection action shows a short display text and hides the template', asy
   assert.equal(sent.selectedText, SELECTED.text, 'the selection still travels as context')
 })
 
+test('explain, hint and explain_selection ask for a tutor walk-through, not a report', async () => {
+  const payloads = []
+  const { coach } = harness({ activeQuestion: 'q2', selected: SELECTED, query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
+  await coach.runCoachQuickAction('explain')
+  await coach.runCoachQuickAction('hint')
+  await coach.runCoachSelectionAction('explain_selection')
+  const [explain, hint, selection] = payloads.map((payload) => payload.taskInstructions)
+  for (const step of ['推测原因', '这题在考什么', '定位句', '逐字引用', '大白话', '同义替换', '干扰项', '可复用', '没拿到原文', '不编', '不要开头报答案', '不要逐词翻译', '“答案：”行', '300–450 字', 'focusExplanations / officialExplanations', 'initialEvidence', '答对了就简短说明', '虚构']) {
+    assert.ok(explain.includes(step), `explain: ${step}`)
+  }
+  assert.ok(explain.startsWith('请像老师在书桌旁一样带我走一遍这道题') && explain.split(/\r?\n/)[0].includes('不要开头报答案'), 'the invariant leads the template')
+  for (const rule of ['不要揭示答案', '不要说出答案', '“答案：”行', '小问题', '120 字']) {
+    assert.ok(hint.includes(rule), `hint: ${rule}`)
+  }
+  assert.ok(hint.split(/\r?\n/)[0].includes('不要揭示答案'))
+  for (const step of ['为什么难', '主干一句话', '大白话意思', '不要逐词翻译', '作用', '不要推断段落作用', '虚构']) {
+    assert.ok(selection.includes(step), `explain_selection: ${step}`)
+  }
+})
+
 test('the long sentence analysis keeps its template, paragraph and tree out of the display text', async () => {
   const payloads = []
   const { coach } = harness({ query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
@@ -522,7 +542,9 @@ test('the review is isolated, shows a short display and streams its answer', asy
   assert.equal(payloads[0].action, 'review_set')
   assert.equal(payloads[0].isolated, true)
   assert.equal(payloads[0].content, '请复盘我本次错题')
-  assert.match(payloads[0].taskInstructions, /按优先级给出训练建议/)
+  assert.match(payloads[0].taskInstructions, /归成 1-3 类/)
+  assert.match(payloads[0].taskInstructions, /最该先练的方向/)
+  assert.match(payloads[0].taskInstructions, /不要逐题罗列/)
   assert.equal(sawStreaming, true)
   assert.equal(coach.coachTranscript.value.some((entry) => entry.status === 'streaming'), false)
 })

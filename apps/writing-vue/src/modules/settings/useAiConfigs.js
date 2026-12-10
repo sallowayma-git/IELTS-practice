@@ -23,6 +23,9 @@ const apiConfigs = ref([])
 const apiLoading = ref(false)
 const apiForm = ref(blankForm())
 const isApiFormUrlLinked = ref(true)
+// What the form held when it was last loaded or reset; anything else is unsaved typing.
+const formBaseline = ref(JSON.stringify(apiForm.value))
+const isApiFormDirty = computed(() => JSON.stringify(apiForm.value) !== formBaseline.value)
 const testingConfigId = ref(null)
 const gate = createRequestGate()
 
@@ -65,6 +68,7 @@ async function loadApiConfigs(onError = () => {}) {
 
 function resetApiForm() {
   apiForm.value = blankForm()
+  formBaseline.value = JSON.stringify(apiForm.value)
   isApiFormUrlLinked.value = true
 }
 
@@ -78,6 +82,7 @@ function editConfig(item) {
     api_key: '',
     default_model: item.default_model
   }
+  formBaseline.value = JSON.stringify(apiForm.value)
   isApiFormUrlLinked.value = isProviderDefaultUrl(item.provider, item.base_url)
 }
 
@@ -113,6 +118,7 @@ export function useAiConfigs() {
     apiLoading,
     apiForm,
     isApiFormUrlLinked,
+    isApiFormDirty,
     testingConfigId,
     enabledConfigCount,
     totalConfigCount,

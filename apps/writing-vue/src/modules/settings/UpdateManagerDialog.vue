@@ -1,5 +1,5 @@
 <template>
-  <div class="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="update-dialog-title" @click.self="closeUpdateDialog">
+  <div ref="root" class="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="update-dialog-title" v-on="scrim">
     <div class="dialog dialog-sm update-dialog">
       <h3 id="update-dialog-title">{{ t('settings.app-updates') }}</h3>
       <p aria-live="polite">{{ updates.state.message }}</p>
@@ -105,9 +105,11 @@
 
 <script setup>
 import { t } from '@/i18n/index.js'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAppUpdates } from '@/composables/useAppUpdates.js'
 import { formatBytes } from './format.js'
+import { useDialogFocus } from './useDialogFocus.js'
+import { useScrimDismiss } from './useScrimDismiss.js'
 import { useEscapeClose } from './useEscapeClose.js'
 
 defineProps({
@@ -124,6 +126,9 @@ function closeUpdateDialog() {
   if (updates.state.content.installing || updates.state.app.restarting) return
   emit('close')
 }
+const root = ref(null)
+const scrim = useScrimDismiss(closeUpdateDialog)
+useDialogFocus(root)
 useEscapeClose(closeUpdateDialog)
 
 const readingUpdateBlockers = computed(() => updates.state.content.results.flatMap(
@@ -176,7 +181,7 @@ onMounted(async () => {
   gap: var(--anth-space-2);
   margin-top: var(--anth-space-3);
   padding-top: var(--anth-space-3);
-  border-top: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+  border-top: 1px solid var(--anth-rule);
 }
 
 .settings-page .update-tier h4 {

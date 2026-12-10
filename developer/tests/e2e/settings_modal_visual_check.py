@@ -25,10 +25,10 @@ def install_tauri_mock(page):
             isEnabled: true, isDefault: true, hasSecret: true,
           }] };
           if (command === 'prompt_points_list') return { ok: true, data: [
-            { pointId: 'writing.task1_scoring', group: 'writing', groupLabel: '写作评测', label: '小作文评分', description: '调整小作文评分时的额外指引' },
-            { pointId: 'writing.task2_scoring', group: 'writing', groupLabel: '写作评测', label: '大作文评分', description: '调整大作文评分时的额外指引' },
-            { pointId: 'coach.reading', group: 'coach', groupLabel: 'AI 教练', label: '阅读教练', description: '调整阅读答疑的方式' },
-            { pointId: 'agent.workspace', group: 'agent', groupLabel: '智能体', label: '工作台助手', description: '调整工作台助手的语气' },
+            { pointId: 'writing.task1_scoring', group: 'writing', groupLabel: '写作评测', label: '小作文评分', description: '调整小作文评分时的额外指引', maxChars: 8000 },
+            { pointId: 'writing.task2_scoring', group: 'writing', groupLabel: '写作评测', label: '大作文评分', description: '调整大作文评分时的额外指引', maxChars: 8000 },
+            { pointId: 'coach.reading', group: 'coach', groupLabel: 'AI 教练', label: '阅读教练', description: '调整阅读答疑的方式', maxChars: 2000 },
+            { pointId: 'agent.workspace', group: 'agent', groupLabel: '智能体', label: '工作台助手', description: '调整工作台助手的语气', maxChars: 2000 },
           ] };
           if (command === 'prompt_profiles_state') return { ok: true, data: { activeId: 'profile-1', profiles: [
             { id: 'profile-1', name: null, isActive: true, updatedAt: '2026-01-01T00:00:00Z', customizedPoints: ['writing.task2_scoring'] },
@@ -164,6 +164,28 @@ def assert_geometry(name, geometry):
         raise AssertionError(f"{name}: app shell remains scrollable while dialog is open")
 
 
+def assert_dialog_above_rail(page, name):
+    """The sticky settings rail must not paint over an open dialog, and focus must have moved into it."""
+    probe = page.evaluate(
+        """
+        () => {
+          const rail = document.querySelector('.settings-rail')?.getBoundingClientRect();
+          const modal = document.querySelector('.settings-detail-modal');
+          if (!rail || !modal) return { skipped: true };
+          const x = rail.left + rail.width / 2;
+          const y = rail.top + rail.height / 2;
+          const inViewport = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
+          const hit = inViewport ? document.elementFromPoint(x, y) : null;
+          return { inViewport, covered: Boolean(hit?.closest('.settings-detail-modal')), focusInside: modal.contains(document.activeElement) };
+        }
+        """
+    )
+    if probe.get("inViewport") and not probe["covered"]:
+        raise AssertionError(f"{name}: settings rail is painted above the open dialog: {probe}")
+    if not probe.get("skipped") and not probe["focusInside"]:
+        raise AssertionError(f"{name}: focus did not move into the open dialog: {probe}")
+
+
 def open_prompt_manager(page, name):
     page.locator('[data-settings-open="prompts"]').click()
     page.wait_for_selector(".prompt-manager-dialog")
@@ -240,6 +262,7 @@ def main():
 
                 page.locator('[data-settings-open="api"]').click()
                 page.wait_for_selector(".settings-detail-modal")
+                assert_dialog_above_rail(page, name)
                 detail_surfaces = {}
                 for tab_name in ("模型参数", "API 配置"):
                     page.locator(".settings-detail-modal .settings-tab").filter(has_text=tab_name).click()

@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-detail-modal prompt-editor-modal" role="dialog" aria-modal="true" :aria-label="point.label" @click.self="requestCancel">
+  <div ref="root" class="settings-detail-modal prompt-editor-modal" role="dialog" aria-modal="true" :aria-label="point.label" v-on="scrim">
     <section class="dialog dialog-lg settings-detail-panel prompt-editor-dialog">
       <div class="settings-detail-chrome">
         <header class="settings-detail-head">
@@ -7,7 +7,7 @@
             <h3>{{ point.label }}</h3>
             <p class="field-help">{{ point.description }}</p>
           </div>
-          <button class="btn btn-icon settings-detail-close" type="button" :aria-label="t('settings.close') + point.label" @click="requestCancel">×</button>
+          <button class="btn btn-icon settings-detail-close" type="button" :aria-label="t('settings.close-named', { label: point.label })" @click="requestCancel">×</button>
         </header>
       </div>
 
@@ -15,24 +15,40 @@
         <label class="field">
           <span class="field-label">{{ t('settings.additional-instructions') }}</span>
           <textarea
+            ref="textareaEl"
             v-model="draft"
             class="textarea prompt-editor__input"
             rows="12"
+            data-autofocus
             :maxlength="limit"
             :placeholder="t('settings.enter-the-additional-instructions-you-want-the')"
           ></textarea>
         </label>
-        <p :class="['prompt-editor__count', { 'is-full': draft.length >= limit }]" aria-live="polite">
-          {{ draft.length }} / {{ limit }}
-        </p>
+        <p :class="['prompt-editor__count', { 'is-full': draft.length >= limit }]">{{ draft.length }} / {{ limit }}</p>
+        <p class="sr-only" aria-live="polite">{{ nearLimit ? `${draft.length} / ${limit}` : '' }}</p>
         <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
-        <div v-if="discarding" class="inline-message inline-message-warning prompt-editor__discard" role="alertdialog" :aria-label="t('settings.discard-unsaved-changes')">
-          <span>{{ t('settings.discard-your-unsaved-changes') }}</span>
-          <button class="btn btn-secondary btn-sm" type="button" @click="discarding = false">{{ t('settings.keep-editing') }}</button>
-          <button class="btn btn-danger btn-sm" type="button" @click="emit('cancel')">{{ t('settings.discard-changes') }}</button>
-        </div>
+        <DiscardBar
+          v-if="discarding"
+          :label="t('settings.discard-unsaved-changes')"
+          :message="t('settings.discard-your-unsaved-changes')"
+          :keep-label="t('settings.keep-editing')"
+          :confirm-label="t('settings.discard-changes')"
+          :return-focus="() => textareaEl"
+          @keep="discarding = false"
+          @confirm="emit('cancel')"
+        />
+        <DiscardBar
+          v-else-if="clearing"
+          :label="t('settings.clear-custom-confirm')"
+          :message="t('settings.clear-custom-confirm')"
+          :keep-label="t('settings.keep')"
+          :confirm-label="t('settings.clear')"
+          :return-focus="() => clearBtn"
+          @keep="clearing = false"
+          @confirm="emit('clear')"
+        />
         <div class="dialog-actions prompt-editor__actions">
-          <button class="btn btn-ghost" type="button" :disabled="busy || !hasCustom" @click="emit('clear')">{{ t('settings.clear-custom-instructions') }}</button>
+          <button ref="clearBtn" class="btn btn-ghost" type="button" :disabled="busy || !hasCustom" @click="clearing = true">{{ t('settings.clear-custom-instructions') }}</button>
           <span class="prompt-editor__spacer"></span>
           <button class="btn btn-secondary" type="button" :disabled="busy" @click="requestCancel">{{ t('settings.cancel') }}</button>
           <button class="btn btn-primary" type="button" :disabled="busy || !changed" @click="emit('save', draft)">
@@ -47,6 +63,9 @@
 <script setup>
 import { t } from '@/i18n/index.js'
 import { computed, ref } from 'vue'
+import DiscardBar from './DiscardBar.vue'
+import { useDialogFocus } from './useDialogFocus.js'
+import { useScrimDismiss } from './useScrimDismiss.js'
 import { useEscapeClose } from './useEscapeClose.js'
 
 const props = defineProps({
@@ -57,6 +76,11 @@ const props = defineProps({
   error: { type: String, default: '' }
 })
 const emit = defineEmits(['save', 'cancel', 'clear'])
+const root = ref(null)
+const textareaEl = ref(null)
+const clearBtn = ref(null)
+const scrim = useScrimDismiss(requestCancel)
+useDialogFocus(root)
 useEscapeClose(requestCancel)
 
 const limit = computed(() => props.point.maxChars)
@@ -64,11 +88,15 @@ const draft = ref(props.initialBody)
 const hasCustom = computed(() => props.initialBody.trim() !== '')
 const changed = computed(() => draft.value.trim() !== props.initialBody.trim())
 const discarding = ref(false)
+const clearing = ref(false)
+// The count is announced only once the limit is close, not on every keystroke.
+const nearLimit = computed(() => draft.value.length >= limit.value * 0.9)
 
 // Unsaved edits are never dropped silently: the first dismissal asks, Esc again goes back to editing.
 function requestCancel() {
   if (props.busy) return
-  if (discarding.value) discarding.value = false
+  if (clearing.value) clearing.value = false
+  else if (discarding.value) discarding.value = false
   else if (changed.value) discarding.value = true
   else emit('cancel')
 }
@@ -80,5 +108,4 @@ function requestCancel() {
 .prompt-editor__count.is-full { color: var(--anth-danger); }
 .prompt-editor__actions { align-items: center; }
 .prompt-editor__spacer { flex: 1; }
-.prompt-editor__discard { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2); }
 </style>

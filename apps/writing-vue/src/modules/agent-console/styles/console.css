@@ -129,7 +129,7 @@
 
 .agent-heartbeat {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(240px, 0.92fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
   gap: 16px;
 }
 
@@ -435,7 +435,7 @@
 
 .agent-memory-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -1177,7 +1177,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .agent-heartbeat {
     grid-template-columns: 1fr;
   }

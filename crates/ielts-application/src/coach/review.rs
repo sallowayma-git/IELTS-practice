@@ -6,10 +6,10 @@ use serde_json::{json, Value};
 /// Appended to the review request controls (the volatile final turn), never to
 /// the system prompt, so the cacheable prefix stays byte-stable.
 pub(super) const CONTRACT: &str = "Whole-attempt review. Reply with the JSON object at once: the first character must be `{`, with no planning or analysis text before or after it. The \"answer\" value is plain text in the learner's language, at most 450 Chinese characters or 220 English words, no tables. \
-(1) One line: the score and what kind of attempt it was (pace, blanks). \
+(1) One line on what kind of attempt it was (pace, blanks); you may mention the score in half a sentence, but do not lead with it. \
 (2) Make 1-3 cause guesses, strongest first. Each guess names its question labels, starts with 我猜/My guess, and cites its evidence: the learner's answer against the official answer, a passage quote for focus questions, and the recorded reviewSignals flags, seconds and changes. \
 Confidence 高/中/低: 高 only when a recorded signal and the answer pattern agree; a guess from the answer pattern alone is 中 at most; never guess from the score alone. \
-(3) After each guess add one 10-second yes/no self-check the learner can answer from memory. \
+(3) Add one 10-second yes/no self-check the learner can answer from memory, for the top guess only. \
 (4) End with ONE concrete training action for the top guess and invite the learner to say if the guess was wrong. \
 Each focus question's best passage chunk is already in source.initialEvidence: write from it and call no tool unless a focus question has no usable chunk. \
 Never state a behaviour that is not in reviewSignals: `changes` counts edits, not their direction. If behaviorRecorded is false, diagnose from answers and passage only. Blank answers are not a weakness: mention their count once. No teachingNotes.";

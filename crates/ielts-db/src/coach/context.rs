@@ -219,7 +219,7 @@ fn resolve_practice_selector(
         return Err(invalid("thread asset conflicts with its bound attempt"));
     }
     validate_identity(&selector, attempt_id, asset_id, &mode, &activity)?;
-    let (source, focus, limitations, correct_answers) = if let Some((payload, revision)) = provider
+    let (source, focus, limitations, correct_answers, focus_detail) = if let Some((payload, revision)) = provider
     {
         let asset = crate::get_practice_asset(&tx, asset_id)?;
         if asset
@@ -252,6 +252,8 @@ fn resolve_practice_selector(
             resolve_focus(&selector, payload)?,
             json!([]),
             Some(key),
+            // Provider evidence already carries every explanation and answer location.
+            Vec::new(),
         )
     } else if let Some(fingerprint) = fingerprint.as_deref() {
         let source = load_practice_asset_payload(&tx, asset_id)?;
@@ -264,6 +266,11 @@ fn resolve_practice_selector(
             return Err(invalid("canonical payload identity mismatch"));
         }
         let focus = resolve_focus(&selector, &source.payload)?;
+        let focus_detail = if action_sees_explanations(selector.action.as_deref()) {
+            focus_explanations(&source.payload, &focus)
+        } else {
+            Vec::new()
+        };
         // Resources are verified when indexed and the index fingerprint matches
         // the attempt's, so this is the revision the attempt was scored against
         // and its answerKey is the key the review page shows.
@@ -278,6 +285,7 @@ fn resolve_practice_selector(
                 json!([])
             },
             Some(load_answer_key(&source.payload)),
+            focus_detail,
         )
     } else {
         // Never pair retained grades with today's text for unversioned history.
@@ -315,7 +323,7 @@ fn resolve_practice_selector(
                 "message": "No correct answers were retained with this legacy attempt. Use only the recorded isCorrect flags; do not state what the correct answer was."
             }));
         }
-        (Value::Null, focus, Value::Array(limitations), retained)
+        (Value::Null, focus, Value::Array(limitations), retained, Vec::new())
     };
     let answers = evidence_answers(&attempt.answers, correct_answers.as_ref())?;
     let selection = selector.selected_context.as_ref();
@@ -347,6 +355,9 @@ fn resolve_practice_selector(
     if let Some(labels) = selection_paragraphs(quote, selection) {
         request["selectionParagraphs"] = json!(labels);
     }
+    if !focus_detail.is_empty() {
+        request["focusExplanations"] = json!(focus_detail);
+    }
     ensure_context_bounded(&evidence, &request)?;
     tx.commit()?;
     Ok(ResolvedCoachContext {
@@ -357,6 +368,73 @@ fn resolve_practice_selector(
         task_instructions: clip_instructions(selector.task_instructions.as_deref().unwrap_or_default()),
         isolated: selector.isolated.unwrap_or(false),
     })
+}
+
+/// Most focused questions whose official explanation rides in the turn controls
+/// (the same 3 the tool-backed projection keeps).
+const MAX_FOCUS_EXPLANATIONS: usize = 3;
+/// Most characters of one official explanation.
+const MAX_FOCUS_EXPLANATION_CHARS: usize = 600;
+
+/// Actions that may see the official explanation. It starts with "答案：…", so a
+/// hint, a selection explanation or a review never gets it. A freeform turn
+/// (no action) and `chat` may: the learner asked in their own words.
+fn action_sees_explanations(action: Option<&str>) -> bool {
+    matches!(action, None | Some("") | Some("chat") | Some("explain") | Some("locate_evidence"))
+}
+
+fn explanation_text(entry: &Value) -> Option<&str> {
+    entry
+        .as_str()
+        .or_else(|| entry["text"].as_str())
+        .or_else(|| entry["explanation"].as_str())
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+}
+
+/// The explanation of `id` in any shape a pack ships: a `questionExplanations`
+/// section list (reading), a flat item list, or a `{questionId: text}` map.
+fn find_explanation<'a>(explanations: &'a Value, id: &str) -> Option<&'a str> {
+    let wanted = normalize_question_id(id);
+    let is_it = |item: &Value| item["questionId"].as_str().is_some_and(|got| normalize_question_id(got) == wanted);
+    let from_items = |items: &'a Value| {
+        items.as_array()?.iter().find(|item| is_it(item)).and_then(explanation_text)
+    };
+    let sections = explanations["questionExplanations"].as_array();
+    sections
+        .into_iter()
+        .flatten()
+        .find_map(|section| from_items(&section["items"]))
+        .or_else(|| from_items(&explanations["items"]))
+        .or_else(|| from_items(explanations))
+        .or_else(|| {
+            explanations
+                .as_object()?
+                .iter()
+                .find(|(key, _)| normalize_question_id(key) == wanted)
+                .and_then(|(_, entry)| explanation_text(entry))
+        })
+}
+
+/// The official explanation of each focused question, from the asset's own
+/// `reviewExplanations`. The stable evidence omits them: they belong to the
+/// turn's focus, so they ride in the per-turn request controls and never
+/// disturb the cached prefix. Bounded in count and length; questions without
+/// one are simply absent.
+fn focus_explanations(payload: &Value, focus: &[String]) -> Vec<Value> {
+    let explanations = &payload["reviewExplanations"];
+    focus
+        .iter()
+        .filter_map(|id| {
+            let text: String = find_explanation(explanations, id)?.chars().take(MAX_FOCUS_EXPLANATION_CHARS).collect();
+            Some(json!({
+                "questionId": id,
+                "displayNumber": payload["questionDisplayMap"][id.as_str()],
+                "officialExplanation": text,
+            }))
+        })
+        .take(MAX_FOCUS_EXPLANATIONS)
+        .collect()
 }
 
 /// The one flag a stored user message keeps about its ephemeral turn. The
@@ -817,6 +895,35 @@ mod paragraph_label_tests {
 #[cfg(test)]
 mod turn_fields_tests {
     use super::*;
+
+    #[test]
+    fn focus_explanations_pick_only_focused_questions_and_stay_bounded() {
+        let payload = json!({
+            "questionDisplayMap": {"q1": "1", "q2": "2"},
+            "reviewExplanations": {"questionExplanations": [{"items": [
+                {"questionId": "q1", "questionNumber": 1, "text": "x".repeat(MAX_FOCUS_EXPLANATION_CHARS + 50)},
+                {"questionId": "q2", "questionNumber": 2, "text": "second"}
+            ]}]}
+        });
+        let found = focus_explanations(&payload, &["q1".to_owned(), "q9".to_owned()]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0]["displayNumber"], "1");
+        assert_eq!(found[0]["officialExplanation"].as_str().unwrap().chars().count(), MAX_FOCUS_EXPLANATION_CHARS);
+        assert!(focus_explanations(&json!({}), &["q1".to_owned()]).is_empty());
+        let many: Vec<String> = (1..=5).map(|n| format!("q{n}")).collect();
+        let map = json!({"reviewExplanations": {"q1": "a", "q2": "b", "q3": {"text": "c"}, "q4": "d", "q5": "e"}});
+        assert_eq!(focus_explanations(&map, &many).len(), MAX_FOCUS_EXPLANATIONS, "capped, and the id->text map shape works");
+    }
+
+    #[test]
+    fn only_explain_like_actions_may_see_official_explanations() {
+        for action in [None, Some("chat"), Some("explain"), Some("locate_evidence")] {
+            assert!(action_sees_explanations(action), "{action:?}");
+        }
+        for action in ["hint", "explain_selection", "find_paraphrases", "recommend_drills", "review_set", "sentence_analysis"] {
+            assert!(!action_sees_explanations(Some(action)), "{action}");
+        }
+    }
 
     #[test]
     fn instructions_are_clipped_on_a_char_boundary() {

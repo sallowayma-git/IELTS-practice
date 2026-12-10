@@ -28,12 +28,13 @@
     </div>
     <div class="setting-row">
       <div class="setting-row__copy">
-        <strong>{{ t('settings.check-for-updates-automatically') }}</strong>
-        <span>{{ t('settings.when-enabled-atlas-checks-at-startup-at') }}</span>
+        <strong id="ota-auto-check-title">{{ t('settings.check-for-updates-automatically') }}</strong>
+        <span id="ota-auto-check-help">{{ t('settings.when-enabled-atlas-checks-at-startup-at') }}</span>
       </div>
       <div class="setting-row__control">
         <label class="check-label">
-          <input id="ota-auto-check" v-model="otaAutoCheck" type="checkbox" @change="saveOtaAutoCheck" />
+          <SettingSwitch id="ota-auto-check" :model-value="otaAutoCheck" aria-labelledby="ota-auto-check-title"
+            aria-describedby="ota-auto-check-help" @update:model-value="saveOtaAutoCheck" />
           <span>{{ otaAutoCheck ? t('settings.on') : t('settings.off') }}</span>
         </label>
       </div>
@@ -46,6 +47,7 @@ import { t } from '@/i18n/index.js'
 import { ref } from 'vue'
 import { AUTO_CHECK_KEY } from '@/composables/useAppUpdates.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import SettingSwitch from './SettingSwitch.vue'
 import JiufenAccountPanel from '../../../../../plug/jiufen/JiufenAccountPanel.vue'
 import IdictationAccountPanel from '../../../../../plug/idictation/IdictationAccountPanel.vue'
 
@@ -58,7 +60,8 @@ otaPreferences.hydrate().then(() => {
   otaAutoCheck.value = otaPreferences.get(AUTO_CHECK_KEY, true) !== false
 })
 
-function saveOtaAutoCheck() {
-  otaPreferences.set(AUTO_CHECK_KEY, otaAutoCheck.value)
+function saveOtaAutoCheck(enabled) {
+  otaAutoCheck.value = enabled
+  otaPreferences.set(AUTO_CHECK_KEY, enabled)
 }
 </script>

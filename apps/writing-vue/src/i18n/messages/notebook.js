@@ -269,11 +269,11 @@ export const notebookMessages = {
   ],
   "notebook.coach-notes": [
     "陪伴备注：",
-    "Coach notes:"
+    "Coach notes: "
   ],
   "notebook.suggested-tone": [
     "语气建议：",
-    "Suggested tone:"
+    "Suggested tone: "
   ],
   "notebook.edit-history": [
     "修改历史",
@@ -369,7 +369,7 @@ export const notebookMessages = {
   ],
   "notebook.evidence": [
     "依据：",
-    "Evidence:"
+    "Evidence: "
   ],
   "notebook.practice-history": [
     "练习记录",

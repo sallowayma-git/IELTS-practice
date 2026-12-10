@@ -33,8 +33,9 @@
   align-items: center;
   justify-content: center;
   gap: var(--anth-space-2);
-  /* The app-wide 44px touch floor in a11y-performance.css would override the
-   * spec sizes (28 / 36 / 44). WCAG 2.5.8 needs 24px; the sizes below meet it.
+  /* The 44px touch floor in the coarse-pointer / 640px block further down
+   * (min-height: var(--anth-touch-target)) would override the spec sizes
+   * (28 / 36 / 44) there. WCAG 2.5.8 needs 24px; the sizes below meet it.
    * Sizes are minimums: a single-line label keeps the exact control height
    * (flex centring), a long label wraps instead of overflowing its card. */
   min-height: 36px;

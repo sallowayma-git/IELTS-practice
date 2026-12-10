@@ -30,7 +30,7 @@ pub struct ResolvedWritingEvalPolicy {
     /// The active profile that supplied guidance, if any.
     pub prompt_id: Option<String>,
     /// `BUILTIN_PROMPT_VERSION`, or with guidance
-    /// `"<builtin>+profile:<profileId>:<newestItemUpdatedAt>"`.
+    /// `"<builtin>+profile:<profileId>:<newestItemUpdatedAt>:<sorted applied point ids>"`.
     pub prompt_version: String,
 }
 
@@ -106,9 +106,19 @@ pub fn resolve_writing_eval_policy(
     // One active profile supplies every item, so the profile id is shared.
     let applied: Vec<&PromptOverride> = [&scoring, &review, &lexical].into_iter().flatten().collect();
     let prompt_id = applied.first().map(|(_, profile, _)| profile.clone());
+    // The newest revision plus the applied point set, so deleting an item also changes the version.
+    let mut points: Vec<&str> = [
+        (scoring.is_some(), scoring_point(task_type)),
+        (review.is_some(), WRITING_REVIEW),
+        (lexical.is_some(), WRITING_LEXICAL),
+    ]
+    .into_iter()
+    .filter_map(|(applied, point)| applied.then_some(point))
+    .collect();
+    points.sort_unstable();
     let prompt_version = match (&prompt_id, applied.iter().map(|(_, _, at)| at).max()) {
         (Some(profile), Some(updated_at)) => {
-            format!("{BUILTIN_PROMPT_VERSION}+profile:{profile}:{updated_at}")
+            format!("{BUILTIN_PROMPT_VERSION}+profile:{profile}:{updated_at}:{}", points.join(","))
         }
         _ => BUILTIN_PROMPT_VERSION.into(),
     };
@@ -228,7 +238,7 @@ mod tests {
         let (_, _, review_at) = active_prompt_override(&conn, WRITING_REVIEW).unwrap().unwrap();
         assert_eq!(
             task1.prompt_version,
-            format!("{BUILTIN_PROMPT_VERSION}+profile:{profile}:{review_at}")
+            format!("{BUILTIN_PROMPT_VERSION}+profile:{profile}:{review_at}:writing.review,writing.task1_scoring")
         );
 
         // Task 2 scoring has no guidance of its own, but the shared review item still applies.

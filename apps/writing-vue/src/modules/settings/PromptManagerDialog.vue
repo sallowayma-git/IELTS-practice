@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-detail-modal prompt-manager-modal" role="dialog" aria-modal="true" :aria-label="t('settings.custom-instructions')" @click.self="emit('close')">
+  <div ref="root" class="settings-detail-modal prompt-manager-modal" role="dialog" aria-modal="true" :aria-label="t('settings.custom-instructions')" v-on="scrim">
     <section class="dialog dialog-lg settings-detail-panel prompt-manager-dialog">
       <div class="settings-detail-chrome">
         <header class="settings-detail-head">
@@ -15,21 +15,21 @@
         <div class="prompt-snapshots__bar">
           <label class="prompt-snapshots__select">
             <span class="field-label">{{ t('settings.active-snapshot') }}</span>
-            <select class="select" :value="state.activeId ?? ''" :disabled="!state.profiles.length || busy" @change="activateProfile($event)">
+            <select ref="selectEl" class="select" :value="state.activeId ?? ''" :disabled="!state.profiles.length || busy" @change="activateProfile($event)">
               <option v-if="!state.profiles.length" value="">{{ t('settings.no-snapshots-yet') }}</option>
               <option v-for="profile in state.profiles" :key="profile.id" :value="profile.id">{{ profileLabel(profile) }}</option>
             </select>
           </label>
           <div class="prompt-snapshots__actions">
-            <button class="btn btn-secondary btn-sm" type="button" :disabled="busy" @click="startNaming('create')">{{ t('settings.create-snapshot') }}</button>
-            <button class="btn btn-secondary btn-sm" type="button" :disabled="busy || !activeProfile" @click="startNaming('rename')">{{ t('settings.rename') }}</button>
+            <button ref="createBtn" class="btn btn-secondary btn-sm" type="button" :disabled="busy" @click="startNaming('create')">{{ t('settings.create-snapshot') }}</button>
+            <button ref="renameBtn" class="btn btn-secondary btn-sm" type="button" :disabled="busy || !activeProfile" @click="startNaming('rename')">{{ t('settings.rename') }}</button>
             <button class="btn btn-danger-ghost btn-sm" type="button" :disabled="busy || !activeProfile" @click="requestDelete">{{ t('settings.delete') }}</button>
           </div>
         </div>
-        <form v-if="naming" class="prompt-snapshots__name" @submit.prevent="submitName" @keydown.esc.stop.prevent="naming = ''">
-          <input v-model="nameDraft" class="input" type="text" maxlength="40" :aria-label="naming === 'create' ? t('settings.new-snapshot-name') : t('settings.snapshot-name')" :placeholder="t('settings.snapshot-name')" />
+        <form v-if="naming" class="prompt-snapshots__name" @submit.prevent="submitName" @keydown.esc.stop.prevent="closeNaming">
+          <input ref="nameInput" v-model="nameDraft" class="input" type="text" maxlength="40" :aria-label="naming === 'create' ? t('settings.new-snapshot-name') : t('settings.snapshot-name')" :placeholder="t('settings.snapshot-name')" />
           <button class="btn btn-primary btn-sm" type="submit" :disabled="busy || !nameDraft.trim()">{{ t('settings.ok') }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" @click="naming = ''">{{ t('settings.cancel') }}</button>
+          <button class="btn btn-secondary btn-sm" type="button" @click="closeNaming">{{ t('settings.cancel') }}</button>
           <p v-if="naming === 'create'" class="settings-panel__hint prompt-snapshots__copy-note">{{ t('settings.copy-all-instructions-from-the-active-snapshot') }}</p>
         </form>
         <p class="settings-panel__hint">{{ t('settings.changes-go-into-the-active-snapshot-if') }}</p>
@@ -76,20 +76,25 @@
       :error="editing.error"
       @save="saveEditing"
       @clear="saveEditing('')"
-      @cancel="editing = null"
+      @cancel="closeEditor"
     />
   </div>
 </template>
 
 <script setup>
 import { t, formatUiError } from '@/i18n/index.js'
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import PromptEditorDialog from './PromptEditorDialog.vue'
+import { focusFirstUsable, useDialogFocus } from './useDialogFocus.js'
+import { useScrimDismiss } from './useScrimDismiss.js'
 import { useEscapeClose } from './useEscapeClose.js'
 import { useSettingsConfirm } from './useSettingsConfirm.js'
 import { profileLabel, usePromptProfiles } from './usePromptProfiles.js'
 
 const emit = defineEmits(['close'])
+const root = ref(null)
+const scrim = useScrimDismiss(() => emit('close'))
+useDialogFocus(root)
 useEscapeClose(() => emit('close'))
 const confirm = useSettingsConfirm()
 const prompts = usePromptProfiles()
@@ -100,6 +105,10 @@ const message = ref('')
 const naming = ref('')
 const nameDraft = ref('')
 const editing = ref(null)
+const selectEl = ref(null)
+const createBtn = ref(null)
+const renameBtn = ref(null)
+const nameInput = ref(null)
 
 async function guarded(action) {
   busy.value = true
@@ -126,6 +135,17 @@ async function activateProfile(event) {
 function startNaming(kind) {
   naming.value = kind
   nameDraft.value = kind === 'rename' ? activeProfile.value?.name || '' : ''
+  void nextTick(() => {
+    nameInput.value?.focus()
+    nameInput.value?.select()
+  })
+}
+
+// The form's own controls disappear with it; focus goes back to the button that opened it.
+function closeNaming() {
+  const kind = naming.value
+  naming.value = ''
+  void nextTick(() => focusFirstUsable(kind === 'rename' ? renameBtn.value : createBtn.value, selectEl.value))
 }
 
 async function submitName() {
@@ -133,7 +153,7 @@ async function submitName() {
   if (!name) return
   const kind = naming.value
   const done = await guarded(() => (kind === 'create' ? prompts.create(name) : prompts.rename(state.value.activeId, name)))
-  if (done) naming.value = ''
+  if (done) closeNaming()
 }
 
 function requestDelete() {
@@ -143,6 +163,8 @@ function requestDelete() {
     title: t('settings.delete-snapshot'),
     message: t('settings.delete-and-its-custom-instructions-this-is', { p0: (profileLabel(profile)) }),
     confirmLabel: t('settings.confirm-deletion'),
+    // The delete button is disabled once the last snapshot is gone: land on the selector, else on "create".
+    returnFocus: () => (state.value.profiles.length ? selectEl.value : createBtn.value),
     onConfirm: () => prompts.remove(profile.id)
   })
 }
@@ -154,6 +176,13 @@ async function openEditor(point) {
   })
 }
 
+// The pill that opened the editor is disabled while loading and loses focus, so hand it back by id.
+function closeEditor() {
+  const pointId = editing.value?.point.id
+  editing.value = null
+  void nextTick(() => root.value?.querySelector(`[data-prompt-point="${pointId}"]`)?.focus())
+}
+
 async function saveEditing(body) {
   const current = editing.value
   if (!current || current.busy) return
@@ -161,7 +190,7 @@ async function saveEditing(body) {
   current.error = ''
   try {
     await prompts.saveBody(current.point.id, body)
-    editing.value = null
+    closeEditor()
   } catch (error) {
     current.busy = false
     current.error = formatUiError(error)

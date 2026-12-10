@@ -243,3 +243,34 @@ fn writing_history_reports_scoring_provider_after_offline_lexical_backfill() {
     let json = serde_json::to_value(detail).unwrap();
     assert_eq!(json["evaluationProvider"], "openai-compatible");
 }
+
+#[test]
+fn lexical_guidance_is_stamped_only_for_model_made_results() {
+    let (_dir, conn) = open_db();
+    let command = complete_for_lexical_replace(&conn, "lexical-stamp");
+    ielts_db::prompt_profile_item_save(&conn, ielts_domain::WRITING_LEXICAL, "GUIDE").unwrap();
+    let version = || -> String {
+        conn.query_row(
+            "SELECT prompt_version FROM writing_evaluations WHERE attempt_id = ?1",
+            [&command.attempt_id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    let base = version();
+    let prepare = || match prepare_lexical_replacement(&conn, &command.attempt_id, true).unwrap() {
+        LexicalPreparation::Pending(prepared) => prepared,
+        _ => panic!("forced regeneration is always pending"),
+    };
+
+    assert!(replace_lexical_for_attempt(&conn, &prepare(), &empty_bank_lexical()).unwrap());
+    assert_eq!(version(), base, "bank-only output must not claim guidance");
+
+    let mut ai = empty_bank_lexical();
+    ai.source = LexicalSource::Ai;
+    assert!(replace_lexical_for_attempt(&conn, &prepare(), &ai).unwrap());
+    assert!(version().contains("+lexical:"), "model output records the guidance");
+
+    assert!(replace_lexical_for_attempt(&conn, &prepare(), &empty_bank_lexical()).unwrap());
+    assert_eq!(version(), base, "a later bank-only result clears the stamp");
+}

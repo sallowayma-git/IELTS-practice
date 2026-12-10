@@ -1428,7 +1428,12 @@ pub fn replace_lexical_for_attempt(
         [&prepared.evaluation_id],
         |row| row.get(0),
     )?;
-    let prompt_version = restamp_lexical_version(&old_version, prepared.lexical_stamp.as_ref());
+    // Only a model-made result was steered by the guidance; bank-only output claims none.
+    let guidance = prepared
+        .lexical_stamp
+        .as_ref()
+        .filter(|_| lexical.source == LexicalSource::Ai);
+    let prompt_version = restamp_lexical_version(&old_version, guidance);
     let count = tx.execute(
         "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2, prompt_version = ?5
          WHERE id = ?3 AND result_json = ?4",

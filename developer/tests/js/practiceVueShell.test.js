@@ -263,7 +263,7 @@ function testSettingsNativeBackupOwnership() {
     has(dataCard, part, 'one action per data row')
   }
   has(timeMachine, "t('settings.restore-to-this-point')", 'time machine restores through the shared preview')
-  bilingual('settings.restore-to-this-point', '恢复到此时', 'Restore to this point')
+  bilingual('settings.restore-to-this-point', '恢复到此时间点', 'Restore to this point')
   has(timeMachine, 'latestDaily', 'automatic snapshot times are read-only in the time machine')
 
   has(about, "t('settings.native-tauri-2-desktop-client')", 'current Tauri product identity')

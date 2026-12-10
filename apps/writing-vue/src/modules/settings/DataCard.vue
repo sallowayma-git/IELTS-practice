@@ -74,10 +74,10 @@
           <span v-if="backupStatus?.mirrorDir">{{ t('settings.latest-mirrored-snapshot-2') }}{{ formatSnapshotTime(backupStatus.mirrorLatest) }}</span>
           <span v-if="backupStatus?.mirrorReachable === false" class="inline-message inline-message-error" role="alert">{{ t('settings.the-mirror-folder-is-currently-unavailable-local-2') }}</span>
           <span v-if="mirrorError" class="inline-message inline-message-error" role="alert">{{ mirrorError }}</span>
+          <button v-if="backupStatus?.mirrorDir" class="btn btn-link btn-sm mirror-disable" type="button" :disabled="mirrorBusy || backupStatus.readOnly" @click="disableMirror">{{ t('settings.disable') }}</button>
         </div>
         <div v-if="backupStatus" class="setting-row__control">
           <button class="btn btn-secondary" type="button" :disabled="mirrorBusy || backupStatus.readOnly" @click="pickMirror">{{ t('settings.choose-folder') }}</button>
-          <button v-if="backupStatus.mirrorDir" class="btn btn-link btn-sm" type="button" :disabled="mirrorBusy || backupStatus.readOnly" @click="disableMirror">{{ t('settings.disable') }}</button>
         </div>
       </div>
     </div>
@@ -99,6 +99,7 @@
     :points="transfer.points.value"
     :error="transfer.pointsError.value"
     :busy="transfer.busy.value"
+    :message="transfer.message.value"
     :status="backupStatus"
     @close="timeMachineOpen = false"
     @restore="transfer.restoreToPoint"
@@ -166,5 +167,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.mirror-disable { justify-self: start; }
 .restore-steps { margin: 0; padding-left: 1.25rem; }
 </style>

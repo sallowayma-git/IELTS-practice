@@ -21,7 +21,7 @@ use crate::sqlite::{DbError, DbResult};
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
 /// package of any other format, or of another database schema, is rejected.
-pub const BACKUP_SCHEMA_VERSION: u32 = 28;
+pub const BACKUP_SCHEMA_VERSION: u32 = 29;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not
@@ -194,9 +194,9 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
             package.manifest.schema_version
         )));
     }
-    if !(1..=latest_version()).contains(&i64::from(package.manifest.database_schema_version)) {
+    if i64::from(package.manifest.database_schema_version) != latest_version() {
         return Err(DbError::Validation(format!(
-            "unsupported backup database schema {}; this build reads schemas 1 through {}",
+            "unsupported backup database schema {}; this build reads schema {}",
             package.manifest.database_schema_version,
             latest_version()
         )));
@@ -399,29 +399,16 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
 
 fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResult<()> {
     let target_version = current_version(conn)?;
-    let source_version = i64::from(package.manifest.database_schema_version);
-    if target_version != latest_version() || source_version > target_version {
+    if target_version != latest_version()
+        || i64::from(package.manifest.database_schema_version) != target_version
+    {
         return Err(DbError::Validation(format!(
             "backup database schema {} does not match target schema {}",
             package.manifest.database_schema_version, target_version
         )));
     }
     for table in &package.database {
-        let mut expected = table_columns(conn, &table.name)?;
-        // Chart columns are nullable. Restore inserts the exported columns, so
-        // a backup made before their addition leaves those values NULL.
-        match table.name.as_str() {
-            "writing_topics" if source_version == 1 => {
-                expected.retain(|column| column != "chart_facts");
-            }
-            "attempts" if source_version == 1 => {
-                expected.retain(|column| !matches!(column.as_str(), "chart_facts_snapshot" | "chart_image_snapshot"));
-            }
-            "attempts" if !table.columns.iter().any(|column| column == "chart_image_snapshot") => {
-                expected.retain(|column| column != "chart_image_snapshot");
-            }
-            _ => {}
-        }
+        let expected = table_columns(conn, &table.name)?;
         if table.columns != expected {
             return Err(DbError::Validation(format!(
                 "backup table {} columns do not match target schema",
@@ -862,6 +849,34 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     let journals = tables["daily_journals"];
     require_optional_refs(journals, "superseded_by", &journal_ids)?;
     require_refs(tables["dream_runs"], "journal_id", &journal_ids)?;
+    validate_prompt_profiles(tables["prompt_profiles"], tables["prompt_profile_items"])
+}
+
+/// At most one active profile; every item belongs to a profile, names a catalog
+/// point and fits that point's length limit.
+fn validate_prompt_profiles(profiles: &BackupTable, items: &BackupTable) -> DbResult<()> {
+    let active = column_index(profiles, "is_active")?;
+    let active_count = profiles
+        .rows
+        .iter()
+        .filter(|row| matches!(&row[active], BackupSqlValue::Integer(1)))
+        .count();
+    if active_count > 1 {
+        return Err(DbError::Validation("backup has more than one active prompt profile".into()));
+    }
+    require_refs(items, "profile_id", &text_set(profiles, "id")?)?;
+    let point_col = column_index(items, "point_id")?;
+    let body_col = column_index(items, "body")?;
+    for row in &items.rows {
+        let (BackupSqlValue::Text(point_id), BackupSqlValue::Text(body)) = (&row[point_col], &row[body_col]) else {
+            return Err(DbError::Validation("invalid prompt profile item fields".into()));
+        };
+        let point = ielts_domain::prompt_point(point_id)
+            .ok_or_else(|| DbError::Validation(format!("unknown prompt point {point_id}")))?;
+        if body.chars().count() > point.max_chars as usize {
+            return Err(DbError::Validation(format!("prompt profile item {point_id} exceeds its length limit")));
+        }
+    }
     Ok(())
 }
 

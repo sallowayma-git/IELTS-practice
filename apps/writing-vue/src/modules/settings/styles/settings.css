@@ -62,16 +62,17 @@
 .settings-empty { padding: var(--anth-space-4) 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 
 /* Dialog overlay: its own class, not .dialog-overlay, so the page-level overlay
- * selectors match only confirm/update/onboarding. The z-index stays under the
- * overlay token so a confirm opened inside stacks above (settings_modal_visual_check.py). */
+ * selectors match only confirm/update/onboarding. It sits just above the sticky rail and below
+ * the overlay token, so a confirm opened inside stacks above (settings_modal_visual_check.py). */
 .settings-page .settings-detail-modal {
   position: fixed;
   inset: 0;
-  z-index: var(--anth-z-raised);
+  z-index: calc(var(--anth-z-sticky) + 1);
   display: flex;
-  align-items: center;
+  /* Top-anchored: a dialog whose content grows (snapshot form, discard bar) must not re-centre and jump. */
+  align-items: flex-start;
   justify-content: center;
-  padding: var(--anth-space-5);
+  padding: clamp(var(--anth-space-5), 6vh, 56px) var(--anth-space-5) var(--anth-space-5);
   background: var(--anth-scrim);
 }
 
@@ -87,6 +88,23 @@
 }
 
 .settings-detail-chrome:has(.settings-tabs) { padding-bottom: 0; }
+.settings-detail-chrome .discard-bar { margin-top: var(--anth-space-3); }
+.settings-detail-chrome:has(.settings-tabs) .discard-bar { margin-bottom: var(--anth-space-3); }
+/* Dialog headings take focus on open; the ring would only frame the title. */
+.settings-page :is(.settings-detail-modal, .dialog-overlay) h3[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+
+/* Confirm dialog: same rhythm as the settings dialogs. */
+.settings-page .dialog-overlay .dialog-sm { gap: var(--anth-space-3); padding: var(--anth-space-5) var(--anth-space-6); }
+.settings-page .dialog-overlay .dialog-sm h3 { margin: 0; }
+.settings-page .dialog-overlay .dialog-sm p { margin: 0; color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); line-height: 1.6; }
+.settings-page .dialog-overlay .dialog-sm > .dialog-actions { margin-top: var(--anth-space-2); }
+
+/* ZYZ import is a shared reading component; inside the library dialog it reads like the other rows. */
+.settings-page .library-data-dialog [data-zyz-reading-import] strong { color: var(--anth-ink); font-weight: var(--anth-weight-medium); }
+.settings-page .library-data-dialog [data-zyz-reading-import] .settings-help { margin: 2px 0 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
+
+/* Text stats (a snapshot name) are values, not counters. */
+.settings-page .settings-stats .stat-value.stat-value--text { font-family: var(--anth-font-sans); font-size: var(--anth-text-body-size); font-weight: var(--anth-weight-medium); letter-spacing: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .settings-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--anth-space-4); }
 .settings-detail-head h3 { margin: 0; }
 .settings-page .settings-tabs { margin-top: var(--anth-space-4); overflow-x: auto; scrollbar-width: none; }
