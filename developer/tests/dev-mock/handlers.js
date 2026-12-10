@@ -371,13 +371,15 @@ function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType)
     }, evaluation)
   }
   EVAL_EVENT_TEMPLATE.forEach((step, index) => {
-    const delay = 700 * (index + 1)
+    const delay = 400 * (index + 1)
     const timer = setTimeout(() => {
-      const event = { sequence: index + 1, evaluationId, eventType: step.eventType, payload: step.payload }
+      const event = { ...step, sequence: index + 1, evaluationId }
       events.push(event)
       state.writing.events[evaluationId] = events
-      if (channel) host.send(channel, index, event)
+      const live = ownOf(state.writing.evaluations, attemptId)
+      if (live?.id === evaluationId && step.stage) live.stage = step.stage
       if (step.eventType === 'completed') finish()
+      if (channel) host.send(channel, index, event)
     }, delay)
     state.writing.timers[evaluationId] = [...(state.writing.timers[evaluationId] || []), timer]
   })

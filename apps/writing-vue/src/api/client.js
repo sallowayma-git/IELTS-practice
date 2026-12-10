@@ -186,7 +186,7 @@ function emitEvaluationEvent(event) {
 }
 
 function mapEventToUi(raw) {
-  const eventType = raw.eventType || 'log'
+  const eventType = String(raw.eventType || 'log').toLowerCase()
   const payload = raw.payload || {}
   const typeMap = {
     stage: 'stage',
@@ -210,56 +210,67 @@ function mapEventToUi(raw) {
     sessionId: raw.sessionId,
     evaluationId: raw.evaluationId,
     sequence: raw.sequence,
+    createdAt: raw.createdAt,
     data
   }
 }
 
-async function pollEvaluationEvents(attemptId, evaluationId) {
+function pollEvaluationEvents(attemptId, evaluationId, afterSequence = 0) {
   if (!evaluationId || activePolls.has(evaluationId)) return
-  let after = 0
+  let after = afterSequence
   let stopped = false
-  activePolls.set(evaluationId, () => {
+  const stop = () => {
     stopped = true
-  })
+    activePolls.delete(evaluationId)
+  }
+  activePolls.set(evaluationId, stop)
 
   const tick = async () => {
     if (stopped) return
     try {
       const events = await listEvaluationEvents(evaluationId, after)
+      if (stopped) return
       for (const raw of events || []) {
+        if (raw.evaluationId && raw.evaluationId !== evaluationId) continue
         after = Math.max(after, Number(raw.sequence || 0))
-        emitEvaluationEvent(mapEventToUi({ ...raw, sessionId: attemptId }))
-        const t = String(raw.eventType || '').toLowerCase()
-        if (['completed', 'failed', 'cancelled'].includes(t)) {
-          stopped = true
+        const event = mapEventToUi({ evaluationId, ...raw, sessionId: attemptId })
+        emitEvaluationEvent(event)
+        if (['complete', 'error', 'cancelled', 'interrupted'].includes(event.type)) {
+          stop()
+          return
         }
       }
-      if (!stopped) {
-        const evaluation = await getEvaluationForAttempt(attemptId)
-        const status = String(
-          evaluation?.evaluation?.status || evaluation?.status || ''
-        ).toLowerCase()
-        if (['completed', 'degraded', 'failed', 'interrupted'].includes(status)) {
-          if (['completed', 'degraded'].includes(status) && evaluation?.evaluation) {
-            emitEvaluationEvent({
-              type: 'complete',
-              sessionId: attemptId,
-              data: evaluation.evaluation
-            })
-          }
-          stopped = true
-        }
+      // The attempt returns its latest evaluation, which may be a new retry.
+      const { evaluation } = await getEvaluationForAttempt(attemptId)
+      if (stopped) return
+      if (evaluation?.id && evaluation.id !== evaluationId) {
+        stop()
+        return
+      }
+      const terminal = mapEvaluationTerminal(evaluation, attemptId)
+      if (terminal) {
+        emitEvaluationEvent(terminal)
+        stop()
       }
     } catch (err) {
       console.warn('poll evaluation events failed', err)
     }
-    if (!stopped) {
-      setTimeout(tick, 1000)
-    } else {
-      activePolls.delete(evaluationId)
-    }
+    if (!stopped) setTimeout(tick, 1000)
   }
   void tick()
+}
+
+function mapEvaluationTerminal(evaluation, sessionId) {
+  if (!evaluation?.id) return null
+  const types = { completed: 'complete', degraded: 'complete', failed: 'error', interrupted: 'interrupted', cancelled: 'cancelled' }
+  const type = types[String(evaluation.status || '').toLowerCase()]
+  if (!type) return null
+  return {
+    type,
+    sessionId,
+    evaluationId: evaluation.id,
+    data: type === 'error' ? (evaluation.error || {}) : { evaluation }
+  }
 }
 
 async function startSubmittedEvaluation(payload) {
@@ -273,7 +284,7 @@ async function startSubmittedEvaluation(payload) {
     onEvent: (event) => emitEvaluationEvent(mapEventToUi({ ...event, sessionId: attemptId }))
   })
   const evaluationId = handle?.evaluationId || null
-  if (evaluationId) void pollEvaluationEvents(attemptId, evaluationId)
+  pollEvaluationEvents(attemptId, evaluationId)
   return { sessionId: attemptId, evaluationId, handle }
 }
 
@@ -321,9 +332,8 @@ export const evaluate = {
     if (!evaluationId) {
       return { cancelled: false, sessionId }
     }
-    const stop = activePolls.get(evaluationId)
-    if (stop) stop()
     const cancelled = await cancelEvaluation(evaluationId)
+    if (cancelled) activePolls.get(evaluationId)?.()
     return { cancelled: Boolean(cancelled), sessionId, evaluationId }
   },
 
@@ -345,9 +355,21 @@ export const evaluate = {
     const { evaluation } = await getEvaluationForAttempt(sessionId)
     let events = []
     if (evaluation?.id) {
-      const rawEvents = await listEvaluationEvents(evaluation.id, 0)
-      events = (rawEvents || []).map((raw) => mapEventToUi({ ...raw, sessionId }))
-      void pollEvaluationEvents(sessionId, evaluation.id)
+      try {
+        const rawEvents = await listEvaluationEvents(evaluation.id, 0)
+        events = (rawEvents || []).map((raw) => mapEventToUi({ evaluationId: evaluation.id, ...raw, sessionId }))
+      } catch (err) {
+        console.warn('read evaluation events failed', err)
+      }
+      const terminal = mapEvaluationTerminal(evaluation, sessionId)
+      if (terminal) {
+        events.push(terminal)
+      } else {
+        const afterSequence = events.reduce((latest, event) => event.evaluationId === evaluation.id
+          ? Math.max(latest, Number(event.sequence || 0))
+          : latest, 0)
+        pollEvaluationEvents(sessionId, evaluation.id, afterSequence)
+      }
     }
     return {
       sessionId,

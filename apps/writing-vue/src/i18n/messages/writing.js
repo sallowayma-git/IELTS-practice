@@ -899,9 +899,29 @@ export const writingMessages = {
     "依据 IELTS 写作评分标准逐项分析。",
     "Assessment follows the IELTS writing criteria."
   ],
-  "writing.assessment-progress": [
-    "评测进度：{p0}%",
-    "Assessment progress {p0}%"
+  "writing.assessment-progress-label": [
+    "评测进度",
+    "Assessment progress"
+  ],
+  "writing.waiting-for-assessment-output": [
+    "正在等待模型返回内容…",
+    "Waiting for the model to respond…"
+  ],
+  "writing.receiving-assessment-output": [
+    "已收到模型输出，正在处理…",
+    "Model output received. Processing…"
+  ],
+  "writing.assessment-chunks-received": [
+    "已收到 {count} 个片段",
+    "Chunks received: {count}"
+  ],
+  "writing.review-batch-progress": [
+    "详解批次已处理 {completed}/{total}",
+    "Feedback batches processed: {completed}/{total}"
+  ],
+  "writing.assessment-status-unavailable": [
+    "暂时无法读取评测状态。",
+    "Unable to read the assessment status."
   ],
   "writing.retrying": [
     "重试中...",
@@ -1031,6 +1051,14 @@ export const writingMessages = {
     "跳转结果页失败:",
     "Could not open the results"
   ],
+  "writing.result-navigation-was-blocked": [
+    "未能自动打开评测结果，可点击「查看结果」。",
+    "The results did not open automatically. Select View results to continue."
+  ],
+  "writing.return-to-writing-was-blocked": [
+    "未能打开写作页面。",
+    "Could not open the writing page."
+  ],
   "writing.preparing": [
     "准备中",
     "Preparing"
@@ -1042,6 +1070,10 @@ export const writingMessages = {
   "writing.preparing-detailed-feedback": [
     "详解生成中",
     "Preparing detailed feedback"
+  ],
+  "writing.saving-assessment": [
+    "保存评测结果中",
+    "Saving assessment results"
   ],
   "writing.completed": [
     "已完成",
@@ -1150,6 +1182,10 @@ export const writingMessages = {
   "writing.no-corrections-were-generated": [
     "本次详解未生成批注。",
     "No corrections were generated."
+  ],
+  "writing.some-corrections-are-missing": [
+    "部分批次未生成批注。这里显示已生成的批注。",
+    "Some batches did not return annotations. Any available annotations are shown here."
   ],
   "writing.no-corrections-could-be-attached-to-this": [
     "本篇没有定位到可展示的批注。",

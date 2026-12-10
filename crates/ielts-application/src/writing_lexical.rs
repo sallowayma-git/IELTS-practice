@@ -137,6 +137,16 @@ pub(super) async fn analyze<'a, M: LanguageModel>(
     dictionary: Option<&BundledDictionary>,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<Result<WritingLexicalV1, ProviderError>> {
+    analyze_with_activity(model, prepared, dictionary, cancelled, None).await
+}
+
+pub(super) async fn analyze_with_activity<'a, M: LanguageModel>(
+    model: &M,
+    prepared: impl Into<LexicalInput<'a>>,
+    dictionary: Option<&BundledDictionary>,
+    cancelled: &(dyn Fn() -> bool + Sync),
+    on_activity: Option<&mut (dyn FnMut() + Send)>,
+) -> Option<Result<WritingLexicalV1, ProviderError>> {
     if cancelled() {
         return None;
     }
@@ -148,17 +158,17 @@ pub(super) async fn analyze<'a, M: LanguageModel>(
     if cancelled() {
         return None;
     }
-    let response = model
-        .complete(CompletionRequest {
-            messages: vec![
-                ChatMessage::new("system", system.clone()),
-                ChatMessage::new("user", message),
-            ],
-            temperature: LEXICAL_TEMPERATURE,
-            max_tokens: LEXICAL_MAX_TOKENS,
-            cache_key: Some(crate::writing_evaluation::evaluation_cache_key(&system)),
-        })
-        .await;
+    let cache_key = Some(crate::writing_evaluation::evaluation_cache_key(&system));
+    let request = CompletionRequest {
+        messages: vec![ChatMessage::new("system", system), ChatMessage::new("user", message)],
+        temperature: LEXICAL_TEMPERATURE,
+        max_tokens: LEXICAL_MAX_TOKENS,
+        cache_key,
+    };
+    let response = match on_activity {
+        Some(notify) => model.complete_with_activity(request, std::time::Duration::ZERO, notify).await,
+        None => model.complete(request).await,
+    };
     Some(
         response
             .map_err(ProviderError::from)

@@ -420,10 +420,14 @@ export function buildWritingEvaluation({ id, band, taskType, status = 'completed
 
 /** Progress events the evaluation emits, in order. The last one is terminal. */
 export const EVAL_EVENT_TEMPLATE = [
-  { eventType: 'stage', payload: { stage: 'preparing', message: '正在准备评测...' } },
+  { eventType: 'stage', stage: 'preparing' },
   { eventType: 'log', payload: { message: '已读取作文草稿' } },
-  { eventType: 'stage', payload: { stage: 'scoring', message: '正在按 IELTS 标准逐项评分' } },
-  { eventType: 'log', payload: { message: '任务回应与连贯性分析中' } },
+  { eventType: 'progress', stage: 'scoring', payload: { completed: 1, total: 5, activity: 'waiting' } },
+  { eventType: 'progress', stage: 'scoring', payload: { completed: 1, total: 5, activity: 'receiving', received: 1 } },
+  { eventType: 'progress', stage: 'reviewing', payload: { completed: 2, total: 5, activity: 'waiting', reviewCompleted: 0, reviewTotal: 2 } },
+  { eventType: 'progress', stage: 'reviewing', payload: { completed: 2, total: 5, activity: 'receiving', received: 1, reviewCompleted: 0, reviewTotal: 2 } },
+  { eventType: 'progress', stage: 'reviewing', payload: { completed: 3, total: 5, activity: 'receiving', received: 5, reviewCompleted: 1, reviewTotal: 2 } },
+  { eventType: 'progress', stage: 'finalizing', payload: { completed: 4, total: 5, activity: 'working' } },
   { eventType: 'completed', payload: { message: '评分完成' } },
 ]
 

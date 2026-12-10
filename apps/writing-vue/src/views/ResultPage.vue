@@ -69,7 +69,12 @@ const chartImage = computed(() => {
 })
 const bankOnly = computed(() => lexical.value?.source === 'bank_only')
 const offlineScore = computed(() => detail.value?.evaluationProvider === 'deterministic')
-const lexicalMissing = computed(() => view.value.raw.degradation?.missing?.includes('lexical') === true)
+const missingFeedback = computed(() => view.value.raw.degradation?.missing || [])
+const lexicalMissing = computed(() => missingFeedback.value.includes('lexical'))
+const annotationsPartial = computed(() => missingFeedback.value.includes('annotations_partial'))
+const annotationsUnavailable = computed(() => missingFeedback.value.includes('annotations')
+  || (view.value.reviewDegraded && !view.value.raw.feedback
+    && (!missingFeedback.value.length || missingFeedback.value.includes('feedback'))))
 const confidence = computed(() => describeScoreConfidence(view.value.scoreConfidence))
 const taskAnalysis = computed(() => formatLabeledEntries(view.value.taskAnalysis, TASK_ANALYSIS_LABELS))
 const topicText = computed(() => view.value.topicText || detail.value?.display_topic_title || '')
@@ -373,10 +378,11 @@ const writeNew = () => router.push({ name: 'Compose' })
         <WritingInsightTabs v-model="activeTab" :counts="counts">
           <template #annotations>
             <div class="card-list">
+              <p v-if="annotationsPartial" class="inline-message inline-message-warning">{{ t('writing.some-corrections-are-missing') }}</p>
               <AnnotationCard v-for="(item, i) in annotations" :key="cardId('annotations', i)"
                 :item="item" :card-id="cardId('annotations', i)" :kind-label="annotationLabel(item)"
                 :active="active('annotations', i)" @select="selectCard('annotations', i)" @copy="copyFix" />
-              <p v-if="!annotations.length" class="card empty-note">{{ view.reviewDegraded ? t('writing.no-corrections-were-generated') : t('writing.no-corrections-could-be-attached-to-this') }}</p>
+              <p v-if="!annotations.length" class="card empty-note">{{ annotationsUnavailable ? t('writing.no-corrections-were-generated') : t('writing.no-corrections-could-be-attached-to-this') }}</p>
             </div>
           </template>
           <template #synonyms>

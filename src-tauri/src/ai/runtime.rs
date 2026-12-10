@@ -410,20 +410,25 @@ fn estimated_usage_json(request: &Value, content: &str) -> Value {
 
 #[async_trait]
 impl LanguageModel for AiRuntime {
-    async fn complete(&self, mut request: CompletionRequest) -> Result<CompletionResponse, ModelError> {
-        // A refused request is still ledgered (with its error), as every plain
-        // failure is; it is never sent.
-        let admission = self.admit_completion(&mut request);
-        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
-        let (admission, reply) = match admission {
-            Ok(admission) => (admission, self.send_ledgered(self.send_completion(&body)).await),
-            Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
-        };
-        self.record_completion(&body, &reply, admission);
-        reply
-            .and_then(CompletionReply::into_result)
-            .map(|(response, _)| response)
-            .map_err(|failure| failure.error)
+    async fn complete(&self, request: CompletionRequest) -> Result<CompletionResponse, ModelError> {
+        self.complete_with_minimum_timeout(request, self.config.timeout).await
+    }
+
+    async fn complete_with_minimum_timeout(
+        &self,
+        request: CompletionRequest,
+        minimum: Duration,
+    ) -> Result<CompletionResponse, ModelError> {
+        self.complete_ledgered(request, minimum, None).await
+    }
+
+    async fn complete_with_activity(
+        &self,
+        request: CompletionRequest,
+        minimum: Duration,
+        on_activity: &mut (dyn FnMut() + Send),
+    ) -> Result<CompletionResponse, ModelError> {
+        self.complete_ledgered(request, minimum, Some(on_activity)).await
     }
 
     fn identity(&self) -> (&str, &str) { (self.config.protocol.as_str(), &self.config.model) }
@@ -435,7 +440,7 @@ impl LanguageModel for AiRuntime {
     async fn complete_with_trace(&self, mut request: CompletionRequest) -> Result<(CompletionResponse, u32), AgentModelFailure> {
         self.admit_completion(&mut request).map_err(AgentModelFailure::new)?;
         let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
-        self.send_completion(&body).await.and_then(CompletionReply::into_result)
+        self.send_completion(&body, self.config.timeout).await.and_then(CompletionReply::into_result)
     }
 
     async fn complete_with_trace_streaming(
@@ -445,7 +450,9 @@ impl LanguageModel for AiRuntime {
     ) -> Result<(CompletionResponse, u32), AgentModelFailure> {
         self.admit_completion(&mut request).map_err(AgentModelFailure::new)?;
         let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
-        self.send_completion_streaming(&body, on_delta).await.and_then(CompletionReply::into_result)
+        self.send_completion_streaming(&body, self.config.timeout, on_delta, None)
+            .await
+            .and_then(CompletionReply::into_result)
     }
 }
 
@@ -485,7 +492,7 @@ impl AiRuntime {
         let admission = self.admit_completion(&mut request);
         let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
         let (admission, reply) = match admission {
-            Ok(admission) => (admission, self.send_ledgered(self.send_completion(&body)).await),
+            Ok(admission) => (admission, self.send_ledgered(self.send_completion(&body, self.config.timeout)).await),
             Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
         };
         self.record_completion(&body, &reply, admission);
@@ -603,17 +610,48 @@ fn is_truncated(finish_reason: Option<&str>) -> bool {
 }
 
 impl AiRuntime {
+    async fn complete_ledgered(
+        &self,
+        mut request: CompletionRequest,
+        minimum: Duration,
+        on_activity: Option<&mut (dyn FnMut() + Send)>,
+    ) -> Result<CompletionResponse, ModelError> {
+        let timeout = self.config.timeout.max(minimum);
+        let admission = self.admit_completion(&mut request);
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
+        let (admission, reply) = match admission {
+            Ok(admission) => {
+                let reply = self.send_ledgered(async {
+                    match on_activity {
+                        Some(on_activity) => self.send_completion_streaming(
+                            &body, timeout, &mut |_: &str| {}, Some(on_activity),
+                        ).await,
+                        None => self.send_completion(&body, timeout).await,
+                    }
+                }).await;
+                (admission, reply)
+            }
+            // A refused request is ledgered but never sent.
+            Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
+        };
+        self.record_completion(&body, &reply, admission);
+        reply
+            .and_then(CompletionReply::into_result)
+            .map(|(response, _)| response)
+            .map_err(|failure| failure.error)
+    }
+
     fn build_body(&self, request: CanonicalRequest) -> Value {
         adapter(self.config.protocol).build(&request, &self.config.base_url)
     }
 
-    async fn send_completion(&self, body: &Value) -> Result<CompletionReply, AgentModelFailure> {
+    async fn send_completion(&self, body: &Value, timeout: Duration) -> Result<CompletionReply, AgentModelFailure> {
         if self.config.protocol != WireProtocol::OpenAiChat {
-            return self.post_wire(body).await?.into_completion(&self.config.model)
+            return self.post_wire(body, timeout).await?.into_completion(&self.config.model)
                 .map_err(|failure| self.safe_wire_failure(failure));
         }
         let (envelope, latency_ms, retry_count, header_request_id): (ChatResponse, _, _, _) = self
-            .post_chat_completion(body, "AI response envelope invalid")
+            .post_chat_completion(body, "AI response envelope invalid", timeout)
             .await
             .map_err(ChatCompletionFailure::into_trace)?;
         self.completion_reply(envelope, latency_ms, retry_count, header_request_id)
@@ -655,11 +693,11 @@ impl AiRuntime {
 
     async fn send_agent(&self, body: &Value) -> Result<AgentReply, AgentModelFailure> {
         if self.config.protocol != WireProtocol::OpenAiChat {
-            return self.post_wire(body).await?.into_agent(&self.config.model)
+            return self.post_wire(body, self.config.timeout).await?.into_agent(&self.config.model)
                 .map_err(|failure| self.safe_wire_failure(failure));
         }
         let (envelope, latency_ms, retry_count, header_request_id): (AgentChatResponse, _, _, _) =
-            self.post_chat_completion(body, "AI agent response envelope invalid")
+            self.post_chat_completion(body, "AI agent response envelope invalid", self.config.timeout)
                 .await
                 .map_err(ChatCompletionFailure::into_trace)?;
         let finish_reason = envelope.finish_reason();
@@ -677,10 +715,11 @@ impl AiRuntime {
         &self,
         body: &Value,
         invalid_envelope: &str,
+        timeout: Duration,
     ) -> Result<(T, u64, u32, Option<String>), ChatCompletionFailure> {
         let started = Instant::now();
         let OpenedResponse { response, retry_count: attempt, .. } = self
-            .send_with_retries(body, started)
+            .send_with_retries(body, started, timeout)
             .await
             .map_err(|rejected| rejected.failure)?;
         let provider_request_id = provider_request_id_from_headers(response.headers());
@@ -692,24 +731,9 @@ impl AiRuntime {
                 provider_request_id.clone(),
             )
         })?;
-        let model = value.get("model").and_then(Value::as_str).map(str::to_string);
-        let usage = value.get("usage").and_then(read_usage);
-        let body_request_id = value.get("id").and_then(Value::as_str).map(str::to_string);
-        let envelope = serde_json::from_value::<T>(value).map_err(|_| {
-            // Serde errors can quote invalid string values. Keep only metadata,
-            // never response content, in the failure sent to persistence/UI.
-            ChatCompletionFailure {
-                error: invalid_response(invalid_envelope),
-                model,
-                usage,
-                latency_ms: elapsed_ms(started),
-                retry_count: attempt,
-                provider_request_id: prefer_provider_request_id(
-                    provider_request_id.clone(), body_request_id,
-                ),
-            }
-        })?;
-        Ok((envelope, elapsed_ms(started), attempt, provider_request_id))
+        let latency = elapsed_ms(started);
+        let envelope = decode_chat_envelope(value, invalid_envelope, latency, attempt, &provider_request_id)?;
+        Ok((envelope, latency, attempt, provider_request_id))
     }
 
     /// The one transport policy of every chat request, plain or streamed: POST
@@ -723,6 +747,7 @@ impl AiRuntime {
         &self,
         body: &Value,
         started: Instant,
+        timeout: Duration,
     ) -> Result<OpenedResponse, Rejected> {
         let adapter = adapter(self.config.protocol);
         let mut credentials = ActiveAuth::start(&self.credential).await
@@ -733,7 +758,8 @@ impl AiRuntime {
             let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url));
             let (request, prepared) = credentials.request(&self.client, &endpoint, adapter, body);
             let streamed = prepared.as_ref().map_or(body, |wire| &wire.body)["stream"] == true;
-            let (failure, rejected, wait) = match request.send().await {
+            // A per-request deadline overrides the client default through the body read.
+            let (failure, rejected, wait) = match request.timeout(timeout).send().await {
                 Ok(response) if response.status().is_success() => {
                     return Ok(OpenedResponse { response, retry_count, endpoint, streamed });
                 }
@@ -769,7 +795,7 @@ impl AiRuntime {
                     (ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, None), None, None)
                 }
             };
-            if failure.error.retryable && attempt < self.transport_retries && started.elapsed() < self.config.timeout {
+            if failure.error.retryable && attempt < self.transport_retries && started.elapsed() < timeout {
                 retry_delay(attempt, wait).await;
                 attempt += 1;
                 retry_count += 1;
@@ -794,6 +820,62 @@ struct OpenedResponse {
     /// Whether the body actually sent (after any subscription rewrite) asked
     /// for a stream: how to read a reply that names no content type.
     streamed: bool,
+}
+
+fn decode_chat_envelope<T: DeserializeOwned>(
+    value: Value,
+    invalid_envelope: &str,
+    latency_ms: u64,
+    retry_count: u32,
+    header_request_id: &Option<String>,
+) -> Result<T, ChatCompletionFailure> {
+    let model = value.get("model").and_then(Value::as_str).map(str::to_owned);
+    let usage = value.get("usage").and_then(read_usage);
+    let body_id = value.get("id").and_then(Value::as_str).map(str::to_owned);
+    // Serde errors can quote response content. Keep only known metadata.
+    serde_json::from_value(value).map_err(|_| ChatCompletionFailure {
+        error: invalid_response(invalid_envelope),
+        model,
+        usage,
+        latency_ms,
+        retry_count,
+        provider_request_id: prefer_provider_request_id(header_request_id.clone(), body_id),
+    })
+}
+
+struct CompletionBody {
+    response: reqwest::Response,
+    event_stream: bool,
+    prefix: Vec<u8>,
+}
+
+impl CompletionBody {
+    async fn open(mut response: reqwest::Response, streamed: bool, observe: bool) -> Result<Self, reqwest::Error> {
+        let mut event_stream = is_event_stream(&response, streamed);
+        let mut prefix = Vec::new();
+        if observe && event_stream && !response.headers().contains_key(reqwest::header::CONTENT_TYPE) {
+            // Writing also supports gateways that return JSON despite stream=true.
+            // Discard leading whitespace and pass the first meaningful chunk to its decoder.
+            while let Some(chunk) = response.chunk().await? {
+                if let Some(first) = chunk.iter().position(|byte| !byte.is_ascii_whitespace()) {
+                    event_stream = !matches!(chunk[first], b'{' | b'[');
+                    prefix.extend_from_slice(&chunk[first..]);
+                    break;
+                }
+            }
+        }
+        Ok(Self { response, event_stream, prefix })
+    }
+
+    async fn json(self) -> Result<Value, String> {
+        let Self { response, mut prefix, .. } = self;
+        if prefix.is_empty() {
+            return response.json().await.map_err(|error| error.to_string());
+        }
+        let remainder = response.bytes().await.map_err(|error| error.to_string())?;
+        prefix.extend_from_slice(&remainder);
+        serde_json::from_slice(&prefix).map_err(|_| "invalid JSON body".into())
+    }
 }
 
 struct SubscriptionBinding {
@@ -1342,27 +1424,30 @@ impl AiRuntime {
     async fn send_completion_streaming(
         &self,
         body: &Value,
+        timeout: Duration,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+        on_activity: Option<&mut (dyn FnMut() + Send)>,
     ) -> Result<CompletionReply, AgentModelFailure> {
-        if !self.uses_subscription() && self.stream_refused_recently() {
-            return self.plain_as_one_delta(body, on_delta).await;
+        let observed = on_activity.is_some();
+        if !self.uses_subscription() && self.stream_refused_recently(observed) {
+            return self.plain_as_one_delta(body, timeout, on_delta).await;
         }
         let mut streamed = body.clone();
         adapter(self.config.protocol).enable_stream(&mut streamed);
         let started = Instant::now();
-        let opened = match self.post_streaming(&streamed).await {
+        let opened = match self.post_streaming(&streamed, timeout, observed).await {
             Ok(Some(open)) => open,
             Ok(None) => {
                 STREAM_REFUSALS
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .insert(self.stream_refusal_key(), Instant::now());
-                return self.plain_as_one_delta(body, on_delta).await;
+                    .insert(self.stream_refusal_key(observed), Instant::now());
+                return self.plain_as_one_delta(body, timeout, on_delta).await;
             }
             Err(failure) => return Err(failure.into_trace()),
         };
         if self.config.protocol != WireProtocol::OpenAiChat {
-            return self.read_wire(opened, started, on_delta).await?
+            return self.read_wire(opened, started, on_delta, on_activity).await?
                 .into_completion(&self.config.model)
                 .map_err(|failure| self.safe_wire_failure(failure));
         }
@@ -1372,34 +1457,40 @@ impl AiRuntime {
             ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, header_request_id.clone())
                 .into_trace()
         };
-        if !is_event_stream(&response, streamed) {
-            let value = response
-                .json::<Value>()
+        let body = CompletionBody::open(response, streamed, observed).await
+            .map_err(|error| fail(stream_error(format!("AI stream failed: {error}"), error.is_timeout())))?;
+        if !body.event_stream {
+            let value = body.json()
                 .await
                 .map_err(|error| fail(invalid_response(format!("AI response envelope invalid: {error}"))))?;
-            let envelope = serde_json::from_value::<ChatResponse>(value)
-                .map_err(|_| fail(invalid_response("AI response envelope invalid")))?;
-            let reply = self.completion_reply(envelope, elapsed_ms(started), retry_count, header_request_id.clone())?;
+            let latency = elapsed_ms(started);
+            let envelope = if observed {
+                decode_chat_envelope(value, "AI response envelope invalid", latency, retry_count, &header_request_id)
+                    .map_err(ChatCompletionFailure::into_trace)?
+            } else {
+                serde_json::from_value(value).map_err(|_| fail(invalid_response("AI response envelope invalid")))?
+            };
+            let reply = self.completion_reply(envelope, latency, retry_count, header_request_id.clone())?;
             if !is_truncated(reply.finish_reason.as_deref()) && !reply.response.content.is_empty() && streamable(&reply.response.content) {
                 on_delta(&reply.response.content);
             }
             return Ok(reply);
         }
-        let fold = StreamFold::for_endpoint(&self.config.base_url, response.url(), &self.config.model);
-        let fold = read_sse(response, fold, on_delta, started, retry_count, &header_request_id).await?;
+        let fold = StreamFold::for_endpoint(&self.config.base_url, body.response.url(), &self.config.model);
+        let fold = read_sse(body, fold, on_delta, on_activity, started, retry_count, &header_request_id).await?;
         fold.into_reply(&self.config.model, elapsed_ms(started), retry_count, header_request_id)
     }
 
-    fn stream_refusal_key(&self) -> String {
-        format!("{:?}|{}|{}", self.config.protocol, self.config.base_url.trim_end_matches('/'), self.config.model)
+    fn stream_refusal_key(&self, observed: bool) -> String {
+        format!("{:?}|{}|{}|{observed}", self.config.protocol, self.config.base_url.trim_end_matches('/'), self.config.model)
     }
 
     /// Whether this endpoint refused streaming within [`STREAM_REFUSAL_TTL`].
-    fn stream_refused_recently(&self) -> bool {
+    fn stream_refused_recently(&self, observed: bool) -> bool {
         STREAM_REFUSALS
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get(&self.stream_refusal_key())
+            .get(&self.stream_refusal_key(observed))
             .is_some_and(|refused| refused.elapsed() < STREAM_REFUSAL_TTL)
     }
 
@@ -1407,9 +1498,10 @@ impl AiRuntime {
     async fn plain_as_one_delta(
         &self,
         body: &Value,
+        timeout: Duration,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<CompletionReply, AgentModelFailure> {
-        let reply = self.send_completion(body).await?;
+        let reply = self.send_completion(body, timeout).await?;
         if !is_truncated(reply.finish_reason.as_deref()) && !reply.response.content.is_empty() && streamable(&reply.response.content) {
             on_delta(&reply.response.content);
         }
@@ -1423,21 +1515,26 @@ impl AiRuntime {
     async fn post_streaming(
         &self,
         body: &Value,
+        timeout: Duration,
+        observed: bool,
     ) -> Result<Option<OpenedResponse>, ChatCompletionFailure> {
-        match self.send_with_retries(body, Instant::now()).await {
+        match self.send_with_retries(body, Instant::now(), timeout).await {
             Ok(open) => Ok(Some(open)),
-            Err(Rejected { status_and_body: Some((status, text)), .. }) if stream_refused(status, &text) => Ok(None),
+            Err(Rejected { status_and_body: Some((status, text)), .. })
+                if stream_refused(status, &text)
+                    || (observed && self.config.protocol == WireProtocol::OpenAiChat
+                        && usage_flag_refused(status, &text)) => Ok(None),
             Err(rejected) => Err(rejected.failure),
         }
     }
 }
 
 impl AiRuntime {
-    async fn post_wire(&self, body: &Value) -> Result<WireReply, AgentModelFailure> {
+    async fn post_wire(&self, body: &Value, timeout: Duration) -> Result<WireReply, AgentModelFailure> {
         let started = Instant::now();
-        let opened = self.send_with_retries(body, started).await
+        let opened = self.send_with_retries(body, started, timeout).await
             .map_err(|rejected| rejected.failure.into_trace())?;
-        self.read_wire(opened, started, &mut |_: &str| {}).await
+        self.read_wire(opened, started, &mut |_: &str| {}, None).await
     }
 
     async fn read_wire(
@@ -1445,8 +1542,9 @@ impl AiRuntime {
         opened: OpenedResponse,
         started: Instant,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+        on_activity: Option<&mut (dyn FnMut() + Send)>,
     ) -> Result<WireReply, AgentModelFailure> {
-        self.fold_wire(opened, started, on_delta).await
+        self.fold_wire(opened, started, on_delta, on_activity).await
             .map_err(|failure| self.safe_wire_failure(failure))
     }
 
@@ -1455,21 +1553,28 @@ impl AiRuntime {
         opened: OpenedResponse,
         started: Instant,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+        on_activity: Option<&mut (dyn FnMut() + Send)>,
     ) -> Result<WireReply, AgentModelFailure> {
         let OpenedResponse { response, retry_count, endpoint, streamed } = opened;
         let adapter = adapter(self.config.protocol);
         let header_id = (!self.uses_subscription())
             .then(|| provider_request_id_from_headers(response.headers())).flatten();
-        let fold = if is_event_stream(&response, streamed) {
+        let body = CompletionBody::open(response, streamed, on_activity.is_some()).await.map_err(|error| {
+            ChatCompletionFailure::new(
+                stream_error(format!("AI stream failed: {error}"), error.is_timeout()),
+                elapsed_ms(started), retry_count, header_id.clone(),
+            ).into_trace()
+        })?;
+        let fold = if body.event_stream {
             let fold = StreamFold {
                 decoder: Some(adapter.decoder()),
                 requires_terminal_event: true,
                 strip_upstream_metadata: self.uses_subscription(),
-                ..StreamFold::for_wire_endpoint(adapter, &endpoint, response.url(), &self.config.model)
+                ..StreamFold::for_wire_endpoint(adapter, &endpoint, body.response.url(), &self.config.model)
             };
-            read_sse(response, fold, on_delta, started, retry_count, &header_id).await?
+            read_sse(body, fold, on_delta, on_activity, started, retry_count, &header_id).await?
         } else {
-            let value: Value = response.json().await.map_err(|_| {
+            let value = body.json().await.map_err(|_| {
                 ChatCompletionFailure::new(
                     invalid_response("AI response envelope invalid"),
                     elapsed_ms(started),
@@ -1547,26 +1652,43 @@ impl WireReply {
 }
 
 async fn read_sse(
-    mut response: reqwest::Response,
+    body: CompletionBody,
     mut fold: StreamFold,
     on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    mut on_activity: Option<&mut (dyn FnMut() + Send)>,
     started: Instant,
     retry_count: u32,
     header_request_id: &Option<String>,
 ) -> Result<StreamFold, AgentModelFailure> {
+    let CompletionBody { mut response, prefix, .. } = body;
+    let mut prelude = (!prefix.is_empty()).then_some(prefix);
     loop {
-        match response.chunk().await {
-            Ok(Some(bytes)) => {
-                if let Err(message) = fold.push(&bytes, on_delta) {
-                    let error = stream_error(message, false);
+        let prefix = prelude.take();
+        let received;
+        let bytes = if let Some(prefix) = prefix.as_deref() {
+            prefix
+        } else {
+            received = match response.chunk().await {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => break,
+                Err(error) => {
+                    let retryable = error.is_timeout();
+                    let error = stream_error(format!("AI stream failed: {error}"), retryable);
                     return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
                 }
-            }
-            Ok(None) => break,
-            Err(error) => {
-                let retryable = error.is_timeout();
-                let error = stream_error(format!("AI stream failed: {error}"), retryable);
-                return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
+            };
+            &received
+        };
+        let previous = fold.content.as_ref().map_or(0, String::len);
+        if let Err(message) = fold.push(bytes, on_delta) {
+            let error = stream_error(message, false);
+            return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
+        }
+        // A completely decoded text event grew the reply. Keepalives and
+        // separate reasoning fields do not contribute activity.
+        if fold.content.as_ref().map_or(0, String::len) > previous {
+            if let Some(notify) = on_activity.as_mut() {
+                notify();
             }
         }
         if fold.done {
@@ -1584,6 +1706,14 @@ async fn read_sse(
 /// a client-error status whose body names the stream parameter or the stream.
 fn stream_refused(status: reqwest::StatusCode, body: &str) -> bool {
     matches!(status.as_u16(), 400 | 404 | 405 | 422) && body.to_ascii_lowercase().contains("stream")
+}
+
+fn usage_flag_refused(status: reqwest::StatusCode, body: &str) -> bool {
+    let body = body.to_ascii_lowercase();
+    matches!(status.as_u16(), 400 | 422)
+        && body.contains("include_usage")
+        && ["unknown", "unrecognized", "unrecognised", "unsupported", "not supported", "unexpected"]
+            .iter().any(|marker| body.contains(marker))
 }
 
 /// A reply is read as server-sent events when its content type says so. A
@@ -2005,6 +2135,8 @@ fn transport_error(error: &reqwest::Error, retryable: bool) -> ModelError {
 
 #[cfg(test)]
 mod tests {
+    include!("../../../developer/tests/rust/writing_live_progress_transport.rs");
+
     use super::*;
     use super::super::wire::chat::output_limit;
     use ielts_application::AgentMessage;
@@ -4071,6 +4203,52 @@ mod tests {
         assert_eq!(failure.provider_request_id.as_deref(), Some("chatcmpl-cut"));
     }
 
+    #[tokio::test]
+    async fn minimum_completion_timeout_covers_the_stream_body() {
+        let (runtime, listener) = loopback_endpoint(
+            WireProtocol::OpenAiResponses,
+            "configured-model",
+            Duration::from_millis(250),
+        );
+        let server = thread::spawn(move || {
+            const START: &str = ": connected\n\n";
+            let remaining = sse(&[
+                r#"{"type":"response.output_text.delta","delta":"complete feedback"}"#,
+                r#"{"type":"response.completed","response":{"id":"review","usage":{"input_tokens":8,"output_tokens":2}}}"#,
+            ]);
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                read_chat_request(&mut stream);
+                write!(stream,
+                    "HTTP/1.1 200 Fixture\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{START}",
+                    START.len() + remaining.len(),
+                ).unwrap();
+                thread::sleep(Duration::from_millis(450));
+                // The ordinary call may have already closed the connection.
+                let _ = stream.write_all(remaining.as_bytes());
+            }
+            listener.set_nonblocking(true).unwrap();
+            listener
+        });
+        let (sink, rows) = ledger_rows();
+        let runtime = runtime.with_transport_retries(0).with_ledger(sink);
+
+        let ordinary = runtime.complete(fixture_completion_request()).await.unwrap_err();
+        assert_eq!(ordinary.class, "stream_error");
+        assert!(ordinary.retryable);
+
+        let review = runtime.complete_with_minimum_timeout(fixture_completion_request(), Duration::from_secs(3))
+            .await.unwrap();
+        assert_eq!(review.content, "complete feedback");
+        assert_eq!(review.usage.unwrap().output_tokens, 2);
+        assert!(no_request_reached(&server.join().unwrap()));
+        let rows = rows.lock().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].error_json.is_some());
+        assert!(rows[1].error_json.is_none());
+    }
+
     #[test]
     fn a_stream_failure_prefers_the_header_request_id_and_keeps_the_fold_usage() {
         let mut fold = StreamFold::new();
@@ -4174,17 +4352,22 @@ mod tests {
     /// A runtime pointed at a listener that is never accepted from. A request
     /// that reached it would connect and stay pending, so `accept` would succeed.
     fn uncalled_endpoint(model: &str) -> (AiRuntime, TcpListener) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (runtime, listener) = loopback_endpoint(WireProtocol::OpenAiChat, model, Duration::from_secs(5));
         listener.set_nonblocking(true).unwrap();
+        (runtime, listener)
+    }
+
+    fn loopback_endpoint(protocol: WireProtocol, model: &str, timeout: Duration) -> (AiRuntime, TcpListener) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let runtime = AiRuntime::new(AiProviderConfig {
             provider: "loopback".into(),
-            protocol: WireProtocol::OpenAiChat,
+            protocol,
             base_url: format!("http://{address}"),
             model: model.into(),
             secret_name: "fixture".into(),
             credential: CredentialSource::ApiKey,
-            timeout: Duration::from_secs(5),
+            timeout,
         }, "fixture-key".into()).unwrap();
         (runtime, listener)
     }

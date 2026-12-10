@@ -232,7 +232,7 @@ FLOW_CHECKS = (
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
-    "vocabularyDictation",
+    "vocabularyDictation", "writingStreamingEvaluation",
 )
 
 
@@ -734,6 +734,97 @@ class FakeCoachProvider:
         self.thread.start()
 
     def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+
+class FakeWritingStream:
+    MODEL = "packaged-writing-stream"
+    QUOTE = "libraries provides"
+    NOTE = "Use the plural verb with libraries."
+
+    def __init__(self):
+        self.begin = threading.Event()
+        self.finish_scoring = threading.Event()
+        self.finish_review = threading.Event()
+        self.requests: list[str] = []
+        owner = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+                if self.path != "/v1/chat/completions" or body.get("stream") is not True:
+                    self.send_error(400, "expected writing SSE")
+                    return
+                kind, result, gate = owner.reply(body["messages"])
+                if kind == "unknown":
+                    self.send_error(400, "unknown writing request")
+                    return
+                owner.requests.append(kind)
+                content = json.dumps(result) if isinstance(result, dict) else result
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                if not owner.begin.wait(20):
+                    return
+                self.frame(content[:1])
+                if not gate.wait(20):
+                    return
+                self.frame(content[1:], "stop")
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+
+            def frame(self, content, reason=None):
+                payload = {"model": owner.MODEL, "choices": [
+                    {"index": 0, "delta": {"content": content}, "finish_reason": reason}
+                ]}
+                self.wfile.write(f"data: {json.dumps(payload)}\n\n".encode())
+                self.wfile.flush()
+
+            def log_message(self, _format, *_args):
+                return
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def reply(self, messages):
+        system, user = (message["content"] for message in messages)
+        if "Provide only inline annotations" in system:
+            assigned = user.splitlines()[0]
+            if assigned == "Assigned paragraphs: P0":
+                annotation = {"paragraphIndex": 0, "quote": self.QUOTE, "occurrence": 1,
+                              "polarity": "issue", "kind": "subject_verb_agreement",
+                              "severity": "error", "fix": "libraries provide", "note": self.NOTE}
+                return "annotations P0", {"annotations": [annotation]}, self.finish_review
+            if assigned == "Assigned paragraphs: P1":
+                return "annotations P1", "{invalid", self.finish_review
+        elif "Write the whole-essay report" in system:
+            feedback = {"strengths": "Clear position.", "priority": "Check verb agreement.",
+                        "paragraphs": [{"paragraphIndex": 0, "summary": "Introduce the case."},
+                                       {"paragraphIndex": 1, "summary": "Consider a practical solution."}]}
+            return "report", {"feedback": feedback}, self.finish_review
+        elif "You build vocabulary study cards" in system:
+            synonym = {"term": "learners", "occurrence": 1, "pos": "noun",
+                       "gloss": "people learning", "alternatives": ["students", "pupils", "trainees"]}
+            return "lexical", {"synonyms": [synonym], "upgrades": [], "topics": []}, self.finish_scoring
+        elif "keys in this order so evidence comes before bands" in system:
+            score = {"taskResponse": 7, "coherence": 7, "lexical": 7, "grammar": 7}
+            return "score", {"score": score}, self.finish_scoring
+        return "unknown", "", self.finish_scoring
+
+    @property
+    def base_url(self):
+        return f"http://127.0.0.1:{self.server.server_port}/v1"
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_exc):
+        for gate in (self.begin, self.finish_scoring, self.finish_review):
+            gate.set()
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=5)
@@ -1376,6 +1467,108 @@ def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: di
         return _check_coach_with_config(driver, app_data, asset_id, asset_payload, provider, checks, resource_root)
     finally:
         cleanup_test_ai_config(driver, config_id)
+
+
+def check_writing_streaming_evaluation(driver: Driver) -> dict:
+    config_id = str(uuid.uuid4())
+    essay = (
+        "📚 Public libraries provides a quiet place to read and work. "
+        "This service helps learners who cannot afford an internet connection at home.\n\n"
+        "Councils should support libraries and extend their opening hours. "
+        "They could also lend computers to adults enrolled in evening classes."
+    )
+    with FakeWritingStream() as provider:
+        try:
+            config = invoke_data(driver, "ai_upsert_config", {"cmd": {
+                "id": config_id, "configName": "Packaged Writing Stream E2E", "provider": "openai",
+                "baseUrl": provider.base_url, "defaultModel": provider.MODEL, "isEnabled": True,
+                "apiKey": "packaged-local-only-key"}})
+            invoke_data(driver, "ai_set_default_config", {"id": config["id"]})
+            driver.script("location.hash = '#/writing?taskType=task2'")
+            wait_for_value(driver, """
+                const input = document.querySelector('#custom-topic-text');
+                const essay = document.querySelector('textarea.essay-input');
+                if (!input || !essay) return false;
+                for (const [field, value] of [[input, arguments[0]], [essay, arguments[1]]]) {
+                    field.value = value;
+                    field.dispatchEvent(new Event('input', {bubbles: true}));
+                }
+                return true;
+            """, args=["Should councils fund public libraries?", essay], label="free-writing editor ready")
+            wait_for_value(driver, """
+                const submit = document.querySelector('.submit-btn:not(:disabled)');
+                if (!submit) return false;
+                submit.click();
+                return true;
+            """, label="submit the writing draft")
+            wait_for_value(driver, """
+                const proceed = document.querySelector('.compose-page .dialog-actions .btn-primary');
+                if (!proceed) return false;
+                proceed.click();
+                return true;
+            """, label="confirm the short synthetic essay")
+
+            awaiting = wait_for_value(driver, """
+                const page = document.querySelector('.evaluating-page');
+                const activity = page?.querySelector('#assessment-progress-status');
+                const bar = page?.querySelector('[role=progressbar]');
+                if (!page?.querySelector('[data-evaluation-stage="scoring"]')
+                    || activity?.dataset.evaluationActivity !== 'waiting'
+                    || bar?.getAttribute('aria-valuenow') !== '0'
+                    || page.querySelector('.essay-content')?.textContent.trim() !== arguments[0]) return false;
+                return { attemptId: location.hash.split('/').at(-1), progress: 0 };
+            """, args=[essay], label="scoring starts at zero with the whole original essay")
+            provider.begin.set()
+            receiving = """
+                const page = document.querySelector('.evaluating-page');
+                const stage = page?.querySelector('[data-evaluation-stage]')?.dataset.evaluationStage;
+                const activity = page?.querySelector('#assessment-progress-status')?.dataset.evaluationActivity;
+                const value = page?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow');
+                if (stage !== arguments[0] || activity !== 'receiving' || value == null) return false;
+                return {activity, percent: Number(value)};
+            """
+            scoring = wait_for_value(driver, receiving, args=["scoring"],
+                                     label="live scoring activity before SSE completion")
+            require(scoring["percent"] == awaiting["progress"], "a fragment advanced the work percentage")
+            provider.finish_scoring.set()
+            review = wait_for_value(driver, receiving, args=["reviewing"],
+                                    label="live review activity while details are still in flight")
+            require(scoring["percent"] < review["percent"] < 100, f"unexpected review progress: {review}")
+            driver.script("""
+                window.__writingSavedProgress = false;
+                const observer = new MutationObserver(() => {
+                    if (!document.querySelector('.evaluating-page [role=progressbar][aria-valuenow="100"]')) return;
+                    window.__writingSavedProgress = true;
+                    observer.disconnect();
+                });
+                observer.observe(document.querySelector('#app'), {
+                    subtree: true, childList: true, attributes: true, attributeFilter: ['aria-valuenow']
+                });
+            """)
+            provider.finish_review.set()
+            wait_for_value(driver, """
+                const mark = Array.from(document.querySelectorAll('.annotated-essay .essay-mark'))
+                    .find(node => node.textContent === arguments[0]);
+                return Boolean(window.__writingSavedProgress
+                    && mark
+                    && document.getElementById(mark.getAttribute('aria-controls'))?.textContent.includes(arguments[1]));
+            """, args=[provider.QUOTE, provider.NOTE], label="saved progress and anchored annotation on the result page")
+            evaluation = invoke_data(driver, "writing_get_evaluation", {"attemptId": awaiting["attemptId"]})
+            feedback = evaluation.get("feedback") or {}
+            annotations = feedback.get("annotations") or []
+            require(evaluation.get("status") == "degraded" and bool(evaluation.get("score"))
+                    and (evaluation.get("degradation") or {}).get("missing") == ["annotations_partial"]
+                    and feedback.get("strengths") == "Clear position.",
+                    f"partial review did not retain score and report: {evaluation}")
+            require(len(annotations) == 1 and annotations[0]["quote"] == provider.QUOTE,
+                    f"partial review did not retain the successful annotation: {annotations}")
+            expected = ["annotations P0", "annotations P1", "lexical", "report", "score", "score"]
+            require(sorted(provider.requests) == expected, f"unexpected writing calls: {provider.requests}")
+            return {"scoringPercentOnFirstFragment": scoring["percent"], "reviewPercentOnFirstFragment": review["percent"],
+                    "savedPercent": 100, "providerRequests": sorted(provider.requests),
+                    "annotationQuote": annotations[0]["quote"], "degradation": evaluation["degradation"]["missing"]}
+        finally:
+            cleanup_test_ai_config(driver, config_id)
 
 
 def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict,
@@ -3114,6 +3307,8 @@ def main() -> int:
         checks["libraryProgressAndZyz"] = "passed"
         metadata["vocabularyDictation"] = check_vocabulary_dictation(driver, app_data)
         checks["vocabularyDictation"] = "passed"
+        metadata["writingStreamingEvaluation"] = check_writing_streaming_evaluation(driver)
+        checks["writingStreamingEvaluation"] = "passed"
         status = "passed" if all(v == "passed" for v in checks.values()) else "failed"
         report = {"schemaVersion": 2, "generatedAt": datetime.now(timezone.utc).isoformat(),
                   "status": status, "exitCode": 0 if status == "passed" else 1,

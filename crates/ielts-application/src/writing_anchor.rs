@@ -17,7 +17,11 @@ pub fn locate(essay: &str, quote: &str, occurrence: usize) -> Option<(u32, u32)>
 }
 
 /// Keep quoted edge punctuation and whitespace present at the located span.
-pub(super) fn locate_review_quote(essay: &str, quote: &str, occurrence: usize) -> Option<(u32, u32)> {
+pub(super) fn locate_review_quote(
+    essay: &str,
+    quote: &str,
+    occurrence: usize,
+) -> Option<(u32, u32)> {
     locate_impl(essay, quote, occurrence, true)
 }
 
@@ -40,6 +44,20 @@ fn locate_impl(
     }
 
     let essay = NormalizedText::new(essay);
+    if keep_quoted_edges && needle.len() != quote.text.len() {
+        if let Some((start, matched)) = essay.text.match_indices(&quote.text).nth(index) {
+            return essay.original_range(start..start + matched.len());
+        }
+        if let Some(pattern) = case_insensitive_pattern(&quote.text) {
+            let mut matches = pattern.find_iter(&essay.text).peekable();
+            if matches.peek().is_some() {
+                // Keep the ordinal tied to the complete quote when it occurs in the essay.
+                return matches
+                    .nth(index)
+                    .and_then(|matched| essay.original_range(matched.range()));
+            }
+        }
+    }
     let range = trimmed_range(&essay.text);
     let haystack = &essay.text[range.clone()];
     let found = haystack
@@ -82,12 +100,16 @@ pub(super) fn occurrence_for(essay: &str, quote: &str, utf16_start: u32) -> Opti
 }
 
 fn find_case_insensitive(haystack: &str, needle: &str, index: usize) -> Option<Range<usize>> {
-    let pattern = RegexBuilder::new(&regex::escape(needle))
-        .case_insensitive(true)
-        .build()
-        .ok()?;
+    let pattern = case_insensitive_pattern(needle)?;
     let matched = pattern.find_iter(haystack).nth(index)?;
     Some(matched.range())
+}
+
+fn case_insensitive_pattern(needle: &str) -> Option<Regex> {
+    RegexBuilder::new(&regex::escape(needle))
+        .case_insensitive(true)
+        .build()
+        .ok()
 }
 
 fn trimmed_range(text: &str) -> Range<usize> {

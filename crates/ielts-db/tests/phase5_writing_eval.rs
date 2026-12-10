@@ -21,6 +21,7 @@ use ielts_domain::dto::{WritingFeedbackV4, WritingScoreV4};
 
 include!("../../../developer/tests/rust/writing_lexical_replace_db.rs");
 include!("../../../developer/tests/rust/writing_chart_snapshot_db.rs");
+include!("../../../developer/tests/rust/writing_live_progress_db.rs");
 
 fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
     let dir = tempdir().unwrap();

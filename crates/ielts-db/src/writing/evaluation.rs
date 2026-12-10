@@ -38,6 +38,34 @@ pub struct EvaluationEvent {
     pub created_at: String,
 }
 
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvaluationActivity {
+    Waiting,
+    Receiving,
+    Working,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EvaluationProgress {
+    pub completed: usize,
+    pub total: usize,
+    pub activity: EvaluationActivity,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub received: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_completed: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_total: Option<usize>,
+}
+
+#[derive(Debug)]
+pub struct WritingReviewFailure {
+    pub error: ProviderError,
+    pub missing: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvaluationSession {
@@ -241,7 +269,10 @@ pub fn start_evaluation(
     let (feedback, review_error) = match score.as_ref() {
         Ok(score) => match provider.review(&prepared.essay, score) {
             Ok(feedback) => (Some(feedback), None),
-            Err(error) => (None, Some(error)),
+            Err(error) => (None, Some(WritingReviewFailure {
+                error,
+                missing: vec!["feedback".into(), "annotations".into()],
+            })),
         },
         Err(_) => (None, None),
     };
@@ -451,13 +482,44 @@ pub fn prepare_evaluation(
     })
 }
 
+/// Persist a replayable progress snapshot before pushing it to the learner.
+/// The same transaction lock is used by cancellation and finalization.
+pub fn record_evaluation_progress(
+    conn: &Connection,
+    evaluation_id: &str,
+    stage: EvaluationStage,
+    progress: &EvaluationProgress,
+) -> DbResult<Option<EvaluationEvent>> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let session = require_evaluation_state(&tx, evaluation_id)?;
+    if evaluation_is_terminal(&session) {
+        return Ok(None);
+    }
+    if session.stage != stage || session.status == EvaluationStatus::Queued {
+        let mut evaluation = load_recoverable_evaluation(&tx, evaluation_id, session.stage)?;
+        evaluation.status = EvaluationStatus::Running;
+        evaluation.stage = stage;
+        persist_stage(&tx, evaluation_id, evaluation.status, stage, &evaluation)?;
+    }
+    let event = append_event(
+        &tx,
+        evaluation_id,
+        session.revision,
+        "progress",
+        Some(stage),
+        json!(progress),
+    )?;
+    tx.commit()?;
+    Ok(Some(event))
+}
+
 pub fn finish_evaluation(
     conn: &Connection,
     prepared: &PreparedEvaluation,
     score: Result<WritingScoreV4, ProviderError>,
     diagnosis: Option<WritingDiagnosisV4>,
     feedback: Option<WritingFeedbackV4>,
-    review_error: Option<ProviderError>,
+    review_error: Option<WritingReviewFailure>,
     lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
     // Provider I/O is already complete. Serialize the terminal check and the
@@ -490,7 +552,7 @@ pub fn finish_evaluation(
             params![prompt_version, prepared.evaluation_id],
         )?;
     }
-    let provider = PreparedProvider {
+    let provider = EvaluationResultParts {
         score,
         diagnosis,
         feedback,
@@ -498,10 +560,8 @@ pub fn finish_evaluation(
     };
     let result = run_state_machine(
         &tx,
-        &prepared.evaluation_id,
-        &provider,
-        &prepared.essay,
-        prepared.prompt.as_deref(),
+        &session,
+        provider,
         prepared.task_type,
         lexical,
     )?;
@@ -509,101 +569,41 @@ pub fn finish_evaluation(
     Ok(result)
 }
 
-struct PreparedProvider {
+struct EvaluationResultParts {
     score: Result<WritingScoreV4, ProviderError>,
     diagnosis: Option<WritingDiagnosisV4>,
     feedback: Option<WritingFeedbackV4>,
-    review_error: Option<ProviderError>,
-}
-
-impl WritingProvider for PreparedProvider {
-    fn id(&self) -> &str {
-        "prepared"
-    }
-    fn model(&self) -> &str {
-        "prepared"
-    }
-    fn score(
-        &self,
-        _essay: &str,
-        _prompt: Option<&str>,
-        _task_type: Option<WritingTaskType>,
-    ) -> Result<WritingScoreV4, ProviderError> {
-        self.score.clone()
-    }
-    fn review(
-        &self,
-        _essay: &str,
-        _score: &WritingScoreV4,
-    ) -> Result<WritingFeedbackV4, ProviderError> {
-        if let Some(error) = &self.review_error {
-            return Err(error.clone());
-        }
-        self.feedback.clone().ok_or_else(|| ProviderError {
-            message: "provider returned no feedback".into(),
-            retryable: false,
-            recovery: None,
-        })
-    }
-    fn diagnosis(&self) -> Option<WritingDiagnosisV4> {
-        self.diagnosis.clone()
-    }
+    review_error: Option<WritingReviewFailure>,
 }
 
 fn run_state_machine(
     conn: &Connection,
-    evaluation_id: &str,
-    provider: &PreparedProvider,
-    essay: &str,
-    prompt: Option<&str>,
+    session: &EvaluationSession,
+    result: EvaluationResultParts,
     task_type: Option<WritingTaskType>,
     lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
+    let evaluation_id = &session.evaluation_id;
     let mut events = Vec::new();
-    let mut revision = 1u32;
-
-    // Preparing
+    let mut revision = session.revision;
+    let publishes_live_progress = session.status == EvaluationStatus::Running;
+    let stage_event = |stage, revision| {
+        append_event(conn, evaluation_id, revision, "stage", Some(stage),
+            json!({ "message": stage_str(stage) }))
+    };
     let mut evaluation = empty_eval(
-        evaluation_id.to_string(),
+        evaluation_id.clone(),
         EvaluationStatus::Running,
-        EvaluationStage::Preparing,
+        session.stage,
     );
     evaluation.task_type = task_type;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Preparing,
-        &evaluation,
-    )?;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Preparing),
-        json!({ "message": "preparing" }),
-    )?);
+    if !publishes_live_progress {
+        events.push(stage_event(EvaluationStage::Preparing, revision)?);
+        events.push(stage_event(EvaluationStage::Scoring, revision)?);
+        evaluation.stage = EvaluationStage::Scoring;
+    }
 
-    // Scoring
-    evaluation.stage = EvaluationStage::Scoring;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Scoring,
-        &evaluation,
-    )?;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Scoring),
-        json!({ "message": "scoring" }),
-    )?);
-
-    let score = match provider.score(essay, prompt, task_type) {
+    let score = match result.score {
         Ok(s) => s,
         Err(err) => {
             match lexical {
@@ -616,16 +616,7 @@ fn run_state_machine(
             return finalize_failed(conn, evaluation_id, evaluation, events, err);
         }
     };
-    evaluation.score = Some(score.clone());
-    evaluation.diagnosis = provider.diagnosis();
     revision += 1;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Scoring,
-        &evaluation,
-    )?;
     events.push(append_event(
         conn,
         evaluation_id,
@@ -634,24 +625,11 @@ fn run_state_machine(
         Some(EvaluationStage::Scoring),
         serde_json::to_value(&score).unwrap_or(Value::Null),
     )?);
-
-    // Reviewing
-    evaluation.stage = EvaluationStage::Reviewing;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Reviewing,
-        &evaluation,
-    )?;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Reviewing),
-        json!({ "message": "reviewing" }),
-    )?);
+    evaluation.score = Some(score);
+    evaluation.diagnosis = result.diagnosis;
+    if !publishes_live_progress {
+        events.push(stage_event(EvaluationStage::Reviewing, revision)?);
+    }
 
     let lexical_error = match lexical {
         Some(Ok(lexical)) => {
@@ -661,14 +639,27 @@ fn run_state_machine(
         Some(Err(error)) => Some(error),
         None => None,
     };
-    match provider.review(essay, &score) {
-        Ok(feedback) => {
-            evaluation.feedback = Some(feedback);
-        }
-        Err(err) => {
-            // Degrade: keep score, mark degraded
-            evaluation.status = EvaluationStatus::Degraded;
-            let mut missing = vec!["feedback".into(), "annotations".into()];
+    let review_error = result.review_error.or_else(|| result.feedback.is_none().then(|| WritingReviewFailure {
+        error: ProviderError {
+            message: "provider returned no feedback".into(),
+            retryable: false,
+            recovery: None,
+        },
+        missing: vec!["feedback".into(), "annotations".into()],
+    }));
+    evaluation.feedback = result.feedback;
+    if let Some(feedback) = evaluation.feedback.as_ref() {
+        revision += 1;
+        events.push(append_event(
+            conn,
+            evaluation_id,
+            revision,
+            "review",
+            Some(EvaluationStage::Reviewing),
+            serde_json::to_value(feedback).unwrap_or(Value::Null),
+        )?);
+    }
+    if let Some(WritingReviewFailure { error: err, mut missing }) = review_error {
             if lexical_error.is_some() {
                 missing.push("lexical".into());
             }
@@ -697,33 +688,15 @@ fn run_state_machine(
                 payload,
             )?);
             return finalize_completed(conn, evaluation_id, evaluation, events, true);
-        }
     }
-    revision += 1;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "review",
-        Some(EvaluationStage::Reviewing),
-        serde_json::to_value(evaluation.feedback.as_ref()).unwrap_or(Value::Null),
-    )?);
 
-    // Finalizing
     evaluation.stage = EvaluationStage::Finalizing;
-    evaluation.status = EvaluationStatus::Completed;
     if let Some(error) = lexical_error {
         evaluation.degradation = Some(lexical_degradation(evaluation.stage, error));
     }
-    revision += 1;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Finalizing),
-        json!({ "message": "finalizing" }),
-    )?);
+    if !publishes_live_progress {
+        events.push(stage_event(EvaluationStage::Finalizing, revision + 1)?);
+    }
 
     finalize_completed(conn, evaluation_id, evaluation, events, false)
 }

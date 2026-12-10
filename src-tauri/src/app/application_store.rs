@@ -8,9 +8,11 @@ use ielts_application::{
 };
 use ielts_db::{
     AppendCoachMessageCommand, BeginAgentRunCommand, BeginAgentToolCallCommand, CoachMessage,
-    EvaluationEvent, EvaluationRunResult, FinishAgentRunCommand, FinishAgentToolCallCommand,
-    PreparedEvaluation, ProviderError, RecordCoachFailureCommand, StartEvaluationCommand,
+    EvaluationEvent, EvaluationProgress, EvaluationRunResult, FinishAgentRunCommand,
+    FinishAgentToolCallCommand, PreparedEvaluation, ProviderError, RecordCoachFailureCommand,
+    StartEvaluationCommand, WritingReviewFailure,
 };
+use ielts_domain::domain::EvaluationStage;
 use ielts_domain::dto::{WritingDiagnosisV4, WritingFeedbackV4, WritingLexicalV1, WritingScoreV4};
 use serde_json::Value;
 use tauri::ipc::Channel;
@@ -57,13 +59,24 @@ impl WritingEvaluationStore for ApplicationStore<'_> {
             .map_err(writing_error)
     }
 
+    fn record_progress(
+        &self,
+        evaluation_id: &str,
+        stage: EvaluationStage,
+        progress: &EvaluationProgress,
+    ) -> Result<Option<EvaluationEvent>, ApplicationError> {
+        self.db
+            .with_conn(|conn| ielts_db::record_evaluation_progress(conn, evaluation_id, stage, progress))
+            .map_err(writing_error)
+    }
+
     fn finish(
         &self,
         prepared: &PreparedEvaluation,
         score: Result<WritingScoreV4, ProviderError>,
         diagnosis: Option<WritingDiagnosisV4>,
         feedback: Option<WritingFeedbackV4>,
-        review_error: Option<ProviderError>,
+        review_error: Option<WritingReviewFailure>,
         lexical: Option<Result<WritingLexicalV1, ProviderError>>,
     ) -> Result<EvaluationRunResult, ApplicationError> {
         self.db
