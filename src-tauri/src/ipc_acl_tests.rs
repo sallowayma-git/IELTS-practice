@@ -197,7 +197,9 @@ fn prompt_profile_commands_round_trip_through_the_local_ipc() {
     };
 
     let points = call("prompt_points_list", json!({}));
-    assert_eq!(points["data"].as_array().unwrap().len(), 9);
+    let catalog = points["data"].as_array().unwrap();
+    assert_eq!(catalog.len(), ielts_domain::PROMPT_POINTS.len());
+    assert!(catalog.iter().any(|point| point["pointId"] == "coach.companion"));
     assert_eq!(points["data"][0]["pointId"], "writing.task1_scoring");
     assert_eq!(points["data"][0]["group"], "writing");
     let text = points.to_string();

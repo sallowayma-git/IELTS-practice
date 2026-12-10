@@ -250,6 +250,7 @@ impl CoachService {
         }
         let learner_free_input = is_learner_free_input(&context.message_metadata);
         let profile = store.learner_profile(&command.thread_id, context.activity)?;
+        let identity = store.coach_name()?;
         let mut custom = store.prompt_override(coach_point(context.activity)).unwrap_or_else(|error| {
             tracing::warn!(%error, "prompt override read failed");
             None
@@ -286,7 +287,7 @@ impl CoachService {
         // stored one.
         let mut turn_context = effective.clone();
         let mut request = loop {
-            let turn = Turn { question: &command.content, instructions: &instructions, isolated: turn_context.isolated, custom: custom.as_deref() };
+            let turn = Turn { question: &command.content, instructions: &instructions, isolated: turn_context.isolated, custom: custom.as_deref(), identity: identity.as_deref() };
             match build_turn_request(recent.as_deref().unwrap_or(&history), Some(&turn_context), &profile, &type_memory, vocabulary.as_deref(), turn) {
                 // The evidence agent's rounds are smaller than the plain budget:
                 // fit the turn to them rather than fail it. Official explanations
@@ -313,11 +314,6 @@ impl CoachService {
                 Err(error) => return Err(error),
             }
         };
-        if let Some(name) = store.coach_name()? {
-            request.messages[0].content.push_str(&format!(
-                "\n你的名字是 {name}。\n按学习者档案的称呼和语气说话。讲题时先接住困惑，再用证据和具体步骤解释。"
-            ));
-        }
         request.cache_key = Some(coach_cache_key(&command.thread_id));
         let user_message = store.append_message(&AppendCoachMessageCommand {
             thread_id: command.thread_id.clone(),
@@ -523,6 +519,7 @@ struct Turn<'a> {
     /// The learner's guidance for this coach, sent as a second system message
     /// right after the built-in one. Stable for the thread until it is edited.
     custom: Option<&'a str>,
+    identity: Option<&'a str>,
 }
 
 #[cfg(test)]
@@ -534,7 +531,7 @@ fn build_request_with(
     vocabulary: Option<&str>,
     current_question: &str,
 ) -> Result<CompletionRequest, ApplicationError> {
-    let turn = Turn { question: current_question, instructions: "", isolated: false, custom: None };
+    let turn = Turn { question: current_question, instructions: "", isolated: false, custom: None, identity: None };
     build_turn_request(history, context, profile, type_memory, vocabulary, turn)
 }
 
@@ -546,9 +543,13 @@ fn build_turn_request(
     vocabulary: Option<&str>,
     turn: Turn<'_>,
 ) -> Result<CompletionRequest, ApplicationError> {
-    let Turn { question: current_question, instructions, isolated, custom } = turn;
+    let Turn { question: current_question, instructions, isolated, custom, identity } = turn;
     let task = if instructions.is_empty() { String::new() } else { format!("Task instructions (this turn only):\n{instructions}\n\n") };
-    let mut messages = vec![ChatMessage::new("system", coach_prompt_for_activity(context.map(|c| c.activity).unwrap_or(Activity::Reading)))];
+    let mut system = coach_prompt_for_activity(context.map(|c| c.activity).unwrap_or(Activity::Reading));
+    if let Some(name) = identity {
+        system.push_str(&format!("\n你的名字是 {name}。\n按学习者档案的称呼和语气说话。讲题时先接住困惑，再用证据和具体步骤解释。"));
+    }
+    let mut messages = vec![ChatMessage::new("system",system)];
     if let Some(body) = custom.map(str::trim).filter(|body| !body.is_empty()) {
         messages.push(ChatMessage::new("system", ielts_domain::user_customization_block(body)));
     }
@@ -2103,14 +2104,14 @@ Why?"));
     }
 
     fn turn_request(history: &[CoachMessage], ctx: &ielts_db::ResolvedCoachContext, profile: &ielts_db::LearnerProfileSnapshot, question: &str) -> CompletionRequest {
-        let turn = Turn { question, instructions: &ctx.task_instructions, isolated: ctx.isolated, custom: None };
+        let turn = Turn { question, instructions: &ctx.task_instructions, isolated: ctx.isolated, custom: None, identity: None };
         build_turn_request(history, Some(ctx), profile, &[], None, turn).unwrap()
     }
 
     #[test]
     fn learner_guidance_is_a_separate_system_message_after_the_untouched_built_in_prompt() {
         let ctx = context("");
-        let turn = Turn { question: "Why?", instructions: "", isolated: false, custom: Some("  Answer in two sentences.  ") };
+        let turn = Turn { question: "Why?", instructions: "", isolated: false, custom: Some("  Answer in two sentences.  "), identity: None };
         let custom = build_turn_request(&[], Some(&ctx), &no_profile(), &[], None, turn).unwrap();
         let plain = build_request(&[], Some(&ctx), &no_profile(), "Why?").unwrap();
         assert_eq!(custom.messages[0], plain.messages[0], "built-in system bytes never change");
@@ -2124,7 +2125,7 @@ Why?"));
     #[test]
     fn blank_learner_guidance_adds_nothing() {
         let ctx = context("");
-        let turn = Turn { question: "Why?", instructions: "", isolated: false, custom: Some(" \n ") };
+        let turn = Turn { question: "Why?", instructions: "", isolated: false, custom: Some(" \n "), identity: None };
         let blank = build_turn_request(&[], Some(&ctx), &no_profile(), &[], None, turn).unwrap();
         assert_eq!(blank, build_request(&[], Some(&ctx), &no_profile(), "Why?").unwrap());
     }

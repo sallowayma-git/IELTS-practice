@@ -1619,8 +1619,9 @@ impl AiRuntime {
                 requires_terminal_event: self.config.protocol != WireProtocol::OpenAiChat,
                 strip_upstream_metadata: self.uses_subscription(),
                 allow_plain_text: agent,
-                ..if agent {
-                    StreamFold::for_trust(true, &self.config.model)
+                ..if agent && self.config.protocol == WireProtocol::OpenAiChat {
+                    let direct = reqwest::Url::parse(&endpoint).is_ok_and(|initial| &initial == body.response.url());
+                    StreamFold::for_trust(direct && separates_reasoning(body.response.url()), &self.config.model)
                 } else {
                     StreamFold::for_wire_endpoint(adapter, &endpoint, body.response.url(), &self.config.model)
                 }

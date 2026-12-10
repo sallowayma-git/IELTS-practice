@@ -44,4 +44,29 @@ mod tests {
         assert!(matches!(&result.history[2],AgentMessage::User{content} if content=="消息2"));
         assert!(matches!(&result.history[17],AgentMessage::User{content} if content=="消息17"));
     }
+
+    #[test]
+    fn context_drops_old_over_budget_text_before_new_messages() {
+        let result = context(
+            "Nina",
+            None,
+            &json!({"soul_snapshot":{"soul.nickname":"同学"}}),
+            &json!([]),
+            vec![
+                ("user".into(), "旧".repeat(30_000)),
+                ("assistant".into(), "较近的回复".into()),
+                ("user".into(), "最近的问题".into()),
+            ],
+            3,
+            "当前问题",
+        );
+        assert_eq!(result.history.len(), 5);
+        assert!(
+            matches!(&result.history[2],AgentMessage::Assistant{content:Some(text),..} if text=="较近的回复")
+        );
+        assert!(matches!(&result.history[3],AgentMessage::User{content} if content=="最近的问题"));
+        assert!(
+            matches!(&result.history[4],AgentMessage::User{content} if content.contains("更早还有 1 条"))
+        );
+    }
 }

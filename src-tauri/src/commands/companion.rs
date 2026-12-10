@@ -38,8 +38,9 @@ fn profile(db: &AppDb, vault: &AppVault, new_name: Option<&str>) -> Result<Profi
                 store::set_name(conn, name)?;
             }
             let data = ProfileFacts {
-                nickname: ielts_db::soul::soul_profile(conn, "local")?["soul.nickname"]
-                    .as_str()
+                nickname: ielts_db::soul::soul_profile(conn, "local")?
+                    .get("soul.nickname")
+                    .and_then(Value::as_str)
                     .map(str::to_owned),
                 exam_date: ielts_db::soul::soul_exam_date(conn, "local")?,
                 hints: store::profile_hints(conn)?,
@@ -262,21 +263,26 @@ async fn send(
     validate_send(content, &request.client_request_id)?;
     let registry_key = request_key(&request.client_request_id);
     let _request = lock_coach_thread(&registry_key).await;
-    if let Some(saved) = db
-        .with_conn(|conn| store::replay_request(conn, &request.client_request_id))
-        .map_err(db_error)?
-    {
+    let running = CancellableRun::new(cancels, registry_key)
+        .ok_or_else(|| ErrorEnvelope::new("companion.request_active", "请求正在处理", true))?;
+    let existing = db
+        .with_conn(|conn| store::request_thread(conn, &request.client_request_id))
+        .map_err(db_error)?;
+    let mut gate = match existing.as_ref().or(request.thread_id.as_ref()) {
+        Some(id) => Some(lock_coach_thread(id).await),
+        None => None,
+    };
+    if existing.is_some() {
+        let saved = db
+            .with_conn(|conn| store::replay_request(conn, &request.client_request_id))
+            .map_err(db_error)?
+            .ok_or_else(|| ErrorEnvelope::new("companion.not_found", "对话或消息不存在", false))?;
         emit(Event::Thread {
             thread: &saved.thread,
         });
         return replay(saved);
     }
-    let running = CancellableRun::new(cancels, registry_key)
-        .ok_or_else(|| ErrorEnvelope::new("companion.request_active", "请求正在处理", true))?;
-    let mut gate = match &request.thread_id {
-        Some(id) => Some(lock_coach_thread(id).await),
-        None => None,
-    };
+    let run_id = uuid::Uuid::new_v4().to_string();
     let turn = db
         .with_conn(|conn| {
             store::start_request(
@@ -284,7 +290,11 @@ async fn send(
                 request.thread_id.as_deref(),
                 content,
                 request.retry_user_message_id.as_deref(),
-                Some(&request.client_request_id),
+                Some(store::TurnRequest {
+                    client_request_id: &request.client_request_id,
+                    run_id: &run_id,
+                    soul_version: SOUL_VERSION,
+                }),
             )
         })
         .map_err(db_error)?;
@@ -301,7 +311,6 @@ async fn send(
             title: &turn.thread.title,
         });
     }
-    let run_id = uuid::Uuid::new_v4().to_string();
     let tools = tools::CompanionTools::new(db, &turn.user.content, &turn.assistant_id, emit);
     let mut draft = String::new();
     let reply = if running.token().is_cancelled() {

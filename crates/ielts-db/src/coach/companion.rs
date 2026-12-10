@@ -20,8 +20,8 @@ const NAMESPACE: &str = "companion";
 pub use ielts_domain::companion::*;
 
 pub fn official_explanation(payload: &Value, question_id: &str) -> Option<String> {
-    super::context::find_explanation(&payload["reviewExplanations"],question_id)
-        .map(|text|text.chars().take(1300).collect())
+    super::context::find_explanation(&payload["reviewExplanations"], question_id)
+        .map(|text| text.chars().take(1300).collect())
 }
 
 pub(crate) fn plain_text(raw: &str) -> String {
@@ -342,6 +342,12 @@ pub struct Turn {
     request_ids: Vec<String>,
 }
 
+pub struct TurnRequest<'a> {
+    pub client_request_id: &'a str,
+    pub run_id: &'a str,
+    pub soul_version: &'a str,
+}
+
 pub fn start_turn(
     conn: &Connection,
     id: Option<&str>,
@@ -356,7 +362,7 @@ pub fn start_request(
     id: Option<&str>,
     content: &str,
     retry_user: Option<&str>,
-    request_id: Option<&str>,
+    request: Option<TurnRequest<'_>>,
 ) -> DbResult<Turn> {
     let tx = conn.unchecked_transaction()?;
     let is_new = id.is_none();
@@ -400,8 +406,13 @@ pub fn start_request(
         Some(retry_id) => retry_turn(&tx, &id, retry_id)?,
         None => new_turn(&tx, &id, content)?,
     };
-    request_ids.extend(request_id.map(str::to_owned));
-    let metadata = json!({"userMessageId":user.id, "clientRequestIds":request_ids});
+    let mut metadata = json!({"userMessageId":user.id});
+    if let Some(request) = request {
+        request_ids.push(request.client_request_id.into());
+        metadata["runId"] = json!(request.run_id);
+        metadata["soulVersion"] = json!(request.soul_version);
+    }
+    metadata["clientRequestIds"] = json!(request_ids);
     tx.execute(
         "UPDATE coach_messages SET status='streaming',content='',structured_payload=?2 WHERE id=?1",
         params![assistant.id, metadata.to_string()],
@@ -492,15 +503,41 @@ fn retry_turn(
     Ok((user, last, ids))
 }
 
+const REQUEST_PREDICATE: &str = "role='assistant' AND EXISTS(
+    SELECT 1 FROM json_each(structured_payload,'$.clientRequestIds') WHERE value=?1)";
+
+pub fn request_thread(conn: &Connection, request_id: &str) -> DbResult<Option<String>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT thread_id FROM coach_messages WHERE {REQUEST_PREDICATE}"),
+            [request_id],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// Call while holding the owning thread's gate, so a streaming row here is
+/// abandoned work and cannot still belong to a running tool loop.
 pub fn replay_request(conn: &Connection, request_id: &str) -> DbResult<Option<SendResult>> {
-    let assistant = conn.query_row(
-        &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages
-          WHERE role='assistant' AND status!='streaming'
-            AND EXISTS(SELECT 1 FROM json_each(structured_payload,'$.clientRequestIds') WHERE value=?1)"),
-        [request_id], |row| message_from_row(row, 0),
-    ).optional()?;
+    let assistant = conn
+        .query_row(
+            &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE {REQUEST_PREDICATE}"),
+            [request_id],
+            |row| message_from_row(row, 0),
+        )
+        .optional()?;
     let Some(assistant) = assistant else {
         return Ok(None);
+    };
+    let assistant = if assistant.status == "streaming" {
+        recover_interrupted_rows(conn, Some(&assistant.id))?;
+        conn.query_row(
+            &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE id=?1"),
+            [&assistant.id],
+            |row| message_from_row(row, 0),
+        )?
+    } else {
+        assistant
     };
     let user = conn.query_row(
         &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE thread_id=?1 AND sequence=?2 AND role='user'"),
@@ -553,13 +590,17 @@ fn send_result(
 }
 
 pub fn recover_interrupted(conn: &Connection) -> DbResult<usize> {
+    recover_interrupted_rows(conn, None)
+}
+
+fn recover_interrupted_rows(conn: &Connection, assistant: Option<&str>) -> DbResult<usize> {
     let error = ErrorEnvelope::new("companion.interrupted", "上次回复中断，可以重试。", true);
     Ok(conn.execute(
         "UPDATE coach_messages SET status='failed',
         structured_payload=json_set(coalesce(structured_payload,'{}'),'$.error',json(?1))
-        WHERE role='assistant' AND status='streaming'
+        WHERE role='assistant' AND status='streaming' AND (?2 IS NULL OR id=?2)
           AND thread_id IN (SELECT id FROM coach_threads WHERE kind='companion')",
-        [json!(error).to_string()],
+        params![json!(error).to_string(), assistant],
     )?)
 }
 
@@ -596,7 +637,7 @@ pub fn list_recent_practice(
          ORDER BY COALESCE(a.completed_at,a.submitted_at) DESC, a.id DESC LIMIT ?2",
     )?;
     let rows = stmt.query_map(params![activity_key.as_str(), limit.clamp(1, 12)], |row| {
-        let activity = parse_activity(row.get::<_, String>(6)?)?;
+        let activity = parse_activity(row.get::<_, String>(7)?)?;
         let label = row
             .get::<_, Option<String>>(2)?
             .unwrap_or_else(|| activity_name(activity).into());

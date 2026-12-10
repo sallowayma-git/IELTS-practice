@@ -19,7 +19,7 @@ pub struct Reference {
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts-export", ts(optional, type = "import('./Activity').Activity"))]
+    #[cfg_attr(feature = "ts-export", ts(optional, type = "'reading' | 'listening' | 'writing' | 'vocabulary'"))]
     pub activity: Option<Activity>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
@@ -34,7 +34,7 @@ pub struct Reference {
     ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
 )]
 pub struct ThreadSource {
-    #[cfg_attr(feature = "ts-export", ts(type = "import('./Activity').Activity"))]
+    #[cfg_attr(feature = "ts-export", ts(type = "'reading' | 'listening' | 'writing' | 'vocabulary'"))]
     pub activity: Activity,
     pub label: String,
     #[serde(rename = "ref")]
@@ -137,7 +137,7 @@ pub struct ConversationMessage {
     )]
     pub feedback: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts-export", ts(optional, type = "import('./ErrorEnvelope').ErrorEnvelope"))]
+    #[cfg_attr(feature = "ts-export", ts(optional, type = "{ code: string; message: string; retryable: boolean; context?: unknown; causeId?: string }"))]
     pub error: Option<ErrorEnvelope>,
 }
 
