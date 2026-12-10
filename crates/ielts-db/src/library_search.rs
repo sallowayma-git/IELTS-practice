@@ -149,7 +149,7 @@ fn materials(
 ) -> DbResult<Vec<Material>> {
     // The Jiufen native index has session-backed material. The product library
     // likewise omits it from unrestricted listing. Historical stubs are not
-    // installed materials. Writing prompts in writing_prompts are evaluation policy.
+    // installed materials. Prompt profiles are evaluation policy.
     let mut statement = conn.prepare(
         "SELECT pa.id, pa.title, pa.fingerprint, pa.activity, pa.content_ref, pa.pdf_only, wt.title_json
          FROM practice_assets pa LEFT JOIN writing_topics wt ON wt.asset_id = pa.id

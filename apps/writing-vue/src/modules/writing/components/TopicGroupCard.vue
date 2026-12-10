@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../i18n/index.js'
 defineProps({
   item: { type: Object, required: true },
   cardId: { type: String, required: true },
@@ -18,7 +19,7 @@ const emit = defineEmits(['select', 'save'])
         <p class="t-small" lang="en">{{ item.labelEn }}</p>
       </div>
       <button type="button" class="btn btn-sm btn-secondary" :disabled="saved || saving" @click="emit('save', item)">
-        {{ saved ? '已加入' : saving ? '正在加入…' : '整组加入生词本' }}
+        {{ saved ? t('writing.added') : saving ? t('writing.adding') : t('writing.add-all-to-vocabulary') }}
       </button>
     </header>
     <ul class="topic-chunks">
@@ -32,7 +33,7 @@ const emit = defineEmits(['select', 'save'])
             {{ chunk.text }}
           </button>
           <strong v-else lang="en">{{ chunk.text }}</strong>
-          <span v-if="chunk.used" class="tag tag-success">原文已用</span>
+          <span v-if="chunk.used" class="tag tag-success">{{ t('writing.used-in-the-essay') }}</span>
         </div>
         <p>{{ chunk.gloss }}</p>
         <p lang="en">{{ chunk.example }}</p>

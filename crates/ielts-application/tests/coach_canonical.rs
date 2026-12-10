@@ -88,6 +88,11 @@ impl CoachStore for Store {
     ) -> Result<LearnerProfileSnapshot, ApplicationError> {
         freeze_coach_learner_profile_for_activity(&self.0.lock().unwrap(), thread, activity).map_err(app_error)
     }
+    fn prompt_override(&self, point_id: &str) -> Result<Option<String>, ApplicationError> {
+        active_prompt_override(&self.0.lock().unwrap(), point_id)
+            .map(|found| found.map(|(body, _, _)| body))
+            .map_err(app_error)
+    }
     fn remember_teaching_preference(
         &self,
         thread: &str,
@@ -1159,4 +1164,45 @@ async fn notes_become_a_card_only_when_asked_to_remember_or_when_a_difficulty_re
     let result = CoachService::run(&store, preset, || Ok(FixedReply(reply.to_string()))).await.unwrap();
     let payload = result.assistant_message.structured_payload.unwrap();
     assert!(payload.get("teachingNotes").is_none() && payload.get("memoryCard").is_none());
+}
+
+#[tokio::test]
+async fn learner_guidance_follows_the_untouched_built_in_system_prompt() {
+    let raw = json!({"assetId": "asset-p2", "sessionId": "att-p2", "mode": "review",
+        "action": "review_set", "locale": "zh", "focusQuestionNumbers": ["14"]});
+    let capture = |store: &Store| {
+        let captured = Arc::new(Mutex::new(None));
+        let provider = Provider {
+            store: store.clone(),
+            captured: captured.clone(),
+            fail: false,
+            calls: Arc::default(),
+        };
+        (provider, captured)
+    };
+    // The automatic review is reused once complete, so each run gets its own thread.
+    let (_plain_dir, plain_store, plain_thread) = fixture();
+    let (provider, captured) = capture(&plain_store);
+    CoachService::run(&plain_store, command(&plain_thread, Some(raw.clone())), || Ok(provider))
+        .await
+        .unwrap();
+    let plain = captured.lock().unwrap().clone().unwrap();
+
+    let (_dir, store, thread) = fixture();
+    prompt_profile_item_save(&store.0.lock().unwrap(), "coach.reading", "  Always answer in two sentences.  ").unwrap();
+    let (provider, captured) = capture(&store);
+    CoachService::run(&store, command(&thread, Some(raw)), || Ok(provider))
+        .await
+        .unwrap();
+    let request = captured.lock().unwrap().clone().unwrap();
+
+    let systems: Vec<_> = request.messages.iter().filter(|m| m.role == "system").collect();
+    assert_eq!(systems.len(), 2);
+    assert_eq!(systems[0].content, ielts_application::coach_strategies::coach_system_prompt());
+    assert_eq!(request.messages[0], plain.messages[0], "the built-in system bytes never change");
+    assert!(std::ptr::eq(systems[1], &request.messages[1]), "guidance sits right after the built-in prompt");
+    assert!(systems[1].content.starts_with("User customization for this feature"));
+    assert!(systems[1].content.contains("\nAlways answer in two sentences.\nEnd of user customization."));
+    assert!(!systems[1].content.contains(&systems[0].content[..80]));
+    assert!(plain.messages.iter().all(|m| !m.content.contains("Always answer in two sentences.")));
 }

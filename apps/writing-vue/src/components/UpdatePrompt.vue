@@ -5,13 +5,14 @@
       <span>{{ detail }}</span>
     </div>
     <div class="update-prompt__actions">
-      <button class="btn btn-secondary btn-sm" type="button" @click="updates.snoozePrompt()">三天内不再提醒</button>
-      <button class="btn btn-primary btn-sm" type="button" @click="openUpdates">查看</button>
+      <button class="btn btn-secondary btn-sm" type="button" @click="updates.snoozePrompt()">{{ t('updates.remind-me-in-three-days') }}</button>
+      <button class="btn btn-primary btn-sm" type="button" @click="openUpdates">{{ t('updates.view') }}</button>
     </div>
   </div>
 </template>
 
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppUpdates, AUTO_CHECK_KEY } from '@/composables/useAppUpdates.js'
@@ -23,15 +24,15 @@ const updates = useAppUpdates()
 
 const title = computed(() => {
   const app = updates.state.status?.app
-  if (updates.appTier.value === 'reinstall') return `新版本 ${app?.latestVersion} 需要重新安装`
-  if (updates.appTier.value === 'ota') return `发现新版本 ${app?.latestVersion}`
-  return '题库有更新'
+  if (updates.appTier.value === 'reinstall') return t('updates.version-requires-a-reinstall', { p0: (app?.latestVersion) })
+  if (updates.appTier.value === 'ota') return t('updates.version-is-available', { p0: (app?.latestVersion) })
+  return t('updates.question-bank-updates-are-available')
 })
 
 const detail = computed(() => {
-  if (updates.appTier.value === 'reinstall') return '点击查看下载地址，覆盖安装后记录会保留。'
-  if (updates.appTier.value === 'ota') return '可以先下载，方便时再安装并重启。'
-  return `${updates.availableContent.value.length} 个题库可以更新，无需重启。`
+  if (updates.appTier.value === 'reinstall') return t('updates.open-the-download-page-install-the-new')
+  if (updates.appTier.value === 'ota') return t('updates.download-the-update-now-and-install-it')
+  return t('updates.question-banks-available-to-update-no-restart', { p0: (updates.availableContent.value.length) })
 })
 
 function openUpdates() {

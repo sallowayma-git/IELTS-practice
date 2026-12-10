@@ -2,26 +2,27 @@
   <span class="reader-annotations">
     <button type="button" class="btn-text" :disabled="busy" :aria-pressed="highlighted"
       @click="update({ kind: 'highlight', enabled: !highlighted })">
-      {{ highlighted ? '取消高亮' : '高亮' }}
+      {{ highlighted ? t('providers.idictation.remove-highlight') : t('providers.idictation.highlights') }}
     </button>
     <button v-if="!editing" type="button" class="btn-text" :disabled="busy" @click="edit">
-      {{ note ? '编辑笔记' : '写笔记' }}
+      {{ note ? t('providers.idictation.edit-note') : t('providers.idictation.write-a-note') }}
     </button>
     <span v-if="editing" class="reader-note-editor">
-      <textarea v-model="text" aria-label="本句笔记" rows="3" maxlength="4096" :disabled="busy" />
+      <textarea v-model="text" :aria-label="t('providers.idictation.note-for-this-sentence')" rows="3" maxlength="4096" :disabled="busy" />
       <span>
-        <button type="button" class="btn-text" :disabled="busy || !text.trim()" @click="update({ kind: 'note', text })">保存笔记</button>
-        <button type="button" class="btn-text" :disabled="busy" @click="editing = false">取消编辑</button>
-        <button v-if="note" type="button" class="btn-text" :disabled="busy" @click="update({ kind: 'deleteNote' })">删除笔记</button>
+        <button type="button" class="btn-text" :disabled="busy || !text.trim()" @click="update({ kind: 'note', text })">{{ t('providers.idictation.save-note') }}</button>
+        <button type="button" class="btn-text" :disabled="busy" @click="editing = false">{{ t('providers.idictation.cancel-editing') }}</button>
+        <button v-if="note" type="button" class="btn-text" :disabled="busy" @click="update({ kind: 'deleteNote' })">{{ t('providers.idictation.delete-note') }}</button>
       </span>
     </span>
     <span v-else-if="note" class="reader-note">{{ note.note }}</span>
     <span v-if="error" role="alert">{{ error }}</span>
-    <span v-else-if="busy" role="status">正在保存…</span>
+    <span v-else-if="busy" role="status">{{ t('providers.idictation.saving') }}</span>
   </span>
 </template>
 
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 

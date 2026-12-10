@@ -6,8 +6,8 @@ use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
 
 use ielts_db::{
-    is_corruption, migrate_with_snapshot, open_connection, quick_check, DbError, DbOpenOptions,
-    DbResult, SecretVault,
+    initialize_schema, is_corruption, needs_initial_schema, open_connection, quick_check, DbError,
+    DbOpenOptions, DbResult, SecretVault,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -62,6 +62,28 @@ impl AppPaths {
         self.db_dir.join("ielts-practice-v2.db")
     }
 
+    pub(crate) fn database_locator(&self) -> PathBuf {
+        self.db_dir.join("active-database")
+    }
+
+    pub(crate) fn restored_database_path(&self, id: uuid::Uuid) -> PathBuf {
+        self.db_dir.join(format!("restored-{id}.db"))
+    }
+
+    fn active_database(&self) -> DbResult<(PathBuf, bool)> {
+        match fs::read_to_string(self.database_locator()) {
+            Ok(value) => {
+                let id = uuid::Uuid::parse_str(value.trim())
+                    .map_err(|_| DbError::Validation("invalid active database location".into()))?;
+                Ok((self.restored_database_path(id), false))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok((self.v2_db_path(), true))
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
     pub fn vault_path(&self) -> PathBuf {
         self.app_data.join("secrets").join("vault.json")
     }
@@ -73,7 +95,9 @@ pub enum IntegrityStatus {
     Ok,
     /// The file is damaged. It was opened read-only: never migrated, never
     /// snapshotted (rotation would evict the good copies).
-    Corrupt { detail: String },
+    Corrupt {
+        detail: String,
+    },
 }
 
 /// Process-local SQLite handle. Commands take short-lived locks.
@@ -87,12 +111,10 @@ pub struct AppDb {
 impl AppDb {
     pub fn open(paths: &AppPaths) -> DbResult<Self> {
         paths.ensure_layout().map_err(ielts_db::DbError::Io)?;
-        let path = paths.v2_db_path();
-        let (mut conn, integrity) = open_checked(&path)?;
+        let (path, allow_create) = paths.active_database()?;
+        let (mut conn, integrity) = open_checked(&path, allow_create)?;
         if integrity == IntegrityStatus::Ok {
-            // A pending migration rewrites the user's file, so it is preceded by a
-            // snapshot; if the snapshot cannot be written the migration never runs.
-            migrate_with_snapshot(&mut conn, &paths.backups)?;
+            initialize_schema(&mut conn)?;
         }
         let mut db = Self::with_connection(conn, path);
         db.integrity = integrity;
@@ -116,7 +138,9 @@ impl AppDb {
         };
         Err(ielts_domain::ErrorEnvelope {
             code: "db.corrupt_read_only".into(),
-            message: format!("nothing was changed: the database is damaged and read-only ({detail})"),
+            message: format!(
+                "nothing was changed: the database is damaged and read-only ({detail})"
+            ),
             retryable: false,
             context: None,
             cause_id: None,
@@ -210,33 +234,29 @@ fn snapshot_error(error: DbError) -> ErrorEnvelope {
 /// Open the database and check it before anything writes to it. A damaged
 /// file (including one SQLite refuses to open for writing) is reopened
 /// read-only so the app can still start and the user can recover the data.
-fn open_checked(path: &std::path::Path) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
-    match open_connection(&DbOpenOptions::create(path)) {
-        Ok(conn) => match quick_check(&conn)? {
-            None => Ok((conn, IntegrityStatus::Ok)),
-            Some(detail) => open_corrupt(path, conn, detail),
-        },
-        Err(error) if is_corruption(&error) => open_corrupt_without_writer(path, error),
+fn open_checked(
+    path: &std::path::Path,
+    allow_create: bool,
+) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
+    let exists = path.try_exists()?;
+    if exists {
+        let reader = open_connection(&DbOpenOptions::read_only(path))?;
+        if let Some(detail) = quick_check(&reader)? {
+            return report_corrupt(reader, detail);
+        }
+        needs_initial_schema(&reader)?;
+    }
+
+    let mut options = DbOpenOptions::create(path);
+    options.create = allow_create && !exists;
+    match open_connection(&options) {
+        Ok(conn) => Ok((conn, IntegrityStatus::Ok)),
+        Err(error) if exists && is_corruption(&error) => {
+            let reader = open_connection(&DbOpenOptions::read_only(path))?;
+            report_corrupt(reader, error.to_string())
+        }
         Err(error) => Err(error),
     }
-}
-
-fn open_corrupt_without_writer(
-    path: &std::path::Path,
-    error: DbError,
-) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
-    let reader = open_connection(&DbOpenOptions::read_only(path))?;
-    report_corrupt(reader, error.to_string())
-}
-
-fn open_corrupt(
-    path: &std::path::Path,
-    writer: rusqlite::Connection,
-    detail: String,
-) -> DbResult<(rusqlite::Connection, IntegrityStatus)> {
-    drop(writer);
-    let reader = open_connection(&DbOpenOptions::read_only(path))?;
-    report_corrupt(reader, detail)
 }
 
 fn report_corrupt(

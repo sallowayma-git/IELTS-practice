@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 fn review_issue(quote: &str, kind: &str, severity: &str) -> Value {
     json!({
+        "paragraphIndex": 0,
         "quote": quote, "kind": kind, "polarity": "issue", "severity": severity,
         "fix": format!("Revised {quote}"), "note": "解释"
     })
@@ -10,9 +11,14 @@ fn review_issue(quote: &str, kind: &str, severity: &str) -> Value {
 
 fn review_good(quote: &str) -> Value {
     json!({
+        "paragraphIndex": 0,
         "quote": quote, "kind": "collocation", "polarity": "good", "note": "自然搭配",
         "fix": "Ignored for a good point", "severity": "error"
     })
+}
+
+fn annotation_json(annotations: Vec<Value>) -> String {
+    json!({"annotations": annotations}).to_string()
 }
 
 fn scripted_review(annotations: Vec<Value>) -> ScriptedModel {
@@ -22,12 +28,12 @@ fn scripted_review(annotations: Vec<Value>) -> ScriptedModel {
             "strengths": "优点", "priority": "重点", "plan": ["计划"],
             "practice": "练习", "criteria": {"grammar": ["校对时态"]},
             "paragraphs": [{"paragraphIndex": 0, "summary": "主题清楚"}],
-            "annotations": annotations,
             "overall": "obsolete", "sentences": [{"sentence": "obsolete"}],
             "rewrites": ["obsolete"]
         }
     });
     ScriptedModel::new(vec![Ok(score.clone()), Ok(score), Ok(feedback.to_string())])
+        .with_annotation_replies(vec![Ok(annotation_json(annotations))])
 }
 
 #[test]
@@ -57,19 +63,39 @@ fn review_keeps_punctuation_and_spacing_edits_and_rejects_exact_noops() {
             "A clear result",
             Some("A  clear result"),
         ),
-        ("😀 The plan works.Next comes the review.", "works.", "works. ", Some("works.")),
-        ("😀 In conclusion, the plan works.", "In conclusion,", "In conclusion,", None),
-        ("😀 A clear result followed.", "A clear result", "A clear result", None),
+        (
+            "😀 The plan works.Next comes the review.",
+            "works.",
+            "works. ",
+            Some("works."),
+        ),
+        (
+            "😀 In conclusion, the plan works.",
+            "In conclusion,",
+            "In conclusion,",
+            None,
+        ),
+        (
+            "😀 A clear result followed.",
+            "A clear result",
+            "A clear result",
+            None,
+        ),
     ] {
         let mut prepared = prepared_evaluation(None);
         prepared.essay = essay.into();
         let mut annotation = review_issue(model_quote, "punctuation", "error");
         annotation["fix"] = fix.into();
-        let feedback = parse_review(&json!({"feedback": {"annotations": [annotation]}}).to_string())
-            .unwrap()
-            .into_feedback(&prepared, 8);
+        let result = writing_review::anchor_batch(
+            &annotation_json(vec![annotation]),
+            &prepared,
+            &[essay],
+            &[0],
+            0..1,
+        );
         if let Some(expected_quote) = expected_quote {
-            let [item] = feedback.annotations.as_slice() else {
+            let annotations = result.expect("anchored batch");
+            let [item] = annotations.as_slice() else {
                 panic!("expected an annotation for {model_quote:?} → {fix:?}");
             };
             let utf16: Vec<_> = essay.encode_utf16().collect();
@@ -80,8 +106,43 @@ fn review_keeps_punctuation_and_spacing_edits_and_rejects_exact_noops() {
                 expected_quote
             );
         } else {
-            assert!(feedback.annotations.is_empty(), "exact no-op: {fix:?}");
+            assert!(result.is_err(), "exact no-op: {fix:?}");
         }
+    }
+}
+
+#[test]
+fn review_keeps_grounded_strengths_with_few_issues_and_caps_dense_feedback() {
+    for (issues, goods, limit, expected_issues, expected_goods) in
+        [(0, 3, 8, 0, 2), (2, 3, 8, 2, 2), (30, 10, 25, 18, 7)]
+    {
+        let mut prepared = prepared_evaluation(None);
+        let mut annotations = Vec::new();
+        for index in 0..issues {
+            let quote = format!("Issue {index}.");
+            prepared.essay.push_str(&format!(" {quote}"));
+            annotations.push(review_issue(&quote, "tense", "error"));
+        }
+        for index in 0..goods {
+            let quote = format!("Strength {index}.");
+            prepared.essay.push_str(&format!(" {quote}"));
+            annotations.push(review_good(&quote));
+        }
+        let anchored = writing_review::anchor_batch(
+            &annotation_json(annotations),
+            &prepared,
+            &[&prepared.essay],
+            &[0],
+            0..1,
+        )
+        .unwrap();
+        let finalized = writing_review::finalize_annotations(anchored, limit);
+        let good_count = finalized
+            .iter()
+            .filter(|annotation| annotation.polarity == AnnotationPolarity::Good)
+            .count();
+        assert_eq!(good_count, expected_goods, "issues={issues}, goods={goods}");
+        assert_eq!(finalized.len() - good_count, expected_issues);
     }
 }
 
@@ -122,7 +183,7 @@ async fn review_v2_finalizes_task2_annotations_and_writes_only_modern_fields() {
     let output = evaluate_language_model(&model, &prepared, &|| false)
         .await
         .unwrap();
-    let feedback = output.feedback.unwrap();
+    let feedback = output.review.feedback.unwrap();
     assert_eq!(feedback.strengths.as_deref(), Some("优点"));
     assert_eq!(feedback.priority.as_deref(), Some("重点"));
     assert_eq!(feedback.plan, ["计划"]);
@@ -198,6 +259,7 @@ async fn task1_review_requires_chart_facts_for_accuracy_and_honors_occurrence() 
         let feedback = evaluate_language_model(&model, &prepared, &|| false)
             .await
             .unwrap()
+            .review
             .feedback
             .unwrap();
         assert!(feedback.annotations.iter().all(|a| a.quote != "Coach fell"));
@@ -210,9 +272,10 @@ async fn task1_review_requires_chart_facts_for_accuracy_and_honors_occurrence() 
                 AnnotationPolarity::Good
             );
         } else {
-            assert_eq!(feedback.annotations.len(), 2);
+            assert_eq!(feedback.annotations.len(), 3);
             assert_eq!(feedback.annotations[0].kind, WritingIssueKind::Other);
             assert_eq!(feedback.annotations[1].kind, WritingIssueKind::Overview);
+            assert_eq!(feedback.annotations[2].polarity, AnnotationPolarity::Good);
         }
     }
 }
@@ -247,23 +310,107 @@ async fn review_system_cache_is_stable_and_targets_and_paragraphs_are_user_facts
             evaluate_language_model(&model, &prepared, &|| false)
                 .await
                 .unwrap();
-            let request = model.requests.lock().unwrap().last().unwrap().clone();
-            let system = &request.messages[0].content;
-            let user = &request.messages[1].content;
-            assert!(system.contains("Give the number of annotations requested in the user message"));
-            assert!(!system.contains("Annotation target:"));
-            assert!(user.contains(&format!("Annotation target: {limit}")));
-            assert!(user.contains("2 paragraphs."));
-            assert!(user.contains("[P0] Paragraph one.\nA wrapped line.\n[P1] Paragraph two."));
-            assert_eq!(user.matches("Paragraph one.").count(), 1);
-            task_requests.push((system.clone(), request.cache_key));
+            let requests = model.requests.lock().unwrap();
+            assert_eq!(requests.len(), 5);
+            let [report, first, second] = &requests[2..] else {
+                unreachable!()
+            };
+            assert!(report.messages[0]
+                .content
+                .contains(writing_review::REPORT_CONTRACT));
+            assert!(!report.messages[1].content.contains("Assigned paragraphs:"));
+            assert_eq!(first.cache_key, second.cache_key);
+            assert_ne!(report.cache_key, first.cache_key);
+            for (index, request) in [first, second].into_iter().enumerate() {
+                let system = &request.messages[0].content;
+                let user = &request.messages[1].content;
+                assert!(system.contains(writing_review::ANNOTATION_CONTRACT));
+                assert!(!system.contains("Annotation limit:"));
+                assert!(user.starts_with(&format!(
+                    "Assigned paragraphs: P{index}\nAnnotation limit: {}",
+                    (limit + 1) / 2
+                )));
+                assert!(user.contains("2 paragraphs."));
+                assert!(user.contains("[P0] Paragraph one.\nA wrapped line.\n[P1] Paragraph two."));
+                assert_eq!(user.matches("Paragraph one.").count(), 1);
+            }
+            task_requests.push((first.messages[0].content.clone(), first.cache_key.clone()));
         }
         assert!(task_requests.windows(2).all(|pair| pair[0] == pair[1]));
         task_prompts.push(task_requests.remove(0));
     }
-    assert!(task_prompts[0].0.contains(REVIEW_TASK1_BLOCK));
-    assert!(task_prompts[1].0.contains(REVIEW_TASK2_BLOCK));
+    assert!(task_prompts[0]
+        .0
+        .contains(writing_review::REVIEW_TASK1_BLOCK));
+    assert!(task_prompts[1]
+        .0
+        .contains(writing_review::REVIEW_TASK2_BLOCK));
     assert_ne!(task_prompts[0].1, task_prompts[1].1);
+}
+
+#[tokio::test]
+async fn paragraph_batches_keep_anchored_results_when_another_request_fails() {
+    let mut prepared = long_essay();
+    prepared.essay = format!(
+        "😀 same clause. {}\r\n\r\nA bridging sentence.\r\n\r\nsame clause. same clause.\r\n\r\nA closing sentence.",
+        prepared.essay,
+    );
+    let grade = score_json(7.0, 7.0, 7.0, 7.0);
+    let timeout = || Err(ModelError::new("review timeout", true));
+    let mut late_anchor = review_issue("same clause", "linking", "better");
+    late_anchor["paragraphIndex"] = 2.into();
+    late_anchor["occurrence"] = 2.into();
+    let mut out_of_scope = late_anchor.clone();
+    out_of_scope["occurrence"] = 1.into();
+    let model = ScriptedModel::new(vec![Ok(grade.clone()), Ok(grade.clone()), timeout()])
+        .with_annotation_replies(vec![
+            Ok(annotation_json(vec![out_of_scope])),
+            Ok(annotation_json(vec![late_anchor])),
+        ]);
+    let result = evaluate_language_model(&model, &prepared, &|| false)
+        .await
+        .unwrap();
+    assert_eq!(result.review.missing, ["feedback", "annotations_partial"]);
+    assert!(result.review.error.is_some());
+    assert_eq!(result.score.overall, 7.0);
+    assert_eq!(model.requests.lock().unwrap().len(), 5);
+    assert_eq!(model.requests_with_minimum_timeout.lock().unwrap().len(), 3);
+    let feedback = result.review.feedback.unwrap();
+    assert!(feedback.strengths.is_none());
+    let [item] = feedback.annotations.as_slice() else {
+        panic!("only the assigned batch should attach")
+    };
+    let last = prepared.essay.rfind("same clause").unwrap();
+    assert_eq!(
+        item.start as usize,
+        prepared.essay[..last].encode_utf16().count()
+    );
+    assert_eq!(item.quote, "same clause");
+
+    for (reply, missing) in [
+        (timeout(), vec!["annotations_partial"]),
+        (Ok(annotation_json(vec![])), vec![]),
+    ] {
+        let model = ScriptedModel::new(vec![
+            Ok(grade.clone()),
+            Ok(grade.clone()),
+            Ok(review_json()),
+        ])
+        .with_annotation_replies(vec![
+            Ok(annotation_json(vec![review_good("same clause")])),
+            reply,
+        ]);
+        let result = evaluate_language_model(&model, &prepared, &|| false)
+            .await
+            .unwrap();
+        assert_eq!(result.review.missing, missing);
+        assert_eq!(result.review.error.is_some(), !missing.is_empty());
+        let feedback = result.review.feedback.unwrap();
+        assert_eq!(feedback.strengths.as_deref(), Some("Clear"));
+        assert_eq!(feedback.annotations.len(), 1);
+        assert_eq!(feedback.annotations[0].start, 3);
+        assert_eq!(model.requests.lock().unwrap().len(), 5);
+    }
 }
 
 #[tokio::test]

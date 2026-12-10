@@ -1,7 +1,8 @@
 <template>
-  <div
+  <fieldset
     id="question-groups"
     class="listening-question-pane"
+    :disabled="questionOnly || locked"
     data-listening-question-groups
     @input="$emit('question-input', $event)"
     @change="$emit('question-input', $event)"
@@ -22,22 +23,29 @@
       <div
         v-if="group.leadHtml"
         class="listening-group__lead"
-        v-html="group.leadHtml"
+        v-html="renderHtml(group.leadHtml)"
       ></div>
-      <div class="listening-group__body group-body" v-html="group.bodyHtml"></div>
+      <div class="listening-group__body group-body" v-html="renderHtml(group.bodyHtml)"></div>
     </article>
-  </div>
+  </fieldset>
 </template>
 
 <script setup>
 import { listeningKindLabel, sectionLabel } from '../listeningTags.js'
+import { questionOnlyHtml } from '../listeningBlindReview.js'
 
 const props = defineProps({
   groups: { type: Array, default: () => [] },
-  displayMap: { type: Object, default: () => ({}) }
+  displayMap: { type: Object, default: () => ({}) },
+  questionOnly: Boolean,
+  locked: Boolean
 })
 
 defineEmits(['question-input'])
+
+function renderHtml(html) {
+  return props.questionOnly ? questionOnlyHtml(html) : html
+}
 
 function displayLabel(questionId) {
   return String(props.displayMap?.[questionId] || String(questionId || '').replace(/^q/i, ''))
@@ -59,3 +67,7 @@ function kindLabel(kind) {
   return listeningKindLabel(kind)
 }
 </script>
+
+<style scoped>
+.listening-question-pane { min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+</style>

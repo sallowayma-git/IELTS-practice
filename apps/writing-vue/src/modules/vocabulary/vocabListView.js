@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * Vocabulary list view-model: status counts, row labels, order and filtering.
  * Pure functions only; callers own the data and every input stays untouched.
@@ -37,11 +38,11 @@ export function vocabCounts(items, nowMs) {
 /** Trail text: 待复习 / 新词 / 复习: YYYY-MM-DD. */
 export function dueLabel(item, nowMs) {
   const status = vocabStatus(item, nowMs)
-  if (status === STATUS.due) return '待复习'
-  if (status === STATUS.fresh) return '新词'
+  if (status === STATUS.due) return t('vocabulary.due-2')
+  if (status === STATUS.fresh) return t('vocabulary.new')
   const dueAt = String(item.review?.dueAt ?? '')
   const date = parseTime(dueAt) === null ? '' : dueAt.slice(0, 10)
-  return `复习: ${date || '—'}`
+  return t('vocabulary.review-2', { p0: (date || '—') })
 }
 
 function sortKey(item, status) {

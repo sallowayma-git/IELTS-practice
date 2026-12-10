@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * The learner's own preference notes ("先给我看例句", "解释用中文").
  *
@@ -23,8 +24,8 @@ export function preferenceLength(text) {
 /** A client-side reason the text cannot be saved yet, or '' when it can. */
 export function preferenceDraftProblem(text) {
   const length = preferenceLength(text)
-  if (!length) return '请先写下你的偏好。'
-  if (length > MAX_PREFERENCE_CHARS) return `偏好请控制在 ${MAX_PREFERENCE_CHARS} 个字以内。`
+  if (!length) return t('notebook.enter-a-preference-first')
+  if (length > MAX_PREFERENCE_CHARS) return t('notebook.keep-your-preference-under-characters', { p0: (MAX_PREFERENCE_CHARS) })
   return ''
 }
 

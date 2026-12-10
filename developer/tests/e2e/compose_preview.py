@@ -11,20 +11,17 @@ side, never shipped), and captures into reports/:
     compose-typed-dev.png      compose with a ~280 word essay, 1440x900
     compose-dev-1024.png       compose with the essay, 1024x768
     evaluating-dev.png         evaluating wait page, 1440x900
-    evaluating-dev-t0/t1/t2.png  three frames 700ms apart, normal motion, so the
-                               typewriter and cursor animation can be seen running
+    evaluating-dev-t0/t1/t2.png  preparation, waiting for a model, and receiving output
 
-Evaluating runs with normal motion on purpose: prefers-reduced-motion would
-skip the typewriter. The printed JSON reports the typed essay length and the
-number of visible characters per frame, so a frozen animation shows up as a
-number that does not change.
+The evaluation fixture releases one event at a time and verifies the status
+and committed progress independently, including after a reload.
 """
 from __future__ import annotations
 
 import json
 import sys
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from design_system_preview import REPORTS, start_dev_server, stop_process, wait_for_server
 
@@ -59,25 +56,41 @@ EVAL_DRAFT = {
     "wordCount": len(ESSAY.split()),
 }
 EVAL_EVENTS = [
-    {"sequence": 1, "eventType": "stage", "payload": {"stage": "preparing", "message": "正在准备评测..."}},
-    {"sequence": 2, "eventType": "log", "payload": {"message": "已读取作文草稿，共 %d 词" % len(ESSAY.split())}},
-    {"sequence": 3, "eventType": "stage", "payload": {"stage": "scoring", "message": "正在按 IELTS 标准逐项评分"}},
-    {"sequence": 4, "eventType": "log", "payload": {"message": "任务回应与连贯性分析中"}},
+    {"sequence": 1, "eventType": "stage", "stage": "preparing"},
 ]
 
 MOCK_SCRIPT = """
 (() => {
   const draft = __DRAFT__;
-  const events = __EVENTS__;
+  const events = draft && sessionStorage.getItem('writing-preview-events')
+    ? JSON.parse(sessionStorage.getItem('writing-preview-events'))
+    : __EVENTS__;
+  const evaluationId = 'eval-preview-1';
+  window.appendEvaluationEvents = incoming => {
+    events.push(...incoming);
+    sessionStorage.setItem('writing-preview-events', JSON.stringify(events));
+  };
   window.__TAURI__ = window.__TAURI__ || {};
   window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
   window.__TAURI__.core = {
     invoke: async (command, args) => {
       if (command === 'writing_get_draft') return { ok: true, data: draft };
-      if (command === 'writing_get_evaluation') return { ok: true, data: { id: 'eval-preview-1', status: 'running', taskType: 'task2' } };
+      if (command === 'writing_get_evaluation') {
+        const terminal = events.findLast(e => (!e.evaluationId || e.evaluationId === evaluationId) &&
+          ['completed', 'interrupted'].includes(e.eventType));
+        return { ok: true, data: { id: evaluationId, status: terminal?.eventType || 'running', taskType: 'task2' } };
+      }
       if (command === 'writing_list_evaluation_events') {
         const after = Number(args?.afterSequence || 0);
         return { ok: true, data: events.filter((e) => e.sequence > after) };
+      }
+      if (command === 'writing_cancel_evaluation') return { ok: true, data: false };
+      if (command === 'writing_clone_draft') {
+        return new Promise(resolve => {
+          window.releaseDraftClone = success => resolve(success
+            ? { ok: true, data: { attemptId: 'preview-editable-copy' } }
+            : { ok: false, error: { code: 'clone_failed', message: 'Fixture clone failed.' } });
+        });
       }
       if (command === 'list_settings') return { ok: true, data: [] };
       if (command === 'ai_list_configs') return { ok: true, data: [] };
@@ -88,14 +101,13 @@ MOCK_SCRIPT = """
 })();
 """
 
-TYPEWRITER_SAMPLE = """
+EVALUATION_SAMPLE = """
 () => {
-  const text = document.querySelector('.typewriter-content');
-  const cursor = document.querySelector('.cursor-blink');
+  const track = document.querySelector('.evaluating-page [role=progressbar]');
   return {
-    chars: text ? text.textContent.replace(/\\s+$/, '').length : -1,
-    cursorOpacity: cursor ? getComputedStyle(cursor).opacity : null,
-    progress: document.querySelector('.progress-figure span')?.textContent || null,
+    stage: document.querySelector('.progress-header').dataset.evaluationStage,
+    activity: document.querySelector('.progress-status').dataset.evaluationActivity,
+    progress: track.getAttribute('aria-valuenow'),
   };
 }
 """
@@ -123,11 +135,140 @@ def open_page(browser, width: int, height: int, route: str):
     return page
 
 
-def open_evaluating_page(browser, route: str):
+def open_evaluating_page(browser):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.add_init_script(MOCK_SCRIPT.replace("__DRAFT__", json.dumps(EVAL_DRAFT, ensure_ascii=False))
                          .replace("__EVENTS__", json.dumps(EVAL_EVENTS, ensure_ascii=False)))
     return page
+
+
+def progress_event(sequence, stage, completed, activity, **details):
+    return {
+        "sequence": sequence,
+        "eventType": "progress",
+        "stage": stage,
+        "payload": {"completed": completed, "total": 5, "activity": activity, **details},
+    }
+
+
+def check_evaluation(page, base_url):
+    page.goto(f"{base_url}/#/evaluating/attempt-preview-1", wait_until="networkidle", timeout=60_000)
+    track = page.locator(".evaluating-page [role=progressbar]")
+    activity = page.locator(".progress-status")
+    log = page.locator(".rail-log .log-message")
+    expect(page.locator(".essay-content")).to_have_text(ESSAY)
+    assert track.get_attribute("aria-valuenow") is None
+    expect(log).to_have_text(["准备中"])
+    frames = [page.evaluate(EVALUATION_SAMPLE)]
+    page.screenshot(path=str(REPORTS / "evaluating-dev-t0.png"))
+
+    page.evaluate("window.appendEvaluationEvents", [progress_event(2, "scoring", 1, "waiting")])
+    expect(activity).to_have_attribute("data-evaluation-activity", "waiting")
+    expect(track).to_have_attribute("aria-valuenow", "20")
+    expect(log).to_have_text(["准备中", "评分中"])
+    frames.append(page.evaluate(EVALUATION_SAMPLE))
+    page.screenshot(path=str(REPORTS / "evaluating-dev-t1.png"))
+
+    page.evaluate("window.appendEvaluationEvents", [
+        {"sequence": 3, "eventType": "stage", "stage": "scoring"},
+        progress_event(4, "scoring", 1, "receiving", received=1),
+    ])
+    expect(activity).to_have_attribute("data-evaluation-activity", "receiving")
+    expect(activity).to_contain_text("已收到模型输出，正在处理")
+    expect(track).to_have_attribute("aria-valuenow", "20")
+    expect(log).to_have_text(["准备中", "评分中"])
+    frames.append(page.evaluate(EVALUATION_SAMPLE))
+    page.screenshot(path=str(REPORTS / "evaluating-dev-t2.png"))
+    assert page.locator(".progress-bar-activity").evaluate(
+        "(node) => getComputedStyle(node, '::after').animationName"
+    ) != "none"
+    page.emulate_media(reduced_motion="reduce")
+    assert page.locator(".progress-bar-activity").evaluate(
+        "(node) => getComputedStyle(node, '::after').animationName"
+    ) == "none"
+    expect(activity).to_have_attribute("data-evaluation-activity", "receiving")
+    page.emulate_media(reduced_motion="no-preference")
+
+    page.evaluate("window.appendEvaluationEvents", [
+        progress_event(5, "reviewing", 3, "receiving", received=4, reviewCompleted=1, reviewTotal=2),
+        {"sequence": 99, "eventType": "completed", "evaluationId": "older-evaluation-id"},
+    ])
+    expect(activity).to_contain_text("1/2")
+    expect(track).to_have_attribute("aria-valuenow", "60")
+    expect(log).to_have_text(["准备中", "评分中", "详解生成中"])
+    page.reload(wait_until="networkidle")
+    expect(track).to_have_attribute("aria-valuenow", "60")
+    expect(page.locator(".progress-header")).to_have_attribute("data-evaluation-stage", "reviewing")
+    expect(activity).to_contain_text("1/2")
+    expect(log).to_have_text(["准备中", "评分中", "详解生成中"])
+    page.screenshot(path=str(REPORTS / "evaluating-dev.png"))
+
+    page.evaluate("""() => {
+        const router = document.querySelector('#app').__vue_app__.config.globalProperties.$router;
+        router.beforeEach(to => {
+            if (to.name === 'Result') return new Promise(resolve => { window.releaseResult = resolve });
+        });
+    }""")
+    page.evaluate("window.appendEvaluationEvents", [progress_event(6, "finalizing", 4, "working")])
+    expect(track).to_have_attribute("aria-valuenow", "80")
+    expect(page.locator(".progress-header")).to_have_attribute("data-evaluation-stage", "finalizing")
+    expect(log).to_have_text(["评分中", "详解生成中", "保存评测结果中"])
+    page.evaluate("window.appendEvaluationEvents", [{"sequence": 7, "eventType": "completed"}])
+    expect(track).to_have_attribute("aria-valuenow", "100")
+    expect(page.locator(".progress-bar-activity")).to_have_count(0)
+    page.wait_for_function("window.releaseResult !== undefined")
+    page.evaluate("window.releaseResult()")
+    page.wait_for_url("**/#/result/attempt-preview-1")
+    return frames
+
+
+def check_interrupted_evaluation(page, base_url):
+    page.goto(f"{base_url}/#/evaluating/attempt-preview-1", wait_until="networkidle", timeout=60_000)
+    page.evaluate("window.appendEvaluationEvents", [
+        progress_event(2, "scoring", 1, "waiting"),
+        {"sequence": 3, "eventType": "interrupted"},
+    ])
+    expect(page.locator(".progress-header")).to_have_attribute("data-evaluation-stage", "interrupted")
+    expect(page.locator(".evaluating-page [role=progressbar]")).to_have_attribute("aria-valuenow", "20")
+    expect(page.locator(".progress-bar-activity")).to_have_count(0)
+    expect(page.get_by_role("button", name="重试评分")).to_be_enabled()
+    page.reload(wait_until="networkidle")
+    expect(page.locator(".progress-header")).to_have_attribute("data-evaluation-stage", "interrupted")
+
+
+def check_cancel_completion_race(page, base_url, clone_succeeds):
+    page.goto(f"{base_url}/#/evaluating/attempt-preview-1", wait_until="networkidle", timeout=60_000)
+    page.evaluate("window.appendEvaluationEvents", [progress_event(2, "scoring", 1, "waiting")])
+    track = page.locator(".evaluating-page [role=progressbar]")
+    expect(track).to_have_attribute("aria-valuenow", "20")
+    page.evaluate("""blockResult => {
+        const router = document.querySelector('#app').__vue_app__.config.globalProperties.$router;
+        window.resultAttempts = 0;
+        router.beforeEach(to => {
+            if (to.name === 'Compose') return false;
+            if (to.name === 'Result') {
+                window.resultAttempts += 1;
+                return !blockResult || window.resultAttempts > 1;
+            }
+        });
+    }""", clone_succeeds)
+
+    page.get_by_role("button", name="取消评分").click()
+    page.wait_for_function("typeof window.releaseDraftClone === 'function'")
+    page.evaluate("window.appendEvaluationEvents", [{"sequence": 3, "eventType": "completed"}])
+    expect(track).to_have_attribute("aria-valuenow", "100")
+    open_result = page.get_by_role("button", name="查看结果")
+    expect(open_result).to_be_disabled()
+    # Keep the pending clone beyond the completion animation's auto-open timer.
+    page.wait_for_timeout(300)
+    assert page.evaluate("window.resultAttempts") == 0
+    page.evaluate("window.releaseDraftClone", clone_succeeds)
+
+    if clone_succeeds:
+        page.wait_for_function("window.resultAttempts === 1")
+        expect(open_result).to_be_enabled()
+        open_result.click()
+    page.wait_for_url("**/#/result/attempt-preview-1")
 
 
 def fill_compose(page) -> None:
@@ -173,20 +314,21 @@ def capture(base_url: str) -> tuple[list[str], dict]:
             page.screenshot(path=str(REPORTS / "compose-dev-1024.png"), full_page=True)
             page.close()
 
-            # Evaluating wait page: normal motion, typewriter running.
-            page = open_evaluating_page(browser, "/evaluating/attempt-preview-1")
+            page = open_evaluating_page(browser)
             page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
-            page.goto(f"{base_url}/#/evaluating/attempt-preview-1", wait_until="networkidle", timeout=60_000)
-            page.wait_for_selector(".typewriter-content")
-            page.evaluate("document.fonts.ready.then(() => true)")
-            frames = []
-            for name in ("evaluating-dev-t0.png", "evaluating-dev-t1.png", "evaluating-dev-t2.png"):
-                frames.append(page.evaluate(TYPEWRITER_SAMPLE))
-                page.screenshot(path=str(REPORTS / name))
-                page.wait_for_timeout(700)
-            metrics["evaluating-frames"] = frames
-            page.screenshot(path=str(REPORTS / "evaluating-dev.png"))
+            metrics["evaluating-frames"] = check_evaluation(page, base_url)
             page.close()
+
+            page = open_evaluating_page(browser)
+            page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
+            check_interrupted_evaluation(page, base_url)
+            page.close()
+
+            for clone_succeeds in (False, True):
+                page = open_evaluating_page(browser)
+                page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
+                check_cancel_completion_race(page, base_url, clone_succeeds)
+                page.close()
         finally:
             browser.close()
     return errors, metrics

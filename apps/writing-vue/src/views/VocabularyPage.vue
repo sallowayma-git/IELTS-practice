@@ -4,15 +4,21 @@
       <header class="page-header vocabulary-header">
         <div class="page-header-top">
           <div class="vocabulary-head">
-            <h1>生词本</h1>
-            <p v-if="!managing && !loading && !error" class="section-meta">
-              {{ studyTitle }}<template v-if="studyPlan.notify"> · {{ counts.due }} 待复习</template> · {{ counts.fresh }} 新词 · {{ masteredCount }} 已掌握
+            <h1>{{ t('vocabulary.vocabulary') }}</h1>
+            <p v-if="!managing && !loading && !error && learningMode === 'review'" class="section-meta">
+              {{ currentStudyTitle }}<template v-if="studyPlan.notify"> · {{ counts.due }} {{ t('vocabulary.due-2') }}</template> · {{ counts.fresh }} {{ t('vocabulary.new-3') }} {{ masteredCount }} {{ t('vocabulary.mastered-2') }}
             </p>
           </div>
           <div v-if="!managing" class="page-header-actions">
+            <div role="group" :aria-label="t('vocabulary.vocabulary-learning-mode')" class="vocabulary-mode">
+              <button v-for="[mode, label] in learningModes" :key="mode"
+                :class="['btn', learningMode === mode ? 'btn-primary' : 'btn-secondary']"
+                type="button" :aria-pressed="learningMode === mode" :disabled="modeChangeDisabled"
+                @click="changeLearningMode(mode)">{{ label }}</button>
+            </div>
             <button ref="settingsButton" class="btn btn-secondary" type="button" aria-haspopup="dialog"
-              aria-controls="vocabulary-settings-dialog" :disabled="loading || adding || sessionPanel?.hasPendingSaves"
-              @click="openSettings">设置</button>
+              aria-controls="vocabulary-settings-dialog" :disabled="modeChangeDisabled"
+              @click="openSettings">{{ t('vocabulary.settings') }}</button>
           </div>
         </div>
       </header>
@@ -22,50 +28,63 @@
         <VocabularyManagementPanel :initial-list-id="studyListId" :mode="managementMode" :mastery-count="globalPlan.masteryCount"
           :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" :initial-import-file="initialImportFile"
           v-model:keyword="managementKeyword" v-model:learned-only="managementLearnedOnly" v-model:status="managementStatus"
-          @close="returnToSettings" @changed="onManagementChanged" @study="studySelection" @restored="onProgressRestored" />
+          @close="returnToSettings" @changed="onManagementChanged" @study="studySelection"
+          @dictate="startDictationFromManagement" @restored="onProgressRestored" />
       </template>
 
       <div v-show="!managing" class="vocabulary-study" :inert="adding">
-        <p v-if="loading" class="section-meta" role="status">正在准备今天的单词…</p>
+        <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.preparing-today-s-words') }}</p>
         <section v-else-if="error" class="card vocabulary-state" role="alert">
-          <h2>暂时无法读取生词</h2>
-          <p>{{ error }}</p>
-          <button class="btn btn-secondary" type="button" @click="initialize">重试</button>
+          <h2>{{ t('vocabulary.could-not-load-vocabulary') }}</h2>
+          <p class="inline-message inline-message-error">{{ error }}</p>
+          <button class="btn btn-secondary" type="button" @click="initialize">{{ t('vocabulary.retry') }}</button>
         </section>
-        <VocabularySessionPanel
-          v-else-if="sessionItems.length"
-          ref="sessionPanel"
-          :key="sessionKey"
-          :items="sessionItems"
-          :show-close="false"
-          :active="!managing && !adding"
-          :list-id="reviewListId"
-          :prefer-new="preferNew"
-          :shortcuts="studyPlan.shortcuts"
-          :new-limit="studyPlan.newLimit"
-          :review-limit="studyPlan.reviewLimit"
-          @updated="applyUpdatedItem"
-          @finished="finishStudy"
-        />
-        <section v-else class="card vocabulary-state">
-          <h2>{{ studyItems.length ? '当前没有待复习的单词' : '还没有要学的单词' }}</h2>
-          <p v-if="studyItems.length">已学过的词会在下次到期时自动进入复习。</p>
-          <button v-if="counts.fresh" class="btn btn-primary" type="button" :disabled="adding" @click="continueLearning">
-            {{ adding ? '正在准备新词…' : '继续学新词' }}
-          </button>
-          <label v-else-if="!studyItems.length" class="btn btn-primary">
-            <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv" aria-label="导入生词文件" @change="importFromEmptyList">
-            导入词表文件
-          </label>
-        </section>
-        <div v-if="finished && sessionItems.length && !loading && !error && (counts.due || counts.fresh)" class="vocabulary-next">
-          <button v-if="counts.due" class="btn btn-primary" type="button" :disabled="adding" @click="selectStudyList(studyListId)">
-            继续复习（{{ counts.due }}）
-          </button>
-          <button v-if="counts.fresh" :class="['btn', counts.due ? 'btn-secondary' : 'btn-primary']" type="button" :disabled="adding" @click="continueLearning">
-            继续学新词
-          </button>
+        <div v-else v-show="learningMode === 'review'" class="vocabulary-study__review">
+          <KeepAlive :max="1">
+            <VocabularySessionPanel
+              v-if="learningMode === 'review' && hasReviewSession"
+              ref="sessionPanel"
+              :key="sessionKey"
+              :items="sessionItems"
+              :show-close="false"
+              :active="!managing && !adding && learningMode === 'review'"
+              :list-id="reviewListId"
+              :prefer-new="preferNew"
+              :shortcuts="studyPlan.shortcuts"
+              :new-limit="studyPlan.newLimit"
+              :review-limit="studyPlan.reviewLimit"
+              :snapshot="sessionSnapshot"
+              @snapshot="saveSnapshot"
+              @updated="applyUpdatedItem"
+              @finished="finishStudy"
+            />
+          </KeepAlive>
+          <section v-if="!hasReviewSession" class="card vocabulary-state">
+            <h2>{{ studyItems.length ? t('vocabulary.no-words-due-for-review') : t('vocabulary.there-are-no-words-to-study-yet') }}</h2>
+            <p v-if="studyItems.length">{{ t('vocabulary.previously-studied-words-will-return-when-they') }}</p>
+            <button v-if="counts.fresh" class="btn btn-primary" type="button" :disabled="adding" @click="continueLearning">
+              {{ adding ? t('vocabulary.preparing-new-words') : t('vocabulary.continue-with-new-words') }}
+            </button>
+            <label v-else-if="!studyItems.length" class="btn btn-primary">
+              <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv" :aria-label="t('vocabulary.import-vocabulary-file-2')" @change="importFromEmptyList">
+              {{ t('vocabulary.import-vocabulary-file') }}
+            </label>
+          </section>
+          <div v-if="finished && sessionItems.length && !loading && !error && (counts.due || counts.fresh)" class="vocabulary-next">
+            <button v-if="counts.due" class="btn btn-primary" type="button" :disabled="adding" @click="selectStudyList(studyListId, false)">
+              {{ t('vocabulary.continue-review') }}{{ counts.due }}）
+            </button>
+            <button v-if="counts.fresh" :class="['btn', counts.due ? 'btn-secondary' : 'btn-primary']" type="button" :disabled="adding" @click="continueLearning">
+              {{ t('vocabulary.continue-with-new-words') }}
+            </button>
+          </div>
         </div>
+        <VocabularyDictationPanel
+          v-if="!loading && !error && !managing && learningMode === 'dictation'"
+          ref="dictationPanel" :items="libraryItems" :study-lists="studyLists"
+          :active-list-id="studyListId" :requested-list="dictationListRequest"
+          @favorites-changed="customLists = $event"
+        />
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       </div>
     </section>
@@ -73,49 +92,54 @@
       <dialog id="vocabulary-settings-dialog" ref="settingsDialog" class="atlas-paper vocabulary-study-dialog"
         aria-labelledby="vocabulary-settings-title">
         <header class="vocabulary-study-dialog__head">
-          <h2 id="vocabulary-settings-title">生词本设置</h2>
-          <button class="btn btn-ghost btn-sm" type="button" @click="settingsDialog?.close()">关闭</button>
+          <h2 id="vocabulary-settings-title">{{ t('vocabulary.vocabulary-settings') }}</h2>
+          <button class="btn btn-ghost btn-sm" type="button" @click="settingsDialog?.close()">{{ t('vocabulary.close') }}</button>
         </header>
-        <nav v-if="!settingsSection" class="vocabulary-settings-menu" aria-label="生词本设置分类">
+        <nav v-if="!settingsSection" class="vocabulary-settings-menu" :aria-label="t('vocabulary.vocabulary-settings-sections')">
           <button v-for="entry in settingsEntries" :key="entry.key" class="btn btn-secondary"
             type="button" @click="openSettingsSection(entry.key)">{{ entry.label }}</button>
         </nav>
         <template v-else>
-          <button class="btn btn-ghost btn-sm" type="button" @click="settingsSection = ''">返回设置</button>
+          <button class="btn btn-ghost btn-sm" type="button" @click="settingsSection = ''">{{ t('vocabulary.back-to-settings') }}</button>
           <section v-if="settingsSection === 'switch'" class="vocabulary-settings-section" aria-labelledby="vocabulary-switch-title">
-            <h3 id="vocabulary-switch-title">切换词表</h3>
+            <h3 id="vocabulary-switch-title">{{ t('vocabulary.switch-lists') }}</h3>
             <label class="field">
-              <span class="field-label">学习词库</span>
-              <select :value="requestedListId || studyListId" class="input" aria-label="切换学习词库"
+              <span class="field-label">{{ t('vocabulary.study-vocabulary') }}</span>
+              <select :value="requestedListId || studyListId" class="input" :aria-label="t('vocabulary.switch-study-vocabulary')"
                 :disabled="adding || sessionPanel?.hasPendingSaves" @change="changeStudyList">
-                <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ list.title }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
+                <option v-for="list in studyLists" :key="list.id" :value="list.id">{{ dictationListTitle(list) }}<template v-if="listCounts[list.id] != null">（{{ listCounts[list.id] }}）</template></option>
               </select>
             </label>
           </section>
           <section v-else-if="settingsSection === 'study'" class="vocabulary-settings-section" aria-labelledby="vocabulary-plan-title">
-            <h3 id="vocabulary-plan-title">学习计划</h3>
+            <h3 id="vocabulary-plan-title">{{ t('vocabulary.study-plan') }}</h3>
             <form class="vocabulary-settings__form" @submit.prevent="saveStudyPlan">
-              <label>单独学习新词时的数量 <input v-model.number="planDraft.newLimit" class="input" type="number" min="0" max="200" required /></label>
-              <label>每轮到期复习上限 <input v-model.number="planDraft.reviewLimit" class="input" type="number" min="1" max="300" required /></label>
-              <label>掌握所需正确次数 <input v-model.number="planDraft.masteryCount" class="input" type="number" min="1" max="10" required /></label>
-              <label class="vocabulary-settings__checkbox"><input v-model="planDraft.notify" type="checkbox" /> 显示到期词提醒</label>
+              <label>{{ t('vocabulary.mode-when-opening-vocabulary') }}
+                <select v-model="planDraft.defaultMode" class="input">
+                  <option v-for="[mode, label] in learningModes" :key="mode" :value="mode">{{ label }}</option>
+                </select>
+              </label>
+              <label>{{ t('vocabulary.new-words-per-new-only-session') }} <input v-model.number="planDraft.newLimit" class="input" type="number" min="0" max="200" required /></label>
+              <label>{{ t('vocabulary.maximum-due-words-per-round') }} <input v-model.number="planDraft.reviewLimit" class="input" type="number" min="1" max="300" required /></label>
+              <label>{{ t('vocabulary.correct-answers-for-mastery') }} <input v-model.number="planDraft.masteryCount" class="input" type="number" min="1" max="10" required /></label>
+              <label class="vocabulary-settings__checkbox"><input v-model="planDraft.notify" type="checkbox" /> {{ t('vocabulary.show-due-word-reminders') }}</label>
               <fieldset class="vocabulary-settings__keys">
-                <legend>回忆评分快捷键</legend>
+                <legend>{{ t('vocabulary.recall-rating-shortcuts') }}</legend>
                 <label v-for="[rating, label] in shortcutNames" :key="rating">{{ label }}
                   <input v-model.trim="planDraft.shortcuts[rating]" class="input" maxlength="1" required />
                 </label>
               </fieldset>
-              <button class="btn btn-secondary" type="submit" :disabled="planSaving">保存学习计划</button>
+              <button class="btn btn-secondary" type="submit" :disabled="planSaving">{{ t('vocabulary.save-study-plan') }}</button>
               <p v-if="planNotice" class="section-meta" role="status">{{ planNotice }}</p>
             </form>
           </section>
         </template>
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
-        <footer v-if="settingsSection === 'study'" class="vocabulary-study-dialog__actions">
+        <footer v-if="settingsSection === 'study' && learningMode === 'review'" class="vocabulary-study-dialog__actions">
           <button v-if="!preferNew && !finished && sessionItems.length && counts.fresh" class="btn btn-secondary" type="button"
-            :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(true)">只学新词</button>
+            :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(true)">{{ t('vocabulary.new-words-only') }}</button>
           <button v-if="preferNew && !finished && counts.due" class="btn btn-secondary" type="button"
-            :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(false)">开始复习<template v-if="studyPlan.notify">（{{ counts.due }}）</template></button>
+            :disabled="adding || sessionPanel?.hasPendingSaves" @click="startFromSettings(false)">{{ t('vocabulary.start-review') }}<template v-if="studyPlan.notify">（{{ counts.due }}）</template></button>
         </footer>
       </dialog>
     </Teleport>
@@ -123,7 +147,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { dictationListTitle } from '../modules/vocabulary/vocabDictationCore.js'
+import { t } from '../i18n/index.js'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { initializeCoreVocabulary, listVocabularyMetadata, listVocabularyReviews } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
@@ -133,22 +159,30 @@ import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } fro
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
 import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
-import { buildQueue } from '@/modules/vocabulary/vocabSessionCore.js'
+import { buildQueue, restoreSession } from '@/modules/vocabulary/vocabSessionCore.js'
 import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
 import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan, vocabStudyPlanForList } from '@/modules/vocabulary/vocabStudyPlan.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
 import { createVocabularyListSwitch } from '@/modules/vocabulary/vocabListSwitch.js'
 import VocabularyManagementPanel from '@/modules/vocabulary/components/VocabularyManagementPanel.vue'
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
+import VocabularyDictationPanel from '@/modules/vocabulary/components/VocabularyDictationPanel.vue'
 
-const DAILY_STUDY = '今日学习'
+const dailyStudy = () => t('vocabulary.today-s-study')
 const ACTIVE_LIST_KEY = 'vocabulary-active-list'
 const PLAN_KEY = 'vocabulary-study-plan'
+const SESSION_KEY_PREFIX = 'vocabulary-session:'
 const preferences = useTauriPreferences()
 const route = useRoute()
 const router = useRouter()
 const readingSourcesRequested = computed(() => route.query.readingSources === '1')
-const shortcutNames = [['easy', '很熟'], ['good', '认识'], ['hard', '模糊'], ['wrong', '不认识']]
+const shortcutNames = computed(() => [['easy', t('vocabulary.easy')], ['good', t('vocabulary.good')], ['hard', t('vocabulary.hard')], ['wrong', t('vocabulary.again')]])
+const learningModes = computed(() => [['review', t('vocabulary.review')], ['dictation', t('vocabulary.dictation')]])
+const learningMode = ref('review')
+const dictationPanel = ref(null)
+const dictationListRequest = shallowRef(null)
+const modeChangeDisabled = computed(() => loading.value || adding.value
+  || Boolean(sessionPanel.value?.hasPendingSaves || dictationPanel.value?.hasPendingSaves))
 const savedStudyPlan = ref(defaultPlan)
 const globalPlan = computed(() => normalizeVocabStudyPlan(savedStudyPlan.value))
 const planDraft = ref({ ...defaultPlan, shortcuts: { ...defaultPlan.shortcuts } })
@@ -157,16 +191,18 @@ const planSaving = ref(false)
 const planNotice = ref('')
 const sessionItems = ref([])
 const sessionPanel = ref(null)
+const sessionSnapshot = shallowRef(null)
+const hasReviewSession = computed(() => Boolean(sessionItems.value.length || sessionSnapshot.value?.pending?.length))
 const settingsButton = ref(null)
 const settingsDialog = ref(null)
 const settingsSection = ref('')
 const managementMode = ref('browse')
 const settingsEntries = [
-  { key: 'switch', label: '切换词表' },
-  { key: 'browse', label: '查看词表' },
-  { key: 'import', label: '导入词表' },
-  { key: 'export', label: '导出进度' },
-  { key: 'study', label: '学习设置' }
+  { key: 'switch', get label() { return t('vocabulary.switch-lists') } },
+  { key: 'browse', get label() { return t('vocabulary.view-word-lists') } },
+  { key: 'import', get label() { return t('vocabulary.import-word-list') } },
+  { key: 'export', get label() { return t('vocabulary.export-progress') } },
+  { key: 'study', get label() { return t('vocabulary.study-settings') } }
 ]
 
 function openSettings() {
@@ -210,7 +246,12 @@ const studyLists = computed(() => {
 })
 const reviewListId = computed(() => studyListId.value === 'all' ? null : studyListId.value)
 const sessionKey = ref(0)
-const studyTitle = ref(DAILY_STUDY)
+const studyTitle = ref('')
+const currentStudyTitle = computed(() => {
+  if (!studyTitle.value) return dailyStudy()
+  const list = studyLists.value.find(entry => entry.id === studyListId.value)
+  return dictationListTitle(list) || studyTitle.value
+})
 const managing = ref(readingSourcesRequested.value)
 const finished = ref(false)
 const loading = ref(true)
@@ -221,6 +262,7 @@ let alive = true
 let loadGeneration = 0
 let refreshOnClose = false
 let pendingListSwitches = 0
+let snapshotWrites = Promise.resolve()
 
 const counts = computed(() => vocabCounts(studyItems.value, Date.now()))
 const masteredCount = computed(() => studyItems.value.filter(item =>
@@ -234,14 +276,42 @@ async function refreshItems() {
   return rows
 }
 
-function beginSession(rows, title = DAILY_STUDY, newOnly = false) {
+// Round snapshots: one durable key per study list, written through a single
+// promise chain so an older step can never overwrite a newer one.
+function writeSnapshot(value, listId = studyListId.value) {
+  const key = SESSION_KEY_PREFIX + listId
+  snapshotWrites = snapshotWrites
+    .then(() => preferences.setDurable(key, value))
+    .catch(writeError => console.error(t('vocabulary.could-not-save-review-progress'), writeError))
+}
+
+function saveSnapshot(payload) {
+  writeSnapshot({ ...payload, preferNew: preferNew.value })
+}
+
+async function readSnapshot(listId) {
+  await snapshotWrites
+  const saved = await readPreferenceStrict(SESSION_KEY_PREFIX + listId, null)
+  return saved && typeof saved === 'object' ? saved : null
+}
+
+function beginSession({ items: rows, title }, snapshot = null, newOnly = snapshot?.preferNew === true) {
   studyItems.value = rows
   const { due, fresh } = buildQueue(rows, Date.now())
+  const hasQueue = newOnly ? fresh.length : due.length || fresh.length
   preferNew.value = newOnly
-  sessionItems.value = (newOnly ? fresh.length : due.length || fresh.length) ? rows : []
+  sessionSnapshot.value = snapshot
+  const mounts = hasQueue || restoreSession(snapshot, rows, {}) !== null || snapshot?.pending?.length > 0
+  sessionItems.value = mounts ? rows : []
   studyTitle.value = title
   finished.value = false
   sessionKey.value++
+}
+
+async function resumeSession(selection) {
+  const snapshot = await readSnapshot(selection.listId)
+  if (!alive) return
+  beginSession(selection, snapshot)
 }
 
 async function loadStudyList(listId, rows) {
@@ -287,6 +357,7 @@ async function initialize() {
     ])
     if (!alive || !rows) return
     savedStudyPlan.value = savedPlan
+    learningMode.value = globalPlan.value.defaultMode
     if (managing.value) resetPlanDraft()
     const requested = typeof savedList === 'string' && savedList ? savedList : 'default'
     customLists.value = lists
@@ -295,10 +366,10 @@ async function initialize() {
     if (selection.listId !== requested) await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)
     if (!alive) return
     studyListId.value = selection.listId
-    beginSession(selection.items, selection.title)
+    await resumeSession(selection)
   } catch (loadError) {
-    console.error('加载生词学习进度失败:', loadError)
-    if (alive) error.value = '请重试加载本地学习进度。'
+    console.error(t('vocabulary.could-not-load-vocabulary-progress'), loadError)
+    if (alive) error.value = t('vocabulary.retry-loading-local-learning-progress')
   } finally {
     if (alive) loading.value = false
   }
@@ -314,10 +385,24 @@ async function studySelection(_rows, _title, listId) {
   if (await selectStudyList(listId)) {
     refreshOnClose = false
     managing.value = false
+    changeLearningMode('review')
   }
 }
 
-async function selectStudyList(listId, newOnly = false) {
+function changeLearningMode(mode) {
+  if (modeChangeDisabled.value || learningMode.value === mode) return
+  dictationListRequest.value = null
+  learningMode.value = mode
+}
+
+async function startDictationFromManagement(list) {
+  if (!list?.id) return
+  dictationListRequest.value = list
+  learningMode.value = 'dictation'
+  await returnToStudy()
+}
+
+async function selectStudyList(listId, newOnly) {
   if (loading.value || sessionPanel.value?.hasPendingSaves) return false
   pendingListSwitches++
   adding.value = true
@@ -325,17 +410,22 @@ async function selectStudyList(listId, newOnly = false) {
   try {
     const selection = await switchStudyList(listId)
     if (!selection) {
-      if (alive) actionError.value = '该词表已不可用。'
+      if (alive) actionError.value = t('vocabulary.this-word-list-is-unavailable')
       return false
     }
     if (!alive) return false
     studyListId.value = selection.listId
     customLists.value = selection.lists
     actionError.value = ''
-    beginSession(selection.items, selection.title, newOnly)
+    if (newOnly === undefined) {
+      beginSession(selection, selection.snapshot)
+    } else {
+      writeSnapshot(null, selection.listId)
+      beginSession(selection, null, newOnly)
+    }
     return true
   } catch {
-    actionError.value = '暂时无法切换词库，请重试。'
+    actionError.value = t('vocabulary.could-not-switch-vocabulary-lists-try-again')
     return false
   } finally {
     adding.value = --pendingListSwitches > 0
@@ -346,8 +436,10 @@ const switchStudyList = createVocabularyListSwitch(async listId => {
   if (!alive) return null
   const rows = await refreshItems()
   if (!rows || !alive) return null
-  const [selection, lists] = await Promise.all([loadStudyList(listId, rows), loadCustomVocabLists()])
-  return alive ? { ...selection, lists } : null
+  const [selection, lists, snapshot] = await Promise.all([
+    loadStudyList(listId, rows), loadCustomVocabLists(), readSnapshot(listId)
+  ])
+  return alive ? { ...selection, lists, snapshot } : null
 }, listId => preferences.setDurable(ACTIVE_LIST_KEY, listId))
 
 async function changeStudyList(event) {
@@ -388,7 +480,7 @@ function openManagement() {
 async function saveStudyPlan() {
   if (planSaving.value) return
   if (!normalizeVocabShortcuts(planDraft.value.shortcuts)) {
-    planNotice.value = '每个评分请用不同的字母或数字，F 留给查看释义。'
+    planNotice.value = t('vocabulary.use-a-different-letter-or-number-for')
     return
   }
   planSaving.value = true
@@ -399,9 +491,9 @@ async function saveStudyPlan() {
     savedStudyPlan.value = next
     resetPlanDraft()
     if (!sessionItems.value.length) refreshOnClose = true
-    planNotice.value = '已保存。下一轮将按新的学习上限安排。'
+    planNotice.value = t('vocabulary.saved-your-default-mode-will-open-the')
   } catch {
-    planNotice.value = '暂时无法保存，请重试。'
+    planNotice.value = t('vocabulary.could-not-save-try-again-2')
   } finally {
     planSaving.value = false
   }
@@ -424,15 +516,18 @@ async function returnToStudy() {
         studyListId.value = selection.listId
       }
       const refreshed = new Map(selection.items.map(row => [row.id, row]))
-      const removedFromQueue = sessionPanel.value?.queuedIds.some(id => !refreshed.has(id))
-      if (changedList || finished.value || !sessionItems.value.length || removedFromQueue) {
-        beginSession(selection.items, selection.title)
+      const knownReviewIds = sessionPanel.value?.queuedIds ?? sessionItems.value.map(item => item.id)
+      const removedFromQueue = knownReviewIds.some(id => !refreshed.has(id))
+      if (finished.value && !changedList) {
+        beginSession(selection)
+      } else if (changedList || !sessionItems.value.length || removedFromQueue) {
+        await resumeSession(selection)
       } else {
         studyItems.value = selection.items
         sessionItems.value = sessionItems.value.map(row => refreshed.get(row.id)).filter(Boolean)
       }
     } catch {
-      actionError.value = '暂时无法刷新学习队列。'
+      actionError.value = t('vocabulary.could-not-refresh-the-study-queue')
     }
   }
   refreshOnClose = false
@@ -449,7 +544,7 @@ async function onProgressRestored() {
     refreshOnClose = false
     await initialize()
   } catch {
-    actionError.value = '进度已恢复，请重新打开生词页加载。'
+    actionError.value = t('vocabulary.progress-restored-reopen-vocabulary-to-load-it')
   }
 }
 
@@ -463,6 +558,8 @@ async function startFromSettings(newOnly) {
 
 function finishStudy() {
   finished.value = true
+  sessionSnapshot.value = null
+  writeSnapshot(null)
   if (route.query.from === 'more') void router.push({ path: '/', query: { view: 'more' } })
 }
 
@@ -483,7 +580,9 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-head { display: grid; gap: var(--anth-space-1); }
 .vocabulary-head :is(h1, p) { margin: 0; }
 .vocabulary-study { width: 100%; }
-.vocabulary-study > :is(.vocabulary-state, p) { width: min(100%, 52rem); margin-inline: auto; }
+.vocabulary-study > :is(.vocabulary-state, p),
+.vocabulary-study__review > .vocabulary-state { width: min(100%, 52rem); margin-inline: auto; }
+.vocabulary-mode { display: flex; gap: var(--anth-space-2); }
 .vocabulary-state { display: grid; justify-items: center; text-align: center; gap: var(--anth-space-3); }
 .vocabulary-state :is(h2, p) { margin: 0; }
 .vocabulary-settings-menu { display: grid; gap: var(--anth-space-3); }

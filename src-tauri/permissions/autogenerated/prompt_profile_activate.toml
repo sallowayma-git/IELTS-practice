@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prompt-profile-activate"
+description = "Enables the prompt_profile_activate command without any pre-configured scope."
+commands.allow = ["prompt_profile_activate"]
+
+[[permission]]
+identifier = "deny-prompt-profile-activate"
+description = "Denies the prompt_profile_activate command without any pre-configured scope."
+commands.deny = ["prompt_profile_activate"]

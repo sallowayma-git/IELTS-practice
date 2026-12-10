@@ -20,17 +20,17 @@
         :data-review-question-id="questionId"
       >
         <div class="listening-review__row-head">
-          <button type="button" class="listening-review__question" :aria-label="`查看第 ${displayLabel(questionId)} 题题面`"
+          <button type="button" class="listening-review__question" :aria-label="t('listening.view-question', { p0: (displayLabel(questionId)) })"
             @click="$emit('show-question', questionId)">Question {{ displayLabel(questionId) }}</button>
           <span class="listening-review__verdict">{{ verdictLabel(questionId) }}</span>
         </div>
         <dl class="listening-review__answers">
           <div>
-            <dt>你的答案</dt>
-            <dd>{{ formatAnswer(rowFor(questionId)?.userAnswer) || '未作答' }}</dd>
+            <dt>{{ t('reading.your-answer') }}</dt>
+            <dd>{{ formatAnswer(rowFor(questionId)?.userAnswer) || t('reading.unanswered') }}</dd>
           </div>
           <div>
-            <dt>正确答案</dt>
+            <dt>{{ t('reading.correct-answer') }}</dt>
             <dd>{{ formatAnswer(answerKeyFor(questionId)) || '—' }}</dd>
           </div>
         </dl>
@@ -44,13 +44,14 @@
           {{ explanationFor(questionId) }}
         </p>
         <button v-if="material?.questions?.[questionId]?.sentenceIds?.length" type="button" class="listening-review__locate"
-          :data-locate-answer="questionId" @click="$emit('locate-answer', questionId)">定位原文</button>
+          :data-locate-answer="questionId" @click="$emit('locate-answer', questionId)">{{ t('reading.locate-evidence-in-the-passage') }}</button>
       </article>
     </section>
   </section>
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import {
   formatAnswerValue,
@@ -100,11 +101,11 @@ function explanationFor(questionId) {
 }
 
 function verdictLabel(questionId) {
-  if (!formatAnswer(rowFor(questionId)?.userAnswer)) return '未作答'
+  if (!formatAnswer(rowFor(questionId)?.userAnswer)) return t('reading.unanswered')
   const isCorrect = rowFor(questionId)?.isCorrect
-  if (isCorrect === true) return '正确'
-  if (isCorrect === false) return '错误'
-  return '未判定'
+  if (isCorrect === true) return t('reading.correct')
+  if (isCorrect === false) return t('reading.incorrect')
+  return t('reading.ungraded')
 }
 
 function verdictClass(questionId) {

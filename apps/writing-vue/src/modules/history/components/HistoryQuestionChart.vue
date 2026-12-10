@@ -1,6 +1,6 @@
 <template>
-  <p v-if="chart === 'donut' && !items.length" class="question-chart__empty">完成练习后，这里会显示有判分的题型。</p>
-  <p v-else-if="chart === 'donut' && !totalWrong" class="question-chart__empty">已统计的题型暂无错题。</p>
+  <p v-if="chart === 'donut' && !items.length" class="question-chart__empty">{{ t('history.graded-question-types-will-appear-here') }}</p>
+  <p v-else-if="chart === 'donut' && !totalWrong" class="question-chart__empty">{{ t('history.no-mistakes-in-the-question-types') }}</p>
   <div v-else class="question-chart">
     <svg v-if="chart === 'donut'" viewBox="0 0 200 200" aria-hidden="true">
       <circle cx="100" cy="100" r="75" class="question-chart__track" />
@@ -8,7 +8,7 @@
         :stroke="item.color" :stroke-dasharray="`${item.share} ${100 - item.share}`" :stroke-dashoffset="-item.offset"
         transform="rotate(-90 100 100)" class="question-chart__arc" />
       <text x="100" y="96" class="question-chart__count">{{ totalWrong }}</text>
-      <text x="100" y="117" class="question-chart__unit">道错题</text>
+      <text x="100" y="117" class="question-chart__unit">{{ t('history.incorrect-answers') }}</text>
     </svg>
     <svg v-else viewBox="0 0 200 200" aria-hidden="true">
       <polygon v-for="step in [1/3, 2/3, 1]" :key="step" :points="polygon(axes.map(() => step))" class="question-chart__grid" />
@@ -24,14 +24,14 @@
 
     <div class="question-chart__legend">
       <table class="table">
-        <thead><tr><th scope="col">题型</th><th scope="col" class="num">{{ metricLabel }}</th><th scope="col" class="num">{{ chart === 'donut' ? '占比' : '样本' }}</th></tr></thead>
+        <thead><tr><th scope="col">{{ t('history.question-type') }}</th><th scope="col" class="num">{{ metricLabel }}</th><th scope="col" class="num">{{ chart === 'donut' ? t('history.share') : t('history.sample') }}</th></tr></thead>
         <tbody>
           <tr v-for="(item, index) in visibleRows" :key="item.kind">
             <th scope="row">
               <i v-if="chart === 'donut'" :style="{ backgroundColor: item.color }" aria-hidden="true" />
               <span v-else-if="index < axes.length">{{ index + 1 }}. </span>{{ item.label }}
             </th>
-            <td class="num"><span v-if="chart === 'radar' && !assessed(item)" aria-label="暂无样本">—</span><template v-else>{{ formatValue(item) }}</template></td>
+            <td class="num"><span v-if="chart === 'radar' && !assessed(item)" :aria-label="t('history.no-sample')">—</span><template v-else>{{ formatValue(item) }}</template></td>
             <td class="num">{{ chart === 'donut' ? (item.share < 1 ? '<1%' : Math.round(item.share) + '%') : item.correct + item.wrong }}</td>
           </tr>
         </tbody>
@@ -42,6 +42,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
 import { LISTENING_KIND_LABELS } from '@/modules/practice-listening/listeningTags.js'
@@ -69,7 +70,7 @@ const radarRows = computed(() => {
   const listening = props.activity === 'listening'
   const labels = listening ? LISTENING_KIND_LABELS : QUESTION_KIND_LABELS
   const rows = new Map(Object.entries(labels).map(([kind, label]) => [kind, { kind, label, correct: 0, wrong: 0 }]))
-  const other = { kind: 'unmapped', label: '未归类题型', correct: 0, wrong: 0 }
+  const other = { kind: 'unmapped', label: t('history.unclassified-questions'), correct: 0, wrong: 0 }
   for (const item of props.items) {
     const kind = listening
       ? (LISTENING_KIND_ALIASES[item.kind] || item.kind)
@@ -99,7 +100,7 @@ const segments = computed(() => {
   const ordered = props.items.filter(item => item.wrong > 0).sort((a, b) => b.wrong - a.wrong)
   const top = ordered.slice(0, 5)
   const other = ordered.slice(5).reduce((sum, item) => sum + item.wrong, 0)
-  if (other) top.push({ kind: 'other-kinds', label: '其余题型', wrong: other })
+  if (other) top.push({ kind: 'other-kinds', label: t('history.other-question-types'), wrong: other })
   let offset = 0
   return top.map((item, index) => {
     const share = item.wrong * 100 / totalWrong.value
@@ -113,12 +114,14 @@ const visibleRows = computed(() => {
   const { other } = radarRows.value
   return assessed(other) ? [...axes.value, other] : axes.value
 })
-const metricLabel = computed(() => ({ wrong: '错题数', correct: '答对数', accuracy: '正确率' }[props.metric] || '错题数'))
+const metricLabel = computed(() => ({ wrong: t('history.incorrect'), correct: t('history.correct'), accuracy: t('reading.accuracy') }[props.metric] || t('history.incorrect')))
 const scale = computed(() => props.metric === 'accuracy' ? 100 : Math.max(3, ...axes.value.map(item => valueOf(item))))
 const note = computed(() => {
-  if (props.chart === 'donut') return '按已判分的历史练习统计。'
-  const outer = `外圈 ${scale.value}${props.metric === 'accuracy' ? '%' : ' 题'}。`
-  return fullySampled.value ? outer : `${outer}「—」表示暂无样本。`
+  if (props.chart === 'donut') return t('history.based-on-graded-practice-records')
+  const outer = props.metric === 'accuracy'
+    ? t('history.outer-ring', { p0: scale.value, p1: '%' })
+    : t('history.outer-ring-count', { count: scale.value })
+  return fullySampled.value ? outer : t('history.means-there-is-no-sample', { p0: (outer) })
 })
 
 function valueOf(item) {

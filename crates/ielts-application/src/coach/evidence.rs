@@ -180,6 +180,11 @@ impl EvidenceTools<'_> {
         }
     }
 
+    /// The passage as plain text, one chunk per line.
+    pub(super) fn passage_text(&self) -> String {
+        self.chunks.iter().map(|chunk| chunk.text.as_str()).collect::<Vec<_>>().join("\n")
+    }
+
     pub(super) fn begin_round(&self) {
         *self.round_used.lock().unwrap_or_else(|p| p.into_inner()) = false;
     }

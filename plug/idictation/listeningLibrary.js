@@ -1,3 +1,4 @@
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { computed, ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 
@@ -34,14 +35,14 @@ export const listeningExamCards = computed(() => Object.entries(rows.value).flat
   id: `idictation:listening:${bank}:${row.testId}${row.paperId ? ':' + row.paperId : ''}`,
   bank,
   provider: bank === 'jijing' ? 'idictation-jijing' : 'idictation-exam',
-  category: row.paperId ? (row.section ? 'P' + row.section : '单 Part') : '整套',
+  category: row.paperId ? (row.section ? 'P' + row.section : t('providers.idictation.single-part')) : t('providers.idictation.full-test'),
   parts: row.paperId ? (row.section ? ['P' + row.section] : []) : ['P1', 'P2', 'P3', 'P4'],
-  sourceTags: [bank === 'jijing' ? '机经听力' : '剑雅 A 类']
+  sourceTags: [bank === 'jijing' ? t('providers.idictation.recent-listening-exam-questions') : t('providers.idictation.cambridge-academic')]
 }))))
 
 export async function openListening(asset) {
   const current = generation
   const assetId = await idictation.openListening(asset.testId, asset.bank, asset.paperId)
-  if (current !== generation) throw new Error('听力目录已改变，请重新选择套卷')
+  if (current !== generation) throw new Error(t('providers.idictation.the-listening-catalogue-changed-choose-a-test'))
   return { name: 'PracticeListening', params: { assetId } }
 }

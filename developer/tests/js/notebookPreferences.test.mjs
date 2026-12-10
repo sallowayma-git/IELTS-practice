@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
+import { applyUiLocale, t, uiLocale } from '../../../apps/writing-vue/src/i18n/index.js'
 import {
   COACH_PREFERENCE_PREFIX,
   MAX_PREFERENCE_CHARS,
@@ -95,5 +96,20 @@ test('the write path is wired end to end', () => {
     assert.ok(component.includes(hook), hook)
   }
   assert.match(component, /:maxlength="MAX_PREFERENCE_CHARS"/)
-  assert.match(component, /你写的/)
+  assert.match(component, /v-else[^>]*learner-prefs__badge"[^>]*>\{\{\s*t\('notebook\.added-by-you'\)\s*\}\}/)
+  assert.match(component, /data-preference-origin>\{\{\s*t\('notebook\.saved-by-coach'\)\s*\}\}/)
+})
+
+test('the learner and Coach preference origins are distinct in both display languages', () => {
+  const previous = uiLocale.value
+  try {
+    applyUiLocale('en-US')
+    assert.equal(t('notebook.added-by-you'), 'Added by you')
+    assert.equal(t('notebook.saved-by-coach'), 'Saved by Coach')
+    applyUiLocale('zh-CN')
+    assert.equal(t('notebook.added-by-you'), '你写的')
+    assert.equal(t('notebook.saved-by-coach'), 'Coach 记下的')
+  } finally {
+    applyUiLocale(previous)
+  }
 })

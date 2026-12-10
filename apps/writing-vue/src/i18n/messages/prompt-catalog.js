@@ -1,0 +1,23 @@
+export const promptCatalogMessages = {
+  'promptCatalog.group.writing': ['写作评测', 'Writing assessment'],
+  'promptCatalog.group.coach': ['AI 教练', 'AI coach'],
+  'promptCatalog.group.agent': ['智能体', 'Agent'],
+  'promptCatalog.point.writing.task1_scoring.label': ['小作文评分', 'Task 1 scoring'],
+  'promptCatalog.point.writing.task1_scoring.description': ['影响小作文的评分尺度与评分侧重。', 'Adjusts how the AI weighs the Task 1 scoring criteria.'],
+  'promptCatalog.point.writing.task2_scoring.label': ['大作文评分', 'Task 2 scoring'],
+  'promptCatalog.point.writing.task2_scoring.description': ['影响大作文的评分尺度与评分侧重。', 'Adjusts how the AI weighs the Task 2 scoring criteria.'],
+  'promptCatalog.point.writing.review.label': ['作文点评', 'Essay review'],
+  'promptCatalog.point.writing.review.description': ['影响作文点评的角度、详略与语气。', 'Adjusts the focus, detail and tone of essay feedback.'],
+  'promptCatalog.point.writing.lexical.label': ['词汇卡片', 'Vocabulary cards'],
+  'promptCatalog.point.writing.lexical.description': ['影响词汇替换与升级建议的取向。', 'Guides the AI’s vocabulary alternatives and suggestions.'],
+  'promptCatalog.point.coach.reading.label': ['阅读教练', 'Reading coach'],
+  'promptCatalog.point.coach.reading.description': ['影响阅读教练的讲解方式与回答风格。', 'Adjusts how the reading coach explains and answers.'],
+  'promptCatalog.point.coach.listening.label': ['听力教练', 'Listening coach'],
+  'promptCatalog.point.coach.listening.description': ['影响听力教练的讲解方式与回答风格。', 'Adjusts how the listening coach explains and answers.'],
+  'promptCatalog.point.coach.writing.label': ['写作教练', 'Writing coach'],
+  'promptCatalog.point.coach.writing.description': ['影响写作教练的讲解方式与回答风格。', 'Adjusts how the writing coach explains and answers.'],
+  'promptCatalog.point.agent.reading_review.label': ['阅读复盘', 'Reading review'],
+  'promptCatalog.point.agent.reading_review.description': ['影响阅读做题后复盘的内容与深度。', 'Adjusts the content and detail of reading reviews.'],
+  'promptCatalog.point.agent.workspace.label': ['工作台助手', 'Workspace assistant'],
+  'promptCatalog.point.agent.workspace.description': ['影响工作台助手的行为与回答风格。', 'Adjusts how the workspace assistant works and answers.']
+}

@@ -98,14 +98,15 @@ async fn lexical_is_grounded_once_and_persists_with_review() {
         ],
         "topics": []
     });
-    let review = lexical_json!({"feedback": {"strengths": "概述清楚", "annotations": [
-        {"quote": "good bus", "kind": "word_choice", "polarity": "issue", "severity": "better", "note": "可更具体", "fix": "reliable bus"},
-        {"quote": "bad plan", "kind": "word_choice", "polarity": "issue", "severity": "error", "note": "须纠正", "fix": "costly plan"}
-    ]}});
+    let review = annotation_json(vec![
+        lexical_json!({"paragraphIndex": 0, "quote": "good bus", "kind": "word_choice", "polarity": "issue", "severity": "better", "note": "可更具体", "fix": "reliable bus"}),
+        lexical_json!({"paragraphIndex": 0, "quote": "bad plan", "kind": "word_choice", "polarity": "issue", "severity": "error", "note": "须纠正", "fix": "costly plan"}),
+    ]);
     let score = score_json(7.0, 7.0, 7.0, 7.0);
-    let model = ScriptedModel::new(vec![Ok(score.clone()), Ok(score), Ok(review.to_string())])
+    let model = ScriptedModel::new(vec![Ok(score.clone()), Ok(score), Ok(review_json())])
+        .with_annotation_replies(vec![Ok(review)])
         .with_lexical_reply(Ok(lexical_reply.to_string()));
-    let output = super::evaluate_language_model(&model, &prepared, Some(&dictionary), &|| false)
+    let output = super::evaluate_language_model(&model, &prepared, Some(&dictionary), &|| false, &|_| {})
         .await
         .unwrap();
     {
@@ -159,7 +160,7 @@ async fn lexical_is_grounded_once_and_persists_with_review() {
         &prepared,
         Ok(output.score),
         output.diagnosis,
-        Some(output.feedback.unwrap()),
+        output.review.feedback,
         None,
         output.lexical,
     )
@@ -230,19 +231,24 @@ async fn lexical_and_review_failures_do_not_discard_each_others_success() {
         };
         let model = ScriptedModel::new(vec![Ok(score.clone()), Ok(score), review_reply])
             .with_lexical_reply(Ok(response));
+        let model = if review_failed {
+            model.with_annotation_replies(vec![Err(ModelError::new("annotations timeout", true))])
+        } else {
+            model
+        };
         let output = evaluate_language_model(&model, &prepared, &|| false)
             .await
             .unwrap();
-        let (feedback, review_error) = match output.feedback {
-            Ok(feedback) => (Some(feedback), None),
-            Err(error) => (None, Some(error)),
-        };
+        let review_error = output.review.error.map(|error| ielts_db::WritingReviewFailure {
+            error,
+            missing: output.review.missing,
+        });
         let result = ielts_db::finish_evaluation(
             &conn,
             &prepared,
             Ok(output.score),
             output.diagnosis,
-            feedback,
+            output.review.feedback,
             review_error,
             output.lexical,
         )
@@ -270,7 +276,7 @@ async fn lexical_and_review_failures_do_not_discard_each_others_success() {
             }
         );
         assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
-        assert_eq!(model.requests.lock().unwrap().len(), 3);
+        assert_eq!(model.requests.lock().unwrap().len(), 4);
     }
 }
 
@@ -288,11 +294,11 @@ async fn lexical_starts_while_scoring_is_in_flight_then_review_follows() {
         model.started.acquire_many(2).await.unwrap().forget();
         assert_eq!(model.inner.lexical_requests.lock().unwrap().len(), 1);
         assert_eq!(model.inner.requests.lock().unwrap().len(), 2);
-        model.release.add_permits(3);
+        model.release.add_permits(4);
     };
     let (output, ()) = tokio::join!(evaluation, controls);
-    assert!(output.unwrap().feedback.is_ok());
-    assert_eq!(model.inner.requests.lock().unwrap().len(), 3);
+    assert!(output.unwrap().review.feedback.is_some());
+    assert_eq!(model.inner.requests.lock().unwrap().len(), 4);
 }
 
 #[tokio::test]
@@ -478,6 +484,30 @@ async fn upgrade_sentence_preserves_soft_wraps_abbreviations_and_repeated_source
 }
 
 #[tokio::test]
+async fn single_word_upgrades_survive_when_the_dictionary_is_unavailable() {
+    let mut prepared = long_essay();
+    prepared.essay = "A good policy fits our needs. A bad plan creates delays.".into();
+    let reply = lexical_json!({
+        "synonyms": [],
+        "upgrades": [lexical_upgrade("good", 1, "effective"), lexical_upgrade("bad", 1, "invented_target_xyz")],
+        "topics": []
+    }).to_string();
+    let dictionary = fake_dictionary();
+    for (dictionary, expected) in [
+        (None, &["effective", "invented_target_xyz"][..]),
+        (Some(&dictionary), &["effective"][..]),
+    ] {
+        let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(reply.clone()));
+        let lexical = writing_lexical::analyze(&model, &prepared, dictionary, &|| false)
+            .await
+            .unwrap()
+            .unwrap();
+        let targets: Vec<_> = lexical.upgrades.iter().map(|card| card.target.as_str()).collect();
+        assert_eq!(targets, expected);
+    }
+}
+
+#[tokio::test]
 async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() {
     let dictionary = fake_dictionary();
     for (task, synonyms, upgrades) in [
@@ -524,6 +554,32 @@ async fn lexical_enforces_per_task_caps_and_three_shared_noncandidate_sources() 
     assert_eq!(lexical.upgrades.len(), 2);
     assert_eq!(lexical.synonyms.len(), 1);
     assert_eq!(lexical.synonyms[0].term, "splendorous");
+}
+
+#[tokio::test]
+async fn a_phrase_overlapping_a_candidate_does_not_spend_a_model_addition() {
+    let mut prepared = long_essay();
+    prepared.essay = "Frundle quarn davryn splendorous. I prefer to stick to routines, stick to habits, and stick to plans.".into();
+    let model = ScriptedModel::new(vec![]).with_lexical_reply(Ok(lexical_json!({
+        "synonyms": [
+            lexical_synonym("Frundle", 1), lexical_synonym("quarn", 1),
+            lexical_synonym("davryn", 1), lexical_synonym("prefer to stick to", 1),
+            lexical_synonym("splendorous", 1)
+        ],
+        "upgrades": [],
+        "topics": []
+    }).to_string()));
+    let lexical = writing_lexical::analyze(&model, &prepared, None, &|| false)
+        .await
+        .unwrap()
+        .unwrap();
+    let requests = model.lexical_requests.lock().unwrap();
+    let candidate_line = requests[0].messages[1].content.lines()
+        .find(|line| line.starts_with("Candidates: "))
+        .unwrap();
+    assert!(candidate_line.contains("stick@1"), "{candidate_line}");
+    let terms: Vec<_> = lexical.synonyms.iter().map(|card| card.term.as_str()).collect();
+    assert_eq!(terms, ["Frundle", "quarn", "davryn", "prefer to stick to"]);
 }
 
 #[tokio::test]
@@ -597,7 +653,7 @@ async fn task2_topic_bank_uses_linked_category_in_ai_and_deterministic_runs() {
         &prepared,
         Ok(output.score),
         output.diagnosis,
-        Some(output.feedback.unwrap()),
+        output.review.feedback,
         None,
         output.lexical,
     )
@@ -716,9 +772,45 @@ async fn configured_empty_reply_fails_for_both_tasks_even_with_host_bank_cards()
         .with_lexical_reply(Ok(empty_lexical_reply()));
         let output = evaluate_language_model(&model, &prepared, &|| false).await.unwrap();
         assert_eq!(output.score.overall, 7.0);
-        assert!(output.feedback.is_ok());
+        assert!(output.review.feedback.is_some());
         assert!(output.lexical.unwrap().unwrap_err().retryable);
         assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn review_errors_remove_model_and_bank_synonyms_but_suggestions_keep_them() {
+    let mut prepared = long_essay();
+    prepared.task_type = Some(WritingTaskType::Task1);
+    prepared.chart_facts = Some("Line graph: Sales rose as traffic fell.".into());
+    prepared.essay.push_str(" Sales rose. The enviroment changed. Traffic fell.");
+    assert!(writing_lexical::run_bank_only(&prepared, None)
+        .synonyms
+        .iter()
+        .any(|card| card.term == "rose"));
+    let reply = lexical_json!({
+        "synonyms": [lexical_synonym("enviroment", 1), lexical_synonym("traffic", 1)],
+        "upgrades": [],
+        "topics": []
+    }).to_string();
+
+    for severity in ["better", "error"] {
+        let model = scripted_review(vec![
+            review_issue("Sales rose", "word_choice", "error"),
+            review_issue("The enviroment", "spelling", "error"),
+            review_issue("Traffic fell", "word_choice", severity),
+        ]).with_lexical_reply(Ok(reply.clone()));
+        let output = evaluate_language_model(&model, &prepared, &|| false).await.unwrap();
+        assert_eq!(output.review.feedback.unwrap().annotations.len(), 3);
+        assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
+        let lexical = output.lexical.unwrap();
+        if severity == "better" {
+            let cards = lexical.unwrap().synonyms;
+            assert!(cards.iter().any(|card| card.term == "Traffic"));
+            assert!(cards.iter().all(|card| !matches!(card.term.as_str(), "rose" | "enviroment")));
+        } else {
+            assert!(lexical.unwrap_err().retryable);
+        }
     }
 }
 
@@ -740,20 +832,20 @@ async fn loss_of_the_only_model_upgrade_after_review_leaves_lexical_retryable() 
     assert_eq!(lexical.upgrades.len(), 1);
     assert!(!lexical.topics.is_empty());
 
-    let review = lexical_json!({"feedback": {"annotations": [
-        {"quote": "good idea", "kind": "word_choice", "polarity": "issue",
-            "severity": "error", "note": "措辞有误", "fix": "sound proposal"}
-    ]}})
-    .to_string();
+    let review = annotation_json(vec![lexical_json!({
+        "paragraphIndex": 0, "quote": "good idea", "kind": "word_choice", "polarity": "issue",
+        "severity": "error", "note": "措辞有误", "fix": "sound proposal"
+    })]);
     let model = ScriptedModel::new(vec![
         Ok(score_json(7.0, 7.0, 7.0, 7.0)),
         Ok(score_json(7.0, 7.0, 7.0, 7.0)),
-        Ok(review),
+        Ok(review_json()),
     ])
+    .with_annotation_replies(vec![Ok(review)])
     .with_lexical_reply(Ok(reply));
     let output = evaluate_language_model(&model, &prepared, &|| false).await.unwrap();
     assert_eq!(output.score.overall, 7.0);
-    assert_eq!(output.feedback.unwrap().annotations.len(), 1);
+    assert_eq!(output.review.feedback.unwrap().annotations.len(), 1);
     assert!(output.lexical.unwrap().unwrap_err().retryable);
     assert_eq!(model.lexical_requests.lock().unwrap().len(), 1);
 }

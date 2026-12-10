@@ -39,14 +39,15 @@
           <router-link v-if="item.link" class="text-link" :to="item.link"><strong>{{ item.label }}</strong></router-link>
           <strong v-else>{{ item.label }}</strong>
           <span>{{ item.probeLabel }}</span>
-          <span class="notebook-practice__time">约 {{ item.minutes }} 分钟</span>
+          <span class="notebook-practice__time">{{ t('notebook.about') }} {{ item.minutes }} {{ t('notebook.min') }}</span>
         </li>
       </ol>
-      <p v-if="block.plan && block.plan.items.length > 1" class="section-meta">一共约 {{ block.plan.totalMinutes }} 分钟</p>
+      <p v-if="block.plan && block.plan.items.length > 1" class="section-meta">{{ t('notebook.about-2') }} {{ block.plan.totalMinutes }} {{ t('notebook.min') }}</p>
     </section>
   </div>
 </template>
 <script setup>
+import { t } from '../../../i18n/index.js'
 import WeeklyBandLine from '@/components/notebook/WeeklyBandLine.vue'
 import WeeklyDayBars from '@/components/notebook/WeeklyDayBars.vue'
 import WeeklyStackBar from '@/components/notebook/WeeklyStackBar.vue'

@@ -207,7 +207,7 @@
 .runified #selbar.is-above::before { top: auto; bottom: -5px; transform: rotate(45deg); transform-origin: 4px 4px; }
 .runified #selbar button { display: flex; height: 53px; min-width: 58px; flex: 0 0 auto; align-items: center; justify-content: center; padding: 10px 12px 7px; border: 0; border-radius: 0; background: transparent; color: #737373; font-size: 12px; line-height: 12px; text-align: center; white-space: nowrap; }
 .runified #selbar button:hover { background: var(--control-hover); }
-.runified .hl { background-color: rgb(125, 74, 90); color: #fff; }
+.runified .hl { background-color: #ffe45c; color: #171717; }
 .runified .hl[data-hl-type="note"] { background-color: rgb(32, 76, 207); color: #fff; cursor: pointer; }
 .runified .hl[data-hl-level="secondary"] { background-color: rgb(255, 112, 255); color: #1c1c1c; }
 .runified #results { display: none; margin-top: 18px; padding: 18px 20px 20px; border: 1px solid #6d6d6d; border-radius: 0; background: #fff; box-shadow: none; }

@@ -16,29 +16,70 @@
       id="reading-coach-panel"
       ref="panel"
       class="reading-coach-panel"
-      :class="{ 'is-open': readingCoachOpen }"
+      :class="{ 'is-open': readingCoachOpen, 'is-floating': coachWindow.active.value }"
+      :style="coachWindow.style.value"
       aria-label="AI 教练"
       tabindex="-1"
       data-reading-coach-panel
       @keydown.esc.stop="onPanelEscape"
     >
-      <header class="reading-coach-panel__header">
+      <span
+        v-for="dir in HANDLE_DIRS"
+        :key="dir"
+        class="reading-coach-panel__handle"
+        :class="`is-${dir}`"
+        aria-hidden="true"
+        :data-reading-coach-handle="dir"
+        @pointerdown="coachWindow.onHandlePointerDown($event, dir)"
+      />
+      <header
+        class="reading-coach-panel__header"
+        :role="coachWindow.wide.value ? 'group' : undefined"
+        :tabindex="coachWindow.wide.value ? 0 : -1"
+        :aria-label="coachWindow.wide.value ? 'AI 教练窗口：方向键移动，Shift 加方向键调整大小，双击复位' : undefined"
+        data-reading-coach-drag-handle
+        @pointerdown="coachWindow.onHeaderPointerDown"
+        @keydown="coachWindow.onHeaderKeydown"
+        @dblclick="coachWindow.onHeaderDoubleClick"
+      >
+        <span class="reading-coach-panel__grip" aria-hidden="true" />
         <span class="reading-coach-panel__title">AI 教练</span>
-        <button
-          id="reading-coach-close"
-          class="reading-coach-panel__close"
-          type="button"
-          aria-label="收起 AI 教练"
-          title="收起（Esc）"
-          @click="collapse"
+        <span
+          v-if="isStreaming"
+          class="reading-coach-badge"
+          aria-hidden="true"
+          data-reading-coach-streaming-badge
         >
-          ×
-        </button>
+          <span class="reading-coach-orb" />生成中
+        </span>
+        <span class="reading-coach-panel__tools">
+          <button
+            id="reading-coach-reset"
+            class="reading-coach-panel__reset"
+            type="button"
+            aria-label="复位窗口位置和大小"
+            title="复位窗口（双击标题栏）"
+            data-reading-coach-reset
+            @click="coachWindow.reset()"
+          >
+            ↺
+          </button>
+          <button
+            id="reading-coach-close"
+            class="reading-coach-panel__close"
+            type="button"
+            aria-label="收起 AI 教练"
+            title="收起（Esc）"
+            @click="collapse"
+          >
+            ×
+          </button>
+        </span>
       </header>
       <div
         id="reading-coach-status"
         class="reading-coach-panel__status"
-        :class="{ 'is-loading': coachLoading }"
+        :class="{ 'is-loading': coachLoading, 'is-announce-only': showThinking }"
         role="status"
         aria-live="polite"
         aria-atomic="true"
@@ -221,6 +262,15 @@
             @dismiss="onCardAction('memory-card-dismiss', $event)"
           />
         </template>
+        <div
+          v-if="showThinking"
+          class="reading-coach-msg assistant reading-coach-thinking"
+          aria-hidden="true"
+          data-reading-coach-thinking
+        >
+          <span class="reading-coach-dots"><i /><i /><i /></span>
+          <span class="reading-coach-shimmer">思考中</span>
+        </div>
       </div>
       <div v-if="coachRemembered" class="reading-coach-remembered" data-reading-coach-remembered>
         <span>已记住 {{ coachRemembered.text }}</span>
@@ -229,7 +279,7 @@
       <div v-if="showJump" class="reading-coach-panel__jump" data-reading-coach-jump>
         <button class="reading-coach-chip" type="button" @click="scrollToLatest">↓ 查看最新</button>
       </div>
-      <div id="reading-coach-actions" class="reading-coach-panel__actions" data-reading-coach-actions>
+      <div v-if="coachQuickActions.length" id="reading-coach-actions" class="reading-coach-panel__actions" data-reading-coach-actions>
         <button
           v-for="action in coachQuickActions"
           :key="action.id"
@@ -307,6 +357,7 @@ import {
 } from '../useReadingCoach'
 import ReadingCoachMemoryCard from './ReadingCoachMemoryCard.vue'
 import ReadingCoachMessageText from './ReadingCoachMessageText.vue'
+import { useCoachWindow } from '../useCoachWindow'
 
 const props = defineProps({
   submission: { type: Object, default: null },
@@ -373,9 +424,25 @@ const retryEntryId = computed(() => {
   return props.coachRetryKind && last && last.isError && !last.persisted ? last.id : ''
 })
 
+const HANDLE_DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
+const coachWindow = useCoachWindow(panel, { isOpen: () => props.readingCoachOpen })
+
+const lastEntry = computed(() => props.coachTranscript[props.coachTranscript.length - 1])
+const isStreaming = computed(() => props.coachLoading && lastEntry.value?.role === 'assistant' && lastEntry.value.status === 'streaming')
+// Between send and the first token the log has no assistant row yet.
+const showThinking = computed(() => props.coachLoading && !isStreaming.value)
+
 const tail = computed(() => {
-  const last = props.coachTranscript[props.coachTranscript.length - 1]
-  return { id: last?.id || '', role: last?.role || '', size: last?.content?.length || 0 }
+  const last = lastEntry.value
+  return {
+    id: last?.id || '',
+    role: last?.role || '',
+    size: last?.content?.length || 0,
+    thinking: showThinking.value,
+    retry: retryEntryId.value,
+    cards: Object.keys(props.coachMemoryCards || {}).length,
+    remembered: Boolean(props.coachRemembered)
+  }
 })
 
 function feedbackFor(messageId) {
@@ -542,11 +609,13 @@ watch(() => props.coachLoading, (loading, wasLoading) => {
 <style scoped>
 .reading-coach-remembered {
   display: flex;
+  flex: 0 1 auto;
+  min-height: 0;
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
   border: 1px solid var(--soft-line);
-  border-radius: 3px;
+  border-radius: 8px;
   background: var(--intro-bg);
   color: var(--muted-ink);
   font-size: 12px;

@@ -7,6 +7,7 @@ pub(crate) mod run_audit;
 pub(crate) mod startup;
 pub(crate) mod daily_worker;
 pub mod fatal;
+pub(crate) mod recovery;
 pub mod state;
 
 /// Set when history or imported data changed past days, so the daily worker

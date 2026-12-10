@@ -14,6 +14,7 @@ CASES = (
     ("small", 360, 800),
 )
 STATES = ("loading", "error", "empty", "filtered")
+STATE_SURFACE = ".history-records-section > .history-list-state"
 
 
 def install_tauri_mock(page, initial_mode):
@@ -57,26 +58,20 @@ def install_tauri_mock(page, initial_mode):
 
 
 def prepare_state(page, state):
-    if state == "loading":
-        page.wait_for_selector(".history-page > .loading")
-    elif state == "error":
-        page.wait_for_selector(".history-page > .error-state")
-    else:
-        page.wait_for_selector(".history-page > .empty-state")
-        if state == "filtered":
-            page.evaluate("() => { window.__historyPageStateMode = 'filtered'; }")
-            page.locator("#history-search").fill("no matching practice")
-            page.wait_for_function(
-                "() => document.querySelector('.history-page > .empty-state')?.textContent.includes('当前筛选条件下没有记录')"
-            )
+    if state == "filtered":
+        page.wait_for_selector(f"{STATE_SURFACE}--empty")
+        page.locator("#history-search").fill("no matching practice")
+        page.locator(f"{STATE_SURFACE}--filtered").get_by_text("当前筛选条件下没有记录。", exact=True).wait_for()
+        return
+    page.wait_for_selector(f"{STATE_SURFACE}--{state}")
     # State selectors establish readiness; assert_geometry reports CSS failures directly.
 
 
 def read_geometry(page):
     return page.evaluate(
         """
-        () => {
-          const state = document.querySelector('.history-page > :is(.loading, .error-state, .empty-state)');
+        (selector) => {
+          const state = document.querySelector(selector);
           const rect = (node) => node ? node.getBoundingClientRect() : null;
           const style = (node) => node ? getComputedStyle(node) : null;
           const buttons = [...(state?.querySelectorAll('button') || [])];
@@ -103,7 +98,8 @@ def read_geometry(page):
             calls: window.__historyPageStateCalls
           };
         }
-        """
+        """,
+        STATE_SURFACE,
     )
 
 
@@ -155,13 +151,13 @@ def assert_geometry(name, state, data):
 def verify_recovery(page, state):
     if state == "error":
         page.evaluate("() => { window.__historyPageStateMode = 'empty'; }")
-        page.locator(".history-page > .error-state button", has_text="重试").click()
-        page.wait_for_selector(".history-page > .history-list-state--empty")
+        page.locator(f"{STATE_SURFACE}--error button", has_text="重试").click()
+        page.wait_for_selector(f"{STATE_SURFACE}--empty")
         return "retry"
     if state == "filtered":
-        page.locator(".history-page > .empty-state button", has_text="清除筛选").click()
+        page.locator(f"{STATE_SURFACE}--filtered button", has_text="清除筛选").click()
         page.wait_for_function("() => document.querySelector('#history-search')?.value === ''")
-        page.wait_for_selector(".history-page > .history-list-state--empty")
+        page.wait_for_selector(f"{STATE_SURFACE}--empty")
         return "reset"
     return None
 

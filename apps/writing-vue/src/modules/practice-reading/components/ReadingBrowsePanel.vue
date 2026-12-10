@@ -8,7 +8,7 @@
         type="button"
         aria-haspopup="true"
         :aria-expanded="browsePreferencePanelOpen ? 'true' : 'false'"
-        title="列表偏好"
+        :title="t('reading.list-preferences')"
         @click="$emit('toggle-browse-preference', $event)"
       >
         <span class="ui-emoji-icon" v-html="icons.book"></span>
@@ -27,16 +27,16 @@
             type="checkbox"
             @change="handleBrowseRememberPositionChange"
           >
-          <span class="browse-preference-text">列表位置记录</span>
+          <span class="browse-preference-text">{{ t('reading.remember-list-position') }}</span>
         </label>
       </div>
       <slot />
     </div>
 
     <div v-if="questionKindLabel" class="browse-question-kind" data-reading-question-kind>
-      <span>题型：{{ questionKindLabel }}</span>
+      <span>{{ t('reading.question-type') }}{{ questionKindLabel }}</span>
       <button class="btn btn-ghost btn-sm" type="button" @click="$emit('clear-question-kind')">
-        清除题型筛选
+        {{ t('reading.clear-question-type-filter') }}
       </button>
     </div>
 
@@ -52,8 +52,8 @@
             type="text"
             class="input search-input"
             id="exam-search-input"
-            placeholder="搜索标题、题干或正文"
-            aria-label="搜索标题、题干或正文"
+            :placeholder="t('reading.search-titles-question-prompts-or-passage')"
+            :aria-label="t('reading.search-titles-question-prompts-or-passage')"
             maxlength="160"
             data-index-action="search-exams"
             data-input-action="search-exams"
@@ -64,7 +64,7 @@
             type="button"
             class="search-clear-btn"
             id="search-clear-btn"
-            aria-label="清除搜索"
+            :aria-label="t('reading.clear-search')"
             :hidden="!keyword"
             data-index-action="clear-search"
             data-action="clear-exam-search"
@@ -79,7 +79,7 @@
         <div
           class="browse-frequency-filter segmented"
           id="browse-frequency-filter-buttons"
-          aria-label="频率筛选"
+          :aria-label="t('reading.frequency-filters')"
         >
           <button
             v-for="filter in frequencyFilters"
@@ -96,7 +96,7 @@
             {{ filter.label }}
           </button>
         </div>
-        <div class="segmented" aria-label="热榜筛选">
+        <div class="segmented" :aria-label="t('reading.trending-filters')">
           <button
             type="button"
             class="segmented-item browse-frequency-chip"
@@ -104,20 +104,20 @@
             :aria-pressed="hotlistOnly"
             data-hotlist-filter
             @click="$emit('update:hotlistOnly', !hotlistOnly)"
-          >热榜</button>
+          >{{ t('listening.trending') }}</button>
         </div>
         <div class="browse-sort-wrapper">
           <select
             :value="sortMode"
             id="browse-sort-select"
             class="select browse-sort-select"
-            aria-label="题库排序"
+            :aria-label="t('reading.library-order')"
             @change="$emit('update:sortMode', $event.target.value)"
           >
-            <option value="default">默认排序</option>
-            <option value="hotlist-rank">热榜排名</option>
-            <option value="frequency-desc">频率高→低</option>
-            <option value="difficulty-desc">难度高→低</option>
+            <option value="default">{{ t('reading.default-order') }}</option>
+            <option value="hotlist-rank">{{ t('reading.trending-rank') }}</option>
+            <option value="frequency-desc">{{ t('reading.frequency-high-to-low') }}</option>
+            <option value="difficulty-desc">{{ t('reading.difficulty-high-to-low') }}</option>
           </select>
           <div class="browse-sort-icon" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -127,31 +127,31 @@
         </div>
       </div>
     </div>
-    <p v-if="searchUnavailable" class="reading-search-status" role="status">暂时无法搜索正文，仍可按题名和筛选条件查找。</p>
+    <p v-if="searchUnavailable" class="reading-search-status" role="status">{{ t('reading.full-text-search-is-unavailable-you') }}</p>
 
     </div>
 
     <div class="browse-body">
     <MascotState v-if="error" kind="error" :title="error">
       <div class="empty-state-action">
-        <button class="btn btn-secondary btn-sm" type="button" @click="$emit('retry-load', $event)">重试</button>
+        <button class="btn btn-secondary btn-sm" type="button" @click="$emit('retry-load', $event)">{{ t('history.retry') }}</button>
       </div>
     </MascotState>
     <div v-if="suiteError" class="inline-message inline-message-error" data-reading-suite-error>{{ suiteError }}</div>
     <div id="exam-list-container" class="scroll-region">
       <div v-if="loading || (searchPending && filteredReadingAssets.length === 0)" class="loading" role="status">
         <div class="spinner"></div>
-        <p>{{ loading ? '正在加载题目列表…' : '正在搜索本地阅读题库…' }}</p>
+        <p>{{ loading ? t('reading.loading-questions') : t('reading.searching-the-local-reading-library') }}</p>
       </div>
       <MascotState
         v-else-if="filteredReadingAssets.length === 0"
         :kind="keyword ? 'no-results' : 'empty'"
         class="exam-list-empty"
-        title="未找到匹配的题目"
+        :title="t('reading.no-matching-questions')"
         desc="请调整筛选条件或搜索词后再试"
       >
         <div v-if="keyword" class="empty-state-action exam-list-empty-actions">
-          <button class="btn btn-secondary exam-list-empty-action" type="button" @click="$emit('clear-search', $event)">清除搜索</button>
+          <button class="btn btn-secondary exam-list-empty-action" type="button" @click="$emit('clear-search', $event)">{{ t('reading.clear-search') }}</button>
         </div>
       </MascotState>
       <div v-else class="exam-list reading-card-grid">
@@ -165,8 +165,8 @@
           <div class="reading-card__body">
             <div class="reading-card__tags">
               <span class="tag tag-neutral">{{ categoryOf(asset) }}</span>
-              <span v-if="asset.provider" class="tag tag-info">{{ asset.source || '在线题源' }}</span>
-              <span v-if="asset.hotlist?.length" class="tag tag-accent" title="九分学长7天热榜" data-hotlist-tag>热榜</span>
+              <span v-if="asset.provider" class="tag tag-info">{{ asset.source || t('reading.online-source') }}</span>
+              <span v-if="asset.hotlist?.length" class="tag tag-accent" :title="t('listening.jiufen-trending-over-7-days')" data-hotlist-tag>{{ t('listening.trending') }}</span>
               <span v-for="tag in asset.sourceTags || []" :key="tag" class="tag tag-neutral reading-card__source" data-source-tag>{{ tag }}</span>
               <span
                 v-if="frequencyTagOf(asset)"
@@ -188,7 +188,7 @@
               :data-reading-search-locator="asset.librarySearchHit.locator"
               @click="$emit('browse-primary-action', asset)"
             >
-              <span class="reading-card__match-label">{{ asset.librarySearchHit.kind === 'passage' ? '正文' : '题干' }}</span>
+              <span class="reading-card__match-label">{{ asset.librarySearchHit.kind === 'passage' ? t('reading.passage') : t('reading.question-prompt') }}</span>
               <span>
                 <template v-for="(part, index) in searchParts(asset.librarySearchHit.excerpt, asset.librarySearchHit.matchText)" :key="index">
                   <mark v-if="part.highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
@@ -205,22 +205,39 @@
             </div>
           </div>
           <footer class="reading-card__footer">
-            <span
-              v-if="accuracies.get(asset.id)"
-              class="reading-card__accuracy"
-              title="九分学长题库平均正确率"
-              data-reading-average-accuracy
-            >平均正确率 <strong>{{ accuracies.get(asset.id) }}</strong></span>
+            <div class="reading-card__stats"
+                v-if="accuracies.get(asset.id) || (!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset))">
+              <span
+                v-if="accuracies.get(asset.id)"
+                class="reading-card__accuracy"
+                :title="t('reading.average-accuracy-in-the-jiufen-library')"
+                data-reading-average-accuracy
+              >{{ t('reading.average-accuracy') }} <strong>{{ accuracies.get(asset.id) }}</strong></span>
+              <template v-if="!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset)">
+                <span data-reading-attempt-count>{{ t('history.practice') }} <strong>{{ libraryProgress.get(asset.id)?.attemptCount ?? 0 }}</strong> {{ t('reading.attempts-2') }}</span>
+                <span data-reading-average-duration :title="t('reading.my-average-time-spent-answering')">{{ t('reading.average-time') }} <strong>{{ formatLibraryPracticeDuration(libraryProgress.get(asset.id)?.averageDurationMs) }}</strong></span>
+              </template>
+            </div>
+            <template v-if="!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset)">
+              <button class="btn btn-ghost btn-sm reading-card__flag" type="button" data-reading-favorite
+                :disabled="flagWrites.has(asset.id)" :aria-pressed="Boolean(libraryProgress.get(asset.id)?.isFavorite)"
+                :aria-label="`${libraryProgress.get(asset.id)?.isFavorite ? t('reading.remove-from-favourites') : t('listening.favourite')} ${asset.title}`"
+                @click="$emit('set-library-flag', asset.id, { isFavorite: !libraryProgress.get(asset.id)?.isFavorite })">{{ t('listening.favourite') }}</button>
+              <button class="btn btn-ghost btn-sm reading-card__flag" type="button" data-reading-manually-done
+                :disabled="flagWrites.has(asset.id)" :aria-pressed="Boolean(libraryProgress.get(asset.id)?.isManuallyDone)"
+                :aria-label="`${libraryProgress.get(asset.id)?.isManuallyDone ? t('reading.remove-completion-mark') : t('reading.mark-as-completed')} ${asset.title}`"
+                @click="$emit('set-library-flag', asset.id, { isManuallyDone: !libraryProgress.get(asset.id)?.isManuallyDone })">{{ t('reading.completion-mark') }}</button>
+            </template>
             <button
               v-if="asset.pdfOnly && !customSuiteDraft"
               class="btn btn-primary btn-sm"
               type="button"
               data-action="pdf"
               :data-exam-id="asset.id"
-              :aria-label="`查看PDF ${asset.title}`"
+              :aria-label="t('reading.view-pdf', { p0: (asset.title) })"
               @click="$emit('view-pdf', asset)"
             >
-              查看 PDF
+              {{ t('reading.view-pdf-2') }}
             </button>
             <template v-else>
               <button
@@ -229,7 +246,7 @@
                 type="button"
                 data-action="pdf"
                 :data-exam-id="asset.id"
-                :aria-label="`查看PDF ${asset.title}`"
+                :aria-label="t('reading.view-pdf', { p0: (asset.title) })"
                 @click="$emit('view-pdf', asset)"
               >
                 PDF
@@ -240,10 +257,10 @@
                 :disabled="asset.available === false"
                 data-action="start"
                 :data-exam-id="asset.id"
-                :aria-label="`${customSuiteDraft ? '选择' : asset.practiceKind === 'material' ? '开始精读' : '开始练习'} ${asset.title}`"
+                :aria-label="`${customSuiteDraft ? t('history.select') : asset.practiceKind === 'material' ? t('reading.start-intensive-reading') : t('listening.start-practice')} ${asset.title}`"
                 @click="$emit('browse-primary-action', asset)"
               >
-                {{ asset.available === false ? '暂无权限' : customSuiteDraft ? (customSuitePickedByCategory[asset.category]?.id === asset.id ? '已选择' : customSuitePickedByCategory[asset.category] ? `替换 ${asset.category}` : '选择此题') : asset.practiceKind === 'material' ? '开始精读' : '开始练习' }}
+                {{ asset.available === false ? t('listening.access-unavailable') : customSuiteDraft ? (customSuitePickedByCategory[asset.category]?.id === asset.id ? t('reading.selected') : customSuitePickedByCategory[asset.category] ? t('reading.replace', { p0: (asset.category) }) : t('reading.select-this-passage')) : asset.practiceKind === 'material' ? t('reading.start-intensive-reading') : t('listening.start-practice') }}
               </button>
             </template>
           </footer>
@@ -257,11 +274,11 @@
         data-custom-suite-selection
       >
         <div class="custom-suite-selection-main">
-          <strong>自由组卷 · {{ Object.keys(customSuitePickedByCategory).length }}/3</strong>
-          <button type="button" class="btn-text" :aria-expanded="!selectionCollapsed" aria-controls="custom-suite-slots" @click="selectionCollapsed = !selectionCollapsed">{{ selectionCollapsed ? '展开已选题' : '收起' }}</button>
+          <strong>{{ t('reading.custom-reading-set') }} {{ Object.keys(customSuitePickedByCategory).length }}/3</strong>
+          <button type="button" class="btn-text" :aria-expanded="!selectionCollapsed" aria-controls="custom-suite-slots" @click="selectionCollapsed = !selectionCollapsed">{{ selectionCollapsed ? t('reading.expand-selected-passages') : t('reading.collapse') }}</button>
         </div>
-        <div v-show="!selectionCollapsed" id="custom-suite-slots" class="custom-suite-picked-list" aria-label="已选择套题">
-          <span>每个 Part 选择一篇，可随时删除或替换</span>
+        <div v-show="!selectionCollapsed" id="custom-suite-slots" class="custom-suite-picked-list" :aria-label="t('reading.selected-passages')">
+          <span>{{ t('reading.choose-one-passage-per-part-you') }}</span>
           <div
             v-for="category in customSuiteCategories"
             :key="category"
@@ -269,8 +286,8 @@
             :class="{ filled: Boolean(customSuitePickedByCategory[category]) }"
             :data-custom-suite-category="category"
           >
-            <button type="button" class="btn-text" @click="$emit('focus-custom-suite', category)">{{ category }} · {{ customSuitePickedByCategory[category]?.title || '待选' }}</button>
-            <button v-if="customSuitePickedByCategory[category]" type="button" class="btn-text" :aria-label="`删除 ${category} 已选题`" @click="$emit('remove-custom-suite', category)">删除</button>
+            <button type="button" class="btn-text" @click="$emit('focus-custom-suite', category)">{{ category }} · {{ customSuitePickedByCategory[category]?.title || t('reading.no-selection') }}</button>
+            <button v-if="customSuitePickedByCategory[category]" type="button" class="btn-text" :aria-label="t('reading.remove-selected-passage-for', { p0: (category) })" @click="$emit('remove-custom-suite', category)">{{ t('reading.delete') }}</button>
           </div>
         </div>
         <div class="custom-suite-selection-actions">
@@ -281,7 +298,7 @@
             :disabled="!customSuiteReady || creatingSuite"
             @click="$emit('confirm-custom-suite-selection', $event)"
           >
-            {{ customSuiteOnline ? '开始在线练习' : '开始 · 选择练习模式' }}
+            {{ customSuiteOnline ? t('reading.start-online-practice') : t('reading.start-choose-a-practice-mode') }}
           </button>
           <button
             class="btn btn-secondary btn-lg"
@@ -290,7 +307,7 @@
             :disabled="creatingSuite"
             @click="$emit('cancel-custom-suite-selection', $event)"
           >
-            取消自选
+            {{ t('reading.cancel-selection') }}
           </button>
         </div>
       </div>
@@ -300,12 +317,15 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, ref } from 'vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { normalizeCategory, normalizeFrequency } from '../browseFilters.js'
 import { questionKindTags } from '../readingTags.js'
 import { readingAverageAccuracy } from '../../../../../../plug/jiufen/readingCatalog.js'
 import { searchParts } from '../readingSearchFocus.js'
+import { formatLibraryPracticeDuration } from '@/modules/practice-library/practiceLibraryQueue.js'
+import { supportsReadingLibraryProgress } from '../readingLibraryQueue.js'
 
 const selectionCollapsed = ref(false)
 
@@ -327,6 +347,8 @@ const props = defineProps({
   searchPending: { type: Boolean, default: false },
   searchUnavailable: { type: Boolean, default: false },
   filteredReadingAssets: { type: Array, required: true },
+  libraryProgress: { type: Map, default: null },
+  flagWrites: { type: Set, default: () => new Set() },
   customSuiteDraft: { type: Object, default: null },
   customSuiteCurrentCategory: { type: String, required: true },
   customSuiteCategories: { type: Array, required: true },
@@ -342,9 +364,9 @@ const accuracies = computed(() => new Map(props.customSuiteDraft ? [] : props.fi
 )))
 
 const FREQUENCY_TAGS = {
-  high: { label: '高频', cls: 'tag-accent' },
-  medium: { label: '次高频', cls: 'tag-neutral' },
-  low: { label: '低频', cls: 'tag-neutral' }
+  high: { label: t('reading.high-frequency'), cls: 'tag-accent' },
+  medium: { label: t('reading.next-highest-frequency'), cls: 'tag-neutral' },
+  low: { label: t('reading.low-frequency'), cls: 'tag-neutral' }
 }
 
 function categoryOf(asset) {
@@ -366,6 +388,7 @@ const emit = defineEmits([
   'clear-search',
   'toggle-frequency-filter',
   'retry-load',
+  'set-library-flag',
   'browse-primary-action',
   'view-pdf',
   'confirm-custom-suite-selection',
@@ -386,7 +409,7 @@ function handleBrowseRememberPositionChange(event) {
 #custom-suite-selection-bar .custom-suite-selection-main { display: flex; justify-content: space-between; gap: 12px; }
 #custom-suite-selection-bar .custom-suite-picked-chip { display: flex; justify-content: space-between; gap: 12px; }
 #custom-suite-selection-bar .custom-suite-picked-chip { min-width: 0; width: 100%; padding: 8px 0; }
-#custom-suite-selection-bar .btn-text { text-align: left; overflow-wrap: anywhere; white-space: normal; height: auto; }
+#custom-suite-selection-bar .btn-text { text-align: left; overflow-wrap: anywhere; white-space: normal; height: auto; min-height: 0; padding-block: 0; }
 #custom-suite-selection-bar .custom-suite-picked-chip > button:first-child { min-width: 0; flex: 1; }
 #custom-suite-selection-bar .custom-suite-picked-chip > button:last-child:not(:first-child) { flex: none; }
 #browse-view:has(#custom-suite-selection-bar) .reading-card-grid { padding-bottom: 280px; }
@@ -514,15 +537,22 @@ function handleBrowseRememberPositionChange(event) {
 /* PDF stays a quiet secondary action next to the primary select/start button. */
 .reading-card__footer .btn-ghost { color: var(--anth-ink-muted); }
 
-.reading-card__accuracy {
+.reading-card__stats {
   margin-inline-end: auto;
   color: var(--anth-ink-muted);
   font-size: var(--anth-text-tag-size);
-  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--anth-space-2);
 }
 
-.reading-card__accuracy strong {
+.reading-card__stats span { white-space: nowrap; }
+.reading-card__stats strong {
   color: var(--anth-ink);
   font-variant-numeric: tabular-nums;
+}
+.reading-card__footer .reading-card__flag[aria-pressed="true"] {
+  color: var(--anth-ink);
+  background: var(--anth-surface-raised);
 }
 </style>

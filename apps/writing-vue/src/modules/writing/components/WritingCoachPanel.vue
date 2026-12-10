@@ -1,21 +1,21 @@
 <template>
   <section class="result-section card writing-coach" aria-labelledby="writing-coach-heading">
     <div class="panel-header">
-      <h2 id="writing-coach-heading">写作教练</h2>
-      <button v-if="open" class="btn-text" type="button" @click="open = false">收起</button>
+      <h2 id="writing-coach-heading">{{ t('writing.writing-coach') }}</h2>
+      <button v-if="open" class="btn-text" type="button" @click="open = false">{{ t('writing.collapse') }}</button>
     </div>
 
     <template v-if="!open">
-      <p class="writing-coach__intro">围绕这篇作文的评分和表达提问。</p>
+      <p class="writing-coach__intro">{{ t('writing.ask-about-your-essay-score-or-phrasing') }}</p>
       <button class="btn btn-secondary btn-sm" type="button" data-writing-coach-open @click="openPanel">
-        开始对话
+        {{ t('writing.start-conversation') }}
       </button>
     </template>
 
     <template v-else>
       <div v-if="loadError" class="writing-coach__error" role="alert">
-        <span>教练暂时无法连接，请稍后重试</span>
-        <button class="btn-text" type="button" @click="loadThread">重试</button>
+        <span>{{ t('writing.could-not-connect-to-the-coach-try') }}</span>
+        <button class="btn-text" type="button" @click="loadThread">{{ t('writing.retry') }}</button>
       </div>
 
       <div
@@ -26,15 +26,15 @@
         aria-live="polite"
         aria-relevant="additions text"
       >
-        <p v-if="loading" class="writing-coach__status" role="status">教练连接中...</p>
-        <p v-else-if="!messages.length" class="writing-coach__empty">问一个关于评分、结构或表达的问题。</p>
+        <p v-if="loading" class="writing-coach__status" role="status">{{ t('writing.connecting-to-the-coach') }}</p>
+        <p v-else-if="!messages.length" class="writing-coach__empty">{{ t('writing.ask-about-the-score-structure-or-phrasing') }}</p>
         <div
           v-for="(message, index) in messages"
           :key="message.id || index"
           class="writing-coach__row"
           :class="{ 'is-user': isUser(message) }"
         >
-          <span class="writing-coach__role">{{ isUser(message) ? '你' : '教练' }}</span>
+          <span class="writing-coach__role">{{ isUser(message) ? t('writing.you') : t('writing.coach') }}</span>
           <p class="writing-coach__text">{{ messageText(message) }}</p>
           <ReadingCoachMemoryCard
             v-if="memoryCards[message.id]"
@@ -46,30 +46,31 @@
       </div>
 
       <div v-if="remembered" class="writing-coach__remembered">
-        <span>已记住：{{ remembered.text }}</span>
-        <button class="btn-text" type="button" data-writing-coach-forget @click="forgetRemembered">撤销</button>
+        <span>{{ t('writing.remembered') }}{{ remembered.text }}</span>
+        <button class="btn-text" type="button" data-writing-coach-forget @click="forgetRemembered">{{ t('writing.undo') }}</button>
       </div>
-      <p v-if="forgetError" class="writing-coach__error" role="alert">撤销失败，请稍后重试</p>
+      <p v-if="forgetError" class="writing-coach__error" role="alert">{{ t('writing.could-not-undo-try-again-later') }}</p>
 
       <form class="writing-coach__composer" @submit.prevent="send">
         <textarea
           v-model="draft"
           class="textarea writing-coach__input"
           rows="2"
-          placeholder="问教练：这段结论怎么提分？"
-          aria-label="向写作教练提问"
+          :placeholder="t('writing.how-could-i-improve-my-conclusion')"
+          :aria-label="t('writing.ask-the-writing-coach')"
           @keydown.enter.exact.prevent="onEnter"
         ></textarea>
         <button class="btn btn-primary btn-sm" type="submit" :disabled="sending || !canSend">
-          {{ sending ? '发送中...' : '发送' }}
+          {{ sending ? t('writing.sending') : t('writing.send') }}
         </button>
       </form>
-      <p v-if="sendError" class="writing-coach__error" role="alert">发送失败，请稍后重试</p>
+      <p v-if="sendError" class="writing-coach__error" role="alert">{{ t('writing.could-not-send-the-message-try-again') }}</p>
     </template>
   </section>
 </template>
 
 <script setup>
+import { t, formatUiError } from '../../../i18n/index.js'
 import { computed, nextTick, ref } from 'vue'
 import { practiceCoach } from '@/api/practice-client.js'
 import { confirmCoachMemoryCard, dismissCoachMemoryCard } from '@/api/memory-repository.js'
@@ -115,7 +116,7 @@ async function decideMemoryCard(messageId, text) {
   } catch (error) {
     memoryCardLocal.value[messageId] = error?.code === 'memory_card.already_confirmed'
       ? { status: 'confirmed' }
-      : { status: 'failed', error: error?.message || '操作失败，请稍后重试' }
+      : { status: 'failed', error: formatUiError(error, 'writing.this-action-failed-try-again-later') }
   }
 }
 
@@ -149,7 +150,7 @@ async function loadThread() {
     messages.value = Array.isArray(result.messages) ? result.messages : []
     loaded.value = true
   } catch (error) {
-    loadError.value = '教练暂时无法连接，请稍后重试'
+    loadError.value = t('writing.could-not-connect-to-the-coach-try')
   } finally {
     loading.value = false
   }
@@ -183,7 +184,7 @@ async function send() {
     await nextTick()
     scrollToBottom()
   } catch (error) {
-    sendError.value = '发送失败，请稍后重试'
+    sendError.value = t('writing.could-not-send-the-message-try-again')
   } finally {
     sending.value = false
   }
@@ -204,7 +205,7 @@ async function forgetRemembered() {
     await practiceCoach.forgetPreference(threadId.value, remembered.value.key)
     remembered.value = null
   } catch (error) {
-    forgetError.value = '撤销失败，请稍后重试'
+    forgetError.value = t('writing.could-not-undo-try-again-later')
   }
 }
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-practice-library-update-flags"
+description = "Enables the practice_library_update_flags command without any pre-configured scope."
+commands.allow = ["practice_library_update_flags"]
+
+[[permission]]
+identifier = "deny-practice-library-update-flags"
+description = "Denies the practice_library_update_flags command without any pre-configured scope."
+commands.deny = ["practice_library_update_flags"]

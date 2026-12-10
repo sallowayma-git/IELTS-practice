@@ -19,7 +19,7 @@ BASELINE = flow.ROOT / "crates/ielts-db/migrations/0001_baseline.sql"
 
 
 def replay_migrations(schema: sqlite3.Connection) -> None:
-    """Apply the baseline schema that crates/ielts-db/src/migrate/mod.rs registers as version 1."""
+    """Apply the initial schema without the host-owned version receipt."""
     schema.executescript(BASELINE.read_text(encoding="utf-8"))
 
 
@@ -45,11 +45,12 @@ class PackagedReceiptTests(unittest.TestCase):
             "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-            "historyWidgets", "readingView", "readingPerformance", "notesDialog",
+            "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
             "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
             "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
-            "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
+            "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
+            "vocabularyDictation", "writingStreamingEvaluation", "databaseStartupRecovery",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
         self.assertEqual(len(set(flow.FLOW_CHECKS)), len(expected))

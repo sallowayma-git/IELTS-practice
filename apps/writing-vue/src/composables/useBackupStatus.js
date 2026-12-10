@@ -1,19 +1,20 @@
-import { ref } from 'vue'
+import { t, formatUiDate, formatUiError } from '@/i18n/index.js'
+import { computed, ref } from 'vue'
 import { getBackupStatus, pickBackupMirrorDir, setBackupMirrorDir } from '@/api/settings-repository.js'
 
-export const CORRUPT_WARNING = '数据库检测到损坏，已以只读方式打开以保护你的数据。请到 设置 → 数据安全 按步骤从备份恢复。'
+export const CORRUPT_WARNING = computed(() => t('backup.the-database-appears-damaged-atlas-opened-it-2'))
 
 export function isDamaged(status) {
   return !!status && (status.integrity === 'corrupt' || status.readOnly === true)
 }
 
 export function formatSnapshotTime(snapshot) {
-  if (!snapshot?.createdAt) return '尚无'
+  if (!snapshot?.createdAt) return t('backup.none-yet')
   const date = new Date(snapshot.createdAt)
-  return Number.isNaN(date.getTime()) ? snapshot.createdAt : date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? snapshot.createdAt : formatUiDate(date, { dateStyle: 'medium', timeStyle: 'medium' })
 }
 
-/** Data-safety status for the settings "数据安全" section. */
+/** Data-protection status for the settings "自动保护" row. */
 export function useBackupStatus() {
   const status = ref(null)
   const loadError = ref('')
@@ -25,7 +26,7 @@ export function useBackupStatus() {
     try {
       status.value = await getBackupStatus()
     } catch (error) {
-      loadError.value = '数据安全状态读取失败：' + (error?.message || error)
+      loadError.value = t('backup.could-not-read-data-safety-status') + ' ' + formatUiError(error)
     }
   }
 
@@ -36,7 +37,7 @@ export function useBackupStatus() {
     try {
       status.value = await change()
     } catch (error) {
-      mirrorError.value = '镜像目录设置失败：' + (error?.message || error)
+      mirrorError.value = t('backup.could-not-set-the-mirror-folder') + ' ' + formatUiError(error)
     } finally {
       mirrorBusy.value = false
     }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-recovery-retry"
+description = "Enables the db_recovery_retry command without any pre-configured scope."
+commands.allow = ["db_recovery_retry"]
+
+[[permission]]
+identifier = "deny-db-recovery-retry"
+description = "Denies the db_recovery_retry command without any pre-configured scope."
+commands.deny = ["db_recovery_retry"]

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { applyUiLocale, uiLocale } from '../../../apps/writing-vue/src/i18n/index.js'
 import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyImport, parseVocabularyProgress, projectLegacyReadingPhonetic, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
 import { DEFAULT_VOCAB_STUDY_PLAN, mergeVocabStudyPlanEdits, vocabStudyPlanForList } from '../../../apps/writing-vue/src/modules/vocabulary/vocabStudyPlan.js'
 
@@ -103,6 +104,30 @@ test('CSV uses original positional columns for unfamiliar headers and keeps opti
     term: 'waterproof', definition: '防水', example: 'waterproof jacket', phonetic: 'ˈwɔːtəpruːf', freq: 0.6
   })
   assert.equal(parseVocabularyFile('words.csv', 'waterproof,防水\ncotton,棉花').size, 2)
+})
+
+test('legacy and reversed bilingual vocabulary columns import under either UI language', () => {
+  const cases = [
+    ['legacy.csv', '\uFEFF释义,单词\r\n水果,apple\r\n'],
+    ['legacy.tsv', '释义\t单词\n水果\tapple'],
+    ['new.csv', 'Definition,Term\n水果,apple'],
+    ['new.tsv', 'Meaning\tWord\n水果\tapple'],
+    ['no-header.txt', 'apple\t水果'],
+    ['share.json', JSON.stringify(buildShareableWordList([{ term: 'apple', definition: '水果' }], 'all', '词表'))]
+  ]
+  const previous = uiLocale.value
+  try {
+    for (const locale of ['en-US', 'zh-CN']) {
+      applyUiLocale(locale)
+      for (const [filename, source] of cases) {
+        const entries = parseVocabularyImport(filename, source).entries
+        assert.deepEqual([...entries.keys()], ['apple'], `${locale} ${filename}`)
+        assert.equal(entries.get('apple').definition, '水果', `${locale} ${filename}`)
+      }
+    }
+  } finally {
+    applyUiLocale(previous)
+  }
 })
 
 test('old v1 progress receives the same precise error from both import entry points', () => {

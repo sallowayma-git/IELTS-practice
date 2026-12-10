@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js'
 import { isErrorKind } from '../modules/writing/errorKinds.js'
 
 function hasOwnKeys(value) {
@@ -6,21 +7,21 @@ function hasOwnKeys(value) {
 
 
 export const TASK_ANALYSIS_LABELS = {
-  task_fulfillment: '任务完成度',
-  overview_quality: '概述质量',
-  key_features_coverage: '关键特征覆盖',
-  data_support_quality: '数据支撑质量',
-  prompt_response_quality: '题目回应质量',
-  position_clarity: '立场清晰度',
-  argument_development: '论证展开',
-  conclusion_effectiveness: '结论有效性'
+  get task_fulfillment() { return t('writing.task-achievement') },
+  get overview_quality() { return t('writing.overview-quality') },
+  get key_features_coverage() { return t('writing.coverage-of-key-features') },
+  get data_support_quality() { return t('writing.use-of-supporting-data') },
+  get prompt_response_quality() { return t('writing.quality-of-the-response') },
+  get position_clarity() { return t('writing.clarity-of-position') },
+  get argument_development() { return t('writing.developing-an-argument') },
+  get conclusion_effectiveness() { return t('writing.conclusion-effectiveness') }
 }
 
 export const BAND_RATIONALE_LABELS = {
-  task_achievement: '任务完成度',
-  coherence_cohesion: '连贯与衔接',
-  lexical_resource: '词汇丰富度',
-  grammatical_range: '语法范围与准确性'
+  get task_achievement() { return t('writing.task-achievement') },
+  get coherence_cohesion() { return t('writing.coherence-and-cohesion') },
+  get lexical_resource() { return t('writing.lexical-resource') },
+  get grammatical_range() { return t('writing.grammatical-range-and-accuracy') }
 }
 
 export function normalizeMap(value) {
@@ -169,7 +170,7 @@ const legacyKinds = new Map([
 // passing the essay again. Keep its verified annotations on that object only.
 const historyAnnotations = new WeakMap()
 
-function isUtf16Boundary(text, index) {
+export function isUtf16Boundary(text, index) {
   const before = text.charCodeAt(index - 1)
   const after = text.charCodeAt(index)
   return !(before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff)
@@ -644,15 +645,15 @@ function normalizeConfidence(value) {
 export function describeScoreConfidence(confidence) {
   if (!confidence) return ''
   const range = confidence.low === confidence.high
-    ? `总分 ${confidence.low.toFixed(1)}`
-    : `总分区间 ${confidence.low.toFixed(1)}–${confidence.high.toFixed(1)}`
+    ? t('writing.overall-band', { p0: (confidence.low.toFixed(1)) })
+    : t('writing.overall-band-range', { p0: (confidence.low.toFixed(1)), p1: (confidence.high.toFixed(1)) })
   if (confidence.samples < 2) {
-    return `只有 1 次评分成功，未能交叉核对（总分 ${confidence.low.toFixed(1)}），这个分数仅供参考。`
+    return t('writing.only-one-assessment-succeeded-overall-band-treat', { p0: (confidence.low.toFixed(1)) })
   }
   if (!confidence.agreed) {
-    return `独立评分出现分歧，已取 ${confidence.samples} 次评分的中位数（${range}），这个分数仅供参考。`
+    return t('writing.the-independent-assessments-disagreed-the-median-of', { p0: (confidence.samples), p1: (range) })
   }
-  return `${confidence.samples} 次独立评分基本一致（${range}）。`
+  return t('writing.the-independent-assessments-broadly-agreed', { p0: (confidence.samples), p1: (range) })
 }
 
 export function buildEvaluationView(payload, overrides = {}) {

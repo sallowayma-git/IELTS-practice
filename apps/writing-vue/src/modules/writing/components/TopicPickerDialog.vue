@@ -1,5 +1,5 @@
 <template>
-  <div class="dialog-overlay" @click.self="emit('close')" @keydown.esc="emit('close')">
+  <div class="dialog-overlay" @click.self="closePicker" @keydown.esc="closePicker">
     <div
       ref="dialogRef"
       class="dialog dialog-lg picker-dialog"
@@ -10,52 +10,63 @@
     >
       <header class="dialog-header">
         <div class="picker-heading">
-          <p class="page-header-kicker">{{ taskLabel }} · 题库</p>
-          <h3 id="topic-picker-title">选择题目</h3>
+          <p class="page-header-kicker">{{ taskLabel }} {{ t('writing.question-bank') }}</p>
+          <h3 id="topic-picker-title">{{ t('writing.choose-a-question') }}</h3>
         </div>
-        <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="关闭" @click="emit('close')">✕</button>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" :aria-label="t('writing.close')" @click="closePicker">✕</button>
       </header>
 
       <div class="dialog-body picker-body">
-        <div class="picker-filters" role="search" aria-label="题目筛选">
+        <div class="picker-filters" role="search" :aria-label="t('writing.question-filters')">
           <input
             v-model="query"
             class="input"
             type="search"
-            placeholder="搜索题目关键词"
-            aria-label="搜索题目"
+            :placeholder="t('writing.search-questions-by-keyword')"
+            :aria-label="t('writing.search-questions')"
             @keydown.enter.prevent="focusFirstCard"
           />
-          <select v-model="categoryModel" class="select" aria-label="题目分类">
-            <option value="">全部分类</option>
+          <select v-model="categoryModel" class="select" :aria-label="t('writing.question-category')">
+            <option value="">{{ t('writing.all-categories') }}</option>
             <option v-for="option in categoryOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </select>
+          <button
+            class="btn btn-secondary picker-draw"
+            type="button"
+            :disabled="!category || loading || drawing"
+            :title="category ? null : t('writing.choose-a-question-category-first')"
+            @click="drawTopic"
+          >
+            {{ drawing ? t('writing.drawing-a-question') : t('writing.draw-from-category') }}
+          </button>
         </div>
 
+        <p v-if="drawMessage" class="picker-status" role="status">{{ drawMessage }}</p>
+
         <p v-if="!loading && !error && topics.length" class="picker-count">
-          共 <span class="t-num">{{ visibleTopics.length }}</span> 道题目
+          {{ t('writing.total') }} <span class="t-num">{{ visibleTopics.length }}</span> {{ t('writing.questions') }}
         </p>
 
-        <p v-if="loading" class="picker-status" role="status">数据同步中...</p>
+        <p v-if="loading" class="picker-status" role="status">{{ t('writing.loading') }}</p>
         <div v-else-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</div>
-        <MascotState v-else-if="topics.length === 0" kind="empty" title="当前分类下暂无题目" desc="换个分类试试。" />
+        <MascotState v-else-if="topics.length === 0 && !drawMessage" kind="empty" :title="t('writing.no-questions-in-this-category')" :desc="t('writing.try-another-category')" />
         <MascotState
-          v-else-if="visibleTopics.length === 0"
+          v-else-if="topics.length && visibleTopics.length === 0"
           kind="no-results"
-          title="没有匹配的题目"
-          desc="换个关键词或分类再试。"
+          :title="t('writing.no-matching-questions')"
+          :desc="t('writing.try-another-keyword-or-category')"
         />
 
-        <div v-else ref="gridRef" class="picker-grid" @keydown="onGridKeydown">
+        <div v-else-if="visibleTopics.length" ref="gridRef" class="picker-grid" @keydown="onGridKeydown">
           <button
             v-for="topic in visibleTopics"
             :key="topic.id"
             type="button"
             :class="['picker-card', { 'is-selected': isSelected(topic) }]"
             :aria-pressed="isSelected(topic) ? 'true' : 'false'"
-            @click="emit('select', topic)"
+            @click="selectTopic(topic)"
           >
             <span class="picker-card__main">
               <span v-if="thumbOf(topic)" class="picker-thumb">
@@ -69,7 +80,7 @@
                     </span>
                     <span class="tag tag-neutral">{{ categoryLabel(topic.category) }}</span>
                   </span>
-                  <span class="picker-dots" role="img" :aria-label="`难度 ${topic.difficulty || 0}/5`">
+                  <span class="picker-dots" role="img" :aria-label="t('writing.difficulty-5', { p0: (topic.difficulty || 0) })">
                     <span
                       v-for="dot in 5"
                       :key="dot"
@@ -81,8 +92,8 @@
               </span>
             </span>
             <span class="picker-card__footer">
-              <span class="t-num">练过 {{ topic.usage_count || 0 }} 次</span>
-              <span v-if="isSelected(topic)" class="tag tag-accent">当前</span>
+              <span class="t-num">{{ t('writing.practised') }} {{ topic.usage_count || 0 }} {{ t('writing.times') }}</span>
+              <span v-if="isSelected(topic)" class="tag tag-accent">{{ t('writing.current') }}</span>
             </span>
           </button>
         </div>
@@ -92,8 +103,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { t } from '../../../i18n/index.js'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { listWritingTopics } from '@/api/topics-repository.js'
 import MascotState from '@/components/mascot/MascotState.vue'
+import { createRequestGate } from '@/utils/request-gate.js'
 import { extractTextFromTiptap } from '@/utils/tiptap-text.js'
 import { getWritingCategoryLabel } from '@/utils/writing-categories.js'
 
@@ -113,6 +127,9 @@ const props = defineProps({
 const emit = defineEmits(['select', 'close', 'update:category'])
 
 const query = ref('')
+const drawing = ref(false)
+const drawMessage = ref('')
+const drawRequests = createRequestGate()
 const dialogRef = ref(null)
 const gridRef = ref(null)
 let returnFocusTo = null
@@ -129,6 +146,56 @@ const visibleTopics = computed(() => {
   if (!needle) return props.topics
   return props.topics.filter((topic) => matchesQuery(topic, needle))
 })
+
+function resetDraw() {
+  drawRequests.invalidate()
+  drawing.value = false
+  drawMessage.value = ''
+}
+
+watch(() => [props.taskType, props.category], resetDraw, { flush: 'sync' })
+
+function closePicker() {
+  resetDraw()
+  emit('close')
+}
+
+function selectTopic(topic) {
+  resetDraw()
+  emit('select', topic)
+}
+
+async function drawTopic() {
+  if (!props.category || props.loading || drawing.value) return
+  const scope = { type: props.taskType, category: props.category }
+  const request = drawRequests.begin()
+  drawing.value = true
+  drawMessage.value = ''
+
+  try {
+    const first = await listWritingTopics(scope, { page: 1, limit: 1 })
+    if (!drawRequests.isCurrent(request)) return
+    if (first.total === 0) {
+      drawMessage.value = t('writing.there-are-no-questions-to-draw-in')
+      return
+    }
+
+    // One row per page makes the page number match a uniformly drawn row.
+    const page = Math.floor(Math.random() * first.total) + 1
+    const match = page === 1 ? first : await listWritingTopics(scope, { page, limit: 1 })
+    if (!drawRequests.isCurrent(request)) return
+    const topic = match.data[0]
+    if (match.total !== first.total || !topic || topic.type !== scope.type || topic.category !== scope.category) {
+      drawMessage.value = t('writing.the-question-bank-changed-try-drawing-again')
+      return
+    }
+    selectTopic(topic)
+  } catch {
+    if (drawRequests.isCurrent(request)) drawMessage.value = t('writing.could-not-draw-a-question-try-again')
+  } finally {
+    if (drawRequests.isCurrent(request)) drawing.value = false
+  }
+}
 
 function titleOf(topic) {
   return extractTextFromTiptap(topic.title_json)
@@ -190,6 +257,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  drawRequests.invalidate()
   returnFocusTo?.focus?.()
 })
 </script>
@@ -205,10 +273,9 @@ onBeforeUnmount(() => {
 
 .picker-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 200px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 200px) auto;
   gap: var(--anth-space-2);
 }
-
 .picker-count { margin: 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 .picker-status { margin: 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 

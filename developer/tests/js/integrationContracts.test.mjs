@@ -58,13 +58,16 @@ const vocabReviews = () => {
 const vocabMetadata = handlers.vocab_list_metadata()
 assert.equal(vocabMetadata.__bareInvoke, true)
 assert.ok(Array.isArray(vocabMetadata.payload))
-const globalGrade = handlers.vocab_review({ cmd: vocabGrade.cmd })
+const answerWord = ({ cmd, listId = null, intraGrades = [], requestId = crypto.randomUUID() }) => handlers.vocab_record_answer({ cmd: {
+  requestId, itemId: cmd.itemId, listId, sessionId: null, recognition: cmd.grade, grade: cmd.grade, spellingAnswer: null,
+  spellingMisses: 0, skipped: false, cycleType: null, intraCycles: 0, final: true, intraGrades } }).item
+const globalGrade = answerWord({ cmd: vocabGrade.cmd })
 assert.deepEqual(vocabReviews(), [], 'a grade without a list stays global')
 const scopedGrade = { ...vocabGrade, intraGrades: [] }
-const readingGrade = handlers.vocab_review(scopedGrade)
-assert.deepEqual(handlers.vocab_review(scopedGrade), readingGrade)
-assert.throws(() => handlers.vocab_review({ ...scopedGrade, listId: 'custom' }),
-  error => error.envelope?.code === 'vocab.review_conflict')
+const readingGrade = answerWord(scopedGrade)
+assert.deepEqual(answerWord(scopedGrade), readingGrade)
+assert.throws(() => answerWord({ ...scopedGrade, listId: 'custom' }),
+  error => error.envelope?.code === 'vocab.answer_conflict')
 assert.deepEqual(handlers.list_settings({ namespace: 'vocab-review-receipts' }), [])
 assert.deepEqual(handlers.vocab_list({}).find(row => row.id === vocabWord.id).review, globalGrade.review)
 handlers.vocab_restore_progress({ progress: {
@@ -95,7 +98,7 @@ const namedMembers = () => handlers.list_settings({ namespace: customListSetting
   .find(row => row.key === customListSettings.key).value.map(list => list.members)
 const namedGrade = { cmd: { itemId: namedWord.id, grade: 3 }, intraGrades: [] }
 for (const listId of ['list:mine', 'list:other', 'reading-highlights']) {
-  handlers.vocab_review({ ...namedGrade, listId })
+  answerWord({ ...namedGrade, listId })
 }
 assert.throws(() => handlers.vocab_remove_list_items({ listId: 'list:missing', itemId: namedWord.id }),
   error => error.envelope?.code === 'vocab.scope')

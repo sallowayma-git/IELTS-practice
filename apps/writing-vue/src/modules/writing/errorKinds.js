@@ -1,29 +1,30 @@
+import { t } from '../../i18n/index.js'
 // Chinese labels for known sentence-error kinds. Unknown stored kinds retain
 // their original label rather than inventing a classification.
 
 const ERROR_KIND_LABELS = new Map([
-  ['article', '冠词'],
-  ['subject_verb_agreement', '主谓一致'],
-  ['tense', '时态'],
-  ['plural', '单复数'],
-  ['comma_splice', '逗号粘连'],
-  ['word_form', '词形'],
-  ['punctuation', '标点'],
-  ['sentence_structure', '句子结构'],
-  ['collocation', '搭配'],
-  ['spelling', '拼写'],
-  ['register', '语域'],
-  ['word_choice', '用词'],
-  ['referencing', '指代'],
-  ['linking', '衔接'],
-  ['topic_sentence', '主题句'],
-  ['paragraphing', '分段'],
-  ['position_clarity', '立场表达'],
-  ['development', '论证展开'],
-  ['relevance', '切题性'],
-  ['overview', '概述'],
-  ['data_accuracy', '数据准确性'],
-  ['other', '其他']
+  ['article', 'writing.articles'],
+  ['subject_verb_agreement', 'writing.subject-verb-agreement'],
+  ['tense', 'writing.tense'],
+  ['plural', 'writing.singular-and-plural-forms'],
+  ['comma_splice', 'writing.comma-splice'],
+  ['word_form', 'writing.word-form'],
+  ['punctuation', 'writing.punctuation'],
+  ['sentence_structure', 'writing.sentence-structure'],
+  ['collocation', 'writing.collocation'],
+  ['spelling', 'writing.spelling'],
+  ['register', 'writing.register'],
+  ['word_choice', 'writing.word-choice'],
+  ['referencing', 'writing.reference'],
+  ['linking', 'writing.cohesion'],
+  ['topic_sentence', 'writing.topic-sentence'],
+  ['paragraphing', 'writing.paragraphing'],
+  ['position_clarity', 'writing.position'],
+  ['development', 'writing.developing-an-argument'],
+  ['relevance', 'writing.relevance'],
+  ['overview', 'writing.overview'],
+  ['data_accuracy', 'writing.data-accuracy'],
+  ['other', 'writing.other']
 ])
 
 /**
@@ -32,8 +33,8 @@ const ERROR_KIND_LABELS = new Map([
  */
 export function errorKindLabel(kind) {
   const key = typeof kind === 'string' ? kind.trim() : ''
-  if (!key) return ERROR_KIND_LABELS.get('other')
-  return ERROR_KIND_LABELS.get(key) ?? key
+  const message = ERROR_KIND_LABELS.get(key || 'other')
+  return message ? t(message) : key
 }
 
 export function isErrorKind(kind) {

@@ -42,14 +42,15 @@ MOCK_SCRIPT = r"""
     { id: 'cfg-openrouter', configName: 'OpenRouter 草稿', provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1',
       defaultModel: 'anthropic/claude-3.5-sonnet', isEnabled: false, isDefault: false, hasSecret: false },
   ];
-  const prompts = [
-    { id: 'prompt-task1-2609', taskType: 'task1', version: 'task1-2026.09', body: 'Task 1 rubric.',
-      isActive: true, createdAt: '2026-09-02T08:00:00Z', updatedAt: '2026-09-02T08:00:00Z' },
-    { id: 'prompt-task2-2608', taskType: 'task2', version: 'task2-2026.08', body: 'Task 2 rubric.',
-      isActive: false, createdAt: '2026-08-14T08:00:00Z', updatedAt: '2026-08-14T08:00:00Z' },
-    { id: 'prompt-task2-2610', taskType: 'task2', version: 'task2-2026.10', body: 'Task 2 rubric v2.',
-      isActive: true, createdAt: '2026-10-01T08:00:00Z', updatedAt: '2026-10-01T08:00:00Z' },
+  const promptPoints = [
+    { pointId: 'writing.task1_scoring', group: 'writing' },
+    { pointId: 'writing.task2_scoring', group: 'writing' },
+    { pointId: 'coach.reading', group: 'coach' },
+    { pointId: 'agent.workspace', group: 'agent' },
   ];
+  const promptState = { activeId: 'profile-1', profiles: [
+    { id: 'profile-1', name: null, isActive: true, updatedAt: '2026-09-02T08:00:00Z', customizedPoints: ['writing.task2_scoring'] },
+  ] };
   const backups = [
     { grantId: 'grant-1', name: 'atlas-full-backup-2026-10-08-093012.zip', displayPath: backupsPath,
       sizeBytes: 4823019, modifiedAt: '2026-10-08T09:30:12Z' },
@@ -61,7 +62,9 @@ MOCK_SCRIPT = r"""
     switch (command) {
       case 'list_settings': return { ok: true, data: [] };
       case 'ai_list_configs': return { ok: true, data: configs };
-      case 'writing_prompt_list': return { ok: true, data: prompts };
+      case 'prompt_points_list': return { ok: true, data: promptPoints };
+      case 'prompt_profiles_state': return { ok: true, data: promptState };
+      case 'prompt_profile_item_get': return { ok: true, data: { body: '' } };
       case 'writing_topic_statistics': return { ok: true, data: {
         total: 232, byTaskType: [{ taskType: 'task1', count: 118 }, { taskType: 'task2', count: 114 }] } };
       case 'get_app_info': return { name: 'ielts-practice', version: '0.9.4', tauriVersion: '2', productName: 'IELTS Atlas', host: 'tauri' };

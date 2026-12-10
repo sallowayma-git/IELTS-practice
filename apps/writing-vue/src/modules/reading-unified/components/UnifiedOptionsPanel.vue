@@ -25,7 +25,7 @@
     </header>
     <main class="options-content">
       <div v-if="readingControls" class="settings-section">
-        <h3 class="settings-title">字号调整</h3>
+        <h3 class="settings-title">{{ t('reading.text-size-2') }}</h3>
         <div class="settings-options">
           <button
             v-for="size in fontSizes"
@@ -39,17 +39,17 @@
         </div>
       </div>
       <div v-if="readingControls" class="settings-section">
-        <h3 class="settings-title">背景颜色</h3>
+        <h3 class="settings-title">{{ t('reading.background-colour') }}</h3>
         <div class="settings-options">
-          <button type="button" class="settings-option" :class="{ active: !darkMode }" data-mode="light" @click="$emit('set-dark', false)">浅色</button>
-          <button type="button" class="settings-option" :class="{ active: darkMode }" data-mode="dark" @click="$emit('set-dark', true)">深色</button>
+          <button type="button" class="settings-option" :class="{ active: !darkMode }" data-mode="light" @click="$emit('set-dark', false)">{{ t('reading.light') }}</button>
+          <button type="button" class="settings-option" :class="{ active: darkMode }" data-mode="dark" @click="$emit('set-dark', true)">{{ t('reading.dark') }}</button>
         </div>
       </div>
       <div v-if="readingControls" class="settings-section">
-        <h3 class="settings-title">笔记与标注</h3>
-        <p class="settings-hint">A 答案定位 · N 笔记高亮 · H 普通高亮 · Q 题卡</p>
+        <h3 class="settings-title">{{ t('reading.notes-and-highlights') }}</h3>
+        <p class="settings-hint">{{ t('reading.a-answer-evidence-n-notes-h') }}</p>
         <div id="options-tools">
-          <div id="reading-display-toggle-group" class="reading-display-toggle-group" aria-label="阅读显示控制">
+          <div id="reading-display-toggle-group" class="reading-display-toggle-group" :aria-label="t('reading.reading-display-controls')">
             <button
               v-for="toggle in annotationToggles"
               :key="toggle.key"
@@ -67,7 +67,7 @@
               class="reading-display-toggle"
               :class="{ 'is-on': !questionNavCollapsed }"
               data-question-nav-toggle
-              :title="questionNavCollapsed ? '显示题卡' : '隐藏题卡'"
+              :title="questionNavCollapsed ? t('reading.show-questions') : t('reading.hide-questions')"
               :aria-pressed="(!questionNavCollapsed).toString()"
               @click="$emit('toggle-question-nav')"
             >Q</button>
@@ -94,6 +94,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { onMounted } from 'vue'
 
 defineProps({
@@ -116,14 +117,14 @@ const emit = defineEmits([
 ])
 
 const fontSizes = [
-  { value: 'small', label: '小' },
-  { value: 'normal', label: '中' },
-  { value: 'large', label: '大' }
+  { value: 'small', label: t('reading.small') },
+  { value: 'normal', label: t('reading.medium') },
+  { value: 'large', label: t('reading.large') }
 ]
 const annotationToggles = [
-  { key: 'locators', label: 'A', title: '显示/隐藏答案定位' },
-  { key: 'notes', label: 'N', title: '显示/隐藏笔记高亮' },
-  { key: 'highlights', label: 'H', title: '显示/隐藏普通高亮' }
+  { key: 'locators', label: 'A', title: t('reading.show-or-hide-answer-evidence') },
+  { key: 'notes', label: 'N', title: t('reading.show-or-hide-note-highlights') },
+  { key: 'highlights', label: 'H', title: t('reading.show-or-hide-highlights') }
 ]
 
 function handleKeydown(event) {

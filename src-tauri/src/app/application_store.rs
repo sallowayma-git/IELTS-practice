@@ -8,9 +8,11 @@ use ielts_application::{
 };
 use ielts_db::{
     AppendCoachMessageCommand, BeginAgentRunCommand, BeginAgentToolCallCommand, CoachMessage,
-    EvaluationEvent, EvaluationRunResult, FinishAgentRunCommand, FinishAgentToolCallCommand,
-    PreparedEvaluation, ProviderError, RecordCoachFailureCommand, StartEvaluationCommand,
+    EvaluationEvent, EvaluationProgress, EvaluationRunResult, FinishAgentRunCommand,
+    FinishAgentToolCallCommand, PreparedEvaluation, ProviderError, RecordCoachFailureCommand,
+    StartEvaluationCommand, WritingReviewFailure,
 };
+use ielts_domain::domain::EvaluationStage;
 use ielts_domain::dto::{WritingDiagnosisV4, WritingFeedbackV4, WritingLexicalV1, WritingScoreV4};
 use serde_json::Value;
 use tauri::ipc::Channel;
@@ -57,13 +59,24 @@ impl WritingEvaluationStore for ApplicationStore<'_> {
             .map_err(writing_error)
     }
 
+    fn record_progress(
+        &self,
+        evaluation_id: &str,
+        stage: EvaluationStage,
+        progress: &EvaluationProgress,
+    ) -> Result<Option<EvaluationEvent>, ApplicationError> {
+        self.db
+            .with_conn(|conn| ielts_db::record_evaluation_progress(conn, evaluation_id, stage, progress))
+            .map_err(writing_error)
+    }
+
     fn finish(
         &self,
         prepared: &PreparedEvaluation,
         score: Result<WritingScoreV4, ProviderError>,
         diagnosis: Option<WritingDiagnosisV4>,
         feedback: Option<WritingFeedbackV4>,
-        review_error: Option<ProviderError>,
+        review_error: Option<WritingReviewFailure>,
         lexical: Option<Result<WritingLexicalV1, ProviderError>>,
     ) -> Result<EvaluationRunResult, ApplicationError> {
         self.db
@@ -196,6 +209,13 @@ impl CoachStore for ApplicationStore<'_> {
             .map_err(enrichment_error)
     }
 
+    fn prompt_override(&self, point_id: &str) -> Result<Option<String>, ApplicationError> {
+        self.db
+            .with_conn(|conn| ielts_db::active_prompt_override(conn, point_id))
+            .map(|found| found.map(|(body, _, _)| body))
+            .map_err(enrichment_error)
+    }
+
     fn learner_profile(
         &self,
         thread_id: &str,
@@ -223,6 +243,18 @@ impl CoachStore for ApplicationStore<'_> {
             .with_conn(|conn| {
                 ielts_db::question_type_memories(conn, "local", thread_id, activity, question_ids, chrono::Utc::now())
             })
+            .map_err(enrichment_error)
+    }
+
+    fn passage_vocabulary(
+        &self,
+        passage_text: &str,
+        limit: usize,
+    ) -> Result<Option<ielts_db::vocab::PassageVocabulary>, ApplicationError> {
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        self.db
+            .with_conn(|conn| ielts_db::vocab::passage_vocabulary_overlap(conn, passage_text, now_ms, limit))
+            .map(Some)
             .map_err(enrichment_error)
     }
 

@@ -1,44 +1,44 @@
 <template>
-  <section class="vocabulary-state" aria-label="爱听写随身听">
+  <section class="vocabulary-state" :aria-label="t('providers.idictation.idictation-audio-player')">
     <div class="walkman-row walkman-heading">
-      <h2 class="heading-serif">{{ title }} · 随身听</h2>
-      <button class="btn btn-secondary" type="button" @click="$emit('close')">返回词书</button>
+      <h2 class="heading-serif">{{ title }} {{ t('providers.idictation.audio-player') }}</h2>
+      <button class="btn btn-secondary" type="button" @click="$emit('close')">{{ t('providers.idictation.back-to-books') }}</button>
     </div>
-    <p v-if="loading" role="status">正在读取原站词音…</p>
+    <p v-if="loading" role="status">{{ t('providers.idictation.loading-word-audio-from-idictation') }}</p>
     <template v-else-if="loadError">
       <p role="alert">{{ loadError }}</p>
-      <button class="btn btn-secondary" type="button" @click="load">重试</button>
+      <button class="btn btn-secondary" type="button" @click="load">{{ t('providers.idictation.retry') }}</button>
     </template>
     <template v-else>
       <div class="walkman-row">
-        <label>发音
+        <label>{{ t('providers.idictation.pronunciation') }}
           <select v-model="accent" class="input" :disabled="running || busy" @change="index = 0">
-            <option value="american">美音</option><option value="british">英音</option>
+            <option value="american">{{ t('providers.idictation.american') }}</option><option value="british">{{ t('providers.idictation.british') }}</option>
           </select>
         </label>
-        <label>速度
+        <label>{{ t('providers.idictation.speed') }}
           <select class="input" :value="rate" :disabled="running || busy" @change="changeRate($event.target.value)">
             <option v-for="speed in [.6,.8,1,1.2,1.5,2]" :key="speed" :value="speed">{{ speed }}×</option>
           </select>
         </label>
-        <label>词间隔
+        <label>{{ t('providers.idictation.gap-between-words') }}
           <select v-model.number="gap" class="input" :disabled="running || busy">
-            <option v-for="seconds in [0,1,3,5]" :key="seconds" :value="seconds">{{ seconds }} 秒</option>
+            <option v-for="seconds in [0,1,3,5]" :key="seconds" :value="seconds">{{ seconds }} {{ t('providers.idictation.seconds') }}</option>
           </select>
         </label>
       </div>
-      <p v-if="!available.length" role="status">本章暂无可播放的{{ accent === 'american' ? '美音' : '英音' }}词条。</p>
+      <p v-if="!available.length" role="status">{{ t('providers.idictation.this-chapter-has-no-playable') }}{{ accent === 'american' ? t('providers.idictation.american') : t('providers.idictation.british') }}{{ t('providers.idictation.entries') }}</p>
       <template v-else>
         <div v-if="word" class="walkman-word" role="status">
           <span class="section-meta">{{ index + 1 }} / {{ available.length }}</span>
           <strong class="heading-serif">{{ word.term }}</strong>
           <span v-if="word.definition">{{ word.definition }}</span>
         </div>
-        <p v-if="available.length < words.length" class="section-meta">有 {{ words.length - available.length }} 个词条缺少当前发音。</p>
+        <p v-if="available.length < words.length" class="section-meta">{{ t('providers.idictation.audio-in-the-selected-accent-is-missing') }} {{ words.length - available.length }} {{ t('providers.idictation.words-2') }}</p>
         <div class="walkman-row">
-          <button class="btn btn-secondary" type="button" :disabled="busy || index === 0" @click="move(-1)">上一词</button>
-          <button class="btn btn-primary" type="button" :disabled="busy" @click="running ? pause() : start()">{{ running ? '暂停' : '播放' }}</button>
-          <button class="btn btn-secondary" type="button" :disabled="busy || index + 1 >= available.length" @click="move(1)">下一词</button>
+          <button class="btn btn-secondary" type="button" :disabled="busy || index === 0" @click="move(-1)">{{ t('providers.idictation.previous-word') }}</button>
+          <button class="btn btn-primary" type="button" :disabled="busy" @click="running ? pause() : start()">{{ running ? t('providers.idictation.pause') : t('providers.idictation.play') }}</button>
+          <button class="btn btn-secondary" type="button" :disabled="busy || index + 1 >= available.length" @click="move(1)">{{ t('providers.idictation.next-word') }}</button>
         </div>
       </template>
       <p v-if="error || state?.error" role="alert">{{ error || state.error }}</p>
@@ -47,6 +47,7 @@
 </template>
 
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { useArticlePlayback } from './useArticlePlayback.js'

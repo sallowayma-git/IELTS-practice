@@ -33,7 +33,7 @@ async fn task1_data_ceiling_requires_authoritative_chart_facts() {
             assert!(diagnosis.ceilings.is_empty());
         }
         let requests = model.requests.lock().unwrap();
-        assert_eq!(requests.len(), 3);
+        assert_eq!(requests.len(), 4);
         let expected_message = match facts {
             Some(chart) => format!("Chart facts (authoritative; judge data accuracy only against these):\n{chart}"),
             None => "Chart facts: not provided. Do not judge data accuracy or invent figures; judge the overview only by internal consistency.".into(),

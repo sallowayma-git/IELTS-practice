@@ -5,12 +5,12 @@
     <div class="reading-note-drawer-head">
       <div class="reading-note-drawer-title">
         <h3>Notes</h3>
-        <button class="reading-note-outline-add" type="button" title="New note" :tabindex="drawerTabindex" @click="$emit('open-editor')">+</button>
+        <button class="reading-note-outline-add" type="button" :title="t('reading.new-note')" :aria-label="t('reading.new-note')" :tabindex="drawerTabindex" @click="$emit('open-editor')">+</button>
       </div>
-      <button class="reading-note-close" type="button" aria-label="关闭笔记列表" :tabindex="drawerTabindex" @click="$emit('close-drawer')">×</button>
+      <button class="reading-note-close" type="button" :aria-label="t('reading.close-note-list')" :tabindex="drawerTabindex" @click="$emit('close-drawer')">×</button>
     </div>
     <div class="reading-note-list">
-      <div v-if="!entries.length" class="reading-note-empty">No notes yet.</div>
+      <div v-if="!entries.length" class="reading-note-empty">{{ t('reading.no-notes-yet') }}</div>
       <div v-for="(note, index) in entries" :key="note.id || note.text + index" class="reading-note-row">
         <button class="reading-note-open" type="button" :title="note.text" :tabindex="drawerTabindex" @click="$emit('locate', note)">{{ note.text }}</button>
       </div>
@@ -27,7 +27,7 @@
   >
     <div class="reading-note-editor-head">
       <h3 id="reading-note-editor-title">Note</h3>
-      <button class="reading-note-close" type="button" aria-label="关闭笔记" @click="$emit('close-editor')">×</button>
+      <button class="reading-note-close" type="button" :aria-label="t('reading.close-note')" @click="$emit('close-editor')">×</button>
     </div>
     <div class="reading-note-editor-body">
       <textarea
@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, nextTick, ref, watch } from 'vue'
 
 const props = defineProps({

@@ -1875,6 +1875,7 @@ dependencies = [
  "keyring",
  "regex",
  "rusqlite",
+ "ryu-js",
  "serde",
  "serde_json",
  "sha2",
@@ -1922,6 +1923,7 @@ name = "ielts-practice-tauri"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "dom_query",
  "hex",
@@ -1949,6 +1951,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "windows",
  "windows-sys 0.61.2",
 ]
 
@@ -3480,6 +3483,12 @@ dependencies = [
  "tempfile",
  "wait-timeout",
 ]
+
+[[package]]
+name = "ryu-js"
+version = "1.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
 
 [[package]]
 name = "same-file"

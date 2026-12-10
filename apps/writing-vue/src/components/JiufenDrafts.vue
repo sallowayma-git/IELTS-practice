@@ -1,11 +1,11 @@
 <template>
   <details v-if="items.length || error" class="jiufen-drafts" open>
-    <summary>九分学长 · 未提交草稿</summary>
-    <p v-if="error" role="alert">{{ error }} <button type="button" @click="refresh">重试</button></p>
+    <summary>{{ t('providers.jiufen.jiufen-unsubmitted-drafts') }}</summary>
+    <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }} <button class="btn btn-secondary btn-sm" type="button" @click="refresh">{{ t('history.retry') }}</button></p>
     <ul v-else>
       <li v-for="item in items" :key="item.assetId">
         <router-link :to="{ name: practiceRoute, params: { assetId: item.assetId }, query: { resume: '1' } }">
-          继续作答 · {{ item.title }}
+          {{ t('providers.jiufen.continue') }} {{ item.title }}
         </router-link>
         <span v-if="item.updatedAt"> · {{ formatDate(item.updatedAt) }}</span>
       </li>
@@ -14,9 +14,11 @@
 </template>
 
 <script setup>
+import { t, formatUiDate } from '../i18n/index.js'
 import { computed, onMounted, ref } from 'vue'
 import { isTauri } from '@tauri-apps/api/core'
 import { jiufen } from '@/api/jiufen.js'
+import { resolveApiErrorMessage } from '@/api/client.js'
 
 const props = defineProps({ channel: { type: String, required: true } })
 const items = ref([])
@@ -29,13 +31,13 @@ async function refresh() {
   try {
     items.value = await jiufen.draftAssets(props.channel)
   } catch (failure) {
-    error.value = `未能读取本地草稿：${failure?.message || String(failure)}`
+    error.value = t('providers.jiufen.could-not-load-local-drafts', { p0: (resolveApiErrorMessage(typeof failure === 'string' ? { message: failure } : failure)) })
   }
 }
 
 function formatDate(value) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? '' : formatUiDate(date, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 onMounted(refresh)

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
+import { applyUiLocale, t } from '../../../apps/writing-vue/src/i18n/index.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -16,6 +17,7 @@ function loadModule(relativePath, injected = {}) {
   let source = originalSource
 
   source = source
+    .replace(/import\s+\{([^}]+)\}\s+from\s+'(?:\.\.\/)+i18n\/index\.js'/g, 'const {$1} = __deps.i18n')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'vue'/g, 'const {$1} = __deps.vue')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/api'/g, 'const {$1} = __deps.api')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/contracts'/g, 'const {$1} = __deps.contracts')
@@ -40,6 +42,7 @@ function loadModule(relativePath, injected = {}) {
         ref: (value) => ({ value }),
         computed: (getter) => ({ get value() { return getter() } })
       },
+      i18n: { t },
       api: {},
       contracts: {},
       readingLibraryCore: {},
@@ -188,7 +191,7 @@ async function testReadingPageLoadAssetSuccessAndFailure() {
 function testReadingLibraryUsesOnlyNativeArchiveAndIndexTruth() {
   const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8')
   const page = read('apps/writing-vue/src/views/PracticeLibraryPage.vue')
-  const settings = read('apps/writing-vue/src/views/SettingsPage.vue')
+  const settings = ['DataCard', 'LibraryDataDialog'].map((name) => read(`apps/writing-vue/src/modules/settings/${name}.vue`)).join('\n')
   const dataTools = read('apps/writing-vue/src/modules/practice-reading/useReadingDataTools.js')
   const moreTools = read('apps/writing-vue/src/modules/practice-reading/components/ReadingMoreToolsPanel.vue')
   const client = read('apps/writing-vue/src/api/practice-client.js')
@@ -201,10 +204,18 @@ function testReadingLibraryUsesOnlyNativeArchiveAndIndexTruth() {
     'id="settings-reading"',
     "invokeCommand('reading_export_archive')",
     "invokeCommand('reading_import_archive'",
-    "invokeCommand('reading_pick_practice_asset'",
-    'Rust/SQLite 本地索引'
+    "invokeCommand('reading_pick_practice_asset'"
   ]) {
     assert.ok([page, settings, dataTools, client, repository].some((source) => source.includes(required)), `native Reading boundary missing: ${required}`)
+  }
+  const indexCopy = 'settings.atlas-uses-a-local-rust-and-sqlite'
+  assert.ok(settings.includes(`t('${indexCopy}')`), 'the native index description is visible in settings')
+  assert.match(t(indexCopy), /Rust\/SQLite 本地索引/)
+  try {
+    applyUiLocale('en-US')
+    assert.match(t(indexCopy), /local Rust and SQLite index/)
+  } finally {
+    applyUiLocale('zh-CN')
   }
   for (const retired of [
     'READING_BACKUP_STORAGE_KEY',

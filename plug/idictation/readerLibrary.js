@@ -1,3 +1,4 @@
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { computed, ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 
@@ -44,12 +45,12 @@ export async function loadReaderCatalog(page = 1) {
 export const readerCards = computed(() => readerRows.value.map(row => ({
   ...row, documentId: row.id, id: `idictation:reader:${row.id}`, provider: 'idictation',
   source: '爱听写', activity: 'reading', category: `P${row.part}`, practiceKind: 'material',
-  sourceTags: [`剑${row.book} ${row.track.toUpperCase()}类`, `Test ${row.test}`, '精读'],
+  sourceTags: [t('providers.idictation.cambridge', { p0: (row.book), p1: (row.track.toUpperCase()) }), `Test ${row.test}`, t('providers.idictation.intensive-reading')],
 })))
 
 export async function openReader(asset) {
   const current = generation
   const assetId = await idictation.openReader(asset.documentId)
-  if (current !== generation) throw new Error('精读目录已改变，请重新选择文章')
+  if (current !== generation) throw new Error(t('providers.idictation.the-reading-catalogue-changed-choose-an-article'))
   return { name: 'PracticeReading', params: { assetId } }
 }

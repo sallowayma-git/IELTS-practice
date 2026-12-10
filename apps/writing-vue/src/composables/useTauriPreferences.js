@@ -7,6 +7,9 @@ const cache = new Map()
 let hydrated = false
 let hydrationPromise
 
+// Bumped whenever the cache is replaced wholesale, so shared readers can re-read.
+export const preferencesRevision = ref(0)
+
 function ensureHydrated() {
   if (hydrated) return
   if (!hydrationPromise) {
@@ -39,10 +42,15 @@ async function hydrateStrict() {
 }
 
 /**
- * Read one preference outside a component, without the mount-time hydrate.
+ * Read one preference outside a component. A refresh reads SQLite directly.
  * Throws when the settings store cannot be read.
  */
-export async function readPreferenceStrict(key, fallback) {
+export async function readPreferenceStrict(key, fallback, { refresh = false } = {}) {
+  if (refresh) {
+    const { items } = await listSettings('frontend-preferences')
+    const entry = items.find(item => item?.key === key)
+    return entry ? entry.value : fallback
+  }
   await ensureHydrated()
   return cache.has(key) ? cache.get(key) : fallback
 }
@@ -54,6 +62,12 @@ export async function reloadTauriPreferences() {
   cache.clear()
   for (const entry of items) if (entry?.key) cache.set(entry.key, entry.value)
   hydrated = true
+  preferencesRevision.value += 1
+}
+
+export async function setPreferenceDurable(key, value) {
+  await upsertSetting('frontend-preferences', key, value)
+  cache.set(key, value)
 }
 
 export function useTauriPreferences() {
@@ -79,8 +93,7 @@ export function useTauriPreferences() {
   }
 
   async function setDurable(key, value) {
-    await upsertSetting('frontend-preferences', key, value)
-    cache.set(key, value)
+    return setPreferenceDurable(key, value)
   }
 
   return { ready, get, set, setDurable, hydrate, hydrateStrict }

@@ -2,44 +2,44 @@
   <section class="card reading-sources" aria-labelledby="reading-sources-title">
     <header class="reading-sources__head">
       <div>
-        <h3 id="reading-sources-title">{{ embeddedAsset ? '阅读生词' : '阅读生词来源' }}</h3>
-        <p class="section-meta">{{ sources.length }} 篇文章 · {{ rows.length }} 词 · {{ occurrenceCount }} 处高亮</p>
+        <h3 id="reading-sources-title">{{ embeddedAsset ? t('vocabulary.reading-vocabulary') : t('vocabulary.reading-vocabulary-sources') }}</h3>
+        <p class="section-meta">{{ sources.length }} {{ t('vocabulary.articles') }} {{ rows.length }} {{ t('vocabulary.words') }} {{ occurrenceCount }} {{ t('vocabulary.highlights') }}</p>
       </div>
-      <button class="btn btn-secondary btn-sm" type="button" @click="$emit('close')">{{ embeddedAsset ? '返回原文' : '返回词库' }}</button>
+      <button class="btn btn-secondary btn-sm" type="button" @click="$emit('close')">{{ embeddedAsset ? t('vocabulary.back-to-the-passage') : t('vocabulary.back-to-vocabulary-2') }}</button>
     </header>
 
-    <p v-if="loading" role="status">正在读取本地阅读来源…</p>
+    <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.loading-your-local-reading-sources') }}</p>
     <template v-else>
       <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
       <p v-if="exportStatus" class="section-meta" role="status">{{ exportStatus }}</p>
       <p v-if="removedOccurrence" class="section-meta" role="status">
-        已移除这一处高亮。
-        <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="undoOccurrence">撤销</button>
+        {{ t('vocabulary.highlight-removed') }}
+        <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="undoOccurrence">{{ t('vocabulary.undo') }}</button>
       </p>
       <div class="reading-sources__actions">
-        <label>查看范围
-          <select v-model="scope" class="input" aria-label="查看阅读生词范围">
-            <option value="">全部文章</option>
-            <option v-if="embeddedAsset" :value="embeddedAsset.id">本篇文章</option>
+        <label>{{ t('vocabulary.scope') }}
+          <select v-model="scope" class="input" :aria-label="t('vocabulary.reading-vocabulary-scope')">
+            <option value="">{{ t('vocabulary.all-articles') }}</option>
+            <option v-if="embeddedAsset" :value="embeddedAsset.id">{{ t('vocabulary.this-article') }}</option>
             <option v-for="source in embeddedAsset ? [] : sources" :key="source.id" :value="source.id">{{ source.title }}</option>
           </select>
         </label>
         <button v-if="scope" class="btn btn-secondary btn-sm" type="button" :disabled="exporting" @click="exportTxt(scope)">
-          导出本篇生词 TXT
+          {{ t('vocabulary.export-this-article-s-words-as-txt') }}
         </button>
         <button class="btn btn-secondary btn-sm" type="button" :disabled="exporting" @click="exportTxt('')">
-          导出全部阅读生词 TXT
+          {{ t('vocabulary.export-all-reading-words-as-txt') }}
         </button>
         <RouterLink v-if="!embeddedAsset && selectedSource?.canOpen" class="btn btn-secondary btn-sm" :to="sourceRoute(selectedSource)">
-          打开原文
+          {{ t('vocabulary.open-the-passage') }}
         </RouterLink>
         <button v-if="selectedSource && rows.length" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
-          @click="askRemove(null, '清空本篇生词')">清空本篇生词</button>
+          @click="askRemove(null, t('vocabulary.clear-words-from-this-article'))">{{ t('vocabulary.clear-words-from-this-article') }}</button>
       </div>
 
       <details v-if="!embeddedAsset && availableAssets.length" class="reading-sources__finder">
-        <summary>浏览阅读题库</summary>
-        <input v-model.trim="keyword" class="input" type="search" placeholder="搜索文章标题" aria-label="搜索阅读来源">
+        <summary>{{ t('vocabulary.browse-the-reading-bank') }}</summary>
+        <input v-model.trim="keyword" class="input" type="search" :placeholder="t('vocabulary.search-article-titles')" :aria-label="t('vocabulary.search-reading-sources')">
         <ul>
           <li v-for="asset in articleResults" :key="asset.id">
             <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="rememberSource(asset)">
@@ -47,64 +47,64 @@
             </button>
           </li>
         </ul>
-        <p v-if="!articleResults.length">没有匹配的文章。</p>
+        <p v-if="!articleResults.length" class="section-meta">{{ t('vocabulary.no-matching-articles') }}</p>
       </details>
 
       <section v-if="!embeddedAsset" class="reading-shelf" aria-labelledby="reading-shelf-title">
         <div class="reading-sources__head">
-          <h4 id="reading-shelf-title">阅读书架</h4>
-          <span class="section-meta">{{ filteredShelf.length }} 篇</span>
+          <h4 id="reading-shelf-title">{{ t('vocabulary.reading-shelf') }}</h4>
+          <span class="section-meta">{{ filteredShelf.length }} {{ t('vocabulary.articles-2') }}</span>
         </div>
         <div class="reading-sources__actions">
-          <input v-model.trim="shelfQuery" class="input" type="search" aria-label="搜索阅读书架" placeholder="搜索标题、题源或生词">
-          <select v-model="shelfSort" class="input" aria-label="阅读书架排序">
-            <option value="recent">最近阅读</option>
-            <option value="words">生词最多</option>
-            <option value="title">文章标题</option>
+          <input v-model.trim="shelfQuery" class="input" type="search" :aria-label="t('vocabulary.search-the-reading-shelf')" :placeholder="t('vocabulary.search-title-source-or-vocabulary')">
+          <select v-model="shelfSort" class="input" :aria-label="t('vocabulary.sort-reading-shelf')">
+            <option value="recent">{{ t('vocabulary.recently-read') }}</option>
+            <option value="words">{{ t('vocabulary.most-saved-words') }}</option>
+            <option value="title">{{ t('vocabulary.article-title') }}</option>
           </select>
-          <label class="reading-shelf__filter"><input v-model="shelfHasWords" type="checkbox"> 只看有生词的文章</label>
+          <label class="reading-shelf__filter"><input v-model="shelfHasWords" type="checkbox"> {{ t('vocabulary.only-articles-with-saved-words') }}</label>
         </div>
-        <p v-if="!sources.length" class="section-meta">打开一篇原文或划词收藏后，文章会出现在书架。</p>
-        <p v-else-if="!filteredShelf.length" class="section-meta">没有匹配的文章。</p>
+        <p v-if="!sources.length" class="section-meta">{{ t('vocabulary.open-an-article-or-save-a-word') }}</p>
+        <p v-else-if="!filteredShelf.length" class="section-meta">{{ t('vocabulary.no-matching-articles') }}</p>
         <div v-else class="reading-shelf__grid">
           <article v-for="source in visibleShelf" :key="source.id" class="reading-shelf__article">
             <div class="reading-sources__head">
               <span class="section-meta">{{ source.category }} · {{ source.sourceLabel }}</span>
-              <span class="tag tag-neutral">{{ source.terms.length }} 个生词</span>
+              <span class="tag tag-neutral">{{ source.terms.length }} {{ t('vocabulary.saved-words') }}</span>
             </div>
             <h5>{{ source.title }}</h5>
-            <p v-if="source.lastActivityAt" class="section-meta">{{ shelfDate.format(source.lastActivityAt) }}</p>
-            <p v-if="!source.canOpen" class="section-meta">原文暂不可用，可继续查看和导出生词。</p>
-            <ul v-if="source.terms.length" class="reading-shelf__preview" aria-label="生词预览">
+            <p v-if="source.lastActivityAt" class="section-meta">{{ shelfDate(source.lastActivityAt) }}</p>
+            <p v-if="!source.canOpen" class="section-meta">{{ t('vocabulary.the-passage-is-unavailable-you-can-still') }}</p>
+            <ul v-if="source.terms.length" class="reading-shelf__preview" :aria-label="t('vocabulary.vocabulary-preview')">
               <li v-for="term in source.terms.slice(0, 5)" :key="term">
                 <span lang="en">{{ term }}</span> <WordPronunciation :term="term" />
               </li>
             </ul>
             <div class="reading-sources__actions reading-shelf__actions">
-              <RouterLink v-if="source.canOpen" class="btn btn-primary btn-sm" :to="sourceRoute(source)">打开原文</RouterLink>
-              <RouterLink v-if="source.canPractice" class="btn btn-secondary btn-sm" :to="{ name: 'PracticeReading', params: { assetId: source.id } }">做题</RouterLink>
-              <button class="btn btn-secondary btn-sm" type="button" :disabled="!source.terms.length" @click="viewSourceWords(source.id)">查看生词</button>
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="exporting" @click="exportTxt(source.id)">导出 TXT</button>
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="askRemoveArticle(source)">移出书架</button>
+              <RouterLink v-if="source.canOpen" class="btn btn-primary btn-sm" :to="sourceRoute(source)">{{ t('vocabulary.open-the-passage') }}</RouterLink>
+              <RouterLink v-if="source.canPractice" class="btn btn-secondary btn-sm" :to="{ name: 'PracticeReading', params: { assetId: source.id } }">{{ t('vocabulary.practise') }}</RouterLink>
+              <button class="btn btn-secondary btn-sm" type="button" :disabled="!source.terms.length" @click="viewSourceWords(source.id)">{{ t('vocabulary.view-words') }}</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="exporting" @click="exportTxt(source.id)">{{ t('vocabulary.export-txt') }}</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="askRemoveArticle(source)">{{ t('vocabulary.remove-from-shelf') }}</button>
             </div>
           </article>
         </div>
-        <nav v-if="shelfPageCount > 1" class="reading-sources__actions" aria-label="阅读书架分页">
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="shelfPage === 0" @click="shelfPage--">上一页</button>
+        <nav v-if="shelfPageCount > 1" class="reading-sources__actions" :aria-label="t('vocabulary.reading-shelf-pagination')">
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="shelfPage === 0" @click="shelfPage--">{{ t('vocabulary.previous') }}</button>
           <span>{{ shelfPage + 1 }} / {{ shelfPageCount }}</span>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="shelfPage + 1 >= shelfPageCount" @click="shelfPage++">下一页</button>
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="shelfPage + 1 >= shelfPageCount" @click="shelfPage++">{{ t('vocabulary.next') }}</button>
         </nav>
       </section>
 
-      <h4 ref="wordHeading" class="reading-sources__word-heading" tabindex="-1">{{ scope ? '本篇生词' : '全部阅读生词' }}</h4>
+      <h4 ref="wordHeading" class="reading-sources__word-heading" tabindex="-1">{{ scope ? t('vocabulary.words-in-this-article') : t('vocabulary.all-reading-words') }}</h4>
       <form v-if="manualSource" class="reading-sources__actions" @submit.prevent="associateWord">
-        <label>手动关联生词
-          <input v-model.trim="manualTerm" class="input" placeholder="输入英文单词" maxlength="120" required>
+        <label>{{ t('vocabulary.link-a-word-manually') }}
+          <input v-model.trim="manualTerm" class="input" :placeholder="t('vocabulary.enter-an-english-word')" maxlength="120" required>
         </label>
-        <button class="btn btn-primary btn-sm" type="submit" :disabled="busy">添加到本篇</button>
+        <button class="btn btn-primary btn-sm" type="submit" :disabled="busy">{{ t('vocabulary.add-to-this-article') }}</button>
       </form>
 
-      <p v-if="!rows.length" class="section-meta reading-sources__empty">这个范围还没有阅读生词。</p>
+      <p v-if="!rows.length" class="section-meta reading-sources__empty">{{ t('vocabulary.no-words-have-been-saved-in-this') }}</p>
       <div v-else class="list">
         <article v-for="row in visibleRows" :key="row.item.id" class="list-row reading-sources__word" data-reading-vocab-row>
           <div class="list-row-main">
@@ -114,46 +114,47 @@
             </header>
             <p v-if="row.item.definition">{{ row.item.definition }}</p>
             <details v-for="entry in row.entries" :key="entry.source.id" class="reading-sources__occurrences">
-              <summary>{{ entry.source.title }} · {{ entry.occurrences.length }} 处高亮</summary>
+              <summary>{{ entry.source.title }} · {{ entry.occurrences.length }} {{ t('vocabulary.highlights') }}</summary>
               <ul v-if="entry.occurrences.length">
                 <li v-for="occurrence in entry.occurrences" :key="occurrence.id">
                   <span lang="en">{{ occurrence.context || occurrence.quote }}</span>
                   <button v-if="entry.source.id === embeddedAsset?.id" class="btn btn-ghost btn-sm" type="button"
-                    @click="$emit('locate', occurrence.id)">在原文定位</button>
-                  <RouterLink v-else-if="entry.source.canOpen" :to="sourceRoute(entry.source, occurrence)">在原文定位</RouterLink>
+                    @click="$emit('locate', occurrence.id)">{{ t('vocabulary.find-in-passage') }}</button>
+                  <RouterLink v-else-if="entry.source.canOpen" :to="sourceRoute(entry.source, occurrence)">{{ t('vocabulary.find-in-passage') }}</RouterLink>
                   <button class="btn btn-ghost btn-sm" type="button" :disabled="busy"
-                    @click="removeOccurrence(entry.source.id, occurrence)">移除这一处高亮</button>
+                    @click="removeOccurrence(entry.source.id, occurrence)">{{ t('vocabulary.remove-this-highlight') }}</button>
                 </li>
               </ul>
-              <RouterLink v-else-if="entry.source.canOpen && entry.source.id !== embeddedAsset?.id" :to="sourceRoute(entry.source)">查看文章</RouterLink>
+              <RouterLink v-else-if="entry.source.canOpen && entry.source.id !== embeddedAsset?.id" :to="sourceRoute(entry.source)">{{ t('vocabulary.view-article') }}</RouterLink>
             </details>
           </div>
           <button v-if="selectedSource" class="btn btn-ghost btn-sm" type="button" :disabled="busy"
-            :aria-label="'从本篇移除 ' + row.item.term" @click="askRemove([row.item.id], '从本篇移除 ' + row.item.term)">
-            从本篇移除
+            :aria-label="t('vocabulary.remove-from-this-article') + row.item.term" @click="askRemove([row.item.id], t('vocabulary.remove-from-this-article') + row.item.term)">
+            {{ t('vocabulary.remove-from-this-article-2') }}
           </button>
         </article>
       </div>
-      <nav v-if="pageCount > 1" class="reading-sources__actions" aria-label="阅读来源分页">
-        <button class="btn btn-secondary btn-sm" type="button" :disabled="page === 0" @click="page--">上一页</button>
+      <nav v-if="pageCount > 1" class="reading-sources__actions" :aria-label="t('vocabulary.reading-sources-pagination')">
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="page === 0" @click="page--">{{ t('vocabulary.previous') }}</button>
         <span>{{ page + 1 }} / {{ pageCount }}</span>
-        <button class="btn btn-secondary btn-sm" type="button" :disabled="page + 1 >= pageCount" @click="page++">下一页</button>
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="page + 1 >= pageCount" @click="page++">{{ t('vocabulary.next') }}</button>
       </nav>
     </template>
 
     <dialog ref="removeDialog" class="card reading-sources__dialog" aria-labelledby="reading-source-remove-title">
       <h3 id="reading-source-remove-title">{{ removal?.title }}</h3>
-      <p v-if="removal?.article">这篇文章的书架记录和生词关联会被移除。练习记录和生词学习进度仍可使用。</p>
-      <p v-else>移除后，其他文章中的记录和生词学习进度仍可以使用。</p>
+      <p v-if="removal?.article">{{ t('vocabulary.the-shelf-entry-and-word-links-for') }}</p>
+      <p v-else>{{ t('vocabulary.other-articles-and-your-vocabulary-progress-will') }}</p>
       <div class="reading-sources__actions">
-        <button type="button" class="btn btn-secondary btn-sm" @click="removeDialog?.close()">取消</button>
-        <button type="button" class="btn btn-danger btn-sm" :disabled="busy" @click="removeWords">确认移除</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="removeDialog?.close()">{{ t('vocabulary.cancel') }}</button>
+        <button type="button" class="btn btn-danger btn-sm" :disabled="busy" @click="removeWords">{{ t('vocabulary.confirm-removal') }}</button>
       </div>
     </dialog>
   </section>
 </template>
 
 <script setup>
+import { t, formatUiDate } from '../../../i18n/index.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { listVocab, lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
@@ -183,7 +184,7 @@ const emit = defineEmits(['close', 'changed', 'locate'])
 const route = useRoute()
 const PAGE_SIZE = 25
 const SHELF_PAGE_SIZE = 20
-const shelfDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' })
+const shelfDate = (value) => formatUiDate(value, { dateStyle: 'medium' })
 const scope = ref(props.embeddedAsset?.id || (typeof route.query.vocabularyAsset === 'string' ? route.query.vocabularyAsset : ''))
 const page = ref(0)
 const keyword = ref('')
@@ -218,9 +219,9 @@ function canOpenSource(id, asset) {
 }
 
 function createSource(id, asset, data = {}) {
-  const sourceLabel = isJiufenAsset(id) ? '九分学长'
-    : isIdictationReading(id) || isIdictationMaterial(id) ? '爱听写'
-      : { builtin: '内置题库', imported: '导入题库' }[asset?.sourceKind] || '本地记录'
+  const sourceLabel = isJiufenAsset(id) ? t('vocabulary.jiufen')
+    : isIdictationReading(id) || isIdictationMaterial(id) ? t('vocabulary.idictation')
+      : { builtin: t('vocabulary.built-in-question-bank'), imported: t('vocabulary.imported-question-bank') }[asset?.sourceKind] || t('vocabulary.local-record')
   const timestamp = value => Date.parse(value) || 0
   const lastActivityAt = (data.occurrences || []).reduce(
     (latest, row) => Math.max(latest, timestamp(row.createdAt)),
@@ -228,7 +229,7 @@ function createSource(id, asset, data = {}) {
   )
   return {
     id, title: asset?.title || data.sourceTitle || data.occurrences?.[0]?.sourceTitle || id,
-    category: asset?.category || '雅思阅读', sourceLabel, lastActivityAt,
+    category: asset?.category || t('vocabulary.ielts-reading'), sourceLabel, lastActivityAt,
     canOpen: canOpenSource(id, asset),
     canPractice: !isIdictationMaterial(id) && canOpenSource(id, asset),
     words: new Map(),
@@ -332,7 +333,7 @@ onMounted(async () => {
     if (props.embeddedAsset) newItems.value = await readWords()
     else if (scope.value && !selectedSource.value) scope.value = ''
   } catch {
-    error.value = '暂时无法读取阅读来源。'
+    error.value = t('vocabulary.could-not-load-reading-sources')
   } finally {
     loading.value = false
   }
@@ -346,7 +347,7 @@ async function updateSources(action) {
     await loadSources()
     return true
   } catch {
-    error.value = '暂时无法更新阅读生词，请重试。'
+    error.value = t('vocabulary.could-not-update-reading-vocabulary-try-again')
     return false
   } finally {
     busy.value = false
@@ -404,7 +405,7 @@ function askRemove(ids, title) {
 }
 
 function askRemoveArticle(source) {
-  removal.value = { assetId: source.id, ids: [...source.words.keys()], title: `移出书架「${source.title}」`, article: true }
+  removal.value = { assetId: source.id, ids: [...source.words.keys()], title: t('vocabulary.remove-from-the-shelf', { p0: (source.title) }), article: true }
   removeDialog.value?.showModal()
 }
 
@@ -433,13 +434,13 @@ async function exportTxt(assetId) {
     const entries = latest.sources.filter(source => !assetId || source.id === assetId)
     const content = formatReadingVocabTxt(entries.flatMap(source => [...source.words.keys()].map(id => latest.words.get(id))))
     if (!content) {
-      exportStatus.value = '这个范围还没有可导出的阅读生词。'
+      exportStatus.value = t('vocabulary.there-are-no-reading-words-to-export')
       return
     }
-    const title = assetId ? entries[0].title : '全部精读生词'
+    const title = assetId ? entries[0].title : t('vocabulary.all-close-reading-vocabulary')
     downloadTextFile(readingVocabularyTxtFilename(title), content, 'text/plain;charset=utf-8')
   } catch {
-    exportStatus.value = '暂时无法导出阅读生词，请重试。'
+    exportStatus.value = t('vocabulary.could-not-export-reading-vocabulary-try-again')
   } finally {
     exporting.value = false
   }

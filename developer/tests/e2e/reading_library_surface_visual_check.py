@@ -62,7 +62,6 @@ def install_tauri_mock(page, list_response=REAL_LIST_RESPONSE):
           }
           if (command === 'list_settings') return { ok: true, data: [] };
           if (command === 'ai_list_configs') return { ok: true, data: [] };
-          if (command === 'writing_prompt_list') return { ok: true, data: [] };
           if (command === 'writing_topic_statistics') {
             return { ok: true, data: { total: 0, byTaskType: [] } };
           }
@@ -171,15 +170,14 @@ def read_geometry(page):
             settings: (() => {
               const page = document.querySelector('.settings-page');
               const row = document.querySelector('#settings-reading');
-              const dialog = document.querySelector('.data-dialog');
+              const modal = document.querySelector('.library-data-modal[role="dialog"][aria-modal="true"]');
+              const dialog = modal?.querySelector('.library-data-dialog');
               return {
                 pageVisible: Boolean(page),
                 rowRect: rect(row),
                 dialogVisible: Boolean(dialog),
                 dialogRect: rect(dialog),
-                dialogPanels: dialog ? dialog.querySelectorAll('.settings-panel').length : 0,
-                tabs: [...(dialog?.querySelectorAll('.settings-tab') || [])].map((node) => node.textContent.trim()),
-                activeTab: dialog?.querySelector('.settings-tab.active')?.textContent.trim() || '',
+                dialogPanels: [...(dialog?.querySelectorAll(':scope > .settings-panel') || [])].map((node) => node.getAttribute('aria-labelledby')),
                 reload: Boolean(dialog?.querySelector("[data-action='reload-reading-library']")),
                 exportAction: Boolean(dialog?.querySelector("[data-action='export-reading-archive']")),
                 importAction: Boolean(dialog?.querySelector("[data-action='import-reading-archive']")),
@@ -245,12 +243,8 @@ def assert_data_dialog(name, geometry, width):
     dialog = settings["dialogRect"]
     if not dialog or dialog["left"] < -1 or dialog["right"] > width + 1:
         raise AssertionError(f"{name}: reading data dialog escapes the viewport: {dialog}")
-    if settings["tabs"] != ["全部数据", "阅读", "写作"]:
-        raise AssertionError(f"{name}: data dialog tabs changed: {settings['tabs']}")
-    if settings["activeTab"] != "阅读":
-        raise AssertionError(f"{name}: reading data dialog did not open on its own tab: {settings['activeTab']}")
-    if settings["dialogPanels"] != 3:
-        raise AssertionError(f"{name}: expected three reading data panels: {settings['dialogPanels']}")
+    if settings["dialogPanels"] != ["library-reading-title", "library-writing-title", "library-danger-title"]:
+        raise AssertionError(f"{name}: reading, writing and history management panels changed: {settings['dialogPanels']}")
     if not (settings["reload"] and settings["exportAction"] and settings["importAction"]):
         raise AssertionError(f"{name}: reading data actions are missing: {settings}")
 
@@ -300,13 +294,13 @@ def main():
                 assert_settings_surface(f"{name}: settings", settings_geometry, width)
                 capture_state(page, f'reading-settings-{name}')
                 page.locator("#settings-reading button").first.click()
-                page.wait_for_selector(".data-dialog")
+                page.wait_for_selector(".library-data-dialog")
                 dialog_geometry = read_geometry(page)
                 assert_data_dialog(f"{name}: data dialog", dialog_geometry, width)
-                assert_flat_surfaces(page, ".data-dialog", f'{name}: data dialog')
+                assert_flat_surfaces(page, ".library-data-dialog", f'{name}: data dialog')
                 capture_state(page, f'reading-data-dialog-{name}')
-                page.locator(".data-dialog .settings-detail-close").click()
-                page.wait_for_selector(".data-dialog", state="detached")
+                page.locator(".library-data-dialog .settings-detail-close").click()
+                page.wait_for_selector(".library-data-dialog", state="detached")
 
                 open_route(page, "/?view=browse")
                 page.wait_for_selector("[data-reading-asset-id='pdf-visual-1']")

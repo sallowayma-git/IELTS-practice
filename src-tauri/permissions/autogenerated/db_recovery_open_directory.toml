@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-recovery-open-directory"
+description = "Enables the db_recovery_open_directory command without any pre-configured scope."
+commands.allow = ["db_recovery_open_directory"]
+
+[[permission]]
+identifier = "deny-db-recovery-open-directory"
+description = "Denies the db_recovery_open_directory command without any pre-configured scope."
+commands.deny = ["db_recovery_open_directory"]

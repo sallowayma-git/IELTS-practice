@@ -330,6 +330,11 @@ pub struct HistoryActivityDay {
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
     let attempt = load_attempt(conn, attempt_id)?;
     let summary = history_item_from_attempt(&attempt);
+    let submitted_asset_fingerprint = conn.query_row(
+        "SELECT submitted_asset_fingerprint FROM attempts WHERE id = ?1",
+        [attempt_id],
+        |row| row.get(0),
+    )?;
     let (evaluation, evaluation_provider) = if attempt.activity == Activity::Writing {
         crate::writing::load_evaluation_with_provider(conn, attempt_id)?
     } else {
@@ -354,6 +359,7 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
     Ok(HistoryDetailResponse {
         summary,
         attempt,
+        submitted_asset_fingerprint,
         evaluation,
         evaluation_provider,
         chart_facts,
@@ -695,7 +701,19 @@ fn clearable_attempt_ids(conn: &Connection, activity: Option<Activity>) -> DbRes
 /// How many attempts `clear_history(activity)` would erase right now. Hosts use
 /// it to decide whether a pre-destructive snapshot is worth taking.
 pub fn count_clearable_history(conn: &Connection, activity: Option<Activity>) -> DbResult<u32> {
-    Ok((clearable_attempt_ids(conn, activity)?.len() + orphaned_suite_ids(conn, activity)?.len()) as u32)
+    count_clearable_history_with_online(conn, activity, None)
+}
+
+pub fn count_clearable_history_with_online(
+    conn: &Connection,
+    activity: Option<Activity>,
+    online_owner: Option<&str>,
+) -> DbResult<u32> {
+    let remote = match (activity, online_owner) {
+        (None | Some(Activity::Reading), Some(owner)) => crate::modes::remote_suite::count_completed(conn, owner)?,
+        _ => 0,
+    };
+    Ok((clearable_attempt_ids(conn, activity)?.len() + orphaned_suite_ids(conn, activity)?.len()) as u32 + remote)
 }
 
 /// Finished suites with no attempts left (reading only). They show in History
@@ -715,6 +733,14 @@ fn orphaned_suite_ids(conn: &Connection, activity: Option<Activity>) -> DbResult
 /// Clear terminal history in one transaction. `None` means every activity,
 /// matching the Settings wording “all history”; unfinished input is preserved.
 pub fn clear_history(conn: &Connection, activity: Option<Activity>) -> DbResult<u32> {
+    clear_history_with_online(conn, activity, None)
+}
+
+pub fn clear_history_with_online(
+    conn: &Connection,
+    activity: Option<Activity>,
+    online_owner: Option<&str>,
+) -> DbResult<u32> {
     let tx = conn.unchecked_transaction()?;
     let mut deleted = 0u32;
     for id in clearable_attempt_ids(&tx, activity)? {
@@ -727,6 +753,9 @@ pub fn clear_history(conn: &Connection, activity: Option<Activity>) -> DbResult<
     }
     for suite_id in orphaned_suite_ids(&tx, activity)? {
         deleted += u32::from(delete_suite_if_orphaned(&tx, &suite_id)?);
+    }
+    if let (None | Some(Activity::Reading), Some(owner)) = (activity, online_owner) {
+        deleted += crate::modes::remote_suite::clear_completed_in_transaction(&tx, owner)?;
     }
     tx.commit()?;
     Ok(deleted)

@@ -1,3 +1,4 @@
+import { t, formatUiDate, formatUiNumber, uiLocale } from '../../i18n/index.js'
 /**
  * History records — ONE shape for every activity.
  *
@@ -20,7 +21,7 @@
  */
 
 const BAND_AXIS = { min: 0, max: 9, gridLines: [0, 1.5, 3, 4.5, 6, 7.5, 9], decimals: 1 }
-const percent = (mean) => `${Math.round(mean * 100)}%`
+const percent = mean => formatUiNumber(mean, { style: 'percent', maximumFractionDigits: 0 })
 const PERCENT_AXIS = { min: 0, max: 100, gridLines: [0, 20, 40, 60, 80, 100], decimals: 0 }
 
 /**
@@ -35,25 +36,25 @@ const PERCENT_AXIS = { min: 0, max: 100, gridLines: [0, 20, 40, 60, 80, 100], de
  */
 export const ACTIVITIES = {
   reading: {
-    label: '阅读',
-    scoreLabel: '正确率',
+    get label() { return t('reading.reading') },
+    get scoreLabel() { return t('reading.accuracy') },
     score: {
       scale: 'ratio',
-      label: '阅读正确率范围（%）',
-      unit: '正确率（%）',
+      get label() { return t('history.reading-accuracy-range') },
+      get unit() { return t('history.accuracy') },
       min: 0,
       max: 100,
       step: 1,
       divisor: 100,
-      error: '阅读正确率必须在 0–100% 之间'
+      get error() { return t('history.reading-accuracy-must-be-between-0') }
     },
     kinds: [],
-    summary: { unit: '篇', metric: '平均正确率', format: percent },
-    empty: '还没有阅读记录。完成一篇阅读后，成绩会出现在这里。',
-    start: { label: '去做一篇阅读', to: '/' },
+    summary: { get unit() { return t('history.attempts') }, get metric() { return t('reading.average-accuracy') }, format: percent },
+    get empty() { return t('history.no-reading-records-yet-complete-a') },
+    start: { get label() { return t('history.practice-reading') }, to: '/' },
     trend: {
       key: 'reading',
-      title: '阅读正确率',
+      get title() { return t('history.reading-accuracy') },
       ...PERCENT_AXIS,
       prefix: '',
       suffix: '%',
@@ -61,17 +62,17 @@ export const ACTIVITIES = {
     }
   },
   writing: {
-    label: '写作',
+    get label() { return t('reading.writing') },
     scoreLabel: 'Band',
     score: {
       scale: 'band9',
-      label: '写作 Band 分数范围',
-      unit: 'Band 分数',
+      get label() { return t('history.writing-band-score-range') },
+      get unit() { return t('history.band-score') },
       min: 0,
       max: 9,
       step: 0.5,
       divisor: 1,
-      error: '写作 Band 分数必须在 0–9 之间'
+      get error() { return t('history.the-writing-band-score-must-be') }
     },
     kinds: [
       { value: 'task1', label: 'Task 1' },
@@ -79,12 +80,12 @@ export const ACTIVITIES = {
     ],
     // The four-criteria comparison table only exists for writing.
     analytics: true,
-    summary: { unit: '篇', metric: '平均 Band', format: (mean) => mean.toFixed(1) },
-    empty: '还没有写作记录。提交一篇作文并获得评分后，会出现在这里。',
-    start: { label: '写一篇作文', to: '/writing' },
+    summary: { get unit() { return t('history.attempts') }, get metric() { return t('history.average-band-score') }, format: (mean) => mean.toFixed(1) },
+    get empty() { return t('history.no-writing-records-yet-submit-an') },
+    start: { get label() { return t('history.write-an-essay') }, to: '/writing' },
     trend: {
       key: 'writing',
-      title: '写作 Band',
+      get title() { return t('history.writing-band-score') },
       ...BAND_AXIS,
       prefix: 'Band ',
       suffix: '',
@@ -94,25 +95,25 @@ export const ACTIVITIES = {
   // Listening scores exactly like reading (0..1 ratio -> percentage), so it
   // shares the score filter and the summary metric wording.
   listening: {
-    label: '听力',
-    scoreLabel: '正确率',
+    get label() { return t('history.listening') },
+    get scoreLabel() { return t('reading.accuracy') },
     score: {
       scale: 'ratio',
-      label: '听力正确率范围（%）',
-      unit: '正确率（%）',
+      get label() { return t('history.listening-accuracy-range') },
+      get unit() { return t('history.accuracy') },
       min: 0,
       max: 100,
       step: 1,
       divisor: 100,
-      error: '听力正确率必须在 0–100% 之间'
+      get error() { return t('history.listening-accuracy-must-be-between-0') }
     },
     kinds: [],
-    summary: { unit: '套', metric: '平均正确率', format: percent },
-    empty: '还没有听力记录。完成一套听力后，成绩会出现在这里。',
-    start: { label: '去做一套听力', to: '/listening' },
+    summary: { get unit() { return t('listening.sets') }, get metric() { return t('reading.average-accuracy') }, format: percent },
+    get empty() { return t('history.no-listening-records-yet-complete-a') },
+    start: { get label() { return t('history.practice-listening') }, to: '/listening' },
     trend: {
       key: 'listening',
-      title: '听力正确率',
+      get title() { return t('history.listening-accuracy') },
       ...PERCENT_AXIS,
       prefix: '',
       suffix: '%',
@@ -157,19 +158,19 @@ const WRITING_KINDS = {
 const adapters = {
   reading: (item) => ({
     kind: 'reading',
-    subtitle: item.suiteId ? `阅读 · 套题${item.status === 'active' ? ` · 进行中 ${item.suiteProgress ?? 0}/3` : item.status !== 'completed' ? ' · 记录不完整' : ''}` : '阅读',
+    subtitle: item.suiteId ? t('history.reading-set', { p0: (item.status === 'active' ? t('history.running-set', { done: item.suiteProgress ?? 0 }) : item.status !== 'completed' ? t('history.incomplete-set') : '') }) : t('reading.reading'),
     detailRoute: readingReviewRoute(item),
     meta: [['Session', item.sessionId || ''], ['Asset', item.assetId || '']]
   }),
   writing: (item) => ({
     kind: item.taskType || 'unlabeled',
-    subtitle: WRITING_KINDS[item.taskType] || '未标注',
+    subtitle: WRITING_KINDS[item.taskType] || t('history.unlabelled'),
     detailRoute: { name: 'Result', params: { sessionId: item.id } },
     meta: []
   }),
   listening: (item) => ({
     kind: 'listening',
-    subtitle: '听力',
+    subtitle: t('history.listening'),
     detailRoute: listeningReviewRoute(item),
     meta: [['Session', item.sessionId || ''], ['Asset', item.assetId || '']]
   })
@@ -215,7 +216,7 @@ export function formatOccurredAt(value) {
 }
 
 const pad2 = (value) => String(value).padStart(2, '0')
-const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+const weekdays = () => [t('history.sunday'), t('history.monday'), t('history.tuesday'), t('history.wednesday'), t('history.thursday'), t('history.friday'), t('history.saturday')]
 
 function localDate(value) {
   const date = value ? new Date(value) : null
@@ -233,12 +234,14 @@ const dayNumber = (date) => Math.round(Date.UTC(date.getFullYear(), date.getMont
 
 /** "今天 · 10月5日 星期一", "昨天 · …", "10月3日 星期五", "2025年12月3日 星期三". */
 export function formatDayHeading(date, now = new Date()) {
-  const month = `${date.getMonth() + 1}月${date.getDate()}日`
-  const year = date.getFullYear() === now.getFullYear() ? '' : `${date.getFullYear()}年`
-  const plain = `${year}${month} ${WEEKDAYS[date.getDay()]}`
+  const month = t('history.label-2', { p0: (date.getMonth() + 1), p1: (date.getDate()) })
+  const year = date.getFullYear() === now.getFullYear() ? '' : t('history.label-3', { p0: (date.getFullYear()) })
+  const plain = uiLocale.value === 'zh-CN'
+    ? `${year}${month} ${weekdays()[date.getDay()]}`
+    : formatUiDate(date, { month: 'long', day: 'numeric', weekday: 'long', year: year ? 'numeric' : undefined })
   const age = dayNumber(now) - dayNumber(date)
-  if (age === 0) return `今天 · ${plain}`
-  if (age === 1) return `昨天 · ${plain}`
+  if (age === 0) return t('history.today', { p0: (plain) })
+  if (age === 1) return t('history.yesterday', { p0: (plain) })
   return plain
 }
 
@@ -267,7 +270,7 @@ export function groupByDay(records, now = new Date()) {
     const date = localDate(record.occurredAt)
     const key = date ? dayKey(date) : 'unknown'
     if (!groups.has(key)) {
-      groups.set(key, { key, label: date ? formatDayHeading(date, now) : '时间未知', records: [] })
+      groups.set(key, { key, label: date ? formatDayHeading(date, now) : t('history.unknown-time'), records: [] })
     }
     groups.get(key).records.push(record)
   }
@@ -283,7 +286,7 @@ export function recordDetail(record) {
 
 /** "09:30 · 用时 12m 0s" — empty parts are dropped. */
 export function recordTimeLine(record) {
-  const duration = record.durationSec > 0 ? `用时 ${formatDuration(record.durationSec)}` : ''
+  const duration = record.durationSec > 0 ? t('history.time-spent-2', { p0: (formatDuration(record.durationSec)) }) : ''
   return [formatClock(record.occurredAt), duration].filter(Boolean).join(' · ')
 }
 
@@ -319,7 +322,7 @@ export function summaryStats(records) {
       const average = metric && entry.scored > 0 ? format(activity === 'reading' && entry.marks > 0 && entry.covered === entry.scored ? entry.correct / entry.marks : entry.sum / entry.scored) : ''
       return {
         activity,
-        label: activity === 'reading' && entry.suites ? `阅读 ${entry.suites} 套 · ${entry.count-entry.suites} 篇单篇` : `${activityLabel(activity)} ${entry.count} ${unit}`,
+        label: activity === 'reading' && entry.suites ? t('history.reading-sets-individual-passages', { p0: (entry.suites), p1: (entry.count-entry.suites) }) : t('history.summary-count', { subject: activityLabel(activity), count: entry.count, unit }),
         detail: average ? `${metric} ${average}` : ''
       }
     })
@@ -330,9 +333,9 @@ export function summaryStats(records) {
  * "全部记录：阅读 12 篇，平均正确率 76%；写作 3 篇，平均 Band 6.5。"
  * Clause wording comes from each activity's `summary`; '' when nothing counts.
  */
-export function summarizeRecords(records, scopeLabel = '全部记录') {
-  const clauses = summaryStats(records).map((stat) => (stat.detail ? `${stat.label}，${stat.detail}` : stat.label))
-  return clauses.length > 0 ? `${scopeLabel}：${clauses.join('；')}。` : ''
+export function summarizeRecords(records, scopeLabel = t('history.all-records')) {
+  const clauses = summaryStats(records).map((stat) => (stat.detail ? t('history.summary-count-and-mean', { count: stat.label, score: stat.detail }) : stat.label))
+  return clauses.length > 0 ? t('history.summary-sentence', { scope: scopeLabel, clauses: clauses.join(t('history.summary-separator')) }) : ''
 }
 
 // Score tone floors: a score at or above `success` is good, at or above `warning` is fair.
@@ -371,7 +374,7 @@ export function buildTrendSeries(records, limit = 15) {
     const date = new Date(record.occurredAt || 0)
     groups.get(trend.key).points.push({
       date: `${date.getMonth() + 1}/${date.getDate()}`,
-      ...(record.activity === 'reading' ? { practiceLabel: record.raw?.suiteId && record.id === record.raw.suiteId ? '整套' : '单篇' } : {}),
+      ...(record.activity === 'reading' ? { practiceLabel: record.raw?.suiteId && record.id === record.raw.suiteId ? t('listening.full-set') : t('history.single-passage') } : {}),
       score: trend.plot(Number(record.score.value))
     })
   }
@@ -399,8 +402,8 @@ export function validateScoreRange(config, min, max) {
   const hasValue = (value) => value !== null && value !== undefined && value !== ''
   const hasRange = hasValue(min) || hasValue(max)
   if (!hasRange) return ''
-  if (!config) return '请先选择阅读或写作，再按分数筛选'
-  if (hasValue(min) && hasValue(max) && Number(min) > Number(max)) return '最低分不能高于最高分'
+  if (!config) return t('history.select-reading-or-writing-before-filtering')
+  if (hasValue(min) && hasValue(max) && Number(min) > Number(max)) return t('history.the-minimum-score-cannot-exceed-the')
   for (const value of [min, max]) {
     if (!hasValue(value)) continue
     const numeric = Number(value)

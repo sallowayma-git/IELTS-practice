@@ -89,7 +89,7 @@ function play() {
   padding: 4px 8px;
   border-radius: var(--anth-radius-md);
   background: var(--anth-ink);
-  color: var(--anth-paper, #FFFDF8);
+  color: var(--anth-ink-inverse);
   font: 500 12px/1.2 var(--anth-font-sans);
   white-space: nowrap;
   pointer-events: none;

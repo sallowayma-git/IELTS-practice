@@ -13,6 +13,7 @@ import base64
 import ctypes
 import hashlib
 import http.server
+import io
 import json
 import math
 import os
@@ -27,6 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import wave
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -225,11 +227,12 @@ FLOW_CHECKS = (
     "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
     "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
-    "historyWidgets", "readingView", "readingPerformance", "notesDialog",
+    "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
-    "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart",
+    "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
+    "vocabularyDictation", "writingStreamingEvaluation", "databaseStartupRecovery",
 )
 
 
@@ -736,6 +739,97 @@ class FakeCoachProvider:
         self.thread.join(timeout=5)
 
 
+class FakeWritingStream:
+    MODEL = "packaged-writing-stream"
+    QUOTE = "libraries provides"
+    NOTE = "Use the plural verb with libraries."
+
+    def __init__(self):
+        self.begin = threading.Event()
+        self.finish_scoring = threading.Event()
+        self.finish_review = threading.Event()
+        self.requests: list[str] = []
+        owner = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+                if self.path != "/v1/chat/completions" or body.get("stream") is not True:
+                    self.send_error(400, "expected writing SSE")
+                    return
+                kind, result, gate = owner.reply(body["messages"])
+                if kind == "unknown":
+                    self.send_error(400, "unknown writing request")
+                    return
+                owner.requests.append(kind)
+                content = json.dumps(result) if isinstance(result, dict) else result
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                if not owner.begin.wait(20):
+                    return
+                self.frame(content[:1])
+                if not gate.wait(20):
+                    return
+                self.frame(content[1:], "stop")
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+
+            def frame(self, content, reason=None):
+                payload = {"model": owner.MODEL, "choices": [
+                    {"index": 0, "delta": {"content": content}, "finish_reason": reason}
+                ]}
+                self.wfile.write(f"data: {json.dumps(payload)}\n\n".encode())
+                self.wfile.flush()
+
+            def log_message(self, _format, *_args):
+                return
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def reply(self, messages):
+        system, user = (message["content"] for message in messages)
+        if "Provide only inline annotations" in system:
+            assigned = user.splitlines()[0]
+            if assigned == "Assigned paragraphs: P0":
+                annotation = {"paragraphIndex": 0, "quote": self.QUOTE, "occurrence": 1,
+                              "polarity": "issue", "kind": "subject_verb_agreement",
+                              "severity": "error", "fix": "libraries provide", "note": self.NOTE}
+                return "annotations P0", {"annotations": [annotation]}, self.finish_review
+            if assigned == "Assigned paragraphs: P1":
+                return "annotations P1", "{invalid", self.finish_review
+        elif "Write the whole-essay report" in system:
+            feedback = {"strengths": "Clear position.", "priority": "Check verb agreement.",
+                        "paragraphs": [{"paragraphIndex": 0, "summary": "Introduce the case."},
+                                       {"paragraphIndex": 1, "summary": "Consider a practical solution."}]}
+            return "report", {"feedback": feedback}, self.finish_review
+        elif "You build vocabulary study cards" in system:
+            synonym = {"term": "learners", "occurrence": 1, "pos": "noun",
+                       "gloss": "people learning", "alternatives": ["students", "pupils", "trainees"]}
+            return "lexical", {"synonyms": [synonym], "upgrades": [], "topics": []}, self.finish_scoring
+        elif "keys in this order so evidence comes before bands" in system:
+            score = {"taskResponse": 7, "coherence": 7, "lexical": 7, "grammar": 7}
+            return "score", {"score": score}, self.finish_scoring
+        return "unknown", "", self.finish_scoring
+
+    @property
+    def base_url(self):
+        return f"http://127.0.0.1:{self.server.server_port}/v1"
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_exc):
+        for gate in (self.begin, self.finish_scoring, self.finish_review):
+            gate.set()
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+
 def isolated_database(app_data: Path) -> Path:
     root = app_data.resolve(strict=True)
     expected = root / "IELTS Practice/db/ielts-practice-v2.db"
@@ -1159,6 +1253,207 @@ def assert_sentence_analysis_review(driver: Driver, resource_root: Path, exam_id
             "sentence analysis preset user message was missing")
 
 
+def check_library_progress_and_zyz(driver: Driver) -> dict:
+    asset_id = "p1-low-11"
+
+    def progress():
+        rows = invoke_data(driver, "practice_library_progress", {"activity": "reading"})
+        return next((row for row in rows if row["assetId"] == asset_id), {})
+
+    before = progress()
+    source = (ROOT / "developer/tests/fixtures/zyz-reading-history-v2.synthetic.json").read_text(encoding="utf-8")
+    preview = invoke_data(driver, "reading_preview_zyz_import", {"cmd": {"payloadText": source}})
+    require(preview["counts"]["ready"] == 2, "source-generated ZYZ fixture did not match the packaged library")
+    args = {"cmd": {"payloadText": source, "planId": preview["planId"]}}
+    result = invoke_data(driver, "reading_commit_zyz_import", args)
+    retry = invoke_data(driver, "reading_commit_zyz_import", args)
+    require(result["imported"] == 2 and retry["imported"] == 0 and retry["duplicate"] == 2,
+            "ZYZ import did not persist exactly one copy of each source attempt")
+    flags = invoke_data(driver, "practice_library_update_flags", {"cmd": {
+        "activity": "reading", "assetId": asset_id, "isFavorite": True, "isManuallyDone": True,
+    }})
+    after = progress()
+    require(flags["isFavorite"] and after["isManuallyDone"]
+            and after["attemptCount"] == before.get("attemptCount", 0) + 1
+            and after["timedAttemptCount"] == before.get("timedAttemptCount", 0) + 1
+            and after["totalDurationMs"] == before.get("totalDurationMs", 0) + 123000,
+            "library status or practice duration differs from the durable imported data")
+    return {"imported": result["imported"], "retryDuplicates": retry["duplicate"]}
+
+
+def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
+    word = invoke_data(driver, "vocab_upsert", {"cmd": {
+        "term": "vernacular", "definition": "packaged dictation fixture",
+    }})
+    item_id = word["id"]
+
+    def review_state():
+        with database_connection(app_data) as conn:
+            return [dict(row) for row in conn.execute(
+                "SELECT * FROM vocabulary_review_state WHERE item_id = ? ORDER BY list_id", (item_id,)
+            )]
+
+    before = review_state()
+    commands = [
+        {"spellingAnswer": "vernaculer", "skipped": False},
+        {"spellingAnswer": " Vernacular ", "skipped": False},
+        {"skipped": True},
+    ]
+    answer_ids = []
+    for raw, expected in zip(commands, (False, True, None)):
+        args = {"cmd": {"itemId": item_id, "requestId": str(uuid.uuid4()),
+                        "sessionId": str(uuid.uuid4()), **raw}}
+        result = invoke_data(driver, "vocab_record_dictation_answer", args)
+        require(result["correct"] is expected and result["answerId"] == args["cmd"]["requestId"],
+                "dictation receipt returned an incorrect grade or ID")
+        require(invoke_data(driver, "vocab_record_dictation_answer", args) == result,
+                "replaying a dictation request returned a different receipt")
+        answer_ids.append(result["answerId"])
+
+    wrong = invoke_data(driver, "vocab_dictation_mistakes", {})
+    require([row for row in wrong if row["itemId"] == item_id] == [{"itemId": item_id, "wrongCount": 1}],
+            "only the single incorrect dictation should contribute to wrong counts")
+    require(not invoke_data(driver, "vocab_answer_history", {"itemId": item_id}) and review_state() == before,
+            "dictation changed vocabulary review answer history or the SRS schedule")
+    with database_connection(app_data) as conn:
+        rows = {row["id"]: (row["spelling_misses"], row["skipped"], row["answer_mode"]) for row in conn.execute(
+            "SELECT id, spelling_misses, skipped, answer_mode FROM vocabulary_answer_log WHERE item_id = ?",
+            (item_id,),
+        )}
+    require(rows == dict(zip(answer_ids, ((1, 0, "dictation"), (0, 0, "dictation"), (0, 1, "dictation")))),
+            "dictation rows duplicated or were not separated from SRS review")
+    native_audio = invoke_data(driver, "vocab_dictation_word_audio", {"term": "vernacular"})
+    native_audio_frames = 0
+    if native_audio is not None:
+        with wave.open(io.BytesIO(base64.b64decode(native_audio, validate=True)), "rb") as audio:
+            native_audio_frames = audio.getnframes()
+            require(audio.getsampwidth() == 2 and native_audio_frames >= audio.getframerate() / 10
+                    and any(audio.readframes(native_audio_frames)),
+                    "the Windows dictation voice did not produce audible-length, nonempty PCM")
+    driver.script("location.hash = '#/vocabulary'")
+    driver.script("""
+        const events = window.__packagedVoiceEvents = [];
+        if (window.AudioBufferSourceNode) {
+            const start = AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start = function (...args) {
+                const result = start.apply(this, args);
+                if (this.context.state === 'running') events.push('wave-playing');
+                return result;
+            };
+        }
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function (...args) {
+            if (this instanceof HTMLAudioElement) {
+                this.addEventListener('playing', () => events.push('wave-playing'), { once: true });
+            }
+            return play.apply(this, args);
+        };
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return;
+        const original = speechSynthesis.speak.bind(speechSynthesis);
+        const cancel = speechSynthesis.cancel.bind(speechSynthesis);
+        speechSynthesis.cancel = () => {
+            window.__packagedVoiceEvents.push('cancel');
+            return cancel();
+        };
+        speechSynthesis.speak = request => {
+            window.__packagedVoiceEvents.push('requested');
+            for (const type of ['start', 'end', 'error']) {
+                request.addEventListener(type, event => window.__packagedVoiceEvents.push(event.error || type));
+            }
+            return original(request);
+        };
+    """)
+    wait_for_value(driver, """
+        const button = [...document.querySelectorAll('[aria-label="生词学习模式"] button')]
+            .find(button => button.textContent.trim() === '听写' && !button.disabled);
+        if (!button) return false;
+        button.click();
+        return true;
+    """, label="listening dictation mode switch")
+    wait_for_value(driver, "return Boolean(document.querySelector('[data-vocab-dictation] select'))",
+                   label="dictation settings")
+    driver.script("""
+        const select = document.querySelector('[data-vocab-dictation] select');
+        select.value = 'dictationMistakes';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        document.querySelector('[data-vocab-dictation] form').requestSubmit();
+    """)
+    wait_for_value(driver, "return Boolean(document.querySelector('[data-dictation-prompt] input'))",
+                   label="dictation prompt")
+    require(driver.script("""
+        const panel = document.querySelector('[data-vocab-dictation]');
+        return !/vernacular/i.test(panel.outerHTML);
+    """), "the spelling was present before answering in the packaged prompt")
+    if driver.script("return Boolean(document.querySelector('[data-dictation-prompt] [aria-label=播放词音]'))"):
+        element = driver.call("POST", f"/session/{driver.sid}/element", {
+            "using": "css selector", "value": '[data-dictation-prompt] [aria-label="播放词音"]',
+        })
+        element_id = element.get("value", element)["element-6066-11e4-a52e-4f735466cecf"]
+        driver.call("POST", f"/session/{driver.sid}/element/{element_id}/click", {})
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline and not driver.script("""
+                return window.__packagedVoiceEvents.some(event => event !== 'requested' && event !== 'cancel')
+                    || Boolean(document.querySelector('[data-dictation-prompt] [role=status]'));
+        """):
+            time.sleep(0.1)
+    voice_events = driver.script("return window.__packagedVoiceEvents || []")
+    if native_audio_frames:
+        require("wave-playing" in voice_events or "start" in voice_events,
+                f"a usable local voice was available but did not play in the packaged UI: {voice_events}")
+    driver.script("""
+        [...document.querySelectorAll('[data-dictation-prompt] button')]
+            .find(button => button.textContent.trim() === '跳过').click();
+    """)
+    wait_for_value(driver, """
+        const feedback = document.querySelector('[data-dictation-feedback]');
+        return feedback && feedback.textContent.includes('vernacular');
+    """, label="dictation feedback and revealed spelling")
+    require(review_state() == before, "the Vue dictation path changed the SRS schedule")
+    voice_events = driver.script("return window.__packagedVoiceEvents || []")
+    return {"recorded": len(answer_ids), "wrongCount": 1, "srsUnchanged": True,
+            "nativeVoiceEvents": voice_events, "nativeAudioFrames": native_audio_frames}
+
+
+def check_mistake_book(driver: Driver) -> dict:
+    attempt_id, asset_id, question_id = "packaged-mistake-book", "p1-low-11", "q1"
+    invoke_data(driver, "reading_submit_attempt", {"cmd": {
+        "attemptId": attempt_id, "assetId": asset_id, "answers": {question_id: "Z"},
+        "markedQuestions": [], "questionTimeline": [], "idempotencyKey": attempt_id,
+    }})
+    reason = invoke_data(driver, "mistake_book_save_reason", {"cmd": {"label": "Packaged reason"}})
+    invoke_data(driver, "mistake_book_save_entry", {"cmd": {
+        "attemptId": attempt_id, "questionId": question_id, "reasonId": reason["id"], "note": "Packaged note",
+    }})
+    book = invoke_data(driver, "mistake_book_get", {})
+    wrong = next((row for row in book["occurrences"]
+                  if row["attemptId"] == attempt_id and row["questionId"] == question_id), {})
+    require(wrong.get("reasonId") == reason["id"] and wrong.get("note") == "Packaged note",
+            "wrong-question annotations did not survive a fresh IPC read")
+    route = "#/history?" + urllib.parse.urlencode({
+        "section": "mistake-book", "mistakeAttempt": attempt_id, "mistakeQuestion": question_id,
+    })
+    driver.script("location.hash = arguments[0]", [route])
+    wait_for_value(driver, """
+        const detail = document.querySelector('[data-mistake-detail]');
+        const stem = detail?.querySelector('[data-mistake-stem]');
+        const dialog = document.querySelector('dialog[aria-labelledby="mistake-reason-title"]');
+        return Boolean(stem?.textContent.includes('biggest range of bovids')
+          && dialog && getComputedStyle(dialog).display === 'none'
+          && detail.textContent.includes('Packaged reason')
+          && (detail.textContent.includes('Packaged note')
+            || detail.querySelector('[data-mistake-note]')?.value === 'Packaged note'));
+    """, label="mistake book shows the original question, reason and note")
+    invoke_data(driver, "mistake_book_delete_reason", {"cmd": {"id": reason["id"]}})
+    updated = invoke_data(driver, "mistake_book_get", {})
+    entry = next(row for row in updated["occurrences"]
+                 if row["attemptId"] == attempt_id and row["questionId"] == question_id)
+    require(entry.get("reasonId") is None and entry["note"] == "Packaged note",
+            "removing a reason should keep the user's question note")
+    screenshot = REPORT.parent / "mistake-book-current.png"
+    driver.screenshot(screenshot)
+    return {"screenshot": str(screenshot.resolve())}
+
+
 def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict, provider: FakeCoachProvider,
                 checks: dict, resource_root: Path):
     config_id = str(uuid.uuid4())
@@ -1172,6 +1467,108 @@ def check_coach(driver: Driver, app_data: Path, asset_id: str, asset_payload: di
         return _check_coach_with_config(driver, app_data, asset_id, asset_payload, provider, checks, resource_root)
     finally:
         cleanup_test_ai_config(driver, config_id)
+
+
+def check_writing_streaming_evaluation(driver: Driver) -> dict:
+    config_id = str(uuid.uuid4())
+    essay = (
+        "📚 Public libraries provides a quiet place to read and work. "
+        "This service helps learners who cannot afford an internet connection at home.\n\n"
+        "Councils should support libraries and extend their opening hours. "
+        "They could also lend computers to adults enrolled in evening classes."
+    )
+    with FakeWritingStream() as provider:
+        try:
+            config = invoke_data(driver, "ai_upsert_config", {"cmd": {
+                "id": config_id, "configName": "Packaged Writing Stream E2E", "provider": "openai",
+                "baseUrl": provider.base_url, "defaultModel": provider.MODEL, "isEnabled": True,
+                "apiKey": "packaged-local-only-key"}})
+            invoke_data(driver, "ai_set_default_config", {"id": config["id"]})
+            driver.script("location.hash = '#/writing?taskType=task2'")
+            wait_for_value(driver, """
+                const input = document.querySelector('#custom-topic-text');
+                const essay = document.querySelector('textarea.essay-input');
+                if (!input || !essay) return false;
+                for (const [field, value] of [[input, arguments[0]], [essay, arguments[1]]]) {
+                    field.value = value;
+                    field.dispatchEvent(new Event('input', {bubbles: true}));
+                }
+                return true;
+            """, args=["Should councils fund public libraries?", essay], label="free-writing editor ready")
+            wait_for_value(driver, """
+                const submit = document.querySelector('.submit-btn:not(:disabled)');
+                if (!submit) return false;
+                submit.click();
+                return true;
+            """, label="submit the writing draft")
+            wait_for_value(driver, """
+                const proceed = document.querySelector('.compose-page .dialog-actions .btn-primary');
+                if (!proceed) return false;
+                proceed.click();
+                return true;
+            """, label="confirm the short synthetic essay")
+
+            awaiting = wait_for_value(driver, """
+                const page = document.querySelector('.evaluating-page');
+                const activity = page?.querySelector('#assessment-progress-status');
+                const bar = page?.querySelector('[role=progressbar]');
+                if (!page?.querySelector('[data-evaluation-stage="scoring"]')
+                    || activity?.dataset.evaluationActivity !== 'waiting'
+                    || bar?.getAttribute('aria-valuenow') !== '0'
+                    || page.querySelector('.essay-content')?.textContent.trim() !== arguments[0]) return false;
+                return { attemptId: location.hash.split('/').at(-1), progress: 0 };
+            """, args=[essay], label="scoring starts at zero with the whole original essay")
+            provider.begin.set()
+            receiving = """
+                const page = document.querySelector('.evaluating-page');
+                const stage = page?.querySelector('[data-evaluation-stage]')?.dataset.evaluationStage;
+                const activity = page?.querySelector('#assessment-progress-status')?.dataset.evaluationActivity;
+                const value = page?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow');
+                if (stage !== arguments[0] || activity !== 'receiving' || value == null) return false;
+                return {activity, percent: Number(value)};
+            """
+            scoring = wait_for_value(driver, receiving, args=["scoring"],
+                                     label="live scoring activity before SSE completion")
+            require(scoring["percent"] == awaiting["progress"], "a fragment advanced the work percentage")
+            provider.finish_scoring.set()
+            review = wait_for_value(driver, receiving, args=["reviewing"],
+                                    label="live review activity while details are still in flight")
+            require(scoring["percent"] < review["percent"] < 100, f"unexpected review progress: {review}")
+            driver.script("""
+                window.__writingSavedProgress = false;
+                const observer = new MutationObserver(() => {
+                    if (!document.querySelector('.evaluating-page [role=progressbar][aria-valuenow="100"]')) return;
+                    window.__writingSavedProgress = true;
+                    observer.disconnect();
+                });
+                observer.observe(document.querySelector('#app'), {
+                    subtree: true, childList: true, attributes: true, attributeFilter: ['aria-valuenow']
+                });
+            """)
+            provider.finish_review.set()
+            wait_for_value(driver, """
+                const mark = Array.from(document.querySelectorAll('.annotated-essay .essay-mark'))
+                    .find(node => node.textContent === arguments[0]);
+                return Boolean(window.__writingSavedProgress
+                    && mark
+                    && document.getElementById(mark.getAttribute('aria-controls'))?.textContent.includes(arguments[1]));
+            """, args=[provider.QUOTE, provider.NOTE], label="saved progress and anchored annotation on the result page")
+            evaluation = invoke_data(driver, "writing_get_evaluation", {"attemptId": awaiting["attemptId"]})
+            feedback = evaluation.get("feedback") or {}
+            annotations = feedback.get("annotations") or []
+            require(evaluation.get("status") == "degraded" and bool(evaluation.get("score"))
+                    and (evaluation.get("degradation") or {}).get("missing") == ["annotations_partial"]
+                    and feedback.get("strengths") == "Clear position.",
+                    f"partial review did not retain score and report: {evaluation}")
+            require(len(annotations) == 1 and annotations[0]["quote"] == provider.QUOTE,
+                    f"partial review did not retain the successful annotation: {annotations}")
+            expected = ["annotations P0", "annotations P1", "lexical", "report", "score", "score"]
+            require(sorted(provider.requests) == expected, f"unexpected writing calls: {provider.requests}")
+            return {"scoringPercentOnFirstFragment": scoring["percent"], "reviewPercentOnFirstFragment": review["percent"],
+                    "savedPercent": 100, "providerRequests": sorted(provider.requests),
+                    "annotationQuote": annotations[0]["quote"], "degradation": evaluation["degradation"]["missing"]}
+        finally:
+            cleanup_test_ai_config(driver, config_id)
 
 
 def _check_coach_with_config(driver: Driver, app_data: Path, asset_id: str, asset_payload: dict,
@@ -1241,6 +1638,49 @@ def close_native_app(driver: Driver, app: Path):
             return
         time.sleep(0.25)
     raise RuntimeError("staged native application did not exit before fixture/restart")
+
+
+def check_database_startup_recovery(driver: Driver, app: Path, app_data: Path) -> dict:
+    original = isolated_database(app_data)
+    close_native_app(driver, app)
+    original_digest = sha256_file(original)
+    locator = original.parent / "active-database"
+    require(not locator.exists(), "synthetic database unexpectedly already has a recovery locator")
+    fixture_id = str(uuid.uuid4())
+    corrupt = original.parent / f"restored-{fixture_id}.db"
+    corrupt_bytes = b"isolated packaged recovery fixture"
+    corrupt.write_bytes(corrupt_bytes)
+    locator.write_text(fixture_id, encoding="ascii")
+
+    driver.create(str(app))
+    wait_for_value(driver, """
+        return location.pathname.endsWith('/recovery.html')
+            && Boolean(document.querySelector('#detail')?.textContent)
+            && Boolean(document.querySelector('#data-directory')?.textContent)
+            && !document.querySelector('#retry')?.disabled;
+    """, label="recovery page without a working database")
+    require(driver.script("""
+        return Boolean(document.querySelector('#open-directory') && document.querySelector('#verify-backup')
+            && document.querySelector('#preview').hidden);
+    """), "recovery controls should be available with no confirmed backup")
+    refused = driver.script("""
+        return window.__TAURI_INTERNALS__.invoke('db_recovery_restore', {token: 'unverified'})
+            .then(() => false, () => true);
+    """)
+    require(refused, "recovery accepted a backup that was never verified")
+    blocked = driver.script("""
+        return window.__TAURI_INTERNALS__.invoke('get_app_info')
+            .then(() => false, () => true);
+    """)
+    require(blocked, "the recovery window started the normal application's command handler")
+    driver.script("document.querySelector('#retry').click()")
+    wait_for_value(driver, """
+        return !document.querySelector('#error').hidden && !document.querySelector('#retry').disabled;
+    """, label="failed retry keeps the recovery page available")
+    require(sha256_file(original) == original_digest and corrupt.read_bytes() == corrupt_bytes,
+            "recovery startup or retry changed an existing database")
+    require(locator.read_text(encoding="ascii") == fixture_id, "failed retry changed the active database")
+    return {"route": "recovery.html", "retryStayedOnPage": True, "originalPreserved": True}
 
 
 def seed_closed_daily_attempt(app_data: Path, day: str):
@@ -2670,6 +3110,8 @@ def main() -> int:
         )
         require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
+        metadata["mistakeBook"] = check_mistake_book(driver)
+        checks["mistakeBook"] = "passed"
         navigation_samples = []
         encoded_asset_id = urllib.parse.quote(str(asset_id), safe="")
         for sample_index in range(5):
@@ -2904,6 +3346,14 @@ def main() -> int:
                                     "providerRequests": weekly_requests, "notebookWeek": week,
                                     "screenshot": str(NOTEBOOK_WEEKLY_SCREENSHOT.resolve())}
         checks["weeklyReport"] = "passed"
+        metadata["libraryProgressAndZyz"] = check_library_progress_and_zyz(driver)
+        checks["libraryProgressAndZyz"] = "passed"
+        metadata["vocabularyDictation"] = check_vocabulary_dictation(driver, app_data)
+        checks["vocabularyDictation"] = "passed"
+        metadata["writingStreamingEvaluation"] = check_writing_streaming_evaluation(driver)
+        checks["writingStreamingEvaluation"] = "passed"
+        metadata["databaseStartupRecovery"] = check_database_startup_recovery(driver, runtime_app, app_data)
+        checks["databaseStartupRecovery"] = "passed"
         status = "passed" if all(v == "passed" for v in checks.values()) else "failed"
         report = {"schemaVersion": 2, "generatedAt": datetime.now(timezone.utc).isoformat(),
                   "status": status, "exitCode": 0 if status == "passed" else 1,

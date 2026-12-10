@@ -9,6 +9,7 @@ publish = false
 tempfile = "3"
 ielts-domain = { path = "../ielts-domain" }
 rusqlite = { version = "0.32", features = ["bundled", "backup", "functions"] }
+ryu-js = "1.0.4"
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip: projection payloads (e.g. gapHours) are re-parsed from
 # SQLite and compared structurally by learning_observations_verify; the default
@@ -28,6 +29,10 @@ base64 = "0.22"
 [[test]]
 name = "practice_library_search"
 path = "../../developer/tests/rust/practice_library_search.rs"
+
+[[test]]
+name = "practice_library_progress"
+path = "../../developer/tests/rust/practice_library.rs"
 
 [[test]]
 name = "reading_browse_search"

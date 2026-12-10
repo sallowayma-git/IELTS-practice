@@ -8,15 +8,24 @@
       <header class="page-header">
         <div class="page-header-top">
           <div class="history-head__copy">
-            <p class="page-header-kicker">HISTORY · 历史</p>
-            <h1>练习记录</h1>
+            <p class="page-header-kicker">{{ t('history.history') }}</p>
+            <h1>{{ mistakeBookOpen ? t('history.mistake-book') : t('history.practice-records') }}</h1>
           </div>
+          <nav class="segmented" :aria-label="t('history.history-2')">
+            <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
+              <a class="segmented-item" data-history-section="records" :href="href" :aria-current="!mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
+            </RouterLink>
+            <RouterLink v-slot="{ href, navigate }" :to="mistakeBookLocation" custom>
+              <a class="segmented-item" data-history-section="mistake-book" :href="href" :aria-current="mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.mistake-book') }}</a>
+            </RouterLink>
+          </nav>
         </div>
         <div
+          v-if="!mistakeBookOpen"
           class="history-stats"
           data-history-summary
           role="group"
-          :aria-label="summary || '练习记录统计'"
+          :aria-label="summary || t('history.practice-statistics')"
         >
           <span v-for="stat in statChips" :key="stat.key" class="history-stat" data-history-stat>
             <span>{{ stat.label }}</span>
@@ -25,6 +34,10 @@
         </div>
       </header>
 
+      <MistakeBook v-if="mistakeBookOpen" :key="mistakeBookView" :listening-fills="mistakeBookView === 'listening-fills'"
+        :load-detail="loadMistakeDetail" :review-location="mistakeReviewLocation" />
+
+      <div v-show="!mistakeBookOpen" class="history-records-section">
       <HistoryTrends
         :series-list="trendSeries"
         :records="scopeReady ? scope.records : []"
@@ -37,12 +50,12 @@
       />
 
       <details ref="onlineDetails" :open="restorePosition?.onlineOpen" v-if="onlineSuites.length && (!view.activity || view.activity === 'reading')" class="card history-online-suites">
-        <summary>在线组卷记录（{{ onlineSuites.length }}）</summary>
+        <summary>{{ t('history.online-practice-sets') }}{{ onlineSuites.length }}）</summary>
         <ul>
           <li v-for="suite in onlineSuites" :key="suite.id">
-            <span>{{ suite.titles.filter(Boolean).join(' / ') || '阅读整套' }}</span>
+            <span>{{ suite.titles.filter(Boolean).join(' / ') || t('history.full-reading-set') }}</span>
             <router-link class="btn btn-secondary btn-sm" :to="{ name: 'OnlineReadingSuite', params: { suiteId: suite.id } }">
-              {{ suite.status === 'completed' ? (suite.total > 0 ? suite.correct + '/' + suite.total + ' · 整套复盘' : '整套复盘') : '继续练习' }}
+              {{ suite.status === 'completed' ? (suite.total > 0 ? suite.correct + '/' + suite.total + " " + t('history.review-full-set') : t('history.review-full-set-2')) : t('history.continue-practice') }}
             </router-link>
           </li>
         </ul>
@@ -51,7 +64,7 @@
       <!-- Floating sticky bar: activity tabs, search, filters, selection -->
       <div class="history-toolbar-bar">
         <div class="history-bar-row">
-          <nav aria-label="练习类型">
+          <nav :aria-label="t('history.practice-type')">
             <div class="segmented toggle-group history-tabs" role="tablist">
               <button
                 v-for="tab in tabs"
@@ -78,11 +91,11 @@
               type="button"
               class="btn btn-ghost btn-sm"
               :aria-pressed="selecting ? 'true' : 'false'"
-              :disabled="loading || total === 0"
+              :disabled="loading || !canClearHistory"
               data-history-toggle="selection"
               @click="selecting = !selecting"
             >
-              选择
+              {{ t('history.select') }}
             </button>
             <HistoryExportMenu :disabled="loading || total === 0" @export="exportAs" />
           </HistoryToolbar>
@@ -92,6 +105,7 @@
           v-if="selecting"
           :count="selectedIds.length"
           :has-rows="records.length > 0"
+          :can-clear="canClearHistory"
           :clear-label="clearLabel"
           @delete="askDelete('batch')"
           @select-page="selectPage"
@@ -118,7 +132,7 @@
         role="status"
       >
         <span>{{ pageNotice.message }}</span>
-        <button class="btn btn-ghost btn-sm" type="button" @click="clearPageNotice" aria-label="关闭提示">关闭</button>
+        <button class="btn btn-ghost btn-sm" type="button" @click="clearPageNotice" :aria-label="t('history.dismiss-message')">{{ t('history.close') }}</button>
       </div>
 
       <div
@@ -129,7 +143,7 @@
         aria-busy="true"
       >
         <span class="history-state-spinner" aria-hidden="true"></span>
-        <p class="state-message">加载历史记录中...</p>
+        <p class="section-meta">{{ t('history.loading-practice-history') }}</p>
       </div>
 
       <MascotState
@@ -138,10 +152,11 @@
         class="error-state history-list-state history-list-state--error"
         role="alert"
         aria-live="assertive"
-        :title="error"
+        :title="t('history.could-not-load-history')"
+        :desc="error"
       >
         <div class="empty-state-action">
-          <button class="btn btn-secondary" type="button" @click="loadRecords()">重试</button>
+          <button class="btn btn-secondary" type="button" @click="loadRecords()">{{ t('history.retry') }}</button>
         </div>
       </MascotState>
 
@@ -150,11 +165,11 @@
         kind="no-results"
         class="history-list-state history-list-state--filtered"
         aria-live="polite"
-        title="没有匹配的记录"
-        desc="当前筛选条件下没有记录。"
+        :title="t('history.no-matching-records')"
+        :desc="t('history.no-records-match-these-filters')"
       >
         <div class="empty-state-action">
-          <button class="btn btn-secondary btn-sm" type="button" @click="clearAllFilters">清除筛选</button>
+          <button class="btn btn-secondary btn-sm" type="button" @click="clearAllFilters">{{ t('history.clear-filters') }}</button>
         </div>
       </MascotState>
 
@@ -163,7 +178,7 @@
         kind="empty"
         class="history-list-state history-list-state--empty"
         aria-live="polite"
-        title="还没有练习记录"
+        :title="t('history.no-practice-records-yet')"
         :desc="emptyText"
       >
         <div v-if="startLinks.length > 0" class="empty-state-action history-start-links">
@@ -188,12 +203,12 @@
         @toggle="toggleSelection"
       />
 
-      <nav v-if="total > PAGE_SIZE" class="history-pagination" aria-label="分页">
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page <= 1" @click="update({ page: view.page - 1 })"><DoodleIcon name="left" tone="sky" /> 上一页</button>
+      <nav v-if="total > PAGE_SIZE" class="history-pagination" :aria-label="t('history.pagination')">
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page <= 1" @click="update({ page: view.page - 1 })"><DoodleIcon name="left" tone="sky" /> {{ t('history.previous-page') }}</button>
         <span class="history-pagination__dot" aria-hidden="true">·</span>
         <span class="history-pagination__info t-num" aria-current="page">{{ view.page }} / {{ totalPages }}</span>
         <span class="history-pagination__dot" aria-hidden="true">·</span>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page >= totalPages" @click="update({ page: view.page + 1 })">下一页 <DoodleIcon name="right" /></button>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page >= totalPages" @click="update({ page: view.page + 1 })">{{ t('history.next-page') }} <DoodleIcon name="right" /></button>
       </nav>
 
       <HistoryDeleteDialog
@@ -205,16 +220,20 @@
         @cancel="deleteMode = ''"
         @confirm="executeDelete"
       />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { essays as essaysApi } from '@/api/client.js'
+import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
+import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
+import MistakeBook from '@/modules/mistake-book/MistakeBook.vue'
 import { historyPosition, rememberHistoryPosition } from '@/modules/history/return.js'
 import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { debounce } from '@/utils/debounce.js'
@@ -256,14 +275,20 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
+const mistakeBookView = computed(() => route.query.mistakeView === 'listening-fills' ? 'listening-fills' : 'overview')
+const recordsLocation = computed(() => ({ query: { ...route.query, section: undefined } }))
+const mistakeBookLocation = computed(() => ({ query: { ...route.query, section: 'mistake-book' } }))
 
 // ── View state: the URL is the single source of truth ────────────────
 const view = computed(() => parseView(route.query))
 const activityConfig = computed(() => ACTIVITIES[view.value.activity] ?? null)
-const scopeLabel = computed(() => (view.value.activity ? activityLabel(view.value.activity) : '全部'))
+const scopeLabel = computed(() => (view.value.activity ? activityLabel(view.value.activity) : t('history.all')))
 
 function commit(next) {
-  router.replace({ query: serializeView(next) }).catch(() => {})
+  if (mistakeBookOpen.value) return
+  const retained = Object.fromEntries(Object.entries(route.query).filter(([key]) => key.startsWith('mistake')))
+  router.replace({ query: { ...retained, ...serializeView(next) } }).catch(() => {})
 }
 
 /** Change part of the view; the page goes back to 1 unless it is given. */
@@ -324,12 +349,15 @@ const criteriaRevision = ref(0)
 const scopeCriteria = ref(null)
 
 const totalPages = computed(() => Math.ceil(total.value / PAGE_SIZE))
+const canClearOnline = computed(() => (!view.value.activity || view.value.activity === 'reading')
+  && onlineSuites.value.some(suite => suite.status === 'completed'))
+const canClearHistory = computed(() => total.value > 0 || canClearOnline.value)
 
 const tabs = computed(() => {
   const visible = new Set(presentActivities.value)
   if (view.value.activity) visible.add(view.value.activity)
   return [
-    { value: '', label: '全部' },
+    { value: '', label: t('history.all') },
     ...Object.keys(ACTIVITIES)
       .filter((name) => visible.has(name))
       .map((name) => ({ value: name, label: activityLabel(name) }))
@@ -381,7 +409,7 @@ async function loadRecords(forceScope = false) {
   } catch (err) {
     if (!listGate.isCurrent(requestId)) return
     console.error('加载历史记录失败:', err)
-    failList(err.message || '加载失败，请重试')
+    failList(resolveApiErrorMessage(err, 'history_load_failed'))
   } finally {
     if (listGate.isCurrent(requestId)) loading.value = false
   }
@@ -456,7 +484,7 @@ const summary = computed(() => (
 // Header chips: the total, then one chip per activity in scope.
 const statChips = computed(() => {
   if (!summaryReady.value || scope.value.records.length === 0) return []
-  const recordCount = { key: 'total', label: `共 ${total.value} 条记录`, detail: '' }
+  const recordCount = { key: 'total', label: t('history.records', { p0: (total.value) }), detail: '' }
   return [recordCount, ...summaryStats(scope.value.records).map((stat) => ({ key: stat.activity, ...stat }))]
 })
 const trendSeries = computed(() => (
@@ -465,7 +493,7 @@ const trendSeries = computed(() => (
 const criteriaRange = computed(() => {
   return criteriaEnabled.value ? statisticsRange(view.value) : null
 })
-const criteriaScope = computed(() => ({ task1: 'Task 1', task2: 'Task 2' }[criteriaRange.value] || '全部已评分写作'))
+const criteriaScope = computed(() => ({ task1: 'Task 1', task2: 'Task 2' }[criteriaRange.value] || t('history.all-scored-writing')))
 
 watch([criteriaRange, criteriaRevision], async ([range]) => {
   const requestId = criteriaGate.begin()
@@ -481,16 +509,16 @@ const startLinks = computed(() => emptyActivities.value.map((name) => ACTIVITIES
 const emptyText = computed(() => {
   if (view.value.activity) return ACTIVITIES[view.value.activity].empty
   const names = startLinks.value.length > 0
-    ? emptyActivities.value.filter((name) => ACTIVITIES[name].start).map(activityLabel).join('或')
-    : '练习'
-  return `这里还是空的。完成一次${names}练习后，记录会按日期排在这里。`
+    ? emptyActivities.value.filter((name) => ACTIVITIES[name].start).map(activityLabel).join(t('history.or'))
+    : t('history.practice')
+  return t('history.complete-a-session-and-it-will', { p0: (names) })
 })
 
 // ── Filters panel / selection mode ───────────────────────────────────
 const filtersOpen = ref(hasPanelFilters(view.value))
 const selecting = ref(false)
 const selectedIds = ref([])
-const clearLabel = computed(() => (view.value.activity ? `清空${scopeLabel.value}全部记录` : '清空全部记录'))
+const clearLabel = computed(() => (view.value.activity ? t('history.clear-all-records', { p0: (scopeLabel.value) }) : t('history.clear-all-records-2')))
 
 function toggleSelection(id) {
   selectedIds.value = selectedIds.value.includes(id)
@@ -506,11 +534,11 @@ function keepVisibleSelections() {
 }
 
 watch(selecting, (on) => { if (!on) selectedIds.value = [] })
-watch(() => records.value.length, (count) => { if (count === 0) selecting.value = false })
+watch(canClearHistory, (canClear) => { if (!canClear) selecting.value = false })
 
 function openRecord(record) {
   if (!record.detailRoute) {
-    setPageNotice('error', '这条记录缺少打开详情所需的信息')
+    setPageNotice('error', t('history.this-record-is-missing-information-needed'))
     return
   }
   router.push(record.detailRoute)
@@ -521,21 +549,27 @@ const deleteMode = ref('') // '' | 'batch' | 'all'
 
 function askDelete(mode) {
   if (mode === 'batch' && selectedIds.value.length === 0) return
+  if (mode === 'all' && !canClearHistory.value) return
   clearPageNotice()
   deleteMode.value = mode
 }
 
 async function executeDelete() {
   const mode = deleteMode.value
+  const activity = view.value.activity || null
   deleteMode.value = ''
   try {
     if (mode === 'batch') await essaysApi.batchDelete(selectedIds.value)
-    else await essaysApi.deleteAll(view.value.activity || null)
+    else await essaysApi.deleteAll(activity)
     selectedIds.value = []
-    await Promise.all([loadRecords(true), loadPresentActivities()])
+    await Promise.all([
+      loadRecords(true),
+      loadPresentActivities(),
+      mode === 'all' && (!activity || activity === 'reading') ? loadOnlineSuites() : null
+    ])
   } catch (err) {
     console.error('删除失败:', err)
-    setPageNotice('error', `删除失败：${err.message || '请重试'}`)
+    setPageNotice('error', t('history.could-not-delete-records', { p0: (resolveApiErrorMessage(err)) }))
   }
 }
 
@@ -543,17 +577,17 @@ async function executeDelete() {
 async function exportCsv(snapshot) {
   const { result } = await historyRepository.exportHistory('csv', toListQuery(snapshot, { limit: 10_000 }))
   const body = typeof result === 'string' ? result : (result?.body ?? '')
-  if (!body) throw new Error('历史导出未返回内容')
+  if (!body) throw new Error(t('history.history-export-returned-no-content'))
   downloadTextFile(csvFilename(snapshot), body, 'text/csv;charset=utf-8;')
-  return '历史 CSV 已导出。'
+  return t('history.history-csv-exported')
 }
 
 async function exportMarkdown(snapshot) {
   const { items } = await historyRepository.listHistoryAll(toListQuery(snapshot))
-  if (items.length === 0) throw new Error('暂无可导出的练习记录')
+  if (items.length === 0) throw new Error(t('history.there-are-no-practice-records-to'))
   const markdown = buildHistoryMarkdown(items.map(toRecord), { scopeLabel: scopeLabel.value })
   downloadTextFile(markdownFilename(snapshot.activity), markdown, 'text/markdown;charset=utf-8')
-  return `Markdown 已导出：${items.length} 条。`
+  return t('history.exported-records-to-markdown', { p0: (items.length) })
 }
 
 const EXPORTERS = { csv: exportCsv, markdown: exportMarkdown }
@@ -567,12 +601,20 @@ async function exportAs(format) {
     setPageNotice('success', await EXPORTERS[format](snapshot))
   } catch (err) {
     console.error(`导出 ${format} 失败:`, err)
-    setPageNotice('error', `导出失败：${err.message || '请重试'}`)
+    setPageNotice('error', t('history.export-failed', { p0: (resolveApiErrorMessage(err)) }))
   }
 }
 
 // ── Lifecycle ────────────────────────────────────────────────────────
 watch(() => JSON.stringify(view.value), () => loadRecords())
+
+async function loadOnlineSuites() {
+  try {
+    onlineSuites.value = await onlineReadingSuite.list() || []
+  } catch (failure) {
+    console.warn('读取在线套题记录失败:', failure)
+  }
+}
 
 onBeforeRouteLeave(() => {
   rememberHistoryPosition(route.fullPath, historyPage.value, Boolean(onlineDetails.value?.open))
@@ -581,10 +623,7 @@ onBeforeRouteLeave(() => {
 onMounted(async () => {
   const path = route.fullPath
   loadPresentActivities()
-  const online = onlineReadingSuite.list().then(items => { onlineSuites.value = items || [] }).catch(failure => {
-    console.warn('读取在线套题记录失败:', failure)
-  })
-  await Promise.all([loadRecords(), online])
+  await Promise.all([loadRecords(), loadOnlineSuites()])
   if (!restorePosition || route.fullPath !== path) return
   await nextTick()
   if (!historyPage.value) return
@@ -616,6 +655,13 @@ onBeforeUnmount(() => {
   gap: var(--anth-space-5);
   min-width: 0;
   padding-bottom: var(--anth-space-8);
+}
+
+.history-records-section { display: contents; }
+.history-page .page-header-top .segmented-item[aria-current='page'] {
+  background: var(--anth-surface-raised);
+  color: var(--anth-ink);
+  box-shadow: var(--anth-shadow-xs);
 }
 
 .history-online-suites summary { cursor: pointer; font-weight: var(--anth-weight-semibold); }
@@ -698,6 +744,13 @@ onBeforeUnmount(() => {
   .history-list-state {
     min-height: 160px;
   }
+}
+
+.history-start-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--anth-space-3);
 }
 
 .history-list-state .inline-message {

@@ -11,8 +11,8 @@
     </svg>
     <table class="table history-radar__scores">
       <thead>
-        <tr><th scope="col">评分项</th><th scope="col" class="num"><i class="latest"></i>最新</th>
-          <th scope="col" class="num"><i class="average"></i>平均</th></tr>
+        <tr><th scope="col">{{ t('history.criterion') }}</th><th scope="col" class="num"><i class="latest"></i>{{ t('history.latest') }}</th>
+          <th scope="col" class="num"><i class="average"></i>{{ t('history.average') }}</th></tr>
       </thead>
       <tbody>
         <tr v-for="(row, index) in rows" :key="row.key">
@@ -26,6 +26,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 defineProps({ rows: { type: Array, required: true } })
 
 function point(index, band) {

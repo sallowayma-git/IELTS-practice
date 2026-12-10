@@ -1,49 +1,50 @@
 <template>
   <section class="card idictation-training" aria-labelledby="idictation-training-title">
-    <header><h2 id="idictation-training-title">爱听写 · {{ title }}</h2><button class="btn btn-ghost" type="button" :disabled="busy" @click="close">关闭</button></header>
+    <header><h2 id="idictation-training-title">{{ t('providers.idictation.idictation-2') }} {{ title }}</h2><button class="btn btn-ghost" type="button" :disabled="busy" @click="close">{{ t('providers.idictation.close') }}</button></header>
     <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="!prompt && busy" role="status">正在读取原站章节与练习进度…</p>
+    <p v-if="!prompt && busy" role="status">{{ t('providers.idictation.loading-the-chapter-and-your-idictation-progress') }}</p>
     <template v-if="prompt">
-      <p class="section-meta">{{ modeNames[prompt.mode] }} · 已处理 {{ prompt.completed }} / {{ prompt.total }} · 待练 {{ prompt.remaining }} 次</p>
-      <p v-if="feedback" role="status" class="feedback">{{ feedback.correct ? '正确' : '本次答错' }} · {{ feedback.word }}<br>{{ feedback.definition }}</p>
+      <p class="section-meta">{{ modeNames[prompt.mode] }} {{ t('providers.idictation.completed') }} {{ prompt.completed }} / {{ prompt.total }} {{ t('providers.idictation.remaining') }} {{ prompt.remaining }} {{ t('providers.idictation.attempts') }}</p>
+      <p v-if="feedback" role="status" class="feedback">{{ feedback.correct ? t('providers.idictation.correct') : t('providers.idictation.incorrect-this-time') }} · {{ feedback.word }}<br>{{ feedback.definition }}</p>
       <template v-if="feedback">
-        <button class="btn btn-primary" type="button" :disabled="busy || failed" @click="next">{{ feedback.next.remaining ? '继续' : '查看本章状态' }}</button>
+        <button class="btn btn-primary" type="button" :disabled="busy || failed" @click="next">{{ feedback.next.remaining ? t('providers.idictation.continue') : t('providers.idictation.view-chapter-status') }}</button>
       </template>
       <template v-else-if="prompt.remaining">
         <p v-if="prompt.word" class="training-word heading-serif">{{ prompt.word }}</p>
         <p v-if="prompt.definition" class="training-definition">{{ prompt.definition }}</p>
         <div v-if="prompt.mode !== 3" class="actions">
-          <button class="btn btn-secondary" type="button" :disabled="busy || audioBusy || failed || !prompt.hasAudio" @click="play(false)">{{ audioBusy ? '加载音频…' : '播放词音' }}</button>
-          <button v-if="prompt.hasSentenceAudio" class="btn btn-secondary" type="button" :disabled="busy || audioBusy || failed" @click="play(true)">播放原句</button>
-          <span v-if="!prompt.hasAudio" role="status">此音源暂不可用</span>
+          <button class="btn btn-secondary" type="button" :disabled="busy || audioBusy || failed || !prompt.hasAudio" @click="play(false)">{{ audioBusy ? t('providers.idictation.loading-audio') : t('providers.idictation.play-word-audio') }}</button>
+          <button v-if="prompt.hasSentenceAudio" class="btn btn-secondary" type="button" :disabled="busy || audioBusy || failed" @click="play(true)">{{ t('providers.idictation.play-source-sentence') }}</button>
+          <span v-if="!prompt.hasAudio" role="status">{{ t('providers.idictation.this-audio-is-unavailable') }}</span>
         </div>
         <form v-if="prompt.mode === 1 || prompt.mode === 3" @submit.prevent="submit(null)">
-          <input ref="input" v-model="typed" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="爱听写拼写" :disabled="busy || failed" />
-          <button class="btn btn-primary" type="submit" :disabled="busy || audioBusy || failed">{{ busy ? '提交中…' : '确认' }}</button>
+          <input ref="input" v-model="typed" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" :aria-label="t('providers.idictation.idictation-spelling')" :disabled="busy || failed" />
+          <button class="btn btn-primary" type="submit" :disabled="busy || audioBusy || failed">{{ busy ? t('providers.idictation.submitting') : t('providers.idictation.confirm') }}</button>
         </form>
-        <div v-else class="choices" role="group" aria-label="选择释义">
-          <p v-if="!prompt.options.length">原站没有提供此词选项。跳过会按原站规则记为正确。</p>
+        <div v-else class="choices" role="group" :aria-label="t('providers.idictation.choose-the-definition')">
+          <p v-if="!prompt.options.length">{{ t('providers.idictation.idictation-provides-no-options-for-this-word') }}</p>
           <button v-for="(option,index) in prompt.options" :key="index" class="btn btn-secondary" type="button" :disabled="busy || audioBusy || failed" @click="submit(index)">{{ option.label }}</button>
-          <button v-if="prompt.options.length" class="btn btn-ghost" type="button" :disabled="busy || audioBusy || failed" @click="submit(null)">不知道</button>
-          <button v-else class="btn btn-secondary" type="button" :disabled="busy || audioBusy || failed" @click="submit(null,true)">跳过此词</button>
+          <button v-if="prompt.options.length" class="btn btn-ghost" type="button" :disabled="busy || audioBusy || failed" @click="submit(null)">{{ t('providers.idictation.i-don-t-know') }}</button>
+          <button v-else class="btn btn-secondary" type="button" :disabled="busy || audioBusy || failed" @click="submit(null,true)">{{ t('providers.idictation.skip-this-word') }}</button>
         </div>
       </template>
       <template v-else>
-        <p v-if="!finished">本章词条已作答。完成本章后读取原站结果。</p>
-        <button v-if="!finished" class="btn btn-primary" type="button" :disabled="busy || failed" @click="finish">完成本章并读取结果</button>
-        <p v-if="finished" role="status">原站已确认章节完成{{ finished.accuracy != null ? ` · 原站正确率 ${finished.accuracy}` : '' }}</p>
+        <p v-if="!finished">{{ t('providers.idictation.all-words-in-this-chapter-have-answers') }}</p>
+        <button v-if="!finished" class="btn btn-primary" type="button" :disabled="busy || failed" @click="finish">{{ t('providers.idictation.finish-chapter-and-view-results') }}</button>
+        <p v-if="finished" role="status">{{ t('providers.idictation.chapter-completion-confirmed-by-idictation') }}{{ finished.accuracy != null ? t('providers.idictation.idictation-accuracy', { p0: (finished.accuracy) }) : '' }}</p>
       </template>
-      <p class="section-meta">作答会保存到爱听写；本地复习计划独立保留。完成章节沿用原站流程，可能生成章节故事。</p>
+      <p class="section-meta">{{ t('providers.idictation.answers-are-saved-to-idictation-your-local') }}</p>
     </template>
   </section>
 </template>
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
 const props=defineProps({bookId:{type:String,required:true},unitId:{type:String,required:true},title:{type:String,default:''},mode:{type:Number,required:true},resume:{type:Boolean,default:true}})
 const emit=defineEmits(['close'])
 const prompt=ref(null),typed=ref(''),busy=ref(false),audioBusy=ref(false),error=ref(''),feedback=ref(null),finished=ref(null),failed=ref(false),input=ref(null)
-const modeNames={1:'听写',2:'听音选义',3:'默写',4:'看词选义'}
+const modeNames = computed(() => ({1:t('providers.idictation.dictation'),2:t('providers.idictation.listen-and-choose-the-meaning'),3:t('providers.idictation.spell-from-memory'),4:t('providers.idictation.read-and-choose-the-meaning')}))
 let alive=true
 let closedSession=''
 const message=e=>e?.message||String(e)

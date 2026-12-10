@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * Pointer/keyboard-neutral selection state for legacy reading drag/drop.
  * DOM adapters decide what is an option or target; this controller owns the
@@ -14,7 +15,7 @@ export function createDragSelectionController(options = {}) {
   }
   const isReadOnly = () => Boolean(options.isReadOnly?.() || options.isReview?.())
   const readOnlyMessage = () => options.readOnlyMessage
-    || (options.isReview ? '回顾模式为只读，不能修改答案。' : '当前模式为只读，不能修改答案。')
+    || (options.isReview ? t('reading.review-is-read-only-answers-are') : t('reading.answers-are-locked-in-this-mode'))
 
   function getSelected() {
     return selected ? { ...selected } : null
@@ -35,7 +36,7 @@ export function createDragSelectionController(options = {}) {
     if (!value) return false
     if (selected?.value === value && selected?.sourceQuestionId === String(payload?.sourceQuestionId || '')
       && (selected?.groupId || '') === String(payload?.groupId || '')) {
-      clear('已取消选择。')
+      clear(t('reading.selection-cancelled'))
       return false
     }
     selected = {
@@ -45,7 +46,7 @@ export function createDragSelectionController(options = {}) {
       ...(payload?.groupId ? { groupId: String(payload.groupId) } : {})
     }
     changed()
-    status(`已选择 ${selected.label}，请选择目标位置。`)
+    status(t('reading.selected-choose-where-to-place-it', { p0: (selected.label) }))
     return true
   }
 
@@ -55,20 +56,20 @@ export function createDragSelectionController(options = {}) {
       return false
     }
     if (!selected) {
-      status('请先选择一个选项。')
+      status(t('reading.select-an-option-first'))
       return false
     }
     const accepted = assign?.(String(questionId || '').trim(), getSelected())
     if (accepted === false) return false
     const label = selected.label
-    clear(`已将 ${label} 放入目标位置。`)
+    clear(t('reading.placed-in-the-selected-position', { p0: (label) }))
     return true
   }
 
   function activateKey(key, activate) {
     if (isReadOnly()) return false
     if (key === 'Escape') {
-      clear('已取消选择。')
+      clear(t('reading.selection-cancelled'))
       return true
     }
     if (key !== 'Enter' && key !== ' ' && key !== 'Spacebar') return false

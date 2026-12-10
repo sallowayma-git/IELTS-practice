@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prompt-points-list"
+description = "Enables the prompt_points_list command without any pre-configured scope."
+commands.allow = ["prompt_points_list"]
+
+[[permission]]
+identifier = "deny-prompt-points-list"
+description = "Denies the prompt_points_list command without any pre-configured scope."
+commands.deny = ["prompt_points_list"]

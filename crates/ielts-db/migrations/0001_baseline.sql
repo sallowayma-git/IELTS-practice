@@ -1,13 +1,5 @@
--- Baseline schema (version 1).
---
--- The product had not shipped when this file replaced the original 46
--- incremental migrations, so this is the complete schema and seed data a
--- fresh database starts from. Every later schema change is a new numbered
--- migration appended in `src/migrate/mod.rs`; never edit this file after a
--- release.
---
--- Layout: tables, indexes, triggers (delete gate, then ledger epoch), seed rows.
--- `schema_migrations` itself is created by the runner, not here.
+-- Initial database schema and seed data (schema version 8).
+-- The runner records the schema version in schema_migrations.
 
 -- ===== tables =====
 
@@ -202,17 +194,8 @@ CREATE TABLE writing_topics (
   is_official INTEGER NOT NULL DEFAULT 0 CHECK (is_official IN (0, 1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  chart_facts TEXT,
   FOREIGN KEY (asset_id) REFERENCES practice_assets(id) ON DELETE CASCADE
-);
-
-CREATE TABLE writing_prompts (
-  id TEXT PRIMARY KEY NOT NULL,
-  task_type TEXT NOT NULL CHECK (task_type IN ('task1', 'task2')),
-  version TEXT NOT NULL,
-  body TEXT NOT NULL,
-  is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0, 1)),
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE reading_timer_states (
@@ -860,6 +843,8 @@ CREATE TABLE "attempts" (
   updated_at TEXT NOT NULL,
   task_type TEXT CHECK (task_type IN ('task1', 'task2')),
   submitted_asset_fingerprint TEXT,
+  chart_facts_snapshot TEXT,
+  chart_image_snapshot TEXT,
   FOREIGN KEY (asset_id) REFERENCES practice_assets(id) ON DELETE SET NULL
 );
 
@@ -943,6 +928,87 @@ CREATE TABLE learning_ledger_epoch (
   epoch INTEGER NOT NULL
 );
 
+-- Whole-set profiles of learner guidance appended to built-in prompts.
+CREATE TABLE prompt_profiles (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT,
+  is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE prompt_profile_items (
+  profile_id TEXT NOT NULL REFERENCES prompt_profiles(id) ON DELETE CASCADE,
+  point_id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (profile_id, point_id)
+);
+
+-- One row per vocabulary answer, including retest answers that do not schedule
+-- the word. `id` is the client request UUID, so a replayed request is idempotent.
+-- list_id '' is the global scope, as in vocabulary_review_state.
+CREATE TABLE vocabulary_answer_log (
+  id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL,
+  list_id TEXT NOT NULL DEFAULT '' CHECK (length(list_id) <= 512),
+  session_id TEXT,
+  answered_at TEXT NOT NULL,
+  recognition INTEGER NOT NULL CHECK (recognition BETWEEN 0 AND 3),
+  grade INTEGER NOT NULL CHECK (grade BETWEEN 0 AND 3),
+  spelling_answer TEXT,
+  spelling_misses INTEGER NOT NULL DEFAULT 0,
+  skipped INTEGER NOT NULL DEFAULT 0 CHECK (skipped IN (0, 1)),
+  cycle_type TEXT CHECK (cycle_type IS NULL OR cycle_type IN ('normal', 'easy_verification')),
+  intra_cycles INTEGER NOT NULL DEFAULT 0,
+  final INTEGER NOT NULL DEFAULT 0 CHECK (final IN (0, 1)),
+  answer_mode TEXT NOT NULL DEFAULT 'review' CHECK (answer_mode IN ('review', 'dictation')),
+  FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
+CREATE TABLE writing_feedback_entries (
+  id TEXT PRIMARY KEY NOT NULL,
+  attempt_id TEXT NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('note', 'revision')),
+  body TEXT NOT NULL CHECK (length(CAST(body AS BLOB)) BETWEEN 1 AND 65536),
+  anchor_start INTEGER,
+  anchor_end INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (typeof(revision) = 'integer' AND revision BETWEEN 1 AND 4294967295),
+  CHECK (
+    (anchor_start IS NULL AND anchor_end IS NULL) OR
+    (anchor_start IS NOT NULL AND anchor_end IS NOT NULL AND
+     kind = 'note' AND anchor_start >= 0 AND anchor_start < anchor_end AND anchor_end <= 4294967295)
+  )
+);
+
+-- A writing simulation owns one clock and two ordinary writing attempts.
+-- Keep original topic ids and categories even when the catalog is changed.
+CREATE TABLE writing_simulations (
+  id TEXT PRIMARY KEY NOT NULL,
+  start_request_id TEXT NOT NULL UNIQUE,
+  task1_attempt_id TEXT UNIQUE REFERENCES attempts(id) ON DELETE SET NULL,
+  task2_attempt_id TEXT UNIQUE REFERENCES attempts(id) ON DELETE SET NULL,
+  task1_topic_id TEXT NOT NULL,
+  task2_topic_id TEXT NOT NULL,
+  task1_topic_category TEXT NOT NULL,
+  task2_topic_category TEXT NOT NULL,
+  task1_revision INTEGER NOT NULL DEFAULT 0 CHECK (task1_revision >= 0),
+  task2_revision INTEGER NOT NULL DEFAULT 0 CHECK (task2_revision >= 0),
+  started_at TEXT NOT NULL,
+  deadline_at TEXT NOT NULL CHECK (deadline_at > started_at),
+  submitted_at TEXT,
+  submitted_by TEXT,
+  CHECK (task1_attempt_id IS NULL OR task2_attempt_id IS NULL OR task1_attempt_id <> task2_attempt_id),
+  CHECK ((submitted_at IS NULL AND submitted_by IS NULL) OR (
+    submitted_at IS NOT NULL AND submitted_by IS NOT NULL AND (
+      (submitted_by = 'manual' AND submitted_at >= started_at AND submitted_at < deadline_at)
+      OR (submitted_by = 'timeout' AND submitted_at = deadline_at)
+    )
+  ))
+);
+
 -- ===== indexes =====
 
 CREATE INDEX idx_annotations_asset ON attempt_annotations(asset_id);
@@ -962,11 +1028,6 @@ CREATE INDEX idx_coach_messages_thread_seq
   ON coach_messages(thread_id, sequence);
 CREATE INDEX idx_writing_topics_task_type
   ON writing_topics(task_type, updated_at DESC);
-CREATE INDEX idx_writing_prompts_task_updated
-  ON writing_prompts(task_type, updated_at DESC, id);
-CREATE UNIQUE INDEX idx_writing_prompts_one_active_per_task
-  ON writing_prompts(task_type)
-  WHERE is_active = 1;
 CREATE INDEX idx_reading_suite_items_attempt ON reading_suite_items(attempt_id);
 
 CREATE INDEX idx_reading_timer_states_updated
@@ -1080,6 +1141,28 @@ CREATE INDEX vocabulary_book_units_order ON vocabulary_book_units(book_id, posit
 CREATE INDEX vocabulary_book_entries_item ON vocabulary_book_entries(item_id);
 CREATE INDEX vocabulary_book_entries_order ON vocabulary_book_entries(unit_id, position, source_id);
 CREATE INDEX idx_annotations_attempt ON attempt_annotations(attempt_id);
+
+CREATE UNIQUE INDEX idx_prompt_profiles_one_active
+  ON prompt_profiles(is_active)
+  WHERE is_active = 1;
+
+CREATE INDEX idx_vocabulary_answer_log_item
+  ON vocabulary_answer_log(item_id, list_id, answered_at);
+
+CREATE INDEX idx_vocabulary_dictation_mistakes
+  ON vocabulary_answer_log(item_id)
+  WHERE answer_mode = 'dictation' AND skipped = 0 AND spelling_misses = 1;
+
+-- Mistake notes use the existing backup-compatible settings store.
+CREATE INDEX idx_mistake_entries_attempt
+ON settings(json_extract(value_json, '$.attemptId'))
+WHERE namespace = 'mistake_entries';
+
+CREATE INDEX idx_writing_feedback_entries_attempt
+ON writing_feedback_entries(attempt_id, updated_at DESC, id);
+
+CREATE INDEX idx_writing_simulations_open_deadline
+  ON writing_simulations(deadline_at, id) WHERE submitted_at IS NULL;
 
 -- ===== triggers =====
 
@@ -1476,4 +1559,39 @@ CREATE TRIGGER trg_learner_marker_evidence_delete
 AFTER DELETE ON learner_observation_evidence
 BEGIN
   DELETE FROM learning_projection_runs WHERE projector_key = 'learner_model_v1';
+END;
+
+-- ===== practice history triggers =====
+
+CREATE TRIGGER trg_mistake_entries_delete_attempt
+AFTER DELETE ON attempts
+BEGIN
+    DELETE FROM settings
+    WHERE namespace = 'mistake_entries'
+      AND json_extract(value_json, '$.attemptId') = OLD.id;
+END;
+
+CREATE TRIGGER trg_mistake_entries_delete_remote_part
+AFTER DELETE ON remote_reading_suite_parts
+BEGIN
+    DELETE FROM settings
+    WHERE namespace = 'mistake_entries'
+      AND json_extract(value_json, '$.attemptId') = OLD.submission_id;
+END;
+
+CREATE TRIGGER trg_writing_simulation_protect_open_attempt
+BEFORE DELETE ON attempts
+WHEN EXISTS (
+  SELECT 1 FROM writing_simulations
+  WHERE submitted_at IS NULL AND (task1_attempt_id = OLD.id OR task2_attempt_id = OLD.id)
+)
+BEGIN
+  SELECT RAISE(ABORT, 'active writing simulation attempts cannot be deleted');
+END;
+
+CREATE TRIGGER trg_writing_simulation_remove_empty
+AFTER UPDATE OF task1_attempt_id, task2_attempt_id ON writing_simulations
+WHEN NEW.task1_attempt_id IS NULL AND NEW.task2_attempt_id IS NULL
+BEGIN
+  DELETE FROM writing_simulations WHERE id = NEW.id;
 END;

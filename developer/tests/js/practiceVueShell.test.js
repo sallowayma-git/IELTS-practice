@@ -9,6 +9,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { featureFlags, resolveFeatureFlag } from '../../../apps/writing-vue/src/config/feature-flags.js'
+import { t, applyUiLocale } from '../../../apps/writing-vue/src/i18n/index.js'
+import { NAV_ITEMS } from '../../../apps/writing-vue/src/config/nav-items.js'
 import { unwrapCommandResponse } from '../../../apps/writing-vue/src/api/tauri-bridge.js'
 import {
   formatPreferenceValue,
@@ -31,10 +33,22 @@ function lacks(source, snippet, label) {
   assert.ok(!source.includes(snippet), `${label} must not contain: ${snippet}`)
 }
 
+function bilingual(key, zh, en, values) {
+  assert.equal(t(key, values), zh)
+  try {
+    applyUiLocale('en-US')
+    assert.equal(t(key, values), en)
+  } finally {
+    applyUiLocale('zh-CN')
+  }
+}
+
 function testVueRoutesAndShell() {
   const routes = read('apps/writing-vue/src/main.js')
   const app = read('apps/writing-vue/src/App.vue')
-  const nav = read('apps/writing-vue/src/components/NavBar.vue')
+  // Catalog strings moved to config/nav-items.js; the template stays in NavBar.vue.
+  const nav = `${read('apps/writing-vue/src/components/NavBar.vue')}
+${read('apps/writing-vue/src/config/nav-items.js')}`
   const flags = read('apps/writing-vue/src/config/feature-flags.js')
 
   for (const route of [
@@ -52,15 +66,27 @@ function testVueRoutesAndShell() {
   has(app, 'framelessRouteNames', 'immersive-only shell escape hatch')
   lacks(app, "'PracticeLibrary'", 'Library must remain inside the shared App shell')
   has(nav, '<router-link to="/" class="brand-block">', 'product brand route')
-  for (const label of ["label: '总览'", "label: '题库'", "label: '写作'", "label: '札记'", "label: '历史'", "label: '更多'", "label: '设置'"]) {
-    has(nav, label, 'global product navigation')
+  const browse = NAV_ITEMS.find(item => item.key === 'browse')
+  const primary = ['overview', 'browse', 'notebook', 'history', 'more', 'settings']
+    .map(key => NAV_ITEMS.find(item => item.key === key))
+  const entries = [...primary, ...browse.sub]
+  assert.deepEqual(entries.map(item => item.label), ['总览', '题库', '札记', '历史', '更多', '设置', '阅读', '写作', '听力'])
+  try {
+    applyUiLocale('en-US')
+    assert.deepEqual(entries.map(item => item.label), ['Overview', 'Question bank', 'Notebook', 'History', 'More', 'Settings', 'Reading', 'Writing', 'Listening'])
+    assert.equal(t('shell.question-bank-sections'), 'Question bank sections')
+  } finally {
+    applyUiLocale('zh-CN')
   }
+  assert.equal(t('shell.question-bank-sections'), '题库分类')
   // 题库 owns a secondary row (阅读 / 写作); 写作 no longer claims /topics.
-  has(nav, "label: '阅读', match: ['/'], view: 'browse'", 'reading sub-entry under 题库')
-  has(nav, "to: '/topics', label: '写作', match: ['/topics', '/writing', '/evaluating/', '/result/']", 'writing sub-entry under 题库')
+  assert.deepEqual(browse.sub[0].match, ['/'])
+  assert.equal(browse.sub[0].view, 'browse')
+  assert.equal(browse.sub[1].to, '/topics')
+  assert.deepEqual(browse.sub[1].match, ['/topics', '/writing', '/evaluating/', '/result/'])
   has(nav, "key: 'listening', to: '/listening'", 'listening sub-entry under 题库')
   lacks(nav, "key: 'writing', to: '/writing'", 'duplicate primary writing tab')
-  has(nav, 'aria-label="题库分类"', 'library sub-row landmark')
+  has(nav, "t('shell.question-bank-sections')", 'library sub-row landmark')
   lacks(nav, "'/result/', '/topics'", 'top-level writing must not match /topics')
   lacks(nav, "label: '智能体'", 'agent workbench is not a learner nav entry')
   lacks(nav, 'featureFlags.agentWorkspaceV1', 'agent workbench stays off the learner nav')
@@ -85,14 +111,17 @@ function testVueRoutesAndShell() {
 function testLibraryHasOneProductShell() {
   const library = read('apps/writing-vue/src/views/PracticeLibraryPage.vue')
   const librarySettings = read('apps/writing-vue/src/modules/practice-reading/useReadingDataTools.js')
-  const navBar = read('apps/writing-vue/src/components/NavBar.vue')
+  const navBar = read('apps/writing-vue/src/config/nav-items.js')
   const client = read('apps/writing-vue/src/api/client.js')
   const skin = read('apps/writing-vue/src/styles/opensource-skin.css')
 
   has(library, 'data-practice-reading-home data-library-ready', 'stable Library ready marker')
   has(library, '<h1 class="library-workspace-header__title">{{ headerTitle }}</h1>', 'local workspace title is per view')
-  has(library, "browse: Object.freeze({ kicker: '题库 · 阅读', title: '阅读题库' })", 'browse header is the reading library')
-  has(library, "more: Object.freeze({ kicker: '', title: '更多工具' })", 'more header covers tools across activities')
+  assert.match(library, /browse: Object\.freeze\(\{[^\n]*reading\.library-reading[^\n]*reading\.reading-library/, 'browse header is the reading library')
+  assert.match(library, /more: Object\.freeze\(\{ kicker: '',[^\n]*reading\.more-tools/, 'more header covers tools across activities')
+  bilingual('reading.library-reading', '题库 · 阅读', 'Library · Reading')
+  bilingual('reading.reading-library', '阅读题库', 'Reading library')
+  bilingual('reading.more-tools', '更多工具', 'More tools')
   lacks(library, 'library-view-tabs', 'Library views are top-nav entries, not an in-page tab strip')
   for (const view of ['browse', 'more']) has(navBar, `libraryView('${view}')`, `top nav entry for Library ${view}`)
   lacks(library, 'hero-brand-text', 'duplicate Library product brand')
@@ -126,8 +155,10 @@ function testLibraryHasOneProductShell() {
 function testWritingTopicCards() {
   const topics = read('apps/writing-vue/src/views/TopicManagePage.vue')
 
-  has(topics, '<p class="page-header-kicker">题库 · 写作</p>', 'writing library kicker')
-  has(topics, '<h1>写作题库</h1>', 'writing library title')
+  assert.match(topics, /<p class="page-header-kicker">[^<]*writing\.question-bank-writing/, 'writing library kicker')
+  assert.match(topics, /<h1>[^<]*writing\.writing-question-bank/, 'writing library title')
+  bilingual('writing.question-bank-writing', '题库 · 写作', 'QUESTION BANK · WRITING')
+  bilingual('writing.writing-question-bank', '写作题库', 'Writing question bank')
   has(topics, 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', 'practice card grid')
   has(topics, '<div class="topic-filter-bar" role="search"', 'filters live in one horizontal bar')
   has(topics, 'id="topic-search"', 'search keeps its id')
@@ -137,7 +168,8 @@ function testWritingTopicCards() {
   lacks(topics, 'has-rail', 'topics page has no filter rail layout')
   lacks(topics, 'topic-rail', 'topics page has no rail markup or CSS')
   has(topics, "router.push({ name: 'Compose', query: { topicId: topic.id, taskType: topic.type } })", 'practice entry hands topic to Compose')
-  has(topics, ':aria-label="`难度 ${topic.difficulty || 0}/5`"', 'difficulty dots are labelled')
+  assert.match(topics, /:aria-label="[^"]*writing\.difficulty-5[^>]*topic.difficulty/, 'difficulty dots are labelled')
+  bilingual('writing.difficulty-5', '难度 3/5', 'Difficulty 3/5', { p0: 3 })
   lacks(topics, 'list-row', 'topic cards are not list rows')
   lacks(topics, '<router-link', 'topic cards are not links')
   has(topics, 'class="btn btn-ghost btn-sm edit"', 'edit action keeps its hook')
@@ -180,9 +212,9 @@ function testReadingActionOwnership() {
   has(preferenceStore, 'async function hydrateStrict', 'fail-closed preference hydration')
   has(preferences, 'await preferences.hydrateStrict()', 'reading preferences hydrate fail-closed')
   lacks(preferences, 'localStorage', 'reading preferences live only in SQLite')
-  for (const copy of ["return '提交作答'", '<h3 class="settings-title">AI 教练</h3>']) {
-    has(page, copy, 'Chinese Reading product copy')
-  }
+  has(page, "return t('listening.submit-answers')", 'Reading uses the saved submit label')
+  bilingual('listening.submit-answers', '提交作答', 'Submit answers')
+  has(page, '<h3 class="settings-title">AI 教练</h3>', 'existing Reading coach settings heading')
 }
 
 function testTauriCommandBoundary() {
@@ -204,23 +236,42 @@ function testTauriCommandBoundary() {
 }
 
 function testSettingsNativeBackupOwnership() {
-  const settings = read('apps/writing-vue/src/views/SettingsPage.vue')
+  const dir = 'apps/writing-vue/src/modules/settings/'
+  const page = read('apps/writing-vue/src/views/SettingsPage.vue')
+  const dataCard = read(dir + 'DataCard.vue')
+  const transfer = read(dir + 'useDataTransfer.js')
+  const appearance = read('apps/writing-vue/src/composables/appearance.js')
+  const timeMachine = read(dir + 'TimeMachineDialog.vue')
+  const library = read(dir + 'LibraryDataDialog.vue')
+  const about = read(dir + 'AboutCard.vue')
+  const settings = [page, dataCard, transfer, timeMachine, library, about].join('\n')
 
+  // Export, import and restore points are native operations behind one data card.
   for (const operation of [
-    'createFullAppBackup',
-    'restoreFullAppBackup',
-    'showNativeBackupList',
+    'exportData',
+    'importFromFile',
+    'restoreToPoint',
+    'refreshPoints',
     'createBackup(',
     'listBackups(',
     'pickBackupImportPath(',
-    'importBackupPath('
-  ]) has(settings, operation, 'native Settings backup operation')
+    'importBackupPath(',
+    'restoreAppearancePreferences('
+  ]) has(transfer, operation, 'native Settings data-transfer operation')
+  has(appearance, 'reloadTauriPreferences()', 'restoring data refreshes the durable preferences')
+  for (const part of ['transfer.exportData', 'transfer.importFromFile', 'TimeMachineDialog', 'LibraryDataDialog', 'id="settings-reading"']) {
+    has(dataCard, part, 'one action per data row')
+  }
+  has(timeMachine, "t('settings.restore-to-this-point')", 'time machine restores through the shared preview')
+  bilingual('settings.restore-to-this-point', '恢复到此时间点', 'Restore to this point')
+  has(timeMachine, 'latestDaily', 'automatic snapshot times are read-only in the time machine')
 
-  has(settings, 'Tauri 2 原生桌面客户端', 'current Tauri product identity')
-  has(settings, 'Rust + SQLite', 'current Rust data identity')
-  // Data operations live in the dedicated 数据管理 dialog, split by domain.
-  for (const dialogPart of ['dataDialogOpen', 'dataDialogTab', 'openDataDialog(', 'CLEAR_SCOPES', 'confirmClearHistory(\'all\')']) {
-    has(settings, dialogPart, 'data management dialog contract')
+  has(about, "t('settings.native-tauri-2-desktop-client')", 'current Tauri product identity')
+  bilingual('settings.native-tauri-2-desktop-client', 'Tauri 2 原生桌面客户端', 'Native Tauri 2 desktop client')
+  has(about, 'Rust + SQLite', 'current Rust data identity')
+  // Library data (reading, writing, clear-history) lives in its own dialog, split by domain.
+  for (const dialogPart of ['CLEAR_SCOPES', "confirmClearHistory(scope.key)", 'ZyzReadingImport', 'openWritingTopicLibrary']) {
+    has(library, dialogPart, 'library data dialog contract')
   }
   for (const retired of [
     'ielts_writing_settings_backups_v1',
@@ -236,8 +287,38 @@ function testSettingsNativeBackupOwnership() {
     'clear-cache-btn',
     'force-refresh-btn',
     'herbal_green_flat_logo',
-    'Phase 05'
-  ]) lacks(settings, retired, 'retired Settings mirror or dead action')
+    'Phase 05',
+    // Export is never called a backup; the old dual entry points are gone.
+    'createFullAppBackup',
+    'restoreFullAppBackup',
+    'showNativeBackupList',
+    '备份全部数据',
+    '从备份恢复',
+    '立即备份',
+    'dataDialogTab'
+  ]) lacks(settings, retired, 'retired Settings mirror, dead action or duplicate data entry')
+}
+
+function testSettingsPromptManagementContract() {
+  const dir = 'apps/writing-vue/src/modules/settings/'
+  const ai = read(dir + 'AiCard.vue')
+  const manager = read(dir + 'PromptManagerDialog.vue')
+  const editor = read(dir + 'PromptEditorDialog.vue')
+  const repository = read('apps/writing-vue/src/api/prompt-profiles-repository.js')
+
+  has(ai, "t('settings.custom-instructions')", 'AI card exposes custom prompts')
+  bilingual('settings.custom-instructions', '自定义提示词', 'Custom instructions')
+  for (const command of [
+    'prompt_points_list', 'prompt_profiles_state', 'prompt_profile_item_get', 'prompt_profile_item_save',
+    'prompt_profile_create', 'prompt_profile_activate', 'prompt_profile_rename', 'prompt_profile_delete'
+  ]) has(repository, `'${command}'`, 'prompt profile Tauri command')
+  has(manager, "t('settings.changes-go-into-the-active-snapshot-if')", 'snapshot hint')
+  assert.match(t('settings.changes-go-into-the-active-snapshot-if'), /^修改任意提示词会保存到当前快照/)
+  has(manager, 'PromptEditorDialog', 'one reusable editor')
+  has(editor, 'point.maxChars', 'editor enforces the per-point body limit')
+  for (const retired of ['importPromptConfig', 'exportPromptConfig', 'writing_prompt_', 'prompts.listAll']) {
+    lacks(ai + manager + editor + repository, retired, 'retired prompt version management')
+  }
 }
 
 function testNoRetiredHostBoundary() {
@@ -276,7 +357,7 @@ function testAgentWorkspaceFailureContract() {
   const consoleCss = read('apps/writing-vue/src/modules/agent-console/styles/console.css')
   has(
     consoleCss,
-    'grid-template-columns: minmax(210px, 0.82fr) minmax(340px, 1.5fr) minmax(250px, 0.92fr)',
+    'grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.5fr) minmax(0, 0.92fr)',
     'Agent workbench column layout'
   )
   has(workspace, 'src="../modules/agent-console/styles/console.css"', 'Agent console CSS extraction')
@@ -386,6 +467,7 @@ testWritingTopicCards()
 testReadingActionOwnership()
 testTauriCommandBoundary()
 testSettingsNativeBackupOwnership()
+testSettingsPromptManagementContract()
 testNoRetiredHostBoundary()
 testAgentWorkspaceFailureContract()
 testMemoryMutationContract()

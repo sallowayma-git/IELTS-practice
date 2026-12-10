@@ -8,6 +8,7 @@ import path from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { t } from '../../../apps/writing-vue/src/i18n/index.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const appRequire = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
@@ -117,13 +118,13 @@ function reviewGetters(payloadValue) {
   const compiled = ts.transpileModule(idsSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   new Function('exports', compiled)(idsModule.exports)
   const reviewMode = ref(false)
-  const getValues = new Function('computed', 'reviewMode', 'payload', 'normalizeQuestionId', `
+  const getValues = new Function('computed', 'reviewMode', 'payload', 'normalizeQuestionId', 't', `
     const EXPLANATION_SPLIT_KINDS = new Set(['true_false_not_given'])
     ${normalizers}
     ${getters}
     return { officialPassageNotes, officialQuestionExplanationSections, getGroupOfficialExplanations }
   `)
-  return { reviewMode, ...getValues(computed, reviewMode, ref(payloadValue), idsModule.exports.normalizeQuestionId) }
+  return { reviewMode, ...getValues(computed, reviewMode, ref(payloadValue), idsModule.exports.normalizeQuestionId, t) }
 }
 
 test('Atlas review receives paragraphs A-I and Q1-Q13 with Q6 displayed as 6', () => {

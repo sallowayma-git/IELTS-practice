@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use ielts_domain::domain::{SuiteFlowMode, SuiteStatus};
+use ielts_domain::Activity;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -108,9 +109,10 @@ pub fn prepare_suite(conn: &Connection, cmd: &PrepareSuiteCommand) -> DbResult<P
     let mut repeated_categories = Vec::new();
     let sequence = if cmd.sequence.is_empty() {
         let mut query = conn.prepare("SELECT DISTINCT asset_id FROM attempts WHERE activity='reading' AND mode!='memorize' AND status='completed' AND asset_id IS NOT NULL")?;
-        let completed: HashSet<String> = query
+        let mut completed: HashSet<String> = query
             .query_map([], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
+        completed.extend(crate::practice_library::manually_done_asset_ids(conn, Activity::Reading)?);
         let mut preferred = Vec::new();
         for category in ["P1", "P2", "P3"] {
             let pool: Vec<_> = assets

@@ -11,9 +11,13 @@ use ielts_domain::dto::{
     WritingHistoryStatistics, WritingHistoryStatisticsQuery,
 };
 use ielts_domain::ErrorEnvelope;
-use tauri::State;
+use ielts_db::mistake_book::{
+    self, DeleteMistakeReason, MistakeBook, MistakeReason, SaveMistakeEntry, SaveMistakeReason,
+};
+use tauri::{AppHandle, Manager, State};
 
 use crate::app::state::{AppDb, AppPaths};
+use crate::jiufen::{practice, service::Account};
 
 const CLEAR_TOKEN_TTL: Duration = Duration::from_secs(120);
 
@@ -29,6 +33,7 @@ fn refuse(code: &str, message: impl Into<String>) -> ErrorEnvelope {
 
 struct ClearTokenRecord {
     activity: Option<Activity>,
+    online_owner: Option<String>,
     expires_at: Instant,
 }
 
@@ -40,13 +45,18 @@ pub struct ClearHistoryTokens {
 }
 
 impl ClearHistoryTokens {
-    fn issue(&self, activity: Option<Activity>) -> Result<(String, Instant), String> {
-        self.issue_with_ttl(activity, CLEAR_TOKEN_TTL)
+    fn issue(
+        &self,
+        activity: Option<Activity>,
+        online_owner: Option<String>,
+    ) -> Result<(String, Instant), String> {
+        self.issue_with_ttl(activity, online_owner, CLEAR_TOKEN_TTL)
     }
 
     fn issue_with_ttl(
         &self,
         activity: Option<Activity>,
+        online_owner: Option<String>,
         ttl: Duration,
     ) -> Result<(String, Instant), String> {
         let token = uuid::Uuid::new_v4().to_string();
@@ -57,13 +67,13 @@ impl ClearHistoryTokens {
             .map_err(|_| "clear token store is unavailable".to_string())?;
         let now = Instant::now();
         tokens.retain(|_, record| record.expires_at > now);
-        tokens.insert(token.clone(), ClearTokenRecord { activity, expires_at });
+        tokens.insert(token.clone(), ClearTokenRecord { activity, online_owner, expires_at });
         Ok((token, expires_at))
     }
 
     /// Consume the token. It is removed whether or not it matches, so a token is
     /// good for one attempt at one scope.
-    fn consume(&self, token: &str, activity: Option<Activity>) -> Result<(), String> {
+    fn consume(&self, token: &str, activity: Option<Activity>, online_owner: Option<&str>) -> Result<(), String> {
         let mut tokens = self
             .tokens
             .lock()
@@ -74,26 +84,36 @@ impl ClearHistoryTokens {
         if record.expires_at <= Instant::now() {
             return Err("clear confirmation has expired; confirm again".into());
         }
-        if record.activity != activity {
+        if record.activity != activity || record.online_owner.as_deref() != online_owner {
             return Err("clear confirmation was issued for a different scope".into());
         }
         Ok(())
     }
 }
 
+async fn online_history_owner(app: &AppHandle, db: &AppDb, activity: Option<Activity>) -> Option<String> {
+    if !matches!(activity, None | Some(Activity::Reading)) {
+        return None;
+    }
+    practice::suite_owner_scope(&app.state::<Account>(), db).await.ok()
+}
+
 /// Step two of clearing history: the UI has taken the typed confirmation and asks
 /// for a token that `clear_history` will accept once.
 #[tauri::command]
-pub fn history_issue_clear_token(
-    db: State<'_, AppDb>,
-    clear_tokens: State<'_, ClearHistoryTokens>,
+pub async fn history_issue_clear_token(
+    app: AppHandle,
     cmd: ClearHistoryCommand,
 ) -> CommandResponse<IssuedClearHistoryToken> {
-    let count = match db.with_conn(|conn| ielts_db::count_clearable_history(conn, cmd.activity)) {
+    let db = app.state::<AppDb>();
+    let owner = online_history_owner(&app, &db, cmd.activity).await;
+    let count = match db.with_conn(|conn| {
+        ielts_db::count_clearable_history_with_online(conn, cmd.activity, owner.as_deref())
+    }) {
         Ok(count) => count,
         Err(error) => return CommandResponse::failure(map_db_err(error)),
     };
-    match clear_tokens.issue(cmd.activity) {
+    match app.state::<ClearHistoryTokens>().issue(cmd.activity, owner) {
         Ok((token, expires_at)) => {
             let ttl = expires_at.saturating_duration_since(Instant::now());
             CommandResponse::success(IssuedClearHistoryToken {
@@ -183,6 +203,46 @@ pub fn history_question_statistics(
     }
 }
 
+#[tauri::command]
+pub async fn mistake_book_get(app: AppHandle, listening_fills: Option<bool>) -> CommandResponse<MistakeBook> {
+    let db = app.state::<AppDb>();
+    if listening_fills == Some(true) {
+        return mistake_response(db.with_conn(mistake_book::get_listening_fills));
+    }
+    let owner = online_history_owner(&app, &db, None).await;
+    mistake_response(db.with_conn(|conn| mistake_book::get(conn, owner.as_deref())))
+}
+
+#[tauri::command]
+pub fn mistake_book_save_reason(
+    db: State<'_, AppDb>,
+    cmd: SaveMistakeReason,
+) -> CommandResponse<MistakeReason> {
+    mistake_response(db.with_conn(|conn| mistake_book::save_reason(conn, cmd)))
+}
+
+#[tauri::command]
+pub fn mistake_book_delete_reason(
+    db: State<'_, AppDb>,
+    cmd: DeleteMistakeReason,
+) -> CommandResponse<bool> {
+    mistake_response(db.with_conn(|conn| mistake_book::delete_reason(conn, cmd)))
+}
+
+#[tauri::command]
+pub async fn mistake_book_save_entry(app: AppHandle, cmd: SaveMistakeEntry) -> CommandResponse<bool> {
+    let db = app.state::<AppDb>();
+    let owner = online_history_owner(&app, &db, None).await;
+    mistake_response(db.with_conn(|conn| mistake_book::save_entry(conn, owner.as_deref(), cmd)))
+}
+
+fn mistake_response<T>(result: ielts_db::DbResult<T>) -> CommandResponse<T> {
+    match result {
+        Ok(value) => CommandResponse::success(value),
+        Err(error) => CommandResponse::failure(map_db_err(error)),
+    }
+}
+
 /// Validate a bulk delete before anything is touched. A snapshot is taken only
 /// when rows will actually go, so a rejected or empty request never evicts a
 /// restore point.
@@ -215,27 +275,31 @@ pub fn delete_history_attempts(
 }
 
 #[tauri::command]
-pub fn clear_history(
-    db: State<'_, AppDb>,
-    paths: State<'_, AppPaths>,
-    clear_tokens: State<'_, ClearHistoryTokens>,
+pub async fn clear_history(
+    app: AppHandle,
     cmd: ClearHistoryCommand,
 ) -> CommandResponse<u32> {
-    if let Err(message) = clear_tokens.consume(&cmd.token, cmd.activity) {
+    let db = app.state::<AppDb>();
+    let owner = online_history_owner(&app, &db, cmd.activity).await;
+    if let Err(message) = app.state::<ClearHistoryTokens>().consume(&cmd.token, cmd.activity, owner.as_deref()) {
         return CommandResponse::failure(ErrorEnvelope {
             retryable: false,
             ..refuse("history.clear_token", message)
         });
     }
-    match db.with_conn(|conn| ielts_db::count_clearable_history(conn, cmd.activity)) {
+    match db.with_conn(|conn| {
+        ielts_db::count_clearable_history_with_online(conn, cmd.activity, owner.as_deref())
+    }) {
         Ok(0) => return CommandResponse::success(0),
         Ok(_) => {}
         Err(error) => return CommandResponse::failure(map_db_err(error)),
     }
-    if let Err(error) = db.snapshot_before(&paths, "clear-history") {
+    if let Err(error) = db.snapshot_before(&app.state::<AppPaths>(), "clear-history") {
         return CommandResponse::failure(error);
     }
-    match db.with_conn(|conn| ielts_db::clear_history(conn, cmd.activity)) {
+    match db.with_conn(|conn| {
+        ielts_db::clear_history_with_online(conn, cmd.activity, owner.as_deref())
+    }) {
         Ok(deleted) => {
             crate::app::request_daily_rescan();
             CommandResponse::success(deleted)
@@ -280,14 +344,17 @@ mod tests {
     #[test]
     fn a_clear_token_is_single_use_and_scoped() {
         let tokens = ClearHistoryTokens::default();
-        let (token, _) = tokens.issue(Some(Activity::Reading)).unwrap();
-        assert!(tokens.consume(&token, None).is_err(), "wrong scope is refused");
+        let (token, _) = tokens.issue(Some(Activity::Reading), None).unwrap();
+        assert!(tokens.consume(&token, None, None).is_err(), "wrong scope is refused");
         // The failed attempt burned the token.
-        assert!(tokens.consume(&token, Some(Activity::Reading)).is_err());
+        assert!(tokens.consume(&token, Some(Activity::Reading), None).is_err());
 
-        let (token, _) = tokens.issue(None).unwrap();
-        assert!(tokens.consume(&token, None).is_ok());
-        assert!(tokens.consume(&token, None).is_err(), "a token is used once");
+        let (token, _) = tokens.issue(None, Some("owner".into())).unwrap();
+        assert!(tokens.consume(&token, None, Some("other")).is_err());
+
+        let (token, _) = tokens.issue(None, Some("owner".into())).unwrap();
+        assert!(tokens.consume(&token, None, Some("owner")).is_ok());
+        assert!(tokens.consume(&token, None, Some("owner")).is_err(), "a token is used once");
     }
 
     #[test]
@@ -308,8 +375,8 @@ mod tests {
     #[test]
     fn a_clear_token_expires_and_unknown_tokens_are_refused() {
         let tokens = ClearHistoryTokens::default();
-        let (expired, _) = tokens.issue_with_ttl(None, Duration::ZERO).unwrap();
-        assert!(tokens.consume(&expired, None).is_err());
-        assert!(tokens.consume("forged", None).is_err());
+        let (expired, _) = tokens.issue_with_ttl(None, None, Duration::ZERO).unwrap();
+        assert!(tokens.consume(&expired, None, None).is_err());
+        assert!(tokens.consume("forged", None, None).is_err());
     }
 }

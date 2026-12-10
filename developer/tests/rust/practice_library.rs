@@ -1,0 +1,109 @@
+use std::io;
+
+use ielts_db::practice_library::{
+    get_progress, manually_done_asset_ids, update_flags, UpdateLibraryFlags,
+};
+use ielts_domain::Activity;
+use rusqlite::{params, Connection};
+use serde_json::json;
+
+#[test]
+fn totals_ignore_drafts_and_unknown_elapsed_time_and_flags_are_independent(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut db = Connection::open_in_memory()?;
+    ielts_db::migrate(&mut db)?;
+    ielts_db::reading::import_asset_payload(
+        &db,
+        &json!({
+            "examId": "p1-practice", "meta": {"title":"Reading practice", "category":"P1"},
+            "questionOrder": ["q1"], "answerKey": {"q1":"sample"}
+        }),
+        None,
+    )?;
+    for (id, status, mode, elapsed) in [
+        ("first", "completed", "single", 40_000),
+        ("second", "completed", "suite", 20_000),
+        ("legacy", "completed", "single", 0),
+        ("draft", "in_progress", "single", 700_000),
+        ("memorized", "completed", "memorize", 900_000),
+    ] {
+        db.execute(
+            "INSERT INTO attempts
+             (id, activity, asset_id, mode, status, started_at, duration_ms, schema_version, created_at, updated_at)
+             VALUES (?1,'reading','p1-practice',?2,?3,datetime('now'),?4,2,datetime('now'),datetime('now'))",
+            params![id, mode, status, elapsed],
+        )?;
+    }
+    update_flags(
+        &db,
+        UpdateLibraryFlags {
+            activity: Activity::Reading,
+            asset_id: "p1-practice".into(),
+            is_favorite: Some(true),
+            is_manually_done: None,
+        },
+    )?;
+    update_flags(
+        &db,
+        UpdateLibraryFlags {
+            activity: Activity::Reading,
+            asset_id: "p1-practice".into(),
+            is_favorite: None,
+            is_manually_done: Some(true),
+        },
+    )?;
+    let progress = get_progress(&db, Activity::Reading, None, None)?;
+    let row = progress
+        .first()
+        .ok_or_else(|| io::Error::other("reading progress missing"))?;
+    assert_eq!(row.asset_id, "p1-practice");
+    assert_eq!(row.attempt_count, 3);
+    assert_eq!(row.average_duration_ms, Some(30_000));
+    assert_eq!(row.timed_attempt_count, 2);
+    assert_eq!(row.total_duration_ms, 60_000);
+    assert!(row.flags.is_favorite && row.flags.is_manually_done);
+    assert_eq!(
+        manually_done_asset_ids(&db, Activity::Reading)?,
+        ["p1-practice"]
+    );
+    assert!(get_progress(&db, Activity::Listening, None, None)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn online_library_cards_only_alias_attempts_for_the_active_account(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut db = Connection::open_in_memory()?;
+    ielts_db::migrate(&mut db)?;
+    ielts_db::reading::import_asset_payload(
+        &db,
+        &json!({"examId":"jiufen-native-test", "meta":{"title":"Remote card"}}),
+        None,
+    )?;
+    db.execute(
+        "UPDATE practice_assets SET source_key='unit-1', metadata_json=?1 WHERE id='jiufen-native-test'",
+        [json!({"jiufenOwner": "active-owner"}).to_string()],
+    )?;
+    db.execute(
+        "INSERT INTO attempts
+         (id,activity,asset_id,mode,status,started_at,duration_ms,schema_version,created_at,updated_at)
+         VALUES ('remote-completed','reading','jiufen-native-test','single','completed',datetime('now'),35000,2,datetime('now'),datetime('now'))",
+        [],
+    )?;
+    db.execute_batch(
+        "INSERT INTO remote_reading_suites (id,owner,request_id,created_at,completed_at)
+         VALUES ('online-in-progress','digest','fixture-request','2026-01-01',NULL);
+         INSERT INTO remote_reading_suite_snapshots (id,asset_id,fingerprint,payload_json)
+         VALUES ('snapshot','jiufen-native-test','fp','{}');
+         INSERT INTO remote_reading_suite_parts
+         (suite_id,part,provider,unit_id,title,submission_id,snapshot_id,duration_ms,receipt_id,correct_count,total_count,review_json)
+         VALUES ('online-in-progress',1,'jiufen','unit-1','Remote card','online-submission','snapshot',45000,'receipt',0,1,'{}');",
+    )?;
+    let online = get_progress(&db, Activity::Reading, Some("digest"), Some("active-owner"))?;
+    assert_eq!(online[0].asset_id, "jiufen:reading:unit-1");
+    assert_eq!(online[0].attempt_count, 2);
+    assert_eq!(online[0].average_duration_ms, Some(40_000));
+    let other_account = get_progress(&db, Activity::Reading, None, Some("other-owner"))?;
+    assert_eq!(other_account[0].asset_id, "jiufen-native-test");
+    Ok(())
+}

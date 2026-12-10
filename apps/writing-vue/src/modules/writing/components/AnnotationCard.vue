@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -10,9 +11,9 @@ const props = defineProps({
 const emit = defineEmits(['select', 'copy'])
 
 const badge = computed(() => {
-  if (props.item.polarity === 'good') return { text: '写得好', tone: 'success' }
-  if (props.item.severity === 'error') return { text: '错误', tone: 'danger' }
-  return { text: '可以更好', tone: 'warning' }
+  if (props.item.polarity === 'good') return { text: t('writing.strength'), tone: 'success' }
+  if (props.item.severity === 'error') return { text: t('writing.error'), tone: 'danger' }
+  return { text: t('writing.could-be-improved'), tone: 'warning' }
 })
 </script>
 
@@ -28,7 +29,7 @@ const badge = computed(() => {
     <p>{{ item.note }}</p>
     <div v-if="item.fix" class="feedback-fix">
       <p lang="en">{{ item.fix }}</p>
-      <button type="button" class="btn btn-sm btn-secondary" @click="emit('copy', item.fix)">复制改法</button>
+      <button type="button" class="btn btn-sm btn-secondary" @click="emit('copy', item.fix)">{{ t('writing.copy-correction') }}</button>
     </div>
   </article>
 </template>

@@ -28,11 +28,10 @@ function startArticleAudio(input, signal, slot) {
   },40)}
   audio.onpause=()=>{state.buffering=false;clearInterval(state.timer)}
   audio.onended=()=>{state.ended=true;state.buffering=false;clearInterval(state.timer)}
-  audio.onerror=()=>{state.error='原站音频加载失败';state.pause()}
   return new Promise((resolve,reject)=>{
     let done=false
     const timeout=setTimeout(()=>finish({atlasCode:'audio'}),15000)
-    audio.onerror=()=>{state.error='原站音频加载失败';state.pause();finish({atlasCode:'audio'})}
+    audio.onerror=()=>{state.error='audio';state.pause();finish({atlasCode:'audio'})}
     function finish(error){
       if(done)return;done=true;clearTimeout(timeout);audio.onloadedmetadata=null
       if(error){state.dispose();reject(error)}else{state.lease=Date.now();resolve(state.snapshot())}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
 
 // Coach panel lifecycle: what the learner sees while a request runs, how a
 // failure leaves a way forward, and that drafts/threads never bleed together.
@@ -41,7 +42,7 @@ function createModule(api) {
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? { readingCoachApi: api, readingSessionApi: {} } : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? { readingCoachApi: api, readingSessionApi: {} } : name === './coachTurnRouting.js' ? routing : appRequire(name),
     module, module.exports
   )
   return module.exports
@@ -72,7 +73,8 @@ test('current-question actions follow review navigation instead of the first wro
   state.submission.coachContext = { wrongQuestions: ['10', '11', '12'] }
   await coach.runCoachQuickAction('explain')
   assert.deepEqual(payloads[0].focusQuestionNumbers, ['2'])
-  assert.match(payloads[0].content, /重点看 Q2/)
+  assert.equal(payloads[0].content, '请你讲解这道题（Q2）', 'the learner sees the short display text')
+  assert.match(payloads[0].taskInstructions, /重点看 Q2/, 'the template travels hidden')
   state.activeQuestion = 'q27'
   await coach.runCoachQuickAction('hint')
   assert.deepEqual(payloads[1].focusQuestionNumbers, ['27'])
@@ -144,7 +146,7 @@ test('truncated output offers a short retry that asks for a brief answer once', 
   const queries = []
   const { coach } = harness({
     query: async (payload) => {
-      queries.push(payload.content)
+      queries.push([payload.content, payload.taskInstructions])
       throw failure('coach.output_truncated')
     }
   })
@@ -154,7 +156,8 @@ test('truncated output offers a short retry that asks for a brief answer once', 
   await coach.retryCoachQuery('short')
   await coach.retryCoachQuery('short')
   const hint = '（请用不超过 5 句话简要回答）'
-  assert.deepEqual(queries, ['Explain Q7', `Explain Q7${hint}`, `Explain Q7${hint}`])
+  // The ask for brevity is a hidden instruction: the learner's words never change.
+  assert.deepEqual(queries, [['Explain Q7', ''], ['Explain Q7', hint], ['Explain Q7', hint]])
 })
 
 test('context overflow offers a compact retry only because it clips a long selection', async () => {
@@ -350,12 +353,14 @@ test('a truncated whole-attempt review offers a short retry that really asks for
   const hint = '（请用不超过 5 句话简要回答）'
   const [first, retry] = payloads
   assert.equal(first.action, 'review_set')
-  assert.ok(!first.content.endsWith(hint), 'the first review does not ask for brevity')
+  assert.ok(!first.taskInstructions.includes(hint), 'the first review does not ask for brevity')
   assert.equal(retry.action, 'review_set', 'still the whole-attempt review')
-  assert.equal(retry.content, `${first.content}${hint}`)
+  assert.equal(retry.content, first.content, 'the learner-visible text never changes')
+  assert.equal(retry.taskInstructions, `${first.taskInstructions}
+${hint}`)
   // Retrying again must not stack the hint.
   await coach.retryCoachQuery('short')
-  assert.equal(payloads[2].content, `${first.content}${hint}`)
+  assert.equal(payloads[2].taskInstructions, retry.taskInstructions)
 })
 
 test('a whole-attempt review that overflowed the context with no selection offers no compact retry', async () => {
@@ -417,4 +422,192 @@ test('retrying a whole-attempt review as it was resends it unchanged', async () 
   assert.equal(payloads.length, 2)
   assert.equal(payloads[1].content, payloads[0].content)
   assert.deepEqual(payloads[1].attemptContext, payloads[0].attemptContext)
+})
+
+// Task instructions are ephemeral: the display text is what the learner sees and
+// what the host stores; the template rides in `taskInstructions` for one call.
+const SELECTED = { text: 'The results were, however, inconclusive.', scope: 'passage', questionNumbers: [], paragraphLabels: [] }
+
+test('a selection action shows a short display text and hides the template', async () => {
+  const payloads = []
+  const { coach } = harness({ selected: SELECTED, query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
+  await coach.runCoachSelectionAction('explain_selection')
+  const [sent] = payloads
+  assert.equal(sent.content, '请你帮我讲解：「The results were, however, inconclusive.」')
+  assert.equal(sent.promptKind, 'preset')
+  assert.equal(sent.isolated, true)
+  assert.match(sent.taskInstructions, /不要输出句子结构树或结构标注/)
+  assert.match(sent.taskInstructions, /选中的原文：The results were/)
+  assert.equal(sent.selectedText, SELECTED.text, 'the selection still travels as context')
+})
+
+test('explain, hint and explain_selection ask for a tutor walk-through, not a report', async () => {
+  const payloads = []
+  const { coach } = harness({ activeQuestion: 'q2', selected: SELECTED, query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
+  await coach.runCoachQuickAction('explain')
+  await coach.runCoachQuickAction('hint')
+  await coach.runCoachSelectionAction('explain_selection')
+  const [explain, hint, selection] = payloads.map((payload) => payload.taskInstructions)
+  for (const step of ['推测原因', '这题在考什么', '定位句', '逐字引用', '大白话', '同义替换', '干扰项', '可复用', '没拿到原文', '不编', '不要开头报答案', '不要逐词翻译', '“答案：”行', '300–450 字', 'focusExplanations / officialExplanations', 'initialEvidence', '答对了就简短说明', '虚构']) {
+    assert.ok(explain.includes(step), `explain: ${step}`)
+  }
+  assert.ok(explain.startsWith('请像老师在书桌旁一样带我走一遍这道题') && explain.split(/\r?\n/)[0].includes('不要开头报答案'), 'the invariant leads the template')
+  for (const rule of ['不要揭示答案', '不要说出答案', '“答案：”行', '小问题', '120 字']) {
+    assert.ok(hint.includes(rule), `hint: ${rule}`)
+  }
+  assert.ok(hint.split(/\r?\n/)[0].includes('不要揭示答案'))
+  for (const step of ['为什么难', '主干一句话', '大白话意思', '不要逐词翻译', '作用', '不要推断段落作用', '虚构']) {
+    assert.ok(selection.includes(step), `explain_selection: ${step}`)
+  }
+})
+
+test('the long sentence analysis keeps its template, paragraph and tree out of the display text', async () => {
+  const payloads = []
+  const { coach } = harness({ query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
+  const sentence = 'Although the committee, which had met twice, delayed its ruling, the policy that it eventually adopted was widely praised.'
+  await coach.runCoachSelectionAction('sentence_analysis', {
+    text: sentence, scope: 'passage', paragraphLabels: [], questionNumbers: [],
+    sentenceText: sentence, paragraphText: 'FULL PARAGRAPH TEXT', analysis: { tree: 'ROOT' }
+  }, 'selection_bar')
+  const [sent] = payloads
+  assert.equal(sent.action, 'sentence_analysis')
+  assert.equal(sent.content, `请帮我深度解析这句：「${sentence.slice(0, 60)}…」`)
+  assert.equal(sent.isolated, true)
+  assert.match(sent.taskInstructions, /用 Markdown 按以下顺序输出/)
+  assert.match(sent.taskInstructions, /原句：Although the committee/)
+  assert.match(sent.taskInstructions, /所在段落：FULL PARAGRAPH TEXT/)
+  assert.match(sent.taskInstructions, /本地结构树 JSON.*"ROOT"/)
+  assert.ok(sent.taskInstructions.length <= 12000)
+  assert.equal(sent.content.includes('FULL PARAGRAPH TEXT'), false)
+  assert.equal(sent.selectedContext.sentenceText, undefined, 'the bulky fields leave the selection context')
+})
+
+test('a repeat of the same structured action within the window keeps history and shrinks the template', async () => {
+  const payloads = []
+  const { coach } = harness({ selected: SELECTED, query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
+  await coach.runCoachSelectionAction('explain_selection')
+  await coach.runCoachSelectionAction('explain_selection')
+  const [first, second] = payloads
+  assert.equal(first.isolated, true)
+  assert.equal(second.isolated, false)
+  assert.equal(second.content, '继续讲解：「The results were, however, inconclusive.」')
+  assert.match(second.taskInstructions, /^沿用上一轮讲解方式，不要输出结构树/)
+  assert.doesNotMatch(second.taskInstructions, /不要输出句子结构树/)
+  assert.match(second.taskInstructions, /选中的原文：The results were/)
+  // A different structured action starts clean again.
+  await coach.runCoachSelectionAction('locate_evidence')
+  assert.equal(payloads[2].isolated, true)
+})
+
+test('a failed structured request does not become the last structured turn', async () => {
+  const payloads = []
+  const { coach } = harness({
+    selected: SELECTED,
+    query: async (payload) => {
+      payloads.push(payload)
+      if (payloads.length === 1) throw failure('coach.provider_failed')
+      return { answer: 'ok' }
+    }
+  })
+  await coach.runCoachSelectionAction('explain_selection')
+  await coach.runCoachSelectionAction('explain_selection')
+  assert.equal(payloads[1].isolated, true)
+  assert.equal(payloads[1].content.startsWith('请你帮我讲解'), true)
+})
+
+test('typed questions and follow-ups continue the conversation: no isolation, no instructions', async () => {
+  const payloads = []
+  const { coach } = harness({ query: async (payload) => { payloads.push(payload); return { threadId: 't1', answer: 'ok', messages: [userRow('u1', 'Why?'), answerRow('a1')] } } })
+  coach.coachQuery.value = 'Why?'
+  await coach.askCoach()
+  await coach.askCoachFollowUp('And then?')
+  for (const sent of payloads) {
+    assert.equal(sent.isolated, false)
+    assert.equal(sent.taskInstructions, '')
+  }
+})
+
+test('the review is isolated, shows a short display and streams its answer', async () => {
+  const payloads = []
+  let sawStreaming = false
+  const { coach } = harness({
+    query: async (payload, _sessionId, options) => {
+      payloads.push(payload)
+      options.onDelta('复盘中')
+      sawStreaming = coach.coachTranscript.value.some((entry) => entry.status === 'streaming' && entry.content === '复盘中')
+      return { threadId: 't1', answer: 'review', messages: [answerRow('a1', 'review')] }
+    }
+  })
+  await coach.runAutomaticReviewCoach()
+  assert.equal(payloads[0].action, 'review_set')
+  assert.equal(payloads[0].isolated, true)
+  assert.equal(payloads[0].content, '请复盘我本次错题')
+  assert.match(payloads[0].taskInstructions, /归成 1-3 类/)
+  assert.match(payloads[0].taskInstructions, /最该先练的方向/)
+  assert.match(payloads[0].taskInstructions, /不要逐题罗列/)
+  assert.equal(sawStreaming, true)
+  assert.equal(coach.coachTranscript.value.some((entry) => entry.status === 'streaming'), false)
+})
+
+test('hydration reads the last structured turn back from the stored rows', async () => {
+  const payloads = []
+  const recent = new Date(Date.now() - 60_000).toISOString()
+  const { coach, state } = harness({
+    selected: SELECTED,
+    listMessages: async () => ({
+      threadId: 't1',
+      messages: [
+        { id: 'u1', role: 'user', status: 'completed', content: '请你帮我讲解：「…」', createdAt: recent, structuredPayload: { action: 'explain_selection', isolated: true } },
+        answerRow('a1')
+      ]
+    }),
+    query: async (payload) => { payloads.push(payload); return { answer: 'ok' } }
+  })
+  coach.hydrateReadingCoachFromSubmission(state.submission)
+  await settle()
+  await coach.runCoachSelectionAction('explain_selection')
+  assert.equal(payloads[0].isolated, false)
+  assert.match(payloads[0].taskInstructions, /^沿用上一轮/)
+  coach.resetReadingCoachState()
+  await coach.runCoachSelectionAction('explain_selection')
+  assert.equal(payloads[1].isolated, true, 'a reset forgets the last structured turn')
+})
+
+test('each action keeps its own invariant and verb when it goes compact', async () => {
+  const payloads = []
+  const { coach, state } = harness({ activeQuestion: 'q2', query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
+  state.submission.coachContext = { wrongQuestions: [] }
+  await coach.runCoachQuickAction('hint')
+  await coach.runCoachQuickAction('hint')
+  assert.equal(payloads[1].content, '继续给提示（Q2）')
+  assert.match(payloads[1].taskInstructions, /^沿用上一轮的提示方式，不要直接给答案/)
+  const sentence = { text: 'A b c.', scope: 'passage', paragraphLabels: [], questionNumbers: [], sentenceText: 'A b c.', paragraphText: 'P', analysis: null }
+  await coach.runCoachSelectionAction('sentence_analysis', sentence, 'selection_bar')
+  await coach.runCoachSelectionAction('sentence_analysis', { ...sentence }, 'selection_bar')
+  assert.equal(payloads[3].content, '继续深度解析：「A b c.」')
+  assert.match(payloads[3].taskInstructions, /^沿用上一轮长难句解析/)
+})
+
+test('clipping is by code point and the short-answer suffix survives it', async () => {
+  const payloads = []
+  const { coach } = harness({
+    selected: { text: 'x', scope: 'passage', questionNumbers: [], paragraphLabels: [] },
+    query: async (payload) => {
+      payloads.push(payload)
+      if (payloads.length === 1) throw failure('coach.output_truncated')
+      return { answer: 'ok' }
+    }
+  })
+  const sentence = '𠮷'.repeat(13000)
+  await coach.runCoachSelectionAction('sentence_analysis', {
+    text: 'x', scope: 'passage', paragraphLabels: [], questionNumbers: [],
+    sentenceText: sentence, paragraphText: '', analysis: null
+  }, 'selection_bar')
+  assert.equal([...payloads[0].taskInstructions].length, 12000)
+  assert.doesNotMatch(payloads[0].taskInstructions, /[\ud800-\udbff](?![\udc00-\udfff])/)
+  await coach.retryCoachQuery('short')
+  const retried = payloads[1].taskInstructions
+  assert.ok(retried.endsWith('（请用不超过 5 句话简要回答）'))
+  assert.ok([...retried].length <= 12000)
+  assert.doesNotMatch(retried, /[\ud800-\udbff](?![\udc00-\udfff])/)
 })

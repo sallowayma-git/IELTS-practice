@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -38,7 +39,7 @@ const sentenceEdit = computed(() => {
       <li v-for="collocation in item.collocations" :key="collocation" class="tag tag-neutral">{{ collocation }}</li>
     </ul>
     <button type="button" class="btn btn-sm btn-secondary" :disabled="saved || saving" @click="emit('save', item)">
-      {{ saved ? '已加入' : saving ? '正在加入…' : '加入生词本' }}
+      {{ saved ? t('writing.added') : saving ? t('writing.adding') : t('writing.add-to-vocabulary') }}
     </button>
   </article>
 </template>

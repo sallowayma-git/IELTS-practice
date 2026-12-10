@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 export function normalizeCategory(category) {
   const value = String(category || '').trim().toUpperCase()
   if (value.includes('P1')) return 'P1'
@@ -55,9 +56,9 @@ export function difficultyRank(asset) {
 }
 
 export function buildBrowseTitle(selectedCategory, selectedType) {
-  if (selectedCategory === 'all' && selectedType === 'all') return '题库浏览'
-  if (selectedCategory === 'all') return '阅读题库'
-  return `${selectedCategory} 阅读`
+  if (selectedCategory === 'all' && selectedType === 'all') return t('reading.browse-library')
+  if (selectedCategory === 'all') return t('reading.reading-library')
+  return t('reading.reading-2', { p0: (selectedCategory) })
 }
 
 function hotlistPosition(asset, selectedPart) {

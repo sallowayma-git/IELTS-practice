@@ -66,6 +66,7 @@ export function combineJiufenReading(localCards, remoteCards) {
     return match ? {
       ...card,
       jiufenUnitId: match.unitId,
+      ...(VERIFIED_BINDINGS.get(match.unitId)?.localId === card.id ? { verifiedJiufenUnitId: match.unitId } : {}),
       zjia: match.zjia,
       hotlist: match.hotlist,
       averageAccuracy: match.averageAccuracy,

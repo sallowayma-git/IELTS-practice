@@ -1,7 +1,8 @@
 import { DEFAULT_VOCAB_SHORTCUTS, normalizeVocabShortcuts } from './vocabReviewShortcuts.js'
 
 export const DEFAULT_VOCAB_STUDY_PLAN = Object.freeze({
-  newLimit: 20, reviewLimit: 100, masteryCount: 4, notify: true, theme: 'auto', shortcuts: DEFAULT_VOCAB_SHORTCUTS
+  newLimit: 20, reviewLimit: 100, masteryCount: 4, notify: true, theme: 'auto',
+  defaultMode: 'review', shortcuts: DEFAULT_VOCAB_SHORTCUTS
 })
 
 export function normalizeVocabStudyPlan(plan, defaults = DEFAULT_VOCAB_STUDY_PLAN) {
@@ -12,6 +13,7 @@ export function normalizeVocabStudyPlan(plan, defaults = DEFAULT_VOCAB_STUDY_PLA
     masteryCount: valid(plan?.masteryCount, 1, 10) ? plan.masteryCount : defaults.masteryCount,
     theme: ['auto', 'light', 'dark'].includes(plan?.theme) ? plan.theme : defaults.theme,
     notify: typeof plan?.notify === 'boolean' ? plan.notify : defaults.notify,
+    defaultMode: ['review', 'dictation'].includes(plan?.defaultMode) ? plan.defaultMode : defaults.defaultMode,
     shortcuts: (plan?.shortcuts && normalizeVocabShortcuts(plan.shortcuts)) || defaults.shortcuts
   }
 }
@@ -26,7 +28,7 @@ export function mergeVocabStudyPlanEdits(saved, baseline, draft) {
   const edits = normalizeVocabStudyPlan(draft)
   const latest = normalizeVocabStudyPlan(saved)
   const next = { ...saved, ...latest }
-  for (const field of ['newLimit', 'reviewLimit', 'masteryCount', 'notify']) {
+  for (const field of ['newLimit', 'reviewLimit', 'masteryCount', 'notify', 'defaultMode']) {
     if (edits[field] !== baseline[field]) next[field] = edits[field]
   }
   if (Object.keys(edits.shortcuts).some(rating => edits.shortcuts[rating] !== baseline.shortcuts[rating])) {

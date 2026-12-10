@@ -1,10 +1,10 @@
 <template>
   <section class="card dash-start" aria-labelledby="dash-start-title" data-reading-overview>
     <div class="panel-header">
-      <h3 id="dash-start-title">开始练习</h3>
-      <span class="section-meta">阅读按篇章，写作按任务</span>
+      <h3 id="dash-start-title">{{ t('listening.start-practice') }}</h3>
+      <span class="section-meta">{{ t('reading.reading-by-passage-writing-by-task') }}</span>
     </div>
-    <p class="dash-group-label">阅读</p>
+    <p class="dash-group-label">{{ t('reading.reading') }}</p>
     <div class="list category-grid" id="category-overview">
       <div
         v-for="entry in readingCategoryEntries"
@@ -15,7 +15,7 @@
         <div class="list-row-lead category-icon" aria-hidden="true">{{ entry.category }}</div>
         <div class="list-row-main category-main">
           <span class="list-row-title category-title">{{ passageNames[entry.category] || entry.category }}</span>
-          <span :class="['category-meta', { 'is-pending': entry.total === null }]">{{ entry.total === null ? '—' : `${entry.total} 篇题目` }}</span>
+          <span :class="['category-meta', { 'is-pending': entry.total === null }]">{{ entry.total === null ? '—' : t('reading.passages', { p0: (entry.total) }) }}</span>
         </div>
         <div class="list-row-trail category-actions">
           <button
@@ -26,7 +26,7 @@
             data-type="reading"
             @click="$emit('browse-category', entry.category, 'reading')"
           >
-            浏览
+            {{ t('reading.browse') }}
           </button>
           <button
             class="btn btn-secondary btn-sm"
@@ -36,12 +36,12 @@
             data-type="reading"
             @click="$emit('start-random-practice', entry.category, 'reading')"
           >
-            随机练习
+            {{ t('reading.random-practice') }}
           </button>
         </div>
       </div>
     </div>
-    <p class="dash-group-label">写作</p>
+    <p class="dash-group-label">{{ t('reading.writing') }}</p>
     <div class="list category-grid" data-writing-grid>
       <div
         v-for="entry in writingEntries"
@@ -61,7 +61,7 @@
             :data-type="entry.type"
             @click="$emit('browse-writing', entry.type)"
           >
-            浏览
+            {{ t('reading.browse') }}
           </button>
           <button
             class="btn btn-secondary btn-sm"
@@ -70,14 +70,14 @@
             :data-type="entry.type"
             @click="$emit('random-writing', entry.type)"
           >
-            随机一题
+            {{ t('reading.draw-a-random-question') }}
           </button>
         </div>
       </div>
     </div>
     <MascotState v-if="error" kind="error" data-reading-library-error :title="error">
       <div class="empty-state-action">
-        <button class="btn btn-secondary btn-sm" type="button" @click="$emit('retry-load', $event)">重试</button>
+        <button class="btn btn-secondary btn-sm" type="button" @click="$emit('retry-load', $event)">{{ t('history.retry') }}</button>
       </div>
     </MascotState>
     <div v-if="suiteError" class="inline-message inline-message-error" data-reading-suite-error>{{ suiteError }}</div>
@@ -85,8 +85,9 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import MascotState from '@/components/mascot/MascotState.vue'
-const passageNames = { P1: '第一篇', P2: '第二篇', P3: '第三篇' }
+const passageNames = { P1: t('reading.first-passage'), P2: t('reading.second-passage'), P3: t('reading.third-passage') }
 
 defineProps({
   readingCategoryEntries: { type: Array, required: true },
@@ -132,7 +133,7 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
   border: var(--border-width-thin) solid var(--border-ink);
   border-radius: 12px;
   background: var(--accent-cobalt);
-  color: #FFF;
+  color: var(--anth-ink-inverse);
   font-size: 15px;
   font-weight: 800;
   line-height: 1;

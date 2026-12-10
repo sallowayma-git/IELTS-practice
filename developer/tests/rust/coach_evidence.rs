@@ -12,6 +12,8 @@ fn context() -> ResolvedCoachContext {
             "passage":{"blocks":[{"blockId":"part-1","html":"<h2>The sisters</h2><p>The sisters&#39; education was rigorously geared toward such pursuits.</p><p>Another paragraph about art galleries.</p>"},{"blockId":"part-2","html":"<p>UNRELATED_PART_TWO_SECRET</p>"}]}},"evidenceLimitations":[]}),
         request: json!({"controls":{"focusQuestionIds":["q2"]}}),
         message_metadata: json!({"action":"chat","focusQuestionIds":["q2"]}),
+        task_instructions: String::new(),
+        isolated: false,
     }
 }
 
@@ -202,6 +204,8 @@ fn two_section_review() -> ResolvedCoachContext {
                 {"blockId":"part-2","html":"<p>The island was formed when a volcano erupted beneath the sea.</p>"}]}},"evidenceLimitations":[]}),
         request: json!({"controls":{"action":"review_set"}}),
         message_metadata: json!({"action":"review_set"}),
+        task_instructions: String::new(),
+        isolated: false,
     }
 }
 

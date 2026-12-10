@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-writing-feedback-entry-save"
+description = "Enables the writing_feedback_entry_save command without any pre-configured scope."
+commands.allow = ["writing_feedback_entry_save"]
+
+[[permission]]
+identifier = "deny-writing-feedback-entry-save"
+description = "Denies the writing_feedback_entry_save command without any pre-configured scope."
+commands.deny = ["writing_feedback_entry_save"]

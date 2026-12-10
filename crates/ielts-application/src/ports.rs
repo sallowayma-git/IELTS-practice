@@ -1,8 +1,10 @@
 use async_trait::async_trait;
 use ielts_db::{
-    AppendCoachMessageCommand, CoachMessage, EvaluationEvent, EvaluationRunResult,
-    PreparedEvaluation, ProviderError, RecordCoachFailureCommand, StartEvaluationCommand,
+    AppendCoachMessageCommand, CoachMessage, EvaluationEvent, EvaluationProgress,
+    EvaluationRunResult, PreparedEvaluation, ProviderError, RecordCoachFailureCommand,
+    StartEvaluationCommand, WritingReviewFailure,
 };
+use ielts_domain::domain::EvaluationStage;
 use ielts_domain::dto::{WritingDiagnosisV4, WritingFeedbackV4, WritingLexicalV1, WritingScoreV4};
 use ielts_domain::{
     EmbeddingRequest, EmbeddingResponse, PracticeLibrarySearchResult, ReadingSimilarPracticeResult,
@@ -203,6 +205,31 @@ impl From<ModelError> for ProviderError {
 pub trait LanguageModel: Send + Sync {
     async fn complete(&self, request: CompletionRequest) -> Result<CompletionResponse, ModelError>;
 
+    /// Give this completion at least `minimum` time to receive the full response.
+    /// Transports that support an override retain any longer configured timeout.
+    async fn complete_with_minimum_timeout(
+        &self,
+        request: CompletionRequest,
+        _minimum: std::time::Duration,
+    ) -> Result<CompletionResponse, ModelError> {
+        self.complete(request).await
+    }
+
+    /// Report arriving model output without exposing its contents. Models
+    /// that answer in one piece may complete without reporting activity.
+    async fn complete_with_activity(
+        &self,
+        request: CompletionRequest,
+        minimum: std::time::Duration,
+        _on_activity: &mut (dyn FnMut() + Send),
+    ) -> Result<CompletionResponse, ModelError> {
+        if minimum.is_zero() {
+            self.complete(request).await
+        } else {
+            self.complete_with_minimum_timeout(request, minimum).await
+        }
+    }
+
     fn identity(&self) -> (&str, &str) { ("unknown", "unknown") }
 
     /// Optional tool transport; the existing completion path remains available.
@@ -254,13 +281,20 @@ pub trait WritingEvaluationStore: Send + Sync {
         after_sequence: u32,
     ) -> Result<Vec<EvaluationEvent>, ApplicationError>;
 
+    fn record_progress(
+        &self,
+        evaluation_id: &str,
+        stage: EvaluationStage,
+        progress: &EvaluationProgress,
+    ) -> Result<Option<EvaluationEvent>, ApplicationError>;
+
     fn finish(
         &self,
         prepared: &PreparedEvaluation,
         score: Result<WritingScoreV4, ProviderError>,
         diagnosis: Option<WritingDiagnosisV4>,
         feedback: Option<WritingFeedbackV4>,
-        review_error: Option<ProviderError>,
+        review_error: Option<WritingReviewFailure>,
         lexical: Option<Result<WritingLexicalV1, ProviderError>>,
     ) -> Result<EvaluationRunResult, ApplicationError>;
 
@@ -354,6 +388,23 @@ pub trait CoachStore: Send + Sync {
         _question_ids: &[String],
     ) -> Result<Vec<ielts_db::ProfileStatement>, ApplicationError> {
         Ok(Vec::new())
+    }
+
+    /// The learner's weak/learning words found in `passage_text` (at most
+    /// `limit`) and the passage topics. Volatile like question-type memories:
+    /// never frozen with the thread profile. The default knows no vocabulary.
+    fn passage_vocabulary(
+        &self,
+        _passage_text: &str,
+        _limit: usize,
+    ) -> Result<Option<ielts_db::vocab::PassageVocabulary>, ApplicationError> {
+        Ok(None)
+    }
+
+    /// The learner's guidance for a prompt-customization point, from the active
+    /// prompt profile. The default offers none.
+    fn prompt_override(&self, _point_id: &str) -> Result<Option<String>, ApplicationError> {
+        Ok(None)
     }
 
     /// Persist a long-term teaching preference the learner stated explicitly

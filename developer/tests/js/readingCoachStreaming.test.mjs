@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
 
 const appRequire = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
 const ts = appRequire('typescript')
@@ -24,7 +25,7 @@ function coachWith(query) {
     unref: (value) => value?.value ?? value
   }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
     module, module.exports
   )
   return module.exports.useReadingCoach({ submissionSource: () => submission })

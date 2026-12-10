@@ -23,7 +23,7 @@ const invoke=async(command,args)=>{
   if(command==='idictation_training_audio'||command==='idictation_training_close')return;
   if(command==='idictation_training_answer'){number++;return {correct:true,word:'major',definition:'adj. 主要的',next:prompt()}}
   if(command==='idictation_training_finish')return {accuracy:100};
-  if(command==='vocab_review')throw new Error('Online training must not alter SM-2');
+  if(command==='vocab_record_answer')throw new Error('Online training must not alter SM-2');
   return {ok:true,data:null};
 };
 window.__TAURI__={core:{invoke}};window.__TAURI_INTERNALS__={invoke};

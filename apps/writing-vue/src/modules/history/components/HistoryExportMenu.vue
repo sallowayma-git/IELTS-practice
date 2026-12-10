@@ -9,9 +9,9 @@
       data-history-toggle="export"
       @click="menuOpen = !menuOpen"
     >
-      导出
+      {{ t('history.export') }}
     </button>
-    <div v-if="menuOpen" class="list history-menu__list" role="menu" aria-label="导出格式">
+    <div v-if="menuOpen" class="list history-menu__list" role="menu" :aria-label="t('history.export-format')">
       <button type="button" role="menuitem" class="btn btn-ghost" data-history-export="csv" @click="pick('csv')">CSV</button>
       <button type="button" role="menuitem" class="btn btn-ghost" data-history-export="markdown" @click="pick('markdown')">Markdown</button>
     </div>
@@ -19,6 +19,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 defineProps({

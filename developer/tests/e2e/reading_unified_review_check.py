@@ -1,6 +1,7 @@
 """Real shipping-payload regressions for unified reading and shared drag behavior."""
 import json
 import os
+import re
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -44,19 +45,25 @@ MOCK = r"""
         score: {correct: 0, total: payload.questionOrder.length, percentage: 0, accuracy: 0},
         comparisons: payload.questionOrder.map(questionId => ({questionId, userAnswer: cmd.answers[questionId] || '',
           correctAnswer: payload.answerKey[questionId], isCorrect: false, weight: 1, matchMode: 'single'}))};
+      write('submittedAttempts', {...read('submittedAttempts', {}), [cmd.attemptId]: {attempt: {
+        ...data.attempt, activity: 'reading', questionCount: payload.questionOrder.length, scoreValue: 0,
+        answers: data.comparisons.map(row => ({questionId: row.questionId, answer: row.userAnswer, isCorrect: row.isCorrect}))
+      }}});
       const drafts = read('drafts', {}); delete drafts[cmd.assetId]; write('drafts', drafts);
     }
+    if (command === 'get_history_detail') data = read('submittedAttempts', {})[args.attemptId] || null;
     // The exam page revalidates passage annotations against the rendered text;
     // an unchanged passage returns the stored rows as-is.
     if (command === 'annotation_list' || command === 'annotation_revalidate') data = read('annotations', []).filter(item =>
       item.assetId === args.assetId && item.attemptId === args.attemptId);
     if (command === 'annotation_upsert') {
-      data = {...cmd, id: cmd.id || `note-${Date.now()}`};
+      data = {...cmd, id: cmd.id || `note-${crypto.randomUUID()}`};
       write('annotations', [...read('annotations', []).filter(item => item.id !== data.id), data]);
     }
     if (command === 'annotation_delete') {
       write('annotations', read('annotations', []).filter(item => item.id !== args.id)); data = true;
     }
+    if (command === 'dictionary_lookup') data = {term: args.term, meaning: '茶'};
     if (command === 'timer_elapsed_seconds') {
       const t = args.timer;
       data = Math.max(0, Math.floor(((t.running ? args.nowMs : t.pausedAtMs) - t.anchorMs - t.pausedOffsetMs) / 1000));
@@ -105,7 +112,140 @@ def practice(browser, base, asset_id, draft=None, route='reading-unified', paylo
         context.close()
 
 
+def check_dictionary_by_phase(browser, base):
+    with practice(browser, base, 'p1-high-01', route='reading') as page:
+        select_tea = """heading => {
+            const node = heading.firstChild;
+            const range = document.createRange();
+            const start = node.textContent.indexOf('Tea');
+            range.setStart(node, start);
+            range.setEnd(node, start + 3);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+        }"""
+        title = page.locator('#left h3').filter(has_text='A Brief History of Tea').first
+        lookup = page.locator('#selbar [data-role=lookup]')
+        bubble = page.locator('#review-highlight-dictionary-bubble')
+
+        title.evaluate(select_tea)
+        expect(page.locator('#selbar')).to_be_visible()
+        expect(lookup).to_have_count(0)
+        expect(page.locator('#selbar [data-role=note]')).to_be_visible()
+        page.locator('#selbar [data-role=highlight]').click()
+        title.locator('.hl').click()
+        expect(bubble).to_have_count(0)
+        assert calls(page, 'dictionary_lookup') == []
+
+        page.locator('#notes-drawer-btn').click()
+        page.locator('#reading-note-drawer .reading-note-outline-add').click()
+        expect(page.get_by_role('textbox', name='Note body')).to_be_visible()
+        page.evaluate("""() => {
+          const editor = document.querySelector('#reading-note-editor textarea');
+          editor.value = 'Last edit before submitting';
+          editor.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('#submit-btn').click();
+        }""")
+        expect(page).to_have_url(re.compile(r'/reading/p1-high-01/review/[^/?]+$'))
+        attempt_id = calls(page, 'reading_submit_attempt')[-1]['cmd']['attemptId']
+        expect(page).to_have_url(f'{base}/#/reading/p1-high-01/review/{attempt_id}')
+        expect(page.locator('#results')).to_be_visible()
+        assert any(call['cmd'].get('noteText') == 'Last edit before submitting' and call['cmd']['attemptId'] is None
+                   for call in calls(page, 'annotation_upsert'))
+        title.locator('.hl').click()
+        expect(bubble).to_be_visible()
+        page.wait_for_function("() => window.__reviewCalls.some(call => call.command === 'dictionary_lookup')")
+        assert calls(page, 'dictionary_lookup') == [{'term': 'Tea'}]
+
+        page.locator('#reset-btn').click()
+        expect(page).to_have_url(f'{base}/#/reading/p1-high-01')
+        expect(bubble).to_have_count(0)
+        title.evaluate(select_tea)
+        expect(page.locator('#selbar [data-role=highlight]')).to_be_visible()
+        expect(lookup).to_have_count(0)
+        assert calls(page, 'dictionary_lookup') == [{'term': 'Tea'}]
+
+        page.goto(f'{base}/#/reading/p1-high-01/review/{attempt_id}?question=q9')
+        expect(page.locator('.q-column[data-question-id=q9] .q-item.active')).to_be_visible()
+        assert len(calls(page, 'reading_submit_attempt')) == 1
+
+        page.locator('#notes-drawer-btn').click()
+        page.locator('#reading-note-drawer .reading-note-outline-add').click()
+        expect(page.get_by_role('textbox', name='Note body')).to_be_visible()
+        page.evaluate("""() => {
+          const editor = document.querySelector('#reading-note-editor textarea');
+          editor.value = 'Last edit before changing passages';
+          editor.dispatchEvent(new Event('input', { bubbles: true }));
+          window.location.hash = '#/reading/p1-low-11';
+        }""")
+        page.wait_for_function("() => window.__reviewCalls.some(call => call.command === 'reading_get_asset_payload' && call.args.assetId === 'p1-low-11')")
+        assert [call['cmd']['assetId'] for call in calls(page, 'annotation_upsert')
+                if call['cmd'].get('noteText') == 'Last edit before changing passages'] == ['p1-high-01']
+    print('PASS: single reading enters review, redo reopens practice, and pending notes survive submit and passage change')
+
+
+def check_highlight_replay(browser, base):
+    payloads = json.loads(json.dumps(PAYLOADS))
+    payloads['p1-high-01']['passage']['blocks'][0]['html'] += (
+        '<p id="highlight-fixture">Crane and then Crane, <em>takes flight</em> today.</p>'
+    )
+    with practice(browser, base, 'p1-high-01', route='reading', payloads=payloads) as page:
+        paragraph = page.locator('#highlight-fixture')
+        paragraph.evaluate("node => node.scrollIntoView({ block: 'center' })")
+        marks = paragraph.locator('.hl')
+        select_repeat = """paragraph => {
+            const text = paragraph.textContent;
+            const start = text.lastIndexOf('Crane');
+            const end = text.indexOf(' flight');
+            const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            let offset = 0;
+            let startSet = false;
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                const next = offset + node.data.length;
+                if (!startSet && start >= offset && start < next) {
+                    range.setStart(node, start - offset);
+                    startSet = true;
+                }
+                if (startSet && end > offset && end <= next) {
+                    range.setEnd(node, end - offset);
+                    break;
+                }
+                offset = next;
+            }
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            const rect = range.getBoundingClientRect();
+            return !paragraph.dispatchEvent(new MouseEvent('contextmenu', {
+                bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.top
+            }));
+        }"""
+        assert paragraph.evaluate(select_repeat), 'right-click should open practice marking on a valid selection'
+        highlight = page.locator('#selbar [data-role=highlight]')
+        highlight.click()
+        expect(marks).to_have_count(2)
+        assert marks.evaluate_all('nodes => nodes.every(node => node.tabIndex === -1 && !node.hasAttribute("aria-label"))')
+        assert paragraph.evaluate(select_repeat)
+        highlight.click()
+        expect(marks).to_have_count(2)
+        expect(paragraph.locator('.hl .hl')).to_have_count(0)
+        assert paragraph.text_content() == 'Crane and then Crane, takes flight today.'
+
+        page.locator('#submit-btn').click()
+        expect(page).to_have_url(re.compile(r'/reading/p1-high-01/review/[^/?]+$'))
+        expect(marks).to_have_count(2)
+        page.reload()
+        expect(marks).to_have_count(2)
+        expect(paragraph.locator('em .hl')).to_have_text('takes')
+        assert [text.strip() for text in marks.all_text_contents()] == ['Crane,', 'takes']
+        assert marks.first.evaluate('node => node.previousSibling?.textContent') == 'Crane and then '
+        assert paragraph.text_content() == 'Crane and then Crane, takes flight today.'
+    print('PASS: second repeated word and inline highlight restore without nesting or changing passage text')
+
+
 def run(browser, base):
+    check_dictionary_by_phase(browser, base)
+    check_highlight_replay(browser, base)
     with practice(browser, base, 'p3-low-219') as page:
         page.locator('.header #timer').click()
         expect(page.locator('.header #timer')).to_have_class('paused')

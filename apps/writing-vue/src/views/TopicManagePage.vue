@@ -3,26 +3,26 @@
     <header class="page-header topic-header">
       <div class="page-header-top">
         <div class="topic-header__copy">
-          <p class="page-header-kicker">题库 · 写作</p>
-          <h1>写作题库</h1>
+          <p class="page-header-kicker">{{ t('writing.question-bank-writing') }}</p>
+          <h1>{{ t('writing.writing-question-bank') }}</h1>
         </div>
         <div class="page-header-actions header-actions">
           <WritingTopicPicker @choose="openImportedTopic" />
           <button class="btn btn-secondary btn-warm-sand" type="button" @click="showImportDialog = true">
-            批量导入
+            {{ t('writing.bulk-import') }}
           </button>
           <button class="btn btn-primary btn-brand" type="button" @click="openEditor()">
-            新建题目
+            {{ t('writing.new-question') }}
           </button>
         </div>
       </div>
-      <p class="page-header-desc">按任务类型、分类与难度整理写作题目。删除题目不会影响已有的历史记录。</p>
+      <p class="page-header-desc">{{ t('writing.organise-questions-by-task-category-and-difficulty') }}</p>
     </header>
 
     <section class="topic-main">
       <div class="toolbar is-sticky">
         <!-- 筛选栏: one row on desktop, wraps on tablet, stacks on phone. -->
-        <div class="topic-filter-bar" role="search" aria-label="题目筛选">
+        <div class="topic-filter-bar" role="search" :aria-label="t('writing.question-filters')">
           <div class="topic-search">
             <svg class="topic-search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7"></circle>
@@ -33,12 +33,12 @@
               v-model.trim="searchKeyword"
               type="text"
               class="input"
-              placeholder="搜索题目或关键词…"
-              aria-label="搜索题目"
+              :placeholder="t('writing.search-questions-or-keywords')"
+              :aria-label="t('writing.search-questions')"
             />
           </div>
 
-          <div id="topic-filter-type" class="segmented topic-type-filter" role="group" aria-label="任务类型">
+          <div id="topic-filter-type" class="segmented topic-type-filter" role="group" :aria-label="t('writing.task-type')">
             <button
               v-for="option in TYPE_FILTER_OPTIONS"
               :key="option.value"
@@ -52,8 +52,8 @@
             </button>
           </div>
 
-          <select id="topic-filter-category" v-model="filters.category" class="select topic-filter-select" aria-label="题目分类">
-            <option value="">全部分类</option>
+          <select id="topic-filter-category" v-model="filters.category" class="select topic-filter-select" :aria-label="t('writing.question-category')">
+            <option value="">{{ t('writing.all-categories') }}</option>
             <optgroup v-for="group in filterCategoryGroups" :key="group.type" :label="group.label">
               <option v-for="option in group.options" :key="option.value" :value="option.value">
                 {{ option.label }}
@@ -61,30 +61,30 @@
             </optgroup>
           </select>
 
-          <select id="topic-filter-difficulty" v-model.number="filters.difficulty" class="select topic-filter-select" aria-label="难度">
-            <option :value="0">全部难度</option>
-            <option :value="1">1 · 入门</option>
-            <option :value="2">2 · 基础</option>
-            <option :value="3">3 · 进阶</option>
-            <option :value="4">4 · 挑战</option>
-            <option :value="5">5 · 专家</option>
+          <select id="topic-filter-difficulty" v-model.number="filters.difficulty" class="select topic-filter-select" :aria-label="t('writing.difficulty')">
+            <option :value="0">{{ t('writing.all-levels') }}</option>
+            <option :value="1">{{ t('writing.1-beginner') }}</option>
+            <option :value="2">{{ t('writing.2-basic') }}</option>
+            <option :value="3">{{ t('writing.3-intermediate') }}</option>
+            <option :value="4">{{ t('writing.4-challenging') }}</option>
+            <option :value="5">{{ t('writing.5-expert') }}</option>
           </select>
 
           <button v-if="hasActiveFilters" class="btn btn-ghost btn-sm topic-filter-reset" type="button" @click="resetFilters">
-            重置
+            {{ t('writing.reset') }}
           </button>
         </div>
 
         <div class="topic-toolbar-row">
-          <span class="section-meta">共 <span class="t-num">{{ displayCount }}</span> 道题目</span>
-          <nav v-if="total > pagination.limit" class="topic-pager" aria-label="分页">
+          <span class="section-meta">{{ t('writing.total') }} <span class="t-num">{{ displayCount }}</span> {{ t('writing.questions') }}</span>
+          <nav v-if="total > pagination.limit" class="topic-pager" :aria-label="t('writing.pagination')">
             <button
               class="btn btn-secondary btn-sm"
               type="button"
               :disabled="pagination.page === 1"
               @click="pagination.page--"
             >
-              <DoodleIcon name="left" tone="sky" /> 上一页
+              <DoodleIcon name="left" tone="sky" /> {{ t('writing.previous') }}
             </button>
             <span class="topic-pager__info t-num">
               <span class="current">{{ pagination.page }}</span>
@@ -97,7 +97,7 @@
               :disabled="pagination.page >= totalPages"
               @click="pagination.page++"
             >
-              下一页 <DoodleIcon name="right" />
+              {{ t('writing.next') }} <DoodleIcon name="right" />
             </button>
           </nav>
         </div>
@@ -109,17 +109,17 @@
       <div class="scroll-region">
         <div v-if="loading" class="empty-state" role="status">
           <span class="topic-spinner" aria-hidden="true"></span>
-          <p class="empty-state-desc">正在加载题库...</p>
+          <p class="empty-state-desc">{{ t('writing.loading-the-question-bank') }}</p>
         </div>
 
         <MascotState
           v-else-if="filteredTopics.length === 0"
           :kind="hasActiveFilters || searchKeyword ? 'no-results' : 'empty'"
-          title="暂无题目数据"
-          desc="当前筛选条件下没有找到题目，尝试调整筛选或新建题目。"
+          :title="t('writing.no-questions')"
+          :desc="t('writing.manage-no-questions-help')"
         >
           <button class="btn btn-primary btn-brand empty-state-action" type="button" @click="openEditor()">
-            创建第一道题目
+            {{ t('writing.create-the-first-question') }}
           </button>
         </MascotState>
 
@@ -138,7 +138,7 @@
                   </span>
                   <span class="tag tag-neutral">{{ getCategoryLabel(topic.category) }}</span>
                 </div>
-                <span class="topic-difficulty" role="img" :aria-label="`难度 ${topic.difficulty || 0}/5`">
+                <span class="topic-difficulty" role="img" :aria-label="t('writing.difficulty-5', { p0: (topic.difficulty || 0) })">
                   <span
                     v-for="dot in 5"
                     :key="dot"
@@ -154,19 +154,19 @@
 
             <footer class="topic-card__footer">
               <div class="topic-card__meta">
-                <span class="t-num">练过 {{ topic.usage_count || 0 }} 次</span>
-                <span v-if="topic.is_official" class="tag tag-neutral">官方</span>
+                <span class="t-num">{{ t('writing.practised') }} {{ topic.usage_count || 0 }} {{ t('writing.times') }}</span>
+                <span v-if="topic.is_official" class="tag tag-neutral">{{ t('writing.official') }}</span>
               </div>
               <div class="topic-card__actions">
-                <button class="btn btn-secondary btn-sm practice" type="button" @click="startWriting(topic)">开始写作</button>
-                <button class="btn btn-ghost btn-sm edit" type="button" title="编辑" @click="openEditor(topic)">编辑</button>
+                <button class="btn btn-secondary btn-sm practice" type="button" @click="startWriting(topic)">{{ t('writing.start-writing') }}</button>
+                <button class="btn btn-ghost btn-sm edit" type="button" :title="t('writing.edit')" @click="openEditor(topic)">{{ t('writing.edit') }}</button>
                 <button
                   class="btn btn-danger-ghost btn-sm delete"
                   type="button"
-                  :title="topic.is_official ? '官方题目不可删除' : '删除'"
+                  :title="topic.is_official ? t('writing.official-questions-are-protected-from-deletion') : t('writing.delete')"
                   :disabled="topic.is_official"
                   @click="deleteTopic(topic)"
-                >删除</button>
+                >{{ t('writing.delete') }}</button>
               </div>
             </footer>
           </article>
@@ -178,30 +178,30 @@
     <div v-if="showEditor" class="dialog-overlay" @click.self="closeEditor">
       <div class="dialog dialog-lg editor-dialog" role="dialog" aria-modal="true" aria-labelledby="topic-editor-title">
         <header class="dialog-header">
-          <h3 id="topic-editor-title">{{ editingTopic ? '编辑题目' : '添加新题目' }}</h3>
+          <h3 id="topic-editor-title">{{ editingTopic ? t('writing.edit-question') : t('writing.add-a-question') }}</h3>
         </header>
 
         <div class="dialog-body">
           <div class="topic-form">
             <div class="field">
-              <span class="field-label" id="topic-editor-type-label">任务类型</span>
+              <span class="field-label" id="topic-editor-type-label">{{ t('writing.task-type') }}</span>
               <div class="segmented" role="radiogroup" aria-labelledby="topic-editor-type-label">
                 <label class="segmented-item" :class="{ active: editorForm.type === 'task1' }">
                   <input type="radio" v-model="editorForm.type" value="task1" />
-                  <span>Task 1 (小作文)</span>
+                  <span>{{ t('writing.task-1-report') }}</span>
                 </label>
                 <label class="segmented-item" :class="{ active: editorForm.type === 'task2' }">
                   <input type="radio" v-model="editorForm.type" value="task2" />
-                  <span>Task 2 (大作文)</span>
+                  <span>{{ t('writing.task-2-essay') }}</span>
                 </label>
               </div>
             </div>
 
             <div class="topic-form__row">
               <div class="field">
-                <label class="field-label" for="topic-editor-category">题目分类</label>
+                <label class="field-label" for="topic-editor-category">{{ t('writing.question-category') }}</label>
                 <select id="topic-editor-category" v-model="editorForm.category" required class="select">
-                  <option value="">请选择分类...</option>
+                  <option value="">{{ t('writing.choose-a-category') }}</option>
                   <optgroup v-for="group in editorCategoryGroups" :key="group.type" :label="group.label">
                     <option v-for="option in group.options" :key="option.value" :value="option.value">
                       {{ option.label }}
@@ -211,7 +211,7 @@
               </div>
 
               <div class="field">
-                <span class="field-label" id="topic-editor-difficulty-label">难度等级</span>
+                <span class="field-label" id="topic-editor-difficulty-label">{{ t('writing.difficulty-level') }}</span>
                 <div class="topic-stars" role="group" aria-labelledby="topic-editor-difficulty-label">
                   <button
                     v-for="star in 5"
@@ -220,37 +220,37 @@
                     class="topic-star"
                     :class="{ active: star <= editorForm.difficulty }"
                     @click="editorForm.difficulty = star"
-                    :aria-label="`设置难度 ${star} / 5`"
+                    :aria-label="t('writing.set-difficulty-5', { p0: (star) })"
                   >{{ star }}</button>
                 </div>
               </div>
             </div>
 
             <div class="field">
-              <label class="field-label" for="topic-editor-title">题目描述</label>
+              <label class="field-label" for="topic-editor-title">{{ t('writing.question-description') }}</label>
               <textarea
                 id="topic-editor-title"
                 v-model="editorForm.title"
                 rows="6"
-                placeholder="请输入完整的题目描述..."
+                :placeholder="t('writing.enter-the-full-question')"
                 class="textarea"
               ></textarea>
             </div>
 
             <div v-if="editorForm.type === 'task1'" class="field">
-              <label for="topic-editor-chart-facts">图表数据</label>
+              <label for="topic-editor-chart-facts">{{ t('writing.chart-data') }}</label>
               <textarea
                 id="topic-editor-chart-facts"
                 v-model="editorForm.chartFacts"
                 class="textarea"
                 rows="4"
                 maxlength="2000"
-                placeholder="用英文逐行填写图表中的数字和趋势"
+                :placeholder="t('writing.enter-the-figures-and-trends-from-the')"
               ></textarea>
             </div>
 
             <div v-if="editorForm.type === 'task1'" class="field">
-              <span class="field-label" id="topic-editor-image-label">题目图片</span>
+              <span class="field-label" id="topic-editor-image-label">{{ t('writing.question-image') }}</span>
               <div
                 class="image-uploader"
                 role="button"
@@ -261,10 +261,10 @@
                 @keydown.enter.space.prevent="triggerFileInput"
               >
                 <div v-if="editorForm.imagePreview" class="preview-container">
-                  <img :src="editorForm.imagePreview" alt="题目图片预览" />
-                  <button class="btn btn-secondary btn-sm btn-icon remove-btn" type="button" aria-label="移除图片" @click.stop="removeImage">✕</button>
+                  <img :src="editorForm.imagePreview" :alt="t('writing.question-image-preview')" />
+                  <button class="btn btn-secondary btn-sm btn-icon remove-btn" type="button" :aria-label="t('writing.remove-image')" @click.stop="removeImage">✕</button>
                 </div>
-                <p v-else>点击上传图片（PNG / JPG / WebP，最大 5MB）</p>
+                <p v-else>{{ t('writing.upload-an-image-png-jpg-or-webp') }}</p>
               </div>
               <input
                 ref="fileInput"
@@ -282,9 +282,9 @@
         </div>
 
         <footer class="dialog-footer dialog-actions">
-          <button class="btn btn-secondary btn-warm-sand" type="button" @click="closeEditor">取消</button>
+          <button class="btn btn-secondary btn-warm-sand" type="button" @click="closeEditor">{{ t('writing.cancel') }}</button>
           <button class="btn btn-primary btn-brand" type="button" @click="saveTopic" :disabled="!isEditorValid">
-            {{ editingTopic ? '保存修改' : '立即创建' }}
+            {{ editingTopic ? t('writing.save-changes') : t('writing.create-question') }}
           </button>
         </footer>
       </div>
@@ -294,12 +294,12 @@
     <div v-if="showImportDialog" class="dialog-overlay" @click.self="closeImportDialog">
       <div class="dialog dialog-lg" role="dialog" aria-modal="true" aria-labelledby="topic-import-title">
         <header class="dialog-header">
-          <h3 id="topic-import-title">批量导入题目</h3>
+          <h3 id="topic-import-title">{{ t('writing.bulk-import-questions') }}</h3>
         </header>
 
         <div class="dialog-body">
           <div class="topic-form">
-            <p class="topic-hint">请上传符合格式要求的 JSON 文件</p>
+            <p class="topic-hint">{{ t('writing.upload-a-json-file-in-the-required') }}</p>
 
             <div class="topic-drop">
               <input
@@ -307,13 +307,13 @@
                 accept=".json"
                 @change="handleImportFile"
                 ref="importFileInput"
-                aria-label="选择 JSON 文件"
+                :aria-label="t('writing.select-a-json-file')"
               />
-              <p>点击选择文件</p>
+              <p>{{ t('writing.choose-file') }}</p>
             </div>
 
             <div v-if="importPreview" class="topic-hint">
-              即将导入 <strong>{{ importPreview.length }}</strong> 道题目
+              {{ t('writing.ready-to-import') }} <strong>{{ importPreview.length }}</strong> {{ t('writing.questions') }}
             </div>
 
             <div v-if="importError" class="inline-message inline-message-error" role="alert">
@@ -323,9 +323,9 @@
         </div>
 
         <footer class="dialog-footer dialog-actions">
-          <button class="btn btn-secondary btn-warm-sand" type="button" @click="closeImportDialog">取消</button>
+          <button class="btn btn-secondary btn-warm-sand" type="button" @click="closeImportDialog">{{ t('writing.cancel') }}</button>
           <button class="btn btn-primary btn-brand" type="button" @click="confirmImport" :disabled="!importPreview">
-            确认导入
+            {{ t('writing.confirm-import') }}
           </button>
         </footer>
       </div>
@@ -335,16 +335,16 @@
     <div v-if="deleteDialog.visible" class="dialog-overlay" @click.self="closeDeleteDialog">
       <div class="dialog dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="topic-delete-title">
         <header class="dialog-header">
-          <h3 id="topic-delete-title">删除题目</h3>
+          <h3 id="topic-delete-title">{{ t('writing.delete-question') }}</h3>
         </header>
         <div class="dialog-body">
           <div class="topic-form">
-            <p class="topic-hint">确定删除该题目？关联的历史记录不会被删除。</p>
+            <p class="topic-hint">{{ t('writing.delete-this-question-related-historical-attempts-will') }}</p>
           </div>
         </div>
         <footer class="dialog-footer dialog-actions">
-          <button class="btn btn-secondary btn-warm-sand" type="button" @click="closeDeleteDialog">取消</button>
-          <button class="btn btn-danger" type="button" @click="confirmDeleteTopic">确认删除</button>
+          <button class="btn btn-secondary btn-warm-sand" type="button" @click="closeDeleteDialog">{{ t('writing.cancel') }}</button>
+          <button class="btn btn-danger" type="button" @click="confirmDeleteTopic">{{ t('writing.confirm-deletion') }}</button>
         </footer>
       </div>
     </div>
@@ -352,6 +352,7 @@
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import WritingTopicPicker from '../../../../plug/idictation/WritingTopicPicker.vue'
@@ -412,7 +413,7 @@ const router = useRouter()
 const getCategoryLabel = getWritingCategoryLabel
 const renderTitle = renderTopicTitle
 const TYPE_FILTER_OPTIONS = Object.freeze([
-  { value: '', label: '全部' },
+  { value: '', get label() { return t('writing.all') } },
   { value: 'task1', label: 'Task 1' },
   { value: 'task2', label: 'Task 2' }
 ])
@@ -421,8 +422,8 @@ const FILTER_GROUP_LABELS = Object.freeze({
   task2: 'Task 2'
 })
 const EDITOR_GROUP_LABELS = Object.freeze({
-  task1: 'Task 1 类型',
-  task2: 'Task 2 话题'
+  task1: t('writing.task-1-type'),
+  task2: t('writing.task-2-topic')
 })
 
 // 计算属性
@@ -476,7 +477,7 @@ async function loadTopics() {
     const result = await topicsApi.list(activeFilters, pagination.value)
     if (!topicsRequestGate.isCurrent(requestId)) return
     if (!Array.isArray(result?.data)) {
-      throw new Error('题库返回格式无效')
+      throw new Error(t('writing.the-question-bank-returned-an-invalid-response'))
     }
     const rawTopics = result.data
     
@@ -490,12 +491,12 @@ async function loadTopics() {
     total.value = Number.isFinite(Number(result?.total)) ? Number(result.total) : topicsWithUrls.length
   } catch (error) {
     if (!topicsRequestGate.isCurrent(requestId)) return
-    console.error('加载题目失败:', error)
+    console.error(t('writing.could-not-load-questions'), error)
     topicsList.value = []
     total.value = 0
     pageMessage.value = {
       type: 'error',
-      message: `加载题目失败：${error.message}`
+      message: t('writing.could-not-load-questions-2', { p0: (error.message) })
     }
   } finally {
     if (topicsRequestGate.isCurrent(requestId)) {
@@ -597,9 +598,9 @@ async function saveTopic() {
 
     closeEditor()
     await loadTopics()
-    pageMessage.value = { type: 'success', message: isEditing ? '题目已更新' : '题目已创建' }
+    pageMessage.value = { type: 'success', message: isEditing ? t('writing.question-updated') : t('writing.question-created') }
   } catch (error) {
-    console.error('保存题目失败:', error)
+    console.error(t('writing.could-not-save-the-question'), error)
     editorError.value = error.message
   }
 }
@@ -607,7 +608,7 @@ async function saveTopic() {
 // 删除题目
 async function deleteTopic(topic) {
   if (topic.is_official) {
-    pageMessage.value = { type: 'error', message: '官方题目不允许删除' }
+    pageMessage.value = { type: 'error', message: t('writing.official-questions-are-protected-from-deletion-2') }
     return
   }
   deleteDialog.value = {
@@ -633,10 +634,10 @@ async function confirmDeleteTopic() {
   try {
     await topicsApi.delete(topicId)
     await loadTopics()
-    pageMessage.value = { type: 'success', message: '题目已删除' }
+    pageMessage.value = { type: 'success', message: t('writing.question-deleted') }
   } catch (error) {
-    console.error('删除题目失败:', error)
-    pageMessage.value = { type: 'error', message: `删除失败：${error.message}` }
+    console.error(t('writing.could-not-delete-the-question'), error)
+    pageMessage.value = { type: 'error', message: t('writing.deletion-failed', { p0: (error.message) }) }
   } finally {
     closeDeleteDialog()
   }
@@ -653,11 +654,11 @@ async function handleFileSelect(event) {
 
   // 验证文件大小
   if (file.size > 5 * 1024 * 1024) {
-    editorError.value = '图片大小不能超过 5MB'
+    editorError.value = t('writing.the-image-must-be-no-larger-than')
     return
   }
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(String(file.type || '').toLowerCase())) {
-    editorError.value = '仅支持 PNG、JPG 或 WebP 图片'
+    editorError.value = t('writing.choose-a-png-jpg-or-webp-image')
     return
   }
 
@@ -690,7 +691,7 @@ async function handleImportFile(event) {
 
   // 限制文件大小（5MB）
   if (file.size > 5 * 1024 * 1024) {
-    importError.value = '文件过大，请上传小于 5MB 的文件'
+    importError.value = t('writing.choose-a-file-no-larger-than-5')
     importPreview.value = null
     return
   }
@@ -701,18 +702,18 @@ async function handleImportFile(event) {
     
     const topics = Array.isArray(data) ? data : data?.topics
     if (!Array.isArray(topics)) {
-      throw new Error('JSON 格式错误：应为题目数组或 { topics: [...] }')
+      throw new Error(t('writing.invalid-json-use-an-array-of-questions'))
     }
 
     // 限制条数（最多 500 条）
     if (topics.length > 500) {
-      throw new Error(`题目数量过多（${topics.length} 条），单次最多导入 500 条`)
+      throw new Error(t('writing.this-file-contains-questions-you-can-import', { p0: (topics.length) }))
     }
 
     importPreview.value = topics
     importError.value = ''
   } catch (error) {
-    importError.value = '文件解析失败: ' + error.message
+    importError.value = t('writing.could-not-parse-the-file') + error.message
     importPreview.value = null
   }
 }
@@ -724,12 +725,12 @@ async function confirmImport() {
     const result = await topicsApi.batchImport(importPreview.value)
     pageMessage.value = {
       type: 'success',
-      message: `成功导入 ${result.success} 道题目${result.failed > 0 ? `，失败 ${result.failed} 道` : ''}`
+      message: t('writing.imported-questions', { p0: (result.success), p1: (result.failed > 0 ? `，失败 ${result.failed} 道` : '') })
     }
     closeImportDialog()
     await loadTopics()
   } catch (error) {
-    importError.value = '导入失败: ' + error.message
+    importError.value = t('writing.import-failed') + error.message
   }
 }
 

@@ -118,6 +118,9 @@ pub struct ListHistoryPage {
 pub struct HistoryDetailResponse {
     pub summary: crate::HistoryListItemVm,
     pub attempt: AttemptRecord,
+    /// The indexed question version used when the attempt was submitted.
+    #[serde(default)]
+    pub submitted_asset_fingerprint: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evaluation: Option<WritingEvaluationV4>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

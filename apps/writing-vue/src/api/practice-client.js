@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js'
 /**
  * Practice surface — Tauri repositories only (Fastify removed).
  */
@@ -142,7 +143,7 @@ export const practiceHistory = {
   async exportArchive(filters = { activity: 'reading' }) {
     const activity = String(filters.activity || 'reading').toLowerCase()
     if (activity !== 'reading') {
-      const error = new Error('仅支持阅读练习归档导出')
+      const error = new Error(t('reading.only-reading-practice-can-be-exported'))
       error.code = 'reading.archive_unsupported'
       throw error
     }
@@ -152,7 +153,7 @@ export const practiceHistory = {
 
   async importArchive(activity, payload) {
     if (String(activity || 'reading').toLowerCase() !== 'reading') {
-      const error = new Error('仅支持阅读练习归档导入')
+      const error = new Error(t('reading.only-reading-practice-archives-can-be'))
       error.code = 'reading.archive_unsupported'
       throw error
     }
@@ -168,7 +169,7 @@ export const practiceHistory = {
       committed: raw.committed === true
     }
     if (!result.committed || result.failed > 0) {
-      const message = result.report[0]?.message || '阅读记录导入未提交，原有数据未修改'
+      const message = result.report[0]?.message || t('reading.import-was-not-submitted-your-existing')
       const error = new Error(message)
       error.code = 'reading.archive_import_failed'
       error.importResult = result
@@ -266,6 +267,9 @@ export const practiceCoach = {
             surface: payload?.surface || 'chat_widget',
             action: payload?.action || 'chat',
             promptKind: payload?.promptKind || 'freeform',
+            // Ephemeral per-call task template; the host never stores or replays it.
+            taskInstructions: payload?.taskInstructions || '',
+            isolated: Boolean(payload?.isolated),
             selectedText: payload?.selectedText || '',
             selectedContext: payload?.selectedContext || null,
             focusQuestionNumbers: payload?.focusQuestionNumbers || [],

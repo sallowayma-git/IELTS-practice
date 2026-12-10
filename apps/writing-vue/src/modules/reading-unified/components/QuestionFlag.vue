@@ -12,6 +12,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 // Mark-for-review flag beside a question number in the bottom nav. The nav
 // mounts it only while the number is hovered/focused or marked, so an idle nav
 // carries no extra DOM. Read-only (review/replay) keeps a marked flag visible
@@ -29,10 +30,10 @@ defineEmits(['toggle'])
 
 const attrs = computed(() => {
   if (props.readOnly) {
-    const text = `第 ${props.label} 题已标记`
+    const text = t('reading.question-is-flagged', { p0: (props.label) })
     return { role: 'img', 'aria-label': text, title: text }
   }
-  const text = props.marked ? `取消标记第 ${props.label} 题` : `标记第 ${props.label} 题`
+  const text = props.marked ? t('reading.unflag-question', { p0: (props.label) }) : t('reading.flag-question', { p0: (props.label) })
   return { type: 'button', 'aria-pressed': props.marked ? 'true' : 'false', 'aria-label': text, title: text }
 })
 </script>

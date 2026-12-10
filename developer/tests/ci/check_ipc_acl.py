@@ -46,6 +46,12 @@ DELETED_COMMANDS = {
     "learning_observations_snapshot",
     "learning_search_events",
     "study_plan_create",
+    "writing_prompt_list",
+    "writing_prompt_get",
+    "writing_prompt_upsert",
+    "writing_prompt_import",
+    "writing_prompt_activate",
+    "writing_prompt_delete",
 }
 
 

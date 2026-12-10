@@ -1,6 +1,6 @@
 <template>
   <div :class="['app-shell', 'atlas-source-ui', shellSkinClass]">
-    <a class="a11y-skip-link" href="#app-main-content">跳到主要内容</a>
+    <a class="a11y-skip-link" href="#app-main-content">{{ t('shell.skip-to-main-content') }}</a>
     <div id="a11y-status-live" class="a11y-status-live" role="status" aria-live="polite" aria-atomic="true"></div>
     <ShuiBackground />
     <CrayonDefs v-if="showShellNav" />
@@ -19,18 +19,19 @@
     </main>
     <div v-if="apiKeyRecovery && route.name !== 'Evaluating'" class="inline-message inline-message-error api-key-recovery" role="alert">
       <span>{{ apiKeyRecovery }}</span>
-      <router-link class="btn btn-link btn-sm" :to="apiKeySettingsRoute" @click="apiKeyRecovery = ''">改用 API Key 配置 →</router-link>
-      <button class="btn btn-ghost btn-sm" type="button" @click="apiKeyRecovery = ''">关闭</button>
+      <router-link class="btn btn-link btn-sm" :to="apiKeySettingsRoute" @click="apiKeyRecovery = ''">{{ t('shell.use-api-key-configuration') }}</router-link>
+      <button class="btn btn-ghost btn-sm" type="button" @click="apiKeyRecovery = ''">{{ t('settings.close') }}</button>
     </div>
     <div v-if="dbDamage" class="inline-message inline-message-error db-damage" role="alert">
       <span>{{ CORRUPT_WARNING }}</span>
-      <router-link class="btn btn-link btn-sm" to="/settings">前往 设置 → 数据安全 →</router-link>
+      <router-link class="btn btn-link btn-sm" to="/settings">{{ t('shell.go-to-settings-data') }}</router-link>
     </div>
     <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>
 </template>
 
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { syncLibrary } from '../../../plug/jiufen/library.js'
 import { useRoute } from 'vue-router'

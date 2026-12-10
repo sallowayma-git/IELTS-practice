@@ -4,10 +4,18 @@ pub mod books;
 pub mod list_membership;
 pub mod core_lexicon;
 pub mod list_metadata;
+mod answer_log;
 mod list_review;
 pub mod listening_spelling;
 pub mod progress;
+pub mod projection;
 pub mod wordlist;
+
+pub use answer_log::{
+    list_vocab_answers, list_vocab_dictation_mistakes, record_vocab_answer,
+    record_vocab_dictation_answer, DictationWrite, RecordVocabAnswerResult,
+};
+pub use projection::*;
 
 use ielts_domain::{
     vocab_sm2::{
@@ -517,20 +525,33 @@ fn apply_vocab_review(
     at_ms: Option<i64>,
     request_id: Option<&str>,
 ) -> DbResult<VocabularyItem> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let item = apply_vocab_review_in(&tx, cmd, intra_grades, list_id, at_ms, request_id)?;
+    tx.commit()?;
+    Ok(item)
+}
+
+/// The review core, run inside a transaction the caller owns and commits.
+pub(crate) fn apply_vocab_review_in(
+    tx: &Connection,
+    cmd: &ReviewVocabCommand,
+    intra_grades: Option<&[u8]>,
+    list_id: Option<&str>,
+    at_ms: Option<i64>,
+    request_id: Option<&str>,
+) -> DbResult<VocabularyItem> {
     if request_id.is_some_and(|id| Uuid::parse_str(id).is_err()) {
         return Err(DbError::Validation("invalid vocabulary review request ID".into()));
     }
     let rating = review_rating(cmd.grade)?;
-    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
-    let mut item = get_vocab(&tx, &cmd.item_id)?;
+    let mut item = get_vocab(tx, &cmd.item_id)?;
     let signature = request_id.map(|_| json!([cmd.item_id, list_id, cmd.grade, intra_grades]));
     if let Some((request_id, signature)) = request_id.zip(signature.as_ref()) {
-        if let Some(receipt) = list_review::receipt(&tx, request_id)? {
+        if let Some(receipt) = list_review::receipt(tx, request_id)? {
             if receipt.signature != *signature {
                 return Err(DbError::Validation("vocabulary review request ID already used".into()));
             }
             item.review = receipt.review;
-            tx.commit()?;
             return Ok(item);
         }
     }
@@ -539,7 +560,7 @@ fn apply_vocab_review(
     }
     let list = list_id.unwrap_or_default();
     if let Some(list_id) = list_id {
-        let review = read_review(&tx, &cmd.item_id, list_id)?;
+        let review = read_review(tx, &cmd.item_id, list_id)?;
         item.review = review.or_else(|| {
             if list_id != "default" {
                 return None;
@@ -587,7 +608,6 @@ fn apply_vocab_review(
                 "vocabulary review replay grade conflict: {source_id}"
             )));
         }
-        tx.commit()?;
         return Ok(item);
     }
     let review = match intra_grades {
@@ -616,7 +636,7 @@ fn apply_vocab_review(
         last_reviewed_at: Some(reviewed_at.clone()),
         lapses: state.lapses,
     };
-    store_review(&tx, &cmd.item_id, list, &saved)?;
+    store_review(tx, &cmd.item_id, list, &saved)?;
     item.review = Some(saved);
     if list.is_empty() {
         tx.execute("UPDATE vocabulary_items SET updated_at=?1 WHERE id=?2", params![reviewed_at, cmd.item_id])?;
@@ -641,11 +661,10 @@ fn apply_vocab_review(
         schema_version: LearningEventType::SCHEMA_VERSION,
         sensitivity: "normal".into(),
     };
-    append_learning_event(&tx, event)?;
+    append_learning_event(tx, event)?;
     if let Some((request_id, signature)) = request_id.zip(signature) {
-        list_review::save_receipt(&tx, request_id, &cmd.item_id, &signature, item.review.as_ref())?;
+        list_review::save_receipt(tx, request_id, &cmd.item_id, &signature, item.review.as_ref())?;
     }
-    tx.commit()?;
     Ok(item)
 }
 

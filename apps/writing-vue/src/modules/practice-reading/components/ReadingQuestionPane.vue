@@ -19,7 +19,7 @@
           class="reading-question-explanation-list"
           data-reading-official-explanations
         >
-          <h5>{{ getGroupRange(group) }} 官方解析</h5>
+          <h5>{{ getGroupRange(group) }} {{ t('reading.official-explanation') }}</h5>
           <article
             v-for="section in getGroupOfficialExplanations(group)"
             :key="group.groupId + ':' + section.sectionTitle"
@@ -29,7 +29,7 @@
               v-if="section.text && !section.items.length"
               class="reading-explanation-card reading-group-explanation"
             >
-              <div class="reading-explanation-card__label">{{ section.sectionTitle }}</div>
+              <div class="reading-explanation-card__label">{{ section.sectionTitle === '官方解析' ? t('reading.official-explanation') : section.sectionTitle }}</div>
               <div class="reading-explanation-card__text">{{ section.text }}</div>
             </div>
             <template v-else>
@@ -39,7 +39,7 @@
                 class="reading-explanation-card reading-question-explanation-item"
                 :data-reading-official-question-explanation="normalizeQuestionId(item.questionId || item.questionNumber)"
               >
-                <div class="reading-explanation-card__label">Q{{ getDisplayLabel(item.questionId || normalizeQuestionId(item.questionNumber)) }} 讲解</div>
+                <div class="reading-explanation-card__label">Q{{ getDisplayLabel(item.questionId || normalizeQuestionId(item.questionNumber)) }} {{ t('reading.explanation-2') }}</div>
                 <template v-if="payload.studyMaterial?.questions?.[item.questionId]?.analyses?.length">
                   <div v-for="(analysis, index) in payload.studyMaterial.questions[item.questionId].analyses" :key="index" class="reading-explanation-card__text">
                     <strong v-if="analysis.label">{{ analysis.label }}</strong>
@@ -48,7 +48,7 @@
                 </template>
                 <div v-else class="reading-explanation-card__text">{{ item.text }}</div>
                 <button v-if="payload.studyMaterial?.questions?.[item.questionId]?.sentenceIds?.length" type="button" class="btn-text"
-                  :data-locate-answer="item.questionId" @click="$emit('locate-answer', item.questionId)">定位原文</button>
+                  :data-locate-answer="item.questionId" @click="$emit('locate-answer', item.questionId)">{{ t('reading.locate-evidence-in-the-passage') }}</button>
               </div>
             </template>
           </article>
@@ -59,7 +59,7 @@
     <section v-if="isMemorizeMode" class="reading-panel memorize-panel" data-reading-memorize-panel>
       <div class="panel-heading">
         <span class="panel-kicker">Memorize</span>
-        <strong>背题模式 · {{ payload.questionCount }} 题</strong>
+        <strong>{{ t('reading.memorisation-2') }} {{ payload.questionCount }} {{ t('listening.questions') }}</strong>
       </div>
       <div class="memorize-answer-grid">
         <div
@@ -69,7 +69,7 @@
           :data-memorize-answer-question-id="questionId"
         >
           <span>{{ getDisplayLabel(questionId) }}</span>
-          <strong>{{ formatReviewAnswer(payload.answerKey?.[questionId]) || '未提供' }}</strong>
+          <strong>{{ formatReviewAnswer(payload.answerKey?.[questionId]) || t('reading.unavailable') }}</strong>
         </div>
       </div>
     </section>
@@ -79,6 +79,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { readingSearchId } from '../readingSearchFocus.js'
 
 defineProps({

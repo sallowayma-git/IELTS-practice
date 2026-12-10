@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * DOM-free highlight / dictionary helpers.
  * Keep pure so Node tests can lock snapshot shape without a browser.
@@ -104,7 +105,7 @@ export function formatDictionaryLookupMeta(result) {
   return [
     result.phonetic ? `/${normalizeComparableText(result.phonetic)}/` : '',
     normalizeComparableText(result.pos || result.partOfSpeech),
-    normalizeComparableText(result.sourceLabel || (result.source === 'ecdict' ? 'ECDICT' : '本地词典'))
+    normalizeComparableText(result.sourceLabel || (result.source === 'ecdict' ? 'ECDICT' : t('reading.local-dictionary')))
   ].filter(Boolean).join(' · ')
 }
 
@@ -119,7 +120,7 @@ export function normalizeDictionaryLookupPart(part) {
     return null
   }
   return {
-    term: term || '高亮词',
+    term: term || t('reading.highlighted-word'),
     meta: formatDictionaryLookupMeta(part),
     meaning,
     definition
@@ -134,19 +135,19 @@ export function normalizeDictionaryLookupResult(result, fallbackTerm) {
       meaning: '',
       definition: '',
       example: '',
-      meta: '本地词典',
+      meta: t('reading.local-dictionary'),
       sourceLine: '',
       parts: [],
       phonetic: '',
       partOfSpeech: '',
-      sourceLabel: '本地词典',
+      sourceLabel: t('reading.local-dictionary'),
       license: ''
     }
   }
   const parts = Array.isArray(result.parts)
     ? result.parts.map(normalizeDictionaryLookupPart).filter(Boolean)
     : []
-  const sourceLabel = normalizeComparableText(result.sourceLabel || (result.source === 'ecdict' ? 'ECDICT' : '本地词典'))
+  const sourceLabel = normalizeComparableText(result.sourceLabel || (result.source === 'ecdict' ? 'ECDICT' : t('reading.local-dictionary')))
   const license = normalizeComparableText(result.license)
   return {
     found: Boolean(result.found),

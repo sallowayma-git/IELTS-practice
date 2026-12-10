@@ -1,15 +1,15 @@
 <template>
   <div class="setting-row" data-jiufen-account>
-    <div class="setting-row__copy"><strong>九分学长登录</strong><span v-if="connected">已登录</span></div>
-    <button class="btn btn-secondary" type="button" @click="show">{{ connected ? '账号' : '登录' }}</button>
+    <div class="setting-row__copy"><strong>{{ t('providers.jiufen.sign-in') }}</strong><span v-if="connected">{{ t('providers.jiufen.signed-in') }}</span></div>
+    <button class="btn btn-secondary" type="button" @click="show">{{ connected ? t('providers.jiufen.account') : t('providers.jiufen.sign-in-action') }}</button>
     <dialog ref="dialog" class="login-dialog" aria-labelledby="jiufen-login-title" @close="code = ''; error = ''">
-      <header><h2 id="jiufen-login-title">九分学长登录</h2><button type="button" class="btn btn-ghost" aria-label="关闭" @click="dialog.close()">×</button></header>
-      <button v-if="connected" type="button" class="btn btn-secondary" :disabled="busy" @click="logout">退出登录</button>
+      <header><h2 id="jiufen-login-title">{{ t('providers.jiufen.sign-in') }}</h2><button type="button" class="btn btn-ghost" :aria-label="t('history.close')" @click="dialog.close()">×</button></header>
+      <button v-if="connected" type="button" class="btn btn-secondary" :disabled="busy" @click="logout">{{ t('providers.jiufen.sign-out') }}</button>
       <form v-else @submit.prevent="login">
-        <label>邮箱<input v-model.trim="email" type="email" class="input" required autocomplete="email" autofocus /></label>
-        <label>验证码<span class="code-row"><input v-model="code" class="input" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
-          <button class="btn btn-secondary" type="button" :disabled="busy || cooldown > 0 || !email" @click="send">{{ cooldown ? `${cooldown} 秒` : '发送验证码' }}</button></span></label>
-        <button class="btn btn-primary" type="submit" :disabled="busy || !/^\d{6}$/.test(code)">登录</button>
+        <label>{{ t('providers.jiufen.email') }}<input v-model.trim="email" type="email" class="input" required autocomplete="email" autofocus /></label>
+        <label>{{ t('providers.jiufen.code') }}<span class="code-row"><input v-model="code" class="input" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
+          <button class="btn btn-secondary" type="button" :disabled="busy || cooldown > 0 || !email" @click="send">{{ cooldown ? t('providers.jiufen.cooldown', { count: cooldown }) : t('providers.jiufen.send-code') }}</button></span></label>
+        <button class="btn btn-primary" type="submit" :disabled="busy || !/^\d{6}$/.test(code)">{{ t('providers.jiufen.sign-in-action') }}</button>
       </form>
       <p v-if="error" role="alert">{{ error }}</p><p v-else-if="notice" role="status">{{ notice }}</p>
     </dialog>
@@ -18,6 +18,7 @@
 <script setup>
 import {ref,onUnmounted} from 'vue'
 import {jiufen} from '@/api/jiufen.js'
+import { formatUiError, t } from '@/i18n/index.js'
 import {connected,resetLibrary,syncLibrary} from './library.js'
 const dialog=ref(null), email=ref(''), code=ref(''), busy=ref(false), error=ref(''), notice=ref(''), cooldown=ref(0)
 let timer
@@ -25,11 +26,11 @@ function show() {notice.value=''; dialog.value.showModal()}
 async function run(action) {
   if (busy.value) return
   busy.value=true; error.value=''; notice.value=''
-  try {await action()} catch(e){error.value=e?.message || String(e)} finally {busy.value=false}
+  try {await action()} catch(e){error.value=formatUiError(e, 'providers.jiufen.connection-failed')} finally {busy.value=false}
 }
 function send() {return run(async()=>{
   const result=await jiufen.send(email.value)
-  notice.value=result.sent?'验证码已发送，请查收邮箱。':'请稍后重新发码。'
+  notice.value=t(result.sent ? 'providers.jiufen.code-sent' : 'providers.jiufen.try-code-later')
   const until=Date.now()+result.cooldownSeconds*1000
   function tick(){cooldown.value=Math.max(0,Math.ceil((until-Date.now())/1000)); if(!cooldown.value)clearInterval(timer)}
   clearInterval(timer);tick();timer=setInterval(tick,1000)

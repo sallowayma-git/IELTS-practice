@@ -28,6 +28,24 @@ function fail(code, message) {
   return error
 }
 
+let mirrorDir = null
+
+function backupStatus() {
+  const at = new Date().toISOString()
+  const snapshot = (name) => ({ path: `C:/atlas/backups/${name}`, createdAt: at })
+  return {
+    integrity: 'ok',
+    integrityDetail: null,
+    readOnly: false,
+    backupsDir: 'C:/atlas/backups',
+    mirrorDir,
+    mirrorReachable: mirrorDir ? true : null,
+    mirrorLatest: mirrorDir ? snapshot('mirror-daily.db') : null,
+    latestDaily: snapshot('pre-daily.db'),
+    latestWeekly: snapshot('pre-weekly.db'),
+  }
+}
+
 /** Mark a handler payload as a bare command result (no CommandResponse envelope). */
 function bare(payload) {
   return { __bareInvoke: true, payload }
@@ -371,13 +389,15 @@ function emitEvaluation(state, host, evaluationId, attemptId, channel, taskType)
     }, evaluation)
   }
   EVAL_EVENT_TEMPLATE.forEach((step, index) => {
-    const delay = 700 * (index + 1)
+    const delay = 400 * (index + 1)
     const timer = setTimeout(() => {
-      const event = { sequence: index + 1, evaluationId, eventType: step.eventType, payload: step.payload }
+      const event = { ...step, sequence: index + 1, evaluationId }
       events.push(event)
       state.writing.events[evaluationId] = events
-      if (channel) host.send(channel, index, event)
+      const live = ownOf(state.writing.evaluations, attemptId)
+      if (live?.id === evaluationId && step.stage) live.stage = step.stage
       if (step.eventType === 'completed') finish()
+      if (channel) host.send(channel, index, event)
     }, delay)
     state.writing.timers[evaluationId] = [...(state.writing.timers[evaluationId] || []), timer]
   })
@@ -683,7 +703,103 @@ export function createHandlers(state, host) {
 
   const sessionStub = (kind) => (args) => ({ id: `${kind}-mock`, kind, status: 'active', ...args?.cmd, startedAt: new Date().toISOString() })
 
-  return {
+  const applyVocabReview = ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
+    const item = vocabulary.get(cmd.itemId)
+    if (!item) return null
+    const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
+    const receipt = requestId && state.vocabLists.receipts[requestId]
+    if (receipt) {
+      if (receipt.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
+      return { ...item, review: receipt.review }
+    }
+    const key = listId == null ? null : listKey(listId, item.id)
+    const stored = key && state.vocabLists.reviews[key]
+    const previous = (key ? stored?.review ?? (listId === 'default' ? item.review : null) : item.review) || {}
+    const review = {
+      ...previous,
+      initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
+      ease: previous.ease ?? 2.5,
+      repetitions: previous.repetitions || 0,
+      intervalDays: previous.intervalDays || 1,
+      intraCycles: previous.intraCycles || 0,
+      correctCount: previous.correctCount || 0,
+      lapses: listId === null || stored ? previous.lapses || 0 : 0,
+    }
+    const now = new Date()
+    const initialize = rating => {
+      review.ease = [2.5, 1.8, 2.5, 2.8][rating]
+      review.initialized = true
+      review.intraCycles = rating === 3 ? 0 : 1
+    }
+    const clampEase = value => Math.min(3, Math.max(1.3, value))
+    const schedule = rating => {
+      if (!review.initialized) {
+        initialize(rating)
+        review.lapses += Number(rating === 0)
+        return
+      }
+      review.ease = clampEase(review.ease + [-0.2, -0.14, 0, 0.1][rating])
+      review.repetitions = rating ? review.repetitions + 1 : 0
+      review.correctCount = rating ? review.correctCount + 1 : 0
+      review.intraCycles = rating ? 0 : 1
+      review.lapses += Number(rating === 0)
+      review.intervalDays = review.repetitions === 0 ? 1 : review.repetitions === 1 ? 6 : Math.round(review.intervalDays * review.ease)
+      const due = new Date(now)
+      if (intraGrades == null) due.setTime(due.getTime() + review.intervalDays * 86_400_000)
+      else due.setDate(due.getDate() + review.intervalDays)
+      review.dueAt = due.toISOString()
+    }
+    function advance(cycle, rating) {
+      if (!review.initialized) {
+        initialize(rating || 1)
+        if (!rating) schedule(rating)
+      } else if (cycle) {
+        review.ease = clampEase(review.ease + [-0.1, -0.1, 0.05, 0.15][rating])
+        review.intraCycles += 1
+      } else {
+        schedule(rating)
+      }
+      if (cycle === 'verify') {
+        if (rating === 3) schedule(rating)
+        else review.intraCycles = 1
+        return rating === 3 ? null : 'normal'
+      }
+      if (!cycle) {
+        if (rating === 3) schedule(rating)
+        return rating === 1 || rating === 2 ? 'normal' : null
+      }
+      if (rating === 3) {
+        review.intraCycles = 0
+        return 'verify'
+      }
+      if (review.intraCycles < 12) return 'normal'
+      schedule(rating)
+      return null
+    }
+    const invalidGrade = grade => ![0, 1, 2, 3].includes(grade)
+    if (invalidGrade(cmd.grade) || (intraGrades || []).some(invalidGrade)) {
+      throw fail('vocab.invalid_grade', '无效的复习评分')
+    }
+    if (intraGrades == null) schedule(cmd.grade)
+    else {
+      let cycle = null
+      for (const rating of intraGrades) {
+        cycle = advance(cycle, rating)
+        if (!cycle) throw fail('vocab.invalid_grade', '轮内成绩超出词汇学习周期')
+      }
+      if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
+    }
+    review.lastReviewedAt = now.toISOString()
+    if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
+    if (key) {
+      state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
+      return { ...item, review }
+    }
+    item.review = review
+    return item
+  }
+
+  const handlers = {
     // plug/jiufen commands. Rust returns bare values (Result<bool, String>,
     // Catalog) and src/api/jiufen.js consumes core invoke directly without
     // unwrapping the CommandResponse envelope, so these payloads must go out
@@ -897,35 +1013,44 @@ export function createHandlers(state, host) {
       total: state.topics.length,
       byTaskType: ['task1', 'task2'].map((taskType) => ({ taskType, count: state.topics.filter((topic) => topic.taskType === taskType).length })),
     }),
-    writing_prompt_list: ({ taskType }) => clone(state.prompts.filter((prompt) => !taskType || prompt.taskType === taskType)),
-    writing_prompt_get: ({ id }) => clone(state.prompts.find((prompt) => prompt.id === id) || null),
-    writing_prompt_upsert: ({ cmd }) => {
-      const now = new Date().toISOString()
-      let row = cmd.id ? state.prompts.find((prompt) => prompt.id === cmd.id) : null
-      if (!row) {
-        row = { id: cmd.id || idFrom('prompt'), taskType: cmd.taskType, version: cmd.version || '1', body: cmd.body, isActive: false, createdAt: now, updatedAt: now }
-        state.prompts.push(row)
-      } else {
-        Object.assign(row, { taskType: cmd.taskType, version: cmd.version || row.version, body: cmd.body, updatedAt: now })
+    prompt_points_list: () => clone(PROMPT_POINTS),
+    prompt_profiles_state: () => promptProfilesState(state),
+    prompt_profile_item_get: ({ pointId }) => ({ body: activePromptProfile(state)?.items[pointId] || '' }),
+    prompt_profile_item_save: ({ pointId, body }) => {
+      if (!PROMPT_POINTS.some((point) => point.pointId === pointId)) throw fail('prompt.unknown_point', '未知的提示词位置')
+      const text = String(body ?? '').trim()
+      const maxChars = PROMPT_POINTS.find((point) => point.pointId === pointId).maxChars
+      if (text.length > maxChars) throw fail('prompt.too_long', `提示词不能超过 ${maxChars} 字`)
+      const profile = activePromptProfile(state) || createPromptProfile(state, null)
+      if (text) profile.items[pointId] = text
+      else delete profile.items[pointId]
+      profile.updatedAt = new Date().toISOString()
+      return promptProfilesState(state)
+    },
+    prompt_profile_create: ({ name }) => {
+      const trimmed = String(name ?? '').trim()
+      if (!trimmed) throw fail('prompt.invalid_name', '快照名称不能为空')
+      createPromptProfile(state, trimmed, activePromptProfile(state))
+      return promptProfilesState(state)
+    },
+    prompt_profile_activate: ({ id }) => {
+      requirePromptProfile(state, id)
+      state.promptProfiles.activeId = id
+      return promptProfilesState(state)
+    },
+    prompt_profile_rename: ({ id, name }) => {
+      requirePromptProfile(state, id).name = String(name || '').trim() || null
+      return promptProfilesState(state)
+    },
+    prompt_profile_delete: ({ id }) => {
+      requirePromptProfile(state, id)
+      const store = state.promptProfiles
+      store.profiles = store.profiles.filter((profile) => profile.id !== id)
+      if (store.activeId === id) {
+        const latest = [...store.profiles].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]
+        store.activeId = latest?.id ?? null
       }
-      if (cmd.isActive) activatePrompt(state, row.id)
-      return clone(row)
-    },
-    writing_prompt_import: ({ cmd }) => {
-      const prompts = cmd?.prompts || []
-      for (const prompt of prompts) {
-        state.prompts.push({ id: prompt.id || idFrom('prompt'), taskType: prompt.taskType, version: prompt.version || '1', body: prompt.body, isActive: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
-      }
-      return { created: prompts.length, updated: 0, failed: 0 }
-    },
-    writing_prompt_activate: ({ id }) => {
-      activatePrompt(state, id)
-      return clone(state.prompts.find((prompt) => prompt.id === id) || null)
-    },
-    writing_prompt_delete: ({ id }) => {
-      const before = state.prompts.length
-      state.prompts = state.prompts.filter((prompt) => prompt.id !== id)
-      return state.prompts.length < before
+      return promptProfilesState(state)
     },
     writing_save_draft: ({ cmd }) => {
       const chartFacts = writingChartFacts(cmd.chartFacts)
@@ -1223,7 +1348,20 @@ export function createHandlers(state, host) {
     },
     list_backups: () => clone(state.backups),
     pick_backup_import_path: () => null,
-    import_backup_path: ({ dryRun }) => ({ dryRun: dryRun !== false, valid: true, attemptCount: 0, settingsCount: 0, secretRefCount: 0, warnings: [] }),
+    // Same camelCase shape as src-tauri/src/app/backup_safety.rs BackupStatus.
+    backup_status_get: () => backupStatus(),
+    backup_mirror_dir_pick: () => { mirrorDir = 'C:/atlas/mirror'; return backupStatus() },
+    backup_mirror_dir_set: ({ path }) => { mirrorDir = path || null; return backupStatus() },
+    import_backup_path: ({ dryRun }) => ({
+      dryRun: dryRun !== false,
+      ok: true,
+      attemptImported: 0,
+      settingsImported: 0,
+      secretRefsImported: 0,
+      delta: { current: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 }, incoming: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 } },
+      errors: [],
+      warnings: []
+    }),
     get_app_info: () => clone(APP_INFO),
     get_app_data_paths: () => clone(APP_DATA_PATHS),
     install_update: () => null,
@@ -1346,8 +1484,10 @@ export function createHandlers(state, host) {
       host.coachScenario, threadId, afterSequence, (messageId, noteIndex) => ownOf(memoryCards, `${messageId}:${noteIndex}`)?.state
     ),
     // With ?mockCoach=... a question gets the canned answer (its messages come from coach_list_messages).
-    coach_run: () => (host.coachScenario
-      ? { status: 'completed', assistantMessage: { id: 'mock-coach-a1', role: 'assistant', content: '（模拟回答）' }, messages: [] }
+    // The user message echoes the display text (`cmd.content`); `taskInstructions` and
+    // `isolated` ride in `cmd.questionContext` and are never stored, as in the host.
+    coach_run: ({ cmd = {} } = {}) => (host.coachScenario
+      ? { status: 'completed', userMessage: { id: 'mock-coach-u-run', role: 'user', content: String(cmd.content || '') }, assistantMessage: { id: 'mock-coach-a1', role: 'assistant', content: '（模拟回答）' }, messages: [] }
       : { status: 'completed', messages: [] }),
     journal_get_daily: ({ query = {} }) => clone(ownOf(notebook.journals, query.journalDate) || {
       id: `journal-${query.journalDate}`, userId: 'local', journalDate: query.journalDate, version: 1, status: 'published',
@@ -1706,101 +1846,25 @@ export function createHandlers(state, host) {
       .slice(offset, offset + limit),
     vocab_list_reviews: () => bare(clone(Object.values(state.vocabLists.reviews))),
     vocab_list_metadata: () => bare(clone(Object.values(state.vocabLists.metadata))),
-    vocab_review: ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
-      const item = vocabulary.get(cmd.itemId)
-      if (!item) return null
-      const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
-      const receipt = requestId && state.vocabLists.receipts[requestId]
-      if (receipt) {
-        if (receipt.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
-        return { ...item, review: receipt.review }
+    vocab_record_answer: ({ cmd }) => {
+      const answers = (state.vocabAnswers ||= [])
+      const { requestId, intraGrades = null, ...rest } = cmd
+      const stored = answers.find(answer => answer.id === requestId)
+      if (stored && JSON.stringify({ ...stored, answeredAt: null }) !== JSON.stringify({ id: requestId, ...rest, intraGrades: undefined, answeredAt: null })) {
+        throw fail('vocab.answer_conflict', '此作答请求已使用')
       }
-      const key = listId == null ? null : listKey(listId, item.id)
-      const stored = key && state.vocabLists.reviews[key]
-      const previous = (key ? stored?.review ?? (listId === 'default' ? item.review : null) : item.review) || {}
-      const review = {
-        ...previous,
-        initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
-        ease: previous.ease ?? 2.5,
-        repetitions: previous.repetitions || 0,
-        intervalDays: previous.intervalDays || 1,
-        intraCycles: previous.intraCycles || 0,
-        correctCount: previous.correctCount || 0,
-        lapses: listId === null || stored ? previous.lapses || 0 : 0,
+      if (!stored) {
+        const { intraGrades: _omit, ...record } = { id: requestId, ...rest, answeredAt: cmd.answeredAt || new Date().toISOString() }
+        answers.push(record)
       }
-      const now = new Date()
-      const initialize = rating => {
-        review.ease = [2.5, 1.8, 2.5, 2.8][rating]
-        review.initialized = true
-        review.intraCycles = rating === 3 ? 0 : 1
-      }
-      const clampEase = value => Math.min(3, Math.max(1.3, value))
-      const schedule = rating => {
-        if (!review.initialized) {
-          initialize(rating)
-          review.lapses += Number(rating === 0)
-          return
-        }
-        review.ease = clampEase(review.ease + [-0.2, -0.14, 0, 0.1][rating])
-        review.repetitions = rating ? review.repetitions + 1 : 0
-        review.correctCount = rating ? review.correctCount + 1 : 0
-        review.intraCycles = rating ? 0 : 1
-        review.lapses += Number(rating === 0)
-        review.intervalDays = review.repetitions === 0 ? 1 : review.repetitions === 1 ? 6 : Math.round(review.intervalDays * review.ease)
-        const due = new Date(now)
-        if (intraGrades == null) due.setTime(due.getTime() + review.intervalDays * 86_400_000)
-        else due.setDate(due.getDate() + review.intervalDays)
-        review.dueAt = due.toISOString()
-      }
-      function advance(cycle, rating) {
-        if (!review.initialized) {
-          initialize(rating || 1)
-          if (!rating) schedule(rating)
-        } else if (cycle) {
-          review.ease = clampEase(review.ease + [-0.1, -0.1, 0.05, 0.15][rating])
-          review.intraCycles += 1
-        } else {
-          schedule(rating)
-        }
-        if (cycle === 'verify') {
-          if (rating === 3) schedule(rating)
-          else review.intraCycles = 1
-          return rating === 3 ? null : 'normal'
-        }
-        if (!cycle) {
-          if (rating === 3) schedule(rating)
-          return rating === 1 || rating === 2 ? 'normal' : null
-        }
-        if (rating === 3) {
-          review.intraCycles = 0
-          return 'verify'
-        }
-        if (review.intraCycles < 12) return 'normal'
-        schedule(rating)
-        return null
-      }
-      const invalidGrade = grade => ![0, 1, 2, 3].includes(grade)
-      if (invalidGrade(cmd.grade) || (intraGrades || []).some(invalidGrade)) {
-        throw fail('vocab.invalid_grade', '无效的复习评分')
-      }
-      if (intraGrades == null) schedule(cmd.grade)
-      else {
-        let cycle = null
-        for (const rating of intraGrades) {
-          cycle = advance(cycle, rating)
-          if (!cycle) throw fail('vocab.invalid_grade', '轮内成绩超出词汇学习周期')
-        }
-        if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
-      }
-      review.lastReviewedAt = now.toISOString()
-      if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
-      if (key) {
-        state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
-        return { ...item, review }
-      }
-      item.review = review
-      return item
+      if (!cmd.final) return { answerId: requestId, item: null }
+      const item = applyVocabReview({ cmd: { itemId: cmd.itemId, grade: cmd.grade }, intraGrades, listId: cmd.listId ?? null, requestId })
+      return { answerId: requestId, item }
     },
+    vocab_answer_history: ({ itemId, listId = null, limit = 20 }) => (state.vocabAnswers || [])
+      .filter(answer => answer.itemId === itemId && (answer.listId ?? null) === listId)
+      .reverse()
+      .slice(0, Math.min(50, Math.max(1, limit))),
     vocab_delete: ({ id }) => {
       if (!vocabulary.delete(id)) return false
       for (const store of [state.vocabLists.reviews, state.vocabLists.metadata]) {
@@ -1814,6 +1878,7 @@ export function createHandlers(state, host) {
       return true
     }
   }
+  return handlers
 }
 
 const listKey = (listId, itemId) => `${listId}\u0000${itemId}`
@@ -1825,8 +1890,46 @@ function dropListEntries(store, listId, itemIds = null) {
   }
 }
 
-function activatePrompt(state, id) {
-  const target = state.prompts.find((prompt) => prompt.id === id)
-  if (!target) return
-  state.prompts = state.prompts.map((prompt) => (prompt.taskType === target.taskType ? { ...prompt, isActive: prompt.id === id } : prompt))
+const PROMPT_POINTS = [
+  ['writing', 'task1_scoring'],
+  ['writing', 'task2_scoring'],
+  ['writing', 'review'],
+  ['writing', 'lexical'],
+  ['coach', 'reading'],
+  ['coach', 'listening'],
+  ['coach', 'writing'],
+  ['agent', 'reading_review'],
+  ['agent', 'workspace'],
+].map(([group, key]) => ({ pointId: `${group}.${key}`, group, maxChars: group === 'writing' ? 8000 : 2000 }))
+
+function activePromptProfile(state) {
+  const store = state.promptProfiles
+  return store.profiles.find((profile) => profile.id === store.activeId) || null
+}
+
+function requirePromptProfile(state, id) {
+  const profile = state.promptProfiles.profiles.find((item) => item.id === id)
+  if (!profile) throw fail('prompt.profile_not_found', '快照不存在')
+  return profile
+}
+
+function createPromptProfile(state, name, source = null) {
+  const profile = { id: idFrom('profile'), name, items: { ...(source?.items || {}) }, updatedAt: new Date().toISOString() }
+  state.promptProfiles.profiles.push(profile)
+  state.promptProfiles.activeId = profile.id
+  return profile
+}
+
+function promptProfilesState(state) {
+  const { activeId, profiles } = state.promptProfiles
+  return {
+    activeId,
+    profiles: profiles.map((profile) => ({
+      id: profile.id,
+      name: profile.name,
+      isActive: profile.id === activeId,
+      updatedAt: profile.updatedAt,
+      customizedPoints: Object.keys(profile.items),
+    })),
+  }
 }

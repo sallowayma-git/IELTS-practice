@@ -21,7 +21,7 @@ use crate::sqlite::{DbError, DbResult};
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
 /// package of any other format, or of another database schema, is rejected.
-pub const BACKUP_SCHEMA_VERSION: u32 = 28;
+pub const BACKUP_SCHEMA_VERSION: u32 = 29;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not
@@ -52,12 +52,15 @@ const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
 pub const CANONICAL_TABLES: &[&str] = &[
     "practice_assets",
     "writing_topics",
-    "writing_prompts",
+    "prompt_profiles",
+    "prompt_profile_items",
     "reading_suites",
     "attempts",
+    "writing_simulations",
     "attempt_answers",
     "attempt_annotations",
     "writing_evaluations",
+    "writing_feedback_entries",
     "writing_drafts",
     "attempt_idempotency",
     "evaluation_events",
@@ -100,6 +103,7 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "vocabulary_review_state",
     "vocabulary_list_metadata",
     "vocabulary_review_receipts",
+    "vocabulary_answer_log",
     "vocabulary_books",
     "vocabulary_book_units",
     "vocabulary_book_entries",
@@ -108,11 +112,12 @@ pub const CANONICAL_TABLES: &[&str] = &[
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
+    let database_schema_version = current_version(conn)?;
+    require_current_schema(database_schema_version)?;
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
     let mut settings = list_settings(conn, None)?;
     settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
-    let database_schema_version = current_version(conn)? as u32;
     let database = snapshot_database(conn)?;
     let database_rows = database
         .iter()
@@ -122,7 +127,7 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     let mut package = BackupPackage {
         manifest: BackupManifest {
             schema_version: BACKUP_SCHEMA_VERSION,
-            database_schema_version,
+            database_schema_version: database_schema_version as u32,
             created_at: chrono::Utc::now().to_rfc3339(),
             app_version: app_version.to_string(),
             includes_secrets: false,
@@ -181,6 +186,16 @@ pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
     serde_json::from_str(&raw).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
 }
 
+fn require_current_schema(version: i64) -> DbResult<()> {
+    if version != latest_version() {
+        return Err(DbError::Validation(format!(
+            "unsupported backup database schema {version}; this build reads schema {}",
+            latest_version()
+        )));
+    }
+    Ok(())
+}
+
 /// Validate format, counts, checksum, JSON payloads, secret policy and logical
 /// references without touching the target database.
 pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
@@ -190,13 +205,7 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
             package.manifest.schema_version
         )));
     }
-    if !(1..=latest_version()).contains(&i64::from(package.manifest.database_schema_version)) {
-        return Err(DbError::Validation(format!(
-            "unsupported backup database schema {}; this build reads schemas 1 through {}",
-            package.manifest.database_schema_version,
-            latest_version()
-        )));
-    }
+    require_current_schema(i64::from(package.manifest.database_schema_version))?;
     if package.manifest.includes_secrets {
         return Err(DbError::Validation(
             "backup claims includes_secrets=true; refuse ordinary import".into(),
@@ -395,29 +404,16 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
 
 fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResult<()> {
     let target_version = current_version(conn)?;
-    let source_version = i64::from(package.manifest.database_schema_version);
-    if target_version != latest_version() || source_version > target_version {
+    if target_version != latest_version()
+        || i64::from(package.manifest.database_schema_version) != target_version
+    {
         return Err(DbError::Validation(format!(
             "backup database schema {} does not match target schema {}",
             package.manifest.database_schema_version, target_version
         )));
     }
     for table in &package.database {
-        let mut expected = table_columns(conn, &table.name)?;
-        // Chart columns are nullable. Restore inserts the exported columns, so
-        // a backup made before their addition leaves those values NULL.
-        match table.name.as_str() {
-            "writing_topics" if source_version == 1 => {
-                expected.retain(|column| column != "chart_facts");
-            }
-            "attempts" if source_version == 1 => {
-                expected.retain(|column| !matches!(column.as_str(), "chart_facts_snapshot" | "chart_image_snapshot"));
-            }
-            "attempts" if !table.columns.iter().any(|column| column == "chart_image_snapshot") => {
-                expected.retain(|column| column != "chart_image_snapshot");
-            }
-            _ => {}
-        }
+        let expected = table_columns(conn, &table.name)?;
         if table.columns != expected {
             return Err(DbError::Validation(format!(
                 "backup table {} columns do not match target schema",
@@ -784,6 +780,14 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     ] {
         require_refs(tables[table], "attempt_id", &attempts)?;
     }
+    let entries = tables["writing_feedback_entries"];
+    require_refs(entries, "attempt_id", &attempts)?;
+    validate_writing_feedback_entries(entries, tables["attempts"])?;
+    validate_writing_simulations(
+        tables["writing_simulations"],
+        tables["attempts"],
+        tables["writing_drafts"],
+    )?;
     require_optional_refs(tables["attempt_idempotency"], "evaluation_id", &evaluations)?;
     require_refs(tables["evaluation_events"], "evaluation_id", &evaluations)?;
     require_optional_refs(tables["writing_evaluations"], "retry_of", &evaluations)?;
@@ -823,6 +827,7 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_refs(tables["vocabulary_review_state"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_list_metadata"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_review_receipts"], "item_id", &vocab)?;
+    require_refs(tables["vocabulary_answer_log"], "item_id", &vocab)?;
     let units = text_set(tables["vocabulary_book_units"], "id")?;
     require_refs(
         tables["vocabulary_book_units"],
@@ -849,7 +854,197 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     let journals = tables["daily_journals"];
     require_optional_refs(journals, "superseded_by", &journal_ids)?;
     require_refs(tables["dream_runs"], "journal_id", &journal_ids)?;
+    validate_prompt_profiles(tables["prompt_profiles"], tables["prompt_profile_items"])
+}
+
+/// At most one active profile; every item belongs to a profile, names a catalog
+/// point and fits that point's length limit.
+fn validate_prompt_profiles(profiles: &BackupTable, items: &BackupTable) -> DbResult<()> {
+    let active = column_index(profiles, "is_active")?;
+    let active_count = profiles
+        .rows
+        .iter()
+        .filter(|row| matches!(&row[active], BackupSqlValue::Integer(1)))
+        .count();
+    if active_count > 1 {
+        return Err(DbError::Validation("backup has more than one active prompt profile".into()));
+    }
+    require_refs(items, "profile_id", &text_set(profiles, "id")?)?;
+    let point_col = column_index(items, "point_id")?;
+    let body_col = column_index(items, "body")?;
+    for row in &items.rows {
+        let (BackupSqlValue::Text(point_id), BackupSqlValue::Text(body)) = (&row[point_col], &row[body_col]) else {
+            return Err(DbError::Validation("invalid prompt profile item fields".into()));
+        };
+        let point = ielts_domain::prompt_point(point_id)
+            .ok_or_else(|| DbError::Validation(format!("unknown prompt point {point_id}")))?;
+        if body.chars().count() > point.max_chars as usize {
+            return Err(DbError::Validation(format!("prompt profile item {point_id} exceeds its length limit")));
+        }
+    }
     Ok(())
+}
+
+fn validate_writing_feedback_entries(entries: &BackupTable, attempts: &BackupTable) -> DbResult<()> {
+    let attempt_id = column_index(attempts, "id")?;
+    let activity = column_index(attempts, "activity")?;
+    let content = column_index(attempts, "content_text")?;
+    let originals: HashMap<&str, &str> = attempts.rows.iter().filter_map(|row| {
+        match (&row[attempt_id], &row[activity], &row[content]) {
+            (BackupSqlValue::Text(id), BackupSqlValue::Text(activity), BackupSqlValue::Text(content))
+                if activity == "writing" && !content.trim().is_empty() => Some((id.as_str(), content.as_str())),
+            _ => None,
+        }
+    }).collect();
+    let id = column_index(entries, "id")?;
+    let attempt_id = column_index(entries, "attempt_id")?;
+    let kind = column_index(entries, "kind")?;
+    let body = column_index(entries, "body")?;
+    let start = column_index(entries, "anchor_start")?;
+    let end = column_index(entries, "anchor_end")?;
+    let revision = column_index(entries, "revision")?;
+    for row in &entries.rows {
+        let (BackupSqlValue::Text(id), BackupSqlValue::Text(attempt_id), BackupSqlValue::Text(kind),
+            BackupSqlValue::Text(body)) = (&row[id], &row[attempt_id], &row[kind], &row[body])
+        else {
+            return Err(DbError::Validation("invalid writing feedback entry fields".into()));
+        };
+        let original = originals.get(attempt_id.as_str())
+            .ok_or_else(|| DbError::Validation("writing feedback entry has no original essay".into()))?;
+        if !matches!(&row[revision], BackupSqlValue::Integer(value) if (1..=i64::from(u32::MAX)).contains(value)) {
+            return Err(DbError::Validation("invalid writing feedback entry revision".into()));
+        }
+        let offsets = match (&row[start], &row[end]) {
+            (BackupSqlValue::Integer(start), BackupSqlValue::Integer(end)) => {
+                Some((u32::try_from(*start), u32::try_from(*end)))
+            }
+            (BackupSqlValue::Null, BackupSqlValue::Null) => None,
+            _ => return Err(DbError::Validation("invalid writing feedback anchor".into())),
+        };
+        let offsets = offsets.map(|(start, end)| {
+            start.and_then(|start| end.map(|end| (start, end)))
+        }).transpose().map_err(|_| DbError::Validation("invalid writing feedback offsets".into()))?;
+        crate::writing::feedback_entries::validate_saved_feedback_entry(original, id, kind, body, offsets)?;
+    }
+    Ok(())
+}
+
+fn validate_writing_simulations(
+    simulations: &BackupTable,
+    attempts: &BackupTable,
+    drafts: &BackupTable,
+) -> DbResult<()> {
+    let attempt_id = column_index(attempts, "id")?;
+    let activity = column_index(attempts, "activity")?;
+    let attempt_mode = column_index(attempts, "mode")?;
+    let task_type = column_index(attempts, "task_type")?;
+    let asset_id = column_index(attempts, "asset_id")?;
+    let attempt_submitted = column_index(attempts, "submitted_at")?;
+    let attempt_status = column_index(attempts, "status")?;
+    let attempt_content = column_index(attempts, "content_text")?;
+    let attempt_rows: HashMap<&str, &[BackupSqlValue]> = attempts
+        .rows
+        .iter()
+        .filter_map(|row| match &row[attempt_id] {
+            BackupSqlValue::Text(id) => Some((id.as_str(), row.as_slice())),
+            _ => None,
+        })
+        .collect();
+    let draft_attempt_id = column_index(drafts, "attempt_id")?;
+    let draft_content = column_index(drafts, "content_text")?;
+    let draft_rows: HashMap<&str, &BackupSqlValue> = drafts
+        .rows
+        .iter()
+        .filter_map(|row| match &row[draft_attempt_id] {
+            BackupSqlValue::Text(id) => Some((id.as_str(), &row[draft_content])),
+            _ => None,
+        })
+        .collect();
+    let started = column_index(simulations, "started_at")?;
+    let deadline = column_index(simulations, "deadline_at")?;
+    let submitted = column_index(simulations, "submitted_at")?;
+    let submitted_by = column_index(simulations, "submitted_by")?;
+    let slots = [
+        (
+            "task1",
+            column_index(simulations, "task1_attempt_id")?,
+            column_index(simulations, "task1_topic_id")?,
+        ),
+        (
+            "task2",
+            column_index(simulations, "task2_attempt_id")?,
+            column_index(simulations, "task2_topic_id")?,
+        ),
+    ];
+    let invalid = || {
+        DbError::Validation(
+            "backup writing simulation has invalid time or attempt ownership".into(),
+        )
+    };
+    let mut seen = HashSet::new();
+    for row in &simulations.rows {
+        let (BackupSqlValue::Text(start_text), BackupSqlValue::Text(deadline_text)) =
+            (&row[started], &row[deadline])
+        else {
+            return Err(invalid());
+        };
+        let start = parse_simulation_backup_timestamp(start_text)?;
+        let finish = parse_simulation_backup_timestamp(deadline_text)?;
+        if start.checked_add_signed(chrono::Duration::hours(1)) != Some(finish) {
+            return Err(invalid());
+        }
+        let frozen = match (&row[submitted], &row[submitted_by]) {
+            (BackupSqlValue::Null, BackupSqlValue::Null) => false,
+            (BackupSqlValue::Text(end_text), BackupSqlValue::Text(reason)) => {
+                let end = parse_simulation_backup_timestamp(end_text)?;
+                if !(reason == "timeout" && end == finish
+                    || reason == "manual" && end >= start && end < finish)
+                {
+                    return Err(invalid());
+                }
+                true
+            }
+            _ => return Err(invalid()),
+        };
+        let mut present = 0;
+        for (task, child, topic) in slots {
+            let id = match &row[child] {
+                BackupSqlValue::Text(id) => id,
+                BackupSqlValue::Null if frozen => continue,
+                _ => return Err(invalid()),
+            };
+            let attempt = attempt_rows.get(id.as_str()).ok_or_else(invalid)?;
+            let draft_body = draft_rows.get(id.as_str()).ok_or_else(invalid)?;
+            let is_open = matches!(&attempt[attempt_status], BackupSqlValue::Text(status)
+                if status == "draft" || status == "active");
+            if !seen.insert(id.as_str())
+                || !matches!(&attempt[activity], BackupSqlValue::Text(value) if value == "writing")
+                || !matches!(&attempt[attempt_mode], BackupSqlValue::Text(value) if value == "bank")
+                || !matches!(&attempt[task_type], BackupSqlValue::Text(value) if value == task)
+                || !matches!(&row[topic], BackupSqlValue::Text(value) if !value.is_empty())
+                || (!matches!(&attempt[asset_id], BackupSqlValue::Null)
+                    && attempt[asset_id] != row[topic])
+                || attempt[attempt_submitted] != row[submitted]
+                || &attempt[attempt_content] != *draft_body
+                || is_open == frozen
+            {
+                return Err(invalid());
+            }
+            present += 1;
+        }
+        if present == 0 {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
+fn parse_simulation_backup_timestamp(text: &str) -> DbResult<chrono::DateTime<chrono::Utc>> {
+    let utc = chrono::DateTime::parse_from_rfc3339(text)
+        .ok()
+        .map(|time| time.with_timezone(&chrono::Utc))
+        .filter(|time| time.to_rfc3339_opts(chrono::SecondsFormat::Millis, true) == text);
+    utc.ok_or_else(|| DbError::Validation("backup writing simulation timestamp is invalid".into()))
 }
 
 fn validate_memory_references(

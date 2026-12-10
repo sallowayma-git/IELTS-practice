@@ -6,7 +6,7 @@
     :data-history-activity="record.activity"
     :role="selecting ? 'checkbox' : 'link'"
     :aria-checked="selecting ? String(selected) : undefined"
-    :aria-label="selecting ? `选择历史记录：${record.title}` : undefined"
+    :aria-label="selecting ? t('history.select-record', { p0: (record.title) }) : undefined"
     tabindex="0"
     @click="activate"
     @keydown.enter.prevent="activate"
@@ -39,12 +39,13 @@
 
     <footer v-if="!selecting" class="history-card__footer">
       <!-- No handler of its own: the click (or Enter/Space) bubbles to the card. -->
-      <button type="button" class="btn btn-ghost btn-sm history-card__open">{{ record.raw?.suiteId && record.id === record.raw.suiteId ? (record.status === 'active' ? '继续练习' : '整套复盘') : '查看详情' }}</button>
+      <button type="button" class="btn btn-ghost btn-sm history-card__open">{{ record.raw?.suiteId && record.id === record.raw.suiteId ? (record.status === 'active' ? t('history.continue-practice') : t('history.review-full-set-2')) : t('history.view-details') }}</button>
     </footer>
   </div>
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import { activityLabel, recordDetail, recordTimeLine, scoreTone } from '../records.js'
 

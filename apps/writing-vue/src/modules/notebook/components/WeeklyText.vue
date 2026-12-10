@@ -12,9 +12,10 @@
     </component>
     <component :is="token.tag" v-else>{{ token.text }}</component>
   </template>
-  <span v-if="selected" class="weekly-source" role="note">依据：{{ sourceLabel(selected) }}</span>
+  <span v-if="selected" class="weekly-source" role="note">{{ t('notebook.evidence') }}{{ sourceLabel(selected) }}</span>
 </template>
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, ref } from 'vue'
 import { weeklyFactLabel, weeklyTokens } from '../weekly.js'
 
@@ -37,7 +38,7 @@ function sourceLabel(fact) {
   const named = [provenance.date, provenance.title, provenance.task, weeklyFactLabel(fact)].filter(Boolean)
   if (named.length) return named.join(' · ')
   const firstAsset = provenance.assetId || provenance.assetIds?.[0]
-  return firstAsset ? String(firstAsset) : '练习记录'
+  return firstAsset ? String(firstAsset) : t('notebook.practice-history')
 }
 </script>
 <style scoped>
@@ -55,7 +56,8 @@ function sourceLabel(fact) {
   display: block;
   margin: 8px 0;
   padding: 8px 12px;
-  background: #eee4d3;
+  background: var(--anth-surface-sunken);
+  color: var(--anth-ink);
   font-family: var(--anth-font-sans);
   font-size: 13px;
   overflow-wrap: anywhere;

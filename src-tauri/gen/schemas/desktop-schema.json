@@ -855,6 +855,36 @@
           "markdownDescription": "Enables the create_backup command without any pre-configured scope."
         },
         {
+          "description": "Enables the db_recovery_open_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-open-directory",
+          "markdownDescription": "Enables the db_recovery_open_directory command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_restore command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-restore",
+          "markdownDescription": "Enables the db_recovery_restore command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-retry",
+          "markdownDescription": "Enables the db_recovery_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-status",
+          "markdownDescription": "Enables the db_recovery_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the db_recovery_verify_backup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-db-recovery-verify-backup",
+          "markdownDescription": "Enables the db_recovery_verify_backup command without any pre-configured scope."
+        },
+        {
           "description": "Enables the delete_history_attempts command without any pre-configured scope.",
           "type": "string",
           "const": "allow-delete-history-attempts",
@@ -1509,6 +1539,30 @@
           "markdownDescription": "Enables the memory_record_feedback command without any pre-configured scope."
         },
         {
+          "description": "Enables the mistake_book_delete_reason command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mistake-book-delete-reason",
+          "markdownDescription": "Enables the mistake_book_delete_reason command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the mistake_book_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mistake-book-get",
+          "markdownDescription": "Enables the mistake_book_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the mistake_book_save_entry command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mistake-book-save-entry",
+          "markdownDescription": "Enables the mistake_book_save_entry command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the mistake_book_save_reason command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mistake-book-save-reason",
+          "markdownDescription": "Enables the mistake_book_save_reason command without any pre-configured scope."
+        },
+        {
           "description": "Enables the online_suite_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-online-suite-create",
@@ -1575,6 +1629,72 @@
           "markdownDescription": "Enables the pick_backup_import_path command without any pre-configured scope."
         },
         {
+          "description": "Enables the practice_library_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-practice-library-progress",
+          "markdownDescription": "Enables the practice_library_progress command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the practice_library_update_flags command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-practice-library-update-flags",
+          "markdownDescription": "Enables the practice_library_update_flags command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_points_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-points-list",
+          "markdownDescription": "Enables the prompt_points_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_profile_activate command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-profile-activate",
+          "markdownDescription": "Enables the prompt_profile_activate command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_profile_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-profile-create",
+          "markdownDescription": "Enables the prompt_profile_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_profile_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-profile-delete",
+          "markdownDescription": "Enables the prompt_profile_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_profile_item_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-profile-item-get",
+          "markdownDescription": "Enables the prompt_profile_item_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_profile_item_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-profile-item-save",
+          "markdownDescription": "Enables the prompt_profile_item_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_profile_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-profile-rename",
+          "markdownDescription": "Enables the prompt_profile_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the prompt_profiles_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-prompt-profiles-state",
+          "markdownDescription": "Enables the prompt_profiles_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reading_commit_zyz_import command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reading-commit-zyz-import",
+          "markdownDescription": "Enables the reading_commit_zyz_import command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reading_export_archive command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reading-export-archive",
@@ -1627,6 +1747,12 @@
           "type": "string",
           "const": "allow-reading-pick-practice-asset",
           "markdownDescription": "Enables the reading_pick_practice_asset command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reading_preview_zyz_import command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reading-preview-zyz-import",
+          "markdownDescription": "Enables the reading_preview_zyz_import command without any pre-configured scope."
         },
         {
           "description": "Enables the reading_save_draft command without any pre-configured scope.",
@@ -1821,6 +1947,12 @@
           "markdownDescription": "Enables the upsert_setting command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_answer_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-answer-history",
+          "markdownDescription": "Enables the vocab_answer_history command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_book_units command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-book-units",
@@ -1843,6 +1975,18 @@
           "type": "string",
           "const": "allow-vocab-delete",
           "markdownDescription": "Enables the vocab_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_mistakes command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-mistakes",
+          "markdownDescription": "Enables the vocab_dictation_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_word_audio command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-word-audio",
+          "markdownDescription": "Enables the vocab_dictation_word_audio command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_initialize_core command without any pre-configured scope.",
@@ -1875,6 +2019,18 @@
           "markdownDescription": "Enables the vocab_merge_wordlist command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_record_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-record-answer",
+          "markdownDescription": "Enables the vocab_record_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_record_dictation_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-record-dictation-answer",
+          "markdownDescription": "Enables the vocab_record_dictation_answer command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_record_listening_spelling command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-record-listening-spelling",
@@ -1891,12 +2047,6 @@
           "type": "string",
           "const": "allow-vocab-restore-progress",
           "markdownDescription": "Enables the vocab_restore_progress command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the vocab_review command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-vocab-review",
-          "markdownDescription": "Enables the vocab_review command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_upsert command without any pre-configured scope.",
@@ -1929,6 +2079,24 @@
           "markdownDescription": "Enables the writing_clone_draft command without any pre-configured scope."
         },
         {
+          "description": "Enables the writing_feedback_entries_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-feedback-entries-list",
+          "markdownDescription": "Enables the writing_feedback_entries_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_feedback_entry_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-feedback-entry-delete",
+          "markdownDescription": "Enables the writing_feedback_entry_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_feedback_entry_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-feedback-entry-save",
+          "markdownDescription": "Enables the writing_feedback_entry_save command without any pre-configured scope."
+        },
+        {
           "description": "Enables the writing_generate_lexical command without any pre-configured scope.",
           "type": "string",
           "const": "allow-writing-generate-lexical",
@@ -1953,46 +2121,40 @@
           "markdownDescription": "Enables the writing_list_evaluation_events command without any pre-configured scope."
         },
         {
-          "description": "Enables the writing_prompt_activate command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-writing-prompt-activate",
-          "markdownDescription": "Enables the writing_prompt_activate command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the writing_prompt_delete command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-writing-prompt-delete",
-          "markdownDescription": "Enables the writing_prompt_delete command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the writing_prompt_get command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-writing-prompt-get",
-          "markdownDescription": "Enables the writing_prompt_get command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the writing_prompt_import command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-writing-prompt-import",
-          "markdownDescription": "Enables the writing_prompt_import command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the writing_prompt_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-writing-prompt-list",
-          "markdownDescription": "Enables the writing_prompt_list command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the writing_prompt_upsert command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-writing-prompt-upsert",
-          "markdownDescription": "Enables the writing_prompt_upsert command without any pre-configured scope."
-        },
-        {
           "description": "Enables the writing_save_draft command without any pre-configured scope.",
           "type": "string",
           "const": "allow-writing-save-draft",
           "markdownDescription": "Enables the writing_save_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_simulation_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-simulation-get",
+          "markdownDescription": "Enables the writing_simulation_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_simulation_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-simulation-list",
+          "markdownDescription": "Enables the writing_simulation_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_simulation_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-simulation-save",
+          "markdownDescription": "Enables the writing_simulation_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_simulation_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-simulation-start",
+          "markdownDescription": "Enables the writing_simulation_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the writing_simulation_submit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-writing-simulation-submit",
+          "markdownDescription": "Enables the writing_simulation_submit command without any pre-configured scope."
         },
         {
           "description": "Enables the writing_start_evaluation command without any pre-configured scope.",
@@ -2341,6 +2503,36 @@
           "type": "string",
           "const": "deny-create-backup",
           "markdownDescription": "Denies the create_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_open_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-open-directory",
+          "markdownDescription": "Denies the db_recovery_open_directory command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_restore command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-restore",
+          "markdownDescription": "Denies the db_recovery_restore command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-retry",
+          "markdownDescription": "Denies the db_recovery_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-status",
+          "markdownDescription": "Denies the db_recovery_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the db_recovery_verify_backup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-db-recovery-verify-backup",
+          "markdownDescription": "Denies the db_recovery_verify_backup command without any pre-configured scope."
         },
         {
           "description": "Denies the delete_history_attempts command without any pre-configured scope.",
@@ -2997,6 +3189,30 @@
           "markdownDescription": "Denies the memory_record_feedback command without any pre-configured scope."
         },
         {
+          "description": "Denies the mistake_book_delete_reason command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mistake-book-delete-reason",
+          "markdownDescription": "Denies the mistake_book_delete_reason command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the mistake_book_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mistake-book-get",
+          "markdownDescription": "Denies the mistake_book_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the mistake_book_save_entry command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mistake-book-save-entry",
+          "markdownDescription": "Denies the mistake_book_save_entry command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the mistake_book_save_reason command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mistake-book-save-reason",
+          "markdownDescription": "Denies the mistake_book_save_reason command without any pre-configured scope."
+        },
+        {
           "description": "Denies the online_suite_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-online-suite-create",
@@ -3063,6 +3279,72 @@
           "markdownDescription": "Denies the pick_backup_import_path command without any pre-configured scope."
         },
         {
+          "description": "Denies the practice_library_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-practice-library-progress",
+          "markdownDescription": "Denies the practice_library_progress command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the practice_library_update_flags command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-practice-library-update-flags",
+          "markdownDescription": "Denies the practice_library_update_flags command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_points_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-points-list",
+          "markdownDescription": "Denies the prompt_points_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_profile_activate command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-profile-activate",
+          "markdownDescription": "Denies the prompt_profile_activate command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_profile_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-profile-create",
+          "markdownDescription": "Denies the prompt_profile_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_profile_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-profile-delete",
+          "markdownDescription": "Denies the prompt_profile_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_profile_item_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-profile-item-get",
+          "markdownDescription": "Denies the prompt_profile_item_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_profile_item_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-profile-item-save",
+          "markdownDescription": "Denies the prompt_profile_item_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_profile_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-profile-rename",
+          "markdownDescription": "Denies the prompt_profile_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the prompt_profiles_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-prompt-profiles-state",
+          "markdownDescription": "Denies the prompt_profiles_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reading_commit_zyz_import command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reading-commit-zyz-import",
+          "markdownDescription": "Denies the reading_commit_zyz_import command without any pre-configured scope."
+        },
+        {
           "description": "Denies the reading_export_archive command without any pre-configured scope.",
           "type": "string",
           "const": "deny-reading-export-archive",
@@ -3115,6 +3397,12 @@
           "type": "string",
           "const": "deny-reading-pick-practice-asset",
           "markdownDescription": "Denies the reading_pick_practice_asset command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reading_preview_zyz_import command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reading-preview-zyz-import",
+          "markdownDescription": "Denies the reading_preview_zyz_import command without any pre-configured scope."
         },
         {
           "description": "Denies the reading_save_draft command without any pre-configured scope.",
@@ -3309,6 +3597,12 @@
           "markdownDescription": "Denies the upsert_setting command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_answer_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-answer-history",
+          "markdownDescription": "Denies the vocab_answer_history command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_book_units command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-book-units",
@@ -3331,6 +3625,18 @@
           "type": "string",
           "const": "deny-vocab-delete",
           "markdownDescription": "Denies the vocab_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_mistakes command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-mistakes",
+          "markdownDescription": "Denies the vocab_dictation_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_word_audio command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-word-audio",
+          "markdownDescription": "Denies the vocab_dictation_word_audio command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_initialize_core command without any pre-configured scope.",
@@ -3363,6 +3669,18 @@
           "markdownDescription": "Denies the vocab_merge_wordlist command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_record_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-record-answer",
+          "markdownDescription": "Denies the vocab_record_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_record_dictation_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-record-dictation-answer",
+          "markdownDescription": "Denies the vocab_record_dictation_answer command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_record_listening_spelling command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-record-listening-spelling",
@@ -3379,12 +3697,6 @@
           "type": "string",
           "const": "deny-vocab-restore-progress",
           "markdownDescription": "Denies the vocab_restore_progress command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the vocab_review command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-vocab-review",
-          "markdownDescription": "Denies the vocab_review command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_upsert command without any pre-configured scope.",
@@ -3417,6 +3729,24 @@
           "markdownDescription": "Denies the writing_clone_draft command without any pre-configured scope."
         },
         {
+          "description": "Denies the writing_feedback_entries_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-feedback-entries-list",
+          "markdownDescription": "Denies the writing_feedback_entries_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_feedback_entry_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-feedback-entry-delete",
+          "markdownDescription": "Denies the writing_feedback_entry_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_feedback_entry_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-feedback-entry-save",
+          "markdownDescription": "Denies the writing_feedback_entry_save command without any pre-configured scope."
+        },
+        {
           "description": "Denies the writing_generate_lexical command without any pre-configured scope.",
           "type": "string",
           "const": "deny-writing-generate-lexical",
@@ -3441,46 +3771,40 @@
           "markdownDescription": "Denies the writing_list_evaluation_events command without any pre-configured scope."
         },
         {
-          "description": "Denies the writing_prompt_activate command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-writing-prompt-activate",
-          "markdownDescription": "Denies the writing_prompt_activate command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the writing_prompt_delete command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-writing-prompt-delete",
-          "markdownDescription": "Denies the writing_prompt_delete command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the writing_prompt_get command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-writing-prompt-get",
-          "markdownDescription": "Denies the writing_prompt_get command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the writing_prompt_import command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-writing-prompt-import",
-          "markdownDescription": "Denies the writing_prompt_import command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the writing_prompt_list command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-writing-prompt-list",
-          "markdownDescription": "Denies the writing_prompt_list command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the writing_prompt_upsert command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-writing-prompt-upsert",
-          "markdownDescription": "Denies the writing_prompt_upsert command without any pre-configured scope."
-        },
-        {
           "description": "Denies the writing_save_draft command without any pre-configured scope.",
           "type": "string",
           "const": "deny-writing-save-draft",
           "markdownDescription": "Denies the writing_save_draft command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_simulation_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-simulation-get",
+          "markdownDescription": "Denies the writing_simulation_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_simulation_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-simulation-list",
+          "markdownDescription": "Denies the writing_simulation_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_simulation_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-simulation-save",
+          "markdownDescription": "Denies the writing_simulation_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_simulation_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-simulation-start",
+          "markdownDescription": "Denies the writing_simulation_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the writing_simulation_submit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-writing-simulation-submit",
+          "markdownDescription": "Denies the writing_simulation_submit command without any pre-configured scope."
         },
         {
           "description": "Denies the writing_start_evaluation command without any pre-configured scope.",

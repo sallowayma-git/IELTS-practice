@@ -15,6 +15,9 @@ use crate::app::state::AppDb;
 
 const MAX_MODEL_RESULT_BYTES: usize = 64 * 1024;
 const MAX_LIBRARY_ARGUMENT_BYTES: usize = 10 * 1024;
+const VOCAB_MAX_TERMS: usize = 20;
+const VOCAB_MAX_TERM_CHARS: usize = 64;
+const VOCAB_MAX_DIMENSION_CHARS: usize = 32;
 
 pub(crate) struct LearningReadTools<'a> {
     db: &'a AppDb,
@@ -105,6 +108,16 @@ impl AgentToolExecutor for LearningReadTools<'_> {
                     "limit": {"type":"integer","minimum":1,"maximum":PRACTICE_LIBRARY_MAX_HITS}
                 }), &[]),
             },
+            AgentToolDefinition {
+                name: "get_vocabulary_state".into(),
+                description: "Read the learner's vocabulary knowledge in a bounded form. Use `terms` to check specific words (e.g. words from the passage or essay you are explaining): status tells you whether the learner has never seen, is learning, has mastered, or keeps failing the word. Use `dimension` to list the learner's words in one dimension (e.g. \"topic:1\" environment, \"long\", \"mode:spelling\"). Use `summary: true` for overall counts and weakest dimensions. Provide exactly one of terms, dimension, or summary per call. This tool is read-only.".into(),
+                parameters: object_schema(json!({
+                    "terms": {"type":"array","items":{"type":"string","minLength":1,"maxLength":VOCAB_MAX_TERM_CHARS},"minItems":1,"maxItems":VOCAB_MAX_TERMS},
+                    "dimension": {"type":"string","minLength":1,"maxLength":VOCAB_MAX_DIMENSION_CHARS},
+                    "summary": {"type":"boolean"},
+                    "limit": {"type":"integer","minimum":1,"maximum":VOCAB_MAX_TERMS,"default":10}
+                }), &[]),
+            },
         ]
     }
 
@@ -130,6 +143,9 @@ impl AgentToolExecutor for LearningReadTools<'_> {
                 .unwrap_or_else(|_| json!({"valid":false})),
             "get_memory_evidence" => parse::<MemoryEvidenceArgs>(&call.arguments_json)
                 .map(|args| json!({"observationIdCount":args.observation_ids.len(),"valid":true}))
+                .unwrap_or_else(|_| json!({"valid":false})),
+            "get_vocabulary_state" => parse_vocabulary_mode(&call.arguments_json)
+                .map(|(mode, limit)| mode.audit(limit))
                 .unwrap_or_else(|_| json!({"valid":false})),
             "search_practice_library" => json!({
                 "argumentsHash": ielts_domain::rendered_hash(&call.arguments_json)
@@ -244,6 +260,7 @@ impl AgentToolExecutor for LearningReadTools<'_> {
                     |value| json!({"eventCount":value.events.len(),"missingCount":value.missing_ids.len()}),
                 )
             }
+            "get_vocabulary_state" => self.execute_vocabulary_state(&call.arguments_json),
             "search_practice_library" => {
                 if call.arguments_json.len() > MAX_LIBRARY_ARGUMENT_BYTES {
                     return AgentToolExecution::rejected(
@@ -283,6 +300,122 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             ),
         }
     }
+}
+
+impl LearningReadTools<'_> {
+    fn execute_vocabulary_state(&self, raw: &str) -> AgentToolExecution {
+        let (mode, limit) = match parse_vocabulary_mode(raw) {
+            Ok(parsed) => parsed,
+            Err(result) => return result,
+        };
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        match mode {
+            VocabularyMode::Summary => encode_result(
+                "get_vocabulary_state",
+                self.db
+                    .with_conn(|conn| ielts_db::vocab::vocabulary_projection(conn, now_ms)),
+                |value| json!({"mode":"summary","weakWordCount":value.weak_words.len()}),
+            ),
+            VocabularyMode::Terms(terms) => encode_result(
+                "get_vocabulary_state",
+                self.db.with_conn(|conn| {
+                    ielts_db::vocab::vocabulary_state_for_terms(conn, &terms, now_ms, limit)
+                }),
+                |value| json!({"mode":"terms","termCount":value.len()}),
+            ),
+            VocabularyMode::Dimension(key) => encode_result(
+                "get_vocabulary_state",
+                self.db.with_conn(|conn| {
+                    ielts_db::vocab::vocabulary_terms_by_dimension(conn, &key, now_ms, limit)
+                }),
+                |value| json!({"mode":"dimension","dimension":key,"termCount":value.len()}),
+            ),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct VocabularyStateArgs {
+    #[serde(default)]
+    terms: Option<Vec<String>>,
+    #[serde(default)]
+    dimension: Option<String>,
+    #[serde(default)]
+    summary: Option<bool>,
+    #[serde(default = "default_vocabulary_limit")]
+    limit: usize,
+}
+
+fn default_vocabulary_limit() -> usize {
+    10
+}
+
+/// Exactly one of the three modes; validated before touching the database.
+enum VocabularyMode {
+    Terms(Vec<String>),
+    Dimension(String),
+    Summary,
+}
+
+impl VocabularyMode {
+    /// Audit records the mode and counts, never the raw term list.
+    fn audit(&self, limit: usize) -> Value {
+        match self {
+            Self::Terms(terms) => json!({"mode":"terms","termCount":terms.len(),"limit":limit,"valid":true}),
+            Self::Dimension(key) => json!({"mode":"dimension","dimension":key,"limit":limit,"valid":true}),
+            Self::Summary => json!({"mode":"summary","valid":true}),
+        }
+    }
+}
+
+fn invalid_vocabulary_args(message: impl Into<String>) -> AgentToolExecution {
+    AgentToolExecution::rejected(
+        "agent.invalid_tool_arguments",
+        message.into(),
+        json!({"valid":false}),
+    )
+}
+
+fn validate_vocabulary_terms(terms: Vec<String>) -> Result<VocabularyMode, AgentToolExecution> {
+    let valid_size = !terms.is_empty() && terms.len() <= VOCAB_MAX_TERMS;
+    if !valid_size {
+        return Err(invalid_vocabulary_args("terms must contain 1 to 20 items."));
+    }
+    let valid_terms = terms
+        .iter()
+        .all(|term| !term.trim().is_empty() && term.chars().count() <= VOCAB_MAX_TERM_CHARS);
+    if !valid_terms {
+        return Err(invalid_vocabulary_args("each term must be 1 to 64 characters."));
+    }
+    Ok(VocabularyMode::Terms(terms))
+}
+
+fn validate_vocabulary_dimension(key: String) -> Result<VocabularyMode, AgentToolExecution> {
+    if key.trim().is_empty() || key.chars().count() > VOCAB_MAX_DIMENSION_CHARS {
+        return Err(invalid_vocabulary_args("dimension must be 1 to 32 characters."));
+    }
+    Ok(VocabularyMode::Dimension(key))
+}
+
+fn parse_vocabulary_mode(raw: &str) -> Result<(VocabularyMode, usize), AgentToolExecution> {
+    let args: VocabularyStateArgs = parse_or_reject(raw)?;
+    if !(1..=VOCAB_MAX_TERMS).contains(&args.limit) {
+        return Err(invalid_vocabulary_args("limit must be between 1 and 20."));
+    }
+    let summary = args.summary.unwrap_or(false);
+    let selected = [args.terms.is_some(), args.dimension.is_some(), summary];
+    if selected.iter().filter(|chosen| **chosen).count() != 1 {
+        return Err(invalid_vocabulary_args(
+            "provide exactly one of terms, dimension, or summary.",
+        ));
+    }
+    let mode = match (args.terms, args.dimension) {
+        (Some(terms), _) => validate_vocabulary_terms(terms)?,
+        (_, Some(key)) => validate_vocabulary_dimension(key)?,
+        _ => VocabularyMode::Summary,
+    };
+    Ok((mode, args.limit))
 }
 
 #[derive(Deserialize)]
@@ -485,6 +618,7 @@ mod tests {
                 "search_active_memories".into(),
                 "get_memory_evidence".into(),
                 "search_practice_library".into(),
+                "get_vocabulary_state".into(),
             ])
         );
         assert!(!names.contains("write_file"));
@@ -714,6 +848,79 @@ mod tests {
         assert_eq!(audit["tool"], "get_memory_evidence");
         assert_eq!(audit["eventCount"], 0);
         assert_eq!(audit["missingCount"], 1);
+    }
+
+    #[tokio::test]
+    async fn vocabulary_state_requires_exactly_one_mode_and_bounded_input() {
+        let (_directory, db) = tools();
+        let executor = LearningReadTools::new(&db);
+        let twenty_one: Vec<String> = (0..21).map(|index| format!("word{index}")).collect();
+        let cases = [
+            json!({}),
+            json!({"summary":false}),
+            json!({"terms":["a"],"dimension":"long"}),
+            json!({"terms":["a"],"summary":true}),
+            json!({"dimension":"long","summary":true}),
+            json!({"terms":[]}),
+            json!({"terms":twenty_one}),
+            json!({"terms":["x".repeat(65)]}),
+            json!({"dimension":"d".repeat(33)}),
+            json!({"summary":true,"limit":0}),
+            json!({"summary":true,"limit":21}),
+            json!({"summary":true,"extra":1}),
+        ];
+        for arguments in cases {
+            let result = executor
+                .execute(&call("get_vocabulary_state", arguments.clone()))
+                .await;
+            assert_eq!(result.status, AgentToolStatus::Rejected, "{arguments}");
+            assert_eq!(result.error.unwrap().code, "agent.invalid_tool_arguments");
+        }
+    }
+
+    #[test]
+    fn vocabulary_state_audit_omits_raw_terms() {
+        let (_directory, db) = tools();
+        let executor = LearningReadTools::new(&db);
+        let audit = executor.audit_arguments(&call(
+            "get_vocabulary_state",
+            json!({"terms":["PRIVATE_TERM_MARKER","other"]}),
+        ));
+        assert_eq!(audit["mode"], "terms");
+        assert_eq!(audit["termCount"], 2);
+        assert!(!audit.to_string().contains("PRIVATE_TERM_MARKER"));
+        let summary = executor.audit_arguments(&call("get_vocabulary_state", json!({"summary":true})));
+        assert_eq!(summary["mode"], "summary");
+        let invalid = executor.audit_arguments(&call("get_vocabulary_state", json!({})));
+        assert_eq!(invalid["valid"], false);
+    }
+
+    #[tokio::test]
+    async fn vocabulary_state_dispatches_each_mode_against_empty_store() {
+        let (_directory, db) = tools();
+        let executor = LearningReadTools::new(&db);
+        let summary = executor
+            .execute(&call("get_vocabulary_state", json!({"summary":true})))
+            .await;
+        assert_eq!(summary.status, AgentToolStatus::Succeeded);
+        assert_eq!(summary.audit_result["mode"], "summary");
+
+        let terms = executor
+            .execute(&call("get_vocabulary_state", json!({"terms":["abandon"]})))
+            .await;
+        assert_eq!(terms.status, AgentToolStatus::Succeeded);
+        assert_eq!(terms.audit_result["mode"], "terms");
+
+        let dimension = executor
+            .execute(&call("get_vocabulary_state", json!({"dimension":"long","limit":5})))
+            .await;
+        assert_eq!(dimension.status, AgentToolStatus::Succeeded);
+        assert_eq!(dimension.audit_result["mode"], "dimension");
+
+        let unknown = executor
+            .execute(&call("get_vocabulary_state", json!({"dimension":"bogus"})))
+            .await;
+        assert_eq!(unknown.status, AgentToolStatus::Failed);
     }
 }
 

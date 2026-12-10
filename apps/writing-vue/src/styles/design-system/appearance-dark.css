@@ -1,0 +1,89 @@
+/* The workspace and its body-level dialogs share a palette. Exam views retain
+   their saved reading display preference and the protected exam tokens. */
+html[data-atlas-theme="dark"] .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) {
+  color-scheme: dark;
+  --bg-canvas: #171b22;
+  --bg-surface: #222834;
+  --bg-surface-raised: #2d3440;
+  --bg-surface-muted: #1d222e;
+  --ink-primary: #f0f1f4;
+  --ink-secondary: #c0c8d4;
+  --border-ink: #858f9e;
+  --accent-vermilion: #fa9174;
+  --accent-cobalt: #a2b6ff;
+  --accent-grass: #86cfa0;
+  --atlas-ink-on-bright: #181b20;
+  --anth-ink-muted: #acbacb;
+  --anth-ink-faint: #98a4b8;
+  --anth-ink-inverse: var(--atlas-ink-on-bright);
+  --anth-rule: rgb(240 241 244 / 22%);
+  --anth-rule-strong: rgb(240 241 244 / 34%);
+  --anth-rule-hover: rgb(240 241 244 / 42%);
+  --anth-rule-hover-strong: rgb(240 241 244 / 54%);
+  --anth-border-subtle: rgb(240 241 244 / 16%);
+  --anth-field-border: var(--anth-rule-strong);
+  --anth-scrim: rgb(12 15 20 / 64%);
+  --anth-accent-ink: var(--accent-vermilion);
+  --anth-accent-contrast: var(--atlas-ink-on-bright);
+  --anth-accent-soft: #4f302c;
+  --anth-accent-subtle: #3c2b2d;
+  --anth-accent-hover: #ffad94;
+  --anth-accent-press: #ed826a;
+  --anth-success: #9addaf;
+  --anth-success-soft: #233e31;
+  --anth-success-border: #648d73;
+  --anth-warning: #f4c98d;
+  --anth-warning-soft: #4b3826;
+  --anth-warning-border: #a77c4b;
+  --anth-danger: #f7a496;
+  --anth-danger-hover: #ffb8ac;
+  --anth-danger-soft: #492e31;
+  --anth-danger-border: #a66d68;
+  --anth-info: #a9cdf8;
+  --anth-info-soft: #263a53;
+  --anth-info-border: #6c8cae;
+}
+
+html[data-atlas-theme="dark"] .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :where(select) {
+  appearance: auto;
+  background-image: none;
+}
+
+html[data-atlas-theme="dark"] .atlas-paper :is(.btn-primary, .btn-brand, .btn-dark, .submit-btn,
+  .primary-action, .vocab-add, .hero-btn:not(.hero-btn--ghost, .hero-btn--warn, .hero-btn--danger),
+  .agent-run-button):not(:disabled, [aria-disabled="true"]) {
+  --btn-fg: var(--anth-accent-contrast);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .nav-item.is-active,
+html[data-atlas-theme="dark"] .atlas-paper .kpi:is([data-kpi="reading"], [data-kpi="writing"]) {
+  color: var(--atlas-ink-on-bright);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .btn-danger {
+  --btn-fg: var(--atlas-ink-on-bright);
+  --btn-fg-hover: var(--atlas-ink-on-bright);
+  --btn-fg-active: var(--atlas-ink-on-bright);
+}
+
+/* The notebook has a separate paper palette, including a body-level sheet. */
+html[data-atlas-theme="dark"] .atlas-paper .notebook-page,
+html[data-atlas-theme="dark"] .atlas-paper.notebook-sheet-backdrop {
+  --nb-ink: var(--ink-primary);
+  --nb-cream: var(--bg-surface);
+  --nb-tomato: #58332a;
+  --nb-mustard: #58461e;
+  --nb-mint: #214239;
+  --nb-pink: #51374b;
+  --nb-sky: #294760;
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .notebook-page :is(
+  .notebook-week-card--placeholder, .notebook-week-card--monthly
+) {
+  background: var(--bg-surface-muted);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .notebook-btn-tidy:not(:disabled):hover {
+  color: var(--atlas-ink-on-bright);
+}

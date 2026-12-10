@@ -3,46 +3,46 @@
     <header class="page-header notebook-header">
       <div class="page-header-top">
         <div class="notebook-header__copy">
-          <p class="page-header-kicker">NOTEBOOK · 札记</p>
-          <h1 class="heading-serif">札记</h1>
+          <p class="page-header-kicker">{{ t('notebook.notebook') }}</p>
+          <h1 class="heading-serif">{{ t('notebook.notebook-2') }}</h1>
         </div>
         <div class="page-header-actions">
           <button class="btn notebook-btn-tidy" type="button" :disabled="tidying || loading" data-notebook-tidy @click="tidyToday">
-            {{ tidying ? '正在整理…' : '整理今天' }}
+            {{ tidying ? t('notebook.preparing') : t('notebook.generate-today-s-entry') }}
           </button>
         </div>
       </div>
-      <p class="page-header-desc">练习之后，系统会把当天的情况整理成一篇短记：看到了什么，哪里在变，接下来练什么。</p>
+      <p class="page-header-desc">{{ t('notebook.after-practice-each-daily-entry-summarises-what') }}</p>
     </header>
 
     <p v-if="notice" class="inline-message inline-message-success" role="status">{{ notice }}</p>
     <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
-    <p v-if="loading" class="section-meta" role="status" aria-live="polite">正在翻开札记…</p>
+    <p v-if="loading" class="section-meta" role="status" aria-live="polite">{{ t('notebook.opening-notebook') }}</p>
 
     <template v-else>
       <div v-if="loadError" class="inline-message inline-message-error" role="alert">
         <p>{{ loadError }}</p>
-        <button class="btn btn-text btn-sm" type="button" @click="load">再试一次</button>
+        <button class="btn btn-text btn-sm" type="button" @click="load">{{ t('notebook.try-again') }}</button>
       </div>
 
       <MascotState
         v-else-if="!entries.length && !weeks.length"
         kind="empty"
         class="notebook-empty"
-        title="札记还是空白的一页。"
-        desc="练习过的日子，系统会在第二天把它整理成一篇札记放在这里；想提前看，可以点「整理今天」。先去读一篇文章或写一篇作文吧。"
+        :title="t('notebook.no-notebook-entries-yet')"
+        :desc="t('notebook.practice-entry-empty-help')"
       >
-        <router-link class="btn btn-secondary btn-sm empty-state-action" to="/">去读一篇文章</router-link>
+        <router-link class="btn btn-secondary btn-sm empty-state-action" to="/">{{ t('notebook.start-a-reading-practice') }}</router-link>
       </MascotState>
 
       <template v-else>
         <section v-if="weeks.length" class="notebook-section-block">
           <div class="notebook-month-nav">
-            <h2 class="notebook-block-title heading-serif">每周整理</h2>
-            <nav aria-label="周记月份">
-              <button type="button" aria-label="上个月" @click="changeMonth(-1)"><DoodleIcon name="left" tone="sky" /></button>
+            <h2 class="notebook-block-title heading-serif">{{ t('notebook.weekly-review') }}</h2>
+            <nav :aria-label="t('notebook.week-month')">
+              <button type="button" :aria-label="t('notebook.previous-month')" @click="changeMonth(-1)"><DoodleIcon name="left" tone="sky" /></button>
               <span data-notebook-month>{{ monthLabel }}</span>
-              <button type="button" aria-label="下个月" @click="changeMonth(1)"><DoodleIcon name="right" /></button>
+              <button type="button" :aria-label="t('notebook.next-month')" @click="changeMonth(1)"><DoodleIcon name="right" /></button>
             </nav>
           </div>
           <div class="notebook-shelf">
@@ -69,14 +69,14 @@
                 </ul>
                 <p v-if="weekFooter(slot.week)" class="notebook-kicker notebook-week-card__footer">{{ weekFooter(slot.week) }}</p>
               </button>
-              <div v-else class="notebook-week-card notebook-week-card--placeholder" :style="weekCardStyle(index)" data-weekly-slot>这周的周记还在路上</div>
+              <div v-else class="notebook-week-card notebook-week-card--placeholder" :style="weekCardStyle(index)" data-weekly-slot>{{ t('notebook.this-week-s-review-is-still-being') }}</div>
             </template>
-            <div class="notebook-week-card notebook-week-card--monthly" :style="weekCardStyle(monthlySlots.length)" data-monthly-placeholder>月记 · 即将推出</div>
+            <div class="notebook-week-card notebook-week-card--monthly" :style="weekCardStyle(monthlySlots.length)" data-monthly-placeholder>{{ t('notebook.monthly-review-coming-soon') }}</div>
           </div>
         </section>
 
         <section v-if="entries.length" class="notebook-section-block">
-          <h2 class="notebook-block-title heading-serif">每日札记</h2>
+          <h2 class="notebook-block-title heading-serif">{{ t('notebook.daily-notebook') }}</h2>
           <div class="notebook-board-scroll">
             <div class="notebook-board">
               <article
@@ -105,7 +105,7 @@
                   <span v-for="item in entry.changes.recurring" :key="item" class="notebook-pill notebook-pill--mustard">{{ item }}</span>
                 </div>
                 <div class="notebook-day-card__foot">
-                  <p v-if="entry.notes.length" class="notebook-kicker notebook-day-card__footer">{{ entry.notes.length }} 条依据</p>
+                  <p v-if="entry.notes.length" class="notebook-kicker notebook-day-card__footer">{{ entry.notes.length }} {{ t('notebook.evidence-items') }}</p>
                   <MoodMascot
                     class="notebook-day-card__mood"
                     :mood="dayMood(entry)"
@@ -121,36 +121,36 @@
 
       <section class="section has-rule notebook-memory" aria-labelledby="notebook-memory-title" data-notebook-memory>
         <header class="section-head">
-          <h2 id="notebook-memory-title" class="heading-serif">关于你，我们记住了</h2>
+          <h2 id="notebook-memory-title" class="heading-serif">{{ t('notebook.what-we-remember') }}</h2>
         </header>
         <LearnerPreferences ref="learnerPreferences" />
-        <h3 class="notebook-memory__subtitle">Coach 记住的</h3>
-        <p class="page-header-desc">这些记忆会影响 Coach 的讲解。你可以改成自己的说法，也可以让 Coach 忘记。</p>
+        <h3 class="notebook-memory__subtitle">{{ t('notebook.coach-s-memory') }}</h3>
+        <p class="page-header-desc">{{ t('notebook.coach-refers-to-these-memories-in-explanations') }}</p>
         <p v-if="memoryNotice" class="inline-message inline-message-success" role="status">{{ memoryNotice }}</p>
         <p v-if="memoryError" class="inline-message inline-message-error" role="alert">{{ memoryError }}</p>
-        <p v-else-if="!memories.length" class="section-meta">还没有记住什么。多练几次，这里会出现系统对你的了解。</p>
+        <p v-else-if="!memories.length" class="section-meta">{{ t('notebook.coach-has-no-memories-yet-they-ll') }}</p>
         <div v-else class="notebook-memory__grid">
           <div v-for="memory in memories" :key="memory.id" class="notebook-memory__card" :data-memory-id="memory.id">
             <p class="notebook-memory__text">{{ memory.statement }}</p>
             <div class="notebook-memory__actions">
-              <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(memory.id)" @click="openCorrection(memory)">不准确</button>
-              <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(memory.id)" @click="forget(memory)">忘记</button>
+              <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(memory.id)" @click="openCorrection(memory)">{{ t('notebook.correct-2') }}</button>
+              <button class="btn btn-text btn-sm" type="button" :disabled="busy.has(memory.id)" @click="forget(memory)">{{ t('notebook.forget') }}</button>
             </div>
           </div>
         </div>
         <dialog ref="correctionDialog" class="card notebook-memory-correction"
           aria-labelledby="memory-correction-title" @cancel.prevent="closeCorrection">
           <form v-if="correctionTarget" @submit.prevent="saveCorrection">
-            <h3 id="memory-correction-title">更正 Coach 的记忆</h3>
+            <h3 id="memory-correction-title">{{ t('notebook.correct-a-coach-memory') }}</h3>
             <blockquote>{{ correctionTarget.statement }}</blockquote>
-            <label for="memory-correction-text">你希望 Coach 怎么记？</label>
+            <label for="memory-correction-text">{{ t('notebook.what-should-coach-remember') }}</label>
             <textarea id="memory-correction-text" v-model="correctionText" class="textarea" rows="3"
-              autofocus :maxlength="MAX_PREFERENCE_CHARS" placeholder="例如：先给我一个例句，再解释规则"></textarea>
+              autofocus :maxlength="MAX_PREFERENCE_CHARS" :placeholder="t('notebook.example-show-an-example-before-explaining-the')"></textarea>
             <p v-if="correctionError" class="field-help" role="alert">{{ correctionError }}</p>
             <div class="notebook-memory-correction__actions">
-              <button type="button" class="btn btn-secondary" :disabled="correcting" @click="closeCorrection">取消</button>
+              <button type="button" class="btn btn-secondary" :disabled="correcting" @click="closeCorrection">{{ t('notebook.cancel') }}</button>
               <button type="submit" class="btn btn-primary" :disabled="correcting || !correctionText.trim()">
-                {{ correcting ? '正在保存…' : '保存更正' }}
+                {{ correcting ? t('notebook.saving') : t('notebook.save-correction') }}
               </button>
             </div>
           </form>
@@ -185,9 +185,9 @@
             :show-subject="sheet.entry.dailyReview.findings.length > 1"
             @navigate="closeSheet"
           />
-          <p v-else class="notebook-prose">等你完成一次练习，这里就会有一页可以回看的记录。</p>
+          <p v-else class="notebook-prose">{{ t('notebook.complete-your-first-practice-to-start-your') }}</p>
           <details v-for="finding in sheet.entry.dailyReview.findings.slice(1)" :key="finding.activity">
-            <summary><strong>{{ dailySubject(finding) }}</strong><span>完成 {{ dailyCount(finding) }}</span></summary>
+            <summary><strong>{{ dailySubject(finding) }}</strong><span>{{ t('notebook.completed') }} {{ dailyCount(finding) }}</span></summary>
             <DailyFinding :finding="finding" @navigate="closeSheet" />
           </details>
         </div>
@@ -211,7 +211,7 @@
               type="button"
               :aria-expanded="openNote === noteKey(sheet.entry, note)"
               :aria-controls="`note-${noteKey(sheet.entry, note)}`"
-              :aria-label="`查看第 ${noteIndex + 1} 条依据`"
+              :aria-label="t('notebook.view-evidence-item', { p0: (noteIndex + 1) })"
               @click="toggleNote(sheet.entry, note)"
             >{{ noteIndex + 1 }}</button></span></span>
             <span
@@ -220,13 +220,13 @@
               class="notebook-footnote"
               role="note"
             >
-              <template v-if="noteState.status === 'loading'">正在找出依据…</template>
+              <template v-if="noteState.status === 'loading'">{{ t('notebook.finding-evidence') }}</template>
               <template v-else-if="noteState.status === 'error'">{{ noteState.error }}</template>
-              <template v-else-if="!noteState.items.length">这条判断暂时没有可展示的练习依据。</template>
+              <template v-else-if="!noteState.items.length">{{ t('notebook.no-practice-evidence-is-available-for-this') }}</template>
               <template v-else>
                 <span v-for="item in noteState.items" :key="item.id" class="notebook-footnote__item">
                   {{ item.text }}
-                  <router-link v-if="item.route" :to="item.route" class="text-link">查看那次练习</router-link>
+                  <router-link v-if="item.route" :to="item.route" class="text-link">{{ t('notebook.review-the-practice') }}</router-link>
                 </span>
               </template>
             </span>
@@ -238,6 +238,7 @@
 </template>
 
 <script setup>
+import { t, formatUiDate, formatUiError } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
@@ -287,11 +288,14 @@ const WEEK_CARD_OVERLAP = 0.18
 
 const loading = ref(true)
 const loadError = ref('')
-const entries = ref([])
+const entrySources = ref([])
+const entries = computed(() => entrySources.value.map(({ journal, memories, context }) =>
+  buildNotebookEntry(journal, memories, context)).filter(Boolean))
 let moodSamples = new Map()
-const weeks = ref([])
+const weekReports = ref([null, []])
+const weeks = computed(() => weeklySequence(weeklyEntries(...weekReports.value)))
 const selectedMonth = ref(localDay(new Date()).slice(0, 7))
-const monthLabel = computed(() => `${Number(selectedMonth.value.slice(0, 4))}年${Number(selectedMonth.value.slice(5))}月`)
+const monthLabel = computed(() => formatUiDate(`${selectedMonth.value}-01T00:00:00Z`, { year: 'numeric', month: 'long', timeZone: 'UTC' }))
 const monthlySlots = computed(() => weeklyMonthSlots(weeks.value, selectedMonth.value))
 const memories = ref([])
 const memoryError = ref('')
@@ -331,7 +335,7 @@ async function readMemories() {
     memoryError.value = ''
   } catch {
     memories.value = []
-    memoryError.value = '暂时读不到这部分内容，请稍后再来看看。'
+    memoryError.value = t('notebook.this-section-couldn-t-load-please-try')
   }
   return new Map(memories.value.map((memory) => [memory.id, memory]))
 }
@@ -367,11 +371,15 @@ async function readEntries(memoriesById, plan) {
   moodSamples = samples
   return shown
     .map((day, index) => journals.get(day)
-      ? buildNotebookEntry(journals.get(day), memoriesById, {
-        previousDay: previousPracticedDay(days, index, practiced, cutOff),
-        mood: recentNotebookMood(day, samples, streakLength(days, index, practiced)),
-        plan
-      })
+      ? {
+        journal: journals.get(day),
+        memories: memoriesById,
+        context: {
+          previousDay: previousPracticedDay(days, index, practiced, cutOff),
+          mood: recentNotebookMood(day, samples, streakLength(days, index, practiced)),
+          plan
+        }
+      }
       : null)
     .filter(Boolean)
 }
@@ -386,7 +394,7 @@ async function readWeeks() {
     getCurrentWeeklyReport(),
     getAllWeeklyReports()
   ])
-  return weeklySequence(weeklyEntries(settledValue(current), settledValue(persisted)))
+  return [settledValue(current), settledValue(persisted)]
 }
 
 async function load() {
@@ -398,13 +406,13 @@ async function load() {
       agentRepository.getLatestStudyPlan('local').catch(() => null)
     ])
     practice.value = nextPractice(plan)
-    entries.value = await readEntries(memoriesById, practice.value)
-    weeks.value = await readWeeks()
+    entrySources.value = await readEntries(memoriesById, practice.value)
+    weekReports.value = await readWeeks()
     if (weeks.value.length) selectedMonth.value = weeklyMonth(weeks.value[0])
   } catch {
-    entries.value = []
-    weeks.value = []
-    loadError.value = '札记暂时打不开，请稍后再试。'
+    entrySources.value = []
+    weekReports.value = [null, []]
+    loadError.value = t('notebook.couldn-t-open-your-notebook-please-try')
   } finally {
     loading.value = false
   }
@@ -421,15 +429,15 @@ async function tidyToday() {
     let index = entries.value.findIndex(entry => entry.day === day)
     const sample = notebookMoodSample(journal)
     if (sample) moodSamples.set(day, sample)
-    const entry = index < 0 ? buildNotebookEntry(journal, undefined, { mood: recentNotebookMood(day, moodSamples) }) : null
-    if (entry) {
-      entries.value = [entry, ...entries.value].slice(0, ENTRY_LIMIT)
+    const context = { mood: recentNotebookMood(day, moodSamples) }
+    if (index < 0 && buildNotebookEntry(journal, undefined, context)) {
+      entrySources.value = [{ journal, context }, ...entrySources.value].slice(0, ENTRY_LIMIT)
       index = 0
     }
     if (index >= 0) openDay(index)
-    notice.value = '今天的札记已整理好。'
+    notice.value = t('notebook.today-s-notebook-entry-is-ready')
   } catch {
-    actionError.value = '今天暂时整理不了，稍后会自动整理。'
+    actionError.value = t('notebook.today-s-entry-couldn-t-be-prepared')
   } finally {
     tidying.value = false
   }
@@ -467,10 +475,10 @@ async function saveCorrection() {
       expectedVersion: memory.version,
       text: correctionText.value.trim()
     })
-    memoryNotice.value = '已保存更正。Coach 会按你的说法记。'
+    memoryNotice.value = t('notebook.correction-saved-coach-will-use-your-wording')
     await Promise.all([readMemories(), learnerPreferences.value?.refresh()])
   } catch (failure) {
-    correctionError.value = failure?.message || '暂时没能保存更正，请重试。'
+    correctionError.value = formatUiError(failure, 'notebook.couldn-t-save-the-correction-please-try')
   } finally {
     correcting.value = false
     if (!correctionError.value) closeCorrection()
@@ -478,16 +486,16 @@ async function saveCorrection() {
 }
 
 async function forget(memory) {
-  if (!window.confirm('忘记后，这一句和它的依据都会被删除，无法恢复。你的练习记录不受影响。确定忘记吗？')) return
+  if (!window.confirm(t('notebook.forget-this-memory-its-supporting-evidence-will'))) return
   setBusy(memory.id, true)
   notice.value = ''
   actionError.value = ''
   try {
     await forgetMemory({ memoryId: memory.id, expectedVersion: memory.version, reason: 'user_notebook_forget' })
-    notice.value = '已忘记。'
+    notice.value = t('notebook.memory-forgotten')
     await readMemories()
   } catch {
-    actionError.value = '没能忘记这一句，请刷新后再试。'
+    actionError.value = t('notebook.couldn-t-forget-this-memory-refresh-and')
   } finally {
     setBusy(memory.id, false)
   }
@@ -529,7 +537,7 @@ async function toggleNote(entry, note) {
     noteState.value = { status: 'ready', items: evidenceItems(result), error: '' }
   } catch {
     if (request !== noteRequest) return
-    noteState.value = { status: 'error', items: [], error: '依据暂时读不出来。' }
+    noteState.value = { status: 'error', items: [], error: t('notebook.couldn-t-load-the-evidence') }
   }
 }
 
@@ -568,8 +576,8 @@ function weekRange(week) {
 
 // The footer is data, not prose: the state's own word, plus the host's count.
 function weekFooter(week) {
-  const count = week.practiceCount === null || week.practiceCount === undefined ? '' : `依据 ${week.practiceCount} 次练习`
-  if (week.state === 'live') return count ? `本周进行中 · ${count}` : '本周进行中'
+  const count = week.practiceCount === null || week.practiceCount === undefined ? '' : t('notebook.based-on-practice-sessions', { p0: (week.practiceCount) })
+  if (week.state === 'live') return count ? t('notebook.this-week-so-far', { p0: (count) }) : t('notebook.this-week-so-far-2')
   return count
 }
 
@@ -578,7 +586,7 @@ function dayNumeral(entry) {
 }
 
 function dayKicker(entry) {
-  return `${Number(entry.day.slice(5, 7))}月 · ${entry.weekday}`
+  return t('notebook.month', { p0: (Number(entry.day.slice(5, 7))), p1: (entry.weekday) })
 }
 
 function weekCardStyle(index) {
@@ -593,7 +601,7 @@ function weekCardStyle(index) {
 
 /** Accessible name for a daily entry's mood mascot. */
 function dayMoodLabel(entry) {
-  return `近 5 天状态：${moodLabel(dayMood(entry))}`
+  return t('notebook.status-in-the-last-five-days', { p0: (moodLabel(dayMood(entry))) })
 }
 
 // ----------------------------------------------------------------- sheet ---
@@ -953,7 +961,7 @@ button.notebook-week-card:active {
 
 .notebook-memory__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px,100%),1fr));
   gap: 12px;
   margin-top: 10px;
 }

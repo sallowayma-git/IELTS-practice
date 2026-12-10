@@ -30,11 +30,11 @@
             type="button"
             :disabled="part.total === 0"
             :aria-pressed="part.key === activePartKey ? 'true' : 'false'"
-            :aria-label="`Part ${part.index}，${part.total} 题`"
+            :aria-label="t('reading.part-questions', { p0: (part.index), p1: (part.total) })"
             @click.stop="$emit('open-part', part.index)"
           >
             <span class="part-nav-name">Part {{ part.index }}</span>
-            <span class="part-nav-status">{{ part.total }} 题<span v-if="!part.placeholder"> · 已答 {{ part.answeredCount }}</span></span>
+            <span class="part-nav-status">{{ part.total }} {{ t('listening.questions') }}<span v-if="!part.placeholder"> {{ t('reading.answered') }} {{ part.answeredCount }}</span></span>
           </button>
           <template v-else>
             <div class="part-nav-name" :class="{ inactive: !part.placeholder && part.key !== activePartKey }">Part {{ part.index }}</div>
@@ -62,7 +62,7 @@
               class="q-item"
               :disabled="part.placeholder && !part.link"
               :class="[question.status, { active: !part.placeholder && question.questionId === activeQuestionId, 'is-marked': question.marked }]"
-              :title="`第 ${question.label} 题`"
+              :title="t('listening.question-2', { p0: (question.label) })"
               @click="part.placeholder
                 ? $emit('open-part', { ...part.link, questionId: question.questionId })
                 : $emit('scroll-to-question', question.questionId)"
@@ -118,6 +118,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed, onMounted, ref, watch } from 'vue'
 import QuestionFlag from './QuestionFlag.vue'
 

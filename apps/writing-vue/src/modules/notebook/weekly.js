@@ -1,3 +1,4 @@
+import { formatUiDate, formatUiNumber, t, uiLocale } from '../../i18n/index.js'
 /**
  * 札记 weekly reports — schema v3 narrative + typed data blocks, with the
  * schema v2 remote reports and local v2 digests read-only for history.
@@ -10,34 +11,34 @@
  */
 import { formatJournalDate } from '../agent-console/format.js'
 
-const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
+const weekdays = () => [t('notebook.sun'), t('notebook.mon'), t('notebook.tue'), t('notebook.wed'), t('notebook.thu'), t('notebook.fri'), t('notebook.sat')]
 
 export const BLOCK_HEADINGS = {
-  volume: '练习量',
-  accuracy: '阅读正确率',
-  question_types: '题型',
-  repeated_misses: '反复出错',
-  redo_progress: '重做',
-  writing_bands: '写作分数',
-  coach_signals: '教练反馈',
-  next_week_plan: '下一步练习'
+  get volume() { return t('notebook.practice-volume') },
+  get accuracy() { return t('notebook.reading-accuracy') },
+  get question_types() { return t('notebook.question-types') },
+  get repeated_misses() { return t('notebook.repeated-mistakes') },
+  get redo_progress() { return t('notebook.retakes') },
+  get writing_bands() { return t('notebook.writing-bands') },
+  get coach_signals() { return t('notebook.coach-feedback') },
+  get next_week_plan() { return t('notebook.next-practice') }
 }
 
 export const STATE_LINES = {
-  live: { text: '本周进行中，周末会整理成完整周记', settings: false },
-  final_no_ai: { text: '没有配置 AI，这一周只有数据部分', settings: true },
-  narrative_failed: { text: 'AI 总结这次没写成，会自动重试；下面的数据已经是这一周的最终结果', settings: false }
+  live: { get text() { return t('notebook.this-week-is-in-progress-the-full') }, settings: false },
+  final_no_ai: { get text() { return t('notebook.this-week-has-practice-data-only-set') }, settings: true },
+  narrative_failed: { get text() { return t('notebook.the-weekly-ai-summary-couldn-t-be') }, settings: false }
 }
 
 const MEMORY_ACTIONS = {
-  ADD: '新记下',
-  REINFORCE: '更确定了',
-  REFINE: '说得更准了',
-  IMPROVE: '在变好',
-  REGRESS: '有退步',
-  CONTRADICT: '出现了反例',
-  SUPERSEDE: '改写了',
-  ARCHIVE: '收起了'
+  get ADD() { return t('notebook.added') },
+  get REINFORCE() { return t('notebook.confirmed-again') },
+  get REFINE() { return t('notebook.refined') },
+  get IMPROVE() { return t('notebook.improving') },
+  get REGRESS() { return t('notebook.declined') },
+  get CONTRADICT() { return t('notebook.contradicted') },
+  get SUPERSEDE() { return t('notebook.replaced') },
+  get ARCHIVE() { return t('notebook.archived') }
 }
 
 function count(value) {
@@ -77,7 +78,7 @@ export function weeklyFactValue(fact) {
     case 'percent':
       return `${Math.round(number * 100)}%`
     case 'minutes':
-      return `${number} 分钟`
+      return t('notebook.min-2', { p0: (number) })
     default:
       return String(number)
   }
@@ -123,7 +124,7 @@ export function weeklyFactLabel(fact = {}) {
   if (text(fact.label)) return text(fact.label)
   if (text(fact.provenance?.label)) return text(fact.provenance.label)
   const key = String(fact.source || '').split('/').at(-1)
-  return BLOCK_HEADINGS[key] || (key === 'soul' ? '个人情况' : '练习记录')
+  return BLOCK_HEADINGS[key] || (key === 'soul' ? t('notebook.learner-profile') : t('notebook.practice-history'))
 }
 
 export function weeklyTarget(target) {
@@ -161,7 +162,7 @@ export function dayTick(day) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''))
   if (!match) return { short: String(day || ''), weekday: '' }
   const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay()
-  return { short: `${Number(match[2])}/${Number(match[3])}`, weekday: WEEKDAYS[weekday] }
+  return { short: `${Number(match[2])}/${Number(match[3])}`, weekday: weekdays()[weekday] }
 }
 
 /** The viewer's local calendar day ("YYYY-MM-DD") of an instant, or ''. */
@@ -180,13 +181,22 @@ export function windowDays(windowStart, windowEnd) {
   return { startDay: localDay(start), endDay: localDay(new Date(String(windowEnd || ''))) }
 }
 
-/** "2026年10月5日 – 10月11日": the window's date range (year repeated only if it changes). */
+function formatWeeklyDay(day, showYear = true) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return formatJournalDate(day)
+  return formatUiDate(`${day}T00:00:00Z`, {
+    day: 'numeric',
+    month: uiLocale.value === 'en-US' ? 'short' : 'long',
+    year: showYear ? 'numeric' : undefined,
+    timeZone: 'UTC'
+  })
+}
+
+/** Include the year once for dates within the same calendar year. */
 export function formatWindowRange(startDay, endDay) {
-  if (startDay === endDay) return formatJournalDate(startDay)
-  const start = formatJournalDate(startDay)
-  const end = formatJournalDate(endDay)
-  const sameYear = start.slice(0, start.indexOf('年')) === end.slice(0, end.indexOf('年'))
-  return `${start} – ${sameYear ? end.slice(end.indexOf('年') + 1) : end}`
+  if (startDay === endDay) return formatWeeklyDay(startDay)
+  const sameYear = String(startDay).slice(0, 4) === String(endDay).slice(0, 4)
+  const english = uiLocale.value === 'en-US'
+  return `${formatWeeklyDay(startDay, !sameYear || !english)} – ${formatWeeklyDay(endDay, !sameYear || english)}`
 }
 
 function stat(label, value, delta = '') {
@@ -194,7 +204,7 @@ function stat(label, value, delta = '') {
 }
 
 function previousNote(previous, field, unit = '') {
-  return previous ? `上周 ${count(previous[field])}${unit}` : ''
+  return previous ? t('notebook.last-week', { p0: (count(previous[field])), p1: (unit) }) : ''
 }
 
 function dayAria(title, days, describe) {
@@ -205,7 +215,7 @@ function volumeBlock(data) {
   const previous = data.previous || null
   const days = list(data.perDay).map((entry) => ({
     day: String(entry.day || ''),
-    label: formatJournalDate(entry.day).replace(/^\d+年/, ''),
+    label: formatWeeklyDay(entry.day, false),
     tick: dayTick(entry.day),
     values: [count(entry.reading), count(entry.writing)],
     gap: false
@@ -213,17 +223,17 @@ function volumeBlock(data) {
   const max = Math.max(1, ...days.map((day) => day.values[0] + day.values[1]))
   return {
     stats: [
-      stat('阅读', data.readingSessions != null ? `${count(data.readingSuites)} 套 · ${count(data.readingSingles)} 篇单篇` : `${count(data.readingAttempts)} 篇`, previousNote(previous, 'readingAttempts', ' 篇')),
-      stat('写作', `${count(data.writingEssays)} 篇`, previousNote(previous, 'writingEssays', ' 篇')),
-      stat('练习天数', `${count(data.activeDays)} 天`, previousNote(previous, 'activeDays', ' 天')),
-      stat('阅读用时', `${count(data.minutes)} 分钟`, previousNote(previous, 'minutes', ' 分钟'))
+      stat(t('notebook.reading'), data.readingSessions != null ? t('notebook.sets-single-passages', { p0: (count(data.readingSuites)), p1: (count(data.readingSingles)) }) : t('notebook.passages', { p0: (count(data.readingAttempts)) }), previousNote(previous, 'readingAttempts', t('notebook.passages-2'))),
+      stat(t('notebook.writing'), t('notebook.passages', { p0: (count(data.writingEssays)) }), previousNote(previous, 'writingEssays', t('notebook.passages-2'))),
+      stat(t('notebook.practice-days'), t('notebook.days', { p0: (count(data.activeDays)) }), previousNote(previous, 'activeDays', t('notebook.days-2'))),
+      stat(t('notebook.time-spent-reading'), t('notebook.min-2', { p0: (count(data.minutes)) }), previousNote(previous, 'minutes', t('notebook.min-3')))
     ],
     chart: days.length ? {
       kind: 'dayBars',
       max,
       days,
-      legend: [{ label: '阅读', tone: 'ink' }, { label: '写作', tone: 'accent' }],
-      ariaLabel: dayAria('每天的练习', days, (day) => `阅读 ${day.values[0]} 篇，写作 ${day.values[1]} 篇`)
+      legend: [{ get label() { return t('notebook.reading') }, tone: 'ink' }, { get label() { return t('notebook.writing') }, tone: 'accent' }],
+      ariaLabel: dayAria(t('notebook.daily-practice'), days, (day) => t('notebook.reading-writing', { p0: (day.values[0]), p1: (day.values[1]) }))
     } : null
   }
 }
@@ -235,18 +245,18 @@ function accuracyBlock(data) {
     const rate = entry.rate === null || entry.rate === undefined ? null : count(entry.rate)
     return {
       day: String(entry.day || ''),
-      label: formatJournalDate(entry.day).replace(/^\d+年/, ''),
+      label: formatWeeklyDay(entry.day, false),
       tick: dayTick(entry.day),
       values: rate === null ? [] : [rate],
       gap: rate === null,
-      note: rate === null ? '没有做题' : `正确 ${count(entry.correct)}/${answered}（${percent(rate)}）`
+      note: rate === null ? t('notebook.no-questions-attempted') : t('notebook.correct', { p0: (count(entry.correct)), p1: (answered), p2: (percent(rate)) })
     }
   })
   const stats = [
-    stat('正确率', percent(data.rate), previous ? `上周 ${percent(previous.rate)}` : ''),
-    stat('答对', `${count(data.correct)} / ${count(data.answered)}`, previous ? `上周 ${count(previous.correct)} / ${count(previous.answered)}` : '')
+    stat(t('notebook.accuracy'), percent(data.rate), previous ? t('notebook.last-week-2', { p0: (percent(previous.rate)) }) : ''),
+    stat(t('notebook.correct-answers'), `${count(data.correct)} / ${count(data.answered)}`, previous ? t('notebook.last-week-3', { p0: (count(previous.correct)), p1: (count(previous.answered)) }) : '')
   ]
-  if (count(data.blank) > 0) stats.push(stat('空着', `${count(data.blank)} 题`, `共 ${count(data.total)} 题`))
+  if (count(data.blank) > 0) stats.push(stat(t('notebook.unanswered-2'), t('notebook.questions', { p0: (count(data.blank)) }), t('notebook.total', { p0: (count(data.total)) })))
   return {
     stats,
     chart: days.length ? {
@@ -254,7 +264,7 @@ function accuracyBlock(data) {
       max: 1,
       days,
       legend: [],
-      ariaLabel: dayAria('每天的正确率', days, (day) => day.note)
+      ariaLabel: dayAria(t('notebook.daily-accuracy'), days, (day) => day.note)
     } : null
   }
 }
@@ -265,8 +275,8 @@ function questionTypesBlock(data) {
     label: text(type.label),
     part: count(type.wrong),
     total: count(type.answered),
-    text: `错 ${count(type.wrong)} / ${count(type.answered)}`,
-    note: `${count(type.passages)} 篇文章`
+    text: t('notebook.incorrect', { p0: (count(type.wrong)), p1: (count(type.answered)) }),
+    note: t('notebook.passages-3', { p0: (count(type.passages)) })
   }))
   return {
     rows: [],
@@ -274,7 +284,11 @@ function questionTypesBlock(data) {
       kind: 'hBars',
       max: Math.max(1, ...rows.map((row) => row.total)),
       rows,
-      ariaLabel: `各题型错题：${rows.map((row) => `${row.label} 错 ${row.part} 题，共 ${row.total} 题`).join('；')}`
+      ariaLabel: t('notebook.incorrect-answers-by-question-type', {
+        p0: rows.map(({ label, part, total }) => t('notebook.incorrect-question-type-count', {
+          label, wrong: formatUiNumber(part), total: formatUiNumber(total)
+        })).join(t('notebook.chart-item-separator'))
+      })
     } : null
   }
 }
@@ -282,11 +296,11 @@ function questionTypesBlock(data) {
 function repeatedMissesBlock(data) {
   const across = list(data.acrossPassages).map((entry) => ({
     key: `type:${entry.qtype}`,
-    text: `${text(entry.label)}：在 ${count(entry.passages)} 篇文章里错了 ${count(entry.wrong)} 题`
+    text: t('notebook.incorrect-across-passages', { p0: (text(entry.label)), p1: (count(entry.passages)), p2: (count(entry.wrong)) })
   }))
   const same = list(data.sameQuestion).map((entry) => ({
     key: `question:${entry.assetId}:${entry.question}`,
-    text: `「${text(entry.title)}」${text(entry.question)}：做了 ${count(entry.attempts)} 次都错`
+    text: t('notebook.incorrect-on-attempts', { p0: (text(entry.title)), p1: (text(entry.question)), p2: (count(entry.attempts)) })
   }))
   return { rows: [...across, ...same] }
 }
@@ -300,27 +314,32 @@ function redoBlock(data) {
   const still = count(data.stillWrong)
   const newly = count(data.newlyWrong)
   const segments = [
-    { label: '改对', value: fixed, tone: 'success' },
-    { label: '仍错', value: still, tone: 'warning' },
-    { label: '新错', value: newly, tone: 'danger' }
+    { get label() { return t('notebook.corrected') }, value: fixed, tone: 'success' },
+    { get label() { return t('notebook.still-incorrect') }, value: still, tone: 'warning' },
+    { get label() { return t('notebook.newly-incorrect') }, value: newly, tone: 'danger' }
   ]
   const rows = list(data.items).map((item) => ({
     key: `${item.assetId}:${item.day}`,
     text: [
       `「${text(item.title)}」${dayTick(item.day).short}`,
-      labels(item.fixed) && `改对 ${labels(item.fixed)}`,
-      labels(item.stillWrong) && `仍错 ${labels(item.stillWrong)}`,
-      labels(item.newlyWrong) && `新错 ${labels(item.newlyWrong)}`
+      labels(item.fixed) && t('notebook.corrected-2', { p0: (labels(item.fixed)) }),
+      labels(item.stillWrong) && t('notebook.still-incorrect-2', { p0: (labels(item.stillWrong)) }),
+      labels(item.newlyWrong) && t('notebook.newly-incorrect-2', { p0: (labels(item.newlyWrong)) })
     ].filter(Boolean).join('　')
   }))
   return {
-    stats: [stat('重做', `${count(data.redos)} 篇`), ...segments.map((segment) => stat(segment.label, `${segment.value} 题`))],
+    stats: [stat(t('notebook.retakes'), t('notebook.passages', { p0: (count(data.redos)) })), ...segments.map((segment) => stat(segment.label, t('notebook.questions', { p0: (segment.value) })))],
     rows,
     chart: fixed + still + newly > 0 ? {
       kind: 'stackBar',
       total: fixed + still + newly,
       segments,
-      ariaLabel: `重做结果：${segments.map((segment) => `${segment.label} ${segment.value} 题`).join('，')}`
+      ariaLabel: t('notebook.retake-results', {
+        p0: segments.map(({ label, value }) => {
+          const countText = t(value === 1 ? 'notebook.question-count-one' : 'notebook.questions', { p0: formatUiNumber(value) })
+          return `${label} ${countText}`
+        }).join(t('notebook.chart-item-separator'))
+      })
     } : null
   }
 }
@@ -335,28 +354,28 @@ function writingBlock(data, examples) {
     note: `${text(essay.taskType)} ${band(essay.band)}`
   }))
   const stats = [
-    stat('平均', band(data.average), previous ? `上周 ${band(previous.average)}（${count(previous.essays)} 篇）` : ''),
-    stat('最高', band(data.best)),
-    stat('作文', `${essays.length} 篇`)
+    stat(t('notebook.average'), band(data.average), previous ? t('notebook.last-week-essays', { p0: (band(previous.average)), p1: (count(previous.essays)) }) : ''),
+    stat(t('notebook.highest'), band(data.best)),
+    stat(t('notebook.essays-2'), t('notebook.passages', { p0: (essays.length) }))
   ]
   const weakest = data.weakest
   return {
     stats,
     examples,
-    rows: weakest ? [{ key: `weakest:${weakest.criterion}`, text: `最常落在最低两项里的是${text(weakest.label)}（${count(weakest.timesLowest)} 次）` }] : [],
+    rows: weakest ? [{ key: `weakest:${weakest.criterion}`, text: t('notebook.appeared-among-the-two-lowest-criteria-times', { p0: (text(weakest.label)), p1: (count(weakest.timesLowest)) }) }] : [],
     chart: points.length ? {
       kind: 'bandLine',
       min: 4,
       max: 9,
       points,
-      ariaLabel: `每篇作文的分数：${points.map((point) => `${point.label} ${point.note}`).join('；')}`
+      ariaLabel: t('notebook.scores-by-essay', { p0: (points.map((point) => `${point.label} ${point.note}`).join('；')) })
     } : null
   }
 }
 
 function coachBlock(data) {
   return {
-    stats: [stat('用到教练的练习', `${count(data.attempts)} 次`), stat('再问', `${count(data.reasks)} 次`)],
+    stats: [stat(t('notebook.practice-with-coach'), t('notebook.sessions', { p0: (count(data.attempts)) })), stat(t('notebook.follow-up-questions'), t('notebook.sessions', { p0: (count(data.reasks)) }))],
     tags: list(data.feedback).map((entry) => ({ key: String(entry.kind || ''), text: `${text(entry.label)} × ${count(entry.count)}` }))
   }
 }
@@ -426,7 +445,7 @@ function memoryChanges(value) {
     .filter((change) => change.action && change.statement)
 }
 
-const GROUP_TITLES = { changes: '变化', nextSteps: '下一步', strengths: '优势', weaknesses: '劣势' }
+const GROUP_TITLES = { get changes() { return t('notebook.changes') }, get nextSteps() { return t('notebook.next-steps') }, get strengths() { return t('notebook.strengths') }, get weaknesses() { return t('notebook.areas-to-improve') } }
 
 function narrativeGroups(narrative) {
   return Object.entries(GROUP_TITLES)

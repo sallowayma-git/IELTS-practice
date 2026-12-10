@@ -1,52 +1,52 @@
 <template>
-  <section class="listening-exam__pane listening-transcript" aria-label="精听听写">
+  <section class="listening-exam__pane listening-transcript" :aria-label="t('providers.idictation.intensive-listening-dictation')">
     <div class="listening-exam__pane-body dictation">
       <div v-if="mode === 'cloze'" class="dictation-controls">
-        <label>挖空类别
+        <label>{{ t('providers.idictation.gap-category') }}
           <select v-model="category" class="select">
             <option v-for="item in categories" :key="item.id" :value="item.id">{{ item.label }}</option>
           </select>
         </label>
       </div>
-      <p v-if="!available.length" role="status">当前章节没有可用于听写的录音。</p>
+      <p v-if="!available.length" role="status">{{ t('providers.idictation.this-chapter-has-no-recordings-for-dictation') }}</p>
       <template v-else-if="sentence">
         <div class="dictation-controls">
-          <button class="btn btn-secondary" type="button" :disabled="audioBusy || index === 0" @click="index--">上一句</button>
-          <label>句子
+          <button class="btn btn-secondary" type="button" :disabled="audioBusy || index === 0" @click="index--">{{ t('providers.idictation.previous-sentence') }}</button>
+          <label>{{ t('providers.idictation.sentence') }}
             <select v-model.number="index" class="select" :disabled="audioBusy">
               <option v-for="(item, position) in available" :key="item.id" :value="position">
                 {{ item.index + 1 }} / {{ sentences.length }}
               </option>
             </select>
           </label>
-          <button class="btn btn-secondary" type="button" :disabled="audioBusy || index + 1 === available.length" @click="index++">下一句</button>
-          <button class="btn btn-secondary" type="button" :disabled="audioBusy" @click="$emit('play', sentence.audio.mediaId)">播放本句</button>
+          <button class="btn btn-secondary" type="button" :disabled="audioBusy || index + 1 === available.length" @click="index++">{{ t('providers.idictation.next-sentence') }}</button>
+          <button class="btn btn-secondary" type="button" :disabled="audioBusy" @click="$emit('play', sentence.audio.mediaId)">{{ t('providers.idictation.play-sentence') }}</button>
         </div>
-        <p v-if="preparing" role="status">正在生成挖空题…</p>
+        <p v-if="preparing" role="status">{{ t('providers.idictation.preparing-the-gaps') }}</p>
         <form v-else class="dictation" @submit.prevent="check">
-          <p v-if="mode === 'cloze' && !segments.length && !prepareError" role="status">本句暂无所选类别的挖空，可练习整句。</p>
+          <p v-if="mode === 'cloze' && !segments.length && !prepareError" role="status">{{ t('providers.idictation.this-sentence-has-no-gaps-in-the') }}</p>
           <p v-if="prepareError" role="alert">{{ prepareError }}</p>
           <div v-if="segments.length" class="dictation-blanks">
             <template v-for="segment in segments" :key="segment.key">
               <input v-if="segment.blank" class="input dictation-blank" :value="draft.blanks[segment.id] || ''"
                 autocomplete="off" spellcheck="false" maxlength="120" :disabled="checking || saving"
-                :aria-label="'填空 ' + segment.number" @input="editBlank(segment.id, $event.target.value)">
+                :aria-label="t('providers.idictation.gap') + segment.number" @input="editBlank(segment.id, $event.target.value)">
               <span v-else>{{ segment.text }}</span>
             </template>
           </div>
-          <label v-else>听写内容
+          <label v-else>{{ t('providers.idictation.your-transcription') }}
             <textarea v-model="draft.answer" class="input" rows="3" maxlength="4096" :disabled="checking || saving"
               spellcheck="false" @input="draft.score = null" />
           </label>
           <div class="dictation-controls">
-            <button class="btn btn-primary" type="submit" :disabled="checking || saving || !hasInput">{{ checking ? '正在核对…' : '核对答案' }}</button>
+            <button class="btn btn-primary" type="submit" :disabled="checking || saving || !hasInput">{{ checking ? t('providers.idictation.checking') : t('providers.idictation.check-answer') }}</button>
             <button v-if="saved && draft.score !== null && hasInput && !matchesSaved" class="btn btn-secondary" type="button"
-              :disabled="saving" @click="save">{{ saving ? '正在保存…' : '保存到爱听写' }}</button>
-            <span v-if="savedState" role="status">{{ matchesSaved ? '当前作答已保存至爱听写' : '本句有原站听写记录' }}</span>
+              :disabled="saving" @click="save">{{ saving ? t('providers.idictation.saving') : t('providers.idictation.save-to-idictation') }}</button>
+            <span v-if="savedState" role="status">{{ matchesSaved ? t('providers.idictation.this-answer-is-saved-to-idictation') : t('providers.idictation.this-sentence-already-has-a-dictation-record') }}</span>
           </div>
           <p v-if="checkError" role="alert">{{ checkError }}</p>
           <div v-if="draft.score !== null" class="dictation-result" role="status">
-            <strong>匹配度 {{ Math.round(draft.score * 100) }}%</strong>
+            <strong>{{ t('providers.idictation.match') }} {{ Math.round(draft.score * 100) }}%</strong>
             <p>{{ sentence.text }}</p>
             <p v-if="sentence.translation" class="listening-transcript__translation">{{ sentence.translation }}</p>
           </div>
@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import { t } from '../../apps/writing-vue/src/i18n/index.js'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 
@@ -69,10 +70,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['play', 'change-sentence', 'saved'])
 const categories = [
-  { id: 'answer_expression', label: '答案表达' },
-  { id: 'logic_signal', label: '转折、否定、纠正' },
-  { id: 'question_paraphrase', label: '题干对应表达' },
-  { id: 'key_constraint', label: '关键限定信息' },
+  { id: 'answer_expression', label: t('providers.idictation.answer-phrases') },
+  { id: 'logic_signal', label: t('providers.idictation.contrast-negation-and-correction') },
+  { id: 'question_paraphrase', label: t('providers.idictation.phrases-matching-the-question') },
+  { id: 'key_constraint', label: t('providers.idictation.key-qualifiers') },
 ]
 const available = computed(() => props.sentences.filter(item => item.audio))
 const firstIncomplete = () => available.value.findIndex(item => !props.saved?.states[item.id])

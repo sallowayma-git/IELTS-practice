@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-writing-simulation-start"
+description = "Enables the writing_simulation_start command without any pre-configured scope."
+commands.allow = ["writing_simulation_start"]
+
+[[permission]]
+identifier = "deny-writing-simulation-start"
+description = "Denies the writing_simulation_start command without any pre-configured scope."
+commands.deny = ["writing_simulation_start"]

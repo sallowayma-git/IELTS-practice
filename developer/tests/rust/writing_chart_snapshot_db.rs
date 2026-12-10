@@ -106,36 +106,6 @@ fn chart_without_facts_is_frozen_on_direct_evaluation_start() {
     assert_eq!(detail.chart_image.as_deref(), Some(CHART_A));
 }
 
-#[test]
-fn older_snapshot_backup_never_backfills_image_from_edited_topic() {
-    let (_dir, conn) = open_db();
-    let topic = "chart-legacy-topic";
-    let attempt = "chart-legacy-attempt";
-    let original_facts = "Line graph:
-Rail | 30";
-    ielts_db::upsert_writing_topic(&conn, &chart_topic(topic, CHART_A, Some(original_facts)))
-        .unwrap();
-    open_chart_draft(&conn, attempt, topic);
-    submit_writing_attempt(
-        &conn,
-        &SubmitAttemptCommand {
-            attempt_id: attempt.into(),
-            idempotency_key: "legacy-submit".into(),
-        },
-    )
-    .unwrap();
-    ielts_db::upsert_writing_topic(&conn, &chart_topic(topic, CHART_B, Some("Rail | 45"))).unwrap();
-    conn.execute_batch("ALTER TABLE attempts DROP COLUMN chart_image_snapshot;")
-        .unwrap();
-    let package = ielts_db::create_backup_package(&conn, "older-chart-package").unwrap();
-    let (_restore_dir, target) = open_db();
-    let imported = ielts_db::import_backup(&target, &package, false).unwrap();
-    assert!(imported.ok, "{:?}", imported.errors);
-    let restored = get_history_detail(&target, attempt).unwrap();
-    assert_eq!(restored.chart_facts.as_deref(), Some(original_facts));
-    assert_eq!(restored.chart_image, None);
-}
-
 fn submit_chart_for_clone(
     conn: &rusqlite::Connection,
     topic: &str,

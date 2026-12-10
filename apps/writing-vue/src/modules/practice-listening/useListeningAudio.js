@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * Listening audio loader.
  *
@@ -19,7 +20,7 @@ export function useListeningAudio() {
     const normalizedAssetId = String(assetId || '').trim()
     if (!normalizedAssetId) {
       audioUrl.value = ''
-      error.value = '缺少听力资源编号，无法加载音频'
+      error.value = t('listening.a-listening-material-id-is-needed')
       return ''
     }
     loading.value = true
@@ -28,7 +29,7 @@ export function useListeningAudio() {
     try {
       const normalizedUrl = String(getListeningAudioUrl(normalizedAssetId) || '')
       if (!normalizedUrl) {
-        error.value = '音频资源为空，暂时无法播放'
+        error.value = t('listening.the-audio-response-was-empty')
         return ''
       }
       audioUrl.value = normalizedUrl
@@ -36,8 +37,8 @@ export function useListeningAudio() {
     } catch (loadError) {
       console.warn('加载听力音频失败:', loadError)
       error.value = loadError?.message
-        ? `音频加载失败：${loadError.message}`
-        : '音频加载失败，请稍后重试'
+        ? t('listening.could-not-load-the-audio', { p0: (loadError.message) })
+        : t('listening.could-not-load-the-audio-try')
       return ''
     } finally {
       loading.value = false

@@ -1,0 +1,851 @@
+{
+  "format": "ielts-atlas-data-v2",
+  "schemaVersion": 2,
+  "scope": "partial",
+  "createdAt": "2025-01-03T12:00:00.000Z",
+  "backend": "indexeddb",
+  "envelopes": {
+    "practice.reviewPlans": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2025-01-03T12:00:00.000Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    }
+  },
+  "entities": {
+    "practiceSummaries": [
+      {
+        "recordId": "zyz-fixture-p1-low-11",
+        "revision": 1,
+        "operationId": "zyz-fixture-p1-low-11-complete",
+        "updatedAt": "2025-01-03T12:00:00.000Z",
+        "data": {
+          "status": "completed",
+          "graded": true,
+          "gradable": true,
+          "browseScore": {
+            "earned": 1,
+            "possible": 13,
+            "submittedAt": 1735732923000
+          },
+          "readingAnalytics": {
+            "version": 1,
+            "category": "P1",
+            "questionTypes": {
+              "multiple-choice": {
+                "earned": 1,
+                "possible": 3
+              },
+              "matching-features": {
+                "earned": 0,
+                "possible": 5
+              },
+              "sentence-completion": {
+                "earned": 0,
+                "possible": 5
+              }
+            },
+            "isSuite": false,
+            "expectedPassages": null,
+            "parentSessionId": null
+          },
+          "id": "zyz-fixture-p1-low-11",
+          "sessionId": "zyz-fixture-p1-low-11-session",
+          "examId": "p1-low-11",
+          "title": "Bovids 牛科动物",
+          "type": "reading",
+          "mode": null,
+          "timestamp": "2025-01-01T12:02:03.000Z",
+          "completedAt": "2025-01-01T12:02:03.000Z",
+          "date": "2025-01-01T12:02:03.000Z",
+          "startTime": "2025-01-01T12:00:00.000Z",
+          "endTime": "2025-01-01T12:02:03.000Z",
+          "duration": 123,
+          "totalQuestions": 13,
+          "correctAnswers": 1,
+          "accuracy": 0.07692307692307693,
+          "percentage": 8,
+          "score": null,
+          "questionTypeErrorCounts": {
+            "multiple-choice": 4,
+            "matching-features": 10,
+            "sentence-completion": 10
+          },
+          "dataSource": "real",
+          "metadata": {
+            "examId": "p1-low-11",
+            "category": "P1",
+            "source": "practice_page",
+            "libraryConfigurationId": null
+          },
+          "suite": null,
+          "suiteEntrySummaries": []
+        },
+        "checksum": "fnv1a-638d0645"
+      },
+      {
+        "recordId": "zyz-fixture-p1-high-01",
+        "revision": 1,
+        "operationId": "zyz-fixture-p1-high-01-complete",
+        "updatedAt": "2025-01-03T12:00:00.000Z",
+        "data": {
+          "status": "completed",
+          "graded": true,
+          "gradable": true,
+          "browseScore": {
+            "earned": 1,
+            "possible": 13,
+            "submittedAt": 1735819323000
+          },
+          "readingAnalytics": {
+            "version": 1,
+            "category": "P1",
+            "questionTypes": {
+              "matching-features": {
+                "earned": 1,
+                "possible": 13
+              }
+            },
+            "isSuite": false,
+            "expectedPassages": null,
+            "parentSessionId": null
+          },
+          "id": "zyz-fixture-p1-high-01",
+          "sessionId": "zyz-fixture-p1-high-01-session",
+          "examId": "p1-high-01",
+          "title": "A Brief History of Tea 茶叶简史",
+          "type": "reading",
+          "mode": null,
+          "timestamp": "2025-01-02T12:02:03.000Z",
+          "completedAt": "2025-01-02T12:02:03.000Z",
+          "date": "2025-01-02T12:02:03.000Z",
+          "startTime": "2025-01-02T12:00:00.000Z",
+          "endTime": "2025-01-02T12:02:03.000Z",
+          "duration": 123,
+          "totalQuestions": 13,
+          "correctAnswers": 1,
+          "accuracy": 0.07692307692307693,
+          "percentage": 8,
+          "score": null,
+          "questionTypeErrorCounts": {
+            "matching-features": 24
+          },
+          "dataSource": "real",
+          "metadata": {
+            "examId": "p1-high-01",
+            "category": "P1",
+            "source": "practice_page",
+            "libraryConfigurationId": null
+          },
+          "suite": null,
+          "suiteEntrySummaries": []
+        },
+        "checksum": "fnv1a-df9841f7"
+      }
+    ],
+    "practiceDetails": [
+      {
+        "recordId": "zyz-fixture-p1-low-11",
+        "revision": 1,
+        "operationId": "zyz-fixture-p1-low-11-complete",
+        "updatedAt": "2025-01-03T12:00:00.000Z",
+        "data": {
+          "recordId": "zyz-fixture-p1-low-11",
+          "answers": {
+            "q1": "合成错答 😀",
+            "q2": "D"
+          },
+          "answerComparison": {
+            "q1": {
+              "questionId": "q1",
+              "userAnswer": "合成错答 😀",
+              "correctAnswer": "D",
+              "isCorrect": false,
+              "questionType": "multiple-choice",
+              "partialCorrectCount": 0,
+              "answeredCount": 1,
+              "weight": 1
+            },
+            "q2": {
+              "questionId": "q2",
+              "userAnswer": "D",
+              "correctAnswer": "D",
+              "isCorrect": true,
+              "questionType": "multiple-choice",
+              "partialCorrectCount": 1,
+              "answeredCount": 1,
+              "weight": 1
+            },
+            "q3": {
+              "questionId": "q3",
+              "userAnswer": "",
+              "correctAnswer": "C",
+              "isCorrect": false,
+              "questionType": "multiple-choice",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q4": {
+              "questionId": "q4",
+              "userAnswer": "",
+              "correctAnswer": "C",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q5": {
+              "questionId": "q5",
+              "userAnswer": "",
+              "correctAnswer": "B",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q6": {
+              "questionId": "q6",
+              "userAnswer": "",
+              "correctAnswer": "D",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q7": {
+              "questionId": "q7",
+              "userAnswer": "",
+              "correctAnswer": "A",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q8": {
+              "questionId": "q8",
+              "userAnswer": "",
+              "correctAnswer": "B",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q9": {
+              "questionId": "q9",
+              "userAnswer": "",
+              "correctAnswer": "royal antelope",
+              "isCorrect": false,
+              "questionType": "sentence-completion",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q10": {
+              "questionId": "q10",
+              "userAnswer": "",
+              "correctAnswer": "auroch",
+              "isCorrect": false,
+              "questionType": "sentence-completion",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q11": {
+              "questionId": "q11",
+              "userAnswer": "",
+              "correctAnswer": "splayed hooves",
+              "isCorrect": false,
+              "questionType": "sentence-completion",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q12": {
+              "questionId": "q12",
+              "userAnswer": "",
+              "correctAnswer": "arid deserts",
+              "isCorrect": false,
+              "questionType": "sentence-completion",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q13": {
+              "questionId": "q13",
+              "userAnswer": "",
+              "correctAnswer": "pronghorn",
+              "isCorrect": false,
+              "questionType": "sentence-completion",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            }
+          },
+          "questionTypeMap": {
+            "q1": "multiple-choice",
+            "q2": "multiple-choice",
+            "q3": "multiple-choice",
+            "q4": "matching-features",
+            "q5": "matching-features",
+            "q6": "matching-features",
+            "q7": "matching-features",
+            "q8": "matching-features",
+            "q9": "sentence-completion",
+            "q10": "sentence-completion",
+            "q11": "sentence-completion",
+            "q12": "sentence-completion",
+            "q13": "sentence-completion"
+          },
+          "questionTypePerformance": {
+            "multiple-choice": {
+              "total": 3,
+              "correct": 1,
+              "accuracy": 0.3333333333333333
+            },
+            "matching-features": {
+              "total": 5,
+              "correct": 0,
+              "accuracy": 0
+            },
+            "sentence-completion": {
+              "total": 5,
+              "correct": 0,
+              "accuracy": 0
+            }
+          },
+          "scoreInfo": {
+            "correct": 1,
+            "total": 13,
+            "totalQuestions": 13,
+            "accuracy": 0.07692307692307693,
+            "percentage": 8,
+            "details": {
+              "q1": {
+                "questionId": "q1",
+                "userAnswer": "合成错答 😀",
+                "correctAnswer": "D",
+                "isCorrect": false,
+                "questionType": "multiple-choice",
+                "partialCorrectCount": 0,
+                "answeredCount": 1,
+                "weight": 1
+              },
+              "q2": {
+                "questionId": "q2",
+                "userAnswer": "D",
+                "correctAnswer": "D",
+                "isCorrect": true,
+                "questionType": "multiple-choice",
+                "partialCorrectCount": 1,
+                "answeredCount": 1,
+                "weight": 1
+              },
+              "q3": {
+                "questionId": "q3",
+                "userAnswer": "",
+                "correctAnswer": "C",
+                "isCorrect": false,
+                "questionType": "multiple-choice",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q4": {
+                "questionId": "q4",
+                "userAnswer": "",
+                "correctAnswer": "C",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q5": {
+                "questionId": "q5",
+                "userAnswer": "",
+                "correctAnswer": "B",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q6": {
+                "questionId": "q6",
+                "userAnswer": "",
+                "correctAnswer": "D",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q7": {
+                "questionId": "q7",
+                "userAnswer": "",
+                "correctAnswer": "A",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q8": {
+                "questionId": "q8",
+                "userAnswer": "",
+                "correctAnswer": "B",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q9": {
+                "questionId": "q9",
+                "userAnswer": "",
+                "correctAnswer": "royal antelope",
+                "isCorrect": false,
+                "questionType": "sentence-completion",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q10": {
+                "questionId": "q10",
+                "userAnswer": "",
+                "correctAnswer": "auroch",
+                "isCorrect": false,
+                "questionType": "sentence-completion",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q11": {
+                "questionId": "q11",
+                "userAnswer": "",
+                "correctAnswer": "splayed hooves",
+                "isCorrect": false,
+                "questionType": "sentence-completion",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q12": {
+                "questionId": "q12",
+                "userAnswer": "",
+                "correctAnswer": "arid deserts",
+                "isCorrect": false,
+                "questionType": "sentence-completion",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q13": {
+                "questionId": "q13",
+                "userAnswer": "",
+                "correctAnswer": "pronghorn",
+                "isCorrect": false,
+                "questionType": "sentence-completion",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              }
+            },
+            "source": "unified_reading_page"
+          },
+          "status": "completed",
+          "graded": true,
+          "gradable": true,
+          "correctAnswerMap": {
+            "q1": "D",
+            "q2": "D",
+            "q3": "C",
+            "q4": "C",
+            "q5": "B",
+            "q6": "D",
+            "q7": "A",
+            "q8": "B",
+            "q9": "royal antelope",
+            "q10": "auroch",
+            "q11": "splayed hooves",
+            "q12": "arid deserts",
+            "q13": "pronghorn"
+          },
+          "browseScore": {
+            "earned": 1,
+            "possible": 13,
+            "submittedAt": 1735732923000
+          },
+          "answerDetails": {},
+          "readingTiming": {}
+        },
+        "checksum": "fnv1a-9d8c96ec"
+      },
+      {
+        "recordId": "zyz-fixture-p1-high-01",
+        "revision": 1,
+        "operationId": "zyz-fixture-p1-high-01-complete",
+        "updatedAt": "2025-01-03T12:00:00.000Z",
+        "data": {
+          "recordId": "zyz-fixture-p1-high-01",
+          "answers": {
+            "q1": "合成错答 😀",
+            "q2": "iv"
+          },
+          "answerComparison": {
+            "q1": {
+              "questionId": "q1",
+              "userAnswer": "合成错答 😀",
+              "correctAnswer": "viii",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 1,
+              "weight": 1
+            },
+            "q2": {
+              "questionId": "q2",
+              "userAnswer": "iv",
+              "correctAnswer": "iv",
+              "isCorrect": true,
+              "questionType": "matching-features",
+              "partialCorrectCount": 1,
+              "answeredCount": 1,
+              "weight": 1
+            },
+            "q3": {
+              "questionId": "q3",
+              "userAnswer": "",
+              "correctAnswer": "ix",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q4": {
+              "questionId": "q4",
+              "userAnswer": "",
+              "correctAnswer": "vi",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q5": {
+              "questionId": "q5",
+              "userAnswer": "",
+              "correctAnswer": "v",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q6": {
+              "questionId": "q6",
+              "userAnswer": "",
+              "correctAnswer": "vii",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q7": {
+              "questionId": "q7",
+              "userAnswer": "",
+              "correctAnswer": "iii",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q8": {
+              "questionId": "q8",
+              "userAnswer": "",
+              "correctAnswer": "x",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q9": {
+              "questionId": "q9",
+              "userAnswer": "",
+              "correctAnswer": "D",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q10": {
+              "questionId": "q10",
+              "userAnswer": "",
+              "correctAnswer": "E",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q11": {
+              "questionId": "q11",
+              "userAnswer": "",
+              "correctAnswer": "B",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q12": {
+              "questionId": "q12",
+              "userAnswer": "",
+              "correctAnswer": "G",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            },
+            "q13": {
+              "questionId": "q13",
+              "userAnswer": "",
+              "correctAnswer": "A",
+              "isCorrect": false,
+              "questionType": "matching-features",
+              "partialCorrectCount": 0,
+              "answeredCount": 0,
+              "weight": 1
+            }
+          },
+          "questionTypeMap": {
+            "q1": "matching-features",
+            "q2": "matching-features",
+            "q3": "matching-features",
+            "q4": "matching-features",
+            "q5": "matching-features",
+            "q6": "matching-features",
+            "q7": "matching-features",
+            "q8": "matching-features",
+            "q9": "matching-features",
+            "q10": "matching-features",
+            "q11": "matching-features",
+            "q12": "matching-features",
+            "q13": "matching-features"
+          },
+          "questionTypePerformance": {
+            "matching-features": {
+              "total": 13,
+              "correct": 1,
+              "accuracy": 0.07692307692307693
+            }
+          },
+          "scoreInfo": {
+            "correct": 1,
+            "total": 13,
+            "totalQuestions": 13,
+            "accuracy": 0.07692307692307693,
+            "percentage": 8,
+            "details": {
+              "q1": {
+                "questionId": "q1",
+                "userAnswer": "合成错答 😀",
+                "correctAnswer": "viii",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 1,
+                "weight": 1
+              },
+              "q2": {
+                "questionId": "q2",
+                "userAnswer": "iv",
+                "correctAnswer": "iv",
+                "isCorrect": true,
+                "questionType": "matching-features",
+                "partialCorrectCount": 1,
+                "answeredCount": 1,
+                "weight": 1
+              },
+              "q3": {
+                "questionId": "q3",
+                "userAnswer": "",
+                "correctAnswer": "ix",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q4": {
+                "questionId": "q4",
+                "userAnswer": "",
+                "correctAnswer": "vi",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q5": {
+                "questionId": "q5",
+                "userAnswer": "",
+                "correctAnswer": "v",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q6": {
+                "questionId": "q6",
+                "userAnswer": "",
+                "correctAnswer": "vii",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q7": {
+                "questionId": "q7",
+                "userAnswer": "",
+                "correctAnswer": "iii",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q8": {
+                "questionId": "q8",
+                "userAnswer": "",
+                "correctAnswer": "x",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q9": {
+                "questionId": "q9",
+                "userAnswer": "",
+                "correctAnswer": "D",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q10": {
+                "questionId": "q10",
+                "userAnswer": "",
+                "correctAnswer": "E",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q11": {
+                "questionId": "q11",
+                "userAnswer": "",
+                "correctAnswer": "B",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q12": {
+                "questionId": "q12",
+                "userAnswer": "",
+                "correctAnswer": "G",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              },
+              "q13": {
+                "questionId": "q13",
+                "userAnswer": "",
+                "correctAnswer": "A",
+                "isCorrect": false,
+                "questionType": "matching-features",
+                "partialCorrectCount": 0,
+                "answeredCount": 0,
+                "weight": 1
+              }
+            },
+            "source": "unified_reading_page"
+          },
+          "status": "completed",
+          "graded": true,
+          "gradable": true,
+          "correctAnswerMap": {
+            "q1": "viii",
+            "q2": "iv",
+            "q3": "ix",
+            "q4": "vi",
+            "q5": "v",
+            "q6": "vii",
+            "q7": "iii",
+            "q8": "x",
+            "q9": "D",
+            "q10": "E",
+            "q11": "B",
+            "q12": "G",
+            "q13": "A"
+          },
+          "browseScore": {
+            "earned": 1,
+            "possible": 13,
+            "submittedAt": 1735819323000
+          },
+          "answerDetails": {},
+          "readingTiming": {}
+        },
+        "checksum": "fnv1a-49acc685"
+      }
+    ],
+    "practiceAnnotations": [
+      {
+        "recordId": "zyz-fixture-p1-low-11",
+        "revision": 1,
+        "operationId": "zyz-fixture-p1-low-11-complete",
+        "updatedAt": "2025-01-03T12:00:00.000Z",
+        "data": {
+          "recordId": "zyz-fixture-p1-low-11"
+        },
+        "checksum": "fnv1a-9296d3aa"
+      },
+      {
+        "recordId": "zyz-fixture-p1-high-01",
+        "revision": 1,
+        "operationId": "zyz-fixture-p1-high-01-complete",
+        "updatedAt": "2025-01-03T12:00:00.000Z",
+        "data": {
+          "recordId": "zyz-fixture-p1-high-01"
+        },
+        "checksum": "fnv1a-f9d3363d"
+      }
+    ]
+  },
+  "checksum": "fnv1a-508c50cc"
+}

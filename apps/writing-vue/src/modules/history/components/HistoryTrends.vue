@@ -2,9 +2,9 @@
   <section class="card history-trends" aria-labelledby="history-trends-title">
     <div class="panel-header history-trends__head">
       <div class="history-trends__title">
-        <h2 id="history-trends-title">练习小组件</h2>
+        <h2 id="history-trends-title">{{ t('history.practice-widgets') }}</h2>
         <button type="button" class="btn btn-ghost btn-sm history-trends__settings"
-          aria-label="设置小组件" title="设置小组件" aria-haspopup="dialog" :disabled="!preferences.ready.value || saving" @click="openSettings">
+          :aria-label="t('history.configure-widgets')" :title="t('history.configure-widgets')" aria-haspopup="dialog" :disabled="!preferences.ready.value || saving" @click="openSettings">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M10 3h4l.6 2.6 2 .9 2.3-.9 2 3.4-1.8 1.8.1 2.3 1.7 1.9-2 3.4-2.4-.8-2 .9L14 21h-4l-.6-2.5-2-.9-2.4.8-2-3.4 1.7-1.9.1-2.3L3 9l2-3.4 2.3.9 2-.9L10 3Z" />
@@ -19,14 +19,14 @@
         :class="{ 'history-widget--wide': widget.width === 'wide' }" :data-widget="widget.id">
         <header class="history-widget__head">
           <h3>{{ widget.title }}</h3>
-          <span v-if="(widget.id === 'writing-criteria' || (widget.id === 'writing-radar' && widget.activity === 'writing')) && rows.length" class="history-widget__caption">{{ criteriaScope }} · {{ criteria.count }} 篇</span>
+          <span v-if="(widget.id === 'writing-criteria' || (widget.id === 'writing-radar' && widget.activity === 'writing')) && rows.length" class="history-widget__caption">{{ criteriaScope }} · {{ criteria.count }} {{ t('history.attempts') }}</span>
         </header>
         <div v-if="widget.subjects.length" class="history-widget__filters">
-          <div class="widget-settings-segments" role="group" :aria-label="widget.title + '科目'">
+          <div class="widget-settings-segments" role="group" :aria-label="widget.title + t('history.subject')">
             <button v-for="subject in widget.subjects" :key="subject" type="button" :aria-pressed="widget.activity === subject"
               :disabled="saving" @click="choose(widget.id, { activity: subject })">{{ ACTIVITIES[subject].label }}</button>
           </div>
-          <div v-if="widget.id === 'writing-radar' && widget.activity !== 'writing'" class="widget-settings-segments" role="group" aria-label="雷达图指标">
+          <div v-if="widget.id === 'writing-radar' && widget.activity !== 'writing'" class="widget-settings-segments" role="group" :aria-label="t('history.radar-chart-metric')">
             <button v-for="metric in metrics" :key="metric.id" type="button" :aria-pressed="widget.metric === metric.id"
               :disabled="saving" @click="choose(widget.id, { metric: metric.id })">{{ metric.label }}</button>
           </div>
@@ -40,22 +40,22 @@
               <span v-if="series?.data.length" class="history-widget__caption">{{ caption(series) }}</span>
             </header>
             <LineChart v-if="series?.data.length" v-bind="chartProps(series)" compact :plot-height="300" :point-limit="config.limit" />
-            <p v-else class="history-widget__empty">当前范围暂无成绩。</p>
+            <p v-else class="history-widget__empty">{{ t('history.no-scores-in-this-range') }}</p>
           </section>
         </div>
         <HistoryPracticeHeatmap v-else-if="widget.id === 'practice-heatmap'" :revision="revision" :online-suites="onlineSuites" />
         <HistoryReviewWidget v-else-if="catalog[widget.id].review" :kind="widget.id" :records="records" />
         <template v-else-if="widget.id === 'question-mix' || (widget.id === 'writing-radar' && widget.activity !== 'writing')">
-          <p v-if="questionLoading" class="history-widget__empty" role="status">正在统计历史答题…</p>
+          <p v-if="questionLoading" class="history-widget__empty" role="status">{{ t('history.counting-answers-in-your-practice-history') }}</p>
           <p v-else-if="questionError" class="history-widget__empty" role="status">{{ questionError }}</p>
           <HistoryQuestionChart v-else :activity="widget.activity" :items="questionStats.filter(stat => stat.activity === widget.activity)"
             :metric="widget.metric" :chart="widget.id === 'question-mix' ? 'donut' : 'radar'" />
         </template>
-        <p v-else-if="!rows.length" class="history-widget__empty">暂无可用的写作评分。</p>
+        <p v-else-if="!rows.length" class="history-widget__empty">{{ t('history.no-writing-scores-available') }}</p>
         <HistoryRadar v-else-if="widget.id === 'writing-radar'" :rows="rows" />
         <table v-else class="table history-widget__table">
           <thead>
-            <tr><th scope="col">评分项</th><th scope="col" class="num">最新</th><th scope="col" class="num">平均</th><th scope="col" class="num">差值</th></tr>
+            <tr><th scope="col">{{ t('history.criterion') }}</th><th scope="col" class="num">{{ t('history.latest') }}</th><th scope="col" class="num">{{ t('history.average') }}</th><th scope="col" class="num">{{ t('history.difference') }}</th></tr>
           </thead>
           <tbody>
             <tr v-for="row in rows" :key="row.key">
@@ -68,14 +68,14 @@
         </table>
       </article>
     </div>
-    <p v-else class="history-trends__empty">点标题旁的设置按钮添加小组件。</p>
+    <p v-else class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
 
     <Teleport to="body">
       <dialog ref="dialog" class="atlas-paper history-widget-settings" aria-labelledby="history-widget-settings-title" @cancel="cancelDialog">
         <form class="history-widget-settings__form" @submit.prevent="save">
           <header class="history-widget-settings__head">
-            <h2 id="history-widget-settings-title">设置小组件</h2>
-            <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="dialog?.close()">关闭</button>
+            <h2 id="history-widget-settings-title">{{ t('history.configure-widgets') }}</h2>
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="dialog?.close()">{{ t('history.close') }}</button>
           </header>
 
           <section v-for="group in widgetGroups" :key="group.title" class="widget-settings-group">
@@ -104,13 +104,13 @@
                     <small v-else-if="catalog[widget.id].description">{{ catalog[widget.id].description }}</small>
                   </div>
                   <button v-if="group.enabled" type="button" class="btn btn-ghost btn-sm widget-settings-card__pill"
-                    :aria-label="'移除' + catalog[widget.id].label" :disabled="saving" @click="toggle(widget.id, false)">移除</button>
+                    :aria-label="t('history.remove') + catalog[widget.id].label" :disabled="saving" @click="toggle(widget.id, false)">{{ t('history.remove') }}</button>
                   <button v-else type="button" class="btn btn-secondary btn-sm widget-settings-card__pill"
-                    :aria-label="'添加' + catalog[widget.id].label"
-                    :disabled="saving || (widget.id === 'score-trends' && !availableSubjects.length)" @click="toggle(widget.id, true)"><DoodleIcon name="plus" tone="olive" /> 添加</button>
+                    :aria-label="t('history.add') + catalog[widget.id].label"
+                    :disabled="saving || (widget.id === 'score-trends' && !availableSubjects.length)" @click="toggle(widget.id, true)"><DoodleIcon name="plus" tone="olive" /> {{ t('history.add') }}</button>
                 </div>
 
-                <div v-if="widget.id === 'score-trends'" class="widget-score-options" role="group" aria-label="正确率 / Band 科目">
+                <div v-if="widget.id === 'score-trends'" class="widget-score-options" role="group" :aria-label="t('history.subject-for-accuracy-or-band-score')">
                   <label v-for="subject in subjects" :key="subject">
                     <input type="checkbox" :checked="(group.enabled ? widget.activities : availableSubjects).includes(subject)"
                       :disabled="saving || (group.enabled && widget.activities.length === 1 && widget.activities.includes(subject))"
@@ -120,14 +120,14 @@
                 </div>
 
                 <div v-if="group.enabled" class="widget-settings-card__controls">
-                  <div class="widget-settings-segments" role="group" :aria-label="catalog[widget.id].label + '宽度'">
+                  <div class="widget-settings-segments" role="group" :aria-label="catalog[widget.id].label + t('history.width')">
                     <button v-for="width in widths" :key="width.id" type="button" :aria-pressed="widget.width === width.id"
                       :disabled="saving" @click="widget.width = width.id">{{ width.label }}</button>
                   </div>
-                  <div class="widget-settings-segments" role="group" :aria-label="catalog[widget.id].label + '排序'">
-                    <button type="button" :aria-label="'上移' + catalog[widget.id].label"
+                  <div class="widget-settings-segments" role="group" :aria-label="catalog[widget.id].label + t('history.order')">
+                    <button type="button" :aria-label="t('history.move-up') + catalog[widget.id].label"
                       :disabled="saving || draft.widgets[0]?.id === widget.id" @click="move(widget.id, -1)"><DoodleIcon name="up" tone="sky" /></button>
-                    <button type="button" :aria-label="'下移' + catalog[widget.id].label"
+                    <button type="button" :aria-label="t('history.move-down') + catalog[widget.id].label"
                       :disabled="saving || draft.widgets.at(-1)?.id === widget.id" @click="move(widget.id, 1)"><DoodleIcon name="down" /></button>
                   </div>
                 </div>
@@ -137,14 +137,14 @@
 
           <div class="history-widget-settings__footer">
             <label class="history-widget-settings__range">
-              走势范围
+              {{ t('history.trend-range') }}
               <select v-model.number="draft.limit" class="select" :disabled="saving">
-                <option v-for="count in ranges" :key="count" :value="count">最近 {{ count }} 次</option>
+                <option v-for="count in ranges" :key="count" :value="count">{{ t('history.recent') }} {{ count }} {{ t('reading.attempts-2') }}</option>
               </select>
             </label>
             <div class="history-widget-settings__actions">
-              <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="draft = defaultConfig()">恢复默认</button>
-              <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? '保存中…' : '保存布局' }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="draft = defaultConfig()">{{ t('history.restore-defaults') }}</button>
+              <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? t('reading.saving-2') : t('history.save-layout') }}</button>
             </div>
           </div>
           <p v-if="saveError" class="inline-message inline-message-error" role="alert">{{ saveError }}</p>
@@ -155,6 +155,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { getQuestionHistoryStatistics, listHistory } from '@/api/history-repository.js'
@@ -173,27 +174,27 @@ const props = defineProps({
   historyActivity: { type: String, default: '' },
   revision: { type: Number, default: 0 },
   criteria: { type: Object, default: null },
-  criteriaScope: { type: String, default: '全部已评分写作' }
+  criteriaScope: { type: String, default: t('history.all-scored-writing') }
 })
 
 const emit = defineEmits(['criteria-enabled'])
 
 const catalog = {
-  'score-trends': { label: '正确率 / Band', preview: 'reading' },
-  'writing-radar': { label: '能力雷达', preview: 'writing' },
-  'writing-criteria': { label: '写作四项评分表', preview: 'writing' },
-  'question-mix': { label: '错题分布', preview: 'reading' },
-  'practice-rhythm': { label: '练习节奏', description: '近 7 天的练习量和用时', preview: 'reading', review: true },
-  'practice-heatmap': { label: '练习热力图', description: '按月查看每天完成的练习', preview: 'reading' },
-  'recent-performance': { label: '近期表现', description: '最近 5 次与前 5 次对比', preview: 'writing', review: true },
-  'review-priority': { label: '优先复盘', description: '直达最近需要回看的练习', preview: 'writing', review: true }
+  'score-trends': { label: t('history.accuracy-band-score'), preview: 'reading' },
+  'writing-radar': { label: t('history.skill-radar'), preview: 'writing' },
+  'writing-criteria': { label: t('history.writing-criteria-table'), preview: 'writing' },
+  'question-mix': { label: t('history.mistake-breakdown'), preview: 'reading' },
+  'practice-rhythm': { label: t('history.practice-rhythm'), description: t('history.practice-volume-and-time-over-the'), preview: 'reading', review: true },
+  'practice-heatmap': { label: t('history.practice-heatmap'), description: t('history.view-daily-practice-by-month'), preview: 'reading' },
+  'recent-performance': { label: t('history.recent-performance'), description: t('history.last-5-attempts-versus-the-previous'), preview: 'writing', review: true },
+  'review-priority': { label: t('history.review-priorities'), description: t('history.open-recent-practice-to-review'), preview: 'writing', review: true }
 }
 const ranges = [5, 15, 30]
 const subjects = ['reading', 'listening', 'writing']
 const metrics = [
-  { id: 'wrong', label: '错题数' },
-  { id: 'correct', label: '答对数' },
-  { id: 'accuracy', label: '正确率' }
+  { id: 'wrong', label: t('history.incorrect') },
+  { id: 'correct', label: t('history.correct') },
+  { id: 'accuracy', label: t('reading.accuracy') }
 ]
 
 function widgetSubjects(id) {
@@ -203,7 +204,7 @@ function widgetSubjects(id) {
 
 function widgetTitle(widget, dashboard = false) {
   const entry = catalog[widget.id]
-  if (dashboard && widget.id === 'writing-radar' && widget.activity === 'writing') return '写作评分雷达图'
+  if (dashboard && widget.id === 'writing-radar' && widget.activity === 'writing') return t('history.writing-criteria-radar-chart')
   return entry.label
 }
 
@@ -221,7 +222,7 @@ function normalizeWidget(widget) {
   if (id === 'writing-radar') result.metric = metrics.some(metric => metric.id === widget.metric) ? widget.metric : 'wrong'
   return result
 }
-const widths = [{ id: 'standard', label: '标准' }, { id: 'wide', label: '整行' }]
+const widths = [{ id: 'standard', label: t('history.standard') }, { id: 'wide', label: t('history.full-width') }]
 const preferenceKey = 'history-widgets'
 const preferences = useTauriPreferences()
 
@@ -279,7 +280,7 @@ watch([usesQuestionStats, () => props.revision], async ([enabled], _, onCleanup)
     const stats = await getQuestionHistoryStatistics()
     if (current) questionStats.value = stats
   } catch {
-    if (current) questionError.value = '题型统计加载失败。'
+    if (current) questionError.value = t('history.could-not-load-question-statistics')
   } finally {
     if (current) questionLoading.value = false
   }
@@ -310,9 +311,9 @@ watch([extraSubjects, () => props.revision], async ([requested], _, onCleanup) =
 const widgetGroups = computed(() => {
   const enabled = new Set(draft.value.widgets.map(widget => widget.id))
   return [
-    { title: '已显示', widgets: draft.value.widgets, enabled: true, empty: '还没有显示的小组件。' },
-    { title: '可添加', widgets: Object.keys(catalog).filter(id => !enabled.has(id)).map(id => ({ id })),
-      enabled: false, empty: '全部小组件已添加。' }
+    { title: t('history.visible'), widgets: draft.value.widgets, enabled: true, empty: t('history.no-visible-widgets') },
+    { title: t('history.available'), widgets: Object.keys(catalog).filter(id => !enabled.has(id)).map(id => ({ id })),
+      enabled: false, empty: t('history.all-widgets-are-visible') }
   ]
 })
 const widgets = computed(() => config.value.widgets.map(widget => ({
@@ -329,8 +330,8 @@ const widgets = computed(() => config.value.widgets.map(widget => ({
 const rows = computed(() => {
   const criteria = props.criteria
   if (!(criteria?.count > 0)) return []
-  const task = props.criteriaScope === 'Task 1' ? '任务完成' : props.criteriaScope === 'Task 2' ? '任务回应' : '任务表现'
-  return [['tr_ta', task], ['cc', '连贯与衔接'], ['lr', '词汇资源'], ['gra', '语法范围与准确性']]
+  const task = props.criteriaScope === 'Task 1' ? t('history.task-achievement') : props.criteriaScope === 'Task 2' ? t('history.task-response') : t('history.task-performance')
+  return [['tr_ta', task], ['cc', t('history.coherence-and-cohesion')], ['lr', t('history.lexical-resource')], ['gra', t('history.grammatical-range-and-accuracy')]]
     .map(([key, label]) => ({ key, label, latest: criteria.latest[key], average: criteria.average[key] }))
 })
 
@@ -339,7 +340,7 @@ function chartProps({ data, minScore, maxScore, gridLines, scorePrefix, scoreSuf
 }
 
 function caption(series) {
-  return series.total > series.data.length ? `最近 ${series.data.length} 次` : `共 ${series.total} 次`
+  return series.total > series.data.length ? t('history.last-attempts', { p0: (series.data.length) }) : t('history.total-attempts', { p0: (series.total) })
 }
 
 function formatDifference(value) {
@@ -395,7 +396,7 @@ async function choose(id, patch) {
     await preferences.setDurable(preferenceKey, next)
     config.value = next
   } catch {
-    widgetError.value = '小组件设置保存失败，请重试。'
+    widgetError.value = t('history.could-not-save-widget-settings-try')
   } finally {
     saving.value = false
   }
@@ -411,7 +412,7 @@ async function save() {
     config.value = next
     dialog.value?.close()
   } catch {
-    saveError.value = '布局保存失败，请重试。'
+    saveError.value = t('history.could-not-save-the-layout-try')
   } finally {
     saving.value = false
   }

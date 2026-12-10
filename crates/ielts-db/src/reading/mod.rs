@@ -6,6 +6,7 @@ pub mod assets;
 pub mod attempt;
 pub mod question_kinds;
 pub mod scoring;
+pub mod zyz_import;
 
 pub use analysis::*;
 pub use archive::*;

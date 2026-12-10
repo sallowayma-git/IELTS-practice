@@ -17,6 +17,9 @@ pub mod cross_module;
 pub mod dictionary;
 pub mod dream;
 pub mod history;
+pub mod practice_library;
+pub mod prompt_profiles;
+pub mod mistake_book;
 pub mod journal;
 pub mod learning_events;
 pub mod learning_observations;
@@ -82,6 +85,7 @@ pub use listening::attempt::{
     ListeningDraftCommand, ListeningQuestionProgress, ListeningSubmitCommand, ListeningSubmitResult,
 };
 pub use memory::*;
+pub use prompt_profiles::*;
 pub use memory_card::{
     active_card_memory, adopt_card_memory, load_memory_card, memory_card_key, memory_card_key_for_activity, set_memory_card_state, MemoryCardSource, CARD_CONFIRMED,
     CARD_DISMISSED,

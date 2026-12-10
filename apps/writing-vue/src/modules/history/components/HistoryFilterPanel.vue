@@ -1,16 +1,16 @@
 <template>
-  <section id="history-filter-panel" class="card history-filters" aria-label="筛选">
+  <section id="history-filter-panel" class="card history-filters" :aria-label="t('history.filters')">
     <div class="field">
-      <label class="field-label" for="history-start-date">日期范围</label>
+      <label class="field-label" for="history-start-date">{{ t('history.date-range') }}</label>
       <div class="history-filters__range">
-        <input id="history-start-date" v-model="startDate" type="date" class="input" :max="endDate || today" aria-label="开始日期" />
-        <span class="t-small">至</span>
-        <input id="history-end-date" v-model="endDate" type="date" class="input" :min="startDate" :max="today" aria-label="结束日期" />
+        <input id="history-start-date" v-model="startDate" type="date" class="input" :max="endDate || today" :aria-label="t('history.start-date')" />
+        <span class="t-small">{{ t('history.to') }}</span>
+        <input id="history-end-date" v-model="endDate" type="date" class="input" :min="startDate" :max="today" :aria-label="t('history.end-date')" />
       </div>
     </div>
 
     <div class="field">
-      <label class="field-label" for="history-min-score">{{ score?.label ?? '分数范围' }}</label>
+      <label class="field-label" for="history-min-score">{{ score?.label ?? t('history.score-range') }}</label>
       <div class="history-filters__range">
         <input
           id="history-min-score"
@@ -21,10 +21,10 @@
           :max="bounds.max"
           :step="bounds.step"
           :disabled="!score"
-          :placeholder="score ? `最低${score.unit}` : '先选择阅读或写作'"
-          aria-label="最低分数"
+          :placeholder="score ? t('history.minimum', { p0: (score.unit) }) : t('history.select-reading-or-writing-first')"
+          :aria-label="t('history.minimum-score')"
         />
-        <span class="t-small">至</span>
+        <span class="t-small">{{ t('history.to') }}</span>
         <input
           id="history-max-score"
           v-model="maxScore"
@@ -34,15 +34,15 @@
           :max="bounds.max"
           :step="bounds.step"
           :disabled="!score"
-          :placeholder="score ? `最高${score.unit}` : '先选择阅读或写作'"
-          aria-label="最高分数"
+          :placeholder="score ? t('history.maximum', { p0: (score.unit) }) : t('history.select-reading-or-writing-first')"
+          :aria-label="t('history.maximum-score')"
         />
       </div>
-      <p v-if="!score" class="field-help">阅读与写作的分数不是同一把尺子，请先选择一个标签再按分数筛选。</p>
+      <p v-if="!score" class="field-help">{{ t('history.select-a-subject-before-filtering-by') }}</p>
     </div>
 
     <div v-if="kinds.length > 0" class="field history-filters__kinds">
-      <span id="history-kind-label" class="field-label">题型</span>
+      <span id="history-kind-label" class="field-label">{{ t('history.question-type') }}</span>
       <div class="segmented toggle-group history-kinds" role="group" aria-labelledby="history-kind-label">
         <button
           v-for="option in kindOptions"
@@ -61,6 +61,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 
 const startDate = defineModel('startDate', { type: String, default: '' })
@@ -78,7 +79,7 @@ const props = defineProps({
 
 const today = new Date().toISOString().split('T')[0]
 const bounds = computed(() => props.score ?? { min: 0, max: 9, step: 0.5 })
-const kindOptions = computed(() => [{ value: '', label: '全部题型' }, ...props.kinds])
+const kindOptions = computed(() => [{ value: '', label: t('history.all-question-types') }, ...props.kinds])
 </script>
 
 <style scoped>
@@ -105,6 +106,11 @@ const kindOptions = computed(() => [{ value: '', label: '全部题型' }, ...pro
 
 .history-filters__kinds {
   grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.history-kinds {
+  flex-wrap: wrap;
 }
 
 @media (max-width: 640px) {

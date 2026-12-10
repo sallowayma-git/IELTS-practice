@@ -297,28 +297,16 @@ fn dry_run_reports_what_a_restore_would_replace() {
 }
 
 #[test]
-fn a_current_database_is_not_snapshotted_by_migrate_with_snapshot() {
-    let dir = tempdir().unwrap();
-    let backups = dir.path().join("backups");
-    let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
-    migrate(&mut conn).unwrap();
-    // Nothing pending, nothing snapshotted. The pending case is covered by the
-    // migration runner's own unit tests (it needs a second migration).
-    ielts_db::migrate_with_snapshot(&mut conn, &backups).unwrap();
-    assert!(!backups.exists() || std::fs::read_dir(&backups).unwrap().next().is_none());
-}
-
-#[test]
-fn rotation_is_per_operation_so_a_migration_copy_survives_clear_history_churn() {
+fn rotation_is_per_operation_so_a_restore_copy_survives_clear_history_churn() {
     let (dir, conn) = open_db();
     let backups = dir.path().join("backups");
-    let migrate_copy = snapshot_before(&conn, &backups, "migrate").unwrap();
+    let restore_copy = snapshot_before(&conn, &backups, "restore").unwrap();
     sleep(Duration::from_millis(3));
     for _ in 0..(SNAPSHOT_KEEP + 3) {
         snapshot_before(&conn, &backups, "clear-history").unwrap();
         sleep(Duration::from_millis(3));
     }
-    assert!(migrate_copy.exists(), "the only pre-migrate copy must survive");
+    assert!(restore_copy.exists(), "the only pre-restore copy must survive");
     let clear_count = std::fs::read_dir(&backups)
         .unwrap()
         .filter(|entry| {

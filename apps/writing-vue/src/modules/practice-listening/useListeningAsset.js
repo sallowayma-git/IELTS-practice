@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * Listening asset loader.
  *
@@ -9,7 +10,8 @@
  */
 
 import { computed, ref } from 'vue'
-import { getListeningAssetPayload as listeningGetAssetPayload } from '@/api/listening-repository.js'
+import { getIndexedListeningAssetPayload, getListeningAssetPayload } from '@/api/listening-repository.js'
+import { isJiufenAsset, jiufen } from '@/api/jiufen.js'
 
 function text(value) {
   return String(value ?? '').trim()
@@ -19,34 +21,30 @@ function text(value) {
  * Validate the structural contract the practice page relies on. A bad pack is
  * an error state, not a blank screen and not a crash.
  */
-export function normalizeListeningAsset(payload, assetId) {
+export function normalizeListeningAsset(payload, assetId, indexedAsset = null) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    throw new Error('听力资源内容为空')
+    throw new Error(t('listening.the-listening-material-is-empty'))
   }
   const meta = payload.meta && typeof payload.meta === 'object' ? payload.meta : null
   if (!meta) {
-    throw new Error('听力资源缺少 meta')
+    throw new Error(t('listening.the-listening-material-is-missing-metadata'))
   }
   const questionOrder = Array.isArray(payload.questionOrder) ? payload.questionOrder : []
   const questionGroups = Array.isArray(payload.questionGroups) ? payload.questionGroups : []
   if (!questionOrder.length || !questionGroups.length) {
-    throw new Error('听力题库内容不完整')
+    throw new Error(t('listening.the-listening-library-material-is-incomplete'))
   }
   return {
     id: text(payload.examId) || text(assetId),
-    title: text(meta.title) || '听力练习',
+    title: text(meta.title) || t('listening.listening-practice'),
     category: text(meta.category) || null,
     difficulty: text(meta.difficulty) || null,
     frequency: text(meta.frequency) || null,
     durationSeconds: Number(meta.durationSeconds) || null,
-    // The view command returns the exam payload, not the `practice_assets`
-    // row. Its schemaVersion is the exam schema (1), NOT the indexed asset
-    // revision (2) Rust checks on draft/submit, so the asset revision stays
-    // unpinned here instead of sending a value the host would reject.
-    schemaVersion: null,
+    // The exam schema is independent of the version indexed for saved attempts.
+    schemaVersion: indexedAsset?.schemaVersion ?? null,
     examSchemaVersion: Number(payload.schemaVersion) || null,
-    // The command does not expose the indexed fingerprint; null means "no pin".
-    fingerprint: null,
+    fingerprint: indexedAsset?.fingerprint || null,
     payload
   }
 }
@@ -57,27 +55,27 @@ export function useListeningAsset() {
   const error = ref('')
   const payload = computed(() => asset.value?.payload || null)
 
-  async function loadListeningAsset(assetId) {
+  async function loadListeningAsset(assetId, { includeIndex = false } = {}) {
     const normalizedAssetId = text(assetId)
     if (!normalizedAssetId) {
       asset.value = null
-      error.value = '缺少听力资源编号'
+      error.value = t('listening.the-listening-material-id-is-missing')
       throw new Error(error.value)
     }
     loading.value = true
     error.value = ''
     try {
-      const loaded = normalizeListeningAsset(
-        await listeningGetAssetPayload(normalizedAssetId),
-        normalizedAssetId
-      )
+      const envelope = includeIndex
+        ? await (isJiufenAsset(normalizedAssetId) ? jiufen.payload(normalizedAssetId) : getIndexedListeningAssetPayload(normalizedAssetId))
+        : { payload: await getListeningAssetPayload(normalizedAssetId) }
+      const loaded = normalizeListeningAsset(envelope.payload, normalizedAssetId, envelope.asset)
       asset.value = loaded
       return loaded
     } catch (loadError) {
       asset.value = null
       error.value = loadError?.message
-        ? `听力资源加载失败：${loadError.message}`
-        : '听力资源加载失败，请稍后重试'
+        ? t('listening.could-not-load-listening-material', { p0: (loadError.message) })
+        : t('listening.could-not-load-listening-material-try')
       throw loadError
     } finally {
       loading.value = false

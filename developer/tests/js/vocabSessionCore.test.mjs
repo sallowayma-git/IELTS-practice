@@ -4,10 +4,13 @@ import {
   BATCH_SIZE,
   GRADE,
   MAX_INTRA_CYCLES,
+  batchProgress,
   buildQueue,
   createSession,
   nextBatch,
   rateRecall,
+  restoreSession,
+  serializeSession,
   skip,
   submitSpelling
 } from '../../../apps/writing-vue/src/modules/vocabulary/vocabSessionCore.js'
@@ -430,4 +433,125 @@ test('an edited batch size applies to the next batch and preserves completed wor
   assert.deepEqual(next.batch.map(item => item.id), ['b', 'c'])
   assert.deepEqual(next.backlog.map(item => item.id), ['d'])
   assert.equal(next.stats, finished.stats)
+})
+
+function roundTrip(session, items, options) {
+  return restoreSession(JSON.parse(JSON.stringify(serializeSession(session))), items, options)
+}
+
+test('serialize then restore keeps batch order, retest fields and progress sets', () => {
+  const items = ['a', 'b', 'c', 'd'].map(id => fresh(id))
+  let session = createSession(items, { now: NOW, batchSize: 3, random: () => 0, pauseBetweenBatches: true })
+  session = answerCorrectly(session, 'easy')
+  session = answerCorrectly(session, 'good')
+
+  const snapshot = serializeSession(session)
+  assert.equal(snapshot.version, 1)
+  assert.deepEqual(snapshot.batch.map(entry => entry.id), session.batch.map(item => item.id))
+  assert.deepEqual(snapshot.backlog, ['d'])
+  assert.ok(snapshot.batch.every(entry => Object.keys(entry).sort().join() ===
+    'cycleType,id,intraCycles,intraGrades,provisionalEase,requeued'), 'ids and retest fields only')
+
+  const restored = roundTrip(session, items, { pauseBetweenBatches: true })
+  assert.deepEqual(restored.batch.map(item => item.id), session.batch.map(item => item.id))
+  assert.deepEqual(restored.backlog.map(item => item.id), ['d'])
+  const retest = restored.batch.find(item => item.id === 'b')
+  assert.equal(retest.requeued, true)
+  assert.equal(retest.cycleType, 'normal')
+  assert.equal(retest.intraCycles, 1)
+  assert.equal(retest.provisionalEase, 2.5)
+  assert.deepEqual(retest.intraGrades, [2])
+  assert.equal(restored.batchNumber, session.batchNumber)
+  assert.equal(restored.batchTotal, 3)
+  assert.equal(restored.batchCompleted, 1)
+  assert.deepEqual(restored.completedIds, ['a'])
+  assert.deepEqual(restored.batchIds, ['a', 'b', 'c'])
+  assert.deepEqual(restored.stats, session.stats)
+  assert.equal(restored.stage, 'recall')
+  assert.equal(restored.current.id, restored.batch[0].id)
+  assert.equal(restored.pauseBetweenBatches, true)
+})
+
+test('restore drops half-finished spelling state and filters ids that no longer exist', () => {
+  const items = ['a', 'b', 'c'].map(id => fresh(id))
+  const session = rateRecall(createSession(items, { now: NOW, batchSize: 2 }), 'good')
+  assert.equal(session.stage, 'spelling')
+
+  const restored = roundTrip(session, items.filter(item => item.id !== 'b'))
+  assert.equal(restored.stage, 'recall')
+  assert.equal(restored.recognition, null)
+  assert.equal(restored.spellingMisses, 0)
+  assert.deepEqual(restored.batch.map(item => item.id), ['a'])
+  assert.deepEqual(restored.backlog.map(item => item.id), ['c'])
+  assert.deepEqual(restored.batchIds, ['a'])
+  assert.equal(restored.batchTotal, 1)
+})
+
+test('restore returns null for an empty queue, a bad version or no snapshot', () => {
+  const items = [fresh('a')]
+  const done = answerCorrectly(createSession(items, { now: NOW }), 'easy')
+  assert.equal(done.stage, 'complete')
+  assert.equal(roundTrip(done, items), null)
+  assert.equal(roundTrip(createSession(items, { now: NOW }), []), null)
+  assert.equal(restoreSession({ ...serializeSession(createSession(items, { now: NOW })), version: 2 }, items), null)
+  assert.equal(restoreSession(null, items), null)
+})
+
+test('a finished round with a pending answer restores the summary instead of another queue', () => {
+  const items = [fresh('a')]
+  const finished = answerCorrectly(createSession(items, { now: NOW, sessionId: 'round-1' }), 'easy')
+  const snapshot = { ...serializeSession(finished), pending: [{ itemId: 'a', requestId: 'final-answer' }] }
+
+  const recovered = restoreSession(snapshot, items, { pauseBetweenBatches: true })
+  assert.equal(recovered.stage, 'complete')
+  assert.equal(recovered.current, null)
+  assert.equal(recovered.sessionId, 'round-1')
+  assert.deepEqual(recovered.stats, finished.stats)
+  assert.deepEqual(recovered.completedIds, ['a'])
+  assert.deepEqual(batchProgress(recovered), { total: 1, done: 1, retesting: 0, untouched: 0 })
+  assert.equal(restoreSession({ ...snapshot, pending: [] }, items), null)
+})
+
+test('restore with an empty batch and a backlog resumes at batch-finished', () => {
+  const items = ['a', 'b'].map(id => fresh(id))
+  const finished = answerCorrectly(createSession(items, { now: NOW, batchSize: 1, pauseBetweenBatches: true }))
+  assert.equal(finished.stage, 'batch-finished')
+
+  const restored = roundTrip(finished, items, { pauseBetweenBatches: true })
+  assert.equal(restored.stage, 'batch-finished')
+  assert.equal(restored.current, null)
+  assert.deepEqual(restored.backlog.map(item => item.id), ['b'])
+  const next = nextBatch(restored)
+  assert.equal(next.current.id, 'b')
+  assert.equal(next.batchNumber, 2)
+  assert.deepEqual(next.completedIds, [])
+})
+
+test('batch progress counts done, retesting and untouched across a requeue and a completion', () => {
+  const items = ['a', 'b', 'c'].map(id => fresh(id))
+  let session = createSession(items, { now: NOW, random: () => 0 })
+  assert.deepEqual(batchProgress(session), { total: 3, done: 0, retesting: 0, untouched: 3 })
+
+  session = answerCorrectly(session, 'good')
+  assert.deepEqual(batchProgress(session), { total: 3, done: 0, retesting: 1, untouched: 2 })
+
+  session = answerCorrectly(session, 'easy')
+  assert.deepEqual(batchProgress(session), { total: 3, done: 1, retesting: 1, untouched: 1 })
+  assert.equal(session.batchCompleted, 1)
+
+  const restored = roundTrip(session, items)
+  assert.deepEqual(batchProgress(restored), batchProgress(session))
+})
+
+test('sessionId survives serialize, restore and nextBatch', () => {
+  const items = ['a', 'b', 'c'].map(id => fresh(id))
+  const session = createSession(items, { now: NOW, batchSize: 1, pauseBetweenBatches: true, sessionId: 'session-1' })
+  assert.equal(session.sessionId, 'session-1')
+  assert.equal(serializeSession(session).sessionId, 'session-1')
+  assert.equal(roundTrip(session, items).sessionId, 'session-1')
+
+  const finished = answerCorrectly(session, 'easy')
+  assert.equal(finished.stage, 'batch-finished')
+  assert.equal(nextBatch(finished).sessionId, 'session-1')
+  assert.equal(createSession(items, { now: NOW }).sessionId, null)
 })

@@ -7,12 +7,9 @@ use ielts_application::{
     ApplicationError, EvaluationBackend, ModelError, WritingEvaluationService,
     WritingEvaluationStore,
 };
-use ielts_domain::domain::WritingTaskType;
 use ielts_domain::dto::{
-    CloneWritingDraftCommand, CommandResponse, ImportWritingPromptsCommand,
-    ImportWritingTopicsCommand, ListWritingTopicsQuery, SaveDraftCommand, SubmitAttemptCommand,
-    UpsertWritingPromptCommand, UpsertWritingTopicCommand, WritingPromptDto,
-    WritingPromptImportReport, WritingTopicDto, WritingTopicImportReport, WritingTopicPage,
+    CloneWritingDraftCommand, CommandResponse, ImportWritingTopicsCommand, ListWritingTopicsQuery,
+    SaveDraftCommand, SubmitAttemptCommand, UpsertWritingTopicCommand, WritingTopicDto, WritingTopicImportReport, WritingTopicPage,
     WritingTopicStatistics, WritingLexicalV1,
 };
 use ielts_domain::ErrorEnvelope;
@@ -27,13 +24,15 @@ use crate::app::application_store::{ApplicationStore, ChannelEventSink};
 use crate::app::state::{AppDb, AppVault};
 use crate::commands::enrichment::BundledDictionaryState;
 use ielts_db::{
-    activate_writing_prompt, clone_writing_draft, delete_writing_prompt, delete_writing_topic,
-    get_writing_draft, get_writing_prompt, get_writing_topic, import_writing_prompts,
-    import_writing_topics, list_writing_prompts, list_writing_topics, load_evaluation_for_attempt,
+    delete_writing_feedback_entry, list_writing_feedback_entries, save_writing_feedback_entry,
+    SaveWritingFeedbackEntry, WritingFeedbackEntry,
+    clone_writing_draft, delete_writing_topic, get_writing_draft, get_writing_topic,
+    import_writing_topics, list_writing_topics, load_evaluation_for_attempt,
     prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
-    submit_writing_attempt_with_catalog_chart, upsert_writing_prompt, upsert_writing_topic,
-    writing_topic_statistics as load_writing_topic_statistics, EvaluationEvent, EvaluationHandle,
-    ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand, WritingDraft,
+    submit_writing_attempt_with_catalog_chart, upsert_writing_topic,
+    writing_topic_statistics as load_writing_topic_statistics, BundledDictionary, EvaluationEvent,
+    EvaluationHandle, ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand,
+    WritingDraft,
 };
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -54,6 +53,9 @@ impl WritingLexicalWork {
 }
 
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
+    if matches!(err, ielts_db::DbError::WritingFeedbackConflict) {
+        return ErrorEnvelope::new("writing.feedback_conflict", err.to_string(), false);
+    }
     ErrorEnvelope {
         code: "writing.error".into(),
         message: err.to_string(),
@@ -91,6 +93,55 @@ fn load_writing_runtime(
     // The evaluator owns its call budget, including scoring's optional third sample.
     load_runtime_from_provider_config(db, vault, config)
         .map(|runtime| runtime.with_transport_retries(0))
+}
+
+async fn load_writing_dictionary<R: tauri::Runtime>(app: &AppHandle<R>) -> Option<&BundledDictionary> {
+    let loader = app.clone();
+    if let Err(error) = tokio::task::spawn_blocking(move || {
+        loader.state::<BundledDictionaryState>().get();
+    })
+    .await
+    {
+        tracing::warn!(%error, "writing dictionary load task failed");
+        return None;
+    }
+    // The blocking task has initialized the cache, including the missing-file case.
+    app.state::<BundledDictionaryState>().inner().get()
+}
+
+#[tauri::command]
+pub fn writing_feedback_entries_list(
+    db: State<'_, AppDb>,
+    attempt_id: String,
+) -> CommandResponse<Vec<WritingFeedbackEntry>> {
+    match db.with_conn(|conn| list_writing_feedback_entries(conn, &attempt_id)) {
+        Ok(entries) => CommandResponse::success(entries),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn writing_feedback_entry_save(
+    db: State<'_, AppDb>,
+    cmd: SaveWritingFeedbackEntry,
+) -> CommandResponse<WritingFeedbackEntry> {
+    match db.with_conn(|conn| save_writing_feedback_entry(conn, &cmd)) {
+        Ok(entry) => CommandResponse::success(entry),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
+}
+
+#[tauri::command]
+pub fn writing_feedback_entry_delete(
+    db: State<'_, AppDb>,
+    attempt_id: String,
+    entry_id: String,
+    expected_revision: u32,
+) -> CommandResponse<bool> {
+    match db.with_conn(|conn| delete_writing_feedback_entry(conn, &attempt_id, &entry_id, expected_revision)) {
+        Ok(deleted) => CommandResponse::success(deleted),
+        Err(error) => CommandResponse::failure(map_err(error)),
+    }
 }
 
 #[tauri::command]
@@ -207,8 +258,7 @@ pub async fn writing_start_evaluation(
                 }
             }
         };
-        let bundled = app.state::<BundledDictionaryState>();
-        let dictionary = bundled.get();
+        let dictionary = load_writing_dictionary(&app).await;
         if let Err(error) =
             WritingEvaluationService::execute(&store, prepared, backend, dictionary, &events).await
         {
@@ -306,8 +356,8 @@ async fn generate_lexical<R: tauri::Runtime>(
             }
         },
     };
-    let bundled = app.state::<BundledDictionaryState>();
-    let lexical = WritingEvaluationService::generate_lexical(&prepared, backend, bundled.get())
+    let dictionary = load_writing_dictionary(app).await;
+    let lexical = WritingEvaluationService::generate_lexical(&prepared, backend, dictionary)
         .await
         .map_err(map_application_error)?;
     let written = db.with_conn(|conn| replace_lexical_for_attempt(conn, &prepared, &lexical))
@@ -378,69 +428,6 @@ pub fn writing_topic_import(
 pub fn writing_topic_statistics(db: State<'_, AppDb>) -> CommandResponse<WritingTopicStatistics> {
     match db.with_conn(load_writing_topic_statistics) {
         Ok(statistics) => CommandResponse::success(statistics),
-        Err(error) => CommandResponse::failure(map_err(error)),
-    }
-}
-
-#[tauri::command]
-pub fn writing_prompt_list(
-    db: State<'_, AppDb>,
-    task_type: Option<WritingTaskType>,
-) -> CommandResponse<Vec<WritingPromptDto>> {
-    match db.with_conn(|conn| list_writing_prompts(conn, task_type)) {
-        Ok(prompts) => CommandResponse::success(prompts),
-        Err(error) => CommandResponse::failure(map_err(error)),
-    }
-}
-
-#[tauri::command]
-pub fn writing_prompt_get(
-    db: State<'_, AppDb>,
-    id: String,
-) -> CommandResponse<Option<WritingPromptDto>> {
-    match db.with_conn(|conn| get_writing_prompt(conn, &id)) {
-        Ok(prompt) => CommandResponse::success(prompt),
-        Err(error) => CommandResponse::failure(map_err(error)),
-    }
-}
-
-#[tauri::command]
-pub fn writing_prompt_upsert(
-    db: State<'_, AppDb>,
-    cmd: UpsertWritingPromptCommand,
-) -> CommandResponse<WritingPromptDto> {
-    match db.with_conn(|conn| upsert_writing_prompt(conn, &cmd)) {
-        Ok(prompt) => CommandResponse::success(prompt),
-        Err(error) => CommandResponse::failure(map_err(error)),
-    }
-}
-
-#[tauri::command]
-pub fn writing_prompt_import(
-    db: State<'_, AppDb>,
-    cmd: ImportWritingPromptsCommand,
-) -> CommandResponse<WritingPromptImportReport> {
-    match db.with_conn(|conn| import_writing_prompts(conn, &cmd)) {
-        Ok(report) => CommandResponse::success(report),
-        Err(error) => CommandResponse::failure(map_err(error)),
-    }
-}
-
-#[tauri::command]
-pub fn writing_prompt_activate(
-    db: State<'_, AppDb>,
-    id: String,
-) -> CommandResponse<WritingPromptDto> {
-    match db.with_conn(|conn| activate_writing_prompt(conn, &id)) {
-        Ok(prompt) => CommandResponse::success(prompt),
-        Err(error) => CommandResponse::failure(map_err(error)),
-    }
-}
-
-#[tauri::command]
-pub fn writing_prompt_delete(db: State<'_, AppDb>, id: String) -> CommandResponse<bool> {
-    match db.with_conn(|conn| delete_writing_prompt(conn, &id)) {
-        Ok(deleted) => CommandResponse::success(deleted),
         Err(error) => CommandResponse::failure(map_err(error)),
     }
 }

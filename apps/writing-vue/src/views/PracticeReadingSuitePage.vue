@@ -3,37 +3,37 @@
     <header class="suite-header">
       <div>
         <span class="eyebrow">Reading Suite</span>
-        <h1>{{ suite?.status === 'completed' ? '套题结果' : suite?.status === 'active' ? '继续阅读套题' : '套题记录' }}</h1>
+        <h1>{{ suite?.status === 'completed' ? t('reading.set-results') : suite?.status === 'active' ? t('reading.continue-reading-set') : t('reading.set-record') }}</h1>
         <p>{{ headerSummary }}</p>
       </div>
       <div class="suite-actions">
-        <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">整套复盘</router-link>
-        <button v-if="suite?.status === 'active' && !unavailableVersion && route.query.resolveReadingUpdate === '1'" class="btn btn-secondary" type="button" :disabled="closing || loading" @click="closeSuite">结束这套练习</button>
-        <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
+        <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">{{ t('history.review-full-set-2') }}</router-link>
+        <button v-if="suite?.status === 'active' && !unavailableVersion && route.query.resolveReadingUpdate === '1'" class="btn btn-secondary" type="button" :disabled="closing || loading" @click="closeSuite">{{ t('reading.end-this-set') }}</button>
+        <HistoryExitLink class="btn btn-secondary" fallback="/library">{{ t('reading.back-to-the-practice-library') }}</HistoryExitLink>
         <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite">
-          {{ loading ? '同步中' : '刷新' }}
+          {{ loading ? t('reading.syncing') : t('reading.refresh') }}
         </button>
       </div>
     </header>
 
     <div v-if="error" class="inline-message inline-message-error" role="alert" aria-live="assertive">
       <span>{{ error }}</span>
-      <button class="btn-text" type="button" @click="loadSuite">重试</button>
+      <button class="btn-text" type="button" @click="loadSuite">{{ t('history.retry') }}</button>
     </div>
     <div v-if="unavailableVersion" class="surface suite-summary" role="status" data-suite-version-unavailable>
-      <strong>这套试卷使用的旧版题面已不可用，无法继续交卷。</strong>
-      <p>已保存的作答可在下方查看。你可以回练习库重新组卷。</p>
+      <strong>{{ t('reading.this-set-uses-an-older-version') }}</strong>
+      <p>{{ t('reading.view-your-saved-answers-below-or') }}</p>
       <div class="suite-actions">
-        <button v-if="suite.status === 'active'" class="btn btn-secondary" type="button" :disabled="closing" @click="closeSuite">结束这套练习</button>
-        <router-link class="btn btn-primary" :to="{ name: 'PracticeLibrary' }">回练习库重新组卷</router-link>
+        <button v-if="suite.status === 'active'" class="btn btn-secondary" type="button" :disabled="closing" @click="closeSuite">{{ t('reading.end-this-set') }}</button>
+        <router-link class="btn btn-primary" :to="{ name: 'PracticeLibrary' }">{{ t('reading.back-to-the-library-to-build') }}</router-link>
       </div>
     </div>
 
-    <div v-if="loading" class="surface loading" role="status" aria-live="polite" aria-busy="true">正在加载套题状态...</div>
+    <div v-if="loading" class="surface loading" role="status" aria-live="polite" aria-busy="true">{{ t('reading.loading-the-set-2') }}</div>
 
     <div v-else-if="!suite && !error" class="surface suite-empty-state" role="status">
-      <p>这份套题记录已不可用。</p>
-      <HistoryExitLink class="btn btn-secondary" fallback="/library">返回练习库</HistoryExitLink>
+      <p>{{ t('reading.this-set-record-is-unavailable') }}</p>
+      <HistoryExitLink class="btn btn-secondary" fallback="/library">{{ t('reading.back-to-the-practice-library') }}</HistoryExitLink>
     </div>
 
     <section v-if="!loading && suite" class="suite-workspace">
@@ -42,23 +42,23 @@
         <h2>P1 · P2 · P3</h2>
         <div class="summary-grid">
           <div>
-            <span>状态</span>
+            <span>{{ t('reading.status') }}</span>
             <strong>{{ getStatusLabel(suite.status) }}</strong>
           </div>
           <div>
-            <span>进度</span>
+            <span>{{ t('reading.progress') }}</span>
             <strong>{{ suite.aggregate.submittedPassages }}/{{ suite.aggregate.totalPassages }}</strong>
           </div>
           <div>
-            <span>正确率</span>
-            <strong>{{ suite.status === 'completed' ? `${suite.aggregate.percentage}%` : '交卷后显示' }}</strong>
+            <span>{{ t('reading.accuracy') }}</span>
+            <strong>{{ suite.status === 'completed' ? `${suite.aggregate.percentage}%` : t('reading.available-after-submission') }}</strong>
           </div>
           <div>
-            <span>总分</span>
+            <span>{{ t('reading.total-score') }}</span>
             <strong>{{ suite.status === 'completed' ? `${suite.aggregate.correct}/${suite.aggregate.totalQuestions}` : '—' }}</strong>
           </div>
         </div>
-        <p>有效作答 {{ Math.floor((suite.workflow ? suite.workflow.elapsedMs / 1000 : suite.aggregate.duration) / 60) }} 分钟</p>
+        <p>{{ t('reading.time-spent-answering') }} {{ Math.floor((suite.workflow ? suite.workflow.elapsedMs / 1000 : suite.aggregate.duration) / 60) }} {{ t('reading.minutes') }}</p>
         <button
           v-if="currentPassage"
           class="btn btn-primary"
@@ -66,7 +66,7 @@
           data-reading-suite-start-current
           @click="openPassage(currentPassage)"
         >
-          继续当前篇
+          {{ t('reading.continue-this-passage') }}
         </button>
       </aside>
 
@@ -87,7 +87,7 @@
           <div class="passage-main">
             <div class="passage-meta">
               <span>{{ getPassageStatusLabel(entry.status) }}</span>
-              <span v-if="suite.workflow">{{ suite.workflow.passages[entry.index]?.questionCount }} 题</span>
+              <span v-if="suite.workflow">{{ suite.workflow.passages[entry.index]?.questionCount }} {{ t('listening.questions') }}</span>
             </div>
             <h2>{{ entry.title }}</h2>
             <p>{{ formatPassageScore(entry) }}</p>
@@ -99,7 +99,7 @@
               type="button"
               @click="openPassage(entry)"
             >
-              开始
+              {{ t('reading.start') }}
             </button>
             <button
               v-else-if="entry.status === 'submitted' && passageSessionId(entry)"
@@ -107,12 +107,12 @@
               type="button"
               @click="openReview(entry)"
             >
-              复盘
+              {{ t('reading.review') }}
             </button>
-            <span v-else class="passage-lock">{{ entry.assetVersionUnavailable ? '旧版题面不可用' : entry.status === 'submitted' ? '原记录已不可用' : unavailableVersion ? '原作答已保留' : '等待前一篇' }}</span>
+            <span v-else class="passage-lock">{{ entry.assetVersionUnavailable ? t('reading.older-version-unavailable') : entry.status === 'submitted' ? t('reading.original-record-unavailable') : unavailableVersion ? t('reading.original-answers-kept') : t('reading.waiting-for-the-previous-passage-2') }}</span>
           </div>
           <details v-if="savedDrafts[entry.assetId]" class="passage-main">
-            <summary>查看已保存的作答</summary>
+            <summary>{{ t('reading.view-saved-answers') }}</summary>
             <LocalPracticeRecord :record="savedDrafts[entry.assetId]" />
           </details>
         </article>
@@ -122,6 +122,7 @@
 </template>
 
 <script setup>
+import { t } from '../i18n/index.js'
 import { computed, onMounted, ref, watch } from 'vue'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
@@ -145,8 +146,8 @@ const error = ref('')
 const closing = ref(false)
 const savedDrafts = ref({})
 let suiteLoadGeneration = 0
-const modeLabel = computed(() => ({ simulation: '模拟机考', classic: '经典练习', stationary: '驻足回顾' })[suite.value?.flowMode] || '阅读套题')
-const scopeLabel = computed(() => suite.value?.workflow?.selectionMode === 'custom' ? '自由组卷' : ({ all: '全部频率', high: '仅高频', high_medium: '高频＋次高频', custom: '自由组卷' })[suite.value?.frequencyScope])
+const modeLabel = computed(() => ({ simulation: t('reading.exam-simulation'), classic: t('reading.classic-practice'), stationary: t('reading.review-after-each-passage') })[suite.value?.flowMode] || t('reading.reading-set'))
+const scopeLabel = computed(() => suite.value?.workflow?.selectionMode === 'custom' ? t('reading.build-a-set') : ({ all: t('listening.all-frequencies'), high: t('reading.high-frequency-only'), high_medium: t('reading.high-and-next-highest-frequency'), custom: t('reading.build-a-set') })[suite.value?.frequencyScope])
 const unavailableVersion = computed(() => suite.value?.sequence.some(entry => entry.assetVersionUnavailable))
 
 const currentPassage = computed(() => {
@@ -158,9 +159,9 @@ const currentPassage = computed(() => {
 
 const headerSummary = computed(() => {
   if (!suite.value) {
-    return '三篇练习的进度、成绩与回顾。'
+    return t('reading.track-progress-scores-and-reviews-for')
   }
-  return `${suite.value.aggregate.submittedPassages}/${suite.value.aggregate.totalPassages} 已提交${suite.value.status === 'completed' ? ` · ${suite.value.aggregate.percentage}%` : ' · 作答已保存'}`
+  return t('reading.submitted', { p0: (suite.value.aggregate.submittedPassages), p1: (suite.value.aggregate.totalPassages), p2: (suite.value.status === 'completed' ? ` · ${suite.value.aggregate.percentage}%` : t('reading.saved-answers-suffix')) })
 })
 
 onMounted(() => {
@@ -176,7 +177,7 @@ async function loadSuite() {
   const normalizedSessionId = String(props.sessionId || '').trim()
   if (!normalizedSessionId) {
     loading.value = false
-    error.value = '缺少套题 session'
+    error.value = t('reading.a-set-session-id-is-required')
     return
   }
   loading.value = true
@@ -192,15 +193,15 @@ async function loadSuite() {
         .map(async entry => [entry.assetId, (await getOpenReadingDraft(entry.assetId, normalizedSessionId)).attempt]))
       if (generation !== suiteLoadGeneration) return
       savedDrafts.value = Object.fromEntries(results.filter(result => result.status === 'fulfilled').map(result => result.value))
-      if (results.some(result => result.status === 'rejected')) error.value = '部分保存的作答未能载入，请重试。'
+      if (results.some(result => result.status === 'rejected')) error.value = t('reading.some-saved-answers-could-not-be')
     }
   } catch (loadError) {
     if (generation !== suiteLoadGeneration) return
     console.error('加载阅读套题失败:', loadError)
     suite.value = null
     error.value = loadError?.message
-      ? `阅读套题加载失败：${loadError.message}`
-      : '阅读套题加载失败，请稍后重试'
+      ? t('reading.could-not-load-the-reading-set-2', { p0: (loadError.message) })
+      : t('reading.could-not-load-the-reading-set-3')
   } finally {
     if (generation === suiteLoadGeneration) loading.value = false
   }
@@ -208,7 +209,7 @@ async function loadSuite() {
 
 async function closeSuite() {
   if (suite.value?.status !== 'active' || closing.value || loading.value) return
-  if (!unavailableVersion.value && !window.confirm('结束后无法继续作答这套练习。确定结束吗？')) return
+  if (!unavailableVersion.value && !window.confirm(t('reading.ending-this-set-stops-further-answers'))) return
   const sessionId = suite.value.sessionId
   closing.value = true
   error.value = ''
@@ -216,7 +217,7 @@ async function closeSuite() {
     const cancelled = await practiceReadingSuite.cancel(sessionId)
     if (suite.value?.sessionId === sessionId) suite.value = cancelled
   } catch (failure) {
-    if (suite.value?.sessionId === sessionId) error.value = `结束套题失败：${failure.message}`
+    if (suite.value?.sessionId === sessionId) error.value = t('reading.could-not-end-the-set', { p0: (failure.message) })
   } finally {
     closing.value = false
   }
@@ -253,21 +254,21 @@ function passageSessionId(entry) {
 }
 
 function getStatusLabel(status) {
-  if (status === 'completed') return '已完成'
-  if (status === 'cancelled') return '已取消'
-  if (status === 'interrupted') return '已中断'
-  return '进行中'
+  if (status === 'completed') return t('reading.completed')
+  if (status === 'cancelled') return t('reading.cancelled')
+  if (status === 'interrupted') return t('reading.interrupted')
+  return t('reading.in-progress')
 }
 
 function getPassageStatusLabel(status) {
-  if (status === 'submitted') return '已提交'
-  if (status === 'active') return '当前篇'
-  return '未开始'
+  if (status === 'submitted') return t('reading.submitted-2')
+  if (status === 'active') return t('reading.current-passage')
+  return t('reading.not-started')
 }
 
 function formatPassageScore(entry) {
   const score = entry?.scoreInfo
-  if (!score) return '提交后显示本篇分数'
+  if (!score) return t('reading.available-after-submitting-this-passage')
   return `${score.correct}/${score.totalQuestions} · ${score.percentage}%`
 }
 </script>

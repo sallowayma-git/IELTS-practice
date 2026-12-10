@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IELTS Atlas · 数据恢复</title>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="wordmark">IELTS Atlas</p>
+      <h1>学习数据库暂时无法打开</h1>
+      <p>可以重试，或选择一份备份。应用会先验证备份，确认恢复后才切换到恢复的数据，原数据库文件仍保留在原处。</p>
+    </header>
+
+    <div class="actions">
+      <button type="button" id="retry" class="primary">重试打开</button>
+      <button type="button" id="open-directory">打开数据目录</button>
+      <button type="button" id="verify-backup">选择并验证备份</button>
+    </div>
+
+    <section id="preview" aria-labelledby="preview-title" hidden>
+      <h2 id="preview-title" tabindex="-1">备份已通过验证</h2>
+      <p id="backup-summary"></p>
+      <button type="button" id="restore" class="primary">确认恢复并重启</button>
+    </section>
+
+    <p id="status" role="status"></p>
+    <p id="error" role="alert" hidden></p>
+
+    <details>
+      <summary>查看错误详情</summary>
+      <dl>
+        <dt>原因</dt>
+        <dd id="detail"></dd>
+        <dt>数据目录</dt>
+        <dd id="data-directory"></dd>
+      </dl>
+    </details>
+  </main>
+  <script type="module" src="./src/recovery.js"></script>
+</body>
+</html>

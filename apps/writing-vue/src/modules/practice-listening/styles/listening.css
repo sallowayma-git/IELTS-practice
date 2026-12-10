@@ -280,6 +280,19 @@
 .runified.listening-exam .listening-exam__view-switch { justify-content: flex-start; gap: 24px; }
 .runified.listening-exam .listening-exam__view-switch button { align-self: stretch; border-bottom: 3px solid transparent; font-size: 15px; }
 .runified.listening-exam .listening-exam__view-switch button[aria-pressed="true"] { border-bottom: 3px solid var(--focus); color: var(--focus); font-weight: 700; }
+.runified.listening-exam .listening-blind { display: grid; gap: 12px; margin-bottom: 20px; }
+.runified.listening-exam .listening-blind p { margin: 0; }
+.runified.listening-exam .listening-blind__actions, .runified.listening-exam .listening-blind__wrong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.runified.listening-exam .listening-blind__wrong button[aria-pressed="true"] {
+  border-color: var(--focus);
+  color: var(--focus);
+  font-weight: 700;
+}
 
 .runified.listening-exam .listening-group { margin: 0 0 32px; }
 .runified.listening-exam .listening-group__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -350,6 +363,8 @@
 .runified.listening-exam .listening-practice__status { padding: 24px; color: var(--muted-ink); }
 .runified.listening-exam .listening-practice__notice { margin-bottom: 20px; color: var(--muted-ink); font-size: 14px; }
 .runified.listening-exam .listening-practice__error { margin-bottom: 16px; color: var(--incorrect); }
+.runified.listening-exam .listening-state__title { margin: 0; }
+.runified.listening-exam .listening-state__desc { margin: 0; max-width: 48rem; color: var(--muted-ink, #555); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .runified.listening-exam .listening-state { display: grid; gap: 16px; justify-items: start; padding: 24px; }
 .runified.listening-exam .listening-state button, .runified.listening-exam .listening-practice__error button { padding: 4px 12px; border: 1px solid var(--line); }
 

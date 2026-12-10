@@ -1,4 +1,4 @@
-use super::locate;
+use super::{locate, locate_review_quote};
 
 fn original_slice(essay: &str, (start, end): (u32, u32)) -> String {
     let utf16: Vec<_> = essay.encode_utf16().collect();
@@ -36,6 +36,27 @@ fn counts_nonoverlapping_occurrences() {
     assert_eq!(locate(essay, "share", 3), Some((12, 17)));
     assert_eq!(locate(essay, "share", 4), None);
     assert_eq!(locate("aaaa", "aa", 2), Some((2, 4)));
+}
+
+#[test]
+fn review_counts_occurrences_of_the_complete_quote_with_punctuation() {
+    let essay = "A useful strategy is clear. A useful strategy, however, can change.";
+    let start = "A useful strategy is clear. ".len() as u32;
+    let quote = "A useful strategy,";
+    assert_eq!(
+        locate_review_quote(essay, quote, 1),
+        Some((start, start + quote.len() as u32))
+    );
+    assert_eq!(
+        locate_review_quote(essay, "a useful strategy,", 1),
+        locate_review_quote(essay, quote, 1)
+    );
+    assert_eq!(locate_review_quote(essay, quote, 2), None);
+    assert_eq!(
+        locate_review_quote(essay, "A useful strategy;", 1),
+        Some((0, 17))
+    );
+    assert_eq!(locate(essay, quote, 1), Some((0, 17)));
 }
 
 #[test]

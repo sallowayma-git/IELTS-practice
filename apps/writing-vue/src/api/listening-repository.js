@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js'
 /**
  * Listening attempt repository — Tauri only.
  *
@@ -39,6 +40,11 @@ export async function getListeningAssetPayload(assetId) {
   return unwrapCommandResponse(response, 'listening_get_asset_payload')
 }
 
+export async function getIndexedListeningAssetPayload(assetId) {
+  const response = await invokeCommand('listening_get_asset_payload', { assetId, includeAsset: true })
+  return unwrapCommandResponse(response, 'listening_get_asset_payload')
+}
+
 /**
  * Audio never crosses IPC: the host's `ielts-audio` protocol resolves the
  * asset inside the pack root and streams it with range support, so the URL is
@@ -55,7 +61,7 @@ export function getListeningAudioUrl(assetId) {
 }
 
 export async function saveListeningDraft(payload) {
-  if (isIdictationListeningPreview(payload.assetId)) throw new Error('此试卷仅支持临时作答')
+  if (isIdictationListeningPreview(payload.assetId)) throw new Error(t('listening.this-test-supports-temporary-answers-only'))
   const response = await invokeCommand('listening_save_draft', {
     resumePosition: payload.resumePosition || null,
     cmd: {
@@ -86,7 +92,7 @@ export async function getOpenListeningDraft(assetId) {
 }
 
 export async function submitListeningAttempt(payload) {
-  if (isIdictationListeningPreview(payload.assetId)) throw new Error('此试卷尚不支持官方交卷')
+  if (isIdictationListeningPreview(payload.assetId)) throw new Error(t('listening.official-submission-is-unavailable-for-this'))
   if (isJiufenAsset(payload.assetId)) {
     return { source: 'tauri', result: await jiufen.submit('listening', payload) }
   }

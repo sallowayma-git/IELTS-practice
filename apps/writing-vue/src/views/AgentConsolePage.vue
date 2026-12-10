@@ -894,15 +894,15 @@ onMounted(() => {
           </div>
         </div>
         <div aria-label="后台任务状态" :aria-busy="jobsReading">
-          <p v-if="jobsReading" role="status">正在读取后台任务…</p>
+          <p v-if="jobsReading" class="agent-loading" role="status">正在读取后台任务…</p>
           <p v-else-if="jobsReadError" class="agent-inline-error" role="alert">{{ jobsReadError }}</p>
           <ul v-else-if="jobSummaries.length">
             <li v-for="job in jobSummaries" :key="job.id">
               {{ job.title }} · {{ job.statusLabel }} · {{ job.attemptsLabel }}
-              <span v-if="job.error"> · 最近错误：{{ job.error }}</span>
+              <span v-if="job.error" :title="job.error"> · 最近一次执行失败</span>
             </li>
           </ul>
-          <p v-else role="status">暂无后台任务记录。</p>
+          <p v-else class="agent-empty-hint" role="status">暂无后台任务记录。</p>
           <button class="agent-text-button" type="button" :disabled="jobsReading" @click="readBackgroundJobs">重新读取后台任务</button>
         </div>
         <div class="agent-journal-card" :aria-busy="journalReading">
@@ -910,7 +910,7 @@ onMounted(() => {
             <h2>{{ formatJournalDate(journalDate) }}整理</h2>
             <label>日期 <input type="date" :value="journalDate" @change="switchJournalDate($event.target.value)"></label>
           </div>
-          <p v-if="journalReading" role="status">正在读取所选日期的学习日记…</p>
+          <p v-if="journalReading" class="agent-loading" role="status">正在读取所选日期的学习日记…</p>
           <p v-else-if="journalReadError" class="agent-inline-error" role="alert">{{ journalReadError }}</p>
           <template v-else-if="journalSummary">
             <p class="agent-journal-card__lede">{{ journalSummary.lede }}</p>
@@ -921,7 +921,7 @@ onMounted(() => {
               </div>
             </dl>
           </template>
-          <p v-else role="status">{{ formatJournalDate(journalDate) }}暂无学习日记。</p>
+          <p v-else class="agent-empty-hint" role="status">{{ formatJournalDate(journalDate) }}暂无学习日记。</p>
           <button class="agent-text-button" type="button" :disabled="journalReading" @click="loadJournal">重新读取日记</button>
           <button class="agent-text-button" type="button" @click="runDailyDream">手动触发今天的整理</button>
         </div>
@@ -945,7 +945,7 @@ onMounted(() => {
           </button>
         </div>
         <div v-if="planReadError" role="alert">
-          <p>{{ planReadError }}</p>
+          <p class="agent-inline-error">{{ planReadError }}</p>
           <button class="agent-text-button" type="button" :disabled="planReading" @click="readStudyPlan">重新读取计划</button>
         </div>
         <ul v-if="planItems.length" class="agent-plan-list">
@@ -1073,15 +1073,15 @@ onMounted(() => {
                 :id="`evidence-${memoryId(entry)}`" role="region"
                 :aria-labelledby="`evidence-toggle-${memoryId(entry)}`"
                 :aria-busy="evidenceState.status === 'loading'" tabindex="0" @keydown.esc.stop="closeEvidence">
-                <p v-if="evidenceState.status === 'loading'" role="status">正在读取关联证据…</p>
+                <p v-if="evidenceState.status === 'loading'" class="agent-loading" role="status">正在读取关联证据…</p>
                 <template v-else-if="evidenceState.status === 'error'">
-                  <p role="alert">{{ evidenceState.error }}</p>
+                  <p class="agent-inline-error" role="alert">{{ evidenceState.error }}</p>
                   <button class="agent-text-button" type="button" @click="loadEvidence(entry)">重新读取证据</button>
                 </template>
                 <template v-else-if="evidenceState.status === 'ready'">
-                  <p v-if="evidenceState.items.length" role="status">已读取 {{ evidenceState.items.length }} 条关联观察。</p>
-                  <p v-for="warning in evidenceState.warnings" :key="warning" role="status">{{ warning }}</p>
-                  <p v-if="!evidenceState.items.length && !evidenceState.warnings.length" role="status">这条记忆尚未关联具体观察证据。</p>
+                  <p v-if="evidenceState.items.length" class="agent-empty-hint" role="status">已读取 {{ evidenceState.items.length }} 条关联观察。</p>
+                  <p v-for="warning in evidenceState.warnings" :key="warning" class="agent-empty-hint" role="status">{{ warning }}</p>
+                  <p v-if="!evidenceState.items.length && !evidenceState.warnings.length" class="agent-empty-hint" role="status">这条记忆尚未关联具体观察证据。</p>
                   <section v-for="observation in evidenceState.items" :key="observation.id" aria-label="关联观察">
                     <p>{{ observation.source }}</p>
                     <small>观察原文</small>

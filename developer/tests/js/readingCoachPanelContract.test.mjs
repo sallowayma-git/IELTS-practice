@@ -51,7 +51,7 @@ test('coach styles follow the Options font size and never use the 44px touch flo
   const block = css.slice(css.indexOf('/* ---- AI coach'), css.indexOf('/* ---- results and analysis'))
   assert.ok(block.includes('--coach-px: calc(var(--runified-rem) / 16)'))
   assert.ok(!/min-height:\s*44px/.test(block))
-  assert.ok(!/\bfont-size:\s*\d+px/.test(block.replace(/\.reading-coach-panel__close[^}]*\}/, '')),
+  assert.ok(!/\bfont-size:\s*\d+px/.test(block),
     'coach text sizes scale with --coach-px')
 })
 
@@ -70,4 +70,75 @@ test('a context overflow offers a compact retry only when it can shorten somethi
   // The learner is told why there is no retry, and what would help.
   const note = panel.slice(panel.indexOf('data-reading-coach-retry-note') - 120, panel.indexOf('data-reading-coach-retry-note') + 260)
   assert.ok(note.includes("coachRetryKind === 'context_limit'") && note.includes('换用上下文更大的模型'))
+})
+
+test('the coach window has eight resize handles, a reset button and a keyboard-reachable header', () => {
+  const panel = readApp('modules/practice-reading/components/ReadingCoachPanel.vue')
+  const win = readApp('modules/practice-reading/useCoachWindow.js')
+  assert.ok(panel.includes("['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']"), 'all eight handles are rendered')
+  assert.ok(panel.includes('data-reading-coach-handle') && panel.includes('onHandlePointerDown'))
+  assert.ok(panel.includes('data-reading-coach-reset') && /aria-label="复位[^"]*"/.test(panel), 'reset button is labelled')
+  assert.ok(/<header[^>]*:tabindex="coachWindow\.wide\.value \? 0 : -1"/s.test(panel), 'the drag handle is focusable for arrow-key moves')
+  assert.ok(panel.includes('@dblclick="coachWindow.onHeaderDoubleClick"'), 'double-click resets')
+  assert.ok(win.includes("'readingCoach.window'") && win.includes('setPointerCapture'))
+  assert.ok(win.includes('requestAnimationFrame') && readApp('modules/practice-reading/coachWindowGeometry.js').includes('COACH_WINDOW_STEP = 16'))
+  const css = readApp('modules/practice-reading/styles/host-extras.css')
+  for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
+    assert.ok(css.includes(`.reading-coach-panel__handle.is-${dir}`), `handle ${dir} is styled`)
+  }
+  assert.ok(css.includes('--coach-edge: 10px'), 'edge hit area is 10px')
+})
+
+test('a thinking placeholder and breathing indicators respect reduced motion', () => {
+  const panel = readApp('modules/practice-reading/components/ReadingCoachPanel.vue')
+  const css = readApp('modules/practice-reading/styles/host-extras.css')
+  assert.ok(panel.includes('data-reading-coach-thinking') && panel.includes('showThinking'))
+  assert.ok(panel.includes('thinking: showThinking.value') && panel.includes('retry: retryEntryId.value'), 'the follow watcher reacts to the placeholder and retry row')
+  assert.ok(panel.includes('data-reading-coach-streaming-badge'))
+  assert.ok(css.includes('@keyframes reading-coach-breathe') && css.includes('@keyframes reading-coach-shimmer'))
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)', css.indexOf('/* ---- AI coach')))
+  const reducedBlock = reduced.slice(0, reduced.search(/\r?\n\}\r?\n/))
+  assert.ok(reducedBlock.includes('.reading-coach-shimmer::after') && reducedBlock.includes('display: none'), 'shimmer is switched off inside the reduced-motion block')
+  assert.ok(!css.includes('reading-coach-pulse'), 'the dead pulse keyframe is gone')
+})
+
+test('clampRect and resizeRect keep the window inside the viewport', async () => {
+  const { clampRect, resizeRect, COACH_WINDOW_MIN } = await import(new URL('../../../apps/writing-vue/src/modules/practice-reading/coachWindowGeometry.js', import.meta.url))
+  const vp = { w: 1200, h: 800 }
+
+  const placed = clampRect({ x: -50, y: 900, w: 5000, h: 100 }, vp)
+  assert.equal(placed.w, 1200 - 16)
+  assert.equal(placed.h, COACH_WINDOW_MIN.h)
+  assert.ok(placed.x >= 8 && placed.x + placed.w <= 1200 - 8)
+  assert.ok(placed.y >= 8 && placed.y + placed.h <= 800 - 8)
+
+  const start = { x: 400, y: 200, w: 500, h: 500 }
+  const west = resizeRect(start, 'w', -60, 0, vp)
+  assert.equal(west.x + west.w, start.x + start.w, 'west resize keeps the east edge pinned')
+  assert.equal(west.w, 560)
+  const squeezed = resizeRect(start, 'w', 900, 0, vp)
+  assert.equal(squeezed.w, COACH_WINDOW_MIN.w, 'minimum width is respected')
+  assert.equal(squeezed.x + squeezed.w, start.x + start.w)
+  const north = resizeRect(start, 'n', 0, 900, vp)
+  assert.equal(north.h, COACH_WINDOW_MIN.h)
+  assert.equal(north.y + north.h, start.y + start.h, 'north resize keeps the south edge pinned')
+  const east = resizeRect(start, 'e', 5000, 0, vp)
+  assert.equal(east.x, start.x)
+  assert.equal(east.x + east.w, 1200 - 8, 'east resize stops at the viewport margin')
+
+  // A window already below the minimum is not yanked larger by the gesture itself.
+  const small = { x: 100, y: 100, w: 280, h: 300 }
+  assert.equal(resizeRect(small, 'n', 0, 0, vp).h, 300)
+})
+
+test('a tiny viewport never produces negative or zero sizes', async () => {
+  const { clampRect, resizeRect } = await import(new URL('../../../apps/writing-vue/src/modules/practice-reading/coachWindowGeometry.js', import.meta.url))
+  const vp = { w: 120, h: 90 }
+  const rect = clampRect({ x: 500, y: 500, w: 400, h: 400 }, vp)
+  assert.ok(rect.w > 0 && rect.h > 0)
+  assert.ok(rect.x >= 0 && rect.y >= 0)
+  for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
+    const next = resizeRect(rect, dir, -400, 400, vp)
+    assert.ok(next.w > 0 && next.h > 0, `${dir} keeps a positive size`)
+  }
 })

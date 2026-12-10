@@ -468,6 +468,7 @@
 
 .atlas-exam .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--anth-space-2);
   margin-top: var(--anth-space-5);

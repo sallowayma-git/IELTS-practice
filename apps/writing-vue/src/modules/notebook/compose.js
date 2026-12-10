@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * 札记 (Notebook) composition — journal facts and memories in plain prose.
  *
@@ -24,14 +25,14 @@ import {
 } from './insight.js'
 
 const DAY_KEY = /^daily_journal:local:(\d{4}-\d{2}-\d{2})$/
-const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
+const weekdays = () => [t('notebook.sun'), t('notebook.mon'), t('notebook.tue'), t('notebook.wed'), t('notebook.thu'), t('notebook.fri'), t('notebook.sat')]
 
 const PROBE_PHRASES = {
-  novel_item: '新题',
-  same_item_retention: '回看原题',
-  contrastive_pair: '对照练习',
-  coach_micro_drill: '教练小练习',
-  writing_rewrite: '改写练习'
+  get novel_item() { return t('notebook.new-questions') },
+  get same_item_retention() { return t('notebook.revisit-the-same-questions') },
+  get contrastive_pair() { return t('notebook.comparison-practice') },
+  get coach_micro_drill() { return t('notebook.coach-practice') },
+  get writing_rewrite() { return t('notebook.rewrite-exercise') }
 }
 
 function pick(record, camel, snake) {
@@ -129,7 +130,7 @@ export function previousPracticedDay(days, index, practiced, cutOff = false) {
 export function weekdayName(day) {
   const number = dayNumber(day)
   if (!Number.isFinite(number)) return ''
-  return `星期${WEEKDAYS[new Date(number * 86_400_000).getUTCDay()]}`
+  return t('notebook.message', { p0: (weekdays()[new Date(number * 86_400_000).getUTCDay()]) })
 }
 
 /**

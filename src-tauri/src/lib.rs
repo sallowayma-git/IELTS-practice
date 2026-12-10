@@ -13,6 +13,7 @@ mod jiufen;
 #[allow(dead_code)]
 #[path = "../../plug/idictation/host.rs"]
 mod idictation;
+mod local_dictation_audio;
 #[cfg(test)]
 mod ipc_acl_tests;
 
@@ -28,23 +29,33 @@ pub fn verify_bundled_sidecar() -> Result<(), String> {
 pub fn run() {
     app::logging::init();
 
-    let paths = app::state::AppPaths::discover();
-    if let Err(err) = paths.ensure_layout() {
-        tracing::error!(error = %err, "failed to ensure app data layout");
-    }
+    use app::state::{AppDb, AppPaths, IntegrityStatus};
 
-    let db = match app::state::AppDb::open(&paths) {
-        Ok(db) => db,
-        Err(err) => {
-            // Nothing was deleted or rewritten: a failed migration rolls back and
-            // a failed snapshot stops the migration before it starts.
-            app::fatal::report_startup_failure(&paths.logs, &paths.backups, &err.to_string());
-            std::process::exit(1);
-        }
+    let context = tauri::generate_context!();
+    let paths = AppPaths::discover();
+    let failure = match AppDb::open(&paths) {
+        Ok(db) => match db.integrity() {
+            IntegrityStatus::Ok => {
+                run_with_database(paths, db, context);
+                return;
+            }
+            IntegrityStatus::Corrupt { detail } => detail.clone(),
+        },
+        Err(error) => error.to_string(),
     };
-    if db.writable() {
-        app::startup::pre_setup_writes(&db);
+    tracing::error!(%failure, "opening database recovery instead of normal startup");
+    let logs = paths.logs.clone();
+    if let Err(error) = app::recovery::run(paths, failure, context) {
+        app::fatal::report_startup_failure(&logs, &error.to_string());
     }
+}
+
+fn run_with_database(
+    paths: app::state::AppPaths,
+    db: app::state::AppDb,
+    context: tauri::Context<tauri::Wry>,
+) {
+    app::startup::pre_setup_writes(&db);
     let vault = match app::state::AppVault::open(&paths) {
         Ok(v) => v,
         Err(err) => {
@@ -97,6 +108,11 @@ pub fn run() {
         .manage(commands::ota::OtaState::default())
         .manage(cognitive_runtime::RuntimeManager::default())
         .invoke_handler(tauri::generate_handler![
+            app::recovery::db_recovery_status,
+            app::recovery::db_recovery_open_directory,
+            app::recovery::db_recovery_retry,
+            app::recovery::db_recovery_verify_backup,
+            app::recovery::db_recovery_restore,
             commands::ai::ai_test_provider,
             ai::subscription::commands::ai_sub_list_plugins,
             ai::subscription::commands::ai_sub_begin_login,
@@ -140,6 +156,12 @@ pub fn run() {
             commands::history::get_history_detail,
             commands::history::history_writing_statistics,
             commands::history::history_question_statistics,
+            commands::history::mistake_book_get,
+            commands::history::mistake_book_save_reason,
+            commands::history::mistake_book_delete_reason,
+            commands::history::mistake_book_save_entry,
+            commands::practice_library::practice_library_progress,
+            commands::practice_library::practice_library_update_flags,
             commands::history::export_history,
             commands::history::delete_history_attempts,
             commands::history::history_issue_clear_token,
@@ -200,6 +222,9 @@ pub fn run() {
             commands::backup::list_backups,
             commands::backup::pick_backup_import_path,
             commands::backup::import_backup_path,
+            commands::writing::writing_feedback_entries_list,
+            commands::writing::writing_feedback_entry_save,
+            commands::writing::writing_feedback_entry_delete,
             commands::writing::writing_save_draft,
             commands::writing::writing_get_draft,
             commands::writing::writing_clone_draft,
@@ -209,18 +234,25 @@ pub fn run() {
             commands::writing::writing_cancel_evaluation,
             commands::writing::writing_get_evaluation,
             commands::writing::writing_generate_lexical,
+            commands::writing_simulation::writing_simulation_start,
+            commands::writing_simulation::writing_simulation_get,
+            commands::writing_simulation::writing_simulation_list,
+            commands::writing_simulation::writing_simulation_save,
+            commands::writing_simulation::writing_simulation_submit,
             commands::writing::writing_topic_list,
             commands::writing::writing_topic_get,
             commands::writing::writing_topic_upsert,
             commands::writing::writing_topic_delete,
             commands::writing::writing_topic_import,
             commands::writing::writing_topic_statistics,
-            commands::writing::writing_prompt_list,
-            commands::writing::writing_prompt_get,
-            commands::writing::writing_prompt_upsert,
-            commands::writing::writing_prompt_import,
-            commands::writing::writing_prompt_activate,
-            commands::writing::writing_prompt_delete,
+            commands::prompt_profiles::prompt_points_list,
+            commands::prompt_profiles::prompt_profiles_state,
+            commands::prompt_profiles::prompt_profile_item_get,
+            commands::prompt_profiles::prompt_profile_item_save,
+            commands::prompt_profiles::prompt_profile_create,
+            commands::prompt_profiles::prompt_profile_activate,
+            commands::prompt_profiles::prompt_profile_rename,
+            commands::prompt_profiles::prompt_profile_delete,
             commands::reading::reading_list_assets,
             commands::reading::reading_search_library,
             jiufen::service::jiufen_send_code,
@@ -287,6 +319,8 @@ pub fn run() {
             commands::reading::reading_get_pdf_data_url,
             commands::reading::reading_export_archive,
             commands::reading::reading_import_archive,
+            commands::zyz_import::reading_preview_zyz_import,
+            commands::zyz_import::reading_commit_zyz_import,
             commands::reading::reading_save_draft,
             commands::reading::reading_get_open_draft,
             commands::reading::reading_patch_answer,
@@ -337,7 +371,11 @@ pub fn run() {
             commands::sentence_analysis::sentence_analysis_lookup,
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
-            commands::enrichment::vocab_review,
+            commands::enrichment::vocab_record_answer,
+            commands::enrichment::vocab_record_dictation_answer,
+            commands::enrichment::vocab_dictation_mistakes,
+            commands::enrichment::vocab_dictation_word_audio,
+            commands::enrichment::vocab_answer_history,
             commands::enrichment::vocab_delete,
             commands::vocabulary_books::vocab_books,
             commands::vocabulary_books::vocab_remove_list_items,
@@ -384,14 +422,14 @@ pub fn run() {
             }
             tracing::info!(
                 app_data = %paths.app_data.display(),
-                db = %paths.v2_db_path().display(),
+                db = %db.path.display(),
                 "IELTS Practice Tauri shell ready"
             );
             Ok(())
         });
 
     let app = builder
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building IELTS Practice Tauri application");
     let mut daily_worker: Option<tauri::async_runtime::JoinHandle<()>> = None;
     app.run(move |app, event| {

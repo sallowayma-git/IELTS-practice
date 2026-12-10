@@ -2324,6 +2324,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn runtime_reads_a_stream_that_names_no_content_type() {
+        let directory = tempfile::tempdir().unwrap();
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let mut plugin = fixture(
+            &format!("http://{}", http.local_addr().unwrap()),
+            directory.path(),
+        );
+        plugin.backend = plugin.auth_origin.clone();
+        let account = seed_account(&plugin, 3600).await;
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = http.accept().await.unwrap();
+            http_request(&mut stream).await;
+            let sse = concat!(
+                "event: response.output_text.delta\n",
+                "data: {\"type\":\"response.output_text.delta\",\"delta\":\"{\\\"ok\\\":true}\"}\n\n",
+                "event: response.completed\n",
+                "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":7,\"output_tokens\":4}}}\n\n",
+            );
+            stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{sse}", sse.len()).as_bytes()).await.unwrap();
+        });
+        let reply = complete_fixture(&runtime(plugin, account)).await.unwrap();
+        assert_eq!(reply.content, r#"{"ok":true}"#);
+        assert_eq!(reply.usage.unwrap().output_tokens, 4);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
     async fn runtime_does_not_retry_subscription_quota_exhaustion() {
         let directory = tempfile::tempdir().unwrap();
         let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();

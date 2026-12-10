@@ -32,6 +32,27 @@ fn followup_for(strategy: CoachStrategyId) -> CoachFollowupType {
     }
 }
 
+const TASK_INSTRUCTIONS_OPEN: &str = "Task instructions (this turn only):\n";
+const TASK_INSTRUCTIONS_CLOSE: &str = "\n\nQuestion:\n";
+
+/// A copy of the request with every task-instructions block reduced to its
+/// length. The hidden template is per-call: the stored trace must not keep it.
+pub(crate) fn redact_task_instructions(request: &Value) -> Value {
+    match request {
+        Value::String(text) => Value::String(redact_text(text)),
+        Value::Array(items) => Value::Array(items.iter().map(redact_task_instructions).collect()),
+        Value::Object(map) => Value::Object(map.iter().map(|(key, value)| (key.clone(), redact_task_instructions(value))).collect()),
+        other => other.clone(),
+    }
+}
+
+fn redact_text(text: &str) -> String {
+    let Some(start) = text.find(TASK_INSTRUCTIONS_OPEN) else { return text.to_owned() };
+    let body = start + TASK_INSTRUCTIONS_OPEN.len();
+    let end = text[body..].rfind(TASK_INSTRUCTIONS_CLOSE).map_or(text.len(), |at| body + at);
+    format!("{}[task instructions: {} chars]{}", &text[..start], text[body..end].chars().count(), &text[end..])
+}
+
 pub fn begin_coach_trace(
     conn: &Connection,
     thread_id: &str,
@@ -52,11 +73,14 @@ pub fn begin_coach_trace(
     // The thread's frozen learner profile is part of the request; its memory
     // ids are the host-owned record of which memories this run used.
     let memory_ids = super::frozen_profile_memory_ids(&tx, thread_id)?;
-    let rendered = request.to_string();
+    // Budget and `used` measure what is actually sent (the raw request); the
+    // stored text and its hash are of the redacted copy.
+    let raw = request.to_string();
+    let rendered = redact_task_instructions(request).to_string();
     let transient: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM coach_threads t LEFT JOIN attempts p ON p.id=t.attempt_id JOIN practice_assets a ON a.id=COALESCE(t.asset_id,p.asset_id) WHERE t.id=?1 AND json_extract(a.metadata_json,'$.remoteProvider')='jiufen')",
         [thread_id], |row|row.get(0))?;
-    let used = estimate_tokens(&rendered);
+    let used = estimate_tokens(&raw);
     if used > budget {
         return Err(DbError::Validation(
             "serialized coach snapshot exceeds budget".into(),
@@ -65,6 +89,7 @@ pub fn begin_coach_trace(
     let id = format!("coach-run-{}", uuid::Uuid::new_v4());
     let snapshot = format!("context-{id}");
     let invocation = format!("invoke-{id}");
+    // NOTE: this hash is of the redacted request, not of the bytes sent to the provider.
     let hash = rendered_hash(&rendered);
     let stored_rendered = if transient {
         json!({"storage":"remote_evidence_digest","requestHash":hash,"usedTokens":used,
@@ -128,8 +153,9 @@ fn prompt_layout(request: &Value) -> Value {
 pub fn begin_coach_evidence_round(conn:&Connection,run:&str,round:u32,request:&Value,budget:u32)->DbResult<()> {
     let tx=conn.unchecked_transaction()?;
     let (thread,transient):(String,bool)=tx.query_row("SELECT json_extract(r.result_json,'$.threadId'), EXISTS(SELECT 1 FROM agent_context_snapshots s WHERE s.id='context-'||r.id AND json_extract(CASE WHEN json_valid(s.rendered_context) THEN s.rendered_context ELSE '{}' END,'$.storage')='remote_evidence_digest') FROM agent_runs r WHERE r.id=?1 AND r.status='running'",[run],|r|Ok((r.get(0)?,r.get(1)?)))?;
-    let rendered=request.to_string();let used=estimate_tokens(&rendered);
+    let rendered=redact_task_instructions(request).to_string();let used=estimate_tokens(&request.to_string());
     if round==0||round>4||used>budget {return Err(DbError::Validation("invalid evidence round budget".into()));}
+    // The stored hash is of the redacted request, not the raw one sent.
     let hash=rendered_hash(&rendered);
     let stored=if transient {json!({"storage":"remote_evidence_digest","requestHash":hash,"usedTokens":used}).to_string()} else {rendered};
     let stored_hash=if transient {rendered_hash(&stored)} else {hash.clone()};

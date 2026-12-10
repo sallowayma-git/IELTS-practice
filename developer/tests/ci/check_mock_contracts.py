@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Guard: frontend test mocks may only use values the Rust backend can emit.
 
-Mocked Tauri commands, skill keys, probe kinds, priority bands, reason codes and
-reading-asset categories are parsed from the Rust host, crates and migrations,
+Mocked Tauri commands, skill keys, prompt-point IDs, probe kinds, priority bands,
+reason codes and reading-asset categories are parsed from the Rust host, crates and migrations,
 then every literal in developer/tests/{e2e,js} is checked against that truth.
 A mock that invents a command or enum value fails here instead of passing
 silently in visual/e2e runs.
@@ -31,6 +31,9 @@ SKILL_KEY_ALLOWLIST = {
     ("notebookPhrasing.test.mjs", "writing.new_criterion"): "deliberate ASCII-label fallback: a real label would not exercise bracketing",
     ("notebookPhrasing.test.mjs", "writing.task1"): "deliberate all-ASCII list fixture for bracketing",
     ("integrationContracts.test.mjs", "writing.topic_changed"): "native error code for a stale catalog revision",
+    ("writing_personal_feedback.py", "writing.feedback_conflict"): "Tauri ErrorEnvelope code for a stale personal note or revision write",
+    ("writing_simulation_flow.py", "writing.simulation_revision_conflict"): "Tauri ErrorEnvelope code for a stale simulation draft revision",
+    ("writing_simulation_flow.py", "writing.error"): "existing assessment validation error code used when an empty task is submitted for scoring",
     ("notebookPhrasing.test.mjs", "writing.band_single"): "notebook phrasing variant id, not a skill key",
     ("notebookCompose.test.mjs", "writing.new_criterion"): "deliberate ASCII-label fallback: a real label would not exercise bracketing",
     ("notebookCompose.test.mjs", "writing.task1"): "deliberate all-ASCII list fixture for bracketing",
@@ -54,6 +57,10 @@ COMMAND_PATTERNS = (
     re.compile(r"""case\s+['"]([a-z][a-z0-9_]*)['"]\s*:"""),
 )
 SKILL_KEY = re.compile(r"""['"]((?:reading|writing|listening)\.[a-z][a-z0-9_.]*)['"]""")
+PROMPT_POINT_VALUE = r"""(?:'[^'\n]*'|"[^"\n]*"|[-+]?\d+(?:\.\d+)?|\b(?:false|true|null)\b)"""
+PROMPT_POINT = re.compile(r"""\b(?:pointId['"]?\s*:|data-prompt-point\s*=)\s*(""" + PROMPT_POINT_VALUE + ")")
+CUSTOMIZED_POINTS = re.compile(r"""\bcustomizedPoints['"]?\s*:\s*\[([^\]]*)\]""")
+PROMPT_POINT_ITEM = re.compile(PROMPT_POINT_VALUE)
 PROBE_KIND = re.compile(r"""probeKind['"]?\s*:\s*['"]([a-z_]+)['"]""")
 PRIORITY_BAND = re.compile(r"""priority(?:Band|_band)['"]?\s*:\s*['"]([a-z]+)['"]""")
 REASON_LIST = re.compile(r"""(?:reasonCodes|reason_codes|REASON_CODES)\b[^\[\n]*\[([^\]]*)\]""")
@@ -106,6 +113,26 @@ def writing_criteria() -> set[str]:
     if not criteria:
         raise SystemExit("fn writing_score_value matches no criterion names")
     return criteria
+
+
+def prompt_points() -> set[str]:
+    text = read(ROOT / "crates/ielts-domain/src/prompt_profile.rs")
+    catalog = re.search(r"pub const PROMPT_POINTS:.*?=\s*&\[(.*?)\];", text, re.S)
+    if not catalog:
+        raise SystemExit("could not parse PROMPT_POINTS from prompt_profile.rs")
+    names = set(re.findall(r"\bpoint\(\s*([A-Z0-9_]+)\s*,", catalog.group(1)))
+    constants = dict(re.findall(r'pub const ([A-Z0-9_]+):\s*&str\s*=\s*"([^"]+)";', text))
+    if not names or names - constants.keys():
+        raise SystemExit("could not resolve PROMPT_POINTS IDs from prompt_profile.rs")
+    return {constants[name] for name in names}
+
+
+def prompt_point_literals(text: str):
+    for match in PROMPT_POINT.finditer(text):
+        yield match.start(1), match.group(1)
+    for items in CUSTOMIZED_POINTS.finditer(text):
+        for match in PROMPT_POINT_ITEM.finditer(items.group(1)):
+            yield items.start(1) + match.start(), match.group()
 
 
 def probe_kinds() -> set[str]:
@@ -161,7 +188,15 @@ def check_file(path: Path, ctx: dict, failures: list[str]) -> None:
             if match.group(1) not in ctx["commands"]:
                 fail(match.start(), f"mocked command '{match.group(1)}' is not registered in src-tauri lib.rs")
 
+    prompt_point_offsets = set()
+    for offset, literal in prompt_point_literals(text):
+        prompt_point_offsets.add(offset)
+        if literal[0] not in "\"'" or literal[1:-1] not in ctx["prompt_points"]:
+            fail(offset, f"prompt-point ID {literal} is not in PROMPT_POINTS")
+
     for match in SKILL_KEY.finditer(text):
+        if match.start() in prompt_point_offsets:
+            continue
         key = match.group(1)
         if key in ctx["skills"] or key.split(".", 1)[1] in ctx["criteria"] and key.startswith("writing."):
             continue
@@ -195,6 +230,7 @@ def main() -> int:
         "commands": registered_commands(),
         "skills": skill_catalog(),
         "criteria": writing_criteria(),
+        "prompt_points": prompt_points(),
         "probes": probe_kinds(),
         "bands": priority_bands(),
         "reasons": reason_codes(),
@@ -210,6 +246,7 @@ def main() -> int:
     print(
         f"Mock contract check passed: {len(files)} files, "
         f"{len(ctx['commands'])} commands, {len(ctx['skills'])} catalog skills, "
+        f"{len(ctx['prompt_points'])} prompt points, "
         f"probes={sorted(ctx['probes'])}, bands={sorted(ctx['bands'])}"
     )
     return 0

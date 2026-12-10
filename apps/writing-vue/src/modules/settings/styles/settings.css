@@ -1,0 +1,196 @@
+/* Settings module — shared by the page, its cards and its dialogs.
+ * Cards lay out one setting per row; dialogs are one overlay class
+ * (.settings-detail-modal, in the scroll-lock list of opensource-skin.css)
+ * with a sticky head and ruled panels. */
+
+.settings-page { min-width: 0; }
+
+.settings-card__head { display: grid; gap: var(--anth-space-1); min-width: 0; }
+.settings-card__head h2 { margin: 0; }
+
+/* One setting per row: copy left, control right, hairline between rows. */
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--anth-space-3) var(--anth-space-5);
+  padding: var(--anth-space-3) 0;
+}
+
+.setting-row + .setting-row { border-top: 1px solid var(--anth-rule); }
+.setting-row__copy { display: grid; flex: 1 1 240px; gap: 2px; min-width: 0; }
+.setting-row__copy strong { color: var(--anth-ink); font-weight: var(--anth-weight-medium); }
+.setting-row__copy span { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
+
+.setting-row__control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--anth-space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Long paths: mono, one line, ellipsis; the full value sits in the title tooltip. */
+.settings-path {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--anth-ink-soft);
+  font-family: var(--anth-font-mono);
+  font-size: var(--anth-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting-row > .settings-path,
+.info-row .settings-path { flex: 1 1 260px; }
+
+.settings-stats {
+  display: flex;
+  flex-wrap: wrap;
+  padding-top: var(--anth-space-3);
+  border-top: 1px solid var(--anth-rule);
+}
+
+.settings-badges { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
+.check-label { display: inline-flex; align-items: center; gap: var(--anth-space-2); color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
+.form-actions { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
+.settings-loading,
+.settings-empty { padding: var(--anth-space-4) 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
+
+/* Dialog overlay: its own class, not .dialog-overlay, so the page-level overlay
+ * selectors match only confirm/update/onboarding. It sits just above the sticky rail and below
+ * the overlay token, so a confirm opened inside stacks above (settings_modal_visual_check.py). */
+.settings-page .settings-detail-modal {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--anth-z-sticky) + 1);
+  display: flex;
+  /* Top-anchored: a dialog whose content grows (snapshot form, discard bar) must not re-centre and jump. */
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(var(--anth-space-5), 6vh, 56px) var(--anth-space-5) var(--anth-space-5);
+  background: var(--anth-scrim);
+}
+
+/* The sticky chrome and panels own the padding; the surface comes from dialog.css. */
+.settings-page .settings-detail-panel { padding: 0; }
+
+.settings-detail-chrome {
+  position: sticky;
+  top: 0;
+  z-index: var(--anth-z-raised);
+  padding: var(--anth-space-5) var(--anth-space-6) var(--anth-space-3);
+  background: var(--anth-surface-raised);
+}
+
+.settings-detail-chrome:has(.settings-tabs) { padding-bottom: 0; }
+.settings-detail-chrome .discard-bar { margin-top: var(--anth-space-3); }
+.settings-detail-chrome:has(.settings-tabs) .discard-bar { margin-bottom: var(--anth-space-3); }
+/* Dialog headings take focus on open; the ring would only frame the title. */
+.settings-page :is(.settings-detail-modal, .dialog-overlay) h3[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+
+/* Confirm dialog: same rhythm as the settings dialogs. */
+.settings-page .dialog-overlay .dialog-sm { gap: var(--anth-space-3); padding: var(--anth-space-5) var(--anth-space-6); }
+.settings-page .dialog-overlay .dialog-sm h3 { margin: 0; }
+.settings-page .dialog-overlay .dialog-sm p { margin: 0; color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); line-height: 1.6; }
+.settings-page .dialog-overlay .dialog-sm > .dialog-actions { margin-top: var(--anth-space-2); }
+
+/* ZYZ import is a shared reading component; inside the library dialog it reads like the other rows. */
+.settings-page .library-data-dialog [data-zyz-reading-import] strong { color: var(--anth-ink); font-weight: var(--anth-weight-medium); }
+.settings-page .library-data-dialog [data-zyz-reading-import] .settings-help { margin: 2px 0 0; color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
+
+/* Text stats (a snapshot name) are values, not counters. */
+.settings-page .settings-stats .stat-value.stat-value--text { font-family: var(--anth-font-sans); font-size: var(--anth-text-body-size); font-weight: var(--anth-weight-medium); letter-spacing: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.settings-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--anth-space-4); }
+.settings-detail-head h3 { margin: 0; }
+.settings-page .settings-tabs { margin-top: var(--anth-space-4); overflow-x: auto; scrollbar-width: none; }
+
+.settings-page .settings-panel {
+  display: grid;
+  gap: var(--anth-space-4);
+  min-width: 0;
+  padding: var(--anth-space-5) var(--anth-space-6);
+  background: var(--anth-surface-raised);
+}
+
+/* Sections of one dialog are separated by a divider, never by nested cards. */
+.settings-page .settings-panel + .settings-panel { border-top: 1px solid var(--anth-rule); }
+.settings-page .settings-panel__head { flex-wrap: wrap; margin-bottom: 0; }
+.settings-page .settings-panel__head :is(h3, h4) { margin: 0; }
+
+.settings-page .settings-panel__head p,
+.settings-page .settings-panel__hint {
+  max-width: 64ch;
+  margin: var(--anth-space-1) 0 0;
+  color: var(--anth-ink-muted);
+  font-size: var(--anth-text-small-size);
+}
+
+/* Design-system list row: copy column, then the action trail. */
+.settings-page .settings-list__row { grid-template-columns: minmax(0, 1fr) auto; }
+.settings-page .settings-list__row .list-row-trail { flex-wrap: wrap; }
+.settings-list__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-1) var(--anth-space-2); }
+
+.settings-form-grid,
+.custom-temperature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--anth-space-4) var(--anth-space-5);
+}
+
+.settings-page .field--wide { grid-column: 1 / -1; }
+
+/* Rows and blocks inside a dialog sit on an opaque surface, never on transparency.
+ * The selected mode card keeps the canonical .is-selected wash from list.css. */
+.settings-page .settings-list__row,
+.settings-page .custom-temperature-panel,
+.settings-page .mode-card:not(.is-selected) { background: var(--anth-surface-raised); }
+
+/* Temperature modes: a selectable list; the chosen row takes the selected wash. */
+.settings-page .mode-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--anth-rule);
+  color: var(--anth-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mode-copy { display: grid; gap: 2px; min-width: 0; }
+.mode-name { font-weight: var(--anth-weight-medium); }
+.mode-desc,
+.mode-temp { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
+.mode-temp { font-variant-numeric: tabular-nums; }
+.custom-temperature-panel { display: grid; gap: var(--anth-space-4); }
+
+.settings-savebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--anth-space-3);
+  padding-top: var(--anth-space-3);
+  border-top: 1px solid var(--anth-rule);
+  color: var(--anth-ink-muted);
+  font-size: var(--anth-text-small-size);
+}
+
+.settings-savebar > div { display: grid; gap: 2px; }
+
+/* Destructive section: danger heading, no extra card. */
+.settings-page .danger-zone h3 { color: var(--anth-danger); }
+
+@media (max-width: 640px) {
+  .settings-form-grid,
+  .custom-temperature-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Rail jumps and #section deep links stop below the sticky top nav. */
+.settings-page .settings-sections > :is(.settings-card, #settings-soul, #settings-appearance),
+.settings-page #settings-reading { scroll-margin-top: calc(var(--anth-nav-height) + var(--anth-space-4)); }

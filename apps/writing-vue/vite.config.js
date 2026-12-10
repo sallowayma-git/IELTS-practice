@@ -54,6 +54,10 @@ export default defineConfig({
         outDir: '../../dist/writing',
         emptyOutDir: true,
         rollupOptions: {
+            input: {
+                index: resolve(__dirname, 'index.html'),
+                recovery: resolve(__dirname, 'recovery.html')
+            },
             output: {
                 assetFileNames: 'assets/[name]-[hash][extname]',
                 chunkFileNames: 'assets/[name]-[hash].js',

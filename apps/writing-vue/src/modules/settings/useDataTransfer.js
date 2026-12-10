@@ -1,0 +1,144 @@
+import { t, formatUiDate, formatUiError, formatUiNumber } from '@/i18n/index.js'
+import { restoreAppearancePreferences } from '@/composables/appearance.js'
+import { ref } from 'vue'
+import { createBackup, importBackupPath, listBackups, pickBackupImportPath } from '@/api/settings-repository.js'
+import { useSettingsConfirm } from './useSettingsConfirm.js'
+
+export function formatPointTime(point) {
+  const value = point?.createdAt || point?.modifiedAt || point?.modified_at
+  return formatUiDate(value, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }) || t('settings.unknown-time')
+}
+
+/** Where a restore point came from, read off the file name the host gave it. */
+export function pointSource(point) {
+  const name = String(point?.name || '')
+  if (name.startsWith('ielts-backup-')) return t('settings.manual-export')
+  if (name.startsWith('pre-restore-')) return t('settings.saved-before-import')
+  return t('settings.automatically-saved')
+}
+
+/** "练习 3 → 5，作文 …" from the dry run's per-class counts. */
+function describeRestoreDelta(report) {
+  const delta = report?.delta
+  if (!delta) return t('settings.current-statistics-unavailable')
+  return [
+    [t('settings.practices'), 'attempts'],
+    [t('settings.writing-scores'), 'essays'],
+    [t('settings.coach-messages'), 'coachMessages'],
+    [t('settings.memories'), 'memories']
+  ]
+    .map(([label, key]) => `${label} ${formatUiNumber(delta.current?.[key] ?? 0)} → ${formatUiNumber(delta.incoming?.[key] ?? 0)}`)
+    .join(' · ')
+}
+
+/**
+ * Export / import / restore points. "Export" writes one file; "import" and
+ * "restore to a time point" are the same replace-everything operation and share
+ * one preview → typed confirmation → apply path.
+ */
+export function useDataTransfer({ appVersion, onRestored }) {
+  const confirm = useSettingsConfirm()
+  const busy = ref(false)
+  const points = ref([])
+  const pointsError = ref('')
+  const lastExportPath = ref('')
+  const message = ref({ type: 'info', text: '' })
+
+  const notify = (type, text) => { message.value = { type, text } }
+
+  async function refreshPoints() {
+    pointsError.value = ''
+    try {
+      const { items } = await listBackups()
+      points.value = Array.isArray(items) ? items : []
+    } catch (error) {
+      pointsError.value = t('settings.could-not-read-restore-points-2') + ' ' + formatUiError(error)
+      points.value = []
+    }
+  }
+
+  async function exportData() {
+    if (busy.value) return
+    busy.value = true
+    try {
+      const result = await createBackup(appVersion() || '0.1.0')
+      lastExportPath.value = result.path || ''
+      await refreshPoints()
+      notify('success', result.path ? t('settings.exported-to', { p0: (result.path) }) : t('settings.data-exported'))
+    } catch (error) {
+      notify('error', t('settings.export-failed') + ' ' + formatUiError(error))
+    } finally {
+      busy.value = false
+    }
+  }
+
+  // Runs even when the preference reload after the import fails: the data was replaced either way.
+  async function afterRestore(report) {
+    await refreshPoints()
+    onRestored?.()
+    const attempts = report.attemptImported ?? report.attempt_imported ?? 0
+    const settings = report.settingsImported ?? report.settings_imported ?? 0
+    notify('success', t('settings.data-replaced-practices-settings-the-export-contains', { p0: (attempts), p1: (settings) }))
+  }
+
+  async function applyRestore(grantId) {
+    await restoreAppearancePreferences(async () => {
+      const { report } = await importBackupPath(grantId, false)
+      if (!report?.ok) throw new Error((report?.errors || []).join('; ') || t('settings.import-failed-2'))
+      return report
+    }, afterRestore)
+  }
+
+  async function previewAndConfirm({ grantId, label }, opener) {
+    if (!grantId) throw new Error(t('settings.file-access-is-unavailable'))
+    const { report } = await importBackupPath(grantId, true)
+    if (!report?.ok && (report?.errors || []).length) throw new Error(report.errors.join('; ') || t('settings.file-validation-failed'))
+    const secretRefs = report?.secretRefsImported ?? report?.secret_refs_imported ?? 0
+    const warnings = Array.isArray(report?.warnings)
+      ? [...new Set(report.warnings.filter(Boolean).map(warning => formatUiError(warning, 'native.restore-warning')))] : []
+    confirm({
+      title: t('settings.import-and-replace-all-current-data'),
+      message: [
+        label,
+        t('settings.import-replaces-all-data-on-this-device'),
+        t('settings.current-incoming', { p0: (describeRestoreDelta(report)) }),
+        secretRefs > 0 ? t('settings.api-key-references', { p0: (secretRefs) }) : '',
+        t('settings.atlas-saves-your-current-data-before-replacing'),
+        warnings.length ? `\n${warnings.join('\n')}` : ''
+      ].filter(Boolean).join('\n'),
+      keyword: t('settings.confirm-import'),
+      confirmLabel: t('settings.confirm-import'),
+      opener,
+      onConfirm: () => applyRestore(grantId)
+    })
+  }
+
+  async function guardedPreview(describe) {
+    if (busy.value) return
+    // `busy` disables the trigger, and a disabled control drops focus; remember it now.
+    const opener = document.activeElement
+    busy.value = true
+    try {
+      const target = await describe()
+      if (target) await previewAndConfirm(target, opener)
+      else notify('info', t('settings.file-selection-canceled'))
+    } catch (error) {
+      notify('error', t('settings.import-check-failed') + ' ' + formatUiError(error))
+    } finally {
+      busy.value = false
+    }
+  }
+
+  const importFromFile = () => guardedPreview(async () => {
+    const grant = await pickBackupImportPath()
+    if (!grant) return null
+    return { grantId: String(grant.grantId || '').trim(), label: t('settings.file', { p0: (grant.displayPath || t('settings.authorized-backup-file')) }) }
+  })
+
+  const restoreToPoint = (point) => guardedPreview(async () => ({
+    grantId: String(point?.grantId || '').trim(),
+    label: t('settings.restore-point', { p0: (formatPointTime(point)), p1: (pointSource(point)) })
+  }))
+
+  return { busy, points, pointsError, lastExportPath, message, notify, refreshPoints, exportData, importFromFile, restoreToPoint }
+}

@@ -1,11 +1,12 @@
+import { t } from '../../i18n/index.js'
 export const QUESTION_KIND_LABELS = Object.freeze({
-  single_choice: '单选',
-  multi_choice: '多选',
-  judgement: '判断',
-  completion: '填空',
-  heading_match: '段落大意',
-  paragraph_match: '段落匹配',
-  matching: '配对'
+  get single_choice() { return t('reading.single-choice') },
+  get multi_choice() { return t('reading.multiple-choice') },
+  get judgement() { return t('reading.true-false-not-given-2') },
+  get completion() { return t('reading.completion') },
+  get heading_match() { return t('reading.matching-headings') },
+  get paragraph_match() { return t('reading.matching-information') },
+  get matching() { return t('reading.matching-2') }
 })
 
 // Canonical label order, not the order of the asset's questionKinds array.

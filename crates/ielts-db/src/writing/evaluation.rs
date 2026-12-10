@@ -20,7 +20,10 @@ use crate::attempts::writing_task_type_str;
 use crate::learning_events::{append_learning_event, NewLearningEvent};
 use crate::sqlite::{DbError, DbResult};
 use crate::writing::draft::get_writing_draft;
-use crate::writing::eval_resolve::{default_system_prompt, resolve_writing_eval_policy};
+use crate::writing::eval_resolve::{
+    resolve_lexical_override, restamp_lexical_version, resolve_writing_eval_policy,
+    WritingPromptOverrides,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +36,34 @@ pub struct EvaluationEvent {
     pub stage: Option<EvaluationStage>,
     pub payload: Value,
     pub created_at: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvaluationActivity {
+    Waiting,
+    Receiving,
+    Working,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EvaluationProgress {
+    pub completed: usize,
+    pub total: usize,
+    pub activity: EvaluationActivity,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub received: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_completed: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_total: Option<usize>,
+}
+
+#[derive(Debug)]
+pub struct WritingReviewFailure {
+    pub error: ProviderError,
+    pub missing: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -96,10 +127,11 @@ pub struct PreparedEvaluation {
     pub chart_facts: Option<String>,
     pub topic_category: Option<String>,
     pub task_type: Option<WritingTaskType>,
-    /// Active system prompt body (Settings prompt bank or default schema instruction).
-    pub system_prompt: String,
+    /// The learner's guidance for each model call, appended after the built-in prompt.
+    pub overrides: WritingPromptOverrides,
     /// Sampling temperature resolved from model settings for this task.
     pub temperature: f32,
+    /// Active prompt profile that supplied guidance, if any.
     pub prompt_id: Option<String>,
     pub prompt_version: String,
     pub handle: EvaluationHandle,
@@ -237,7 +269,10 @@ pub fn start_evaluation(
     let (feedback, review_error) = match score.as_ref() {
         Ok(score) => match provider.review(&prepared.essay, score) {
             Ok(feedback) => (Some(feedback), None),
-            Err(error) => (None, Some(error)),
+            Err(error) => (None, Some(WritingReviewFailure {
+                error,
+                missing: vec!["feedback".into(), "annotations".into()],
+            })),
         },
         Err(_) => (None, None),
     };
@@ -266,6 +301,7 @@ pub fn prepare_evaluation(
 
     // Hold the autosave and submit write lock until all evaluation inputs are queued.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let frozen_topic = super::simulation::evaluation_topic_category(&tx, &cmd.attempt_id)?;
     if let Some(retry_of) = cmd.retry_of.as_deref() {
         let valid: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM writing_evaluations WHERE id = ?1 AND attempt_id = ?2)",
@@ -310,7 +346,7 @@ pub fn prepare_evaluation(
                 chart_facts: None,
                 topic_category: None,
                 task_type: None,
-                system_prompt: default_system_prompt(None),
+                overrides: WritingPromptOverrides::default(),
                 temperature: 0.2,
                 prompt_id: None,
                 prompt_version: crate::writing::BUILTIN_PROMPT_VERSION.into(),
@@ -330,15 +366,18 @@ pub fn prepare_evaluation(
         return Err(DbError::Validation("empty essay".into()));
     }
 
-    let topic_category = tx
-        .query_row(
-            "SELECT NULLIF(TRIM(pa.category), '') FROM writing_topics wt
-             JOIN practice_assets pa ON pa.id = wt.asset_id WHERE wt.asset_id = ?1",
-            [draft.asset_id.as_deref()],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .optional()?
-        .flatten();
+    let topic_category = match frozen_topic {
+        Some(category) => Some(category).filter(|value| !value.trim().is_empty()),
+        None => tx
+            .query_row(
+                "SELECT NULLIF(TRIM(pa.category), '') FROM writing_topics wt
+                 JOIN practice_assets pa ON pa.id = wt.asset_id WHERE wt.asset_id = ?1",
+                [draft.asset_id.as_deref()],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten(),
+    };
     let requested_task_type = parse_task(cmd.task_type.as_deref())?;
     let task_type = reconcile_attempt_task_type(draft.task_type, requested_task_type)?;
     let policy = resolve_writing_eval_policy(&tx, task_type)?;
@@ -427,7 +466,7 @@ pub fn prepare_evaluation(
         chart_facts,
         topic_category,
         task_type,
-        system_prompt: policy.system_prompt,
+        overrides: policy.overrides,
         temperature: policy.temperature,
         prompt_id: policy.prompt_id,
         prompt_version: policy.prompt_version,
@@ -443,13 +482,44 @@ pub fn prepare_evaluation(
     })
 }
 
+/// Persist a replayable progress snapshot before pushing it to the learner.
+/// The same transaction lock is used by cancellation and finalization.
+pub fn record_evaluation_progress(
+    conn: &Connection,
+    evaluation_id: &str,
+    stage: EvaluationStage,
+    progress: &EvaluationProgress,
+) -> DbResult<Option<EvaluationEvent>> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    let session = require_evaluation_state(&tx, evaluation_id)?;
+    if evaluation_is_terminal(&session) {
+        return Ok(None);
+    }
+    if session.stage != stage || session.status == EvaluationStatus::Queued {
+        let mut evaluation = load_recoverable_evaluation(&tx, evaluation_id, session.stage)?;
+        evaluation.status = EvaluationStatus::Running;
+        evaluation.stage = stage;
+        persist_stage(&tx, evaluation_id, evaluation.status, stage, &evaluation)?;
+    }
+    let event = append_event(
+        &tx,
+        evaluation_id,
+        session.revision,
+        "progress",
+        Some(stage),
+        json!(progress),
+    )?;
+    tx.commit()?;
+    Ok(Some(event))
+}
+
 pub fn finish_evaluation(
     conn: &Connection,
     prepared: &PreparedEvaluation,
     score: Result<WritingScoreV4, ProviderError>,
     diagnosis: Option<WritingDiagnosisV4>,
     feedback: Option<WritingFeedbackV4>,
-    review_error: Option<ProviderError>,
+    review_error: Option<WritingReviewFailure>,
     lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
     // Provider I/O is already complete. Serialize the terminal check and the
@@ -482,7 +552,7 @@ pub fn finish_evaluation(
             params![prompt_version, prepared.evaluation_id],
         )?;
     }
-    let provider = PreparedProvider {
+    let provider = EvaluationResultParts {
         score,
         diagnosis,
         feedback,
@@ -490,10 +560,8 @@ pub fn finish_evaluation(
     };
     let result = run_state_machine(
         &tx,
-        &prepared.evaluation_id,
-        &provider,
-        &prepared.essay,
-        prepared.prompt.as_deref(),
+        &session,
+        provider,
         prepared.task_type,
         lexical,
     )?;
@@ -501,101 +569,41 @@ pub fn finish_evaluation(
     Ok(result)
 }
 
-struct PreparedProvider {
+struct EvaluationResultParts {
     score: Result<WritingScoreV4, ProviderError>,
     diagnosis: Option<WritingDiagnosisV4>,
     feedback: Option<WritingFeedbackV4>,
-    review_error: Option<ProviderError>,
-}
-
-impl WritingProvider for PreparedProvider {
-    fn id(&self) -> &str {
-        "prepared"
-    }
-    fn model(&self) -> &str {
-        "prepared"
-    }
-    fn score(
-        &self,
-        _essay: &str,
-        _prompt: Option<&str>,
-        _task_type: Option<WritingTaskType>,
-    ) -> Result<WritingScoreV4, ProviderError> {
-        self.score.clone()
-    }
-    fn review(
-        &self,
-        _essay: &str,
-        _score: &WritingScoreV4,
-    ) -> Result<WritingFeedbackV4, ProviderError> {
-        if let Some(error) = &self.review_error {
-            return Err(error.clone());
-        }
-        self.feedback.clone().ok_or_else(|| ProviderError {
-            message: "provider returned no feedback".into(),
-            retryable: false,
-            recovery: None,
-        })
-    }
-    fn diagnosis(&self) -> Option<WritingDiagnosisV4> {
-        self.diagnosis.clone()
-    }
+    review_error: Option<WritingReviewFailure>,
 }
 
 fn run_state_machine(
     conn: &Connection,
-    evaluation_id: &str,
-    provider: &PreparedProvider,
-    essay: &str,
-    prompt: Option<&str>,
+    session: &EvaluationSession,
+    result: EvaluationResultParts,
     task_type: Option<WritingTaskType>,
     lexical: Option<Result<WritingLexicalV1, ProviderError>>,
 ) -> DbResult<EvaluationRunResult> {
+    let evaluation_id = &session.evaluation_id;
     let mut events = Vec::new();
-    let mut revision = 1u32;
-
-    // Preparing
+    let mut revision = session.revision;
+    let publishes_live_progress = session.status == EvaluationStatus::Running;
+    let stage_event = |stage, revision| {
+        append_event(conn, evaluation_id, revision, "stage", Some(stage),
+            json!({ "message": stage_str(stage) }))
+    };
     let mut evaluation = empty_eval(
-        evaluation_id.to_string(),
+        evaluation_id.clone(),
         EvaluationStatus::Running,
-        EvaluationStage::Preparing,
+        session.stage,
     );
     evaluation.task_type = task_type;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Preparing,
-        &evaluation,
-    )?;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Preparing),
-        json!({ "message": "preparing" }),
-    )?);
+    if !publishes_live_progress {
+        events.push(stage_event(EvaluationStage::Preparing, revision)?);
+        events.push(stage_event(EvaluationStage::Scoring, revision)?);
+        evaluation.stage = EvaluationStage::Scoring;
+    }
 
-    // Scoring
-    evaluation.stage = EvaluationStage::Scoring;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Scoring,
-        &evaluation,
-    )?;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Scoring),
-        json!({ "message": "scoring" }),
-    )?);
-
-    let score = match provider.score(essay, prompt, task_type) {
+    let score = match result.score {
         Ok(s) => s,
         Err(err) => {
             match lexical {
@@ -608,16 +616,7 @@ fn run_state_machine(
             return finalize_failed(conn, evaluation_id, evaluation, events, err);
         }
     };
-    evaluation.score = Some(score.clone());
-    evaluation.diagnosis = provider.diagnosis();
     revision += 1;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Scoring,
-        &evaluation,
-    )?;
     events.push(append_event(
         conn,
         evaluation_id,
@@ -626,24 +625,11 @@ fn run_state_machine(
         Some(EvaluationStage::Scoring),
         serde_json::to_value(&score).unwrap_or(Value::Null),
     )?);
-
-    // Reviewing
-    evaluation.stage = EvaluationStage::Reviewing;
-    persist_stage(
-        conn,
-        evaluation_id,
-        EvaluationStatus::Running,
-        EvaluationStage::Reviewing,
-        &evaluation,
-    )?;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Reviewing),
-        json!({ "message": "reviewing" }),
-    )?);
+    evaluation.score = Some(score);
+    evaluation.diagnosis = result.diagnosis;
+    if !publishes_live_progress {
+        events.push(stage_event(EvaluationStage::Reviewing, revision)?);
+    }
 
     let lexical_error = match lexical {
         Some(Ok(lexical)) => {
@@ -653,14 +639,27 @@ fn run_state_machine(
         Some(Err(error)) => Some(error),
         None => None,
     };
-    match provider.review(essay, &score) {
-        Ok(feedback) => {
-            evaluation.feedback = Some(feedback);
-        }
-        Err(err) => {
-            // Degrade: keep score, mark degraded
-            evaluation.status = EvaluationStatus::Degraded;
-            let mut missing = vec!["feedback".into(), "annotations".into()];
+    let review_error = result.review_error.or_else(|| result.feedback.is_none().then(|| WritingReviewFailure {
+        error: ProviderError {
+            message: "provider returned no feedback".into(),
+            retryable: false,
+            recovery: None,
+        },
+        missing: vec!["feedback".into(), "annotations".into()],
+    }));
+    evaluation.feedback = result.feedback;
+    if let Some(feedback) = evaluation.feedback.as_ref() {
+        revision += 1;
+        events.push(append_event(
+            conn,
+            evaluation_id,
+            revision,
+            "review",
+            Some(EvaluationStage::Reviewing),
+            serde_json::to_value(feedback).unwrap_or(Value::Null),
+        )?);
+    }
+    if let Some(WritingReviewFailure { error: err, mut missing }) = review_error {
             if lexical_error.is_some() {
                 missing.push("lexical".into());
             }
@@ -689,33 +688,15 @@ fn run_state_machine(
                 payload,
             )?);
             return finalize_completed(conn, evaluation_id, evaluation, events, true);
-        }
     }
-    revision += 1;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "review",
-        Some(EvaluationStage::Reviewing),
-        serde_json::to_value(evaluation.feedback.as_ref()).unwrap_or(Value::Null),
-    )?);
 
-    // Finalizing
     evaluation.stage = EvaluationStage::Finalizing;
-    evaluation.status = EvaluationStatus::Completed;
     if let Some(error) = lexical_error {
         evaluation.degradation = Some(lexical_degradation(evaluation.stage, error));
     }
-    revision += 1;
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        revision,
-        "stage",
-        Some(EvaluationStage::Finalizing),
-        json!({ "message": "finalizing" }),
-    )?);
+    if !publishes_live_progress {
+        events.push(stage_event(EvaluationStage::Finalizing, revision + 1)?);
+    }
 
     finalize_completed(conn, evaluation_id, evaluation, events, false)
 }
@@ -1316,6 +1297,10 @@ pub struct PreparedLexicalReplacement {
     pub topic_category: Option<String>,
     pub task_type: Option<WritingTaskType>,
     pub feedback: Option<WritingFeedbackV4>,
+    /// The learner's guidance for the lexical call, appended after the built-in prompt.
+    pub lexical_override: Option<String>,
+    /// Profile and item revision behind `lexical_override`, recorded on commit.
+    lexical_stamp: Option<crate::PromptOverride>,
 }
 
 pub fn prepare_lexical_replacement(
@@ -1373,9 +1358,14 @@ pub fn prepare_lexical_replacement(
             ))
         },
     )?;
+    let topic_category = match super::simulation::evaluation_topic_category(&tx, attempt_id)? {
+        Some(category) => Some(category).filter(|value| !value.trim().is_empty()),
+        None => topic_category,
+    };
     let essay = essay
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| DbError::Validation("writing attempt has no retained essay".into()))?;
+    let lexical_stamp = resolve_lexical_override(&tx)?;
     tx.commit()?;
 
     Ok(LexicalPreparation::Pending(PreparedLexicalReplacement {
@@ -1390,6 +1380,8 @@ pub fn prepare_lexical_replacement(
             .task_type
             .or_else(|| crate::attempts::parse_writing_task_type(task_type)),
         feedback: evaluation.feedback,
+        lexical_override: lexical_stamp.as_ref().map(|(body, _, _)| body.clone()),
+        lexical_stamp,
     }))
 }
 
@@ -1430,14 +1422,27 @@ pub fn replace_lexical_for_attempt(
     let degradation = old_degradation.and_then(patch_stored_degradation);
     let updated_json =
         serde_json::to_string(&result).map_err(|error| DbError::Message(error.to_string()))?;
+    // Newer guidance must not hide behind the version the evaluation ran with.
+    let old_version: String = tx.query_row(
+        "SELECT prompt_version FROM writing_evaluations WHERE id = ?1",
+        [&prepared.evaluation_id],
+        |row| row.get(0),
+    )?;
+    // Only a model-made result was steered by the guidance; bank-only output claims none.
+    let guidance = prepared
+        .lexical_stamp
+        .as_ref()
+        .filter(|_| lexical.source == LexicalSource::Ai);
+    let prompt_version = restamp_lexical_version(&old_version, guidance);
     let count = tx.execute(
-        "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2
+        "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2, prompt_version = ?5
          WHERE id = ?3 AND result_json = ?4",
         params![
             updated_json,
             degradation,
             prepared.evaluation_id,
             prepared.expected_result_json,
+            prompt_version,
         ],
     )?;
     tx.commit()?;

@@ -12,8 +12,8 @@
     <!-- Remove only applies when the selection covers an existing highlight/note. -->
     <button v-if="canRemove" type="button" id="btnUH" data-role="remove-highlight" @click="$emit('remove')">Remove</button>
     <button type="button" id="btnHL" data-role="highlight" @click="$emit('highlight')">Highlight</button>
-    <button v-if="canLookup" type="button" data-role="lookup" @click="$emit('lookup')">查词</button>
-    <button v-if="canAnalyzeSentence" type="button" data-role="sentence-analysis" @click="$emit('sentence-analysis')">句子解析</button>
+    <button v-if="canLookup" type="button" data-role="lookup" @click="$emit('lookup')">{{ t('listening.look-up-words') }}</button>
+    <button v-if="canAnalyzeSentence" type="button" data-role="sentence-analysis" @click="$emit('sentence-analysis')">{{ t('reading.sentence-analysis') }}</button>
     <button
       v-if="canAskCoach"
       type="button"
@@ -25,6 +25,7 @@
 </template>
 
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 
 const props = defineProps({

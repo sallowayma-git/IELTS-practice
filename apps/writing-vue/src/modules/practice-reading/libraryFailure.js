@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 /**
  * Learner-facing copy for Reading Library failures.
  *
@@ -7,7 +8,7 @@
  * error (backend envelope, errors the page throws itself) may add its detail.
  */
 
-export const LIBRARY_LOAD_FAILURE = '阅读题库读取失败，请稍后重试；如仍失败请重启应用。'
+export const LIBRARY_LOAD_FAILURE = t('reading.could-not-load-the-reading-library-2')
 
 const SCRIPT_ERRORS = [TypeError, ReferenceError, RangeError, SyntaxError, EvalError, URIError]
 
@@ -16,7 +17,7 @@ export function isScriptError(error) {
 }
 
 /** `hint` is the next step shown when there is no detail worth showing. */
-export function libraryFailureMessage(summary, error, hint = '请稍后重试') {
+export function libraryFailureMessage(summary, error, hint = t('reading.try-again-later')) {
   const detail = isScriptError(error) ? '' : String(error?.message ?? '').trim()
   return detail ? `${summary}：${detail}` : `${summary}，${hint}`
 }

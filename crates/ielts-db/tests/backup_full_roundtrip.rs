@@ -259,6 +259,14 @@ fn seed_complete_user_state(conn: &Connection) {
         VALUES ('3c614767-f1f6-498b-8b47-8728f9024d28', 'vocab-1', '["vocab-1","reading-highlights",3,[]]',
                 '{"ease":2.3,"intervalDays":4,"repetitions":1,"lapses":2,"box":3}', '2026-01-06T00:00:00Z');
 
+        INSERT INTO vocabulary_answer_log (
+          id, item_id, list_id, session_id, answered_at, recognition, grade,
+          spelling_answer, spelling_misses, skipped, cycle_type, intra_cycles, final
+        ) VALUES (
+          '8d1f3c6e-7a45-4a38-9d0e-2b6b0c6f5a11', 'vocab-1', 'reading-highlights', 'session-1',
+          '2026-01-06T00:00:00Z', 2, 2, 'atlas', 0, 0, NULL, 0, 1
+        );
+
         INSERT INTO dictionary_entries (
           term, normalized_term, definition, phonetic, part_of_speech, example, source_label, license, payload_json
         ) VALUES ('atlas', 'atlas', 'a book of maps', '/atlas/', 'noun', 'Open the atlas.', 'fixture', 'CC0', '{"rank":1}');
@@ -298,6 +306,14 @@ fn seed_complete_user_state(conn: &Connection) {
           'aaa-fixture-1', 'at-fixture-1', 'bulk_archive', '{"scope":"reading"}', 'pending',
           NULL, '2026-01-09T00:00:30Z', NULL
         );
+
+        INSERT INTO prompt_profiles (id, name, is_active, created_at, updated_at) VALUES
+          ('pp-active', 'Active snapshot', 1, '2026-01-10T00:00:00Z', '2026-01-10T00:00:00Z'),
+          ('pp-spare', NULL, 0, '2026-01-10T00:00:01Z', '2026-01-10T00:00:01Z');
+        INSERT INTO prompt_profile_items (profile_id, point_id, body, updated_at) VALUES
+          ('pp-active', 'writing.review', 'Be gentle on grammar.', '2026-01-10T00:00:02Z'),
+          ('pp-active', 'coach.reading', 'Answer briefly.', '2026-01-10T00:00:03Z'),
+          ('pp-spare', 'writing.lexical', 'Prefer academic words.', '2026-01-10T00:00:04Z');
         "#,
     )
     .unwrap();
@@ -759,7 +775,7 @@ fn mismatched_database_schema_is_rejected_without_touching_the_database() {
     let before = create_backup_package(&target, "before").unwrap().database;
     for (version, expected_error) in [
         (0, "unsupported backup database schema"),
-        (1, "columns do not match target schema"),
+        (1, "unsupported backup database schema"),
         (latest_version() as u32 + 1, "unsupported backup database schema"),
     ] {
         let mut package = create_backup_package(&source, "schema").unwrap();
@@ -767,7 +783,7 @@ fn mismatched_database_schema_is_rejected_without_touching_the_database() {
         rechecksum(&mut package);
         let report = import_backup(&target, &package, false).unwrap();
         assert!(!report.ok, "database schema {version} must be rejected");
-        assert!(report.errors[0].contains(expected_error));
+        assert!(report.errors[0].contains(expected_error), "{:?}", report.errors);
         assert_eq!(create_backup_package(&target, "after").unwrap().database, before);
     }
 }
@@ -783,4 +799,71 @@ fn every_canonical_table_is_exported_and_restored() {
     let target = open_v2(dir.path().join("target.db"));
     assert!(import_backup(&target, &package, false).unwrap().ok);
     assert_eq!(create_backup_package(&target, "again").unwrap().database, package.database);
+}
+
+fn restored_profile_rows(conn: &Connection) -> (Vec<(String, bool)>, i64) {
+    let mut stmt = conn.prepare("SELECT id, is_active FROM prompt_profiles ORDER BY id").unwrap();
+    let profiles = stmt
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let items = conn.query_row("SELECT COUNT(*) FROM prompt_profile_items", [], |row| row.get(0)).unwrap();
+    (profiles, items)
+}
+
+#[test]
+fn prompt_profiles_survive_restore() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let package = create_backup_package(&source, "profiles").unwrap();
+    let target = open_v2(dir.path().join("target.db"));
+    assert!(import_backup(&target, &package, false).unwrap().ok);
+    let (profiles, items) = restored_profile_rows(&target);
+    assert_eq!(profiles, vec![("pp-active".to_string(), true), ("pp-spare".to_string(), false)]);
+    assert_eq!(items, 3);
+}
+
+fn mutate_profiles_package(source: &Connection, edit: impl FnOnce(&mut BackupPackage)) -> BackupPackage {
+    let mut package = create_backup_package(source, "profiles-bad").unwrap();
+    edit(&mut package);
+    rechecksum(&mut package);
+    package
+}
+
+fn assert_rejected_untouched(target: &Connection, package: &BackupPackage, needle: &str) {
+    let before = create_backup_package(target, "before").unwrap().database;
+    let report = import_backup(target, package, false).unwrap();
+    assert!(!report.ok, "package must be rejected");
+    assert!(report.errors.iter().any(|error| error.contains(needle)), "{:?}", report.errors);
+    assert_eq!(create_backup_package(target, "after").unwrap().database, before);
+}
+
+#[test]
+fn restore_rejects_two_active_prompt_profiles_and_bad_items() {
+    let dir = tempdir().unwrap();
+    let source = open_v2(dir.path().join("source.db"));
+    seed_complete_user_state(&source);
+    let target = open_v2(dir.path().join("target.db"));
+
+    let two_active = mutate_profiles_package(&source, |package| {
+        let table = package.database.iter_mut().find(|t| t.name == "prompt_profiles").unwrap();
+        let active = table.columns.iter().position(|c| c == "is_active").unwrap();
+        for row in &mut table.rows {
+            row[active] = BackupSqlValue::Integer(1);
+        }
+    });
+    assert_rejected_untouched(&target, &two_active, "more than one active prompt profile");
+
+    let item_edit = |column: &'static str, value: BackupSqlValue| {
+        mutate_profiles_package(&source, move |package| {
+            let table = package.database.iter_mut().find(|t| t.name == "prompt_profile_items").unwrap();
+            let at = table.columns.iter().position(|c| c == column).unwrap();
+            table.rows[0][at] = value;
+        })
+    };
+    assert_rejected_untouched(&target, &item_edit("point_id", BackupSqlValue::Text("nope.point".into())), "unknown prompt point");
+    let too_long = BackupSqlValue::Text("x".repeat(9000));
+    assert_rejected_untouched(&target, &item_edit("body", too_long), "exceeds its length limit");
 }
