@@ -18,24 +18,27 @@ CASES = (
 )
 ROUTES = (
     ("reading", "/?view=browse", "题库"),
+    ("coach", "/coach", "Nina"),
     ("notebook", "/notebook", "札记"),
     ("history", "/history", "历史"),
     ("settings", "/settings", "设置"),
 )
 ROUTE_VIEWS = {
     'reading': '.practice-library',
+    'coach': '[data-companion-page]',
     'notebook': '[data-notebook]',
     'history': '.history-page',
     'settings': '.settings-page',
 }
 # The library owns the three practice subjects in its secondary row.
-NAV_LABELS = ["总览", "题库", "札记", "生词", "历史", "更多", "设置"]
+NAV_LABELS = ["总览", "Nina", "题库", "札记", "生词", "历史", "更多", "设置"]
 SUB_LABELS = {"reading": ["阅读", "写作", "听力"]}
 
 
 def expected_href_for(label):
     return {
         "总览": "#/",
+        "Nina": "#/coach",
         "题库": "#/?view=browse",
         "生词": "#/vocabulary",
         "札记": "#/notebook",
@@ -53,6 +56,10 @@ def install_tauri_mock(page):
       window.__TAURI__.core = {
         invoke: async (command) => {
           if (command === 'suite_list_active' || command === 'endless_list_active') return { ok: true, data: [] };
+          if (command === 'companion_profile_get') {
+            return { ok: true, data: { name: 'Nina', greeting: '', suggestions: [], aiConfigured: false } };
+          }
+          if (command === 'companion_threads_list') return { ok: true, data: { items: [] } };
           if (command === 'list_history') {
             return { ok: true, data: { items: [], total: 0, limit: 20, offset: 0, nextCursor: null } };
           }
@@ -168,7 +175,7 @@ def assert_geometry(case_name, route_name, expected_active, geometry):
         raise AssertionError(f"{case_name}/{route_name}: page overflows: {json.dumps(geometry, ensure_ascii=False)}")
 
     if width <= 640:
-        # Five short text links fit one row; every entry stays visible and tappable.
+        # Each navigation entry stays visible and tappable on a single row.
         if len(geometry["visibleRows"]) != 1:
             raise AssertionError(f"{case_name}/{route_name}: compact nav wrapped or hid entries")
         if geometry["navOverflowX"] != "visible":

@@ -141,7 +141,7 @@ watch(() => props.open, async (isOpen) => {
 .notebook-sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: var(--anth-z-overlay);
   display: grid;
   place-items: center;
   padding: 24px;
