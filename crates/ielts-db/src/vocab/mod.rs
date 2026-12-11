@@ -579,7 +579,18 @@ pub(crate) fn apply_vocab_review_in(
             })
         });
     }
-    // Removing a word from review drops its schedule. An explicit answer can start it again.
+    let dismissed_at = if list_id.is_none() && item.review.is_none() {
+        let dismissed_at = tx.query_row(
+            "SELECT dismissed_at FROM vocabulary_dictation_dismissals WHERE item_id = ?1",
+            [&cmd.item_id],
+            |row| row.get::<_, String>(0),
+        ).optional()?;
+        Some(dismissed_at.ok_or_else(|| {
+            DbError::Validation(format!("vocabulary review state missing: {}", cmd.item_id))
+        })?)
+    } else {
+        None
+    };
     let old = item.review.as_ref().map(StoredReview::from).unwrap_or_else(|| StoredReview {
         state: Sm2State::default(),
         correct_count: 0,
@@ -588,6 +599,7 @@ pub(crate) fn apply_vocab_review_in(
     let previous_ms = old
         .last_reviewed_at
         .as_deref()
+        .or(dismissed_at.as_deref())
         .map(rfc3339_to_ms)
         .transpose()?;
     // Rapid successive reviews and a clock moving backwards must still have distinct event IDs.
