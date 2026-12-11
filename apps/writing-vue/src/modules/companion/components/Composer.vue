@@ -7,6 +7,7 @@
         class="co-composer__input"
         rows="1"
         :maxlength="LIMIT"
+        :disabled="disabled"
         :placeholder="t('companion.placeholder', { name })"
         :aria-label="t('companion.message-label')"
         @input="grow"
@@ -30,13 +31,14 @@ const LIMIT = 4000
 
 const props = defineProps({
   sending: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
   name: { type: String, default: '' }
 })
 const emit = defineEmits(['send', 'stop'])
 
 const text = ref('')
 const field = ref(null)
-const canSend = computed(() => !props.sending && text.value.trim().length > 0)
+const canSend = computed(() => !props.sending && !props.disabled && text.value.trim().length > 0)
 
 function grow() {
   const el = field.value

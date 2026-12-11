@@ -27,7 +27,7 @@
             :profile="profile"
             :name="coachName"
             :load-error="profileError"
-            :disabled="conversation.sending.value"
+            :disabled="conversation.sending.value || conversation.sendBlocked.value"
             @pick="conversation.send($event)"
             @reload="reloadProfile"
           />
@@ -40,7 +40,7 @@
           <span>{{ t('companion.ai-missing') }}</span>
           <router-link class="btn btn-secondary btn-sm" :to="{ name: 'Settings', hash: '#settings-ai' }">{{ t('companion.ai-settings') }}</router-link>
         </p>
-        <Composer :sending="conversation.sending.value" :name="coachName" @send="conversation.send($event)" @stop="conversation.stop()" />
+        <Composer :sending="conversation.sending.value" :disabled="conversation.sendBlocked.value" :name="coachName" @send="conversation.send($event)" @stop="conversation.stop()" />
       </div>
     </section>
   </div>
@@ -67,10 +67,12 @@ const { profile, loadError: profileError, coachName, reload: reloadProfile } = u
 const list = useCompanionThreads()
 const sidebar = ref(null)
 const notice = ref('')
+let disposed = false
 
 // Every thread summary the backend pushes keeps the sidebar and the URL in step.
 const conversation = useCompanionConversation({
   onThread(thread) {
+    if (disposed || route.name !== 'Coach') return
     list.upsert(thread)
     if (route.query.thread !== thread.id) router.replace({ name: 'Coach', query: { thread: thread.id } })
   }
@@ -153,6 +155,7 @@ onMounted(() => {
   syncFromRoute(route.query.thread ? String(route.query.thread) : '')
 })
 onBeforeUnmount(() => {
+  disposed = true
   window.removeEventListener('keydown', onKeydown)
   clearTimeout(noticeTimer)
 })

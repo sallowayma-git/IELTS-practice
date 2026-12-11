@@ -32,6 +32,7 @@ export function useCompanionConversation(hooks = {}) {
   let opened = 0
 
   const readOnly = computed(() => thread.value?.kind === 'practice')
+  const sendBlocked = computed(() => loading.value || readOnly.value || (!thread.value && Boolean(loadError.value)))
   const notConfigured = computed(() => orphan.value?.error.code === AI_NOT_CONFIGURED)
 
   function reset() {
@@ -67,20 +68,25 @@ export function useCompanionConversation(hooks = {}) {
     if (sending.value) return
     opened += 1
     reset()
+    loading.value = false
   }
 
   async function loadOlder() {
     const first = messages.value.find((message) => !message.local)
-    if (!hasMore.value || loading.value || !thread.value || !first) return
+    const threadId = thread.value?.id
+    if (!hasMore.value || loading.value || !threadId || !first) return
+    const mine = opened
+    const isCurrent = () => mine === opened && threadId === thread.value?.id
     loading.value = true
     try {
-      const page = await getThread(thread.value.id, { beforeSequence: first.sequence, limit: PAGE_SIZE })
+      const page = await getThread(threadId, { beforeSequence: first.sequence, limit: PAGE_SIZE })
+      if (!isCurrent()) return
       messages.value = [...page.messages, ...messages.value]
       hasMore.value = page.hasMore
     } catch (error) {
-      loadError.value = formatUiError(error, 'companion.thread-failed')
+      if (isCurrent()) loadError.value = formatUiError(error, 'companion.thread-failed')
     } finally {
-      loading.value = false
+      if (isCurrent()) loading.value = false
     }
   }
 
@@ -161,20 +167,20 @@ export function useCompanionConversation(hooks = {}) {
 
   function send(content) {
     const text = String(content ?? '').trim()
-    if (!text || sending.value || readOnly.value) return Promise.resolve()
+    if (!text || sending.value || sendBlocked.value) return Promise.resolve()
     messages.value = [...messages.value, localUserMessage(text)]
     return run(text)
   }
 
   function retry(userMessage) {
-    if (sending.value) return Promise.resolve()
+    if (sending.value || sendBlocked.value) return Promise.resolve()
     dropAnswerOf(userMessage.id)
     return run(userMessage.content, { retryUserMessageId: userMessage.id })
   }
 
   function retryOrphan() {
     const failed = orphan.value
-    if (!failed || sending.value) return Promise.resolve()
+    if (!failed || sending.value || sendBlocked.value) return Promise.resolve()
     if (failed.retryUserMessageId) return run(failed.content, { retryUserMessageId: failed.retryUserMessageId })
     messages.value = [...messages.value, localUserMessage(failed.content)]
     return run(failed.content)
@@ -189,7 +195,7 @@ export function useCompanionConversation(hooks = {}) {
   }
 
   return {
-    thread, messages, hasMore, loading, loadError, sending, draft, orphan, readOnly, notConfigured,
+    thread, messages, hasMore, loading, loadError, sending, draft, orphan, readOnly, sendBlocked, notConfigured,
     open, startNew, loadOlder, send, retry, retryOrphan, stop, patchMessage
   }
 }
